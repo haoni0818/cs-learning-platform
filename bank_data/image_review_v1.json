@@ -1,0 +1,58 @@
+{
+  "9618_s24_23_q5": {
+    "ms_page": 8,
+    "ms_sha256": "de110b66e86b8b3eed3fb505eb7f94aa1ab515382b00085c2b996dad7c82beed",
+    "png_sha256": "406683186c7f6167e61e78776e420f5fb40718741f6d5c7db11f9f44d40724da",
+    "qp_clip": [
+      40.0,
+      71.38188552856445,
+      555.2755737304688,
+      790.7549438476562
+    ],
+    "qp_page": 10,
+    "qp_sha256": "e331947d12e1bd38efece3943b42314ecba5d76987a0261985be124d3fd6fd70",
+    "rubric_sha256": "94c77770f1e98dcb89f3467e74dec714e61b84cbaf481a4e9ae141f0227e0609"
+  },
+  "9618_w24_12_q7": {
+    "ms_page": 8,
+    "ms_sha256": "42b8ef4e24bdd263e1a81b9ae34d332e77e34f7c7853ab411977410f1b43192e",
+    "png_sha256": "fe1d8fb7ae42c0dc5500a67ab798ad66a80d293bcbd83c77adb1bb4725e7da6d",
+    "qp_clip": [
+      40.0,
+      61.4611701965332,
+      555.2755737304688,
+      792.3755493164062
+    ],
+    "qp_page": 10,
+    "qp_sha256": "3d754f83188ee139c7ffd082496a3d0591e73714ec8787dc2b961f5aa2c744c6",
+    "rubric_sha256": "b7e441197395a949ed08f37aecd547195ed049892a4ea2fd9aae18972e02d3cd"
+  },
+  "9618_w24_22_q3": {
+    "ms_page": 6,
+    "ms_sha256": "ae619e0388fcae32fdf1a37b3c70c0beceac85426c50bd7692d08be8f4e27c74",
+    "png_sha256": "0db190246978a66947b2fffdf4884816d639f74d9dea3f3252f5241e48bfacc3",
+    "qp_clip": [
+      40.0,
+      61.4611701965332,
+      555.2755737304688,
+      792.3755493164062
+    ],
+    "qp_page": 6,
+    "qp_sha256": "23df306798f666dc38c29fe896027b4193ba57e0db15ad9681f2680ae4897902",
+    "rubric_sha256": "4b0c2ab2ee3f7f48e754ace58a1866e75294a73bb51116e96c0dd9ad8f33313a"
+  },
+  "9618_w25_22_q5": {
+    "ms_page": 10,
+    "ms_sha256": "1fef4ad8713f2424f09545464f1b31af5ee2ee1d9d38435f7487eea2d4278532",
+    "png_sha256": "0bcdcf5adc13ab490a74ddda056437e7699c0721fb2a571cc0db187e74b1c3d1",
+    "qp_clip": [
+      40.0,
+      61.46110916137695,
+      555.2755737304688,
+      792.3755493164062
+    ],
+    "qp_page": 8,
+    "qp_sha256": "02da3baced99f059667fc7619cca0e779db8ae369a250a1106b4c0aa55f0c4e8",
+    "rubric_sha256": "8651dce3dfe8308b3bf73789876f954717bd81b4d449081fc0cba1179308d295"
+  }
+}

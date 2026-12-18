@@ -1,0 +1,96 @@
+#student-login {
+  min-height: 100dvh;
+  padding: clamp(20px, 5vh, 64px) 16px;
+  background: #f4f7f4;
+}
+#student-login .login-inner { width: min(100%, 434px); margin: auto; }
+#student-login .brand { font-size: 22px; margin-bottom: 23px; }
+#student-login .brand i { width: 38px; height: 38px; }
+#student-login .login-card {
+  border-radius: 20px;
+  border: 1px solid #dee7e0;
+  box-shadow: 0 8px 28px -14px #1b3c331a;
+}
+#student-login .eyebrow { font-size: 11px; letter-spacing: .11em; font-weight: 650; }
+#login-title { margin: 5px 0 18px; font-size: 25px; }
+.account-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 4px;
+  gap: 5px;
+  border: 0;
+  border-radius: 12px;
+  background: #f0f4f1;
+}
+.account-tabs label {
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: #566b64;
+  min-height: 37px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.account-tabs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.account-tabs label:has(:checked) { background: white; color: var(--brand-dark); box-shadow: 0 1px 4px #123c3517; }
+.account-tabs label:has(:focus-visible) { outline: 3px solid #57ac98; }
+.account-field { margin-top: 18px; }
+.account-field label { font-size: 14px; font-weight: 550; }
+.account-field small { display: block; margin-top: 5px; color: #536761; font-size: 12.5px; }
+#student-login .form-control { padding-inline: 13px; font-size: 16px; }
+#student-login .form-control::placeholder { color: #788883; font-size: 14px; }
+#student-login .login-help { font-size: 13px; color: #566962; margin-top: 17px; }
+#account-submit { font-size: 15px; gap: 9px; }
+#legacy-access { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px; }
+#legacy-access summary { font-size: 13px; color: #60746e; }
+#legacy-access input { margin-top: 12px; }
+#student-login-link {
+  color: var(--brand-dark);
+  background: #e3f1eb;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  min-height: 37px;
+}
+#student-login-link:hover { background: #d8ece2; }
+.invite-error:empty { display: none; }
+.invite-error { flex-basis: 100%; color: #9b411d; }
+.account-invite {
+  flex-basis: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
+  border-radius: 12px;
+  background: #f3f7f4;
+  padding: 16px;
+}
+.invite-meta, .invite-share { display: flex; align-items: center; gap: 9px; }
+.invite-meta { flex-wrap: wrap; }
+.invite-meta time, .account-invite small { color: #54675f; }
+.invite-meta button { margin-left: auto; color: var(--brand-dark); }
+.invite-share .form-control { min-width: 0; flex: 1; }
+.invite-share .btn { flex: none; min-width: 102px; }
+.account-invite p { font-size: 13px; color: var(--brand); }
+.account-invite p:empty { display: none; }
+@media (min-width:1140px) {
+  #topbar #student-login-link { padding-inline: 4px; font-size: 12px; }
+}
+@media (max-width:1139px) {
+  #topbar .profile:has(#student-login-link) { gap: 6px; }
+  #topbar #student-login-link { font-size: 13px; padding: 4px 8px; }
+}
+@media (max-width:850px) {
+  #topbar:has(#student-login-link) #role-name { display: none; }
+}
+@media (max-width:630px) {
+  #topbar:has(#student-login-link) { flex-wrap: wrap; padding-block: 6px; row-gap: 4px; }
+  #topbar:has(#student-login-link) .top-links { order: 2; flex-basis: 100%; min-height: 35px; justify-content: space-evenly; }
+  #topbar:has(#student-login-link) .brand { display: flex; font-size: 0; }
+  #student-login .login-card .card-body { padding: 22px 20px; }
+  .account-invite { padding: 12px; }
+  .invite-share { align-items: stretch; flex-direction: column; gap: 6px; }
+  .invite-share .form-control { font-size: 16px; flex: auto; }
+  .invite-share .btn { min-height: 38px; }
+}

@@ -1,0 +1,102 @@
+/* The compact topic section keeps the next three actions together. */
+#sp-today .tf-panel{container:topic / inline-size;padding:20px 22px 10px;min-width:0}
+.tf-top,.tf-top h2,.tf-choices,.tf-proof,.tf-foot,.tf-invite,.tf-peers,.tf-write{display:flex;align-items:center;gap:8px}
+.tf-top,.tf-foot{justify-content:space-between}
+.tf-panel h2{font-size:19px;font-weight:760;margin:0;color:#163a31;white-space:nowrap}
+.tf-panel h2 .ti{font-size:22px;color:#11765c}
+.tf-choices{min-width:0;justify-content:flex-end}
+.tf-panel .tf-select{font:inherit;font-size:14px;font-weight:620;min-width:0;max-width:100%;width:auto;min-height:40px;box-shadow:none;border:1px solid #dbe6e1;border-radius:12px;background:#f7faf8;color:#24483e;padding:7px 11px;text-overflow:ellipsis;cursor:pointer}
+.tf-panel :focus-visible{outline:3px solid #7aced8;outline-offset:2px}
+.sp-today button.tf-reset,.sp-today button.tf-write{min-height:40px;background:none;border:none;color:#106a55;font-size:13px;font-weight:670;white-space:nowrap;padding-inline:3px}
+.tf-reset:hover,.tf-write:hover{text-decoration:underline;text-underline-offset:3px}
+.tf-proof{flex-wrap:wrap;font-size:13px;line-height:1.5;margin:12px 0 16px;gap:6px 10px;color:#51675f}
+.tf-tag,.tf-point{font-weight:650;border-radius:7px;padding:3px 8px;font-size:12px}
+.tf-tag{background:#edf3f1;color:#2c574c}
+.tf-point.weak{background:#fff1d9;color:#8c461a}
+.tf-point.ok{background:#dff6eb;color:#156349}
+.tf-proof .tf-paper-label{color:#354e44}
+.tf-note:empty{display:none}
+.tf-note{font-size:13px;color:#814713;margin:0 0 12px}
+.tf-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.sp-today .tf-step{position:relative;display:flex;min-width:0;flex-direction:column;align-items:start;gap:6px;text-align:left;border-radius:17px;padding:13px 14px 14px;box-shadow:0 3px var(--edge);color:var(--ink);background:var(--tile);border:1px solid var(--edge);transition:transform .14s ease,box-shadow .14s ease}
+.sp-today button.tf-step:hover{transform:translateY(-2px);box-shadow:0 5px var(--edge)}
+.sp-today button.tf-step:active{transform:translateY(2px);box-shadow:0 1px var(--edge)}
+.tf-step.tf-cards{--tile:#f2efff;--edge:#dfd9f8;--ink:#4f428b}
+.tf-step.tf-paper{--tile:#e1f7ee;--edge:#bcebd9;--ink:#0a624c}
+.tf-step.tf-medals{--tile:#fff5df;--edge:#f6e4b9;--ink:#824614}
+.tf-step.tf-inactive{--tile:#f5f7f6;--edge:#e7ede9;--ink:#52685f}
+.tf-inactive .tf-art{filter:saturate(.28)}
+.tf-step .tf-art{display:block;width:53px;height:53px;background:url(/ui/study-tools.svg) no-repeat left center/200% 100%}
+.tf-step .tf-paper-art{background-position:right}
+.tf-step .tf-medals-art{background-image:url(/ui/medals.svg);background-position:left;background-size:300% 100%}
+.tf-medals[data-level="0"] .tf-art,.tf-medals[data-level="3"] .tf-art{background-position:right}
+.tf-medals[data-level="2"] .tf-art{background-position:center}
+.tf-medals[data-level="0"] .tf-art{filter:saturate(.75)}
+.tf-copy{display:grid;gap:4px;color:var(--ink);overflow-wrap:anywhere}
+.tf-copy strong{font-size:16px;line-height:1.4;font-weight:740}
+.tf-copy small{font-size:12px;font-weight:530;line-height:1.45}
+.sp-today .tf-step>.ti-chevron-right{position:absolute;top:16px;right:10px;font-size:17px;color:var(--ink)}
+.tf-foot{padding:14px 2px 0;font-size:13px;color:#536e61;gap:5px 10px;flex-wrap:wrap;min-height:51px}
+.tf-invite .ti,.tf-peers .ti,.tf-write .ti{font-size:17px}
+.tf-invite{flex:1}
+.tf-peers{flex-wrap:wrap}
+.sp-today button.tf-peers{font-size:14px;color:#564498;background:none;min-height:40px;padding:4px 0}
+.tf-peers small{font-size:12px;color:#635a89;font-weight:550}
+.sp-today button.tf-peers>.ti-chevron-right{color:#665699}
+.tf-peers:hover strong{text-decoration:underline;text-underline-offset:3px}
+.tf-panel[aria-busy=true] .tf-steps,.tf-panel[aria-busy=true] .tf-proof{opacity:.58}
+#sp-today .sp-hero{background:linear-gradient(115deg,#ddf6e9 20%,#e0f6ef 51%,#c5efef)}
+#sp-today .sp-hero.sp-guided{background:linear-gradient(115deg,#e0f7ec,#d1f2ed 65%,#bfebf5)}
+#sp-today .sp-line strong{font-variant-numeric:tabular-nums}
+@container topic (width >= 630px){
+ .tf-steps{gap:13px}
+ .sp-today .tf-step{padding:14px 17px 15px}
+ .tf-step .tf-art{height:57px;width:57px}
+}
+@container topic (width < 530px){
+ .tf-panel h2{font-size:17px}
+ .tf-top{flex-wrap:wrap;gap:5px}
+ .tf-choices{flex:1 1 190px;justify-content:flex-end}
+ .tf-panel .tf-select{font-size:13px;max-width:100%}
+ .tf-steps{gap:8px}
+ .sp-today .tf-step{padding:12px 8px;gap:6px;align-items:center;text-align:center}
+ .tf-copy strong{font-size:14px}
+ .tf-copy small{font-size:12px}
+ .tf-step .tf-art{width:48px;height:48px}
+ .sp-today .tf-step>.ti-chevron-right{display:none}
+ .tf-proof{gap:5px 7px;font-size:12px}
+}
+@container topic (width < 400px){
+ .tf-panel h2 .ti{display:none}
+ .tf-panel h2{font-size:16px}
+ .tf-choices{flex:1 1 159px;gap:4px}
+ .tf-panel .tf-select{font-size:12px;padding:7px 6px}
+ .sp-today button.tf-reset{font-size:12px}
+ .tf-proof{margin:10px 0 13px}
+ .tf-tag,.tf-point{font-size:11px;padding:3px 5px}
+ .sp-today .tf-step{border-radius:13px;padding:10px 3px 11px}
+ .tf-copy{gap:3px}
+ .tf-copy strong{font-size:13px}
+ .tf-copy small{font-size:11px}
+ .tf-foot,.sp-today button.tf-peers{font-size:12px}
+ .tf-invite,.tf-peers,.tf-write{gap:5px}
+}
+@media(max-width:650px){
+ #sp-today .tf-panel{padding:14px 13px 7px}
+ #sp-today .sp-queue{gap:14px}
+}
+@container topic (width < 370px){
+ .tf-top:has(.tf-reset){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+ .tf-top:has(.tf-reset) .tf-choices{display:contents}
+ .tf-top:has(.tf-reset) .tf-select{grid-row:2;grid-column:1/-1;width:100%}
+ .tf-top:has(.tf-reset) .tf-reset{grid-row:1;grid-column:2}
+}
+.co-study .tf-helpful[hidden]{display:none}
+.co-study .tf-helpful{margin-right:auto;min-width:0}
+.co-deck .tf-vote-line{gap:6px}
+.co-study .tf-vote-line .co-plain{padding:7px 11px;font-size:13px}
+@media(prefers-reduced-motion:reduce){
+ .sp-today button.tf-step{transition:none;transform:none}
+}
+.co-study .co-finish .co-sub{color:#c9dce3}
+.co-study .co-finish:has(.tf-continue){gap:12px;padding:14px 0}

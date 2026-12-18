@@ -1,0 +1,368 @@
+{
+  "topics": [
+    {
+      "id": "data-representation",
+      "title": "Data representation",
+      "types": [
+        {
+          "id": "binary-to-denary",
+          "title": "Convert binary to denary"
+        },
+        {
+          "id": "denary-to-binary",
+          "title": "Convert denary to binary"
+        },
+        {
+          "id": "bits-and-bytes",
+          "title": "Recall bits and bytes"
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "title": "Hardware",
+      "types": [
+        {
+          "id": "volatile-memory",
+          "title": "Explain why memory is volatile"
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "2.1 · Network basics: LAN and WAN",
+      "types": [
+        {
+          "id": "compare-lan-wan",
+          "title": "Compare LAN and WAN"
+        },
+        {
+          "id": "network-benefits",
+          "title": "Explain benefits of networking"
+        },
+        {
+          "id": "lan-wan-scenario",
+          "title": "Identify a LAN or WAN in a scenario"
+        }
+      ]
+    },
+    {
+      "id": "net-models",
+      "title": "2.1 · Network models",
+      "types": [
+        {
+          "id": "client-server-roles",
+          "title": "Explain client and server roles"
+        },
+        {
+          "id": "p2p-roles",
+          "title": "Explain peer-to-peer roles"
+        },
+        {
+          "id": "network-model-comparison",
+          "title": "Compare client-server and peer-to-peer"
+        },
+        {
+          "id": "network-model-choice",
+          "title": "Justify a network model"
+        },
+        {
+          "id": "thin-thick-clients",
+          "title": "Compare thin and thick clients"
+        }
+      ]
+    },
+    {
+      "id": "net-topology",
+      "title": "2.1 · Network topologies",
+      "types": [
+        {
+          "id": "topology-identify-bus",
+          "title": "Identify and describe a bus topology"
+        },
+        {
+          "id": "topology-identify-star",
+          "title": "Identify and describe a star topology"
+        },
+        {
+          "id": "topology-identify-mesh",
+          "title": "Identify and describe a mesh topology"
+        },
+        {
+          "id": "topology-identify-hybrid",
+          "title": "Identify and describe a hybrid topology"
+        },
+        {
+          "id": "topology-draw-bus",
+          "title": "Draw a bus topology"
+        },
+        {
+          "id": "topology-draw-star",
+          "title": "Draw a star topology"
+        },
+        {
+          "id": "topology-draw-mesh",
+          "title": "Draw a mesh topology"
+        },
+        {
+          "id": "topology-draw-hybrid",
+          "title": "Draw a hybrid topology"
+        },
+        {
+          "id": "topology-packet-path-bus",
+          "title": "Describe packet movement in a bus topology"
+        },
+        {
+          "id": "topology-packet-path-star",
+          "title": "Describe packet movement in a star topology"
+        },
+        {
+          "id": "topology-packet-path-mesh",
+          "title": "Describe packet movement in a mesh topology"
+        },
+        {
+          "id": "topology-packet-path-hybrid",
+          "title": "Describe packet movement in a hybrid topology"
+        },
+        {
+          "id": "topology-tradeoffs-bus",
+          "title": "Explain advantages and disadvantages of a bus topology"
+        },
+        {
+          "id": "topology-tradeoffs-star",
+          "title": "Explain advantages and disadvantages of a star topology"
+        },
+        {
+          "id": "topology-tradeoffs-mesh",
+          "title": "Explain advantages and disadvantages of a mesh topology"
+        },
+        {
+          "id": "topology-tradeoffs-hybrid",
+          "title": "Explain advantages and disadvantages of a hybrid topology"
+        },
+        {
+          "id": "topology-choice",
+          "title": "Justify a topology for a scenario"
+        }
+      ]
+    },
+    {
+      "id": "net-cloud",
+      "title": "2.1 · Cloud computing",
+      "types": [
+        {
+          "id": "cloud-public-private",
+          "title": "Compare public and private clouds"
+        },
+        {
+          "id": "cloud-tradeoffs",
+          "title": "Explain cloud benefits and drawbacks"
+        },
+        {
+          "id": "cloud-choice",
+          "title": "Justify cloud use in a scenario"
+        }
+      ]
+    },
+    {
+      "id": "net-media",
+      "title": "2.1 · Transmission media",
+      "types": [
+        {
+          "id": "wired-wireless",
+          "title": "Compare wired and wireless networks"
+        },
+        {
+          "id": "copper-fibre",
+          "title": "Compare copper and fibre-optic cables"
+        },
+        {
+          "id": "wireless-media-radio",
+          "title": "Describe characteristics of radio waves including WiFi"
+        },
+        {
+          "id": "wireless-media-microwave",
+          "title": "Describe characteristics of microwave links"
+        },
+        {
+          "id": "wireless-media-satellite",
+          "title": "Describe characteristics of satellite links"
+        },
+        {
+          "id": "media-choice",
+          "title": "Justify a transmission medium"
+        }
+      ]
+    },
+    {
+      "id": "net-hardware",
+      "title": "2.1 · Network hardware",
+      "types": [
+        {
+          "id": "lan-hardware-switch",
+          "title": "Explain the role of a switch"
+        },
+        {
+          "id": "lan-hardware-server",
+          "title": "Explain the role of a server"
+        },
+        {
+          "id": "lan-hardware-nic",
+          "title": "Explain the role of a NIC"
+        },
+        {
+          "id": "lan-hardware-wnic",
+          "title": "Explain the role of a WNIC"
+        },
+        {
+          "id": "lan-hardware-wap",
+          "title": "Explain the role of a WAP"
+        },
+        {
+          "id": "lan-hardware-cable",
+          "title": "Explain the role of a network cable"
+        },
+        {
+          "id": "lan-hardware-bridge",
+          "title": "Explain the role of a bridge"
+        },
+        {
+          "id": "lan-hardware-repeater",
+          "title": "Explain the role of a repeater"
+        },
+        {
+          "id": "router-function",
+          "title": "Explain the role of a router"
+        },
+        {
+          "id": "hardware-scenario",
+          "title": "Select hardware for a network scenario"
+        },
+        {
+          "id": "internet-hardware-modem",
+          "title": "Explain the role of a modem"
+        },
+        {
+          "id": "internet-hardware-pstn",
+          "title": "Explain the role of the PSTN"
+        },
+        {
+          "id": "internet-hardware-dedicated-line",
+          "title": "Explain the role of a dedicated line"
+        },
+        {
+          "id": "internet-hardware-mobile-network",
+          "title": "Explain the role of a mobile network"
+        }
+      ]
+    },
+    {
+      "id": "net-ethernet",
+      "title": "2.1 · Ethernet and collisions",
+      "types": [
+        {
+          "id": "ethernet-collisions",
+          "title": "Explain Ethernet collisions in shared media"
+        },
+        {
+          "id": "csma-cd",
+          "title": "Describe CSMA/CD steps"
+        }
+      ]
+    },
+    {
+      "id": "net-streaming",
+      "title": "2.1 · Bit streaming",
+      "types": [
+        {
+          "id": "streaming-types",
+          "title": "Compare real-time and on-demand streaming"
+        },
+        {
+          "id": "streaming-rate",
+          "title": "Explain effects of bit rate and broadband speed"
+        }
+      ]
+    },
+    {
+      "id": "net-addressing",
+      "title": "2.1 · IP addressing",
+      "types": [
+        {
+          "id": "ip-purpose",
+          "title": "Explain how IP addresses are used"
+        },
+        {
+          "id": "ipv4-ipv6",
+          "title": "Compare IPv4 and IPv6 formats"
+        },
+        {
+          "id": "ip-association",
+          "title": "Explain how a device obtains an IP address"
+        },
+        {
+          "id": "public-private-ip",
+          "title": "Compare public and private IPs and security implications"
+        },
+        {
+          "id": "static-dynamic-ip",
+          "title": "Compare static and dynamic IP addresses"
+        },
+        {
+          "id": "subnet-purpose",
+          "title": "Explain why subnetting is used"
+        }
+      ]
+    },
+    {
+      "id": "net-web",
+      "title": "2.1 · Internet and WWW",
+      "types": [
+        {
+          "id": "internet-www",
+          "title": "Distinguish the internet and the WWW"
+        },
+        {
+          "id": "url-resource",
+          "title": "Explain how a URL locates a resource"
+        },
+        {
+          "id": "dns-lookup",
+          "title": "Explain DNS name resolution"
+        }
+      ]
+    }
+  ],
+  "question_tags": [
+    {
+      "question_id": "demo-d1",
+      "type_id": "binary-to-denary",
+      "variant_id": "binary-example-1"
+    },
+    {
+      "question_id": "demo-d2",
+      "type_id": "bits-and-bytes",
+      "variant_id": "bits-example-1"
+    },
+    {
+      "question_id": "demo-h1",
+      "type_id": "volatile-memory",
+      "variant_id": "ram-example-1"
+    },
+    {
+      "question_id": "demo-n1",
+      "type_id": "compare-lan-wan",
+      "variant_id": "network-example-1"
+    }
+  ],
+  "catalog_meta": {
+    "chapter": "2 Communication / 2.1 Networks including the internet",
+    "exam_years": "2027–2029",
+    "source": "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
+    "source_pages": [
+      16,
+      17
+    ],
+    "status": "Draft teaching taxonomy; not official question types or verified past-paper coverage. Existing demo question tags only. Use a fresh database."
+  }
+}

@@ -1,0 +1,241 @@
+"""Linux-only smoke test. Local synthetic HTTP and TLS, without DNS or deployment."""
+import argparse
+from http.client import HTTPResponse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import ssl
+import subprocess
+import tempfile
+import threading
+import time
+
+from preflight import HERE, render, require, static_check
+
+HOST = 'students.invalid'
+IP = '127.0.0.1'
+
+
+class Fixture(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        data=self.rfile.read(int(self.headers.get('Content-Length',0)))
+        self.server.seen.append((self.command,self.path,self.headers,data))
+        if self.path=='/v1/attempt-events':
+            self.send_response(200)
+            self.send_header('Content-Type','text/event-stream')
+            self.send_header('Connection','close')
+            self.end_headers()
+            self.wfile.write(b'data: first\n\n')
+            self.wfile.flush()
+            # If proxy buffering delays the first event until the second is
+            # released, the TLS client times out and the test fails.
+            self.server.release.wait(timeout=6)
+            self.wfile.write(b'data: second\n\n')
+            self.close_connection=True
+            return
+        if self.path=='/v1/voice/stream':
+            self.send_response(101)
+            self.send_header('Connection','Upgrade')
+            self.send_header('Upgrade','websocket')
+            self.send_header('Sec-WebSocket-Protocol','cs.voice.v2')
+            self.end_headers()
+            self.close_connection=True
+            return
+        self.send_response(200)
+        self.send_header('Content-Length','2')
+        if self.path.startswith('/v1/auth/'):
+            self.send_header('Set-Cookie','cs_study=dummy; Secure; HttpOnly; SameSite=Strict; Path=/')
+        self.end_headers()
+        self.wfile.write(b'ok')
+
+    do_POST=do_PUT=do_DELETE=do_GET
+
+
+def open_port():
+    with socket.socket() as s:
+        s.bind((IP,0))
+        return s.getsockname()[1]
+
+
+def trial(tmp, nginx, openssl, api):
+    # No production paths or credentials are referenced by the test process.
+    public,private=open_port(),open_port()
+    require(public!=private and private not in (8000,18086),'Retry to allocate local ports')
+    upstream=api.server_port
+    conf=render(HOST,test_ports=(public,upstream))
+    identity=''
+    if os.geteuid()==0:
+        import pwd,grp
+        user=pwd.getpwnam('nobody')
+        identity=f'user nobody {grp.getgrgid(user.pw_gid).gr_name};\n'
+    private_conf=(HERE/'private-voice.inc').read_text('utf8').replace('127.0.0.1:8000',f'{IP}:{upstream}')
+    test_only=f'''
+    server {{
+        listen {IP}:{private} ssl;
+        server_name {HOST};
+        ssl_certificate test.pem;
+        ssl_certificate_key test.key;
+        {private_conf}
+        location / {{ return 404; }}
+    }}
+}}
+'''
+    cfg=identity+conf.rstrip()[:-1]+test_only
+    require(all(x.strip().startswith('listen 127.0.0.1:') for x in cfg.splitlines()
+                if x.strip().startswith('listen ')), 'Non-loopback listener')
+    require(cfg.count('proxy_pass http://127.0.0.1:'+str(upstream)+';')==2,'Invalid test upstream')
+    (tmp/'fixture.conf').write_text(cfg,'utf8')
+    subprocess.run([openssl,'req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+                    '-subj','/CN='+HOST,'-addext','subjectAltName=DNS:'+HOST,
+                    '-keyout','test.key','-out','test.pem'],cwd=tmp,check=True,timeout=15,capture_output=True)
+    cmd=[nginx,'-p',str(tmp)+'/', '-e','stderr','-c',str(tmp/'fixture.conf')]
+    check=subprocess.run(cmd+['-t'],cwd=tmp,capture_output=True,text=True,timeout=10)
+    require(check.returncode==0,check.stderr)
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations(cafile=str(tmp/'test.pem'))
+    auth=f'{HOST}:{public}'
+    origin=f'https://{auth}'
+    counts={}
+    cookie='cs_study='+secrets.token_urlsafe(32)
+    private_protocol='cs.voice.v2, ticket.'+secrets.token_urlsafe(32)
+    def connect(port=public,name=HOST):
+        raw=socket.create_connection((IP,port),timeout=3)
+        return ctx.wrap_socket(raw,server_hostname=name)
+
+    def request(path,code,method='GET',headers=None,body=b'',port=public):
+        host=f'{HOST}:{port}'
+        before=len(api.seen)
+        standard={'Host':host,'Connection':'close','Content-Length':str(len(body))}
+        standard.update(headers or {})
+        head=''.join(f'{key}: {value}\r\n' for key,value in standard.items())
+        with connect(port) as c:
+            c.sendall(f'{method} {path} HTTP/1.1\r\n{head}\r\n'.encode('ascii')+body)
+            reply=HTTPResponse(c)
+            reply.begin()
+            require(reply.status in (code if isinstance(code,tuple) else (code,)),
+                    f'{method} {path.split("?")[0]} expected {code}, got {reply.status}')
+            code=reply.status
+            if path=='/v1/attempt-events' and code==200:
+                require(reply.readline()==b'data: first\n','First event withheld')
+                api.release.set()
+                require(b'data: second' in reply.read(),'Second event missing')
+            elif code!=101:
+                reply.read()
+            if port==public and code==200:
+                require(reply.getheader('Cache-Control')=='no-store','Caching enabled')
+                require(reply.getheader('Strict-Transport-Security'),'HSTS missing')
+                if path.startswith('/v1/auth/'):
+                    require('Secure; HttpOnly; SameSite=Strict' in reply.getheader('Set-Cookie',''),'Cookie changed')
+            if code==302:
+                require(reply.getheader('Location')=='/?login=1','Unexpected redirect')
+            reply.close()
+        require(len(api.seen)==before+int(code in (200,101)), 'Unexpected upstream request')
+        counts[code]=counts.get(code,0)+1
+        return code
+
+    proc=subprocess.Popen(cmd+['-g','daemon off;'],cwd=tmp,stderr=subprocess.PIPE)
+    try:
+        deadline=time.monotonic()+5
+        while True:
+            if proc.poll() is not None:
+                raise RuntimeError('Local nginx startup failed')
+            try:
+                with connect() as client:
+                    tls=client.version()
+                break
+            except ConnectionRefusedError:
+                if time.monotonic()>deadline:raise
+                time.sleep(.04)
+        try:
+            with connect(name='outside.invalid'):
+                raise RuntimeError('Unknown SNI accepted')
+        except ssl.SSLCertVerificationError:
+            raise RuntimeError('Wrong-host TLS negotiation reached certificate verification')
+        except ssl.SSLError:
+            pass
+        request('/',302)
+        request('/?login=1',200)
+        request('/ui/accounts.js',200)
+        request('/school.js',421,headers={'Host':'outside.invalid'})
+        for path in ('/?view=teacher','/?view=student','/health/ready','/v1/teacher/queue',
+                     '/v1/voice/stream','/v1/new','/v1/%74eacher/queue'):
+            request(path,404,headers={'Cookie':cookie})
+        request('/v1/teacher/invites',404,'POST',{'Cookie':cookie,'Origin':origin})
+        request('/v1/voice/tickets',404,'POST',{'Cookie':cookie,'Origin':origin})
+        request('/v1/session',401)
+        request('/v1/session',401,headers={'Cookie':'cs_study=short'})
+        for key,value in (('Authorization','Bearer dummy'),('X-CS-Workspace','teacher'),
+                          ('Upgrade','websocket'),('Origin','https://outside.invalid')):
+            request('/v1/session',403,headers={'Cookie':cookie,key:value})
+        request('/v1/auth/login',403,'POST')
+        request('/v1/auth/register',403,'POST',{'Origin':'https://outside.invalid'})
+        request('/v1/auth/register',200,'POST',{'Origin':origin,'Content-Type':'application/json'},b'{}')
+        require(api.seen[-1][3]==b'{}','Body changed')
+        request('/v1/auth/login',200,'POST',{'Origin':origin},b'{}')
+        request('/v1/attempts',413,'POST',{'Origin':origin,'Cookie':cookie},b'x'*65537)
+        request('/v1/attempts',200,'POST',{'Origin':origin,'Cookie':cookie},b'y'*65536)
+        require(len(api.seen[-1][3])==65536,'Body length mismatch')
+        uri='/v1/community/active-cards?ids=a&ids=b'
+        request(uri,200,headers={'Cookie':'other=private; '+cookie,'X-CS-Session-Tag':'demo',
+                                 'X-Forwarded-For':'untrusted','X-Original-URL':'/v1/teacher/queue'})
+        _,seen,h,_=api.seen[-1]
+        require(seen==uri and h['Host']==auth and h['Cookie']==cookie and h['X-CS-Session-Tag']=='demo',
+                'Authority, session or repeated query changed')
+        require(not h['X-Forwarded-For'] and not h['X-Original-URL'],'Untrusted headers forwarded')
+        request('/v1/attempt-events',200,headers={'Cookie':cookie,'Accept':'text/event-stream'})
+        request('/v1/session',200,'DELETE',{'Cookie':cookie,'Origin':origin})
+        for _ in range(12):
+            # A short login burst must eventually be limited at the edge.
+            if request('/v1/auth/login',(200,429),'POST',{'Origin':origin},b'{}')==429:
+                break
+        else:
+            raise RuntimeError('No login throttling')
+        ws={'Connection':'Upgrade','Upgrade':'websocket','Origin':f'https://{HOST}:{private}',
+            'Sec-WebSocket-Protocol':private_protocol,'Cookie':cookie}
+        request('/v1/voice/stream',403,headers=dict(ws,Origin='https://outside.invalid'),port=private)
+        request('/v1/voice/stream',101,headers=ws,port=private)
+        h=api.seen[-1][2]
+        require(h['Sec-WebSocket-Protocol']==private_protocol and not h['Cookie'] and
+                h['Upgrade']=='websocket','Private WebSocket header handling')
+    finally:
+        api.release.set()
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(8)
+        proc.stderr.close()
+    return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
+                private_upgrade_headers=True,sse_unbuffered=True,observed_statuses=counts,
+                synthetic_upstream=True,non_loopback_connections=0)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--nginx',default='nginx')
+    parser.add_argument('--openssl',default='openssl')
+    args=parser.parse_args()
+    paths=[shutil.which(x) for x in (args.nginx,args.openssl)]
+    require(all(paths),'Install nginx and openssl locally before testing')
+    static_check()
+    with tempfile.TemporaryDirectory(prefix='cs-edge-') as folder, ThreadingHTTPServer((IP,0),Fixture) as api:
+        api.seen=[]
+        api.release=threading.Event()
+        t=threading.Thread(target=api.serve_forever,daemon=True)
+        t.start()
+        try:
+            print(json.dumps(trial(Path(folder),*paths,api)))
+        finally:
+            api.shutdown()
+            t.join(5)
+
+
+if __name__=='__main__':
+    main()

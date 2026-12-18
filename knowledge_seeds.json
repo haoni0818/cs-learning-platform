@@ -1,0 +1,429 @@
+{
+  "compare-lan-wan": {
+    "summary": "A LAN covers a relatively small local area; a WAN connects networks or devices over a wider geographical area. Compare the same property on both sides.",
+    "marking_notes": "Check the specific question and its official mark scheme. Do not award an unsupported assertion that one is always faster.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "scope-reversed",
+        "pattern": "Says a LAN covers a larger area than a WAN.",
+        "hint": "Compare a school building with a connection between schools in different cities. Which covers a larger geographical area?",
+        "explanation": "A LAN normally covers a local site; a WAN spans a wider area, often connecting multiple LANs.",
+        "transfer_check": "Compare a network in a library with a network connecting offices in two countries."
+      },
+      {
+        "id": "speed-only",
+        "pattern": "Treats speed as a guaranteed defining feature.",
+        "hint": "Would a fast link between countries become a LAN just because it is fast?",
+        "explanation": "Geographical extent, not a guaranteed transmission speed, distinguishes the two.",
+        "transfer_check": "Explain why a high-speed link between cities may still be part of a WAN."
+      }
+    ]
+  },
+  "lan-wan-scenario": {
+    "summary": "Classify a network using its geographical extent and the scenario.",
+    "marking_notes": "Use the scenario; do not classify solely by number of devices.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "device-count",
+        "pattern": "Classifies solely by number of computers.",
+        "hint": "Can a small network connect two cities?",
+        "explanation": "A network may have few devices but cover a wide area; a large number of devices can share one local network.",
+        "transfer_check": "Classify a network connecting two remote offices with three computers each."
+      }
+    ]
+  },
+  "network-benefits": {
+    "summary": "Networks can support resource sharing, communication and centralised management, depending on setup.",
+    "marking_notes": "A benefit should be linked to the given setting, not a vague claim.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "vague-benefit",
+        "pattern": "Says only that a network is better or faster.",
+        "hint": "What could two computers share rather than each needing its own copy?",
+        "explanation": "Explain a particular shared resource or communication benefit in the scenario.",
+        "transfer_check": "Give one benefit of networking computers in a school library and explain it."
+      }
+    ]
+  },
+  "client-server-roles": {
+    "summary": "Clients request services or resources; servers provide them. A server is defined by its role, not by physical size.",
+    "marking_notes": "Use distinct client and server roles; avoid assumptions about machine size.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "role-reversed",
+        "pattern": "Says the client provides a service requested by the server.",
+        "hint": "When a browser asks for a page, which device responds to that request?",
+        "explanation": "The client makes a request; the server processes it and provides a response or resource.",
+        "transfer_check": "Identify the client and server when a laptop requests a file from a file server."
+      }
+    ]
+  },
+  "p2p-roles": {
+    "summary": "In a peer-to-peer model, peers may both request and provide resources without a dedicated central server for that sharing.",
+    "marking_notes": "Do not claim no computer can act as a server in peer-to-peer.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "no-serving",
+        "pattern": "Claims peers can only request resources.",
+        "hint": "Can the same computer send a file to a peer and later request another?",
+        "explanation": "Peers can act as clients and servers with respect to the resources they share.",
+        "transfer_check": "Describe the roles of two peers sharing files with each other."
+      }
+    ]
+  },
+  "network-model-comparison": {
+    "summary": "Compare centralised client-server management with peers sharing resources; relate advantages or limitations to the setup.",
+    "marking_notes": "Use paired comparisons; avoid universal speed or security claims.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "always-secure",
+        "pattern": "Claims client-server is always secure or P2P always insecure.",
+        "hint": "What management task can be centralised? Does that guarantee security?",
+        "explanation": "Client-server can centralise accounts, permissions and backups; security still depends on implementation.",
+        "transfer_check": "Compare how access permissions can be managed in the two models."
+      }
+    ]
+  },
+  "topology-identify-star": {
+    "summary": "In a star, each end device has its own link to a central networking device.",
+    "marking_notes": "Identify the central device and links; the layout of a drawing is not the defining feature.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "shape-only",
+        "pattern": "Identifies a star from the picture shape despite incorrect links.",
+        "hint": "Trace the links from each end device. Where do they lead?",
+        "explanation": "A star is defined by connections to a central device, not by the visual arrangement of icons.",
+        "transfer_check": "Identify a star drawn in a straight horizontal row with all links to one switch."
+      }
+    ]
+  },
+  "topology-draw-star": {
+    "summary": "Show each end device connected to the central switch or hub specified in the question.",
+    "marking_notes": "Check component labels and actual connectivity against the question.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "peer-link",
+        "pattern": "Connects end devices directly to each other instead of the central device.",
+        "hint": "Trace each computer’s link. Does it go to the central switch?",
+        "explanation": "For a simple star, each computer connects directly to the central networking device.",
+        "transfer_check": "Draw a star using one switch and four labelled computers."
+      }
+    ]
+  },
+  "topology-packet-path-star": {
+    "summary": "Data from one end device travels via the central device to the destination. A switch can selectively forward frames based on learned MAC addresses.",
+    "marking_notes": "Distinguish a switch from a hub; do not assume all central devices behave identically.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "direct-path",
+        "pattern": "Says a message travels directly between two end devices with no central device.",
+        "hint": "Follow the physical links from the source computer to the destination.",
+        "explanation": "In a simple star, the central device is on the path between the two computers.",
+        "transfer_check": "Trace the path between two computers in a switch-based star."
+      }
+    ]
+  },
+  "topology-tradeoffs-star": {
+    "summary": "Individual link failures typically affect the connected end device; central device failure can disrupt the entire star.",
+    "marking_notes": "Relate a benefit or limitation to the specific failure; not all failures have the same impact.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "single-link-all",
+        "pattern": "Says one end-device link failure disconnects all devices.",
+        "hint": "Which computers still have their own working links to the switch?",
+        "explanation": "An individual link failure isolates its attached device; failure of the central device can disrupt all connections through it.",
+        "transfer_check": "Compare the effect of a broken computer cable with a failed switch."
+      }
+    ]
+  },
+  "topology-identify-bus": {
+    "summary": "A bus uses a shared backbone to which devices connect.",
+    "marking_notes": "Check shared backbone rather than icon arrangement.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "chain-confusion",
+        "pattern": "Confuses a shared backbone with devices connected in a chain.",
+        "hint": "Do messages use a common backbone or pass through each individual device?",
+        "explanation": "In a bus topology, devices attach to a shared communication medium.",
+        "transfer_check": "Identify a diagram showing four devices tapping into one backbone."
+      }
+    ]
+  },
+  "topology-draw-bus": {
+    "summary": "Represent a shared backbone and attach devices to it; include terminators when required for the specified traditional bus.",
+    "marking_notes": "Check shared backbone and required labels; use the exact question requirements.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "point-to-point",
+        "pattern": "Draws each computer connected to the next, without a shared backbone.",
+        "hint": "Where is the shared cable to which each device attaches?",
+        "explanation": "A bus diagram should show a common backbone rather than a series of independent computer-to-computer links.",
+        "transfer_check": "Draw a traditional bus network with three computers and labelled terminators."
+      }
+    ]
+  },
+  "topology-identify-mesh": {
+    "summary": "A mesh has multiple interconnections; a full mesh directly connects every pair of nodes.",
+    "marking_notes": "Distinguish full and partial mesh if the question specifies them.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "all-mesh-full",
+        "pattern": "Treats any network with multiple links as full mesh.",
+        "hint": "Is every pair of nodes directly connected?",
+        "explanation": "A full mesh has a direct link between every pair. A partial mesh has some but not all of these links.",
+        "transfer_check": "Determine whether a four-node network missing one of six possible links is a full mesh."
+      }
+    ]
+  },
+  "topology-draw-mesh": {
+    "summary": "For a full mesh, connect every pair of nodes once; for a partial mesh follow the specified connectivity.",
+    "marking_notes": "Check actual edges, not just number of lines; do not require full mesh unless specified.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "missing-pair",
+        "pattern": "Leaves at least one pair unconnected in a full mesh.",
+        "hint": "Choose one node at a time. Is it linked to every other node?",
+        "explanation": "A full mesh of n nodes has n(n−1)/2 undirected links because each pair is counted once.",
+        "transfer_check": "Draw a full mesh of four nodes and check each of the six pairs."
+      }
+    ]
+  },
+  "lan-hardware-switch": {
+    "summary": "A network switch connects devices in a LAN and forwards Ethernet frames using MAC address information; unknown destinations may be flooded.",
+    "marking_notes": "Distinguish MAC-based local forwarding from IP routing.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "switch-ip",
+        "pattern": "Describes ordinary Ethernet switching as routing between networks using destination IP.",
+        "hint": "Which address is in an Ethernet frame and used for local forwarding?",
+        "explanation": "A typical layer-2 switch forwards frames using MAC addresses; routing between IP networks is a different function.",
+        "transfer_check": "Explain why a switch is suitable for connecting computers within one Ethernet LAN."
+      }
+    ]
+  },
+  "router-function": {
+    "summary": "A router forwards IP packets between networks using destination IP addresses and routing information.",
+    "marking_notes": "Distinguish forwarding between networks from local switching; avoid saying all routers provide Wi-Fi.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "router-wifi-only",
+        "pattern": "Defines a router only as a device providing wireless access.",
+        "hint": "Would a router with no wireless radio still connect IP networks?",
+        "explanation": "Routing forwards packets between networks. A wireless access point performs wireless LAN access; home devices can combine both roles.",
+        "transfer_check": "Explain why a router is needed to send packets from a LAN to another network."
+      }
+    ]
+  },
+  "lan-hardware-nic": {
+    "summary": "A network interface controller enables a device to connect to a network using a suitable medium and interface.",
+    "marking_notes": "Avoid confusing an interface with a router or server.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "nic-router",
+        "pattern": "Says the NIC routes traffic between networks.",
+        "hint": "Which component lets this particular computer connect to its LAN?",
+        "explanation": "A NIC is the device’s network interface; a router forwards traffic between IP networks.",
+        "transfer_check": "Identify the component enabling a desktop to connect via Ethernet."
+      }
+    ]
+  },
+  "lan-hardware-wap": {
+    "summary": "A wireless access point allows wireless clients to connect to a LAN.",
+    "marking_notes": "Differentiate wireless access and routing; integrated devices may perform both.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "wap-is-internet",
+        "pattern": "Says a wireless access point always provides Internet access by itself.",
+        "hint": "Could wireless clients share files on a LAN with no Internet connection?",
+        "explanation": "A WAP provides wireless network access. Internet access also requires a path to an external network.",
+        "transfer_check": "Explain how laptops can use a WAP to access a wired LAN."
+      }
+    ]
+  },
+  "ip-purpose": {
+    "summary": "An IP address identifies an interface within an IP network for addressing and routing packets.",
+    "marking_notes": "Do not equate IP addresses with permanent hardware identity.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "ip-permanent",
+        "pattern": "States an IP address is always permanent or unique to a device worldwide.",
+        "hint": "What might happen when a laptop joins a different network?",
+        "explanation": "An IP address is used for logical network addressing and may change. A device may have several network interfaces and addresses.",
+        "transfer_check": "Explain why a laptop may receive a different IP address at school and at home."
+      }
+    ]
+  },
+  "ipv4-ipv6": {
+    "summary": "IPv4 addresses have 32 bits and commonly use dotted decimal; IPv6 addresses have 128 bits and commonly use colon-separated hexadecimal groups.",
+    "marking_notes": "Use correct bit lengths and distinguish notation from storage length.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "digits-bits",
+        "pattern": "Confuses number of displayed groups or digits with bit length.",
+        "hint": "How many bits are represented by one hexadecimal digit?",
+        "explanation": "IPv4 has 32 bits; IPv6 has 128. Text representations are conventions for expressing those bits.",
+        "transfer_check": "Compare the address lengths and one typical notation difference."
+      }
+    ]
+  },
+  "public-private-ip": {
+    "summary": "Private IPv4 ranges are not globally routed on the public Internet; public addresses may be globally routed. NAT is commonly used at a boundary.",
+    "marking_notes": "Do not claim a private address is automatically secure or globally unique.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "private-means-encrypted",
+        "pattern": "Assumes private addresses encrypt data or guarantee privacy.",
+        "hint": "Is an address category the same as encryption?",
+        "explanation": "Private addressing limits global routability; it does not encrypt data or guarantee security.",
+        "transfer_check": "Explain why two separate home networks can use the same private IPv4 address."
+      }
+    ]
+  },
+  "static-dynamic-ip": {
+    "summary": "A static address remains configured until changed; a dynamic address is assigned automatically and can change, commonly using DHCP.",
+    "marking_notes": "Do not claim a dynamic address must change every time.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "dynamic-every-time",
+        "pattern": "States a dynamic address necessarily changes with every connection.",
+        "hint": "Could an address lease be renewed with the same address?",
+        "explanation": "Dynamic assignment is automatic; the assigned address may stay the same or change.",
+        "transfer_check": "Compare how a server might receive a static address and a laptop a dynamic one."
+      }
+    ]
+  },
+  "subnet-purpose": {
+    "summary": "Subnetting divides an IP network into smaller logical networks. A prefix or mask identifies the network portion.",
+    "marking_notes": "Use syllabus and original question to determine required calculation depth; do not assume CIDR calculation is examined.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "mask-address",
+        "pattern": "Treats a subnet mask as a second host address.",
+        "hint": "Which part of an IP address identifies the network?",
+        "explanation": "A mask or prefix length indicates which bits identify the network and which remain for host addressing.",
+        "transfer_check": "Explain what a subnet mask helps a device determine."
+      }
+    ]
+  },
+  "internet-www": {
+    "summary": "The Internet is a global interconnected network infrastructure; the Web is a service of interlinked resources accessed using web technologies over networks.",
+    "marking_notes": "Distinguish infrastructure from service; email is not necessarily the Web.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "same-thing",
+        "pattern": "Says Internet and World Wide Web are identical.",
+        "hint": "Can you use Internet email without visiting a web page?",
+        "explanation": "The Internet supports many services. The Web is one service using technologies such as HTTP and URLs.",
+        "transfer_check": "Give an example of an Internet service other than the Web."
+      }
+    ]
+  },
+  "url-resource": {
+    "summary": "A URL identifies a resource and gives information about how to access it, commonly including scheme, host and path.",
+    "marking_notes": "Use components appropriate to the actual URL; a URL is not merely an IP address.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "url-domain-only",
+        "pattern": "Identifies the domain name as the entire URL.",
+        "hint": "Which part tells the browser the scheme and which part identifies the resource path?",
+        "explanation": "A domain or host is one possible URL component. The scheme and path may provide further access and resource information.",
+        "transfer_check": "Identify the scheme, host and path in https://example.org/revision/networks."
+      }
+    ]
+  },
+  "dns-lookup": {
+    "summary": "DNS resolves domain names using DNS records; for typical web access it can return IP address records for the host.",
+    "marking_notes": "Distinguish name resolution from downloading a web page; a lookup may use cache.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "dns-page",
+        "pattern": "Says the DNS server downloads and supplies the web page.",
+        "hint": "What does the browser need before it can connect to the web server?",
+        "explanation": "DNS can provide address information for a hostname. The browser then connects to the server to request the resource.",
+        "transfer_check": "Describe the role of DNS when a browser visits a new website."
+      }
+    ]
+  },
+  "binary-to-denary": {
+    "summary": "Assign binary place values as powers of two from right to left; sum the place values where the bit is 1.",
+    "marking_notes": "Mark actual working and final result according to the specific rubric.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "place-direction",
+        "pattern": "Assigns value 1 to the leftmost bit.",
+        "hint": "Start with 2 to the power 0 at the rightmost bit. What is the next value to its left?",
+        "explanation": "Binary place values are 1, 2, 4, 8 and so on moving right to left. Only bits equal to 1 contribute.",
+        "transfer_check": "Convert 101101 to denary and show the place value sum."
+      }
+    ]
+  },
+  "denary-to-binary": {
+    "summary": "Convert a non-negative denary integer by selecting powers of two or by repeated division by two and reversing remainders.",
+    "marking_notes": "Apply the stated bit width and representation if the question specifies one.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "remainder-order",
+        "pattern": "Writes repeated-division remainders in the order obtained.",
+        "hint": "Which remainder represents the least significant bit?",
+        "explanation": "The first remainder is the least significant bit. Read repeated-division remainders in reverse order.",
+        "transfer_check": "Convert denary 19 to binary using repeated division."
+      }
+    ]
+  },
+  "bits-and-bytes": {
+    "summary": "A bit is one binary digit; one byte is eight bits.",
+    "marking_notes": "Check units as well as the number; distinguish bits from bytes.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "bit-byte-reversed",
+        "pattern": "Says one bit contains eight bytes.",
+        "hint": "Which is the smaller unit, one binary digit or a group of eight?",
+        "explanation": "One byte consists of eight bits. A bit is one binary digit.",
+        "transfer_check": "Convert three bytes to bits."
+      }
+    ]
+  },
+  "volatile-memory": {
+    "summary": "Volatile memory requires power to retain stored data; typical RAM loses its contents when powered off.",
+    "marking_notes": "Do not equate volatility with speed or physical damage.",
+    "source": "Original teaching draft aligned to local 9618 taxonomy; not an official mark scheme. Teacher review required.",
+    "misconceptions": [
+      {
+        "id": "volatile-speed",
+        "pattern": "Says RAM is volatile because it is fast.",
+        "hint": "What happens to the stored data when power is removed?",
+        "explanation": "Volatility concerns data retention without power, not access speed.",
+        "transfer_check": "Explain why an unsaved document held only in RAM may be lost after power failure."
+      }
+    ]
+  }
+}

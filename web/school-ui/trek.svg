@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 354 263" fill="none">
+ <path d="M12 263Q76 151 123 203Q142 222 184 180Q267 87 354 117V263Z" fill="#80CEBC"/>
+ <path d="M24 263C83 216 161 228 227 171Q305 126 354 164V263Z" fill="#57BC9C"/>
+ <path d="M282 143q-94 44-2 56t-113 64h115q114-58 12-79t-12-41" fill="#FCF3C5"/>
+ <path d="M287 139V41" stroke="#194743" stroke-width="6" stroke-linecap="round"/>
+ <path d="M290 44l54 19-54 22z" fill="#EF7951"/>
+ <path d="M9 100Q6 86 20 86a21 21 0 0 1 41 2q16-1 16 12zM187 52q0-13 12-13a16 16 0 0 1 31 2q13 0 13 11z" fill="white" opacity=".8"/>
+ <ellipse cx="121" cy="228" rx="79" ry="12" fill="#117562" opacity=".25"/>
+ <g transform="rotate(-10 120 154)">
+  <path d="M96 199l-15 19m58-21 23 10" stroke="#103F39" stroke-width="20" stroke-linecap="round"/>
+  <rect x="62" y="138" width="51" height="58" rx="20" fill="#EC9237"/>
+  <rect x="80" y="124" width="84" height="83" rx="39" fill="#137C69"/>
+  <path d="M89 158q-17 24-38 16M155 153q32 30 52-11" stroke="#136456" stroke-width="18" stroke-linecap="round"/>
+  <rect x="110" y="140" width="42" height="51" rx="20" fill="#A2F0CE"/>
+  <path d="M130 78V51" stroke="#164D43" stroke-width="7"/>
+  <circle cx="130" cy="49" r="10" fill="#FFC349" stroke="#12453C" stroke-width="5"/>
+  <rect x="60" y="72" width="144" height="82" rx="35" fill="#103F3D"/>
+  <rect x="53" y="96" width="15" height="37" rx="7" fill="#FFBC44"/>
+  <rect x="195" y="96" width="15" height="37" rx="7" fill="#FFBC44"/>
+  <path d="M113 104v9m51-9v9m-39 12q13 13 26 0" stroke="#FFFADC" stroke-width="7" stroke-linecap="round"/>
+ </g>
+ <path d="M233 82l12 24 26 5-19 18 4 27-23-13-25 13 6-27-20-18 27-5z" fill="#E2911D" stroke="#E2911D" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M233 77l12 24 26 5-19 18 4 27-23-13-25 13 6-27-20-18 27-5z" fill="#FFCF50" stroke="#FFCF50" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M217 110l9-2 6-13" stroke="#FFF3BA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M49 31l6 13 12 5-12 4-6 14-5-14-12-4 12-5zm228 147 5 11 11 4-11 5-5 11-4-11-11-5 11-4z" fill="#FFB735"/>
+</svg>

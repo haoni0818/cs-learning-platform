@@ -1,0 +1,73 @@
+/* A personal exam check stays distinct from the class relay and its badges. */
+.co .pc-link,.co .pc-relay{border:1px solid #c7d6ed;border-radius:14px;padding:13px;line-height:1.5;color:#355491;background:#f0f5ff}
+.co .pc-link:hover,.co .pc-relay:hover{background:#e0ecff}
+.pc-board{container:examcheck / inline-size;--outline:#dce6e1;--ink:#213d59}
+.pc-banner{border-radius:23px;isolation:isolate;position:relative;overflow:hidden;padding:30px 34% 34px 32px;color:var(--ink);background:linear-gradient(105deg,#e7f0ff,#e6e4ff)}
+.pc-banner strong{color:#39579b;font-size:13px;letter-spacing:.6px}
+.pc-board .pc-banner h2{margin:10px 0 7px;font-size:clamp(25px,3cqi,33px);line-height:1.3;letter-spacing:-.03em}
+.pc-art{position:absolute;right:4%;top:0;z-index:-1;height:100%;width:29%;object-fit:contain}
+.pc-layout{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 32%;align-items:start;margin-top:20px}
+.pc-list{display:grid;gap:15px;min-width:0}
+.pc-row,.pc-summary,.pc-guide,.pc-empty{background:white;border:1px solid var(--outline);border-radius:20px;padding:23px}
+.pc-row{scroll-margin:18px}
+.pc-board h3{font-size:19px}
+.pc-line,.pc-actions,.pc-parts{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.pc-line{justify-content:space-between}
+.pc-state,.pc-parts span{background:#eef4ff;color:#375094;font-size:13px;padding:5px 10px;border-radius:10px;font-weight:680}
+[data-phase=passed] .pc-state,.pc-parts .hit,.pc-live[data-phase=passed]{color:#176044;background:#d6f6e2}
+[data-phase=review] .pc-state,.pc-parts .miss,.pc-live[data-phase=review]{color:#934317;background:#ffeed8}
+.pc-board .pc-q{margin-top:12px;color:#234d45;font-weight:650;font-size:14px}
+.pc-board .pc-focus,.pc-board .pc-instruction{font-size:14px;margin-top:6px;overflow-wrap:anywhere}
+.pc-board .pc-instruction{color:#4b655e;margin-top:12px}
+.pc-actions:not(:empty),.pc-parts{margin-top:14px}
+.pc-board .pc-actions .co-plain{background:#eef3f1;color:#234a40;padding:10px 13px}
+.pc-board .pc-note{color:#465c78}
+.pc-note:empty{display:none}
+.pc-guide{display:grid;gap:15px}
+.pc-hint{display:flex;gap:11px;align-items:baseline;font-size:14px;line-height:1.65;color:#47625d}
+.pc-hint b{display:grid;place-items:center;min-width:24px;height:24px;background:#edf2ff;color:#38569c;border-radius:8px;font-size:13px}
+.pc-empty,.pc-summary[data-ready=false]{text-align:center;display:grid;gap:12px;padding:34px 10%;justify-items:center}
+.pc-empty>.ti,.pc-summary>.ti{display:grid;place-items:center;font-size:31px;color:#3e539b;background:#edf1fc;width:60px;height:60px;border-radius:18px}
+.pc-empty p,.pc-summary p{color:#47625d;font-size:14px;line-height:1.7}
+.pc-empty .co-main{margin-top:6px}
+.pc-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}
+.pc-field{display:grid;gap:3px;padding:14px;border-radius:15px;background:#eff3fc;color:#25457a}
+.pc-field strong{font-size:29px}
+.pc-field:last-child{background:#dcf5ea;color:#135943}
+.pc-bar{accent-color:#267a63;width:100%;height:14px}
+.co-study .co-finish:has(.pc-offer){gap:11px;padding:8px 0}
+.pc-offer{display:grid;gap:9px;justify-items:center;background:#274253;border:1px solid #345365;border-radius:15px;color:white;max-width:100%;padding:14px}
+.pc-offer small{color:#cee1ed;overflow-wrap:anywhere;font-size:13px}
+.pc-offer .pc-note:empty{display:none}
+.pc-offer .pc-note button{color:white}
+#sm-context:has(.pc-live){display:flex;flex-wrap:wrap;gap:7px 12px}
+#sm-context:has(.pc-live) span:not(.pc-live){flex:1 1 145px}
+#sm-context[hidden]:has(.pc-live){display:none}
+.pc-live{font-weight:680;font-size:12px;border-radius:17px;padding:6px 11px;background:#e6edff;color:#324e8d}
+@container examcheck (max-width:790px){
+ .pc-layout{grid-template-columns:minmax(0,1fr);gap:15px;margin-top:16px}
+ .pc-board .pc-banner h2{font-size:23px}
+ .pc-row,.pc-empty,.pc-guide,.pc-summary{padding:17px}
+}
+@container examcheck (max-width:480px){
+ .pc-banner{padding:19px 28% 19px 16px;font-size:13px;border-radius:18px}
+ .pc-banner strong{font-size:11px;letter-spacing:0}
+ .pc-board .pc-banner h2{font-size:20px}
+ .pc-art{width:28%;right:0}
+ .pc-board h3{font-size:17px}
+ .pc-board .pc-q,.pc-board .pc-instruction,.pc-board .pc-focus{font-size:13px}
+ .pc-metrics{gap:6px}
+ .pc-field{padding:10px 4px;text-align:center;font-size:12px}
+ .pc-field strong{font-size:23px}
+ .pc-state{font-size:12px;padding:4px 8px}
+ .pc-note:empty{display:none}
+}
+@media(max-width:760px){
+ .co-tabs:has([data-view=checkpoint]){gap:11px;justify-content:space-between}
+ .co-tabs:has([data-view=checkpoint]) .cs-wide{display:none}
+}
+@media(max-width:410px){
+ .co-tabs:has([data-view=pending]){gap:9px}
+ .co-tabs:has([data-view=pending]) .co-tab{font-size:12px}
+ .co .co-tabs:has([data-view=checkpoint]) .co-tab{flex-shrink:0}
+}

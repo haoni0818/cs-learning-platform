@@ -1,0 +1,69 @@
+/* Personal question sets */
+.personal-set{display:block;overflow:hidden;border-color:#d6e4de}
+.set-banner{background:linear-gradient(115deg,#e4f5ee,#f2f7e0);padding:21px 24px 19px;color:#123e38}
+.set-line,.set-tag,.set-buttons,.set-row{display:flex;align-items:center}
+.set-line{justify-content:space-between;gap:10px;flex-wrap:wrap}
+.set-line small{color:#45665b;font-size:12px;font-weight:500}
+.set-tag{gap:7px;font-size:13px;color:#096457;font-weight:650}
+.set-tag i{font-size:19px}
+.set-banner h2{font-size:25px;font-weight:700;margin:11px 0 6px;color:#113f38}
+.set-banner p,.set-guide p{margin:0;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+.set-banner p{color:#415f55}
+.set-buttons{margin-top:15px;gap:21px;flex-wrap:wrap}
+.set-buttons .btn{background:#106455;color:white;padding:10px 18px;border:0;font-size:14px;font-weight:600}
+.set-buttons .btn:hover{background:#074d45}
+.set-meter{min-width:130px;flex:1;font-size:12px;font-variant-numeric:tabular-nums}
+.set-meter .level-bar{height:6px;width:100%;margin:7px 0 0;background:#cee3d7}
+.set-list{padding:5px 13px 7px}
+.set-row{border:0;background:transparent;border-radius:11px;text-align:left;gap:12px;padding:10px;width:100%;color:var(--ink)}
+.set-row:hover{background:#f3f8f5}
+.set-row:focus-visible{outline-offset:-2px}
+.set-number{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#e7f2ed;color:#136257;font-weight:650;font-size:13px}
+.set-optional .set-number{background:#f9edda;color:#905619}
+.set-done .set-number{background:#117362;color:#fff}
+.set-row strong,.set-row small{display:block;line-height:1.55;overflow-wrap:anywhere}
+.set-row strong{font-size:14px;font-weight:620}
+.set-row small{font-size:12px;color:#647671}
+.set-result{margin-left:auto;white-space:nowrap;font-size:13px;color:#475d57}
+.set-done .set-result{color:#086858;font-weight:600}
+.set-row i{color:#668279;font-size:15px}
+#navigator.set-active #chapter,#navigator.set-active .question-filters,#navigator.set-active label[for=search-questions]{display:none}
+#navigator.set-active .question-stats{flex-wrap:wrap;align-items:center;gap:7px}
+#navigator.set-active .question-link strong{overflow-wrap:anywhere}
+#navigator.set-active #results-count{font-weight:600;color:#11594f}
+.set-guide{padding:12px 14px 13px;margin-bottom:16px;border-radius:12px;background:#edf6f0;overflow-wrap:anywhere}
+.set-guide .set-line{align-items:baseline}
+.set-guide strong{font-size:14px;color:#154b42}
+.set-back,.set-check summary{background:transparent;color:#0c675d;font-size:13px;font-weight:600}
+.set-back{white-space:nowrap;padding:0}
+.set-guide p{font-size:13px;color:#37564e;margin-top:6px}
+@media(min-width:851px){
+ #editor:has(.set-guide) #answer{height:clamp(164px,22vh,360px)}
+}
+.set-check{margin-top:9px;padding-top:9px;border-top:1px solid #d2e5d9}
+.set-check form{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px}
+.set-check .form-control{width:56px;min-width:0;font-size:14px;text-align:center;padding:7px}
+.set-check .check-msg:empty{display:none}
+.set-check .check-msg{color:#086858;font-weight:550}
+.set-check .incorrect{color:#94401b}
+.set-why{margin-top:8px}
+.set-why summary{font-weight:450}
+#rv-roster .roster-set{grid-column:1/-1;margin-top:7px;padding:9px 12px;border-radius:10px;background:#edf6f0;color:#1a584c;font-size:13px;overflow-wrap:anywhere}
+.roster-set summary{font-weight:600}
+.roster-set>div{display:grid;grid-template-columns:1.4fr 1fr auto;gap:12px;padding:11px 0 4px;font-size:13px}
+#rv-roster .roster-set strong{min-width:0}
+@media(max-width:600px){
+ .set-banner{padding:17px}
+ .set-banner h2{font-size:21px}
+ .set-buttons{gap:12px}
+ .set-buttons .btn{padding:9px 12px}
+ .set-list{padding:6px 8px}
+ .set-row{gap:8px;padding:10px 6px}
+ .set-row i{display:none}
+ .set-number{width:29px;height:29px;font-size:12px}
+ .set-row strong,.set-result,.set-banner p{font-size:13px}
+ .set-row small{font-size:11px}
+ .roster-set>div{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ .roster-set>div span:nth-child(2){grid-column:1;grid-row:2;font-size:12px}
+ .roster-set>div strong{grid-row:1/3;grid-column:2;align-self:center}
+}

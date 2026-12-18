@@ -1,0 +1,191 @@
+"""Render and check the public edge without opening sockets or reading secrets."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+
+HERE = Path(__file__).resolve().parent
+# Every verb is an explicit review decision, including new application paths.
+ROUTES = """
+GET /school-catalog.js
+GET /v1/questions/{question_id}/image
+GET /v1/revision
+GET /v1/revision/progress
+POST /v1/revision/check
+PUT /v1/revision/items/{item}
+GET /v1/community/relay
+GET,POST /v1/community
+GET /v1/community/by-topic
+GET /v1/community/active-cards
+GET /v1/community/creator
+GET /v1/community/card-retention
+GET /v1/community/contributions
+PUT /v1/community/{item}/action
+GET /v1/study-week
+GET /v1/study-growth
+POST /v1/study-growth/cards/{card_id}
+GET /v1/card-path
+GET /v1/card-session
+GET,POST /v1/community/checkpoint
+GET /v1/community/checkpoint/first
+GET /v1/community/lesson
+GET /v1/community/impact
+GET /v1/community/drafts/examples
+GET /v1/community/drafts
+GET,PUT,DELETE /v1/community/drafts/{draft_id}
+POST /v1/community/drafts/{draft_id}/submit
+GET /v1/daily-path
+POST /v1/daily-path/check
+GET /v1/paper-drill
+POST /v1/paper-drill/check
+GET /v1/chapter-run/summary
+GET /v1/chapter-run
+POST /v1/chapter-run/check
+GET /v1/recall
+GET /v1/recall/summary
+GET /v1/recall/item
+POST /v1/recall/check
+GET /v1/followups
+GET /v1/student-path
+GET /v1/study-map
+GET /v1/transfer
+GET /v1/exam-badges
+GET /v1/study-links
+GET /school.js
+GET /ui/{asset}
+GET /v1/card-topics
+GET,DELETE /v1/session
+GET /v1/attempt-events
+GET /v1/questions
+GET /v1/questions/{question_id}
+GET,POST /v1/attempts
+GET /v1/attempts/overview
+GET /v1/attempts/history
+POST /v1/attempts/{attempt_id}/tutor
+POST /v1/auth/register
+POST /v1/auth/login
+PUT /v1/materials/{material_id}/read
+GET /v1/materials
+GET /v1/materials/{material_id}
+GET /v1/materials/{material_id}/pdf
+"""
+PAIRS = {(m, path) for line in ROUTES.strip().splitlines()
+         for methods, path in [line.split()] for m in methods.split(',')} | {('GET', '/')}
+EXCLUDE = ('/v1/teacher/', '/v1/voice/', '/health/')
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def domain(value):
+    host = value.lower()
+    labels = host.split('.')
+    require(len(host) <= 253 and len(labels) >= 2 and
+            all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', part) for part in labels)
+            and re.fullmatch(r'[a-z]{2,63}', labels[-1]), 'Use one ASCII DNS name, no port or wildcard')
+    return host
+
+
+def proxy_rules():
+    for method, path in sorted(PAIRS):
+        require(not path.startswith(EXCLUDE) and method in ('GET', 'POST', 'PUT', 'DELETE'),
+                'Unexpected public route')
+        if path == '/':
+            continue
+        kind = 'account'
+        if path in ('/school.js', '/school-catalog.js', '/ui/{asset}'):
+            kind = 'public'
+        elif path in ('/v1/auth/register', '/v1/auth/login'):
+            kind = 'auth'
+        # Only single-segment application IDs, no percent-encoded or dot segments.
+        pattern = '/'.join('[A-Za-z0-9][A-Za-z0-9_.-]*' if part.startswith('{')
+                           else part.replace('.', '[.]') for part in path.split('/'))
+        yield f'        "~^{method}:{pattern}(?:[?].*)?$" {kind};'
+
+
+def render(host, *, test_ports=None):
+    host = domain(host)
+    config = (HERE / 'student.conf.in').read_text('utf8')
+    values = dict(HOST=host, AUTH=host, ROUTES='\n'.join(proxy_rules()), LISTEN='443',
+                  INGRESS='8000', CERT='/etc/school/tls/fullchain.pem', KEY='/etc/school/tls/private.key')
+    if test_ports is not None:
+        local, api = test_ports
+        require(all(type(p) is int and 1024 < p <= 65535 and p not in {8000, 18086}
+                    for p in (local, api)) and local != api, 'Invalid local test ports')
+        values.update(LISTEN=f'127.0.0.1:{local}', AUTH=f'{host}:{local}', INGRESS=str(api),
+                      CERT='test.pem', KEY='test.key')
+    for name, value in values.items():
+        marker = '@' + name + '@'
+        require(marker in config, f'Missing {marker}')
+        config = config.replace(marker, value)
+    require(not re.search(r'@[A-Z]+@', config), 'Unexpanded template')
+    return config
+
+
+def static_check(compare=False):
+    cfg = render('students.invalid')
+    private = (HERE / 'private-voice.inc').read_text('utf8')
+    expected = [
+        'access_log off;', 'error_log /dev/null crit;', 'ssl_reject_handshake on;',
+        'ssl_protocols TLSv1.2 TLSv1.3;', 'listen 443 ssl default_server;',
+        'client_max_body_size 64k;', 'proxy_pass http://127.0.0.1:8000;',
+        'proxy_pass_request_headers off;', 'proxy_buffering off;', 'proxy_cache off;',
+        'proxy_set_header Authorization "";', 'proxy_set_header X-CS-Workspace "";',
+        'proxy_set_header X-CS-Session-Tag $http_x_cs_session_tag;',
+        'if ($http_authorization != "") { return 403; }',
+        'if ($http_x_cs_workspace != "") { return 403; }',
+        'if ($origin_ok = 0) { return 403; }', 'if ($need_login) { return 401; }',
+        'if ($student_route = deny) { return 404; }', 'limit_req zone=student_login',
+        'if ($http_host != "students.invalid")', 'if ($ssl_server_name != "students.invalid")',
+    ]
+    for check in expected:
+        require(check in cfg, f'Missing guard: {check}')
+    require(cfg.count('proxy_pass ') == 1 and cfg.count('listen ') == 2 and
+            cfg.count('access_log ') == 1 and cfg.count('error_log ') == 1 and
+            'include ' not in cfg and '18086' not in cfg, 'Unexpected upstream or logging')
+    rules = [(re.compile(rule), target) for rule, target in
+             re.findall(r'"~([^"]+)" (account|public|auth);', cfg)]
+    require(len(rules) == len(PAIRS), 'Missing path guards')
+    def decision(method, url):
+        return next((kind for regex, kind in rules if regex.fullmatch(method+':'+url)), 'deny')
+    for method, path in PAIRS:
+        sample = re.sub(r'{\w+}', 'abc-123', path)
+        expected = ('auth' if path.startswith('/v1/auth/') else
+                    'account' if path.startswith('/v1/') else 'public')
+        require(decision(method, sample) == expected, f'Route mismatch: {path}')
+    denied = ['/?view=teacher', '/?view=student', '/health/ready', '/v1/teacher/queue',
+              '/v1/teacher/invites', '/v1/voice/stream', '/v1/voice/tickets', '/v1/new',
+              '/v1/attempts/../teacher/queue', '/ui/../school.js', '/v1/%74eacher/queue']
+    for path in denied:
+        for method in ('GET','POST','DELETE','PUT'):
+            require(decision(method, path) == 'deny', 'Private endpoint accidentally exposed')
+    for token in ('/v1/voice/stream', 'proxy_set_header Connection upgrade;',
+                  'proxy_set_header Sec-WebSocket-Protocol $http_sec_websocket_protocol;'):
+        require(token in private, 'Incomplete private WebSocket snippet')
+    if compare:
+        sys.path.insert(0, str(HERE.parents[1]))
+        from production_api import app
+        paths = app.openapi()['paths']
+        known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
+        require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
+    return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied)*4,
+                compared_with_fastapi=compare, rendered_only=True, network_calls=0)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--routes', action='store_true', help='Compare the checked list with the installed application')
+    parser.add_argument('--render', metavar='STUDENT_DNS', help='Write a complete server config to stdout')
+    args=parser.parse_args()
+    result=static_check(args.routes)
+    if args.render:
+        print(render(args.render), end='')
+    else:
+        print(json.dumps(result))
+
+
+if __name__=='__main__':
+    main()

@@ -1,0 +1,5 @@
+{"attempt_id":"a1","learner_id":"demo-1","question_id":"q1","submitted_at":"2026-01-01T10:00:00+08:00","question":"What is an array index?","answer":"The index is the value.","gold_label":"index_value","gold_source":"synthetic"}
+{"attempt_id":"a2","learner_id":"demo-1","question_id":"q2","submitted_at":"2026-01-02T10:00:00+08:00","question":"What numbers does range(5) produce?","answer":"0 to 5","gold_label":"loop_boundary","gold_source":"synthetic"}
+{"attempt_id":"a3","learner_id":"demo-2","question_id":"q1","submitted_at":"2026-01-02T10:00:00+08:00","question":"What is an array index?","answer":"I do not know.","gold_label":"needs_review","gold_source":"synthetic"}
+{"attempt_id":"a4","learner_id":"demo-2","question_id":"q2","submitted_at":"2026-01-03T10:00:00+08:00","question":"What numbers does range(5) produce?","answer":"1, 2, 3, 4, 5","gold_label":"loop_boundary","gold_source":"synthetic"}
+{"attempt_id":"a5","learner_id":"demo-2","question_id":"q3","submitted_at":"2026-01-04T10:00:00+08:00","question":"Explain an array index.","answer":"The index equals the value.","gold_label":"index_value","gold_source":"ai_generated"}

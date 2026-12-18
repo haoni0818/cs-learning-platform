@@ -1,0 +1,58 @@
+"""Offline whole-pilot snapshots. Run only with pilot server/worker stopped.
+Snapshots contain confidential records and password hashes; no encryption here.
+Restore into a NEW directory, never overwrite a running store.
+"""
+import hashlib,json,sqlite3,shutil,tempfile,os
+from pathlib import Path
+from contextlib import closing
+
+def checksum(path):
+    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def check(conn):
+    if conn.execute('PRAGMA integrity_check').fetchall()!=[('ok',)] or conn.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Database integrity verification failed')
+def read_classes(path):
+    from identity import slug
+    with closing(sqlite3.connect(f'{path.resolve().as_uri()}?mode=ro',uri=True)) as c:
+        check(c);return [slug(r[0]) for r in c.execute('SELECT id FROM classes ORDER BY id')]
+def copy_database(src,dest,identity=False):
+    with closing(sqlite3.connect(f'{src.resolve().as_uri()}?mode=ro',uri=True)) as s,closing(sqlite3.connect(dest)) as d:
+        s.backup(d)
+        if identity:d.execute('DELETE FROM sessions');d.commit()
+        check(d)
+    os.chmod(dest,0o600)
+
+def snapshot(root,destination):
+    root=Path(root).resolve();dest=Path(destination).resolve()
+    if dest.exists() or not (root/'identity.db').is_file():raise ValueError('Need a valid store and a new destination')
+    if root in dest.parents or dest in root.parents:raise ValueError('Backup must be outside the source directory')
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    stage=Path(tempfile.mkdtemp(prefix='.snapshot-',dir=dest.parent))
+    try:
+        classes=read_classes(root/'identity.db');names=['identity.db',*(x+'.class.db' for x in classes)]
+        for name in names:copy_database(root/name,stage/name,name=='identity.db')
+        manifest={'schema':1,'files':{n:checksum(stage/n) for n in names}}
+        (stage/'manifest.json').write_text(json.dumps(manifest,indent=2));os.chmod(stage/'manifest.json',0o600)
+        stage.rename(dest)
+        return manifest
+    except Exception:shutil.rmtree(stage,ignore_errors=True);raise
+
+def restore(source,destination):
+    src=Path(source).resolve();dest=Path(destination).resolve()
+    if dest.exists() or src in dest.parents or dest in src.parents:raise ValueError('Restore requires a new directory outside the backup')
+    manifest=json.loads((src/'manifest.json').read_text());files=manifest.get('files')
+    if manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
+    # Validate names before opening any database or following paths.
+    from identity import slug
+    for n,h in files.items():
+        if n!='identity.db':
+            if not n.endswith('.class.db'):raise ValueError('Invalid snapshot filename')
+            slug(n[:-9])
+        if not (src/n).is_file() or (src/n).is_symlink() or checksum(src/n)!=h:raise ValueError('Snapshot checksum mismatch')
+    classes=read_classes(src/'identity.db')
+    if set(files)!={'identity.db',*(x+'.class.db' for x in classes)}:raise ValueError('Class roster and snapshot disagree')
+    dest.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix='.restore-',dir=dest.parent))
+    try:
+        for n in files:copy_database(src/n,stage/n,n=='identity.db')
+        stage.rename(dest)
+    except Exception:shutil.rmtree(stage,ignore_errors=True);raise
+    return {'restored_classes':len(classes),'sessions_restored':False}

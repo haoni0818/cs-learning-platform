@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 232" fill="none">
+ <defs>
+  <linearGradient id="sky" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="#fff" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe282"/><stop offset="1" stop-color="#ffab36"/></linearGradient>
+  <g id="friend">
+   <ellipse cx="1" cy="32" rx="47" ry="9" fill="#195343" opacity=".23"/>
+   <path d="M-16 8l-5 18m36-18 7 17" stroke="#123e38" stroke-width="16" stroke-linecap="round"/>
+   <rect x="-36" y="-45" width="72" height="65" rx="30" fill="#17443e"/>
+   <rect x="-22" y="-39" width="44" height="50" rx="20" fill="currentColor"/>
+   <path d="M-30-30q30 22 61-3" stroke="#f5964b" stroke-width="9" stroke-linecap="round"/>
+   <path d="M-4-92v-15" stroke="#17443e" stroke-width="5"/>
+   <circle cx="-4" cy="-109" r="7.5" fill="#ffc759"/>
+   <rect x="-54" y="-91" width="108" height="67" rx="31" fill="#143c38"/>
+   <rect x="-61" y="-68" width="12" height="25" rx="6" fill="currentColor"/>
+   <rect x="49" y="-68" width="12" height="25" rx="6" fill="currentColor"/>
+   <rect x="-41" y="-81" width="82" height="48" rx="23" fill="#21584c"/>
+   <ellipse cx="-20" cy="-58" rx="6" ry="10" fill="#fffde2"/>
+   <ellipse cx="20" cy="-58" rx="6" ry="10" fill="#fffde2"/>
+   <path d="M-6-52q6 9 13 0" stroke="#fffde2" stroke-width="3.6" stroke-linecap="round"/>
+   <ellipse cx="29" cy="-47" rx="6" ry="3.5" fill="#ff9779"/>
+   <ellipse cx="-29" cy="-47" rx="6" ry="3.5" fill="#ff9779"/>
+  </g>
+  <path id="star" d="M0-14Q1-2 13 0 2 2 0 14-2 2-13 0-2-2 0-14" fill="#f5a228"/>
+ </defs>
+ <circle cx="190" cy="135" r="128" fill="url(#sky)"/>
+ <path d="M21 90q1-12 13-12 5-30 32-22 13 2 16 17 15-3 20 17zm240-51q3-11 14-10 6-19 24-16 11 2 16 14 12 0 15 12z" fill="white" opacity=".82"/>
+ <path d="M6 205Q92 137 177 175T380 153v79H0z" fill="#74cba1"/>
+ <path d="M0 223q100-57 165-28t215-7v44H0z" fill="#46ad89"/>
+ <ellipse cx="180" cy="211" rx="151" ry="17" fill="#327d68" opacity=".42"/>
+ <g transform="translate(102 166) rotate(-7)" color="#9cefd5">
+  <use href="#friend"/>
+  <path d="M-28-21q-23-5-28-21M24-19q26-5 42-23" stroke="#17443e" stroke-width="16" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(272 162) rotate(8)" color="#b5b6ff">
+  <use href="#friend"/>
+  <path d="M-29-21q-19 6-41-17M28-19q28-3 32-24" stroke="#17443e" stroke-width="16" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(189 100) rotate(-12)">
+  <rect x="-35" y="-39" width="65" height="84" rx="12" fill="#956544"/>
+  <rect x="-38" y="-47" width="65" height="85" rx="12" fill="url(#gold)" stroke="#fffdf1" stroke-width="4"/>
+  <path d="m-5-34 6 13 14 2L5-9 7 6-5-1l-13 7 3-15-11-10 15-2z" fill="#fffef3"/>
+  <path d="M-24 19h38m-38 9H3" stroke="#c9761c" stroke-width="4" stroke-linecap="round"/>
+ </g>
+ <g stroke="#f6a430" stroke-width="5" stroke-linecap="round"><path d="m173 33-1-11m18 13 5-14m8 22 10-8"/></g>
+ <use href="#star" x="40" y="116"/><use href="#star" x="115" y="39"/><use href="#star" x="341" y="83"/>
+ <circle cx="24" cy="175" r="5" fill="#fff6ad"/><circle cx="350" cy="127" r="5" fill="#fff6ad"/>
+</svg>

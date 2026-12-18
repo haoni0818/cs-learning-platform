@@ -1,0 +1,140 @@
+/* Original diagrams for Chapter 1. Keep the exercise context behind the dialog. */
+button.sl-launch,.cr-shell button.sl-launch{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:42px;padding:6px 10px;font-size:14px;font-weight:650;
+  border:0;border-radius:12px;background:transparent;color:#126c58;cursor:pointer
+}
+button.sl-launch:hover,.cr-shell button.sl-launch:hover{background:#eaf6ee}
+.cr-paper .cr-question:has(+.sl-launch){margin-bottom:0}
+.cr-paper .cr-prior:has(+.sl-launch){margin-bottom:3px}
+.cr-paper button.sl-launch{margin:2px 0 13px -9px}
+.cr-paper:has(.cr-next,.cr-sync) button.sl-launch{display:none}
+.cr-paper:has(.cr-next,.cr-sync) .cr-question:has(+.sl-launch){margin-bottom:18px}
+dialog.sl-demo{
+  --sl-ink:#153c39;--sl-dark:#0a715a;--sl-gap:clamp(14px,4.4vw,26px);
+  border:0;border-radius:25px;background:white;box-sizing:border-box;
+  width:min(460px,94vw);max-width:none;height:fit-content;max-height:92vh;max-height:92dvh;
+  padding:0;margin:auto;overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 20px 70px #08272042;
+  color:var(--sl-ink);font:500 15px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:normal;text-align:left;overflow-wrap:anywhere
+}
+dialog.sl-demo::backdrop{background:#0d2e2b80;backdrop-filter:blur(4px)}
+/* Hide the class dashboard completely while projecting a worked example. */
+dialog.sl-demo.sl-class::backdrop{background:#183834;backdrop-filter:none}
+.sl-demo *{box-sizing:border-box;min-width:0}
+.sl-demo .sl-head,.sl-demo .sl-tag,.sl-demo .sl-controls,.sl-demo .sl-tiles,.sl-demo .sl-ribbon,
+.sl-demo .sl-row,.sl-demo .sl-size{display:flex;align-items:center;justify-content:center}
+.sl-demo .sl-head{
+  position:sticky;z-index:1;top:0;justify-content:space-between;
+  padding:10px calc(var(--sl-gap) - 7px) 4px var(--sl-gap);background:white
+}
+.sl-demo .sl-tag{gap:7px;color:var(--sl-dark);font-size:14px;font-weight:700}
+.sl-demo .sl-tag .ti{font-size:21px}
+.sl-demo .sl-body{padding:0 var(--sl-gap) var(--sl-gap)}
+.sl-demo h3.sl-question{
+  margin:0 0 17px;font-size:clamp(18px,4.5vw,21px);line-height:1.5;
+  font-weight:730;letter-spacing:0;color:var(--sl-ink)
+}
+dialog.sl-demo button{
+  display:inline-flex;justify-content:center;align-items:center;cursor:pointer;
+  padding:0;margin:0;color:inherit;font:inherit;border:0;min-height:44px;border-radius:12px
+}
+dialog.sl-demo button:focus-visible,button.sl-launch:focus-visible{outline:3px solid #6856b5;outline-offset:2px}
+dialog.sl-demo button.sl-close{width:44px;height:44px;color:#466662;background:none}
+dialog.sl-demo .sl-close:hover{background:#edf4f1}
+.sl-demo .sl-controls{gap:5px;padding:4px;border-radius:16px;background:#e9f1ef}
+dialog.sl-demo .sl-option{
+  flex:1 1 0;min-height:44px;align-self:stretch;color:#345550;
+  font-size:14px;font-weight:680;padding:4px 3px;background:transparent
+}
+dialog.sl-demo .sl-option:hover{background:#d4e8e1}
+dialog.sl-demo .sl-option[aria-pressed=true]{background:#0e755e;color:white;box-shadow:0 2px 4px #0d483f19}
+.sl-demo .sl-picture{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:10px;min-height:130px;padding:15px 0
+}
+.sl-demo .sl-status{
+  display:grid;gap:6px;padding:13px 11px 14px;background:#ecf7f2;
+  border-radius:15px;text-align:center;line-height:1.45
+}
+.sl-demo .sl-work{font-size:14px;color:#355952;font-weight:550}
+.sl-demo .sl-result{display:block;font-size:18px;font-weight:740;color:#075a49}
+.sl-demo p.sl-tip{font-size:14px;color:#435d59;margin:16px 0 0;line-height:1.7}
+dialog.sl-demo .sl-return{
+  background:#0c765b;color:white;padding:11px 18px;min-height:48px;font-weight:700;
+  font-size:16px;border-radius:15px;width:100%;margin-top:17px;box-shadow:0 4px 0 #095844
+}
+dialog.sl-demo .sl-return:hover{background:#08654d}
+dialog.sl-demo .sl-return:active{box-shadow:none;transform:translateY(3px)}
+.sl-demo .sl-tiles{gap:7px;width:100%;text-align:center}
+.sl-demo .sl-tile{
+  display:grid;flex:1;align-content:center;justify-items:center;
+  gap:5px;min-height:70px;padding:6px 0;border-radius:13px;
+  color:#426660;background:#edf2f1;box-shadow:0 3px #254b4122
+}
+.sl-demo .sl-tile b{font-size:21px;line-height:1.3;font-weight:730}
+.sl-demo .sl-tile span{font-size:14px;font-weight:600}
+.sl-demo .sl-bits,.sl-demo .sl-letters{gap:4px}
+.sl-demo :is(.sl-bits,.sl-letters) .sl-tile{border-radius:10px;min-height:63px}
+.sl-demo .sl-bits .sl-tile b{font-family:Consolas,monospace}
+.sl-demo .sl-bits .sl-tile span{font-size:clamp(10px,3.1vw,13px)}
+.sl-demo .sl-ribbon{gap:6px;flex-wrap:wrap;text-align:center}
+.sl-demo .sl-ribbon b,.sl-demo .sl-runs b{
+  background:#eaf1f0;color:#385e56;padding:6px 9px;border-radius:9px;font-size:14px;font-weight:640
+}
+.sl-demo .sl-blocks{display:grid;width:min(100%,290px);gap:4px}
+.sl-demo .sl-row{gap:4px;width:100%}
+.sl-demo .sl-row span{flex:1;aspect-ratio:1;max-width:40px;border-radius:6px}
+.sl-demo .sl-pack .sl-blocks{gap:3px;width:min(220px,70vw)}
+.sl-demo .sl-pack .sl-row span{aspect-ratio:2;border-radius:3px}
+.sl-demo .sl-picture .sl-green{background:#c1f0db;color:#074e42}
+.sl-demo .sl-picture .sl-purple{background:#e2dcff;color:#423382}
+.sl-demo .sl-picture .sl-gold{background:#ffe3aa;color:#754609}
+.sl-demo .sl-picture .sl-pad{border:1.5px dashed #859f9a;background:white}
+.sl-demo .sl-row .sl-green{background:#0f8768}
+.sl-demo .sl-row .sl-purple{background:#806ac9}
+.sl-demo .sl-row .sl-gold{background:#e69b22}
+.sl-demo .sl-board{
+  display:grid;gap:3px;width:100px;aspect-ratio:1;padding:4px;
+  border-radius:12px;background:#edf3f1
+}
+.sl-demo .sl-board>div{border-radius:4px}
+.sl-demo .sl-chart{display:block;width:min(96%,255px);height:auto}
+.sl-demo .sl-runs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:min(286px,100%)}
+.sl-demo .sl-runs b{padding:5px 0;text-align:center}
+.sl-demo .sl-size{width:100%;overflow:hidden;border-radius:12px;gap:3px}
+.sl-demo .sl-size span{text-align:center;padding:17px 0;font-weight:700}
+@media(min-width:760px) and (min-height:650px){
+  dialog.sl-demo.sl-class{width:min(770px,88vw);--sl-gap:34px}
+  .sl-class .sl-head{padding-top:16px;padding-bottom:10px}
+  .sl-class .sl-tag,.sl-class p.sl-tip,.sl-class .sl-work,.sl-class .sl-tile span{font-size:20px}
+  dialog.sl-class .sl-option,.sl-class .sl-ribbon b,.sl-class .sl-runs b,.sl-class .sl-size{font-size:21px}
+  .sl-class .sl-tiles.sl-bits .sl-tile span{font-size:17px}
+  .sl-class .sl-result,.sl-class h3.sl-question,.sl-class .sl-tile b{font-size:28px}
+  .sl-class .sl-status{padding:14px}
+  .sl-class .sl-picture{min-height:165px}
+  .sl-class .sl-chart{width:360px}
+  .sl-class .sl-board{width:134px}
+  .sl-class .sl-tiles .sl-tile{min-height:84px}
+}
+@media(max-width:380px){
+  .sl-demo .sl-bits{gap:2px}
+  .sl-demo .sl-tiles.sl-bits .sl-tile{border-radius:8px}
+  .sl-demo .sl-bits .sl-tile span{font-size:10px}
+  .sl-demo .sl-ribbon{gap:4px}
+  .sl-demo .sl-ribbon b{font-size:13px;padding:5px 7px}
+  .sl-demo .sl-tile b{font-size:18px}
+  .sl-demo .sl-work{font-size:13px}
+  .sl-demo .sl-result{font-size:16px}
+}
+@media(max-height:650px){
+  .sl-demo .sl-picture{min-height:100px;padding:8px 0}
+  .sl-demo h3.sl-question{margin-bottom:10px}
+  .sl-demo .sl-head{padding-top:4px;padding-bottom:2px}
+  dialog.sl-demo .sl-return,.sl-demo p.sl-tip{margin-top:11px}
+}
+@media(forced-colors:active){
+  dialog.sl-demo [aria-pressed=true],.sl-demo .sl-tile{outline:1px solid CanvasText}
+  dialog.sl-demo [aria-pressed=true]{text-decoration:underline}
+}

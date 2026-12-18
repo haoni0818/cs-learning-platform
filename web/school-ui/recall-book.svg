@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 156">
+<ellipse cx="105" cy="137" rx="71" ry="9" fill="#efb853" opacity=".27"/>
+<g transform="rotate(-11 105 79)" stroke-linejoin="round">
+<rect x="49" y="29" width="112" height="107" rx="12" fill="#265d56"/>
+<rect x="56" y="33" width="105" height="97" rx="8" stroke="#265d56" stroke-width="3" fill="#fffcf0"/>
+<path fill="#eb7966" d="M125 112h15v28l-8-6-7 6z"/>
+<rect x="46" y="17" width="115" height="102" rx="11" fill="#168878" stroke="#1a5b52" stroke-width="3"/>
+<path d="M66 19v98" stroke="#19665a" stroke-width="4"/>
+<rect x="79" y="35" width="65" height="63" rx="9" fill="#fffbeb"/>
+<path d="M93 50h35m-35 10h22" stroke="#daac62" stroke-width="4" stroke-linecap="round"/>
+<path d="M100 77l8 8 16-16" stroke="#10856d" stroke-width="6" fill="none" stroke-linecap="round"/>
+</g>
+<circle cx="161" cy="42" r="24" stroke="#bd7d29" stroke-width="2.5" fill="#ffce57"/>
+<path d="M161 25l5 11 11 5-11 5-5 12-5-12-11-5 11-5z" fill="#fff9da"/>
+<path fill="#f1ad41" d="M34 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM177 96l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+</svg>

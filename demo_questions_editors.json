@@ -1,0 +1,101 @@
+[
+  {
+    "id": "demo-d1",
+    "topic": "Data representation",
+    "prompt": "Convert the binary number 1010 to denary.",
+    "max_marks": 1,
+    "rubric": "Award 1 mark for 10.",
+    "accepted_exact": [
+      "10"
+    ]
+  },
+  {
+    "id": "demo-d2",
+    "topic": "Data representation",
+    "prompt": "Give the number of bits in one byte.",
+    "max_marks": 1,
+    "rubric": "Award 1 mark for 8.",
+    "accepted_exact": [
+      "8",
+      "8 bits"
+    ]
+  },
+  {
+    "id": "demo-h1",
+    "topic": "Hardware",
+    "prompt": "Explain why RAM is described as volatile memory.",
+    "max_marks": 1,
+    "rubric": "Award 1 mark for stating that stored data is lost when the power supply is switched off.",
+    "accepted_exact": []
+  },
+  {
+    "id": "demo-n1",
+    "topic": "Communication",
+    "prompt": "Explain one difference between a LAN and a WAN.",
+    "max_marks": 2,
+    "rubric": "Award 1 mark for a valid distinction, e.g. geographical area; 1 for a correct comparison of both network types.",
+    "accepted_exact": []
+  },
+  {
+    "id": "demo-editor-1",
+    "topic": "Data representation",
+    "prompt": "Convert the binary number 110101 to denary. Show your working.",
+    "max_marks": 2,
+    "rubric": "Award 1 mark for correct place value sum, 1 mark for 53.",
+    "answer_format": {
+      "kind": "working"
+    }
+  },
+  {
+    "id": "demo-editor-2",
+    "topic": "Hardware",
+    "prompt": "Complete the truth table for X = A AND NOT B.",
+    "max_marks": 2,
+    "rubric": "Output values in binary input order 00, 01, 10, 11: 0, 0, 1, 0. Award 2 for all correct, 1 for three correct.",
+    "answer_format": {
+      "kind": "truth_table",
+      "columns": [
+        "A",
+        "B",
+        "X"
+      ],
+      "inputs": 2
+    }
+  },
+  {
+    "id": "demo-editor-3",
+    "topic": "Communication",
+    "prompt": "Draw a star network containing one switch and three computers.",
+    "max_marks": 2,
+    "rubric": "Award 1 mark for correct labelled components and 1 for each computer connected only to the central switch.",
+    "answer_format": {
+      "kind": "diagram",
+      "node_types": [
+        "Computer",
+        "Switch",
+        "Router",
+        "Server"
+      ],
+      "directed": false
+    }
+  },
+  {
+    "id": "demo-editor-4",
+    "topic": "Hardware",
+    "prompt": "Draw a logic circuit for X = A AND NOT B. Label inputs and output.",
+    "max_marks": 3,
+    "rubric": "Award 1 for NOT on B, 1 for AND joining A and the NOT output, 1 for correctly connected and labelled X.",
+    "answer_format": {
+      "kind": "diagram",
+      "node_types": [
+        "Input",
+        "Output",
+        "AND",
+        "OR",
+        "NOT",
+        "XOR"
+      ],
+      "directed": true
+    }
+  }
+]

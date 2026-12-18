@@ -1,0 +1,37 @@
+GRANT USAGE ON SCHEMA public TO school_api, school_worker;
+GRANT SELECT ON school_schema, school_tokens, school_questions, school_learning_evidence TO school_api;
+GRANT SELECT ON school_revision_profiles TO school_api;
+GRANT SELECT ON school_practice_sets, school_practice_items TO school_api;
+GRANT SELECT,INSERT,UPDATE ON school_accounts TO school_api;
+GRANT SELECT,INSERT,UPDATE,DELETE ON school_registration TO school_api;
+GRANT SELECT,INSERT,DELETE ON school_login_sessions TO school_api;
+GRANT SELECT,INSERT,UPDATE (published,changed_at) ON school_materials TO school_api;
+GRANT SELECT,INSERT ON school_material_reads TO school_api;
+GRANT SELECT,INSERT ON school_revision_checks TO school_api;
+GRANT SELECT,INSERT,UPDATE (revisited,changed_at) ON school_revision_notes TO school_api;
+GRANT SELECT, INSERT ON school_attempts, school_jobs, school_reviews, school_turns TO school_api;
+-- Replays use ON CONFLICT DO UPDATE request_id and reviews lock a row.
+GRANT UPDATE (request_id) ON school_attempts TO school_api;
+GRANT SELECT, INSERT, UPDATE (topic_refs, revision, teacher_id, published_at)
+ON school_question_topics TO school_api;
+GRANT SELECT (id, tenant_id, learner_id, question_id, answer, ai_grading_consent, ai_grading_grant_version)
+ON school_attempts TO school_worker;
+REVOKE SELECT (accepted) ON school_questions FROM school_worker;
+GRANT SELECT (id, prompt, rubric, max_marks, fingerprint) ON school_questions TO school_worker;
+GRANT SELECT (attempt_id) ON school_reviews TO school_worker;
+GRANT SELECT ON school_ai_permissions TO school_api, school_worker;
+GRANT SELECT, UPDATE (state, result, lease_id, lease_until, next_run_at, tries) ON school_jobs TO school_worker;
+GRANT SELECT,INSERT,UPDATE (state,featured,review_note,reviewer_id,revision,changed_at) ON school_community_posts TO school_api;
+GRANT SELECT,INSERT,UPDATE (saved,helpful,reported,changed_at,helpful_since) ON school_community_interactions TO school_api;
+GRANT SELECT, INSERT ON school_card_checks TO school_api;
+GRANT SELECT, INSERT ON school_peer_checkpoints TO school_api;
+GRANT SELECT, INSERT ON school_relay_lessons TO school_api;
+GRANT SELECT, INSERT, UPDATE (revision,state,topic,title,body,submit_request_id,updated_at,parent_id)
+ON school_card_drafts TO school_api;
+-- Optional guide codes share their attempt's immutable, API-only permissions.
+GRANT SELECT, INSERT ON school_daily_paths, school_daily_checks TO school_api;
+GRANT SELECT, INSERT ON school_chapter_checks TO school_api;
+GRANT SELECT, INSERT ON school_recall_checks TO school_api;
+REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT ON school_paper_checks TO school_api;
+GRANT SELECT, INSERT, UPDATE (cancelled_at) ON school_followups TO school_api;

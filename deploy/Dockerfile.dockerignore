@@ -1,0 +1,14 @@
+**
+!/*.py
+!/requirements-production.txt
+!/teaching_profiles.json
+!/knowledge_seeds.json
+!/demo_questions.json
+!/bank_data/
+!/bank_data/practice_screenshots_v1.json
+!/web/
+!/web/school*
+!/web/school-ui/**
+!/deploy/
+!/deploy/launch.py
+!/deploy/grants.sql

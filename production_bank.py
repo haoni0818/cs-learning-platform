@@ -1,0 +1,196 @@
+"""Authenticated local exam catalogue. No source paths, free-form queries or remote media."""
+import json
+import os
+import re
+import sqlite3
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.concurrency import run_in_threadpool
+
+from question_bank import Catalog
+from bank_grading import release_text
+from student_memory_exchange import TOPIC
+
+
+TOPIC_MAPPING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS school_question_topics (
+    tenant_id text NOT NULL, question_id text NOT NULL REFERENCES school_questions(id),
+    topic_refs text[] NOT NULL CHECK(cardinality(topic_refs) <= 12),
+    revision integer NOT NULL CHECK(revision > 0), teacher_id text NOT NULL,
+    published_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(tenant_id,question_id)
+);
+"""
+
+
+async def trusted_topic_refs(conn, tenant_id, question_id):
+    """Only an explicit publication by a teacher in the current class grants topic scope."""
+    refs = await conn.fetchval("""SELECT topic_refs FROM school_question_topics
+        WHERE tenant_id=$1 AND question_id=$2""", tenant_id, question_id)
+    return tuple(refs or ())
+
+
+class TopicPublication(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    topic_refs: list[str] = Field(max_length=12)
+    expected_revision: int = Field(ge=0, le=2147483646)
+
+    @field_validator("topic_refs")
+    @classmethod
+    def syllabus_codes(cls, refs):
+        if len(set(refs)) != len(refs) or any(not TOPIC.fullmatch(code) for code in refs):
+            raise ValueError("Distinct 9618 syllabus codes required")
+        return sorted(refs)
+
+
+class BankUnavailable(Exception):
+    pass
+
+
+def configured_catalog():
+    path = os.getenv("SCHOOL_CATALOG")
+    if not path:
+        raise BankUnavailable
+    return Catalog(path)
+
+
+async def query_bank(method, *args, **kwargs):
+    def read():
+        return getattr(configured_catalog(), method)(*args, **kwargs)
+    try:
+        return await run_in_threadpool(read)
+    except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError):
+        raise HTTPException(503, "Question catalogue unavailable") from None
+
+
+def require_question_id(question_id):
+    if not re.fullmatch(r"9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?", question_id):
+        raise HTTPException(404, "Unknown question")
+
+
+@lru_cache(maxsize=1)
+def screenshot_reviews():
+    path = Path(__file__).parent / "bank_data" / "practice_screenshots_v1.json"
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+async def practice_image(question_id, fingerprint, published, full_bank=False):
+    review = screenshot_reviews().get(question_id)
+    if review:
+        if review["question_fingerprint"] != fingerprint:
+            return None
+        return await query_bank("get_image", question_id, reviewed_sha256=review["png_sha256"])
+    if full_bank:
+        if not published:
+            return None
+        return await query_bank("full_bank_image", question_id, fingerprint)
+    if published:
+        return await query_bank("get_image", question_id)
+    return None
+
+
+async def published_image_available(question_id, fingerprint, published, full_bank=False):
+    try:
+        return await practice_image(question_id, fingerprint, published, full_bank) is not None
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        # PostgreSQL still has the text of this exercise while the snapshot is offline.
+        return False
+
+
+def make_bank_router(teacher_dependency, student_dependency=None):
+    router = APIRouter()
+    prefix = "/v1/teacher/catalog"
+    teacher_only = [Depends(teacher_dependency)]
+
+    @router.get("/school-catalog.js")
+    async def catalog_script():
+        return FileResponse(Path(__file__).parent / "web" / "school-catalog.js", media_type="text/javascript")
+
+    @router.get(prefix + "/summary", dependencies=teacher_only)
+    async def summary():
+        return await query_bank("summary")
+
+    @router.get(prefix, dependencies=teacher_only)
+    async def catalogue(paper: int | None = Query(None, ge=1, le=4),
+                        task_type: str | None = Query(None, max_length=80),
+                        limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+        return await query_bank("list_questions", paper=paper, task_type=task_type, limit=limit, offset=offset)
+
+    @router.get(prefix + "/{question_id}", dependencies=teacher_only)
+    async def detail(question_id: str, request: Request):
+        require_question_id(question_id)
+        row = await query_bank("get_question", question_id, include_rubric=True)
+        if row is None:
+            raise HTTPException(404, "Unknown question")
+        pool = getattr(request.app.state,"pool",None)
+        if pool is not None:
+            fingerprint=await pool.fetchval("SELECT fingerprint FROM school_questions WHERE id=$1",question_id)
+            if fingerprint:
+                row.update(await run_in_threadpool(release_text,question_id,fingerprint,row["max_marks"]))
+        return row
+
+    @router.get(prefix + "/{question_id}/topics")
+    async def topic_mapping(question_id: str, request: Request, who=Depends(teacher_dependency)):
+        require_question_id(question_id)
+        row = await request.app.state.pool.fetchrow("""SELECT topic_refs,revision FROM school_question_topics
+            WHERE tenant_id=$1 AND question_id=$2""", who["tenant_id"], question_id)
+        return dict(row) if row else {"topic_refs": [], "revision": 0}
+
+    @router.put(prefix + "/{question_id}/topics")
+    async def publish_topics(question_id: str, body: TopicPublication, request: Request,
+                             who=Depends(teacher_dependency)):
+        require_question_id(question_id)
+        pool = request.app.state.pool
+        tenant, teacher = who["tenant_id"], who["subject_id"]
+        if body.expected_revision == 0:
+            revision = await pool.fetchval("""INSERT INTO school_question_topics
+                (tenant_id,question_id,topic_refs,revision,teacher_id)
+                SELECT $1,id,$3::text[],1,$4 FROM school_questions WHERE id=$2
+                ON CONFLICT DO NOTHING RETURNING revision""", tenant, question_id, body.topic_refs, teacher)
+        else:
+            revision = await pool.fetchval("""UPDATE school_question_topics SET topic_refs=$3,
+                revision=revision+1,teacher_id=$4,published_at=now()
+                WHERE tenant_id=$1 AND question_id=$2 AND revision=$5 RETURNING revision""",
+                tenant, question_id, body.topic_refs, teacher, body.expected_revision)
+        if revision is None:
+            # A retried PUT after a lost response is idempotent for the same confirmed revision.
+            row = await pool.fetchrow("""SELECT revision,topic_refs FROM school_question_topics
+                WHERE tenant_id=$1 AND question_id=$2""", tenant, question_id)
+            if row and row["revision"] == body.expected_revision + 1 and row["topic_refs"] == body.topic_refs:
+                revision = row["revision"]
+            elif not await pool.fetchval("SELECT 1 FROM school_questions WHERE id=$1", question_id):
+                raise HTTPException(404, "Unknown published question")
+            else:
+                raise HTTPException(409, "Topic mapping has changed")
+        return {"topic_refs": body.topic_refs, "revision": revision}
+
+    def png(blob):
+        if blob is None:
+            raise HTTPException(404, "No available image")
+        return Response(blob, media_type="image/png", headers={
+            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        })
+
+    @router.get(prefix + "/{question_id}/image", dependencies=teacher_only)
+    async def preview(question_id: str):
+        require_question_id(question_id)
+        return png(await query_bank("get_image", question_id, published_only=False))
+
+    if student_dependency is not None:
+        @router.get("/v1/questions/{question_id}/image", dependencies=[Depends(student_dependency)])
+        async def exercise_image(question_id: str, request: Request):
+            require_question_id(question_id)
+            row = await request.app.state.pool.fetchrow("""
+                SELECT fingerprint, coalesce((provenance->>'question_image')::boolean,false) AS published,
+                    coalesce((provenance->>'full_bank')::boolean,false) AS full_bank
+                FROM school_questions WHERE id=$1""", question_id)
+            if row is None:
+                raise HTTPException(404, "No available image")
+            return png(await practice_image(question_id, row["fingerprint"], row["published"], row["full_bank"]))
+
+    return router

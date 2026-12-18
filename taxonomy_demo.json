@@ -1,0 +1,21 @@
+{
+  "topics": [
+    {"id":"data-representation","title":"Data representation","types":[
+      {"id":"binary-to-denary","title":"Convert binary to denary"},
+      {"id":"denary-to-binary","title":"Convert denary to binary"},
+      {"id":"bits-and-bytes","title":"Recall bits and bytes"}
+    ]},
+    {"id":"hardware","title":"Hardware","types":[
+      {"id":"volatile-memory","title":"Explain why memory is volatile"}
+    ]},
+    {"id":"communication","title":"Communication","types":[
+      {"id":"compare-lan-wan","title":"Compare LAN and WAN"}
+    ]}
+  ],
+  "question_tags":[
+    {"question_id":"demo-d1","type_id":"binary-to-denary","variant_id":"binary-example-1"},
+    {"question_id":"demo-d2","type_id":"bits-and-bytes","variant_id":"bits-example-1"},
+    {"question_id":"demo-h1","type_id":"volatile-memory","variant_id":"ram-example-1"},
+    {"question_id":"demo-n1","type_id":"compare-lan-wan","variant_id":"network-example-1"}
+  ]
+}

@@ -1,0 +1,40 @@
+"""Transparent, replayable review scheduling; no inferred mastery probability."""
+from datetime import datetime,timedelta,timezone
+DAY=86400
+INTERVALS=(3,7,14,30)
+SCHOOL_TZ=timezone(timedelta(hours=8))  # fixed demo school timezone
+
+
+def schedule(events, now):
+    """A reviewed weak answer resets the streak. Two distinct independent passes
+    start a 3-day interval. Subsequent eligible new variants after the due time
+    extend it; early successes cannot push a due date back.
+    All events are teacher-reviewed, so pending work never grants credit.
+    """
+    seen=set();stage=-1;due=None
+    for e in sorted(events,key=lambda x:(x['created'],x['attempt_id'])):
+        if e['ratio']<.8:
+            seen.clear();stage=-1;due=None;continue
+        if not e['independent'] or e['variant_id'] in seen:continue
+        seen.add(e['variant_id'])
+        if stage<0 and len(seen)>=2:
+            stage=0;due=e['created']+INTERVALS[stage]*DAY
+        elif stage>=0 and e['created']>=due:
+            stage=min(stage+1,len(INTERVALS)-1);due=e['created']+INTERVALS[stage]*DAY
+    return {'stage':stage,'interval_days':INTERVALS[stage] if stage>=0 else None,'due_at':due,'due':due is not None and now>=due}
+
+
+def daily_progress(events,now,goal=2):
+    """Private, reviewed independent successes by attempt day; no points for repetitions."""
+    today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
+    days={}
+    for e in events:
+        if e['independent'] and e['ratio']>=.8:
+            date=datetime.fromtimestamp(e['created'],SCHOOL_TZ).date()
+            if date<=today:days.setdefault(date,set()).add((e['type_id'],e['variant_id']))
+    count=len(days.get(today,set()));streak=0
+    date=today if count>=goal else today-timedelta(days=1)
+    while len(days.get(date,set()))>=goal:
+        streak+=1;date-=timedelta(days=1)
+    return {'day':today.isoformat(),'timezone':'UTC+08:00','goal':goal,'verified_today':count,'goal_met':count>=goal,'goal_streak_days':streak,
+            'note':'Credit appears after teacher review, attributed to the attempt day. No rewards for repeats; no leaderboard.'}

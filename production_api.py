@@ -1,0 +1,510 @@
+"""Practice and review API. Each bearer credential is bound to one class and subject."""
+import asyncio
+import hashlib
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import asyncpg
+import httpx
+import redis.asyncio as redis
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from redis.exceptions import RedisError
+
+from production_store import SCHEMA_VERSION, db_url
+from production_bank import make_bank_router, published_image_available
+from bank_grading import release_text
+from attempt_updates import AttemptUpdates
+from attempt_history import history_router
+from student_feedback import LEGACY_INVALID, student_attempts
+from production_voice import make_voice_router
+from openai_settings import api_key
+from openai_responses import SensitiveText, screen_local_names
+from exam_privacy import ensure_exam_answer
+import student_presence
+import revision
+import student_accounts
+from course_materials import make_materials_router
+import community
+import study_growth
+import card_path
+import peer_checkpoint
+import relay_lesson
+import writer_impact
+import card_drafts
+import daily_path
+import chapter_run
+import recall
+import chapter_class
+import paper_practice
+import diagnostics
+import followups
+import learning_impact
+import learning_links
+import student_path
+import skill_progress
+import exam_badges
+
+ROOT = Path(__file__).parent
+RATE = """local n=redis.call('INCR',KEYS[1])
+if n==1 then redis.call('EXPIRE',KEYS[1],60) end
+return n"""
+
+class RequestLimits:
+    """Bound chunked and fixed-length bodies before JSON parsing, including the voice ticket."""
+    def __init__(self, app):
+        self.app=app
+
+    async def __call__(self,scope,receive,send):
+        if scope['type']!='http':
+            return await self.app(scope,receive,send)
+        size=0
+        max_body=8454144 if scope["method"]=="POST" and scope["path"]=="/v1/teacher/materials" else 65536
+        parts=[]
+        try:
+            async with asyncio.timeout(15):
+                while True:
+                    event=await receive()
+                    if event['type']=='http.disconnect':
+                        return
+                    size+=len(event['body'])
+                    if size>max_body:
+                        return await JSONResponse({'detail':'Request too large'},413)(scope,receive,send)
+                    parts.append(event['body'])
+                    if not event.get('more_body'):
+                        break
+        except TimeoutError:
+            return await JSONResponse({'detail':'Request body timed out'},408)(scope,receive,send)
+        async def replay():
+            if parts:
+                data=b''.join(parts)
+                parts.clear()
+                return {'type':'http.request','body':data,'more_body':False}
+            return await receive()
+        async def headers(event):
+            if event['type']=='http.response.start':
+                event['headers'] += [(b'cache-control', b'no-store'),(b'x-content-type-options', b'nosniff'),
+                                     (b'referrer-policy',b'no-referrer'),(b'x-frame-options',b'DENY')]
+            await send(event)
+        return await self.app(scope,replay,headers)
+
+@asynccontextmanager
+async def lifespan(app):
+    pool=await asyncpg.create_pool(db_url(),min_size=2,max_size=int(os.getenv('PG_POOL_SIZE','12')),
+                                   command_timeout=8,timeout=5)
+    cache=redis.Redis.from_url(os.environ['REDIS_URL'],socket_connect_timeout=2,socket_timeout=2,
+                               max_connections=256)
+    try:
+        if await pool.fetchval('SELECT max(version) FROM school_schema')!=SCHEMA_VERSION:
+            raise RuntimeError('Database migration required')
+        await cache.ping()
+        app.state.pool=pool
+        app.state.redis=cache
+        app.state.updates = AttemptUpdates(db_url())
+        async with app.state.updates.running(), httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=20) as client:
+            app.state.model_http=client
+            yield
+    finally:
+        await cache.aclose()
+        await pool.close()
+
+app=FastAPI(title='CS Learning Platform',version='0.50',lifespan=lifespan,
+            docs_url=None,redoc_url=None,openapi_url=None)
+app.add_middleware(RequestLimits)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request,exc):
+    return JSONResponse({'detail':'Invalid request fields'},422)
+
+app.add_exception_handler(asyncpg.DataError,invalid_input)
+app.add_exception_handler(asyncpg.CharacterNotInRepertoireError,invalid_input)
+
+async def unavailable(request,exc):
+    return JSONResponse({'detail':'Dependency unavailable'},503,headers={'Retry-After':'2'})
+
+for failure in (RedisError,asyncpg.PostgresConnectionError,asyncpg.CannotConnectNowError,
+                asyncpg.TooManyConnectionsError,asyncio.TimeoutError,ConnectionError):
+    app.add_exception_handler(failure,unavailable)
+
+async def authenticated(request:Request):
+    header=request.headers.get('authorization','')
+    if not header:
+        account=await student_accounts.session_principal(request)
+        if not account:
+            raise HTTPException(401,'请先登录。')
+        request.state.principal=account
+        return account
+    if not header.startswith('Bearer ') or len(header)!=50 or not header.isascii():
+        raise HTTPException(401,'Valid bearer credential required')
+    digest=hashlib.sha256(header[7:].encode()).digest()
+    row=await request.app.state.pool.fetchrow("""SELECT tenant_id,subject_id,role FROM school_tokens
+        WHERE digest=$1 AND expires_at>now()""",digest)
+    if not row:
+        raise HTTPException(401,'Expired or unknown credential')
+    request.state.principal=row
+    return row
+
+async def principal(request:Request, identity=Depends(authenticated)):
+    if identity['role']=='student':
+        scope=student_presence.scope_id(identity['tenant_id'],identity['subject_id'])
+        generation=await student_presence.claim(request.app.state.redis,scope)
+        if not generation:
+            raise HTTPException(429,'5 个学生席位均在使用，请稍后再试',headers={'Retry-After':'10'})
+        request.state.presence_generation=generation
+    return identity
+
+async def student(identity=Depends(principal)):
+    if identity['role']!='student':
+        raise HTTPException(403,'Student access required')
+    return identity
+
+async def teacher(identity=Depends(principal)):
+    if identity['role']!='teacher':
+        raise HTTPException(403,'Teacher access required')
+    return identity
+
+async def budget(request,identity,lane,calls):
+    key=f"school:rate:{lane}:{identity['tenant_id']}:{identity['subject_id']}"
+    if await request.app.state.redis.eval(RATE,1,key)>calls:
+        raise HTTPException(429,'Try again later',headers={'Retry-After':'60'})
+
+async def voice_student(request:Request,identity=Depends(student)):
+    # Voice ticket renewal currently requires a server-issued bearer token.
+    if not request.headers.get("authorization"):
+        raise HTTPException(403,"学生账号暂未开放语音辅导。")
+    return student_presence.scope_id(identity['tenant_id'],identity['subject_id'])
+
+async def question_context(request,scope,question_id):
+    question = await request.app.state.pool.fetchrow(
+        "SELECT prompt,max_marks FROM school_questions WHERE id=$1", question_id)
+    if question is None:
+        raise HTTPException(404,'Unknown question')
+    return dict(question)
+
+app.include_router(make_voice_router(voice_student,context_loader=question_context))
+app.include_router(make_bank_router(teacher,student))
+app.include_router(revision.routes(student,teacher,budget))
+app.include_router(community.routes(student,teacher,budget))
+app.include_router(study_growth.routes(student,teacher,budget))
+app.include_router(card_path.routes(student,budget))
+app.include_router(peer_checkpoint.routes(student,teacher,budget))
+app.include_router(relay_lesson.routes(student,teacher,budget))
+app.include_router(writer_impact.routes(student,budget))
+app.include_router(card_drafts.routes(student,budget))
+app.include_router(daily_path.routes(student,teacher,budget))
+app.include_router(chapter_run.routes(student,budget))
+app.include_router(recall.routes(student,budget))
+app.include_router(chapter_class.routes(teacher,budget))
+app.include_router(paper_practice.routes(student,budget))
+app.include_router(diagnostics.routes(student,teacher,budget))
+app.include_router(followups.routes(student,teacher,budget))
+app.include_router(learning_impact.routes(teacher,budget))
+app.include_router(student_path.routes(student,teacher,budget))
+app.include_router(skill_progress.routes(student,teacher,budget))
+app.include_router(exam_badges.routes(student,budget))
+
+
+@app.get('/v1/study-links')
+async def published_links(request: Request, who=Depends(principal)):
+    """Use one reviewed topic map for the learner and the teacher pickers."""
+    await budget(request, who, 'study-links', 45)
+    ids = sorted({qid for links in learning_links.LINKS.values() for qid in links})
+    rows = await request.app.state.pool.fetch(
+        "SELECT id FROM school_questions WHERE id=ANY($1::text[])", ids)
+    available = {row['id'] for row in rows}
+    return {topic: [dict(question_id=qid,focus=learning_links.FOCUS.get((topic,qid), ''),
+                         chapter=learning_links.CHAPTERS[topic])
+                    for qid in refs if qid in available]
+            for topic,refs in learning_links.LINKS.items()}
+
+@app.get('/health/live')
+async def live():
+    return {'live':True}
+
+@app.get('/health/ready')
+async def ready(request:Request):
+    try:
+        async with asyncio.timeout(3):
+            await asyncio.gather(request.app.state.pool.fetchval('SELECT 1'),request.app.state.redis.ping())
+    except Exception:
+        return JSONResponse({'ready':False},503)
+    return {'ready':True}
+
+@app.get('/')
+async def index(request:Request):
+    page=ROOT/'web'/'school.html'
+    headers={'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
+    if (getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1'
+            and not request.cookies.get(student_accounts.COOKIE)):
+        html=page.read_text(encoding='utf8')
+        start=html.index('<form id="student-login">')
+        end=html.index('</form>',start)+len('</form>')
+        return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">正在进入工作台…</p>'+html[end:],headers=headers)
+    return FileResponse(page,headers=headers)
+    
+@app.get('/school.js')
+async def javascript():
+    return FileResponse(ROOT/'web'/'school.js',media_type='text/javascript')
+
+@app.get('/ui/{asset}')
+async def ui_asset(asset: str):
+    types = {
+        'tabler.min.css': 'text/css', 'icons.css': 'text/css',
+        'tabler-icons.woff2': 'font/woff2', 'workspace.css': 'text/css',
+        'navigation.js': 'text/javascript', 'review.js': 'text/javascript', 'review.css': 'text/css',
+        'revision.js':'text/javascript', 'revision.css':'text/css', 'studio.css':'text/css',
+        'bit-stack.svg':'image/svg+xml',
+        'accounts.js':'text/javascript', 'accounts.css':'text/css',
+        'materials.js':'text/javascript', 'materials.css':'text/css',
+        'practice-sets.js':'text/javascript', 'practice-sets.css':'text/css',
+        'attempt-history.js':'text/javascript',
+        'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
+        'daily.js':'text/javascript', 'daily.css':'text/css', 'trail.svg':'image/svg+xml',
+        'insights.js':'text/javascript', 'insights.css':'text/css',
+        'study-plan.js':'text/javascript', 'study-plan.css':'text/css', 'summit.svg':'image/svg+xml',
+        'study-map.js':'text/javascript', 'study-map.css':'text/css', 'meadow.svg':'image/svg+xml',
+        'progress.js':'text/javascript', 'progress.css':'text/css', 'sprout.svg':'image/svg+xml',
+        'creator.js':'text/javascript', 'creator.css':'text/css', 'creator.svg':'image/svg+xml',
+        'card-trail.js':'text/javascript', 'card-trail.css':'text/css', 'trek.svg':'image/svg+xml',
+        'exam-badges.js':'text/javascript', 'exam-badges.css':'text/css', 'medals.svg':'image/svg+xml',
+        'today-focus.js':'text/javascript','today-focus.css':'text/css','study-tools.svg':'image/svg+xml',
+        'class-relay.js':'text/javascript','class-relay.css':'text/css','relay.svg':'image/svg+xml',
+        'relay-lesson.js':'text/javascript','relay-lesson.css':'text/css',
+        'writer-impact.js':'text/javascript','writer-impact.css':'text/css','impact.svg':'image/svg+xml',
+        'card-drafts.js':'text/javascript','card-drafts.css':'text/css',
+        'resubmit.js':'text/javascript','resubmit.css':'text/css',
+        'paper-drill.js':'text/javascript','paper-drill.css':'text/css',
+        'chapter-class.js':'text/javascript','chapter-class.css':'text/css',
+        'skill-lab.js':'text/javascript','skill-lab.css':'text/css',
+        'lesson-path.js':'text/javascript','lesson-path.css':'text/css',
+        'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
+        'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
+        'chapter-run.js':'text/javascript','chapter-run.css':'text/css','chapter-flag.svg':'image/svg+xml',
+        'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',
+        'peer-checkpoint.js':'text/javascript','peer-checkpoint.css':'text/css','checkpoint.svg':'image/svg+xml',
+        'parts.js':'text/javascript', 'parts.css':'text/css',
+    }
+    if asset not in types:
+        raise HTTPException(404)
+    return FileResponse(ROOT/'web'/'school-ui'/asset, media_type=types[asset])
+
+@app.get('/v1/card-topics')
+async def card_topics(request:Request,identity=Depends(principal)):
+    import card_prompts
+    await budget(request,identity,'card_topics',60)
+    return card_prompts.catalog()
+
+@app.get('/v1/session')
+async def session(request:Request,identity=Depends(principal)):
+    return {'role':identity['role'],'max_students':student_presence.LIMIT,'version':app.version,
+            **({'session_tag':request.state.session_tag} if getattr(request.state,'session_tag',None) else {}),
+            'ai_provider':'OpenAI','ai_key_configured':bool(api_key())}
+
+@app.get('/v1/attempt-events')
+async def attempt_events(request:Request,who=Depends(principal)):
+    await budget(request,who,'attempt-events',30)
+    return request.app.state.updates.subscribe(request,who)
+
+@app.delete('/v1/session')
+async def sign_out(request:Request,response:Response,identity=Depends(authenticated)):
+    await student_accounts.end_session(request,response)
+    if identity['role']=='student':
+        await student_presence.leave(request.app.state.redis,
+             student_presence.scope_id(identity['tenant_id'],identity['subject_id']))
+    return {'signed_out':True}
+
+@app.get('/v1/questions')
+async def questions(request:Request, after:str=Query('',max_length=120),limit:int=Query(25,ge=1,le=100),
+                    paper:int|None=Query(None,ge=1,le=4),task_type:str|None=Query(None,max_length=100),
+                    identity=Depends(principal)):
+    rows=await request.app.state.pool.fetch("""SELECT id,topic,task_type,paper,max_marks FROM school_questions
+        WHERE id>$1 AND ($2::smallint IS NULL OR paper=$2) AND ($3::text IS NULL OR task_type=$3)
+        ORDER BY id LIMIT $4""",after,paper,task_type,limit+1)
+    return {'items':[dict(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
+
+@app.get('/v1/questions/{question_id}')
+async def question(question_id:str,request:Request,identity=Depends(principal)):
+    row=await request.app.state.pool.fetchrow("""SELECT id,prompt,topic,task_type,max_marks,paper,fingerprint,
+        coalesce((provenance->>'question_image')::boolean,false) AS has_image,
+        coalesce((provenance->>'full_bank')::boolean,false) AS full_bank
+        FROM school_questions WHERE id=$1""",question_id)
+    if not row:
+        raise HTTPException(404,'Unknown question')
+    result = dict(row)
+    fixed=await asyncio.to_thread(release_text,question_id,row["fingerprint"],row["max_marks"])
+    if fixed:
+        result["prompt"]=fixed["prompt"]
+    result['has_image'] = await published_image_available(question_id, result.pop('fingerprint'), result['has_image'], result['full_bank'])
+    return result
+
+class StrictBody(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+
+class Submission(StrictBody):
+    request_id:UUID
+    question_id:str=Field(min_length=1,max_length=120)
+    answer:str=Field(min_length=1,max_length=12000)
+    ai_grading_consent:bool=Field(default=False,strict=True)
+    practice_only:bool=Field(default=False,strict=True)
+
+@app.post('/v1/attempts')
+async def submit(body:Submission,request:Request,who=Depends(student)):
+    await budget(request,who,'submit',30)
+    practice=body.practice_only if 'practice_only' in body.model_fields_set else body.ai_grading_consent
+    if body.ai_grading_consent:
+        try:
+            ensure_exam_answer(body.answer, body.question_id)
+            screen_local_names(body.answer,getattr(request.app.state,'local_names',{}).values())
+        except SensitiveText:
+            raise HTTPException(422,'检测到疑似个人信息。请删去姓名或联系方式，也可选择仅保存。') from None
+    try:
+        # Shared across students, exclusive against followups._lock. Take the
+        # submission timestamp after any in-flight assignment has committed.
+        aid=await request.app.state.pool.fetchval("""WITH guard AS MATERIALIZED (
+            SELECT pg_advisory_xact_lock_shared(hashtextextended($2,9618029)),
+                   pg_advisory_xact_lock(hashtextextended($2::text||':'||$3::text,9618049))
+        ), accepted AS (
+            INSERT INTO school_attempts AS a(id,tenant_id,learner_id,request_id,question_id,answer,
+                                            ai_grading_consent,practice_only,ai_grading_grant_version,created_at)
+            SELECT $1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7 THEN (
+                SELECT p.grant_version FROM school_ai_permissions p
+                WHERE p.tenant_id=$2 AND p.subject_id=$3 AND p.purpose='grading'
+            ) END,clock_timestamp() FROM guard
+            ON CONFLICT(tenant_id,learner_id,request_id)
+            DO UPDATE SET request_id=a.request_id
+            WHERE a.question_id=EXCLUDED.question_id AND a.answer=EXCLUDED.answer
+              AND a.practice_only=EXCLUDED.practice_only
+              AND a.ai_grading_consent=EXCLUDED.ai_grading_consent RETURNING id
+        ), queued AS (
+            INSERT INTO school_jobs(attempt_id,state)
+            SELECT id,CASE WHEN $8 AND NOT $7 THEN 'complete' ELSE 'pending' END FROM accepted
+            ON CONFLICT(attempt_id) DO NOTHING
+        ) SELECT id FROM accepted""",uuid4(),who['tenant_id'],who['subject_id'],body.request_id,
+            body.question_id,body.answer,body.ai_grading_consent,practice)
+    except asyncpg.ForeignKeyViolationError:
+        raise HTTPException(404,'Unknown question') from None
+    if not aid:
+        raise HTTPException(409,'Request ID already used for another answer')
+    return {'attempt_id':aid}
+
+ATTEMPT_VIEW="""SELECT a.id,a.question_id,a.answer,a.created_at,j.state,r.score,r.feedback,r.revision,
+    q.max_marks,q.fingerprint,r.part_scores,a.ai_grading_consent,j.tries,a.practice_only,
+    (g.grant_version IS NOT NULL) AS current_grant,
+    CASE WHEN g.grant_version IS NOT NULL AND a.ai_grading_consent AND j.state='complete'
+              AND j.result->>'validation_code'='ok' AND j.result->>'assessor'='openai_responses_rubric_v2'
+         THEN j.result->'learner' END AS released_ai,
+    j.result->>'failure_kind' AS failure_kind,
+    CASE WHEN a.practice_only THEN (
+        SELECT t.reply FROM school_turns t JOIN school_ai_permissions p
+        ON p.tenant_id=a.tenant_id AND p.subject_id=a.learner_id AND p.purpose='tutor'
+           AND p.grant_version=t.self_feedback_grant
+        WHERE t.attempt_id=a.id AND t.request_id=a.request_id
+    ) END AS self_feedback,
+    j.result->>'validation_code' AS validation_code,j.result->>'study_tip' AS study_tip,
+    (j.result->>'evidence'=$3) AS legacy_invalid,
+    (j.result->>'evidence' IN ('Input requires private teacher review.',
+       'External assessment not authorized or already reviewed.')) AS private_only
+    FROM school_attempts a JOIN school_jobs j ON j.attempt_id=a.id
+    JOIN school_questions q ON q.id=a.question_id
+    LEFT JOIN school_ai_permissions g ON g.tenant_id=a.tenant_id AND g.subject_id=a.learner_id
+      AND g.purpose='grading' AND g.grant_version=a.ai_grading_grant_version
+    LEFT JOIN LATERAL (SELECT revision,score,feedback,part_scores FROM school_reviews WHERE attempt_id=a.id
+    ORDER BY revision DESC LIMIT 1) r ON true """
+
+@app.get('/v1/attempts')
+async def history(request:Request,who=Depends(student)):
+    rows=await request.app.state.pool.fetch(ATTEMPT_VIEW+"""WHERE a.tenant_id=$1 AND a.learner_id=$2
+        ORDER BY a.created_at DESC,a.id DESC LIMIT 50""",who['tenant_id'],who['subject_id'], LEGACY_INVALID)
+    return await student_attempts(rows)
+
+app.include_router(history_router(student, ATTEMPT_VIEW))
+
+@app.get('/v1/teacher/queue')
+async def queue(request:Request,response:Response,who=Depends(teacher),limit:int=Query(50,ge=1,le=100)):
+    import part_marks
+    rows=await request.app.state.pool.fetch("""SELECT a.id,a.learner_id,a.question_id,a.answer,q.prompt,q.rubric,q.fingerprint,
+        s.login_name,
+        q.max_marks,j.state,j.result,count(*) OVER () AS total FROM school_attempts a JOIN school_questions q ON q.id=a.question_id
+        LEFT JOIN school_accounts s ON s.tenant_id=a.tenant_id AND s.learner_id=a.learner_id
+        JOIN school_jobs j ON j.attempt_id=a.id WHERE a.tenant_id=$1 AND NOT a.practice_only
+        AND NOT EXISTS(SELECT 1 FROM school_reviews WHERE attempt_id=a.id)
+        ORDER BY a.created_at,a.id LIMIT $2""",who['tenant_id'],limit)
+    response.headers['X-Queue-Total'] = str(rows[0]['total'] if rows else 0)
+    names=getattr(request.app.state,'local_names',{})
+    def present():
+        rendered=[]
+        corrections={}
+        for row in rows:
+            qid=row['question_id']
+            if qid not in corrections:
+                material=(qid,row['fingerprint'],row['max_marks'])
+                corrections[qid]={**release_text(*material),'part_limits':part_marks.limits(*material)}
+            item={k:v for k,v in row.items() if k not in ('total','result','learner_id','fingerprint','login_name')}
+            item.update(corrections[qid])
+            label=names.get((who['tenant_id'],row['learner_id'])) or row['login_name']
+            if label:
+                item['display_name']=label
+            item['result']=json.loads(row['result']) if row['result'] else None
+            rendered.append(item)
+        return rendered
+    return await asyncio.to_thread(present)
+
+class Review(StrictBody):
+    previous_revision:int=Field(ge=0,strict=True)
+    score:int=Field(ge=0,strict=True)
+    feedback:str=Field(min_length=1,max_length=3000)
+    part_scores:dict[str,StrictInt] | None=None
+
+    @field_validator("part_scores",mode="before")
+    @classmethod
+    def explicit_parts(cls,value):
+        # Reject a blank split and keys which could collapse after trimming.
+        # Omitting this field entirely is the whole-question workflow.
+        if not isinstance(value,dict) or not value or any(
+                not isinstance(k,str) or k.strip()!=k or not k.isascii() or not k.isprintable()
+                for k in value):
+            raise ValueError("Invalid question parts")
+        return value
+
+@app.put('/v1/teacher/reviews/{attempt_id}')
+async def review(attempt_id:UUID,body:Review,request:Request,who=Depends(teacher)):
+    async with request.app.state.pool.acquire() as conn, conn.transaction():
+        question=await conn.fetchrow("""SELECT q.id,q.fingerprint,q.max_marks FROM school_attempts a JOIN school_questions q
+                ON q.id=a.question_id WHERE a.tenant_id=$1 AND a.id=$2 AND NOT a.practice_only FOR UPDATE OF a""",who['tenant_id'],attempt_id)
+        if question is None:
+            raise HTTPException(404,'Unknown attempt')
+        if body.score>question['max_marks']:
+            raise HTTPException(422,'Score exceeds question total')
+        previous=await conn.fetchrow("""SELECT revision,score,feedback,reviewer,part_scores
+            FROM school_reviews WHERE attempt_id=$1 ORDER BY revision DESC LIMIT 1""",attempt_id)
+        revision=previous['revision'] if previous else 0
+        if revision!=body.previous_revision:
+            # A lost acknowledgement can be replayed by the same reviewer.
+            if (previous and revision==body.previous_revision+1 and previous['reviewer']==who['subject_id']
+                    and previous['score']==body.score and previous['feedback']==body.feedback and
+                    (json.loads(previous['part_scores']) if previous['part_scores'] else None)==body.part_scores):
+                return {'revision':revision}
+            raise HTTPException(409,'Review changed')
+        encoded=None
+        if body.part_scores is not None:
+            import part_marks
+            caps=await asyncio.to_thread(part_marks.limits,question['id'],question['fingerprint'],question['max_marks'])
+            scores=part_marks.validated(body.part_scores,caps,body.score)
+            if not scores:
+                raise HTTPException(422,'请核对每个小问的分数、满分和总分。如无可靠分项，请使用整题评分。')
+            encoded=json.dumps(scores)
+        await conn.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer,part_scores)
+            VALUES($1,$2,$3,$4,$5,$6::jsonb)""",attempt_id,revision+1,body.score,body.feedback,who['subject_id'],encoded)
+    return {'revision':revision+1}
+
+from production_tutor import make_tutor_router
+app.include_router(make_tutor_router(student,budget))
+app.include_router(student_accounts.make_accounts_router(teacher,budget))
+app.include_router(make_materials_router(student,teacher,budget))

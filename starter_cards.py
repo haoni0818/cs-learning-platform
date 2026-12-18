@@ -1,0 +1,148 @@
+"""Original 9618 Chapter 1 review cards. IDs are persistent study and bookmark keys."""
+
+CARDS = [
+    {
+        "id": "ch1-01",
+        "topic": "数制与单位",
+        "front": "How many more bytes are in 2 MiB than in 2 MB?",
+        "back": "多 97,152 字节。MiB 用二进制前缀 mebi，MB 用十进制前缀 mega。相减得 2 × (1024² − 1000²) = 97,152 B。",
+    },
+    {
+        "id": "ch1-02",
+        "topic": "数制与单位",
+        "front": "Write denary 46 as an unsigned 8-bit binary number.",
+        "back": "00101110。把 46 拆成 32 + 8 + 4 + 2，在相应位填 1。题目要求 8 位，左边两个前导零也要写。",
+    },
+    {
+        "id": "ch1-03",
+        "topic": "数制与单位",
+        "front": "An address ends in binary 10101101. What are its last two hex digits?",
+        "back": "AD。每个十六进制位恰好对应 4 位二进制。1010 是 A，1101 是 D。用 hex 写地址更短，也便于逐组核对。",
+    },
+    {
+        "id": "ch1-04",
+        "topic": "数制与单位",
+        "front": "A two-digit display shows 58. How would standard BCD store it?",
+        "back": "0101 1000。BCD 为每个十进制数字分配 4 位，方便分别驱动两位显示。把 58 整体转成二进制会得到 00111010，编码不同。",
+    },
+    {
+        "id": "ch1-05",
+        "topic": "补码运算",
+        "front": "In 8 bits, how do one’s and two’s complement represent −13?",
+        "back": "先写 +13 的 00001101。逐位取反得反码 11110010，再加 1 得补码 11110011。两种表示只差最后一步。",
+    },
+    {
+        "id": "ch1-06",
+        "topic": "补码运算",
+        "front": "What does 10000000 mean as unsigned binary and as 8-bit two’s complement?",
+        "back": "无符号值为 128，补码值为 −128。补码最高位的位权是 −128，所以 8 位补码范围为 −128 到 +127。",
+    },
+    {
+        "id": "ch1-07",
+        "topic": "补码运算",
+        "front": "Use 8-bit two’s complement addition to calculate 23 − 34.",
+        "back": "结果是 11110101，即 −11。34 写作 00100010，取反加 1 得 −34 的 11011110。再算 00010111 + 11011110。",
+    },
+    {
+        "id": "ch1-08",
+        "topic": "补码运算",
+        "front": "In 8-bit two’s complement, does 01111110 + 00000011 overflow?",
+        "back": "会。126 + 3 = 129，超过上限 127。存下的 10000001 表示 −127。两个正数相加却得到负数，即使没有最高位进位也发生了溢出。",
+    },
+    {
+        "id": "ch1-09",
+        "topic": "字符编码",
+        "front": "ASCII capital P has denary code 80. Write the 7-bit code for capital S.",
+        "back": "1010011。大写字母的 ASCII 编码连续，S 比 P 往后 3 位。80 + 3 = 83，再拆成 64 + 16 + 2 + 1。",
+    },
+    {
+        "id": "ch1-10",
+        "topic": "字符编码",
+        "front": "Why can two extended ASCII systems display the same byte differently?",
+        "back": "标准 ASCII 用 7 位，定义 128 个码值。扩展 ASCII 用 8 位，可表示 256 个码值。不同代码页可能把 128 到 255 映射成不同字符。",
+    },
+    {
+        "id": "ch1-11",
+        "topic": "字符编码",
+        "front": "Does every Unicode code point take two bytes in UTF-8?",
+        "back": "不一定。Unicode 给字符分配码点，UTF-8 决定字节编码。一个可编码的码点占 1 到 4 字节，例如 A 占 1 字节，汉字“中”占 3 字节。",
+    },
+    {
+        "id": "ch1-12",
+        "topic": "图像表示",
+        "front": "A bitmap needs 257 distinct colours. What is the minimum fixed colour depth?",
+        "back": "每像素 9 位。8 位只有 2⁸ = 256 种编码，少一种。9 位有 2⁹ = 512 种编码。色深是每个像素的位数。",
+    },
+    {
+        "id": "ch1-13",
+        "topic": "图像表示",
+        "front": "A file has only a 64-byte header and a raw 128 × 96 bitmap at 8 bits per pixel. How many bytes?",
+        "back": "12,352 字节。像素占 128 × 96 × 8 ÷ 8 = 12,288 字节。文件头已按字节给出，最后直接加 64。",
+    },
+    {
+        "id": "ch1-14",
+        "topic": "图像表示",
+        "front": "A viewer doubles a bitmap’s displayed width and height. Does the file grow?",
+        "back": "不会。显示时放大只影响屏幕上的像素。若改为重新采样并保存，宽高都翻倍，在相同色深下，未压缩的像素数据才会变成 4 倍。",
+    },
+    {
+        "id": "ch1-15",
+        "topic": "图像表示",
+        "front": "What could a vector drawing list store for a filled circle?",
+        "back": "一条圆形对象记录可含圆心坐标、半径、填充色和边框属性。绘制时依据这些属性生成图形，无需在文件中逐个记录圆内像素。",
+    },
+    {
+        "id": "ch1-16",
+        "topic": "图像表示",
+        "front": "Choose a graphic type for a simple logo on a billboard and one for a photograph. Why?",
+        "back": "标志用矢量图 vector，放大后按对象重绘，轮廓仍清晰。照片用位图 bitmap，逐像素记录颜色，适合表现复杂纹理和明暗过渡。",
+    },
+    {
+        "id": "ch1-17",
+        "topic": "声音采样",
+        "front": "How does an analogue sound signal become a sequence of binary samples?",
+        "back": "按固定时间间隔测量信号幅度，称为采样 sampling。把幅度近似到可用等级，称为量化 quantisation，再将等级编码成二进制。",
+    },
+    {
+        "id": "ch1-18",
+        "topic": "声音采样",
+        "front": "Only the sampling rate rises from 8 kHz to 16 kHz. What changes?",
+        "back": "每秒每声道从 8,000 次变成 16,000 次，可记录更快的信号变化，未压缩数据量翻倍。每次采样可用的幅度等级数保持不变。",
+    },
+    {
+        "id": "ch1-19",
+        "topic": "声音采样",
+        "front": "Only the sample resolution rises from 8 to 16 bits. What happens to levels and raw size?",
+        "back": "幅度等级从 256 增至 65,536，变为 256 倍，量化误差可减小。每个样本从 1 字节增至 2 字节，所以原始数据量只翻倍。",
+    },
+    {
+        "id": "ch1-20",
+        "topic": "声音采样",
+        "front": "Find the raw size in bytes of 4 seconds of stereo PCM at 24 kHz, 16 bits per sample. Ignore headers.",
+        "back": "384,000 字节。24,000 × 4 × 2 × 16 ÷ 8 = 384,000。立体声 stereo 要乘两个声道，最后将位换成字节。",
+    },
+    {
+        "id": "ch1-21",
+        "topic": "数据压缩",
+        "front": "How could a dictionary compress repeated words or vector drawing commands?",
+        "back": "把重复片段存入字典，原位置改用短代码。解压时查表还原，属于无损压缩 lossless。节省的字节要超过字典开销，文件才会变小。",
+    },
+    {
+        "id": "ch1-22",
+        "topic": "数据压缩",
+        "front": "Encode BBBBBBBBWWB as RLE pairs in (count, value) order. How many bytes at one byte per field?",
+        "back": "得到 (8,B) (2,W) (1,B)，共 3 × 2 = 6 字节。游程编码 RLE 只合并相邻相同值，末尾的 B 要另起一组。",
+    },
+    {
+        "id": "ch1-23",
+        "topic": "数据压缩",
+        "front": "Eight 1-byte pixels alternate black and white. Will 2-byte RLE pairs save space?",
+        "back": "不会。每段长度都是 1，需要 8 对，共 16 字节，比原来的 8 字节还大。大片连续同色区域才更适合这种 RLE。",
+    },
+    {
+        "id": "ch1-24",
+        "topic": "数据压缩",
+        "front": "Why can lossy compression suit a podcast but not an executable program?",
+        "back": "播客可舍弃不易察觉的声音细节，减小文件并缩短传输时间。程序需要逐位还原，丢失一位也可能改变指令，所以压缩时应选无损方式。",
+    },
+]

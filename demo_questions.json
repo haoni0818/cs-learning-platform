@@ -1,0 +1,6 @@
+[
+ {"id":"demo-d1","topic":"Data representation","prompt":"Convert the binary number 1010 to denary.","max_marks":1,"rubric":"Award 1 mark for 10.","accepted_exact":["10"]},
+ {"id":"demo-d2","topic":"Data representation","prompt":"Give the number of bits in one byte.","max_marks":1,"rubric":"Award 1 mark for 8.","accepted_exact":["8","8 bits"]},
+ {"id":"demo-h1","topic":"Hardware","prompt":"Explain why RAM is described as volatile memory.","max_marks":1,"rubric":"Award 1 mark for stating that stored data is lost when the power supply is switched off.","accepted_exact":[]},
+ {"id":"demo-n1","topic":"Communication","prompt":"Explain one difference between a LAN and a WAN.","max_marks":2,"rubric":"Award 1 mark for a valid distinction, e.g. geographical area; 1 for a correct comparison of both network types.","accepted_exact":[]}
+]

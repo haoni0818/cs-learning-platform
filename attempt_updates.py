@@ -1,0 +1,153 @@
+"""Committed job/review notifications. The event stream contains no classroom data."""
+import asyncio
+from collections import defaultdict
+from contextlib import asynccontextmanager, suppress
+import hashlib
+
+import asyncpg
+from fastapi import HTTPException
+from fastapi.responses import StreamingResponse
+
+import student_presence
+
+
+SCHEMA = """
+CREATE FUNCTION school_attempt_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    class_key text;
+    student_key text;
+BEGIN
+    SELECT encode(sha256(convert_to(tenant_id, 'UTF8')), 'hex'),
+           encode(sha256(convert_to(tenant_id || '/' || learner_id, 'UTF8')), 'hex')
+    INTO class_key, student_key FROM school_attempts WHERE id=NEW.attempt_id;
+    IF FOUND THEN
+        PERFORM pg_notify('school_attempt_changed', class_key || ':' || student_key);
+    END IF;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER school_job_changed AFTER INSERT OR UPDATE OF state ON school_jobs
+    FOR EACH ROW EXECUTE FUNCTION school_attempt_changed();
+CREATE TRIGGER school_review_changed AFTER INSERT ON school_reviews
+    FOR EACH ROW EXECUTE FUNCTION school_attempt_changed();
+"""
+
+
+class _Pulse(asyncio.Event):
+    def __init__(self):
+        super().__init__()
+        self.sync=False
+        self.club=False
+
+
+class AttemptUpdates:
+    """One LISTEN connection per API process. Coalesce changes while a reader is busy."""
+    def __init__(self, dsn):
+        self.dsn = dsn
+        self.watchers = defaultdict(set)
+        self.online = False
+
+    def changed(self, conn, pid, channel, payload):
+        for key in payload.split(':', 1):
+            for event in self.watchers.get(key, ()):
+                if channel=='school_community_changed':
+                    event.club=True
+                else:
+                    event.sync=True
+                event.set()
+
+    async def listen(self):
+        while True:
+            conn = None
+            lost = asyncio.Event()
+            try:
+                conn = await asyncpg.connect(self.dsn, timeout=5, command_timeout=6)
+                conn.add_termination_listener(lambda _: lost.set())
+                await conn.add_listener('school_attempt_changed', self.changed)
+                await conn.add_listener('school_community_changed', self.changed)
+                self.online = True
+                while not lost.is_set():
+                    try:
+                        await asyncio.wait_for(lost.wait(), 30)
+                    except TimeoutError:
+                        await conn.fetchval('SELECT 1')
+            except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError):
+                pass
+            finally:
+                self.online = False
+                for events in self.watchers.values():
+                    for event in events:
+                        event.set()
+                if conn:
+                    conn.terminate()
+            await asyncio.sleep(2)
+
+    @asynccontextmanager
+    async def running(self):
+        task = asyncio.create_task(self.listen())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    def subscribe(self, request, who):
+        if not self.online:
+            raise HTTPException(503, '正在恢复实时更新')
+        learner = who['role'] == 'student'
+        if learner:
+            key = student_presence.scope_id(who['tenant_id'], who['subject_id'])
+        else:
+            key = hashlib.sha256(who['tenant_id'].encode()).hexdigest()
+        if len(self.watchers.get(key, ())) >= 16:
+            raise HTTPException(429, '此账号或班级已打开多个实时窗口')
+        authorization=request.headers.get('authorization','')
+        digest = hashlib.sha256(authorization[7:].encode()).digest() if authorization else None
+
+        async def valid():
+            state = request.app.state
+            if learner:
+                lease = await state.redis.get(student_presence.PREFIX + key)
+                if not lease or lease.decode() != request.state.presence_generation:
+                    return False
+            if digest is None:
+                from student_accounts import session_principal
+                fresh=await session_principal(request)
+                return bool(fresh and fresh['tenant_id']==who['tenant_id'] and fresh['subject_id']==who['subject_id'])
+            return await state.pool.fetchval(
+                'SELECT 1 FROM school_tokens WHERE digest=$1 AND expires_at>now()', digest)
+
+        async def events():
+            signal = _Pulse()
+            class_feed='c'+hashlib.sha256(who['tenant_id'].encode()).hexdigest()
+            self.watchers[key].add(signal)
+            self.watchers[class_feed].add(signal)
+            try:
+                # Subscribe before the snapshot. A commit during the read sets the signal again.
+                yield b'data: sync\n\n'
+                while self.online:
+                    try:
+                        await asyncio.wait_for(signal.wait(), 15)
+                    except TimeoutError:
+                        pass
+                    if not self.online or not await valid():
+                        return
+                    if signal.is_set():
+                        sync,club=signal.sync,signal.club
+                        signal.sync=signal.club=False
+                        signal.clear()
+                        if sync:
+                            yield b'data: sync\n\n'
+                        if club:
+                            yield b'data: club\n\n'
+                    else:
+                        yield b': keepalive\n\n'
+            finally:
+                for scope in (key,class_feed):
+                    self.watchers[scope].discard(signal)
+                    if not self.watchers[scope]:
+                        self.watchers.pop(scope)
+
+        return StreamingResponse(events(), media_type='text/event-stream',
+                                 headers={'X-Accel-Buffering': 'no'})

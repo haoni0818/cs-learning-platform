@@ -1,0 +1,439 @@
+'use strict';
+// Keep the question index separate from protected per-question scans and answers.
+window.SchoolNavigation = (() => {
+  let bank = [], rows = [], visible = [], busy = false, pane = 'write';
+  let activeSet = null;
+  const elements = new Map(), index = new Map(), positions = new Map();
+  const pageSize = 30;
+  let page = 0;
+  const chapters = ['', '信息表示', '通信', '硬件', '处理器基础', '系统软件',
+    '安全、隐私与数据完整性', '伦理与所有权', '数据库', '算法设计与问题求解', '数据类型与结构',
+    '编程', '软件开发', '数据表示', '通信与互联网技术', '硬件与虚拟机', '系统软件',
+    '安全', '人工智能', '计算思维与问题求解', '进阶编程'];
+  const normalize = value => value.normalize('NFKC').toLowerCase().trim();
+  const narrow = matchMedia('(max-width:1100px)');
+  const compact = matchMedia('(max-width:850px)');
+  const byQuestion = new Map();
+  const unread = new Set();
+  function indicateChanges() {
+    const badge=el('new-feedback');
+    badge.hidden=unread.size===0;
+    badge.textContent=unread.size ? String(unread.size) : '';
+    badge.setAttribute('aria-label',unread.size+' 条新反馈');
+    el('feedback-tab').classList.toggle('has-update',rows.some(r=>r.question_id===current && unread.has(r.id)));
+  }
+  function describe(q) {
+    const parts = /^9618_([msw])(\d\d)_(\d\d)_q(\d+)$/i.exec(q.id);
+    const topic = q.topic?.split(' · ').pop() || q.task_type || '真题练习';
+    if (!parts) return {label:q.id, series:'Cambridge 9618', title:topic, topic};
+    const [,season,year,component,n] = parts;
+    const month = {s:'06',w:'11',m:'03'}[season.toLowerCase()];
+    const date = '20'+year+'/'+month;
+    return {label:date+' · '+component+' · Q'+n, topic,
+      series:'9618/'+component+'  ·  20'+year+' 年 '+Number(month)+' 月',
+      title:'Q'+n+'  ·  '+topic};
+  }
+  function drawer(open) {
+    if (!narrow.matches) el('study').classList.toggle('no-rail',!open);
+    el('study').classList.toggle('drawer-visible',open && narrow.matches);
+    el('drawer-mask').hidden = !(open && narrow.matches);
+    el('expand').setAttribute('aria-expanded',String(open));
+    el('desk').inert = el('topbar').inert = open && narrow.matches;
+    if (open) {
+      el('collapse').focus();
+      elements.get(current)?.button.scrollIntoView({block:'nearest'});
+    } else el('expand').focus({preventScroll:true});
+  }
+  function setItems(data) {
+    index.clear();
+    const chapterNumbers = new Set(), years = new Set();
+    bank = data.map(q=>{
+      const meta = describe(q);
+      const chapter = String(q.chapter || /^Chapter\s+(\d+)\b/i.exec(q.topic)?.[1] || '');
+      const year = String(q.year || /^20\d\d/.exec(meta.label)?.[0] || '');
+      if (chapter) chapterNumbers.add(chapter);
+      if (year) years.add(year);
+      const terms = normalize([q.id,q.topic,q.task_type,meta.title,meta.label,meta.series,
+        chapters[chapter],chapter && '第'+chapter+'章','Paper '+q.paper].join(' '));
+      const record = {...q,...meta,chapter,year,terms};
+      index.set(q.id,record);
+      return record;
+    });
+    el('chapter').replaceChildren(new Option('全部章节',''),...[...chapterNumbers].sort((a,b)=>a-b)
+      .map(n=>new Option('第 '+n+' 章 · '+(chapters[n] || '其他'),n)));
+    el('year').replaceChildren(new Option('全部年份',''),...[...years].sort().reverse().map(y=>new Option(y+' 年',y)));
+    const target = rows.find(r=>index.has(r.question_id))?.question_id || bank[0]?.id;
+    filter(target);
+    return go(target);
+  }
+  function displayPage(number) {
+    const total = Math.ceil(visible.length/pageSize);
+    page = Math.max(0,Math.min(number,total-1));
+    elements.clear();
+    const fragment = document.createDocumentFragment();
+    const start = page*pageSize;
+    for (const q of visible.slice(start,start+pageSize)) {
+      const button = text(fragment,'button','');
+      button.className='question-link';
+      button.dataset.id = q.id;
+      button.title = q.id+' · '+q.topic;
+      text(button,'strong',activeSet ? q.practiceTitle : q.label);
+      text(button,'small',activeSet ? q.label+' · '+q.max_marks+' 分' : q.topic);
+      const icon = text(button,'i','');
+      button.addEventListener('click',()=>go(q.id));
+      elements.set(q.id,{button,icon});
+    }
+    if (!visible.length) text(fragment,'p',bank.length ? '试试其他章节、试卷或年份，也可以清除筛选。' :
+      '暂无开放的练习。').className='filter-help';
+    el('question-list').replaceChildren(fragment);
+    el('question-list').scrollTop=0;
+    el('question-pages').hidden=total<=1;
+    el('catalog-prev').disabled=page===0;
+    el('catalog-next').disabled=page>=total-1;
+    el('catalog-page').textContent='第 '+(page+1)+' / '+total+' 页';
+    update();
+  }
+  function filter(target=current) {
+    if(activeSet){
+      activeSet=null;
+      el('navigator').classList.remove('set-active');
+      el('navigator').querySelector('h2').textContent='题目目录';
+      el('clear-filters').textContent='清除筛选';
+      window.PracticeSets?.guide(null);
+    }
+    const term = normalize(el('search-questions').value);
+    const paper = el('paper').value, year=el('year').value, chapter=el('chapter').value;
+    const words = term.replace(/chapter\s*(\d+)\b/g,'第$1章').replace(/第\s*(\d+)\s*章/g,'第$1章')
+      .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
+    const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
+    function matches(q,word) {
+      if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_'+word);
+      if (/^paper[1-4]$/.test(word)) return String(q.paper)===word.at(-1);
+      return q.terms.includes(word);
+    }
+    visible = bank.filter(q=>(!paper || String(q.paper)===paper) && (!year || q.year===year) &&
+      (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===term :
+        words.every(word=>matches(q,word))));
+    positions.clear();
+    visible.forEach((q,i)=>positions.set(q.id,i));
+    el('results-count').textContent = visible.length ? '共 '+visible.length+' 道真题' : '没有匹配的题目';
+    el('clear-filters').disabled=!(term || paper || year || chapter);
+    displayPage(Math.floor((positions.get(target) || 0)/pageSize));
+    elements.get(target)?.button.scrollIntoView({block:'nearest'});
+  }
+  function clearFilters() {
+    for (const id of ['paper','year','chapter','search-questions']) el(id).value='';
+  }
+  function resultLabel(row) {
+    if (row.revision) return '教师评分 · '+row.score+' / '+row.max_marks+' 分';
+    if (Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks) {
+      return 'AI 评分 · '+row.ai_score+' / '+row.max_marks+' 分';
+    }
+    return row.status_message;
+  }
+  function update() {
+    const position = positions.get(current) ?? -1;
+    el('position').textContent = (position>=0 ? position+1 : '–')+' / '+visible.length;
+    el('first').disabled = busy || position<=0;
+    el('more').disabled = busy || position>=visible.length-1;
+    for (const [id,{button,icon}] of elements) {
+      const row = byQuestion.get(id);
+      const state = (id===current ? el('answer').value : drafts.get(id)) ? ['pencil','有草稿']
+        : row?.revision ? ['circle-check',resultLabel(row)]
+        : Number.isInteger(row?.ai_score) ? ['sparkles',resultLabel(row)]
+        : ['queued','grading','retry'].includes(row?.phase) ? ['clock',row.status_message]
+        : row?.phase==='review' ? ['info-circle',row.status_message]
+        : row?.practice_only ? (row.self_feedback ? ['sparkles','自主练习已有 AI 自查提示'] : ['device-floppy','自主练习已保存'])
+        : row ? ['clock','已提交'] : ['circle','未作答'];
+      button.setAttribute('aria-current',String(id===current));
+      icon.className = 'ti ti-'+state[0];
+      button.title=icon.title=state[1];
+      button.setAttribute('aria-label',button.textContent+'，'+state[1]);
+    }
+    let count=0;
+    for (const [attemptId,{card}] of studentCards) {
+      card.hidden = card.dataset.question !== current;
+      if (!card.hidden) {
+        card.querySelector('h3').textContent=byQuestion.get(current)?.id===attemptId ? '最近作答' : '较早作答';
+        count++;
+      }
+    }
+    const total=AttemptHistory.count(current)||count;
+    el('feedback-count').textContent = total || '';
+    el('no-feedback').hidden = total>0 || !!lastSubmitted;
+    el('jump').textContent = pane==='feedback' ? '查看反馈 ↓' : '去作答 ↓';
+    showJump();
+  }
+  function showJump() {
+    el('jump').hidden = !current || !compact.matches || el('desk').hidden ||
+      el('side-pane').getBoundingClientRect().top < innerHeight-35;
+  }
+  function answerChanged() {
+    const value = el('answer').value;
+    el('answer-count').textContent = value.length+' / '+el('answer').maxLength;
+    el('draft-label').textContent = value ? '草稿仅保留在本页' : '';
+  }
+  function showPane(name) {
+    pane=name;
+    el('editor').hidden = !current || name!=='write';
+    el('history-section').hidden = !current || name!=='feedback';
+    el('write-tab').setAttribute('aria-pressed',String(name==='write'));
+    el('feedback-tab').setAttribute('aria-pressed',String(name==='feedback'));
+    if (name==='feedback') {
+      for (const row of rows) if (row.question_id===current) unread.delete(row.id);
+    }
+    indicateChanges();
+    update();
+  }
+  function mode(scan) {
+    el('illustration').hidden = el('zoom').hidden = !scan || !illustration;
+    el('transcript').hidden = scan;
+    el('view-scan').setAttribute('aria-pressed',String(scan));
+    el('view-text').setAttribute('aria-pressed',String(!scan));
+    el('illustration').parentElement.scrollTop=0;
+  }
+  function question(q) {
+    const meta=describe(q);
+    el('title').textContent=meta.title;
+    el('series').textContent=meta.series;
+    el('marks').textContent=q.max_marks+' 分';
+    el('view-scan').disabled=!q.has_image;
+    el('viewer-title').textContent=meta.label;
+    el('question').hidden=false;
+    window.PracticeSets?.guide(activeSet,q.id);
+    mode(q.has_image);
+    answerChanged();
+    showPane(byQuestion.has(current) && !el('answer').value ? 'feedback' : 'write');
+    el('desk').scrollTop=el('editor').scrollTop=el('history-section').scrollTop=0;
+    elements.get(current)?.button.scrollIntoView({block:'nearest'});
+  }
+  async function go(id,attempt) {
+    if (busy || !id || !index.has(id)) return;
+    inform('');
+    if (positions.has(id) && !elements.has(id)) displayPage(Math.floor(positions.get(id)/pageSize));
+    if (narrow.matches && !el('drawer-mask').hidden) drawer(false);
+    if (id!==current) {
+      el('item').replaceChildren(new Option(index.get(id).label,id,true,true));
+      try { await loadQuestion(attempt); }
+      catch (e) { if (el('item').value===id) inform('题目加载失败，请重新选题。'); }
+    } else if(attempt)await AttemptHistory.openQuestion(id,attempt);
+    if (attempt && id===current) {
+      showPane('feedback');
+      const card=studentCards.get(attempt)?.card;
+      if(card){
+        card.querySelector('.attempt-answer').open=true;
+        card.scrollIntoView({block:'nearest'});
+      }
+    }
+  }
+  async function openPractice(chapter=null,id=null) {
+    if (busy) return;
+    if (id && !index.has(id)) { inform('本题目前未开放练习。'); return; }
+    const number = chapter == null ? '' : String(chapter);
+    if (number && !id && !bank.some(q=>q.chapter===number)) {
+      inform('该章节目前没有开放的练习。');
+      return;
+    }
+    journal(false);
+    clearFilters();
+    if (!id || index.get(id).chapter===number) el('chapter').value=number;
+    filter(id);
+    const target = id || visible[0]?.id;
+    await go(target);
+    if (current && current===target) showPane('write');
+  }
+  async function openSet(set,id) {
+    if(busy)return;
+    if(!set.items.some(q=>q.question_id===id) || set.items.some(q=>!index.has(q.question_id))){
+      inform('专项中的题目暂时无法载入，请稍后再试。');
+      return;
+    }
+    journal(false);
+    clearFilters();
+    activeSet=set;
+    el('navigator').classList.add('set-active');
+    el('navigator').querySelector('h2').textContent='专项练习';
+    el('results-count').textContent=set.title;
+    el('clear-filters').textContent='全部真题';
+    el('clear-filters').disabled=false;
+    visible=set.items.map((item,i)=>({...index.get(item.question_id),max_marks:item.max_marks,
+      practiceTitle:(item.optional?'选做':String(i+1).padStart(2,'0'))+' · '+item.title}));
+    positions.clear();
+    visible.forEach((q,i)=>positions.set(q.id,i));
+    displayPage(0);
+    if(current===id)window.PracticeSets?.guide(set,id);
+    await go(id);
+    if(current===id)showPane(drafts.get(id)||!byQuestion.has(id)?'write':'feedback');
+  }
+  function journal(open) {
+    window.Revision?.leave();
+    el('practice-link').setAttribute('aria-current',open?'false':'page');
+    el('history-link').setAttribute('aria-current',open?'page':'false');
+    el('study').classList.toggle('show-journal',open);
+    el('desk').hidden = el('navigator').hidden = open;
+    el('journal').hidden = !open;
+    showJump();
+  }
+  function openAttempt(id,attempt) {
+    if(busy)return;
+    if(!index.has(id)){inform('本题目前未开放练习。');return;}
+    if(!positions.has(id)){clearFilters();filter(id);}
+    journal(false);
+    return go(id,attempt);
+  }
+  function render(items,overview,journalRows) {
+    const previousRows=new Map(rows.map(r=>[r.id,r]));
+    const changedGrade=items.some(r=>r.ai_score!==previousRows.get(r.id)?.ai_score || r.revision!==previousRows.get(r.id)?.revision);
+    const changedAttempt=items.some(r=>previousRows.get(r.id)?.phase!==r.phase);
+    if((changedGrade && !el('revision').hidden && rows.length) ||
+        (window.PracticeSets?.assigned() && (changedAttempt||changedGrade)))window.Revision?.refresh();
+    const present=new Set(items.map(r=>r.id));
+    for (const id of unread) if (!present.has(id)) unread.delete(id);
+    for (const item of items) {
+      const previous=previousRows.get(item.id);
+      const visible=!el('study').hidden && !el('desk').hidden && item.question_id===current && pane==='feedback';
+      if (!visible && previous) {
+        const checked=item.practice_only && item.self_feedback && !previous.self_feedback;
+        const graded=['assessed','review','published'].includes(item.phase) &&
+          (item.phase!==previous.phase || item.revision!==previous.revision ||
+           item.ai_score!==previous.ai_score || item.ai_feedback!==previous.ai_feedback);
+        if (checked || graded) unread.add(item.id);
+      }
+    }
+    rows=items;
+    indicateChanges();
+    byQuestion.clear();
+    for(const q of overview.questions)byQuestion.set(q.question_id,q.latest);
+    for(const row of [...items].reverse())byQuestion.set(row.question_id,row);
+    let previous = document.activeElement?.dataset.attempt;
+    const fragment = document.createDocumentFragment();
+    if (!journalRows.length) text(fragment,'p','还没有作答记录。保存或提交后会自动出现在这里。').className='empty';
+    for (const row of journalRows) {
+      const id=row.question_id;
+      if (!byQuestion.has(id)) byQuestion.set(id,row);
+      const button=text(fragment,'button','');
+      button.className='journal-row';
+      button.dataset.attempt=row.id;
+      const info=text(button,'div','');
+      info.className='journal-meta';
+      const q=index.get(id);
+      text(info,'strong',q ? q.title : describe({id}).label);
+      text(info,'small',id+' · '+new Date(row.created_at).toLocaleString('zh-CN'));
+      if (unread.has(row.id)) text(info,'span','新反馈').className='new-tag';
+      text(button,'span',resultLabel(row)).className='journal-result';
+      text(button,'i','').className='ti ti-chevron-right';
+      button.addEventListener('click',()=>openAttempt(id,row.id));
+    }
+    el('journal-entries').replaceChildren(fragment);
+    if(previous) Array.from(el('journal-entries').children).find(v=>v.dataset.attempt===previous)?.focus({preventScroll:true});
+    update();
+  }
+  function staff(bank) {
+    window.Revision?.leave();
+    el('queue-link').setAttribute('aria-current',bank?'false':'page');
+    el('bank-link').setAttribute('aria-current',bank?'page':'false');
+    el('teacher-workspace').hidden=bank;
+    el('bank-page').hidden=!bank;
+    if (bank) el('catalogue').open=true;
+  }
+  function split() {
+    const grab=el('split'), area=el('workspace');
+    let width=60;
+    function resize(value) {
+      const max = Math.min(68,Math.floor(100*(1-323/(area.clientWidth || 1000))));
+      width=Math.max(42,Math.min(value,max));
+      grab.setAttribute('aria-valuemax',max);
+      grab.setAttribute('aria-valuenow',Math.round(width));
+      area.style.setProperty('--scan-width',width+'%');
+    }
+    grab.addEventListener('pointerdown',e=>grab.setPointerCapture(e.pointerId));
+    grab.addEventListener('pointermove',e=>{
+      if (grab.hasPointerCapture(e.pointerId)) resize((e.clientX-area.getBoundingClientRect().left-9)*100/area.clientWidth);
+    });
+    grab.addEventListener('dblclick',()=>resize(60));
+    grab.addEventListener('keydown',e=>{
+      const sizes={ArrowLeft:width-3,ArrowRight:width+3,Home:42,End:68,Enter:60};
+      if (Object.hasOwn(sizes,e.key)) {e.preventDefault();resize(sizes[e.key]);}
+    });
+    new ResizeObserver(()=>{ if (area.clientWidth && !compact.matches) resize(width); }).observe(area);
+  }
+  function init(teacher) {
+    el('topbar').hidden = el(teacher?'staff-nav':'study-nav').hidden = false;
+    el('role-name').textContent=teacher?'教师':'学生';
+    if (teacher) {
+      el('bank-link').onclick=()=>staff(true);
+      el('queue-link').onclick=()=>staff(false);
+      for (const [tag,style] of [['select','form-select'],['input','form-control'],['button','btn btn-outline-primary']])
+        document.querySelectorAll('#catalogue '+tag).forEach(node=>node.classList.add(...style.split(' ')));
+      el('bank-image').onclick=()=>openImage(el('bank-image').src,el('bank-title').textContent);
+      return;
+    }
+    el('expand').onclick=()=>drawer(true);
+    el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
+    narrow.addEventListener('change',()=>drawer(!narrow.matches));
+    document.addEventListener('keydown',e=>{if(e.key==='Escape' && !el('drawer-mask').hidden) drawer(false);});
+    el('practice-link').onclick=()=>journal(false);
+    el('history-link').onclick=()=>{ AttemptHistory.draw(); journal(true); };
+    el('write-tab').onclick=()=>showPane('write');
+    el('start-writing').onclick=()=>{showPane('write');el('answer').focus();};
+    el('feedback-tab').onclick=()=>showPane('feedback');
+    el('view-scan').onclick=()=>mode(true);
+    el('view-text').onclick=()=>mode(false);
+    for (const name of ['paper','year','chapter']) el(name).onchange=()=>{
+      filter();
+      if (!positions.has(current) && !narrow.matches) go(visible[0]?.id);
+    };
+    el('clear-filters').onclick=()=>{clearFilters(); filter(); el('search-questions').focus();};
+    el('catalog-prev').onclick=()=>displayPage(page-1);
+    el('catalog-next').onclick=()=>displayPage(page+1);
+    el('search-questions').oninput=()=>filter();
+    el('search-questions').onkeydown=e=>{
+      if (e.isComposing) return;
+      if (e.key==='Enter') go(visible[0]?.id);
+      if (e.key==='ArrowDown') {
+        e.preventDefault();
+        el('question-list').querySelector('button')?.focus();
+      }
+    };
+    el('question-list').onkeydown=e=>{
+      const pos=positions.get(e.target.dataset.id);
+      if (pos===undefined) return;
+      const move={ArrowUp:pos-1,ArrowDown:pos+1,Home:0,End:visible.length-1};
+      if (!Object.hasOwn(move,e.key)) return;
+      e.preventDefault();
+      const target=visible[move[e.key]];
+      if (!target) return;
+      if (!elements.has(target.id)) displayPage(Math.floor(move[e.key]/pageSize));
+      elements.get(target.id).button.focus();
+    };
+    el('item').onchange=()=>go(el('item').value);
+    for (const [button,step] of [['first',-1],['more',1]]) {
+      el(button).onclick=()=>go(visible[(positions.get(current) ?? -1)+step]?.id);
+    }
+    el('answer').oninput=()=>{
+      showSubmission('');
+      const changed=Boolean(drafts.get(current))!==Boolean(el('answer').value);
+      drafts.set(current,el('answer').value);
+      answerChanged();
+      if (changed) update();
+    };
+    el('jump').onclick=()=>el('side-pane').scrollIntoView({block:'start'});
+    el('desk').addEventListener('scroll',showJump,{passive:true});
+    new ResizeObserver(showJump).observe(el('question'));
+    split();
+  }
+  return {describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,
+    chapterTitle:number=>chapters[number],
+    resume(){
+      const latest=rows.find(row=>index.has(row.question_id));
+      if (!latest) return openPractice(1);
+      journal(false);
+      clearFilters();
+      filter(latest.question_id);
+      return go(latest.question_id, latest.id);
+    },
+    submitting(now) {
+      busy=el('navigator').inert=el('history-link').disabled=el('expand').disabled=now;
+      update();
+    }};
+})();

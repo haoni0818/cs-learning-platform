@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "questions": [
+    {"id":"pilot-net-001","topic":"Communication","prompt":"State what LAN stands for.","rubric":"Award 1 mark for Local Area Network.","max_marks":1,"accepted_exact":["Local Area Network"]}
+  ],
+  "taxonomy": {
+    "topics":[{"id":"pilot-communication","title":"Communication","types":[{"id":"pilot-lan-acronym","title":"Recall the meaning of LAN"}]}],
+    "question_tags":[{"question_id":"pilot-net-001","type_id":"pilot-lan-acronym","variant_id":"pilot-lan-01"}]
+  },
+  "attempts":[{"source_id":"synthetic-old-001","learner":"pupil-a","question_id":"pilot-net-001","answer":"Local Area Network","created":1700000000,"old_ai_score":1,"old_ai_feedback":"Synthetic historical AI comment; not a verified grade."}]
+}

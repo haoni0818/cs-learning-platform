@@ -1,0 +1,66 @@
+.co .rv-banner,.co .rv-coach,.co .rv-compare{border:1px solid #d5dff2;background:#f3f6ff;color:#263d6b;border-radius:16px;min-width:0;overflow-wrap:anywhere}
+.co .rv-banner{display:flex;gap:15px;align-items:center;margin-bottom:18px;padding:16px 20px}
+.co .rv-icon{display:grid;place-items:center;width:46px;height:46px;background:#dde8ff;border-radius:16px;font-size:24px;flex-shrink:0}
+.co .rv-banner p{margin:3px 0 0;color:#435a76;font-size:14px}
+.co .rv-go{margin-left:auto}
+.co .rv-tag{padding:4px 9px;font-size:12px;font-weight:680;border-radius:8px;background:#e8eeff;color:#314fa0}
+.co .rv-compare summary,.rv-head,.rv-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.co .rv-compare{font-size:14px;align-self:stretch}
+.rv-compare summary,.rv-original summary{cursor:pointer;list-style:none}
+.rv-compare summary{padding:12px 14px}
+.rv-compare summary::-webkit-details-marker,.rv-original summary::-webkit-details-marker{display:none}
+.rv-compare[open] summary{border-bottom:1px solid #d5dff2}
+.rv-compare summary span{font-size:13px;color:#42598d}
+.rv-compare summary .ti:last-child{margin-left:auto}
+.rv-compare[open] summary .ti:last-child{transform:rotate(180deg)}
+.co .rv-coach,.co .rv-compare .rv-pair{padding:12px 14px}
+.rv-coach .rv-head>small,.rv-prompts .rv-head small{margin-left:auto;color:#445e7d;font-size:12px}
+.rv-coach .rv-head>small{font-weight:700;border-radius:8px;background:#e0e9ff;padding:3px 8px}
+.rv-coach.rv-ready .rv-head>small{background:#d5f2e5;color:#17664f}
+.co .rv-note,.co .rv-coach p,.co .rv-version p,.co .rv-original strong,.co .co-post .co-note{white-space:pre-wrap;line-height:1.58}
+.co .rv-note{margin:12px 14px 0;color:#293e69}
+.co .rv-coach{font-size:14px}
+.co .rv-coach p{margin:6px 0 0}
+.co .rv-coach .rv-hint{color:#485e7a;font-size:13px}
+.rv-original{margin-top:5px}
+.rv-original summary{font-size:13px;font-weight:650;color:#304b90;padding:4px 0}
+.rv-original summary:before{content:'＋';margin-right:5px}
+.rv-original[open] summary:before{content:'−'}
+.rv-original strong{display:block;margin-top:6px}
+.rv-pair{display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
+.rv-pair+.rv-pair{border-top:1px solid #dbe3f6}
+.rv-version{background:#fff;border-radius:10px;padding:9px 12px;color:#183f34}
+.rv-version small{font-size:12px;font-weight:670;color:#14705c}
+.rv-version.rv-old small{color:#8b4846}
+.co .rv-version p{margin:3px 0 0}
+.rv-version del,.rv-version ins{border-radius:3px}
+.rv-version del{color:#8b3632;background:#ffe4de}
+.rv-version ins{color:#0d5945;background:#c8f4dd;text-underline-offset:3px}
+.co .rv-prompts{margin:17px 0 12px}
+.rv-head{font-size:14px}
+.rv-options{gap:7px;margin-top:10px}
+.co .rv-preset{font-size:13px;min-height:36px;padding:7px 12px;background:#edf2ff;color:#304b90;border:1px solid #dbe4f8}
+.co .rv-preset:hover,.co .rv-preset:focus-visible{background:#dce6fb}
+.co .rv-preset:focus-visible,.rv-compare summary:focus-visible,.rv-original summary:focus-visible{outline:3px solid #5778ce;outline-offset:2px}
+.co .rv-prompts+textarea{min-height:105px}
+.co .co-form:has(.rv-coach){grid-auto-columns:minmax(0,1fr)}
+.co .co-post:has(.rv-compare[open]){box-shadow:0 4px 0 #e1e9fc;border-color:#b8c9ee}
+@media(min-width:1000px){
+ .co .co-post:has(.rv-compare[open]),.co .co-post:only-child:has(.rv-compare){grid-column:1/-1}
+ .co .rv-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .co .rv-version{padding:12px 14px}
+ .co .rv-pair+.rv-pair{border:0;padding-top:0}
+ .co .rv-version small{font-size:13px}
+ .co .rv-note{margin:14px 16px 2px}
+}
+@media(max-width:700px){
+ .co .rv-banner{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;padding:13px}
+ .co .rv-go{grid-column:1/-1;width:100%}
+ .co .rv-icon{width:38px;height:38px;border-radius:13px}
+ .co .rv-preset{padding:8px 11px;min-height:41px}
+ .co .rv-compare summary{padding:10px 12px;gap:6px}
+ .co .rv-compare summary span{order:1;flex-basis:100%}
+ .co .rv-coach,.co .rv-compare .rv-pair{padding:10px 12px}
+ .co .rv-original summary{padding-block:8px}
+ .co .rv-compare .rv-version{padding:7px 9px}
+}

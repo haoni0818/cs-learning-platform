@@ -1,0 +1,147 @@
+'use strict';
+// All questions use the existing original-paper viewer and submission flow.
+// Short checks are separate, ungraded, and never leave this tab.
+window.PracticeSets=(()=>{
+  let home, set, available, shown;
+  const checks=new Map();
+  const node=(parent,tag,value='',style='')=>{
+    const part=text(parent,tag,value);
+    if(style)part.className=style;
+    return part;
+  };
+  const clickable=(parent,label,cls,run)=>{
+    const b=node(parent,'button',label,cls);
+    b.type='button';b.onclick=run;
+    return b;
+  };
+  const sum=items=>items.reduce((n,q)=>n+q.max_marks,0);
+  const answered=items=>items.filter(q=>q.attempted).length;
+  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' 分':q.attempted?'已作答':q.max_marks+' 分';
+  const summary=items=>{
+    const required=items.filter(q=>!q.optional);
+    const graded=required.filter(q=>Number.isInteger(q.score));
+    const scores=graded.length?' · 已评分 '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' 分':'';
+    return '必做 '+answered(required)+' / '+required.length+' 已作答'+scores;
+  };
+  function render(){
+    if(!home)return;
+    const focus=document.activeElement;
+    const restore=focus && home.contains(focus) ? focus.dataset.task : null;
+    home.replaceChildren();
+    home.hidden=!set;
+    if(!set)return;
+    const list=set.items;
+    const required=list.filter(q=>!q.optional), bonus=list.filter(q=>q.optional);
+    const unanswered=required.find(q=>!q.attempted);
+    const next=unanswered||bonus.find(q=>!q.attempted)||required[0];
+    const start=unanswered?(answered(required)?'继续专项':'开始专项'):!next.attempted?'挑战选做':'回顾专项';
+    const canOpen=!!available && list.every(q=>available.has(q.question_id));
+    const banner=node(home,'div','','set-banner');
+    const top=node(banner,'div','','set-line');
+    const tag=node(top,'span','个人专项','set-tag');
+    tag.prepend(node(tag,'i','','ti ti-pencil-check'));
+    node(top,'small',required.length+' 道必做 · '+sum(required)+' 分'+(bonus.length?'　选做 '+sum(bonus)+' 分':''));
+    node(banner,'h2',set.title);
+    node(banner,'p',set.intro);
+    const actions=node(banner,'div','','set-buttons');
+    const begin=clickable(actions,available&&!canOpen?'暂时无法载入':start+' →','btn',()=>navigation.openSet(set,next.question_id));
+    begin.dataset.task='start';begin.disabled=!canOpen;
+    const meter=node(actions,'div','','set-meter');
+    node(meter,'span',summary(list)).setAttribute('aria-live','polite');
+    const bar=node(meter,'progress','','level-bar');
+    bar.max=required.length;bar.value=answered(required);bar.setAttribute('aria-label','专项必做题作答数量');
+    const area=node(home,'div','','set-list');
+    for(const [i,item] of list.entries()){
+      const id=item.question_id, meta=navigation.describe({id});
+      const row=clickable(area,'','set-row',()=>navigation.openSet(set,id));
+      row.disabled=!canOpen;
+      row.dataset.task=id;
+      row.classList.toggle('set-done',item.attempted);
+      row.classList.toggle('set-optional',item.optional);
+      const num=node(row,'span',item.attempted?'✓':item.optional?'＋':String(i+1).padStart(2,'0'),'set-number');
+      num.setAttribute('aria-hidden','true');
+      const label=node(row,'div');
+      node(label,'strong',item.title);
+      node(label,'small',(item.optional?'选做 · ':'')+meta.label);
+      node(row,'span',status(item),'set-result');
+      node(row,'i','','ti ti-chevron-right').setAttribute('aria-hidden','true');
+    }
+    if(restore)Array.from(home.querySelectorAll('button')).find(b=>b.dataset.task===restore)?.focus({preventScroll:true});
+  }
+  function mount(parent,model){
+    home=node(parent,'section','','card personal-set');
+    home.id='personal-set';home.setAttribute('aria-label','个人专项练习');
+    set=model;render();
+  }
+  function sync(model){
+    if(JSON.stringify(model)===JSON.stringify(set))return;
+    set=model;render();
+  }
+  function quickCheck(item){
+    if(checks.has(item.question_id))return checks.get(item.question_id);
+    const data=item.check;
+    const wrap=document.createElement('details');
+    wrap.className='set-check';
+    node(wrap,'summary','换一组数据试试 · 不计分');
+    node(wrap,'p',data.prompt);
+    const form=node(wrap,'form');
+    const fields=data.answers.map((_,index)=>{
+      const input=node(form,'input','','form-control');
+      input.type='text';input.inputMode='numeric';input.autocomplete='off';
+      input.maxLength=12;input.required=true;input.placeholder=String(index+1);
+      input.setAttribute('aria-label','自查第 '+(index+1)+' 个值');
+      return input;
+    });
+    node(form,'button','核对','btn btn-sm btn-outline-primary').type='submit';
+    const msg=node(wrap,'p','','check-msg');
+    msg.setAttribute('role','status');
+    form.oninput=()=>{msg.textContent='';};
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const wrong=fields.findIndex((f,i)=>f.value.trim().normalize('NFKC')!==data.answers[i]);
+      msg.classList.toggle('incorrect',wrong!==-1);
+      if(wrong===-1)msg.textContent='答对了。'+data.feedback;
+      else{
+        msg.textContent='再检查第 '+(wrong+1)+' 个值。逐步跟踪每一次操作。';
+        fields[wrong].select();
+      }
+    };
+    const why=node(wrap,'details','','set-why');
+    node(why,'summary','查看自查思路');
+    node(why,'p',data.feedback);
+    checks.set(item.question_id,wrap);
+    return wrap;
+  }
+  function guide(active,id){
+    shown?.remove();shown=null;
+    const item=active?.items.find(q=>q.question_id===id);
+    if(!item)return;
+    const pos=active.items.indexOf(item);
+    shown=document.createElement('div');
+    shown.className='set-guide';
+    const top=node(shown,'div','','set-line');
+    node(top,'strong',(item.optional?'选做':String(pos+1).padStart(2,'0'))+' · '+item.title);
+    clickable(top,'回专项','set-back',()=>el('home-link').click());
+    node(shown,'p',item.guide);
+    if(item.check)shown.append(quickCheck(item));
+    el('editor').prepend(shown);
+  }
+  function staff(parent,model,previous){
+    const details=node(parent,'details','','roster-set');
+    details.open=!!previous?.querySelector('.roster-set[open]');
+    node(details,'summary',model.title+'　'+summary(model.items));
+    for(const q of model.items){
+      const row=node(details,'div');
+      node(row,'span',(q.optional?'选做 · ':'')+q.title);
+      node(row,'span',navigation.describe({id:q.question_id}).label);
+      node(row,'strong',q.attempted?status(q):'未作答');
+    }
+  }
+  return {mount,sync,guide,staff,assigned:()=>!!set,
+    launch(id){
+      if(set?.items.some(q=>q.question_id===id)&&set.items.every(q=>available?.has(q.question_id)))
+        return navigation.openSet(set,id);
+      return navigation.openPractice(null,id);
+    },
+    ready(items){available=new Set(items.map(q=>q.id));render();}};
+})();

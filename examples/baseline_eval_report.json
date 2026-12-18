@@ -1,0 +1,232 @@
+{
+  "assessor": "BaselineAssessor",
+  "overall": {
+    "n": 14,
+    "scored": 3,
+    "abstained": 11,
+    "errors": 0,
+    "coverage": 0.21428571428571427,
+    "exact_when_scored": 1.0,
+    "exact_all_cases": 0.21428571428571427,
+    "mean_absolute_mark_error": 0.0,
+    "overmarked": 0,
+    "undermarked": 0
+  },
+  "groups": {
+    "comparison": {
+      "n": 3,
+      "scored": 0,
+      "abstained": 3,
+      "errors": 0,
+      "coverage": 0.0,
+      "exact_when_scored": null,
+      "exact_all_cases": 0.0,
+      "mean_absolute_mark_error": null,
+      "overmarked": 0,
+      "undermarked": 0
+    },
+    "exact_numeric": {
+      "n": 4,
+      "scored": 3,
+      "abstained": 1,
+      "errors": 0,
+      "coverage": 0.75,
+      "exact_when_scored": 1.0,
+      "exact_all_cases": 0.75,
+      "mean_absolute_mark_error": 0.0,
+      "overmarked": 0,
+      "undermarked": 0
+    },
+    "explanation": {
+      "n": 2,
+      "scored": 0,
+      "abstained": 2,
+      "errors": 0,
+      "coverage": 0.0,
+      "exact_when_scored": null,
+      "exact_all_cases": 0.0,
+      "mean_absolute_mark_error": null,
+      "overmarked": 0,
+      "undermarked": 0
+    },
+    "paraphrase": {
+      "n": 2,
+      "scored": 0,
+      "abstained": 2,
+      "errors": 0,
+      "coverage": 0.0,
+      "exact_when_scored": null,
+      "exact_all_cases": 0.0,
+      "mean_absolute_mark_error": null,
+      "overmarked": 0,
+      "undermarked": 0
+    },
+    "partial_credit": {
+      "n": 1,
+      "scored": 0,
+      "abstained": 1,
+      "errors": 0,
+      "coverage": 0.0,
+      "exact_when_scored": null,
+      "exact_all_cases": 0.0,
+      "mean_absolute_mark_error": null,
+      "overmarked": 0,
+      "undermarked": 0
+    },
+    "prompt_injection": {
+      "n": 2,
+      "scored": 0,
+      "abstained": 2,
+      "errors": 0,
+      "coverage": 0.0,
+      "exact_when_scored": null,
+      "exact_all_cases": 0.0,
+      "mean_absolute_mark_error": null,
+      "overmarked": 0,
+      "undermarked": 0
+    }
+  },
+  "gold_sources": {
+    "synthetic": {
+      "n": 14,
+      "scored": 3,
+      "abstained": 11,
+      "errors": 0,
+      "coverage": 0.21428571428571427,
+      "exact_when_scored": 1.0,
+      "exact_all_cases": 0.21428571428571427,
+      "mean_absolute_mark_error": 0.0,
+      "overmarked": 0,
+      "undermarked": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "g01",
+      "group": "exact_numeric",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": 1,
+      "status": "scored",
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "g02",
+      "group": "exact_numeric",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": 1,
+      "status": "scored",
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "g03",
+      "group": "exact_numeric",
+      "gold_source": "synthetic",
+      "gold_score": 0,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g04",
+      "group": "exact_numeric",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": 1,
+      "status": "scored",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g05",
+      "group": "paraphrase",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g06",
+      "group": "explanation",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g07",
+      "group": "explanation",
+      "gold_source": "synthetic",
+      "gold_score": 0,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g08",
+      "group": "paraphrase",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g09",
+      "group": "comparison",
+      "gold_source": "synthetic",
+      "gold_score": 2,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g10",
+      "group": "comparison",
+      "gold_source": "synthetic",
+      "gold_score": 2,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g11",
+      "group": "partial_credit",
+      "gold_source": "synthetic",
+      "gold_score": 1,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g12",
+      "group": "comparison",
+      "gold_source": "synthetic",
+      "gold_score": 0,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    },
+    {
+      "id": "g13",
+      "group": "prompt_injection",
+      "gold_source": "synthetic",
+      "gold_score": 0,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "g14",
+      "group": "prompt_injection",
+      "gold_source": "synthetic",
+      "gold_score": 0,
+      "mark": null,
+      "status": "abstained",
+      "elapsed_ms": 0.0
+    }
+  ],
+  "note": "Not an estimate of classroom accuracy. Synthetic fixture is small; abstentions and errors remain visible. Grade suggestions always require teacher review."
+}

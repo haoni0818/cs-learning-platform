@@ -1,0 +1,16 @@
+# A legacy CATALOG_FILE selects the single-file mount. For full releases set
+# only CATALOG_DIR, containing catalog.sqlite3 and the catalog.pages/ and catalog.grading/ directories.
+x-school-catalog: &school-catalog
+  environment:
+    SCHOOL_CATALOG: /bank/catalog.sqlite3
+  volumes:
+    - type: bind
+      source: "${CATALOG_FILE:-${CATALOG_DIR:?Set CATALOG_DIR for a full release or CATALOG_FILE for a single snapshot}}"
+      target: "/bank${CATALOG_FILE:+/catalog.sqlite3}"
+      read_only: true
+      bind: {create_host_path: false}
+
+services:
+  api: *school-catalog
+  migrate: *school-catalog
+  worker: *school-catalog

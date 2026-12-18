@@ -1,0 +1,52 @@
+.cr-feedback:has(>.mg-card){padding:0;background:transparent}
+.mg-card,.mg-reminder{min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.58;text-align:left;color:#23385a;background:linear-gradient(120deg,#eff2ff,#eef6ff);border:1px solid #d5dff6;border-radius:18px;padding:17px 19px 9px}
+.mg-card *,.mg-reminder *{box-sizing:border-box;min-width:0}
+.mg-heading,.mg-question,.mg-result,.mg-caption,.mg-card .mg-hint>summary{display:flex;gap:10px;align-items:center}
+.mg-card .mg-token{display:grid;place-items:center;background:#fff3c4;color:#9e6207;font-size:21px;width:43px;height:43px;border-radius:15px;box-shadow:0 2px #ecd995;flex:none}
+.mg-card .mg-heading small{display:block;color:#506088;font-size:12px;font-weight:620;line-height:1.5}
+.mg-card .mg-heading strong{display:block;font-size:17px;font-weight:720;line-height:1.45;color:#283970;margin:0}
+.cr-paper .mg-card p,.dy .mg-card p,.cr-paper .mg-reminder p{margin:0;padding:0;line-height:1.63;color:inherit;font-size:14px}
+.cr-paper .mg-card .mg-tip,.dy .mg-card .mg-tip{margin:11px 0 12px;font-size:15px}
+.mg-review{border:1px solid #e3e8fa;background:white;border-radius:14px;padding:14px}
+.mg-question{align-items:baseline;gap:7px;font-size:14px}
+.mg-question span{flex:none;background:#eeecff;color:#5141a2;font-size:12px;line-height:1.2;border-radius:6px;padding:4px 7px;font-weight:690}
+.mg-question b{font-weight:640}
+.mg-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.mg-card .mg-row .mg-choice{display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;font-size:14px;font-weight:640;line-height:1.4;color:#35456a;background:#fff;padding:9px 11px;min-height:45px;border-radius:12px;border:1.5px solid #d6dfed;box-shadow:0 2px #d6dfed;transition:background .15s;border-bottom-width:1px;cursor:pointer;white-space:normal}
+.mg-letter{display:grid;place-items:center;flex:none;min-width:23px;min-height:23px;border-radius:7px;background:#f0f3fb;font-size:12px;color:inherit}
+.mg-row .mg-choice:hover{background:#f5f7ff;border-color:#b4c5ef}
+.mg-card .mg-choice:focus-visible,.mg-card .mg-hint summary:focus-visible{outline:3px solid #6876c5;outline-offset:2px}
+.mg-card .mg-choice[data-mark=yes]{background:#e1f8ee;color:#105943;border-color:#48b490;box-shadow:0 2px #48b490}
+.mg-card .mg-choice[data-mark=no]{background:#fff3df;color:#85460b;border-color:#eca451;box-shadow:0 2px #eca451}
+.mg-choice[aria-pressed=true] .mg-letter{background:#fff}
+.mg-result{align-items:flex-start;margin-top:15px;border-top:1px solid #e5eaf2;padding-top:11px;font-size:14px;color:#145c45}
+.mg-result[data-ok=false]{color:#82450f}
+.mg-result .ti,.mg-caption .ti{flex:none;margin-top:2px;font-size:18px}
+.mg-result b{font-weight:700;display:block;margin-bottom:3px}
+.mg-card .mg-hint{margin:4px 0 0;background:transparent;padding:0}
+.mg-card .mg-hint>summary{list-style:none;line-height:1.35;min-height:37px;padding:7px 0 5px;color:#435890;gap:6px;cursor:pointer;font-size:13px;font-weight:680}
+.mg-hint summary::-webkit-details-marker{display:none}
+.mg-hint[open] summary i{transform:rotate(180deg)}
+.mg-card .mg-hint[open] p{margin:3px 0 8px}
+.mg-reminder{padding:13px 15px;border-radius:13px;margin-bottom:12px}
+.cr-paper details:has(.mg-reminder){display:flow-root}
+.mg-caption{font-size:14px;column-gap:6px;margin-bottom:5px;align-items:flex-start;color:#354c81}
+@media(max-width:600px){
+ .mg-card{padding:13px 12px 5px;border-radius:15px}
+ .mg-review{padding:12px 10px}
+ .mg-card .mg-heading strong{font-size:16px}
+ .cr-paper .mg-card .mg-tip,.dy .mg-card .mg-tip{font-size:14px}
+ .mg-card .mg-row .mg-choice{padding:8px;gap:6px;font-size:13px}
+ .mg-card .mg-heading{gap:9px}
+ .mg-card .mg-token{width:37px;height:37px;font-size:18px;border-radius:13px}
+ .mg-row{gap:8px}
+ .mg-result{gap:6px}
+ .mg-card .mg-hint>summary{min-height:40px}
+}
+@media(max-width:375px){
+ .mg-row{grid-template-columns:minmax(0,1fr)}
+ .mg-card .mg-row .mg-choice{padding:7px 9px;min-height:41px}
+ .mg-card,.mg-card .mg-review{padding-inline:10px}
+ .mg-card .mg-question{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.mg-card .mg-row .mg-choice{transition:none}}

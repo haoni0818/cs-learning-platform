@@ -1,0 +1,114 @@
+# Dedicated student-only instance. Render with preflight.py. No include/glob.
+worker_processes 1;
+pid nginx.pid;
+error_log /dev/null crit;
+events { worker_connections 1024; }
+
+http {
+    server_tokens off;
+    access_log off;
+    client_body_temp_path body;
+    proxy_temp_path proxy;
+    fastcgi_temp_path fastcgi;
+    uwsgi_temp_path uwsgi;
+    scgi_temp_path scgi;
+    client_max_body_size 64k;
+    client_body_buffer_size 128k;
+    client_header_timeout 10s;
+    client_body_timeout 15s;
+    send_timeout 30s;
+    keepalive_timeout 25s;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_session_cache shared:StudentTLS:4m;
+    ssl_session_tickets off;
+    ssl_early_data off;
+
+    # Match the raw path including method. Preserve repeated query values.
+    # No teacher, workspace preview, administrative, voice or health routes.
+    map "$request_method:$request_uri" $student_route {
+        default deny;
+        "~^GET:/(?:[?]login=1(?:&session=(?:expired|changed))?)?$" public;
+@ROUTES@
+    }
+    map "$student_route:$cookie_cs_study" $need_login {
+        default 0;
+        "~^account:[A-Za-z0-9_-]{43}$" 0;
+        "~^account:" 1;
+    }
+    map "$request_method:$http_origin" $origin_ok {
+        default 0;
+        "GET:" 1;
+        "GET:https://@AUTH@" 1;
+        "POST:https://@AUTH@" 1;
+        "PUT:https://@AUTH@" 1;
+        "DELETE:https://@AUTH@" 1;
+    }
+    map $student_route $auth_key {
+        default "";
+        auth $binary_remote_addr;
+    }
+    limit_req_zone $auth_key zone=student_login:1m rate=15r/m;
+    limit_req_zone $binary_remote_addr zone=student_requests:2m rate=40r/s;
+    limit_conn_zone $binary_remote_addr zone=student_connections:1m;
+    limit_req_status 429;
+    limit_conn_status 429;
+
+    server {
+        listen @LISTEN@ ssl default_server;
+        server_name _;
+        ssl_reject_handshake on;
+        return 421;
+    }
+    server {
+        listen @LISTEN@ ssl;
+        server_name @HOST@;
+        ssl_certificate @CERT@;
+        ssl_certificate_key @KEY@;
+        absolute_redirect off;
+        add_header Strict-Transport-Security "max-age=86400" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Cache-Control "no-store" always;
+        if ($ssl_server_name != "@HOST@") { return 421; }
+        if ($http_host != "@AUTH@") { return 421; }
+        if ($student_route = deny) { return 404; }
+        if ($http_authorization != "") { return 403; }
+        if ($http_x_cs_workspace != "") { return 403; }
+        if ($http_upgrade != "") { return 403; }
+        if ($origin_ok = 0) { return 403; }
+        if ($need_login) { return 401; }
+        if ($request_uri = "/") { return 302 /?login=1; }
+
+        location / {
+            limit_req zone=student_requests burst=175 nodelay;
+            limit_req zone=student_login burst=10 nodelay;
+            limit_conn student_connections 50;
+            proxy_pass http://127.0.0.1:@INGRESS@;
+            proxy_http_version 1.1;
+            proxy_pass_request_headers off;
+            proxy_set_header Host "@AUTH@";
+            proxy_set_header Connection close;
+            proxy_set_header Authorization "";
+            proxy_set_header X-CS-Workspace "";
+            proxy_set_header Cookie "cs_study=$cookie_cs_study";
+            proxy_set_header X-CS-Session-Tag $http_x_cs_session_tag;
+            proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+            proxy_set_header Origin $http_origin;
+            proxy_set_header Content-Type $http_content_type;
+            proxy_set_header Accept $http_accept;
+            proxy_set_header Range $http_range;
+            proxy_set_header If-Range $http_if_range;
+            proxy_set_header Last-Event-ID $http_last_event_id;
+            proxy_hide_header Cache-Control;
+            proxy_redirect off;
+            proxy_cache off;
+            proxy_buffering off;
+            proxy_request_buffering on;
+            proxy_max_temp_file_size 0;
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 95s;
+            proxy_send_timeout 30s;
+            gzip off;
+        }
+    }
+}

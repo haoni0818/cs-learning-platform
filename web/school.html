@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS Learning · Cambridge 9618</title>
+<link rel="stylesheet" href="/ui/tabler.min.css">
+<link rel="stylesheet" href="/ui/icons.css">
+<link rel="stylesheet" href="/ui/workspace.css">
+<script src="/school-catalog.js" defer></script>
+<script src="/ui/navigation.js" defer></script>
+<link rel="stylesheet" href="/ui/review.css">
+<script src="/ui/review.js" defer></script>
+<link rel="stylesheet" href="/ui/revision.css">
+<link rel="stylesheet" href="/ui/studio.css">
+<link rel="stylesheet" href="/ui/accounts.css">
+<link rel="stylesheet" href="/ui/materials.css">
+<link rel="stylesheet" href="/ui/practice-sets.css">
+<link rel="stylesheet" href="/ui/community.css">
+<link rel="stylesheet" href="/ui/daily.css">
+<link rel="stylesheet" href="/ui/insights.css">
+<link rel="stylesheet" href="/ui/study-plan.css">
+<link rel="stylesheet" href="/ui/study-map.css">
+<link rel="stylesheet" href="/ui/parts.css">
+<link rel="stylesheet" href="/ui/progress.css">
+<link rel="stylesheet" href="/ui/creator.css">
+<link rel="stylesheet" href="/ui/card-trail.css">
+<link rel="stylesheet" href="/ui/exam-badges.css">
+<link rel="stylesheet" href="/ui/today-focus.css">
+<link rel="stylesheet" href="/ui/class-relay.css">
+<link rel="stylesheet" href="/ui/relay-lesson.css">
+<link rel="stylesheet" href="/ui/writer-impact.css">
+<link rel="stylesheet" href="/ui/card-drafts.css">
+<link rel="stylesheet" href="/ui/resubmit.css">
+<link rel="stylesheet" href="/ui/peer-checkpoint.css">
+<link rel="stylesheet" href="/ui/chapter-run.css">
+<link rel="stylesheet" href="/ui/mistake-guide.css">
+<link rel="stylesheet" href="/ui/recall.css">
+<link rel="stylesheet" href="/ui/chapter-class.css">
+<link rel="stylesheet" href="/ui/skill-lab.css">
+<link rel="stylesheet" href="/ui/lesson-path.css">
+<link rel="stylesheet" href="/ui/paper-drill.css">
+<link rel="stylesheet" href="/ui/mobile-nav.css">
+<script src="/ui/chapter-class.js" defer></script>
+<script src="/ui/skill-lab.js" defer></script>
+<script src="/ui/lesson-path.js" defer></script>
+<script src="/ui/paper-drill.js" defer></script>
+<script src="/ui/mistake-guide.js" defer></script>
+<script src="/ui/accounts.js" defer></script>
+<script src="/ui/materials.js" defer></script>
+<script src="/ui/practice-sets.js" defer></script>
+<script src="/ui/revision.js" defer></script>
+<script src="/ui/attempt-history.js" defer></script>
+<script src="/ui/creator.js" defer></script>
+<script src="/ui/card-trail.js" defer></script>
+<script src="/ui/exam-badges.js" defer></script>
+<script src="/ui/today-focus.js" defer></script>
+<script src="/ui/class-relay.js" defer></script>
+<script src="/ui/relay-lesson.js" defer></script>
+<script src="/ui/writer-impact.js" defer></script>
+<script src="/ui/card-drafts.js" defer></script>
+<script src="/ui/resubmit.js" defer></script>
+<script src="/ui/peer-checkpoint.js" defer></script>
+<script src="/ui/community.js" defer></script>
+<script src="/ui/daily.js" defer></script>
+<script src="/ui/insights.js" defer></script>
+<script src="/ui/study-plan.js" defer></script>
+<script src="/ui/chapter-run.js" defer></script>
+<script src="/ui/recall.js" defer></script>
+<script src="/ui/study-map.js" defer></script>
+<script src="/ui/parts.js" defer></script>
+<script src="/ui/progress.js" defer></script>
+<script src="/school.js" defer></script>
+<script src="/ui/mobile-nav.js" defer></script>
+</head>
+<body>
+<header class="navbar topbar" id="topbar" hidden>
+  <div class="brand"><i class="ti ti-code"></i>CS Learning</div>
+  <nav id="study-nav" class="top-links" aria-label="学习区" hidden>
+    <button id="home-link" hidden><i class="ti ti-school"></i>复习</button>
+    <button id="practice-link" aria-current="page"><i class="ti ti-book-2"></i>真题练习</button>
+    <button id="history-link"><i class="ti ti-history"></i>作答记录<span id="new-feedback" aria-live="polite" hidden></span></button>
+  </nav>
+  <nav id="staff-nav" class="top-links" aria-label="教师工作区" hidden>
+    <button id="class-link" hidden><i class="ti ti-school"></i>G11</button>
+    <button id="queue-link" aria-current="page"><i class="ti ti-clipboard-check"></i>批改队列 <span id="queue-count"></span></button>
+    <button id="bank-link"><i class="ti ti-books"></i>题库管理</button>
+  </nav>
+  <div class="profile"><span id="role-name"></span><button id="out" class="icon-btn" hidden title="退出登录" aria-label="退出登录"><i class="ti ti-logout"></i></button></div>
+</header>
+<div class="warnings">
+  <p id="notice" role="alert"></p>
+  <p id="connection" role="status"></p>
+  <p id="ai-status" role="status" hidden></p>
+</div>
+<main id="application">
+  <form id="student-login">
+    <div class="login-inner">
+      <div class="brand"><i class="ti ti-code" aria-hidden="true"></i>CS Learning</div>
+      <div class="card login-card">
+        <div class="card-body">
+          <p class="eyebrow">CAMBRIDGE 9618</p>
+          <h1 id="login-title">学生登录</h1>
+          <fieldset class="account-tabs">
+            <legend class="visually-hidden">选择登录或注册</legend>
+            <label><input id="login-tab" type="radio" name="mode" value="login" autocomplete="off" checked>账号登录</label>
+            <label><input id="register-tab" type="radio" name="mode" value="register" autocomplete="off">邀请码注册</label>
+          </fieldset>
+          <div id="invite-field" class="account-field" hidden>
+            <label class="form-label" for="invite">邀请码</label>
+            <input class="form-control" id="invite" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="教师发放的 24 位邀请码" disabled>
+          </div>
+          <div class="account-field">
+            <label class="form-label" for="username">账号</label>
+            <input class="form-control" id="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="输入账号" aria-describedby="username-help">
+            <small id="username-help" hidden>3–32 位，以字母或数字开头，可用英文、数字及 . _ -，不区分大小写。</small>
+          </div>
+          <div class="account-field">
+            <label class="form-label" for="password">密码</label>
+            <input class="form-control" id="password" type="password" autocomplete="current-password" placeholder="输入密码" aria-describedby="password-help">
+            <small id="password-help" hidden>10–128 个字符，不能与账号相同。</small>
+          </div>
+          <p class="login-error" id="login-error" role="alert"></p>
+          <button class="btn btn-primary w-100" id="account-submit" type="submit"><span>登录</span><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+          <details id="legacy-access" hidden>
+            <summary>高级 · 使用学校访问令牌</summary>
+            <label class="visually-hidden" for="credential">学校访问令牌</label>
+            <input class="form-control" id="credential" placeholder="粘贴学生或教师令牌" type="password" autocomplete="off" spellcheck="false" disabled>
+          </details>
+        </div>
+      </div>
+      <p class="login-help"><i class="ti ti-shield-lock" aria-hidden="true"></i>首次使用或忘记密码，请向教师索取邀请码。</p>
+    </div>
+  </form>
+  <section id="revision" hidden></section>
+  <div id="study" hidden>
+    <div id="drawer-mask" hidden></div>
+    <aside id="navigator" aria-label="选题面板">
+      <div class="nav-heading"><h2>题目目录</h2><button class="icon-btn" id="collapse" aria-label="收起题目目录" title="收起题目目录"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div>
+      <select id="chapter" class="form-select" aria-label="章节"><option value="">全部章节</option></select>
+      <div class="question-filters">
+        <select id="paper" class="form-select" aria-label="试卷"><option value="">全部试卷</option><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option><option value="4">Paper 4</option></select>
+        <select id="year" class="form-select" aria-label="年份"><option value="">全部年份</option></select>
+      </div>
+      <label class="input-icon" for="search-questions"><span class="input-icon-addon"><i class="ti ti-search"></i></span>
+        <input id="search-questions" class="form-control" type="search" placeholder="搜索题号或知识点" aria-label="搜索题号或知识点">
+      </label>
+      <div class="question-stats">
+        <span id="results-count" role="status" aria-live="polite"></span>
+        <button type="button" id="clear-filters">清除筛选</button>
+      </div>
+      <select id="item" hidden aria-label="当前题目"></select>
+      <div id="question-list" class="list-group list-group-flush" aria-label="题目列表" role="group"></div>
+      <div class="question-pages" id="question-pages" hidden>
+        <button type="button" id="catalog-prev" class="icon-btn" aria-label="目录上一页" title="目录上一页"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+        <span id="catalog-page" aria-live="polite"></span>
+        <button type="button" id="catalog-next" class="icon-btn" aria-label="目录下一页" title="目录下一页"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+      </div>
+    </aside>
+    <div id="desk">
+      <div class="desk-heading">
+        <button class="icon-btn reveal" id="expand" title="打开题目目录" aria-label="打开题目目录"><i class="ti ti-layout-sidebar-left-expand"></i></button>
+        <div class="paper-meta">
+          <span class="eyebrow" id="series"></span>
+          <h1 id="title"></h1>
+        </div>
+        <div class="pager">
+          <button id="first" class="btn icon-btn" title="上一题" aria-label="上一题"><i class="ti ti-chevron-left"></i></button>
+          <span id="position"></span>
+          <button id="more" class="btn icon-btn" title="下一题" aria-label="下一题"><i class="ti ti-chevron-right"></i></button>
+        </div>
+      </div>
+      <button id="jump" class="btn btn-primary" hidden></button>
+      <div id="sm-context" hidden></div>
+      <div id="workspace">
+        <section id="question" class="card" aria-label="试卷题目" hidden>
+          <div class="pane-bar">
+            <div class="mode-switch" aria-label="显示题目">
+              <button id="view-scan" aria-pressed="true"><i class="ti ti-photo"></i>原卷</button>
+              <button id="view-text" aria-pressed="false"><i class="ti ti-align-left"></i>文字</button>
+            </div>
+            <span class="marks" id="marks"></span>
+            <button id="zoom" class="icon-btn" type="button" title="放大原图" aria-label="放大原图" hidden><i class="ti ti-zoom-in"></i><span>放大</span></button>
+          </div>
+          <div class="paper-body">
+            <p id="image-message" role="status"></p>
+            <img id="illustration" hidden alt="原卷题目，点击放大">
+            <div id="transcript" hidden><pre id="prompt" lang="en"></pre></div>
+          </div>
+        </section>
+        <div id="split" role="separator" tabindex="0" aria-label="调整原卷和作答区宽度" aria-orientation="vertical" aria-valuemin="42" aria-valuemax="68" aria-valuenow="60" title="拖动调整宽度，双击还原"><i class="ti ti-grip-vertical"></i></div>
+        <aside id="side-pane" class="card" aria-label="作答和反馈">
+          <div class="pane-bar">
+            <div class="switch-tabs">
+              <button id="write-tab" aria-pressed="true" aria-controls="editor">作答</button>
+              <button id="feedback-tab" aria-pressed="false" aria-controls="history-section">反馈 <span id="feedback-count"></span></button>
+            </div>
+            <button id="open-voice" type="button" class="btn btn-sm voice"><i class="ti ti-headphones"></i>语音辅导</button>
+          </div>
+          <p id="submit-state" role="status"></p>
+          <section id="editor" hidden>
+            <form id="submission">
+              <div class="answer-label">
+                <label for="answer">我的答案</label><span id="draft-label"></span>
+              </div>
+              <textarea id="answer" class="form-control" placeholder="按原卷小题编号分行作答，例如 (a)、(b)…" required maxlength="12000"></textarea>
+              <div class="answer-foot"><span id="answer-count">0 / 12000</span></div>
+              <p id="ai-consent-note">请先删去姓名等个人信息。点击「AI 批改」即同意将本题题干、评分标准（必要时含原卷图表）和本次作答发给 OpenAI。此次练习不进入教师批改队列。</p>
+              <button id="send-answer" class="btn btn-primary w-100" type="button" aria-describedby="ai-consent-note">
+                <i class="ti ti-sparkles" aria-hidden="true"></i>AI 批改
+              </button>
+              <div class="answer-alternatives">
+                <button id="save-answer" type="button" class="btn" aria-describedby="local-note"><i class="ti ti-device-floppy" aria-hidden="true"></i>仅保存</button>
+                <button id="send-teacher" type="button" class="btn" aria-describedby="local-note"><i class="ti ti-send" aria-hidden="true"></i>交给教师</button>
+              </div>
+              <p id="local-note">仅保存或交给教师都不会将作答发给 OpenAI。</p>
+            </form>
+          </section>
+          <section id="history-section" hidden>
+            <div id="answer-pages" class="history-pages" hidden>
+              <button type="button" class="btn btn-sm" id="answer-new">回到最新</button>
+              <span role="status" id="answer-page-note"></span>
+              <button type="button" class="btn btn-sm" id="answer-older">更早作答</button>
+            </div>
+            <div id="history"></div>
+            <div id="no-feedback" class="empty-state"><i class="ti ti-message-circle"></i><strong>这道题还没有作答</strong><button class="btn btn-outline-primary" id="start-writing">开始作答</button></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+    <section id="journal" class="page-content" hidden>
+      <h1>作答记录</h1><p class="subtitle" id="journal-total">选择作答查看原题与反馈</p>
+      <div id="journal-pages" class="history-pages" hidden>
+        <button type="button" class="btn btn-sm" id="journal-new">回到最新</button>
+        <button type="button" class="btn btn-sm" id="journal-back">上一页</button>
+        <span role="status" id="journal-page-note"></span>
+        <button type="button" class="btn btn-sm" id="journal-older">更早作答</button>
+      </div>
+      <div class="card" id="journal-entries"></div>
+    </section>
+  </div>
+  <div id="staff" hidden>
+    <div id="teacher-workspace">
+      <aside id="review-list"><h2>待批改</h2><div id="review-choices" class="list-group list-group-flush"></div></aside>
+      <section id="teacher-main">
+        <div class="desk-heading">
+          <div class="paper-meta"><p class="eyebrow">Cambridge 9618</p><h1 id="teacher-heading">批改队列</h1></div>
+          <div class="pager"><button id="previous-review" class="btn icon-btn" aria-label="上一份" title="上一份"><i class="ti ti-chevron-left"></i></button><span id="review-position"></span><button id="next-review" class="btn icon-btn" aria-label="下一份" title="下一份"><i class="ti ti-chevron-right"></i></button></div>
+        </div>
+        <div id="reviews"></div>
+      </section>
+    </div>
+    <section id="bank-page" class="page-content" hidden>
+      <details id="catalogue">
+        <summary>Cambridge 9618 题库</summary>
+        <div class="bank-header">
+          <div><h1>题库管理</h1><p id="bank-count" class="subtitle"></p></div>
+          <form id="bank-find">
+            <input id="bank-id" aria-label="按题号查找" placeholder="输入题号，如 9618_s22_13_q1" maxlength="32" required>
+            <button aria-label="查找" title="查找"><i class="ti ti-search" aria-hidden="true"></i></button>
+          </form>
+        </div>
+        <div class="bank-layout">
+          <aside class="card bank-sidebar" aria-label="题目列表">
+            <div class="bank-filters">
+              <select id="bank-paper" aria-label="试卷"><option value="">全部试卷</option><option value="1">卷 1</option><option value="2">卷 2</option><option value="3">卷 3</option><option value="4">卷 4</option></select>
+              <select id="bank-type" aria-label="作答类型"><option value="">全部类型</option></select>
+              <button type="button" id="bank-refresh" title="重新载入目录" aria-label="重新载入目录"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+            </div>
+            <select id="bank-choice" aria-label="选择题目" hidden></select>
+            <div id="bank-rows"></div>
+            <div class="bank-paging">
+              <button type="button" id="bank-back" aria-label="上一页" title="上一页"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+              <span id="bank-range"></span>
+              <button type="button" id="bank-next" aria-label="下一页" title="下一页"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+            </div>
+          </aside>
+          <section class="card bank-preview" aria-label="题目详情">
+            <p id="bank-message" role="status" aria-live="polite"></p>
+            <article id="bank-detail" hidden>
+              <header><h2 id="bank-title"></h2><button id="bank-show" type="button">查看原题图</button></header>
+              <p id="bank-info"></p><p id="bank-source"></p>
+              <img id="bank-image" alt="试卷原题裁图" hidden tabindex="0" role="button" aria-label="放大原题图">
+              <details open><summary>题干文本</summary><pre id="bank-prompt"></pre></details>
+              <details><summary>评分标准</summary><pre id="bank-rubric"></pre></details>
+              <form id="bank-map" hidden>
+                <label for="bank-topics">本班已核对的大纲编码</label>
+                <input id="bank-topics" maxlength="220" placeholder="9618/1.2, 9618/2.1">
+                <p id="bank-map-state"></p>
+                <div class="actions"><button id="bank-publish">发布映射</button>
+                  <button id="bank-reload-map" type="button">重新载入映射</button></div>
+              </form>
+            </article>
+          </section>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+<dialog id="viewer" aria-label="原卷大图">
+  <div class="pane-bar">
+    <strong id="viewer-title">原卷题目</strong>
+    <div class="zoom-control">
+      <button class="icon-btn" id="zoom-out" type="button" aria-label="缩小一级"><i class="ti ti-minus"></i></button>
+      <output id="magnification" aria-label="相对适宽比例">100%</output>
+      <button class="icon-btn" id="zoom-in" type="button" aria-label="放大一级"><i class="ti ti-plus"></i></button>
+    </div>
+    <button class="btn btn-sm" id="scale" type="button">原始尺寸</button>
+    <button class="icon-btn" id="close-image" type="button" aria-label="关闭原图" title="关闭原图"><i class="ti ti-x"></i></button>
+  </div>
+  <figure><img id="large-image" alt="原卷题目大图"></figure>
+</dialog>
+</body>
+</html>
