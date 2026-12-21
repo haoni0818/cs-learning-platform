@@ -4,7 +4,7 @@ Run this NGINX instance separately on the school’s Linux server. The checks be
 
 The [Compose deployment](../README.md) publishes HAProxy on `127.0.0.1:8000` only. The student proxy must forward requests exclusively to this address. Never direct it to a personal preview, database or model service. Give teachers a separate, protected HTTPS address.
 
-**Keep ports 8000, 18050, 18051 and 18086 local.** Only the student HTTPS listener on port 443 should be reachable from the internet. Keep teacher access, PostgreSQL, Redis, administration and monitoring endpoints private.
+**Keep ports 8000, 18050–18057 and 18086 local.** Only the student HTTPS listener on port 443 should be reachable from the internet. Keep teacher access, PostgreSQL, Redis, administration and monitoring endpoints private.
 
 ## Check the configuration offline
 
@@ -15,7 +15,9 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For this release, expect **70 allowed method and path pairs** and **44 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.51, expect **78 allowed method and path pairs** and **44 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+
+The gateway adds `GET /v1/community/quest` and seven timed practice operations. Allow `GET /v1/timed`, `POST /v1/timed/start`, `GET /v1/timed/{id}`, `POST` to its `/save` and `/finish` paths, and `GET` and `POST` to its `/results` path. Finishing seals answers. Only a separate request to `POST /v1/timed/{id}/results` submits work for marking.
 
 On a Linux host with NGINX and OpenSSL installed, run the separate loopback check.
 
@@ -48,20 +50,20 @@ The public proxy rejects `Authorization` and `X-CS-Workspace` headers. Teacher r
 
 NGINX checks Host, SNI, method, path, Origin and the format of the session cookie. The application checks session validity and expiry, account status, role and class permissions against the database. The proxy forwards only explicitly listed headers, including `X-CS-Session-Tag` so the application can reject stale tabs after an account switch.
 
-Registration and login share a limit of 15 requests per minute per source address, with a short burst allowance. Application seat limits and Redis rate limits apply separately. Test simultaneous sign-ins and password retries if a class shares one public IP address.
+Registration and login share a limit of 15 requests per minute per source address, with a short burst allowance. The application also enforces Redis rate limits. Ordinary study has no concurrent seat limit. Preserve `X-CS-Session-Tag` so the server can reject stale tabs after an account switch. The tag cannot authenticate a request. Test simultaneous sign-ins and password retries if a class shares one public IP address.
 
 ## Privacy and service limits
 
-- Request bodies are limited to 64 KiB. SSE responses use neither caching nor buffering.
+- Request bodies are limited to 64 KiB. SSE responses use neither caching nor buffering. Allow `/v1/attempt-events` to send keepalives every 15 seconds. Each event signals the browser to fetch authorised updates. Keeping the stream open does not extend the login.
 - The standalone instance disables access logging and discards error logs that could contain request details. Monitor anonymous status codes, latency and resource use. Check that hosts and upstream services do not record request bodies, URL parameters, cookies, authorisation headers or WebSocket subprotocols. Reproduce faults in isolation and keep debug logs off during real classes.
-- The student endpoint disables the microphone and all voice routes. Voice admission and lease renewal currently require a separate student token.
+- The student endpoint disables the microphone and all voice routes. Voice admission and lease renewal currently require a separate student token. The private service permits one call per learner and five calls across all workers.
 - Host the private teacher site on a separate hostname and address behind school network or VPN controls. The [internal NGINX example](../nginx.example.conf) supports teacher review and large uploads.
 - If the school has approved legacy student voice on a separate private site, its HTTPS `server` block may use the [private WebSocket snippet](private-voice.inc). Restrict authorisation and one-time ticket endpoints to approved users. The snippet provides no network isolation. Never add it to the public configuration.
 
 ## Before opening access
 
 1. Use two synthetic student accounts and a test teacher identity. Check registration, sign-in, account switching, password reset, revocation of old sessions and sign-out. Verify that the actual backend rejects expired or forged cookies and that the proxy blocks teacher routes, token access and preview headers.
-2. On the school network, verify DNS, the certificate chain, the Secure, HttpOnly and SameSite cookie attributes, original exam images, private revision, question discussions and automatic updates after moderation. With additional synthetic accounts, confirm the fifth concurrent student can enter and the sixth is held out. From a public connection, confirm every unintended port is unreachable.
+2. On the school network, verify DNS, the certificate chain, the Secure, HttpOnly and SameSite cookie attributes, original exam images, private revision, question discussions and automatic updates after moderation. Use seven synthetic accounts together. Confirm progress after switching devices, independent sign-out and isolation after an account switch. From a public connection, confirm every unintended port is unreachable.
 3. Rehearse rollback with synthetic data. To stop student access, close the student endpoint while preserving controlled teacher access and the database. Never redirect traffic to a local preview.
 
 NGINX references cover the default server’s [TLS handshake rejection](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_reject_handshake), [proxy buffering and forwarded headers](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering), [private WebSocket proxying](https://nginx.org/en/docs/http/websocket.html) and [request rate limits](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html#limit_req).

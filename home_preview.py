@@ -121,7 +121,7 @@ async def wait_cache():
                     await asyncio.sleep(.25)
 
 
-async def seed(catalog=None):
+async def seed(catalog=None, *, class_examples=False):
     import asyncpg
     import park_ideas
     import park_membership
@@ -156,13 +156,17 @@ async def seed(catalog=None):
         if not EMPTY and catalog is None:
             from home_examples import add_examples
             await add_examples(db,group,student)
+        if class_examples:
+            from home_class_examples import add_class_examples
+            await add_class_examples(db, group, student, teacher)
+            print("Sample class: three Chapter 1 memory cards and two Helpful votes.", flush=True)
         return {role:("Bearer "+await issue_token(db,group,who,role,8)).encode("ascii")
                 for role,who in [("student",student),("teacher",teacher)]}
     finally:
         await db.close()
 
 
-async def serve(catalog=None):
+async def serve(catalog=None, *, class_examples=False):
     import uvicorn
     import park_ideas
     import park_pilot
@@ -170,7 +174,7 @@ async def serve(catalog=None):
     from starlette.datastructures import Headers
     from starlette.responses import FileResponse, Response
     await wait_cache()
-    credentials = await seed(catalog)
+    credentials = await seed(catalog, class_examples=class_examples)
     park_pilot.mount(app, student, teacher, budget, principal=principal)
 
     @app.get("/park", include_in_schema=False)
@@ -189,7 +193,8 @@ async def serve(catalog=None):
                     or h.getlist("origin") not in ([],["http://"+HOST])):
                 return await Response(status_code=403)(scope,receive,send)
             if scope["path"]=="/":
-                scope.setdefault("state",{}).update(personal_workspace=True, park_pilot=True)
+                scope.setdefault("state",{}).update(personal_workspace=True, park_pilot=True,
+                                                    class_examples=class_examples)
             role = h.get("x-cs-workspace")
             if role in credentials and scope["path"].startswith("/v1/"):
                 if h.get("sec-fetch-site")!="same-origin" or "authorization" in h:
@@ -225,6 +230,8 @@ def main():
     parser.add_argument("--catalog", type=Path,
                         help="Read an approved local 9618 catalog.sqlite3 and its adjacent supplements")
     parser.add_argument("--empty", action="store_true", help="Skip the synthetic learning history")
+    parser.add_argument("--class-examples", action="store_true",
+                        help="Add three sample Chapter 1 posts and two Helpful votes to this temporary class")
     parser.add_argument("--no-browser", action="store_true", help="Print the preview URL without opening a browser")
     parser.add_argument("--port", type=int, default=18050, help="Local HTTP port (default 18050)")
     args = parser.parse_args()
@@ -265,7 +272,7 @@ def main():
                             command=("redis-server","--requirepass",rd,"--appendonly","no","--save",""))
         os.environ.update(DATABASE_URL=f"postgresql://postgres:{pg}@{addr}/postgres",
                           REDIS_URL=f"redis://:{rd}@{redis}/0")
-        asyncio.run(serve(args.catalog))
+        asyncio.run(serve(args.catalog, class_examples=args.class_examples))
 
 
 if __name__=="__main__":

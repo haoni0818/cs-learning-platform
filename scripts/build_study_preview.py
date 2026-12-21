@@ -25,18 +25,11 @@ def build(out, with_park=False):
         raise ValueError("--out must be a new directory outside the repository")
 
     template = source("docs/study-sample.html")
-    css = source("web/school-ui/skill-lab.css")
-    js = source("web/school-ui/skill-lab.js")
-    if "</script" in js.lower() or "</style" in css.lower():
-        raise ValueError("Unexpected end tag in the lab assets")
+    if "<script" in template.lower():
+        raise ValueError("The study sheet must be static")
+    page = template
     if not with_park:
-        template = "\n".join(line for line in template.splitlines() if "park-sample.html?" not in line)
-    page = template.replace("/* SKILL_LAB_CSS */", css).replace("/* SKILL_LAB_JS */", js)
-    if page.count("<script>") != 1 or page.count("</script>") != 1:
-        raise ValueError("Expected a single inline script")
-    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
-    digest = b64encode(sha256(script.encode("utf-8")).digest()).decode("ascii")
-    page = page.replace("SCRIPT_DIGEST", digest)
+        page = "\n".join(line for line in template.splitlines() if "park-sample.html?" not in line)
 
     target.mkdir(parents=True, exist_ok=False)
     path = target / "index.html"

@@ -107,10 +107,6 @@ class AttemptUpdates:
 
         async def valid():
             state = request.app.state
-            if learner:
-                lease = await state.redis.get(student_presence.PREFIX + key)
-                if not lease or lease.decode() != request.state.presence_generation:
-                    return False
             if digest is None:
                 from student_accounts import session_principal
                 fresh=await session_principal(request)

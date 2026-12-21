@@ -60,7 +60,7 @@ function text(parent, tag, content) {
 const navigation = window.SchoolNavigation;
 const drafts = new Map(), pendingSubmissions = new Map();
 let saving = false;
-let role = '', lastSubmitted = null, heartbeat = null;
+let role = '', lastSubmitted = null;
 let leaving = false;
 const studentCards = new Map(), reviewCards = new Map();
 function showSubmission(message, error = false) {
@@ -455,7 +455,7 @@ async function syncRows() {
     while (dirty && !leaving) {
       dirty = false;
       const meta={};
-      if(role==='student')await AttemptHistory.synchronize();
+      if(role==='student'){await AttemptHistory.synchronize();window.TimedFeedback?.refresh();}
       else{
         const rows=await api('/v1/teacher/queue','GET',undefined,meta);
         if(!leaving)renderRows(rows,meta.total);
@@ -619,7 +619,12 @@ async function enterWorkspace(who) {
       if(home)Revision.basic();
       if (!home) inform('Study history unavailable.');
     }
-    heartbeat=setInterval(refreshPresence,25000);
+
+    el('timed-entry').onclick=()=>window.TimedPaper.open();
+    document.addEventListener('timed-closed',()=>{
+      if(location.hash==='#timed')history.replaceState(null,'',location.pathname+location.search);
+      if(!leaving)window.StudyPlan?.changed();
+    });
     const paperLink=()=>/^#papers(?:\/(9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
     async function loadIndex() {
       let items;
@@ -649,6 +654,7 @@ async function enterWorkspace(who) {
         if(paperLink()[1])navigation.openPractice(null,paperLink()[1]);
         else navigation.journal(false);
       }
+      if(location.hash==='#timed'&&!leaving)window.TimedPaper.open();
       if(location.hash==='#daily'&&!leaving)window.Daily?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
@@ -660,12 +666,13 @@ async function enterWorkspace(who) {
     await initial;
     await loadIndex();
     if(location.hash==='#community')window.Community?.open();
-    if(location.hash==='#flashcards')window.Community?.open();
+    if(location.hash==='#flashcards')window.Community?.cardsHome();
     if(location.hash==='#achievements')window.Community?.achievements();
     if(location.hash==='#creator')window.Community?.creator();
     if(location.hash==='#impact')window.Community?.impact();
     if(location.hash==='#relay')window.Community?.relay();
     if(location.hash==='#checkpoint')window.Community?.checkpoint();
+    if(location.hash==='#timed')window.TimedPaper.open();
     if(location.hash==='#daily')window.Daily?.open();
     return;
   }
@@ -678,11 +685,6 @@ else Accounts.mount(enterWorkspace,authenticateToken,()=>closeAccountPage('chang
 function updateAIStatus(who) {
   el('ai-status').textContent='OpenAI is off. You can still practise, submit work and mark answers.';
   el('ai-status').hidden=who.ai_key_configured!==false;
-}
-async function refreshPresence() {
-  if (!role || leaving) return;
-  try { updateAIStatus(await api('/v1/session')); }
-  catch (error) { inform(error.message); }
 }
 let voiceWindow = null;
 function detachVoice() {
@@ -723,11 +725,10 @@ function closeAccountPage(reason) {
   // and bearer sessions have their own identity and must remain independent.
   if (leaving || personal || token || role!=='student') return;
   leaving=true;
-  window.PaperDrill?.leave();
+  window.TimedPaper?.reset(); window.PaperDrill?.leave();
   document.body.hidden=true;
   stopUpdates.abort();
   clearTimeout(retryTimer);
-  clearInterval(heartbeat);
   detachVoice();
   generation++;
   scanRequest?.abort();
@@ -750,7 +751,7 @@ click(el('out'),async () => {
     closeAccountPage();
     return;
   }
-  leaving = true; window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); clearInterval(heartbeat); detachVoice();
+  leaving = true; window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
   token='';
   location.reload();
 });

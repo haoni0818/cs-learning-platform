@@ -7,8 +7,6 @@ from urllib.parse import urlsplit
 from datetime import timedelta
 
 import asyncpg
-import student_presence
-from redis.exceptions import RedisError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -56,6 +54,10 @@ class Invite(BaseModel):
 def digest(text):
     return hashlib.sha256(text.encode()).digest()
 
+def session_tag(token):
+    # This tag can detect a replaced browser cookie. It cannot authenticate a request.
+    return hashlib.sha256(b"browser/"+digest(token)).hexdigest()[:24]
+
 def account_slot(tenant,learner):
     return digest("roster/"+tenant+"/"+learner).hex()[:32]
 
@@ -90,7 +92,7 @@ async def session_principal(request):
     if len(raw)!=43 or not raw.isascii():
         return None
     same_origin(request)
-    tag=hashlib.sha256(b"browser/"+digest(raw)).hexdigest()[:24]
+    tag=session_tag(raw)
     received=request.headers.get("x-cs-session-tag")
     if received is not None and (not received.isascii() or not hmac.compare_digest(tag,received)):
         raise HTTPException(401,'Session changed. Sign in again.')
@@ -101,6 +103,7 @@ async def session_principal(request):
           WHERE s.digest=$1 AND a.active AND s.expires_at>now()""", digest(raw))
 
 async def end_session(request,response):
+    """Revoke only this browser's session. Other devices stay signed in."""
     if request.headers.get("authorization"):
         return
     await request.app.state.pool.execute("DELETE FROM school_login_sessions WHERE digest=$1",
@@ -109,6 +112,10 @@ async def end_session(request,response):
 
 async def issue(db,request,response,tenant,learner):
     token=secrets.token_urlsafe(32)
+    previous=request.cookies.get(COOKIE,'')
+    if len(previous)==43 and previous.isascii():
+        # A browser switching accounts must not retain an authorised old stream.
+        await db.execute("DELETE FROM school_login_sessions WHERE digest=$1",digest(previous))
     await db.execute("""DELETE FROM school_login_sessions WHERE tenant_id=$1 AND learner_id=$2
         AND (expires_at<=now() OR digest IN (SELECT digest FROM school_login_sessions
          WHERE tenant_id=$1 AND learner_id=$2 ORDER BY expires_at DESC OFFSET 4))""",tenant,learner)
@@ -116,7 +123,7 @@ async def issue(db,request,response,tenant,learner):
                      digest(token),tenant,learner,timedelta(hours=SESSION_HOURS))
     response.set_cookie(COOKIE,token,max_age=SESSION_HOURS*3600,httponly=True,
                         secure=not local(request),samesite='strict',path='/')
-    return {"role":"student"}
+    return {"role":"student","session_tag":session_tag(token)}
 
 def make_accounts_router(teacher,budget):
     router=APIRouter()
@@ -146,16 +153,6 @@ def make_accounts_router(teacher,budget):
             expires=await db.fetchval("""INSERT INTO school_registration VALUES($1,$2,$3,now()+interval '24 hours')
                 ON CONFLICT(tenant_id,learner_id) DO UPDATE SET digest=EXCLUDED.digest,expires_at=EXCLUDED.expires_at
                 RETURNING expires_at""",digest(code),tenant,subject)
-        # The reset has committed and no invitation has been handed out yet.
-        # Invalidate the old generation so live streams cannot keep the seat.
-        if active:
-            try:
-                await student_presence.leave(request.app.state.redis,
-                                             student_presence.scope_id(tenant,subject))
-            except (RedisError,ConnectionError,asyncio.TimeoutError):
-                # The one-use invite is already durable. A failed release is
-                # bounded by the short lease, and must not lose the invitation.
-                pass
         return {"invite":code,"expires_at":expires}
 
     @router.post("/v1/auth/register")

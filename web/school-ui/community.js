@@ -17,7 +17,8 @@ window.Community=(()=>{
   const question=id=>/^9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?$/.test(id);
   const describe=id=>navigation.describe({id}).label;
   const size=12;
-  let staff,root,link,pane,tabs,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset;
+  const sampleClass=!!document.querySelector('meta[name="class-examples"][content="1"]');
+  let staff,root,link,pane,tabs,quest,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset,thanked;
   let topicDeck=null,reading=0,noticeTimer,liveDeck,deckTimer;
   let credits=4,refilled=0;
   function node(parent,tag,cls='',value){
@@ -43,10 +44,19 @@ window.Community=(()=>{
     alertTimer=setTimeout(()=>{toast.hidden=true;document.body.append(toast);},3600);
   }
   function errorText(e){return e.status===422&&e.message.includes('object Object')?'Check the length and content of each field, then try again.':en(e.message);}
+  const sections={cards:'#flashcards',feed:'#community',badges:'#achievements',creator:'#creator',mine:'#impact',
+    relay:'#relay',checkpoint:'#checkpoint'};
+  function address(hash){
+    // The private preview can reserve the fragment for its account selector.
+    if(staff||location.hash.startsWith('#view=')||location.hash===hash)return;
+    history.replaceState(history.state,'',location.pathname+location.search+hash);
+  }
   function hide(){
     if(!root)return;
+    if(!root.hidden&&Object.values(sections).includes(location.hash))address('');
     window.WriterImpact.stop();
     clearInterval(poll);epoch++;root.hidden=true;
+    quest?.remove();quest=null;window.ClassQuest?.mount(null);thanked=null;
     link.removeAttribute('aria-current');pane.replaceChildren();last='';scope=null;
     if(dialog.open)dialog.close();
   }
@@ -94,16 +104,16 @@ window.Community=(()=>{
     if(root)return;
     staff=teacher;
     const nav=el(staff?'staff-nav':'study-nav');
-    link=button(nav,staff?'Moderation':'Classroom',()=>open(),'','stack-2');
+    link=button(nav,staff?'Moderation':'Community',()=>open(),'',staff?'stack-2':'messages');
     link.id='community-link';
     nav.insertBefore(link,el(staff?'bank-link':'history-link'));
     nav.addEventListener('click',e=>{const target=e.target.closest('button');if(target&&target!==link)hide();},true);
     root=node(el('application'),'section','co');root.id='community';root.hidden=true;
     const shell=box(root,'co-shell'),head=box(shell,'co-head');
     const title=box(head,'');
-    node(title,'div','co-kicker',staff?'TEACHER  /  MODERATION':'CAMBRIDGE 9618  /  STUDY CLUB');
-    node(title,'h1','',staff?'Moderation':'Classroom');
-    if(!staff)button(head,'Create',()=>{
+    node(title,'div','co-kicker',staff?'TEACHER  /  MODERATION':'COMMUNITY');
+    node(title,'h1','',staff?'Moderation':'Class feed');
+    if(!staff)button(head,'Share',()=>{
       if(view==='relay'){
         const board=pane.querySelector('.rl-board');
         if(!board)return message('Please wait for the relay topic to load.');
@@ -111,9 +121,10 @@ window.Community=(()=>{
         return shareCard(board.dataset.draft);
       }
       if(scope?.topic)return shareCard(scope.topic);
-      compose(scope?'pitfall':'flashcard',scope?.question_id);
+      const post=view==='feed'&&(kind||(AttemptHistory.eligible().some(question)?'solution':'flashcard'));
+      compose(post||'flashcard',scope?.question_id);
     },'co-main','plus');
-    tabs=node(shell,'nav','co-tabs');tabs.setAttribute('aria-label','Classroom sections');
+    tabs=node(shell,'nav','co-tabs');tabs.setAttribute('aria-label',staff?'Moderation sections':'Community sections');
     pane=box(shell,'co-content');
     dialog=node(document.body,'dialog','co co-modal');dialog.setAttribute('aria-labelledby','co-modal-title');
     dialog.addEventListener('close',()=>{if(!dialog.open){
@@ -122,7 +133,10 @@ window.Community=(()=>{
       if(!staff&&!el('revision').hidden)window.StudyPlan?.refresh();
     }});
     toast=box(document.body,'co-toast');toast.hidden=true;toast.setAttribute('role','status');
-    window.addEventListener('hashchange',()=>{if((location.hash==='#community'||!staff&&location.hash==='#flashcards')&&!leaving)open();});
+    window.addEventListener('hashchange',()=>{
+      if(location.hash==='#community'&&!leaving)open();
+      if(location.hash==='#flashcards'&&!leaving)cardsHome();
+    });
     window.addEventListener('hashchange',()=>{if(location.hash==='#creator'&&!leaving)creator();});
     window.addEventListener('hashchange',()=>{if(location.hash==='#impact'&&!leaving)impact();});
     window.addEventListener('hashchange',()=>{if(location.hash==='#relay'&&!leaving)relay();});
@@ -146,6 +160,7 @@ window.Community=(()=>{
     if(!staff&&typeof topic==='string'&&topic)open(null,topic);
   }
   function creator(){if(!staff)open(null,null,'creator');}
+  function cardsHome(){if(!staff)open(null,null,'cards');}
   function impact(){if(!staff)open(null,null,'mine');}
   function relay(){open(null,null,'relay');}
   function checkpoint(topic=null){window.PeerCheck.choose(topic);open(null,null,'checkpoint');}
@@ -155,9 +170,9 @@ window.Community=(()=>{
     window.Materials?.hide();
     for(const id of ['study','staff','revision'])el(id).hidden=true;
     document.querySelectorAll('.top-links button').forEach(n=>n.removeAttribute('aria-current'));
-    link.setAttribute('aria-current','page');root.hidden=false;
-    scope=topic?{topic,from:section}:row?{question_id:row.question_id,id:row.id}:null;
-    change(section==='checkpoint'?'checkpoint':section==='relay'?'relay':staff?'pending':topic?'topic':scope?'feed':section||'cards');
+    root.hidden=false;
+    scope=topic?{topic,from:section}:row?{question_id:row.question_id,id:row.id,from:row.from}:null;
+    change(section==='checkpoint'?'checkpoint':section==='relay'?'relay':staff?'pending':topic?'topic':scope?'feed':section||'feed');
   }
   function change(next,filter='',start=0){
     window.WriterImpact.stop();
@@ -165,13 +180,33 @@ window.Community=(()=>{
     view=next;kind=filter;offset=start;last='';root.scrollTop=0;
     clearInterval(poll);
     poll=setInterval(watch,view==='topic'?4000:12000);
-    tabs.replaceChildren();
-    const post=root.querySelector('.co-head > button');
-    if(post)post.hidden=!!scope?.question_id;
+    tabs.replaceChildren();quest?.remove();quest=null;window.ClassQuest?.mount(null);
+    root.dataset.section=view;
+    address(sections[view]||'#community');
+    const personal=!staff&&['cards','badges','checkpoint'].includes(view);
+    tabs.hidden=personal;
+    if(personal){
+      link.removeAttribute('aria-current');
+      el('home-link')?.setAttribute('aria-current','page');
+    }else{
+      if(!staff)el('home-link')?.removeAttribute('aria-current');
+      link.setAttribute('aria-current','page');
+    }
+    if(!staff){
+      root.classList.toggle('co-social',!personal);
+      root.querySelector('.co-kicker').textContent=personal?'MY LEARNING':sampleClass?'COMMUNITY · SAMPLE CLASS':'COMMUNITY';
+      root.querySelector('.co-head h1').textContent=
+        ({cards:'Flashcards',badges:'Achievements',checkpoint:'Exam check'})[view]||'Class feed';
+      root.querySelector('.co-head > button').hidden=personal||!!scope?.question_id;
+      if(view==='feed'&&!scope&&!kind&&!offset){
+        quest=document.createElement('div');quest.className='co-quest';tabs.after(quest);
+        window.ClassQuest?.mount(quest);
+      }
+    }
     const options=staff?{pending:'Pending',reported:'Reports',published:'Published',archived:'Archive',relay:'Class relay',checkpoint:'Exam check'}:
-      {cards:'Flashcards',relay:'Class relay',checkpoint:'Exam check',creator:'Studio',feed:'Class feed',saved:'Saved',mine:'My posts',badges:'Badges'};
+      personal?{}:{feed:'Discussions',relay:'Class relay',creator:'Studio',saved:'Saved',mine:'My posts'};
     for(const [key,label] of Object.entries(options)){
-      const secondary=!staff&&['checkpoint','saved','mine','badges'].includes(key);
+      const secondary=!staff&&['saved','mine'].includes(key);
       let holder=tabs;
       if(secondary){
         let menu=tabs.querySelector('.co-more');
@@ -187,8 +222,8 @@ window.Community=(()=>{
         holder=menu.querySelector('.co-more-list');
         if(view===key||(key==='mine'&&view==='returned'))menu.querySelector('summary').textContent=label;
       }
-      const b=button(holder,label,()=>change(key),'co-tab');b.dataset.view=key;
-      const compact={cards:'Cards',relay:'Relay',feed:'Feed',checkpoint:'Exam'}[key];
+      const b=button(holder,label,()=>key==='feed'?open():change(key),'co-tab');b.dataset.view=key;
+      const compact={relay:'Relay',feed:'Posts',checkpoint:'Exam'}[key];
       if(compact&&!secondary){
         b.setAttribute('aria-label',label);
         b.textContent='';
@@ -208,7 +243,7 @@ window.Community=(()=>{
     const version=++epoch;
     reading=version;
     const deck=view==='cards'||view==='badges';
-    const query=new URLSearchParams({view:deck?'feed':view,offset,limit:deck?3:size});
+    const query=new URLSearchParams({view:deck?'feed':view,offset,limit:deck?1:size});
     if(kind)query.set('kind',kind);
     if(scope?.question_id)query.set('question_id',scope.question_id);
     const endpoint=view==='topic'?topicURL(scope.topic):'/v1/'+(staff?'teacher/':'')+'community?'+query;
@@ -286,8 +321,7 @@ window.Community=(()=>{
       }
       const personal=!staff&&(view==='mine'||view==='badges');
       const [data,g,contributions,retention,studio,exams]=await Promise.all([api(endpoint),
-        view==='cards'?api('/v1/card-path?tracks=true'):view==='badges'?api('/v1/study-growth?view=summary'):
-        view==='saved'?api('/v1/study-growth?view=saved'):null,
+        view==='cards'?api('/v1/card-path?tracks=true'):view==='badges'?api('/v1/study-growth?view=summary'):null,
         personal?api('/v1/community/contributions'):null,
         personal?api('/v1/community/card-retention').catch(()=>null):null,
         view==='badges'?api('/v1/community/creator').catch(()=>null):null,
@@ -303,6 +337,7 @@ window.Community=(()=>{
           message('The class feed has changed. Continue from the updated list.');
         }else return;
       }
+      if(silent&&quest)window.ClassQuest?.refresh?.();
       const signature=JSON.stringify([data,g,contributions,exams,window.CardStudio.all().length]);
       if(silent&&last===signature)return;
       if(offset>0&&!data.items.length)return change(view,kind,Math.max(0,offset-size));
@@ -327,7 +362,7 @@ window.Community=(()=>{
         window.ExamBadges.render(pane,exams,()=>load(true),preserve);
         badges(data,g,contributions);
       }
-      else feed(data,g,contributions,previous);
+      else feed(data,contributions,previous);
       for(const detail of pane.querySelectorAll('.co-post details')){
         if(expanded.has(detail.closest('.co-post').dataset.post))detail.open=true;
       }
@@ -366,24 +401,12 @@ window.Community=(()=>{
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
   }
-  function reviewOrder(a,b){
-    return Number(b.due)-Number(a.due)||(a.due_at||'9999').localeCompare(b.due_at||'9999');
-  }
   function reviewDate(iso){return new Date(iso.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);
     growth(lead,d,g.growth);
-    // Today's challenge lives on the review page.
     window.CardTrail.draw(pane,g,openCards);
-    button(titleLine(pane,'Class feed'),'See all →',()=>change('feed'),'co-link');
-    if(d.items.length)list(d.items);
-    else{
-      const bar=box(pane,'co-invite');icon(bar,'messages');
-      const label=box(bar,'');node(label,'strong','','Share a way to remember it');
-      node(label,'div','co-sub','Pick a topic from the 12 chapters and make a card for your class.');
-      button(bar,'Open studio',creator,'co-secondary','pencil');
-    }
   }
   function badges(d,g,c){
     const row=box(pane,'co-lead');
@@ -435,11 +458,11 @@ window.Community=(()=>{
     node(idea,'strong','',next?'Next · '+en(next):c.topics.length===topics.length?'All six topics covered':'Remaining topics in review');
     node(idea,'p','',next?prompts[topics.indexOf(next)]:'Try answering from the front alone. Turn the card over and check that you can explain each step.');
     if(next)button(idea,'Write this card',()=>compose('flashcard',null,{topic:next}),'co-main','pencil');
-    else button(idea,'Practise cards',()=>change('cards'),'co-main','stack-2');
+    else button(idea,'Open studio',creator,'co-main','pencil');
 
     const card=box(section,'co-feedback');
     const line=titleLine(card,'Contributions');
-    button(line,d.reputation+' points',()=>change('badges'),'co-link','sparkles');
+    node(line,'strong','',d.reputation+' points');
     const figures=box(card,'co-figures');
     for(const [value,label] of [[d.published,'Published'],[d.helpful_received,'Helpful'],[d.featured_count,'Teacher picks']]){
       const block=box(figures,'');node(block,'strong','',value);node(block,'span','co-sub',label);
@@ -465,12 +488,10 @@ window.Community=(()=>{
     const heading=box(content,'');
     node(heading,'h2','',window.StudyPlan.topicName(topic));
     const count=items.length;
-    const cards=items.filter(item=>item.kind==='flashcard');
     const paper=items.find(item=>item.question_id);
     if(count){
       node(heading,'p','co-sub',count+(count===1?' class post':' class posts')+(count===size?' · up to 12 shown':'')+' · teacher picks first');
-      if(cards.length)button(content,'Practise '+cards.length+(cards.length===1?' card':' cards'),()=>practice(cards),'co-main co-topic-practice','stack-2');
-      else if(paper)button(content,'Share a solution',()=>compose('solution',paper.question_id),'co-main','pencil');
+      if(paper)button(content,'Share a solution',()=>compose('solution',paper.question_id),'co-main','pencil');
     }
     if(!count){
       const empty=box(pane,'co-empty');
@@ -483,7 +504,7 @@ window.Community=(()=>{
     node(pane,'p','co-sub co-desc','Only approved posts are shown. Solutions and common mistakes unlock once your answer to that question has a mark.');
     list(items);
   }
-  function feed(d,g,c,previous){
+  function feed(d,c,previous){
     let description;
     if(staff){
       for(const [value,n] of [['pending',d.pending_count],['reported',d.reported_count]]){
@@ -494,7 +515,8 @@ window.Community=(()=>{
       if(scope){
         const target=scope;
         const r=box(pane,'co-scope');
-        button(r,'Back to answer',()=>navigation.openAttempt(target.question_id,target.id),'co-link','arrow-left');
+        if(target.id)button(r,'Back to answer',()=>navigation.openAttempt(target.question_id,target.id),'co-link','arrow-left');
+        else button(r,target.from==='saved'?'Back to saved':'Class feed',()=>open(null,null,target.from==='saved'?'saved':'feed'),'co-link','arrow-left');
         node(r,'strong','',describe(target.question_id));
         button(r,'Comment',()=>comment(target),'co-main co-remark','pencil');
       }
@@ -516,23 +538,20 @@ window.Community=(()=>{
         button(line,'Back to my posts',()=>change('mine'),'co-link','arrow-left');
         node(line,'strong','','Returned and removed');
       }
-      description={feed:'Names stay hidden. Solutions and common mistakes unlock after your answer has a mark.',
+      description={feed:sampleClass?'Example posts and votes.':'Approved posts are anonymous. A mark unlocks discussion for that question.',
         returned:d.revision_task_count?'Posts needing edits come first. Original submissions stay here.':'No changes needed. Your original posts and teacher feedback stay here.',
         saved:'Saved items · '+d.saved_count+' · only you can see them.'}[view];
-      const row=box(pane,'co-filters');
       if(scope?.question_id){
-        row.hidden=true;
-        description='Classmates with a mark on this question can read and like posts. Approved comments appear anonymously.';
-      }
-      for(const [key,name] of Object.entries({'':'All',...kinds})){
-        if(scope&&key==='flashcard')continue;
-        const b=button(row,name,()=>change(view,key),'co-filter');b.setAttribute('aria-pressed',key===kind);
-      }
-      const saved=g?.cards.filter(c=>c.saved).sort(reviewOrder);
-      if(saved?.length){
-        const group=saved.slice(0,8);
-        button(row,'Practise '+group.length+(group.length===1?' saved card':' saved cards'),()=>practice(group),'co-secondary','stack-2');
-        if(saved.length>group.length)node(row,'small','co-sub',saved.length+' cards in all · new and due cards first');
+        description='Classmates with a mark on this question can read approved comments. Names stay hidden.';
+      }else{
+        const row=box(pane,'co-stream-tools');
+        const choices={'':'All posts',solution:'Solutions',pitfall:'Common mistakes',flashcard:'Study tips'};
+        if(view==='saved')choices.flashcard='Saved cards';
+        node(row,'p','co-sub',description||'Your posts and their review status');
+        description=null;
+        const filter=select(row,'co-stream-filter',choices,kind);
+        filter.setAttribute('aria-label','Filter posts');
+        filter.onchange=()=>change(view,filter.value);
       }
     }
     if(description)node(pane,'p','co-sub co-desc',description);
@@ -543,9 +562,11 @@ window.Community=(()=>{
         kind?'No posts of this type yet':scope?'No posts on this question yet':view==='saved'?'Nothing saved yet':view==='mine'?'No posts yet':view==='returned'?'No returns or removals':'Be the first to post';
       node(empty,'h2','',heading);
       if(!staff&&view!=='returned'){
-        node(empty,'p','co-sub',view==='saved'?'Save a card or solution you want to revisit.':'Start with a marking point that is easy to miss.');
-        if(view==='saved')button(empty,'Practise cards',()=>change('cards'),'co-secondary');
-        else if(!scope?.question_id)button(empty,'Write a post',()=>compose(kind||(scope?'pitfall':'flashcard'),scope?.question_id),'co-secondary','pencil');
+        node(empty,'p','co-sub',view==='saved'?'Save a card or solution you want to revisit.':
+          scope?.question_id?'Share a step that helped you solve this question.':
+          'Share a memory trick or explain a step you found useful.');
+        if(view==='saved')button(empty,'Browse posts',()=>change('feed'),'co-secondary');
+        else if(kind)button(empty,'Show all posts',()=>change(view),'co-secondary');
       }
     }
     if(d.total>size||offset){
@@ -560,31 +581,40 @@ window.Community=(()=>{
     for(const item of items){
       const p=node(grid,'article','co-post');p.dataset.post=item.id;
       const meta=box(p,'co-meta');
-      node(meta,'span','co-tag '+item.kind,kinds[item.kind]);
+      const tag=node(meta,'span','co-tag '+item.kind,view==='feed'&&item.kind==='flashcard'?'Study tip':kinds[item.kind]);
+      if(!staff)tag.prepend(icon(tag,{flashcard:'stack-2',solution:'bulb',pitfall:'messages'}[item.kind]));
       if(item.featured)node(meta,'span','co-choice','✦ Teacher pick');
       if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':statuses[item.status]);
       if(item.previous)node(meta,'span','rv-tag','Revised');
       node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
       node(p,'h3','',item.starter?en(item.title):item.title);
       const isCard=item.kind==='flashcard';
-      const spoiler=isCard&&!staff&&!item.mine;
+      // In the social feed the card is a peer's explanation, ready to read.
+      // Question solutions remain server-gated. Personal saved decks keep reveal.
+      const spoiler=isCard&&!staff&&!item.mine&&view!=='feed';
       const parent=spoiler?node(p,'details','co-answer'):p;
       if(spoiler)node(parent,'summary','','Show answer');
-      node(parent,'p','co-body',item.starter?en(item.body):item.body);
+      const body=item.starter?en(item.body):item.body;
+      // Keep pairs of nibbles together in narrow posts.
+      node(parent,'p','co-body',body.replace(/\b([01]{4}) ([01]{4})\b/g,'$1\u00a0$2'));
       if(item.reason)node(p,'p','co-note','Teacher feedback · '+item.reason);
       if(item.previous)window.Resubmit.compare(p,item);
       const a=box(p,'co-buttons');
       if(staff){moderation(a,item);continue;}
       if(item.status==='published'){
-        if(isCard)button(a,'Practise',()=>practice([item]),'co-link','stack-2');
-        else button(a,'View question',()=>navigation.openPractice(null,item.question_id),'co-link','book-2');
         if(!item.mine&&!item.starter){
-          const h=button(a,(item.question_id?(item.helpful?'Liked ':'Like '):'Helpful ')+item.helpful_count,b=>react(b,item,'helpful',!item.helpful),'co-plain','bulb');
+          const h=button(a,'Helpful '+item.helpful_count,b=>react(b,item,'helpful',!item.helpful),'co-plain co-helpful','bulb');
           if(item.question_id)h.classList.add('co-like');
           h.setAttribute('aria-pressed',item.helpful);
+          if(thanked===item.id){
+            if(item.helpful)h.classList.add('co-thanked');
+            thanked=null;
+          }
         }else if(item.helpful_count)node(a,'small','co-sub',item.helpful_count+' found this helpful');
-        const save=button(a,item.saved?'Saved':'Save',b=>react(b,item,'save',!item.saved),'co-plain','bookmark');
+        if(!isCard&&!scope?.question_id)button(a,'Discuss',()=>open({question_id:item.question_id,from:view}),'co-link','messages');
+        const save=button(a,item.saved?'Saved':'Save',b=>react(b,item,'save',!item.saved),'co-plain co-save','bookmark');
         save.setAttribute('aria-pressed',item.saved);
+        save.title=item.saved?'Remove from saved posts':'Save this post';
         if(!item.mine&&!item.starter&&!item.reported)button(a,'Report',()=>confirmAction(item,'report'),'co-muted');
       }
       if(item.mine&&['pending','published'].includes(item.status))button(a,'Withdraw',()=>confirmAction(item,'withdraw'),'co-muted');
@@ -645,7 +675,10 @@ window.Community=(()=>{
   }
   const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
   function react(e,item,type,active=true){
-    return mutate(e.currentTarget,()=>action(item,type,active),{save:active?'Saved':'Removed from saved items',helpful:item.question_id?(active?'Liked':'Like removed'):(active?'Marked as helpful':'Helpful vote removed'),withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type]);
+    return mutate(e.currentTarget,async()=>{
+      await action(item,type,active);
+      if(type==='helpful')thanked=active?item.id:null;
+    },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type]);
   }
   function review(e,item,type,reason){
     return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
@@ -1041,8 +1074,8 @@ window.Community=(()=>{
   }
   function home(p){
     if(staff)return;
-    const b=button(p,'',()=>open(),'co-home');
-    art(b);const t=box(b,'');node(t,'strong','','AS · Class flashcards');
+    const b=button(p,'',cardsHome,'co-home');
+    art(b);const t=box(b,'');node(t,'strong','','AS · Flashcards');
     node(t,'span','','Test your recall and earn XP');icon(b,'arrow-right');
   }
   function shareCard(topic){compose('flashcard',null,{topic});}
@@ -1059,7 +1092,7 @@ window.Community=(()=>{
       const [data]=await Promise.all([api('/v1/card-session?'+q),window.CardStudio.catalog().catch(()=>null)]);
       if(leaving||dialog.open||(active&&!active())||[root.hidden,view,location.hash,el('revision').hidden,scope].some((v,i)=>v!==here[i]))return;
       if(data.cards.length)practice(data.cards,{...data,chapter},follow);
-      else {open();message(en(data.reason));}
+      else {cardsHome();message(en(data.reason));}
     }catch(e){if(!leaving&&(!active||active())){message(errorText(e));if(mode==='peers')window.StudyPlan?.clubChanged();if(mode==='relay')changed();}}
     finally{opening=false;}
   }
@@ -1075,5 +1108,5 @@ window.Community=(()=>{
     window.ExamBadges.choose(topic);
     open(null,null,'badges');
   }
-  return {mount,hide,open,creator,impact,relay,checkpoint,changed,gradeChanged,openTopic,topicCount,attach,improved,home,shareCard,teacherPaper,reviewDue,practiceTopic,practicePeers,achievements,refresh:()=>load(true)};
+  return {mount,hide,open,cardsHome,creator,impact,relay,checkpoint,changed,gradeChanged,openTopic,topicCount,attach,improved,home,shareCard,teacherPaper,reviewDue,practiceTopic,practicePeers,achievements,refresh:()=>load(true)};
 })();

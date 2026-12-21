@@ -125,8 +125,8 @@ async def check(browser=False):
     async with AsyncExitStack() as stack:
         db = Redis.from_url(redis_url)
         stack.push_async_callback(db.aclose)
-        if await db.exists(presence.ACTIVE,voice.SLOTS):
-            raise ValueError("The chosen DB has active students or voice sessions")
+        if await db.exists(voice.SLOTS):
+            raise ValueError("The chosen DB has active voice sessions")
         pg = await asyncpg.connect(pg_url)
         stack.push_async_callback(pg.close)
         await pg.execute("""CREATE TEMP TABLE school_tokens (digest bytea,tenant_id text,subject_id text,role text,expires_at timestamptz);
@@ -144,13 +144,8 @@ async def check(browser=False):
             if not auth.startswith("Bearer ") or auth[7:] not in tokens:
                 raise HTTPException(401)
             subject = learners[tokens.index(auth[7:])]
-            scope = presence.scope_id(tenant,subject)
-            generation = await presence.claim(db,scope)
-            if not generation:
-                raise HTTPException(429)
             request.state.principal = {"tenant_id":tenant,"subject_id":subject,"role":"student"}
-            request.state.presence_generation = generation
-            return scope
+            return presence.scope_id(tenant,subject)
         async def question(*_):
             return {"prompt":"Public exercise","max_marks":2,"rubric":"DO_NOT_SEND","learning_evidence":{"name":"DO_NOT_SEND"}}
         app = FastAPI()
@@ -193,7 +188,9 @@ async def check(browser=False):
                 await asyncio.sleep(wait+.1)
             with patch.object(voice,"api_key",return_value=None):
                 assert (await ticket(0)).status_code == 503
+            assert not await db.exists(presence.PREFIX+presence.scope_id(tenant,learners[0]))
             unsigned = (await ticket(0)).json()["ticket"]
+            assert not await db.zcard(voice.SLOTS)
             await pg.execute("DELETE FROM school_ai_permissions WHERE subject_id=$1",learners[0])
             assert (await ticket(0)).status_code == 403
             await deny(unsigned,403)
@@ -209,7 +206,10 @@ async def check(browser=False):
                 calls.append(ws)
             await deny(handle,401)
             await deny((await ticket(0)).json()["ticket"],409)
-            assert (await ticket(5)).status_code == 429 and open_peers == 5
+            sixth = await ticket(5)
+            assert sixth.status_code == 200
+            await deny(sixth.json()["ticket"],429)
+            assert open_peers == await db.zcard(voice.SLOTS) == 5
             ws = calls[0]
             await ws.send(pcm)
             assert json.loads(await ws.recv()) == {"type":"audio_start","turn":1}
@@ -220,12 +220,18 @@ async def check(browser=False):
             assert json.loads(await ws.recv()) == {"type":"audio_start","turn":2}
             assert await ws.recv() == pcm
             assert json.loads(await ws.recv()) == {"type":"turn_complete"}
-            # Revoke account approval while the fifth socket is still alive.
+            # Sign out the fourth caller, then request a fresh ticket. Neither the
+            # previous socket nor a previously issued ticket may join the new generation.
+            old_ticket = (await ticket(3)).json()["ticket"]
+            await presence.leave(db,presence.scope_id(tenant,learners[3]))
+            assert (await ticket(3)).status_code == 200
+            await deny(old_ticket,403)
+            # Revoke and restore approval independently while the fifth socket is alive.
             await pg.execute("DELETE FROM school_ai_permissions WHERE subject_id=$1",learners[4])
             await pg.execute("INSERT INTO school_ai_permissions VALUES($1,$2,'voice')",tenant,learners[4])
-            await asyncio.wait_for(calls[4].wait_closed(),15)
-            assert calls[4].close_code == 1008
-            for ws in calls[:4]:
+            await asyncio.wait_for(asyncio.gather(*(ws.wait_closed() for ws in calls[3:])),15)
+            assert calls[3].close_code == calls[4].close_code == 1008
+            for ws in calls[:3]:
                 await ws.send("stop")
                 assert json.loads(await ws.recv()) == {"type":"closed"}
                 await ws.wait_closed()
@@ -240,8 +246,9 @@ async def check(browser=False):
                 await check_browser(port,tokens[0],browser_ack)
             assert not fake_errors
             return {"upstream":"local Realtime GA event fixture","paid_api_calls":0,"simultaneous_sessions":5,
-                "sixth_student_http":429,"consent_required":True,"missing_key_http":503,
+                "sixth_ticket_http":200,"sixth_stream_http":429,"consent_required":True,"missing_key_http":503,
                 "replay_http":401,"duplicate_socket_http":409,"revoked_ticket_http":403,
+                "sign_out_close":1008,"stale_ticket_after_sign_out_http":403,
                 "active_revocation_close":1008,"heard_audio_truncated_ms":10,"pcm_rate_hz":24000,
                 "private_canary_absent":True,"cancelled_audio_discarded":True,"remaining_voice_leases":0,
                 "five_client_synthetic_completions":five["completed"],"browser_microphone_and_interrupt_verified":browser}
@@ -268,11 +275,11 @@ async def check_browser(port,token,barge_in):
         assert await page.evaluate("window.micCalls") == 0
         await page.locator("#consent").check()
         await page.locator("#start").click()
-        await expect(page.locator("#state")).to_have_text("通话中。",timeout=10000)
+        await expect(page.locator("#state")).to_have_text("Listening…",timeout=10000)
         await asyncio.wait_for(barge_in.wait(),6)
         assert await page.evaluate("window.micCalls") == 1
         await page.locator("#stop").click()
-        await expect(page.locator("#state")).to_have_text("服务器已关闭本次 OpenAI 语音连接。")
+        await expect(page.locator("#state")).to_have_text("The server closed this voice session.")
         assert not await page.locator("#consent").is_checked()
         await browser.close()
 

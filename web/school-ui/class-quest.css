@@ -1,0 +1,42 @@
+/* A single class goal. Reserve no space until a live tally is available. */
+.co-quest:empty{display:none}
+.co-quest{container-type:inline-size}
+.cq-strip{
+  display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;
+  gap:16px;border-radius:19px;padding:13px 18px 13px 14px;margin-bottom:18px;
+  background:#e8f5ee;color:#123f35
+}
+.cq-sky{display:block;width:100%;height:auto}
+.cq-halo{fill:transparent}
+.cq-glass{fill:#39635d;stroke:#99c6b2;stroke-width:1.5}
+.cq-star{fill:#80ac9c}
+.cq-on .cq-halo{fill:#ffd96938}
+.cq-on .cq-glass{fill:#ffcf55;stroke:#ffeb95}
+.cq-on .cq-star{fill:#fffbe1}
+.cq-title{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
+.cq-title strong{font-size:16px;line-height:1.32;letter-spacing:-.025em}
+.cq-count{color:#14614c;border-radius:14px;padding:2px 9px;background:#fff;font:750 13px/1.45 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cq-strip p.cq-note{margin:3px 0 0;color:#416258;line-height:1.45;font-size:14px;text-wrap:pretty}
+.cq-complete{background:#fff4d8;grid-template-columns:86px minmax(0,1fr)}
+.cq-complete .cq-count{color:#765008}
+.cq-complete p.cq-note{color:#675329}
+@media(prefers-reduced-motion:no-preference){
+ .cq-celebrate .cq-on{transform-box:fill-box;transform-origin:center top;animation:cq-swing .64s ease-out both}
+ .cq-celebrate .cq-on .cq-halo{animation:cq-flare .68s ease-out both}
+ .cq-celebrate .cq-sky>g:nth-last-child(2) :is(.cq-on,.cq-halo){animation-delay:.12s}
+ .cq-celebrate .cq-sky>g:last-child :is(.cq-on,.cq-halo){animation-delay:.24s}
+ @keyframes cq-swing{0%{transform:rotate(0)}32%{transform:rotate(11deg)}66%{transform:rotate(-6deg)}100%{transform:rotate(0)}}
+ @keyframes cq-flare{0%{fill:#ffdb6800}35%{fill:#ffdb68c9}100%{fill:#ffd96938}}
+}
+@container(max-width:570px){
+ .cq-strip{grid-template-columns:66px minmax(0,1fr);align-items:start;gap:4px 12px;padding:13px 14px;margin-bottom:14px}
+ .cq-sky{margin-top:2px}
+ .cq-title strong{font-size:15px}
+ .cq-title{gap:4px 7px}
+ .cq-strip p.cq-note{font-size:13px}
+}
+@container(max-width:330px){
+ .cq-strip{grid-template-columns:54px minmax(0,1fr);gap:2px 9px;padding:11px}
+ .cq-title strong{font-size:14px}
+ .cq-count{font-size:12px;padding:1px 6px}
+}

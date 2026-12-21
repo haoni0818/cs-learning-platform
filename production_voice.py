@@ -221,14 +221,18 @@ def make_voice_router(student_dependency, *, context_loader=None):
         subject = actor
         ticket = secrets.token_urlsafe(32)
         identity = request.state.principal
-        value = json.dumps({"owner":subject,"generation":request.state.presence_generation,
-            "tenant":identity["tenant_id"],"subject":identity["subject_id"],
-            "token_digest":hashlib.sha256(request.headers["authorization"][7:].encode()).hexdigest(),
-            "grant_version":grant,"context":context}, ensure_ascii=False)
         try:
-            issued = await asyncio.wait_for(request.app.state.redis.eval(
-                ISSUE, 2, PREFIX + "issue:" + subject, ticket_key(ticket), value, TICKET_TTL
-            ), 2)
+            # Only a consented, authorised call needs a revocable generation.
+            # Neither the generation nor a ticket reserves a WebSocket slot.
+            redis = request.app.state.redis
+            async with asyncio.timeout(2):
+                generation = await student_presence.claim(redis, subject)
+                value = json.dumps({"owner":subject,"generation":generation,
+                    "tenant":identity["tenant_id"],"subject":identity["subject_id"],
+                    "token_digest":hashlib.sha256(request.headers["authorization"][7:].encode()).hexdigest(),
+                    "grant_version":grant,"context":context}, ensure_ascii=False)
+                issued = await redis.eval(
+                    ISSUE, 2, PREFIX + "issue:" + subject, ticket_key(ticket), value, TICKET_TTL)
         except (RedisError, TimeoutError):
             raise HTTPException(503, "Voice admission unavailable") from None
         if not issued:

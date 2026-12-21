@@ -88,7 +88,8 @@ class PaperReceipts(unittest.IsolatedAsyncioTestCase):
 
     async def test_v25_failure_atomic_then_serialized_upgrade_without_backfill(self):
         db = self.db
-        await db.execute("""DROP TABLE school_paper_checks;
+        await db.execute("""DROP TABLE school_timed_marks, school_timed_items, school_timed_sessions;
+            DROP TABLE school_paper_checks;
             DELETE FROM school_schema WHERE version>=26;
             ALTER TABLE school_schema ADD CONSTRAINT abort_migration CHECK (version<=25)""")
         await db.execute("""INSERT INTO school_recall_checks

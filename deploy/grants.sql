@@ -34,4 +34,10 @@ GRANT SELECT, INSERT ON school_chapter_checks TO school_api;
 GRANT SELECT, INSERT ON school_recall_checks TO school_api;
 REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_paper_checks TO school_api;
+-- The API owns autosaves and sealing. Workers receive only submitted attempts.
+REVOKE ALL ON school_timed_sessions, school_timed_items, school_timed_marks
+    FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT ON school_timed_sessions, school_timed_items, school_timed_marks TO school_api;
+GRANT UPDATE (status, revision, position, closed_at) ON school_timed_sessions TO school_api;
+GRANT UPDATE (answer, flagged) ON school_timed_items TO school_api;
 GRANT SELECT, INSERT, UPDATE (cancelled_at) ON school_followups TO school_api;

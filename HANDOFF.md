@@ -13,7 +13,7 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.50 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, Chapter 1, flashcards and mistake review. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.51 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, Chapter 1, flashcards and mistake review. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
 ## Preview with synthetic data
 
@@ -50,8 +50,9 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 - **v0.49** ran on the original computer. Its mobile home prioritised Chapter 1 and its flashcard results focused on retrying forgotten cards. The [v0.49 walkthrough](docs/ui-preview-v049.html) is retained for comparison.
 - **v0.50** adds a return to unfinished past-paper corrections. Once corrected, the next day’s review uses a fresh, locally authored problem. Further successes schedule reviews after three and seven days. Dates follow Shanghai time. These reviews leave grades and XP unchanged. Teacher tasks and work already in progress keep priority.
-- Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **70 allowed and 44 denied** checks.
-- Start with `web/school.html`, `web/school.js` and `web/school-ui/`. Look in `study-plan.js` and `lesson-path.js` for Today, `recall.js` for mistakes and `paper-drill.js` for past-paper practice. The API starts in `production_api.py`. Recommendations and reviews use `student_path.py`, `recall.py`, `paper_practice.py` and `paper_variants.py`. The database schema is **26**.
+- **v0.51** adds timed papers with optional marking and a weekly class challenge based on Helpful votes. A phone and desktop can share saved progress. The standalone study sample is a static reading page.
+- Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **78 allowed and 44 denied** checks.
+- Start with `web/school.html`, `web/school.js` and `web/school-ui/`. Look in `study-plan.js` and `lesson-path.js` for Today, `recall.js` for mistakes and `paper-drill.js` for past-paper practice. The API starts in `production_api.py`. Recommendations and reviews use `student_path.py`, `recall.py`, `paper_practice.py` and `paper_variants.py`. See `timed_paper.py`, `timed_marking.py` and `class_quest.py` for the new routes. The database schema is **27**.
 
 ## Switch machines safely
 
@@ -61,4 +62,4 @@ Keep names, marks, submissions, accounts, paper banks, scans, official grading f
 
 ## Release boundary
 
-The proposed pilot covers seven approved G11 students and their teacher, with five simultaneous student sessions. The school must approve each identity, account mapping, off-site HTTPS access and content controls. Invitations and teacher credentials alone cannot grant school approval. Submit stable releases to IT for review and deployment. Pushing to GitHub does not deploy the application. See the [school IT handover](SCHOOL-IT.md).
+The proposed pilot covers seven approved G11 students and their teacher. Ordinary study has no seat limit. The private voice service allows five simultaneous calls across all workers. The school must approve each identity, account mapping, off-site HTTPS access and content controls. Invitations and teacher credentials alone cannot grant school approval. Submit stable releases to IT for review and deployment. Pushing to GitHub does not deploy the application. See the [school IT handover](SCHOOL-IT.md).

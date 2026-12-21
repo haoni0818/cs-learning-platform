@@ -352,3 +352,54 @@ body:has(#community:not([hidden])) #ai-status{display:none}
  .co-tabs:has(.co-more) .co-tab,.co-tabs:has(.co-more) summary{font-size:13px;padding-inline:0}
 }
 .co .co-post,.co .co-deck,.co .co-finish,.co-choice-topic,.co-line strong{min-width:0;overflow-wrap:anywhere}
+
+/* The shared stream is distinct from the card library and personal progress. */
+#community .co-tabs[hidden],#community .co-quest:empty{display:none!important}
+#community :is(.co-tabs[hidden])+.co-content{margin-top:22px}
+#community.co-social:is([data-section=feed],[data-section=saved],[data-section=topic]) .co-shell{max-width:900px}
+.co-social .co-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+.co-social .co-tabs{margin-bottom:17px}
+.co-social .co-stream-tools{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0 16px
+}
+.co-social #co-stream-filter{
+  width:auto;max-width:100%;margin:0;flex:none;font-size:14px;font-weight:630;padding:8px 10px;
+  color:#26594c;min-height:42px;border-color:#d7e5dd
+}
+.co-social .co-post{gap:10px;padding:21px 24px;border-radius:19px;border-color:#dce6e0}
+.co-social .co-post:focus{outline:3px solid #56ab8c;outline-offset:3px}
+.co-social .co-meta{gap:7px;color:#546c63}
+.co-social .co-tag{display:inline-flex;align-items:center;gap:5px;padding:5px 9px}
+.co-social .co-tag .ti{font-size:16px}
+.co-social .co-post h3{font-size:19px;line-height:1.4;letter-spacing:-.025em;margin-top:3px;color:#172f2b}
+.co-social .co-body{color:#354f47;line-height:1.68}
+.co-social .co-answer summary{font-weight:670;line-height:2.4}
+.co-social .co-post .co-buttons{gap:14px;margin-top:5px;padding-top:10px}
+.co-social .co-post .co-buttons button{min-height:40px}
+.co-social .co-post .co-helpful{color:#11624d;background:#e7f6ec;position:relative}
+.co-social .co-post .co-helpful[aria-pressed=true]{background:#d5f2e2;color:#07543f;box-shadow:inset 0 0 0 1px #9adab8}
+.co-social .co-post .co-helpful[aria-pressed=true] .ti{color:#9f5a05;background:#ffebae;border-radius:50%}
+.co-social .co-post .co-save{background:transparent;color:#456059;padding-inline:4px}
+.co-social .co-post .co-save[aria-pressed=true]{color:#06745b}
+.co-social .co-post .co-save[aria-pressed=true] .ti{font-weight:800}
+@media(prefers-reduced-motion:no-preference){
+  .co-social .co-thanked .ti{animation:co-nod .5s both}
+  .co-social .co-thanked:after{
+    content:"";position:absolute;left:20px;top:2px;width:5px;height:5px;border-radius:50%;
+    background:#e49b24;box-shadow:-9px 3px #48aa82,9px 3px #48aa82;pointer-events:none;
+    animation:co-burst .7s both
+  }
+  @keyframes co-nod{0%,100%{transform:scale(1)}40%{transform:scale(1.28) rotate(-14deg)}70%{transform:scale(1.07) rotate(8deg)}}
+  @keyframes co-burst{0%{opacity:0;transform:translateY(7px) scale(.3)}40%{opacity:1}100%{opacity:0;transform:translateY(-9px) scale(1.22)}}
+}
+@media(max-width:600px){
+  .co-social .co-stream-tools{align-items:start;flex-direction:column-reverse;gap:7px;margin:12px 0}
+  .co-social #co-stream-filter{font-size:16px}
+  .co-social .co-post{padding:16px;gap:8px}
+  .co-social .co-post h3{font-size:17px}
+  .co-social .co-meta small{font-size:12px}
+  .co-social .co-post .co-buttons{gap:8px;justify-content:flex-start;padding-top:7px}
+  .co-social .co-post .co-buttons button{font-size:13px;gap:4px;min-height:42px}
+  .co-social .co-post .co-buttons .co-save{font-size:0;gap:0;min-width:40px;border-radius:12px}
+  .co-social .co-post .co-save[aria-pressed=true]{background:#e3f4eb}
+}

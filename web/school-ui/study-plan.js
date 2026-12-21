@@ -136,6 +136,7 @@ window.StudyPlan=(()=>{
     const sections=rich?{today:'Today',tasks:'Tasks',map:'Topic map',progress:'Progress',library:'Chapter practice',records:'History'}:{today:'Today',map:'Topic map',progress:'Progress'};
     for(const [key,label] of Object.entries(sections)){
       const b=buttons[key]=button(nav,label,'sp-tab',()=>tab(key));b.dataset.tab=key;b.setAttribute('aria-controls','sp-'+key);
+      if(key==='map')button(nav,'Flashcards','sp-tab',()=>window.Community.cardsHome());
       if(key==='library'||key==='records'){
         b.setAttribute('aria-label',label);
         b.textContent=key==='library'?'Chapters':'History';
@@ -548,7 +549,7 @@ window.StudyPlan=(()=>{
     icon(div(b,'sp-token'),'messages');
     const s=div(b,'sp-center');
     add(s,'strong','','Community');
-    add(s,'span','','Review cards and share your strategies.');
+    add(s,'span','','See what your classmates have shared.');
     icon(b,'chevron-right');
   }
   function draw(){
@@ -568,6 +569,11 @@ window.StudyPlan=(()=>{
     if(!path&&!status){
       add(queue,'div','sp-box sp-loading','Preparing your practice…').setAttribute('role','status');
       return;
+    }
+    if(path?.timed){
+      const resume=button(queue,'','sp-resume-timed',()=>window.TimedPaper.open());
+      icon(resume,'clock');add(resume,'strong','','Resume timed paper');
+      add(resume,'span','',path.timed.title);icon(resume,'chevron-right');
     }
     const candidates=choices();
     const journey=path?.journey;

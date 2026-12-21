@@ -6,7 +6,7 @@ Run from the project root with a new destination outside the checkout.
 py -3 -B scripts/build_study_preview.py --out "$HOME/CS-Study-Preview" --with-park
 ```
 
-Open `index.html` locally. The optional park link opens `park-sample.html?example=1` from the same folder. The sample includes six topics with four interactive examples each. Changing a quantity shows a new diagram and calculation. It awards no credit. No database, user accounts, roster, API credentials, assessments, student submissions or licensed papers are included. Both pages are self-contained.
+Open `index.html` locally. The optional park link opens `park-sample.html?example=1` from the same folder. The sample is a static, script-free Chapter 1 revision sheet. It awards no credit. No database, user accounts, roster, API credentials, assessments, student submissions or licensed papers are included. Both pages are self-contained.
 
 For an approved static hosting trial, publish only the generated folder with its two HTML files. Leave the private repository, the home preview and the school server outside the hosting project. Keep both filenames unchanged. No package installation, backend or environment variables are required. Verify access from school and home networks before relying on it. A link on a public host is public even if the Git repository is private.
 
@@ -16,4 +16,4 @@ Continue to use school-approved individual identities with the existing API, Pos
 
 ## Design references
 
-The [AP Physics 1 overview](https://wlsa-ap1.vercel.app/) pairs a current learning goal with an interactive experiment. Its [topic lesson](https://wlsa-ap1.vercel.app/#t1) lets a learner change a single quantity and return to practice. The CS implementation uses its own Chapter 1 demonstrations. A separate [exam view](https://wlsa-ap1.vercel.app/#mock/final) is a useful reference for a future timed 9618 mock with a question navigator and a final review of unanswered parts. The public [project log](https://github.com/hhuangbruin-debug/wlsa-ap1/blob/main/CHANGELOG.md) distinguishes candidate features from deployed services. No physics assets, content or code were copied.
+The [AP Physics 1 exam view](https://wlsa-ap1.vercel.app/#mock/final) informed the question navigator and end-of-paper check in the school application. The Chapter 1 experiment has been retired. Only the static study sheet ships in the standalone sample. No physics assets, content or code were copied.

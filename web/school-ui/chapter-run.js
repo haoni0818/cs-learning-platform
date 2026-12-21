@@ -202,7 +202,6 @@ window.ChapterRun=(()=>{
       node(details,'div','cr-previous',q.previous_prompt);
       node(details,'p','',q.worked);
     }
-    window.SkillLab?.mount(sheet,q);
     const form=node(sheet,'form','cr-form');
     const hint={binary:'Keep all leading zeros',hex:'Two hexadecimal digits',letter:'Check capitalisation',denary:'Whole number only'};
     const line=box(form,'cr-answer-label');

@@ -14,6 +14,7 @@ GET /v1/revision
 GET /v1/revision/progress
 POST /v1/revision/check
 PUT /v1/revision/items/{item}
+GET /v1/community/quest
 GET /v1/community/relay
 GET,POST /v1/community
 GET /v1/community/by-topic
@@ -37,6 +38,12 @@ GET,PUT,DELETE /v1/community/drafts/{draft_id}
 POST /v1/community/drafts/{draft_id}/submit
 GET /v1/daily-path
 POST /v1/daily-path/check
+GET /v1/timed
+POST /v1/timed/start
+GET /v1/timed/{id}
+POST /v1/timed/{id}/save
+POST /v1/timed/{id}/finish
+GET,POST /v1/timed/{session_id}/results
 GET /v1/paper-drill
 POST /v1/paper-drill/check
 GET /v1/chapter-run/summary

@@ -43,12 +43,8 @@ window.LessonPath=(()=>{
     if(review)reviewCard(el,review,open);
     else{
       const front=add(el,'div','lp-front');
-      const lab=window.SkillLab?.onToday?.(front,j);
-      if(!lab){
-        const art=add(front,'img','lp-art');art.alt='';art.src='/ui/summit.svg';
-      }
+      const art=add(front,'img','lp-art');art.alt='';art.src='/ui/summit.svg';
       const text=add(front,'div','lp-content');
-      if(lab)front.prepend(text);
       const tag=add(text,'div','lp-tag');
       icon(tag,j.completed_today?'circle-check':'book-2');
       add(tag,'span','','Chapter 1 · Information representation');
@@ -61,8 +57,8 @@ window.LessonPath=(()=>{
         final&&!j.resumed?'One new question per topic.':
         j.resumed?'Pick up where you left off.':
         j.source==='weak'?'Start with a skill you found tricky.':
-        j.source==='due'?'Time to revisit this topic.':'See an example or try it yourself.';
-      add(text,'p','lp-tip',lab&&!j.resumed?'Move the slider to explore. This example is ungraded.':reason);
+        j.source==='due'?'Time to revisit this topic.':'Four short questions. Work at your own pace.';
+      add(text,'p','lp-tip',reason);
       const action=btn(text,'sp-primary lp-play',
         j.resumed?'Continue':final?'Start challenge':total?'Next set':'Start lesson',()=>play(j.unit));
       icon(action,'arrow-right');

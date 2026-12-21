@@ -1,10 +1,14 @@
-# CS Learning Platform v0.50
+# CS Learning Platform v0.51
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.50** · Return to an unfinished Chapter 1 past-paper correction. After a successful correction, try a fresh problem the next day. The review schedule stays in the mistakes notebook. Teacher assignments and work already under way keep priority. Dates and weekly boundaries use Shanghai time.
+**New in v0.51** · Continue saved work on a second device, try a timed paper and help the class light three lamps by recognising useful work. **My learning** is for individual practice. **Community** opens the class feed. On a phone, use **Cards** for flashcards and **Feed** for classmates’ posts.
+
+For a local sample of the feed, add `--class-examples` to the home preview command. The disposable database receives three synthetic tips and two Helpful votes. The school service does not seed this content.
+
+**v0.50** · Return to an unfinished Chapter 1 past-paper correction. After a successful correction, try a fresh problem the next day. The review schedule stays in the mistakes notebook. Teacher assignments and work already under way keep priority. Dates and weekly boundaries use Shanghai time.
 
 ## Try it locally
 
@@ -20,9 +24,9 @@ At the default port, open [Student](http://127.0.0.1:18050/) or [Teacher](http:/
 
 **Class park pilot** · Run `py -3.13 home_preview.py --port 18057` for [Chapter 1](http://127.0.0.1:18057/#chapter1), the [student park](http://127.0.0.1:18057/park) and [teacher review](http://127.0.0.1:18057/park?view=teacher). Visit any time. Passing all 30 checks unlocks one contribution, either a preset object or an idea for teacher review. For a separate seven-seat design sandbox with local GLB previews, run `py -3.13 docs/park_preview.py` and open [port 18056](http://127.0.0.1:18056/). Both parks are local experiments outside the school release.
 
-**School pilot** · Seven individually approved G11 students share five concurrent seats. One teacher can work while all seats are occupied. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the private source, including answer keys. Keep student contributions in an isolated project with synthetic data.
+**School pilot** · Seven individually approved G11 students and one teacher can sign in together. Ordinary study has no seat limit. The private voice service allows five simultaneous calls, one per learner. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the private source, including answer keys. Keep student contributions in an isolated project with synthetic data.
 
-**Release** · v0.50 retains schema **26**. The student proxy preflight expects **70 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker and web client together. See [acceptance and rollback](SCHOOL-IT.md).
+**Release** · v0.51 requires schema **27** and updated database grants. The student proxy preflight expects **78 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker, web client and student gateway together. See [acceptance and rollback](SCHOOL-IT.md).
 
 ## Student quick guide
 
@@ -33,10 +37,12 @@ Paths below apply after sign-in. The linked local examples use the default synth
 | [Today](http://127.0.0.1:18050/#today) | Continue the recommended activity, inspect the evidence or select a day in the weekly strip. |
 | [Chapter 1](http://127.0.0.1:18050/#chapter1) | Work through six groups on data representation, then the mixed challenge. |
 | [Daily three](http://127.0.0.1:18050/#daily) | Answer three short questions across AS topics. |
+| [Timed paper](http://127.0.0.1:18050/#timed) | Resume saved answers and decide whether to submit the finished paper for marking. |
 | [Mistake review](http://127.0.0.1:18050/#recall) | Try a new version of an earlier mistake when it is due. |
 | [Flashcards](http://127.0.0.1:18050/#flashcards) | Recall an answer, turn the card over and rate your recall. |
 | [Knowledge map](http://127.0.0.1:18050/#map) | Find a topic, linked question parts, earlier marks and suggested practice. |
 | [Achievements](http://127.0.0.1:18050/#achievements) | Inspect exam badges and the evidence behind them. |
+| [Community](http://127.0.0.1:18050/#community) | Find classmates’ published work and mark useful contributions Helpful. |
 | [Card studio](http://127.0.0.1:18050/#creator) · [My submissions](http://127.0.0.1:18050/#impact) | Save a draft, request review or act on private teacher feedback. |
 | [Class relay](http://127.0.0.1:18050/#relay) · [Exam check](http://127.0.0.1:18050/#checkpoint) | Practise classmates’ cards and optionally try a fresh exam question. |
 
@@ -74,6 +80,8 @@ Generation and checking run locally. The system records topic, reason, variant, 
 
 ## Exam evidence and review
 
+**Timed practice** · The synthetic preview offers four questions in six minutes. The full bank offers eligible 75-mark papers. Phone and desktop share saved answers, flags and the same server deadline. Finishing or reaching the deadline seals the answers. Request teacher marking or authorised AI marking separately. Only answered questions are submitted. A pending mark is never a zero.
+
 The full school release contains **970 questions**. Verified breakdowns cover **844 questions and 3,176 parts**. The other 126 use whole-question marking. Availability depends on the bank and matching marking files released by the school.
 
 **Original** opens the verified scan. The optional lossless WebP cache reduces image transfer by 78.21% across this release. **Paper layout** reproduces the positions of text, marks and answer lines for 183 eligible written questions. [Build and verification details](QUESTION_BANK.md#optional-display-files)
@@ -97,6 +105,8 @@ Ordinary review uses verified relevant parts where available and otherwise the w
 Earlier submissions and linked history exclude used families. Early attempts, repeats, cards and XP cannot advance the later stages. A reliable miss resets progress. A pending mark pauses it. Regrading or revoking AI marking consent triggers recalculation. These are practice indicators. They cannot establish independent mastery or set exam grade boundaries.
 
 ## Flashcards and class sharing
+
+**Weekly class challenge** · Each week, three different classmates can light the three lamps by marking another student’s published work Helpful. Each voter counts once. Removing a vote or withdrawing the post updates progress. The challenge resets at midnight on Monday in Shanghai. It shows no names or rankings and awards no extra XP.
 
 There are **388 built-in English cards**, four per topic across 97 topics and 12 AS chapters. Chapter 1 retains its 24 cards. The other chapters contribute 364. Flashcard ratings are self-reports and carry no exam marks.
 
@@ -174,7 +184,7 @@ Teachers may save, publish and withdraw text and static PDFs up to 6 MiB for Pap
 
 Keep learner identities, submissions, scans, school resources, databases, credentials and runtime reports outside the repository. Mount the same bank release for the API and marking worker and verify counts, images and grading evidence. Before authorised model use, confirm the purpose and consent and remove identifying information from work.
 
-- [Production entry point, seats and permissions](PRODUCTION.md) · [Question bank and publishing](QUESTION_BANK.md) · [Student Memory exchange](STUDENT_MEMORY_EXCHANGE.md)
+- [Production entry point, sign-in and permissions](PRODUCTION.md) · [Question bank and publishing](QUESTION_BANK.md) · [Student Memory exchange](STUDENT_MEMORY_EXCHANGE.md)
 - [Text tutor and evaluation](OPENAI_TEXT.md) · [AI marking and teacher review](OPENAI_GRADING.md) · [Realtime voice](VOICE.md)
 - The v0.24 school application carried forward v0.21 learning modules, v0.22 asynchronous services and v0.23 OpenAI integrations. It serves [Tabler 1.8.2](web/school-ui/LICENSE-Tabler.txt) and [Tabler Icons](web/school-ui/LICENSE-Tabler-Icons.txt) from the same origin. See [earlier SQLite, full-paper and editor notes](README-v021.md).
 

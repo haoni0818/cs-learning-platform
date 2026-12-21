@@ -60,16 +60,6 @@ window.ChapterClass=(()=>{
     let page='plan',filter=null,selected=null,data=null,busy=false,last='',paperUnit=0;
     const expanded=new Set();
     const active=()=>dlg.open&&dlg.isConnected&&!panel.hidden&&role==='teacher'&&!leaving;
-    const example=(host,i)=>{
-      const skill=data.skills[i];
-      if(window.SkillLab?.open){
-        const b=button(host,'cc-teach','Show example',()=>{
-          window.SkillLab.open(panel,{topic:skill.topic,skill:skill.step,label:skill.label,teacher:true});
-        });
-        b.setAttribute('aria-label',display(skill.label)+' · Show example');
-        icon(b,'presentation-analytics');
-      }
-    };
     function show(key,i=null,unit=0){
       paperUnit=unit;
       page=key;
@@ -143,7 +133,6 @@ window.ChapterClass=(()=>{
           add(more,'p','',ex.why);
         }
         const actions=line(card,'cc-actions');
-        example(actions,i);
         button(actions,'cc-link','View students',()=>show('students',i));
         if(selected!==null)button(actions,'cc-link','Back to plan',()=>show('plan'));
       }else{
@@ -165,7 +154,6 @@ window.ChapterClass=(()=>{
           add(card,'p','cc-copy',started?'All attempts were correct on the first try. Check which skills remain untouched.':
             'Teaching suggestions appear after the first Chapter 1 answers. Start by demonstrating unit conversion.');
           const actions=line(card,'cc-actions');
-          if(!started)example(actions,0);
           button(actions,'cc-link','See all 24 skills',()=>show('skills'));
         }
       }

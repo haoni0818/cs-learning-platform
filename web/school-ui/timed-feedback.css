@@ -1,0 +1,39 @@
+/* Feedback lives below the sealed answer. Only the entry belongs to the question picker. */
+#navigator .nav-heading:has(#timed-entry){gap:4px;flex-wrap:wrap}
+#navigator #timed-entry{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  padding:6px 8px;font-size:12px;font-weight:670;line-height:1.35;min-height:32px;
+  color:#08614e;background:#e7f5ef;border-radius:10px;margin-left:auto
+}
+#timed-entry .ti{font-size:16px}
+#navigator #timed-entry:hover{background:#d5eee4}
+.tp-feedback{flex:none;overflow-wrap:anywhere}
+.tf-body{display:grid;gap:10px;color:var(--tp-ink)}
+.tf-body:empty,.tp-root .tf-status:empty{display:none}
+.tf-score,.tf-actions,.tf-consent{display:flex;align-items:center;gap:8px}
+.tf-score,.tf-actions{flex-wrap:wrap;justify-content:space-between}
+.tf-score{font-size:14px;font-weight:650}
+.tf-score strong{font-size:18px;line-height:1.4}
+.tf-total{background:#e6f6ec;color:#0b644b;border-radius:12px;padding:10px 14px}
+.tp-root .tf-message,.tp-root .tf-small,.tp-root .tf-status{font-size:14px;font-weight:450;line-height:1.55}
+.tp-root .tf-message{white-space:pre-wrap;color:#27493f}
+.tp-root .tf-small{color:#536a63}
+.tp-root .tf-status{color:#83511e}
+.tp-root .tf-status:not(:empty){margin-top:8px}
+.tf-consent{cursor:pointer;align-items:flex-start;font-size:14px;line-height:1.5}
+.tf-consent input{width:19px;height:19px;margin:2px 0;flex:none;accent-color:var(--tp-accent)}
+.tp-root button.tf-primary{padding:9px 14px;background:var(--tp-accent);color:white}
+.tp-root button.tf-primary:enabled:hover{background:#075a47}
+.tp-root button.tf-link{color:#14644e;padding:7px 9px}
+.tf-points summary{font-size:14px;font-weight:660;color:#11604e;padding:7px 0}
+.tf-point{border-top:1px solid var(--tp-line);padding:9px 0;font-size:14px}
+.tf-point .tf-message{margin-top:4px}
+@media(max-width:1100px){
+  #navigator #timed-entry{min-height:38px;font-size:13px;padding-inline:12px}
+}
+@media(max-width:800px){
+  .tp-root .tp-read:has(.tf-body) .tp-answer{min-height:78px;flex-basis:32%}
+  .tp-root .tp-feedback:not(:empty){padding:12px 13px}
+  .tf-actions{gap:4px}
+  .tf-actions strong{font-size:14px}
+}

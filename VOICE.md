@@ -8,7 +8,7 @@ Set `OPENAI_API_KEY` or `OPENAI_API_KEY_FILE` on the server. Use the school admi
 
 The default model is `gpt-realtime-2.1-mini`. Set `OPENAI_REALTIME_MODEL` to another Realtime GA-compatible model available to the school project. The server connects to `wss://api.openai.com/v1/realtime` with standard TLS verification and bearer authentication. The API key stays out of the browser and Redis. See the [OpenAI Realtime WebSocket guide](https://developers.openai.com/api/docs/guides/voice-websockets?voice-api=realtime) and [model guide](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
 
-The platform shares five student seats across all API processes. It permits up to five simultaneous calls, one per student. A student can work on an assignment and start a call from the same session. Teacher accounts cannot use student voice seats.
+The voice service permits up to five simultaneous calls across all API processes, one per student. Only opening a voice stream uses a slot. Signing in, studying, submitting work and requesting a voice ticket leave all slots available. A sixth call receives HTTP 429 at the WebSocket handshake. Everyone can continue studying while the five calls are active. A second call by the same student receives HTTP 409. Teacher accounts cannot start calls.
 
 Each ticket expires after 30 seconds and can be redeemed once. Each student can request at most 12 tickets per minute. A missing school project key returns HTTP 503. Missing voice permission or consent for the call returns HTTP 403. Test deployments may terminate HTTPS at a proxy. Browser microphone access requires a secure context or a loopback address. In production, configure the ASGI service to accept incoming WebSocket messages up to 4,800 bytes with a queue length of 8.
 
@@ -22,7 +22,7 @@ The server shares live microphone audio for the call the student started, teachi
 
 ## Ending calls and handling failures
 
-The server owns a dedicated upstream WebSocket for each student. It closes the upstream connection before releasing the voice seat when a call ends, the connection drops, input is idle for too long or the call reaches 15 minutes. It does the same if the student loses their platform seat, their access token expires, voice permission is revoked, or Redis or PostgreSQL validation fails. The interface confirms closure once the server has closed the connection.
+The server owns a dedicated upstream WebSocket for each caller. It closes the upstream connection before releasing the voice slot when a call ends, the connection drops, input is idle for too long or the call reaches 15 minutes. The same applies if the caller signs out with their bearer token, the token expires, voice permission is revoked or Redis or PostgreSQL validation fails. The interface confirms closure once the server has closed the connection.
 
 When issuing a ticket, the server temporarily records a token digest, purpose and learner scope within the school environment. It checks these when the ticket is redeemed and at each 10-second lease renewal. A voice lease expires within 30 seconds of a process crash. If Redis starts empty, a 35-second recovery window prevents the platform from exceeding capacity while previous leases might still be active. Exclude `Authorization`, `Sec-WebSocket-Protocol` and message bodies from proxy logs.
 
@@ -32,7 +32,7 @@ When issuing a ticket, the server temporarily records a token digest, purpose an
 
 Set `CS_VOICE_TEST_POSTGRES` and `CS_VOICE_TEST_REDIS` to loopback test connection strings. Run `scripts/realtime_voice_contract.py` with PostgreSQL temporary tables, a dedicated non-zero Redis test database, an ASGI WebSocket and local GA event fixtures.
 
-Coverage includes five simultaneous calls, rejection of a sixth student, duplicate sessions, ticket replay, consent and permission checks, invalidation of an old connection after revoking and restoring permission mid-call, 24 kHz synthetic audio, truncation after interruption and seat recovery. Add `--browser` to use Playwright and Chromium's virtual microphone to check consent, capture, the playback position at interruption, call termination and consent reset. See `eval_data/realtime_voice_contract.json`.
+Coverage includes five simultaneous calls, a sixth ticket followed by a rejected sixth stream, duplicate sessions, ticket replay, consent and permission checks, 24 kHz synthetic audio, truncation after interruption and slot recovery. It verifies that signing out invalidates outstanding tickets and closes the old socket at the next permission check, even after a new ticket is issued. Revoking and restoring voice permission also closes the old socket. Add `--browser` to use Playwright and Chromium's virtual microphone to check consent, capture, the playback position at interruption, call termination and consent reset.
 
 ### Paid live check
 

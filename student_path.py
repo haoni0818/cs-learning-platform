@@ -395,6 +395,12 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
             rows = await chapter_run._latest(db,tenant,learner)
             signals = daily_coach.Practice(today,bank,attempts,marks,tracking,plan=plan)
             lesson = result["journey"] = chapter_run.journey(rows,today,signals)
+            active_paper = await db.fetchrow("""
+                SELECT title FROM school_timed_sessions
+                WHERE tenant_id=$1 AND learner_id=$2 AND status='active' AND deadline>now()
+            """, tenant, learner)
+            if active_paper:
+                result["timed"] = dict(active_paper)
             # Do not interrupt a required task or the middle of a lesson.
             mandatory=any(x["kind"] in ("assigned","set") for x in queue.items)
             if not mandatory and not lesson["resumed"]:

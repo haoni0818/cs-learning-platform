@@ -69,7 +69,8 @@ class GuideChecks(unittest.IsolatedAsyncioTestCase):
             await self.write(table,1,False,None)
             await self.write(table,2,True,None)
             await db.execute("ALTER TABLE "+table+" DROP COLUMN guide_code")
-        await db.execute("""DROP TABLE school_paper_checks, school_recall_checks;
+        await db.execute("""DROP TABLE school_timed_marks, school_timed_items, school_timed_sessions;
+            DROP TABLE school_paper_checks, school_recall_checks;
             DROP INDEX school_daily_missed;
             DELETE FROM school_schema WHERE version >= 24;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version <= 23)""")

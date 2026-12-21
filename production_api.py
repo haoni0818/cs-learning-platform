@@ -32,6 +32,7 @@ import revision
 import student_accounts
 from course_materials import make_materials_router
 import community
+import class_quest
 import study_growth
 import card_path
 import peer_checkpoint
@@ -43,6 +44,8 @@ import chapter_run
 import recall
 import chapter_class
 import paper_practice
+import timed_paper
+import timed_marking
 import diagnostics
 import followups
 import learning_impact
@@ -117,7 +120,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.50',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.51',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -154,12 +157,8 @@ async def authenticated(request:Request):
     return row
 
 async def principal(request:Request, identity=Depends(authenticated)):
-    if identity['role']=='student':
-        scope=student_presence.scope_id(identity['tenant_id'],identity['subject_id'])
-        generation=await student_presence.claim(request.app.state.redis,scope)
-        if not generation:
-            raise HTTPException(429,'All five seats are in use. Try again later.',headers={'Retry-After':'10'})
-        request.state.presence_generation=generation
+    # Normal study is request-based. Database authentication is independent
+    # of voice capacity and of other users' browser activity.
     return identity
 
 async def student(identity=Depends(principal)):
@@ -193,6 +192,7 @@ async def question_context(request,scope,question_id):
 app.include_router(make_voice_router(voice_student,context_loader=question_context))
 app.include_router(make_bank_router(teacher,student))
 app.include_router(revision.routes(student,teacher,budget))
+app.include_router(class_quest.routes(student,budget))
 app.include_router(community.routes(student,teacher,budget))
 app.include_router(study_growth.routes(student,teacher,budget))
 app.include_router(card_path.routes(student,budget))
@@ -205,6 +205,7 @@ app.include_router(chapter_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
 app.include_router(chapter_class.routes(teacher,budget))
 app.include_router(paper_practice.routes(student,budget))
+app.include_router(timed_paper.routes(student,budget))
 app.include_router(diagnostics.routes(student,teacher,budget))
 app.include_router(followups.routes(student,teacher,budget))
 app.include_router(learning_impact.routes(teacher,budget))
@@ -245,11 +246,12 @@ async def index(request:Request):
     headers={'Content-Security-Policy':
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
-    if (getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1'
-            and not request.cookies.get(student_accounts.COOKIE)):
+    if getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1':
         html=page.read_text(encoding='utf8')
         if getattr(request.state,'park_pilot',False):
             html=html.replace('</head>', '<meta name="park-pilot" content="1">\n</head>', 1)
+        if getattr(request.state,'class_examples',False):
+            html=html.replace('</head>', '<meta name="class-examples" content="1">\n</head>', 1)
         start=html.index('<form id="student-login">')
         end=html.index('</form>',start)+len('</form>')
         return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">Opening your workspace…</p>'+html[end:],headers=headers)
@@ -271,6 +273,7 @@ async def ui_asset(asset: str):
         'materials.js':'text/javascript', 'materials.css':'text/css',
         'practice-sets.js':'text/javascript', 'practice-sets.css':'text/css',
         'attempt-history.js':'text/javascript',
+        'class-quest.js':'text/javascript','class-quest.css':'text/css',
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
         'daily.js':'text/javascript', 'daily.css':'text/css', 'trail.svg':'image/svg+xml',
         'insights.js':'text/javascript', 'insights.css':'text/css',
@@ -286,9 +289,10 @@ async def ui_asset(asset: str):
         'writer-impact.js':'text/javascript','writer-impact.css':'text/css','impact.svg':'image/svg+xml',
         'card-drafts.js':'text/javascript','card-drafts.css':'text/css',
         'resubmit.js':'text/javascript','resubmit.css':'text/css',
+        'timed-paper.js':'text/javascript','timed-paper.css':'text/css',
+        'timed-feedback.js':'text/javascript','timed-feedback.css':'text/css',
         'paper-drill.js':'text/javascript','paper-drill.css':'text/css',
         'chapter-class.js':'text/javascript','chapter-class.css':'text/css',
-        'skill-lab.js':'text/javascript','skill-lab.css':'text/css',
         'lesson-path.js':'text/javascript','lesson-path.css':'text/css',
         'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
         'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
@@ -309,7 +313,7 @@ async def card_topics(request:Request,identity=Depends(principal)):
 
 @app.get('/v1/session')
 async def session(request:Request,identity=Depends(principal)):
-    return {'role':identity['role'],'max_students':student_presence.LIMIT,'version':app.version,
+    return {'role':identity['role'],'version':app.version,
             **({'session_tag':request.state.session_tag} if getattr(request.state,'session_tag',None) else {}),
             'ai_provider':'OpenAI','ai_key_configured':bool(api_key())}
 
@@ -321,7 +325,7 @@ async def attempt_events(request:Request,who=Depends(principal)):
 @app.delete('/v1/session')
 async def sign_out(request:Request,response:Response,identity=Depends(authenticated)):
     await student_accounts.end_session(request,response)
-    if identity['role']=='student':
+    if identity['role']=='student' and request.headers.get('authorization'):
         await student_presence.leave(request.app.state.redis,
              student_presence.scope_id(identity['tenant_id'],identity['subject_id']))
     return {'signed_out':True}
@@ -439,6 +443,7 @@ async def history(request:Request,who=Depends(student)):
     return await student_attempts(rows)
 
 app.include_router(history_router(student, ATTEMPT_VIEW))
+app.include_router(timed_marking.routes(student,budget,ATTEMPT_VIEW))
 
 @app.get('/v1/teacher/queue')
 async def queue(request:Request,response:Response,who=Depends(teacher),limit:int=Query(50,ge=1,le=100)):

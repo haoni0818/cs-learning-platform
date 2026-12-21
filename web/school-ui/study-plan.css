@@ -182,3 +182,8 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
  .sp-today .sp-mission{gap:6px;font-size:13px}
  .sp-mission>span{font-size:11px}
 }
+
+.sp-today button.sp-resume-timed{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:15px;padding:13px 16px;text-align:left;font-size:14px;color:#674423;background:#fff1d5}
+.sp-resume-timed .ti-chevron-right{margin-left:auto}
+.sp-resume-timed span{font-size:13px}
+.sp-today button.sp-resume-timed:hover{background:#ffeabe}

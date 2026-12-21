@@ -1,6 +1,6 @@
 # First school pilot with seven empty profiles
 
-Use this procedure for a new, separate school deployment. Provisioning adds seven empty revision profiles. It creates no student accounts, initial passwords, teacher tokens, marks or AI permissions. The pilot has **five concurrent student seats**.
+Use this procedure for a new, separate school deployment. Provisioning adds seven empty revision profiles. It creates no student accounts, initial passwords, teacher tokens, marks or AI permissions. All seven approved students can sign in together. Only private voice calls have a shared limit of five simultaneous connections.
 
 Give teachers and students separate HTTPS endpoints. Keep teacher services, local previews and the database off the student endpoint. **Keep ports 8000, 18050, 18051 and 18086 local.**
 
@@ -24,7 +24,7 @@ Keep names, school IDs and contact details out of the JSON. Protect and back up 
 
 ## 2. Provision the profiles on the school server
 
-Follow the [deployment guide](README.md) to prepare PostgreSQL, build containers, apply migrations and configure permissions. Use the same Compose project and `SCHOOL_SECRET_DIR`. Keep student access closed, pause writes and confirm the target database and its backup. This release requires the `learning` database, `public` schema and **schema version 26**.
+Follow the [deployment guide](README.md) to prepare PostgreSQL, build containers, apply migrations and configure permissions. Use the same Compose project and `SCHOOL_SECRET_DIR`. Keep student access closed, pause writes and confirm the target database and its backup. This release requires the `learning` database, `public` schema and **schema version 27**.
 
 ```sh
 docker compose -f deploy/compose.yaml run --rm -T --no-deps \
@@ -69,5 +69,5 @@ docker compose -f deploy/compose.yaml run --rm -T --no-deps \
 1. In the teacher roster, match all seven nicknames to the seven empty profiles using the school’s private register. For each student, select **Create invite**, then **Copy invite code**. Do not forward a complete sign-up link generated on the private teacher hostname.
 2. Give each student the [separate student address](internet/README.md), for example `https://students.example.edu/?login=1`. Replace the example with the school’s configured and verified hostname. Students select **Use invite**, enter their own 24-character code, choose a username and password, then select **Create account**.
 3. Each invite is single-use and expires after 24 hours. Renewing an invite invalidates the earlier code. Resetting a registered account invalidates the old password and active sessions. Verify the student’s identity before resetting access, then issue a fresh code privately.
-4. Confirm each student can see only their own profile and initially empty revision history. Stagger the seven students across the five concurrent seats. Confirm the student endpoint rejects teacher tokens, teacher routes and personal preview identity selection.
-5. Keep external AI permissions disabled until separately approved. School IT must verify the actual domain, TLS, network isolation and backup restoration. The student proxy preflight expects 70 allowed method and path pairs and 44 denial checks. Complete the network checks in the student access guide before opening the endpoint.
+4. Confirm each student can see only their own profile and initially empty revision history. Test a phone and desktop on the same account. Sign out on one device and verify that the other remains signed in. Confirm the student endpoint rejects teacher tokens, teacher routes and personal preview identity selection.
+5. Keep external AI permissions disabled until separately approved. School IT must verify the actual domain, TLS, network isolation and backup restoration. The student proxy preflight expects 78 allowed method and path pairs and 44 denial checks. Complete the network checks in the student access guide before opening the endpoint.

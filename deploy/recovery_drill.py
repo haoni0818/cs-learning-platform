@@ -65,6 +65,11 @@ SHARING_TABLES = ("school_community_posts", "school_community_interactions",
                   "school_card_drafts")
 CHECKPOINT_QUESTION = "9618_w22_13_q9"
 DAILY_TABLES = ("school_daily_paths", "school_daily_checks")
+TIMED_UPDATES = {
+    "school_timed_sessions": {"status", "revision", "position", "closed_at"},
+    "school_timed_items": {"answer", "flagged"},
+    "school_timed_marks": set(),
+}
 
 
 async def exercise_drafts(conn, api_role, worker_role, tenant, learner, previous=None):
@@ -652,6 +657,59 @@ async def exercise_paper_checks(conn, api_role, worker_role, tenant, learner, qu
         return attempts
 
 
+async def exercise_timed(conn, api_role, worker_role, tenant, learner, question, attempt, previous=None):
+    """Check the saved response and immutable link to an existing, synthetic attempt."""
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        for table, allowed in TIMED_UPDATES.items():
+            if await conn.fetchval("""
+                SELECT NOT has_table_privilege($1::text,'SELECT')
+                    OR NOT has_table_privilege($1::text,'INSERT')
+                    OR has_any_column_privilege($1::text,'REFERENCES')
+                    OR has_table_privilege($1::text,'DELETE,TRUNCATE,TRIGGER')
+                    OR has_any_column_privilege($2::name,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')
+                    OR has_table_privilege($2::name,$1::text,'DELETE,TRUNCATE,TRIGGER')
+            """, table, worker_role):
+                raise RuntimeError("Unexpected timed paper access on " + table)
+            writable = await conn.fetch("""
+                SELECT attname FROM pg_attribute
+                 WHERE attrelid=$1::text::regclass AND attnum>0 AND NOT attisdropped
+                   AND has_column_privilege(attrelid,attnum,'UPDATE')
+            """, table)
+            if {row["attname"] for row in writable} != allowed:
+                raise RuntimeError("Incorrect timed paper update permissions on " + table)
+
+        sid = previous or uuid4()
+        if previous is None:
+            await conn.execute("""INSERT INTO school_timed_sessions
+                (id,tenant_id,learner_id,request_id,paper_id,title,minutes,marks,started_at,deadline)
+                VALUES ($1,$2,$3,$4,'sample','Synthetic paper',6,2,now(),now()+interval '6 minutes')
+            """, sid, tenant, learner, uuid4())
+            await conn.execute("""INSERT INTO school_timed_items
+                (session_id,number,question_id,max_marks,fingerprint)
+                SELECT $1,1,id,max_marks,fingerprint FROM school_questions WHERE id=$2
+            """, sid, question)
+            await conn.execute("""UPDATE school_timed_items
+                SET answer='synthetic answer', flagged=true WHERE session_id=$1""", sid)
+            await conn.execute("""UPDATE school_timed_sessions
+                SET revision=1, position=0, status='submitted', closed_at=now() WHERE id=$1""", sid)
+            await conn.execute("""INSERT INTO school_timed_marks(session_id,question_id,attempt_id)
+                VALUES ($1,$2,$3)""", sid, question, attempt)
+
+        if not await conn.fetchval("""
+            SELECT true FROM school_timed_sessions s
+            JOIN school_timed_items i ON i.session_id=s.id
+            JOIN school_timed_marks m USING(session_id,question_id)
+            JOIN school_attempts a ON a.id=m.attempt_id AND a.question_id=i.question_id
+             AND a.tenant_id=s.tenant_id AND a.learner_id=s.learner_id
+            WHERE s.tenant_id=$1 AND s.learner_id=$2 AND s.id=$3 AND s.status='submitted'
+              AND s.revision=1 AND i.flagged AND i.answer=a.answer
+              AND i.question_id=$4 AND m.attempt_id=$5 FOR UPDATE OF s
+        """, tenant, learner, sid, question, attempt):
+            raise RuntimeError("Timed paper response or marking link differs")
+        return sid
+
+
 async def main():
     uri = os.environ["RESTORE_TEST_ADMIN_URL"]
     parsed = urlsplit(uri)
@@ -734,8 +792,9 @@ async def main():
             guides = await exercise_guides(conn,api_role,learner)
             recall_state = await exercise_recall(conn,api_role,worker_role,learner,guides)
             paper = await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise)
+            timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
             before = await fingerprint(conn)
-            if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + (
+            if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(TIMED_UPDATES) + (
                     "school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
                 raise RuntimeError("Incomplete community, daily challenge or follow-up recovery fixture")
         finally:
@@ -780,6 +839,7 @@ async def main():
             await exercise_guides(conn,api_role,learner,guides)
             await exercise_recall(conn,api_role,worker_role,learner,guides,recall_state)
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
+            await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
             voice_failure = await voice_without_redis()
             print(json.dumps(dict(schema_version=version, verified_tables=len(before[0]), fixture_rows=sum(before[0].values()),
                                   dump_seconds=round(dumped-tick, 3), restore_seconds=round(recovered-dumped, 3),
@@ -800,6 +860,7 @@ async def main():
                                   restored_recall_correction_verified=True,
                                   paper_checks=before[0]["school_paper_checks"], paper_permissions_verified=True,
                                   restored_paper_receipt_replay_verified=True, restored_paper_progress_verified=True,
+                                  timed_permissions_verified=True, restored_timed_marking_link_verified=True,
                                   restored_single_pass_verified=True,
                                   daily_rows={name: before[0][name] for name in DAILY_TABLES},
                                   followup_rows=before[0]["school_followups"],

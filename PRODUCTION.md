@@ -1,20 +1,22 @@
-# School production service · v0.43 operations and release history
+# School production service · v0.51 and release history
 
-**For the current v0.50 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 26. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the current v0.51 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 27. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
-This document records the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
+The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
 ## Service layout
 
 The school hosts the asynchronous API, PostgreSQL, Redis and marking worker. OpenAI Realtime provides voice inference. OpenAI Responses supports text tutoring and suggested marks. The project key stays on the server. The configured defaults are `gpt-6-luna` for text and `gpt-realtime-2.1-mini` for voice. Model use requires separate approval. The original workstation runs at `http://127.0.0.1:18086/`. Microphone access on other school devices requires an accessible HTTPS domain. See [voice configuration](VOICE.md).
 
-### Identity and five student seats
+### Identity, sessions and voice capacity in v0.51
 
 **Original Windows workstation.** The separate personal application `desktop.preview:app` listens only on `127.0.0.1:18086`. Its operator can access the teacher and seven preset student profiles. The local Windows user protects the encrypted name mapping. Role tokens stay on the server. Background sessions last up to seven days and can be renewed by double-clicking the launcher. Starting with `-RequireLogin -ShowAccess` switches to separate synthetic test accounts. Use this mode only on a computer under one person’s control. Never forward it to the school network.
 
 **School service.** Random UUIDs identify the class, students and teacher. The school can retain the identity mapping internally. Teachers use short-lived tokens. Once a profile exists, the teacher can issue an individual, single-use invitation valid for 24 hours. Students register, sign in with a password and receive an HttpOnly session. Resetting the account invalidates the old account and existing sessions. AI permissions are independent of sign-in.
 
-PostgreSQL validates the token digest, role and expiry. Redis uses server time to count active students atomically across the platform. Multiple tabs or devices for one student share a seat. A sixth student receives HTTP 429. The page renews its lease every 25 seconds. Signing out releases it immediately. After all connections close, the seat becomes available within about 90 seconds. Teachers use no student seats. Each student can hold one live voice connection.
+PostgreSQL checks credentials, roles and expiry. Student HTTPS logins issue Secure, HttpOnly, SameSite=Strict cookies valid for 12 hours. Each account keeps up to five active cookie sessions. Signing out or switching accounts revokes only the current browser session. An optional `X-CS-Session-Tag` must match that cookie and cannot grant access by itself.
+
+Ordinary study has no shared seat limit or presence heartbeat. Redis still enforces rate limits. The private voice service admits up to five simultaneous calls across all workers and one per learner. The public student gateway blocks voice and teacher routes.
 
 **Historical administration commands.** Run only from a trusted administrator environment. Replace the angle-bracket placeholders with the class UUID, student UUID and a new file in a protected location. Issue credentials and grant only the approved purposes for the student. The student must also confirm sharing in the interface for the current use.
 
@@ -158,9 +160,13 @@ Recommendations use school-held records. This flow sends no cards or learning da
 
 ## Submissions, progress and live marking
 
+**v0.51** · A timed session saves answers, flags and position against a revision and server deadline. Finishing or expiry seals it. Only an explicit marking request submits nonblank answers for teacher or authorised AI marking. A repeat request in the same mode reuses the linked attempts. The mode is fixed on submission.
+
+The student-only `GET /v1/community/quest` returns progress towards three distinct classmates marking someone else’s work Helpful this week. Only active votes on published posts in the same class count. The week starts Monday at midnight in Shanghai. The challenge reveals no identities and grants no extra XP.
+
 School services calculate new-question checks and later recall from existing records. When a teacher confirms an assignment for a check, the server revalidates the whole group in the write transaction. See the [API field reference](deploy/README.md).
 
-Each API process uses one persistent PostgreSQL connection for `LISTEN` in addition to its connection pool. Keep that connection in the same database session. Disable reverse-proxy buffering for `/v1/attempt-events`. Set the idle timeout above the 15-second heartbeat. The deployment example uses 90 seconds.
+Each API process uses one persistent PostgreSQL connection for `LISTEN` in addition to its connection pool. Keep that connection in the same database session. Disable reverse-proxy buffering for `/v1/attempt-events`. Disable shared caching and set the idle timeout above the 15-second SSE keepalive. The stream rechecks authorisation and sends change signals only. It does not renew a login. The deployment example uses 90 seconds.
 
 Teachers and students receive two notifications through one authenticated server-sent events (SSE) stream.
 
@@ -183,9 +189,9 @@ Count matching submissions made on this platform after publication. Saving alone
 
 Self-checks run in the browser. Answers and explanations remain on the current page until closed and never count towards assessment. Grading requests use the original question and the current submission. Exclude personal set instructions and profile data.
 
-## Historical acceptance commands
+## Isolated acceptance commands
 
-Use an isolated local PostgreSQL database named `cs_validation*` and an unused, non-zero Redis logical database. Set `DATABASE_URL` and `REDIS_URL` to these test resources. The five-seat script starts two API processes itself. Each run generates its own synthetic class. Exclude question text, personal answers and secrets from summary reports.
+Use an isolated local PostgreSQL database named `cs_validation*` and an unused, non-zero Redis logical database. Set `DATABASE_URL` and `REDIS_URL` to these test resources. The current `five_student_acceptance.py` starts two API processes and checks ordinary study with six synthetic learners while five simulated voice slots are in use. Each run generates its own synthetic class. Exclude question text, personal answers and secrets from summary reports.
 
 ```sh
 python production_admin.py migrate
@@ -196,4 +202,4 @@ python -m unittest discover -s tests
 
 For full regression, point `SCHOOL_TEST_DATABASE_URL`, `GRADING_TEST_DATABASE_URL` and `MEMORY_TEST_DATABASE_URL` at isolated test databases. Assign an unused `SCHOOL_TEST_REDIS_URL`. Integration checks without the required configuration are skipped.
 
-Live voice and marking acceptance require an authorised project key supplied on the server. The voice script sends only synthetic audio from the repository. Text and marking evaluations use synthetic samples only. Report five-seat login, submissions, voice connectivity and live model inference separately. State whether each report involved provider calls. See [voice retesting](VOICE.md).
+Live voice and marking acceptance require an authorised project key supplied on the server. The voice script sends only synthetic audio from the repository. Text and marking evaluations use synthetic samples only. Report concurrent sign-in, submissions, voice connectivity and live model inference separately. State whether each report involved provider calls. See [voice retesting](VOICE.md).

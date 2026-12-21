@@ -107,18 +107,22 @@ window.Accounts = (() => {
         return;
       }
       if (!access) {
+        const issuedTag=who.session_tag;
         password.value=invite.value='';
         announceChange();
         try {
           // A successful registration consumes the invitation. Check that the browser
           // retained its HttpOnly cookie before loading any account-specific data.
           who=await api('/v1/session');
-          if (who.role!=='student') throw Error();
+          if (who.role!=='student'||!issuedTag||issuedTag!==who.session_tag) {
+            throw Object.assign(new Error(),{sessionChanged:true});
+          }
         } catch (err) {
           lock(false);
           el('login-tab').checked=true;
           mode();
-          const reason=err.status===429 ? 'All seats are in use. Try again later.'
+          const reason=err.sessionChanged ? 'The account changed in another tab. Sign in again.'
+            : err.status===429 ? 'Too many requests. Please wait a moment and try again.'
             : err.status===401 ? 'Allow cookies and sign in again.' : 'Class unavailable. Try again later.';
           warn(password,(register ? 'Account created. ' : '')+reason);
           return;

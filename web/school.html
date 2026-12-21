@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/ui/materials.css">
 <link rel="stylesheet" href="/ui/practice-sets.css">
 <link rel="stylesheet" href="/ui/community.css">
+<link rel="stylesheet" href="/ui/class-quest.css">
 <link rel="stylesheet" href="/ui/daily.css">
 <link rel="stylesheet" href="/ui/insights.css">
 <link rel="stylesheet" href="/ui/study-plan.css">
@@ -37,14 +38,16 @@
 <link rel="stylesheet" href="/ui/mistake-guide.css">
 <link rel="stylesheet" href="/ui/recall.css">
 <link rel="stylesheet" href="/ui/chapter-class.css">
-<link rel="stylesheet" href="/ui/skill-lab.css">
 <link rel="stylesheet" href="/ui/lesson-path.css">
 <link rel="stylesheet" href="/ui/paper-drill.css">
+<link rel="stylesheet" href="/ui/timed-paper.css">
+<link rel="stylesheet" href="/ui/timed-feedback.css">
 <link rel="stylesheet" href="/ui/mobile-nav.css">
 <script src="/ui/chapter-class.js" defer></script>
-<script src="/ui/skill-lab.js" defer></script>
 <script src="/ui/lesson-path.js" defer></script>
 <script src="/ui/paper-drill.js" defer></script>
+<script src="/ui/timed-feedback.js" defer></script>
+<script src="/ui/timed-paper.js" defer></script>
 <script src="/ui/mistake-guide.js" defer></script>
 <script src="/ui/accounts.js" defer></script>
 <script src="/ui/materials.js" defer></script>
@@ -61,6 +64,7 @@
 <script src="/ui/card-drafts.js" defer></script>
 <script src="/ui/resubmit.js" defer></script>
 <script src="/ui/peer-checkpoint.js" defer></script>
+<script src="/ui/class-quest.js" defer></script>
 <script src="/ui/community.js" defer></script>
 <script src="/ui/daily.js" defer></script>
 <script src="/ui/insights.js" defer></script>
@@ -77,7 +81,7 @@
 <header class="navbar topbar" id="topbar" hidden>
   <div class="brand"><i class="ti ti-code"></i>CS Learning</div>
   <nav id="study-nav" class="top-links" aria-label="Study area" hidden>
-    <button id="home-link" hidden><i class="ti ti-school"></i>Learn</button>
+    <button id="home-link" hidden><i class="ti ti-school"></i>My learning</button>
     <button id="practice-link" aria-current="page"><i class="ti ti-book-2"></i>Past papers</button>
     <button id="history-link"><i class="ti ti-history"></i>My answers<span id="new-feedback" aria-live="polite" hidden></span></button>
   </nav>
@@ -136,7 +140,7 @@
   <div id="study" hidden>
     <div id="drawer-mask" hidden></div>
     <aside id="navigator" aria-label="Question picker">
-      <div class="nav-heading"><h2>Questions</h2><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div>
+      <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock"></i> Timed</button><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div>
       <select id="chapter" class="form-select" aria-label="Chapter"><option value="">All chapters</option></select>
       <div class="question-filters">
         <select id="paper" class="form-select" aria-label="Paper"><option value="">All papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option><option value="4">Paper 4</option></select>

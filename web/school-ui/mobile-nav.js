@@ -20,17 +20,18 @@
       ['M12 9Q12 6 15 6H27Q30 6 30 9V26Q30 29 27 29H15Q12 29 12 26Z','lilac'],
       ['M21 11 23 16 26 17 23 19 21 24 19 19 16 17 19 16Z','white']
     ]],
-    ['progress','Progress',[
-      ['M15 19Q2 20 2 8Q14 7 15 19Z','mint'],['M17 16Q16 2 30 3Q30 16 17 16Z','lime'],
-      ['M16 23V18L23 10M16 20 10 15'],['M7 23H25L23 29H9Z','sand']
+    ['feed','Feed',[
+      ['M15 10H25Q30 10 30 15V20Q30 24 26 24V29L20 24H15Q11 24 11 20V15Q11 10 15 10Z','sand'],
+      ['M7 4H18Q23 4 23 9V14Q23 18 18 18H12L5 23V18Q2 17 2 14V9Q2 4 7 4Z','mint'],
+      ['M8 10H17M8 14H14']
     ]],
     ['more','More',[
       ['M5 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M23 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0','ink']
     ]]
   ];
-  const labels={tasks:'My tasks',map:'Topic map',chapter1:'Chapter 1 path',recall:'Mistakes',
+  const labels={progress:'My progress',tasks:'My tasks',map:'Topic map',chapter1:'Chapter 1 path',recall:'Mistakes',
     library:'Chapters',records:'Study history',history:'My feedback',materials:'Resources',
-    feed:'Class posts',creator:'Studio',logout:'Sign out'};
+    timed:'Timed paper',feed:'Class feed',creator:'Studio',logout:'Sign out'};
   function node(parent,tag,style,text){
     const item=document.createElement(tag);
     item.className=style;
@@ -65,7 +66,9 @@
       if(header.inert||$('navigator').inert||links.hidden||leaving)return;
       if(key==='more'){sheet.showModal();sheet.scrollTop=0;return;}
       sheet.close();
-      const control={practice:'practice-link',cards:'community-link',history:'history-link',
+      if(key==='cards'){window.Community.cardsHome();return;}
+      if(key==='timed'){window.TimedPaper.open();return;}
+      const control={practice:'practice-link',history:'history-link',
         materials:'materials-link',logout:'out',login:'student-login-link',switch:'switch-view'}[key];
       if(control){
         const dest=$(control);
@@ -106,11 +109,10 @@
       }
     }
     group('Study tools',[
-      ['tasks','clipboard-check','sp-tasks'],['history','history','history-link'],
-      ['recall','book-2'],['records','list-details','sp-records'],
+      ['tasks','clipboard-check','sp-tasks'],['timed','clock'],['history','history','history-link'],
+      ['recall','book-2'],['progress','chart-bar'],['records','list-details','sp-records'],
       ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link']
     ]);
-    group('Community',[['feed','messages'],['creator','pencil']]);
     group('',[['login','user','student-login-link'],['switch','school','switch-view'],['logout','logout','out']]);
     sheet.addEventListener('click',event=>{
       if(event.target!==sheet)return;
@@ -124,8 +126,8 @@
       }
       if(!$('study').hidden)return $('journal').hidden?'practice':'history';
       if(!$('community').hidden){
-        const selected=document.querySelector('.co-tabs [aria-current=page]')?.dataset.view;
-        return selected==='cards'?'cards':selected;
+        const selected=$('community').dataset.section||document.querySelector('.co-tabs [aria-current=page]')?.dataset.view;
+        return selected==='cards'?'cards':['badges','checkpoint'].includes(selected)?'progress':'feed';
       }
       if(!$('materials').hidden)return 'materials';
     }
@@ -157,7 +159,7 @@
     // interlock. Question content, keystrokes and scrolling do not redraw it.
     const observe=new MutationObserver(render);
     for(const pane of [revision,...revision.children,$('study'),$('journal'),$('materials'),$('community')]){
-      observe.observe(pane,{attributes:true,attributeFilter:['hidden']});
+      observe.observe(pane,{attributes:true,attributeFilter:['hidden','data-section']});
     }
     for(const pane of [header,$('navigator')])observe.observe(pane,{attributes:true,attributeFilter:['inert']});
     for(const badge of [$('new-feedback'),document.querySelector('.sp-tab[data-tab=tasks]'),document.querySelector('.co-tabs')]){
@@ -179,7 +181,7 @@
     if(!ready&&unmount){unmount();unmount=null;}
   }
   const init=new MutationObserver(update);
-  for(const target of [header,links,$('home-link')])init.observe(target,{attributes:true,attributeFilter:['hidden']});
+  for(const target of [header,links,$('home-link')])init.observe(target,{attributes:true,attributeFilter:['hidden','data-section']});
   init.observe(revision,{childList:true});
   phone.addEventListener('change',update);
   update();
