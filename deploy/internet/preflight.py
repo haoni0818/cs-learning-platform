@@ -55,6 +55,9 @@ GET /v1/recall/item
 GET,POST /v1/recall/practice
 POST /v1/recall/check
 GET /v1/followups
+GET /v1/quick-checks/current
+GET /v1/quick-checks/{id}
+POST /v1/quick-checks/{id}/answer
 GET /v1/student-path
 GET /v1/study-map
 GET /v1/transfer
@@ -165,6 +168,7 @@ def static_check(compare=False):
                     'account' if path.startswith('/v1/') else 'public')
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
     denied = ['/?view=teacher', '/?view=student', '/health/ready', '/v1/teacher/queue',
+              '/v1/teacher/quick-checks', '/v1/teacher/quick-checks/id/cancel',
               '/v1/teacher/invites', '/v1/voice/stream', '/v1/voice/tickets', '/v1/new',
               '/v1/attempts/../teacher/queue', '/ui/../school.js', '/v1/%74eacher/queue']
     for path in denied:

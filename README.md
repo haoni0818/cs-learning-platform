@@ -1,10 +1,14 @@
-# CS Learning Platform v0.52
+# CS Learning Platform v0.53
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.52** · [My progress](http://127.0.0.1:18050/#progress) distinguishes skills passed first time from corrections, self-rated cards, teacher marks and AI estimates. Open a skill to review a mistake due today or try another example without changing its schedule. The [progress guide](docs/PROGRESS.md) explains how to interpret this page.
+**New in v0.53** · A teacher can follow a Chapter 1 correction with one independent question. Choose students in [Class practice](http://127.0.0.1:18050/?view=teacher#chapter-class), answer from [Today](http://127.0.0.1:18050/#today) and read the latest outcome in Progress. This needs schema 28 and the new student gateway rules. See [the teacher workflow](docs/PROGRESS.md#independent-checks) and [school hosting](deploy/STUDENT-HOST.md).
+
+The [public Vercel build](docs/VERCEL.md) contains original Chapter 1 self-practice and browser-only progress. Deploy only the generated directory. Keep the school application, keys, licensed material and student information private.
+
+**v0.52** · [My progress](http://127.0.0.1:18050/#progress) distinguishes skills passed first time from corrections, self-rated cards, teacher marks and AI estimates. Open a skill to review a mistake due today or try another example without changing its schedule. The [progress guide](docs/PROGRESS.md) explains how to interpret this page.
 
 **v0.51** · Continue saved work on a second device, try a timed paper and help the class light three lamps by recognising useful work. **My learning** is for individual practice. **Community** opens the class feed. On a phone, use **Cards** for flashcards and **Feed** for classmates’ posts.
 

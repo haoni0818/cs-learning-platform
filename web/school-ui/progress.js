@@ -85,6 +85,10 @@ window.SkillProgress=(()=>{
     window.StudyPlan.tab('chapter1',{unit,fromProgress:true});
   }
   function suggested(activity){
+    for(const t of activity.topics){
+      const s=t.skills.find(k=>k.check?.status==='pending');
+      if(s&&window.QuickCheck)return ['From your teacher',s.label,'One new question on a skill you corrected.','Start check',()=>window.QuickCheck.open(s.check)];
+    }
     const n=activity.next;
     const exam=data.topics.find(t=>due(t)&&bank.has(t.target.question_id));
     const spot=n&&activity.topics.find(t=>t.topic===n.topic);
@@ -136,7 +140,8 @@ window.SkillProgress=(()=>{
     const passed=t.checked.first+t.checked.retry;
     const label=add(row,'span','gp-unit-name',name(t));
     const dueHere=t.skills.some(x=>x.review?.status==='due');
-    if(dueHere||t.checked.pending)add(label,'small','gp-reminder',t.checked.pending?'Try again':'Review due');
+    if(t.skills.some(k=>k.check?.status==='pending'))add(label,'small','gp-reminder','Teacher follow-up');
+    else if(dueHere||t.checked.pending)add(label,'small','gp-reminder',t.checked.pending?'Try again':'Review due');
     const track=add(row,'span','gp-dots');
     track.setAttribute('aria-hidden','true');
     for(const state of states)add(track,'i','gp-'+state);
@@ -153,7 +158,13 @@ window.SkillProgress=(()=>{
         add(text,'small','',(r.source==='daily'?'Daily three':'Mistake book')+' · '+extra);
       }
       add(line,'span','gp-state gp-'+skill.state,checkedName[skill.state]);
-      if(skill.state==='pending'||r){
+      const check=window.QuickCheck&&skill.check;
+      if(check){
+        const caption={pending:'Start teacher follow-up',passed:'Follow-up correct · View',missed:'Follow-up missed · Review'}[check.status];
+        const b=button(text,'gp-skill-link',caption,()=>window.QuickCheck.open(check));
+        b.setAttribute('aria-label',caption+' · '+skill.label);
+      }
+      if(skill.state==='pending'||(r&&(!check||r.status==='due'))){
         const extra=r&&r.status!=='due';
         const act=skill.state==='pending'?'Try again':extra?'Practise again':'Review';
         const trigger=button(text,'gp-skill-link',act,()=>skill.state==='pending'?goToSet(t.unit):recall(t.topic,skill.step,extra));

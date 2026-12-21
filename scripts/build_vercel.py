@@ -1,0 +1,119 @@
+"""Build only the public, self-marked Chapter 1 exercises into a fresh directory.
+
+The answers are intentionally public. Never use this bundle as evidence for marks.
+No school API, student files, environment secrets or past-paper bank are needed.
+"""
+import argparse
+import json
+from pathlib import Path
+from random import Random
+import re
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import daily_quick
+from scripts import build_study_preview as preview
+from starter_cards import CARDS
+
+
+SITE = ("index.html", "study.css", "study.js", "vercel.json")
+ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
+PUBLISHED = frozenset((*SITE, *ART, "notes.html", "park-sample.html", "bank.json"))
+LOGIN = "<!--STUDENT_LOGIN-->"
+# Keep public copy independent of the private FastAPI routes. The keys identify
+# original templates, never records, and are not included in the exported JSON.
+TOPICS = (
+    ("数制与单位", "Number systems", ("Storage units", "Denary to binary", "Binary to hex", "BCD")),
+    ("补码运算", "Signed integers", ("Ones’ complement", "Two’s complement", "Read signed values", "Overflow")),
+    ("字符编码", "Character encoding", ("Uppercase codes", "Decode a character", "UTF-8 storage", "Padding")),
+    ("图像表示", "Images", ("Minimum colour depth", "Vector file size", "Bitmap file size", "Calculate colour depth")),
+    ("声音采样", "Sound sampling", ("Quantisation levels", "Samples per channel", "Stereo file size", "Recording length")),
+    ("数据压缩", "Data compression", ("Run-length encoding", "Maximum run length", "Dictionary coding", "Space saved")),
+)
+
+
+def _items(topic, step):
+    make = daily_quick.BUILDERS[topic]
+    rng = Random(f"public-study-v1:{topic}:{step}")
+    unique = {}
+    # Some small mental arithmetic tasks have only nine possible prompts.
+    for _ in range(256):
+        q = make(rng, step)
+        if q.prompt in unique:
+            continue
+        unique[q.prompt] = dict(prompt=q.prompt, answer=q.answer, unit=q.unit, format=q._notation,
+                                hint=q.hint, explanation=q.explanation)
+        if len(unique) == 16:
+            break
+    if not unique:
+        raise ValueError("A public skill is missing questions")
+    return list(unique.values())
+
+
+def bank():
+    topics = []
+    for key, name, labels in TOPICS:
+        cards = [dict(front=c["front"], back=c["back"]) for c in CARDS if c["topic"] == key]
+        if not cards:
+            raise ValueError(f"Missing original flashcards for {name}")
+        skills = [dict(name=label, items=_items(key, step)) for step, label in enumerate(labels)]
+        topics.append(dict(name=name, skills=skills, cards=cards))
+    return {"topics": topics}
+
+
+def _login(origin):
+    if origin is None:
+        return ""
+    # Parse the entire input as a single ASCII DNS origin before inserting it
+    # into HTML. Reject IPs, userinfo, ports, escaped characters and URL parts.
+    match = re.fullmatch(r"https://([a-z0-9.-]{1,253})/?", origin, re.ASCII | re.IGNORECASE)
+    if match:
+        host = match[1].lower()
+        labels = host.split(".")
+        if (len(labels) >= 2 and re.fullmatch(r"[a-z]{2,63}", labels[-1])
+                and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", s) for s in labels[:-1])):
+            return f'<a href="https://{host}/?login=1" rel="noreferrer">Class sign in</a>'
+    raise ValueError("--student-origin must be an HTTPS domain, e.g. https://class.school.edu")
+
+
+def _file(relative):
+    path = preview.ROOT / relative
+    if path.resolve(strict=True) != path or not path.is_file():
+        raise ValueError(f"Expected a regular source file at {relative}")
+    return path.read_bytes()
+
+
+def build(out, student_origin=None):
+    link = _login(student_origin)
+    files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
+    files.update({name: _file(f"web/school-ui/{name}") for name in ART})
+    template = files["index.html"].decode("utf-8")
+    if template.count(LOGIN) != 1:
+        raise ValueError(f"Expected exactly one {LOGIN} in index.html")
+    files["index.html"] = template.replace(LOGIN, link).encode("utf-8")
+    files["bank.json"] = json.dumps(bank(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    index = preview.build(Path(out), with_park=True)
+    root = index.parent
+    index.rename(root / "notes.html")
+    for name, data in files.items():
+        with (root / name).open("xb") as stream:
+            stream.write(data)
+    if ({p.name for p in root.iterdir()} != PUBLISHED or
+            any(p.is_symlink() or not p.is_file() for p in root.iterdir())):
+        raise ValueError("Unexpected build output. Do not publish this directory.")
+    return index
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="New directory outside the repository")
+    parser.add_argument("--student-origin", help="Optional school HTTPS sign-in origin")
+    args = parser.parse_args()
+    try:
+        index = build(args.out, args.student_origin)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    print(f"Built {index.parent} ({len(PUBLISHED)} public files)")

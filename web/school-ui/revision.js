@@ -643,7 +643,13 @@ window.Revision=(()=>{
       }
     }
     entry.onclick=()=>updateRoster();
-    if(location.hash==='#class')await updateRoster();
+    async function openClassLink(){
+      if(leaving||!['#class','#chapter-class'].includes(location.hash))return;
+      await updateRoster();
+      if(!leaving&&location.hash==='#chapter-class')el('revision').querySelector('.cc-entry')?.click();
+    }
+    window.addEventListener('hashchange',openClassLink);
+    await openClassLink();
     setInterval(()=>updateRoster(true),15000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateRoster(true);});
   }

@@ -27,6 +27,7 @@ import daily_path
 import diagnostics
 import followups
 import learning_impact
+import quick_checks
 import recall
 import study_growth
 from revision import save_snapshot
@@ -69,6 +70,10 @@ TIMED_UPDATES = {
     "school_timed_sessions": {"status", "revision", "position", "closed_at"},
     "school_timed_items": {"answer", "flagged"},
     "school_timed_marks": set(),
+}
+ASSESSMENT_UPDATES = {
+    **TIMED_UPDATES,
+    "school_quick_checks": {"cancelled_at", "answered_at", "correct", "answer_digest", "answer_request_id"},
 }
 
 
@@ -657,11 +662,52 @@ async def exercise_paper_checks(conn, api_role, worker_role, tenant, learner, qu
         return attempts
 
 
+async def exercise_quick_checks(conn, api_role, previous=None):
+    """Replay a missed check and cancel its still-pending replacement after restore."""
+    tenant, learner = "drill-quick-class", "drill-quick-learner"
+    state = SimpleNamespace()
+    teacher = dict(tenant_id=tenant, subject_id="drill-quick-teacher")
+    if previous is None:
+        await save_snapshot(conn, tenant, learner, dict(records=[], topics=[]))
+
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        if previous is None:
+            solution = chapter_run.item_for(tenant, learner, 1, 0).answer
+            for tries, answer in enumerate(("0", solution)):
+                check = chapter_run.Check(unit=1, step=0, tries=tries, answer=answer, request_id=uuid4())
+                await chapter_run._check(conn, tenant, learner, check)
+            send = quick_checks.Assignment(unit=1, step=0, views=[account_slot(tenant, learner)],
+                                           request_id=uuid4())
+            batch = await quick_checks._assign(conn, state, teacher, send)
+            first = await quick_checks.pending(conn, tenant, learner)
+            answer = quick_checks.Answer(request_id=uuid4(), answer="0")
+            result = await quick_checks._question(conn, tenant, learner, first["id"], answer)
+            if result["status"] != "missed" or not result["worked"]:
+                raise RuntimeError("Synthetic quick check was not graded")
+            await quick_checks._assign(conn, state, teacher, send.model_copy(update={"request_id": uuid4()}))
+            pending = await quick_checks.pending(conn, tenant, learner)
+            if not pending or pending["id"] == first["id"]:
+                raise RuntimeError("No replacement quick check")
+            return send, batch, answer, result, pending
+
+        send, batch, answer, result, pending = previous
+        if (await quick_checks._assign(conn, state, teacher, send) != batch
+                or await quick_checks._question(conn, tenant, learner, result["id"], answer) != result
+                or await quick_checks.pending(conn, tenant, learner) != pending):
+            raise RuntimeError("Restored quick check differs")
+        await quick_checks._cancel(conn, state, teacher, pending["id"])
+        report = await quick_checks.class_status(conn, tenant, [learner])
+        if (await quick_checks.pending(conn, tenant, learner) is not None
+                or report[learner][1, 0]["id"] != result["id"]):
+            raise RuntimeError("Cancelling a replacement hid a restored result")
+
+
 async def exercise_timed(conn, api_role, worker_role, tenant, learner, question, attempt, previous=None):
     """Check the saved response and immutable link to an existing, synthetic attempt."""
     async with conn.transaction():
         await conn.execute("SET LOCAL ROLE " + api_role)
-        for table, allowed in TIMED_UPDATES.items():
+        for table, allowed in ASSESSMENT_UPDATES.items():
             if await conn.fetchval("""
                 SELECT NOT has_table_privilege($1::text,'SELECT')
                     OR NOT has_table_privilege($1::text,'INSERT')
@@ -670,14 +716,14 @@ async def exercise_timed(conn, api_role, worker_role, tenant, learner, question,
                     OR has_any_column_privilege($2::name,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')
                     OR has_table_privilege($2::name,$1::text,'DELETE,TRUNCATE,TRIGGER')
             """, table, worker_role):
-                raise RuntimeError("Unexpected timed paper access on " + table)
+                raise RuntimeError("Unexpected assessment access on " + table)
             writable = await conn.fetch("""
                 SELECT attname FROM pg_attribute
                  WHERE attrelid=$1::text::regclass AND attnum>0 AND NOT attisdropped
                    AND has_column_privilege(attrelid,attnum,'UPDATE')
             """, table)
             if {row["attname"] for row in writable} != allowed:
-                raise RuntimeError("Incorrect timed paper update permissions on " + table)
+                raise RuntimeError("Incorrect assessment update permissions on " + table)
 
         sid = previous or uuid4()
         if previous is None:
@@ -793,8 +839,9 @@ async def main():
             recall_state = await exercise_recall(conn,api_role,worker_role,learner,guides)
             paper = await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise)
             timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
+            quick = await exercise_quick_checks(conn, api_role)
             before = await fingerprint(conn)
-            if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(TIMED_UPDATES) + (
+            if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(ASSESSMENT_UPDATES) + (
                     "school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
                 raise RuntimeError("Incomplete community, daily challenge or follow-up recovery fixture")
         finally:
@@ -840,6 +887,7 @@ async def main():
             await exercise_recall(conn,api_role,worker_role,learner,guides,recall_state)
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
             await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
+            await exercise_quick_checks(conn, api_role, quick)
             voice_failure = await voice_without_redis()
             print(json.dumps(dict(schema_version=version, verified_tables=len(before[0]), fixture_rows=sum(before[0].values()),
                                   dump_seconds=round(dumped-tick, 3), restore_seconds=round(recovered-dumped, 3),
@@ -861,6 +909,8 @@ async def main():
                                   paper_checks=before[0]["school_paper_checks"], paper_permissions_verified=True,
                                   restored_paper_receipt_replay_verified=True, restored_paper_progress_verified=True,
                                   timed_permissions_verified=True, restored_timed_marking_link_verified=True,
+                                  quick_checks=before[0]["school_quick_checks"], quick_permissions_verified=True,
+                                  restored_quick_replay_verified=True, restored_quick_cancel_verified=True,
                                   restored_single_pass_verified=True,
                                   daily_rows={name: before[0][name] for name in DAILY_TABLES},
                                   followup_rows=before[0]["school_followups"],

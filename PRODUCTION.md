@@ -1,6 +1,6 @@
-# School production service · v0.52 and release history
+# School production service · v0.53 and release history
 
-**For the current v0.52 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 27. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.53 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Back up schema 27 and verify recovery before migrating to schema 28. Reapply the database grants and deploy the matching API, worker, web client and student gateway together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.53** · After a student corrects a Chapter 1 skill, a teacher can assign a fresh [quick check](quick_checks.py). The student has one attempt and can reopen the worked solution after answering. The teacher sees the outcome. Local checking makes no model call and leaves marks, check-ins and XP unchanged. Schema 28 stores the private assignment, variant and result in `school_quick_checks`. Treat answer digests and request IDs as personal data. See [release checks](deploy/README.md#v053-release-checks) and [rollback](deploy/README.md#roll-back-from-v053).
 
 **v0.52** · The [progress view](docs/PROGRESS.md) opts into Chapter 1 activity on the existing student transfer endpoint. The read-only projection uses schema 27 and the existing API grants. The date of a timed attempt in the spaced practice report is the time the paper closed. Submission history keeps the marking request timestamp.
 

@@ -247,6 +247,13 @@ async def _read(db,who,state,*,staff,only=None,activity=False):
             import evidence_activity
             signals = await asyncio.to_thread(daily_coach.Practice,day,bank,attempts,marks,tracking)
             report["activity"] = await evidence_activity.read(db,tenant,learner,day,signals=signals)
+            import quick_checks
+            tasks = (await quick_checks.class_status(db, tenant, [learner])).get(learner, {})
+            for topic in report["activity"]["topics"]:
+                for skill in topic["skills"]:
+                    task = tasks.get((topic["unit"], skill["step"]))
+                    if task:
+                        skill["check"] = dict(id=task["id"], status=task["status"])
             report["papers"] = current_marks(attempts)
         return report
     members=await diagnostics._members(db,tenant,state)

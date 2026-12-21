@@ -523,6 +523,7 @@ async function watchAttempts() {
           window.ExamBadges?.sync();
             window.PeerCheck?.sync();
           window.Insights?.changed();
+          window.ChapterClass?.changed();
           window.StudyPlan?.changed();
         }
       }
@@ -648,12 +649,26 @@ async function enterWorkspace(who) {
       else window.StudyPlan?.go(location.hash.slice(1));
     }
     if(location.hash==='#parts')window.StudyMap.parts();
+    async function openTeacherCheck(){
+      if(location.hash!=='#quick-check'||leaving||!window.QuickCheck)return;
+      const current=await api('/v1/quick-checks/current').catch(()=>null);
+      if(location.hash!=='#quick-check'||leaving)return;
+      if(current?.task)window.QuickCheck.open(current.task);
+      else {
+        const page=home?.enabled?'tasks':'today';
+        history.replaceState(history.state,'','#'+page);
+        window.StudyPlan?.go(page);
+        if(!current)inform('Could not load your teacher follow-up. Please try again.');
+      }
+    }
+    openTeacherCheck();
     if(paperLink())navigation.journal(false);
     window.addEventListener('hashchange',()=>{
       if(paperLink()&&!leaving){
         if(paperLink()[1])navigation.openPractice(null,paperLink()[1]);
         else navigation.journal(false);
       }
+      openTeacherCheck();
       if(location.hash==='#timed'&&!leaving)window.TimedPaper.open();
       if(location.hash==='#daily'&&!leaving)window.Daily?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
@@ -725,7 +740,7 @@ function closeAccountPage(reason) {
   // and bearer sessions have their own identity and must remain independent.
   if (leaving || personal || token || role!=='student') return;
   leaving=true;
-  window.TimedPaper?.reset(); window.PaperDrill?.leave();
+  window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave();
   document.body.hidden=true;
   stopUpdates.abort();
   clearTimeout(retryTimer);
@@ -751,7 +766,7 @@ click(el('out'),async () => {
     closeAccountPage();
     return;
   }
-  leaving = true; window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
+  leaving = true; window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
   token='';
   location.reload();
 });

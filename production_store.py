@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -383,6 +383,11 @@ async def migrate(conn):
             await conn.execute(timed_paper.SCHEMA)
             await conn.execute(timed_marking.SCHEMA)
             await conn.execute("INSERT INTO school_schema VALUES(27)")
+            version = 27
+        if version == 27:
+            import quick_checks
+            await conn.execute(quick_checks.SCHEMA)
+            await conn.execute("INSERT INTO school_schema VALUES(28)")
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
 

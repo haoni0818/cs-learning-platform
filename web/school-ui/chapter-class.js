@@ -23,6 +23,7 @@ window.ChapterClass=(()=>{
   const passed=entries=>entries.filter(s=>s==='first'||s==='retry').length;
   const touched=entries=>entries.some(s=>s!=='unseen');
 
+  let refreshOpen;
   function mount(panel){
     if(role!=='teacher'||panel.querySelector('.cc-entry'))return;
     const entry=button(panel,'cc-entry','',()=>open(panel));
@@ -58,9 +59,12 @@ window.ChapterClass=(()=>{
     body.tabIndex=0;
     body.setAttribute('aria-label','Practice details');
     let page='plan',filter=null,selected=null,data=null,busy=false,last='',paperUnit=0;
+    let editing=false,submitting=false,epoch=0,notice='',wake,lastRead=0;
     const expanded=new Set();
     const active=()=>dlg.open&&dlg.isConnected&&!panel.hidden&&role==='teacher'&&!leaving;
     function show(key,i=null,unit=0){
+      if(submitting)return;
+      editing=false;notice='';
       paperUnit=unit;
       page=key;
       filter=key==='students'?i:null;
@@ -110,19 +114,143 @@ window.ChapterClass=(()=>{
         icon(b,'chevron-right');
       }
     }
+    const checkNames={pending:'Waiting for answer',passed:'Correct',missed:'Missed'};
+    const checkClass={pending:'cc-retry',passed:'cc-first',missed:'cc-pending'};
+    const latest=(m,i)=>m.checks?.find(c=>c.index===i);
+    const eligible=(m,i)=>m.basics[i]==='retry'&&m.recipient&&
+      !m.checks.some(c=>c.status==='pending')&&latest(m,i)?.status!=='passed';
+    function checkSummary(c){
+      return [c.passed&&c.passed+' correct',c.missed&&c.missed+' missed',
+        c.pending&&c.pending+' waiting'].filter(Boolean).join(' · ');
+    }
+    function followUp(host,i){
+      const skill=data.skills[i],c=skill.checks;
+      if(!skill.retry||!c)return;
+      const box=line(host,'cc-follow'),head=line(box,'cc-follow-head');
+      const copy=line(head);
+      add(copy,'strong','','Follow-up check');
+      const summary=checkSummary(c);
+      add(copy,'small','',summary||'One fresh question after a correction.');
+      if(c.blocked)add(copy,'small','',c.blocked+' already working on a different check');
+      if(c.ready)button(head,'cc-teach cc-select','Choose students',()=>pick(i));
+      if(!summary)return;
+      const details=add(box,'details','cc-outcomes');
+      add(details,'summary','','See individual results');
+      for(const member of data.members){
+        const task=latest(member,i);
+        if(!task)continue;
+        const row=line(details,'cc-result');
+        add(row,'strong').textContent=member.name;
+        add(row,'span',checkClass[task.status],checkNames[task.status]);
+        if(task.can_cancel)button(row,'cc-link cc-withdraw','Withdraw',()=>withdraw(member,task,i));
+      }
+    }
+    function edit(i,title){
+      selected=i;editing=true;epoch++;
+      body.replaceChildren();body.scrollTop=0;
+      const card=add(body,'section','cc-card');
+      add(card,'small','cc-kicker',title);
+      const h=add(card,'h3','',data.skills[i].label);
+      h.tabIndex=-1;h.focus({preventScroll:true});
+      return card;
+    }
+    function pick(i){
+      const card=edit(i,'Teacher follow-up');
+      const recipients=data.members.filter(m=>eligible(m,i));
+      add(card,'p','cc-copy','Each student gets one new question on Today. Only students who corrected this skill are listed. No effect on marks, XP or check-ins.');
+      const list=line(card,'cc-pick');
+      let intent;
+      function sync(){
+        const views=boxes.filter(b=>b.checked).map(b=>b.value);
+        intent=views.length?{unit:data.skills[i].unit,step:data.skills[i].step,views,request_id:crypto.randomUUID()}:null;
+        send.textContent=views.length>1?'Send to '+views.length+' students':'Send check';
+        send.disabled=!intent;
+        if(all){
+          all.checked=views.length===boxes.length;
+          all.indeterminate=!!views.length&&!all.checked;
+        }
+      }
+      function choice(caption,extra){
+        const row=add(list,'label');
+        const box=add(row,'input');
+        box.type='checkbox';
+        add(row,'strong').textContent=caption;
+        if(extra)add(row,'small','',extra);
+        return box;
+      }
+      const all=recipients.length>1?choice('Select all'):null;
+      const boxes=recipients.map(m=>{
+        const b=choice(m.name,latest(m,i)?'Missed last check':'Corrected');
+        b.value=m.recipient;b.checked=!all;
+        b.onchange=sync;
+        return b;
+      });
+      if(all)all.onchange=()=>{for(const b of boxes)b.checked=all.checked;sync();};
+      const send=submitRow(card,i,'Send check',()=>api('/v1/teacher/quick-checks','POST',intent),
+        r=>'Check sent to '+r.count+(r.count===1?' student.':' students.'));
+      sync();
+    }
+    function withdraw(m,task,i){
+      const card=edit(i,'Withdraw this check?');
+      add(card,'strong').textContent=m.name;
+      add(card,'p','cc-copy','This unanswered question will disappear from Today. Earlier practice stays in their record.');
+      submitRow(card,i,'Withdraw check',()=>api('/v1/teacher/quick-checks/'+task.id+'/cancel','PUT'),()=>'Check withdrawn.');
+    }
+    function submitRow(card,i,label,action,success){
+      const msg=add(card,'p','cc-copy cc-pending');
+      msg.setAttribute('role','alert');
+      const actions=line(card,'cc-actions');
+      const submit=button(actions,'cc-teach cc-submit',label,async()=>{
+        if(submitting||!active())return;
+        submitting=true;
+        for(const b of dlg.querySelectorAll('.cc-tab,.cc-actions button,.cc-pick input'))b.disabled=true;
+        msg.textContent='';submit.textContent='Saving…';
+        let result,conflict;
+        try{result=await action();}
+        catch(e){
+          if(!active())return;
+          if([401,403].includes(e.status)){dlg.close();return;}
+          if([404,409,422].includes(e.status))conflict=e.status===409?e.message:'The selection changed. Check the class list and try again.';
+          else {
+            msg.textContent=e.status===429?'Please wait before trying again.':'Delivery unconfirmed. Retry to check the same request.';
+            submit.textContent='Retry';
+          }
+        }finally{
+          submitting=false;
+          for(const b of dlg.querySelectorAll('.cc-tab,.cc-actions button'))b.disabled=false;
+        }
+        if(!active()||(!result&&!conflict))return;
+        editing=false;last='';epoch++;
+        body.replaceChildren();
+        notice=conflict||success(result);
+        status.hidden=false;status.textContent=notice;
+        update(true);
+      });
+      button(actions,'cc-link','Cancel',()=>{show('plan',i);schedule();});
+      return submit;
+    }
     function plan(){
       const {skills,priorities,strengths,members}=data;
-      const i=selected??priorities[0];
+      const followed=skills.map((s,i)=>i).filter(i=>skills[i].checks&&checkSummary(skills[i].checks))
+        .sort((a,b)=>skills[b].checks.pending-skills[a].checks.pending);
+      const i=selected??priorities[0]??followed[0];
       if(i!=null){
         const skill=skills[i],n=members.length-skill.unseen;
         const card=add(body,'section','cc-card');
-        add(card,'small','cc-kicker',(selected==null?'Teach first':'View skill')+'   /   '+skill.topic);
+        card.dataset.checkSkill=i;
+        add(card,'small','cc-kicker',(selected!=null?'View skill':priorities.length?'Teach first':'Follow-up')+'   /   '+skill.topic);
         add(card,'h3','',skill.label);
         const message=skill.pending?skill.pending+' still stuck. Walk through a new example step by step.':
-          skill.retry?skill.retry+' corrected. Try a fresh example to check understanding.':
+          skill.checks?.missed?'Review the method before sending another question.':
+          skill.checks?.ready?'See whether students can apply the same skill to a new question.':
+          skill.checks?.pending?'The follow-up is still open. Results update here as answers arrive.':
+          skill.checks?.blocked?'Check this skill once the other follow-up is complete.':
+          skill.checks?.passed?'The follow-up was correct. No further check is needed.':
+          skill.retry?skill.retry+' corrected. Revisit this skill after their current check.':
           n?n+' attempted. All correct on the first try.':'No attempts yet. Start with an example.';
         add(card,'p','cc-copy',message);
         measure(card,skill);
+        followUp(card,i);
         if(skill.example){
           const ex=skill.example;
           const note=line(card,'cc-example');
@@ -162,8 +290,14 @@ window.ChapterClass=(()=>{
         add(body,'h3','cc-sub','What to teach next');
         for(const index of rest){
           const s=skills[index];
-          choose(body,index,s.pending?s.pending+' pending':s.retry+' corrected');
+          choose(body,index,s.pending?s.pending+' pending':s.checks?.missed?s.checks.missed+' missed check':s.retry+' corrected');
         }
+      }
+      const others=followed.filter(k=>k!==i&&!rest.includes(k));
+      if(others.length){
+        const group=add(body,'details','cc-papers cc-other-checks');
+        add(group,'summary','','Other follow-ups · '+others.length);
+        for(const k of others)choose(group,k,checkSummary(skills[k].checks));
       }
       if(strengths.length){
         add(body,'h3','cc-sub','All correct on the first try');
@@ -180,7 +314,7 @@ window.ChapterClass=(()=>{
       const copy=line(box);
       add(copy,'strong','','Challenge · 6 separate questions');
       add(copy,'p','',eligible+' unlocked, '+attempted+' started, '+completed+' finished.');
-      add(body,'p','cc-foot','Each student counts once per skill. Topics with more pending answers come first, then those with more corrections. Skipped questions are ungraded. Exam marks are unchanged.');
+      add(body,'p','cc-foot','Each student counts once per skill. Unresolved mistakes and missed checks come first. Skipped questions are ungraded. Exam marks are unchanged.');
     }
     function skills(){
       add(body,'p','cc-help','Counts show learners per skill. Choose a skill to see examples and individual progress.');
@@ -230,6 +364,8 @@ window.ChapterClass=(()=>{
       }else if(filter!==null){
         const state=member.basics[filter];
         add(counts,'strong','cc-'+state,states[state]);
+        const check=latest(member,filter);
+        if(check)add(counts,'small',checkClass[check.status],'Check · '+checkNames[check.status]);
       }else{
         add(counts,'strong','','Core '+passed(member.basics)+' / 24');
         add(counts,'small','','Challenge '+passed(member.mixed)+' / 6');
@@ -249,6 +385,14 @@ window.ChapterClass=(()=>{
         }
       }
       if(paperUnit)return;
+      if(member.checks?.length){
+        add(more,'strong','','Follow-up checks');
+        for(const c of member.checks){
+          const row=line(more,'cc-result');
+          add(row,'span','',data.skills[c.index].label);
+          add(row,'span',checkClass[c.status],checkNames[c.status]);
+        }
+      }
       const details={};
       for(const key of Object.keys(states))details[key]=member.basics.filter(s=>s===key).length;
       add(more,'strong','','Core skills · Passed '+passed(member.basics));
@@ -288,6 +432,8 @@ window.ChapterClass=(()=>{
     }
 
     function paint(){
+      status.hidden=!notice&&!!data;
+      status.textContent=notice||'Loading progress…';
       for(const key of Object.keys(tabs))buttons[key].setAttribute('aria-pressed',String(key===page));
       body.replaceChildren();
       if(!data)return;
@@ -301,29 +447,40 @@ window.ChapterClass=(()=>{
       else if(page==='skills')skills();
       else students();
     }
-    async function update(){
-      if(!active()||busy||document.hidden||panel.querySelector('.sl-demo[open]'))return;
-      busy=true;
+    function schedule(){
+      if(!active()||editing||wake||document.hidden)return;
+      wake=setTimeout(()=>{wake=null;update();},Math.max(300,2400-(Date.now()-lastRead)));
+    }
+    async function update(force=false){
+      if(!active()||editing||(!force&&document.hidden))return;
+      if(busy){schedule();return;}
+      const token=epoch;
+      busy=true;lastRead=Date.now();
       try{
-        const report=await api('/v1/teacher/chapter-class');
-        if(!active())return;
+        const report=await api('/v1/teacher/chapter-class?checks=true');
+        if(!active()||token!==epoch||editing)return;
         const signature=JSON.stringify(report);
         if(signature===last)return;
-        if(panel.querySelector('.sl-demo[open]'))return;
+        if(last)notice='';
         if(data&&data.members.map(m=>m.name).join('\n')!==report.members.map(m=>m.name).join('\n'))expanded.clear();
         const pos=body.scrollTop;
         const open=body.querySelector('.cc-example details')?.open;
-        const paperExpanded=body.querySelector('.cc-papers')?.open;
-        const was=selected??data?.priorities[0];
+        const paperExpanded=body.querySelector('.cc-papers:not(.cc-other-checks)')?.open;
+        const otherExpanded=body.querySelector('.cc-other-checks')?.open;
+        const outcomes=body.querySelector('.cc-outcomes')?.open;
+        const was=body.querySelector('.cc-card')?.dataset.checkSkill;
         last=signature;data=report;
         status.hidden=true;
         paint();
         const details=body.querySelector('.cc-example details');
-        if(open&&details&&was===(selected??data.priorities[0]))details.open=true;
-        if(paperExpanded&&body.querySelector('.cc-papers'))body.querySelector('.cc-papers').open=true;
+        const sameSkill=was!==undefined&&was===body.querySelector('.cc-card')?.dataset.checkSkill;
+        if(open&&details&&sameSkill)details.open=true;
+        if(paperExpanded)body.querySelector('.cc-papers:not(.cc-other-checks)')?.setAttribute('open','');
+        if(otherExpanded)body.querySelector('.cc-other-checks')?.setAttribute('open','');
+        if(outcomes&&sameSkill)body.querySelector('.cc-outcomes')?.setAttribute('open','');
         body.scrollTop=pos;
       }catch(e){
-        if(!active())return;
+        if(!active()||token!==epoch||editing)return;
         if(e.status===401||e.status===403){dlg.close();return;}
         last='';data=null;stamp.textContent='';
         body.replaceChildren();expanded.clear();
@@ -331,7 +488,8 @@ window.ChapterClass=(()=>{
         status.textContent='Unable to load progress. Retrying shortly…';
       }finally{busy=false;}
     }
-    function visibility(){if(!document.hidden)update();}
+    refreshOpen=schedule;
+    function visibility(){if(!document.hidden)schedule();}
     const timer=setInterval(()=>{
       if(active())update();
       else if(dlg.open)dlg.close();
@@ -339,6 +497,9 @@ window.ChapterClass=(()=>{
     },15000);
     document.addEventListener('visibilitychange',visibility);
     dlg.onclose=()=>{
+      clearTimeout(wake);
+      if(refreshOpen===schedule)refreshOpen=null;
+      if(location.hash==='#chapter-class')history.replaceState(history.state,'','#class');
       clearInterval(timer);
       document.removeEventListener('visibilitychange',visibility);
       dlg.remove();
@@ -347,5 +508,5 @@ window.ChapterClass=(()=>{
     dlg.showModal();
     update();
   }
-  return {mount};
+  return {mount,changed:()=>refreshOpen?.()};
 })();

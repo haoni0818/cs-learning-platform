@@ -41,3 +41,6 @@ GRANT SELECT, INSERT ON school_timed_sessions, school_timed_items, school_timed_
 GRANT UPDATE (status, revision, position, closed_at) ON school_timed_sessions TO school_api;
 GRANT UPDATE (answer, flagged) ON school_timed_items TO school_api;
 GRANT SELECT, INSERT, UPDATE (cancelled_at) ON school_followups TO school_api;
+REVOKE ALL ON school_quick_checks FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT, UPDATE (cancelled_at,answered_at,correct,answer_digest,answer_request_id)
+ON school_quick_checks TO school_api;

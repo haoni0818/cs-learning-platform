@@ -1,6 +1,8 @@
 # CS Learning Platform · Project status
 
-**v0.52 development · schema 27 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
+**v0.53 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
+
+Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
 ## Open the right preview
 
@@ -8,6 +10,8 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
+| [Teacher follow-up](http://127.0.0.1:18063/?view=teacher#chapter-class) · [Today](http://127.0.0.1:18063/#today) · [Progress](http://127.0.0.1:18063/#progress) | v0.53 simulated class. Use `--port 18063 --class-examples` with the sample bank. Send a question on Storage units, then switch to the student. |
+| [Full local practice](http://127.0.0.1:18064/#today) | v0.53 with an approved private catalog. Use `--port 18064 --class-examples` and the local catalog flag. Practice starts with a fresh profile. |
 | [My progress](http://127.0.0.1:18061/#progress) · [Today](http://127.0.0.1:18061/#today) · [Community](http://127.0.0.1:18061/#community) | v0.52 full local bank, empty practice history. Run the home preview with `--port 18061 --class-examples` and the approved bank below. |
 | [Practice example](http://127.0.0.1:18062/#progress) | v0.52 simulated progress. Run the home preview with `--port 18062 --class-examples` and no bank. Open Number systems to see a completed set with one first try and three corrections. |
 | [Today](http://127.0.0.1:18060/#today) · [Community](http://127.0.0.1:18060/#community) · [Flashcards](http://127.0.0.1:18060/#flashcards) · [Timed practice](http://127.0.0.1:18060/#timed) | v0.51 local preview. Run `py -3.13 home_preview.py --port 18060 --class-examples` with the optional approved bank below. Three synthetic classmates share tips and two have marked a peer's post helpful. No school accounts or paid AI calls. |

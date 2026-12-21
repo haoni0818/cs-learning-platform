@@ -43,6 +43,7 @@ import daily_path
 import chapter_run
 import recall
 import chapter_class
+import quick_checks
 import paper_practice
 import timed_paper
 import timed_marking
@@ -120,7 +121,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.52',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.53',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -204,6 +205,7 @@ app.include_router(daily_path.routes(student,teacher,budget))
 app.include_router(chapter_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
 app.include_router(chapter_class.routes(teacher,budget))
+app.include_router(quick_checks.routes(student,teacher,budget))
 app.include_router(paper_practice.routes(student,budget))
 app.include_router(timed_paper.routes(student,budget))
 app.include_router(diagnostics.routes(student,teacher,budget))
@@ -293,6 +295,7 @@ async def ui_asset(asset: str):
         'timed-feedback.js':'text/javascript','timed-feedback.css':'text/css',
         'paper-drill.js':'text/javascript','paper-drill.css':'text/css',
         'chapter-class.js':'text/javascript','chapter-class.css':'text/css',
+        'quick-check.js':'text/javascript','quick-check.css':'text/css',
         'lesson-path.js':'text/javascript','lesson-path.css':'text/css',
         'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
         'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',

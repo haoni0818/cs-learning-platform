@@ -197,11 +197,15 @@ def routes(student, teacher, budget):
     router = APIRouter()
 
     @router.get("/v1/followups")
-    async def personal(request: Request, who=Depends(student)):
+    async def personal(request: Request, checks: bool=False, who=Depends(student)):
         await budget(request,who,"followups",90)
         state = request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
-            return await _list(db,state,who,teacher=False)
+            result = await _list(db,state,who,teacher=False)
+            if checks:
+                import quick_checks
+                result["check"] = await quick_checks.pending(db,who["tenant_id"],who["subject_id"])
+            return result
 
     @router.get("/v1/teacher/followups")
     async def assigned(request: Request, who=Depends(teacher)):

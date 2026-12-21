@@ -27,3 +27,11 @@ Use the standard home preview with its four sample exercises and default sample 
 The student interface requests `GET /v1/transfer?activity=true`. The existing exam report, chapter receipts, built-in flashcard ratings and review dates use the same read-only database snapshot. The current session selects the tenant and learner. The additional projection contains no names, answer text, submission IDs, prompts, marking comments or card IDs. The basic transfer request and staff report keep their existing response shapes. Schema 27 and the existing role grants are sufficient.
 
 [Duolingo's practice hub](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) informed the direct route from a specific mistake to a short review.
+
+## Independent checks
+
+After a learner corrects a Chapter 1 skill, open the class roster and select **Chapter 1 → Teaching plan → Choose students**. Review the names and send one fresh, short question per selected student. Only the issuing teacher can withdraw an unanswered check. A learner can have one open check at a time, even across topics. A group send fails as a whole if anyone is no longer eligible or a fresh question is unavailable.
+
+Students can answer from **Today**, **Tasks** or **Progress**. A valid submission is final. The worked example then becomes available. Progress retains the latest result on the corresponding skill. The teacher sees waiting, correct and missed counts separately from the original first tries and corrections. Names remain inside the individual view or recipient picker. A missed check can be followed by another variant after instruction. A passed check removes that reason to follow up.
+
+Selection checks recorded practice, earlier checks including withdrawals and currently scheduled reviews for this skill. Unrecorded practice and later changes to review dates can still lead to a repeated question. These checks do not change paper marks, XP, attendance or the spaced review schedule.

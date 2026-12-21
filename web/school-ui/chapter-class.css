@@ -148,3 +148,46 @@
  .cc-bar h2{font-size:18px}
  .cc-papers .cc-brief{max-width:32%}
 }
+
+/* Private follow-ups stay separate from the class-wide practice totals. */
+.cc-dialog .cc-status:not([hidden]){padding-block:12px;font-size:14px}
+.cc-follow{border-block:1px solid var(--cc-line);padding:14px 0;margin:15px 0}
+.cc-follow-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cc-follow-head small,.cc-pick small{font-size:13px;color:var(--cc-note);margin-top:2px}
+.cc-dialog :is(.cc-select,.cc-submit){justify-content:center;flex:none}
+.cc-dialog .cc-submit:disabled{background:#e0ebe6;color:#4e6861;box-shadow:none;cursor:default}
+.cc-actions button:disabled,.cc-tabs button:disabled{cursor:default}
+.cc-outcomes{margin-top:7px}
+.cc-outcomes summary{width:fit-content;padding:11px 0;color:var(--cc-brand);font-size:14px;font-weight:600}
+.cc-outcomes summary:hover{text-decoration:underline}
+.cc-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;padding:8px 0;font-size:14px}
+.cc-result+.cc-result{border-top:1px solid var(--cc-line)}
+.cc-result>span:nth-child(2){font-size:13px;font-weight:600}
+.cc-dialog .cc-withdraw{grid-column:3;color:#954422}
+.cc-other-checks summary{font-weight:600;color:var(--cc-brand)}
+.cc-other-checks summary::after{content:'+';margin-left:auto;font-size:18px}
+.cc-other-checks[open] summary::after{content:'−'}
+
+.cc-pick{margin:15px 0;border:1px solid var(--cc-line);border-radius:13px;overflow:hidden;background:#fff}
+.cc-pick label{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;padding:11px 14px;min-height:50px;cursor:pointer;font-size:14px}
+.cc-pick label+label{border-top:1px solid var(--cc-line)}
+.cc-pick label:hover{background:#f5faf8}
+.cc-pick label:has(input:checked){background:#e1f5ed}
+.cc-pick input{appearance:auto;width:20px;height:20px;margin:0;accent-color:var(--cc-brand);cursor:pointer}
+.cc-pick input:focus-visible{outline:3px solid #087bca;outline-offset:3px}
+.cc-pick :is(label:has(input:disabled),input:disabled){cursor:default}
+.cc-pick+.cc-pending:empty{display:none}
+.cc-card:has(.cc-submit) h3:focus{outline:none}
+@media(max-width:560px){
+ .cc-follow-head{align-items:stretch;flex-direction:column}
+ .cc-follow{padding-block:12px}
+ .cc-outcomes .cc-result>span{grid-column:1}
+ .cc-dialog .cc-withdraw{grid-column:2;grid-row:1 / 3}
+ .cc-pick label{padding:10px 12px}
+ .cc-dialog .cc-submit{flex:1}
+ .cc-submit+.cc-link{min-width:72px}
+}
+@media(max-width:365px){
+ .cc-pick input{grid-row:1 / 3}
+ .cc-pick small{grid-column:2 / -1}
+}

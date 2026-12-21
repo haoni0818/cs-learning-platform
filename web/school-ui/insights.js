@@ -710,6 +710,7 @@ window.Insights=(()=>{
   function home(p){
     studentBox=node(p,'section','ix ix-todo');studentBox.id='ix-todo';studentBox.hidden=true;
     refresh();
+    window.addEventListener('quick-check-changed',refresh);
     setInterval(()=>{if(!document.hidden&&!el('revision').hidden)refresh();},12000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!el('revision').hidden)refresh();});
   }
@@ -721,12 +722,12 @@ window.Insights=(()=>{
     if(!studentBox||leaving||teacher)return;
     const n=++studentRequest;
     try{
-      const res=await api('/v1/followups');
+      const res=await api('/v1/followups?checks=true');
       if(n!==studentRequest||leaving)return;
       const rows=res.items.filter(x=>!x.cancelled&&!x.superseded&&(!studentBank||studentBank.has(x.question_id)))
         .sort((a,b)=>Number(b.active)-Number(a.active)||Date.parse(b.created_at)-Date.parse(a.created_at));
-      const sign=JSON.stringify(rows);if(sign===studentSig)return;
-      studentSig=sign;drawStudent(rows);window.StudyPlan?.assigned(rows);
+      const sign=JSON.stringify([rows,res.check]);if(sign===studentSig)return;
+      studentSig=sign;drawStudent(rows);window.StudyPlan?.assigned(rows,res.check);
     }catch(e){
       if(n!==studentRequest||leaving)return;
       studentSig='';studentBox.replaceChildren();studentBox.hidden=false;

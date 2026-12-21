@@ -1,0 +1,58 @@
+"""The static guest bundle contains only authored practice and fixed assets."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from scripts import build_vercel as site
+
+
+class PublicStudy(unittest.TestCase):
+    def test_public_files_and_practice(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "guest"
+            index = site.build(out)
+            self.assertEqual({p.name for p in out.iterdir()}, {
+                "index.html", "notes.html", "park-sample.html", "study.css", "study.js",
+                "vercel.json", "bank.json", "meadow.svg", "cards.svg", "sprout.svg",
+                "bit-stack.svg", "chapter-flag.svg", "summit.svg",
+            })
+            html = index.read_text("utf-8")
+            self.assertNotIn("STUDENT_LOGIN", html)
+            self.assertNotIn("Class sign in", html)
+            self.assertIn("park-sample.html?example=1", (out / "notes.html").read_text("utf-8"))
+            self.assertIn("script-src 'sha256-", (out / "park-sample.html").read_text("utf-8"))
+            self.assertFalse(json.loads((out / "vercel.json").read_text("utf-8"))["cleanUrls"])
+            data = json.loads((out / "bank.json").read_text("utf-8"))
+            self.assertEqual(set(data), {"topics"})
+            self.assertEqual([len(t["cards"]) for t in data["topics"]], [4, 4, 3, 5, 4, 4])
+            for topic in data["topics"]:
+                self.assertEqual(set(topic), {"name", "skills", "cards"})
+                self.assertEqual(len(topic["skills"]), 4)
+                for card in topic["cards"]:
+                    self.assertEqual(set(card), {"front", "back"})
+                for skill in topic["skills"]:
+                    self.assertEqual(set(skill), {"name", "items"})
+                    items = skill["items"]
+                    self.assertTrue(1 <= len(items) <= 16)
+                    self.assertEqual(len({q["prompt"] for q in items}), len(items))
+                    for q in items:
+                        self.assertEqual(set(q), {"prompt", "answer", "unit", "format", "hint", "explanation"})
+                        self.assertIn(q["format"], {"binary", "hex", "denary", "letter"})
+                        self.assertTrue(all(isinstance(v, str) and v for v in q.values()))
+            with self.assertRaises(ValueError):
+                site.build(out)
+
+    def test_school_link_is_optional_and_only_accepts_a_domain(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "linked"
+            for bad in ("", "http://class.edu", "https://a:b@school.edu", "https://student@school.edu",
+                        "https://class.edu:443", "https://class.edu/path", "https://class.edu?next=1",
+                        "https://class.edu#x", 'https://class.edu" onclick="x', "https://127.0.0.1",
+                        "https://-name.edu", "https://class..edu", "https://school.edu\n"):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    site.build(out, bad)
+            self.assertFalse(out.exists())
+            index = site.build(out, "https://class.school.edu")
+            self.assertIn('<a href="https://class.school.edu/?login=1" rel="noreferrer">Class sign in</a>',
+                          index.read_text("utf-8"))

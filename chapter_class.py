@@ -77,7 +77,7 @@ def _summary(roster, today, checked, results, papers=()):
     members = {
         key: dict(name=member["name"], checked_in=key in checked,papers=[],
                   basics=["unseen"] * len(skills), mixed=["unseen"] * len(chapter_run.TOPICS))
-        for key, member in sorted(roster.items(), key=lambda m: (m[1]["view"] != "student", m[1]["name"]))
+        for key, member in _ordered(roster)
     }
     if papers:
         import paper_drills
@@ -134,7 +134,52 @@ def _summary(roster, today, checked, results, papers=()):
                 priorities=priorities, strengths=strengths)
 
 
-async def _report(db, tenant, state):
+def _ordered(roster):
+    return sorted(roster.items(), key=lambda m: (m[1]["view"] != "student", m[1]["name"], m[1]["view"]))
+
+
+def _add_checks(report, tenant, roster, current):
+    """The teacher can address a roster member without seeing a login slot.
+
+    First responses remain historical. Only the latest independent question
+    on the same skill affects whether a correction still needs follow-up.
+    """
+    from student_accounts import account_slot
+
+    for skill in report["skills"]:
+        skill["checks"] = dict(ready=0, blocked=0, pending=0, passed=0, missed=0)
+    for member, (learner, _) in zip(report["members"], _ordered(roster), strict=True):
+        member["recipient"] = account_slot(tenant, learner)
+        rows = current.get(learner, {})
+        tasks = member["checks"] = []
+        busy = any(row["status"] == "pending" for row in rows.values())
+        for i, skill in enumerate(report["skills"]):
+            if member["basics"][i] != "retry":
+                continue
+            tally = skill["checks"]
+            task = rows.get((skill["unit"], skill["step"]))
+            if task:
+                tasks.append(dict(index=i, id=task["id"], status=task["status"],
+                                  can_cancel=task["can_cancel"], created_at=task["created_at"],
+                                  answered_at=task["answered_at"]))
+                tally[task["status"]] += 1
+            if not task or task["status"] == "missed":
+                tally["blocked" if busy else "ready"] += 1
+
+    def priority(i):
+        s = report["skills"][i]
+        checks = s["checks"]
+        # Don't keep sending checks after a successful independent attempt.
+        # Remaining errors are more important than an untested correction.
+        return (-(s["pending"] + checks["missed"]), -checks["missed"],
+                -checks["ready"], -checks["pending"], i)
+
+    report["priorities"] = sorted((i for i, s in enumerate(report["skills"])
+        if s["pending"] or s["checks"]["missed"] or s["checks"]["ready"]), key=priority)
+    return report
+
+
+async def _report(db, tenant, state, *, issuer=None):
     roster = await diagnostics._members(db, tenant, state)
     today = await db.fetchval(TODAY_SQL)
     if not roster:
@@ -143,17 +188,22 @@ async def _report(db, tenant, state):
     checked = {r["learner_id"] for r in await db.fetch(CHECKED_IN, tenant, None, ids, today)}
     results = await db.fetch(RESULTS, tenant, ids)
     papers = await db.fetch(PAPER_RESULTS, tenant, ids)
-    return _summary(roster, today, checked, results, papers)
+    report = _summary(roster, today, checked, results, papers)
+    if issuer is not None:
+        import quick_checks
+        current = await quick_checks.class_status(db, tenant, ids, teacher=issuer)
+        _add_checks(report, tenant, roster, current)
+    return report
 
 
 def routes(teacher, budget):
     router = APIRouter()
 
     @router.get("/v1/teacher/chapter-class")
-    async def chapter_class(request: Request, who=Depends(teacher)):
+    async def chapter_class(request: Request, checks: bool=False, who=Depends(teacher)):
         await budget(request, who, "teacher-chapter-class", 30)
         state = request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read", readonly=True):
-            return await _report(db, who["tenant_id"], state)
+            return await _report(db, who["tenant_id"], state, issuer=who["subject_id"] if checks else None)
 
     return router
