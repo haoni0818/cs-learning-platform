@@ -24,7 +24,7 @@ LEFT JOIN school_community_interactions i ON i.tenant_id=p.tenant_id
 WHERE p.tenant_id=$1 AND p.id IN (SELECT id FROM eligible)
 ORDER BY coalesce(i.saved,false) DESC,p.featured DESC,p.created_at DESC,p.id
 """
-OTHER = "其他闪卡"
+OTHER = "Other cards"
 
 
 def overview(ids,state,today):
@@ -41,13 +41,13 @@ def priorities(rows,misses):
     reasons={}
     for p in rows:
         if p["stage"]=="retry":
-            reasons[p["topic"]]=(0,"真题还需订正，先回想关键步骤")
+            reasons[p["topic"]]=(0,"Review the key steps before correcting the exam question.")
         elif p["stage"]=="history" and p["history"]["weak"]:
-            reasons[p["topic"]]=(2,"从历史失分的考点开始")
+            reasons[p["topic"]]=(2,"Start with a topic that cost you marks.")
     for r in misses:
         if r["source"]=="daily":
             topic=r["topic"]
-            reasons[topic]=min(reasons.get(topic,(9,"")),(1,"每日挑战首答有误，换个例子再试"))
+            reasons[topic]=min(reasons.get(topic,(9,"")),(1,"Try a new example of a daily challenge you missed."))
     return reasons
 
 
@@ -89,24 +89,24 @@ class Deck:
         if self.due:
             batch=self.due[:5]
             topic=self.names[batch[0]] if len({self.names[q] for q in batch})==1 else None
-            return "review",topic,"到期的卡片优先，先回忆再翻面",batch
+            return "review",topic,"Due cards first. Recall the answer, then flip.",batch
         if self.fresh and self.fresh[0] in self.saved:
             topic=self.names[self.fresh[0]]
-            return "shared",topic,"先练你收藏的同学闪卡",[q for q in self.shared[topic]
+            return "shared",topic,"Start with your saved class cards.",[q for q in self.shared[topic]
                 if q in self.saved and q not in self.state][:5]
         partial=[t for t,s in self.builtins.items() if 0<s["seen"]<s["total"]]
         if partial:
             topic=max(partial,key=lambda t:max(self.state[q]["seq"] for q in TOPICS[t] if q in self.state))
-            return "resume",topic,"继续上次没练完的闪卡",[q for q in TOPICS[topic] if q not in self.state]
+            return "resume",topic,"Finish your last set.",[q for q in TOPICS[topic] if q not in self.state]
         choices=[t for t,s in self.builtins.items() if not s["seen"]]
         if choices:
             topic=min(choices,key=lambda t:reasons.get(t,(9,""))[0])
-            reason=reasons.get(topic,(9,"沿章节顺序练习，一个考点一小组"))[1]
+            reason=reasons.get(topic,(9,"One topic at a time, in chapter order."))[1]
             return "learn",topic,reason,list(TOPICS[topic])
         if self.fresh:
             topic=self.names[self.fresh[0]]
-            return "shared",topic,"用同学的例子换种方式想一想",[q for q in self.shared[topic] if q not in self.state][:5]
-        return "done",None,"今天没有到期的卡片，可以自由选题",[]
+            return "shared",topic,"Try a different approach with a classmate’s example.",[q for q in self.shared[topic] if q not in self.state][:5]
+        return "done",None,"No cards due. Choose any topic.",[]
 
     def chapter_batch(self,chapter):
         # In a chapter session, never inject overdue cards, recent partial
@@ -115,26 +115,26 @@ class Deck:
         due = [k for k in self.due if k in BY_ID and self.names[k] in group]
         if due:
             topic = self.names[due[0]]
-            return "review",topic,"先回想本章到期的卡片",[k for k in due if self.names[k]==topic]
+            return "review",topic,"Start with cards due in this chapter.",[k for k in due if self.names[k]==topic]
         partial = [t for t in group if 0<self.builtins[t]["seen"]<len(TOPICS[t])]
         if partial:
             topic = max(partial,key=lambda t:max(self.state[k]["seq"] for k in TOPICS[t] if k in self.state))
-            return "resume",topic,"接着上次的进度练习",[k for k in TOPICS[topic] if k not in self.state]
+            return "resume",topic,"Pick up where you left off.",[k for k in TOPICS[topic] if k not in self.state]
         for topic in group:
             if not self.builtins[topic]["seen"]:
-                return "learn",topic,"先回忆，再翻面核对",list(TOPICS[topic])
-        return "done",None,"本章今天的闪卡已完成。可以回看本章，或自己选择下一章。",[]
+                return "learn",topic,"Think, then flip to check.",list(TOPICS[topic])
+        return "done",None,"Chapter cards complete for today. Review this chapter or choose another.",[]
 
     def choose(self,mode,topic,reasons):
         if mode=="next":
             return self.recommendation(reasons)
         if mode=="topic" and topic in TOPICS:
-            return mode,topic,"先独立回想，再翻面核对",self.order(TOPICS[topic])
+            return mode,topic,"Try to remember before you flip.",self.order(TOPICS[topic])
         if mode=="shared" and topic in self.shared:
-            return mode,topic,"同班已审核闪卡",self.order(self.shared[topic])[:8]
+            return mode,topic,"Approved class cards",self.order(self.shared[topic])[:8]
         if mode=="peers" and topic in self.peers:
-            return mode,topic,"同考点的同学闪卡",self.order(self.peers[topic])[:8]
-        raise HTTPException(404,"这个考点暂时没有可练的卡片，请重新选题。")
+            return mode,topic,"Class cards on this topic",self.order(self.peers[topic])[:8]
+        raise HTTPException(404,"No cards for this topic. Choose another.")
 
     def report(self,reasons):
         topics=[dict(topic=t,chapter=learning_links.CHAPTERS[t],**stats)
@@ -215,7 +215,7 @@ def routes(student,budget):
                       topic:str|None=Query(None,min_length=1,max_length=40),chapter:int|None=Query(None,ge=1,le=12),who=Depends(student)):
         await budget(request,who,"card-session",60)
         if (mode=="next")!=(topic is None) or (chapter is not None and mode!="next"):
-            raise HTTPException(422,"请按练习类型选择考点。")
+            raise HTTPException(422,"Choose a topic for this type of practice.")
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
             if mode=="relay":
                 tenant=who["tenant_id"]

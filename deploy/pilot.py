@@ -38,7 +38,7 @@ def entry(tenant, learner):
     # Keep the offline planner dependency-free. Recheck with the application
     # implementation in the migration container before writing anything.
     slot = hashlib.sha256(f"roster/{tenant}/{learner}".encode()).hexdigest()[:32]
-    return {"learner_id":learner, "account_slot":slot, "nickname":"学生 "+slot[:6]}
+    return {"learner_id":learner, "account_slot":slot, "nickname":"Student "+slot[:6]}
 
 
 def create_plan():
@@ -54,7 +54,7 @@ def create_plan():
 
 
 def validate(plan):
-    invalid = Stop("映射格式无效，请使用原始 roster.json。")
+    invalid = Stop("Invalid mapping. Use the original roster.json.")
     if not isinstance(plan, dict) or set(plan)!={"format","tenant_id","teacher_id","students"}:
         raise invalid
     if plan["format"]!="cs-class-pilot-v1" or not isinstance(plan["students"],list) or len(plan["students"])!=SIZE:
@@ -66,9 +66,14 @@ def validate(plan):
         if not isinstance(row,dict) or "learner_id" not in row or not isinstance(row["learner_id"],str):
             raise invalid
         learner = row["learner_id"]
-        if row!=entry(tenant,learner) or row["nickname"] in labels:
+        expected = entry(tenant,learner)
+        suffix = expected["account_slot"][:6]
+        # Accept exactly the labels the previous offline generator produced.
+        # Do not rewrite a school's existing file or change its identities.
+        legacy = dict(expected, nickname="学生 "+suffix)
+        if row not in (expected, legacy) or suffix in labels:
             raise invalid
-        labels.add(row["nickname"])
+        labels.add(suffix)
         ids.append(learner)
     for value in ids:
         if not isinstance(value,str):
@@ -86,16 +91,16 @@ def validate(plan):
 
 def write_plan(folder):
     if not folder.is_absolute() or folder.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
-        raise Stop("请指定应用源码树外的新目录，使用绝对路径。")
+        raise Stop("Specify the absolute path of a new directory outside the source tree.")
     if os.name!="posix" and not (os.name=="nt" and sys.version_info>=(3,13)):
-        raise Stop("请在 Linux 管理机或安装 Python 3.13 以上的 Windows 管理机生成映射。")
+        raise Stop("Create the mapping on a Linux management host or a Windows host with Python 3.13 or later.")
     data = json.dumps(validate(create_plan()),ensure_ascii=False,indent=2)+"\n"
     try:
         folder.mkdir(mode=0o700)
     except FileExistsError:
-        raise Stop("目录已存在。已有映射请直接使用，切勿为同一班重复建档。") from None
+        raise Stop("Directory already exists. Reuse the existing mapping. Never provision the same class twice.") from None
     if os.name=="posix" and folder.stat().st_mode & 0o077:
-        raise Stop("目录未能限制为仅当前用户访问，映射未写入。")
+        raise Stop("Could not restrict access to the current user. No roster was written.")
     with os.fdopen(os.open(folder/"roster.json", os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600),
                    "w",encoding="utf8") as stream:
         stream.write(data)
@@ -107,14 +112,14 @@ def load_plan(raw):
     def unique(pairs):
         result = dict(pairs)
         if len(result)!=len(pairs):
-            raise Stop("映射中存在重复字段。")
+            raise Stop("The mapping contains a duplicate field.")
         return result
     if not raw or len(raw)>MAX_BYTES:
-        raise Stop("请从标准输入提供一份有效的 roster.json。")
+        raise Stop("Provide a valid roster.json on standard input.")
     try:
         return validate(json.loads(raw.decode("utf8"), object_pairs_hook=unique))
     except (ValueError,RecursionError):
-        raise Stop("映射不是有效的 UTF-8 JSON。") from None
+        raise Stop("The mapping must be a UTF-8 JSON document.") from None
 
 
 async def provision(db, plan):
@@ -125,40 +130,40 @@ async def provision(db, plan):
     tenant = plan["tenant_id"]
     people = [(tenant,row["learner_id"]) for row in plan["students"]]
     if any(account_slot(*key)!=row["account_slot"] for key,row in zip(people,plan["students"])):
-        raise Stop("容器中的账号映射规则与计划不符。")
+        raise Stop("The account mapping in the container differs from the plan.")
     async with db.transaction(isolation="read_committed"):
         await db.execute("SET LOCAL lock_timeout='5s'")
         await db.execute("SET LOCAL search_path=public")
         if not await db.fetchval("""SELECT session_user='school_owner' AND current_user='school_owner'
                 AND current_database()='learning' AND current_schema()='public'
                 AND NOT rolsuper FROM pg_roles WHERE rolname=current_user"""):
-            raise Stop("请使用 school_owner 直接连接学校 learning 数据库。")
+            raise Stop("Connect directly to the school learning database as school_owner.")
         await db.execute("SELECT pg_advisory_xact_lock(9618022)")
         if SCHEMA_VERSION!=VERSION or await db.fetchval("SELECT max(version) FROM school_schema")!=VERSION:
-            raise Stop("数据库结构不符，请先完成对应版本迁移。")
+            raise Stop("Schema mismatch. Run the migration for this release first.")
         await db.execute("LOCK TABLE school_revision_profiles IN SHARE ROW EXCLUSIVE MODE")
         found = await db.fetch("SELECT tenant_id, learner_id FROM school_revision_profiles LIMIT 8")
         if found:
             if {tuple(row) for row in found}==set(people):
                 return "unchanged"
-            raise Stop("已有不同或不完整的学生档案。请核对学校映射，未修改任何档案。")
+            raise Stop("Existing profiles differ from the plan or are incomplete. Check the school roster. No profiles were changed.")
         await db.execute("LOCK TABLE "+", ".join(PERSONAL_TABLES)+" IN SHARE MODE")
         if await db.fetchval("SELECT EXISTS("+" UNION ALL ".join(
                 "SELECT 1 FROM "+table for table in PERSONAL_TABLES)+")"):
-            raise Stop("发现现有账号或学习记录，请改走校内迁移核对流程。")
+            raise Stop("Existing accounts or learning history detected. Use the school migration and reconciliation process.")
         digest = hashlib.sha256(BLANK.encode()).hexdigest()
         await db.executemany("""INSERT INTO school_revision_profiles
                 (tenant_id,learner_id,evidence,source_digest) VALUES($1,$2,$3::jsonb,$4)""",
                 [(t,u,BLANK,digest) for t,u in people])
         if await db.fetchval("""SELECT count(*) FROM school_revision_profiles
                 WHERE tenant_id=$1 AND evidence=$2::jsonb AND source_digest=$3""",tenant,BLANK,digest)!=SIZE:
-            raise Stop("新建档案核对失败，已回滚。")
+            raise Stop("Profile verification failed. Changes rolled back.")
         return "created"
 
 
 async def apply(plan):
     if os.environ.get("DB_ROLE")!="school_owner" or not os.environ.get("DATABASE_URL"):
-        raise Stop("请通过 Compose 的 migrate 服务运行 apply。")
+        raise Stop("Run apply through the Compose migrate service.")
     from production_store import connect
     db = await connect()
     try:
@@ -185,7 +190,7 @@ def main():
         raise SystemExit(str(error)) from None
     except Exception:
         # Never dump the plan, database connection or record values on failure.
-        raise SystemExit("未能完成操作，请检查本地目录权限、数据库角色、锁及迁移状态。") from None
+        raise SystemExit("Operation failed. Check local permissions, database role, locks and migration status.") from None
 
 
 if __name__=="__main__":

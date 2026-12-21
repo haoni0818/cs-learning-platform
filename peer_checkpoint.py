@@ -145,7 +145,7 @@ async def personal(db,tenant,who,allowed,now):
     week=day-timedelta(days=day.weekday())
     if not await db.fetchval(class_relay.MEMBERS+"SELECT EXISTS(SELECT 1 FROM members WHERE learner_id=$3)",
                              tenant,allowed,who):
-        raise HTTPException(403,"当前账号无法参加真题检验。")
+        raise HTTPException(403,"Paper checks unavailable for this account.")
     args=(tenant,allowed,who,day,list(learning_links.LINKS))
     recent={r["topic"]:r for r in await db.fetch(RECENT,*args)}
     starts=await db.fetch(STARTS,*args,now)
@@ -200,7 +200,7 @@ async def classroom(db,tenant,allowed,now):
 
 
 def changed():
-    return HTTPException(409,"检验条件已更新，请从最新列表选择真题。")
+    return HTTPException(409,"The list changed. Choose another question.")
 
 
 async def _begin(db,tenant,user,allowed,body):
@@ -257,7 +257,7 @@ def routes(student,teacher,budget):
             except asyncpg.SerializationError:
                 pass
             await asyncio.sleep(min(.015*(retry+1),.12))
-        raise HTTPException(503,"其他检验正在开始，请稍后重试。")
+        raise HTTPException(503,"Another check is starting. Please wait.")
 
     @router.get("/v1/community/checkpoint/first")
     async def first(request:Request,topic:str,question_id:str,who=Depends(student)):
@@ -274,7 +274,7 @@ def routes(student,teacher,budget):
                                     await db.fetchval("SELECT current_timestamp"))
             if not any(t["topic"]==topic and t["question_id"]==question_id
                        and t["phase"] in ("passed","review","missing") for t in report["topics"]):
-                raise HTTPException(404,"这次检验暂时没有可查看的首答反馈。")
+                raise HTTPException(404,"First-attempt feedback not available yet.")
             aid=await db.fetchval("""SELECT id FROM school_attempts WHERE tenant_id=$1
                   AND learner_id=$2 AND question_id=$3 ORDER BY created_at,id LIMIT 1""",tenant,user,question_id)
             return {"id":str(aid)}

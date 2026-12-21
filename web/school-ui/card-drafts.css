@@ -68,7 +68,7 @@
 .df-steps .df-done{color:#125c46;background:#cef0de}
 .df-steps .ti{font-size:16px}
 .df-checks .df-tips{font-size:13px;margin:0;color:#425964;line-height:1.58}
-.df-checks .df-tips::after{content:' 仅提示写法。';color:#5c6f76}
+.df-checks .df-tips::after{content:' Writing tips only.';color:#5c6f76}
 @media(max-width:900px){
  .cs-compose .co-form .cs-preview{padding:15px;gap:12px}
  .cs-compose .co-form{column-gap:14px}

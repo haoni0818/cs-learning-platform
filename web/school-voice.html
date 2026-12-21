@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>校内语音辅导 · CS Learning Platform</title>
+  <title>Voice tutor · CS Learning Platform</title>
   <link rel="stylesheet" href="/ui/tabler.min.css">
   <link rel="stylesheet" href="/ui/icons.css">
   <link rel="stylesheet" href="./school-voice.css">
@@ -19,34 +19,34 @@
   <main class="voice-main">
     <section class="card voice-card" aria-labelledby="voice-title">
       <div class="voice-heading">
-        <h1 id="voice-title">校内语音辅导</h1>
-        <span class="voice-limit"><i class="ti ti-clock" aria-hidden="true"></i>通话最长 15 分钟</span>
+        <h1 id="voice-title">Voice tutor</h1>
+        <span class="voice-limit"><i class="ti ti-clock" aria-hidden="true"></i>Up to 15 minutes</span>
       </div>
       <form>
         <div class="voice-status">
           <i class="ti ti-microphone" aria-hidden="true"></i>
-          <p id="state" role="status" aria-live="polite">麦克风已关闭。</p>
+          <p id="state" role="status" aria-live="polite">Microphone off.</p>
         </div>
         <p>
-          <label class="form-label" for="token">学生访问令牌</label>
+          <label class="form-label" for="token">Student access token</label>
           <input class="form-control" id="token" type="password" required autocomplete="off" spellcheck="false">
         </p>
         <p>
-          <label class="form-label" for="question">题号<span class="voice-optional">（选填）</span></label>
+          <label class="form-label" for="question">Question ID<span class="voice-optional"> (optional)</span></label>
           <input class="form-control" id="question" maxlength="160" autocomplete="off" spellcheck="false">
         </p>
         <label class="voice-consent">
           <input id="consent" type="checkbox" required aria-describedby="privacy-note">
-          <span>我同意将本次麦克风音频及当前公开练习题干发送给 OpenAI 生成语音回复。</span>
+          <span>I agree to send my microphone audio and the current public practice question to OpenAI for a voice response.</span>
         </label>
         <div class="voice-actions">
-          <button class="btn btn-primary" id="start" type="submit"><i class="ti ti-phone" aria-hidden="true"></i>开始通话</button>
-          <button class="btn btn-outline-danger" id="stop" type="button" disabled><i class="ti ti-phone-off" aria-hidden="true"></i>结束通话</button>
+          <button class="btn btn-primary" id="start" type="submit"><i class="ti ti-phone" aria-hidden="true"></i>Start call</button>
+          <button class="btn btn-outline-danger" id="stop" type="button" disabled><i class="ti ti-phone-off" aria-hidden="true"></i>End call</button>
         </div>
       </form>
       <p class="voice-privacy" id="privacy-note">
         <i class="ti ti-shield-lock" aria-hidden="true"></i>
-        <span>请围绕题目讲话，避免说出姓名、联系方式或其他个人资料。</span>
+        <span>Keep the conversation about the question. Avoid sharing your name, contact information or other personal details.</span>
       </p>
     </section>
   </main>

@@ -155,7 +155,7 @@ class _Queue:
         if not topic:
             topics = self.topics[_family(qid)]
             topic = topics[0] if topics and (kind!="assigned" or len(topics)==1) else (
-                f"第 {chapter} 章" if chapter else "9618 真题")
+                f"Chapter {chapter}" if chapter else "9618 past papers")
         record = self.attempts.get(qid)
         graded = record and record["graded_id"]
         self.items.append(dict(kind=kind,question_id=qid,topic=topic,max_marks=question["max_marks"],
@@ -178,15 +178,15 @@ class _Queue:
         for task in assigned["items"]:
             if task["active"]:
                 if task["attempted"]:
-                    self.wait(task["question_id"],"assigned","教师跟进题已提交，暂时没有有效评分。")
+                    self.wait(task["question_id"],"assigned","Assignment submitted. Awaiting marks.")
                 else:
-                    self.add(task["question_id"],"assigned","老师布置了这道跟进题，请按整题作答。",task.get("focus_topic"))
+                    self.add(task["question_id"],"assigned","Your teacher set a follow-up. Answer the full question.",task.get("focus_topic"))
         for task in (personal or {}).get("items",[]):
             if not task["optional"] and task["score"] is None:
                 if task["attempted"]:
-                    self.wait(task["question_id"],"set","个人专项必做题已提交，暂时没有有效评分。")
+                    self.wait(task["question_id"],"set","Required question submitted. Awaiting marks.")
                 else:
-                    self.add(task["question_id"],"set","这是个人专项中的必做题，本次还没有提交。")
+                    self.add(task["question_id"],"set","You have an unanswered question in your personal set.")
 
     def review(self):
         ordinary = []
@@ -202,17 +202,17 @@ class _Queue:
             topic,point = self.marks.target(qid)
             if graded and (point or not _passed(row)):
                 if pending:
-                    self.wait(qid,"retry","已提交较新的订正，暂时没有有效评分。")
+                    self.wait(qid,"retry","Correction submitted. Awaiting marks.")
                 elif point:
-                    self.add(qid,"retry",f"整题 {row['score']}/{row['max_marks']}，{point['part']} 得了 "
-                        f"{point['score']}/{point['max_marks']}。看过反馈后，试着独立完成整题。",topic or "整题复查")
+                    self.add(qid,"retry",f"Overall {row['score']}/{row['max_marks']}, {point['part']} scored "
+                        f"{point['score']}/{point['max_marks']}. Read the feedback, then retry the full question independently.",topic or "Full review")
                 else:
-                    self.add(qid,"retry",f"上次得分 {row['score']}/{row['max_marks']}，低于 {PASS_PERCENT}%。建议先看反馈再订正。",
-                             "整题复查" if self.marks.current.get(qid) else None)
+                    self.add(qid,"retry",f"Last mark {row['score']}/{row['max_marks']}, below {PASS_PERCENT}%. Review the feedback before correcting your answer.",
+                             "Full review" if self.marks.current.get(qid) else None)
             elif pending and row["day"]==self.today and len(ordinary)<3:
                 ordinary.append(qid)
         for qid in ordinary:
-            self.wait(qid,"practice","今天的个人练习已保存，暂时没有有效评分。")
+            self.wait(qid,"practice","Practice saved. No mark yet.")
 
     def history(self, records, tracking):
         mapped = defaultdict(list)
@@ -222,20 +222,20 @@ class _Queue:
         for qid in self.marks.losses:
             if self.fresh([qid]):
                 topic,point = self.marks.target(qid,history=True)
-                reason = (f"历史批改中，{point['part']} 得了 {point['score']}/{point['max_marks']}。先回想这一问的做法，再试整题。"
-                          if point else "已确认的历史批改中，这道题有小问失分。可以用整题复查。")
-                self.add(qid,"history",reason,topic or "历史整题复查")
+                reason = (f"Previously, {point['part']} scored {point['score']}/{point['max_marks']}. Recall the method for this part, then try the full question."
+                          if point else "You previously lost marks on part of this question. Try it again.")
+                self.add(qid,"history",reason,topic or "Past paper review")
         labels = {r["topic"].strip():r["status"] for r in tracking}
         for topic,status in labels.items():
             if status=="Needs Review" and topic not in self.covered:
                 qid = self.fresh(learning_links.LINKS.get(topic,()))
                 if qid:
-                    self.add(qid,"history","历史知识点记录标为需复习，试一道相关真题。",topic)
+                    self.add(qid,"history","Your history suggests revisiting this topic with a related question.",topic)
         for ids in mapped.values():
             if not self.used.intersection(ids):
                 qid = self.fresh(ids)
                 if qid:
-                    self.add(qid,"history","老师标记了需复习的知识点，这道真题与它直接对应。")
+                    self.add(qid,"history","This question covers a topic your teacher flagged.")
 
     def transfer(self, *, same_day, held=()):
         for qid,row in self.attempts.items():
@@ -253,8 +253,8 @@ class _Queue:
                     continue
                 new = self.fresh(ids)
                 if new:
-                    label = "相关小问" if self.marks.parts(topic,qid) else "原题"
-                    self.add(new,"transfer",label+"订正已达到 80%。换一道同考点真题，检验能否独立运用。",topic,qid)
+                    label = "This part" if self.marks.parts(topic,qid) else "This question"
+                    self.add(new,"transfer",label+" reached 80% after correction. Try another question on the same skill.",topic,qid)
                     break
 
     def verify(self, rows):
@@ -269,8 +269,8 @@ class _Queue:
             target=self.fresh(row["options"])
             if target:
                 elapsed=(self.today-baseline["day"]).days
-                self.add(target,"spaced",f"{elapsed} 天前这个考点已达标。今天试一道不同题组的真题，"
-                         "看看第一次提交能拿到哪些分。",topic,origin)
+                self.add(target,"spaced",f"{elapsed} days since your last pass. Try a fresh question "
+                         "and see how many marks you can earn on your first attempt.",topic,origin)
                 self.items[-1]["verification"]=row["stage"]
                 used.add(_family(origin))
 
@@ -285,7 +285,7 @@ class _Queue:
                 continue
             qid = self.fresh(ids)
             if qid:
-                self.add(qid,"daily","最近一次每日挑战首次未答对，用相关真题再练一次。",topic)
+                self.add(qid,"daily","Practise a skill you missed on the daily challenge.",topic)
 
     def fallback(self):
         if self.items:
@@ -293,11 +293,11 @@ class _Queue:
         for topic in daily_items.TOPICS:
             qid = self.fresh(learning_links.LINKS.get(topic,()))
             if qid:
-                self.add(qid,"chapter","从第一章开始，试一道还没做过的真题。",topic)
+                self.add(qid,"chapter","Start Chapter 1 with a new exam question.",topic)
                 return
         qid = self.fresh(q for q,r in self.bank.items() if r["chapter"]=="1")
         if qid:
-            self.add(qid,"chapter","继续第一章，试一道还没做过的真题。")
+            self.add(qid,"chapter","Continue Chapter 1 with a new exam question.")
 
 
 async def practice_records(db, tenant, learner):
@@ -415,9 +415,9 @@ def routes(student, teacher, budget):
                           topic:str|None=Query(None,min_length=1,max_length=40),journey:bool=False,who=Depends(student)):
         await budget(request,who,"student-path",90)
         if journey and view!="today":
-            raise HTTPException(422,"请从今天的学习路线进入。")
+            raise HTTPException(422,"Open your learning path from Today.")
         if topic is not None and (view!="today" or topic not in learning_links.LINKS):
-            raise HTTPException(422,"请从今日复习的考点目录中选择。")
+            raise HTTPException(422,"Choose a topic from today’s list.")
         state = request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
             return await _read(db,state,who,home=view=="today",topic=topic,journey=journey)

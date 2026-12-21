@@ -65,20 +65,20 @@ def local(request):
 def same_origin(request):
     origin=request.headers.get("origin")
     if request.headers.get('sec-fetch-site','same-origin') not in ("same-origin","none"):
-        raise HTTPException(403,"请在本站打开此页面。")
+        raise HTTPException(403,"Open this page on the school site.")
     if origin:
         host=request.headers.get('host','')
         if origin!="https://"+host and not (local(request) and origin=="http://"+host):
-            raise HTTPException(403,"请从学校平台进入。")
+            raise HTTPException(403,"Open from the school platform.")
     elif not local(request) and request.method not in ("GET","HEAD"):
-        raise HTTPException(403,"请从学校平台进入。")
+        raise HTTPException(403,"Open from the school platform.")
 
 async def throttle(request, key):
     client = request.client.host if request.client else 'unknown'
     for token, maximum in (("addr-"+client,60), ("user-"+key,12)):
         used = await request.app.state.redis.eval(LIMIT,1,"school:auth:"+digest(token).hex(),120)
         if used>maximum:
-            raise HTTPException(429,"尝试次数过多，请两分钟后再试。",headers={"Retry-After":"120"})
+            raise HTTPException(429,"Too many attempts. Try again in two minutes.",headers={"Retry-After":"120"})
 
 async def hash_password(password,salt):
     async with HASH_SLOTS:
@@ -93,7 +93,7 @@ async def session_principal(request):
     tag=hashlib.sha256(b"browser/"+digest(raw)).hexdigest()[:24]
     received=request.headers.get("x-cs-session-tag")
     if received is not None and (not received.isascii() or not hmac.compare_digest(tag,received)):
-        raise HTTPException(401,'登录身份已更换，请重新进入。')
+        raise HTTPException(401,'Session changed. Sign in again.')
     request.state.session_tag=tag
     return await request.app.state.pool.fetchrow("""SELECT s.tenant_id,s.learner_id AS subject_id,
               'student'::text AS role FROM school_login_sessions s
@@ -131,14 +131,14 @@ def make_accounts_router(teacher,budget):
             subject=next((r["learner_id"] for r in ids if body.view==(
                 slots.get((tenant,r["learner_id"])) if slots is not None else account_slot(tenant,r["learner_id"]))),None)
             if not subject:
-                raise HTTPException(404,"找不到本班学生。")
+                raise HTTPException(404,"Student not found in class.")
             await db.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",tenant+"/"+subject)
             active=await db.fetchval("SELECT active FROM school_accounts WHERE tenant_id=$1 AND learner_id=$2",
                                      tenant,subject)
             if active and not body.reset:
-                raise HTTPException(409,"已有账号，请确认是否重置。")
+                raise HTTPException(409,"Account already exists. Confirm reset.")
             if body.reset and active is None:
-                raise HTTPException(409,"此学生还没有注册。")
+                raise HTTPException(409,"Student not registered yet.")
             if active:
                 await db.execute("UPDATE school_accounts SET active=false WHERE tenant_id=$1 AND learner_id=$2",tenant,subject)
                 await db.execute("DELETE FROM school_login_sessions WHERE tenant_id=$1 AND learner_id=$2",tenant,subject)
@@ -164,10 +164,10 @@ def make_accounts_router(teacher,budget):
         name=body.username.lower()
         await throttle(request,name)
         if name==body.password.casefold() or not body.password.strip():
-            raise HTTPException(422,"请使用独立密码。")
+            raise HTTPException(422,"Use a separate password.")
         key=digest(body.invite)
         dbpool=request.app.state.pool
-        invalid=HTTPException(400,"邀请码无效、已使用或已过期。请联系教师重新生成。")
+        invalid=HTTPException(400,"Invite invalid, used or expired. Ask your teacher for a new one.")
         profile=await dbpool.fetchrow("""SELECT tenant_id,learner_id FROM school_registration
             WHERE digest=$1 AND expires_at>now()""",key)
         if not profile:
@@ -190,7 +190,7 @@ def make_accounts_router(teacher,budget):
                     raise invalid
                 return await issue(db,request,response,tenant,learner)
         except asyncpg.UniqueViolationError:
-            raise HTTPException(409,"这个账号名已被使用，请换一个。") from None
+            raise HTTPException(409,"Username taken. Try another.") from None
 
     @router.post("/v1/auth/login")
     async def login(body:Login,request:Request,response:Response):
@@ -200,7 +200,7 @@ def make_accounts_router(teacher,budget):
         pool=request.app.state.pool
         a=await pool.fetchrow("SELECT salt,pass_key FROM school_accounts WHERE login_name=$1 AND active",name)
         hashed=await hash_password(body.password,a['salt'] if a else bytes(24))
-        failed=HTTPException(401,"账号或密码不正确，或账号已停用。")
+        failed=HTTPException(401,"Incorrect credentials or account disabled.")
         if not a or not hmac.compare_digest(a['pass_key'],hashed):
             raise failed
         async with pool.acquire() as db, db.transaction():

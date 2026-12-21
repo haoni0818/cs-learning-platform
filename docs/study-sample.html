@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCRIPT_DIGEST'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Data representation · CS Learning</title>
+<link rel="icon" href="data:,">
+<style>
+/* SKILL_LAB_CSS */
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f5;color:#143d34;font:16px/1.45 system-ui,sans-serif}
+main,header,footer{width:min(956px,92%);margin:auto}
+header,footer,.brand,.bottom,.skill{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{min-height:76px;border-bottom:1px solid #d6e4dc}
+.brand{font-weight:780;font-size:18px;letter-spacing:-.5px}
+.mark{width:32px;height:32px;display:flex;gap:3px;align-items:flex-end;background:#086951;padding:7px;border-radius:10px;transform:rotate(-5deg)}
+.mark i{display:block;width:4px;border-radius:2px;height:60%;background:#abf4c8}
+.mark i+i{height:85%;background:white}
+.mark i:last-child{height:100%;background:#fcd079}
+a{color:#176952;text-underline-offset:4px;font-size:14px;font-weight:650}
+a:hover{color:#073a2c}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #7368df;outline-offset:3px}
+h1{font-size:clamp(27px,4.5vw,42px);letter-spacing:-.045em;line-height:1.12;margin:7px 0 26px}
+.tag,label.picker{font-size:12px;font-weight:760;color:#457166;text-transform:uppercase;letter-spacing:.09em}
+.tag{margin:clamp(22px,5vh,50px) 0 0}
+.lab{display:grid;grid-template-columns:28% minmax(0,1fr);gap:clamp(16px,4vw,44px);align-items:start}
+nav{display:grid;gap:10px;min-width:0}
+label.picker{display:grid;gap:7px;min-width:0}
+select{width:100%;min-width:0;min-height:46px;border-radius:14px;padding:6px 9px;font:630 16px/1.4 system-ui;background:white;border:1px solid #cadbd3}
+#skills{display:grid;gap:5px}
+.skill{width:100%;border:0;min-height:57px;background:transparent;justify-content:flex-start;padding:9px 10px;border-radius:13px;text-align:left;color:#48675e;font-weight:560;font-size:15px}
+.skill span{flex:none;display:grid;place-items:center;width:27px;height:27px;background:#e5ede8;border-radius:9px;font-size:13px}
+.skill:hover{background:#eaf2ec}
+.skill[aria-pressed=true]{color:#04543e;background:#d5f2e3;font-weight:700}
+.skill[aria-pressed=true] span{background:#106f54;color:white}
+label.compact{display:none}
+article{min-width:0}
+#experiment .sl-inline{background:white;border:1px solid #d7e6dc;border-radius:26px;box-shadow:0 4px #e5eee7;padding:clamp(18px,3vw,34px);text-align:center}
+#experiment .sl-title{font-size:clamp(19px,2.3vw,24px);letter-spacing:-.02em;line-height:1.3}
+#experiment .sl-picture{min-height:166px;max-width:450px;width:100%;justify-self:center}
+#experiment .sl-banks{gap:7px}
+#experiment .sl-chip{height:68px;border-radius:9px}
+#experiment .sl-work{font-size:15px}
+#experiment .sl-result{font-size:21px;margin-top:4px}
+#experiment .sl-rail{border-radius:15px;background:#eaf6ef;padding:6px 14px;margin-top:18px;font-size:15px}
+#experiment .sl-rail span{max-width:49%}
+.bottom{margin:22px 0 0;color:#526e65;font-size:14px;font-weight:600}
+#next{font-size:15px;font-weight:700;border-radius:14px;background:#0b7255;color:white;border:0;padding:12px 20px;box-shadow:0 3px #05543e}
+#next:hover{background:#076448}
+#next:active{transform:translateY(2px);box-shadow:0 1px #05543e}
+footer{margin:30px auto 15px;padding-top:16px;border-top:1px solid #d6e4dc;color:#547269;font-size:13px}
+@media(max-width:735px){
+ header{min-height:61px}
+ .lab{grid-template-columns:minmax(0,1fr)}
+ nav{grid-template-columns:1fr 1.1fr;gap:8px}
+ #skills{display:none}
+ label.compact{display:grid}
+ h1{margin:5px 0 17px}
+ #experiment .sl-inline{padding:20px 14px 14px;border-radius:20px}
+ #experiment .sl-picture{min-height:130px}
+ #experiment .sl-banks{gap:4px}
+ #experiment .sl-chip{height:51px}
+ #experiment .sl-work{font-size:14px}
+ #experiment .sl-result{font-size:18px}
+ #experiment .sl-rail{font-size:14px;margin-top:14px}
+ .bottom{margin-top:17px}
+ footer{margin-top:24px}
+}
+@media(max-width:390px){
+ .brand{font-size:16px;gap:6px}
+ .skill,select{padding-inline:4px}
+ #next{padding-inline:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>CS Learning</div>
+  <a href="park-sample.html?example=1">Class park <span aria-hidden="true">↗</span></a>
+</header>
+<main>
+  <p class="tag">Cambridge 9618 · Chapter 1</p>
+  <h1>Data representation</h1>
+  <div class="lab">
+    <nav aria-label="Explore the examples">
+      <label class="picker">Topic<select id="topic"></select></label>
+      <div id="skills"></div>
+      <label class="picker compact">Skill<select id="skill"></select></label>
+    </nav>
+    <article>
+      <div id="experiment"><noscript>Enable JavaScript to explore these examples.</noscript></div>
+      <div class="bottom">
+        <span id="position" role="status"></span>
+        <button type="button" id="next">Next example →</button>
+      </div>
+    </article>
+  </div>
+</main>
+<footer>Offline sample · No sign-in, scores or database. Nothing is saved.</footer>
+<script>
+/* SKILL_LAB_JS */
+(()=>{
+  const groups=[
+    ['Number systems','数制与单位',['Storage units','Denary to binary','Binary to hex','BCD']],
+    ['Signed numbers','补码运算',['Ones’ complement','Two’s complement','Read signed values','Overflow']],
+    ['Characters','字符编码',['Uppercase codes','Decode a character','UTF-8 storage','Padding']],
+    ['Images','图像表示',['Minimum colour depth','Vector file size','Bitmap file size','Calculate colour depth']],
+    ['Sound','声音采样',['Quantisation levels','Mono sample count','Stereo file size','Recording length']],
+    ['Compression','数据压缩',['Run-length encoding','Maximum run length','Dictionary coding','Space saved']]
+  ];
+  const byId=id=>document.getElementById(id);
+  const topic=byId('topic'),skill=byId('skill'),skills=byId('skills'),host=byId('experiment');
+  const next=byId('next'),position=byId('position');
+  let index=0;
+  groups.forEach(([label],i)=>topic.add(new Option(label,i)));
+  function show(n){
+    index=n%24;
+    const group=Math.floor(index/4),step=index%4,[,focus_topic,labels]=groups[group];
+    if(topic.value!==String(group)||!skills.children.length){
+      topic.value=group;
+      skills.replaceChildren();
+      skill.replaceChildren();
+      labels.forEach((name,i)=>{
+        skill.add(new Option(name,i));
+        const button=document.createElement('button'),number=document.createElement('span');
+        number.textContent=i+1;
+        number.setAttribute('aria-hidden','true');
+        button.className='skill';
+        button.type='button';
+        button.append(number,name);
+        button.onclick=()=>show(group*4+i);
+        skills.append(button);
+      });
+    }
+    skill.value=step;
+    [...skills.children].forEach((item,i)=>item.setAttribute('aria-pressed',String(i===step)));
+    host.replaceChildren();
+    window.SkillLab.onToday(host,{focus_topic,unit:group+1,step});
+    position.textContent='Example '+(index+1)+' of 24';
+    next.textContent=index===23?'Start again ↻':'Next example →';
+  }
+  topic.onchange=()=>{skills.replaceChildren();show(Number(topic.value)*4);};
+  skill.onchange=()=>show(Number(topic.value)*4+Number(skill.value));
+  next.onclick=()=>show(index+1);
+  show(0);
+})();
+</script>
+</body>
+</html>

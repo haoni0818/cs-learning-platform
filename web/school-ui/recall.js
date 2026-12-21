@@ -1,6 +1,7 @@
 'use strict';
 window.Recall=(()=>{
-  const path='/v1/recall', tabs={due:'今天练',waiting:'待复习',kept:'已巩固'};
+  const display=value=>window.CSEnglish?.text?.(value)??value;
+  const path='/v1/recall', tabs={due:'Due',waiting:'Later',kept:'Mastered'};
   let root,go,seq=0,last,ref=0;
   const node=(p,t,c='',s)=>{
     const n=document.createElement(t);n.className=c;
@@ -16,24 +17,24 @@ window.Recall=(()=>{
   function current(id){return id===seq&&root&&!root.hidden&&!el('revision').hidden&&!leaving;}
   function dateLabel(d,day){
     const diff=(Date.parse(d)-Date.parse(day))/86400000;
-    return diff===1?'明天':diff===0?'今天':diff===-1?'昨天':Number(d.slice(5,7))+'月'+Number(d.slice(8,10))+'日';
+    return diff===1?'Tomorrow':diff===0?'Today':diff===-1?'Yesterday':new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
   }
   function origin(host,i,day){
     const paper=i.source==='paper';
     const line=node(host,'small','rc-origin');
-    const label=paper?'原卷小练':i.source==='daily'?'每日三题':'第一章短练';
+    const label=paper?'Past paper':i.source==='daily'?'Daily three':'Chapter 1';
     node(line,'span','rc-source',label);
     if(paper&&i.question_id){
       line.dataset.paper='';
       const ref=navigation.describe({id:i.question_id}).label+(i.part||'');
       node(line,'span','rc-ref',ref);
     }
-    node(line,'span','rc-age',dateLabel(i.source_day,day)+(paper?'订正':'记录'));
+    node(line,'span','rc-age',(paper?'Corrected ':'Added ')+dateLabel(i.source_day,day).replace(/^(Yesterday|Today|Tomorrow)$/,day=>day.toLowerCase()));
   }
   function topicText(i){
     // Paper topics are opaque lookup keys. Only the public name belongs on screen.
     const topic=i.source==='paper'?i.display_topic:i.topic;
-    return topic&&i.label!==topic?topic:'';
+    return topic&&i.label!==topic?display(topic):'';
   }
   function focusTitle(n){
     n.tabIndex=-1;n.focus({preventScroll:true});
@@ -41,10 +42,10 @@ window.Recall=(()=>{
   function drawEntry(){
     for(const b of document.querySelectorAll('.rc-entry')){
       const d=last;
-      b.querySelector('small').textContent=!d?'换一道题，看看自己还记不记得':
-        d.due?'今天有 '+d.due+' 项可以复习':d.waiting?dateLabel(d.next_on,d.day)+'再来复习 · '+d.waiting+' 项待练':
-        d.kept?'已巩固 '+d.kept+' 项':'自动收集练习错题';
-      b.querySelector('b').textContent=d?.due?'去复习':'查看';
+      b.querySelector('small').textContent=!d?'Try a fresh question':
+        d.due?d.due+' due today':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
+        d.kept?'Mastered · '+d.kept:'Collect missed questions';
+      b.querySelector('b').textContent=d?.due?'Review':'View';
     }
   }
   async function refresh(){
@@ -56,7 +57,7 @@ window.Recall=(()=>{
   function entry(p){
     const b=button(p,'rc-entry '+(p.id==='sp-records'?'rc-record-link':'rc-launch'),'',()=>go('recall'));
     art(b);const label=box(b,'rc-copy');
-    node(label,'strong','','我的错题本');node(label,'small');node(b,'b');icon(b,'chevron-right');drawEntry();
+    node(label,'strong','','Mistake book');node(label,'small');node(b,'b');icon(b,'chevron-right');drawEntry();
   }
   function mount(fn){
     go=fn;
@@ -71,17 +72,17 @@ window.Recall=(()=>{
     root.replaceChildren();el('revision').scrollTop=0;
     const bar=box(root,'rc-bar');
     const back=button(bar,'rc-back','',fn);icon(back,'arrow-left');back.append(text);
-    node(bar,'span','','个人复习 · 9618');
+    node(bar,'span','','My review · 9618');
   }
   function fail(owner,err,fn){
-    const m=node(owner,'p','rc-error',err.status===409?'进度已经更新，请查看最新安排。':'暂时没有连上，请重试。');
+    const m=node(owner,'p','rc-error',err.status===409?'Your progress changed. Check your new schedule.':'Unable to connect. Please try again.');
     m.setAttribute('role','alert');
-    button(owner,'rc-btn',err.status===409?'查看安排':'重试',fn);
+    button(owner,'rc-btn',err.status===409?'View schedule':'Retry',fn);
   }
-  async function load(next=false){
+  async function load(next=false,returnTo=null){
     const id=++seq;
-    header('返回今天',()=>go('today'));
-    node(root,'p','rc-loading','正在整理复习安排…');
+    header('Back to Today',()=>go('today'));
+    node(root,'p','rc-loading','Loading your reviews…');
     try{
       const d=await api(path);
       if(!current(id))return;
@@ -89,48 +90,49 @@ window.Recall=(()=>{
       const due=next&&d.items.find(i=>i.status==='due'&&
         (next===true||(i.topic===next.topic&&i.skill===next.skill)));
       if(due)return play(due);
-      board(d);
-    }catch(e){if(current(id)){root.querySelector('.rc-loading')?.remove();fail(root,e,()=>load(next));}}
+      board(d,returnTo);
+    }catch(e){if(current(id)){root.querySelector('.rc-loading')?.remove();fail(root,e,()=>load(next,returnTo));}}
   }
   function meter(p,stage,m=box(p,'rc-meter')){
-    m.replaceChildren();m.setAttribute('role','img');m.setAttribute('aria-label','已连续答对 '+stage+' 次，目标 3 次');
+    m.replaceChildren();m.setAttribute('role','img');m.setAttribute('aria-label','Streak of '+stage+' out of 3 correct answers');
     for(let i=0;i<3;i++)node(m,'span',i<stage?'rc-fill':'');
-    node(m,'small','','连续答对 '+stage+' / 3');return m;
+    node(m,'small','','Streak '+stage+' / 3');return m;
   }
-  function board(d){
-    header('返回今天',()=>go('today'));
+  function board(d,returnTo){
+    header('Back to Today',()=>go('today'));
     const hero=box(root,'rc-hero'),copy=box(hero,'rc-copy');
-    node(copy,'small','rc-kicker','我的错题本');
+    node(copy,'small','rc-kicker','Mistake book');
     const first=d.items.find(i=>i.status==='due');
     const next=d.waiting?dateLabel(d.next_on,d.day):'';
     const complete=d.kept&&!first&&!next;
     const done=!first&&d.reviewed_today>0;
     hero.dataset.state=complete||done?'done':first?'due':next?'waiting':'empty';
-    const title=first?'今天练 '+d.due+' 项':complete?'全部巩固了':done?'今天的复习完成了':
-      next?next+'再练':'从第一道练习开始';
+    const title=first?'Due today · '+d.due:complete?'All mastered':done?'Done for today':
+      next?'Next review · '+next:'Start practising';
     const heading=node(copy,'h2','',title);
-    const summary=first?'先练「'+first.label+'」，换一道题试试。':
-      complete?d.kept+' 项都已连续答对三次。可在下方回看解法。':
-      done?'今天已练 '+d.reviewed_today+' 项。'+(next?'下次复习在'+next+'。':''):
-      next?'到时会有同考点的新题，试试能不能独立做对。':
-      '章节短练和每日三题做错的考点会自动记下。原卷小练答错后，先订正，明天再练一道新题。';
+    const summary=first?'Try a new question on '+display(first.label)+'.':
+      complete?'Three correct reviews in a row for every skill. Choose one for extra practice.':
+      done?'Reviewed today · '+d.reviewed_today+'. '+(next?'Next review · '+next+'.':''):
+      next?'Try extra practice below without changing your review date.':
+      'Missed questions from lessons and the daily three appear here. Correct a past-paper mistake to get a new question tomorrow.';
     node(copy,'p','',summary);
-    if(first)button(copy,'rc-btn rc-start',d.reviewed_today?'继续复习':'开始复习',()=>play(first));
-    else if(done||complete)button(copy,'rc-btn','回到今天',()=>go('today'));
-    else button(copy,'rc-btn','去练第一章',()=>go('chapter1'));
+    if(first)button(copy,'rc-btn rc-start',d.reviewed_today?'Continue':'Start review',()=>play(first));
+    else if(done||complete)button(copy,'rc-btn','Back to Today',()=>go('today'));
+    else button(copy,'rc-btn','Start Chapter 1',()=>go('chapter1'));
     art(hero);
     if(!d.items.length){
       const empty=box(root,'rc-empty');
-      node(empty,'h3','','怎样算巩固了？');
+      node(empty,'h3','','How do I master a skill?');
       const route=box(empty,'rc-route');
-      for(const [delay,step] of [['隔 1 天','第一次回练'],['再隔 3 天','第二次回练'],['再隔 7 天','第三次回练']]){
+      for(const [delay,step] of [['Next day','Review 1'],['3 days later','Review 2'],['7 days later','Review 3']]){
         const stop=box(route,'rc-stop');node(stop,'strong','',delay);node(stop,'small','',step);
       }
-      node(empty,'p','','同一考点连续答对三次，就会放进「已巩固」。答错了，明天重新开始。');
+      node(empty,'p','','Answer correctly in three reviews in a row. If you miss one, restart the next day.');
     }else{
       const nav=box(root,'rc-nav'),list=box(root,'rc-list'),controls={};
-      function select(status){
+      function select(status,restore){
         list.replaceChildren();
+        let target;
         for(const [key,b] of Object.entries(controls))b.setAttribute('aria-pressed',String(key===status));
         for(const i of d.items.filter(i=>i.status===status)){
           const row=box(list,'rc-item');row.dataset.source=i.source;row.dataset.skill=i.skill;
@@ -138,52 +140,113 @@ window.Recall=(()=>{
           origin(row,i,d.day);
           const line=box(row,'rc-line');
           const c=box(line,'rc-copy');
-          const name=node(c,'h3','',i.label);
+          const name=node(c,'h3','',display(i.label));
           const topic=topicText(i);
           if(topic)node(name,'small','',topic);
           meter(c,i.stage);
+          let action;
           if(status==='due'){
-            const b=button(line,'rc-play','练一题',()=>play(i));
-            b.setAttribute('aria-label','练一题 · '+i.label);icon(b,'chevron-right');
+            action=button(line,'rc-play','Review',()=>play(i));
+            action.setAttribute('aria-label','Review · '+display(i.label));icon(action,'chevron-right');
           }else{
-            const date=node(line,'span','rc-date');
-            if(status==='kept'){icon(date,'circle-check');date.append('已巩固');}
-            else date.append(dateLabel(i.due_on,d.day)+'练');
+            const aside=box(line,'rc-aside');
+            const date=node(aside,'span','rc-date');
+            if(status==='kept'){icon(date,'circle-check');date.append('Mastered');}
+            else date.append(dateLabel(i.due_on,d.day));
+            action=button(aside,'rc-play rc-extra','Practise',()=>play(i,{round:1}));
+            action.setAttribute('aria-label','Practise · '+display(i.label));icon(action,'chevron-right');
           }
+          if(i===restore)target=action;
           if(status!=='due'&&i.review){
             const detail=node(row,'details','rc-detail');
-            node(detail,'summary','',(i.last_on?dateLabel(i.last_on,d.day):'上次')+(i.last_correct?'答对了':'答错了')+' · 回看解法');
+            node(detail,'summary','',(i.last_on?dateLabel(i.last_on,d.day):'Last time')+(i.last_correct?' · Correct':' · Missed')+' · See solution');
             node(detail,'p','rc-english',i.review.prompt);
-            node(detail,'p','',i.review.worked);
+            node(detail,'p','',display(i.review.worked));
             window.MistakeGuide.recap(detail,i.review.reminder);
           }
         }
-        if(!list.children.length)node(list,'p','rc-empty',({due:'今天没有到期的复习。',waiting:'暂无待复习的题。',kept:'连续三次独立答对同一项，就会出现在这里。'})[status]);
+        if(!list.children.length)node(list,'p','rc-empty',({due:'No reviews due today.',waiting:'No upcoming reviews.',kept:'Answer correctly three times in a row to see a skill here.'})[status]);
+        if(target){
+          target.focus({preventScroll:true});
+          target.closest('.rc-item').scrollIntoView({block:'nearest'});
+        }
       }
       for(const [key,name] of Object.entries(tabs)){
         const b=button(nav,'rc-tab',name,()=>select(key));controls[key]=b;b.dataset.status=key;
         node(b,'span','',d[key]);
       }
-      select(d.due?'due':d.waiting?'waiting':'kept');
+      const pinned=returnTo&&d.items.find(i=>i.topic===returnTo.topic&&i.skill===returnTo.skill);
+      select(pinned?.status||(d.due?'due':d.waiting?'waiting':'kept'),pinned);
     }
-    node(root,'p','rc-private',d.items.length?'仅自己可见 · 隔天开始，答对后再隔 3 天、7 天复习。答错明天重试。':'错题本仅自己可见。');
-    focusTitle(heading);
+    node(root,'p','rc-private',d.items.length?'Private · Review the next day, then 3 and 7 days later. Miss one and restart tomorrow.':'Only you can see this book.');
+    if(!root.querySelector('.rc-list :focus'))focusTitle(heading);
   }
-  async function play(i){
+  function practiceIntro(panel,i,practice){
+    const top=box(panel,'rc-practice-intro');
+    const copy=box(top,'rc-copy'),tag=box(copy,'rc-practice-tag');
+    icon(tag,'refresh');tag.append('Extra practice · Q'+practice.round);
+    node(copy,'strong','',display(i.label));
+    const img=node(top,'img','rc-practice-art');
+    img.src='/ui/cards.svg';img.alt='';img.width=120;img.height=82;
+    node(panel,'p','rc-no-change','Practice leaves marks, check-ins and review dates unchanged.');
+  }
+  function verdict(panel,r,practice){
+    const result=box(panel,'rc-result');result.setAttribute('role','status');
+    result.dataset.ok=String(r.correct);
+    const title=node(result,'h3','');
+    icon(title,r.correct?'circle-check':'bulb');
+    title.append(!practice&&r.stage===3?'Three in a row! Skill mastered.':r.correct?'Correct!':'Review this step');
+    if(!practice&&r.due_on)node(result,'b','rc-schedule',dateLabel(r.due_on,r.day)+' · New question'+
+      (r.correct?' · '+(3-r.stage)+' more to master this skill':' · Restart with review 1'));
+    node(result,'p','',display(r.worked));window.MistakeGuide.recap(result,r.reminder);
+    return result;
+  }
+  function followup(panel,i,q,r,practice,more){
+    const result=verdict(panel,r,practice);
+    const actions=box(panel,'rc-actions');
+    let main;
+    if(practice){
+      main=button(actions,'rc-btn rc-next','Try another',()=>play(i,{
+        round:practice.round+1,last:q.nonce,more:practice.more
+      }));
+      icon(main,'refresh');
+      if(practice.more)button(actions,'rc-continue','Continue reviews',()=>load(true));
+      else button(actions,'rc-continue','Back to mistakes',()=>load(false,i));
+    }else if(!r.correct){
+      main=button(actions,'rc-btn rc-extra','Try a similar question',()=>play(i,{round:1,more}));
+      icon(main,'arrow-right');
+      button(actions,'rc-continue',more?'Continue reviews':'Back to mistakes',()=>load(more,more?null:i));
+    }else{
+      main=button(actions,'rc-btn rc-next',more?'Next question':'View schedule',()=>load(more));
+    }
+    main.focus({preventScroll:true});
+    actions.scrollIntoView({block:'nearest'});
+    if(result.getBoundingClientRect().top<el('revision').getBoundingClientRect().top){
+      result.scrollIntoView({block:'start'});
+    }
+  }
+  async function play(i,practice=null){
     const id=++seq;
-    header('返回错题本',()=>load());
+    header('Back to mistakes',()=>load(false,i));
     const panel=box(root,'rc-panel');
-    const loading=node(panel,'p','rc-loading','正在准备同考点的新题…');
+    panel.dataset.mode=practice?'practice':'review';
+    const loading=node(panel,'p','rc-loading','Preparing a new question…');
     loading.setAttribute('role','status');
     try{
-      const q=await api(path+'/item?'+new URLSearchParams({topic:i.topic,skill:i.skill}));
+      const params=new URLSearchParams({topic:i.topic,skill:i.skill});
+      if(practice?.last)params.set('last',practice.last);
+      const q=await api(path+(practice?'/practice?':'/item?')+params);
       if(!current(id))return;
       loading.remove();
-      origin(panel,i,q.day);
-      const skill=box(panel,'rc-skill');
-      const topic=topicText(i);
-      node(skill,'strong','',i.label+(topic?' · '+topic:''));
-      const progress=meter(skill,q.stage);
+      let skill,progress,hint;
+      if(practice)practiceIntro(panel,i,practice);
+      else{
+        origin(panel,i,q.day);
+        skill=box(panel,'rc-skill');
+        const topic=topicText(i);
+        node(skill,'strong','',display(i.label)+(topic?' · '+topic:''));
+        progress=meter(skill,q.stage);
+      }
       const heading=node(panel,'h2','rc-english',q.stem||q.prompt);
       const form=node(panel,'form','rc-form');
       let input,selected='',busy=false,pending;
@@ -200,16 +263,22 @@ window.Recall=(()=>{
         }
       }else{
         const label=node(form,'label','rc-input');
-        node(label,'span','','你的答案'+(q.unit?' · '+q.unit:''));
+        node(label,'span','','Your answer'+(q.unit?' · '+q.unit:''));
         input=node(label,'input','rc-answer');input.autocomplete='off';input.spellcheck=false;
         input.maxLength=32;input.autocapitalize='off';input.setAttribute('autocorrect','off');
         input.inputMode=q.format==='binary'?'numeric':'text';input.enterKeyHint='done';
-        input.placeholder=({binary:'保留前导零',hex:'输入十六进制数',letter:'注意字母大小写',
-          words:'用空格分隔英文单词',rle:'每组先写次数，再写颜色字母'})[q.format]||'输入整数，无需填写单位';
+        input.placeholder=({binary:'Keep leading zeros',hex:'Enter hexadecimal digits',letter:'Check capitalisation',
+          words:'Separate words with spaces',rle:'Count first, then colour code'})[q.format]||'Whole number only';
         input.oninput=()=>{send.disabled=!input.value.trim();note.textContent='';};
       }
+      if(practice&&q.hint){
+        hint=node(form,'details','rc-hint');
+        const label=node(hint,'summary','');
+        icon(label,'bulb');label.append('Show a hint');icon(label,'chevron-down');
+        node(hint,'p','',display(q.hint));
+      }
       const note=node(form,'p','rc-error');note.setAttribute('role','alert');
-      const send=node(form,'button','rc-btn rc-submit','检查答案');send.type='submit';send.disabled=true;
+      const send=node(form,'button','rc-btn rc-submit','Check answer');send.type='submit';send.disabled=true;
       if(input){
         note.id='rc-format';input.setAttribute('aria-describedby',note.id);
         input.onfocus=()=>send.scrollIntoView({block:'nearest'});
@@ -220,43 +289,37 @@ window.Recall=(()=>{
         e.preventDefault();
         const answer=input?input.value.trim():selected;
         if(!answer||busy||!current(id))return;
-        if(pending?.answer!==answer)pending={topic:i.topic,skill:i.skill,token:q.token,request_id:crypto.randomUUID(),answer};
+        if(pending?.answer!==answer)pending=practice?
+          {topic:i.topic,skill:i.skill,nonce:q.nonce,answer}:
+          {topic:i.topic,skill:i.skill,token:q.token,request_id:crypto.randomUUID(),answer};
         busy=true;note.textContent='';fields.forEach(n=>n.disabled=true);
         try{
-          const r=await api(path+'/check','POST',pending);
+          const r=await api(path+(practice?'/practice':'/check'),'POST',pending);
           if(!current(id))return;
           const more=last?.due>1;
-          pending=null;ref++;last=null;send.remove();meter(skill,r.stage,progress);
-          const result=box(panel,'rc-result');result.setAttribute('role','status');
-          result.dataset.ok=String(r.correct);
-          const verdict=node(result,'h3','');
-          icon(verdict,r.correct?'circle-check':'bulb');
-          verdict.append(r.stage===3?'连续答对三次，已巩固！':r.correct?'答对了！':'再看看这一步');
-          if(r.due_on)node(result,'b','rc-schedule',dateLabel(r.due_on,r.day)+'换题再练'+
-            (r.correct?'，再答对 '+(3-r.stage)+' 次就巩固了。':'，从第一轮开始。'));
-          node(result,'p','',r.worked);window.MistakeGuide.recap(result,r.reminder);
-          button(panel,'rc-btn rc-next',more?'练下一题':'查看复习安排',()=>load(more)).focus({preventScroll:true});
-          panel.querySelector('.rc-next').scrollIntoView({block:'nearest'});
+          pending=null;send.remove();hint?.remove();
+          if(!practice){ref++;last=null;meter(skill,r.stage,progress);}
+          followup(panel,i,q,r,practice,more);
         }catch(e){
           if(!current(id))return;
           if(e.status===409){
-            send.remove();note.textContent='这道题的进度已更新。';
-            button(panel,'rc-btn','查看最新进度',()=>load());return;
+            send.remove();hint?.remove();note.textContent='Your progress has changed.';
+            button(panel,'rc-btn','View progress',()=>load(false,i));return;
           }
           busy=false;fields.forEach(n=>n.disabled=false);
           if(e.status===422){
-            pending=null;note.textContent=e.message&&!e.message.includes('[object')?e.message:'请检查格式和位数，没有消耗复习机会。';
+            pending=null;note.textContent=e.message&&!e.message.includes('[object')?display(e.message):'Check the format and digit count. You can still try again.';
             input?.focus();send.scrollIntoView({block:'nearest'});
           }
-          else{note.textContent='未能确认结果。请保留答案重试。';send.textContent='重试';}
+          else{note.textContent='No result yet. Keep your answer and retry.';send.textContent='Retry';}
           return;
         }
-        window.StudyPlan?.changed?.();
+        if(!practice)window.StudyPlan?.changed?.();
       };
     }catch(e){
       if(!current(id))return;
-      if(e.status===409)return load();
-      loading.remove();fail(panel,e,()=>play(i));
+      if(e.status===409)return load(false,i);
+      loading.remove();fail(panel,e,()=>play(i,practice));
     }
   }
   return {mount,entry,refresh,open(p,autoPlay=false){root=p;load(autoPlay);},leave(){seq++;root?.replaceChildren();root=null;}};

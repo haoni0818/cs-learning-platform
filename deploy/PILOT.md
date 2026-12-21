@@ -1,12 +1,14 @@
-# 校内首次试用 · 七个空档案
+# First school pilot with seven empty profiles
 
-适用于学校新建的独立平台。建档本身只会新增七条空的复习档案。不会创建学生账号、初始密码、教师令牌、成绩或 AI 授权。教师与学生使用不同的 HTTPS 入口。不要将教师端、本机个人预览或数据库暴露在学生入口。
+Use this procedure for a new, separate school deployment. Provisioning adds seven empty revision profiles. It creates no student accounts, initial passwords, teacher tokens, marks or AI permissions. The pilot has **five concurrent student seats**.
 
-**如果准备沿用现有学生历史记录，请先停在这里。** 请负责学生数据的同事核对原班级和学生的随机身份映射、授权与学习记录来源，审查后复用原映射迁移。先用随机新编号再导入旧记录，可能为同一学生建立两个身份。下面的命令只供新部署使用。
+Give teachers and students separate HTTPS endpoints. Keep teacher services, local previews and the database off the student endpoint. **Keep ports 8000, 18050, 18051 and 18086 local.**
 
-## 1. 由 IT 准备并保管离线映射
+**Stop here if you plan to reuse existing student history.** Ask the school’s student data lead to verify the original class and learner UUID mapping, permissions and record sources. Migrate with that reviewed mapping. Generating new IDs before importing earlier records can create two identities for one student. The following commands are for new deployments only.
 
-从应用源码根目录运行。校内 Linux 主机上使用 Python 3.10 或更新版本，无需安装应用依赖。把示例路径改为校方专用的、已加密的管理员存储区。目录的上一级须已存在，目标目录须尚未创建，并且位于源码、打包目录、Web 站点与共享同步区以外。
+## 1. Prepare and protect the offline identity map
+
+School IT should run these commands from the application source root on a school Linux host with Python 3.10 or later. This step needs no application dependencies. Replace the example path with an absolute path on encrypted, administrator-only storage. The parent directory must exist and the target directory must be new. Keep it outside the source tree, packaging directories, web roots and shared sync folders.
 
 ```sh
 umask 077
@@ -14,13 +16,15 @@ PILOT_DIR=/srv/school-private/cs-pilot
 python3 -B deploy/pilot.py plan "$PILOT_DIR"
 ```
 
-[规划脚本](pilot.py)独占创建权限为 0700 的目录和权限为 0600 的 `roster.json`，不会覆盖已有文件。也可在使用 Python 3.13 或更新版本的受控 Windows 管理机规划，需在受保护文件系统上核对[目录访问权限](https://docs.python.org/3.13/library/os.html#os.mkdir)，通过校方安全渠道交给 Linux 部署管理员。
+The [planner](pilot.py) creates the directory with mode `0700` and `roster.json` with mode `0600`. It refuses to overwrite existing files. IT may also plan on a controlled Windows workstation with Python 3.13 or later. Verify [directory permissions](https://docs.python.org/3.13/library/os.html#os.mkdir) on a protected file system and deliver the map to the Linux deployment administrator through a school-approved secure channel.
 
-文件中有一个班级 UUID、一个教师 UUID 和七个学生 UUID，均随机生成。`students` 中每行的 `account_slot` 对应教师端的学生位置，`nickname` 是注册前显示的“学生”加短编号。请通过校方的独立、受控名册记录每位学生领到的昵称。学生姓名、学号及联系方式不要写入 JSON。映射本身需要保护和备份，不发给学生，不提交 Git，不复制到聊天、工单或系统日志。
+The file contains randomly generated UUIDs for one class, one teacher and seven students. Each entry in `students` has an `account_slot` corresponding to a position in the teacher roster. The `nickname` consists of a student label and a six-character suffix. Match the suffix in the roster and keep the student-to-nickname assignment in a separate, access-controlled school register.
 
-## 2. 在校内服务器建档
+Keep names, school IDs and contact details out of the JSON. Protect and back up the map. Never send it to students, commit it to Git, paste it into chat or support tickets, or write it to logs.
 
-按[部署说明](README.md)完成 PostgreSQL、容器构建、迁移与权限配置。使用同一 Compose 项目和 `SCHOOL_SECRET_DIR`。保持学生入口关闭，暂停写入，确认学校数据库与备份无误。在这个版本中，目标是 `learning` 数据库的 `public` 架构，结构版本为 25。
+## 2. Provision the profiles on the school server
+
+Follow the [deployment guide](README.md) to prepare PostgreSQL, build containers, apply migrations and configure permissions. Use the same Compose project and `SCHOOL_SECRET_DIR`. Keep student access closed, pause writes and confirm the target database and its backup. This release requires the `learning` database, `public` schema and **schema version 26**.
 
 ```sh
 docker compose -f deploy/compose.yaml run --rm -T --no-deps \
@@ -28,13 +32,15 @@ docker compose -f deploy/compose.yaml run --rm -T --no-deps \
   migrate python /app/pilot.py apply < "$PILOT_DIR/roster.json"
 ```
 
-[Compose 一次性命令](https://docs.docker.com/reference/cli/docker/compose/run/)沿用 `migrate` 的 `DB_ROLE=school_owner` 与[启动适配器](launch.py)。脚本只读挂载，映射从标准输入传入，不把整份映射目录挂进容器。不要改用超级用户、API 或评分角色。首次成功输出 `profiles=7 result=created accounts_created=0`。用同一份映射复核，输出 `result=unchanged`，不重写任何档案，包括已登记的学生后来积累的记录。
+The [one-off Compose command](https://docs.docker.com/reference/cli/docker/compose/run/) uses the `migrate` service with `DB_ROLE=school_owner` and its [launch adapter](launch.py). It mounts the script read-only and reads the map from standard input. Keep the mapping directory outside the container. Never run this step as a superuser or with the API or grading role.
 
-独立题库可以预先存在。如果发现另一份名册、只建了一部分的名册，或者没有档案却已有学习记录或账号，脚本拒绝新建。此时保留原数据并核实部署目标、版本及名册来源。遇到锁等待或中断，先恢复无写入状态，再用原映射复核。不要删除旧记录、手改数据库版本或另生成一套学生编号。
+The first successful run prints `profiles=7 result=created accounts_created=0`. Repeat with the same map to verify `result=unchanged`. This preserves all profiles, including records later created by registered students.
 
-## 3. 单独签发教师限时令牌
+A separate question bank may already exist. Provisioning stops if it finds a different or partial roster, or accounts or learning records without profiles. Preserve the data and verify the deployment target, schema version and map source. After a lock timeout or interruption, pause writes again and recheck with the original map. Do not delete records, edit the schema version manually or generate replacement IDs.
 
-只在获准开放教师端时执行。以下示例在受保护的上级目录内创建独立交付目录，容器应用用户的 UID 为 65532。按学校实际的容器用户映射调整目录所有权。请使用具备相应权限的部署管理员身份，避免将令牌目录与学生映射、数据库密钥放在同一个挂载目录。
+## 3. Issue a separate time-limited teacher token
+
+Run this step only after the school approves teacher access. Use a deployment administrator account with the required permissions. The example creates a dedicated delivery directory under the protected parent and assumes container UID and GID `65532`. Adjust ownership to the school’s container user mapping. Mount only the delivery directory. Keep the student map and database secrets out of that mount.
 
 ```sh
 TENANT_UUID=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf8"))["tenant_id"])' "$PILOT_DIR/roster.json")
@@ -48,7 +54,9 @@ docker compose -f deploy/compose.yaml run --rm -T --no-deps \
   --hours 8 --output /delivery/teacher-token
 ```
 
-[管理命令](../production_admin.py)把限时令牌写到交付目录内的新文件 `teacher-token`。保护该文件，按校方认可的安全渠道单独交给教师。教师在校内网络或 VPN 的教师专用 HTTPS 站点登录。令牌只供授权教师使用，不能当成学生邀请码。若需立即撤销该教师的令牌，使用同一组 UUID 执行以下命令。
+The [administration command](../production_admin.py) writes the eight-hour token to a new file named `teacher-token` in the delivery directory. Protect the file and deliver it privately to the authorised teacher through a school-approved secure channel. The teacher signs in to the private teacher HTTPS site from the school network or VPN. Never give this token to students or use it as an invite code.
+
+To revoke that teacher’s tokens immediately, use the same UUIDs.
 
 ```sh
 docker compose -f deploy/compose.yaml run --rm -T --no-deps \
@@ -56,10 +64,10 @@ docker compose -f deploy/compose.yaml run --rm -T --no-deps \
   --tenant "$TENANT_UUID" --subject "$TEACHER_UUID"
 ```
 
-## 4. 教师逐人发放邀请码
+## 4. Issue individual student invitations
 
-1. 在教师名册核对七个昵称与七份空档案。按校方留存的对应关系逐人点击「生成邀请码」。只选「复制邀请码」。页面生成的整条注册链接使用当前教师端域名，不能直接转发给学生。
-2. 告知学生使用学校的[独立学生入口](internet/README.md)，例如 `https://students.example.edu/?login=1`，在「注册」中手动输入各自的 24 位邀请码和自设的账号密码。示例域名必须替换为校方配置并验证的地址。
-3. 每个邀请码仅供一人使用，24 小时有效。重新生成会使旧码失效。重置已注册账号会使原密码和旧会话失效，先核实身份，再单独发放新码。
-4. 检查学生端仅能访问本人的档案和空白复习进度。七个档案共用当前五个同时在线的学生席位，首次试用请分批进入。教师检查学生入口无法使用教师令牌、访问教师接口或选择个人预览身份。
-5. 未单独获准前保持外部 AI 授权关闭。学校需另行核验真实域名、TLS、网络隔离和备份恢复。
+1. In the teacher roster, match all seven nicknames to the seven empty profiles using the school’s private register. For each student, select **Create invite**, then **Copy invite code**. Do not forward a complete sign-up link generated on the private teacher hostname.
+2. Give each student the [separate student address](internet/README.md), for example `https://students.example.edu/?login=1`. Replace the example with the school’s configured and verified hostname. Students select **Use invite**, enter their own 24-character code, choose a username and password, then select **Create account**.
+3. Each invite is single-use and expires after 24 hours. Renewing an invite invalidates the earlier code. Resetting a registered account invalidates the old password and active sessions. Verify the student’s identity before resetting access, then issue a fresh code privately.
+4. Confirm each student can see only their own profile and initially empty revision history. Stagger the seven students across the five concurrent seats. Confirm the student endpoint rejects teacher tokens, teacher routes and personal preview identity selection.
+5. Keep external AI permissions disabled until separately approved. School IT must verify the actual domain, TLS, network isolation and backup restoration. The student proxy preflight expects 70 allowed method and path pairs and 44 denial checks. Complete the network checks in the student access guide before opening the endpoint.

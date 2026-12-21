@@ -69,7 +69,7 @@ LATEST = """
 
 
 def _stale():
-    return HTTPException(409, "练习进度或题目状态已更新，请重新读取。")
+    return HTTPException(409, "Your progress or the question has changed. Reload to continue.")
 
 
 def _family(qid):
@@ -98,7 +98,7 @@ async def _verify(d, row):
             raise
         blob=None
     if not blob or sha256(blob).hexdigest()!=d.image_sha256:
-        raise HTTPException(503,"原卷图片暂时无法核验，请稍后重试。")
+        raise HTTPException(503,"The original image could not be verified. Please try again later.")
 
 
 async def _state(db,tenant,learner):
@@ -120,7 +120,7 @@ def _plan(unit, bank, held, latest):
         counter["total"]+=1
         record=latest.get(d.key)
         if record and (record["question_id"]!=d.question_id or record["unit"]!=counter["unit"]):
-            raise HTTPException(503,"练习目录版本不匹配，请由老师检查。")
+            raise HTTPException(503,"Question versions differ. Ask your teacher to check the catalogue.")
         if record and record["correct"]:
             counter["passed"]+=1
         elif _family(d.question_id) in held:

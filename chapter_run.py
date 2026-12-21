@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import daily_coach
 import daily_items
+import daily_quick
 import mistake_guide
 
 
@@ -15,12 +16,12 @@ import mistake_guide
 # new version, including for rebuilding worked examples from older receipts.
 TOPICS = ("数制与单位","补码运算","字符编码","图像表示","声音采样","数据压缩")
 SKILLS = (
-    ("存储单位换算","十进制转二进制","二进制转十六进制","BCD 编码"),
-    ("反码表示","补码表示","读出有符号数","判断溢出后的值"),
-    ("大写字母编码","由码值找字母","UTF-8 占用空间","末尾补位"),
-    ("最小色深","矢量文件大小","位图文件大小","反推色深"),
-    ("量化等级","单声道样本数","立体声文件大小","反推时长"),
-    ("游程编码","游程长度上限","字典压缩","节省百分比"),
+    ("Storage units","Denary to binary","Binary to hex","BCD"),
+    ("Ones’ complement","Two’s complement","Read signed values","Overflow"),
+    ("Uppercase codes","Decode a character","UTF-8 storage","Padding"),
+    ("Minimum colour depth","Vector file size","Bitmap file size","Calculate colour depth"),
+    ("Quantisation levels","Mono sample count","Stereo file size","Recording length"),
+    ("Run-length encoding","Maximum run length","Dictionary coding","Space saved"),
 )
 ALL = range(1,8)
 
@@ -32,13 +33,20 @@ class Check(BaseModel):
     tries: int = Field(strict=True,ge=0,le=2147483646)
     answer: str = Field(min_length=1,max_length=32)
     request_id: UUID
+    quick: bool = Field(default=False,strict=True)
 
 
 def item_for(tenant,learner,unit,step,variant=0,skill=None):
     topic = TOPICS[step if unit==7 else unit-1]
     skill = step if skill is None else skill
+    # A receipt carries the builder version. Its low bits keep the original
+    # seed sequence, including the skill selected for the mixed challenge.
+    builders = daily_items._BUILDERS
+    if variant >= daily_quick.BASE:
+        builders = daily_quick.BUILDERS
+        variant -= daily_quick.BASE
     seed = f"9618-chapter-v1:{len(tenant)}:{tenant}:{learner}:{unit}:{step}:{skill}:{variant}"
-    return daily_items._BUILDERS[topic](Random(seed),skill)
+    return builders[topic](Random(seed),skill)
 
 
 def _count(unit):
@@ -53,24 +61,27 @@ def _skill(rows,unit,step):
     return max(range(4),key=lambda s:(rows[step+1,s]["attempt"],s))
 
 
-def _current(tenant,learner,rows,unit,step):
+def _current(tenant,learner,rows,unit,step,quick=False):
     last = rows.get((unit,step))
     skill = _skill(rows,unit,step)
     previous = None
     start = 0
     if last:
         item = item_for(tenant,learner,unit,step,last["variant"],skill)
+        # A first miss still has one try on the exact question already shown,
+        # even if the student resumes in a newer or older client.
         if last["correct"] or last["attempt"]%2:
             return item,last["variant"],skill,None
         previous = item
-        start = last["variant"]+1
+        start = last["variant"] % daily_quick.BASE + 1
     elif unit==7:
         previous = item_for(tenant,learner,step+1,skill,rows[step+1,skill]["variant"])
-    for variant in range(start,start+128):
+    for offset in range(start,min(start+128,daily_quick.BASE)):
+        variant = offset + (daily_quick.BASE if quick else 0)
         item = item_for(tenant,learner,unit,step,variant,skill)
         if not previous or (item.prompt!=previous.prompt and item.answer!=previous.answer):
             return item,variant,skill,previous if last else None
-    raise HTTPException(503,"暂时无法生成不同的练习，请稍后再试。")
+    raise HTTPException(503,"Could not generate another question. Try again later.")
 
 
 async def _latest(db,tenant,learner):
@@ -93,7 +104,7 @@ def _progress(rows):
         missed = sum(rows[unit,s]["attempt"]-int(rows[unit,s]["correct"]) for s in range(count)
                      if (unit,s) in rows)
         first=sum(r["correct"] and r["attempt"]==1 for r in rows.values() if r["unit"]==unit)
-        units.append(dict(unit=unit,topic="综合挑战" if unit==7 else TOPICS[unit-1],first_try=first,
+        units.append(dict(unit=unit,topic="Mixed challenge" if unit==7 else TOPICS[unit-1],first_try=first,
                           completed=done,count=count,mistakes=missed,
                           status="locked" if locked else "complete" if done==count else "open"))
     return units
@@ -103,21 +114,21 @@ def _recommend(rows,units,signals):
     # Resume a student's active choice before suggesting a different topic.
     active = [u["unit"] for u in units if u["status"]=="open"]
     if not active:
-        return 7,"已完成全部练习，可以对照解法或做同考点真题。"
+        return 7,"All sets complete. Revisit solutions or try a past paper."
     latest = max((r for r in rows.values() if r["unit"] in active),
                  key=lambda r:r["checked_at"],default=None)
     if latest:
-        return latest["unit"],"接着上次的进度练，已通过的题会保留。" if latest["correct"] else "上次在这里遇到了困难，先把这一步弄懂。"
+        return latest["unit"],"Your progress is saved. Pick up where you left off." if latest["correct"] else "Try the step you found tricky last time."
     if active==[7]:
-        return 7,"每组挑一道新题，先考你曾出错的题型。"
+        return 7,"One question per topic, starting with skills you found difficult."
     if signals:
         candidates = [(signals.weak[TOPICS[u-1]][0],u) for u in active if TOPICS[u-1] in signals.weak]
         if candidates:
-            return min(candidates)[1],"这个考点有尚未回练的失分小问，建议先练基础。"
+            return min(candidates)[1],"Build up the basics before revisiting the part you missed."
         due = [(signals.due[TOPICS[u-1]],u) for u in active if TOPICS[u-1] in signals.due]
         if due:
-            return min(due)[1],"这个考点已到复习日，先热身再做真题。"
-    return active[0],"按第一章的顺序练，也可以先选其他考点。"
+            return min(due)[1],"This topic is due for review. Warm up before the paper."
+    return active[0],"Follow the chapter order or choose any topic."
 
 
 async def practice_week(db,tenant,learner,day,rows,week):
@@ -169,7 +180,7 @@ def journey(rows, day, signals):
                 completed_today=finished_today)
 
 
-def _snapshot(tenant,learner,rows,unit,signals=None):
+def _snapshot(tenant,learner,rows,unit,signals=None,quick=False):
     units = _progress(rows)
     recommended,reason = _recommend(rows,units,signals)
     unit = unit or recommended
@@ -188,7 +199,7 @@ def _snapshot(tenant,learner,rows,unit,signals=None):
                 old = item_for(tenant,learner,unit,step,last["variant"],skill)
                 entry.update(prompt=old.prompt,worked=old.explanation)
             elif step==group["completed"]:
-                item,variant,_,old = _current(tenant,learner,rows,unit,step)
+                item,variant,_,old = _current(tenant,learner,rows,unit,step,quick)
                 tries = last["attempt"] if last else 0
                 current = dict(unit=unit,step=step,topic=TOPICS[idx],skill=skill,label=name,tries=tries,
                                variant=variant,prompt=item.prompt,unit_label=item.unit,format=item._notation,
@@ -204,7 +215,7 @@ def _snapshot(tenant,learner,rows,unit,signals=None):
                 current=current,completed=total,finished=total==30)
 
 
-async def _read(db,tenant,learner,unit=None):
+async def _read(db,tenant,learner,unit=None,quick=False):
     rows=await _latest(db,tenant,learner)
     # Only need the heavier history join when choosing the next unopened unit.
     signals=None
@@ -214,7 +225,9 @@ async def _read(db,tenant,learner,unit=None):
         if unfinished and not any(r["unit"] in unfinished for r in rows.values()):
             day=await db.fetchval("SELECT (current_timestamp AT TIME ZONE 'Asia/Shanghai')::date")
             signals=await daily_coach.current(db,tenant,learner,day)
-    view=_snapshot(tenant,learner,rows,unit,signals)
+    view=_snapshot(tenant,learner,rows,unit,signals,quick)
+    if quick and view["current"]:
+        view["current"]["quick"]=True
     passed={s["step"]:s for s in view["steps"] if s["completed"] and s["mistakes"]}
     if passed:
         # An earlier correction may have been for a different variant. Keep
@@ -231,7 +244,7 @@ async def _read(db,tenant,learner,unit=None):
 
 
 def _stale():
-    return HTTPException(409,"进度已更新，回到路线查看当前题目。")
+    return HTTPException(409,"Progress updated. Return to the chapter path.")
 
 
 def _result(body,correct,item,code=None):
@@ -262,7 +275,7 @@ async def _check(db,tenant,learner,body):
     if (group["status"]!="open" or group["completed"]!=step or
             body.tries!=(last["attempt"] if last else 0)):
         raise _stale()
-    item,variant,_,_=_current(tenant,learner,rows,unit,step)
+    item,variant,_,_=_current(tenant,learner,rows,unit,step,body.quick)
     try:
         correct=daily_items.check(item,body.answer)
     except ValueError as exc:
@@ -287,10 +300,10 @@ def routes(student,budget):
             return dict(completed=sum(units),started=bool(rows),units=units)
 
     @router.get("")
-    async def read(request:Request,unit:int|None=Query(None,ge=1,le=7),who=Depends(student)):
+    async def read(request:Request,unit:int|None=Query(None,ge=1,le=7),quick:bool=False,who=Depends(student)):
         await budget(request,who,"chapter-read",180)
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
-            return await _read(db,who["tenant_id"],who["subject_id"],unit)
+            return await _read(db,who["tenant_id"],who["subject_id"],unit,quick)
 
     @router.post("/check")
     async def check(request:Request,body:Check,who=Depends(student)):

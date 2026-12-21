@@ -109,7 +109,7 @@ class PaperDrillTests(unittest.TestCase):
         for d in DRILLS:
             for value in (None, 0, [], "", "　 ", "1" * 65, d.answer + "\n",
                           "\t" + d.answer, d.answer + "\u200b", "\x00"):
-                with self.subTest(key=d.key, value=value), self.assertRaisesRegex(ValueError, "[一-龥]"):
+                with self.subTest(key=d.key, value=value), self.assertRaisesRegex(ValueError, r"^(?:Enter|Use) [^\u4e00-\u9fff]+\.$"):
                     check(d, value)
         with self.assertRaises(ValueError):
             check(replace(DRILLS[0], format="unknown"), "4")

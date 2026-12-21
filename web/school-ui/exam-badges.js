@@ -2,8 +2,8 @@
 // Keep only navigation preferences in memory. Points always come from a fresh
 // read of the signed-in student's current grades, never from the badge UI.
 window.ExamBadges=(()=>{
-  const medals=['真题起步','隔日换题','七天复验'];
-  const labels={begin:'开始真题',history:'重练原题',retry:'去订正',transfer:'开始换题',retained:'开始七天复验'};
+  const medals=['First pass','Next-day check','Seven-day check'];
+  const labels={begin:'Start question',history:'Retry question',retry:'Correct answer',transfer:'Try a new question',retained:'Start seven-day check'};
   let selected='',term='',filter=0;
   function choose(topic){
     selected=typeof topic==='string'?topic:'';
@@ -30,11 +30,11 @@ window.ExamBadges=(()=>{
         focus?.classList[0]?'.'+focus.classList[0]:null,caret:focus?.selectionStart};
   }
   function labelFor(t){
-    if(t.stage==='pending')return '等待评分';
-    if(t.stage==='retry')return '需要订正';
-    if(t.level)return '已获得'+medals[t.level-1];
-    if(t.missing_parts)return '缺少小问评分';
-    return '尚未达标';
+    if(t.stage==='pending')return 'Awaiting mark';
+    if(t.stage==='retry')return 'Correction needed';
+    if(t.level)return 'Earned'+medals[t.level-1];
+    if(t.missing_parts)return 'Missing part marks';
+    return 'Not yet';
   }
   function showLive(chip,t){
     const state=labelFor(t);
@@ -67,7 +67,7 @@ window.ExamBadges=(()=>{
       else chip.remove();
     }catch{
       if(visibleChip()===chip){
-        chip.dataset.level=0;chip.dataset.stage='offline';chip.textContent='勋章待同步';
+        chip.dataset.level=0;chip.dataset.stage='offline';chip.textContent='Badges awaiting update';
       }
     }finally{
       chip.busy=false;
@@ -76,18 +76,18 @@ window.ExamBadges=(()=>{
   }
   document.addEventListener('visibilitychange',sync);
   function message(t){
-    if(t.action==='pending')return '最近一次作答还没有有效评分，勋章暂缓计算。评分更新后这里会自动重算。';
+    if(t.action==='pending')return 'Your latest answer is awaiting a mark. Badges will update automatically.';
     if(t.action==='empty'){
-      if(!t.capacity)return '还没有可独立核对这个考点得分的真题，先用闪卡练习。';
-      if(t.level>=t.capacity)return '已拿到现有题量支持的最高勋章。后续复验需要不同题目。';
-      return t.available?'其他考点的复验要用到这些题，先练闪卡吧。':'暂时没有符合条件的新题。重复做原题不会解锁下一枚。';
+      if(!t.capacity)return 'No question can assess this topic separately yet. Try flashcards first.';
+      if(t.level>=t.capacity)return 'You have earned the highest badge available. Further checks need different questions.';
+      return t.available?'These questions are reserved for other checks. Try flashcards first.':'No new question is available. Repeating one will not unlock the next badge.';
     }
-    if(t.action==='wait')return date(t.next_on)+' 起可做'+medals[t.level]+'。先留好新题，今天可以练闪卡。';
-    if(t.action==='complete')return '隔日换题和七天复验都已通过。写张卡，说说你是怎么想的。';
-    return ({history:t.history?.weak?'从历史失分的小问开始。重新作答并达标，就能拿到第一枚。':'重做这道原题，建立本次复习的起点。',
-      begin:'按原卷完成整题，获得有效评分后核对这个考点。',retry:'上一次没有达标。订正原题，重新拿到起步勋章。',
-      transfer:'已到换题日期。用一道不同的题，检验第一次提交能否达标。',
-      retained:'距上次换题已满七天。再用一道新题首答达标，完成本次复验。'})[t.action];
+    if(t.action==='wait')return date(t.next_on)+' · '+medals[t.level]+' opens. Save the new question and practise flashcards today.';
+    if(t.action==='complete')return 'You passed both checks. Make a card explaining your method.';
+    return ({history:t.history?.weak?'Revisit a part where you lost marks. Reach the target on your next attempt for your first badge.':'Retry this question to set a starting point.',
+      begin:'Complete the entire question. Your topic result appears after marking.',retry:'Your last mark was below target. Correct your answer to earn the first badge again.',
+      transfer:'Your next check is due. Reach the target on your first attempt at a different question.',
+      retained:'Seven days have passed. Meet the target on your first attempt at another new question.'})[t.action];
   }
   function proof(p,t,d){
     const list=box(p,'eb-proofs');
@@ -95,29 +95,29 @@ window.ExamBadges=(()=>{
       const row=box(list,'eb-proof');
       const titleLine=box(row,'eb-proof-top');
       add(titleLine,'strong','',title);
-      const hint=history?'仅作复习参考':date(entry.day)+' · '+(entry.source==='teacher'?'教师评分':'AI 评分');
+      const hint=history?'Revision guide only':date(entry.day)+' · '+(entry.source==='teacher'?'Teacher':'AI marked');
       add(titleLine,'span','',hint);
-      add(row,'div','eb-paper',paper(entry.question_id)+(history?'':entry.first?' · 新题首答':' · 已有记录'));
+      add(row,'div','eb-paper',paper(entry.question_id)+(history?'':entry.first?' · First attempt':' · Previous work'));
       const points=box(row,'eb-points');
       for(const part of entry.parts?.length?entry.parts:[entry]){
         const ok=part.score*100>=part.max_marks*d.percent;
-        const line=(part.part||'整题')+' '+part.score+'/'+part.max_marks;
-        add(points,'span',ok?'pass':'miss',line+(ok?' · 达标':' · 未达标'));
+        const line=(part.part||'Whole question')+' '+part.score+'/'+part.max_marks;
+        add(points,'span',ok?'pass':'miss',line+(ok?' · Passed':' · Below target'));
       }
     }
     t.proof.forEach((e,i)=>item(medals[i],e));
     if(t.latest&&!t.proof.some(e=>e.question_id===t.latest.question_id&&e.day===t.latest.day&&
       e.first===t.latest.first&&e.score===t.latest.score&&e.source===t.latest.source&&JSON.stringify(e.parts)===JSON.stringify(t.latest.parts)))
-      item('最近一次',t.latest);
-    if(!list.childElementCount&&t.history&&t.stage!=='pending')item('历史记录',t.history,true);
+      item('Latest',t.latest);
+    if(!list.childElementCount&&t.history&&t.stage!=='pending')item('Earlier work',t.history,true);
     if(!list.childElementCount){
-      add(list,'strong','',t.stage==='pending'?'等待评分':t.capacity?'怎样拿到勋章？':'可以先学这个考点');
-      add(list,'p','',t.stage==='pending'?'最新一次评分公布后会显示对应的整题或小问分数。':
-        !t.capacity?'从本考点练习卡开始，翻面后对照答案和解题方法。':
-        '整题或每个相关小问各达到 '+d.percent+'%。有多个小问时，逐个核对得分。');
-      if(t.capacity&&t.stage!=='pending')add(list,'small','','自评、签到、XP 和历史作业不会点亮真题勋章。');
+      add(list,'strong','',t.stage==='pending'?'Awaiting mark':t.capacity?'How to earn a badge':'Practise this topic');
+      add(list,'p','',t.stage==='pending'?'Whole-question or part marks will appear once the latest answer is marked.':
+        !t.capacity?'Try the flashcards, then turn them over to check your answer and method.':
+        'Reach '+d.percent+'% on the whole question or on each relevant part separately.');
+      if(t.capacity&&t.stage!=='pending')add(list,'small','','Self-reviews, check-ins, XP and earlier homework do not count towards exam badges.');
     }
-    if(t.missing_parts&&t.stage!=='pending')add(list,'small','eb-warning','有综合题缺少可核对的小问分，未计入相应的勋章。');
+    if(t.missing_parts&&t.stage!=='pending')add(list,'small','eb-warning','Some mixed questions lack complete part marks and do not count towards these badges.');
   }
   async function start(t,b,note,reload){
     if(!t.target||b.disabled||leaving)return;
@@ -127,13 +127,13 @@ window.ExamBadges=(()=>{
       if(!b.isConnected||leaving||document.querySelector('dialog[open]'))return;
       const fresh=data.topics.find(x=>x.topic===t.topic);
       if(fresh?.action!==t.action||fresh?.target?.question_id!==t.target.question_id){
-        note.textContent='评分或练习记录已更新，请按新的进度选题。';reload();return;
+        note.textContent='Your marks or progress have changed. Choose from the updated list.';reload();return;
       }
       window.StudyMap.guide(t.topic,fresh.target,false,false,true);
       track(fresh,fresh.target);
       await navigation.openPractice(null,fresh.target.question_id);
     }catch{
-      if(b.isConnected)note.textContent='暂时无法核对最新评分，请稍后再试。';
+      if(b.isConnected)note.textContent='Could not check your latest mark. Try again later.';
     }finally{b.disabled=false;}
   }
   function detail(p,t,d,reload){
@@ -141,7 +141,7 @@ window.ExamBadges=(()=>{
     Object.assign(wrap.dataset,{topic:t.topic,stage:t.stage,level:t.level});
     const left=box(wrap,'eb-left');
     const caption=box(left,'eb-caption');
-    add(caption,'span','',t.topic===d.recommended?'推荐练习':'第 '+t.chapter+' 章');
+    add(caption,'span','',t.topic===d.recommended?'Suggested':'Chapter '+t.chapter);
     add(caption,'small','',navigation.chapterTitle(t.chapter));
     add(left,'h3','',name(t.topic));
     const path=box(left,'eb-path');
@@ -151,7 +151,7 @@ window.ExamBadges=(()=>{
       const circle=add(step,'b');
       if(earned)icon(circle,'check');else circle.textContent=empty?'–':String(i+1);
       add(step,'span','',item);
-      step.setAttribute('aria-label',item+'，'+(earned?'已获得':empty?'题量不足':'待达标'));
+      step.setAttribute('aria-label',item+', '+(earned?'Earned':empty?'More questions needed':'Not yet'));
     });
     add(left,'p','eb-message',message(t));
     if(t.target){
@@ -165,23 +165,23 @@ window.ExamBadges=(()=>{
       const b=button(actions,'co-main eb-start',labels[t.action],()=>start(t,b,note,reload));
       icon(b,'arrow-right');
     }
-    if(t.stage!=='new')button(actions,'co-plain eb-grow','成长记录',()=>window.SkillProgress.show(t.topic));
-    button(actions,'co-plain eb-cards','练闪卡',()=>window.Community.practiceTopic(t.topic));
-    if(t.level)button(actions,'co-link eb-write','分享解题方法',()=>window.Community.shareCard(t.topic));
+    if(t.stage!=='new')button(actions,'co-plain eb-grow','Progress',()=>window.SkillProgress.show(t.topic));
+    button(actions,'co-plain eb-cards','Practise cards',()=>window.Community.practiceTopic(t.topic));
+    if(t.level)button(actions,'co-link eb-write','Share a method',()=>window.Community.shareCard(t.topic));
     proof(wrap,t,d);
   }
   function render(p,d,reload,previous){
     const root=add(p,'section','eb-root');
     const title=box(root,'eb-top');
-    add(title,'h2','','真题勋章');
+    add(title,'h2','','Exam badges');
     if(!d){
-      add(root,'p','co-sub','暂时无法读取真题成绩。');
-      button(root,'co-plain','重新读取',reload);return;
+      add(root,'p','co-sub','Could not load your marks.');
+      button(root,'co-plain','Retry',reload);return;
     }
-    add(title,'span','co-sub','已达标 '+d.summary.foundation+' 个考点 · 覆盖 '+d.summary.chapters+' 章');
+    add(title,'span','co-sub','Passed · '+d.summary.foundation+' topics in '+d.summary.chapters+' chapters');
     const shelf=box(root,'eb-shelf');
     const stages=[d.summary.foundation,d.summary.transfer,d.summary.retained];
-    const rules=['单项达到 '+d.percent+'%','次日起换题','再隔 7 天换题'];
+    const rules=['Target '+d.percent+'%','New question next day','Recheck after 7 days'];
     medals.forEach((label,i)=>{
       const count=stages[i],n=i+1;
       const b=button(shelf,'eb-medal','',()=>{
@@ -191,16 +191,16 @@ window.ExamBadges=(()=>{
       const art=add(b,'span','eb-art');art.setAttribute('aria-hidden','true');
       const copy=box(b,'eb-copy');
       add(copy,'strong','',label);add(copy,'span','',rules[i]);
-      add(copy,'small','',count?count+' 个考点':'待解锁');
-      b.setAttribute('aria-label',label+'，'+count+' 个考点，筛选已获得的考点');
+      add(copy,'small','',count?count+' topics':'Locked');
+      b.setAttribute('aria-label',label+', '+count+' topics · Show earned badges');
     });
     const panel=box(root,'eb-panel');
     const bar=box(panel,'eb-bar');
     const search=add(bar,'label','eb-search');icon(search,'search');
     const input=add(search,'input');input.type='search';input.maxLength=60;input.value=term;
-    input.placeholder='搜索考点，如 FIFO、SQL';input.setAttribute('aria-label','搜索真题勋章考点');
-    const select=add(bar,'select','eb-select');select.setAttribute('aria-label','选择真题勋章考点');
-    const reset=button(bar,'co-link eb-reset','回到推荐',()=>{choose();input.value='';update();});
+    input.placeholder='Search topics, e.g. FIFO or SQL';input.setAttribute('aria-label','Search exam badges by topic');
+    const select=add(bar,'select','eb-select');select.setAttribute('aria-label','Choose a topic');
+    const reset=button(bar,'co-link eb-reset','Suggested',()=>{choose();input.value='';update();});
     const status=box(panel,'eb-status');status.setAttribute('role','status');
     const area=box(panel,'eb-view');
     function update(){
@@ -214,25 +214,25 @@ window.ExamBadges=(()=>{
       for(const n of shelf.children)n.setAttribute('aria-pressed',String(Number(n.dataset.level)===filter));
       select.replaceChildren();area.replaceChildren();
       const current=rows.find(t=>t.topic===selected)||rows.find(t=>t.topic===d.recommended)||rows[0];
-      for(const t of rows)select.add(new Option('第 '+t.chapter+' 章 · '+name(t.topic),t.topic));
+      for(const t of rows)select.add(new Option('Ch. '+t.chapter+' · '+name(t.topic),t.topic));
       select.disabled=!current;
       reset.disabled=!term&&!filter&&(!selected||selected===d.recommended);
       if(!current){
-        select.add(new Option('没有匹配的考点',''));
-        status.textContent=filter?'还没有获得「'+medals[filter-1]+'」。回到推荐，查看下一步练习。':'没找到相关考点，试试缩写或其他关键词。';
-        button(area,'co-main eb-again','查看推荐练习',()=>reset.click());return;
+        select.add(new Option('No matching topics',''));
+        status.textContent=filter?'No “'+medals[filter-1]+'” badges yet. View suggestions to find your next step.':'No matches. Try an abbreviation or another keyword.';
+        button(area,'co-main eb-again','View suggestion',()=>reset.click());return;
       }
-      status.textContent=filter?'已获得「'+medals[filter-1]+'」的 '+rows.length+' 个考点':
-        normalized?'找到 '+rows.length+' 个考点':'';
+      status.textContent=filter?'“'+medals[filter-1]+'” earned in '+rows.length+' topics':
+        normalized?'Matches · '+rows.length+' topics':'';
       select.value=current.topic;
       detail(area,current,d,reload);
     }
     input.oninput=()=>{term=input.value;selected='';filter=0;update();};
     select.onchange=()=>{selected=select.value;update();};
     const info=add(root,'details','eb-rules');info.open=!!previous?.rules;
-    add(info,'summary','','怎样计算勋章？');
-    add(info,'p','','首次达标可以来自订正。之后两次都要在不同新题的首次提交中达标，按上海日期先隔 1 天、再隔 7 天。已提交、历史档案中的题和同组变体不算新题。');
-    add(info,'p','','按当前有效评分计算，教师改分后更新。低于 '+d.percent+'% 后从起步重新练，等待评分时暂停计算。点击任意勋章可查看已获得该等级的考点。灰色短横线表示题量不足。勋章不增加 XP，不修改考试成绩。');
+    add(info,'summary','','How do badges work?');
+    add(info,'p','','A correction can earn your first pass. Meet the target at the first attempt on two new questions, first after one day and then after seven days, using Shanghai dates. Earlier submissions, recorded questions and related variants do not count as new.');
+    add(info,'p','','Badges update when marks change. Below '+d.percent+'%, start again. Checks pause while you wait for a mark. Select a badge to see the topics you passed. A dash means too few questions. Badges do not award XP or affect exam marks.');
     update();
     if(previous?.key){
       const next=root.querySelector(previous.key);

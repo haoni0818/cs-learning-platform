@@ -1,11 +1,12 @@
 'use strict';
 window.ChapterClass=(()=>{
-  const states={first:'首次答对',retry:'订正通过',pending:'尚未通过',unseen:'未做'};
-  const tabs={plan:'讲评建议',skills:'24 项技能',students:'学生明细'};
+  const display=value=>window.CSEnglish?.text?.(value)??value;
+  const states={first:'First try',retry:'Corrected',pending:'Pending',unseen:'Unseen'};
+  const tabs={plan:'Teaching plan',skills:'24 skills',students:'Students'};
   const add=(parent,tag,style,value)=>{
     const el=document.createElement(tag);
     if(style)el.className=style;
-    if(value!=null)el.textContent=value;
+    if(value!=null)el.textContent=display(value);
     parent.append(el);
     return el;
   };
@@ -28,44 +29,44 @@ window.ChapterClass=(()=>{
     entry.setAttribute('aria-haspopup','dialog');
     icon(entry,'report-analytics');
     const words=add(entry,'span');
-    add(words,'strong','','第一章 · 数据表示');
-    add(words,'small','','查看易错点、打卡和每位学生的进度');
+    add(words,'strong','','Chapter 1 · Information representation');
+    add(words,'small','','Common errors, check-ins and progress');
     icon(entry,'chevron-right');
   }
 
   function open(panel){
     if(leaving||role!=='teacher'||panel.hidden||panel.querySelector('.cc-dialog'))return;
     const dlg=add(panel,'dialog','cc-dialog');
-    dlg.setAttribute('aria-label','第一章班级练习');
+    dlg.setAttribute('aria-label','Chapter 1 class practice');
     const bar=line(dlg,'cc-bar');
     const heading=line(bar);
-    add(heading,'small','cc-kicker','第一章  /  数据表示');
-    add(heading,'h2','','班级练习');
+    add(heading,'small','cc-kicker','Chapter 1 · Information representation');
+    add(heading,'h2','','Class practice');
     const stamp=add(bar,'span','cc-stamp');
     const close=button(bar,'cc-close','',()=>dlg.close());
     icon(close,'x');
-    close.setAttribute('aria-label','关闭班级练习');
+    close.setAttribute('aria-label','Close class practice');
     const nav=add(dlg,'nav','cc-tabs');
-    nav.setAttribute('aria-label','练习统计');
+    nav.setAttribute('aria-label','Practice results');
     const buttons={};
     for(const [key,label] of Object.entries(tabs)){
       buttons[key]=button(nav,'cc-tab',label,()=>show(key));
     }
-    const status=add(dlg,'div','cc-status','正在读取练习进度…');
+    const status=add(dlg,'div','cc-status','Loading progress…');
     status.setAttribute('role','status');
     const body=line(dlg,'cc-body');
     body.tabIndex=0;
-    body.setAttribute('aria-label','练习详情');
+    body.setAttribute('aria-label','Practice details');
     let page='plan',filter=null,selected=null,data=null,busy=false,last='',paperUnit=0;
     const expanded=new Set();
     const active=()=>dlg.open&&dlg.isConnected&&!panel.hidden&&role==='teacher'&&!leaving;
     const example=(host,i)=>{
       const skill=data.skills[i];
       if(window.SkillLab?.open){
-        const b=button(host,'cc-teach','课堂演示',()=>{
+        const b=button(host,'cc-teach','Show example',()=>{
           window.SkillLab.open(panel,{topic:skill.topic,skill:skill.step,label:skill.label,teacher:true});
         });
-        b.setAttribute('aria-label',skill.label+' · 课堂演示');
+        b.setAttribute('aria-label',display(skill.label)+' · Show example');
         icon(b,'presentation-analytics');
       }
     };
@@ -101,10 +102,10 @@ window.ChapterClass=(()=>{
       if(!counts.length)return;
       const info=add(body,'details','cc-papers');
       const heading=add(info,'summary');
-      add(heading,'strong','','原卷小练');
-      add(heading,'span','',counts.length+' 人练过');
+      add(heading,'strong','','Past papers');
+      add(heading,'span','',counts.length+' attempted');
       icon(heading,'chevron-down');
-      add(info,'p','cc-help','同一人同一考点只算一次。待跟进表示仍有小问没通过。仅核对指定答案，不计入整题分。');
+      add(info,'p','cc-help','Each learner counts once per topic. A pending part needs a follow-up. These checks do not affect exam marks.');
       for(let u=1;u<=6;u++){
         const learners=counts.filter(m=>m.papers.some(p=>p.unit===u));
         if(!learners.length)continue;
@@ -113,9 +114,9 @@ window.ChapterClass=(()=>{
         const b=button(info,'cc-row','',()=>show('students',null,u));
         const text=line(b,'cc-row-text');
         add(text,'strong','',data.skills[4*(u-1)].topic);
-        add(text,'small','',learners.length+' 人尝试'+(after.length?' · 其中 '+after.length+' 人在短练通过后仍卡住':''));
+        add(text,'small','',learners.length+' attempted'+(after.length?' · '+after.length+' still stuck after completing the lesson':''));
         add(b,'span','cc-brief '+(pending.length?'cc-pending':'cc-first'),
-          pending.length?pending.length+' 人待跟进':'所练均通过');
+          pending.length?pending.length+' pending':'All attempts passed');
         icon(b,'chevron-right');
       }
     }
@@ -125,26 +126,26 @@ window.ChapterClass=(()=>{
       if(i!=null){
         const skill=skills[i],n=members.length-skill.unseen;
         const card=add(body,'section','cc-card');
-        add(card,'small','cc-kicker',(selected==null?'建议先讲':'查看技能')+'   /   '+skill.topic);
+        add(card,'small','cc-kicker',(selected==null?'Teach first':'View skill')+'   /   '+skill.topic);
         add(card,'h3','',skill.label);
-        const message=skill.pending?skill.pending+' 人尝试后还没通过，建议用新例子分步讲解。':
-          skill.retry?skill.retry+' 人订正后通过，可以换个例子再检验一次。':
-          n?n+' 人练过，首次都答对了。':'还没有人练过，可以先演示一遍。';
+        const message=skill.pending?skill.pending+' still stuck. Walk through a new example step by step.':
+          skill.retry?skill.retry+' corrected. Try a fresh example to check understanding.':
+          n?n+' attempted. All correct on the first try.':'No attempts yet. Start with an example.';
         add(card,'p','cc-copy',message);
         measure(card,skill);
         if(skill.example){
           const ex=skill.example;
           const note=line(card,'cc-example');
-          add(note,'strong','',ex.count+' 人的首次作答触发同一提示 · '+ex.title);
+          add(note,'strong','',ex.count+' with the same first-try hint · '+ex.title);
           add(note,'p','',ex.prompt);
           const more=add(note,'details');
-          add(more,'summary','','展开讲解');
+          add(more,'summary','','Show explanation');
           add(more,'p','',ex.why);
         }
         const actions=line(card,'cc-actions');
         example(actions,i);
-        button(actions,'cc-link','查看学生明细',()=>show('students',i));
-        if(selected!==null)button(actions,'cc-link','返回建议',()=>show('plan'));
+        button(actions,'cc-link','View students',()=>show('students',i));
+        if(selected!==null)button(actions,'cc-link','Back to plan',()=>show('plan'));
       }else{
         const card=line(body,'cc-card');
         const started=members.filter(m=>touched(m.basics)).length;
@@ -154,32 +155,32 @@ window.ChapterClass=(()=>{
         })).sort((a,b)=>b.count-a.count)[0];
         if(topic.count){
           const title=skills[(topic.unit-1)*4].topic;
-          add(card,'small','cc-kicker','建议先讲   /   原卷小练');
+          add(card,'small','cc-kicker','Teach first   /   Past papers');
           add(card,'h3','',title);
-          add(card,'p','cc-copy',topic.count+' 人还没通过这个考点的原卷小问。可以先让学生圈出题干中的条件，再独立试一次。');
+          add(card,'p','cc-copy',topic.count+' still stuck on a past-paper question. Ask students to circle the given values, then try again independently.');
           const actions=line(card,'cc-actions');
-          button(actions,'cc-link','查看学生明细',()=>show('students',null,topic.unit));
+          button(actions,'cc-link','View students',()=>show('students',null,topic.unit));
         }else{
-          add(card,'h3','',started?'基础练习暂时没有错题':'从第一组开始');
-          add(card,'p','cc-copy',started?'目前已做的基础题均为首次答对。可以查看还没练到的技能。':
-            '学生在第一章路线中提交基础练习后，这里会列出需要讲评的技能。现在可以先演示存储单位换算。');
+          add(card,'h3','',started?'No mistakes so far':'Start with set 1');
+          add(card,'p','cc-copy',started?'All attempts were correct on the first try. Check which skills remain untouched.':
+            'Teaching suggestions appear after the first Chapter 1 answers. Start by demonstrating unit conversion.');
           const actions=line(card,'cc-actions');
           if(!started)example(actions,0);
-          button(actions,'cc-link','查看 24 项技能',()=>show('skills'));
+          button(actions,'cc-link','See all 24 skills',()=>show('skills'));
         }
       }
       const rest=priorities.filter(index=>index!==i).slice(0,2);
       if(rest.length){
-        add(body,'h3','cc-sub','接下来可以讲');
+        add(body,'h3','cc-sub','What to teach next');
         for(const index of rest){
           const s=skills[index];
-          choose(body,index,s.pending?s.pending+' 人待通过':s.retry+' 人已订正');
+          choose(body,index,s.pending?s.pending+' pending':s.retry+' corrected');
         }
       }
       if(strengths.length){
-        add(body,'h3','cc-sub','已练的学生均首次答对');
+        add(body,'h3','cc-sub','All correct on the first try');
         for(const index of strengths.slice(0,2)){
-          choose(body,index,skills[index].first+' 人练过');
+          choose(body,index,skills[index].first+' attempted');
         }
       }
       const attempted=members.filter(m=>touched(m.mixed)).length;
@@ -189,12 +190,12 @@ window.ChapterClass=(()=>{
       const box=line(body,'cc-mixed');
       icon(box,'flag');
       const copy=line(box);
-      add(copy,'strong','','综合挑战 · 另计 6 题');
-      add(copy,'p','',eligible+' 人解锁，'+attempted+' 人开始，'+completed+' 人完成。');
-      add(body,'p','cc-foot','每人每项只计一次。优先讲尚未通过人数多的技能，人数相同时参考订正人数。未做不算答错，短练不计考试成绩。');
+      add(copy,'strong','','Challenge · 6 separate questions');
+      add(copy,'p','',eligible+' unlocked, '+attempted+' started, '+completed+' finished.');
+      add(body,'p','cc-foot','Each student counts once per skill. Topics with more pending answers come first, then those with more corrections. Skipped questions are ungraded. Exam marks are unchanged.');
     }
     function skills(){
-      add(body,'p','cc-help','按人数统计基础练习。选一项查看讲解与学生明细。');
+      add(body,'p','cc-help','Counts show learners per skill. Choose a skill to see examples and individual progress.');
       let unit,group;
       data.skills.forEach((s,i)=>{
         if(unit!==s.unit){
@@ -202,22 +203,22 @@ window.ChapterClass=(()=>{
           add(body,'h3','cc-sub',unit+' · '+s.topic);
           group=line(body,'cc-group');
           const labels=line(group,'cc-grid cc-labels');
-          add(labels,'span','','技能');
+          add(labels,'span','','Skill');
           for(const [key,name] of Object.entries(states)){
             const label=add(labels,'span','cc-'+key);
-            label.append(name.slice(0,2));
-            if(name.length>2)add(label,'span','cc-tail',name.slice(2));
+            label.append({first:'First',retry:'Fixed',pending:'Open',unseen:'New'}[key]);
+            label.title=name;label.setAttribute('aria-label',name);
           }
         }
         const row=button(group,'cc-grid cc-skill','',()=>show('plan',i));
         row.dataset.skill=i;
         add(row,'span','',s.label);
-        const a11y=[s.label];
+        const a11y=[display(s.label)];
         for(const [key,name] of Object.entries(states)){
           add(row,'span',s[key]?'cc-'+key:'cc-zero',s[key]);
-          a11y.push(name+s[key]+'人');
+          a11y.push(name+' '+s[key]);
         }
-        row.setAttribute('aria-label',a11y.join('，'));
+        row.setAttribute('aria-label',a11y.join(', '));
         icon(row,'chevron-right');
       });
     }
@@ -230,46 +231,46 @@ window.ChapterClass=(()=>{
       };
       const row=add(item,'summary');
       const who=add(row,'span','cc-row-text');
-      add(who,'strong','',member.name);
-      add(who,'small',member.checked_in?'cc-first':'cc-unseen',member.checked_in?'今天已打卡':'今天未打卡');
+      add(who,'strong').textContent=member.name;
+      add(who,'small',member.checked_in?'cc-first':'cc-unseen',member.checked_in?'Checked in today':'No check-in yet');
       const counts=add(row,'span','cc-row-text');
       if(paperUnit){
         const items=member.papers.filter(p=>p.unit===paperUnit);
         const blocked=items.some(p=>p.state==='pending');
-        add(counts,'strong',blocked?'cc-pending':'cc-first',blocked?'待跟进':'所练均通过');
-        add(counts,'small','','已通过 '+items.filter(p=>p.state!=='pending').length+' / '+items.length);
+        add(counts,'strong',blocked?'cc-pending':'cc-first',blocked?'Follow up':'All attempts passed');
+        add(counts,'small','','Passed '+items.filter(p=>p.state!=='pending').length+' / '+items.length);
       }else if(filter!==null){
         const state=member.basics[filter];
         add(counts,'strong','cc-'+state,states[state]);
       }else{
-        add(counts,'strong','','基础 '+passed(member.basics)+' / 24');
-        add(counts,'small','','综合 '+passed(member.mixed)+' / 6');
+        add(counts,'strong','','Core '+passed(member.basics)+' / 24');
+        add(counts,'small','','Challenge '+passed(member.mixed)+' / 6');
       }
       icon(row,'chevron-down');
       const more=line(item,'cc-person-more');
       const drills=(member.papers||[]).filter(p=>!paperUnit||p.unit===paperUnit);
       if(drills.length){
-        add(more,'strong','','原卷小练 · 已通过 '+drills.filter(p=>p.state!=='pending').length+' / '+drills.length);
+        add(more,'strong','','Past papers · Passed '+drills.filter(p=>p.state!=='pending').length+' / '+drills.length);
         for(const p of drills){
           const r=line(more,'cc-paper-item');
           const ref=navigation.describe({id:p.question_id}).label;
           add(r,'strong','',ref+' '+p.part);
           add(r,'span','cc-'+p.state,states[p.state]);
           add(r,'small','',data.skills[(p.unit-1)*4].topic+
-            (p.after_group?' · 先完成短练':' · 作答时未完成本组短练'));
+            (p.after_group?' · After the lesson':' · Before finishing the lesson'));
         }
       }
       if(paperUnit)return;
       const details={};
       for(const key of Object.keys(states))details[key]=member.basics.filter(s=>s===key).length;
-      add(more,'strong','','基础练习 · 已通过 '+passed(member.basics)+' 项');
+      add(more,'strong','','Core skills · Passed '+passed(member.basics));
       measure(more,details);
       for(const key of ['pending','retry']){
-        const labels=data.skills.filter((s,i)=>member.basics[i]===key).map(s=>s.label);
-        if(labels.length)add(more,'p','',states[key]+'　'+labels.join('、'));
+        const labels=data.skills.filter((s,i)=>member.basics[i]===key).map(s=>display(s.label));
+        if(labels.length)add(more,'p','',states[key]+' · '+labels.join(', '));
       }
       const done=passed(member.mixed);
-      add(more,'strong','','综合挑战 · 已通过 '+done+' / 6');
+      add(more,'strong','','Challenge · Passed '+done+' / 6');
       if(touched(member.mixed)){
         const mixed=line(more,'cc-round');
         member.mixed.forEach((state,i)=>{
@@ -277,23 +278,23 @@ window.ChapterClass=(()=>{
           add(part,'span','',data.skills[i*4].topic);
           add(part,'span','cc-'+state,states[state]);
         });
-      }else add(more,'p','',details.unseen||details.pending?'完成 24 项基础练习后解锁。':'已解锁，还没有开始。');
+      }else add(more,'p','',details.unseen||details.pending?'Complete all 24 core skills to unlock.':'Unlocked, not started.');
     }
     function students(){
       const lead=line(body,'cc-student-head');
       if(paperUnit){
-        add(lead,'h3','cc-sub',data.skills[(paperUnit-1)*4].topic+' · 原卷小练');
-        button(lead,'cc-link','返回讲评',()=>show('plan'));
-        add(body,'p','cc-help','只列出已尝试这组小问的学生。展开可查看题号、通过情况与答题先后。');
+        add(lead,'h3','cc-sub',data.skills[(paperUnit-1)*4].topic+' · Past papers');
+        button(lead,'cc-link','Back to plan',()=>show('plan'));
+        add(body,'p','cc-help','Only students who tried this topic appear here. Expand a name for question numbers, results and timing.');
         const group=line(body,'cc-group');
         data.members.forEach((m,n)=>{if(m.papers.some(p=>p.unit===paperUnit))person(group,m,n);});
         return;
       }
-      add(lead,'h3','cc-sub',filter===null?'全班进度':data.skills[filter].label);
+      add(lead,'h3','cc-sub',filter===null?'Class progress':data.skills[filter].label);
       if(filter!==null){
-        button(lead,'cc-link','返回讲解',()=>show('plan',filter));
+        button(lead,'cc-link','Back to skill',()=>show('plan',filter));
       }
-      add(body,'p','cc-help','打卡涵盖全部练习，按上海时间统计。展开学生可查看第一章基础题和综合挑战。');
+      add(body,'p','cc-help','Check-ins include all practice, using Shanghai time. Expand a name to see Chapter 1 progress.');
       const group=line(body,'cc-group');
       data.members.forEach((m,n)=>person(group,m,n));
     }
@@ -302,10 +303,10 @@ window.ChapterClass=(()=>{
       for(const key of Object.keys(tabs))buttons[key].setAttribute('aria-pressed',String(key===page));
       body.replaceChildren();
       if(!data)return;
-      stamp.textContent='今日打卡 '+data.members.filter(m=>m.checked_in).length+' / '+data.members.length;
-      stamp.title=data.day+' · 上海时间，含其他章节';
+      stamp.textContent='Today '+data.members.filter(m=>m.checked_in).length+' / '+data.members.length;
+      stamp.title=data.day+' · Shanghai time, all chapters';
       if(!data.members.length){
-        add(body,'p','cc-help','目前没有可查看的学生。');
+        add(body,'p','cc-help','No students to show yet.');
         return;
       }
       if(page==='plan')plan();
@@ -339,7 +340,7 @@ window.ChapterClass=(()=>{
         last='';data=null;stamp.textContent='';
         body.replaceChildren();expanded.clear();
         status.hidden=false;
-        status.textContent='暂时无法读取进度，稍后会自动重试。';
+        status.textContent='Unable to load progress. Retrying shortly…';
       }finally{busy=false;}
     }
     function visibility(){if(!document.hidden)update();}

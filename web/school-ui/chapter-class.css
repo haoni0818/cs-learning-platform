@@ -137,3 +137,14 @@
 .cc-papers .cc-brief{flex:none}
 .cc-paper-item{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;border-bottom:1px solid var(--cc-line);font-size:14px;padding:9px 0;overflow-wrap:anywhere}
 .cc-paper-item small{grid-column:1/-1;color:var(--cc-note)}
+
+.cc-dialog .cc-close{flex:none}
+.cc-dialog .cc-count small{overflow-wrap:normal}
+@media(max-width:400px){
+ .cc-measure{grid-template-columns:1fr 1fr}
+ .cc-dialog .cc-tabs{padding-inline:10px;gap:4px}
+ .cc-tabs .cc-tab{font-size:13px}
+ .cc-kicker{letter-spacing:0}
+ .cc-bar h2{font-size:18px}
+ .cc-papers .cc-brief{max-width:32%}
+}

@@ -37,7 +37,7 @@ GAPS = (1,7)
 
 
 def _whole(topic,q):
-    return learning_links.FOCUS.get((topic,q),"").startswith("整题 · ")
+    return learning_links.FOCUS.get((topic,q),"").startswith("Full question · ")
 
 
 def _eligible(topic,q,bank):

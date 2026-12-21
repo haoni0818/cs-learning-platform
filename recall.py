@@ -7,6 +7,7 @@ is required. A later source error starts a new cycle for that topic and skill.
 from datetime import date, timedelta
 from hashlib import sha256
 from random import Random
+from secrets import compare_digest, token_hex
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -22,6 +23,7 @@ import paper_variants
 TODAY_SQL = daily_path.TODAY_SQL
 INTERVALS = (1, 3, 7)
 PAPER_PREFIX = "paper:"
+PRACTICE_NONCE = r"^[0-9a-f]{96}$"
 
 
 class Check(BaseModel):
@@ -30,6 +32,14 @@ class Check(BaseModel):
     skill: int = Field(strict=True, ge=0, le=4)
     token: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
     request_id: UUID
+    answer: str = Field(min_length=1, max_length=32)
+
+
+class PracticeAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    topic: str = Field(min_length=1, max_length=80)
+    skill: int = Field(strict=True, ge=0, le=4)
+    nonce: str = Field(pattern=PRACTICE_NONCE)
     answer: str = Field(min_length=1, max_length=32)
 
 
@@ -201,7 +211,42 @@ async def _read(db, tenant, learner, summary=False):
 
 
 def _stale():
-    return HTTPException(409,"这道题的复习安排已更新，请回到错题本查看。")
+    return HTTPException(409,"Review schedule updated. Return to Mistakes.")
+
+
+def _previous(tenant, learner, topic, skill, source, prior):
+    # Paper reviews use original local templates. Only the identity and the
+    # correction date are needed from the receipt, never a submitted answer.
+    avoid = []
+    if source["source"]=="chapter":
+        old = chapter_run.item_for(tenant,learner,source["unit"],source["step"],source["variant"],skill)
+        avoid.append(old)
+    elif source["source"]=="daily":
+        old = daily_path.item_for(tenant,learner,source["day"],topic,source["variant"])
+        avoid.append(old)
+    if prior:
+        avoid.append(item_for(tenant,learner,topic,skill,prior["review_day"],prior["variant"]))
+    return avoid
+
+
+def _scheduled(tenant, learner, topic, skill, day, avoid):
+    drill = _paper(topic,skill)
+    for variant in range(256):
+        q = item_for(tenant,learner,topic,skill,day,variant)
+        if drill and ((q.stem or q.prompt)==drill.task or q.answer==drill.answer):
+            continue
+        if _changed(q,avoid):
+            return q,variant
+    raise HTTPException(503,"No new question available. Please try again later.")
+
+
+def _view(entry,day,q):
+    view = dict(day=day,topic=entry["topic"],skill=entry["skill"],label=entry["label"],
+                stage=entry["stage"],prompt=q.prompt,stem=q.stem,unit=q.unit,
+                options=list(q.options),format=q._notation)
+    if entry["source"]=="paper":
+        view.update(source="paper",display_topic=entry["display_topic"])
+    return view
 
 
 async def _challenge(db, tenant, learner, topic, skill):
@@ -214,33 +259,69 @@ async def _challenge(db, tenant, learner, topic, skill):
     entry = _entry(key,source,prior,day)
     if entry["status"]!="due":
         raise _stale()
-    # Paper reviews use original local templates. Only the identity and the
-    # correction date are needed from the receipt, never a submitted answer.
-    drill = _paper(topic,skill)
-    avoid = []
-    if source["source"]=="chapter":
-        old = chapter_run.item_for(tenant,learner,source["unit"],source["step"],source["variant"],skill)
-        avoid.append(old)
-    elif source["source"]=="daily":
-        old = daily_path.item_for(tenant,learner,source["day"],topic,source["variant"])
-        avoid.append(old)
-    if prior:
-        avoid.append(item_for(tenant,learner,topic,skill,prior["review_day"],prior["variant"]))
-    for variant in range(256):
-        q = item_for(tenant,learner,topic,skill,day,variant)
-        if drill and ((q.stem or q.prompt)==drill.task or q.answer==drill.answer):
-            continue
-        if _changed(q,avoid):
-            # An opaque precondition for the displayed question, not a login
-            # credential. No identity, source ID or solution is exposed.
-            token = sha256(f"{len(tenant)}:{tenant}:{len(learner)}:{learner}:{source['source']}:{source['request_id']}:{source['day']}:{day}:{topic}:{skill}:{variant}:{q.prompt}".encode()).hexdigest()
-            view = dict(day=day,topic=topic,skill=skill,label=entry["label"],token=token,
-                        stage=entry["stage"],prompt=q.prompt,stem=q.stem,unit=q.unit,
-                        options=list(q.options),format=q._notation)
-            if drill:
-                view.update(source="paper",display_topic=drill.topic)
-            return view,q,source,variant
-    raise HTTPException(503,"暂时无法生成不同的练习，请稍后再试。")
+    avoid = _previous(tenant,learner,topic,skill,source,prior)
+    q,variant = _scheduled(tenant,learner,topic,skill,day,avoid)
+    view = _view(entry,day,q)
+    # Preserve the original precondition for already-open scheduled reviews.
+    view["token"] = sha256(f"{len(tenant)}:{tenant}:{len(learner)}:{learner}:{source['source']}:{source['request_id']}:{source['day']}:{day}:{topic}:{skill}:{variant}:{q.prompt}".encode()).hexdigest()
+    return view,q,source,variant
+
+
+def _grade(drill,q,answer):
+    try:
+        correct = (paper_variants.check if drill else daily_items.check)(q,answer)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from None
+    return correct,None if correct else mistake_guide.identify(q,answer)
+
+
+async def _practice(db, tenant, learner, topic, skill, nonce=None, answer=None):
+    """Optional extra variants. Both operations use a fresh, read-only snapshot."""
+    day = await db.fetchval(TODAY_SQL)
+    sources,history = await _state(db,tenant,learner,day)
+    key = topic,skill
+    source,prior = sources.get(key),history.get(key)
+    if not source:
+        raise _stale()
+    entry = _entry(key,source,prior,day)
+    if entry["status"]=="due":
+        raise _stale()
+
+    avoid = _previous(tenant,learner,topic,skill,source,prior)
+    # Never use the next scheduled question in free practice, even if two
+    # independent random seeds happen to draw the same small-domain item.
+    if entry["due_on"]:
+        reserved,_ = _scheduled(tenant,learner,topic,skill,entry["due_on"],avoid)
+        avoid.append(reserved)
+
+    def generate(salt):
+        # A scheduled variant is always an integer. Bind the practice
+        # precondition to this student's cycle and Shanghai day across workers.
+        item = item_for(tenant,learner,topic,skill,day,"extra-v1:"+salt)
+        binding = (tenant,learner,topic,skill,day,source["source"],source["request_id"],
+                   source["day"],entry["last_on"],entry["stage"],salt,item.prompt)
+        return item,salt+sha256(repr(binding).encode()).hexdigest()
+
+    def fresh(item):
+        return all((item.stem or item.prompt)!=(old.stem or old.prompt) for old in avoid)
+
+    if nonce:
+        earlier,expected = generate(nonce[:32])
+        if not compare_digest(nonce,expected) or not fresh(earlier):
+            raise _stale()
+        if answer is not None:
+            correct,code = _grade(_paper(topic,skill),earlier,answer)
+            return dict(correct=correct,worked=earlier.explanation,
+                        **mistake_guide.public(code,brief=True))
+        avoid.append(earlier)
+
+    for attempt in range(128):
+        q,nonce = generate(token_hex(16))
+        # Multiple-choice or small integer domains can exhaust every answer.
+        # A different stem is mandatory even in that case.
+        if _changed(q,avoid) or (attempt>=32 and fresh(q)):
+            return dict(**_view(entry,day,q),nonce=nonce,hint=q.hint)
+    raise HTTPException(503,"No new question available. Please try again later.")
 
 
 async def _item(db, tenant, learner, topic, skill):
@@ -286,12 +367,7 @@ async def _check(db, tenant, learner, body):
     view,q,source,variant = await _challenge(db,tenant,learner,topic,skill)
     if view["token"]!=body.token:
         raise _stale()
-    try:
-        checker = paper_variants.check if drill else daily_items.check
-        correct = checker(q,body.answer)
-    except ValueError as exc:
-        raise HTTPException(422,str(exc)) from None
-    code = None if correct else mistake_guide.identify(q,body.answer)
+    correct,code = _grade(drill,q,body.answer)
     stage = view["stage"]+1 if correct else 0
     await db.execute("""INSERT INTO school_recall_checks
           (tenant_id,learner_id,request_id,topic,skill,source_id,source_day,review_day,
@@ -322,6 +398,16 @@ def routes(student,budget):
     async def item(request:Request,topic:str=Query(min_length=1,max_length=80),
                    skill:int=Query(ge=0,le=4),who=Depends(student)):
         return await read(request,who,_item,topic,skill)
+
+    @router.get("/practice")
+    async def practice(request:Request,topic:str=Query(min_length=1,max_length=80),
+                       skill:int=Query(ge=0,le=4),last:str|None=Query(None,pattern=PRACTICE_NONCE),
+                       who=Depends(student)):
+        return await read(request,who,_practice,topic,skill,last)
+
+    @router.post("/practice")
+    async def practice_answer(request:Request,body:PracticeAnswer,who=Depends(student)):
+        return await read(request,who,_practice,body.topic,body.skill,body.nonce,body.answer)
 
     @router.post("/check")
     async def check(request:Request,body:Check,who=Depends(student)):

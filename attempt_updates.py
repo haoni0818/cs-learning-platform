@@ -94,14 +94,14 @@ class AttemptUpdates:
 
     def subscribe(self, request, who):
         if not self.online:
-            raise HTTPException(503, '正在恢复实时更新')
+            raise HTTPException(503, 'Restoring live updates')
         learner = who['role'] == 'student'
         if learner:
             key = student_presence.scope_id(who['tenant_id'], who['subject_id'])
         else:
             key = hashlib.sha256(who['tenant_id'].encode()).hexdigest()
         if len(self.watchers.get(key, ())) >= 16:
-            raise HTTPException(429, '此账号或班级已打开多个实时窗口')
+            raise HTTPException(429, 'Too many open live windows for this user or class.')
         authorization=request.headers.get('authorization','')
         digest = hashlib.sha256(authorization[7:].encode()).digest() if authorization else None
 

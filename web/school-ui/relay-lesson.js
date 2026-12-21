@@ -16,7 +16,7 @@ window.RelayLesson=(()=>{
   function select(p,cls,title){
     const s=add(p,'select',cls);s.setAttribute('aria-label',title);return s;
   }
-  const source=set=>set.source==='teacher'?'老师选卡':'平台示范';
+  const source=set=>set.source==='teacher'?'Teacher picks':'Examples';
   const label=t=>window.CardStudio.label(t);
   const progress=set=>set.cards.filter(c=>c.checked).length;
 
@@ -26,14 +26,14 @@ window.RelayLesson=(()=>{
       const set=await api('/v1/community/lesson');
       if(!hint.isConnected||leaving)return;
       const n=progress(set);
-      hint.textContent=source(set)+' · '+(n===3?'练完啦，轮到你出题':n?'已练 '+n+'/3，继续练习':'练三张，出一题');
+      hint.textContent=source(set)+' · '+(n===3?'Your turn to write a question':n?'Practised '+n+'/3 · Continue':'Study three, write one');
     }catch{/* The board itself offers retry. */}
   }
   function show(lead,d,teacher,actions){
     const set=d.lesson;
     const next=lead.querySelector('.rl-next');
     if(!set){
-      button(lead,'co-link ls-retry','重新读取示范卡',actions.reload,'refresh');
+      button(lead,'co-link ls-retry','Reload examples',actions.reload,'refresh');
       return;
     }
     const panel=box(lead,'ls-panel');
@@ -46,7 +46,7 @@ window.RelayLesson=(()=>{
       const checked=!!card.checked;
       unit.dataset.checked=String(checked);
       const num=add(unit,'b','',checked?'✓':i+1);
-      if(checked)num.setAttribute('aria-label','本周练过');
+      if(checked)num.setAttribute('aria-label','Practised this week');
       unit.append(label(card.topic));
     }
     const bar=box(panel,'ls-actions');
@@ -55,9 +55,9 @@ window.RelayLesson=(()=>{
     const cls=primary?'co-main ':'ls-light ';
     let start;
     if(teacher){
-      start=button(bar,cls+'ls-config',set.source==='teacher'?'管理选卡':'为全班选卡',actions.select,'adjustments-horizontal');
+      start=button(bar,cls+'ls-config',set.source==='teacher'?'Manage cards':'Select class cards',actions.select,'adjustments-horizontal');
     }else{
-      start=button(bar,cls+'ls-play',n===3?'再练三张':n?'继续练 · '+n+'/3':'开始练习',()=>actions.play(start),'stack-2');
+      start=button(bar,cls+'ls-play',n===3?'Practise again':n?'Continue · '+n+'/3':'Start',()=>actions.play(start),'stack-2');
     }
     if(!next)return;
     if(primary){
@@ -70,8 +70,8 @@ window.RelayLesson=(()=>{
     const form=box(dialog,'ls-editor');
     const custom=set.source==='teacher';
     const info=box(form,'ls-info');
-    add(info,'strong','',source(set)+' · 第 '+set.chapter+' 章');
-    add(info,'p','','每个考点选一张。发布后全班可见，下周一自动换章。');
+    add(info,'strong','',source(set)+' · Ch. '+set.chapter);
+    add(info,'p','','Choose one card per topic. Published sets are visible to the class. The chapter changes on Monday.');
     const byTopic=new Map();
     for(const c of set.choices){
       if(!byTopic.has(c.topic))byTopic.set(c.topic,[]);
@@ -83,16 +83,16 @@ window.RelayLesson=(()=>{
       const slot=add(grid,'section','ls-slot');
       const header=box(slot,'ls-header');
       add(header,'b','ls-index',i+1);
-      const topic=select(header,'ls-topic','第 '+(i+1)+' 张的考点');
+      const topic=select(header,'ls-topic','Card '+(i+1)+' topic');
       for(const key of byTopic.keys())topic.add(new Option(label(key),key));
-      const picker=select(header,'ls-card','第 '+(i+1)+' 张的示范题');
+      const picker=select(header,'ls-card','Card '+(i+1)+' question');
       const question=add(slot,'p','ls-question'),answer=add(slot,'p','ls-answer');
       function update(){
         const current=chosen[i];
         topic.value=current.topic;
         const options=byTopic.get(current.topic);
         picker.replaceChildren();
-        options.forEach((c,j)=>picker.add(new Option('例题 '+(j+1),c.id)));
+        options.forEach((c,j)=>picker.add(new Option('Example '+(j+1),c.id)));
         picker.value=current.id;
         question.textContent=current.title;
         answer.textContent=current.body;
@@ -104,7 +104,7 @@ window.RelayLesson=(()=>{
         if(swap>=0)[chosen[swap],chosen[i]]=[chosen[i],chosen[swap]];
         else chosen[i]=byTopic.get(key)[0];
         slots.forEach(fn=>fn());reset();
-        if(swap>=0)note.textContent='已与第 '+(swap+1)+' 张交换位置。';
+        if(swap>=0)note.textContent='Swapped with card '+(swap+1)+'.';
       };
       picker.onchange=()=>{
         chosen[i]=byTopic.get(topic.value).find(c=>c.id===picker.value);
@@ -115,15 +115,15 @@ window.RelayLesson=(()=>{
     const footer=box(form,'ls-footer');
     const note=add(footer,'p','ls-error');note.setAttribute('role','status');
     const bar=box(footer,'ls-buttons');
-    const back=button(bar,'co-plain ls-back','取消',reset);
-    const confirm=button(bar,'ls-danger ls-confirm','确认撤回',()=>commit([]));
-    const withdraw=button(bar,'co-plain ls-withdraw','撤回选卡',()=>{
+    const back=button(bar,'co-plain ls-back','Cancel',reset);
+    const confirm=button(bar,'ls-danger ls-confirm','Withdraw',()=>commit([]));
+    const withdraw=button(bar,'co-plain ls-withdraw','Withdraw selection',()=>{
       back.hidden=confirm.hidden=false;submit.hidden=withdraw.hidden=true;
-      note.textContent='撤回后，学生新开的练习将使用平台示范。已开始的自测可以继续。';
+      note.textContent='New sessions will use the default examples. Students already practising can finish their set.';
       back.focus();
     });
-    const submit=button(bar,'co-main ls-publish',custom?'更新选卡':'发布给全班',()=>commit(chosen.map(c=>c.id)),'send');
-    const reload=button(bar,'co-main ls-reload','查看最新版本',async()=>{
+    const submit=button(bar,'co-main ls-publish',custom?'Update selection':'Publish to class',()=>commit(chosen.map(c=>c.id)),'send');
+    const reload=button(bar,'co-main ls-reload','View latest',async()=>{
       reload.disabled=true;
       try{
         const updated=await api('/v1/teacher/community/lesson');
@@ -149,15 +149,15 @@ window.RelayLesson=(()=>{
       busy=true;
       const active=[...form.querySelectorAll('button:enabled,select:enabled')];
       active.forEach(n=>n.disabled=true);
-      note.textContent='正在保存…';
+      note.textContent='Saving…';
       try{
         const reply=await api('/v1/teacher/community/lesson','POST',pending);
         if(!form.isConnected||!dialog.open||leaving)return;
         dialog.close();
-        message(reply.replayed?'这次操作已处理，正在读取当前选卡。':ids.length?'已发布，学生现在可以开始练习。':'已撤回，恢复平台示范。');
+        message(reply.replayed?'Already saved. Loading your current selection.':ids.length?'Published. Students can start now.':'Withdrawn. Default examples restored.');
       }catch(e){
         if(!form.isConnected||!dialog.open||leaving)return;
-        note.textContent=e.message||'未能保存，请稍后重试。';
+        note.textContent=e.message||'Could not save. Try again later.';
         if(e.status===409){
           for(const b of bar.children)b.hidden=b!==reload;
           reload.disabled=false;reload.focus();return;
@@ -171,17 +171,17 @@ window.RelayLesson=(()=>{
     const options=session.set.cards.filter(c=>session.topics.some(t=>t.topic===c.topic&&!t.pending));
     if(options.length){
       const panel=box(done,'ls-reflect');
-      const heading=add(panel,'label','','换个例子，考考同学');
-      const topic=select(heading,'ls-pick','想为哪个考点出题？');
+      const heading=add(panel,'label','','Try a new example for your class');
+      const topic=select(heading,'ls-pick','Choose a topic for your card');
       for(const c of options)topic.add(new Option(label(c.topic),c.topic));
       const hint=add(panel,'p','ls-prompt');
       const missed=misses.find(c=>options.includes(c));
       if(missed)topic.value=missed.topic;
       topic.onchange=()=>{hint.textContent=window.CardStudio.get(topic.value).prompt;};
       topic.onchange();
-      button(panel,'co-main ls-create','我来出一题',()=>{dialog.close();share(topic.value);},'pencil');
-    }else add(done,'small','co-sub','三个考点都有投稿在审核，先看看其他考点吧。');
-    const back=button(done,'co-plain','回到班级接力',()=>dialog.close());
+      button(panel,'co-main ls-create','Write a question',()=>{dialog.close();share(topic.value);},'pencil');
+    }else add(done,'small','co-sub','You have submissions in review for all three topics. Try another topic for now.');
+    const back=button(done,'co-plain','Back to class relay',()=>dialog.close());
     back.focus({preventScroll:true});
   }
   return {home,source,show,edit,finish};

@@ -129,7 +129,7 @@ class Diagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(members), 3)
         self.assertIn(dict(name="demo-login", view=account_slot(CLASS,ME)), members)
         view = account_slot(CLASS,PEER)
-        self.assertIn(dict(name="学生 "+view[:6], view=view), members)
+        self.assertIn(dict(name="Student "+view[:6], view=view), members)
 
     async def day(self, student, age, answers, tenant=CLASS):
         when = self.today - timedelta(days=age)

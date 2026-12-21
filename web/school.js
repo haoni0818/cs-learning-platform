@@ -18,7 +18,7 @@ function authHeaders() {
   return sessionTag ? {'X-CS-Session-Tag':sessionTag} : {};
 }
 function loginMessage() {
-  return personal ? '请双击「打开本机平台」恢复本机会话。' : '登录已过期，请重新登录。';
+  return personal ? 'Restart the local preview to reconnect.' : 'Session expired. Sign in again.';
 }
 const inform = message => { el('notice').textContent = message; };
 async function api(path, method = 'GET', body, metadata) {
@@ -33,7 +33,7 @@ async function api(path, method = 'GET', body, metadata) {
     if (response.status===401 && method!=='DELETE') closeAccountPage('expired');
     const detail = await response.json().catch(() => ({}));
     const message = response.status === 401 ? loginMessage() : detail.detail;
-    const error = new Error(message || '请求失败，请重试。');
+    const error = new Error(message || 'Request failed. Please try again.');
     error.status = response.status;
     throw error;
   }
@@ -67,56 +67,110 @@ function showSubmission(message, error = false) {
   el('submit-state').textContent = message;
   el('submit-state').classList.toggle('error',error);
 }
+// Typeset only a verified, text-only paper. Coordinates and advances come
+// from the printed QP. No diagrams, markup or paths are inferred from prose.
+let readingURL = null, scanRequest = null;
+function renderPaper(pages) {
+  const host=el('paper-layout');
+  host.replaceChildren();
+  if(readingURL){URL.revokeObjectURL(readingURL);readingURL=null;}
+  if(!pages?.length)return false;
+  const make=(parent,tag,attrs)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+    parent.append(node);
+    return node;
+  };
+  const w=Math.max(...pages.map(p=>p.width));
+  const h=pages.reduce((total,p)=>total+p.height+12,-12);
+  const svg=make(host,'svg',{viewBox:'0 0 '+w+' '+h,width:w*2,height:h*2,
+    'font-family':'Arial, Helvetica, sans-serif',fill:'#111','aria-label':'Exam question'});
+  svg.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');
+  make(svg,'rect',{width:w,height:h,fill:'#fff'});
+  let top=0;
+  for(const page of pages){
+    if(top)make(svg,'rect',{x:0,y:top-7,width:w,height:1,fill:'#dee6e4'});
+    const group=make(svg,'g',{transform:'translate(0 '+top+')'});
+    for(const [x,y,width,size,style,word] of page.runs){
+      const attrs={x,y,'font-size':size,textLength:width,lengthAdjust:'spacingAndGlyphs'};
+      if(style&1)attrs['font-weight']='700';
+      if(style&2)attrs['font-style']='italic';
+      if(style&4)attrs['font-family']='Courier New, monospace';
+      make(group,'text',attrs).textContent=typeof word==='number'?'.'.repeat(word):word;
+    }
+    top+=page.height+12;
+  }
+  readingURL=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+  return true;
+}
+async function requestOriginal(){
+  const run=generation,id=current;
+  if(!id || illustration || scanRequest || leaving || el('study').hidden || el('desk').hidden ||
+     el('view-scan').disabled || el('view-scan').getAttribute('aria-pressed')!=='true')return;
+  const control=new AbortController();
+  scanRequest=control;
+  el('image-message').textContent='Loading the original…';
+  let url;
+  try {
+    const response=await fetch('/v1/questions/'+encodeURIComponent(id)+'/image',{
+      headers:{...authHeaders(),Accept:'image/webp, image/png'},cache:'no-store',
+      mode:'same-origin',redirect:'error',signal:AbortSignal.any([control.signal,AbortSignal.timeout(15000)])
+    });
+    if(response.status===401){closeAccountPage('expired');return;}
+    if(!response.ok)throw Error('Original unavailable');
+    const blob=await response.blob();
+    if(run!==generation || control.signal.aborted)return;
+    if(!['image/png','image/webp'].includes(blob.type))throw Error('Invalid scan');
+    url=URL.createObjectURL(blob);
+    const image=el('illustration');
+    image.src=url;
+    await image.decode();
+    if(run!==generation || control.signal.aborted){URL.revokeObjectURL(url);return;}
+    illustration=url;
+    el('image-message').textContent='';
+    if(el('view-scan').getAttribute('aria-pressed')==='true')navigation.mode(true);
+  }catch{
+    if(url)URL.revokeObjectURL(url);
+    if(run!==generation || control.signal.aborted)return;
+    navigation.mode(false);
+    el('image-message').textContent=readingURL?'Original unavailable. Select Original to retry.':
+      'Original unavailable. The text may omit diagrams. Select Original to retry.';
+  }finally{
+    if(scanRequest===control)scanRequest=null;
+  }
+}
 async function loadQuestion(attempt) {
   const run = ++generation, id = el('item').value;
+  scanRequest?.abort();scanRequest=null;
+  el('image-message').textContent='';
   if(el('sm-context').dataset.question!==id)el('sm-context').hidden=true;
   AttemptHistory.reset();
   if (current) drafts.set(current,el('answer').value);
   current = replay = null;
   el('question').hidden = el('editor').hidden = el('history-section').hidden = true;
-  el('title').textContent='加载中…';
+  el('title').textContent='Loading…';
   el('series').textContent='';
   showSubmission('');
   el('illustration').hidden = el('zoom').hidden = true;
   el('illustration').removeAttribute('src');
   if (illustration) { URL.revokeObjectURL(illustration); illustration = null; }
   if (!id) return;
-  const q = await api('/v1/questions/'+encodeURIComponent(id));
+  const q = await api('/v1/questions/'+encodeURIComponent(id)+'?reading=true');
   if (run !== generation) return;
   current = q.id;
   replay = pendingSubmissions.get(current) || null;
   el('answer').value = drafts.get(current) || '';
-  el('answer').placeholder=q.paper===4 ? '在本地完成程序后，按题号粘贴代码与说明。' :
-    '按原卷小题编号分行作答，例如 (a)、(b)…';
-  el('prompt').textContent = q.prompt;
+  el('answer').placeholder=q.paper===4 ? 'Write and run the program locally, then paste your code and explanation for each part.' :
+    'Start each part on a new line, e.g. (a), (b)…';
+  const typeset=renderPaper(q.reading);
+  el('prompt').textContent=q.prompt||'';
+  el('prompt').hidden=typeset;
+  el('paper-layout').hidden=!typeset;
+  el('view-text').hidden=!typeset;
+  el('view-scan').hidden=!q.has_image;
+  el('view-scan').parentElement.hidden=!q.has_image;
   navigation.question(q);
-  const previous=AttemptHistory.openQuestion(current,attempt);
-  el('image-message').textContent = q.has_image ? '正在载入原卷…' : '';
-  if (!q.has_image) return previous;
-  let url;
-  try {
-    const response = await fetch('/v1/questions/'+encodeURIComponent(id)+'/image',{
-      headers:authHeaders(),cache:'no-store',signal:AbortSignal.timeout(15000)
-    });
-    if (!response.ok) throw Error('原图暂时不可用');
-    const blob = await response.blob();
-    if (run !== generation) return;
-    url = URL.createObjectURL(blob);
-    const image = el('illustration');
-    image.src = url;
-    await image.decode();
-    if (run !== generation) { URL.revokeObjectURL(url); return; }
-    illustration = url;
-    navigation.mode(el('view-scan').getAttribute('aria-pressed')==='true');
-    el('image-message').textContent = '';
-  } catch {
-    if (url) URL.revokeObjectURL(url);
-    if (run !== generation) return;
-    el('view-scan').disabled=true;
-    navigation.mode(false);
-    el('image-message').textContent = '原图暂时无法载入，已展开文字版。';
-  }
-  await previous;
+  return AttemptHistory.openQuestion(current,attempt);
 }
 function openImage(url=illustration,title=el('series').textContent+' · '+el('title').textContent) {
   if (!url) return;
@@ -128,7 +182,7 @@ function openImage(url=illustration,title=el('series').textContent+' · '+el('ti
   image.parentElement.scrollTo(0,0);
 }
 el('illustration').addEventListener('click',()=>openImage());
-el('zoom').addEventListener('click',()=>openImage());
+el('zoom').addEventListener('click',()=>openImage(el('transcript').hidden?illustration:readingURL));
 el('close-image').addEventListener('click',()=>el('viewer').close());
 let scaleFactor=1;
 function scaleImage(factor) {
@@ -144,7 +198,7 @@ function scaleImage(factor) {
   el('magnification').textContent=Math.round(100*scaleFactor)+'%';
   el('zoom-out').disabled=scaleFactor<=1;
   el('zoom-in').disabled=scaleFactor>=5;
-  el('scale').textContent=original || scaleFactor!==1 ? '适应窗口' : '原始尺寸';
+  el('scale').textContent=original || scaleFactor!==1 ? 'Fit to width' : 'Actual size';
   if (factor===1) area.scrollTo(0,0);
   else area.scrollTo(x*img.offsetWidth-area.clientWidth/2,y*img.offsetHeight-area.clientHeight/2);
 }
@@ -161,25 +215,25 @@ async function list() {
     all.push(...page.items);
     cursor=page.next;
   } while (cursor && !leaving);
-  if (!all.length) inform('暂无开放的练习。');
+  if (!all.length) inform('No practice available yet.');
   return all;
 }
 function buildTutor(card, attemptId) {
   const details = text(card,'details','');
   details.className = 'tutor';
-  text(details,'summary','请教 AI 导师');
+  text(details,'summary','Ask the AI tutor');
   const dialogue = text(details,'div','');
   const suggestions = text(details,'div','');
   suggestions.className='suggestions';
   const input = text(details,'input','');
   input.maxLength = 2000;
   input.className = 'form-control';
-  input.setAttribute('aria-label','关于此次作答的问题');
-  input.placeholder = '例如：给我一个提示，先别告诉我答案';
+  input.setAttribute('aria-label','Ask about your answer');
+  input.placeholder = 'Give me a hint without telling me the answer.';
   for (const [label,question] of [
-    ['给我提示','请只给一个让我继续思考的提示，先不揭晓答案。'],
-    ['解释题意','用简单中文解释题目要我做什么，保留关键英文术语。'],
-    ['出一道变式','出一道考查相同知识点的短题，让我先独立尝试。']
+    ['Hint','Give me one hint without revealing the answer.'],
+    ['Explain','Explain the task in plain English. Keep the technical terms.'],
+    ['New question','Give me a short question on the same skill. Let me try it first.']
   ]) {
     const suggestion = text(suggestions,'button',label);
     suggestion.type='button';
@@ -199,9 +253,9 @@ function buildTutor(card, attemptId) {
     label.prepend(box);
     return box;
   }
-  const consent = option('同意将本题、已去除个人信息的提问及相关匿名学习证据发给 OpenAI。');
-  const include = option('同时分享这次作答');
-  const button = text(details,'button','请教导师');
+  const consent = option('I agree to share this question, my anonymised request and relevant anonymous learning evidence with OpenAI.');
+  const include = option('Include my answer');
+  const button = text(details,'button','Ask tutor');
   button.className='btn btn-outline-primary';
   const status = text(details,'p','');
   status.className = 'form-error';
@@ -209,17 +263,17 @@ function buildTutor(card, attemptId) {
   let pending;
   click(button,async () => {
     const message = input.value.trim();
-    if (!message) { status.textContent = '请先输入问题。'; input.focus(); return; }
-    if (!consent.checked) { status.textContent = '请先确认本轮提问的分享范围。'; return; }
+    if (!message) { status.textContent = 'Enter a question.'; input.focus(); return; }
+    if (!consent.checked) { status.textContent = 'Confirm what you want to share.'; return; }
     if (!pending || pending.message !== message || pending.include_answer !== include.checked) {
       pending = {request_id:crypto.randomUUID(),message,consent:true,include_answer:include.checked};
     }
     status.textContent = '';
-    button.textContent = '导师正在思考…';
+    button.textContent = 'Thinking…';
     input.disabled = consent.disabled = include.disabled = true;
     try {
       const reply = await api('/v1/attempts/'+attemptId+'/tutor','POST',pending);
-      text(dialogue,'p','我问 · '+message);
+      text(dialogue,'p','You · '+message);
       text(dialogue,'pre',reply.reply);
       input.value = '';
       suggestions.hidden=false;
@@ -229,7 +283,7 @@ function buildTutor(card, attemptId) {
       if (error.status === 409) pending = null;
       status.textContent = error.message;
     } finally {
-      button.textContent = '请教导师';
+      button.textContent = 'Ask tutor';
       input.disabled = consent.disabled = include.disabled = false;
     }
   });
@@ -239,17 +293,17 @@ function buildAttempt(row) {
   const head = text(card,'div','');
   card.dataset.question = row.question_id;
   card.dataset.attemptId = row.id;
-  text(head,'h3','我的作答');
+  text(head,'h3','My answer');
   head.title=row.question_id;
   const date = new Date(row.created_at);
-  text(head,'time',date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  text(head,'time',date.toLocaleString('en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
   const answer = text(card,'details','');
   answer.className='attempt-answer';
   const source=navigation.describe({id:row.question_id}).label;
-  const reference=text(head,'button','原题 · '+source);
+  const reference=text(head,'button','Question · '+source);
   reference.type='button';
   reference.className='attempt-source';
-  reference.title='对照原题';
+  reference.title='Compare with question';
   reference.addEventListener('click',()=>{
     if (current!==row.question_id) return;
     if (illustration) openImage(illustration,source);
@@ -258,20 +312,20 @@ function buildAttempt(row) {
       el('question').scrollIntoView({block:'start'});
     }
   });
-  text(answer,'summary','查看我的作答');
+  text(answer,'summary','Show my answer');
   text(answer,'pre',row.answer);
   const outcome = text(card,'div','');
   outcome.className = 'outcome';
   outcome.setAttribute('role','status');
   const actions=text(card,'div','');
   actions.className='attempt-actions';
-  const edit=text(actions,'button','载入订正');
+  const edit=text(actions,'button','Revise');
   edit.type='button';
   edit.className='btn btn-sm load-answer';
-  const forward=text(actions,'button','直接交给教师');
+  const forward=text(actions,'button','Send to teacher');
   forward.type='button';
   forward.className='btn btn-sm btn-outline-primary forward-answer';
-  forward.title='将这份原作答交给教师，不会发送给 OpenAI';
+  forward.title='Send this original answer to your teacher without sharing it with OpenAI';
   const status=text(card,'p','');
   status.className='attempt-notice';
   status.setAttribute('role','status');
@@ -280,7 +334,7 @@ function buildAttempt(row) {
     if (saving || leaving || current!==row.question_id) return;
     const field=el('answer');
     if (field.value && field.value!==row.answer) {
-      status.textContent='作答区已有不同的草稿。请先保存或清空草稿，再载入这份作答。';
+      status.textContent='Save or clear your current draft before opening another answer.';
       return;
     }
     status.textContent='';
@@ -297,21 +351,21 @@ function buildAttempt(row) {
 function showAIResult(outcome,row) {
   const header=text(outcome,'div','');
   header.className='ai-summary';
-  const score=text(header,'strong','AI 评分 · ');
+  const score=text(header,'strong','AI mark · ');
   score.className='ai-score';
   text(score,'span',row.ai_score);
-  score.append(' / '+row.max_marks+' 分');
-  text(header,'small','练习参考');
+  score.append(' / '+row.max_marks+' marks');
+  text(header,'small','Practice feedback');
   const bar=text(outcome,'progress','');
   bar.className='ai-meter';
   bar.max=row.max_marks;
   bar.value=row.ai_score;
-  bar.setAttribute('aria-label','本题 AI 得分');
+  bar.setAttribute('aria-label','AI mark');
   if (row.ai_feedback) text(outcome,'pre',row.ai_feedback).className='ai-feedback';
   const points=Array.isArray(row.ai_points) ? row.ai_points.filter(p=>
     p && typeof p.part==='string' && Number.isInteger(p.awarded) && typeof p.feedback==='string') : [];
   if (points.length) {
-    text(outcome,'h4','分项反馈');
+    text(outcome,'h4','Breakdown');
     const list=text(outcome,'ul','');
     list.className='ai-points';
     for (const point of points) {
@@ -319,7 +373,7 @@ function showAIResult(outcome,row) {
       line.className='ai-point';
       const section=text(line,'div','');
       text(section,'strong',point.part);
-      text(section,'span',point.awarded+' 分').className=point.awarded===0 ? 'no-credit' : 'earned';
+      text(section,'span',point.awarded+' marks').className=point.awarded===0 ? 'no-credit' : 'earned';
       if (point.feedback) text(line,'p',point.feedback);
     }
   }
@@ -338,12 +392,12 @@ function updateAttempt(view,row) {
   outcome.classList.toggle('pending',['queued','grading','retry'].includes(row.phase));
   outcome.classList.toggle('ai-result',assessed && !row.revision);
   if (row.revision) {
-    text(outcome,'strong','教师评分 · '+row.score+' / '+row.max_marks+' 分');
+    text(outcome,'strong','Teacher mark · '+row.score+' / '+row.max_marks+' marks');
     text(outcome,'pre',row.feedback);
     if(row.teacher_points?.length){
       const scores=text(outcome,'div','');
       scores.className='part-awards';
-      scores.setAttribute('aria-label','教师分项评分');
+      scores.setAttribute('aria-label','Teacher breakdown');
       for(const p of row.teacher_points){
         text(scores,'span',p.part+'  '+p.awarded+'/'+p.max_marks).className=
           p.awarded===p.max_marks?'part-full':'part-mark';
@@ -351,14 +405,14 @@ function updateAttempt(view,row) {
     }
     if (assessed) {
       const earlier=text(outcome,'details','');
-      text(earlier,'summary','查看此前的 AI 评分');
+      text(earlier,'summary','See earlier AI mark');
       showAIResult(earlier,row);
     }
   } else if (assessed) {
     showAIResult(outcome,row);
     if (row.study_tip && !row.ai_feedback) text(outcome,'p',row.study_tip);
   } else if (row.self_feedback) {
-    text(outcome,'strong','自主练习 · AI 自查提示');
+    text(outcome,'strong','Practice · AI hints');
     text(outcome,'pre',row.self_feedback);
   } else {
     text(outcome,'strong',row.status_message);
@@ -378,7 +432,7 @@ function renderRows(rows,total) {
   }
   const empty = container.querySelector('.empty');
   if (learner || rows.length) empty?.remove();
-  else if (!empty) text(container,'p','已完成当前队列的批改。').className='empty';
+  else if (!empty) text(container,'p','Your marking queue is clear.').className='empty';
   for (const [index,row] of rows.entries()) {
     let view = cards.get(row.id);
     if (!view) {
@@ -417,7 +471,7 @@ async function syncRows() {
       if (connected) el('connection').textContent = '';
     }
   } catch (error) {
-    el('connection').textContent = error.status === 401 ? error.message : '进度同步中断，正在自动恢复…';
+    el('connection').textContent = error.status === 401 ? error.message : 'Reconnecting…';
     clearTimeout(retryTimer);
     if (error.status !== 401) retryTimer = setTimeout(syncRows,2500);
   } finally { syncing = false; }
@@ -441,7 +495,7 @@ async function watchAttempts() {
         el('connection').textContent = loginMessage();
         return;
       }
-      if (!response.ok || !response.body) throw Error('实时连接暂不可用');
+      if (!response.ok || !response.body) throw Error('Live updates unavailable');
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       window.Community?.changed();
       window.StudyPlan?.clubChanged();
@@ -481,7 +535,7 @@ async function watchAttempts() {
       streamController.abort();
     }
     if (leaving) return;
-    el('connection').textContent = '正在恢复实时连接，作答记录会自动同步。';
+    el('connection').textContent = 'Reconnecting. Answers will sync automatically.';
     syncRows();
     await new Promise(resolve=>setTimeout(resolve,backoff));
     backoff = Math.min(backoff*2,12000);
@@ -499,7 +553,7 @@ async function enterWorkspace(who) {
   if (personal) {
     try { who=await api('/v1/session'); }
     catch (error) {
-      personal.textContent=error.status ? error.message : '工作台暂时无法连接，请双击「打开本机平台」。';
+      personal.textContent=error.status ? error.message : 'Cannot connect. Restart the preview.';
       return;
     }
   }
@@ -511,14 +565,14 @@ async function enterWorkspace(who) {
     personal.hidden=true;
     const teacher = role==='teacher';
     window.name='cs-personal-'+localRole;
-    document.title=(teacher?'教师':'学生')+' · CS Learning';
-    const login=text(el('role-name').parentElement,'a','学生登录');
+    document.title=(teacher?'Teacher':'Student')+' · CS Learning';
+    const login=text(el('role-name').parentElement,'a','Student sign-in');
     login.id='student-login-link';
     login.className='btn btn-sm';
     login.href='/?login=1';
     login.target='_blank';
     login.rel='noopener noreferrer';
-    const link=text(el('role-name').parentElement,'a',teacher?'学生端':'教师端');
+    const link=text(el('role-name').parentElement,'a',teacher?'Student view':'Teacher view');
     link.className='btn btn-sm btn-outline-primary profile-switch';
     link.id='switch-view';
     link.href=teacher?'/':'/?view=teacher';
@@ -541,7 +595,7 @@ async function enterWorkspace(who) {
   window.Materials?.mount(role==='teacher');
   window.Community?.mount(role==='teacher');
   window.Insights?.mount(role==='teacher');
-  if (personal && role==='student') el('role-name').textContent='学生';
+  if (personal && role==='student') el('role-name').textContent='Student';
   if (role==='teacher') {
     el('staff').hidden=false;
     window.SchoolCatalog.mount(api,path=>fetch(path,{headers:authHeaders(),cache:'no-store'}));
@@ -551,7 +605,7 @@ async function enterWorkspace(who) {
       if (location.hash==='#class' && !el('class-link').hidden) el('class-link').click();
     });
     if(location.hash==='#materials')el('materials-link')?.click();
-    Revision.staff().catch(()=>inform('班级列表暂时无法读取。'));
+    Revision.staff().catch(()=>inform('Class list unavailable.'));
     if(location.hash==='#insights')window.Insights?.open();
     if(location.hash==='#transfer')window.Insights?.open('transfer');
     if(location.hash==='#community')window.Community?.open();
@@ -563,21 +617,22 @@ async function enterWorkspace(who) {
     else {
       el('study').hidden=false;
       if(home)Revision.basic();
-      if (!home) inform('复习记录暂时无法读取。');
+      if (!home) inform('Study history unavailable.');
     }
     heartbeat=setInterval(refreshPresence,25000);
+    const paperLink=()=>/^#papers(?:\/(9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
     async function loadIndex() {
       let items;
       try { items=await list(); }
       catch (error) {
         if (leaving) return;
-        inform(error.status===401 ? error.message : '题目目录暂不可用，正在尝试恢复…');
+        inform(error.status===401 ? error.message : 'Reconnecting to the question bank…');
         if (error.status!==401) setTimeout(loadIndex,4000);
         return;
       }
       if (leaving) return;
       inform('');
-      await navigation.setItems(items);
+      await navigation.setItems(items,paperLink()?.[1]);
       if (home?.enabled) Revision.ready(items);
       window.StudyPlan?.ready(items);
     }
@@ -588,7 +643,12 @@ async function enterWorkspace(who) {
       else window.StudyPlan?.go(location.hash.slice(1));
     }
     if(location.hash==='#parts')window.StudyMap.parts();
+    if(paperLink())navigation.journal(false);
     window.addEventListener('hashchange',()=>{
+      if(paperLink()&&!leaving){
+        if(paperLink()[1])navigation.openPractice(null,paperLink()[1]);
+        else navigation.journal(false);
+      }
       if(location.hash==='#daily'&&!leaving)window.Daily?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
@@ -612,11 +672,11 @@ async function enterWorkspace(who) {
   watchAttempts();
 }
 if (personal && location.hash.startsWith('#invite=')) location.replace('/?login=1'+location.hash);
-else if (personal) enterWorkspace().catch(()=>inform('未能进入工作台，请重新打开本机平台。'));
+else if (personal) enterWorkspace().catch(()=>inform('Could not connect. Restart the preview.'));
 else Accounts.mount(enterWorkspace,authenticateToken,()=>closeAccountPage('changed'))
-  .catch(()=>inform('登录入口暂时不可用，请重新打开页面。'));
+  .catch(()=>inform('Sign-in unavailable. Reload this page.'));
 function updateAIStatus(who) {
-  el('ai-status').textContent='OpenAI 项目密钥尚未配置。题库、交卷与教师批改可用。';
+  el('ai-status').textContent='OpenAI is off. You can still practise, submit work and mark answers.';
   el('ai-status').hidden=who.ai_key_configured!==false;
 }
 async function refreshPresence() {
@@ -640,7 +700,7 @@ el('open-voice').addEventListener('click', () => {
   detachVoice();
   const child = window.open('/v1/voice/', '_blank');
   if (child) voiceWindow = {child,question:current};
-  else inform('请允许此页面打开校内语音窗口。');
+  else inform('Allow this site to open the voice tutor.');
 });
 window.addEventListener('message', async event => {
   const session = voiceWindow;
@@ -670,6 +730,9 @@ function closeAccountPage(reason) {
   clearInterval(heartbeat);
   detachVoice();
   generation++;
+  scanRequest?.abort();
+  if(readingURL)URL.revokeObjectURL(readingURL);
+  if(illustration)URL.revokeObjectURL(illustration);
   current=replay=lastSubmitted=null;
   drafts.clear();
   pendingSubmissions.clear();
@@ -680,7 +743,7 @@ function closeAccountPage(reason) {
 click(el('out'),async () => {
   try { await api('/v1/session','DELETE'); }
   catch (error) {
-    if (error.status!==401) throw Error('退出未完成，请检查连接并重试。');
+    if (error.status!==401) throw Error('Sign-out failed. Check your connection and try again.');
   }
   if (!personal && !token && role==='student') {
     Accounts.announceChange();
@@ -702,7 +765,7 @@ async function submitAttempt(mode, source=null) {
   if (source && (source.forward.hidden || source.forwarded || source.row.question_id!==current || mode!=='teacher')) return;
   const answer=source ? source.row.answer : el('answer').value.trim();
   if (!answer) {
-    showSubmission('请填写作答内容。',true);
+    showSubmission('Enter your answer.',true);
     el('answer').focus();
     return;
   }
@@ -716,7 +779,7 @@ async function submitAttempt(mode, source=null) {
   }
   if (source) {
     source.request=request;
-    source.status.textContent='正在提交这份原作答…';
+    source.status.textContent='Sending your original answer…';
     source.forward.disabled=true;
   } else {
     replay=request;
@@ -727,14 +790,14 @@ async function submitAttempt(mode, source=null) {
   controls.forEach(id=>el(id).disabled=true);
   navigation.submitting(true);
   inform('');
-  showSubmission(source ? '' : practice ? '正在保存作答…' : '正在提交给教师…');
+  showSubmission(source ? '' : practice ? 'Saving…' : 'Sending to teacher…');
   try {
     const saved=await api('/v1/attempts','POST',request);
     if (!saved?.attempt_id) throw Error();
     if (source) {
       source.forwarded=true;
-      source.forward.textContent='已交给教师';
-      source.status.textContent='这份原作答已提交给教师。';
+      source.forward.textContent='Sent';
+      source.status.textContent='Your original answer was sent to your teacher.';
     } else {
       pendingSubmissions.delete(questionId);
       drafts.delete(questionId);
@@ -748,12 +811,12 @@ async function submitAttempt(mode, source=null) {
         navigation.answerChanged();
       }
       navigation.showPane('feedback');
-      showSubmission(share ? '自主练习已保存。' :
-        practice ? '作答已保存，未发送给 OpenAI 或教师。' : '作答已保存并提交给教师。');
+      showSubmission(share ? 'Practice saved.' :
+        practice ? 'Saved privately. No copy sent to OpenAI or your teacher.' : 'Saved and sent to your teacher.');
     }
     syncRows();
   } catch (error) {
-    const message=error.status ? error.message : '暂未收到确认，已保留答案。请重试提交。';
+    const message=error.status ? error.message : 'No confirmation yet. Your answer is still here. Try sending it again.';
     if (source) source.status.textContent=message;
     else if (current===questionId) showSubmission(message,true);
   } finally {

@@ -56,9 +56,10 @@ class ProgrammingLinks(unittest.TestCase):
                 self.assertRegex(qid, r"^9618_[sw]\d{2}_2[123]_q[1-9]\d?$")
                 self.assertLessEqual(len(focus), 60)
                 scope, wording = focus.split(" · ")
-                self.assertRegex(wording, "[一-龥]")
-                self.assertNotRegex(wording, r"[0-9=<>→]|正确答案|提示|解法")
-                labels = {scope} if scope == "整题" else set(parts(scope))
+                self.assertRegex(wording, r"[A-Za-z]{2,}")
+                self.assertNotRegex(wording, r"[\u4e00-\u9fff]")
+                self.assertNotRegex(wording, r"(?i)[0-9=<>→]|\b(?:answers?|hints?|solutions?)\b|答案|提示|解法")
+                labels = {scope} if scope == "Full question" else set(parts(scope))
                 self.assertTrue(labels)
                 self.assertFalse(coverage[qid] & labels)
                 coverage[qid].update(labels)
@@ -116,7 +117,7 @@ class ProgrammingCatalog(unittest.TestCase):
                     n = qid.rsplit("_q",1)[1]
                     labels = set(re.findall(rf"(?m)^\s*{n}((?:\([a-z]+\)){{1,2}})",row["rubric"]))
                     span = focus.split(" · ")[0]
-                    if span == "整题":
+                    if span == "Full question":
                         self.assertFalse(labels)
                         self.assertNotIn("(a)",prompt)
                         continue

@@ -263,7 +263,7 @@ class RubricAssessor:
             if not total:
                 return _reject("score_mismatch", tip)
             repairs.add("point_sum")
-            lines.insert(0, f"已按核实的逐项分值重新合计为 {total} 分。")
+            lines.insert(0, f"Verified part marks add up to {total} marks.")
             if tip == "try_variant" and total < record["max_marks"]:
                 tip = "label_parts"
         result = _draft(total, "\n".join(lines), "ok", tip)

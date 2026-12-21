@@ -7,7 +7,7 @@ from starter_cards import CARDS
 
 
 class StarterCardsTest(unittest.TestCase):
-    def test_stable_ids_and_bilingual_text(self):
+    def test_stable_ids_and_english_text(self):
         self.assertEqual([c["id"] for c in CARDS], [f"ch1-{i:02d}" for i in range(1, 25)])
         self.assertEqual(len({c["front"] for c in CARDS}), len(CARDS))
         self.assertEqual({c["topic"] for c in CARDS}, {
@@ -16,7 +16,9 @@ class StarterCardsTest(unittest.TestCase):
         for card in CARDS:
             self.assertEqual(set(card), {"id", "topic", "front", "back"})
             self.assertRegex(card["front"], "[A-Za-z]")
-            self.assertRegex(card["back"], "[一-龥]")
+            self.assertRegex(card["back"], r"[A-Za-z]{2,}")
+            self.assertNotRegex(card["back"], r"[\u4e00-\u9fff]")
+            self.assertNotRegex(card["front"], r"[\u4e00-\u9fff]")
             for value in card.values():
                 self.assertTrue(value.strip() == value and value.isprintable())
                 self.assertLessEqual(len(value), 100)
@@ -37,16 +39,18 @@ class StarterCardsTest(unittest.TestCase):
         self.assertGreater(total, 127)
         self.assertIn(f"{total:08b}", back["ch1-08"])
         self.assertIn(f"{ord('S'):07b}", back["ch1-09"])
-        self.assertIn(f"“中”占 {len('中'.encode('utf-8'))} 字节", back["ch1-11"])
+        byte_counts = ("zero", "one", "two", "three", "four")
+        self.assertIn(f"A uses {byte_counts[len('A'.encode())]} byte and the euro sign uses "
+                      f"{byte_counts[len('€'.encode())]}", back["ch1-11"])
 
     def test_storage_examples(self):
         back = {c["id"]: c["back"] for c in CARDS}
-        self.assertIn(f"{(257 - 1).bit_length()} 位", back["ch1-12"])
-        self.assertIn(f"{128 * 96 * 8 // 8 + 64:,} 字节", back["ch1-13"])
+        self.assertIn(f"{(257 - 1).bit_length()} bits", back["ch1-12"])
+        self.assertIn(f"{128 * 96 * 8 // 8 + 64:,} bytes", back["ch1-13"])
         self.assertIn(f"{2**16:,}", back["ch1-19"])
-        self.assertIn(f"{4 * 24000 * 2 * 16 // 8:,} 字节", back["ch1-20"])
+        self.assertIn(f"{4 * 24000 * 2 * 16 // 8:,} bytes", back["ch1-20"])
         raw = re.search(r"[BW]{5,}", CARDS[21]["front"])[0]
         encoded = [f"({len(list(run))},{value})" for value, run in groupby(raw)]
         self.assertIn(" ".join(encoded), back["ch1-22"])
-        self.assertIn(f"{2 * len(encoded)} 字节", back["ch1-22"])
-        self.assertIn(f"{2 * len(list(groupby('BW' * 4)))} 字节", back["ch1-23"])
+        self.assertIn(f"{2 * len(encoded)} bytes", back["ch1-22"])
+        self.assertIn(f"{2 * len(list(groupby('BW' * 4)))} bytes", back["ch1-23"])

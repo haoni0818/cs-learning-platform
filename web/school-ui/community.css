@@ -342,3 +342,13 @@ body:has(#community:not([hidden])) #ai-status{display:none}
  .sp-today .sp-hero .sp-copy p{font-size:13px}
  .sp-today .sp-hero .sp-route{padding-block:13px}
 }
+
+.co-tabs .co-short{display:none}
+@media(max-width:760px){
+ .co-tabs .co-long{display:none}
+ .co-tabs .co-short{display:inline}
+ .co-tabs:not(:has(.co-more)){gap:12px;justify-content:start;overflow-x:auto}
+ .co-tabs:has(.co-more){gap:6px;justify-content:space-between;flex-wrap:wrap}
+ .co-tabs:has(.co-more) .co-tab,.co-tabs:has(.co-more) summary{font-size:13px;padding-inline:0}
+}
+.co .co-post,.co .co-deck,.co .co-finish,.co-choice-topic,.co-line strong{min-width:0;overflow-wrap:anywhere}

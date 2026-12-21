@@ -7,30 +7,30 @@
   const phone=matchMedia('(max-width:760px)');
   const revision=$('revision'),header=$('topbar'),links=$('study-nav');
   const tabs=[
-    ['today','今天',[
+    ['today','Today',[
       ['M4 13 16 3 28 13V26Q28 29 25 29H7Q4 29 4 26Z','mint'],
       ['M2 15 16 3 30 15'],['M12 29V20Q12 18 14 18H18Q20 18 20 20V29','white']
     ]],
-    ['practice','真题',[
+    ['practice','Papers',[
       ['M9 3H20L26 9V26Q26 29 23 29H9Q6 29 6 26V6Q6 3 9 3Z','sand'],
       ['M19 4V10H25M11 15H21M11 20H16'],['M18 24 21 27 29 18']
     ]],
-    ['cards','闪卡',[
+    ['cards','Cards',[
       ['M3 10Q2 7 5 6L17 3Q20 2 21 5L25 21Q26 24 23 25L11 28Q8 29 7 26Z','mint'],
       ['M12 9Q12 6 15 6H27Q30 6 30 9V26Q30 29 27 29H15Q12 29 12 26Z','lilac'],
       ['M21 11 23 16 26 17 23 19 21 24 19 19 16 17 19 16Z','white']
     ]],
-    ['progress','成长',[
+    ['progress','Progress',[
       ['M15 19Q2 20 2 8Q14 7 15 19Z','mint'],['M17 16Q16 2 30 3Q30 16 17 16Z','lime'],
       ['M16 23V18L23 10M16 20 10 15'],['M7 23H25L23 29H9Z','sand']
     ]],
-    ['more','更多',[
+    ['more','More',[
       ['M5 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M23 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0','ink']
     ]]
   ];
-  const labels={tasks:'我的任务',map:'知识地图',chapter1:'第一章路线',recall:'我的错题本',
-    library:'章节练习',records:'学习记录',history:'作答反馈',materials:'教学资料',
-    feed:'同学分享',creator:'创作室',logout:'退出登录'};
+  const labels={tasks:'My tasks',map:'Topic map',chapter1:'Chapter 1 path',recall:'Mistakes',
+    library:'Chapters',records:'Study history',history:'My feedback',materials:'Resources',
+    feed:'Class posts',creator:'Studio',logout:'Sign out'};
   function node(parent,tag,style,text){
     const item=document.createElement(tag);
     item.className=style;
@@ -57,7 +57,7 @@
   }
   function mount(){
     const bar=node(document.body,'nav','mn-bar');
-    bar.setAttribute('aria-label','学生导航');
+    bar.setAttribute('aria-label','Student navigation');
     const sheet=node(document.body,'dialog','mn-sheet');
     sheet.id='mn-sheet';sheet.setAttribute('aria-labelledby','mn-title');
     const buttons={},items={};
@@ -89,9 +89,9 @@
     const status=node(bar,'span','visually-hidden');
     status.setAttribute('role','status');
     const title=node(sheet,'header','mn-heading');
-    node(title,'h2','', '更多').id='mn-title';
+    node(title,'h2','', 'More').id='mn-title';
     const close=action(title,'mn-close','close',()=>sheet.close());
-    close.setAttribute('aria-label','关闭更多');close.autofocus=true;
+    close.setAttribute('aria-label','Close menu');close.autofocus=true;
     node(close,'i','ti ti-x').setAttribute('aria-hidden','true');
     function group(name,entries){
       const group=node(sheet,'section','mn-group');
@@ -105,12 +105,12 @@
         if(key==='tasks'||key==='history')node(b,'b','mn-count').hidden=true;
       }
     }
-    group('学习工具',[
+    group('Study tools',[
       ['tasks','clipboard-check','sp-tasks'],['history','history','history-link'],
       ['recall','book-2'],['records','list-details','sp-records'],
       ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link']
     ]);
-    group('班级共学',[['feed','messages'],['creator','pencil']]);
+    group('Community',[['feed','messages'],['creator','pencil']]);
     group('',[['login','user','student-login-link'],['switch','school','switch-view'],['logout','logout','out']]);
     sheet.addEventListener('click',event=>{
       if(event.target!==sheet)return;
@@ -146,11 +146,11 @@
         const n=tag&&!tag.hidden?Number(tag.textContent):0;
         count.hidden=!n;
         count.textContent=n>99?'99+':n||'';
-        if(n)notices.push(n+(key==='tasks'?' 个未完成任务':' 条新反馈'));
+        if(n)notices.push(n+(key==='tasks'?' open tasks':' new comments'));
       }
       alert.hidden=!notices.length;
-      buttons.more.setAttribute('aria-label',['更多',...notices].join('，'));
-      const message=notices.join('，');
+      buttons.more.setAttribute('aria-label',['More',...notices].join(', '));
+      const message=notices.join(', ');
       if(status.textContent!==message)status.textContent=message;
     }
     // Only observe pane selection, the two badges and the drawer/submission

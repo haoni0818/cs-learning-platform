@@ -1,49 +1,51 @@
-# OpenAI 批改与教师复核
+# OpenAI marking and teacher review
 
-## v0.26 评分与补评设置
+## Marking and rechecks in v0.26
 
-评分 worker 读取两个开关。标准部署使用 `SCHOOL_MARKING_POLICY=ms` 和 `SCHOOL_GRADING_RECHECK=0`。本机个人预览分别使用 `school` 和 `1`。改动后重启 worker。本版评分仍按原有 v2 学生可见协议发布，私有结果记录 `marking_policy`，补评时另存首次失败类型 `recheck_reason`。
+The marking worker reads two settings. Standard deployments use `SCHOOL_MARKING_POLICY=ms` and `SCHOOL_GRADING_RECHECK=0`. The local preview uses `school` and `1` respectively. Restart the worker after changing either setting. Student results still use the v2 response format. The private result records `marking_policy` and, for a recheck, the first failure type in `recheck_reason`.
 
-校内通用口径只对 9618_s22_23_q4 和 9618_w24_22_q7 生效，分别处理测试数据和结构图的循环箭头。个人裁定、姓名、历史得分和评测参考答案不进入提示。其他题目按原评分标准，附与题型有关的判分提醒。若答题按行首完整标出了每个小题，逐项核对引用所属的答题段落。对不完整或没有标签的答案只核对引文与全文。
+The school policy applies only to `9618_s22_23_q4` for test data and `9618_w24_22_q7` for repetition arrows on a structure chart. The prompt excludes individual marking decisions, names, past marks and evaluation reference answers. Other questions follow their original mark schemes with reminders specific to the question type. If students label every part at the start of a line, the server checks each quotation against the corresponding section of the answer. For missing or incomplete labels, it checks quotations against the whole answer.
 
-打开补评时，已授权的真题若遇到无效引文、给分点错误、依据矛盾、重复或合计错误，或上游明确返回输出 token 达到上限，可再调用一次。补评在同一任务内执行，发送前复核租约、教师是否已发布和原授权版本。仅复用本次输入，按每个小题分别约束得分条数，由服务端逐点求和并复核。首轮内容不会作为第二次请求的依据。拒答、授权失效、响应状态不明和超时不触发补评。补评仍失败则不展示未经核实的分数。已有的明确限流退避策略独立执行。
+With rechecks enabled, an authorised past-paper question can receive one additional model call if a quotation or marking point is invalid, evidence is contradictory or duplicated, marks do not add up, or the provider explicitly reports that the output token limit was reached. The worker handles the recheck within the same job. Before sending, it checks the lease, whether the teacher has published a result and whether the original permission version is still valid. It uses only the original input, excludes the first response and limits the number of marking points for each part. The server adds and verifies the individual marks. Refusals, expired permissions, uncertain response status and timeouts do not trigger a recheck. If the recheck fails, students see no unverified mark. Confirmed rate limits follow a separate backoff policy.
 
-对 9618_w21_22_q3 的独立伪代码声明 `DECLARE StudentID : STRING`，仅在本地筛查副本中识别其类型分隔符。仍然检查原文中的本班姓名和其他标识，真实学号、赋值、注释等不会因该例外被放行。
+For `9618_w21_22_q3`, the local screening copy recognises the type separator in the standalone pseudocode declaration `DECLARE StudentID : STRING`. The original text is still checked for names on the class roster and other identifiers. This exception does not exempt actual student IDs, assignments or comments from screening.
 
-## 学生端的三个操作
+## Student actions
 
-| 操作 | 提交 | 学生可见 | 教师队列 |
+| Action | Submission flags | What the student sees | Teacher queue |
 |---|---|---|---|
-| AI 批改 | `practice_only=true` 和 `ai_grading_consent=true` | 通过校验的练习分、分项和反馈 | 不进入 |
-| 仅保存 | 仅 `practice_only=true` | 可从记录载入作答 | 不进入 |
-| 交给教师 | 两个标记均为 false | 教师发布后自动显示成绩与评语 | 进入 |
+| AI feedback | `practice_only=true` and `ai_grading_consent=true` | Verified practice mark, breakdown and feedback | No |
+| Save | Only `practice_only=true` | A saved answer that can be reopened from history | No |
+| Send to teacher | Both flags set to `false` | Marks and comments appear automatically when the teacher publishes them | Yes |
 
-评分任务与作答在同一事务中创建。同一请求编号重试不会创建重复任务。自主批改需要学校的 grading 授权及学生同意本次发送，服务端校验授权版本。撤权使旧 AI 建议失效，重新授权不会恢复旧任务。学生能看到本人的结果。教师可从班级视图查看练习进度。
+The server creates the answer and marking job in one transaction. Retrying with the same request ID cannot create duplicate jobs. AI feedback requires the school's `grading` permission and the student's consent for this submission. The server checks the permission version. Revoking permission invalidates earlier AI suggestions. Granting it again leaves old jobs inactive. Students see their own results. Teachers can see practice progress in the class view.
 
-## 评分依据与隐私
+## Mark schemes and privacy
 
-全库 970 题绑定同版题面、Mark Scheme 和分数。844 道有分项上限，126 道按整题约束。658 题含批改所需图片，312 题仅需文字。见[评分资料构建](QUESTION_BANK.md)。缺失或校验失败的资料不能用猜测替补。涉及程序运行的题目仅评价所提交内容。
+All 970 questions link to the corresponding question paper, mark scheme and maximum mark from the same version. The server enforces limits by part for 844 questions and by whole question for 126. Marking requires images for 658 questions and only text for 312. See [Building the marking materials](QUESTION_BANK.md). If materials are missing or fail validation, the system must never guess the missing evidence. For questions that involve running a program, it assesses only the submitted work.
 
-模型由 `OPENAI_GRADING_MODEL` 配置，缺省复用 `OPENAI_TEXT_MODEL`。使用 OpenAI Responses，设置 `store=false`。外发内容限于题干、评分依据、满分、必要附图和本次答案。不会附带学生标识、姓名映射、历史档案或教师评语。常见标识由本地规则拦截，规则无法识别所有姓名与个人叙述，请在提交前去除这些信息。
+Set `OPENAI_GRADING_MODEL` to choose a marking model. The default is `OPENAI_TEXT_MODEL`. The server uses the OpenAI Responses API with `store=false`. It sends only the question, marking criteria, maximum mark, necessary diagrams and current answer. It excludes student identifiers, name mappings, prior records and teacher comments. Local rules block common identifiers but cannot recognise every name or personal account. **Remove identifying details before submitting an answer.**
 
-校验包含分数范围、得分和、作答引文以及适用的分项上限。通过校验后向学生显示独立的反馈字段。未通过时保留作答，可载入订正，也可自主交给教师。教师正式发布的分数对同一作答优先。历史教师辅助评分路径保留给原客户端。
+Checks cover the permitted mark range, the sum of awarded marks, quotations from the answer and any applicable limits by part. Students see a separate feedback field once validation succeeds. After a failed check, the answer remains available for correction or submission to a teacher. A published teacher mark takes precedence for that answer. Older clients can still use the teacher-assisted marking route.
 
-运行 `python production_admin.py worker --concurrency 4` 启动四个异步评分任务处理循环。多个 worker 可共用同一 PostgreSQL。每个任务先领取租约，实际调用前再核验学校授权、提交同意和教师是否已经批改。调用期间释放数据库连接池中的连接与行锁。写入建议时依据租约令牌、期限和当时有效的授权进行条件更新。若授权在请求已发送后撤销，平台丢弃返回的评分建议。
+## Worker operation
 
-| 状态 | 处理 |
+Run `python production_admin.py worker --concurrency 4` to start four asynchronous processing loops. Multiple workers can share one PostgreSQL database. Each job acquires a lease. Immediately before the model call, the worker checks school permission, consent for the submission and whether the teacher has marked the work. It releases pooled database connections and row locks during the call. To save a suggestion, the worker checks the lease token, expiry and current permission in a conditional update. If permission is revoked after sending, the platform discards the returned suggestion.
+
+| State | Behaviour |
 |---|---|
-| pending | 等待首次领取或下一次允许的重试时间 |
-| claimed | 已领取，尚未提交外发意图。处理进程中断后可在租约到期时接手 |
-| sending | 已记录发送意图。超过期限仍无可信响应则停止自动批改，避免不确定请求被重复计费 |
-| complete | 仅保存的作答或已校验的评分结果。结合提交选项区分 |
-| manual | 保留作答。自主练习可选择交给教师，已交教师的作答由教师处理 |
+| `pending` | Waiting for the first claim or the next permitted retry. |
+| `claimed` | A worker holds the lease and has yet to record an intent to send. Another worker can take over after expiry if the first stops. |
+| `sending` | The worker has recorded its intent to send. If the deadline passes without a reliable response, automatic marking stops to avoid charging twice for a request with an uncertain outcome. |
+| `complete` | The answer was saved only, or a marking result passed validation. Check the submission flags to distinguish them. |
+| `manual` | The answer is preserved. Students can send independent practice to a teacher. Teachers handle work already submitted to them. |
 
-可确认未成功的频率限制采用延时重试，同时遵守 `Retry-After` 与指数退避。每个任务最多领取三次。超过一小时的限流等待、凭证或配额问题、超时及结果未知的外发均停止自动调用。`--once` 处理当前可领取任务后退出。运维监控可按状态和 `next_run_at` 统计积压，避免在日志中记录请求体、模型输出或密钥。[OpenAI 错误码文档](https://developers.openai.com/api/docs/guides/error-codes/)
+After a confirmed rate-limit rejection, the worker honours both `Retry-After` and exponential backoff. Each job can be claimed at most three times. Automatic calls stop for waits over one hour, credential or quota problems, timeouts and requests with unknown outcomes. The `--once` option processes currently eligible jobs and exits. Monitor the backlog by state and `next_run_at`. Keep request bodies, model output and keys out of logs. See [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes/).
 
-## 验证
+## Verification
 
-在专用测试 PostgreSQL 中设置 `GRADING_TEST_DATABASE_URL` 后执行 `python -m unittest discover -s tests -p test_production_grading.py -v`。另可按部署手册运行 `python -m deploy.recovery_drill`，检查当前版本数据与评分任务故障恢复。
+Set `GRADING_TEST_DATABASE_URL` to a dedicated PostgreSQL test database, then run `python -m unittest discover -s tests -p test_production_grading.py -v`. Follow the deployment guide to run `python -m deploy.recovery_drill` for data and marking job recovery checks on the current release.
 
-本地回归使用真实 PostgreSQL 事务与合成 HTTP 响应，覆盖授权拒绝、并发领取、等待上游时行锁释放、撤权丢弃结果、限流退避与重试封顶、过期回包、缺少凭证和错误引文。
+Local regression checks use real PostgreSQL transactions and synthetic HTTP responses. They cover permission denial, concurrent claims, releasing row locks while waiting for the provider, discarding results after revocation, rate-limit backoff and retry limits, late responses, missing credentials and incorrect quotations.
 
-[全库验收](eval_data/auto_grading_970_v024.json)使用真实题库和模拟模型。另用[一份自编图表题](eval_data/visual_grading_v024.json)调用真实 OpenAI，返回预期的 1/2 分和订正提示。未向模型发送任何真实学生档案。本版本另做了[脱敏 Mock 回归](eval_data/marking_v026.json)，仍需用未见过的新卷作独立验证。
+The [full-bank evaluation](eval_data/auto_grading_970_v024.json) used real questions and a simulated model. A [separate original diagram question](eval_data/visual_grading_v024.json) sent to OpenAI received the expected 1/2 and a correction hint. No real student profiles were sent. This version also includes a [de-identified mock exam evaluation](eval_data/marking_v026.json). Independent validation on unseen papers is still needed.

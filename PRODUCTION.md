@@ -1,159 +1,191 @@
-# v0.43 校内生产服务
+# School production service · v0.43 operations and release history
 
-学校在本地运行异步 API、PostgreSQL、Redis 和批改 worker。语音推理接入 OpenAI Realtime，文字导师与评分建议接入 OpenAI Responses。项目密钥保存在服务端。默认文本模型为 `gpt-6-luna`，默认实时语音模型为 `gpt-realtime-2.1-mini`。本机入口位于 `http://127.0.0.1:18086/`。校内其他设备开麦需要可访问的 HTTPS 域名。[实时语音配置](VOICE.md)
+**For the current v0.50 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 26. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
-## 身份与五人席位
+This document records the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
-Windows 个人模式使用独立的 `desktop.preview:app`，只监听 `127.0.0.1:18086`。本机操作者能以教师或七个预设学生身份访问各自的数据。实名映射由本机 Windows 用户加密保存。此模式仅限独占电脑。预览模式的角色令牌由服务端保管。后台会话最长七天，双击启动器可续期。启动参数 `-RequireLogin -ShowAccess` 会切换到独立的合成测试账号。学校端按以下流程配置。
+## Service layout
 
-学校用随机 UUID 标识班级、学生和教师，教师使用短期令牌登录。在已建立档案的班级中，教师可为个人签发有效期 24 小时的一次性邀请。学生据此注册账号，密码登录后使用 HttpOnly 会话。重置会使旧账号与已有会话失效。账号与 AI 用途授权独立。PostgreSQL 校验令牌摘要、角色和有效期。Redis 以服务器时钟原子计算全平台活跃学生人数。同一学生的多个标签页或设备共享一个席位。第六名学生收到 HTTP 429。登录后页面每 25 秒续租，退出立即释放，关闭所有连接后最迟约 90 秒可复用席位。教师登录不占用学生席位。每位学生同时可建立一条实时语音连接。
+The school hosts the asynchronous API, PostgreSQL, Redis and marking worker. OpenAI Realtime provides voice inference. OpenAI Responses supports text tutoring and suggested marks. The project key stays on the server. The configured defaults are `gpt-6-luna` for text and `gpt-realtime-2.1-mini` for voice. Model use requires separate approval. The original workstation runs at `http://127.0.0.1:18086/`. Microphone access on other school devices requires an accessible HTTPS domain. See [voice configuration](VOICE.md).
 
-从可信管理员环境签发身份，学校身份系统可以将自己的映射表留在校内。下列 UUID 和路径为占位符。向具体学生按用途授权，再由学生在界面确认本次分享。
+### Identity and five student seats
+
+**Original Windows workstation.** The separate personal application `desktop.preview:app` listens only on `127.0.0.1:18086`. Its operator can access the teacher and seven preset student profiles. The local Windows user protects the encrypted name mapping. Role tokens stay on the server. Background sessions last up to seven days and can be renewed by double-clicking the launcher. Starting with `-RequireLogin -ShowAccess` switches to separate synthetic test accounts. Use this mode only on a computer under one person’s control. Never forward it to the school network.
+
+**School service.** Random UUIDs identify the class, students and teacher. The school can retain the identity mapping internally. Teachers use short-lived tokens. Once a profile exists, the teacher can issue an individual, single-use invitation valid for 24 hours. Students register, sign in with a password and receive an HttpOnly session. Resetting the account invalidates the old account and existing sessions. AI permissions are independent of sign-in.
+
+PostgreSQL validates the token digest, role and expiry. Redis uses server time to count active students atomically across the platform. Multiple tabs or devices for one student share a seat. A sixth student receives HTTP 429. The page renews its lease every 25 seconds. Signing out releases it immediately. After all connections close, the seat becomes available within about 90 seconds. Teachers use no student seats. Each student can hold one live voice connection.
+
+**Historical administration commands.** Run only from a trusted administrator environment. Replace the angle-bracket placeholders with the class UUID, student UUID and a new file in a protected location. Issue credentials and grant only the approved purposes for the student. The student must also confirm sharing in the interface for the current use.
 
 ```sh
-python production_admin.py issue-token --tenant <班级UUID> --subject <学生UUID> --role student --output <受保护的新文件>
-python ai_permissions.py --tenant <班级UUID> --student <学生UUID> tutor grading voice
-python ai_permissions.py --tenant <班级UUID> --student <学生UUID>
-python production_admin.py revoke --tenant <班级UUID> --subject <学生UUID>
+python production_admin.py issue-token --tenant <class-uuid> --subject <student-uuid> --role student --output <new-protected-file>
+python ai_permissions.py --tenant <class-uuid> --student <student-uuid> tutor grading voice
+python ai_permissions.py --tenant <class-uuid> --student <student-uuid>
+python production_admin.py revoke --tenant <class-uuid> --subject <student-uuid>
 ```
 
-第三条命令撤回该学生全部 AI 用途，第四条撤销登录令牌。本机单人模式首次建立预览身份时会为操作人的新输入初始化可选 AI 用途。该配置不可作为真实学生的授权依据。
+The third command revokes every AI purpose for that student. The fourth revokes login tokens. The original personal workspace initialises optional AI permissions for the operator’s new input when creating preview identities. That setting cannot authorise use of real student data.
 
-## AI 数据边界
+## AI data boundaries
 
-| 功能 | 允许发送到 OpenAI 的内容 | 学校保留的控制 |
+| Action | Content eligible for transfer to OpenAI | School controls |
 | --- | --- | --- |
-| 仅保存、交给教师、查看进度 | 无 | 学生自主保存不进入待批队列。主动提交教师后可发布正式成绩 |
-| 闪卡创作、私人草稿、示范卡、自测和班级接力 | 无 | 本人推荐理由和个人接力徽章仅对本人可见。闪卡用本地写作提示，作者主动提交并经教师审核后同班可见 |
-| 作者的闪卡回顾 | 无 | 按作者跨卡汇总。每项达到 3 位不同同学才点亮。仅返回规则、本人当前发布的闪卡数和三项布尔值 |
-| 针对作答的文字导师 | 公开题干、当次提问、限定轮数的相容对话、经筛选的枚举或数值学习证据，学生另行勾选才包含该次作答 | 身份、原始档案、教师评语及隐藏评分标准留在校内；用途撤回或证据变化后隔离旧上下文 |
-| AI 批改 | 题干、评分标准、必要附图、满分和已授权的本次作答 | 筛查常见标识符。校验通过直接显示练习分与反馈。异常时保留作答，可另交教师 |
-| 语音辅导 | 主动开麦后的音频、教学指令、所选公开练习的题干和满分 | 每次签发短期一次性票据，服务器定期核验权限；本地应用不保存音频或转写 |
+| Save only, submit to a teacher or view progress | None | Saving leaves the answer outside the marking queue. Explicit teacher submission allows a teacher to publish an official mark. |
+| Create a card, save a private draft, view examples, rate recall or join the class relay | None | Recommendations and personal relay badges are private. Writing prompts are local. Classmates see content only after voluntary submission and teacher approval. |
+| Review the impact of published cards | None | Aggregate across the author's cards. Each indicator requires three distinct classmates. Return only the rules, the author's current published card count and three Boolean flags. |
+| Text tutoring on an answer | Public question text, current query, a limited compatible conversation history, filtered categorical or numeric learning evidence, and the current answer only if separately selected | Keep identities, raw profiles, teacher comments and hidden marking criteria at school. Isolate old context after consent is revoked or evidence changes. |
+| AI marking | Question, mark scheme, necessary images, maximum mark and the authorised answer for this submission | Screen common identifiers. Show validated practice marks and feedback directly. Preserve the answer if processing fails so the student can submit it to a teacher. |
+| Voice tutoring | Audio after the student activates the microphone, teaching instructions, public text and maximum mark of the selected exercise | Issue a short-lived, single-use ticket and recheck permission periodically. The local application retains neither audio nor transcripts. |
 
-Responses 请求使用 `store:false`。供应商的留存和滥用监测取决于学校项目的数据控制。开麦前会提示学生避免说出姓名等信息；语音本身以及自由文本均可能带有个人信息。[OpenAI API 数据控制](https://developers.openai.com/api/docs/guides/your-data)
+Responses requests use `store:false`. Provider retention and abuse monitoring depend on the school project’s data controls. Remind students before microphone activation to avoid names and other identifying details. Speech and free text can still disclose personal information. See [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data).
 
-## 教学数据与可靠性
+## Teaching data and reliable submission
 
-将校内题库作为 `SCHOOL_CATALOG` 只读挂载，运行 `python production_admin.py import-catalog <快照路径>` 发布早期严格子集。970 道全量部署见[发布步骤](QUESTION_BANK.md)，需要把目录内的补图和评分资料一并挂载。教师可查原卷题图和评分标准。已审核的历史作业通过 `student_memory_exchange.py` 导入上游发布的 JSONL。数据交换使用班级、随机学生标识和证据引用，其他会话正在整理的档案由原项目管理。[交换契约](STUDENT_MEMORY_EXCHANGE.md)
+Mount the school bank read-only as `SCHOOL_CATALOG`. For the earlier strict subset, the command was `python production_admin.py import-catalog <snapshot-path>`. The [full 970-question release](QUESTION_BANK.md) requires the complete directory with supplementary images and grading files. Teachers can inspect the original images and mark schemes.
 
-作答携带 `request_id`，可安全重试。后台按租约领取任务，调用 OpenAI 时释放数据库行锁。明确的限流可有限重试。若进程在请求发送后失效而结果未知，保留作答并提示异常，避免重复外发或重复计费。数据库迁移、最小权限角色、备份与恢复操作见[部署手册](deploy/README.md)。
+Import reviewed historical homework from upstream JSONL releases through `student_memory_exchange.py`. The [Student Memory exchange](STUDENT_MEMORY_EXCHANGE.md) uses a class identifier, random student identifiers and evidence references. The upstream project retains control of the source profiles. Avoid processing or editing those source records a second time.
 
-## 从 v0.42 升级到 v0.43
+Retry the same submission with its original `request_id`. Workers claim jobs under leases and release database row locks during OpenAI calls. Explicit rate limits allow bounded retries. If a worker fails after sending a request and its outcome is unknown, retain the submission and surface the error. Avoid sending it again or charging twice. See the [deployment manual](deploy/README.md) for migrations, least-privilege roles, backups and recovery.
 
-PostgreSQL 仍用 17，应用结构由 20 升至 21。关闭入口，处理在途作业并停写，先备份结构 20 且确认可在独立库恢复。执行[迁移](production_store.py)和[授权](deploy/grants.sql)，验证版本 21 和草稿权限，再统一切换 API、评分 worker 与静态文件。无需重新导入学生档案或增加模型授权。回退到 v0.42 时保留升级后的整库和增量，在独立空库恢复原先的结构 20 备份。严禁在结构 21 上直接运行旧版。详见[部署与恢复](deploy/README.md)。
+## Historical migration reference
 
-### 私人闪卡草稿与送审
+The target for the following sequence is **v0.43, schema 21** on PostgreSQL 17. Apply intervening migrations in order and replay the matching grants. The sections below run from newest to oldest for release lookup.
 
-- 学生从[创作室](http://127.0.0.1:18086/#creator)继续自己的草稿。编辑和翻阅示范不会自动保存。正面或背面至少写一项后才可点保存。草稿不进入教师审核队列、同学分享、勋章或评分流程。示范与检查使用本地内容，无模型调用。
-- [草稿接口](card_drafts.py)校验登录角色、当前班级成员资格和本人身份。数据库以班级、学生和草稿 UUID 共同定位，单人每班最多 12 份有效草稿。API 角色可读取、插入并更新指定列，不能修改归属或删除行。评分 worker 无草稿表访问权。学生和教师的访问范围由应用层控制，数据库管理权限需单独保护。
-- 同一作者的草稿写操作通过事务锁串行。表单携带版本号，两个窗口写不同内容时只有首个有效提交成功。相同请求原样重试不会重复保存或送审。对已删除或已送审的版本重放旧保存请求不能重新生成草稿。
-- 直接投稿和草稿送审使用[同一闪卡检查](community.py)。正反面都要填写，归一化后不能相同，整张卡不能与 388 张内置卡中的一张完全一致。编辑器提供提示，内容准确性仍须作者与教师核对。网页要求勾选同意，草稿送审接口另校验严格布尔值 `consent=true`。送审可以使用尚未另存的最新编辑内容。创建待审投稿和清空对应草稿在同一事务提交，冲突或验证失败保留原稿。
-- 删除和送审后，草稿表当前行清空考点、标题与正文，保留归属、稿号、版本、状态、更新时间以及送审时的请求号，用于拒绝过期写入和核验重试。送审文本仍属于投稿记录。旧备份或数据库日志可能保留历史文本。将草稿和归档纳入校内数据留存、访问与删除管理，不在应用及代理日志中记录正文，不共享缓存。免登录预览可以切换身份，不能用于多人共用设备。
+| Upgrade | Application schema | Main change |
+| --- | --- | --- |
+| v0.42 → v0.43 | 20 → 21 | Private card drafts |
+| v0.41 → v0.42 | 20 | Private author impact view |
+| v0.40 → v0.41 | 19 → 20 | Weekly teacher card selections |
+| v0.39 → v0.40 | 18 → 19 | Voluntary exam checks |
+| v0.38 → v0.39 | 18 | Class relay |
+| v0.37 → v0.38 | 18 | Today's focus |
+| v0.36 → v0.37 | 18 | Exam badges |
+| v0.35 → v0.36 | 17 → 18 | AS card catalogue |
 
-## 从 v0.41 升级到 v0.42
+### v0.42 → v0.43
 
-确认应用结构版本为 20，沿用 v0.41 的 PostgreSQL 17、表结构和角色权限。使用同一版本的 API、worker 和静态文件，清理旧网页缓存即可。没有新增数据库迁移、后台任务、模型授权或学生档案导入。回退时切回整套 v0.41 构建，保留当前结构 20 和新增教学数据。详见[部署与回滚](deploy/README.md)。
+Keep PostgreSQL 17. Close access, drain in-flight jobs and pause writes. Back up schema 20 and verify restoration in an independent database. Run the release’s [migration](production_store.py) and [grants](deploy/grants.sql). Verify schema 21 and draft privileges. Switch the API, marking worker and static files together. This upgrade requires no reimport of student profiles or extra model consent.
 
-### 作者的闪卡回顾
+To return to v0.42, preserve the entire upgraded database and its changes. Restore the original schema 20 backup in a separate empty database. Never run the earlier application against schema 21. Follow the [recovery procedure](deploy/README.md).
 
-- 学生从[我的投稿](http://127.0.0.1:18086/#impact)或创作室进入。`GET /v1/community/impact` 在只读、可重复读事务中使用当前班级和本人身份。教师无法读取此接口。学生视图可见时约每 5 秒读取一次。禁止代理共享缓存或记录响应内容。
-- [回顾接口](writer_impact.py)合并作者全部当前发布的闪卡。按上海日期，含今天在内的最近 28 天至少 3 位不同有效同班同学留下自测回执才点亮 `reached`。作者本人、平台示范、自测之外的翻面或互动不算。每人每项最多计一次。
-- `passed` 要求至少 3 位不同同学通过与这些回执直接关联的[真题检验](peer_checkpoint.py)。仅做了同考点题无法建立关联。计入的成绩来自学校作答，排除个人私练。首答时间、题族、归档、评分权限和小问范围沿用检验规则。
-- `improved` 要求其中至少 3 位符合[跨题比较条件](impact_evidence.py)。取自测日前 28 个上海自然日内同考点最近一次校内作答，须为另一题族的未达标首答。若是重做、已达标、曾归档、缺分项、未批改或时间并列，不跳过它寻找更早的失分。自测只精确到日期，当天至检验首答之间又有其他同考点校内作答时也暂停比较。
-- 读取时重算。撤稿、下架、举报隐藏、账号停用、改分、评分权限或日期变化都可能让标记熄灭。未点亮不区分零人、人数不足或证据不足。响应不含同学人数、身份、分数、单张卡、考点、题号和时间明细。列表筛选不改变汇总范围。
-- 3 人门槛降低小样本泄露风险，但熟悉班级情况的人仍可能结合线下信息推测谁参与过。部署时向学生说明用途，限制访问与截图传播。参与检验和拥有两次可比成绩的人群都经过筛选，可能集中于某些考点或学习习惯。无法由结果推出全班进步比例或单张卡的教学效果。不得据此给个人评分或排名。
+#### Private flashcard drafts and submission
 
-## 从 v0.40 升级到 v0.41
+- Students resume their own drafts in [Card studio](http://127.0.0.1:18086/#creator). Editing and opening examples do not save automatically. Enter at least one side before saving. Private drafts stay outside teacher review, class sharing, badges and grading. Examples and checks run locally.
+- The [draft API](card_drafts.py) checks the role, current class membership and owner. Class, student and draft UUID identify each record. A student may have 12 active drafts per class. The API role may read, insert and update designated columns. It cannot change ownership or delete rows. The marking worker has no access. Application checks enforce student and teacher scope. Protect database administrator access separately.
+- Transactional locks serialise an author's writes. Each form carries a version. If two windows submit different edits, only the first valid write succeeds. Replaying an identical request cannot duplicate a save or a submission. An old save cannot recreate a deleted or submitted draft.
+- Direct posts and draft submissions use the [same validation](community.py). Both sides are required and must differ after normalisation. A whole card cannot match one of the 388 built-in cards exactly. The author and teacher remain responsible for accuracy. The web form requires affirmative consent. Draft submission also checks the strict Boolean `consent=true`. It may use the latest unsaved edits. Creating the pending post and clearing the draft happen in one transaction. A conflict or validation failure leaves the draft intact.
+- After deletion or submission, the current row clears the topic, title and body. It retains ownership, draft ID, version, state, update time and, for submissions, the request ID. This allows stale writes to be rejected and retries checked. The post retains submitted text. Older backups or database logs may retain previous text. Apply school access, retention and deletion rules to drafts and archives. Exclude bodies from application and proxy logs and prevent shared caching. Keep role-switching previews off shared devices.
 
-应用数据库结构由 19 升至 20。PostgreSQL 仍用 17。暂停入口，处理在途评分，停写并验证升级前备份。按 v0.41 的[迁移](production_store.py)和[授权](deploy/grants.sql)执行，确认 `SELECT max(version) FROM school_schema` 返回 20。统一切换 API、worker 和网页，清理旧静态缓存。本次不新增环境变量、后台任务、模型调用或学生数据导入。
+### v0.41 → v0.42
 
-恢复时在独立环境复原结构 20 归档，核对各班各周的选卡历史和最后一次撤回。回退 v0.40 前停写并另存结构 20 全量备份，在独立新库恢复升级前的结构 19 备份。保留原库，先核对并处理恢复点后的作答、批改、撤权、撤稿和选卡等增量。结构 19 无法保存选卡版本。详见[部署与回滚](deploy/README.md)。
+Confirm schema 20 and retain the v0.41 PostgreSQL 17 tables and role grants. Deploy matching API, worker and static assets and clear stale web caches. This release adds no database migration, background job, model permission or profile import. To roll back, redeploy the complete v0.41 build and retain schema 20 and newly recorded learning data.
 
-### 本周示范卡的范围与权限
+#### Private author impact
 
-- [教师选卡](http://127.0.0.1:18086/?view=teacher#relay)可预览本周章节的内置闪卡，选择三个不同考点后主动发布到本班。教师只提交有序卡号。发布、更新和撤回均追加一个版本，每周一按上海时间换章。没有有效选卡时显示“平台示范”。
-- [学生练习](http://127.0.0.1:18086/#relay)使用本人本周的闪卡自测记录续练。教师看不到学生的收藏或练习标记。撤回只影响后续开组，学生已打开的示范仍可作为个人自测。自测遵循原 XP 规则，不推进同学互练或真题检验。
-- 学生可在练完后选考点开一份空白稿。原卡、答案和个人记录均不进入稿件。学生勾选同意并提交后，由教师审核。选卡本身不创建投稿。
-- [选卡接口](relay_lesson.py)使用本班身份和当前版本校验写入，应用角色 `school_api` 对 `school_relay_lessons` 仅有 `SELECT`、`INSERT` 权限。评分 worker 无需访问。该表只记录班级、周一日期、版本、请求 UUID、卡号数组和写入时间。严禁把可切换身份的本机预览入口转发到学校网络。
+- Students open [My submissions](http://127.0.0.1:18086/#impact) or Card studio. `GET /v1/community/impact` runs a read-only, repeatable-read transaction for the signed-in author and current class. Teachers cannot use it. The visible student view refreshes about every five seconds. Disable shared proxy caches and exclude responses from logs.
+- The [impact API](writer_impact.py) combines all of the author's currently published cards. The `reached` flag requires self-rating receipts from three distinct eligible classmates in the last 28 Shanghai calendar days including today. Exclude the author, platform examples, flips and other interactions. Each learner counts once per indicator.
+- The `passed` flag requires three distinct classmates to pass [exam checks](peer_checkpoint.py) explicitly linked to those receipts. A question on the same topic alone is insufficient. Use school submissions and exclude private practice. Apply the check rules for first submission time, question family, archived evidence, marking permissions and relevant parts.
+- The `improved` flag requires three of those learners to meet the [cross-question evidence rules](impact_evidence.py). Use the latest same-topic school submission in the 28 Shanghai calendar days before the rating day. It must be a failing first attempt from a different family. If it was a retry, passed, archived, missing part marks, unmarked or tied in time, stop there. Never search back for a more convenient failure. Ratings have day precision only. Suspend comparison if another same-topic school submission occurred between the rating day and the check’s first submission.
+- Recalculate on every read. Withdrawal, removal, reporting, account suspension, regrading, consent changes or elapsed time can clear a flag. A false flag makes no distinction between zero participants, too few participants and insufficient evidence. Responses omit identities, peer counts, marks, individual cards, topics, question IDs and times. List filters never narrow the aggregation.
+- Three-person thresholds reduce disclosure risk. People familiar with the class may still infer participation from outside information. Explain the use to students and restrict access and screenshot distribution. Volunteers and learners with comparable marks are selected samples. These figures cannot estimate whole-class improvement or prove one card caused improvement. Never grade or rank individuals from them.
 
-### 真题检验的证据与权限
+### v0.40 → v0.41
 
-- 学生在[真题检验页](http://127.0.0.1:18086/#checkpoint)自愿开始。读取列表、练卡或打开班级接力都不创建检验。没有符合条件的卡或历史检验时，页面引导学生先去接力区。学生确认后，[检验接口](peer_checkpoint.py)通过同班、本人、有效同学卡的自测回执建立关联。只记录班级和学生标识、周一日期、考点、真题号、回执请求号和开始时刻。检验表不复制卡片内容、作者、答卷或成绩。
-- 资格按最近 7 个上海自然日判断。每人每周每个考点、每个题号各限一次。开始后严格在 7 × 24 小时内提交的指定新题首答才有资格。检验沿用[原评分规则](learning_progress.py)及[考点关联](skill_progress.py)，整题或每个相关小问都要达到 80%。同题订正不会取代首答。缺少可信小问分时暂停判定。卡片可见性、评分修订和授权变化均在读取时重新核对。
-- 列表不包含作答编号。学生点击“查看首答反馈”时，`GET /v1/community/checkpoint/first?topic=...&question_id=...` 会复核本班本人当前可见的检验。仅 `passed`、`review` 和 `missing` 可返回首答的 `{"id":"…"}`，其他不可查看的记录返回 404。禁止在代理日志中记录查询参数或返回的作答编号。
-- [教师汇总](http://127.0.0.1:18086/?view=teacher#checkpoint)仅统计本班近 28 个上海自然日内开始、有可用评分的检验，排除个人练习。符合条件的不同学生不足 3 人时只返回 `{"ready":false}`。达到门槛后按检验次数展示达标比例，无个人、卡片、作者或题目明细。参加是自愿的，题目难度和其他复习活动也会影响成绩，不能据此归因。
-- 启动检验不触发 AI 请求、不产生作答或额外奖励。学生后续交卷仍走既有作答与授权流程。检验记录可与个人档案关联，应纳入校内访问控制、备份与保留政策。限制响应缓存和日志内容。两个链接均指向本机单人预览，校内服务需登录后使用 `/#checkpoint`。
+Keep PostgreSQL 17. Close the entrance, finish in-flight marking, pause writes and verify the backup. Apply the v0.41 [migration](production_store.py) and [grants](deploy/grants.sql). Confirm that `SELECT max(version) FROM school_schema` returns 20. Switch the API, worker and website together and clear cached assets. This release adds no environment variables, background jobs, model calls or student imports.
 
-## 历史升级说明
+To recover v0.41, restore the schema 20 archive in isolation. Check selection history and the last withdrawal for each class and week. Before returning to v0.40, stop writes, take a complete schema 20 backup and restore the earlier schema 19 backup to a separate new database. Preserve the original. Reconcile submissions, marks, revoked permissions, withdrawn posts and selections since the restore point. Schema 19 cannot store selection versions. See [rollback guidance](deploy/README.md).
 
-以下各段说明旧版之间的迁移与回退。从旧版本升级到 v0.43 时，按顺序迁移到结构 21 并重新授权。
+#### Weekly example cards
 
-### 从 v0.39 升级到 v0.40
+- [Teachers](http://127.0.0.1:18086/?view=teacher#relay) preview built-in cards for the current chapter, select three different topics and publish explicitly to their class. The client submits only ordered card IDs. Publishing, updating and withdrawing each append a version. Chapters rotate on Mondays in Shanghai. Platform examples fill the gap when no valid teacher selection exists.
+- [Students](http://127.0.0.1:18086/#relay) resume using their own ratings for the week. Teachers cannot see their bookmarks or practice flags. Withdrawal affects future sets. Students can finish an already open example as personal practice. Existing XP rules apply. Examples confer no peer relay or exam-check credit.
+- After practice students may choose a topic and open a blank draft. It receives no source card, answer or personal record. Creating a selection does not create a post. A student must consent and submit for teacher review.
+- The [selection API](relay_lesson.py) checks class identity and current version on write. The `school_api` role has only `SELECT` and `INSERT` on `school_relay_lessons`. The marking worker needs no access. Store only class, Monday date, version, request UUID, card ID array and write timestamp.
 
-应用数据库结构由 18 升至 19。PostgreSQL 仍用 17。暂停入口，处理在途评分，停写并验证升级前备份。使用 v0.40 的 [迁移](production_store.py) 和 [授权](deploy/grants.sql)，确认 `SELECT max(version) FROM school_schema` 返回 19，再切换配套 API、worker 和网页。新表 `school_peer_checkpoints` 仅向 `school_api` 授予读取和插入权限，评分 worker 无需访问。旧自测记录没有精确时刻，迁移不推算开始时间，也不为历史作答生成检验记录。
+#### Exam-check evidence and permissions
 
-恢复 v0.40 时在独立环境复原结构 19 归档，核对检验与自测回执、题号、时间和授权的关联。回退 v0.39 前停写并另存结构 19 全量备份，在独立新库恢复升级前的结构 18 备份。保留原库，核对并处理恢复点后的作答、批改、撤权和撤稿等增量。结构 18 无法保存新增的检验记录。完成数据核对后再切换版本，避免丢失新增数据或重复外发评分。详见[部署与回滚](deploy/README.md)。
+- Students explicitly opt in on the [exam-check page](http://127.0.0.1:18086/#checkpoint). Listing checks, practising cards and opening the relay create no check. If no eligible card or earlier check exists, the page directs students to the relay. On confirmation the [check API](peer_checkpoint.py) links the learner’s own valid self-rating receipt for a classmate’s card in the same class. Store only class and student identifiers, Monday date, topic, exam question ID, receipt request ID and start time. Keep card text, author, submission and marks out of the check table.
+- Eligibility covers the previous seven Shanghai calendar days including today. Each student can start once per topic and once per question per week. Only the first submission of the specified fresh question strictly within 168 hours of starting qualifies. Follow the [mark rules](learning_progress.py) and [topic links](skill_progress.py). The whole question or every linked part must reach 80%. Later corrections cannot replace the first attempt. Suspend judgement without reliable part marks. Recheck card visibility, revised marks and permissions at read time.
+- Lists contain no submission IDs. When the student requests first-attempt feedback, `GET /v1/community/checkpoint/first?topic=...&question_id=...` rechecks class, ownership and current visibility. Only `passed`, `review` and `missing` can return the original submission as `{"id":"…"}`. Other unavailable records return 404. Exclude query strings and returned submission IDs from proxy logs.
+- The [teacher summary](http://127.0.0.1:18086/?view=teacher#checkpoint) covers the class’s checks started in the last 28 Shanghai calendar days with valid marks. Exclude private practice. Below three distinct eligible students return only `{"ready":false}`. With at least three, calculate the pass rate by check. Omit individual, card, author and question details. Participation is voluntary and other revision or question difficulty can affect marks. Avoid causal claims.
+- Starting a check creates no answer, model request or extra award. Later submissions use the ordinary authorisation flow. Check records can be linked to student profiles. Include them in school access controls, backups and retention policy. Restrict caches and log content. The links above use the private workstation. On the school site, sign in and open `/#checkpoint`.
 
-### v0.38 到 v0.39
+### v0.39 → v0.40
 
-v0.39 继续使用结构 18。统一替换 API、worker 和静态资源，清理旧静态缓存。接力没有独立的进度表、后台任务、模型调用或新增数据库授权。回退至 v0.38 时统一切回原应用及网页即可，保留已发生的投稿、审核、互动和自测。
+Keep PostgreSQL 17. Suspend access, drain marking, stop writes and verify the backup. Apply the v0.40 [migration](production_store.py) and [grants](deploy/grants.sql). Verify that `SELECT max(version) FROM school_schema` returns 19. Switch to the matching API, worker and website. Grant `school_api` only read and insert access to `school_peer_checkpoints`. The marking worker needs no access. Older ratings lack precise times. The migration infers no start times and creates no checks for historical submissions.
 
-### 班级接力的身份与数据
+For v0.40 recovery, restore the schema 19 archive in isolation. Check links among exam checks, rating receipts, questions, times and permissions. Before returning to v0.39, pause writes, save a full schema 19 backup and restore the pre-upgrade schema 18 backup in a separate database. Preserve the original. Reconcile subsequent submissions, marking, permission revocations and withdrawals. Schema 18 cannot hold the new check records. Complete reconciliation before switching to avoid losing data or resending grading requests. See [deployment and rollback](deploy/README.md).
 
-- 学生从“班级共学”、教师从“共学审核”打开“班级接力”。两种角色登录后均可用 `/#relay`。学生的 `GET /v1/community/relay` 含个人状态，教师的 `GET /v1/teacher/community/relay` 仅提供班级汇总及公开卡量。每次请求在同一只读、可重复读事务中计算本周与上周的结果。服务端决定日期、章节、身份和班级。[规则和接口](deploy/README.md)
-- [接力计算](class_relay.py)只计本班有复习档案或未过期学生令牌的成员，排除已停用账号。本机预览再按本班的预设席位和姓名映射取交集。接力接口仅使用校内随机标识关联数据，响应不列同学身份、作品正文或成绩。学生只能看到自己的待审、发布、练习状态及个人徽章。练习者不足 3 人时，数据库查询不返回班级练过的考点数。实际取卡时另行校验权限，返回练习所需的卡号和正文。
-- [接力页](web/school-ui/class-relay.js)可见且空闲时自动查询进度。本章已有发布且全班尚未达成目标时每 1.7 秒检查一次，其余情况每 12 秒检查一次。切到后台或正在写卡时暂停进度轮询。公开投稿变更仍触发共学通知，个人自测沿用原有回执，不向同学广播自测事件。打开页面、领取卡组和查看徽章均不生成自测。接力页和卡组响应禁止共享缓存，日志不保留正文。
-- 备份与恢复要核对班级归属、档案、账号状态、令牌有效性、卡号、审核状态和自测日期。恢复时先补齐停用及撤稿等变化，再按当前有效记录核对接力结果。仅有令牌的成员在令牌失效后不再计入。跨周恢复时按上海自然周核对对应章节，详见[部署与恢复](deploy/README.md)。
+### v0.38 → v0.39
 
-### v0.37 到 v0.38
+Retain schema 18. Replace the API, worker and web assets together and clear stale caches. Class relay has no separate progress table, background task, model call or extra database grant. To return to v0.38, switch the application and web assets together. Retain submissions, moderation, interactions and ratings.
 
-v0.38 仍使用应用结构 18。同步部署 API、worker 与网页并清除旧静态资源缓存。新增的[今日重点](today_focus.py)按请求计算，无需新增表、授权、后台任务、数据导入或模型调用。回退至 v0.37 时整套切回原构建即可。更早版本的升级差异见下文。
+#### Class relay data and identity
 
-### 学生首页与权限
+- Students open the relay from class sharing and teachers from moderation. Both can use `/#relay` after signing in. Student `GET /v1/community/relay` includes personal status. Teacher `GET /v1/teacher/community/relay` returns only class aggregates and published card counts. Each request calculates this week and last week in one read-only, repeatable-read transaction. The server chooses date, chapter, identity and class. See the [API rules](deploy/README.md).
+- The [relay calculation](class_relay.py) counts class members with a revision profile or unexpired student token and excludes disabled accounts. The personal preview further intersects that set with preset class seats and mapped names. The API joins on internal random IDs and omits peer identities, posts and marks. Students see only their own pending, published and practice status and badges. Below three practising students, the database query withholds the class count of topics practised. Fetching actual cards checks permissions separately and returns the required IDs and content.
+- The visible, idle [relay page](web/school-ui/class-relay.js) polls every 1.7 seconds while the chapter has published cards and the goal remains open. Otherwise it polls every 12 seconds. Polling stops in background tabs and while composing a card. Published post changes trigger class notifications. Personal ratings use existing receipts without broadcasting rating events to peers. Opening a page, fetching a set or viewing a badge creates no rating. Prevent shared caches for relay and set responses. Keep bodies out of logs.
+- For backup and restore, check class membership, profiles, account state, token expiry, card IDs, moderation and rating dates. Reconcile disabled accounts and withdrawals first, then verify results against current records. Token-only members stop counting on expiry. Check the appropriate chapter for each Shanghai calendar week when restoring across weeks. See [recovery](deploy/README.md).
 
-- [学生路径](student_path.py)的 `GET /v1/student-path?view=today` 在同一只读、可重复读事务中返回原计划、`week` 和 `focus`。日期按上海时间计算。登录学生只能读取自己的进度，手选 `topic` 只切换考点。教师跟进或个人专项 `task` 与勋章候选题 `target` 分开计算，完成任务不保证满足换题条件。
-- [首页](web/school-ui/study-plan.js)收不到合并结果时会尝试分别读取原计划与周报。确认部署时应检查响应含 `focus` 和 `week`，仅看到计划无法证明升级成功。[今日重点](web/school-ui/today-focus.js)打开原卷前重新核对当天的任务、阶段和题号。保留成绩和班级状态通知，复测教师改分、撤销授权及跨日重新读取。
-- `focus.peers` 只统计当前可见的同班其他作者的同考点闪卡及本人自测情况，省略同学身份、卡号和正文。开始练习时[取卡接口](card_path.py)重新检查可见性，返回可练卡号和内容。撤稿、举报隐藏或下架后，以最新读取为准。学生路径、周报和卡组均按个人学习数据保护，禁用共享缓存，避免记录响应正文或将学习记录传给第三方。
+### v0.37 → v0.38
 
-### v0.36 到 v0.37
+Retain schema 18. Deploy API, worker and website together and clear static caches. [Today’s focus](today_focus.py) is calculated on demand. It requires no new tables, grants, background jobs, imports or model calls. For rollback redeploy the complete v0.37 build.
 
-继续使用结构 18，统一更新 API、worker 和静态文件。勋章是只读投影，使用 [exam_badges.py](exam_badges.py) 和 [skill_progress.py](skill_progress.py) 计算，不产生写入、模型请求或定时任务。若需回退至 v0.36，按原构建切回所有应用进程和网页，不需降级数据库。对重新计算的成绩和练习计划做交叉检查。
+#### Student home and access control
 
-### v0.35 到 v0.36
+- [Student path](student_path.py) serves `GET /v1/student-path?view=today`. The plan, `week` and `focus` come from one read-only, repeatable-read transaction using Shanghai dates. Students can read only their own progress. Selecting `topic` changes only the topic. The teacher or personal assignment `task` and badge candidate `target` are calculated independently. Completing a task need not qualify as a new-question check.
+- If the combined result is unavailable, the [home page](web/school-ui/study-plan.js) tries separate plan and weekly report requests. Verify that the response contains both `focus` and `week`. Seeing a plan alone cannot confirm the upgrade. [Today’s focus](web/school-ui/today-focus.js) rechecks the day's assignment, stage and question ID before opening a paper. Keep mark and class-state notifications. Check refreshes after regrading, consent revocation and date changes.
+- `focus.peers` counts visible same-topic cards by other class members and the current student’s own ratings. Omit classmate identities, card IDs and bodies. The [card API](card_path.py) rechecks visibility when starting practice, then returns available IDs and content. The latest read governs withdrawals, reported posts and removals. Protect individual plans, weekly reports and card sets as learning data. Prevent shared caching, response logging and disclosure of learning records to third parties.
 
-应用结构版本由 17 升至 18，PostgreSQL 仍用 17。维护窗口内暂停入口、完成在途评分、停写并验证备份，保留旧镜像和配置。Compose 通过迁移服务更新结构和角色授权。在 v0.36 的源码目录手工部署时，用所有者角色执行 `python production_admin.py migrate`，再应用 [grants.sql](deploy/grants.sql)。确认 `SELECT max(version) FROM school_schema` 返回 18，再统一切换 API、评分 worker 和网页。
+### v0.36 → v0.37
 
-[迁移](production_store.py)更新 `school_community_interactions` 的约束，使内置闪卡收藏支持第二至十二章。第一章卡号、已有投稿 UUID、自测记录、XP 规则和每日挑战保持兼容。无需补批或重导档案。**v0.35 的 API 要求结构 17**。已升级后若要回退，在独立的新卷恢复升级前归档，核对备份后的新增记录和撤权后再切换。禁止手改版本号或删除新卡记录。详见[部署手册](deploy/README.md)。
+Retain schema 18. Update the API, worker and static assets together. [Exam badges](exam_badges.py) and [skill progress](skill_progress.py) are read-only calculations with no writes, model requests or scheduled jobs. To return to v0.36, restore the earlier application processes and web assets together. Keep the database version and cross-check recalculated marks and schedules.
 
-## AS 闪卡与学生进度
+### v0.35 → v0.36
 
-内置卡由 [as_cards.py](as_cards.py) 汇总，随应用发布。原有 `ch1-01` 至 `ch1-24` 保留原义，新增编号采用 `as-章号-章内考点号-题序`，例如 `as-10-02-3`。章号与考点号各两位，题序 1 至 4。收藏和自测按卡号持久化，调整显示顺序时不能重排编号或复用旧号。班级卡使用投稿 UUID，按班级和发布状态检查可见性。共 388 张内置卡，覆盖 97 个考点。编程卡的伪代码记法可对照 [Cambridge 2026 伪代码指南](https://www.cambridgeinternational.org/Images/697401-2026-pseudocode-guide-for-teachers.pdf)。
+Keep PostgreSQL 17 and move the application schema from 17 to 18. During the maintenance window, close access, finish marking, pause writes and verify the backup. Retain earlier images and configuration. Compose applies schema and role grants through its migration service. For manual deployment from the v0.36 source directory, run `python production_admin.py migrate` as the owner, then apply [grants.sql](deploy/grants.sql). Verify that `SELECT max(version) FROM school_schema` returns 18, then switch the API, marking worker and website together.
 
-学生端先读 [`GET /v1/card-path`](card_path.py) 取得本人的进度、推荐理由和数量，开始一组时读 `GET /v1/card-session`。两个请求各自在只读、可重复读事务中计算。两次请求间若有自测或撤稿，练习以第二次读取结果为准。只看成就用 [`GET /v1/study-growth?view=summary`](study_growth.py)，收藏卡用 `view=saved`。省略 `view` 保留 v0.35 的完整列表格式。沿用 `POST /v1/study-growth/cards/{card_id}` 记录自评，重试时传相同请求编号和选项。
+The [migration](production_store.py) changes constraints on `school_community_interactions` to support bookmarks for built-in cards in Chapters 2–12. Chapter 1 IDs, submission UUIDs, rating history, XP rules and daily challenges remain compatible. No regrading or profile import is needed. **The v0.35 API requires schema 17.** To roll back, restore the earlier archive on a new isolated volume. Reconcile new records and revoked permissions before switching. Never edit the version number manually or delete new card records. See the [deployment manual](deploy/README.md).
 
-推荐使用本人的校内记录，不向 OpenAI 发送卡片或学习数据。自评与考试成绩分开。静态卡库可随镜像分发，个人路线、收藏和练习响应禁止共享缓存。验收时分别检查旧卡收藏、新卡跨日复习、班级卡下架和请求重试，避免把内置卡数量当作已掌握数。
+## AS cards and student progress
 
-## 交卷、进度和连续批改
+[as_cards.py](as_cards.py) assembles the 388 built-in cards across 97 topics and ships with the application. IDs `ch1-01` through `ch1-24` retain their original meaning. New IDs follow `as-<chapter>-<topic-within-chapter>-<sequence>`, for example `as-10-02-3`. Chapter and topic use two digits each. The sequence runs from 1 to 4. Bookmarks and ratings persist by card ID. Never renumber or reuse IDs when changing display order. Class cards use submission UUIDs and require class and publication visibility checks. See the [Cambridge 2026 pseudocode guide](https://www.cambridgeinternational.org/Images/697401-2026-pseudocode-guide-for-teachers.pdf) for programming notation.
 
-换题验证与“隔日记住”由校内服务读取已有记录计算。教师确认验证派题时，服务器在写入事务中重新检查整组资格。接口字段见[部署手册](deploy/README.md)。
+The student client reads [`GET /v1/card-path`](card_path.py) for personal progress, recommendation reasons and counts. It calls `GET /v1/card-session` to start a set. Each read has its own read-only, repeatable-read transaction. If a rating or withdrawal occurs between requests, the second read determines what is available. For achievements only, use [`GET /v1/study-growth?view=summary`](study_growth.py). Use `view=saved` for bookmarks. Omitting `view` preserves the complete v0.35 list format. Record each rating with `POST /v1/study-growth/cards/{card_id}`. Reuse the same request ID and choice on retries.
 
-每个 API 进程除数据库连接池外，另占用一条 PostgreSQL 长连接用于 LISTEN。连接需要保持在同一会话内。反向代理对 `/v1/attempt-events` 禁止缓冲，空闲超时应长于 15 秒心跳。部署示例使用 90 秒。
+Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
-学生和教师通过同一条已鉴权的 SSE 流接收两类通知。浏览器收到 `data: sync` 后读取本人最近 50 次作答或本班待批队列，按作答编号更新。收到 `data: club` 后按当前页面重新读取共学列表或核对练习卡片。两类事件均不携带姓名、作答、评分、投稿正文或审核意见。断线后重新订阅并读取当前状态。门户的健康检查覆盖 PostgreSQL 和 Redis，验收还需实测浏览器收到两类变更。
+## Submissions, progress and live marking
 
-私人草稿保存和删除不发出共学通知。正式投稿及其审核等变更通过 PostgreSQL `school_community_changed` 在事务提交后通知。私有投稿变化发给作者和本班教师。公开内容变化通知本班，客户端重新读取时仍须通过权限检查。跨章创作只计本人当前已发布的闪卡，显示 3、6、12 章三档徽章。创作室推荐、成绩和投稿属于个人学习数据，反向代理不得共享缓存或记录请求和响应正文。
+School services calculate new-question checks and later recall from existing records. When a teacher confirms an assignment for a check, the server revalidates the whole group in the write transaction. See the [API field reference](deploy/README.md).
 
-教师队列默认取最早 50 份，发布后按序补位。响应头 `X-Queue-Total` 包含该班全部待批数，与列表来自同一查询。教师评语草稿保留在当前页面。教师并发发布同一版本由数据库拒绝后一份冲突，建议仍按班级分工。学生能查看教师发布的成绩与反馈，另可直接查看通过校验的 AI 练习分、分项和建议。只有具备相应权限的教师可以读取隐藏的评分依据。
+Each API process uses one persistent PostgreSQL connection for `LISTEN` in addition to its connection pool. Keep that connection in the same database session. Disable reverse-proxy buffering for `/v1/attempt-events`. Set the idle timeout above the 15-second heartbeat. The deployment example uses 90 seconds.
 
-## 个人专项
+Teachers and students receive two notifications through one authenticated server-sent events (SSE) stream.
 
-结构版本 12 将个人题单与原始档案分开。管理进程可调用 `await practice_sets.publish(conn, tenant, learner, spec)`，使用档案所属的班级与学生 UUID。每人一份当前题单，见 `practice_sets.PracticeSet` 与 `tests/test_practice_sets.py`。同一题单重复发布不重置起始时间。换题或改文案会替换当前题单并重新开始统计，原作答记录保留。API 角色仅有题单读取权限。
+| Event | Browser action |
+| --- | --- |
+| `data: sync` | Reload the student's latest 50 submissions or the teacher's class queue and update by submission ID. |
+| `data: club` | Refresh the relevant sharing list or recheck the current practice cards. |
 
-专项会统计发布后在本平台作答的同题记录。仅保存也算已作答。得分只统计已评分题的最近有效分数，选做与必做分开，未评分的保存不会覆盖成绩。学生在复习首页进入，教师在本班名单中展开查看。自查在浏览器本地核对，答案和说明可在本页查看，关闭后不保留，不用于考试或计分。评分调用沿用原题及当次作答，不附加题单说明和个人档案。
+Neither event carries names, answers, marks, post content or moderation comments. After a disconnect, resubscribe and fetch current state. Health checks cover PostgreSQL and Redis. Acceptance also requires verifying that browsers receive both types of change.
 
-## 复测
+Saving or deleting a private draft sends no class notification. Submission and moderation changes notify through PostgreSQL `school_community_changed` after commit. Private changes go to the author and the class teacher. Public changes notify the class. Reading the updated content still requires authorisation. Cross-chapter badges count only the author's currently published cards and recognise coverage of 3, 6 and 12 chapters. Studio recommendations, marks and submissions are personal learning data. Prevent proxy caching and logging of request or response bodies.
 
-在独立的本机 `cs_validation*` PostgreSQL 库和未使用的非零 Redis 逻辑库中，设置 `DATABASE_URL` 和 `REDIS_URL`。五席脚本自行启动两个 API 进程。每次运行生成独立合成班级。试卷题干、个人答案和密钥不会写入汇总结果。
+The teacher queue returns the oldest 50 submissions by default and replenishes them in order after marking. The `X-Queue-Total` header gives the entire class backlog from the same query. Teacher feedback drafts stay in the current page. If two teachers publish the same version concurrently, the database rejects the later conflicting write. Assign marking responsibility by class where possible. Students see published teacher marks and feedback and validated AI practice marks, part marks and suggestions. Only authorised teachers can read hidden marking evidence.
+
+## Personal practice sets
+
+Schema 12 separated personal question sets from source profiles. The administrative process can call `await practice_sets.publish(conn, tenant, learner, spec)` using the profile's class and student UUIDs. Each learner has one current set. See `practice_sets.PracticeSet` and `tests/test_practice_sets.py`. Republishing an identical set preserves its start time. Changing questions or wording replaces the current set and restarts its statistics. Existing submissions remain intact. The API role has read-only access to sets.
+
+Count matching submissions made on this platform after publication. Saving alone counts as an attempt. Score only marked questions using the latest valid result. Separate required and optional questions. A later unmarked save preserves the previous valid mark. Students open the set from their revision home. Teachers expand it in the class roster.
+
+Self-checks run in the browser. Answers and explanations remain on the current page until closed and never count towards assessment. Grading requests use the original question and the current submission. Exclude personal set instructions and profile data.
+
+## Historical acceptance commands
+
+Use an isolated local PostgreSQL database named `cs_validation*` and an unused, non-zero Redis logical database. Set `DATABASE_URL` and `REDIS_URL` to these test resources. The five-seat script starts two API processes itself. Each run generates its own synthetic class. Exclude question text, personal answers and secrets from summary reports.
 
 ```sh
 python production_admin.py migrate
@@ -162,6 +194,6 @@ python scripts/five_student_acceptance.py --output five-students.json
 python -m unittest discover -s tests
 ```
 
-完整回归需把 `SCHOOL_TEST_DATABASE_URL`、`GRADING_TEST_DATABASE_URL` 和 `MEMORY_TEST_DATABASE_URL` 指向隔离测试库，另备未使用的 `SCHOOL_TEST_REDIS_URL`。未提供相应配置的集成测试会跳过。
+For full regression, point `SCHOOL_TEST_DATABASE_URL`, `GRADING_TEST_DATABASE_URL` and `MEMORY_TEST_DATABASE_URL` at isolated test databases. Assign an unused `SCHOOL_TEST_REDIS_URL`. Integration checks without the required configuration are skipped.
 
-真实语音及真实评分的验收需由服务端提供有效项目密钥。语音脚本只发送仓库里的合成音频，文字与评分评测只使用合成样本。五席登录、交卷、语音连接和真实模型推理分别记录，报告标明有无向供应商发起调用。[语音复测](VOICE.md)
+Live voice and marking acceptance require an authorised project key supplied on the server. The voice script sends only synthetic audio from the repository. Text and marking evaluations use synthetic samples only. Report five-seat login, submissions, voice connectivity and live model inference separately. State whether each report involved provider calls. See [voice retesting](VOICE.md).

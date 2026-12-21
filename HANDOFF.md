@@ -1,40 +1,64 @@
-# 在另一台电脑继续开发
+# Continue development on another computer
 
-这是教师自用的私有开发仓库。请勿改为公开仓库或直接邀请学生。服务端包含校对规则和答案。班级协作使用隔离的学生项目。
+This is the teacher’s **private** repository. It includes answer keys and marking rules. Keep it private and use a separate, sanitised project for student contributions.
 
-## 从这里开始
+## Get the code
 
-用同一 GitHub 账号登录 GitHub Desktop，选择 File → Clone Repository，选 cs-learning-platform 的 main 分支。也可以在终端执行以下命令。
+In GitHub Desktop, sign in to the same GitHub account and choose **File → Clone Repository**. Select `cs-learning-platform` and switch to `main`. Alternatively, run the following commands.
 
 ```shell
 git clone https://github.com/haoni0818/cs-learning-platform.git
 cd cs-learning-platform
 ```
 
-用 Codex 打开这个目录。新会话可以直接粘贴下面这段。
+Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> 继续开发 CS Learning Platform v0.50，先读 HANDOFF.md。基于已有源码，尽可能并行，优先学生功能与简洁的手机界面。使用合成数据，先跑通 home_preview.py，检查首页、第一章短练、闪卡和错题本。一次突出一个主要行动。避免重复跑大套件或压测。不要接入真实学生资料、对外发布、购买云资源或启用付费 API。保留校方实名审核和 IT 部署流程。
+> Continue CS Learning Platform v0.50 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, Chapter 1, flashcards and mistake review. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
-## 本地预览
+## Preview with synthetic data
 
-Windows 安装 Python 3.13 和 Docker Desktop，启动 Docker Desktop 的 Linux 容器环境。在项目根目录执行下列命令。
+For a quick look, open the [offline v0.50 walkthrough](docs/ui-preview-v050.html) locally. To exercise the application, install Python 3.13 and choose one of these options from the repository root.
+
+| Environment | Windows command |
+| --- | --- |
+| Docker Desktop running local Linux containers | `py -3.13 home_preview.py` |
+| Installed PostgreSQL and Redis executables | `py -3.13 home_preview.py --local-services` |
+
+On macOS or Linux use `python3.13 home_preview.py` with the same options. The first run may need internet access to download missing Python dependencies or container images. Local mode needs `initdb`, `pg_ctl` and `redis-server` on PATH. Alternatively, supply `--pg-bin` with the PostgreSQL bin directory and `--redis-server` with the Redis executable. The launcher creates fresh temporary instances. Never point it at a school service.
+
+Open [Student](http://127.0.0.1:18050/) or [Teacher](http://127.0.0.1:18050/?view=teacher) on your own computer. If the port is busy, append `--port 18051` and use the printed URL. Add `--no-browser` to skip automatic opening or `--empty` to skip the example learning history. Stop with **Ctrl+C**. Preview progress is discarded.
+
+The default has four sample questions and one completed Chapter 1 group with reviews in different states. All home previews use synthetic identities. They run without external models, voice or a marking worker. Anyone using the computer can switch roles. Keep them on loopback and off shared computers.
+
+### Full bank and class park
+
+On an authorised computer with the [approved private bank](QUESTION_BANK.md#authorised-home-preview), substitute the actual path and run the following from the repository root. Add `--local-services` for installed binaries. Omit `--catalog` and its path for sample mode.
 
 ```powershell
-py -3.13 home_preview.py
+py -3.13 home_preview.py --port 18057 --catalog "<approved-directory>/catalog.sqlite3"
 ```
 
-macOS 或 Linux 可用 `python3.13 home_preview.py`。首次需要联网下载缺少的 Python 依赖和容器镜像。脚本使用本机临时 PostgreSQL 和 Redis，打开 [学生端](http://127.0.0.1:18050/) 或 [教师端](http://127.0.0.1:18050/?view=teacher)。仅限本人电脑本地预览。Ctrl+C 结束，练习数据不保留。此环境不启用外部模型、语音和评分进程。使用 4 道合成题，无法显示校内原卷。没有 Docker 也可先打开 [上版离线界面预览](docs/ui-preview-v049.html) 看样式和流程。
+The launcher verifies the release and imports it into a fresh temporary database. The approved catalogue and its adjacent files remain read-only. Full-bank mode skips example progress. Git does not supply the papers, grading evidence, lossless WebP cache or positional reading file.
 
-## 当前进度
+1. Start at [Today](http://127.0.0.1:18057/#today) or [Chapter 1](http://127.0.0.1:18057/#chapter1). Open **Visit our class park** to view the [shared scene](http://127.0.0.1:18057/park). Pass six sets of four and the six-question challenge to place one object or submit one short English idea.
+2. Open [teacher review](http://127.0.0.1:18057/park?view=teacher) in another tab. Use fictional briefs and models. A rejected idea frees the chapter reward. Hiding an exhibit frees its display slot and keeps the reward spent. Nothing is sent automatically to a generation service.
+3. To try a local GLB independently, run `py -3.13 docs/park_preview.py` and open [the standalone sandbox](http://127.0.0.1:18056/). Its seven simulated seats have no account or progress connection to the integrated preview.
 
-- v0.49 已在原机运行。手机首页优先推荐第一章，闪卡结束页突出重练。第一章 6 组 24 道原卷小问依赖校内题库。离线预览使用虚拟账号和样张。
-- v0.50 开发中。原卷小问出错时可返回订正。订正成功后按上海时间次日换新题，连续答对后间隔 3 天、7 天再练。仅使用本地原创练习。个人错题本不改变正式成绩或 XP。首页尊重既有教师任务和未完章节。
-- 首先核对 v0.50 的实际浏览器体验和首次 Docker 启动。新换题流程还需在有授权题库的校内测试环境走完整流程，含次日、重试与跨设备继续。开发分支尚未由学校部署。
-- 页面代码在 web/school.html、web/school.js 和 web/school-ui/。首页看 study-plan.js 和 lesson-path.js，错题本看 recall.js，原卷看 paper-drill.js。API 从 production_api.py 开始。student_path.py、recall.py、paper_practice.py 和 paper_variants.py 负责推荐和回练。数据库结构为 26。
-- 更新前先 `git pull --ff-only`。完成后明确选择改动文件，检查 `git diff --cached`，提交并推送。回到另一台电脑时先拉取。聊天记录、本机运行环境和未提交的文件不会跟着 Git 同步。
+Port 18055 is also used for bank development. Port 18086 belongs to the original machine’s separate personal workspace. Leave that service and its records untouched. See [project status](PROJECT_STATUS.md) for priorities. The school release excludes the preview routes and temporary park tables.
 
-## 发布边界
+## Where to resume
 
-仅申请 G11 指定 7 名学生和 1 名任课教师，最多同时在线 5 名学生。学生希望在家中访问。校方要求每位访问者实名审核，需由 IT 确认身份映射、网络入口、校外 HTTPS 和内容管控。邀请码和教师令牌不能代替学校审核。合并稳定改动后提交给 IT 统一部署。GitHub 不会自动发布。详见 [SCHOOL-IT.md](SCHOOL-IT.md)。
+- **v0.49** ran on the original computer. Its mobile home prioritised Chapter 1 and its flashcard results focused on retrying forgotten cards. The [v0.49 walkthrough](docs/ui-preview-v049.html) is retained for comparison.
+- **v0.50** adds a return to unfinished past-paper corrections. Once corrected, the next day’s review uses a fresh, locally authored problem. Further successes schedule reviews after three and seven days. Dates follow Shanghai time. These reviews leave grades and XP unchanged. Teacher tasks and work already in progress keep priority.
+- Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **70 allowed and 44 denied** checks.
+- Start with `web/school.html`, `web/school.js` and `web/school-ui/`. Look in `study-plan.js` and `lesson-path.js` for Today, `recall.js` for mistakes and `paper-drill.js` for past-paper practice. The API starts in `production_api.py`. Recommendations and reviews use `student_path.py`, `recall.py`, `paper_practice.py` and `paper_variants.py`. The database schema is **26**.
 
-学生姓名及成绩、历史作答、账号、原卷库、扫描件、正式评分文件、凭据、真实数据库、运行报告没有随代码上传。不要从开发环境回填校内数据。部分历史文档链接指向仅原机存在的报告。
+## Switch machines safely
+
+Before editing a clean checkout, run `git pull --ff-only`. When finished, stage only the intended files, review `git diff --cached`, commit and push. Pull again on the other computer. Git only transfers committed files that have been pushed. Chat history, local services and uncommitted edits stay on the original machine.
+
+Keep names, marks, submissions, accounts, paper banks, scans, official grading files, credentials, databases and runtime reports outside Git. Some historical report links only work on the original machine. Never import preview records into school systems.
+
+## Release boundary
+
+The proposed pilot covers seven approved G11 students and their teacher, with five simultaneous student sessions. The school must approve each identity, account mapping, off-site HTTPS access and content controls. Invitations and teacher credentials alone cannot grant school approval. Submit stable releases to IT for review and deployment. Pushing to GitHub does not deploy the application. See the [school IT handover](SCHOOL-IT.md).

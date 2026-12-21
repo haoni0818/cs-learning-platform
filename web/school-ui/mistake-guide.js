@@ -1,10 +1,11 @@
 'use strict';
 // The two choices explain a method. They do not submit or change an answer.
 window.MistakeGuide=(()=>{
+  const display=value=>window.CSEnglish?.text?.(value)??value;
   function node(p,tag,cls='',text){
     const n=document.createElement(tag);
     n.className=cls;
-    if(text!=null)n.textContent=text;
+    if(text!=null)n.textContent=display(text);
     p.append(n);return n;
   }
   const box=(p,c)=>node(p,'div',c);
@@ -19,15 +20,15 @@ window.MistakeGuide=(()=>{
     const token=box(heading,'mg-token');
     icon(token,'bulb');
     const caption=box(heading,'');
-    node(caption,'small','','可以先检查');
+    node(caption,'small','','Check this first');
     node(caption,'strong','',g.title);
     node(panel,'p','mg-tip',g.tip);
     const review=box(panel,'mg-review');
     const question=box(review,'mg-question');
-    node(question,'span','','自查');
+    node(question,'span','','Self-check');
     node(question,'b','',g.prompt);
     const row=box(review,'mg-row');row.setAttribute('role','group');
-    row.setAttribute('aria-label',g.prompt);
+    row.setAttribute('aria-label',display(g.prompt));
     let result;
     for(const [i,text] of g.options.entries()){
       const b=node(row,'button','mg-choice');b.type='button';
@@ -45,7 +46,7 @@ window.MistakeGuide=(()=>{
         result.replaceChildren();result.dataset.ok=String(ok);
         icon(result,ok?'circle-check':'refresh');
         const label=box(result,'');
-        node(label,'b','',ok?'思路对了，回到原题试试。':'再想想，可以换一个选项。');
+        node(label,'b','',ok?'Good thinking. Try the question again.':'Think it through and try another option.');
         node(label,'p','',g.why);
         result.scrollIntoView({block:'nearest'});
       };
@@ -53,7 +54,7 @@ window.MistakeGuide=(()=>{
     if(hint){
       const d=node(panel,'details','mg-hint');
       const trigger=node(d,'summary');icon(trigger,'chevron-down');
-      trigger.append('查看解题提示');
+      trigger.append('Show hint');
       node(d,'p','',hint);
     }
     return true;
@@ -62,7 +63,7 @@ window.MistakeGuide=(()=>{
     if(!r)return;
     const panel=box(host,'mg-reminder');
     const tag=box(panel,'mg-caption');
-    icon(tag,'bulb');node(tag,'b','','记住方法 · '+r.title);
+    icon(tag,'bulb');node(tag,'b','','Remember · '+r.title);
     node(panel,'p','',r.why);
   }
   return {show,recap};

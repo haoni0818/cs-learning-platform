@@ -1,0 +1,12 @@
+const fs=require('fs'), esbuild=require('esbuild');
+const kits='bridge_woodRound canoe canoe_paddle tent_detailedOpen tree_detailed tree_oak tree_fat tree_pineRoundB tree_pineRoundA tree_small plant_bushDetailed plant_bushSmall plant_bushLarge grass_large grass_leafs grass_leafsLarge flower_redA flower_yellowA flower_purpleB stone_smallA stone_smallB stone_smallFlatA stone_largeD lily_large lily_small fence_simple mushroom_redGroup stump_roundDetailed'.split(' '),models={};
+for(const k of kits)models[k]=fs.readFileSync('./assets/'+k+'.glb').toString('base64');
+require('./orrery.cjs');
+const sample=require('node:zlib').gzipSync(fs.readFileSync('orrery.glb'),{level:9}).toString('base64');
+fs.writeFileSync('sample.js','export default '+JSON.stringify(sample)+';');
+fs.writeFileSync('models.js','export default '+JSON.stringify(models)+';');
+const {outputFiles}=esbuild.buildSync({entryPoints:['park.js'],bundle:true,minify:true,legalComments:'inline',target:'es2021',format:'iife',write:false});
+const code=outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+const lic=fs.readFileSync('node_modules/three/LICENSE','utf8');
+const html=fs.readFileSync('park.html','utf8').replace('__JS__',()=> '/* '+lic+' */\n'+code);
+fs.writeFileSync('../class-park.html',html.replace(/[ \t]+$/gm,'').trimEnd()+'\n');console.log(html.length);

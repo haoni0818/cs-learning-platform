@@ -87,7 +87,7 @@ def routes(student,teacher,budget):
         alias=names.get(identity(who))
         if not alias:
             alias=await pool.fetchval("SELECT login_name FROM school_accounts WHERE tenant_id=$1 AND learner_id=$2",*identity(who))
-        return {'enabled':True,'name':alias or '同学','records':data['records'],'understanding':await progress_for(pool,who),
+        return {'enabled':True,'name':alias or 'Student','records':data['records'],'understanding':await progress_for(pool,who),
             'practice_set':await practice_sets.current(pool,*identity(who)),
             'topics':data['topics'],'materials':data['materials'],'exercises':chapter_one.exercises(),
             'progress':await progress(pool,who),'revisited':[r['item'] for r in marked if r['item'] in valid]}
@@ -104,7 +104,7 @@ def routes(student,teacher,budget):
         try:
             outcome=chapter_one.grade(body.exercise,body.answer)
         except ValueError:
-            raise HTTPException(422,'请核对数字、位数和输入格式。') from None
+            raise HTTPException(422,'Check the number, length and format.') from None
         digest=hashlib.sha256(body.answer.encode()).hexdigest()
         async with pool.acquire() as db,db.transaction():
             if not await db.fetchval('SELECT 1 FROM school_revision_profiles WHERE tenant_id=$1 AND learner_id=$2',*identity(who)):
@@ -116,7 +116,7 @@ def routes(student,teacher,budget):
             row=await db.fetchrow("""SELECT exercise,answer_digest FROM school_revision_checks
                 WHERE tenant_id=$1 AND learner_id=$2 AND request_id=$3""",*identity(who),body.request_id)
             if (row['exercise'],row['answer_digest'])!=(body.exercise,digest):
-                raise HTTPException(409,'请求已使用，请重新作答。')
+                raise HTTPException(409,'Request already used. Try a new answer.')
             return {**outcome,'progress':await progress(db,who),'understanding':await progress_for(db,who)}
 
     @api.put('/v1/revision/items/{item}')
@@ -149,7 +149,7 @@ def routes(student,teacher,budget):
             key=who['tenant_id'],row['learner_id']
             if slots is None or (key in names and key in slots):
                 view=account_slot(*key) if slots is None else slots[key]
-                students.append(dict(name=names.get(key) or row["login_name"] or ("学生 "+view[:6]),view=view,
+                students.append(dict(name=names.get(key) or row["login_name"] or ("Student "+view[:6]),view=view,
                     records=row['records'],passed=row['passed'],items=row['items'],registered=bool(row["active"]),
                     practice_set=assigned.get(row["learner_id"]),
                     username=row["login_name"],last_login=row['last_login'],understanding=insights.get(row['learner_id'])))

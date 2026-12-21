@@ -6,10 +6,10 @@ window.SchoolNavigation = (() => {
   const elements = new Map(), index = new Map(), positions = new Map();
   const pageSize = 30;
   let page = 0;
-  const chapters = ['', '信息表示', '通信', '硬件', '处理器基础', '系统软件',
-    '安全、隐私与数据完整性', '伦理与所有权', '数据库', '算法设计与问题求解', '数据类型与结构',
-    '编程', '软件开发', '数据表示', '通信与互联网技术', '硬件与虚拟机', '系统软件',
-    '安全', '人工智能', '计算思维与问题求解', '进阶编程'];
+  const chapters = ['', 'Information representation', 'Communication', 'Hardware', 'Processor fundamentals', 'System software',
+    'Security, privacy and data integrity', 'Ethics and ownership', 'Databases', 'Algorithm design and problem-solving', 'Data types and structures',
+    'Programming', 'Software development', 'Data representation', 'Communication and Internet technologies', 'Hardware and virtual machines', 'System software',
+    'Security', 'Artificial intelligence', 'Computational thinking and problem-solving', 'Further programming'];
   const normalize = value => value.normalize('NFKC').toLowerCase().trim();
   const narrow = matchMedia('(max-width:1100px)');
   const compact = matchMedia('(max-width:850px)');
@@ -19,18 +19,18 @@ window.SchoolNavigation = (() => {
     const badge=el('new-feedback');
     badge.hidden=unread.size===0;
     badge.textContent=unread.size ? String(unread.size) : '';
-    badge.setAttribute('aria-label',unread.size+' 条新反馈');
+    badge.setAttribute('aria-label',unread.size+' new comments');
     el('feedback-tab').classList.toggle('has-update',rows.some(r=>r.question_id===current && unread.has(r.id)));
   }
   function describe(q) {
     const parts = /^9618_([msw])(\d\d)_(\d\d)_q(\d+)$/i.exec(q.id);
-    const topic = q.topic?.split(' · ').pop() || q.task_type || '真题练习';
+    const topic = window.CSEnglish.text(q.topic)?.split(' · ').pop() || q.task_type || 'Past papers';
     if (!parts) return {label:q.id, series:'Cambridge 9618', title:topic, topic};
     const [,season,year,component,n] = parts;
     const month = {s:'06',w:'11',m:'03'}[season.toLowerCase()];
     const date = '20'+year+'/'+month;
     return {label:date+' · '+component+' · Q'+n, topic,
-      series:'9618/'+component+'  ·  20'+year+' 年 '+Number(month)+' 月',
+      series:'9618/'+component+'  ·  20'+year+'/'+Number(month)+'',
       title:'Q'+n+'  ·  '+topic};
   }
   function drawer(open) {
@@ -44,7 +44,7 @@ window.SchoolNavigation = (() => {
       elements.get(current)?.button.scrollIntoView({block:'nearest'});
     } else el('expand').focus({preventScroll:true});
   }
-  function setItems(data) {
+  function setItems(data,preferred) {
     index.clear();
     const chapterNumbers = new Set(), years = new Set();
     bank = data.map(q=>{
@@ -54,15 +54,15 @@ window.SchoolNavigation = (() => {
       if (chapter) chapterNumbers.add(chapter);
       if (year) years.add(year);
       const terms = normalize([q.id,q.topic,q.task_type,meta.title,meta.label,meta.series,
-        chapters[chapter],chapter && '第'+chapter+'章','Paper '+q.paper].join(' '));
+        chapters[chapter],chapter && 'Ch. '+chapter+'','Paper '+q.paper].join(' '));
       const record = {...q,...meta,chapter,year,terms};
       index.set(q.id,record);
       return record;
     });
-    el('chapter').replaceChildren(new Option('全部章节',''),...[...chapterNumbers].sort((a,b)=>a-b)
-      .map(n=>new Option('第 '+n+' 章 · '+(chapters[n] || '其他'),n)));
-    el('year').replaceChildren(new Option('全部年份',''),...[...years].sort().reverse().map(y=>new Option(y+' 年',y)));
-    const target = rows.find(r=>index.has(r.question_id))?.question_id || bank[0]?.id;
+    el('chapter').replaceChildren(new Option('All chapters',''),...[...chapterNumbers].sort((a,b)=>a-b)
+      .map(n=>new Option('Chapter '+n+' · '+(chapters[n] || 'Other'),n)));
+    el('year').replaceChildren(new Option('All years',''),...[...years].sort().reverse().map(y=>new Option(y+'',y)));
+    const target = index.has(preferred)?preferred:rows.find(r=>index.has(r.question_id))?.question_id || bank[0]?.id;
     filter(target);
     return go(target);
   }
@@ -76,37 +76,38 @@ window.SchoolNavigation = (() => {
       const button = text(fragment,'button','');
       button.className='question-link';
       button.dataset.id = q.id;
-      button.title = q.id+' · '+q.topic;
+      button.title = q.id+' · '+window.CSEnglish.text(q.topic);
       text(button,'strong',activeSet ? q.practiceTitle : q.label);
-      text(button,'small',activeSet ? q.label+' · '+q.max_marks+' 分' : q.topic);
+      text(button,'small',activeSet ? q.label+' · '+q.max_marks+' marks' : window.CSEnglish.text(q.topic));
       const icon = text(button,'i','');
       button.addEventListener('click',()=>go(q.id));
       elements.set(q.id,{button,icon});
     }
-    if (!visible.length) text(fragment,'p',bank.length ? '试试其他章节、试卷或年份，也可以清除筛选。' :
-      '暂无开放的练习。').className='filter-help';
+    if (!visible.length) text(fragment,'p',bank.length ? 'Try another chapter, paper or year, or clear the filters.' :
+      'No practice available yet.').className='filter-help';
     el('question-list').replaceChildren(fragment);
     el('question-list').scrollTop=0;
     el('question-pages').hidden=total<=1;
     el('catalog-prev').disabled=page===0;
     el('catalog-next').disabled=page>=total-1;
-    el('catalog-page').textContent='第 '+(page+1)+' / '+total+' 页';
+    el('catalog-page').textContent='Page '+(page+1)+' / '+total+'';
     update();
   }
   function filter(target=current) {
     if(activeSet){
       activeSet=null;
       el('navigator').classList.remove('set-active');
-      el('navigator').querySelector('h2').textContent='题目目录';
-      el('clear-filters').textContent='清除筛选';
+      el('navigator').querySelector('h2').textContent='Questions';
+      el('clear-filters').textContent='Clear filters';
       window.PracticeSets?.guide(null);
     }
     const term = normalize(el('search-questions').value);
     const paper = el('paper').value, year=el('year').value, chapter=el('chapter').value;
-    const words = term.replace(/chapter\s*(\d+)\b/g,'第$1章').replace(/第\s*(\d+)\s*章/g,'第$1章')
+    const words = term.replace(/\bch(?:apter|\.)?\s*(\d+)\b/g,'chapter$1').replace(/第\s*(\d+)\s*章/g,'chapter$1')
       .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
     const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
     function matches(q,word) {
+      if (/^chapter\d+$/.test(word)) return String(q.chapter)===word.slice(7);
       if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_'+word);
       if (/^paper[1-4]$/.test(word)) return String(q.paper)===word.at(-1);
       return q.terms.includes(word);
@@ -116,7 +117,7 @@ window.SchoolNavigation = (() => {
         words.every(word=>matches(q,word))));
     positions.clear();
     visible.forEach((q,i)=>positions.set(q.id,i));
-    el('results-count').textContent = visible.length ? '共 '+visible.length+' 道真题' : '没有匹配的题目';
+    el('results-count').textContent = visible.length ? ''+visible.length+(visible.length===1?' question':' questions') : 'No matching questions';
     el('clear-filters').disabled=!(term || paper || year || chapter);
     displayPage(Math.floor((positions.get(target) || 0)/pageSize));
     elements.get(target)?.button.scrollIntoView({block:'nearest'});
@@ -125,9 +126,9 @@ window.SchoolNavigation = (() => {
     for (const id of ['paper','year','chapter','search-questions']) el(id).value='';
   }
   function resultLabel(row) {
-    if (row.revision) return '教师评分 · '+row.score+' / '+row.max_marks+' 分';
+    if (row.revision) return 'Teacher · '+row.score+' / '+row.max_marks+' marks';
     if (Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks) {
-      return 'AI 评分 · '+row.ai_score+' / '+row.max_marks+' 分';
+      return 'AI · '+row.ai_score+' / '+row.max_marks+' marks';
     }
     return row.status_message;
   }
@@ -138,30 +139,30 @@ window.SchoolNavigation = (() => {
     el('more').disabled = busy || position>=visible.length-1;
     for (const [id,{button,icon}] of elements) {
       const row = byQuestion.get(id);
-      const state = (id===current ? el('answer').value : drafts.get(id)) ? ['pencil','有草稿']
+      const state = (id===current ? el('answer').value : drafts.get(id)) ? ['pencil','Draft']
         : row?.revision ? ['circle-check',resultLabel(row)]
         : Number.isInteger(row?.ai_score) ? ['sparkles',resultLabel(row)]
         : ['queued','grading','retry'].includes(row?.phase) ? ['clock',row.status_message]
         : row?.phase==='review' ? ['info-circle',row.status_message]
-        : row?.practice_only ? (row.self_feedback ? ['sparkles','自主练习已有 AI 自查提示'] : ['device-floppy','自主练习已保存'])
-        : row ? ['clock','已提交'] : ['circle','未作答'];
+        : row?.practice_only ? (row.self_feedback ? ['sparkles','AI hints available'] : ['device-floppy','Practice saved'])
+        : row ? ['clock','Submitted'] : ['circle','Unanswered'];
       button.setAttribute('aria-current',String(id===current));
       icon.className = 'ti ti-'+state[0];
       button.title=icon.title=state[1];
-      button.setAttribute('aria-label',button.textContent+'，'+state[1]);
+      button.setAttribute('aria-label',button.textContent+', '+state[1]);
     }
     let count=0;
     for (const [attemptId,{card}] of studentCards) {
       card.hidden = card.dataset.question !== current;
       if (!card.hidden) {
-        card.querySelector('h3').textContent=byQuestion.get(current)?.id===attemptId ? '最近作答' : '较早作答';
+        card.querySelector('h3').textContent=byQuestion.get(current)?.id===attemptId ? 'Latest' : 'Earlier';
         count++;
       }
     }
     const total=AttemptHistory.count(current)||count;
     el('feedback-count').textContent = total || '';
     el('no-feedback').hidden = total>0 || !!lastSubmitted;
-    el('jump').textContent = pane==='feedback' ? '查看反馈 ↓' : '去作答 ↓';
+    el('jump').textContent = pane==='feedback' ? 'See feedback ↓' : 'Answer ↓';
     showJump();
   }
   function showJump() {
@@ -171,7 +172,7 @@ window.SchoolNavigation = (() => {
   function answerChanged() {
     const value = el('answer').value;
     el('answer-count').textContent = value.length+' / '+el('answer').maxLength;
-    el('draft-label').textContent = value ? '草稿仅保留在本页' : '';
+    el('draft-label').textContent = value ? 'Draft stays on this page' : '';
   }
   function showPane(name) {
     pane=name;
@@ -186,22 +187,25 @@ window.SchoolNavigation = (() => {
     update();
   }
   function mode(scan) {
-    el('illustration').hidden = el('zoom').hidden = !scan || !illustration;
+    el('illustration').hidden = !scan || !illustration;
+    el('zoom').hidden = scan ? !illustration : !readingURL;
+    if (!scan) el('image-message').textContent='';
     el('transcript').hidden = scan;
     el('view-scan').setAttribute('aria-pressed',String(scan));
     el('view-text').setAttribute('aria-pressed',String(!scan));
     el('illustration').parentElement.scrollTop=0;
+    if(scan)requestOriginal();
   }
   function question(q) {
     const meta=describe(q);
     el('title').textContent=meta.title;
     el('series').textContent=meta.series;
-    el('marks').textContent=q.max_marks+' 分';
+    el('marks').textContent=q.max_marks+' marks';
     el('view-scan').disabled=!q.has_image;
     el('viewer-title').textContent=meta.label;
     el('question').hidden=false;
     window.PracticeSets?.guide(activeSet,q.id);
-    mode(q.has_image);
+    mode(q.has_image && !readingURL);
     answerChanged();
     showPane(byQuestion.has(current) && !el('answer').value ? 'feedback' : 'write');
     el('desk').scrollTop=el('editor').scrollTop=el('history-section').scrollTop=0;
@@ -215,7 +219,7 @@ window.SchoolNavigation = (() => {
     if (id!==current) {
       el('item').replaceChildren(new Option(index.get(id).label,id,true,true));
       try { await loadQuestion(attempt); }
-      catch (e) { if (el('item').value===id) inform('题目加载失败，请重新选题。'); }
+      catch (e) { if (el('item').value===id) inform('Could not load this question. Select it again.'); }
     } else if(attempt)await AttemptHistory.openQuestion(id,attempt);
     if (attempt && id===current) {
       showPane('feedback');
@@ -228,10 +232,10 @@ window.SchoolNavigation = (() => {
   }
   async function openPractice(chapter=null,id=null) {
     if (busy) return;
-    if (id && !index.has(id)) { inform('本题目前未开放练习。'); return; }
+    if (id && !index.has(id)) { inform('Practice unavailable for this question.'); return; }
     const number = chapter == null ? '' : String(chapter);
     if (number && !id && !bank.some(q=>q.chapter===number)) {
-      inform('该章节目前没有开放的练习。');
+      inform('This chapter has no available questions.');
       return;
     }
     journal(false);
@@ -245,19 +249,19 @@ window.SchoolNavigation = (() => {
   async function openSet(set,id) {
     if(busy)return;
     if(!set.items.some(q=>q.question_id===id) || set.items.some(q=>!index.has(q.question_id))){
-      inform('专项中的题目暂时无法载入，请稍后再试。');
+      inform('Could not load this set. Try again later.');
       return;
     }
     journal(false);
     clearFilters();
     activeSet=set;
     el('navigator').classList.add('set-active');
-    el('navigator').querySelector('h2').textContent='专项练习';
+    el('navigator').querySelector('h2').textContent='Practice set';
     el('results-count').textContent=set.title;
-    el('clear-filters').textContent='全部真题';
+    el('clear-filters').textContent='All papers';
     el('clear-filters').disabled=false;
     visible=set.items.map((item,i)=>({...index.get(item.question_id),max_marks:item.max_marks,
-      practiceTitle:(item.optional?'选做':String(i+1).padStart(2,'0'))+' · '+item.title}));
+      practiceTitle:(item.optional?'Optional':String(i+1).padStart(2,'0'))+' · '+item.title}));
     positions.clear();
     visible.forEach((q,i)=>positions.set(q.id,i));
     displayPage(0);
@@ -272,11 +276,12 @@ window.SchoolNavigation = (() => {
     el('study').classList.toggle('show-journal',open);
     el('desk').hidden = el('navigator').hidden = open;
     el('journal').hidden = !open;
+    if(!open)requestAnimationFrame(requestOriginal);
     showJump();
   }
   function openAttempt(id,attempt) {
     if(busy)return;
-    if(!index.has(id)){inform('本题目前未开放练习。');return;}
+    if(!index.has(id)){inform('Practice unavailable for this question.');return;}
     if(!positions.has(id)){clearFilters();filter(id);}
     journal(false);
     return go(id,attempt);
@@ -307,7 +312,7 @@ window.SchoolNavigation = (() => {
     for(const row of [...items].reverse())byQuestion.set(row.question_id,row);
     let previous = document.activeElement?.dataset.attempt;
     const fragment = document.createDocumentFragment();
-    if (!journalRows.length) text(fragment,'p','还没有作答记录。保存或提交后会自动出现在这里。').className='empty';
+    if (!journalRows.length) text(fragment,'p','Save or submit your first answer to see it here.').className='empty';
     for (const row of journalRows) {
       const id=row.question_id;
       if (!byQuestion.has(id)) byQuestion.set(id,row);
@@ -318,8 +323,8 @@ window.SchoolNavigation = (() => {
       info.className='journal-meta';
       const q=index.get(id);
       text(info,'strong',q ? q.title : describe({id}).label);
-      text(info,'small',id+' · '+new Date(row.created_at).toLocaleString('zh-CN'));
-      if (unread.has(row.id)) text(info,'span','新反馈').className='new-tag';
+      text(info,'small',id+' · '+new Date(row.created_at).toLocaleString('en-GB'));
+      if (unread.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
       text(button,'i','').className='ti ti-chevron-right';
       button.addEventListener('click',()=>openAttempt(id,row.id));
@@ -359,7 +364,7 @@ window.SchoolNavigation = (() => {
   }
   function init(teacher) {
     el('topbar').hidden = el(teacher?'staff-nav':'study-nav').hidden = false;
-    el('role-name').textContent=teacher?'教师':'学生';
+    el('role-name').textContent=teacher?'Teacher':'Student';
     if (teacher) {
       el('bank-link').onclick=()=>staff(true);
       el('queue-link').onclick=()=>staff(false);

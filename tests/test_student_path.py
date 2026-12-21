@@ -309,7 +309,7 @@ class StudentPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.get(tenant=OTHER))["items"][0]["question_id"],Q[11])
         with patch.object(learning_links,"LINKS",{}):
             entry = (await self.get())["items"][0]
-            self.assertEqual(entry["topic"],"第 1 章")
+            self.assertEqual(entry["topic"],"Chapter 1")
         self.assertEqual(await self.db.fetchval("SELECT count(*) FROM school_attempts"),2)
 
     async def test_teacher_and_personal_priority_waiting_and_retries(self):

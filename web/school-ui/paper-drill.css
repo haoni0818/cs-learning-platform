@@ -205,3 +205,12 @@ dialog.pd-dialog.pd-typing{
 
 .pd-scheduled{display:flex;align-items:flex-start;gap:7px;padding-top:9px;border-top:1px solid #badfce;margin-top:10px;font-size:13px;color:#155d4b;line-height:1.55}
 .pd-scheduled .ti{font-size:17px;margin-top:1px}
+
+.pd-top h2{line-height:1.25}
+.pd-lead-topic,.pd-group .pd-name{overflow-wrap:normal}
+@media(max-width:390px){
+ .pd-top h2{font-size:17px}
+ .pd-groups .pd-lead-topic{font-size:19px}
+ .pd-dialog .pd-name strong{font-size:14px}
+ .pd-lead .pd-tag{font-size:12px}
+}

@@ -19,6 +19,7 @@ from redis.exceptions import RedisError
 from production_store import SCHEMA_VERSION, db_url
 from production_bank import make_bank_router, published_image_available
 from bank_grading import release_text
+from reading_layout import question_pages
 from attempt_updates import AttemptUpdates
 from attempt_history import history_router
 from student_feedback import LEGACY_INVALID, student_attempts
@@ -65,6 +66,9 @@ class RequestLimits:
             return await self.app(scope,receive,send)
         size=0
         max_body=8454144 if scope["method"]=="POST" and scope["path"]=="/v1/teacher/materials" else 65536
+        # Trusted ASGI state set only by the disposable home preview, never a request header.
+        if scope.get("state",{}).get("park_upload"):
+            max_body=12*1024*1024
         parts=[]
         try:
             async with asyncio.timeout(15):
@@ -136,7 +140,7 @@ async def authenticated(request:Request):
     if not header:
         account=await student_accounts.session_principal(request)
         if not account:
-            raise HTTPException(401,'请先登录。')
+            raise HTTPException(401,'Sign in first.')
         request.state.principal=account
         return account
     if not header.startswith('Bearer ') or len(header)!=50 or not header.isascii():
@@ -154,7 +158,7 @@ async def principal(request:Request, identity=Depends(authenticated)):
         scope=student_presence.scope_id(identity['tenant_id'],identity['subject_id'])
         generation=await student_presence.claim(request.app.state.redis,scope)
         if not generation:
-            raise HTTPException(429,'5 个学生席位均在使用，请稍后再试',headers={'Retry-After':'10'})
+            raise HTTPException(429,'All five seats are in use. Try again later.',headers={'Retry-After':'10'})
         request.state.presence_generation=generation
     return identity
 
@@ -176,7 +180,7 @@ async def budget(request,identity,lane,calls):
 async def voice_student(request:Request,identity=Depends(student)):
     # Voice ticket renewal currently requires a server-issued bearer token.
     if not request.headers.get("authorization"):
-        raise HTTPException(403,"学生账号暂未开放语音辅导。")
+        raise HTTPException(403,"Voice tutoring is disabled for student accounts.")
     return student_presence.scope_id(identity['tenant_id'],identity['subject_id'])
 
 async def question_context(request,scope,question_id):
@@ -244,9 +248,11 @@ async def index(request:Request):
     if (getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1'
             and not request.cookies.get(student_accounts.COOKIE)):
         html=page.read_text(encoding='utf8')
+        if getattr(request.state,'park_pilot',False):
+            html=html.replace('</head>', '<meta name="park-pilot" content="1">\n</head>', 1)
         start=html.index('<form id="student-login">')
         end=html.index('</form>',start)+len('</form>')
-        return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">正在进入工作台…</p>'+html[end:],headers=headers)
+        return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">Opening your workspace…</p>'+html[end:],headers=headers)
     return FileResponse(page,headers=headers)
     
 @app.get('/school.js')
@@ -330,7 +336,7 @@ async def questions(request:Request, after:str=Query('',max_length=120),limit:in
     return {'items':[dict(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
 
 @app.get('/v1/questions/{question_id}')
-async def question(question_id:str,request:Request,identity=Depends(principal)):
+async def question(question_id:str,request:Request,identity=Depends(principal),reading:bool=False):
     row=await request.app.state.pool.fetchrow("""SELECT id,prompt,topic,task_type,max_marks,paper,fingerprint,
         coalesce((provenance->>'question_image')::boolean,false) AS has_image,
         coalesce((provenance->>'full_bank')::boolean,false) AS full_bank
@@ -338,9 +344,17 @@ async def question(question_id:str,request:Request,identity=Depends(principal)):
     if not row:
         raise HTTPException(404,'Unknown question')
     result = dict(row)
-    fixed=await asyncio.to_thread(release_text,question_id,row["fingerprint"],row["max_marks"])
-    if fixed:
-        result["prompt"]=fixed["prompt"]
+    # Preserve the established prompt API. Reading mode sends one representation
+    # only, and never includes the teacher rubric or any other question.
+    pages = (await asyncio.to_thread(question_pages,question_id,row["fingerprint"],row["max_marks"])
+              if reading else None)
+    if pages:
+        result.pop("prompt")
+        result["reading"] = pages
+    else:
+        fixed=await asyncio.to_thread(release_text,question_id,row["fingerprint"],row["max_marks"])
+        if fixed:
+            result["prompt"]=fixed["prompt"]
     result['has_image'] = await published_image_available(question_id, result.pop('fingerprint'), result['has_image'], result['full_bank'])
     return result
 
@@ -363,7 +377,7 @@ async def submit(body:Submission,request:Request,who=Depends(student)):
             ensure_exam_answer(body.answer, body.question_id)
             screen_local_names(body.answer,getattr(request.app.state,'local_names',{}).values())
         except SensitiveText:
-            raise HTTPException(422,'检测到疑似个人信息。请删去姓名或联系方式，也可选择仅保存。') from None
+            raise HTTPException(422,'Remove names and contact details or save this answer privately.') from None
     try:
         # Shared across students, exclusive against followups._lock. Take the
         # submission timestamp after any in-flight assignment has committed.
@@ -498,7 +512,7 @@ async def review(attempt_id:UUID,body:Review,request:Request,who=Depends(teacher
             caps=await asyncio.to_thread(part_marks.limits,question['id'],question['fingerprint'],question['max_marks'])
             scores=part_marks.validated(body.part_scores,caps,body.score)
             if not scores:
-                raise HTTPException(422,'请核对每个小问的分数、满分和总分。如无可靠分项，请使用整题评分。')
+                raise HTTPException(422,'Check all part marks, maximum marks and the total. If part marks are unreliable, publish only the overall mark.')
             encoded=json.dumps(scores)
         await conn.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer,part_scores)
             VALUES($1,$2,$3,$4,$5,$6::jsonb)""",attempt_id,revision+1,body.score,body.feedback,who['subject_id'],encoded)

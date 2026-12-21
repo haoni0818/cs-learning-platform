@@ -104,7 +104,7 @@ def _screen(request, *fields):
         if _EXTRA_IDENTIFIERS.search(normalized) or _EXTRA_IDENTIFIERS.search(re.sub(r"\s+", "", normalized)):
             raise SensitiveText()
     except SensitiveText:
-        raise HTTPException(422, "请去掉姓名、联系方式、账号、外部链接和网页标签，仅保留学习内容。") from None
+        raise HTTPException(422, "Remove names, contact details, account IDs, links and HTML.") from None
 
 
 def _starter():
@@ -309,7 +309,7 @@ async def _by_topic(db, tenant, subject, topic, count_only):
     """
     ids = learning_links.LINKS.get(topic)
     if ids is None:
-        raise HTTPException(422, "请从知识地图中选择考点。")
+        raise HTTPException(422, "Choose a topic from the map.")
     params = tenant, subject, topic, list(ids), TOPIC_LIMIT
     clause = _FROM + " AND " + _PUBLIC + """
         AND ((p.kind='flashcard' AND p.topic=$3)
@@ -400,7 +400,7 @@ async def _page(db, tenant, subject, view, kind, qid, offset, limit):
     return page
 
 def _not_found():
-    return HTTPException(404, "这条内容已不可用。")
+    return HTTPException(404, "Post unavailable.")
 
 
 async def _alert(db,tenant,author,*,public):
@@ -419,10 +419,10 @@ def _compact(value):
 def _card_quality(title, body):
     front, back = _compact(title), _compact(body)
     if not front or not back or front == back:
-        raise HTTPException(422, "请在正面写问题，背面写不同的答案和解释。")
+        raise HTTPException(422, "Put a question on the front and an explanation on the back.")
     if any(_compact(c["front"]) == front and _compact(c["back"]) == back
            for c in _starter().values()):
-        raise HTTPException(422, "这张卡和内置卡相同，换个例子并用自己的话解释后再投稿。")
+        raise HTTPException(422, "This matches a built-in card. Try an original example in your own words.")
 
 
 async def _receipt(db, tenant, subject, x):
@@ -433,7 +433,7 @@ async def _receipt(db, tenant, subject, x):
           AND parent_id IS NOT DISTINCT FROM $9
     """,tenant,subject,x.request_id,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id)
     if not row:
-        raise HTTPException(409, "内容已投稿或请求编号已使用，请查看我的贡献。")
+        raise HTTPException(409, "Already submitted. Check My contributions.")
     return dict(ok=True,id=str(row["id"]),status="pending" if row["state"]=="reported" else row["state"])
 
 
@@ -445,24 +445,24 @@ async def _revision_source(db,tenant,subject,parent_id,kind,question_id):
     if not row:
         raise _not_found()
     if row["state"] not in ("rejected","removed","withdrawn"):
-        raise HTTPException(409, "这篇投稿暂时不能返修，请查看我的投稿。")
+        raise HTTPException(409, "This version cannot be edited. Check My posts.")
     if row["kind"]!=kind or row["question_id"]!=question_id:
-        raise HTTPException(422, "返修时请保留原来的投稿类型和真题。")
+        raise HTTPException(422, "Keep the original post type and exam question.")
     return row
 
 
 async def _submit(db, tenant, subject, x, *, allow_replay=True):
     if (x.kind=="flashcard") != (x.question_id is None):
-        raise HTTPException(422, "闪卡请单独投稿，解法和易错点需绑定具体真题。")
+        raise HTTPException(422, "Submit flashcards separately. Solutions and common mistakes need a linked question.")
     if x.kind=="flashcard":
         _card_quality(x.title,x.body)
     if x.parent_id:
         old = await _revision_source(db,tenant,subject,x.parent_id,x.kind,x.question_id)
         if (_compact(old["title"]),_compact(old["body"])) == (_compact(x.title),_compact(x.body)):
-            raise HTTPException(422, "请修改标题或正文。只改考点、大小写或空格无法重新送审。")
+            raise HTTPException(422, "Edit the title or body. A topic, spacing or case change alone does not count.")
     if x.question_id and not await db.fetchval(
             _ELIGIBLE + "SELECT 1 FROM eligible WHERE question_id=$3",tenant,subject,x.question_id):
-        raise HTTPException(403, "请先完成这道真题并取得有效评分。")
+        raise HTTPException(403, "Get a valid mark on this question first.")
     # Tags and whitespace changes don't earn duplicate points.
     key = "\0".join((x.kind,x.question_id or "",x.title,x.body))
     digest = sha256("".join(unicodedata.normalize("NFKC",key).casefold().split()).encode()).digest()
@@ -474,7 +474,7 @@ async def _submit(db, tenant, subject, x, *, allow_replay=True):
     """,tenant,uuid4(),subject,x.request_id,digest,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id)
     if not result:
         if not allow_replay:
-            raise HTTPException(409, "内容已投稿或请求编号已使用，请查看我的贡献。")
+            raise HTTPException(409, "Already submitted. Check My contributions.")
         return await _receipt(db,tenant,subject,x)
     await _alert(db,tenant,subject,public=False)
     return dict(ok=True,id=str(result["id"]),status="pending" if result["state"]=="reported" else result["state"])
@@ -501,10 +501,10 @@ async def _toggle(db, tenant, subject, key, post, action, active):
 
 async def _interact(db, tenant, subject, item, x):
     if x.action in ("report","withdraw") and not x.active:
-        raise HTTPException(422, "该操作不能撤销。")
+        raise HTTPException(422, "This action cannot be undone.")
     if item in _starter():
         if x.action!="save":
-            raise HTTPException(422, "内置闪卡仅支持收藏。")
+            raise HTTPException(422, "Built-in cards can only be saved.")
         await _toggle(db,tenant,subject,item,None,x.action,x.active)
         return
     try:
@@ -525,7 +525,7 @@ async def _interact(db, tenant, subject, item, x):
                SELECT EXISTS (SELECT FROM school_community_posts
                WHERE tenant_id=$1 AND author_id=$2 AND parent_id=$3)
             """,tenant,subject,pid):
-            raise HTTPException(409, "原稿已有新版，若要撤回，请选择最新投稿。")
+            raise HTTPException(409, "Withdraw the latest version instead.")
         if row["state"]!="withdrawn":
             await db.execute("""UPDATE school_community_posts SET state='withdrawn',featured=false,
                revision=revision+1,changed_at=now() WHERE tenant_id=$1 AND id=$2""",tenant,pid)
@@ -542,7 +542,7 @@ async def _interact(db, tenant, subject, item, x):
             _ELIGIBLE + "SELECT 1 FROM eligible WHERE question_id=$3",tenant,subject,row["question_id"]):
         raise _not_found()
     if mine and x.action!="save":
-        raise HTTPException(403, "不能给自己的内容投票或举报，作者可以直接撤回。")
+        raise HTTPException(403, "You can withdraw your own post but cannot vote on it or report it.")
     if x.action!="report":
         await _toggle(db,tenant,subject,str(pid),pid,x.action,x.active)
         return
@@ -602,7 +602,7 @@ async def _moderate(request,db,tenant,reviewer,pid,x):
         "remove": (("published","reported"),"removed",False),
     }[x.action]
     if row["state"] not in sources or x.revision is not None and x.revision!=row["revision"]:
-        raise HTTPException(409, "审核状态已变更，请查看最新队列。")
+        raise HTTPException(409, "Review status changed. Check the latest queue.")
     reason = x.reason or None
     if target=="published":
         _screen(request,row["title"],row["body"],row["topic"])

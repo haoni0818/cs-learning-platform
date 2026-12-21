@@ -1,31 +1,29 @@
-# CS Learning Platform v0.50 · 学校 IT 试用交付
+# CS Learning Platform v0.50 · School IT handover
 
-## 实名访问申请
+## Pilot access request
 
-拟申请 8 人。G11 计算机课指定的 7 名学生各自访问个人练习、学习记录及班级共学，任课教师 1 人在教师入口管理本班。申请学生在校内和放学后从家中登录。并发上限为 5 个学生会话。请 IT 确认实名审核需要的字段、提交渠道和校外访问方式。实际名单通过学校指定渠道单独提交，不写入 Git 或安装包。
+We request access for **seven named G11 Computer Science students and one teacher**. Students need individual access to their practice, learning records and class discussions at school and from home. Please confirm the identity fields, secure channel for the roster and approved off-site HTTPS arrangement. The roster will be supplied separately through that channel. Keep it outside Git and release packages.
 
-按校方要求，学生及教师访问均需实名审核。先经学校审核并限制为获批身份，再按校内映射开通相应角色。平台邀请码和教师凭据仅用于应用内登录，现有代理模板没有接入学校单点登录或实名审核。请 IT 在对外开放前确认实名身份与应用内账号的一一对应关系，并验证拒绝未批准身份、角色隔离和离班撤权。不能仅凭拿到邀请码开通校外访问。
+School approval of each user is required before access. Map each approved identity to exactly one application account and the correct role. The supplied proxy template has no school SSO or identity approval integration. IT must verify rejection of unapproved identities, role separation and revocation on leaving the class. A platform invitation or teacher credential alone cannot establish school approval.
 
-## 试用范围
+The seven accounts share **five concurrent student seats**. A sixth concurrent student must wait. Teachers do not occupy student seats. To run a simultaneous seven-student lesson, change the limit and retest first. Teachers and administrators need a separate internal or VPN-only entrance. Keep login-free developer previews off the public network.
 
-仅限 G11 计算机班指定的 7 名学生及其任课教师。7 个独立账号共用 5 个同时在线学生席位。第 6 位同时访问的学生需要等候，教师不占学生席位。若安排 7 人同时上课，需另行调整上限并复测。学生希望在校外通过学校批准的 HTTPS 地址登录。学生使用一次性邀请码设置个人账号和密码，教师与管理员仅通过内网或 VPN 访问独立入口。不得将本机免登录预览接入公网。
+## Release contents and responsibilities
 
-包内有应用源码、Docker Compose、PostgreSQL 迁移与角色授权、NGINX 学生入口模板和试点脚本。学生姓名、账号密码、身份映射、历史作答、数据库备份、模型密钥和原卷题库由学校在受控位置另行管理。请勿把此包发至学生协作仓库。
+The package includes source code, Docker Compose, PostgreSQL migrations and grants, a student NGINX template and pilot scripts. Server-side answer keys and explanations are restricted to authorised staff and IT. Keep the package out of student repositories. The school manages account details, identity mappings, submissions, backups, model keys, the licensed question bank and paper images separately in controlled storage.
 
-## 请学校确认
-
-| 事项 | 建议由 IT 审核的设置 |
+| Area | Requested IT review |
 | --- | --- |
-| 访问边界 | 专用学生域名、证书、校外防火墙、教师私网入口和停用流程。公网只允许学生登录及已列明的学生功能，拒绝教师、预览、语音和令牌通道。 |
-| 账号 | 仅批准的 7 位学生。教师逐人私发有效期 24 小时的一次性邀请码。凭据重置撤销旧会话。邀请页面不提供学生名单自选。 |
-| 内容 | 评论、易错点、解题思路和闪卡均需教师审核。题目讨论要求同班且该题有有效评分。提供举报、撤回和下架。自动筛查有遗漏可能，尤其是姓名和间接身份线索。 |
-| 数据 | 选定本校的数据存储、备份、恢复、日志和删除策略。进度卡由学生主动导出，仍需告知学生谨慎转发。教师发布资料应事先核准使用与分发范围。 |
-| 模型 | 首次内测建议保持服务端模型密钥为空，优先跑通人工批改。涉及外部模型时，须另行审查出口、授权、数据范围、脱敏、额度和留存。浏览器不应持有服务密钥。 |
-| 更新 | 按校方流程，教师合并稳定变更并提交版本化源码，由 IT 审核部署。若日后发布频繁，再由 IT 决定是否引入 Jenkins。将开发、测试和正式环境分开，学生 PR 不自动部署。 |
+| Access | Dedicated student hostname and certificate, external firewall rules, private staff entrance and shutdown procedure. Allow only student login and listed student routes externally. Block staff, preview, voice and token routes. |
+| Accounts | Approve only the seven students. The teacher privately issues a single-use invitation valid for 24 hours to each student. Resetting credentials revokes old sessions. Registration must never offer a roster to choose from. |
+| Content | Require teacher review of comments, pitfalls, solutions and flashcards. Discussion requires a valid mark on that question and membership of the class. Check reporting, withdrawal and removal. Automated checks may miss names and indirect identifiers. |
+| Data | Decide storage, backup, restore, log retention and deletion policies. Explain the risks of forwarding voluntarily exported progress cards. Confirm permission to distribute teaching materials before publishing them. |
+| Models | For the initial pilot leave the server-side model key empty and check manual marking. Before external model use, separately review egress, consent, permitted fields, de-identification, budget and retention. Keep service keys out of browsers. |
+| Updates | The teacher submits versioned, reviewed source to IT. IT reviews and deploys each update and may introduce Jenkins if releases become frequent. Keep development, staging and production separate. Student pull requests must never deploy automatically. |
 
-## 在测试环境验收
+## Start a fresh staging instance
 
-在 Linux 主机上从解压后的项目目录运行。需要 Docker Engine、Compose v2 和 Python 3。先检查镜像拉取渠道、依赖与供应链政策。原有环境不要运行创建新密钥或新档案的命令。以下示例仅供**无真实数据的新实例**，不绑定公网地址。请先将示例存储路径改为学校准备的受保护目录，保证目标目录不存在。
+Run from the extracted project root on Linux with Docker Engine, Compose v2 and Python 3. Review dependency and image sources against school policy first. The following commands assume **a new instance with no real data** and keep the API on loopback. Replace the example secrets path with a new, non-existent directory under protected school storage. Never generate replacement secrets or duplicate learner records on an existing deployment.
 
 ```sh
 set -eu
@@ -40,34 +38,29 @@ docker compose -f deploy/compose.yaml ps -a
 curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 ```
 
-1. 健康检查成功后，确认迁移任务正常退出、结构版本为 26、数据库和 Redis 不直接对外监听。没有正式题库的空环境只适合验证服务。获准的完整题库需按[全量发布说明](deploy/README.md#全量发布)绑定同版本目录并导入。预期正式目录包含 970 道题，快照与配套图像、评分清单需共同验证。
-2. 有历史学习档案时，由学校在受控环境核对现有随机标识和授权，按[账户与学习记录](deploy/README.md#账户与学习记录)衔接，避免重复建档。全新空白试用可按[七人建档](deploy/PILOT.md)生成映射，在私有入口创建教师会话并逐人发放邀请码。请勿将私有教师网址发给学生。
-3. [学生入口部署与检查](deploy/internet/README.md)提供独立的 NGINX 模板和回环验证。需审查后替换域名和证书。学生只使用学校指定的学生网址，登录页面为 `/?login=1`。模板未启用公网语音。主应用只监听宿主回环端口，禁止改为直接公开 API。
-4. 分批完成七人登录、退出、重置和隔离验收。检查学生不能访问教师名单、评分细则或他人记录。用两道不同的题验证讨论权限，待批不能解锁，零分可解锁，评论过审后才展示。完成一次闪卡、一次打卡、一次重放、一次教师发分和一次撤回，观察学生端自动更新。
-5. 在开放校外访问前，从真实校外网络复核登录、证书链、权限、长连接和内容管控，再验证备份可以在独立环境恢复。未通过前保持学生入口关闭。
+1. Check readiness, successful migration exit, schema **26** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
+2. For existing learning records, reconcile school-held pseudonymous IDs and permissions using [accounts and learning history](deploy/README.md#accounts-and-learning-history). For a new, empty pilot only, follow the [seven-account setup](deploy/PILOT.md). Create the teacher session privately and issue invitations individually. Keep the private teacher URL away from students.
+3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. The preflight should report **70 allowed and 44 denied** checks. Include `GET /v1/paper-drill` and `POST /v1/paper-drill/check`. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and teacher reports.
+4. In batches, check sign-in, logout, reset and isolation for all seven accounts. Verify students cannot see the teacher roster, mark schemes or another learner’s records. Use two questions to confirm that pending marks keep discussion locked, a valid zero unlocks only that question, and comments appear after approval. Check one flashcard, study day, request replay, teacher mark and withdrawal. Confirm automatic updates in the student view.
+5. Before enabling off-site student access, check sign-in, certificate chain, permissions, persistent connections and content controls from an external test network. Restore a backup in an isolated environment. Keep the student entrance closed until these checks pass.
 
-## v0.50 更新
+## Check the learning flow
 
-从 v0.49 更新无需新表或新增对外接口。同步替换所有服务端模块和网页，包括 paper_variants.py。原卷答错后通过的小问使用既有错题本收据。旧版无法完整展示这些复习记录，回退前请备份并保留升级后的增量。
+Use a synthetic class with the approved bank. In Chapter 1 past-paper practice expect **six groups of four questions**. Check image zoom, first-error hints, retries, resuming after refresh, the teacher’s first-attempt and correction views, and isolation between students. After a correction check that the next day’s review offers a new question. Practice counts towards study days and leaves grades and XP unchanged. No external model is required. Apply school data rules to questions, accounts, results and request digests.
 
-## 原卷小练验收
+Complete one Chapter 1 set. Check that the same account resumes checked progress across phone and desktop, the first error offers a hint and an interactive example, and using the example leaves marks untouched. The weekly report should include practice even when it earns no XP. On mobile, check feedback, tasks and sign-out under More.
 
-包内包含服务端小问校对键和讲解，限授权教职员工及 IT 使用。实际题图、正式题库和账号另外在校内配置。请勿将整包发给学生或提交至班级仓库。
+On the private teacher site, review student counts for 24 skills, the six-question challenge and check-ins under G11 → Chapter 1. Project only anonymous summaries and classroom examples. Stop projection before opening individual records. Student requests to `GET /v1/teacher/chapter-class` must be denied, and the external proxy must exclude teacher paths.
 
-部署后用测试班进入「第一章 → 原卷小练」，完整题库应显示 6 组、每组 4 题。核对题图放大、答错提示、重试、刷新续做、教师端首答与订正及学生身份隔离。学习日统计包含小练，考试成绩和 XP 不变。小练不调用外部模型。题目、账号、答题结果及摘要按学校个人信息管理流程处置。
+## Upgrade and rollback
 
-学生代理新增 GET /v1/paper-drill 和 POST /v1/paper-drill/check。同步更新代理清单并执行 [预检](deploy/internet/README.md)，教师报告仍限校内私网。
+Keep configuration, secrets and bank mounts outside the package. Include the release version, checksums, migration notes and acceptance results with each submission to IT.
 
-## 既有功能回归
+- **v0.48 → v0.49** requires schema 25 → 26 and a replay of grants. Update the server, client, images and student proxy rules together.
+- **v0.49 → v0.50** keeps schema 26 and the same public API surface. Update all server modules, including `paper_variants.py`, and the web client together. Corrected past-paper parts now use existing review receipts. The older client cannot fully display these records. Preserve post-upgrade changes before rollback.
 
-在学生端用合成账号完成一组第一章练习。检查同一个账号在手机和电脑间能继续已检查的进度，首次答错后能看到提示和另一个可操作的例子，例题操作不写入成绩。周报应记录练习，即使该题不发 XP。手机「更多」的反馈、任务和退出入口应可用。
+Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).
 
-教师在私网「G11 → 第一章」核对按人数统计的 24 项技能、6 题综合挑战与打卡。投影仅用不含姓名的讲评与课堂演示，打开学生明细前先停止投影。学生请求 `GET /v1/teacher/chapter-class` 应拒绝访问，外部入口不得开放教师路径。
+## Evidence still required
 
-## 更新与回滚
-
-配置、密钥及题库挂载保留在代码包外。v0.48 → v0.49 需迁移结构 25 至 26，重放授权，并同步切换前后端、镜像和学生代理规则。学校可以先在测试环境验收，再停写、备份、升级、复核及开放。若需回退，在独立库用升级前快照和旧版应用恢复，核对新增记录和授权变化，详见[部署手册](deploy/README.md)。后续代码变更建议出具版本号、校验清单、迁移说明与验收记录，交 IT 审核部署。
-
-## 验收边界
-
-当前证据来自本机独立 PostgreSQL、Redis、浏览器合成账号及 NGINX 回环测试。校内 Docker 主机、校方 HTTPS 域名、校外终端、学校网络和正式数据迁移均待校方验证。本包没有为学生创建真实凭据，也没有执行公网发布。
+Current evidence covers local isolated PostgreSQL and Redis, synthetic browser accounts and NGINX loopback checks. The school Docker host, HTTPS domain, off-site devices, school network and migration of real data still require school verification. The handover creates no real credentials and does not publish a public service. The [offline walkthrough](docs/ui-preview-v050.html) is for interface review only.

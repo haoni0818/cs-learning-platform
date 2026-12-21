@@ -3,8 +3,8 @@
 // workflow still owns every submission, feedback decision and AI permission.
 window.PeerCheck=(()=>{
   const endpoint='/v1/community/checkpoint';
-  const names={ready:'可开始',open:'继续作答',pending:'等待评分',missing:'缺少小问分',
-    passed:'首答达标',review:'还需练习',wait:'等待回练',empty:'暂无新题',invalid:'已失效',expired:'本次已结束'};
+  const names={ready:'Ready',open:'Continue',pending:'Awaiting mark',missing:'Missing part marks',
+    passed:'First try passed',review:'More practice',wait:'Waiting',empty:'No new question',invalid:'Expired',expired:'Ended'};
   const label=t=>window.CardStudio.label(t);
   const date=s=>s?.slice(5).replace('-','/')||'';
   const paper=q=>navigation.describe({id:q}).label;
@@ -21,22 +21,22 @@ window.PeerCheck=(()=>{
   }
   function explain(t){
     switch(t.phase){
-      case 'ready':return '开始后记录题号和时间。7 天内以首答为准。至少 3 位同学达标或进步，作者才看到相应标记，看不到个人成绩。';
-      case 'open':return date(t.started_on)+' 开始 · 7 天内完成首次提交。再次打开不会重置时间。';
-      case 'pending':return '已收到首次作答，获得有效评分后自动更新。';
-      case 'missing':return '已获整题分，还需要完整的小问分才能核对这个考点。';
-      case 'wait':return t.next_on?date(t.next_on)+' 起再试，为间隔复习留好新题。':'有题目正在等待评分，或需要留给后续复验。';
-      case 'empty':return '这个考点暂时没有适合首次检验的新题，可以继续练卡。';
-      case 'invalid':return '同组题已有其他练习或历史记录，本次不计结果。';
-      case 'expired':return '开始后 7 天内未收到本题首次提交。';
-      case 'passed':return '这次首答已达标，去勋章页查看下一次换题安排。';
-      case 'review':return '先查看首答反馈，再订正失分点。重做不覆盖首答。';
+      case 'ready':return 'Starting records the question and time. Your first submission within seven days counts. Authors see a badge only after three classmates pass or improve. Individual marks stay private.';
+      case 'open':return date(t.started_on)+' · Submit within seven days of starting. Reopening does not reset the timer.';
+      case 'pending':return 'First attempt received. This will update when marked.';
+      case 'missing':return 'The whole question has a mark. Complete part marks are needed for this topic.';
+      case 'wait':return t.next_on?date(t.next_on)+' · Try again from this date. Save new questions for spaced practice.':'Some questions are awaiting marks or reserved for later checks.';
+      case 'empty':return 'No new question available for this topic yet. You can keep practising cards.';
+      case 'invalid':return 'This question or a related one appears in earlier records. This check will not count.';
+      case 'expired':return 'No first submission was received within seven days.';
+      case 'passed':return 'You passed at the first attempt. See your badges for the next check.';
+      case 'review':return 'Read the feedback and correct your mistakes. Your first result stays on record.';
     }
   }
   function paint(chip,t){
     const phase=t?.phase||'removed';
     chip.dataset.phase=phase;
-    chip.textContent='真题检验 · '+(phase==='open'?'等待首答':names[phase]||'已暂停');
+    chip.textContent='Exam check · '+(phase==='open'?'Awaiting first attempt':names[phase]||'Paused');
     if(t?.evidence)chip.textContent+=' · '+t.evidence.score+'/'+t.evidence.max_marks;
   }
   function current(){
@@ -52,14 +52,14 @@ window.PeerCheck=(()=>{
       const data=await api(endpoint);
       if(current()===chip)paint(chip,data.topics.find(t=>t.topic===chip.dataset.topic&&t.question_id===chip.dataset.question));
     }catch{
-      if(current()===chip){chip.dataset.phase='offline';chip.textContent='真题检验 · 等待同步';}
+      if(current()===chip){chip.dataset.phase='offline';chip.textContent='Exam check · Updating';}
     }finally{
       chip.busy=false;if(chip.again&&current()===chip){chip.again=false;sync();}
     }
   }
   document.addEventListener('visibilitychange',sync);
   function context(t){
-    window.StudyMap.guide(t.topic,t,false,false,false,()=>window.Community.checkpoint(t.topic),'真题检验');
+    window.StudyMap.guide(t.topic,t,false,false,false,()=>window.Community.checkpoint(t.topic),'Exam check');
     const strip=el('sm-context');
     if(strip.hidden||strip.dataset.question!==t.question_id)return;
     const chip=add(strip,'span','pc-live');
@@ -68,7 +68,7 @@ window.PeerCheck=(()=>{
     paint(chip,t);
   }
   function feedback(parent,t){
-    const b=button(parent,'co-main pc-feedback','查看首答反馈',async()=>{
+    const b=button(parent,'co-main pc-feedback','First attempt feedback',async()=>{
       if(leaving||b.disabled)return;
       b.disabled=true;note.textContent='';
       try{
@@ -78,7 +78,7 @@ window.PeerCheck=(()=>{
         context(t);
         await navigation.openAttempt(t.question_id,first.id);
       }catch{
-        if(b.isConnected)note.textContent='暂时读不到这次反馈，请稍后再试。';
+        if(b.isConnected)note.textContent='Could not load feedback. Please try again later.';
         window.Community.changed();
       }finally{b.disabled=false;}
     },'clipboard-check');
@@ -86,33 +86,33 @@ window.PeerCheck=(()=>{
   }
   async function start(b,note,t,day,modal){
     if(leaving||b.disabled||!b.isConnected)return;
-    b.disabled=true;b.setAttribute('aria-busy','true');note.textContent='正在核对题目…';
+    b.disabled=true;b.setAttribute('aria-busy','true');note.textContent='Checking question…';
     try{
       const fresh=await api(endpoint,'POST',{topic:t.topic,question_id:t.question_id,day});
       if(!b.isConnected||leaving||(modal?!modal.open:document.querySelector('dialog[open]')))return;
       if(fresh.phase!=='open'||fresh.question_id!==t.question_id||fresh.topic!==t.topic){
-        note.textContent='进度已更新，请回真题检验页查看。';return;
+        note.textContent='Progress updated. Return to Exam check to see it.';return;
       }
       modal?.close();
       context(fresh);
       await navigation.openPractice(null,fresh.question_id);
-      if(b.isConnected)note.textContent='检验已记录，可以回到检验页继续。';
+      if(b.isConnected)note.textContent='Check saved. Resume it from Exam check.';
     }catch(e){
       if(!b.isConnected)return;
       if(e.status===409){
-        note.textContent='题目或记录已变化，请查看最新进度。';
-        button(note,'co-link','查看进度',()=>{modal?.close();window.Community.checkpoint(t.topic);});
+        note.textContent='Your question or record changed. Check your progress.';
+        button(note,'co-link','View progress',()=>{modal?.close();window.Community.checkpoint(t.topic);});
         if(!modal)window.Community.changed();
-      }else note.textContent='暂时无法确认进度，请稍后重试。重试不会重复开始。';
+      }else note.textContent='Could not confirm progress. Retry without starting a second check.';
     }finally{b.disabled=false;b.removeAttribute('aria-busy');}
   }
   function launch(p,t,day,modal){
-    const b=button(p,'co-main pc-start',t.phase==='ready'?'开始真题检验':'继续真题检验',()=>start(b,note,t,day,modal),'arrow-right');
+    const b=button(p,'co-main pc-start',t.phase==='ready'?'Start exam check':'Resume exam check',()=>start(b,note,t,day,modal),'arrow-right');
     const note=add(p,'small','pc-note');note.setAttribute('role','status');
   }
   async function offer(done,topic,modal){
     const block=box(done,'pc-offer');
-    add(block,'small','','正在查找同考点新题…');
+    add(block,'small','','Finding a new question on this topic…');
     try{
       const report=await api(endpoint);
       if(!block.isConnected||!modal.open)return;
@@ -122,72 +122,72 @@ window.PeerCheck=(()=>{
       add(block,'strong','',label(topic)+(t.question_id?' · '+paper(t.question_id):''));
       add(block,'small','',explain(t));
       if(['ready','open'].includes(t.phase))launch(block,t,report.day,modal);
-      else button(block,'co-plain','查看真题检验',()=>{modal.close();window.Community.checkpoint(topic);});
+      else button(block,'co-plain','View exam check',()=>{modal.close();window.Community.checkpoint(topic);});
     }catch{
       if(block.isConnected){
         block.replaceChildren();
-        button(block,'co-plain','去真题检验页',()=>{modal.close();window.Community.checkpoint(topic);});
+        button(block,'co-plain','Go to exam checks',()=>{modal.close();window.Community.checkpoint(topic);});
       }
     }
   }
   function guide(p,teacher){
     const card=box(p,'pc-guide');
-    add(card,'h3','',teacher?'如何解读':'检验规则');
+    add(card,'h3','',teacher?'Reading these results':'How checks work');
     const lines=teacher?[
-      '只统计近 28 天主动开始的检验，每次只看首次提交。个人练习和未获有效评分的提交不计入。',
-      '综合题只核对明确关联的小问，每一问都要达到 80%。缺少完整小问分时暂不计入。',
-      '成绩会随改分、授权变化和卡片撤回重算。结果反映练卡后答题的表现，无法单独说明卡片带来了提分。'
+      'Only first submissions for checks started in the last 28 days count. Independent practice and unmarked work are excluded.',
+      'Mixed questions use only linked parts. Each needs 80%. Incomplete part marks are excluded.',
+      'Results update after remarking, permission changes or card withdrawals. These results alone cannot show whether cards caused an improvement.'
     ]:[
-      '最近 7 天内练过同学的卡，就可以选同考点的新题。每周每个考点最多开始一次。',
-      '点开始后 7 天内，按原卷独立完成整题。首次提交算检验，后续订正不覆盖首答。',
-      '整题或每个相关小问都要达到 80%。检验不额外加分，个人练习不进入班级汇总。'
+      'Practise a classmate’s card to unlock a new question on the same topic for seven days. Start one check per topic per week.',
+      'Answer the whole question independently within seven days of starting. Corrections do not change your first attempt.',
+      'Aim for 80% on the whole question or each relevant part. Checks give no extra marks. Private practice is excluded from class totals.'
     ];
     lines.forEach((s,i)=>{const row=box(card,'pc-hint');add(row,'b','',String(i+1));add(row,'p','',s);});
-    button(card,'pc-relay','回到班级接力',()=>window.Community.relay(),'flag');
+    button(card,'pc-relay','Back to relay',()=>window.Community.relay(),'flag');
   }
   function classroom(p,d){
     const block=box(p,'pc-summary');
     block.dataset.ready=String(d.ready);
     if(!d.ready){
-      icon(block,'shield-lock');add(block,'h3','','等待更多有效首答');
-      add(block,'p','','至少 3 位同学获得有效评分后，才会显示班级汇总。这里不显示姓名、个人分数或作品排名。');
+      icon(block,'shield-lock');add(block,'h3','','Waiting for more marked attempts');
+      add(block,'p','','Totals appear once three students have valid marks. Names, individual results and card rankings remain private.');
       return;
     }
-    add(block,'h3','','近 28 天 · 有效检验');
+    add(block,'h3','','Last 28 days · Valid checks');
     const grid=box(block,'pc-metrics');
-    for(const [n,s] of [[d.learners,'参与学生'],[d.assessed,'有效首答'],[d.passed,'首答达标']]){
+    for(const [n,s] of [[d.learners,'Students'],[d.assessed,'First attempts'],[d.passed,'Passed first try']]){
       const field=box(grid,'pc-field');add(field,'strong','',String(n));add(field,'span','',s);
     }
     const bar=add(block,'progress','pc-bar');bar.max=d.assessed;bar.value=d.passed;
-    bar.setAttribute('aria-label','首答达标比例');
-    add(block,'p','',d.passed+' / '+d.assessed+' 次达标 · '+(d.passed*100/d.assessed).toFixed(1)+'%');
+    bar.setAttribute('aria-label','First attempt pass rate');
+    add(block,'p','',d.passed+' / '+d.assessed+' passed · '+(d.passed*100/d.assessed).toFixed(1)+'%');
   }
   function student(p,d){
     if(!d.topics.length){
       const block=box(p,'pc-empty');
-      icon(block,'stack-2');add(block,'h3','','从一张同学卡开始');
-      add(block,'p','','先回想答案，再翻面自测。如果班里还没发布闪卡，可以先写一张送审。');
-      button(block,'co-main','去班级接力',()=>window.Community.relay(),'arrow-right');return;
+      icon(block,'stack-2');add(block,'h3','','Start with a classmate’s card');
+      add(block,'p','','Recall the answer before you flip. If no cards have been published yet, submit your own for review.');
+      button(block,'co-main','Class relay',()=>window.Community.relay(),'arrow-right');return;
     }
     for(const t of d.topics){
       const row=add(p,'article','pc-row');Object.assign(row.dataset,{topic:t.topic,phase:t.phase});
       const line=box(row,'pc-line');add(line,'h3','',label(t.topic));
       add(line,'strong','pc-state',names[t.phase]);
       const point=t.evidence;
-      if(t.question_id)add(row,'p','pc-q',paper(t.question_id)+(point?' · '+(point.source==='ai'?'AI 评分':'教师评分'):''));
+      if(t.question_id)add(row,'p','pc-q',paper(t.question_id)+(point?' · '+(point.source==='ai'?'AI marked':'Teacher'):''));
       if(t.focus)add(row,'p','pc-focus',t.focus);
       if(point){
         const parts=box(row,'pc-parts');
         for(const x of point.parts.length?point.parts:[point]){
-          add(parts,'span',x.score*100>=x.max_marks*d.percent?'hit':'miss',(x.part||'整题')+' '+x.score+'/'+x.max_marks);
+          add(parts,'span',x.score*100>=x.max_marks*d.percent?'hit':'miss',(x.part||'Whole question')+' '+x.score+'/'+x.max_marks);
         }
       }
       add(row,'p','pc-instruction',explain(t));
       const actions=box(row,'pc-actions');
       if(t.phase==='ready'||t.phase==='open')launch(actions,t,d.day);
       if(point||t.phase==='missing')feedback(actions,t);
-      if(t.phase==='passed')button(actions,'co-plain','查看真题勋章',()=>window.Community.achievements(t.topic),'sparkles');
-      if(['review','wait','empty'].includes(t.phase))button(actions,'co-plain','复习同考点',()=>window.Community.practiceTopic(t.topic),'stack-2');
+      if(t.phase==='passed')button(actions,'co-plain','View exam badges',()=>window.Community.achievements(t.topic),'sparkles');
+      if(['review','wait','empty'].includes(t.phase))button(actions,'co-plain','Revise this topic',()=>window.Community.practiceTopic(t.topic),'stack-2');
     }
   }
   function draw(p,d,teacher,silent){
@@ -195,11 +195,11 @@ window.PeerCheck=(()=>{
     const at=old?.closest('.pc-row')?.dataset.topic;
     p.replaceChildren();
     const root=add(p,'section','pc-board');
-    root.setAttribute('aria-label','真题检验');
+    root.setAttribute('aria-label','Exam check');
     const top=box(root,'pc-banner');
-    add(top,'strong','','CAMBRIDGE 9618　/　真题检验');
-    add(top,'h2','',teacher?'练卡后的首答表现':'换道真题，试试自己');
-    add(top,'p','',teacher?'全班汇总 · 近 28 天':'练过同学卡后，用一道没交过的新题检验同一考点。');
+    add(top,'strong','','CAMBRIDGE 9618 / EXAM CHECK');
+    add(top,'h2','',teacher?'First attempts after cards':'Test yourself on a new question');
+    add(top,'p','',teacher?'Class totals · Last 28 days':'After practising a classmate’s card, try an unseen question on the same topic.');
     const pic=add(top,'img','pc-art');pic.src='/ui/checkpoint.svg';pic.alt='';
     const grid=box(root,'pc-layout'),list=box(grid,'pc-list');
     if(teacher)classroom(list,d);else student(list,d);

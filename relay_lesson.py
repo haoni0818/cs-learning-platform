@@ -68,7 +68,7 @@ async def lesson(db, tenant, user, allowed=None, today=None):
     custom = row and row["card_ids"]
     ids = custom or EXAMPLES[chapter]
     if not eligible(chapter, ids):
-        raise HTTPException(503, "本周示范卡暂时无法使用。")
+        raise HTTPException(503, "This week’s examples are unavailable.")
     result = dict(start=start, chapter=chapter, revision=row["revision"] if row else 0,
                   source="teacher" if custom else "system", cards=[card(k) for k in ids])
     if user is None:
@@ -76,7 +76,7 @@ async def lesson(db, tenant, user, allowed=None, today=None):
     else:
         flags = {r["id"]: r for r in await db.fetch(PERSONAL, tenant, allowed, user, ids, start, day)}
         if not flags:
-            raise HTTPException(403, "当前账号无法参加班级接力。")
+            raise HTTPException(403, "This account cannot join the class relay.")
         for item in result["cards"]:
             flag = flags[item["id"]]
             item.update(saved=flag["saved"], checked=flag["checked"])
@@ -84,7 +84,7 @@ async def lesson(db, tenant, user, allowed=None, today=None):
 
 
 def stale():
-    return HTTPException(409, "本周选卡已变更，请查看最新版本后再发布。")
+    return HTTPException(409, "This week’s selection has changed. Check the newest version.")
 
 
 async def publish(db, tenant, body):
@@ -103,12 +103,12 @@ async def publish(db, tenant, body):
             raise stale()
         return dict(revision=old["revision"], replayed=True)
     if body.card_ids and not eligible(chapter, body.card_ids):
-        raise HTTPException(422, "请从本章选择三个不同考点的示范卡。")
+        raise HTTPException(422, "Pick three examples on different topics in this chapter.")
     row = await db.fetchrow(CURRENT, tenant, start)
     if (row["revision"] if row else 0) != body.revision:
         raise stale()
     if body.card_ids == (row["card_ids"] if row else []):
-        raise HTTPException(409, "选卡没有变化，请查看当前版本。")
+        raise HTTPException(409, "No changes. See the current selection.")
     revision = body.revision + 1
     await db.execute("""INSERT INTO school_relay_lessons
         (tenant_id,week_start,revision,request_id,card_ids) VALUES($1,$2,$3,$4,$5)""",

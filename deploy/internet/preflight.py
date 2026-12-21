@@ -45,6 +45,7 @@ POST /v1/chapter-run/check
 GET /v1/recall
 GET /v1/recall/summary
 GET /v1/recall/item
+GET,POST /v1/recall/practice
 POST /v1/recall/check
 GET /v1/followups
 GET /v1/student-path

@@ -50,23 +50,24 @@ window.Resubmit=(()=>{
   function compare(p,item){
     if(!item.previous)return;
     const prev=item.previous,card=item.kind==='flashcard';
-    const fields=[['title',card?'题面':'标题'],['body',card?'答案':'正文'],['topic','考点']]
+    const fields=[['title',card?'Question':'Title'],['body',card?'Answer':'Body'],['topic','Topic']]
       .filter(([key])=>prev[key]!==item[key]);
     const d=el(p,'details','rv-compare');
     const s=el(d,'summary','');
     glyph(s,'arrows-exchange');
-    el(s,'strong','','对照上次投稿');
-    el(s,'span','',fields.map(([,label])=>label).join('、')+'有改动');
+    el(s,'strong','','Compare versions');
+    el(s,'span','','Changed '+fields.map(([,label])=>label).join(', '));
     glyph(s,'chevron-down');
     // Rendering expensive diffs is deferred until opened in the current view.
     d.ontoggle=()=>{
       if(!d.open||d.childElementCount>1)return;
-      if(prev.reason)el(d,'p','rv-note','上次建议　'+prev.reason);
+      if(prev.reason)el(d,'p','rv-note','Previous suggestion · '+prev.reason);
       for(const [key,label] of fields){
         const pair=el(d,'div','rv-pair');
-        const [a,b]=changes(prev[key],item[key]);
-        line(pair,'原'+label,a,true);
-        line(pair,'新'+label,b,false);
+        const value=post=>key==='topic'?window.CSEnglish.text(post[key]):post[key];
+        const [a,b]=changes(value(prev),value(item));
+        line(pair,label+' · Before',a,true);
+        line(pair,label+' · After',b,false);
       }
     };
   }
@@ -74,35 +75,35 @@ window.Resubmit=(()=>{
     const area=el(dialog,'div','rv-prompts');
     reason.before(area);
     const head=el(area,'div','rv-head');
-    el(head,'strong','',required?'给作者一个具体改法':'给作者的建议（选填）');
+    el(head,'strong','',required?'Suggest one specific improvement':'Advice for the author (optional)');
     const count=el(head,'small','');
     const options=el(area,'div','rv-options');
     const items=item.kind==='flashcard'?[
-      ['补条件','请在题面补齐已知条件，让同学不用猜也能作答。'],
-      ['讲原因','请在答案后写出关键一步，解释为什么能得到这个结果。'],
-      ['举例验证','请补一个具体例子，写出输入、推导和结果。'],
-      ['拆成一问','这张卡涉及多个问题，请选一个考点单独讲清楚。']
+      ['Add context','Include all the given information so readers can answer without guessing.'],
+      ['Why?','Show the key step that explains your answer.'],
+      ['Example','Give a specific example with input, steps and output.'],
+      ['One question','Focus the card on one question.']
     ]:[
-      ['对准题意','请对照原题的指令词，补上题目要求但还没回答的部分。'],
-      ['补得分点','请参考评分细则，用自己的话补出能拿到这一分的关键步骤。'],
-      ['验证边界','请用一个边界值走一遍，写出预期结果并核对你的步骤。'],
-      ['讲清改法','请写清容易出错的原因，再用一个例子说明如何改正。']
+      ['Follow the prompt','Check the command word and answer each part of the question.'],
+      ['Marking point','Use the mark scheme to explain the missing step in your own words.'],
+      ['Boundary','Trace a boundary value and compare with the expected result.'],
+      ['Correction','Explain the mistake and show how to fix it with an example.']
     ];
-    items.push(['保护隐私','请去掉可识别个人的信息，只保留解题所需的条件。']);
+    items.push(['Privacy','Remove personal details and keep only what is needed for the question.']);
     for(const [label,text] of items){
       const b=el(options,'button','rv-preset',label);b.type='button';b.title=text;
       b.onclick=()=>{
         if(!reason.value.includes(text)){
           const next=(reason.value.trim()?reason.value.trim()+'\n':'')+text;
           if(next.length>reason.maxLength){
-            dialog.querySelector('.co-warn').textContent='加上这条建议会超过 200 字，请先精简。';return;
+            dialog.querySelector('.co-warn').textContent='This would exceed 200 characters. Shorten the comment first.';return;
           }
           reason.value=next;
         }
         reason.dispatchEvent(new Event('input'));reason.focus();
       };
     }
-    reason.placeholder='选择上面的建议后可以修改，也可以直接写。请勿包含身份信息。';
+    reason.placeholder='Pick a suggestion or write your own. Omit personal details.';
     reason.required=required;
     return confirm=>{
       const update=()=>{
@@ -119,12 +120,12 @@ window.Resubmit=(()=>{
     form.prepend(root);
     const head=el(root,'div','rv-head');
     glyph(head,'messages');
-    el(head,'strong','',origin.previous.reason?'上次教师建议':'修改后再送审');
+    el(head,'strong','',origin.previous.reason?'Teacher advice':'Revise and resubmit');
     const state=el(head,'small','');state.setAttribute('role','status');
     if(origin.previous.reason)el(root,'p','',origin.previous.reason);
     const help=el(root,'p','rv-hint');
     const original=el(root,'details','rv-original');
-    el(original,'summary','','查看原稿');
+    el(original,'summary','','Original');
     el(original,'strong','',origin.previous.title);
     el(original,'p','',origin.previous.body);
     function changed(){
@@ -132,10 +133,10 @@ window.Resubmit=(()=>{
     }
     function update(){
       root.classList.toggle('rv-ready',changed());
-      state.textContent=origin.closed?'已有新版':changed()?'内容已改动':'待修改';
-      help.textContent=origin.closed?'同一原稿已送审过。可复制保留这里的文字，在“我的投稿”查看最新版。':
-        changed()?'再读一次，确认已回应上次反馈。通过后才会分享。':
-        card?'请修改题面或答案。只换考点、大小写或空格不算修改。':'请修改标题或正文。投稿类型和原题保持不变。';
+      state.textContent=origin.closed?'Newer version':changed()?'Edited':'To revise';
+      help.textContent=origin.closed?'Already submitted. Save this text separately and check My posts for the latest version.':
+        changed()?'Check that your changes address the feedback. Only approved posts are shared.':
+        card?'Edit the question or answer. Changes to topic, case or spacing alone do not count.':'Edit the title or content. Keep the post type and question.';
       agree.disabled=!!origin.closed;
       if(agree.disabled)agree.checked=false;
     }
@@ -148,9 +149,9 @@ window.Resubmit=(()=>{
     const wrap=el(parent,'section','rv-banner');
     const icon=el(wrap,'div','rv-icon');glyph(icon,'pencil');
     const main=el(wrap,'div','');
-    el(main,'strong','',count+' 篇投稿等你修改');
-    el(main,'p','','看看教师的建议，改好后再送审。');
-    const btn=el(wrap,'button','co-main rv-go','查看建议');btn.type='button';btn.onclick=go;
+    el(main,'strong','',count+' posts to revise');
+    el(main,'p','','Check your feedback, then resubmit.');
+    const btn=el(wrap,'button','co-main rv-go','See feedback');btn.type='button';btn.onclick=go;
     glyph(btn,'chevron-right');
   }
   return {presets,compare,coach,banner};

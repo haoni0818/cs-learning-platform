@@ -1,340 +1,192 @@
 # CS Learning Platform v0.50
 
-[换电脑继续开发](HANDOFF.md) · [学校部署](SCHOOL-IT.md)
+A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
-第一章的原卷小练支持订正后隔天换题。首页优先显示教师任务和已经开始的章节练习。需要订正时可回到原卷，到了复习日可直接做一道同类新题。按上海日期计算，错题本保留后续复习安排。
+[Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-Cambridge 9618 校内练习平台。学生从“复习 → 今天”开始，查看下一题、推荐理由、近七天学习记录和最近一次提分。教师从“班级学情”选择需要跟进的学生，预览原题和评分细则后派题。
+**New in v0.50** · Return to an unfinished Chapter 1 past-paper correction. After a successful correction, try a fresh problem the next day. The review schedule stays in the mistakes notebook. Teacher assignments and work already under way keep priority. Dates and weekly boundaries use Shanghai time.
 
-学生从“班级共学 → 闪卡练习”或本机 [AS 闪卡路线](http://127.0.0.1:18086/#flashcards) 进入。12 章、97 个考点共 **388 张内置卡**。第一章保留原有 24 张卡，第二至十二章新增 364 张，每个考点 4 张。英文题面配中文解析。闪卡与真题分开练习，自评结果不计入成绩。
+## Try it locally
 
-从「今天」点本周日期查看当日练习和打卡情况。首页优先排教师任务或个人专项，其他练习在展开区。第一章的「原卷小练」覆盖 6 个考点，每个考点 4 道不同真题。学生从第一章路线或一组短练结束页进入，放大原题图，填一个指定答案。答错后看提示，答对后看解析。答错后暂时退出，待订正的小问会优先推荐。进度可跨设备同步。小练会记录学习日，不发 XP，不改正式成绩，不解锁整题讨论。教师在「班级练习」查看原卷小问的首答、订正和待跟进情况。
+Open the [offline walkthrough](docs/ui-preview-v050.html) in a browser, or run the application from the repository root with Python 3.13 and Docker Desktop in Linux container mode.
 
-**v0.50 沿用数据库结构 26。** 切换前停写、备份原库并验证独立恢复。由 IT 统一更新 API、评分 worker 和前端。[学校交付说明](SCHOOL-IT.md) · [迁移与回退](deploy/README.md)
+```powershell
+py -3.13 home_preview.py
+```
 
-## 第一章学习路线
+If PostgreSQL and Redis executables are already installed, use `py -3.13 home_preview.py --local-services` to run fresh temporary instances without Docker. On macOS or Linux use `python3.13 home_preview.py` with the same flags. Add `--port 18051` if the default port is busy, `--empty` to skip example progress, or `--no-browser` to open the printed link yourself.
 
-进入「今天」后，老师指定的跟进题和个人专项优先。没有这些任务时，首页直接显示第一章的下一题。中途离开会从上一次检查答案的位置继续。未开始新组时，优先练本章失分小问和到期考点，再按顺序推进。6 组各 4 题，完成 24 道后解锁 6 道综合挑战。点击进度条可选组或回顾旧题。独立的「综合三题」保留跨章节薄弱点。
+At the default port, open [Student](http://127.0.0.1:18050/) or [Teacher](http://127.0.0.1:18050/?view=teacher). The default includes four sample questions. On an authorised computer, add `--catalog "<approved-directory>/catalog.sqlite3"` for the [verified 970-question release](QUESTION_BANK.md#authorised-home-preview). Keep the licensed files outside Git. Both modes use synthetic accounts and disposable progress. They run without external models, voice or a marking worker. Stop with **Ctrl+C**. Anyone on this computer can switch roles. Never expose the preview to a network.
 
-每个技能可点「看个例子」切换数字和图示。演示不会填入练习答案，也不上传任何操作。短练通过、综合挑战和错题回练进入七天学习记录，XP 仍按原规则计算。当天做了多种练习只计一个学习日。本章通关表示完成练习，真题成绩和复习证据单独保留。
+**Class park pilot** · Run `py -3.13 home_preview.py --port 18057` for [Chapter 1](http://127.0.0.1:18057/#chapter1), the [student park](http://127.0.0.1:18057/park) and [teacher review](http://127.0.0.1:18057/park?view=teacher). Visit any time. Passing all 30 checks unlocks one contribution, either a preset object or an idea for teacher review. For a separate seven-seat design sandbox with local GLB previews, run `py -3.13 docs/park_preview.py` and open [port 18056](http://127.0.0.1:18056/). Both parks are local experiments outside the school release.
 
-在手机窄屏上，底栏可打开今天、真题、闪卡、成长与更多。任务、反馈、第一章路线、错题、资料、分享及退出在「更多」中。教师可在「G11 → 第一章」按技能查看首次答对、订正通过、尚未通过和未做的人数，综合挑战单独统计。讲评建议按尚未通过和订正人数排序。「学生明细」含真实姓名，请先停止投影再打开。
+**School pilot** · Seven individually approved G11 students share five concurrent seats. One teacher can work while all seats are occupied. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the private source, including answer keys. Keep student contributions in an isolated project with synthetic data.
 
-## 每日练习和打卡
+**Release** · v0.50 retains schema **26**. The student proxy preflight expects **70 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker and web client together. See [acceptance and rollback](SCHOOL-IT.md).
 
-- 进入[今天](http://127.0.0.1:18086/#today)，首屏显示周一至周日的学习记录和当前主要任务。每个上海自然日最多记一次。每日三题或第一章练对一题、完成闪卡自测、完成错题本回练、真题获得有效评分都算。真题按提交日归属，撤回评分后按仍有效的记录重算。今天还没练时，昨天的连续记录保留到今天结束。打卡本身不额外发 XP。
-- 闪卡默认从第一章开始，优先本章到期卡和未完成的组。手动切换后「继续下一组」保留所选章节。刷新回到第一章，其他章历史照常保留。选择「更多选择」可进入知识地图、成就或创作。新开每日三题优先把已选的第一章题放在开头，同时保留薄弱点。正在进行的题序不变。
-- [我的错题本](http://127.0.0.1:18086/#recall)由章节短练、综合挑战和每日三题的有效错答生成。第一章按 24 个技能合并，其余支持 34 个短练考点。次日练新题，答对后分别隔 3 天、7 天再练，第三次通过归入已巩固。答错会看到方法，次日重试。原入口再错则重新安排。每项每天一次，跨天漏练继续保留。回练结果不增加考试分或 XP。
-- 在「过去 7 天 → 查看每天的练习」中可自行生成进度卡。图上只显示汇总信息，不含账号、成绩、题目或姓名，由学生本人决定是否下载。打卡天数与第一章练习会进入汇总，XP 与打卡分别计算。
-- 每道真题在取得有效评分后解锁同题讨论，包括零分。先写评论，再确认匿名分享，教师审核后仅同班已获评者能看和点赞。举报、撤回和改稿使用原有审核流程。自动筛查不能替代教师检查。
+## Student quick guide
 
-### 分开使用两个入口
+Paths below apply after sign-in. The linked local examples use the default synthetic preview. Some activities require the school's licensed question bank or more than one account.
 
-登录版和家庭访问应使用学校部署的学生 HTTPS 入口。学校向每位学生单独提供一次性邀请码。开发者电脑上的免登录模式只能用于个人预览。课堂开发包使用独立的模拟数据，班级代码贡献由教师审查，禁止把正式数据、评卷记录或访问凭证提交到代码仓库。
-
-## 答错时的自查
-
-在[第一章短练](http://127.0.0.1:18086/#chapter1)或[每日三题](http://127.0.0.1:18086/#daily)遇到第一章短答时，第一次答错可以原地检查思路。例如求立体声音频的字节数，填写整段音频的位数时，会出现一个用其他数字练习位与字节换算的小问题。选择后立即看到理由，仍可改选、展开解题提示或直接订正原题。连续两次答错会显示完整解法，再换一组数据重做。
-
-- 24 种题型共用 29 道方法自查题。仅在有效错答唯一匹配 75 条已知规则之一时展示对应自查题。多条匹配、没有匹配、旧记录无标签或其他章节均沿用普通提示。匹配只说明结果相同，不能推断学生思考过程。
-- 自查选项只在当前网页生效，不计分、不加 XP、不调用模型。退出后可继续原题并看到同一提示，需重新填写答案。通过后在章节回顾里可查看相关方法。每日挑战正式答对仍按现有规则奖励。
-- 服务端仍按原题答案判定，不把自查选项当作学习证据。新增字段仅记录固定规则代码，无需重新处理学生历史数据。不要将规则代码、答案摘要或身份关联信息公开给同学。
-
-## 第一章 · 数据表示
-
-从「复习 → 今天」的「第一章 · 数据表示」进入，也可以打开[本机练习路线](http://127.0.0.1:18086/#chapter1)。升级后的校内站点登录后使用 `/#chapter1`。
-
-1. 六组短练都可以先选，每组四道英文短答，配中文提示和解析。离开后先接着做最近一次未完成的练习。没有未完成的组时，先找尚未回练的失分小问和到期考点，再按章内顺序推荐。
-2. 第一处错误给提示，同一题再错会展开解法。下一次要在新条件下作答，题面和答案都会变化。输入格式不对可以直接修正，不消耗尝试次数。第一章短练使用平台原创题型，原卷入口保留在同考点练习中。
-3. 点「检查答案」才保存进度。仅输入后退出不会保留文字。一次成功检查可跨设备继续。断网时保持答案不变，重试即可。两处同时答题时，以服务端确认的版本为准。已通过的题可回看最后通过的题面和解析。
-4. 基础 24 题完成后开放六题综合挑战。每组优先练出错次数最多的题型，次数相同选组内顺序靠后的题型。全部通过后，在结果页点亮「第一章练习之星」，并分别列出首次答对和订正后通过的题数。一次答对反映该短练的首次有效尝试，不能替代正式评估。
-5. 每组完成后可进入同考点的今日重点，练卡、做真题，或打开一张只预选考点的空白投稿表单。未主动提交前不会创建草稿或投稿。该路线独立于每日三题、XP、真题勋章及成绩，不随每日换题重置。完成后可回看本轮，复验使用真题或其他练习。
-
-## 收到教师建议后如何修改
-
-1. 教师打开「共学审核」，核对卡片或点「原题与评分细则」。点「退回修改」后，可选择一条或多条建议再编辑，确认前请写明学生下一步要改什么。建议只给投稿人和本班审核教师看。
-2. 学生打开[我的投稿](http://127.0.0.1:18086/#impact)，从「查看建议」进入，待修改的作品排在最前面。编辑时可展开原稿。闪卡点保存后，可以从原稿下方或[创作室](http://127.0.0.1:18086/#creator)继续。若有多份副本，原稿下方打开最近保存的一份。
-3. 修改题面或正文后重新确认分享。只改考点、空格、大小写等不能作为修订。真题解法和易错点保留原题和原类型，仍需本人有有效评分。审核期间同学看不到原稿、修改稿或教师留言。
-4. 教师在修改稿中点「对照上次投稿」。电脑并排显示，手机上下排列。删除线和下划线标出改动，内容较长时可能高亮整个改写段落。请核对修改本身是否正确，再决定通过或再次退回。下次改稿从最新一版开始。
-5. 退回或下架后修改并获发布，学生在「成就」点亮「精修发布」。仅计算仍在发布的修改稿。每篇按现有贡献规则计分。自己撤回再投不能点亮这个徽章。修改、重试和获得徽章均不增加 XP，不改变成绩。
-
-该流程只关联本次升级后在原稿上发起的修改。另起新稿或升级前已重投的记录不会自动匹配。教师查看修改稿时只对照紧邻的上一版。
-
-## 私人闪卡草稿
-
-在[创作室](http://127.0.0.1:18086/#creator)选一个考点，先写问题或答案，**点保存草稿**，确认保存成功再关闭。回到创作室可以继续写，最多同时保留 12 份。改动后需要再次保存。只有闪卡支持这种跨次保存，易错点和真题解法仍需在当前窗口内完成。
-
-- **想不到怎么问**时，翻看本机同考点的示范卡。试着换一个数值、情境或反例。示范不会代填问题与答案。12 章的 97 个考点都有示范。
-- **继续写**时，先确认是自己的账号。保存只对当前班级里的本人开放，不送审，不产生 XP 或贡献值。两处同时编辑同一稿件时，旧版本不能覆盖新版本。发生冲突请先保留自己的改动，核对最新版后再决定是否另存。
-- **准备分享**时，翻面预览并检查解释。勾选同意后点“提交审核”，当前编辑内容送给教师，审核通过后同班可见。若只是想保留进度，保存即可。下文的[闪卡创作室](#闪卡创作室)介绍选题与检查规则。
-- **删除草稿或成功送审**后，草稿列表移除该稿。当前草稿表清空考点、正面和背面，保留不含正文的版本记录，防止旧请求重新写回。送审内容单独保存在投稿记录中。旧备份仍可能包含先前的草稿。
-
-学校端按身份隔离草稿，教师看不到未送审内容。本机免登录预览允许操作者切换学生身份，能访问所选学生的私人草稿，仅适合独占电脑。请勿在共用终端开放预览入口。
-
-## 我出的卡，后来有人练吗？
-
-学生打开[我的投稿 → 我的闪卡回顾](http://127.0.0.1:18086/#impact)，也可从[创作室](http://127.0.0.1:18086/#creator)进入。校内登录后使用 `/#impact`。还没发布过闪卡，可以先去班级接力练三张示范卡，再选一个考点自己出题。
-
-回顾合并你当前已发布的全部闪卡，查看最近 28 个上海自然日内的同学自测。每一项都要有**至少 3 位不同的同班同学**满足条件才会点亮。每人在同一项里只计一次。
-
-| 看什么 | 同学做了什么 |
+| Open | What to do |
 | --- | --- |
-| 一起练卡 | 翻面后选了“再练一次”或“记住了”。只翻面、收藏和练自己的卡都不计入。 |
-| 真题达标 | 用这次练卡记录开始同考点检验，指定新题的首次提交达标。整题或每个相关小问都须达到 80%。 |
-| 跨题进步 | 检验达标，且练卡日前 28 天内最近一次同考点校内作答，是另一组新题的未达标首答。练卡当天至本次首答之间有其他同考点校内作答，或分项不全、先后不清时，暂不计进步。 |
+| [Today](http://127.0.0.1:18050/#today) | Continue the recommended activity, inspect the evidence or select a day in the weekly strip. |
+| [Chapter 1](http://127.0.0.1:18050/#chapter1) | Work through six groups on data representation, then the mixed challenge. |
+| [Daily three](http://127.0.0.1:18050/#daily) | Answer three short questions across AS topics. |
+| [Mistake review](http://127.0.0.1:18050/#recall) | Try a new version of an earlier mistake when it is due. |
+| [Flashcards](http://127.0.0.1:18050/#flashcards) | Recall an answer, turn the card over and rate your recall. |
+| [Knowledge map](http://127.0.0.1:18050/#map) | Find a topic, linked question parts, earlier marks and suggested practice. |
+| [Achievements](http://127.0.0.1:18050/#achievements) | Inspect exam badges and the evidence behind them. |
+| [Card studio](http://127.0.0.1:18050/#creator) · [My submissions](http://127.0.0.1:18050/#impact) | Save a draft, request review or act on private teacher feedback. |
+| [Class relay](http://127.0.0.1:18050/#relay) · [Exam check](http://127.0.0.1:18050/#checkpoint) | Practise classmates’ cards and optionally try a fresh exam question. |
 
-个人私练不参与成绩比较。回顾只对作者本人显示，不列同学姓名、人数或成绩，无法按单张卡查同学表现。结果不足 3 人时暂缓展示，未点亮也可能只是证据还不够。撤稿、下架、改分或评分授权变化后，下一次读取会重算。页面可见时约每 5 秒自动检查一次。
+On mobile, the bottom bar gives access to Today, exam practice, flashcards, progress and More. More includes tasks, feedback, Chapter 1, mistake review, resources, sharing and sign-out.
 
-真题检验由学生自愿参加。题目难度和其他复习活动也会影响结果，不能仅凭点亮的标记判断某张卡让同学提了分。回顾不改变 XP、贡献值或考试成绩，也不调用模型。
+### Today and the study week
 
-## 班里还没有投稿，先练三张示范卡
+Teacher follow-ups and required personal practice come first. Resume an unfinished chapter group from the last checked answer. Otherwise, look for corrections, reviews due, the daily challenge, cards due and topics flagged in earlier work. Pending marks appear separately. Today shows up to three recent independent questions for the day. Full attempts remain in history. Accounts without a learning history may open in exam practice first.
 
-[学生开始练习](http://127.0.0.1:18086/#relay) · [教师为全班选卡](http://127.0.0.1:18086/?view=teacher#relay)。这两个链接供本机预览。校内登录后打开 `/#relay`。每周一按上海时间换章，老师尚未选卡时展示本章的“平台示范”。
+The focus panel shows the latest reliable whole-question or part mark and explains its recommendation. Change the focus by chapter without moving any deadlines. Warm up with built-in cards, practise classmates’ cards, open the related question or write a card. A change to an assignment or mark triggers a fresh check of the suggested question.
 
-1. **教师选卡**。点“为全班选卡”，从本章选三个不同的考点，每个考点选一道例题。预览题面和解析，确认后点“发布给全班”。学生会看到“老师选卡”。之后可在“管理选卡”里更新，或点“撤回选卡”后确认。撤回后新开的练习使用平台示范，进行中的个人自测可以继续。
-2. **学生练习**。先想答案，再翻面选“再练一次”或“记住了”。中途退出，下次点“继续练”会接着练剩下的卡。从其他入口自测过同一张内置卡也计入本周进度。三张都练过后可以重练。
-3. **换个例子出题**。练完选一个考点，点“我来出一题”。系统只预选考点，题面和答案留空。自己写好、勾选同意并提交，通过教师审核后同班可见。若三个考点都有待审投稿，可回到接力页选别的考点。
+A study day counts once. Qualifying activity includes a correct daily or Chapter 1 answer, a flashcard rating, a completed mistake review, past-paper drills and valid marked exam work. Exam work counts on the submission date. Withdrawal of a mark triggers recalculation. Yesterday's streak remains visible until today ends. Check-ins and XP are tracked separately.
 
-示范卡沿用个人闪卡的复习和 XP 规则。练习示范不会增加班级投稿数、推进同学互练或开启真题检验。要接力，需练其他同学已审核发布的卡片。
+Explore the last seven days to see activities and the latest improvements. Up to three questions with improved marks from the past 30 days appear in the progress summary. Students may download a summary card containing no name, account, question or mark. Sharing is voluntary. A shared solution starts with an empty draft and only the question selected.
 
-## 练完同学卡，做一次真题检验
+### Chapter 1 · Data representation
 
-[学生真题检验](http://127.0.0.1:18086/#checkpoint) · [教师班级汇总](http://127.0.0.1:18086/?view=teacher#checkpoint)。学生从“班级共学 → 真题检验”进入，教师从“共学审核 → 真题检验”进入。班级接力页也有入口。
+1. Choose any of six groups of four English short questions. The route favours unfinished work, weak skills and due topics before moving on in chapter order. Examples let students vary the numbers and diagrams locally. They never fill in a live answer or upload interactions.
+2. Select **Check answer** to save. Unchecked text disappears on exit. Invalid formatting costs no attempt. Keep the answer and retry after a network failure. The last server-confirmed version governs cross-device progress.
+3. A first mistake gives a hint. When a result matches exactly one of 75 recognised patterns, the learner may try a different example drawn from 29 method checks across 24 skills. Multiple, missing or untagged matches receive ordinary hints. A match cannot establish how the student reasoned. These optional checks run in the browser, award no marks or XP and supply no assessment evidence. Keep rule codes, digests and identity links private.
+4. A second mistake reveals a worked solution, followed by a fresh variant. Finish 24 questions to unlock six mixed questions. Each group contributes its most frequently missed skill, with ties going to the later skill. The result shows first attempts and corrected answers separately. Completion earns the chapter practice badge. Review the final questions and solutions after finishing.
+5. With the full bank, each topic also has four distinct past-paper drills. Zoom into the scan, answer the specified part and read the hint or explanation. Unfinished corrections take priority. After correction, a locally authored variant appears the next day. Progress syncs across devices. A drill records study activity without awarding XP, changing official marks or unlocking whole-question discussion.
 
-1. **先练同学卡**。在最近 7 个上海自然日内，练习同班其他同学已审核发布的闪卡，翻面后选“再练一次”或“记住了”。只翻面、收藏、点赞、练自己的卡或内置卡都不会开启检验。若页面提示“从一张同学卡开始”，可以去班级接力找卡。班里还没发卡时，可以自己写一张送审，等同学也分享后再练。
-2. **自愿选择开始**。查看推荐题不会开始计时。点“开始真题检验”后，平台才会把本人的自测记录与考点、题号、所在周和开始时间关联。每人每周每个考点最多开始一次，周一换周。同一周内，同一道题只能用于一次检验。页面显示等待回练或暂无新题时，可以先复习，给隔日换题和七天复验保留新题。
-3. **独立完成原卷**。开始不会交答案、发放额外 XP 或开启 AI 授权。请在开始后 7 × 24 小时内首次提交指定真题。再次打开不会重置计时。平台按题号和提交时间匹配首答，从其他入口提交这道题也可能计入。后续重做可用于订正，检验保留首次提交。已做过的同组题和历史档案会影响新题资格。
-4. **看清失分依据**。整题直接对应一个考点时，得分至少为 80% 才达标。综合题逐一核对相关小问，每问均须达到 80%。即使总分很高，相关小问只得 2/3 仍需练习。只有整题总分时，综合题会显示“缺少小问分”。教师改分、AI 评分授权变化或原卡撤回后会重新计算。
-5. **查看首答反馈**。已达标、需再练或缺少小问分时，点击“查看首答反馈”打开自己的第一次作答。即使后来重做得了满分，这里仍指向当时的首答。
+The [mistakes notebook](http://127.0.0.1:18050/#recall) also draws on chapter practice, the mixed challenge and Daily three. It groups the 24 Chapter 1 skills separately and supports another 34 short-practice topics. Try one new version per item per day. A first success schedules another in three days, a second in seven days and a third completes the sequence. A mistake shows the method and schedules tomorrow. Overdue work stays available. New mistakes can restart the cycle. Reviews leave XP and official marks unchanged.
 
-**教师只看班级汇总**。统计近 28 个上海自然日内主动开始、有有效首答成绩的检验。个人练习不计入。至少 3 位不同学生符合条件后，页面才显示参与人数、有效首答次数、达标次数和达标比例。比例按有效首答次数计算，一位学生可以有多次检验。这里没有学生名单、个人成绩或作品排名。结果描述自愿参加者练卡后的表现，无法单独证明某张卡使学生提分。
+### Daily three
 
-## 班级接力
+The three daily goals are to complete all three short questions, submit an exam answer that receives a valid mark and rate a flashcard. A valid zero or a marked resubmission counts. Saving, waiting for a mark, opening a card or simply turning it over does not complete those goals.
 
-学生从“复习 → 今天”或“班级共学 → 班级接力”进入，教师从“共学审核 → 班级接力”进入。本机可直接打开[学生接力页](http://127.0.0.1:18086/#relay)或[教师接力页](http://127.0.0.1:18086/?view=teacher#relay)。校内站点登录后使用 `/#relay`。
+[Daily question generation](daily_items.py) covers 40 AS topics and 150 original question types across Papers 1 and 2. Three distinct topics are chosen, with up to two targeted slots. Priority goes to recent first-attempt mistakes without a later first-attempt success, verified weak parts, forgotten cards, due practice and historical concerns. Chapter 1 rotates in where possible. Pending marks pause targeted recommendations. The first valid answer locks the day's selection, even if incorrect.
 
-每周全班一起复习一章。按上海时间周一换章，2026 年 12 月 14 日这一周从第 1 章开始，第 12 章结束后回到第 1 章。若上周已达成接力，页面会展示上周的成果，其他时候显示下周的章节。
+Answer in the requested format or select an option. A first error gives a hint and a second gives a solution followed by a new variant. Review the successful questions and methods afterwards. A later first-attempt success after an earlier day’s first-attempt error counts as progress. Same-day retries count towards completion. Where available, open the matching exam part, a related question or up to 12 approved class posts, with featured posts first.
 
-1. **出题**。选一个还没有卡的考点，点“写张卡”。需要找思路时，点“先热身”练内置卡，结束后可写一张同考点卡。新稿只预选考点。自己填写问题和解释，检查内容并勾选同意后提交。
-2. **审核**。教师点“去审核投稿”，核对题目和答案是否准确、是否符合所选考点，以及有无身份信息或受限材料。获批且仍在发布的本章旧卡也能参加。
-3. **接棒**。点“练同学卡”，先回想再翻面，选择“再练一次”或“记住了”都算一次参与。从其他入口自测相同的同学卡也算。练自己的卡、练内置卡、翻面、收藏和标记有帮助均不计入接力。同一考点重复练只算一个考点。
+Generation and checking run locally. The system records topic, reason, variant, attempts, correctness and a request digest for replay. It discards raw short-answer text. Treat records and digests as protected student data. Daily results leave exam marks and chapter assessment unchanged.
 
-| 徽章 | 条件 | 谁能看 |
-|---|---|---|
-| 班级接力 | 至少 2 位作者的已发布闪卡合计覆盖本章 3 个考点，且本周至少 3 位同学自测他人的卡，合计练过本章 3 个考点 | 本班师生 |
-| 出题手 | 本人在本章至少有一张已发布的闪卡 | 仅本人 |
-| 接棒人 | 本周练过同学的卡，覆盖本章至少 2 个考点 | 仅本人 |
-| 小讲师 | 本章发布的卡片本周合计有至少 3 位不同同学自测过 | 仅本人 |
+## Exam evidence and review
 
-班级接力页不列姓名、练习者人数、成绩或个人排行。练习者不足 3 人时隐藏全班练过的考点数。撤稿、举报隐藏、下架、恢复发布或有效成员变化后，本周和上周的结果都会重新计算。接力徽章只记录参与情况，不额外发 XP、贡献声望或考试分。闪卡自测和投稿仍按原有规则计算奖励。
+The full school release contains **970 questions**. Verified breakdowns cover **844 questions and 3,176 parts**. The other 126 use whole-question marking. Availability depends on the bank and matching marking files released by the school.
 
-## [今日重点](http://127.0.0.1:18086/#today)
+**Original** opens the verified scan. The optional lossless WebP cache reduces image transfer by 78.21% across this release. **Paper layout** reproduces the positions of text, marks and answer lines for 183 eligible written questions. [Build and verification details](QUESTION_BANK.md#optional-display-files)
 
-在“复习 → 今天”选一个考点，先看为什么推荐它。系统优先考虑明确关联考点的教师任务和个人专项，再看需要订正的真题、已到期且有新题的换题练习、历史薄弱点和到期闪卡。需要备考其他内容时，可以按章切换考点。点“回到推荐”恢复系统选择。切换只影响当前页面，任务和复习日期保持原样。
+The AS map links 96 of 97 topics across Chapters 1–12. Defining algorithms has cards but no verified exam question yet. The map groups variants into 355 question families, 223 for Paper 1 and 132 for Paper 2. Of 586 links, 543 identify individually marked parts, 42 identify whole questions and one covers an inseparable naming justification. Search exam practice for released questions outside the map.
 
-1. 看依据。最近一次有效评分或历史记录会标出整题或相关小问的得分。待评时先练闪卡，评分到达后再看更新。
-2. 点“闪卡热身”或“复习闪卡”练该考点的内置卡。出现“练同学卡”时，也可练同班其他同学经审核发布的卡，每组最多 8 张。今天重复自测同一张卡只计一张。
-3. 有任务时点“去完成任务”，否则可从闪卡练习结束页进入同考点真题。也能在首页直接打开原卷。若老师刚刚改分或调整任务，页面会重新核对题号。暂时无题时可先看“真题勋章”中的复验条件。
-4. 点“写张卡”只带入考点，自己填写题面和解析，检查隐私后主动提交给教师审核。查看重点、切换考点和打开卡组均不发 XP。闪卡自评不授予真题勋章。
+### Review dates and badges
 
-## [真题勋章](http://127.0.0.1:18086/#achievements)
+Search the map by chapter or terms such as `SQL` and `linked list`. Open the paper with the linked parts highlighted, then return to the same topic. Compare part marks and earlier feedback. Resubmit the whole question for marking. Any relevant part below 80% can still prompt review even when the total passes.
 
-从“班级共学 → 成就”、成长页或同考点闪卡练习结束页进入。点三枚勋章按已获得的等级筛选，搜索考点或用下拉菜单选题。每个考点的依据包含题号、作答日期、评分来源，以及整题或每个相关小问的分数。从勋章进入原卷，顶部会显示最近评分对应的进度，可以返回刚才的考点。通过后可以写一张同考点闪卡，分享需由本人主动提交、教师审核。不会自动带入分数或作答。
+Ordinary review uses verified relevant parts where available and otherwise the whole question. Success schedules intervals of 1, 3, 7, 14 and 30 days. A day advances at most one interval. Early success preserves the due date. A miss resets the sequence. New work awaiting a mark pauses the schedule. Previous work with reliable identifiers can inform review without generating fresh practice dates. Ordinary practice prefers a different question family and can reuse an older one if the supply runs out.
 
-| 勋章 | 解锁条件 |
+**Exam badges** require 80% on a directly linked whole question or on **each** relevant part of a mixed question. A total alone cannot establish performance on a mixed question. Review the question, date, source and marks behind each badge in Progress.
+
+| Stage | Evidence |
 | --- | --- |
-| 真题起步 | 整题达到 80%，或综合题中每个已关联的小问各达到 80%。订正可以作为起点。 |
-| 隔日换题 | 从起步的下一个上海日历日起，另一道新题首次提交达标。 |
-| 七天复验 | 从换题达标起再隔至少 7 个上海日历日，再换一道新题首次提交达标。 |
+| First pass | A valid passing mark, including a corrected submission. |
+| New question | From the next Shanghai calendar day, pass the first submission on a fresh question from another family. |
+| Seven-day check | At least seven calendar days after that pass, succeed on the first submission from another fresh family. |
 
-沿用成长记录的题目分组与判分。历史出现的原题和同组变体不能充当换题证据。提交待评时暂缓计算，成绩调整后重新计算。低于门槛会中断当前达标进度。题量不足的等级标为短横线。旧档案、闪卡自评、XP 和日常挑战均不直接授予真题勋章。功能为个人进度展示，不增加考试分或 XP。
+Earlier submissions and linked history exclude used families. Early attempts, repeats, cards and XP cannot advance the later stages. A reliable miss resets progress. A pending mark pauses it. Regrading or revoking AI marking consent triggers recalculation. These are practice indicators. They cannot establish independent mastery or set exam grade boundaries.
 
-## 闪卡创作室
+## Flashcards and class sharing
 
-学生从“班级共学 → 创作室”或本机[闪卡创作室](http://127.0.0.1:18086/#creator)进入。AS 12 章的 97 个考点都有写作提示，暂未配真题的“算法定义”也可练卡和创作。
+There are **388 built-in English cards**, four per topic across 97 topics and 12 AS chapters. Chapter 1 retains its 24 cards. The other chapters contribute 364. Flashcard ratings are self-reports and carry no exam marks.
 
-1. 按章选题，或搜索“链表”、`FIFO`、`SQL` 等关键词。可以筛选自己尚未发布、待审核、已发布的考点。“有分享”表示本班在该考点有已发布闪卡，点“看分享”可查看符合阅读条件的同考点投稿。
-2. “推荐你讲一讲”最多提供三个选题，点“换一个”切换。优先考虑需要订正的真题、最近忘记的闪卡、每日挑战首答失误、历史薄弱点和已达标考点。跳过已有本人发布或待审闪卡的考点，以及真题待评分的考点。也可以自己选题。
-3. 从知识地图、成长记录、有明确考点的小问回练或每日挑战复盘进入写卡窗口时，会预选考点。新卡正反面留空，学生自己出题和解释。举例来说，可以为循环队列设计一次跨越数组末端的入队，背面写清指针和队长的变化。
-4. 在“同学会看到”区域翻面，检查正面能否独立作答、背面是否解释原因。写作提示和检查不判断答案是否正确。可先保存单面草稿，之后补齐另一面。未点保存的改动仅留在当前窗口。
-5. 直接投稿和草稿送审都检查隐私信息、正反两面是否相同、整张卡是否照抄内置示范。确认内容和考点，勾选同意后才可送审。改动内容或考点后须重新确认。即使通过检查，也要自己核对答案并等教师审核。
+### Practise and create
 
-“跨章创作”按本人**当前已获批且仍在发布的闪卡**覆盖的不同章节计数。每章至少一张即计入该章。同章多张不重复计章，待审核、暂停展示和已撤回的稿件不计。若某章最后一张有效卡片失去发布资格，进度与徽章会重算。
+- Start in Chapter 1. Changing chapters keeps the chosen chapter through the next set. Refreshing returns to Chapter 1 and preserves earlier progress. Recommended sets prioritise up to five due cards, saved peer cards, unfinished topics and recent needs. Search across chapters or practise up to eight classmates’ cards on a topic.
+- Recall first, then reveal the answer. Press left to retry or right to mark it remembered. Timely success schedules 1, 3, 7, 14 and 30 days, then every 30 days. Early practice preserves the interval. A miss restarts it and allows immediate retry. At the end, practise only forgotten cards or continue. A later recall requires success when due.
+- The route includes built-in cards, up to 200 prioritised published class cards and other published cards that are due. It favours saved, featured and recent posts. Only the active set is loaded. A hidden or withdrawn card becomes unavailable while earlier practice records remain.
+- In Card studio, search or filter all 97 topics. Up to three suggestions reflect corrections, forgotten cards, challenge errors, historical concerns and strengths. New cards start blank with only a topic selected. Look at a sample for ideas, change the context or numbers, then preview both sides.
+- Save up to **12 private flashcard drafts**. Save explicitly after edits. Only the signed-in author in that class can see them. A stale edit cannot overwrite a newer draft. Keep a copy of your changes if a conflict occurs. Deletion or submission clears the active draft text while retaining version metadata. Submitted copies and older backups may retain content. Solutions and pitfalls must be completed in the current window.
 
-| 覆盖章节数 | 点亮的徽章 |
-|---|---|
-| 3 章 | 跨章讲解员 |
-| 6 章 | 知识串联者 |
-| 12 章 | 全章创作者 |
+### Discuss and revise safely
 
-点亮徽章本身不增加 XP 或贡献值，不影响考试分数。提示与推荐在校内生成，分享给同学的卡片不附带推荐理由、个人成绩或原始作答。
+A valid mark, including zero, unlocks that question’s discussion for the student. Write an original comment, solution or pitfall. Keep paper extracts, mark schemes, identifying details and external links out of posts. Review the draft and explicitly consent before sending. Changing the content or topic requires renewed consent. Automated privacy, duplicate-side and sample-copy checks cannot verify correctness or catch every identifier.
 
-## 成长与换题验证
+Teachers check accuracy, relevance, privacy and premature disclosure of exam answers. Only approved posts reach eligible classmates. Teachers can feature, return or remove a post. Authors may withdraw it. Each reader may report a post once. The first valid report hides it pending teacher review. Students may bookmark posts or mark classmates’ contributions helpful.
 
-学生在“复习 → 成长”查看有练习记录的考点，展开后可核对题号、日期、分数和评分来源。教师在“班级学情 → 换题验证”查看本班进度。按上海自然日和提交日期计算，分三步进行。
+**Class visibility follows `tenant_id`.** Use distinct IDs when classes need separation. Posts hide author names from readers. Internal author and interaction IDs remain in the school database. Moderation, reviews, recommendations and reward calculations run within the school without calling OpenAI.
 
-| 阶段 | 怎样达标 |
-|---|---|
-| 起步达标 | 一次有效真题评分达标即可，允许先订正原题。 |
-| 隔日换题 | 从起步达标的次日起，换一道同考点、不同题组的新题，首次提交即达标。 |
-| 七天复验 | 从隔日换题通过之日起满 7 个日历日，再用另一组新题首答达标。 |
+Private feedback appears in My submissions. Open the original, make a substantive change and resubmit for review. Changing spacing, case or topic alone is insufficient. Exam solutions and pitfalls retain their original question and type. Teachers compare the revision with the immediately preceding version side by side on desktop or stacked on a phone. Only revisions started from a linked original enter this history. A published revision after teacher return or removal can earn a badge. Voluntary withdrawal and resubmission do not qualify.
 
-按整题定位的考点看整题是否达到 80%。按小问定位的考点须有可核验的分项，每个相关小问都达到 80% 才通过。只有总分时无法推算混合题的小问表现。新题按平台提交和已关联的历史记录判断，同组变体一并排除。历史记录可提示先复习哪道题，缺少可靠日期时不计入验证。
+### Class relay and exam checks
 
-提前答对、重复做原题或同日换题不会推进后两步。一次可核验的未达标会让该考点重新起步，最近作答待评分时暂停验证。教师改分或撤销 AI 评分授权后按有效记录重算。跨日换题达标只说明记录中的练习表现，不能单凭它判断学生能否独立作答。成长阶段不改变考试成绩，也不额外发放 XP。
+The weekly chapter rotates each Monday from Chapter 1 in the week of 14 December 2026, repeating after Chapter 12. [Teachers can choose](http://127.0.0.1:18050/?view=teacher#relay) three built-in examples from three different topics, preview them, publish, update or withdraw them. Platform examples fill the gap until a teacher selects a set. Students may resume or repeat the three cards and write their own. Examples use normal card XP rules and are excluded from peer relay and exam checks.
 
-## 知识地图与回练
+A class relay requires published cards from at least two authors covering three chapter topics, and at least three students rating other authors’ cards across three topics during the week. Personal badges recognise publishing a chapter card, practising peers’ cards on two topics, or reaching three different classmates. The class sees no names, marks, rankings or reader counts. Practised topic counts remain hidden below three readers. Publication and eligibility changes recalculate this week and last week.
 
-从“复习 → 知识地图”或本机 `/#map` 进入。可按章节切换，或搜索中文考点、SQL、Linked list 等关键词。每个考点列出已核对的真题、对应小问、整题分数和练习状态。打开原卷后，上方保留考点与小问提示。点击“知识地图”可返回该考点。切换题号后原提示自动消失。跨考点连接用于解释哪里值得先补，所有章节均可直接打开。
+A student who rated another class member’s approved card within seven Shanghai calendar days may **opt in** to an exam check. Viewing a suggestion starts no timer. Starting links the rating, topic, question and week. Each topic and each question can be used once per student per week. Submit the selected question within 168 hours. The first submission from any route counts. Later retries can correct the answer while the check retains the original evidence. The 80% rule applies to each linked part. Opening the check grants no AI consent.
 
-- 在“知识地图 → 小问回练”切换“需巩固”“有进步”“全部”，查看分数来源、同一小问的变化和已有反馈。某一问低于 80% 时，即使整题达标，首页仍可提醒订正。新作答待评时保留上次得分，暂缓催练。重做时提交整题。
-- 日历按上海时间和作答日期计算。有可靠分项时，考点对应的每个小问都达到 80% 才算达标。缺少对应分项时按整题计算。首次达标后隔一天回练，到期达标后依次间隔 3、7、14、30 天。同日最多延长一档，提前练对不会推迟原计划。
-- 当天出现未达标记录，间隔重新起算。当天最后一次达标时从一天开始。最近作答待评会暂停该考点的回练日期。教师改分或撤销 AI 授权后按有效记录重算。明确匹配题号、小问和满分的历史记录可用于复习与对照，不生成新的练习日期。
-- 先考虑教师跟进、个人专项和需要订正的题。普通回练到期时优先选择同考点不同题组，已练完则可从较早做过的题中复练。成长页的换题验证只接受新题。一本卷的同一道大题可能覆盖多个考点，因此日历按关联考点显示，首页合并重复来源，地图总数按题组去重。
-- 练习间隔和 80% 线仅用于复习建议，不改变考试得分、等级线或教师的历史判断。
-- 教师在“班级学情 → 布置跟进练习”中可指定一个已核对的考点。选择考点后只列出匹配的真题，切回“全部真题”则不指定考点。确认后学生的首页、任务和原卷能看到同一处提示，仍按整题作答与评分。请求重试必须保留原题、学生、考点与请求编号。
+The [teacher summary](http://127.0.0.1:18050/?view=teacher#checkpoint) covers 28 days. It shows participation and pass rates only after at least three different learners have eligible first marks. Rates use valid attempts. The author’s private impact view pools published cards over 28 days and reveals each indicator only after three distinct classmates qualify. It covers practice, successful checks and improvement across different question families after an earlier failed first attempt. Ambiguous timelines, missing marks and intervening answers are excluded. Authors see no individual marks, counts or names. These voluntary comparisons cannot establish causation.
 
-## 首页任务与下一题
+### XP and contribution points
 
-- 首页优先显示教师跟进和个人专项必做题。已交、暂时没有有效评分的作答单列。普通自主练习在此区只显示当日最近三题，其余可在作答记录中查看。
-- 教师任务和个人专项之后，若当天还没有开始挑战，系统优先提示一道待订正真题。再按顺序安排到期回练、未完成的每日挑战、其余订正、到期闪卡，以及历史失分或相关考点的真题。学生也能直接从章节和题库选题。
-- 到期回练优先考虑可验证的新题。验证日期到来前，首页和每日挑战复盘会尽量为后续验证保留新题。学生仍可主动选题，教师也可提前布置。若学生已经提交，之后验证就要另选题组。历史小题分与整题分分开，待核对记录不进入失分推荐。
-- “任务”保留教师派题和个人专项详情。“章节练习”保留第一章热身、每日三题和章节地图。“错题与记录”可回看原有学习记录。没有历史档案的账号默认打开真题练习，可进入“复习”查看今日推荐和学习周报。
-- “过去 7 天”支持点选日期，按上海时间统计已获评真题、首次提分、挑战和闪卡。重复练习可以留下记录，XP 沿用既有规则。最近进步展示近 30 天内最新有效分比前一次高的最多三道题。点击分享只选中题号，草稿留空。投稿由学生主动提交，经教师审核后才对符合条件的同班同学开放。
+| Activity | Award | Limit |
+| --- | --- | --- |
+| Correct Daily three answer | 3 XP | Once per stage each day |
+| First valid mark on an exam question | 10 XP | Once per question, including zero |
+| Improve on the first valid mark | 5 XP | Once per question |
+| Rate a new or due card | 2 XP | Once per card per day, either rating |
+| Approved published post | 10 points | While published |
+| Teacher feature | 20 points | While featured |
+| Helpful vote | 2 points | Up to five different classmates per post, excluding self |
 
-## 真题定位的覆盖范围
+Learning XP is capped at **100 per Shanghai day**. Exam XP follows submission dates, including earlier valid work. Teacher marks take precedence. Validated AI marks require current consent. Regrading or consent changes may change XP, badges and discussion access. Removing votes, features or posts adjusts contribution points. Neither measure changes grades or Paper 1 understanding. Only the learner sees their statistics. There is no public leaderboard.
 
-全量 9618 题库共 **970 题**，其中 **844 题**有完整且通过核对的分项分值，共 **3,176 个小问**。其余 126 题按整题评分。实际可用范围取决于学校发布的题目及配套评分资料。
+Learning badges recognise the first marked question, improvement, rating three distinct cards, earning XP for three consecutive days and ten marked questions. Contribution badges include covering all six Chapter 1 topics and publishing across 3, 6 or 12 chapters. Only currently published work counts. Saving, practising and later remembering an author's cards have separate thresholds of three distinct classmates each. Later recall requires an earlier miss, first-attempt recall on another day and no subsequent miss. Badge awards carry no extra XP or points.
 
-知识地图覆盖 AS 第 1 至 12 章，97 个考点中 96 个可练，“算法定义”暂待配题。变体去重后共 **355 个题组**，Paper 1 占 223 组，Paper 2 占 132 组。同一题可对应多个考点。586 条关联中，543 条能定位到独立计分的小问，42 条按整题定位，1 条只涉及某一问中的命名理由，无法单独计分。教师选题、每日挑战回顾与学生首页共用这份定位表。可从“真题练习”查找地图以外的已发布题目。
+## Teachers and marking
 
-## 教师学情与跟进
+The school application starts at `production_api:app`. A teacher issues a private, single-use invitation valid for 24 hours to an existing G11 profile. Students set their own account and password. Teachers can check registration status and reset accounts. Use the school’s approved identity process before issuing access.
 
-从教师端打开“班级学情”。按全班或指定学生查看五种证据。页面只面向相应班级的教师。姓名和个人结果属于校内数据，勿将实际班级页面截图用于公开演示。
+### Class insights and follow-ups
 
-| 视图 | 判断依据 |
-|---|---|
-| 知识点 | 历史教师判断，显示需复习、练习中、已掌握和未测。无记录单独显示。 |
-| 历史小题 | 仅从明确匹配已发布真题的历史小题中展示分项，待复核与已确认分开。仅有部分记录时不推算整题分。 |
-| 真题表现 | 每人每题取最近一次有效整题得分。低于 80% 标为待订正。0 分是有效评分，未评分的作答不替代旧分。 |
-| 每日挑战 | 按考点显示最近练习日的首答、重试及通过状态。近 30 天在较早日期答错且最近日期首答正确，才标为跨日答对。选择“重试通过”后默认勾选该考点重试才通过的学生。选择“跨日答对”时不默认勾选。点击单个学生可改为仅预选该生，需教师确认才会派题。 |
-| 换题验证 | 按考点筛选已到期、需订正、待评分、换题达标和历史线索。上方人数按全班学生去重，筛选条按考点计数。展开学生记录查看最近两次有效评分。 |
+Inspect the class or select one learner. Keep names and individual results off public screens. Stop projection before opening detailed records.
 
-“换题验证”优先预选能共用一道新题的到期学生，支持改为单独选题。待评分、未到期或没有剩余新题的学生不会自动入选。点击“预览布置”核对题目和名单，点击“确认布置”才会发送。若有人在预览后已提交这道题，整批暂缓，请重新选题。已布置的任务可在“跟进结果”查看。
+- **Topics and history** separate teacher judgements, missing evidence, confirmed historical parts and records awaiting review. Partial marks cannot reconstruct an entire paper.
+- **Exam marks** use each learner’s latest valid whole-question mark. Below 80% prompts correction. A pending answer leaves the previous valid mark visible. A newer valid mark of at least 80% clears the reminder.
+- **Daily and Chapter 1** separate first attempts, retry passes, outstanding skills and untouched work. Chapter 1 reports 24 skills, the six-question challenge and study days. Past-paper drills report initial success and correction separately. Daily cross-day success needs an earlier miss within 30 days and a later first-attempt pass.
+- **New questions** highlights due students who can use the same fresh question. Pending, early and exhausted cases stay out of the automatic selection. Inspect the last two valid marks, change the students or topic, then preview the paper and mark scheme. Only confirmation sends work. A submission since preview pauses the batch. Retried requests must retain the question, recipients, topic and request ID.
+- **Follow-ups** compare the last valid mark before assignment with the first and latest afterwards. Separate batches remain distinct. Only the assigning teacher may withdraw a task. Existing attempts and marks remain. Class comparisons around helpful votes require three learners with valid pairs. Each learner and question counts once, using the earliest active vote. Interpret the result as a descriptive comparison.
 
-点色块可以单独选择该学生。点题号或知识点会建议需跟进的学生。教师可以调整名单、选择题目，查看原题和 Mark Scheme，再确认布置。题号和主题的推荐表仅覆盖已核过题干的部分知识点，未匹配时由教师手动选题。新任务与已有个人专项分开，复习首页会自动收到。
+### Mark and review a submission
 
-跟进结果按提交时间比较布置前最近、布置后第一次及最新有效评分。同题再次分配时按批次区分。教师只能撤回自己布置的任务，已提交作答与评分保留。撤回不能删除已有学习记录。
+Students can save, send to a teacher or request AI marking. Saving and teacher submission make no model call. Only an explicit teacher submission enters the marking queue. Validated AI practice marks appear automatically. Text tutoring and live voice require separate permission.
 
-班级汇总还会显示学生标记同题分享“有帮助”前后相邻的有效作答变化。每个学生每题只计一次，以当前仍生效的最早标记为准。少于 3 名学生形成完整配对时不返回数值。旧标记没有可靠时间，不追溯估计。成绩修订、撤权、取消标记或下架会影响统计。自选样本只支持描述前后变化，不能推断因果。
+For part marking, enter an integer for every part, including zero. The total updates when complete. Drafts stay in the current page while switching submissions. Finish before refresh or exit. AI suggestions never prefill teacher marks. Whole-question marking remains available when part values cannot be verified. Students receive updates automatically and can page through earlier answers. Comparable part breakdowns show declines before gains. Incompatible breakdowns use totals. Pending, invalid and revoked AI marks are skipped.
 
-## 今日目标与每日挑战
+The bank limits available parts and marks. Standard deployment uses the original mark scheme and disables extra calls by default. The original single-user workspace enabled the optional school rules and one automatic retry. See [marking and validation](OPENAI_GRADING.md) and the local v0.26 anonymised regression summary in `eval_data/marking_v026.json`.
 
-“复习 → 今天”显示三项目标。点击任一项可以继续练习或回顾进度。按上海时间换日，完成目标本身不另发 XP。
+Paper 1 progress weights Chapters 1–8 equally. Within a chapter, average the best five latest valid percentages on distinct questions, counting missing slots as zero. Chapter 1 warm-ups contribute 20% of that chapter. An account may also have seven local warm-ups, earlier mistakes, a personal set and a 20-chapter exam map. Where only a chapter is known, related practice favours unattempted questions before corrections. Reading resources earns no marks.
 
-| 目标 | 达成条件 |
-|---|---|
-| 通过每日三题 | 三关均答对，允许提示和重试。首答表现另列。 |
-| 完成一道真题 | 当日提交的作答取得有效评分，零分或重做也计入。仅保存或待评不计入。晚些时候发布评分，按提交日期回算。 |
-| 自测一张闪卡 | 翻面后提交“记住了”或“再练一次”。仅打开、翻面或收藏不计入。 |
+Teachers may save, publish and withdraw text and static PDFs up to 6 MiB for Paper 1 Chapters 1–8 and inspect read counts. Students see only released resources for their class.
 
-### 每天怎么选题
+## Operations and history
 
-当前覆盖 AS 12 章中的 40 个考点和 150 类原创短题。地图里还有其他可用真实整题练习的考点。
+Keep learner identities, submissions, scans, school resources, databases, credentials and runtime reports outside the repository. Mount the same bank release for the API and marking worker and verify counts, images and grading evidence. Before authorised model use, confirm the purpose and consent and remove identifying information from work.
 
-从复习首页、班级共学或本机 [每日挑战](http://127.0.0.1:18086/#daily) 进入。原创短答和单选覆盖部分 AS Paper 1 和 Paper 2 考点，包括第一章基础、逻辑电路、SQL、数组、记录、文件、条件分支、循环控制、参数传递、栈、循环队列、链表和跟踪表。可出题的考点见 [daily_items.py](daily_items.py) 中的 `PRACTICE_TOPICS`。知识地图中的真题另行练习。
+- [Production entry point, seats and permissions](PRODUCTION.md) · [Question bank and publishing](QUESTION_BANK.md) · [Student Memory exchange](STUDENT_MEMORY_EXCHANGE.md)
+- [Text tutor and evaluation](OPENAI_TEXT.md) · [AI marking and teacher review](OPENAI_GRADING.md) · [Realtime voice](VOICE.md)
+- The v0.24 school application carried forward v0.21 learning modules, v0.22 asynchronous services and v0.23 OpenAI integrations. It serves [Tabler 1.8.2](web/school-ui/LICENSE-Tabler.txt) and [Tabler Icons](web/school-ui/LICENSE-Tabler-Icons.txt) from the same origin. See [earlier SQLite, full-paper and editor notes](README-v021.md).
 
-1. 每天选三个不同考点。最多两个位置用于针对性练习。先看最近七天答错、之后尚未在另一天首答正确的挑战，再看能核验的薄弱小问、还没记住的闪卡、到期考点和历史需复习记录。
-2. 有可用考点时保留第一章基础练习。优先补未练过或距上次练习最久的内容，第一章各主题都练过后扩大轮换范围。最近首答正确的考点通常隔三天再因失分或到期优先推荐，新的真题失分可提前触发。
-3. 若真题有已核对的薄弱小问，挑战页会显示原卷题号、小问、上次分数与来源。已交待评的考点暂停定向推荐。提交当天第一条有效答案后锁定当天三关，答错也会锁定。退出后可继续。
+The original computer’s Windows launcher uses a separate single-user workspace on port 18086. Its [student view](http://127.0.0.1:18086/), [teacher view](http://127.0.0.1:18086/?view=teacher), [login](http://127.0.0.1:18086/?login=1), [roster](http://127.0.0.1:18086/?view=teacher#class) and [materials](http://127.0.0.1:18086/?view=teacher#materials) are for that private computer only. The operator can switch between seven student views. School images exclude this adapter. Give students only the approved HTTPS URL.
 
-### 如何作答和复盘
+Historical v0.24 reports remain on the original computer in `eval_data/`. The first five checks used no live model. The one live OpenAI image-based check used an original synthetic question. Full-bank marking accuracy remains unverified.
 
-英文题干配中文提示。短答题按输入框旁的格式填写，单选题点选一个选项，再点“检查答案”。格式不符可直接改写，不增加尝试次数。首次答错给提示，连续两次答错后给出解法，再换同考点的变式。答对后进入下一关。
-
-通关页可展开每题查看通过时的题目和解法。跨日进步比较同考点最近两个练习日的首答。上次首答错、今天首答对才算进步，当天重试通过仅记为通关。复盘优先推荐重试较多的考点。能核验失分时可回到原卷对应小问，否则优先提供未练过的相关真题。没有合适的已发布题目或仍在等评分时，可能没有配套真题。
-
-有可见的同班投稿时，点“同学分享”查看本考点最多 12 条已发布内容，教师精选优先。闪卡按主题匹配，解法和易错点按关联题号匹配，且读者本人须已取得该题有效评分。此处不统计内置卡。可清除筛选、练习、收藏或返回每日挑战。每关复盘都可按该考点写闪卡，投稿仍需审核。
-
-出题、核对答案、计算目标和筛选同班分享均在校内完成，不调用模型。每日挑战记录考点、推荐原因、题目变式编号、尝试次数、对错和用于请求重放的摘要，不保存短答原文。记录和摘要均按学生数据保护。通关不改变真题成绩或章节评估。
-
-## 闪卡自测与班级分享
-
-### 选一组练习
-
-1. 跟随推荐时先练到期卡，每组最多 5 张。清完到期卡后，优先练收藏过但还没自测的同学卡，再接着练上次没练完的考点。选新考点时依次参考待订正真题、近期每日挑战首答错误、历史薄弱点和章节顺序。内置卡都练过后，还可继续练其他同学的新卡。
-2. 也可以按章选题，或跨章搜索 `FIFO`、`SQL` 等关键词。例如选“循环队列”，先弄清题目中的指针指向下次写入位置还是最后一个元素，再推演入队和出队。点考点可以重练整组。单选一个主题练同学卡时，每组最多 8 张。
-3. 先独立回忆，再点“查看答案”。选“记住了”后，按期复习的间隔依次为 1、3、7、14、30 天，此后每 30 天一次。提前练习不会延长间隔。选“再练一次”会从头计算间隔，当天就能重练。翻面后按左方向键选“再练一次”，按右方向键选“记住了”。
-4. 练完可只练没记住的卡，或在全部记住后继续下一组。同一考点的练习还可转到知识地图。“已自测”统计练过的不同卡片，“自评记住”统计最近选择记住的卡片，“跨日记住”要求到期后再次选择记住。再次选“再练一次”后，后两项随之更新。
-
-### 分享与审核
-
-1. 可以为 AS 12 章中的任一考点写闪卡，或针对做过并已获得有效评分的真题投稿解法、易错点。读同学的真题分享也需要先取得该题有效评分，零分同样可以。只写自己的思路，不附原卷、评分标准、身份信息或外链。
-2. 新投稿先交教师审核，获批后才对符合条件的同学可见。教师可以精选、取消精选、退回待审稿或下架已发布内容。投稿者可以查看自己的投稿和退回意见，主动撤回自己的稿件。
-3. 收藏方便回看，对同学的分享可标记有帮助。内置卡仅支持收藏和自测。首次有效举报会隐藏该稿并交教师复核，教师可恢复发布或下架。每名读者对每篇稿件只能举报一次。
-
-闪卡路线统计全部内置卡和优先选出的 200 张已发布班级卡及其余仍在发布的到期卡，班级卡优先列出收藏、精选和近期投稿。打开练习时只读取当组题面和解析。推荐和自测均在校内完成，不调用模型。投稿可见性变化时，页面会重新核对卡片状态。撤回、举报隐藏或下架的卡停止提供自测，已发生的自测记录保留。若练习因卡片失效或无法核验而关闭，请从最新列表继续。教师审核时需确认学科范围和内容，防止通过闪卡提前透露真题答案。
-
-“班级共学 → 我的投稿”提供个人贡献回顾，可查看第一章六个主题的投稿进度、补写闪卡，或按教师留言修改后重新投稿。重投会生成新稿，仍需审核。点“全部 12 章”进入创作室。成就页有十枚贡献徽章，包含三枚跨章徽章。“第一章讲解员”仍要求发布覆盖第一章六个主题的闪卡。“值得重读”和“一起练习”分别要求至少 3 位不同同学收藏本人已发布的内容或练过本人已发布的闪卡。
-
-“隔日记住”要求至少 3 位不同同学在作者当前发布的闪卡中各有一张符合条件。同学在同一张卡上选过“再练一次”，另一天首次自测时选了“记住了”，之后未再选“再练一次”。跨卡汇总时同一人只算一次，作者本人不计。同日重试或从未忘记过的卡不计。再次忘记、撤稿或下架后会重算。自测仅代表同学当时的自我判断。三项都只向作者显示是否达成，不列参与者或人数，也不额外奖励 XP 或贡献值。
-
-## 学习 XP 与贡献声望
-
-| 行为 | 计入 | 规则 |
-|---|---|---|
-| 每日挑战答对 | 学习 XP +3 | 每日三关，每关一次，与闪卡和真题共用每日 100 XP 上限 |
-| 首次取得一道真题的有效评分 | 学习 XP +10 | 每个题号一次，零分也算 |
-| 重做超过该题首次有效得分 | 学习 XP +5 | 每个题号只奖励第一次提高 |
-| 首次自测一张卡或到期复习 | 学习 XP +2 | 不论是否记住，每张卡每天最多一次 |
-| 投稿获批并在发布中 | 贡献声望 +10 | 每篇一次 |
-| 教师精选 | 贡献声望 +20 | 每篇在精选期间有效 |
-| 同学标记有帮助 | 贡献声望 +2 | 每篇按不同同学计，最多计 5 人，不可自投 |
-
-学习 XP 按上海时间自然日合计，**每天最多 100 XP**。每天获得 XP 即计入连续学习，今天还没练时保留截至昨天的记录。五枚徽章分别对应首次获评、重做提高、自测三张不同的卡、连续三天获得 XP、十道不同的真题获评。仅保存、重复查看和浏览分享均不增加 XP。
-
-真题奖励按作答提交日回算，包含升级前已有的有效作答。同一次作答优先采用教师最新评分。AI 结果需通过校验且对应授权仍有效。改分或撤销授权后，奖励、徽章和同题分享的可见性可能随之变化。声望按当前已发布的内容和有效互动计算，取消有帮助、取消精选、隐藏或撤稿都会相应减少。个人学习统计和声望仅本人可查看，不设公开排行。自测和奖励不改变正式成绩或 Paper 1 理解进度。
-
-**班级范围由登录身份的 `tenant_id` 决定。** 共用同一个标识的班级可以互相看到已发布内容。需要隔离的班级应在导入与发放账号时使用不同的标识。分享列表不显示作者姓名，数据库保留投稿人与互动者的校内标识。教师发布前仍须检查正文有无隐私信息。投稿、审核、互动、自测和奖励计算在校内完成，不调用 OpenAI。
-
-## 学生重做与阅卷
-
-教师在“批改队列”中可选“按小问评分”。输入每问的整数分数，未得分填 0，填齐后自动合计。切换作答时各自保留当前页面的草稿，刷新或退出前请先完成批改。AI 建议分不会自动填入教师分数。关闭分项后只发布整题分和反馈。无法核验分值表时也可按整题批改。
-
-发布后学生在反馈区自动看到成绩。相邻两次有效评分的小问结构可比时，优先列出退步的小问，再列进步项。点击“看上次作答”可查看原答案与反馈。只比较当前页已获评的作答，跳过待评、无效或已撤权的 AI 结果。教师评分优先，最新批改只有总分或两次分项不兼容时只比总分。
-
-评分按题库的分值表限制可用题号和分数。校内通用规则和最多一次的自动补评可分别配置，见 [批改与校验](OPENAI_GRADING.md)。本机单人预览已开启这两项。标准部署默认采用原 MS，额外调用默认关闭。见 [v0.26 匿名回归汇总](eval_data/marking_v026.json)。
-
-## 作答回看与订正
-
-学生可以在作答记录里逐页回看旧答案。题目目录使用全量作答摘要，右侧反馈按题加载，最近一次作答和最近一次有效评分分开计算。低于 80% 的真题在复习首页显示「待订正」，包括零分。只保存新答案仍保留之前的有效评分。新评分达到 80% 后自动移出。该规则用于练习提醒，独立于校内考试等级。手动回看历史记录不会获得分数。
-
-有可靠题号的历史练习可重做原题。仅能确认单一章节时，界面提供「同章练习」。同章优先选尚未作答的题，再选待订正题。当前的个人专项继续按原顺序保留。
-
-## 学生与教师
-
-正式应用从 `production_api:app` 启动。学生、教师在同一站点登录。整个平台共用五个学生在线席位，教师可在满员时继续批改。
-
-- 教师在 G11 班级名单为已有档案生成 24 小时一次性邀请码。学生设置账号和密码，后续直接登录。教师可重置账号并查看注册状态、复查点与 Paper 1 理解进度。
-- 学生首页显示当前章节、七道本地热身、错题和 20 章真题地图。Paper 1 八章等权。各章取不同题面最近有效得分率中最高五道平均，空位按零计。第 1 章热身占 20%。阅读资料和重复打开题目不增加分数。此进度为练习表现估计。
-- 教师可以在 Paper 1 第 1–8 章保存、发布和撤回正文与静态 PDF，查看已读人数。PDF 上限 6 MiB。学生只能读取本班已发布资料。
-- 选择「AI 批改」后，通过校验的练习分与反馈自动显示。「仅保存」和「交给教师」不调用模型。只有主动交给教师的作答进入待批队列。文字辅导与实时语音单独授权。
-- 文件包不含校内题库、学生数据或凭据。为 API 与批改 worker 挂载同版资料，按发布清单核验题量、原图和评分依据。
-
-- [部署与恢复](deploy/README.md)
-- [生产入口、学生席位与权限](PRODUCTION.md)
-- [真题目录与发布规则](QUESTION_BANK.md)
-- [Student Memory 交换契约](STUDENT_MEMORY_EXCHANGE.md)
-- [OpenAI 文字导师与教学评测](OPENAI_TEXT.md)
-- [OpenAI 批改与教师复核](OPENAI_GRADING.md)
-- [实时语音和复测](VOICE.md)
-
-v0.24 沿用 v0.21 学习模块、v0.22 异步服务和 v0.23 的 OpenAI 接口。学校端从同源加载 [Tabler 1.8.2](web/school-ui/LICENSE-Tabler.txt) 与 [Tabler Icons](web/school-ui/LICENSE-Tabler-Icons.txt)。早期 SQLite 工作区、整卷与编辑器的历史功能说明见[开发记录](README-v021.md)。
-
-## 使用与复测
-
-工作区的 Windows 启动器默认使用本机单人模式。[学生端](http://127.0.0.1:18086/) 打开预选的 G11 复习首页。[教师端](http://127.0.0.1:18086/?view=teacher) 可在 G11 名单中分别打开七个学生视图。仅在独占电脑上使用该入口，操作本机的人能切换角色。校内服务继续从 `production_api:app` 启动，保持逐用户登录。部署镜像不包含本机适配器。
-
-[学生注册与登录](http://127.0.0.1:18086/?login=1) · [教师名单](http://127.0.0.1:18086/?view=teacher#class) · [教师发布资料](http://127.0.0.1:18086/?view=teacher#materials)。这些地址仅适用于本机。向学生提供服务时使用校内 HTTPS 站点。校内机构与学生确认本次数据用途后才可调用模型。请先清除作答中可识别个人的信息。
-
-v0.24 历史记录包括[注册与师生进度](eval_data/student_login_v024.json)、[970 题模拟评分链路](eval_data/auto_grading_970_v024.json)、[浏览器批改](eval_data/auto_grading_browser_v024.json)、[异常场景](eval_data/grading_exceptions_v024.json)、[五名学生交卷](eval_data/manual_five_v024.json)与[一次真实 OpenAI 图文批改](eval_data/visual_grading_v024.json)。前五项均未调用真实模型。真实测试使用原创合成题，尚无全库判分准确率。其他旧报告作为历史基线保留。
+| Historical check | Local report |
+| --- | --- |
+| Registration and progress | `student_login_v024.json` |
+| 970 simulated marking flows | `auto_grading_970_v024.json` |
+| Browser marking | `auto_grading_browser_v024.json` |
+| Exception handling | `grading_exceptions_v024.json` |
+| Five student submissions | `manual_five_v024.json` |
+| Live visual marking | `visual_grading_v024.json` |

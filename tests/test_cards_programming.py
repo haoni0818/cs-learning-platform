@@ -10,6 +10,8 @@ from card_prompts import catalog
 from cards_programming import CARDS
 
 
+NUMBER_WORDS = ("zero", "one", "two", "three", "four")
+
 DECK = {card["id"][3:]: card for card in CARDS}
 
 
@@ -40,18 +42,19 @@ class ProgrammingCards(unittest.TestCase):
                 self.assertLessEqual(len(card["back"]), 200)
                 self.assertRegex(card["front"], "[a-zA-Z]")
                 self.assertNotRegex(card["front"], "[一-龥]")
-                self.assertRegex(card["back"], "[一-龥]")
+                self.assertRegex(card["back"], r"[A-Za-z]{2,}")
+                self.assertNotRegex(card["back"], r"[\u4e00-\u9fff]")
 
     def test_design_examples(self):
         temperatures = list(map(int, re.findall(r"\b\d+\b", DECK["09-01-3"]["front"].split("wins for ")[1])))
         self.assertEqual(temperatures.count(max(temperatures)), 2)
-        self.check("09-01-3", f"输出第 {temperatures.index(max(temperatures))+1} 天", "Temp[I] > Temp[Best]")
+        self.check("09-01-3", f"Day {temperatures.index(max(temperatures))+1} wins", "Temp[I] > Temp[Best]")
         self.check("09-02-3", f"S = {sum(x for x in (3,6,9,4) if x%2==0)}")
-        self.check("09-03-3", f"{30*60//60} 分钟")
-        self.check("09-04-3", f"{3*40} 分")
-        self.check("09-05-3", f"{72.5*4:g} 秒")
-        self.check("09-05-4", f"1500 > {2*1000}", "FALSE")
-        self.check("09-06-3", f"共比较 {len([8,3,6,2])} 次", "未找到")
+        self.check("09-03-3", f"{30*60//60} minutes")
+        self.check("09-04-3", f"{3*40} cents")
+        self.check("09-05-3", f"{72.5*4:g} seconds")
+        self.check("09-05-4", f"1500 ms with 2 × 1000 = {2*1000} ms", "FALSE")
+        self.check("09-06-3", f"All {NUMBER_WORDS[len([8,3,6,2])]} elements are compared", "no match is found")
         self.assertTrue(all((3-2*i)%2 for i in range(10)))
         self.check("09-06-4", "N <= 0")
 
@@ -69,14 +72,14 @@ class ProgrammingCards(unittest.TestCase):
         free = 1
         node, free = free, links[free]
         links[node], links[0] = links[0], node
-        self.check("10-01-3", f"Free = {free}", f"Next[1] = {links[1]}", f"Next[0] = {links[0]}", chain(0,links))
+        self.check("10-01-3", f"Free ← {free}", f"Next[1] ← {links[1]}", f"Next[0] ← {links[0]}", chain(0,links))
         self.assertEqual(chain(free,links), "2→−1")
 
         links = [-1,3,0,-1]
         head, free = 2, 1
         old, head = head, links[head]
         links[old], free = free, old
-        self.check("10-01-4", f"Head = {head}", chain(free,links))
+        self.check("10-01-4", f"Head ← {head}", chain(free,links))
         self.assertEqual(chain(head,links), "0→−1")
 
     def test_queue_and_stack_pointer_conventions(self):
@@ -90,47 +93,47 @@ class ProgrammingCards(unittest.TestCase):
             count += 1
         front = (front+1)%len(cells)
         count -= 1
-        self.check("10-02-3", "、".join(map(str,writes)), f"Front = {front}", f"Rear = {rear}", f"Count = {count}")
+        self.check("10-02-3", f"Write X at {writes[0]} and Y at {writes[1]}", f"Front = {front}", f"Rear = {rear}", f"Count = {count}")
         self.assertEqual([cells[(front+i)%4] for i in range(count)], ["X","Y"])
         self.assertEqual([r%5+1 for r in range(1,6)], [2,3,4,5,1])
         self.check("10-02-4", "MOD(Rear, 5) + 1", "4→5", "5→1")
         stack = [8,5]
         popped = stack.pop()
         stack.append(2)
-        self.check("10-03-3", f"弹出 {popped}", f"Top = {len(stack)}", f"S[{len(stack)}] = {stack[-1]}")
-        self.check("10-03-4", "S[−1]", "下溢")
+        self.check("10-03-3", f"POP returns {popped}", f"Top = {len(stack)}", f"S[{len(stack)}] = {stack[-1]}")
+        self.check("10-03-4", "S[−1]", "underflow")
 
     def test_array_record_and_file_values(self):
-        self.check("10-04-3", f"{prod([len(range(2,6)),len(range(4))])} 个元素",
-                   f"= {sum(30+c for c in range(4))}")
-        self.check("10-04-4", f"最大值 {max([-8,-2,-9,-5])}".replace("-", "−"))
+        self.check("10-04-3", f"{prod([len(range(2,6)),len(range(4))])} elements",
+                   f"totalling {sum(30+c for c in range(4))}")
+        self.check("10-04-4", f"maximum is {max([-8,-2,-9,-5])}".replace("-", "−"))
         rows = ["E","","OK","E"]
-        self.check("10-05-3", f"共读 {len(rows)} 次", "、".join(str(i) for i,s in enumerate(rows,1) if s=="E"))
-        self.check("10-06-3", "Stock[4].Quantity * Stock[4].CostCents", f"{7*25} 分")
+        self.check("10-05-3", f"{NUMBER_WORDS[len(rows)].capitalize()} reads", " and ".join(str(i) for i,s in enumerate(rows,1) if s=="E"))
+        self.check("10-06-3", "Stock[4].Quantity * Stock[4].CostCents", f"{7*25} cents")
 
     def test_expressions_and_control(self):
         q, r = divmod(29, 6)
-        self.check("11-01-1", f"整数商 {q}", f"余数 {r}")
-        self.check("11-01-3", f"= {18-4*3+2}。", f"= {(18-4)*(3+2)}。")
+        self.check("11-01-1", f"integer quotient {q}", f"remainder {r}")
+        self.check("11-01-3", f"= {18-4*3+2}.", f"= {(18-4)*(3+2)}.")
         fees = [2 if m<=100 else 4 if m<=500 else 7 for m in (100,101,500)]
-        self.check("11-02-3", "、".join(map(str,fees)))
-        self.check("11-03-3", "、".join(map(str,range(6,-1,-3))))
+        self.check("11-02-3", f"{fees[0]}, {fees[1]} and {fees[2]}")
+        self.check("11-03-3", "{}, {} and {}".format(*range(6,-1,-3)))
         positive = [v for v in (8,0,5,2,-1) if v>0]
         self.check("11-04-3", f"Count = {len(positive)}", f"÷ {len(positive)} = {sum(positive)/len(positive):g}")
         self.check("11-05-1", "PLANET"[1:4])
         for word in ("aBAca","aBAca".lower()):
             indices = [i for i,s in enumerate(word,1) if s=="a"]
-            self.check("11-05-3", "、".join(map(str,indices)), f"共 {len(indices)} 次")
-        self.check("11-06-3", "RETURNS INTEGER", f"{4*35} 分")
-        self.check("11-07-3", "A = 2", f"B = {5+(2+3)}")
+            self.check("11-05-3", ", ".join(map(str, indices[:-1])) + f" and {indices[-1]} match for a count of {len(indices)}")
+        self.check("11-06-3", "RETURNS INTEGER", f"{4*35} cents")
+        self.check("11-07-3", "A stays 2", f"B becomes {5+(2+3)}")
         bits = "1011011"
         self.check("11-08-3", bits + str(bits.count("1")%2))
-        self.check("11-09-2", f"{2*3600+3*60+9} 秒")
+        self.check("11-09-2", f"{2*3600+3*60+9} seconds")
         end = datetime(2026,6,1,23,58,47)+timedelta(seconds=138)
         self.assertEqual(end.day, 2)
-        self.check("11-09-3", "次日 "+end.strftime("%H:%M:%S"))
+        self.check("11-09-3", end.strftime("%H:%M:%S") + " on the next day")
         for year in (1900,2000):
-            self.check("11-09-4", f"{year} 是"+("闰年" if isleap(year) else "平年"))
+            self.check("11-09-4", f"{year} was"+("." if isleap(year) else " not a leap year"))
 
     def test_dry_runs_and_boundaries(self):
         state, states, outputs = "A", [], []
@@ -141,8 +144,8 @@ class ProgrammingCards(unittest.TestCase):
             else:
                 outputs.append("2")
             states.append(state)
-        self.check("12-01-3", "、".join(states), "、".join(outputs), f"状态为 {state}")
-        self.check("12-02-3", "ReadQty 传到 Main", "Cost 返回 Main", "Main 传给 ShowTotal")
+        self.check("12-01-3", ", ".join(states), ", ".join(outputs), f"final state is {state}")
+        self.check("12-02-3", "ReadQty → Main → Cost carries Qty", "Cost → Main → ShowTotal carries Total")
         flag, trace, result = False, [], ""
         for ch in "a#b#c":
             if ch=="#":
@@ -150,12 +153,13 @@ class ProgrammingCards(unittest.TestCase):
             elif flag:
                 result+=ch
             trace.append(str(flag).upper())
-        self.check("12-03-3", "、".join(trace), f"结果串为 {result}")
+        self.check("12-03-3", ", ".join(trace), f"Only {result} is appended")
         for n in (0,1,2,7,8,9):
-            self.check("12-04-3", f"{n} "+("接受" if 1<=n<=8 else "拒绝"))
-        self.check("12-05-3", "−1、0、1")
-        self.check("12-06-3", f"得 {sum([4,5])}", f"总和为 {sum([4,5,6])}")
-        self.check("12-07-3", f"Total = {12+7}")
+            decision = "Accept" if 1 <= n <= 8 else "Reject"
+            self.assertRegex(DECK["12-04-3"]["back"], rf"\b{decision} (?:\d+ and )?{n}\b")
+        self.check("12-05-3", "−1, 0 and 1")
+        self.check("12-06-3", f"giving {sum([4,5])}", f"obtain {sum([4,5,6])}")
+        self.check("12-07-3", f"Total becomes {12+7}")
         match, = [s for s in ["MAP","MOP"] if s.casefold()=="map"]
-        self.check("12-08-3", "只返回 "+match)
-        self.check("12-09-3", "perfective", f"{(8-2)/8:.0%}")
+        self.check("12-08-3", "return only "+match)
+        self.check("12-09-3", "Perfective", f"{(8-2)/8:.0%}")

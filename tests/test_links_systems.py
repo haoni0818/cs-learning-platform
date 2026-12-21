@@ -18,7 +18,7 @@ REPRESENTATIVE = {qid: family[0] for family in FAMILIES for qid in family}
 
 def expand_scope(scope):
     """Yield each printed part. A whole question has the empty suffix."""
-    if scope == "整题":
+    if scope == "Full question":
         yield ""
         return
     for segment in scope.split("、"):
@@ -53,8 +53,9 @@ class SystemsLinksTest(unittest.TestCase):
                     self.assertRegex(qid, r"^9618_[sw]\d{2}_1[123]_q[1-9]\d?$")
                     self.assertLessEqual(len(focus), 60)
                     scope, skill = focus.split(" · ")
-                    self.assertRegex(skill, "[一-龥]")
-                    self.assertNotRegex(skill, r"[0-9=<>→]|答案|提示|解法")
+                    self.assertRegex(skill, r"[A-Za-z]{2,}")
+                    self.assertNotRegex(skill, r"[\u4e00-\u9fff]")
+                    self.assertNotRegex(skill, r"(?i)[0-9=<>→]|\b(?:answers?|hints?|solutions?)\b|答案|提示|解法")
                     for part in expand_scope(scope):
                         # Reuse a question only for a disjoint part of it.
                         for previous in seen[qid]:

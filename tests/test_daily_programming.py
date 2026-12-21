@@ -196,8 +196,10 @@ class ProgrammingItemsTest(unittest.TestCase):
                         check(item,str(len(item.options)+1))
                 self.assertLessEqual(len(item.prompt),230)
                 self.assertRegex(item.prompt,r"[a-zA-Z]")
-                self.assertRegex(item.hint,r"[一-龥]")
-                self.assertRegex(item.explanation,r"[一-龥]")
+                self.assertRegex(item.hint, r"[A-Za-z]{2,}")
+                self.assertNotRegex(item.hint, r"[\u4e00-\u9fff]")
+                self.assertRegex(item.explanation, r"[A-Za-z]{2,}")
+                self.assertNotRegex(item.explanation, r"[\u4e00-\u9fff]")
                 self.assertIn(str(value),item.explanation)
                 self.assertTrue(item.unit.strip())
                 seen[variant]+=1

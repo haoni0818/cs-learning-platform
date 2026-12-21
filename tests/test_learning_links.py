@@ -62,9 +62,10 @@ class LinkTest(unittest.TestCase):
                 note = FOCUS[topic,qid]
                 self.assertLessEqual(len(note), 60)
                 scope, skill = note.split(" · ")
-                self.assertTrue(scope == "整题" or scope.startswith("("))
-                self.assertRegex(skill, "[一-龥]")
-                self.assertNotRegex(skill, r"[0-9=<>→]|正确答案|提示|解法")
+                self.assertTrue(scope == "Full question" or scope.startswith("("))
+                self.assertRegex(skill, r"[A-Za-z]{2,}")
+                self.assertNotRegex(skill, r"[\u4e00-\u9fff]")
+                self.assertNotRegex(skill, r"(?i)[0-9=<>→]|\b(?:answers?|hints?|solutions?)\b|答案|提示|解法")
 
     def test_focus_changes_with_topic(self):
         qid = "9618_s25_12_q2"
@@ -112,7 +113,7 @@ class CatalogTest(unittest.TestCase):
                 rubric = re.sub(r"\s+", "", row["rubric"])
                 self.assertTrue(prompt and rubric)
                 scope = focus.split(" · ")[0]
-                if scope == "整题":
+                if scope == "Full question":
                     self.assertNotIn("(a)", prompt)
                     continue
                 parts = list(labels(scope))

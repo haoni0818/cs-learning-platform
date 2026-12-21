@@ -64,18 +64,18 @@ def suggest(topics,progress,misses):
         topic=p["topic"]
         stage=p["stage"]
         if stage=="retry":
-            offer(topic,0,"上次还差一点，写下容易漏掉的步骤",p["latest"]["day"])
+            offer(topic,0,"Note the step you missed last time.",p["latest"]["day"])
         elif stage=="history" and p["history"]["weak"]:
-            offer(topic,3,"复习历史失分点，试着解释原因")
+            offer(topic,3,"Explain why you lost a mark here.")
         elif stage in ("building","verified","retained"):
-            offer(topic,4,"这个考点已达标，换个例子讲给同学",p["latest"]["day"])
+            offer(topic,4,"Teach the class with a different example.",p["latest"]["day"])
     for m in misses:
         if m["source"]=="card":
-            offer(STARTER.get(m["card_id"],m["topic"]),1,"自测时选了再练，换种问法记一遍",m["day"])
+            offer(STARTER.get(m["card_id"],m["topic"]),1,"Try asking the card you missed in another way.",m["day"])
         else:
-            offer(m["topic"],2,"每日挑战首答有误，给自己留个提醒",m["day"])
+            offer(m["topic"],2,"Write yourself a reminder for the daily challenge.",m["day"])
     for t in topics:
-        offer(t["topic"],5,"用一个小例子讲清这个考点")
+        offer(t["topic"],5,"Explain this topic with one small example.")
     return [dict(topic=i.topic,reason=i.reason) for i in sorted(choices.values())[:3]]
 
 

@@ -148,15 +148,15 @@ class StudentGuidanceTests(unittest.TestCase):
                    ai_grading_consent=True,study_tip='show_work',legacy_invalid=False,private_only=False)
         public = student_attempt(row)
         self.assertIn(TIPS['show_work'],public['study_tip'])
-        self.assertIn("订正",public['study_tip'])
+        self.assertIn("revise your answer",public['study_tip'])
         self.assertIsNone(public['score'])
         self.assertNotIn("PRIVATE",str(public))
         for value in ("PRIVATE",["PRIVATE"],"try_variant",None):
             public = student_attempt(dict(row,study_tip=value))
             self.assertNotIn("PRIVATE",str(public))
-            self.assertIn("追问",public['study_tip'])
+            self.assertIn("Ask the tutor",public['study_tip'])
         private = student_attempt(dict(row,private_only=True))
-        self.assertNotIn("导师",private['study_tip'])
+        self.assertNotIn("tutor",private['study_tip'])
         self.assertEqual(student_attempt(dict(row,ai_grading_consent=False))["phase"],"teacher")
         self.assertEqual(student_attempt(dict(row,revision=1))['score'],1)
 

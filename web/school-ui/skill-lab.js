@@ -3,6 +3,7 @@
 // topic, skill, title and prompt are read. Never use an answer, a learner ID,
 // a network request, or a copy of the assessment code to run a demonstration.
 window.SkillLab=(()=>{
+  const display=value=>window.CSEnglish?.text?.(value)??value;
   const add=(host,tag,cls,text)=>{
     const el=document.createElement(tag);el.className=cls;
     if(text!=null)el.textContent=text;
@@ -70,40 +71,40 @@ window.SkillLab=(()=>{
   }
 
   const numbers=[
-    ()=>scene('换一个前缀，两种单位相差多少字节？',['1 KiB 和 1 kB','1 MiB 和 1 MB'],
-      '前缀带 i 时，每升一级乘 1024。先把两边都换成字节。',i=>{
+    ()=>scene('How many bytes apart are these units?',['1 KiB vs 1 kB','1 MiB vs 1 MB'],
+      'Each step up with a binary prefix multiplies by 1024. Convert both sizes to bytes.',i=>{
         const a=1024**(i+1),b=1000**(i+1);
         return example(p=>{
           tiles(p,[[i?'MiB':'KiB',i?'1024 × 1024':'1024','sl-green'],
                    [i?'MB':'kB',i?'1000 × 1000':'1000','sl-purple']]);
-        },thousands(a)+' − '+thousands(b),'相差 '+thousands(a-b)+' B');
+        },thousands(a)+' − '+thousands(b),'Difference · '+thousands(a-b)+' B');
       }),
     has=>{
       const base=has(13)||has(45)?18:13;
-      return scene('打开位权 32，数值会增加多少？',['关掉 32','打开 32'],
-        '只加标为 1 的位权。写满八位，左边空位填 0。',i=>{
+      return scene('How much does switching on the bit with weight 32 add?',['32 off','32 on'],
+        'Add the weights of the set bits. Pad the eight-bit number with leading zeros.',i=>{
           const value=base+32*i;
           const terms=[32,16,8,4,2,1].filter(t=>value&t);
           return example(p=>register(p,value,{highlight:[2]}),
-            terms.join(' + ')+' = '+value,'八位二进制 '+bits(value));
+            terms.join(' + ')+' = '+value,'8-bit binary '+bits(value));
         });
     },
     has=>{
       const high=has('00111011')||has('00111111')?5:3;
-      return scene('只改右边四位，哪个十六进制位会变？',['右边 1011','右边 1111'],
-        '四个二进制位对应一个十六进制位。10 到 15 依次写成 A 到 F。',i=>{
+      return scene('Which hex digit changes when you edit the last four bits?',['Last four 1011','Last four 1111'],
+        'Four bits give one hex digit. Use A to F for 10 to 15.',i=>{
           const low=i?15:11,digit=low.toString(16).toUpperCase();
           return example(p=>tiles(p,[[bits(high,4),high,'sl-green'],[bits(low,4),digit,'sl-purple']]),
             bits(low,4)+' = '+(i?'8 + 4 + 2 + 1':'8 + 2 + 1')+' = '+low,
-            '十六进制 '+high+digit);
+            'Hex '+high+digit);
         });
     },
     has=>{
       const base=has(27)||has(37)?46:27;
-      return scene('改动十位，BCD 的哪四位会变？',[base+'',base+10+''],
-        '8421 BCD 把每个十进制数字分别编码，各占四位。',i=>{
+      return scene('Which four BCD bits change when you edit the tens digit?',[base+'',base+10+''],
+        '8421 BCD uses four bits per decimal digit.',i=>{
           const first=Math.floor(base/10)+i,last=base%10;
-          return example(p=>tiles(p,[[first,'十位','sl-purple'],[last,'个位','sl-green']]),
+          return example(p=>tiles(p,[[first,'Tens','sl-purple'],[last,'Units','sl-green']]),
             first+' → '+bits(first,4)+'　'+last+' → '+bits(last,4),
             'BCD '+bits(first,4)+' '+bits(last,4));
         });
@@ -112,17 +113,17 @@ window.SkillLab=(()=>{
 
   function negatives(has,two){
     const n=[12,20,36].find(v=>![v-1,v,v+1].some(has));
-    const controls=['写正数','逐位取反'];
-    if(two)controls.push('加 1');
-    return scene('怎样把 +'+n+' 变为 −'+n+' 的'+(two?'补码':'反码')+'？',controls,
-      two?'八位补码可以用 256 减去正数来核对。':'反码把每位的 0 和 1 互换，翻转最后一位就完成了。',i=>{
+    const controls=['Positive','Invert bits'];
+    if(two)controls.push('Add 1');
+    return scene('How do you turn +'+n+' into −'+n+' using '+(two?'two’s complement':'ones’ complement')+'?',controls,
+      two?'To check an eight-bit result, subtract the positive value from 256.':'Flip every bit exactly once. Stop there for ones’ complement.',i=>{
         const value=[n,255-n,256-n][i];
         const terms=[32,16,8,4].filter(t=>n&t).join(' + ');
-        const text=[n+' = '+terms+'，写满八位。','0 变成 1，1 变成 0。',bits(value-1)+' + 1'][i];
+        const text=[n+' = '+terms+'. Write all eight bits.','Change each 0 to 1 and each 1 to 0.',bits(value-1)+' + 1'][i];
         return example(p=>{
           if(i)ribbon(p,[[bits(i===1?n:value-1)],['↓ '+controls[i],'sl-purple']]);
           register(p,value,{weights:false});
-        },text,['正数','反码','补码'][i]+' '+bits(value));
+        },text,['Positive','ones’ complement','two’s complement'][i]+' '+bits(value));
       });
   }
   const signed=[
@@ -130,24 +131,24 @@ window.SkillLab=(()=>{
     has=>negatives(has,true),
     has=>{
       const low=has('10000101')?10:5;
-      return scene('在补码里，最高位从 0 变成 1 会怎样？',['首位 0','首位 1'],
-        '八位补码的最高位权是 −128。其余七位的位权保持不变。',i=>{
+      return scene('What happens when the leading bit changes from 0 to 1?',['First bit 0','First bit 1'],
+        'In eight-bit two’s complement the first bit has weight −128. The other seven weights stay the same.',i=>{
           const value=i*128+low;
           return example(p=>register(p,value,{signed:true,highlight:[0]}),
             (i?'−128':'0')+' + '+(low===5?'4 + 1':'8 + 2'),
-            '有符号值 '+(low-128*i));
+            'Signed value '+(low-128*i));
         });
     },
     has=>{
       // Pick two sums outside the current pair's range, without solving it.
       const nearLimit=has(/\+(?:[1-9]|[1-5]\d|6[0-4])\b/);
       const a=nearLimit?124:121,second=nearLimit?[2,120]:[6,7];
-      return scene('两个正数相加，为何可能读出负数？',second.map(b=>a+' + '+b),
-        '八位补码最多表示 +127。两个正数相加，结果首位为 1，说明发生了溢出。',i=>{
+      return scene('How can two positive numbers add up to a negative result?',second.map(b=>a+' + '+b),
+        'Eight-bit two’s complement tops out at +127. When two positive values give a leading 1, the sum has overflowed.',i=>{
           const sum=a+second[i];
           return example(p=>register(p,sum,{signed:true,highlight:[0]}),
-            a+' + '+second[i]+' = '+sum+(i?'，超出上限 127':'，没有超出上限'),
-            i?'读作 '+sum+' − 256 = '+(sum-256):'读作 +'+sum);
+            a+' + '+second[i]+' = '+sum+(i?', above 127':', within range'),
+            i?'Read as '+sum+' − 256 = '+(sum-256):'Read as +'+sum);
         });
     }
   ];
@@ -157,34 +158,34 @@ window.SkillLab=(()=>{
     const start=caps?[65,70,75].find(c=>!has(letter(c+2))&&!has(letter(c+3))):97;
     const offset=caps?2:has(99)||has(100)?5:2;
     const controls=[0,1].map(i=>caps?letter(start+offset+i):String(start+offset+i));
-    return scene(caps?'从 '+letter(start)+' 往后走，码值怎样变化？':'已知 a 是 97，这两个码值代表哪个字母？',
-      controls,'同一大小写的英文字母在 ASCII 表中连续排列。起点算第 0 步。',i=>{
+    return scene(caps?'Starting at '+letter(start)+', how does the ASCII code change?':'If a is 97, which letters do these codes represent?',
+      controls,'ASCII letters of the same case have consecutive codes. Start counting at zero.',i=>{
         const n=offset+i,code=start+n;
         return example(p=>tiles(p,Array.from({length:offset+2},(_,j)=>
             [letter(start+j),start+j,j===n?'sl-purple':j?'':'sl-green']),'sl-letters'),
-          caps?start+' + '+n+' = '+code:code+' − 97 = '+n+' 步',
-          caps?'七位 ASCII '+bits(code,7):'从 a 出发，走到 '+letter(code));
+          caps?start+' + '+n+' = '+code:code+' − 97 = '+n+' steps',
+          caps?'7-bit ASCII '+bits(code,7):'From a to '+letter(code));
       });
   }
   const characters=[
     has=>ascii(has,true),
     has=>ascii(has,false),
-    ()=>scene('UTF-8 里多一个“文”字，占用会增加多少？',['AB中','AB中文'],
-      '这里每个英文字母占 1 字节，“中”和“文”各占 3 字节。',i=>{
-        const text=i?'AB中文':'AB中';
+    ()=>scene('How many more UTF-8 bytes does ★ take?',['AB€','AB€★'],
+      'A and B take one byte each. The symbols € and ★ take three bytes each.',i=>{
+        const text=i?'AB€★':'AB€';
         return example(p=>{
           tiles(p,[...text].map((c,j)=>[c,j<2?'1 B':'3 B',j<2?'sl-green':'sl-purple']));
           blocks(p,[[[2,'sl-green'],[3*(1+i),'sl-purple']]]);
-        },'2 × 1 + '+(i+1)+' × 3','共 '+(5+3*i)+' B');
+        },'2 × 1 + '+(i+1)+' × 3','Total '+(5+3*i)+' B');
       }),
-    ()=>scene('连续打包七位 ASCII，多一个字符就要多一字节吗？',['7 个字符','8 个字符'],
-      '每行装 8 位。只在最后补 0，第 8 个字符刚好填满原来的 7 个空位。',i=>{
+    ()=>scene('Does one more packed ASCII character need another byte?',['7 characters','8 characters'],
+      'Store eight bits per row. The eighth seven-bit character fills the seven bits of padding at the end.',i=>{
         const n=7+i;
         const tones=['sl-green','sl-purple','sl-gold'];
         return example(p=>blocks(box(p,'sl-pack'),Array.from({length:7},(_,row)=>{
           const used=7-row;
           return [[used,tones[row%3]],[8-used,!i&&row===6?'sl-pad':tones[(row+1)%3]]];
-        })),n+' × 7 = '+7*n+' 位，'+(i?'刚好装满':'末尾补 7 位'),
+        })),n+' × 7 = '+7*n+' bits, '+(i?'exact fit':'7 padding bits'),
           i?'56 ÷ 8 = 7 B':'(49 + 7) ÷ 8 = 7 B');
       })
   ];
@@ -197,13 +198,13 @@ window.SkillLab=(()=>{
       (j*3)%palette.length),4);
   }
   const images=[
-    ()=>scene('再加一种颜色，原来的位数够用吗？',['2 种颜色','3 种颜色'],
-      'n 位能编码 2ⁿ 种颜色。选容量首次达到所需颜色数的位数。',i=>
+    ()=>scene('Can the same number of bits store one more colour?',['2 colours','3 colours'],
+      'With n bits you have 2ⁿ codes. Choose the fewest bits that cover all the colours.',i=>
         example(p=>tiles(p,Array.from({length:i?4:2},(_,j)=>[
-          bits(j,1+i),['绿','橙','紫','空位'][j],['sl-green','sl-gold','sl-purple',''][j]])),
-          i?'1 位只有 2 种，2 位可编码 4 种。':'1 位有 0 和 1 两种编码。','最低色深 '+(i+1)+' 位 / 像素')),
-    ()=>scene('多画一个圆，矢量文件会多大？',['1 个圆','2 个圆'],
-      '每个圆的 x、y、半径各占 1 B，填充色 RGB 占 3 B。文件头只存一次。',i=>{
+          bits(j,1+i),['Green','Orange','Purple','Unused'][j],['sl-green','sl-gold','sl-purple',''][j]])),
+          i?'One bit gives two codes. Two bits give four.':'One bit gives the codes 0 and 1.','Minimum depth · '+(i+1)+(i?' bits/pixel':' bit/pixel'))),
+    ()=>scene('What happens to the vector file size when you add a circle?',['1 circle','2 circles'],
+      'Each circle uses one byte each for x, y and radius, plus three for RGB. Store the header only once.',i=>{
         const n=i+1;
         return example(p=>{
           const draw=chart(p,210,62);
@@ -213,23 +214,23 @@ window.SkillLab=(()=>{
             draw('circle',{cx,cy:31,r:2,fill:'#fff'});
             draw('path',{d:'M'+cx+' 31h'+(j?21:29),stroke:'#fff','stroke-width':1.8});
           }
-          ribbon(p,[['文件头 4 B'],['圆 6 B','sl-green'],...(i?[['圆 6 B','sl-purple']]:[])]);
-        },'每个圆 3 × 1 + 3 = 6 B','4 + '+n+' × 6 = '+(4+n*6)+' B');
+          ribbon(p,[['Header 4 B'],['Circle 6 B','sl-green'],...(i?[['Circle 6 B','sl-purple']]:[])]);
+        },'Per circle 3 × 1 + 3 = 6 B','4 + '+n+' × 6 = '+(4+n*6)+' B');
       }),
-    ()=>scene('同一张 4 × 4 位图，改变色深会怎样？',['每像素 1 位','每像素 2 位'],
-      '未压缩的像素数据先按位计算，再换成字节。最后加上 2 B 文件头。',i=>{
+    ()=>scene('How does colour depth affect this 4 × 4 bitmap?',['1 bit/pixel','2 bits/pixel'],
+      'Find the uncompressed size in bits. Convert to bytes and add the two-byte header.',i=>{
         const n=i+1;
         return example(p=>pixels(p,n),'4 × 4 × '+n+' ÷ 8 = '+(2*n)+' B',
-          '文件共 '+(2*n)+' + 2 = '+(2*n+2)+' B');
+          'File size '+(2*n)+' + 2 = '+(2*n+2)+' B');
       }),
-    ()=>scene('文件头占 2 B，怎样反推 4 × 4 位图的色深？',['文件 8 B','文件 12 B'],
-      '像素数据紧密排列。扣除文件头后，字节数乘 8 就是像素总位数。',i=>{
+    ()=>scene('How can you find the depth of a 4 × 4 bitmap with a two-byte header?',['8 B file','12 B file'],
+      'The pixels are tightly packed. Subtract the header, then multiply by eight to get the pixel data in bits.',i=>{
         const total=8+4*i,depth=(total-2)*8/16;
         return example(p=>{
           blocks(p,[[[2,'sl-purple'],[total-2,'sl-green']]]);
-          ribbon(p,[['文件头 2 B','sl-purple'],['像素 '+(total-2)+' B','sl-green']]);
-        },'('+total+' − 2) × 8 = '+((total-2)*8)+' 位',
-           ((total-2)*8)+' ÷ 16 = '+depth+' 位 / 像素');
+          ribbon(p,[['Header 2 B','sl-purple'],['Pixels '+(total-2)+' B','sl-green']]);
+        },'('+total+' − 2) × 8 = '+((total-2)*8)+' bits',
+           ((total-2)*8)+' ÷ 16 = '+depth+' bits/pixel');
       })
   ];
 
@@ -255,66 +256,66 @@ window.SkillLab=(()=>{
     }
   }
   const audio=[
-    ()=>scene('增加一位，每个样本有多少个量化等级？',['2 位','3 位'],
-      '每条虚线表示一个可记录的幅度。每多一位，等级数就翻倍，采样次数不变。',i=>{
+    ()=>scene('How many levels can a sample have with one extra bit?',['2 bits','3 bits'],
+      'Each dashed line is a possible amplitude. An extra bit doubles the levels without changing the sample count.',i=>{
         const levels=2**(i+2);
         return example(p=>signal(p,levels,10),
-          '编码从 '+bits(0,i+2)+' 到 '+bits(levels-1,i+2),
-          (i?'2³':'2²')+' = '+levels+' 个等级');
+          'Codes '+bits(0,i+2)+' to '+bits(levels-1,i+2),
+          (i?'2³':'2²')+' = '+levels+' levels');
       }),
-    ()=>scene('看左声道的 2 ms，采样率翻倍会怎样？',['2 kHz','4 kHz'],
-      '每个点是一个样本。题目只问左声道，立体声的右声道另计。',i=>{
+    ()=>scene('What does doubling the sample rate do over 2 ms?',['2 kHz','4 kHz'],
+      'Each point is one sample. Count only the left channel here. The right channel is separate.',i=>{
         const hz=(2+2*i)*1000;
         return example(p=>signal(p,8,hz/500),
-          '2 ms = 0.002 s，每秒 '+thousands(hz)+' 次',
-          thousands(hz)+' × 0.002 = '+hz/500+' 个样本');
+          '2 ms = 0.002 s at '+thousands(hz)+' Hz',
+          thousands(hz)+' × 0.002 = '+hz/500+' samples');
       }),
-    ()=>scene('录制 1 秒，单声道换成立体声会多大？',['单声道','立体声'],
-      '每声道 2 kHz，每个样本 16 位。这里仅计算未压缩的 PCM 数据。',i=>
-        example(p=>ribbon(p,[['左 4,000 B','sl-green'],...(i?[['右 4,000 B','sl-purple']]:[])]),
-          '每声道 2,000 × 16 ÷ 8 = 4,000 B','4,000 × '+(i+1)+' = '+thousands(4000*(i+1))+' B')),
-    ()=>scene('同样的 1,000 B 单声道数据，能录多久？',['每样本 8 位','每样本 16 位'],
-      '采样率固定为 1 kHz。用总字节数除以每秒需要的字节数。',i=>{
+    ()=>scene('How does stereo change the size of a one-second recording?',['Mono','Stereo'],
+      'Each channel uses 2 kHz and 16 bits per sample. Count only uncompressed PCM data.',i=>
+        example(p=>ribbon(p,[['Left 4,000 B','sl-green'],...(i?[['Right 4,000 B','sl-purple']]:[])]),
+          'Per channel 2,000 × 16 ÷ 8 = 4,000 B','4,000 × '+(i+1)+' = '+thousands(4000*(i+1))+' B')),
+    ()=>scene('How long will 1,000 bytes of mono audio last?',['8 bits/sample','16 bits/sample'],
+      'The sample rate is 1 kHz. Divide the total bytes by the bytes per second.',i=>{
         const bytes=1000*(1+i);
         return example(p=>{
           blocks(p,[[[i?5:10,'sl-green'],[i?5:0,'sl-pad']]]);
-          ribbon(p,[['0 秒'],[i?'录到 0.5 秒':'录到 1 秒','sl-green'],['1 秒']]);
-        },'每秒 1,000 × '+(8+8*i)+' ÷ 8 = '+thousands(bytes)+' B',
-          '1,000 ÷ '+thousands(bytes)+' = '+(1000/bytes)+' 秒');
+          ribbon(p,[['0 s'],[i?'To 0.5 s':'To 1 s','sl-green'],['1 s']]);
+        },'Per second 1,000 × '+(8+8*i)+' ÷ 8 = '+thousands(bytes)+' B',
+          '1,000 ÷ '+thousands(bytes)+' = '+(1000/bytes)+' s');
       })
   ];
 
   const compression=[
-    ()=>scene('把右边两格染成绿色，能少存几段？',['两种颜色','全部绿色'],
-      'RLE 把连续同色像素合并。每段用 1 B 记长度、1 B 记颜色。',i=>
+    ()=>scene('How many runs do we save if the last two pixels turn green?',['Two colours','All green'],
+      'RLE groups consecutive pixels of the same colour. Each run uses one byte for length and one for colour.',i=>
         example(p=>{
           blocks(p,[[[3,'sl-green'],[2,i?'sl-green':'sl-purple']]]);
-          ribbon(p,i?[['5 × 绿','sl-green']]:[['3 × 绿','sl-green'],['2 × 紫','sl-purple']]);
-        },i?'相邻的绿色合在同一段。':'换颜色时，新开一段。',(i?1:2)+' × 2 = '+(i?2:4)+' B')),
-    ()=>scene('每段最多 15 个像素，多一个像素会怎样？',['180 个像素','181 个像素'],
-      '像素全部同色。每格代表 1 B，格内写这一段的像素数。有余数就多用一格。',i=>
+          ribbon(p,i?[['5 × green','sl-green']]:[['3 × green','sl-green'],['2 × purple','sl-purple']]);
+        },i?'Adjacent green pixels form one run.':'A new colour starts a new run.',(i?1:2)+' × 2 = '+(i?2:4)+' B')),
+    ()=>scene('Each run holds up to 15 pixels. What does one more pixel cost?',['180 pixels','181 pixels'],
+      'All pixels have one colour. Each box is one byte holding a run length. Any remainder needs another box.',i=>
         example(p=>{
           const row=box(p,'sl-runs');
           for(let j=0;j<12;j++)add(row,'b','sl-green','15');
           add(row,'b',i?'sl-purple':'sl-pad',i?'1':'');
-        },(180+i)+' ÷ 15 = 12 余 '+i,'最少 '+(12+i)+' B')),
-    ()=>scene('用 1 B 代码代替 3 B 的 CAT，省了多少？',['出现 2 次','出现 4 次'],
-      '字典存一次 CAT 和一个代码，共 4 B。正文中每次出现 CAT 再用 1 B。',i=>{
+        },(180+i)+' ÷ 15 = 12 remainder '+i,'Minimum '+(12+i)+' B')),
+    ()=>scene('How much can a one-byte code for the three bytes of CAT save?',['2 copies','4 copies'],
+      'The dictionary stores CAT and its code once, using four bytes. Each copy in the text then needs one byte.',i=>{
         const copies=i?4:2;
         return example(p=>{
           ribbon(p,Array.from({length:copies},()=>['CAT','sl-green']));
           ribbon(p,[['CAT → 1','sl-purple'],...Array.from({length:copies},()=>['1','sl-green'])]);
-        },'原文 3 × '+copies+' = '+(3*copies)+' B，压缩后 4 + '+copies+' = '+(4+copies)+' B',
-          '节省 '+(3*copies)+' − '+(4+copies)+' = '+(2*copies-4)+' B');
+        },'Original 3 × '+copies+' = '+(3*copies)+' B, compressed 4 + '+copies+' = '+(4+copies)+' B',
+          'Saved '+(3*copies)+' − '+(4+copies)+' = '+(2*copies-4)+' B');
       }),
-    ()=>scene('原文件 250 B，压缩后节省了百分之几？',['剩 190 B','剩 130 B'],
-      '先算省下了多少字节。除以原文件大小，得到的比例再乘 100%。',i=>{
+    ()=>scene('What percentage of the original 250 bytes did we save?',['190 B left','130 B left'],
+      'Find the bytes saved. Divide by the original size and multiply by 100%.',i=>{
         const saved=60*(1+i);
         return example(p=>{
           const meter=box(p,'sl-size');
-          add(meter,'span','sl-purple','剩余').style.flex=250-saved;
-          add(meter,'span','sl-green','节省').style.flex=saved;
-        },'省下 250 − '+(250-saved)+' = '+saved+' B',
+          add(meter,'span','sl-purple','Left').style.flex=250-saved;
+          add(meter,'span','sl-green','Saved').style.flex=saved;
+        },'Saved 250 − '+(250-saved)+' = '+saved+' B',
           saved+' ÷ 250 × 100% = '+(saved/250*100)+'%');
       })
   ];
@@ -339,20 +340,20 @@ window.SkillLab=(()=>{
     if(!lesson||!host?.isConnected||host.querySelector('.sl-demo[open]'))return;
     const modal=add(host,'dialog','sl-demo');
     if(q.teacher)modal.classList.add('sl-class');
-    modal.setAttribute('aria-label',q.label||q.topic);
+    modal.setAttribute('aria-label',display(q.label||q.topic));
     modal.onclose=()=>modal.remove();
 
     const head=box(modal,'sl-head');
     const heading=box(head,'sl-tag');
     icon(heading,'bulb');
-    add(heading,'span','', (q.teacher?'课堂演示':'示例')+' · '+(q.label||q.topic));
+    add(heading,'span','', (q.teacher?'Class demo':'Example')+' · '+display(q.label||q.topic));
     const close=button(head,'sl-close',null,()=>modal.close());
-    icon(close,'x');close.setAttribute('aria-label','关闭例子');
+    icon(close,'x');close.setAttribute('aria-label','Close example');
 
     const main=box(modal,'sl-body');
     add(main,'h3','sl-question',lesson.question);
     const controls=box(main,'sl-controls');
-    controls.setAttribute('role','group');controls.setAttribute('aria-label','切换示例条件');
+    controls.setAttribute('role','group');controls.setAttribute('aria-label','Change the example');
     const picture=box(main,'sl-picture');
     picture.setAttribute('aria-hidden','true');
     const status=box(main,'sl-status');status.setAttribute('aria-live','polite');
@@ -371,7 +372,7 @@ window.SkillLab=(()=>{
       result.textContent=state.result;
     }
     select(0);
-    if(!q.teacher)button(main,'sl-return','回到练习',()=>modal.close());
+    if(!q.teacher)button(main,'sl-return','Back to practice',()=>modal.close());
     modal.showModal();
     buttons[0].focus({preventScroll:true});
   }
@@ -379,9 +380,55 @@ window.SkillLab=(()=>{
     if(!Number.isInteger(q?.skill)||!lessons.get(q.topic)?.[q.skill])return;
     const launch=button(host,'sl-launch',null,()=>open(host,q));
     icon(launch,'bulb');
-    launch.append(q.teacher?'课堂演示':'看个例子');
+    launch.append(q.teacher?'Class demo':'See an example');
     launch.setAttribute('aria-haspopup','dialog');
     return launch;
   }
-  return {mount,open};
+  // A small, ungraded experiment on the current skill. Read no exercise,
+  // mark, attempt or answer. Mixed challenges keep the plain hero.
+  function onToday(host,journey){
+    if(!journey||journey.finished||
+        journey.unit<1||journey.unit>6||!Number.isInteger(journey.step))return false;
+    const lesson=getLesson({topic:journey.focus_topic,skill:journey.step});
+    if(!lesson)return false;
+    const storage=journey.unit===1&&journey.step===0;
+    const panel=add(host,'section','sl-demo sl-inline');
+    panel.setAttribute('aria-label','Interactive example');
+    add(panel,'h3','sl-title',storage?'How does the gap between KiB and kB grow?':lesson.question);
+    const picture=box(panel,'sl-picture');
+    picture.setAttribute('aria-hidden','true');
+    const line=add(panel,'div','sl-work');
+    const result=add(panel,'output','sl-result');
+    result.setAttribute('aria-live','polite');
+    const rail=add(panel,'label','sl-rail');
+    const caption=add(rail,'span');
+    const slider=add(rail,'input');
+    slider.type='range';slider.min=storage?'1':'0';slider.max=storage?'8':String(lesson.controls.length-1);slider.step='1';
+    slider.value=storage?'3':'0';slider.setAttribute('aria-label',storage?'Number of storage units':lesson.question);
+    function draw(){
+      const i=Number(slider.value);
+      picture.replaceChildren();
+      if(storage){
+        const group=box(picture,'sl-banks');
+        for(let j=0;j<8;j++){
+          const block=box(group,'sl-chip'+(j<i?' sl-active':''));
+          for(let k=0;k<5;k++)add(block,'i');
+        }
+        line.textContent=i+' KiB = '+thousands(1024*i)+' B   ·   '+i+' kB = '+thousands(1000*i)+' B';
+        result.textContent=24*i+' extra bytes';
+        caption.textContent=i+' '+(i===1?'unit':'units');
+      }else{
+        const view=lesson.show(i);
+        view.draw(picture);
+        line.textContent=view.work;
+        result.textContent=view.result;
+        caption.textContent=lesson.controls[i];
+      }
+      slider.setAttribute('aria-valuetext',caption.textContent);
+    }
+    slider.oninput=draw;draw();
+    host.classList.add('lp-experiment');
+    return true;
+  }
+  return {mount,open,onToday};
 })();

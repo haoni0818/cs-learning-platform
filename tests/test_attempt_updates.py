@@ -320,7 +320,7 @@ class AttemptUpdatesTest(unittest.IsolatedAsyncioTestCase):
         restored = await self.stream("student")
         manual, = await self.history()
         self.assertEqual(manual["phase"], "review")
-        self.assertIn("未通过校验", manual["status_message"])
+        self.assertIn("Marking evidence could not be verified", manual["status_message"])
         self.assertNotIn(legacy["evidence"], manual["status_message"])
         self.assertIsNone(manual["study_tip"])
         # An old or malformed result cannot turn the tip field into a free-text channel.

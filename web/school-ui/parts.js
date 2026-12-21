@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const names={teacher:'教师评分',ai:'AI 初评',history:'历史批改',memory:'教师确认'};
+const names={teacher:'Teacher',ai:'AI',history:'Archive',memory:'Confirmed'};
 function el(tag,cls,label){
   const node=document.createElement(tag);
   node.className=cls;
@@ -9,7 +9,7 @@ function el(tag,cls,label){
 function badges(host,parts){
   if(!parts?.length)return;
   const list=el('div','part-awards');
-  list.setAttribute('aria-label','考点相关小问');
+  list.setAttribute('aria-label','Relevant parts');
   for(const p of parts){
     const label=names[p.source]+' '+p.part+'  '+p.score+'/'+p.max_marks;
     list.append(el('span',p.weak?'part-mark':p.score===p.max_marks?'part-full':'part-strong',label));
@@ -27,14 +27,14 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
   const rows=data.parts||[];
   const weak=p=>p.weak&&!p.pending_id&&!p.revisited;
   const improved=p=>p.previous!=null&&p.score>p.previous;
-  const filters=[['weak','需巩固',rows.filter(weak)],['improved','有进步',rows.filter(improved)],['all','全部',rows]];
+  const filters=[['weak','To practise',rows.filter(weak)],['improved','Improved',rows.filter(improved)],['all','All',rows]];
   const header=el('section','pm-controls');
   const tabs=el('div','pm-filters');
   for(const [key,label,list] of filters){
     const b=btn(label+' '+list.length,'',()=>choose(key));
     b.setAttribute('aria-pressed',String(scope===key));b.dataset.filter=key;tabs.append(b);
   }
-  header.append(tabs,el('span','pm-hint','小问低于 80% 时建议回练，提交时请完成整题。'));
+  header.append(tabs,el('span','pm-hint','Revisit parts below 80%. Submit the full question.'));
   root.append(header);
   const items=filters.find(f=>f[0]===scope)[2].slice();
   if(scope==='weak')items.sort((a,b)=>a.score/a.max_marks-b.score/b.max_marks);
@@ -44,8 +44,8 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     if(pick){
       const share=el('aside','pm-share');
       const copy=el('div','');
-      copy.append(el('strong','',qname(pick.question_id)+' '+pick.part+' · 这次是怎么做对的？'),
-        el('p','','用自己的话写一个解题提示。只带入题号，不附上你的分数或作答。'));
+      copy.append(el('strong','',qname(pick.question_id)+' '+pick.part+' · What worked this time?'),
+        el('p','','Share a hint in your own words. Only the question ID will be included.'));
       share.append(copy);
       window.Community.improved(share,pick);
       if(share.querySelector('button'))root.append(share);
@@ -53,10 +53,10 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
   }
   if(!items.length){
     const empty=el('section','sm-no pm-empty');
-    empty.append(el('strong','',!rows.length?'先完成一道真题':scope==='weak'?'当前没有待巩固的小问':'还没有可以对比的提分记录'),
-      el('p','',!rows.length?'有明确分值和分项评分后，这里会显示每个小问的结果。':scope==='weak'?'可以看看每道题拿到了哪些分。':'重做同一道题，比较两次分项得分。'));
-    empty.append(rows.length?btn('查看全部记录','sm-link',()=>choose('all'),'arrow-right'):
-      btn('去选考点','sm-link',()=>topic(null),'arrow-right'));
+    empty.append(el('strong','',!rows.length?'Complete an exam question':scope==='weak'?'No parts to review':'No improvement data yet'),
+      el('p','',!rows.length?'Results appear once each part has a mark.':scope==='weak'?'Review the marks for each part.':'Redo a question to compare your part marks.'));
+    empty.append(rows.length?btn('All records','sm-link',()=>choose('all'),'arrow-right'):
+      btn('Choose topic','sm-link',()=>topic(null),'arrow-right'));
     root.append(empty);return;
   }
   const grid=el('div','pm-grid');
@@ -69,7 +69,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     cap.append(el('span','',qname(p.question_id)),el('small','',names[p.source]));
     a.append(cap);
     const main=el('div','pm-main');
-    main.append(el('b','pm-label',p.part),el('h3','',p.topic?title(p.topic):'原卷练习'));
+    main.append(el('b','pm-label',p.part),el('h3','',p.topic?title(p.topic):'Past papers'));
     const score=el('div','pm-score');
     score.append(el('strong','',p.score),el('span','',' / '+p.max_marks));
     main.append(score);a.append(main);
@@ -80,30 +80,30 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     for(let j=0;j<n;j++)meter.append(el('span',j<Math.round(n*p.score/p.max_marks)?'pm-filled':''));
     meter.setAttribute('aria-hidden','true');a.append(meter);
     const msg=el('div','pm-insight');
-    if(p.pending_id)msg.textContent='新作答待评，暂时保留上次得分';
-    else if(p.revisited)msg.textContent='已回顾历史批改';
+    if(p.pending_id)msg.textContent='Latest answer pending. Showing the previous mark.';
+    else if(p.revisited)msg.textContent='Previous feedback reviewed';
     else if(p.previous!=null){
       const gain=p.score-p.previous;
-      msg.append(el('span','','上次 '+p.previous+'/'+p.max_marks+' → 本次 '+p.score+'/'+p.max_marks),
-        el('b',gain>0?'pm-up':'',gain===0?'得分持平':gain>0?'+'+gain+' 分':gain+' 分'));
-    }else msg.textContent=p.weak?'再争取 '+(p.max_marks-p.score)+' 分':p.score===p.max_marks?'这一问拿到了满分':'这一问已达到 80%';
+      msg.append(el('span','','Previous '+p.previous+'/'+p.max_marks+' → Now '+p.score+'/'+p.max_marks),
+        el('b',gain>0?'pm-up':'',gain===0?'No change':gain>0?'+'+gain+' marks':gain+' marks'));
+    }else msg.textContent=p.weak?'Aim for '+(p.max_marks-p.score)+' marks':p.score===p.max_marks?'Full marks':'80% achieved';
     a.append(msg);
     const actions=el('div','pm-actions');
-    actions.append(btn(p.pending_id?'查看已交作答':p.attempt_id?'重做原题':'练习原题','pm-start',()=>launch(p,false),'arrow-right'));
-    if(p.attempt_id)actions.append(btn('查看反馈','pm-open',()=>launch(p,true)));
+    actions.append(btn(p.pending_id?'View submission':p.attempt_id?'Redo question':'Try question','pm-start',()=>launch(p,false),'arrow-right'));
+    if(p.attempt_id)actions.append(btn('See feedback','pm-open',()=>launch(p,true)));
     if(p.topic&&!p.pending_id){
-      const practice=btn('练闪卡','pm-practice',()=>window.Community.practiceTopic(p.topic),'stack-2');
-      practice.setAttribute('aria-label','练闪卡 · '+title(p.topic)+' · '+p.part);
+      const practice=btn('Cards','pm-practice',()=>window.Community.practiceTopic(p.topic),'stack-2');
+      practice.setAttribute('aria-label','Cards · '+title(p.topic)+' · '+p.part);
       actions.append(practice);
-      const write=btn('写闪卡','pm-write',()=>window.Community.shareCard(p.topic),'pencil');
-      write.setAttribute('aria-label','写闪卡 · '+title(p.topic)+' · '+p.part);
+      const write=btn('Create card','pm-write',()=>window.Community.shareCard(p.topic),'pencil');
+      write.setAttribute('aria-label','Create card · '+title(p.topic)+' · '+p.part);
       actions.append(write);
     }
-    if(p.topic)actions.append(btn('考点','pm-topic',()=>topic(p.topic),'chevron-right'));
+    if(p.topic)actions.append(btn('Topic','pm-topic',()=>topic(p.topic),'chevron-right'));
     a.append(actions);return a;
   }
   let cursor=0;
-  const more=btn('再看 12 项','sm-link pm-more',()=>draw(true),'chevron-down');
+  const more=btn('12 more','sm-link pm-more',()=>draw(true),'chevron-down');
   function draw(focus){
     const start=cursor;
     for(const p of items.slice(cursor,cursor+12)){grid.append(card(p));cursor++;}
@@ -111,7 +111,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     if(focus)grid.children[start].querySelector('button').focus();
   }
   draw(false);
-  root.append(el('p','sm-disclaimer','每道题的同一小问只计一次。历史分数只用于复习和对照。教师重新发布总分后，以最新批改为准。'));
+  root.append(el('p','sm-disclaimer','Each part counts once. Archived marks are for comparison only. The latest teacher mark takes precedence.'));
 }
 window.PartPractice={badges,render};
 })();

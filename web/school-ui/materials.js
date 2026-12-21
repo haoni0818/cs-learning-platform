@@ -1,7 +1,7 @@
 'use strict';
 
 window.Materials = (() => {
-  const chapters = ['信息表示','通信','硬件','处理器基础','系统软件','安全、隐私与数据完整性','伦理与所有权','数据库'];
+  const chapters = ['Information representation','Communication','Hardware','Processor fundamentals','System software','Security, privacy and data integrity','Ethics and ownership','Databases'];
   const $ = id => document.getElementById(id);
   function add(parent, tag, value='', style='') {
     const node=document.createElement(tag);
@@ -22,10 +22,10 @@ window.Materials = (() => {
   function fileData(file) {
     if (!file) return Promise.resolve(null);
     if (!/\.pdf$/i.test(file.name) || (file.type && file.type!=='application/pdf') ||
-        !file.size || file.size>6*1024*1024) throw Error('请选择不超过 6 MiB 的 PDF 文件。');
+        !file.size || file.size>6*1024*1024) throw Error('Choose a PDF up to 6 MiB.');
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
-      reader.onerror=()=>reject(Error('无法读取所选文件。'));
+      reader.onerror=()=>reject(Error('Could not read this file.'));
       reader.onload=()=>resolve(reader.result);
       reader.readAsDataURL(file.slice(0,file.size,'application/pdf'));
     });
@@ -44,9 +44,9 @@ window.Materials = (() => {
     const root=staff?'/v1/teacher/materials':'/v1/materials';
     const nav=$(staff?'staff-nav':'study-nav');
     let chapter=1, offset=0, selected=null, lastList='', editor=null, editing=false;
-    link=button(nav,'资料',open,'');
+    link=button(nav,'Resources',open,'');
     link.id='materials-link';
-    link.setAttribute('aria-label','教学资料');
+    link.setAttribute('aria-label','Resources');
     const icon=add(link,'i','','ti ti-books');
     icon.setAttribute('aria-hidden','true');
     link.prepend(icon);
@@ -61,13 +61,13 @@ window.Materials = (() => {
     const bar=add(wrap,'header','','mat-top');
     const heading=add(bar,'div');
     add(heading,'div','CAMBRIDGE 9618   /   PAPER 1','mat-kicker');
-    add(heading,'h1','教学资料');
+    add(heading,'h1','Resources');
     const notice=add(wrap,'p','','mat-message');
     notice.id='material-status';
     notice.setAttribute('role','status');
     const grid=add(wrap,'div','','mat-grid');
     const side=add(grid,'aside','','card mat-side');
-    const label=add(side,'label','按章节阅读','mat-label');
+    const label=add(side,'label','Browse by chapter','mat-label');
     label.htmlFor='material-filter';
     const selector=add(side,'select','','form-select');
     selector.id='material-filter';
@@ -80,13 +80,13 @@ window.Materials = (() => {
     const list=add(side,'div','','mat-list');
     list.id='material-list';
     const pager=add(side,'div','','mat-actions');
-    const prev=button(pager,'上一页',()=>{offset-=30;selected=null;load();},'btn btn-sm');
-    const next=button(pager,'下一页',()=>{offset+=30;selected=null;load();},'btn btn-sm');
+    const prev=button(pager,'Previous',()=>{offset-=30;selected=null;load();},'btn btn-sm');
+    const next=button(pager,'Next',()=>{offset+=30;selected=null;load();},'btn btn-sm');
     const reader=add(grid,'article','','card mat-reader');
     reader.id='material-reader';
     if (staff) {
       editor=compose();
-      button(bar,'新建资料',()=>{
+      button(bar,'New resource',()=>{
         if (editing) return;
         version++;
         editing=true;
@@ -112,17 +112,17 @@ window.Materials = (() => {
     }
 
     function error(err) {
-      notice.textContent=err.status===404?'资料已撤回或不存在。':
-        err.status===413?'文件过大，请选择不超过 6 MiB 的 PDF。':
-        err.status===429?'操作较频繁，请稍后重试。':
+      notice.textContent=err.status===404?'Resource withdrawn or missing.':
+        err.status===413?'Choose a PDF up to 6 MiB.':
+        err.status===429?'Too many requests. Please wait.':
         err.status===422 && err.message!=='Invalid request fields'?err.message:
-        err.status===401?'登录已过期，请重新进入工作台。':'暂时无法完成操作，请稍后重试。';
+        err.status===401?'Session expired. Sign in again.':'Please try again.';
     }
 
     async function load(background=false) {
       const seq=background ? version : ++version;
       if (!background) {
-        notice.textContent='正在读取资料…';
+        notice.textContent='Loading resources…';
         list.replaceChildren();
         reader.replaceChildren();
         pager.hidden=true;
@@ -150,7 +150,7 @@ window.Materials = (() => {
           reader.replaceChildren();
           add(reader,'p','CHAPTER '+chapter,'mat-kicker');
           add(reader,'h2',chapters[chapter-1]);
-          add(reader,'p',staff?'这一章还没有资料。点击“新建资料”即可开始编写。':'这一章还没有已发布的资料。','mat-meta');
+          add(reader,'p',staff?'Select New resource to create the first item.':'Nothing published in this chapter yet.','mat-meta');
           return;
         }
         if (!data.items.some(row=>row.id===selected)) selected=data.items[0].id;
@@ -158,8 +158,8 @@ window.Materials = (() => {
           const b=button(list,'',()=>show(row.id),'mat-row');
           b.dataset.material=row.id;
           add(b,'strong',row.title);
-          add(b,'small',(staff?(row.published?'已发布':'未发布')+' · '+row.readers+' 人已读':
-              row.is_read?'已读':'未读')+(row.pdf_bytes?' · PDF':''),'mat-meta');
+          add(b,'small',(staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':
+              row.is_read?'Read':'Unread')+(row.pdf_bytes?' · PDF':''),'mat-meta');
         }
         await show(selected,background);
       } catch (err) {
@@ -181,15 +181,15 @@ window.Materials = (() => {
         reader.replaceChildren();
         add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
         add(reader,'h2',row.title);
-        const info=staff?(row.published?'已发布':'未发布')+' · '+row.readers+' 人已读':row.is_read?'已读':'未读';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('zh-CN'),'mat-meta');
+        const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
+        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB'),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {
           const size=Math.max(1,Math.ceil(row.pdf_bytes/1024));
-          button(actions,'下载 PDF · '+size+' KiB',event=>download(row,event.currentTarget)).id='material-download';
+          button(actions,'Download PDF · '+size+' KiB',event=>download(row,event.currentTarget)).id='material-download';
         }
-        const action=staff?(row.published?'撤回发布':'发布资料'):(row.is_read?'已标为已读':'标记已读');
+        const action=staff?(row.published?'Unpublish':'Publish'):(row.is_read?'Read':'Mark as read');
         const change=button(actions,action,async()=>{
           change.disabled=true;
           try {
@@ -232,7 +232,7 @@ window.Materials = (() => {
       let pending;
       form.addEventListener('input',()=>{pending=null;});
       const fields=add(form,'fieldset');
-      add(fields,'h2','新建资料');
+      add(fields,'h2','New resource');
       function field(name,id,type='input') {
         const caption=add(fields,'label',name,'mat-label');
         caption.htmlFor='material-'+id;
@@ -240,32 +240,32 @@ window.Materials = (() => {
         input.id=caption.htmlFor;
         return input;
       }
-      const section=field('Paper 1 章节','chapter','select');
+      const section=field('Paper 1 chapter','chapter','select');
       options(section);
-      const title=field('标题','title');
+      const title=field('Title','title');
       title.required=true; title.maxLength=120;
-      const body=field('正文','body','textarea');
+      const body=field('Content','body','textarea');
       body.rows=9; body.required=true; body.maxLength=12000;
-      body.placeholder='写下知识点、示例或阅读任务。';
-      const file=field('本地 PDF 附件（选填，最多 6 MiB）','pdf');
+      body.placeholder='Write a lesson, example or reading task.';
+      const file=field('Optional PDF up to 6 MiB','pdf');
       file.type='file';file.accept='.pdf,application/pdf';
-      add(fields,'small','附件仅供下载。请移除密码、外部链接、脚本和嵌入文件。','mat-meta');
+      add(fields,'small','Download only. Remove passwords, external links, scripts and embedded files.','mat-meta');
       const actions=add(fields,'div','','mat-actions');
-      for (const [caption,mode] of [['发布资料','publish'],['保存草稿','draft']]) {
+      for (const [caption,mode] of [['Publish','publish'],['Save draft','draft']]) {
         const b=add(actions,'button',caption,mode==='publish'?'btn btn-primary':'btn btn-outline-primary');
         b.type='submit'; b.value=mode; b.id='material-'+mode;
       }
-      button(actions,'取消',()=>{
+      button(actions,'Cancel',()=>{
         editing=false;form.hidden=true;grid.hidden=false;load();
       },'btn btn-sm');
       form.onsubmit=async event=>{
         event.preventDefault();
         if (fields.disabled) return;
-        if (!title.value.trim() || !body.value.trim()) {notice.textContent='请填写标题和正文。';return;}
+        if (!title.value.trim() || !body.value.trim()) {notice.textContent='Enter a title and content.';return;}
         const published=event.submitter?.value==='publish';
         if (!pending || pending.published!==published) pending={request_id:crypto.randomUUID(),published};
         fields.disabled=true;
-        notice.textContent='正在保存…';
+        notice.textContent='Saving…';
         try {
           const payload={...pending,chapter:Number(section.value),title:title.value.trim(),body:body.value.trim()};
           try {payload.pdf=await fileData(file.files[0]);}

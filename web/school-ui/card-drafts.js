@@ -13,27 +13,27 @@ window.CardDrafts=(()=>{
     const b=node(p,'button',c);b.type='button';b.onclick=fn;
     if(glyph)icon(b,glyph);b.append(text);return b;
   }
-  const fmt=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
+  const fmt=new Intl.DateTimeFormat('en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
   function shelf(parent,data,actions){
     const root=parent.querySelector('.cs-root');
     const area=node(root,'section','df-shelf');
     root.querySelector('.cs-top').after(area);
     const head=box(area,'df-head');
-    icon(head,'folder');node(head,'h2','','我的草稿');
+    icon(head,'folder');node(head,'h2','','My drafts');
     if(!data){
-      node(head,'span','df-fine','暂时无法读取，稍后自动重试。');
+      node(head,'span','df-fine','Could not load drafts. Retrying soon.');
       return;
     }
     node(head,'b','df-total',data.items.length+' / '+data.limit);
     const privacy=node(head,'span','df-fine');icon(privacy,'lock');
-    privacy.append(data.items.length?'仅自己可见':'写到一半也能保存，仅自己可见');
+    privacy.append(data.items.length?'Private':'Save an unfinished card here. Only you can see it.');
     if(!data.items.length)return;
     const list=box(area,'df-list');
     for(const d of data.items){
       const slot=node(list,'article','df-item');
       const info=box(slot,'df-info');
-      node(info,'strong','',d.title.trim()||'还没写题面');
-      node(info,'small','',(d.parent_id?'修改稿 · ':'')+window.CardStudio.label(d.topic)+' · '+fmt.format(new Date(d.updated_at)));
+      node(info,'strong','',d.title.trim()||'Untitled card');
+      node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+fmt.format(new Date(d.updated_at)));
       const row=box(slot,'df-row');
       const url=base+'/'+d.id;
       async function run(fn){
@@ -50,22 +50,22 @@ window.CardDrafts=(()=>{
       }
       function normal(){
         row.replaceChildren();
-        button(row,'df-resume','继续写',()=>run(async()=>{
+        button(row,'df-resume','Resume',()=>run(async()=>{
           const latest=await api(url);
           if(slot.isConnected&&actions.active())actions.resume(latest);
         }),'pencil');
-        const remove=button(row,'df-delete','删除',()=>{
+        const remove=button(row,'df-delete','Delete',()=>{
           if(slot.getAttribute('aria-busy')==='true')return;
           row.replaceChildren();
-          const back=button(row,'df-back','取消',()=>{normal();row.querySelector('.df-delete').focus();});
-          button(row,'df-confirm','确认删除',()=>run(async()=>{
+          const back=button(row,'df-back','Cancel',()=>{normal();row.querySelector('.df-delete').focus();});
+          button(row,'df-confirm','Delete draft',()=>run(async()=>{
             await api(url+'?revision='+d.revision,'DELETE');
             if(!slot.isConnected||!actions.active())return;
-            normal();actions.message('草稿已删除');
+            normal();actions.message('Draft deleted');
           }));
           back.focus();
         });
-        remove.setAttribute('aria-label','删除这份草稿');
+        remove.setAttribute('aria-label','Delete this draft');
       }
       normal();
     }
@@ -73,29 +73,29 @@ window.CardDrafts=(()=>{
 
   function guide(target,topic){
     const help=node(target,'details','df-guide');
-    const summary=node(help,'summary');icon(summary,'bulb');summary.append('看看同考点的例子');
+    const summary=node(help,'summary');icon(summary,'bulb');summary.append('View examples on this topic');
     const read=box(help,'df-example');
     let items,index=0,loading=false;
     function paint(){
       read.replaceChildren();
       const data=items[index];
-      node(read,'small','','平台示范 · '+(index+1)+' / '+items.length);
+      node(read,'small','','Example · '+(index+1)+' / '+items.length);
       node(read,'strong','df-front',data.front);
       node(read,'p','df-backtext',data.back);
       const actions=box(read,'df-sample-actions');
-      node(actions,'small','','换一个条件，再解释理由。');
-      button(actions,'co-link','换一张',()=>{
+      node(actions,'small','','Change one detail and explain why it matters.');
+      button(actions,'co-link','Another',()=>{
         index=(index+1)%items.length;paint();read.querySelector('button').focus({preventScroll:true});
       },'refresh');
     }
     help.ontoggle=async()=>{
       if(!help.open||loading||items)return;
-      loading=true;read.textContent='正在读取例卡…';
+      loading=true;read.textContent='Loading example…';
       try{
         const set=await api(base+'/examples?'+new URLSearchParams({topic}));
         if(!help.isConnected||set.topic!==topic)return;
         items=set.items;paint();
-      }catch{read.textContent='暂时无法读取示范。收起后可重新打开。';}
+      }catch{read.textContent='Example unavailable. Close and reopen to try again.';}
       finally{loading=false;}
     };
   }
@@ -105,22 +105,22 @@ window.CardDrafts=(()=>{
     let original=null,dirty=false,busy=false,active=false,conflict=false,copyId;
     const checks=box(preview,'df-checks');
     const head=box(checks,'df-check-head');
-    node(head,'strong','','出题自查');
+    node(head,'strong','','Check your card');
     const count=node(head,'small','');
     const steps=box(checks,'df-steps');
     const tips=node(checks,'p','df-tips');
     const status=node(form,'small','df-status');status.setAttribute('role','status');
     const actions=box(form,'df-actions');
-    const save=button(actions,'df-save','保存草稿',()=>persist(false),'device-floppy');
+    const save=button(actions,'df-save','Save draft',()=>persist(false),'device-floppy');
     actions.append(submit);
-    const copy=button(form,'df-copy','另存一份',()=>persist(true),'copy');copy.hidden=true;
+    const copy=button(form,'df-copy','Save a copy',()=>persist(true),'copy');copy.hidden=true;
     const exit=box(dialog,'df-exit');exit.hidden=true;
     dialog.querySelector('.co-line').after(exit);
-    node(exit,'strong','','有未保存的闪卡内容');
-    node(exit,'p','','关闭会丢掉本次修改。已保存的版本不受影响。');
+    node(exit,'strong','','Unsaved changes');
+    node(exit,'p','','Closing will discard these edits. Your last saved version will stay.');
     const choices=box(exit,'df-row');
-    const back=button(choices,'df-back','继续编辑',()=>{exit.hidden=true;title.focus();});
-    button(choices,'df-discard','放弃更改并关闭',()=>dialog.close());
+    const back=button(choices,'df-back','Keep editing',()=>{exit.hidden=true;title.focus();});
+    button(choices,'df-discard','Discard and close',()=>dialog.close());
     const value=()=>({topic,title:title.value,body:body.value});
     const key=()=>JSON.stringify(value());
     function feedback(text,error=false){
@@ -141,17 +141,17 @@ window.CardDrafts=(()=>{
       const reason=different&&/(因为|所以|由于|因此|例如|比如|通过|导致|为了|原因|举例|这样|从而|先.+再|[=⇒→]|[0-9]\s*[×÷+*/-]\s*[0-9]|\b(because|since|therefore|so that|for example|hence|means|allows|prevents|ensures|e\.g\.)\b)/i.test(answer);
       const one=!!front&&(front.match(/[?？]/g)||[]).length<=1;
       steps.replaceChildren();
-      const parts=[[one,'一个问题'],[different,'独立答案'],[reason,'理由或示例']];
+      const parts=[[one,'One question'],[different,'Separate answer'],[reason,'Reason or example']];
       for(const [ok,label] of parts){
         const item=node(steps,'span',ok?'df-done':'');icon(item,ok?'circle-check':'circle-dashed');item.append(label);
       }
       count.textContent=parts.filter(v=>v[0]).length+' / 3';
-      tips.textContent=!front?'先写清已知条件，让同学知道要求什么。':
-        !one?'可以拆成两张卡，每张只问一件事。':
-        !answer?'写下答案，再补一步推导或一个例子。':
-        !different?'两面内容相同，请用自己的话解释答案。':
-        !reason?'试着补一句“为什么”，也可以给出算式。':
-        '翻到正面试答一次，核对条件、单位和结果。';
+      tips.textContent=!front?'Include the information needed to answer your question.':
+        !one?'Try two cards with one question each.':
+        !answer?'Give the answer, then show a step or an example.':
+        !different?'Both sides are identical. Explain the answer in your own words.':
+        !reason?'Add a reason or a calculation.':
+        'Try the front alone. Check the details, units and answer.';
     }
     function update(){
       if(!active)return;
@@ -161,7 +161,7 @@ window.CardDrafts=(()=>{
       save.disabled=busy||empty||conflict||!!(revision&&!dirty);
       copy.hidden=!conflict;copy.disabled=busy||empty;
       status.hidden=actions.hidden=false;
-      if(!conflict)feedback(dirty?'尚未保存 · 只有你能看到草稿':revision?'已保存 · 仅自己可见':'可先写一面，保存后在创作室继续。');
+      if(!conflict)feedback(dirty?'Unsaved · Private':revision?'Saved · Private':'Save either side now and finish in the studio.');
       assess();gate();
     }
     function input(){
@@ -170,10 +170,10 @@ window.CardDrafts=(()=>{
     }
     title.addEventListener('input',input);body.addEventListener('input',input);
     function interrupted(e){
-      if((e.status===409&&e.message.includes('另存'))||e.status===404){
+      if((e.status===409&&e.message.includes('Save copy'))||e.status===404){
         conflict=true;copy.hidden=false;copy.disabled=false;save.disabled=true;gate();
       }
-      feedback(e.message||'保存未确认，请重试。',true);
+      feedback(e.message||'Save not confirmed. Please retry.',true);
     }
     async function persist(newCopy){
       if(!active||busy||!current())return;
@@ -184,7 +184,7 @@ window.CardDrafts=(()=>{
       if(origin)payload.parent_id=origin.id;
       const enabled=[...form.elements].filter(n=>!n.disabled);
       enabled.forEach(n=>n.disabled=true);busy=true;exit.hidden=true;
-      warn.textContent='';feedback('正在保存…');
+      warn.textContent='';feedback('Saving…');
       let failure;
       try{
         const result=await api(base+'/'+next,'PUT',payload);
@@ -225,8 +225,8 @@ window.CardDrafts=(()=>{
       pause(){active=false;exit.hidden=true;},
       canSubmit(){
         if(busy||!active)return false;
-        if(!complete()){warn.textContent='请分别写出问题和答案，两面内容应有区别。';return false;}
-        if(conflict){warn.textContent='这份草稿已变化，请先另存一份。';return false;}
+        if(!complete()){warn.textContent='Write a question and a different answer.';return false;}
+        if(conflict){warn.textContent='This draft has changed. Save a copy first.';return false;}
         return true;
       },
       saved:()=>revision?{id,revision}:null,

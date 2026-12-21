@@ -88,7 +88,7 @@ async def _snapshot(db, tenant, subject, allowed, day):
     rows = await db.fetch(PROGRESS, tenant, allowed, subject, CHAPTER_TOPICS[chapter], start, day)
     signals = rows[0]
     if not signals["permitted"]:
-        raise HTTPException(403, "当前账号无法参加班级接力。")
+        raise HTTPException(403, "Class relay unavailable for this account.")
     published = min(3, sum(row["shared"] > 0 for row in rows))
     practiced = signals["practiced"]
     team = dict(published=published, writers=signals["writers"], readers=practiced is not None,
@@ -145,5 +145,5 @@ async def cards(db, tenant, subject, topic, allowed=None, today=None):
     if CHAPTERS.get(topic) == week(day)[2]:
         rows = await db.fetch(DECK, tenant, allowed, subject, topic, day)
     if not rows:
-        raise HTTPException(404, "本周这个考点还没有可练的同学卡。")
-    return dict(kind="relay",topic=topic,reason="本周同学接力",cards=[dict(r) for r in rows])
+        raise HTTPException(404, "No class cards for this topic this week.")
+    return dict(kind="relay",topic=topic,reason="Weekly class relay",cards=[dict(r) for r in rows])

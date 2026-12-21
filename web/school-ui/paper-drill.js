@@ -1,13 +1,14 @@
 'use strict';
 // An original-paper self-check is separate from a submitted exam attempt.
 window.PaperDrill=(()=>{
+  const display=value=>window.CSEnglish?.text?.(value)??value;
   const path='/v1/paper-drill';
   const glyphs=['binary','math-function','typography','photo','headphones','box'];
   let session;
   function add(host,tag,style,text){
     const el=document.createElement(tag);
     if(style)el.className=style;
-    if(text!=null)el.textContent=text;
+    if(text!=null)el.textContent=display(text);
     host.append(el);
     return el;
   }
@@ -27,7 +28,7 @@ window.PaperDrill=(()=>{
     return b;
   }
   function entry(parent,unit=0){
-    const b=button(parent,'pd-entry',unit?'试一道原卷小问':'原卷小练 · 第一章',()=>open(unit,b),'file-search');
+    const b=button(parent,'pd-entry',unit?'Try a past-paper question':'Past papers · Ch. 1',()=>open(unit,b),'file-search');
     b.setAttribute('aria-haspopup','dialog');
     icon(b,'chevron-right');return b;
   }
@@ -57,10 +58,10 @@ window.PaperDrill=(()=>{
     el.setAttribute('aria-labelledby','pd-heading');
     const s=session={el,trigger,id:0};
     const top=box(el,'pd-top');
-    s.back=tool(top,'arrow-left','回到考点',()=>load(s,0),'pd-back');
+    s.back=tool(top,'arrow-left','Back to topics',()=>load(s,0),'pd-back');
     s.title=add(top,'h2','pd-heading');
     s.title.id='pd-heading';s.title.tabIndex=-1;
-    s.close=tool(top,'x','关闭原卷小练',()=>close(s),'pd-close');
+    s.close=tool(top,'x','Close past-paper practice',()=>close(s),'pd-close');
     s.body=box(el,'pd-body');
     s.body.setAttribute('aria-live','polite');
     el.oncancel=e=>{e.preventDefault();close(s);};
@@ -104,37 +105,37 @@ window.PaperDrill=(()=>{
     const id=s.id;
     s.el.dataset.view=unit?'question':'topics';
     s.back.hidden=!unit;
-    s.title.textContent='原卷小练';
-    add(s.body,'p','pd-loading',unit?'正在读取小问…':'正在整理第一章练习…');
+    s.title.textContent='Past papers';
+    add(s.body,'p','pd-loading',unit?'Loading question…':'Loading Chapter 1…');
     focus(s);
     let data;
     try{data=await api(path+'?unit='+unit);}
     catch(e){
       if(!current(s,id))return;
       if(e.status===403||e.status===401)return close(s);
-      return problem(s,'暂时无法读取进度，请稍后重试。','重新读取',()=>load(s,unit,correction));
+      return problem(s,'Unable to load progress. Please try again.','Retry',()=>load(s,unit,correction));
     }
     if(!current(s,id))return;
     s.body.replaceChildren();
     if(!unit)return topics(s,data);
     if(correction&&!data.item?.tries){
       s.changed=true;
-      return problem(s,'订正进度有变化，请查看最新安排。','查看考点',()=>load(s,0));
+      return problem(s,'Your corrections have changed. Check your progress.','See topics',()=>load(s,0));
     }
     const group=data.units.find(g=>g.unit===unit);
-    if(!group)return problem(s,'这组练习已更新。','查看考点',()=>load(s,0));
-    s.title.textContent=group.topic;
+    if(!group)return problem(s,'This set has changed.','See topics',()=>load(s,0));
+    s.title.textContent=display(group.topic);
     if(!data.item)return recap(s,group,data);
     const q=data.item;
     if(q.unit!==unit||!(q.start>=0&&q.end>q.start&&q.end<=1)){
-      return problem(s,'原卷区域暂时不可用。','重新读取',()=>load(s,unit,correction));
+      return problem(s,'This part of the paper is unavailable.','Retry',()=>load(s,unit,correction));
     }
-    add(s.body,'p','pd-loading','正在载入原卷…');
+    add(s.body,'p','pd-loading','Loading paper…');
     const image=new Image();
     try{
       s.controller=new AbortController();
       const response=await fetch('/v1/questions/'+encodeURIComponent(q.question_id)+'/image',{
-        headers:authHeaders(),cache:'no-store',mode:'same-origin',redirect:'error',
+        headers:{...authHeaders(),Accept:'image/webp, image/png'},cache:'no-store',mode:'same-origin',redirect:'error',
         signal:AbortSignal.any?AbortSignal.any([s.controller.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)
       });
       if(!current(s,id))return;
@@ -142,13 +143,13 @@ window.PaperDrill=(()=>{
       if(!response.ok)throw Error();
       const blob=await response.blob();
       if(!current(s,id))return;
-      if(blob.type!=='image/png')throw Error();
+      if(!['image/png','image/webp'].includes(blob.type))throw Error();
       s.url=URL.createObjectURL(blob);image.src=s.url;
       await image.decode();
     }catch{
       if(!current(s,id))return;
       clear(s);
-      return problem(s,'原卷图像未能载入。可重试或返回考点。','重新载入',()=>load(s,unit,correction));
+      return problem(s,'Unable to load the paper. Try again or return to topics.','Reload',()=>load(s,unit,correction));
     }
     if(current(s,id))exercise(s,id,q,group,image);
   }
@@ -164,31 +165,42 @@ window.PaperDrill=(()=>{
   }
   function progress(host,data){
     const summary=add(host,'span','pd-tally');
-    add(summary,'span','','第一章进度');
-    add(summary,'strong','',data.completed+' / '+data.total+' 题');
+    add(summary,'span','','Chapter 1 progress');
+    add(summary,'strong','',data.completed+' / '+data.total);
     const line=add(host,'span','pd-meter');
     line.setAttribute('aria-hidden','true');
     add(line,'span').style.width=(data.completed/data.total*100)+'%';
   }
   function topics(s,data){
+    if(!data.total){
+      const card=box(s.body,'pd-empty');
+      icon(card,'book-2');
+      add(card,'h3','','No past papers here yet');
+      add(card,'p','','Once your teacher publishes Chapter 1 questions, they’ll appear here. In the meantime, practise the same skills in a lesson.');
+      button(card,'pd-action','Go to Chapter 1',()=>{
+        close(s,false);
+        window.StudyPlan.go('chapter1');
+      },'arrow-right');
+      return focus(s);
+    }
     const lead=nextGroup(s,data);
     const rows=box(s.body,'pd-groups');
     if(lead){
       const b=button(rows,'pd-group pd-atlas pd-lead','',()=>load(s,lead.unit));
       b.dataset.unit=lead.unit;
       const tag=add(b,'span','pd-tag');
-      icon(tag,'book-2');tag.append('第 1 章 · 数据表示');
+      icon(tag,'book-2');tag.append('Ch. 1 · Information representation');
       add(b,'strong','pd-lead-topic',lead.topic);
-      add(b,'span','pd-lead-meta',(lead.pending?'待订正 '+lead.pending+' 题 · 已过 ':'本组已通过 ')+lead.passed+' / '+lead.total+' 题'+
-        (lead.blocked?' · '+lead.blocked+' 题有任务或待评':''));
-      const action=add(b,'span','pd-lead-action',lead.pending?'继续订正':lead.passed||lead.unit===s.recent?'接着练':'开始练习');
+      add(b,'span','pd-lead-meta',(lead.pending?'To correct · '+lead.pending+' · Passed ':'Passed ')+lead.passed+' / '+lead.total+
+        (lead.blocked?' · '+lead.blocked+' assigned or awaiting marks':''));
+      const action=add(b,'span','pd-lead-action',lead.pending?'Correct now':lead.passed||lead.unit===s.recent?'Resume':'Start');
       icon(action,'arrow-right');
       emblem(b);
       progress(b,data);
     }else{
       const head=box(rows,'pd-atlas');
-      const tag=box(head,'pd-tag');icon(tag,'book-2');tag.append('第 1 章 · 数据表示');
-      add(head,'h3','',!data.total?'暂无原卷小问':data.total===data.completed?'本章小练全部通过':'剩余小问有任务或待评');
+      const tag=box(head,'pd-tag');icon(tag,'book-2');tag.append('Ch. 1 · Information representation');
+      add(head,'h3','',data.total===data.completed?'Chapter complete':'Remaining questions are assigned or awaiting marks');
       if(data.total)progress(head,data);
     }
     for(const g of data.units){
@@ -199,13 +211,13 @@ window.PaperDrill=(()=>{
       const patch=add(b,'span','pd-glyph');icon(patch,glyphs[g.unit-1]);
       const title=add(b,'span','pd-name');
       add(title,'strong','',g.topic);
-      if(g.pending)add(title,'small','',g.pending+' 题待订正');
-      if(g.blocked)add(title,'small','',g.blocked+' 题有任务或待评');
-      add(b,'span','pd-stat',!g.total?'待发布':done?'已通过':g.passed+' / '+g.total);
+      if(g.pending)add(title,'small','',g.pending+' to correct');
+      if(g.blocked)add(title,'small','',g.blocked+' assigned or awaiting marks');
+      add(b,'span','pd-stat',!g.total?'Not available':done?'Passed':g.passed+' / '+g.total);
       icon(b,done?'circle-check':'chevron-right');
       b.disabled=!g.total;
     }
-    add(s.body,'p','pd-note','小练只核对指定答案，不计入考试成绩。');
+    add(s.body,'p','pd-note','Only the requested answer is checked. Exam marks stay the same.');
     focus(s);
   }
   function recap(s,g,data){
@@ -219,62 +231,62 @@ window.PaperDrill=(()=>{
       const scene=box(card,'pd-scene');
       emblem(scene);
       const seal=add(scene,'span','pd-seal');
-      icon(seal,'circle-check');seal.append(g.passed+' / '+g.total+' 题');
-      add(card,'h3','',all?'第一章原卷小练全部通过':'本组小练全部通过');
-      add(card,'p','',g.topic+'的 '+g.passed+' 道原卷小问，你都答对了。');
+      icon(seal,'circle-check');seal.append(g.passed+' / '+g.total);
+      add(card,'h3','',all?'All Chapter 1 questions passed':'Set complete');
+      add(card,'p','',g.topic+' · '+g.passed+' correct');
       progress(card,data);
       if(next){
-        const text=(next.passed?'接着练':'下一组')+' · '+next.topic;
+        const text=(next.passed?'Resume':'Next')+' · '+display(next.topic);
         const go=button(card,'pd-action pd-forward',text,()=>load(s,next.unit));
         icon(go,'arrow-right');
       }else{
-        if(!all)add(card,'p','','剩余小问有整题任务或待评，收到评分后再来。');
-        button(card,'pd-action','回到考点',()=>load(s,0),'arrow-left');
+        if(!all)add(card,'p','','Come back once the remaining assignments have been marked.');
+        button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
       }
     }else{
       icon(card,g.blocked?'clock':'file-search');
-      add(card,'h3','',g.blocked?'整题有任务或待评':'这组暂时没有小问');
-      add(card,'p','',g.blocked?'还有 '+g.blocked+' 题涉及整题任务或待评。完成任务并收到评分后再试。':'可以先选其他考点。');
-      button(card,'pd-action','回到考点',()=>load(s,0),'arrow-left');
+      add(card,'h3','',g.blocked?'Assigned or awaiting marks':'No questions in this set');
+      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. Finish the assignment and wait for your marks, then try again.':'Choose another topic for now.');
+      button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
     }
     focus(s);
   }
   function paper(s,host,q,image){
     const ref=navigation.describe({id:q.question_id}).label+' '+q.part;
     const b=button(host,'pd-scan',null,()=>viewer(s,q,image,ref));
-    b.setAttribute('aria-label',ref+'，放大查看完整原题');
+    b.setAttribute('aria-label',ref+', enlarge the full question');
     b.setAttribute('aria-haspopup','dialog');
     const caption=add(b,'span','pd-source');
     add(caption,'strong','',ref);
-    const action=add(caption,'span','pd-expand');icon(action,'arrows-maximize');action.append('放大原图');
+    const action=add(caption,'span','pd-expand');icon(action,'arrows-maximize');action.append('Zoom in');
     const crop=add(b,'span','pd-crop');
     // Place the untouched, authorised scan behind a viewport, preserving its aspect ratio.
     crop.style.aspectRatio=image.naturalWidth+' / '+(image.naturalHeight*(q.end-q.start));
-    image.alt=ref+' 原卷小问';
+    image.alt=ref+' question crop';
     image.style.transform='translateY('+(-q.start*100)+'%)';
     crop.append(image);
   }
   function viewer(s,q,preview,ref){
     if(s!==session||s.viewer)return;
     const dialog=s.viewer=add(s.el,'dialog','pd-viewer');
-    dialog.setAttribute('aria-label','完整原题 '+ref);
+    dialog.setAttribute('aria-label','Full question '+ref);
     const head=box(dialog,'pd-vhead');
-    const back=button(head,'pd-return','返回小练',()=>dialog.close(),'arrow-left');
+    const back=button(head,'pd-return','Back',()=>dialog.close(),'arrow-left');
     add(head,'span','',ref);
     const pane=box(dialog,'pd-page');
     pane.tabIndex=0;
-    pane.setAttribute('aria-label','原题图像，可拖动或用方向键滚动');
+    pane.setAttribute('aria-label','Question image. Drag or use the arrow keys to scroll.');
     const sheet=box(pane,'pd-sheet');
     const image=add(sheet,'img','pd-full');
     image.width=preview.naturalWidth;image.height=preview.naturalHeight;
-    image.alt=ref+' 所在完整原题';image.draggable=false;image.src=s.url;
+    image.alt=ref+' in full';image.draggable=false;image.src=s.url;
     const marker=box(sheet,'pd-target');
     marker.style.top=(100*q.start)+'%';marker.style.height=(100*(q.end-q.start))+'%';
     const tools=box(dialog,'pd-tools');
-    const minus=tool(tools,'minus','缩小',()=>resize(-1));
+    const minus=tool(tools,'minus','Zoom out',()=>resize(-1));
     const number=add(tools,'output','pd-scale');
-    const plus=tool(tools,'plus','放大',()=>resize(1));
-    button(tools,'pd-locate','定位本问',()=>resize(0,true),'file-search');
+    const plus=tool(tools,'plus','Zoom in',()=>resize(1));
+    button(tools,'pd-locate','Find part',()=>resize(0,true),'file-search');
     const scales=[1,1.25,1.5,1.75,2,2.5,3,4];
     let level=0,drag;
     function resize(direction,reset=false){
@@ -304,19 +316,19 @@ window.PaperDrill=(()=>{
     const root=s.body;root.replaceChildren();
     const tag=box(root,'pd-tag');
     icon(tag,'file-search');
-    add(tag,'span','','原卷小练');
-    add(tag,'span','pd-pass','已过 '+g.passed+' / '+g.total);
+    add(tag,'span','','Past papers');
+    add(tag,'span','pd-pass','Passed '+g.passed+' / '+g.total);
     const task=add(root,'h3','pd-task',q.task);task.id='pd-task';
     paper(s,root,q,image);
     const form=add(root,'form','pd-form');
-    const label=add(form,'label','pd-label','你的答案');
+    const label=add(form,'label','pd-label','Your answer');
     label.htmlFor='pd-answer';
     const row=box(form,'pd-input');
     const answer=add(row,'input','pd-answer');
     answer.id='pd-answer';answer.required=true;answer.maxLength=64;
     answer.spellcheck=false;answer.autocapitalize='off';answer.autocomplete='off';
-    answer.placeholder=({integer:'填写整数',hex:'填写十六进制数',binary:'按题目位数填写 0 或 1',
-      letter:'填写字母',word:'按题目要求填写',decimal:'填写数字'})[q.format]||'填写答案';
+    answer.placeholder=({integer:'Whole number',hex:'Hexadecimal digits',binary:'Enter the required bits',
+      letter:'Letter',word:'Follow the prompt',decimal:'Number'})[q.format]||'Your answer';
     answer.setAttribute('aria-describedby','pd-task pd-feedback');
     answer.inputMode=q.format==='decimal'?'decimal':['binary','integer'].includes(q.format)?'numeric':'text';
     answer.enterKeyHint='done';
@@ -328,13 +340,13 @@ window.PaperDrill=(()=>{
         else if(answer.value.length<64)answer.value='-'+answer.value;
         answer.dispatchEvent(new Event('input'));answer.focus();
       });
-      sign.setAttribute('aria-label','切换正负号');
+      sign.setAttribute('aria-label','Change sign');
     }
     const note=box(form,'pd-feedback');
     note.id='pd-feedback';note.setAttribute('role','status');
-    const go=button(form,'pd-action pd-submit','核对答案');
+    const go=button(form,'pd-action pd-submit','Check answer');
     go.type='submit';go.disabled=true;
-    add(form,'p','pd-note','只核对这一处答案，整题成绩不变。');
+    add(form,'p','pd-note','This checks one answer and leaves your exam marks unchanged.');
     function feedback(kind,title,detail){
       note.replaceChildren();note.dataset.kind=kind;
       const name=add(note,'strong');
@@ -346,7 +358,7 @@ window.PaperDrill=(()=>{
       answer.disabled=value;
       for(const b of row.querySelectorAll('button'))b.disabled=value;
     }
-    if(q.hint)feedback('hint','上次的提示',q.hint);
+    if(q.hint)feedback('hint','Previous hint',q.hint);
     let tries=q.tries,pending,busy=false;
     answer.oninput=()=>{
       go.disabled=busy||!answer.value.trim();
@@ -359,7 +371,7 @@ window.PaperDrill=(()=>{
       if(!pending||pending.answer!==value||pending.tries!==tries){
         pending={unit:q.unit,key:q.key,tries,answer:value,request_id:crypto.randomUUID()};
       }
-      busy=true;lock(true);go.disabled=true;go.textContent='正在核对…';
+      busy=true;lock(true);go.disabled=true;go.textContent='Checking…';
       // A retry of the same value after a lost response must use the same ID.
       let reply;
       try{reply=await api(path+'/check','POST',pending);}
@@ -367,34 +379,34 @@ window.PaperDrill=(()=>{
         if(!current(s,id))return;
         if(e.status===403||e.status===401)return close(s);
         if(e.status===409||e.status===404){
-          feedback('stale','进度已变化','请读取最新的小问。');
-          go.type='button';go.disabled=false;go.textContent='查看最新进度';go.onclick=()=>load(s,q.unit);
+          feedback('stale','Progress changed','Load the latest question.');
+          go.type='button';go.disabled=false;go.textContent='View progress';go.onclick=()=>load(s,q.unit);
           go.focus();return;
         }
         const invalid=e.status===422;
         if(invalid)pending=null;
-        feedback('invalid',invalid?'检查填写格式':'暂时无法确认结果',
-          invalid?(e.message&&!e.message.includes('[object')?e.message:'请按题目要求填写。'):
-          e.status===429?'请稍等片刻再试。':'答案仍保留在本页，请重试。');
-        busy=false;lock(false);go.disabled=false;go.textContent=invalid?'重新核对':'重试';
+        feedback('invalid',invalid?'Check the format':'No result yet',
+          invalid?(e.message&&!e.message.includes('[object')?e.message:'Follow the format in the question.'):
+          e.status===429?'Wait a moment and try again.':'Your answer is still here. Try again.');
+        busy=false;lock(false);go.disabled=false;go.textContent=invalid?'Check again':'Retry';
         answer.focus({preventScroll:true});go.scrollIntoView({block:'nearest'});
         return;
       }
       if(!current(s,id))return;
       s.recent=q.unit;tries=reply.tries;pending=null;go.disabled=false;s.changed=true;
       if(!reply.correct){
-        busy=false;lock(false);go.textContent='再核对一次';
-        feedback('hint','再试一次',reply.hint);
+        busy=false;lock(false);go.textContent='Check again';
+        feedback('hint','Try again',reply.hint);
         answer.focus({preventScroll:true});answer.select();
       }else{
-        tag.querySelector('.pd-pass').textContent='已过 '+(g.passed+1)+' / '+g.total;
-        feedback('right',tries>1?'订正成功':'核对正确',reply.explanation);
+        tag.querySelector('.pd-pass').textContent='Passed '+(g.passed+1)+' / '+g.total;
+        feedback('right',tries>1?'Correction complete':'Correct',reply.explanation);
         if(tries>1){
           const line=add(note,'div','pd-scheduled');
           icon(line,'calendar-event');
-          add(line,'span','','已加入错题本，明天换一道同类题。');
+          add(line,'span','','Added to your mistake book. Try a similar question tomorrow.');
         }
-        go.type='button';go.textContent=g.passed+1+g.blocked>=g.total?'查看本组进度':'下一道';
+        go.type='button';go.textContent=g.passed+1+g.blocked>=g.total?'See progress':'Next question';
         icon(go,'arrow-right');go.onclick=()=>load(s,q.unit);go.focus({preventScroll:true});
       }
       go.scrollIntoView({block:'nearest'});

@@ -50,7 +50,7 @@ class Assignment(BaseModel):
     @classmethod
     def unique_views(cls, views):
         if len(set(views))!=len(views):
-            raise ValueError("请勿重复选择同一位学生。")
+            raise ValueError("Select each student once.")
         return views
 
 
@@ -105,7 +105,7 @@ async def _roster(db, state, tenant, learner=None):
         elif key in slots and key in names:
             visible[key[1]] = slots[key]
     if len(set(visible.values()))!=len(visible):
-        raise HTTPException(409,"名册标识存在冲突，请检查本机配置。")
+        raise HTTPException(409,"Duplicate roster ID. Check local settings.")
     return visible
 
 
@@ -143,25 +143,25 @@ async def _assign(db, state, who, body):
     roster = await _roster(db,state,tenant)
     views = {view:learner for learner,view in roster.items()}
     if not set(body.views).issubset(views):
-        raise HTTPException(404,"所选学生不在当前班级名册中。")
+        raise HTTPException(404,"Student not in your class.")
     learners = sorted(views[view] for view in body.views)
     if body.verify_topic and body.verify_topic!=body.focus_topic:
-        raise HTTPException(422,"换题验证须指定相同的练习考点。")
+        raise HTTPException(422,"Choose the same topic for a skill check.")
     previous = await db.fetch("""SELECT id,question_id,learner_id,focus_topic FROM school_followups
         WHERE tenant_id=$1 AND teacher_id=$2 AND request_id=$3""",tenant,teacher,body.request_id)
     if previous:
         if (previous[0]["question_id"]!=body.question_id or
                 previous[0]["focus_topic"]!=body.focus_topic or
                 sorted(row["learner_id"] for row in previous)!=learners):
-            raise HTTPException(409,"同一请求编号不能用于不同的跟进练习。")
+            raise HTTPException(409,"Use a new request ID for a different task.")
         return dict(id=previous[0]["id"],count=len(previous))
     if body.focus_topic is not None and (body.focus_topic,body.question_id) not in learning_links.FOCUS:
-        raise HTTPException(422,"所选考点与这道真题没有已核对的对应关系。")
+        raise HTTPException(422,"This question has no verified link to the topic.")
     if not await db.fetchval("SELECT 1 FROM school_questions WHERE id=$1",body.question_id):
-        raise HTTPException(404,"这道真题尚未发布。")
+        raise HTTPException(404,"This question is unpublished.")
     rows = await db.fetch(READ_SQL,tenant,None,learners,body.question_id,None)
     if any(row["active"] for row in rows):
-        raise HTTPException(409,"所选学生中有人尚未完成这道跟进题，本次未布置。")
+        raise HTTPException(409,"At least one student has this task open. Nothing assigned.")
     if body.verify_topic:
         import skill_progress
         # _lock serializes us against new submissions. Rebuild the intersection
@@ -170,7 +170,7 @@ async def _assign(db, state, who, body):
         eligible={r["view"] for t in report["topics"] if t["topic"]==body.verify_topic
                   for r in t["rows"] if r["due"] and body.question_id in r["options"]}
         if not set(body.views)<=eligible:
-            raise HTTPException(409,"学生进度已更新，这道题不再适合全组验证。本次未布置，请重新选择。")
+            raise HTTPException(409,"Progress changed. Select another question for this group. Nothing assigned.")
     batch = uuid4()
     await db.execute("""INSERT INTO school_followups
         (tenant_id,teacher_id,learner_id,question_id,id,request_id,focus_topic)
@@ -186,7 +186,7 @@ async def _cancel(db, state, who, batch):
     rows = await db.fetch("""SELECT learner_id FROM school_followups
         WHERE tenant_id=$1 AND teacher_id=$2 AND id=$3""",tenant,teacher,batch)
     if not rows or any(row["learner_id"] not in roster for row in rows):
-        raise HTTPException(404,"未找到可撤回的跟进练习。")
+        raise HTTPException(404,"No assignment to withdraw.")
     await db.execute("""UPDATE school_followups SET cancelled_at=statement_timestamp()
         WHERE tenant_id=$1 AND teacher_id=$2 AND id=$3 AND cancelled_at IS NULL""",
         tenant,teacher,batch)

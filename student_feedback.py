@@ -3,15 +3,15 @@ import asyncio
 import json
 
 TIPS = {
-    "check_terms": "核对答案中的计算机术语。试着用一句话说清每个术语指的对象。",
-    "add_detail": "找出答案中最笼统的一句，补上由谁执行、执行了什么操作。",
-    "explain_link": "把原因和结果连起来，用“因为……所以……”补全中间的一步。",
-    "show_work": "把解题过程逐步写出来，标明每个中间结果和单位。",
-    "label_parts": "按试卷上的小题编号分行作答，逐项检查有没有漏答。",
-    "check_calculation": "重新核对每一步计算、位权和单位，再用另一种方法验算。",
-    "give_example": "补一个符合题目情境的例子，说明它怎样支持你的结论。",
-    "try_variant": "换一组数据或一个相似情境，再独立做一次，检查方法是否仍然成立。",
-    "ask_teacher": "标出最不确定的一步，试着解释理由，再向老师或导师追问。",
+    "check_terms": "Check each technical term. Can you define it in a sentence?",
+    "add_detail": "Find the vaguest sentence. Name the component and describe what it does.",
+    "explain_link": "Link the cause to the result. Explain the missing step.",
+    "show_work": "Show each step, intermediate result and unit.",
+    "label_parts": "Start each part on its own line and check for missing answers.",
+    "check_calculation": "Check place values, arithmetic and units. Verify with another method.",
+    "give_example": "Give an example from the question and explain how it supports your conclusion.",
+    "try_variant": "Use different data to check whether the method still works.",
+    "ask_teacher": "Choose the step you are least sure of and explain it. Ask for help if needed.",
 }
 
 INVALID = {
@@ -19,7 +19,7 @@ INVALID = {
     'invalid_quote', 'duplicate_criterion', 'score_mismatch',
 }
 LEGACY_INVALID = 'Invalid mark or supporting evidence; teacher review required.'
-NEXT_STEP = '先按小题编号核对漏答，补上推理步骤。可以向导师追问，再回到作答区订正。'
+NEXT_STEP = 'Check for missing parts and explain your reasoning. Ask the tutor, then revise your answer.'
 
 
 def _tip(code):
@@ -91,51 +91,51 @@ def student_attempt(row):
              state=='complete' and code=='ok')
     released = _released(row.get('released_ai'),row['max_marks']) if allowed else None
     if public['practice_only'] and not row['ai_grading_consent']:
-        phase,message='practice','自主练习 · AI 自查完成' if public['self_feedback'] else '已保存为自主练习'
+        phase,message='practice','Practice · AI check complete' if public['self_feedback'] else 'Saved as practice'
     elif row['revision']:
-        phase, message = 'published', '教师已批改'
+        phase, message = 'published', 'Marked by teacher'
         points = _teacher_points(row)
         if points:
             public["teacher_points"] = points
     elif not row['ai_grading_consent']:
-        phase, message = 'teacher', '已交教师批改 · 本次未选 AI 初评'
+        phase, message = 'teacher', 'Sent to teacher · No AI marking requested'
     elif released:
         public.update(released)
-        phase, message = 'assessed', 'AI 批改完成'
+        phase, message = 'assessed', 'AI marking complete'
         tip = _tip(row['study_tip'])
     elif public['practice_only'] and state in ('complete','manual'):
         phase = 'review'
         if not row.get('current_grant',True):
-            message = '作答已保存。当前没有有效的 AI 批改授权。'
+            message = 'Saved. AI marking is disabled for this account.'
         elif row.get('failure_kind') == 'private':
-            message = '作答已保存。请删除个人信息后再提交。'
+            message = 'Saved. Remove personal details before submitting again.'
         elif row.get('failure_kind') == 'material':
-            message = '作答已保存。当前无法核对这道题的原卷或评分标准。'
+            message = 'Saved. Could not verify the question or mark scheme.'
         elif code in INVALID or code == 'abstained':
-            message = '作答已保存。评分依据不足，暂不计分。请检查小题编号和作答步骤。'
+            message = 'Saved without a mark. Check your part labels and show your working so the evidence can be verified.'
         else:
-            message = '作答已保存。暂未收到可用的 AI 评分，可以稍后重试。'
+            message = 'Saved. No usable AI mark received yet. Try again later.'
         tip = _tip(row['study_tip'])
     elif state == 'complete':
-        phase, message = 'assessed', 'AI 初评完成 · 等待教师确认'
+        phase, message = 'assessed', 'AI mark ready · Awaiting teacher confirmation'
         if code == 'ok':
             tip = _tip(row['study_tip'])
     elif state == 'manual':
         phase = 'review'
         if row['private_only']:
-            message = '本次作答由教师在校内批改。'
-            tip = '请在作答区核对小题编号与推理过程，订正时省略姓名、联系方式等个人信息。'
+            message = 'Your teacher will mark this answer at school.'
+            tip = 'Check the part labels and your reasoning. Remove names and contact details before correcting your answer.'
         elif row['legacy_invalid']:
-            message = '初评依据未通过校验，正式评分由教师发布。'+NEXT_STEP
+            message = 'Marking evidence could not be verified. Your teacher will publish the mark. '+NEXT_STEP
         else:
-            message = '本次未能给出可靠初评。正式评分由教师发布。'
+            message = 'The initial mark was unreliable. Your teacher will publish the mark.'
             if code in INVALID and row['study_tip'] != 'try_variant':
                 tip = _tip(row['study_tip'])
-            tip = (tip+' 可向导师追问，或回到作答区订正。') if tip else NEXT_STEP
+            tip = (tip+' Ask the tutor or revise your answer.') if tip else NEXT_STEP
     elif state == 'pending' and row['tries']:
-        phase, message = 'retry', 'AI 服务繁忙，系统会自动重试。'
+        phase, message = 'retry', 'The AI service is busy. Retrying automatically.'
     elif state == 'pending':
-        phase, message = 'queued', '作答已保存 · 正在排队批改'
+        phase, message = 'queued', 'Saved · Waiting to be marked'
     else:
-        phase, message = 'grading', 'AI 正在按评分标准批改，结果会自动显示。'
+        phase, message = 'grading', 'Marking against the mark scheme. Your result will appear automatically.'
     return dict(public, phase=phase, status_message=message, study_tip=tip)

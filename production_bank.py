@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from question_bank import Catalog
 from bank_grading import release_text
+from scan_cache import accepts_webp, read_webp
 from student_memory_exchange import TOPIC
 
 
@@ -169,17 +170,20 @@ def make_bank_router(teacher_dependency, student_dependency=None):
                 raise HTTPException(409, "Topic mapping has changed")
         return {"topic_refs": body.topic_refs, "revision": revision}
 
-    def png(blob):
+    def screenshot(blob, media_type="image/png", *, vary=False):
         if blob is None:
             raise HTTPException(404, "No available image")
-        return Response(blob, media_type="image/png", headers={
+        headers = {
             "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-        })
+        }
+        if vary:
+            headers["Vary"] = "Accept"
+        return Response(blob, media_type=media_type, headers=headers)
 
     @router.get(prefix + "/{question_id}/image", dependencies=teacher_only)
     async def preview(question_id: str):
         require_question_id(question_id)
-        return png(await query_bank("get_image", question_id, published_only=False))
+        return screenshot(await query_bank("get_image", question_id, published_only=False))
 
     if student_dependency is not None:
         @router.get("/v1/questions/{question_id}/image", dependencies=[Depends(student_dependency)])
@@ -191,6 +195,11 @@ def make_bank_router(teacher_dependency, student_dependency=None):
                 FROM school_questions WHERE id=$1""", question_id)
             if row is None:
                 raise HTTPException(404, "No available image")
-            return png(await practice_image(question_id, row["fingerprint"], row["published"], row["full_bank"]))
+            png = await practice_image(question_id, row["fingerprint"], row["published"], row["full_bank"])
+            if png and accepts_webp(",".join(request.headers.getlist("accept"))):
+                webp = await run_in_threadpool(read_webp, os.getenv("SCHOOL_CATALOG"), png)
+                if webp:
+                    return screenshot(webp, "image/webp", vary=True)
+            return screenshot(png, vary=True)
 
     return router

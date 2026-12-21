@@ -17,19 +17,19 @@ def _kibi(r):
     size = 1024 * count
     return Item(
         f"A data block is exactly {count} KiB. How many bytes does it contain?", "bytes",
-        "KiB 中的 i 表示使用二进制前缀。先写出 1 KiB 的字节数。",
-        f"1 KiB 有 2¹⁰ = 1024 字节。{count} × 1024 = {size:,} 字节。乘 1000 则是 kB 的换算。",
+        "The i in KiB indicates a binary prefix. Start with the number of bytes in 1 KiB.",
+        f"1 KiB = 2¹⁰ = 1024 bytes. {count} × 1024 = {size:,} bytes. A multiplier of 1000 would apply to kB.",
         str(size))
 
 
 def _bcd(r):
     digits = str(r.randint(100, 999))
     groups = [f"{int(d):04b}" for d in digits]
-    pairs = "、".join(f"{group} 对应 {d}" for group, d in zip(groups, digits))
+    pairs = ", ".join(f"{group} gives {d}" for group, d in zip(groups, digits))
     return Item(
         f"A counter stores {''.join(groups)} in 8421 BCD. What denary number is displayed?",
-        "denary", "从左到右，每四位只管一个十进制数字。",
-        f"{pairs}。按百位、十位、个位依次读出 {digits}。", digits)
+        "denary", "Read from left to right. Each four-bit group represents one denary digit.",
+        f"{pairs}. Read the hundreds, tens and units in order to obtain {digits}.", digits)
 
 
 def _binary12(r):
@@ -38,8 +38,8 @@ def _binary12(r):
     weights = " + ".join(str(1 << i) for i in range(11, -1, -1) if n & (1 << i))
     return Item(
         f"A sensor reports the denary value {n}. Write its unsigned 12-bit binary representation.",
-        "12 bits", "从最高位开始，能减去当前位权就写 1，否则写 0。左边的零也计入 12 位。",
-        f"{n} = {weights}。让这些位权对应的位为 1，补齐 12 位得到 {bits}。", bits, "binary")
+        "12 bits", "Start at the highest place value. Write 1 if you can subtract it, otherwise write 0. Include leading zeros.",
+        f"{n} = {weights}. Set these bits to 1 and use all 12 positions to obtain {bits}.", bits, "binary")
 
 
 def _read_signed(r, negative):
@@ -48,11 +48,11 @@ def _read_signed(r, negative):
     value = low - high
     raw = high + low
     weights = " + ".join(str(1 << i) for i in range(10, -1, -1) if low & (1 << i))
-    work = (f"最高位为 1，位权是 −2048。低 11 位之和为 {low}，所以 −2048 + {low} = {value}。"
-            if negative else f"最高位为 0，负位权没有贡献。其余各位相加得到 {weights} = {value}。")
+    work = (f"The leading 1 contributes −2048. The lower 11 bits sum to {low}, giving −2048 + {low} = {value}."
+            if negative else f"The leading 0 contributes nothing. Adding the other place values gives {weights} = {value}.")
     return Item(
         f"A 12-bit register holds {raw:012b} in two's complement. Give its signed denary value.",
-        "denary", "12 位补码的最高位权是 −2¹¹。其余 11 位仍按正位权相加。",
+        "denary", "The leading bit in 12-bit two's complement has weight −2¹¹. The remaining 11 places have positive weights.",
         work, str(value),
         _mistakes=(("unsigned_register", str(raw)), ("sign_only", str(-low))) if negative else ())
 
@@ -65,9 +65,9 @@ def _offset(r):
     return Item(
         f"The Unicode code point of '{chr(known)}' is {known} in denary. "
         f"Give the denary code point of '{chr(target)}'.", "denary",
-        "同一组数字、大写字母或小写字母的码值连续。数从已知字符到目标字符要走几步。",
-        f"从字符 {chr(known)} 到字符 {chr(target)} 需要向后走 {step} 步，起点算第 0 步。"
-        f"目标码值是 {known} + {step} = {target}。", str(target))
+        "Digits, uppercase letters and lowercase letters each form a consecutive sequence. Count the steps between the characters.",
+        f"Moving from {chr(known)} to {chr(target)} takes {step} steps, counting the starting character as zero. "
+        f"The code is {known} + {step} = {target}.", str(target))
 
 
 def _ascii_hex(r):
@@ -75,8 +75,8 @@ def _ascii_hex(r):
     high, low = divmod(code, 16)
     return Item(
         f"The ASCII code of '{chr(code)}' is {code} in denary. Express this code as two hexadecimal digits.",
-        "2 hex digits", "用码值除以 16。商是高位，余数是低位，10 到 15 分别写成 A 到 F。",
-        f"{code} = {high} × 16 + {low}。余数 {low} 写作 {low:X}，两个十六进制位依次为 {code:02X}。",
+        "2 hex digits", "Divide by 16. Use the quotient as the high digit and the remainder as the low digit. A to F represent 10 to 15.",
+        f"{code} = {high} × 16 + {low}. The remainder {low} becomes {low:X} in hex, giving {code:02X}.",
         f"{code:02X}", "hex")
 
 
@@ -84,13 +84,13 @@ def _unicode_hex(r):
     # Rotate among assigned Armenian, Cyrillic, Arabic and Hebrew letters.
     code = r.randint(*r.choice(((0x531, 0x556), (0x410, 0x44F), (0x621, 0x63A), (0x5D0, 0x5EA))))
     bits = f"{code:012b}"
-    groups = "、".join(bits[i:i+4] for i in (0, 4, 8))
+    groups = ", ".join(bits[i:i+4] for i in (0, 4, 8))
     return Item(
         f"A character has Unicode code point {code} in denary ({bits} in binary). "
         "Give its three hexadecimal digits.", "3 hex digits",
-        "每四个二进制位对应一个十六进制位。可以用给出的十进制数验算。",
-        f"三组分别为 {groups}，换成十六进制得到 {code:03X}。验算时 "
-        f"{code >> 8} × 256 + {(code >> 4) & 15} × 16 + {code & 15} = {code}。",
+        "Each group of four bits gives one hexadecimal digit. Use the denary value to check.",
+        f"The groups {groups} give {code:03X} in hexadecimal. Check by expanding the place values. "
+        f"{code >> 8} × 256 + {(code >> 4) & 15} × 16 + {code & 15} = {code}.",
         f"{code:03X}", "hex")
 
 
@@ -99,9 +99,9 @@ def _unicode_denary(r):
     digits = f"{code:04X}"
     return Item(
         f"A Unicode code point is written as {code:016b} in binary. What is its denary value?",
-        "denary", "先转成四位十六进制，再按 4096、256、16、1 的位权计算。码点没有符号位。",
-        f"每四位换成一个十六进制数字，得到 {digits}。"
-        f"{code >> 12} × 4096 + {(code >> 8) & 15} × 256 + {(code >> 4) & 15} × 16 + {code & 15} = {code}。",
+        "denary", "Convert to four hex digits and use the place values 4096, 256, 16 and 1. Code points are unsigned.",
+        f"Each four-bit group gives one hex digit, forming {digits}. "
+        f"{code >> 12} × 4096 + {(code >> 8) & 15} × 256 + {(code >> 4) & 15} × 16 + {code & 15} = {code}.",
         str(code))
 
 
@@ -110,9 +110,9 @@ def _colours(r):
     result = 1 << depth
     return Item(
         f"A bitmap allocates {depth} bits per pixel to colour. What is the maximum number of different colours?",
-        "colours", "每增加一位，可用的组合数就翻倍。全零也代表一种颜色。",
-        f"每一位有两种取值，{depth} 位共有 2 的 {depth} 次方，即 {result:,} 种组合。"
-        f"编号从 0 到 {result-1:,}，所以颜色总数是 {result:,}。", str(result))
+        "colours", "Each extra bit doubles the number of codes. All zeros also represent a colour.",
+        f"With two values per bit, {depth} bits give 2^{depth} = {result:,} combinations. "
+        f"The codes run from 0 to {result-1:,}, giving {result:,} colours.", str(result))
 
 
 def _bitmap_kib(r):
@@ -122,9 +122,9 @@ def _bitmap_kib(r):
     return Item(
         f"A {width} × {height} pixel bitmap uses {bits} bits per pixel. "
         "Find the uncompressed pixel data size in KiB, ignoring headers and padding.",
-        "KiB", "宽乘高得到像素数。先把总位数换成字节，再按二进制前缀换算。",
-        f"{width} × {height} × {bits} ÷ 8 = {size:,} 字节。每 KiB 有 1024 字节，"
-        f"所以大小为 {size:,} ÷ 1024 = {size//1024:,} KiB。", str(size // 1024))
+        "KiB", "Multiply width by height for the pixel count. Convert the total bits to bytes, then use the binary prefix.",
+        f"{width} × {height} × {bits} ÷ 8 = {size:,} bytes. Each KiB holds 1024 bytes, "
+        f"so the size is {size:,} ÷ 1024 = {size//1024:,} KiB.", str(size // 1024))
 
 
 def _photo_mb(r):
@@ -134,9 +134,9 @@ def _photo_mb(r):
         f"A camera saves a {w*1000} × {h*1000} pixel photo using {stride} "
         f"{'byte' if stride == 1 else 'bytes'} per pixel. "
         "Calculate the uncompressed image size in MB, excluding metadata.",
-        "MB", "这里每像素的大小已经用字节表示。MB 使用十进制前缀。",
-        f"{w*1000} × {h*1000} × {stride} = {size*1000000:,} 字节。"
-        f"除以 1,000,000 得 {size} MB，不需要再除以 8。", str(size))
+        "MB", "Each pixel is already measured in bytes. MB uses a decimal prefix.",
+        f"{w*1000} × {h*1000} × {stride} = {size*1000000:,} bytes. "
+        f"Divide by 1,000,000 to get {size} MB. No division by eight is needed.", str(size))
 
 
 def _choice(r, stem, choices, correct, hint, why):
@@ -144,22 +144,22 @@ def _choice(r, stem, choices, correct, hint, why):
     r.shuffle(options)
     index = options.index(correct) + 1
     menu = "  ".join(f"{i}. {option}" for i, option in enumerate(options, 1))
-    return Item(f"{stem} {menu}", "option", hint, f"{why}选第 {index} 项 {correct}。",
+    return Item(f"{stem} {menu}", "option", hint, f"{why} Choose option {index} ({correct}).",
                 str(index), stem=stem, options=tuple(options))
 
 
 def _vector(r):
     changes = (
-        ("make the outline thicker", "Outline width", "需要增加的是轮廓线的粗细。"),
-        ("turn just the border blue", "Outline colour", "要调整边缘的颜色，内部填充保持不变。"),
-        ("turn just the interior green", "Fill colour", "只有内部颜色变化，应修改图形的填充色。"),
-        ("turn it clockwise without resizing it", "Rotation angle", "改变的是对象朝向，对应旋转角度。"),
+        ("make the outline thicker", "Outline width", "Increase the thickness of the outline."),
+        ("turn just the border blue", "Outline colour", "Change the border colour and leave the fill unchanged."),
+        ("turn just the interior green", "Fill colour", "Change the fill colour to affect only the interior."),
+        ("turn it clockwise without resizing it", "Rotation angle", "The object's orientation depends on its rotation angle."),
     )
     obj = r.choice(("triangle", "rectangle", "star", "pentagon", "arrow", "trapezium"))
     change, answer, explanation = r.choice(changes)
     stem = f"A vector drawing contains a red {obj} with a black outline. Which property should be edited to {change}?"
     return _choice(r, stem, [v[1] for v in changes], answer,
-                   "想象编辑前后的图形。要改的是内部、边缘还是整个对象的方向？", explanation)
+                   "Imagine the edit. Does it affect the interior, the border or the object's orientation?", explanation)
 
 
 def _rate(r):
@@ -167,8 +167,8 @@ def _rate(r):
     rate = tenths * 100
     return Item(
         f"A mono sound recorder samples at {tenths/10:.1f} kHz. How many samples are taken each second?",
-        "samples/s", "kHz 中的 k 代表一千。Hz 表示每秒的次数。",
-        f"将 kHz 换成 Hz，{tenths/10:.1f} × 1000 = {rate:,}。每秒记录 {rate:,} 个振幅样本。",
+        "samples/s", "The k in kHz means one thousand. Hz gives the rate per second.",
+        f"Converting to Hz gives {tenths/10:.1f} × 1000 = {rate:,}. The recorder takes {rate:,} amplitude samples per second.",
         str(rate))
 
 
@@ -179,8 +179,8 @@ def _sample_bits(r):
     return Item(
         f"A mono sound file stores {count} equal-length samples in {size} bytes with no padding. "
         "How many bits are used per sample?", "bits per sample",
-        "先把整组的字节数换成位数，再平均分给每个样本。",
-        f"{size} 字节有 {size} × 8 = {size*8} 位。每个样本占 {size*8} ÷ {count} = {depth} 位。",
+        "Convert the total bytes to bits, then divide equally among the samples.",
+        f"{size} bytes contain {size} × 8 = {size*8} bits. Each sample uses {size*8} ÷ {count} = {depth} bits.",
         str(depth))
 
 
@@ -190,8 +190,8 @@ def _resolution(r):
     choices = [f"{hz} kHz, {depth} bits per sample" for hz in (rate, other) for depth in (bits, more)]
     stem = (f"Audio starts at {rate} kHz and {bits} bits per sample. "
             "Which setting increases sampling resolution while keeping the sampling rate unchanged?")
-    return _choice(r, stem, choices, choices[1], "分别看每秒采样次数和每次采样可用的位数。只改变题目指定的一项。",
-                   f"采样率应保持 {rate} kHz。采样分辨率提高意味着每个样本从 {bits} 位增至 {more} 位。")
+    return _choice(r, stem, choices, choices[1], "Separate samples per second from bits per sample. Change only the specified quantity.",
+                   f"Keep the sampling rate at {rate} kHz. Increasing the resolution raises the bits per sample from {bits} to {more}.")
 
 
 def _audio_mb(r):
@@ -200,9 +200,9 @@ def _audio_mb(r):
     return Item(
         f"A mono recording lasts {minutes} minutes. Its sampling rate is {rate} kHz and its resolution is "
         f"{bits} bits per sample. Find its uncompressed size in MB, excluding the header.", "MB",
-        "先把时间换成秒，采样率换成 Hz。单声道只算一路样本。",
-        f"{minutes} × 60 = {minutes*60} 秒。{rate*1000:,} × {minutes*60} × {bits} ÷ 8 = {size:,} 字节。"
-        f"除以 1,000,000 得 {size//1000000} MB。", str(size // 1000000))
+        "Convert the time to seconds and the rate to Hz. Mono has one channel.",
+        f"{minutes} × 60 = {minutes*60} seconds. {rate*1000:,} × {minutes*60} × {bits} ÷ 8 = {size:,} bytes. "
+        f"Divide by 1,000,000 to get {size//1000000} MB.", str(size // 1000000))
 
 
 def _encode(r, single):
@@ -211,13 +211,13 @@ def _encode(r, single):
     runs = [(r.randint(4, 14) if single else r.randint(1, 5), char) for char in letters]
     row = "".join(count * char for count, char in runs)
     result = " ".join(f"{count}{char}" for count, char in runs)
-    work = "、".join(f"{count} 个 {char}" for count, char in runs)
+    work = ", ".join(f"{count} × {char}" for count, char in runs)
     return Item(
         f"Each letter in {row} is one pixel. Give the run-length encoding from left to right, "
         "using count then letter for each run.", "RLE",
-        "同色相邻才合并。颜色变了就结束当前段，并从 1 开始数新的一段。",
-        f"从左到右依次是 {work}。{len(runs)} 段按次数和颜色写成 {result}。"
-        f"把各段长度相加应有 {len(row)} 个像素。", result, "rle")
+        "Merge only adjacent pixels of the same colour. At each colour change, start a new count at 1.",
+        f"From left to right the runs are {work}. The {len(runs)} count and colour pairs give {result}. "
+        f"Check that the run lengths sum to {len(row)} pixels.", result, "rle")
 
 
 def _decode(r):
@@ -227,12 +227,12 @@ def _decode(r):
             for i, colour in enumerate(colours)]
     encoded = " ".join(f"{n}{c}" for n, c in runs)
     pixels = " ".join(c for n, c in runs for _ in range(n))
-    work = "、".join(f"{c} 重复 {n} 次" for n, c in runs)
+    work = ", ".join(f"{c} × {n}" for n, c in runs)
     return Item(
         f"Decode this RLE row: {encoded}. Each group is a one-digit count followed by a two-digit "
         "hexadecimal colour. Give the pixel values in order, separated by spaces.",
-        "hex pixels", "每组开头是次数。后面两位一起表示一种颜色，前导零需要保留。",
-        f"{work}。保持游程顺序，展开后依次是 {pixels}。", pixels.replace(" ", ""), "hex")
+        "hex pixels", "The first digit is the count. The next two digits describe one colour. Keep leading zeros.",
+        f"The runs are {work}. Expanding them in order gives {pixels}.", pixels.replace(" ", ""), "hex")
 
 
 def _dictionary(r):
@@ -244,59 +244,59 @@ def _dictionary(r):
     menu = ", ".join(f"{key}={word}" for key, word in table.items())
     stream = " ".join(f"{code:08b}" for code in codes)
     result = " ".join(table[code] for code in codes)
-    work = "、".join(f"{code} → {table[code]}" for code in codes)
+    work = ", ".join(f"{code} → {table[code]}" for code in codes)
     return Item(
         f"Dictionary with denary keys: {menu}. Decode {stream} into three words separated by spaces.",
-        "3 words", "先将每个八位编号独立转成十进制。查表时保持数据流中的顺序。",
-        f"逐个转换并查表得到 {work}。所以原词序列是 {result}。", result, "words")
+        "3 words", "Convert each eight-bit identifier to denary. Look up the entries in stream order.",
+        f"Converting and looking up the codes gives {work}. The decoded words are {result}.", result, "words")
 
 
 _TEMPLATES = {
-    "v1-s24_13_q1-a": ("KiB 换算成字节", _kibi),
-    "v1-w22_13_q9-a-i": ("二进制转十六进制", lambda r: daily_items._numbers(r, 2)),
-    "v1-w23_12_q3-b-ii": ("读出 BCD 数值", _bcd),
-    "v1-s25_12_q2-a": ("写出 12 位无符号数", _binary12),
-    "v1-s22_11_q1-b": ("负数的 8 位补码", lambda r: daily_items._signed(r, 1)),
-    "v1-s23_12_q4-b": ("负数的 8 位反码", lambda r: daily_items._signed(r, 0)),
-    "v1-s26_13_q6-c": ("12 位补码与位权", lambda r: _read_signed(r, False)),
-    "v1-w25_11_q1-a-iii": ("12 位补码转十进制", lambda r: _read_signed(r, True)),
-    "v1-s21_12_q6-c-ii": ("用字符间距推算码值", _offset),
-    "v1-w25_12_q7-c-ii": ("ASCII 码值转十六进制", _ascii_hex),
-    "v1-s26_11_q1-a-i": ("写出十六进制码点", _unicode_hex),
-    "v1-s25_11_q3-b-ii": ("读出二进制码点", _unicode_denary),
-    "v1-w24_13_q6-b-i": ("由色深求颜色总数", _colours),
-    "v1-w23_13_q2-b": ("位图大小换算成 KiB", _bitmap_kib),
-    "v1-s24_13_q2-a": ("照片大小换算成 MB", _photo_mb),
-    "v1-s26_11_q5-b": ("识别矢量图对象属性", _vector),
-    "v1-s26_12_q4-a": ("由 kHz 求每秒采样数", _rate),
-    "v1-s26_13_q3-a": ("计算每个样本的位数", _sample_bits),
-    "v1-s25_13_q1-b": ("区分采样率和采样分辨率", _resolution),
-    "v1-w22_13_q1-b": ("单声道音频大小", _audio_mb),
-    "v1-s22_12_q1-d": ("同色像素的游程编码", lambda r: _encode(r, True)),
-    "v1-s26_12_q1-d-ii": ("多段像素的游程编码", lambda r: _encode(r, False)),
-    "v1-w22_12_q8-c-i": ("解码十六进制像素游程", _decode),
-    "v1-w25_12_q6-b": ("按二进制编号查字典", _dictionary),
+    "v1-s24_13_q1-a": ("KiB to bytes", _kibi),
+    "v1-w22_13_q9-a-i": ("Binary to hexadecimal", lambda r: daily_items._numbers(r, 2)),
+    "v1-w23_12_q3-b-ii": ("Reading BCD", _bcd),
+    "v1-s25_12_q2-a": ("Unsigned 12-bit binary", _binary12),
+    "v1-s22_11_q1-b": ("8-bit two's complement", lambda r: daily_items._signed(r, 1)),
+    "v1-s23_12_q4-b": ("8-bit ones' complement", lambda r: daily_items._signed(r, 0)),
+    "v1-s26_13_q6-c": ("Signed place values", lambda r: _read_signed(r, False)),
+    "v1-w25_11_q1-a-iii": ("12-bit two's complement to denary", lambda r: _read_signed(r, True)),
+    "v1-s21_12_q6-c-ii": ("Character code offsets", _offset),
+    "v1-w25_12_q7-c-ii": ("ASCII to hexadecimal", _ascii_hex),
+    "v1-s26_11_q1-a-i": ("Hexadecimal code points", _unicode_hex),
+    "v1-s25_11_q3-b-ii": ("Binary code points", _unicode_denary),
+    "v1-w24_13_q6-b-i": ("Colour depth and colour count", _colours),
+    "v1-w23_13_q2-b": ("Bitmap size in KiB", _bitmap_kib),
+    "v1-s24_13_q2-a": ("Photo size in MB", _photo_mb),
+    "v1-s26_11_q5-b": ("Vector object properties", _vector),
+    "v1-s26_12_q4-a": ("kHz to samples per second", _rate),
+    "v1-s26_13_q3-a": ("Bits per sample", _sample_bits),
+    "v1-s25_13_q1-b": ("Sampling rate and resolution", _resolution),
+    "v1-w22_13_q1-b": ("Mono audio size", _audio_mb),
+    "v1-s22_12_q1-d": ("Encoding a single run", lambda r: _encode(r, True)),
+    "v1-s26_12_q1-d-ii": ("Encoding multiple runs", lambda r: _encode(r, False)),
+    "v1-w22_12_q8-c-i": ("Decoding hex pixel runs", _decode),
+    "v1-w25_12_q6-b": ("Binary dictionary lookups", _dictionary),
 }
 _ORIGINAL = {d.key: d.answer.replace(" ", "").casefold() for d in DRILLS}
 
 
 def label(key: str) -> str:
     if not isinstance(key, str) or key not in _TEMPLATES or key not in _ORIGINAL:
-        raise ValueError("找不到这项原卷练习。")
+        raise ValueError("This past-paper exercise is unavailable.")
     return _TEMPLATES[key][0]
 
 
 def make(key: str, seed: str) -> Item:
     label(key)
     if not isinstance(seed, str):
-        raise ValueError("请使用字符串种子。")
+        raise ValueError("Supply a text seed.")
     r = Random(f"9618-paper-transfer-v1:{key}:{seed}")
     generate = _TEMPLATES[key][1]
     for _ in range(32):
         item = generate(r)
         if item.answer.replace(" ", "").casefold() != _ORIGINAL[key]:
             return item
-    raise ValueError("暂时无法生成新的练习。")
+    raise ValueError("A new exercise is temporarily unavailable.")
 
 
 def _runs(text):
@@ -308,27 +308,27 @@ def _runs(text):
         if re.fullmatch(rf"{pattern}(?:,?{pattern})*", text):
             return " ".join((a+b if number_first else b+a).upper()
                             for a, b in re.findall(token, text))
-    raise ValueError("每组写正整数和一个颜色字母。所有组使用同一种顺序，可用空格分开。")
+    raise ValueError("Use a positive count and one colour letter per run. Keep the same order in every run. Spaces may separate runs.")
 
 
 def check(item: Item, answer: str) -> bool:
     """Reject malformed entries before grading. Reuse the daily numeric rules."""
     if not isinstance(answer, str) or not 1 <= len(answer) <= 32:
-        raise ValueError("请用 1 至 32 个字符填写简短答案。")
+        raise ValueError("Enter an answer of 1 to 32 characters.")
     text = answer.translate(daily_items._KEYBOARD).strip(" ")
     if item._notation == "rle":
         if re.search(r"[0-9] +[0-9]", text):
-            raise ValueError("同一段的次数请连续书写。")
+            raise ValueError("Keep the digits of each run length together.")
         return _runs(text.replace(" ", "")) == item.answer
     if item._notation == "words":
         words = re.split(r" *, *| +", text)
         if len(words) != 3 or not all(re.fullmatch("[a-zA-Z]+", w) for w in words):
-            raise ValueError("请按顺序填写三个英文单词，用空格分开。")
+            raise ValueError("Enter three words in order, separated by spaces.")
         return " ".join(words).casefold() == item.answer.casefold()
     if item._notation == "hex":
         if item.unit == "hex pixels":
             if not re.fullmatch(r"(?:0[xX])?[0-9a-fA-F]{2}(?:(?: *, *| +)?[0-9a-fA-F]{2})*", text):
-                raise ValueError("每个像素写两位十六进制数，像素之间可用空格分开。")
+                raise ValueError("Use two hexadecimal digits per pixel. You may separate pixels with spaces.")
             # A whole pixel too many or too few is a decoding error, not a
             # formatting error. Don't reveal the expected run total on retry.
             return text.upper().removeprefix("0X").replace(",", "").replace(" ", "") == item.answer

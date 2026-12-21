@@ -24,34 +24,34 @@ window.addEventListener('message', event => {
     token.closest('p').hidden = true;
     question.readOnly = true;
     question.value = message.question;
-    state.textContent = '已连接练习会话，点击开始通话后将请求麦克风权限。';
+    state.textContent = 'Ready. Start a call to enable the microphone.';
   } else if (message?.type === 'school.voice.ticket' && awaitingTicket?.id === message.requestId) {
     if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string') {
       awaitingTicket.resolve(message.value);
     } else {
-      awaitingTicket.reject(Error('练习会话未能签发票据（HTTP ' + (message.status || 503) + '）。'));
+      awaitingTicket.reject(Error('Practice session ticket unavailable (HTTP ' + (message.status || 503) + ').'));
     }
   } else if (message?.type === 'school.voice.signedOut' && linked) {
-    if (active) finish(active, '练习会话已关闭。');
+    if (active) finish(active, 'Practice session closed.');
     linked = false;
     consent.checked = false;
     token.required = !personal;
     token.closest('p').hidden = personal;
     question.readOnly = false;
     question.value = '';
-    state.textContent = personal?'练习已关闭。可以重新选择题目。':'练习会话已关闭，须重新登录。';
+    state.textContent = personal?'Practice ended. Choose another question.':'Session ended. Sign in again.';
   }
 });
 if (window.opener) window.opener.postMessage({type:'school.voice.hello'},location.origin);
 
 async function getTicket(call) {
   if (linked) {
-    if (!window.opener || window.opener.closed) throw Error('请从练习页面重新进入。');
+    if (!window.opener || window.opener.closed) throw Error('Open the tutor from a practice question.');
     const id = crypto.randomUUID();
     try {
       return await new Promise((resolve,reject) => {
         awaitingTicket = {id,resolve,reject};
-        call.abort.signal.addEventListener('abort', () => reject(Error('通话已取消。')), {once:true});
+        call.abort.signal.addEventListener('abort', () => reject(Error('Call cancelled.')), {once:true});
         window.opener.postMessage({type:'school.voice.requestTicket',requestId:id,consent:consent.checked},location.origin);
       });
     } finally { if (awaitingTicket?.id === id) awaitingTicket = null; }
@@ -61,7 +61,7 @@ async function getTicket(call) {
     body:JSON.stringify({consent:consent.checked,question_id:question.value.trim() || null}),
     signal:call.abort.signal,cache:'no-store',
   });
-  if (!response.ok) throw Error('语音服务未能签发通话票据（HTTP '+response.status+'）。');
+  if (!response.ok) throw Error('Voice ticket unavailable (HTTP '+response.status+').');
   return response.json();
 }
 
@@ -82,7 +82,7 @@ function finish(call, message) {
 }
 
 async function capture(call) {
-  state.textContent = '允许使用麦克风后即可开始讲话。';
+  state.textContent = 'Allow microphone access to start speaking.';
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true},
   });
@@ -99,33 +99,33 @@ async function capture(call) {
   encoder.port.onmessage = ({data}) => {
     if (active !== call || call.stopping || call.socket.readyState !== WebSocket.OPEN) return;
     if (call.socket.bufferedAmount > 48000) {
-      finish(call, '上传延迟过高，通话已结束。');
+      finish(call, 'Upload delay too high. Call ended.');
       return;
     }
     call.socket.send(data);
   };
-  state.textContent = '通话中。';
+  state.textContent = 'Listening…';
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (active || !consent.checked) return;
   if (!navigator.mediaDevices || !window.AudioContext || !window.AudioWorkletNode) {
-    state.textContent = '此浏览器需要通过 HTTPS 或本机地址打开，并支持 AudioWorklet。';
+    state.textContent = 'Open via HTTPS or localhost in a browser with AudioWorklet support.';
     return;
   }
   let context;
   try { context = new AudioContext({sampleRate: 24000}); }
-  catch { state.textContent = '此设备无法打开 24 kHz 音频。'; return; }
+  catch { state.textContent = 'This device cannot open 24 kHz audio.'; return; }
   const call = {context, abort: new AbortController(), nextOutput: 0, playing: new Set(), timeline: []};
   active = call;
   start.disabled = token.disabled = question.disabled = consent.disabled = true;
   stop.disabled = false;
-  state.textContent = '正在连接 OpenAI Realtime…';
-  call.timer = setTimeout(() => finish(call, '连接超时。'), 20000);
+  state.textContent = 'Connecting to OpenAI Realtime…';
+  call.timer = setTimeout(() => finish(call, 'Connection timed out.'), 20000);
   try {
     await context.resume();
-    if (context.sampleRate !== 24000) throw Error('此设备不支持 24 kHz 采样率。');
+    if (context.sampleRate !== 24000) throw Error('24 kHz sampling is unavailable.');
     const ticket = await getTicket(call);
     if (active !== call) return;
     const target = new URL('./stream', location.href);
@@ -143,7 +143,7 @@ form.addEventListener('submit', async event => {
             call.timeline = [];
           }
           if (control.type === 'interrupt') {
-            if (control.turn !== call.turn) throw Error('语音播放进度失效。');
+            if (control.turn !== call.turn) throw Error('Playback progress lost.');
             const rendered = context.getOutputTimestamp?.().contextTime ??
               Math.max(0, context.currentTime - (context.outputLatency || 0));
             const heard = call.timeline.reduce((sum, segment) =>
@@ -153,8 +153,8 @@ form.addEventListener('submit', async event => {
             call.timeline = [];
             socket.send(JSON.stringify({type:'played',turn:call.turn,ms:Math.floor(heard*1000)}));
           }
-          if (control.type === 'turn_ended' && control.status === 'incomplete') state.textContent = '这次回复未完成，可以继续提问。';
-          if (control.type === 'closed') finish(call, '服务器已关闭本次 OpenAI 语音连接。');
+          if (control.type === 'turn_ended' && control.status === 'incomplete') state.textContent = 'Response incomplete. You can ask again.';
+          if (control.type === 'closed') finish(call, 'The server closed this voice session.');
           if (control.type === 'ready' && !call.stopping) {
             clearTimeout(call.timer);
             await capture(call);
@@ -172,14 +172,14 @@ form.addEventListener('submit', async event => {
         source.buffer = buffer;
         source.connect(context.destination);
         call.nextOutput = Math.max(context.currentTime, call.nextOutput);
-        if (!call.turn || call.nextOutput > context.currentTime + 120) throw Error('播放队列超过上限。');
+        if (!call.turn || call.nextOutput > context.currentTime + 120) throw Error('Playback queue full.');
         source.start(call.nextOutput);
         call.timeline.push({start:call.nextOutput,duration:buffer.duration});
         call.nextOutput += buffer.duration;
-      } catch { finish(call, '音频设备或传输发生错误，通话已结束。'); }
+      } catch { finish(call, 'Audio or connection error. Call ended.'); }
     };
-    socket.onclose = () => finish(call, '语音连接已关闭，未收到语音服务结束确认。');
-    socket.onerror = () => finish(call, '未能建立语音连接，请检查服务容量及网络。');
+    socket.onclose = () => finish(call, 'Disconnected without confirmation from the voice service.');
+    socket.onerror = () => finish(call, 'Could not connect. Check your network and service capacity.');
   } catch (err) { finish(call, err.message); }
 });
 
@@ -188,11 +188,11 @@ stop.addEventListener('click', () => {
   if (!call) return;
   call.stopping = true;
   call.stream?.getTracks().forEach(track => track.stop());
-  if (call.socket?.readyState !== WebSocket.OPEN) return finish(call, '通话已取消。');
+  if (call.socket?.readyState !== WebSocket.OPEN) return finish(call, 'Call cancelled.');
   call.socket.send('stop');
   stop.disabled = true;
-  state.textContent = '正在结束通话…';
+  state.textContent = 'Ending call…';
   clearTimeout(call.timer);
-  call.timer = setTimeout(() => finish(call, '本机通话已结束，未收到服务端结束确认。'), 5000);
+  call.timer = setTimeout(() => finish(call, 'Call ended locally. No server confirmation received.'), 5000);
 });
-window.addEventListener('pagehide', () => { if (active) finish(active, '通话已结束。'); });
+window.addEventListener('pagehide', () => { if (active) finish(active, 'Call ended.'); });

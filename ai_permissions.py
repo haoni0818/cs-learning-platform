@@ -27,11 +27,11 @@ async def require_openai_access(request, who_or_scope, purpose):
     else:
         same = (who['tenant_id'],who['subject_id']) == (who_or_scope['tenant_id'],who_or_scope['subject_id'])
     if who['role'] != 'student' or not same or purpose not in PURPOSES:
-        raise HTTPException(403,'此账号没有该项 OpenAI 使用授权')
+        raise HTTPException(403,'OpenAI access is disabled for this account.')
     allowed = await request.app.state.pool.fetchval("""SELECT grant_version FROM school_ai_permissions
         WHERE tenant_id=$1 AND subject_id=$2 AND purpose=$3""",who['tenant_id'],who['subject_id'],purpose)
     if not allowed:
-        raise HTTPException(403,'此账号没有该项 OpenAI 使用授权')
+        raise HTTPException(403,'OpenAI access is disabled for this account.')
     return str(allowed)
 
 async def set_permissions(conn, tenant, subject, purposes):

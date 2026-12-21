@@ -2,17 +2,18 @@
 // One teacher screen for inspecting evidence and choosing a private follow-up.
 // Keep historical subparts, tracker judgements and exam scores separate.
 window.Insights=(()=>{
-  const titles={tracking:'知识点',history:'历史小题',questions:'真题表现',daily:'每日挑战',transfer:'换题验证',tasks:'跟进结果'};
-  const heading={tracking:'知识点掌握情况',history:'历史批改中的复查点',questions:'真题得分与订正',daily:'每日挑战 · AS',transfer:'跨日换题验证',tasks:'跟进练习'};
+  const en=value=>window.CSEnglish?.text(value)??value;
+  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',transfer:'New questions',tasks:'Follow-ups'};
+  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',transfer:'Checks on new questions',tasks:'Follow-up practice'};
   const guides={
-    tracking:'来自历史知识点判断，按需复习人数排序。选择一行查看具体学生。',
-    history:'仅展示已匹配真题的小题记录。橙色表示存在失分，分项不能合并推算整题成绩。',
-    questions:'显示每位学生最近一次有效整题得分。低于 80% 标为待订正，未评分不计入分母。',
-    daily:'每人每个考点只显示最近一次练习日的结果。跨日答对表示近 30 天曾答错，后来在另一天首次作答正确。',
-    transfer:'达标次日起可换题，新题首答达标后隔 7 天再验。新题只按平台提交和已关联记录判断，跨日表现不能单独证明独立掌握。',
-    tasks:'只展示你布置的跟进练习。按布置前最近一次、布置后首次和最近一次有效整题得分对照。'
+    tracking:'Topics from earlier assessments, ordered by students needing review. Select a row for individual results.',
+    history:'Only matched question parts are shown. Orange indicates lost marks. Do not add part marks to estimate a full score.',
+    questions:'Latest valid mark per student for the whole question. Marks below 80% need correction. Unmarked answers are excluded.',
+    daily:'Latest practice day per student and topic. A later pass means a correct first try on a later day after an error in the past 30 days.',
+    transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
+    tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
-  const levels={'Needs Review':['risk','需复习'],Developing:['mid','练习中'],Secure:['ok','已掌握'],'Not Assessed':['none','未测']};
+  const levels={'Needs Review':['risk','Needs review'],Developing:['mid','Developing'],Secure:['ok','Secure'],'Not Assessed':['none','Not assessed']};
   let page,link,body,tabs,dialog,studentBox,teacher=false,sequence=0,report,assignments=[],impact;
   let previous='',topicKey='',tab='tracking',filter='',learner='',limit=12,bank=null,studentBank=null,studentSig='',studentOpen=false;
   let transferData=null,transferRequest=0,transferError=false;
@@ -30,16 +31,16 @@ window.Insights=(()=>{
     if(glyph)b.prepend(icon(b,glyph));return b;
   }
   const label=id=>navigation.describe({id}).label;
-  const fmt=iso=>new Date(iso).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric',timeZone:'Asia/Shanghai'});
+  const fmt=iso=>new Date(iso).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Shanghai'});
   const describe=(v,max)=>v==null?'—':v+' / '+max;
-  const name=view=>report.members.find(x=>x.view===view)?.name||'同学';
-  const failure=e=>e.status===422?'请检查题目和学生名单。':e.message;
+  const name=view=>report.members.find(x=>x.view===view)?.name||'Student';
+  const failure=e=>e.status===422?'Check the question and the student list.':en(e.message);
   const flag=(p,state,str)=>node(p,'span','ix-tag '+state,str);
   function mount(isTeacher){
     teacher=isTeacher;
     if(!teacher||page)return;
     const nav=el('staff-nav');
-    link=btn(nav,'班级学情',open,'','report-analytics');link.id='insights-link';
+    link=btn(nav,'Class insights',open,'','report-analytics');link.id='insights-link';
     nav.insertBefore(link,el('class-link'));
     nav.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.closest('button')!==link)hide();},true);
     page=node(el('application'),'section','ix');page.id='insights';page.hidden=true;
@@ -47,11 +48,11 @@ window.Insights=(()=>{
     const head=box(wrap,'ix-line ix-head');
     const title=box(head,'');
     node(title,'span','ix-kicker','CLASS INSIGHTS   /   9618');
-    node(title,'h1','','班级学情');
-    const add=btn(head,'布置练习',()=>compose(null),'ix-main','plus');
+    node(title,'h1','','Class insights');
+    const add=btn(head,'Assign work',()=>compose(null),'ix-main','plus');
     add.id='ix-new';add.disabled=true;
     const stats=box(wrap,'ix-stats');stats.id='ix-stats';
-    tabs=node(wrap,'nav','ix-tabs');tabs.setAttribute('aria-label','学习证据');
+    tabs=node(wrap,'nav','ix-tabs');tabs.setAttribute('aria-label','Learning evidence');
     for(const [k,v] of Object.entries(titles)){
       const b=btn(tabs,v,()=>change(k),'ix-tab');b.dataset.section=k;
     }
@@ -82,7 +83,7 @@ window.Insights=(()=>{
     for(const id of ['revision','staff','study'])el(id).hidden=true;
     document.querySelectorAll('.top-links button').forEach(b=>b.removeAttribute('aria-current'));
     link.setAttribute('aria-current','page');page.hidden=false;
-    if(!report){node(body,'p','ix-sub','正在读取本班记录…');}
+    if(!report){node(body,'p','ix-sub','Loading class records…');}
     load();
   }
   async function load(soft=false){
@@ -103,7 +104,7 @@ window.Insights=(()=>{
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
-      node(body,'p','ix-error',failure(e));btn(body,'重试',()=>load(),'ix-quiet','refresh');
+      node(body,'p','ix-error',failure(e));btn(body,'Retry',()=>load(),'ix-quiet','refresh');
     }
   }
   function change(k){
@@ -131,8 +132,8 @@ window.Insights=(()=>{
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;
-    const metrics=[[report.members.length,'school','班级人数','人'],[weak,'bulb','有人需复习','个知识点'],
-      [report.questions.length,'clipboard-check','已获评真题','道'],[pending,'clock','跟进待完成','人次']];
+    const metrics=[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
+      [report.questions.length,'clipboard-check','Questions marked',''],[pending,'clock','Open follow-ups','']];
     if(tab==='transfer'&&transferData){
       const roster=new Set(report.members.map(m=>m.view)),due=new Set(),ready=new Set();
       for(const topic of transferData.topics)for(const r of topic.rows){
@@ -140,8 +141,8 @@ window.Insights=(()=>{
         due.add(r.view);
         if(eligibleQuestions(r,assignments).length)ready.add(r.view);
       }
-      metrics[1]=[due.size,'bulb','全班验证到期','人'];
-      metrics[2]=[ready.size,'clipboard-check','到期且有新题','人'];
+      metrics[1]=[due.size,'bulb','Checks due',''];
+      metrics[2]=[ready.size,'clipboard-check','Ready to practise',''];
     }
     for(const [value,key,caption,unit] of metrics){
       const m=box(stats,'ix-stat');icon(m,key);const copy=box(m,'');
@@ -153,19 +154,19 @@ window.Insights=(()=>{
       else b.removeAttribute('aria-current');
     }
     body.replaceChildren();
-    if(!report.members.length){empty(body,'当前班级还没有复习档案。');return;}
+    if(!report.members.length){empty(body,'No study profiles in this class yet.');return;}
     if(tab==='tasks'){tasks();return;}
     const top=box(body,'ix-line ix-description');
     const t=box(top,'');node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
-    const select=node(top,'select','ix-select');select.setAttribute('aria-label','查看某位学生');
-    select.add(new Option('全班学生',''));
+    const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
+    select.add(new Option('All students',''));
     for(const m of report.members)select.add(new Option(m.name,m.view));
     select.value=learner;
     select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
     if(tab==='transfer'){transferPanel();return;}
     const data=report[tab];
     if(!data.length){
-      empty(body,{tracking:'暂无知识点判断。',history:'尚无可匹配真题的历史小题。',questions:'还没有已评分的真题。学生获得有效评分后会自动出现。',daily:'暂时没有每日挑战记录。学生提交短答后，这里会显示各主题的表现。'}[tab]);
+      empty(body,{tracking:'No topics assessed yet.',history:'No parts matched to past paper questions yet.',questions:'No marked questions yet. Marks appear here as they are recorded.',daily:'No daily challenges yet. Topic results appear when students submit answers.'}[tab]);
       return;
     }
     matrix(data);
@@ -174,8 +175,8 @@ window.Insights=(()=>{
     const c=box(p,'ix-empty');icon(c,'inbox');node(c,'p','',value);
   }
   const transferStages={
-    history:['none','历史线索'],retry:['risk','需订正'],pending:['none','待评分'],
-    building:['mid','达标待验证'],verified:['ok','已换题达标'],retained:['ok','复验通过']
+    history:['none','Earlier work'],retry:['risk','Needs correction'],pending:['none','Unmarked'],
+    building:['mid','First pass'],verified:['ok','New question passed'],retained:['ok','Recheck passed']
   };
   // The server decides what counts as fresh for each learner. Do not infer it
   // from the shorter list of assignments or the current page of the matrix.
@@ -197,27 +198,27 @@ window.Insights=(()=>{
   }
   function transferPanel(){
     if(transferError){
-      const failure=box(body,'ix-empty');node(failure,'p','','暂时读不到换题记录，其他学情仍可查看。');
-      btn(failure,'重试',()=>{transferError=false;draw();loadTransfer();},'ix-quiet','refresh');return;
+      const failure=box(body,'ix-empty');node(failure,'p','','New question results could not load. Other reports are available.');
+      btn(failure,'Retry',()=>{transferError=false;draw();loadTransfer();},'ix-quiet','refresh');return;
     }
     if(!transferData){
-      node(body,'p','ix-sub','正在核对各考点的新题记录…').setAttribute('role','status');return;
+      node(body,'p','ix-sub','Checking new questions by topic…').setAttribute('role','status');return;
     }
     const members=new Map(report.members.filter(m=>!learner||m.view===learner).map(m=>[m.view,m.name]));
     const groups=[];
     for(const entry of transferData.topics){
       const rows=entry.rows.filter(r=>members.has(r.view)&&Object.hasOwn(transferStages,r.stage))
         .map(r=>({...r,name:members.get(r.view),available:eligibleQuestions(r,assignments)}))
-        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||a.name.localeCompare(b.name,'zh-CN'));
+        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||a.name.localeCompare(b.name,'en-GB'));
       if(!rows.length)continue;
       groups.push({...entry,rows,title:window.StudyPlan.topicName(entry.topic)});
     }
-    if(!groups.length){empty(body,'还没有可核对的记录。学生练过已定位的真题后，可在这里查看换题进度。');return;}
+    if(!groups.length){empty(body,'No results yet. Progress will appear after students attempt exam questions linked to a topic.');return;}
     const accepts={
       '':()=>true,due:r=>r.due,retry:r=>r.stage==='retry',pending:r=>r.stage==='pending',
       pass:r=>['verified','retained'].includes(r.stage),history:r=>r.stage==='history'
     };
-    const tags={'':'全部',due:'已到期',retry:'需订正',pending:'待评分',pass:'换题达标',history:'历史线索'};
+    const tags={'':'All',due:'Due',retry:'To correct',pending:'Unmarked',pass:'Passed',history:'Earlier work'};
     const bar=box(body,'ix-line ix-transfer-filters');
     const tools=box(bar,'ix-seg');
     for(const [key,title] of Object.entries(tags)){
@@ -228,7 +229,7 @@ window.Insights=(()=>{
       },'ix-seg-btn');
       b.dataset.filter=key;b.setAttribute('aria-pressed',String(filter===key));
     }
-    node(bar,'small','','按考点计数 · 上海日期 '+transferData.day);
+    node(bar,'small','','Topic counts · Shanghai date '+transferData.day);
     const ranked=[];
     for(const group of groups){
       const rows=group.rows.filter(accepts[filter]);
@@ -239,12 +240,12 @@ window.Insights=(()=>{
       ranked.push({...group,rows,due,ready,retry});
     }
     ranked.sort((a,b)=>b.ready-a.ready||b.due-a.due||b.retry-a.retry||a.chapter-b.chapter);
-    if(!ranked.length){empty(body,'当前学生范围没有符合筛选的考点。');return;}
+    if(!ranked.length){empty(body,'No topics match these filters.');return;}
     const split=box(body,'ix-transfer');
     const panel=box(split,'ix-panel ix-transfer-list');
     const right=box(split,'ix-panel ix-transfer-detail');
     const active=ranked.find(g=>g.topic===topicKey)||ranked[0];topicKey=active.topic;
-    node(panel,'h3','','考点 · '+ranked.length);
+    node(panel,'h3','','Topics · '+ranked.length);
     for(const g of ranked.slice(0,limit)){
       const b=btn(panel,'',()=>{
         topicKey=g.topic;
@@ -255,25 +256,25 @@ window.Insights=(()=>{
       b.dataset.topic=g.topic;b.setAttribute('aria-pressed',String(g===active));
       const copy=box(b,'');
       node(copy,'b','',g.title);
-      node(copy,'small','','第 '+g.chapter+' 章 · '+g.rows.length+' 人有记录');
-      if(g.due)flag(b,g.ready?'mid':'none',g.due+' 人到期');
-      else if(g.retry)flag(b,'risk',g.retry+' 人需订正');
+      node(copy,'small','','Ch. '+g.chapter+' · '+g.rows.length+' with records');
+      if(g.due)flag(b,g.ready?'mid':'none',g.due+' due');
+      else if(g.retry)flag(b,'risk',g.retry+' to correct');
       else icon(b,'chevron-right');
     }
-    if(limit<ranked.length)btn(panel,'显示更多考点',()=>{limit+=12;draw();},'ix-more','chevron-down');
+    if(limit<ranked.length)btn(panel,'Show more topics',()=>{limit+=12;draw();},'ix-more','chevron-down');
     transferDetail(active,right);
   }
   function transferMark(host,mark,caption){
     const card=box(host,'ix-proof');
     node(card,'small','',caption+(mark?.day?' · '+mark.day:''));
-    if(!mark){node(card,'p','ix-sub','暂无可比成绩');return;}
+    if(!mark){node(card,'p','ix-sub','No comparable mark');return;}
     node(card,'strong','',label(mark.question_id));
     const info=box(card,'ix-proof-marks');
     if(mark.basis==='parts'&&mark.parts?.length){
       for(const p of mark.parts)node(info,'span','',p.part+' '+p.score+'/'+p.max_marks);
-    }else node(info,'span','','整题 '+mark.score+'/'+mark.max_marks);
-    const source=mark.source==='teacher'?'教师评分':mark.source==='ai'?'AI 评分':'';
-    node(card,'small','',[mark.first?'新题首答':'已有记录',mark.passed?'达标':'未达标',source].filter(Boolean).join(' · '));
+    }else node(info,'span','','Whole question · '+mark.score+'/'+mark.max_marks);
+    const source=mark.source==='teacher'?'Teacher':mark.source==='ai'?'AI marked':'';
+    node(card,'small','',[mark.first?'First attempt':'Previous attempt',mark.passed?'Passed':'Below target',source].filter(Boolean).join(' · '));
   }
   function transferDetail(g,right){
     right.replaceChildren();
@@ -281,19 +282,19 @@ window.Insights=(()=>{
     const group=new Set(pick?.people.map(r=>r.view));
     const title=box(right,'ix-line');
     node(title,'h3','',g.title);
-    node(title,'small','','第 '+g.chapter+' 章 · '+g.rows.length+' 人');
+    node(title,'small','','Ch. '+g.chapter+' · '+g.rows.length+(g.rows.length===1?' student':' students'));
     const prompt=box(right,'ix-transfer-proposal');
     if(pick){
       const lead=box(prompt,'ix-line');
-      node(lead,'strong','',label(pick.id)+(group.size>1?' · 共同新题':' · 推荐新题'));
-      const cta=btn(lead,'预览布置 · '+group.size+' 人',()=>compose({topic:g.topic,transfer:true,views:[...group],preferred:pick.id}),'ix-main','book-2');
+      node(lead,'strong','',label(pick.id)+(group.size>1?' · Shared new question':' · Suggested new question'));
+      const cta=btn(lead,'Preview assignment · '+group.size,()=>compose({topic:g.topic,transfer:true,views:[...group],preferred:pick.id}),'ix-main','book-2');
       cta.dataset.question=pick.id;
       const n=g.ready-group.size;
-      const names=pick.people.slice(0,6).map(r=>r.name).join('、')+(group.size>6?' 等 '+group.size+' 人':'');
-      node(prompt,'p','','预选 '+names+'。'+(n?'另有 '+n+' 人需选其他新题，可从下方单独布置。':'确认后才会发送。'));
+      const names=pick.people.slice(0,6).map(r=>r.name).join(', ')+(group.size>6?' and others, '+group.size+' in total':'');
+      node(prompt,'p','','Selected · '+names+'. '+(n?(n===1?'One student needs':n+' students need')+' a different question. Assign it below.':'Confirm to send.'));
     }else{
-      node(prompt,'strong','',g.due?'暂无可分配的新题':'当前范围暂无到期验证');
-      node(prompt,'p','',g.due?'已用完新题或已布置。可查看下方每人的记录。':'达标后按上海日期安排验证。待评分、需订正和历史线索暂不安排换题。');
+      node(prompt,'strong','',g.due?'No new questions available':'No checks due');
+      node(prompt,'p','',g.due?'All questions have been used or assigned. See each student’s record below.':'Checks are scheduled after a pass, by Shanghai date. Unmarked work, corrections and earlier records do not trigger new questions.');
     }
     const list=box(right,'ix-transfer-people');
     const order=r=>group.has(r.view)?0:r.available.length?1:r.due?2:r.stage==='retry'?3:r.stage==='pending'?4:5;
@@ -304,76 +305,76 @@ window.Insights=(()=>{
       const line=node(details,'summary');
       const [tone,status]=transferStages[r.stage];
       node(line,'strong','',r.name);flag(line,tone,status);
-      const next=r.due?(r.available.length?group.has(r.view)?'已预选':'可另选题':r.options?.length?'已布置':'暂无新题'):
-        r.next_on?r.next_on+' 可验证':r.stage==='history'?'仅供参考':'';
+      const next=r.due?(r.available.length?group.has(r.view)?'Selected':'Choose another':r.options?.length?'Assigned':'No new questions'):
+        r.next_on?r.next_on+' · eligible':r.stage==='history'?'Reference only':'';
       node(line,'small','',next);
       icon(line,'chevron-down');
       const evidence=box(details,'ix-transfer-evidence');
       if(r.stage==='history'){
-        node(evidence,'p','ix-sub','历史记录缺少可靠练习日期，只作复习线索。');
+        node(evidence,'p','ix-sub','The practice date is unknown. Use this record only as a guide for revision.');
       }else if(r.stage==='pending'){
-        node(evidence,'p','ix-sub','最新作答尚未获评，换题验证暂缓。');
+        node(evidence,'p','ix-sub','The latest answer is awaiting a mark. The check is on hold.');
       }
       if(r.latest||r.prior){
         const pair=box(evidence,'ix-proof-pair');
-        transferMark(pair,r.prior,'此前记录');
-        transferMark(pair,r.latest,'最近获评');
+        transferMark(pair,r.prior,'Previous');
+        transferMark(pair,r.latest,'Latest mark');
       }
       const review=['history','retry'].includes(r.stage)&&r.target;
-      if(review?.focus)node(evidence,'p','ix-sub',review.focus);
+      if(review?.focus)node(evidence,'p','ix-sub',en(review.focus));
       const actions=box(evidence,'ix-line');
-      if(review)btn(actions,label(review.question_id)+' · 原题与评分细则',()=>paper(review.question_id,g.title),'ix-link','eye');
-      if(r.due&&r.next_on)node(actions,'small','','验证到期日 '+r.next_on);
-      if(r.available.length)btn(actions,'单独选题',()=>compose({topic:g.topic,transfer:true,views:[r.view],
+      if(review)btn(actions,label(review.question_id)+' · Question and mark scheme',()=>paper(review.question_id,g.title),'ix-link','eye');
+      if(r.due&&r.next_on)node(actions,'small','','Check due '+r.next_on);
+      if(r.available.length)btn(actions,'Select question',()=>compose({topic:g.topic,transfer:true,views:[r.view],
         preferred:r.available[0]}),'ix-link','book-2');
-      else if(r.due)node(actions,'small','',r.options?.length?'已有进行中的跟进任务。':'这个考点暂时没有剩余新题。');
+      else if(r.due)node(actions,'small','',r.options?.length?'Follow-up already assigned.':'No new questions left for this topic.');
     }
   }
   function status(group,id){
     const all=group.rows.filter(x=>x.view===id);
     const r=all[0];
-    if(!r)return {state:'none',text:'—',detail:'暂无记录'};
+    if(!r)return {state:'none',text:'—',detail:'No record'};
     if(tab==='tracking'){
       const [state,text]=levels[r.status]||levels['Not Assessed'];
       return {state,text,detail:text};
     }
     if(tab==='daily'){
-      const [state,text]=r.confirmed?['ok','跨日答对']:r.first_correct?['ok','首答对']:r.passed?['mid','重试通过']:['risk','待重练'];
-      return {state,text,confirmed:r.confirmed,detail:r.day.slice(5).replace('-','/')+' · '+r.tries+' 次 · '+text};
+      const [state,text]=r.confirmed?['ok','Later pass']:r.first_correct?['ok','First try']:r.passed?['mid','Retried']:['risk','Retry'];
+      return {state,text,confirmed:r.confirmed,detail:fmt(r.day)+' · '+r.tries+(r.tries===1?' attempt · ':' attempts · ')+text};
     }
     if(tab==='history'){
       const missed=p=>{const [score,total]=p.score.split('/').map(Number);return score<total;};
       const loss=all.filter(x=>!x.provisional).flatMap(x=>x.points).filter(missed).length;
-      const text=loss?loss+' 处失分':all.some(x=>x.provisional)?'待核对':'未见失分';
+      const text=loss?loss+(loss===1?' part below full marks':' parts below full marks'):all.some(x=>x.provisional)?'Check needed':'Full marks';
       return {state:loss?'risk':all.some(x=>x.provisional)?'mid':'ok',text,
-        detail:all.map(x=>(x.provisional?'待复核 · ':'')+x.points.map(p=>p.part+' '+p.score).join('，')).join(' ｜ ')};
+        detail:all.map(x=>(x.provisional?'Check · ':'')+x.points.map(p=>p.part+' '+p.score).join(', ')).join(' | ')};
     }
     const state=r.score*5<group.max_marks*4?'risk':'ok';
     const text=r.score+'/'+group.max_marks;
-    return {state,text,detail:(r.attempts>1?'首 '+r.first+' → 现 '+text:text)+' · '+(r.source==='teacher'?'教师':'AI')+' · '+fmt(r.last_at)};
+    return {state,text,detail:(r.attempts>1?'First '+r.first+' → latest '+text:text)+' · '+(r.source==='teacher'?'Teacher':'AI')+' · '+fmt(r.last_at)};
   }
   function selectedCount(g){
-    if(filter==='retry')return g.cells.filter(c=>c.state==='mid').length+' 人重试通过';
-    if(filter==='confirmed')return g.cells.filter(c=>c.confirmed).length+' 人跨日答对';
-    return g.risk.length+' 人需跟进';
+    if(filter==='retry')return g.cells.filter(c=>c.state==='mid').length+' passed after retrying';
+    if(filter==='confirmed')return g.cells.filter(c=>c.confirmed).length+' passed later';
+    return g.risk.length+(g.risk.length===1?' needs follow-up':' need follow-up');
   }
   function matrix(data){
     const members=report.members.filter(m=>!learner||m.view===learner);
     const groups=data.map(g=>{
       const cells=members.map(m=>({...m,...status(g,m.view)}));
       const risk=cells.filter(x=>x.state==='risk');
-      const title=g.question_id?label(g.question_id):tab==='daily'?window.StudyPlan.topicName(g.topic):g.topic;
+      const title=g.question_id?label(g.question_id):tab==='daily'?window.StudyPlan.topicName(g.topic):en(g.topic);
       return {key:g.question_id||g.chapter+'-'+g.topic,raw:g,title,cells,risk};
     }).sort((a,b)=>b.risk.length-a.risk.length||b.cells.filter(x=>x.state==='mid').length-a.cells.filter(x=>x.state==='mid').length);
     const split=box(body,'ix-split'),panel=box(split,'ix-panel'),right=box(split,'ix-panel ix-focus');
     const controls=box(panel,'ix-line ix-filters');
     const filters=box(controls,'ix-seg');
     const subsets={'':groups,risk:groups.filter(g=>g.risk.length)};
-    const modes=[['','全部'],['risk','需跟进']];
+    const modes=[['','All'],['risk','Follow up']];
     if(tab==='daily'){
       subsets.retry=groups.filter(g=>g.cells.some(c=>c.state==='mid'));
       subsets.confirmed=groups.filter(g=>g.cells.some(c=>c.confirmed));
-      modes.push(['retry','重试通过'],['confirmed','跨日答对']);
+      modes.push(['retry','Passed on retry'],['confirmed','Passed later']);
       filters.classList.add('ix-daily-filters');
     }
     for(const [k,str] of modes){
@@ -382,11 +383,11 @@ window.Insights=(()=>{
     }
     const rows=subsets[filter]||groups;
     const no=rows.length===0;
-    if(no){empty(panel,'当前范围没有符合条件的记录。');right.hidden=true;return;}
+    if(no){empty(panel,'No results match these filters.');right.hidden=true;return;}
     const target=rows.find(r=>r.key===topicKey)||rows[0];topicKey=target.key;
-    const itemLabel=tab==='tracking'||tab==='daily'?'知识点':'题号';
+    const itemLabel=tab==='tracking'||tab==='daily'?'Topic':'Question';
     const scroller=box(panel,'ix-scroll');
-    const table=node(scroller,'table','ix-table');table.setAttribute('aria-label','学生表现矩阵');
+    const table=node(scroller,'table','ix-table');table.setAttribute('aria-label','Results by student');
     const tr=node(node(table,'thead'),'tr');
     node(tr,'th','',itemLabel);
     for(const m of members){
@@ -405,30 +406,30 @@ window.Insights=(()=>{
       const name=btn(cell,g.title,()=>pick(row,g),'ix-key');
       name.title=g.title;
       const info=g.raw.chapter?'Ch. '+g.raw.chapter+' · ':'';
-      const summary=filter||g.risk.length?selectedCount(g):'查看明细';
+      const summary=filter||g.risk.length?selectedCount(g):'Details';
       node(cell,'small','',info+summary);
       for(const c of g.cells){
         const button=btn(node(row,'td'),c.text,()=>pick(row,g,c.view),'ix-cell '+c.state);
         button.title=c.detail;button.setAttribute('aria-label',c.name+' '+g.title+' '+c.detail);
       }
     }
-    if(rows.length>limit)btn(panel,'再显示 '+Math.min(rows.length-limit,12)+' 项',()=>{limit+=12;draw();},'ix-more','chevron-down');
-    node(panel,'p','ix-keynote','— 代表没有记录。点击色块查看学生明细。');
+    if(rows.length>limit)btn(panel,'Show '+Math.min(rows.length-limit,12)+' more',()=>{limit+=12;draw();},'ix-more','chevron-down');
+    node(panel,'p','ix-keynote','A dash means no record. Select a coloured cell for details.');
     detail(target,right);
   }
   function detail(g,right,focus=null){
     right.replaceChildren();
     const src=g.raw;
-    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' 分':'学生明细');
+    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' marks':'Student details');
     node(right,'h3','',g.title);
     if(src.question_id){
-      node(right,'p','ix-sub',src.topic);
-      btn(right,'原题与评分细则',()=>paper(src.question_id,src.topic),'ix-link','book-2');
+      node(right,'p','ix-sub',en(src.topic));
+      btn(right,'Question and mark scheme',()=>paper(src.question_id,src.topic),'ix-link','book-2');
     }
     const known=g.cells.filter(x=>x.state!=='none');
     const tally=box(right,'ix-line ix-count');
     node(tally,'strong','',selectedCount(g));
-    node(tally,'small','',known.length+' / '+g.cells.length+' 人有记录');
+    node(tally,'small','',known.length+' / '+g.cells.length+' with records');
     const band=box(right,'ix-band');
     for(const s of ['risk','mid','ok','none']){
       const n=g.cells.filter(c=>c.state===s).length;
@@ -448,12 +449,12 @@ window.Insights=(()=>{
     const views=focus?[focus]:suggested.map(m=>m.view);
     const top=g.raw.topic;
     const ids=src.question_id?[src.question_id]:null;
-    const tip=focus?'仅预选 '+selected.name:views.length?'默认勾选'+(filter==='retry'?'重试通过':'需跟进')+'的 '+views.length+' 人':'自主选择学生和题目';
+    const tip=focus?'Selected · '+selected.name:views.length?views.length+(views.length===1?' student':' students')+' selected · '+(filter==='retry'?'Passed on retry':'Follow-up needed'):'Choose students and a question';
     node(right,'p','ix-sub ix-choice',tip);
-    btn(right,views.length?'安排跟进 · '+views.length+' 人':'选择跟进学生',()=>compose({ids,views,topic:top}),'ix-main','send');
+    btn(right,views.length?'Assign follow-up · '+views.length:'Choose students',()=>compose({ids,views,topic:top}),'ix-main','send');
   }
   function paper(id,title){
-    window.Community.teacherPaper(id,title||label(id));
+    window.Community.teacherPaper(id,title?en(title):label(id));
   }
   function batches(){
     const groups=new Map();
@@ -477,16 +478,16 @@ window.Insights=(()=>{
     const pairs=assignments.filter(x=>!x.cancelled&&x.previous!=null&&x.score!=null);
     const stats=box(body,'ix-results');
     const one=box(stats,'ix-panel');
-    node(one,'h3','','布置跟进后');
+    node(one,'h3','','After follow-up');
     if(pairs.length){
-      counts(one,pairs.length+' 次对照',[[pairs.filter(x=>x.score>x.previous).length,'提高'],[pairs.filter(x=>x.score===x.previous).length,'持平'],[pairs.filter(x=>x.score<x.previous).length,'下降']]);
+      counts(one,pairs.length+' comparisons',[[pairs.filter(x=>x.score>x.previous).length,'Higher'],[pairs.filter(x=>x.score===x.previous).length,'Same'],[pairs.filter(x=>x.score<x.previous).length,'Lower']]);
     }
-    node(one,'p','ix-sub',pairs.length?'按学生、题目和批次计数，比较布置前最近一次与布置后首次得分。':'布置前后都有有效整题得分才计入。撤回的批次不计。');
+    node(one,'p','ix-sub',pairs.length?'Each comparison uses the last mark before assignment and the first mark afterwards for one student, question and batch.':'Both full marks must be valid. Withdrawn batches are excluded.');
     const two=box(stats,'ix-panel');
-    node(two,'h3','','同学分享后再练');
-    if(impact.ready)counts(two,impact.pairs+' 组对照',[[impact.improved,'提高'],[impact.unchanged,'持平'],[impact.lower,'下降']]);
-    node(two,'p','ix-sub',impact.ready?'同一学生同一题只计一次，比较标记「有帮助」前后相邻的有效作答。仅反映前后变化。':'至少 3 名学生在标记「有帮助」前后都有同题有效得分才显示汇总。');
-    if(!groups.length){empty(body,'还没有跟进练习。可以在知识点或真题表现里选择学生。');return;}
+    node(two,'h3','','After a helpful vote');
+    if(impact.ready)counts(two,impact.pairs+' comparisons',[[impact.improved,'Higher'],[impact.unchanged,'Same'],[impact.lower,'Lower']]);
+    node(two,'p','ix-sub',impact.ready?'Each student and question counts once. Compares adjacent valid attempts before and after a helpful vote. A change does not establish cause.':'Requires three students with valid marks on the same question before and after a helpful vote.');
+    if(!groups.length){empty(body,'No follow-ups yet. Choose students under Topics or Exam marks.');return;}
     for(const group of groups.slice(0,limit)){
       const nodeBox=box(body,'ix-panel ix-batch');
       const top=box(nodeBox,'ix-line'),data=box(top,'');
@@ -495,33 +496,33 @@ window.Insights=(()=>{
       const active=group.rows.some(x=>x.active);
       node(data,'b','',label(group.qid));
       const lead=group.rows[0];
-      if(lead.focus_topic)node(data,'p','ix-sub',window.StudyPlan.topicName(lead.focus_topic)+' · '+lead.focus);
-      node(data,'small','ix-sub',fmt(group.at)+' 布置  ·  '+finished+' / '+group.rows.length+' 人获评');
+      if(lead.focus_topic)node(data,'p','ix-sub',window.StudyPlan.topicName(lead.focus_topic)+' · '+en(lead.focus));
+      node(data,'small','ix-sub',fmt(group.at)+' assigned · '+finished+' / '+group.rows.length+' marked');
       const controls=box(top,'ix-tools');
-      flag(controls,cancelled?'none':active?'mid':'ok',cancelled?'已撤回':active?'进行中':finished===group.rows.length?'已完成':'已结束');
-      if(active)btn(controls,'撤回',()=>cancel(group),'ix-link ix-cancel');
+      flag(controls,cancelled?'none':active?'mid':'ok',cancelled?'Withdrawn':active?'Open':finished===group.rows.length?'Complete':'Closed');
+      if(active)btn(controls,'Withdraw',()=>cancel(group),'ix-link ix-cancel');
       const scroller=box(nodeBox,'ix-scroll');
       const table=node(scroller,'table','ix-table ix-review');
       const header=node(node(table,'thead'),'tr');
-      for(const title of ['学生','布置前','首次获评','最新得分','首次变化','进度'])node(header,'th','',title);
+      for(const title of ['Student','Before','First','Latest','Change','Progress'])node(header,'th','',title);
       const rows=node(table,'tbody');
       for(const r of group.rows){
         const tr=node(rows,'tr');
         node(tr,'th','',name(r.view));
         for(const num of [r.previous,r.score,r.latest])node(tr,'td','',describe(num,r.max_marks));
         const delta=r.previous!=null&&r.score!=null?r.score-r.previous:null;
-        node(tr,'td',delta>0?'ix-up':delta<0?'ix-down':'',delta==null?'—':(delta>0?'+':'')+delta+' 分');
-        node(tr,'td','',r.cancelled?'已撤回':r.score!=null?'已获评':r.superseded?'已结束':r.attempted?'已作答 · 未获评':'待作答');
+        node(tr,'td',delta>0?'ix-up':delta<0?'ix-down':'',delta==null?'—':(delta>0?'+':'')+delta+(Math.abs(delta)===1?' mark':' marks'));
+        node(tr,'td','',r.cancelled?'Withdrawn':r.score!=null?'Marked':r.superseded?'Closed':r.attempted?'Submitted · unmarked':'Not started');
       }
     }
-    if(groups.length>limit)btn(body,'显示更多批次',()=>{limit+=12;draw();},'ix-more','chevron-down');
-    node(body,'p','ix-sub','自由练习或未批改的交卷也可能显示“已作答 · 未获评”。没有分数的记录不会当成 0 分。');
+    if(groups.length>limit)btn(body,'More batches',()=>{limit+=12;draw();},'ix-more','chevron-down');
+    node(body,'p','ix-sub','Independent practice or answers awaiting marking may show as unmarked. Missing marks never count as zero.');
   }
   function popup(caption,cls=''){
     dialog.replaceChildren();dialog.className='ix ix-modal '+cls;
     const row=box(dialog,'ix-line');
     node(row,'h2','',caption).id='ix-title';
-    btn(row,'',()=>dialog.close(),'ix-close','x').setAttribute('aria-label','关闭');
+    btn(row,'',()=>dialog.close(),'ix-close','x').setAttribute('aria-label','Close');
     dialog.showModal();dialog.scrollTop=0;
   }
   async function send(url,method,payload,err,check=null){
@@ -536,7 +537,7 @@ window.Insights=(()=>{
       if(!dialog.isConnected||!dialog.open||leaving||!dialog.contains(err))return;
       tab='tasks';filter='';learner='';limit=12;previous='';page.scrollTop=0;
       dialog.close();
-      body.replaceChildren();node(body,'p','ix-sub','正在更新跟进结果…');
+      body.replaceChildren();node(body,'p','ix-sub','Updating follow-ups…');
     }catch(e){
       err.textContent=failure(e);err.scrollIntoView({block:'nearest'});
     }finally{
@@ -544,13 +545,13 @@ window.Insights=(()=>{
     }
   }
   function cancel(group){
-    popup('撤回这批练习？','ix-confirm');
-    node(dialog,'p','',label(group.qid)+'  ·  '+group.rows.length+' 人');
-    node(dialog,'p','ix-sub','整批任务将从学生的跟进列表移除，已交作答和成绩会保留。');
+    popup('Withdraw this batch?','ix-confirm');
+    node(dialog,'p','',label(group.qid)+'  ·  '+group.rows.length+(group.rows.length===1?' student':' students'));
+    node(dialog,'p','ix-sub','This batch will disappear from follow-up lists. Submitted work and marks will stay.');
     const err=node(dialog,'p','ix-error');err.setAttribute('role','alert');
     const footer=box(dialog,'ix-actions');
-    btn(footer,'保留',()=>dialog.close(),'ix-quiet');
-    btn(footer,'确认撤回',()=>send('/v1/teacher/followups/'+group.id+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
+    btn(footer,'Keep',()=>dialog.close(),'ix-quiet');
+    btn(footer,'Withdraw batch',()=>send('/v1/teacher/followups/'+group.id+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
   }
   function commonQuestions(plan,tasks,topic,views){
     const rows=plan.topics.find(g=>g.topic===topic)?.rows||[];
@@ -560,9 +561,9 @@ window.Insights=(()=>{
   async function compose(options){
     if(!report||!teacher||dialog.open)return;
     const testing=!!options?.transfer;
-    popup(testing?'布置换题验证':'布置跟进练习');
+    popup(testing?'Assign a new question':'Assign follow-up');
     const area=box(dialog,'ix-compose');
-    const msg=node(area,'p','ix-sub','正在检查已开放的题目…');
+    const msg=node(area,'p','ix-sub','Checking available questions…');
     let topics;
     try{
       const [catalog,current,links,plan]=await Promise.all([api('/v1/teacher/followup-bank'),api('/v1/teacher/followups'),
@@ -579,28 +580,28 @@ window.Insights=(()=>{
         options.refs=options.refs.filter(r=>ids.includes(r.question_id)&&bank.some(q=>q.id===r.question_id));
         options.ids=options.refs.map(r=>r.question_id).sort((a,b)=>Number(b===options.preferred)-Number(a===options.preferred));
         if(!options.ids.includes(options.preferred)){
-          msg.textContent='新题或学生状态已变化，请关闭窗口后重新选择。';return;
+          msg.textContent='The questions or student list have changed. Close this window and choose again.';return;
         }
         topics={[options.topic]:options.refs};
       }
     }catch(e){msg.textContent=failure(e);return;}
-    if(!bank.length){msg.textContent='还没有可供学生作答的真题。';return;}
+    if(!bank.length){msg.textContent='No past paper questions are available yet.';return;}
     msg.remove();
     const picked=new Set(options?.views||[]);
     const suggested=(options?.ids||[]).map(id=>bank.find(q=>q.id===id)).filter(Boolean);
     const available=testing?suggested:[...suggested,...bank.filter(q=>!suggested.includes(q))];
     const bar=box(area,'ix-line');
-    node(bar,'b','','1　选择一道真题');
-    const preview=btn(bar,'预览原题和评分细则',()=>paper(select.value,bank.find(q=>q.id===select.value)?.topic),'ix-link','eye');
+    node(bar,'b','','1 · Choose a question');
+    const preview=btn(bar,'Preview question and mark scheme',()=>paper(select.value,bank.find(q=>q.id===select.value)?.topic),'ix-link','eye');
     const focusFilter=node(area,'select','ix-select');
-    focusFilter.id='ix-focus-filter';focusFilter.setAttribute('aria-label','指定复习考点');
-    focusFilter.add(new Option('全部真题 · 不指定考点',''));
+    focusFilter.id='ix-focus-filter';focusFilter.setAttribute('aria-label','Revision topic');
+    focusFilter.add(new Option('All topics',''));
     for(let n=1;n<=12;n++){
       const group=document.createElement('optgroup');
-      group.label='第 '+n+' 章 · '+navigation.chapterTitle(n);
+      group.label='Chapter '+n+' · '+navigation.chapterTitle(n);
       for(const [topic,refs] of Object.entries(topics)){
         if(refs[0]?.chapter!==n)continue;
-        group.append(new Option('Ch. '+n+' · '+window.StudyPlan.topicName(topic)+' · '+refs.length+' 题',topic));
+        group.append(new Option('Ch. '+n+' · '+window.StudyPlan.topicName(topic)+' · '+refs.length+(refs.length===1?' question':' questions'),topic));
       }
       if(group.children.length)focusFilter.append(group);
     }
@@ -608,30 +609,30 @@ window.Insights=(()=>{
     if(testing)focusFilter.disabled=true;
     if(focusFilter.options.length<=1){
       focusFilter.disabled=true;
-      focusFilter.options[0].textContent='暂无考点定位 · 可布置整题';
+      focusFilter.options[0].textContent='No linked topics · assign a whole question';
     }
     const filters=box(area,'ix-picker');
-    const series=node(filters,'select','ix-select');series.setAttribute('aria-label','选择试卷');
-    for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'所有试卷',String(i)));
+    const series=node(filters,'select','ix-select');series.setAttribute('aria-label','Select paper');
+    for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'All papers',String(i)));
     if(testing){
       series.value=String(suggested[0].paper);
       series.disabled=true;
     }
     const search=node(filters,'input','ix-select');search.type='search';
-    search.placeholder='搜索年份、题号或章节';search.setAttribute('aria-label','筛选真题');
-    const select=node(area,'select','ix-select');select.id='ix-paper';select.setAttribute('aria-label','布置的真题');
+    search.placeholder='Year, question or chapter';search.setAttribute('aria-label','Filter questions');
+    const select=node(area,'select','ix-select');select.id='ix-paper';select.setAttribute('aria-label','Question to assign');
     const info=node(area,'p','ix-sub');
     const line=box(area,'ix-line');
-    node(line,'b','','2　确认接收学生');
+    node(line,'b','','2 · Check recipients');
     const candidates=testing?report.members.filter(m=>options.views.includes(m.view)):report.members;
-    btn(line,testing?'全选本组':'全选可布置',()=>{candidates.forEach(m=>picked.add(m.view));recipients();},'ix-link');
+    btn(line,testing?'Select group':'Select all available',()=>{candidates.forEach(m=>picked.add(m.view));recipients();},'ix-link');
     const roster=box(area,'ix-checks');
-    node(area,'p','ix-note',testing?'仅显示本组到期学生都可用的新题。确认前会再核对一次作答与布置记录。学生仍需完成整题。':
-      '学生会在复习首页收到此题。只记录此次布置后的作答，已有的个人专项和历史成绩都会保留。');
+    node(area,'p','ix-note',testing?'Only new questions available to everyone due in this group appear here. Attempts and assignments are checked again before sending. Students answer the whole question.':
+      'This question appears on the study home page. Only future answers count towards this assignment. Personal practice and past marks are kept.');
     const err=node(area,'p','ix-error');err.setAttribute('role','alert');
     const footer=box(area,'ix-actions');
-    btn(footer,'取消',()=>dialog.close(),'ix-quiet');
-    const submit=btn(footer,'确认布置',confirm,'ix-main','send');submit.id='ix-submit';
+    btn(footer,'Cancel',()=>dialog.close(),'ix-quiet');
+    const submit=btn(footer,'Assign',confirm,'ix-main','send');submit.id='ix-submit';
     let request,signature;
     function selected(){
       return [...roster.querySelectorAll('input:checked:not(:disabled)')].map(i=>i.value);
@@ -639,23 +640,23 @@ window.Insights=(()=>{
     function count(){
       const n=selected().length;
       submit.disabled=!select.value||!n;
-      submit.textContent='确认布置 · '+n+' 人';submit.prepend(icon(submit,'send'));
+      submit.textContent='Assign · '+n;submit.prepend(icon(submit,'send'));
     }
     function recipients(){
       const id=select.value;
       const q=bank.find(item=>item.id===id);
       preview.disabled=!q;roster.replaceChildren();
-      info.textContent=!q?'没有匹配的题目，换一个关键词。':(suggested.includes(q)?
-        (options.topic===q.topic?'已选原题  ·  ':'推荐题 · '+options.topic+'  /  '):'')+q.topic+'  ·  '+q.max_marks+' 分';
+      info.textContent=!q?'No matching questions. Try another search.':(suggested.includes(q)?
+        (options.topic===q.topic?'Original question · ':'Suggested · '+en(options.topic)+'  /  ') : '')+en(q.topic)+'  ·  '+q.max_marks+' marks';
       const focus=topics[focusFilter.value]?.find(ref=>ref.question_id===id)?.focus;
-      if(focus)info.textContent='重点看 '+focus+'。按整题作答，共 '+q.max_marks+' 分。';
+      if(focus)info.textContent=en(focus)+'. Mark the whole question out of '+q.max_marks+'.';
       for(const m of candidates){
         const row=node(roster,'label','ix-member');
         const active=assignments.some(x=>x.active&&x.question_id===id&&x.view===m.view);
         const cb=node(row,'input');cb.type='checkbox';cb.value=m.view;cb.disabled=active;cb.checked=!active&&picked.has(m.view);
         cb.onchange=()=>{if(cb.checked)picked.add(m.view);else picked.delete(m.view);count();};
         node(row,'span','',m.name);
-        if(active)node(row,'small','','已布置');
+        if(active)node(row,'small','','Assigned');
       }
       count();
     }
@@ -668,8 +669,8 @@ window.Insights=(()=>{
         if(+series.value&&+q.paper!==+series.value)continue;
         const match=matches?.find(item=>item.question_id===q.id);
         if(matches&&!match)continue;
-        const title=label(q.id)+'  ·  '+q.max_marks+' 分  ·  '+q.topic;
-        const words=(title+' '+q.id+' '+q.task_type+' '+(match?.focus||'')).toLowerCase();
+        const title=label(q.id)+'  ·  '+q.max_marks+' marks · '+en(q.topic);
+        const words=(title+' '+q.id+' '+q.task_type+' '+en(match?.focus||'')).toLowerCase();
         if(term&&!term.split(/\s+/).every(t=>words.includes(t)))continue;
         entries.append(new Option((suggested.includes(q)?'★ ':'')+title,q.id));
       }
@@ -691,7 +692,7 @@ window.Insights=(()=>{
         const [plan,current]=await Promise.all([api(transferURL),api('/v1/teacher/followups')]);
         if(request.focus_topic!==request.verify_topic||
            !commonQuestions(plan,current.items,request.verify_topic,views).includes(request.question_id)){
-          throw new Error('学生状态或可用题目已变化，本次未发送。请关闭窗口并重新选择。');
+          throw new Error('Student eligibility or questions changed. Nothing was sent. Close this window and choose again.');
         }
       };
       send('/v1/teacher/followups','POST',request,err,testing?verify:null);
@@ -703,7 +704,7 @@ window.Insights=(()=>{
       find();
     };
     search.oninput=find;select.onchange=recipients;find();
-    if(!select.value)info.textContent=(options?.topic?'这个知识点暂时没有已核对的推荐题。':'')+'从 '+bank.length+' 道已发布真题中选择一题。';
+    if(!select.value)info.textContent=(options?.topic?'There is no verified suggestion for this topic. ':'')+'Choose from '+bank.length+' published questions.';
   }
   let studentRequest=0;
   function home(p){
@@ -729,7 +730,7 @@ window.Insights=(()=>{
     }catch(e){
       if(n!==studentRequest||leaving)return;
       studentSig='';studentBox.replaceChildren();studentBox.hidden=false;
-      btn(studentBox,'跟进练习暂时不可用，重试',refresh,'ix-quiet','refresh');
+      btn(studentBox,'Could not load follow-ups. Retry',refresh,'ix-quiet','refresh');
     }
   }
   function drawStudent(rows){
@@ -737,24 +738,24 @@ window.Insights=(()=>{
     if(!rows.length)return;
     const count=rows.filter(x=>x.active).length;
     const bar=box(studentBox,'ix-line');
-    const title=node(bar,'h2','','老师布置的跟进练习');title.prepend(icon(title,'clipboard-check'));
-    flag(bar,count?'mid':'ok',count?count+' 道待完成':'已完成');
+    const title=node(bar,'h2','','Follow-ups from your teacher');title.prepend(icon(title,'clipboard-check'));
+    flag(bar,count?'mid':'ok',count?count+' left':'Complete');
     for(const item of rows.slice(0,studentOpen?rows.length:count?3:1)){
       const row=box(studentBox,'ix-student-row');
       const copy=box(row,'');
-      node(copy,'strong','',label(item.question_id)+'  ·  '+item.max_marks+' 分');
-      if(item.focus_topic)node(copy,'p','ix-sub',window.StudyPlan.topicName(item.focus_topic)+' · '+item.focus);
-      const note=item.score!=null?'首评 '+item.score+' 分  ·  最近 '+item.latest+' 分':
-        item.attempted?'已作答，尚无评分。可在作答记录中查看状态。':'请独立完成这道题，获得评分后自动更新。';
+      node(copy,'strong','',label(item.question_id)+'  ·  '+item.max_marks+' marks');
+      if(item.focus_topic)node(copy,'p','ix-sub',window.StudyPlan.topicName(item.focus_topic)+' · '+en(item.focus));
+      const note=item.score!=null?'First '+item.score+' marks · Latest '+item.latest+' marks':
+        item.attempted?'Submitted and awaiting a mark. Check your answer history for updates.':'Complete this question independently. Your result will update when marked.';
       node(copy,'p','ix-sub',note);
-      const b=btn(row,item.active?(item.attempted?'看作答':'去练习'):'看反馈',async()=>{
+      const b=btn(row,item.active?(item.attempted?'View answer':'Start'):'Feedback',async()=>{
         if(item.focus_topic)window.StudyMap.guide(item.focus_topic,item);
         await navigation.openPractice(null,item.question_id);
         if(current===item.question_id)navigation.showPane(item.attempted?'feedback':'write');
       },'ix-go '+(item.active?'ix-main':'ix-quiet'),'arrow-right');
       b.disabled=!studentBank;
     }
-    if(rows.length>(count?3:1))btn(studentBox,studentOpen?'收起':'全部跟进练习 · '+rows.length,()=>{studentOpen=!studentOpen;drawStudent(rows);},'ix-link');
+    if(rows.length>(count?3:1))btn(studentBox,studentOpen?'Show less':'All follow-ups · '+rows.length,()=>{studentOpen=!studentOpen;drawStudent(rows);},'ix-link');
   }
   // SSE delivers an invalidation only. Coalesce simultaneous job commits and
   // keep one trailing refresh. The slower timer still covers a dropped event.

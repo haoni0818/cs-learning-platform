@@ -298,3 +298,15 @@ time{font-size:12px;color:var(--muted)}
   #viewer .zoom-control{margin:0 auto 0 0}
   #viewer .pane-bar{padding-inline:7px;gap:4px}
 }
+/* The print view scales the original positions, including the answer lines. */
+#transcript:has(#paper-layout:not([hidden])){padding:0}
+#paper-layout{max-width:940px;margin:0 auto;user-select:text}
+#paper-layout svg{display:block;width:100%;height:auto;white-space:pre}
+#paper-layout text{cursor:text}
+#question .mode-switch:has(#view-text[hidden]){background:none;padding:0}
+#question .mode-switch:has(#view-text[hidden]) #view-scan[aria-pressed=true]{box-shadow:none;padding-inline:0;color:var(--muted);font-weight:500;cursor:default}
+@media(max-width:520px){
+  #question .pane-bar{gap:6px;padding-inline:10px}
+  #question .mode-switch button{padding-inline:8px;font-size:12px}
+  #question .mode-switch i,#question #zoom span{display:none}
+}

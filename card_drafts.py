@@ -28,21 +28,21 @@ class Send(Draft):
 
 def validate(request, data):
     if data.topic not in TOPICS:
-        raise HTTPException(422, "请从本课程选择考点。")
+        raise HTTPException(422, "Choose a topic from this course.")
     if not (data.title.strip() or data.body.strip()):
-        raise HTTPException(422, "先写一个问题或一段答案，再保存。")
+        raise HTTPException(422, "Write a question or answer before saving.")
     if isinstance(data, Send) and (not data.revision or not data.consent
                                  or not data.title.strip() or not data.body.strip()):
-        raise HTTPException(422, "请完成正反两面并确认同意后再送审。")
+        raise HTTPException(422, "Complete both sides and confirm consent before submitting.")
     community._screen(request, data.title, data.body, data.topic)
 
 
 def missing():
-    return HTTPException(404, "这份草稿不存在。")
+    return HTTPException(404, "Draft not found.")
 
 
 def conflict():
-    return HTTPException(409, "这份草稿已在别处修改、删除或送审。当前文字仍在，可另存一份。")
+    return HTTPException(409, "Draft changed elsewhere. You can save your text as a new draft.")
 
 
 COLUMNS = "draft_id AS id,revision,topic,title,updated_at,parent_id"
@@ -70,9 +70,9 @@ async def save(db, tenant, user, draft_id, data):
             await community._revision_source(db,tenant,user,data.parent_id,"flashcard",None)
             if await db.fetchval("""SELECT EXISTS (SELECT FROM school_community_posts
                     WHERE tenant_id=$1 AND author_id=$2 AND parent_id=$3)""",tenant,user,data.parent_id):
-                raise HTTPException(409,"这份原稿已有新版，请在我的投稿中查看。")
+                raise HTTPException(409,"A newer version is in My posts.")
         if await db.fetchval("SELECT count(*)" + SCOPE + " AND state='active'", tenant, user) >= LIMIT:
-            raise HTTPException(409, "已保存 12 份草稿。请先送审或删除旧稿。")
+            raise HTTPException(409, "You have 12 drafts. Submit or delete one first.")
         await db.execute("""INSERT INTO school_card_drafts
             (tenant_id,learner_id,draft_id,topic,title,body,parent_id) VALUES($1,$2,$3,$4,$5,$6,$7)""",
             *args, *values, data.parent_id)
@@ -133,7 +133,7 @@ async def _identity(db, state, who):
     tenant, user = who["tenant_id"], who["subject_id"]
     if not await db.fetchval(class_relay.MEMBERS+"SELECT EXISTS(SELECT FROM members WHERE learner_id=$3)",
                              tenant,class_relay.roster(state,tenant),user):
-        raise HTTPException(403,"当前账号无法使用草稿。")
+        raise HTTPException(403,"Drafts unavailable for this account.")
     return tenant,user
 
 
@@ -151,7 +151,7 @@ def routes(student,budget):
     async def examples(request: Request,topic: str=Query(max_length=40),who=Depends(student)):
         await budget(request,who,"draft-examples",90)
         if topic not in TOPICS:
-            raise HTTPException(422, "请从本课程选择考点。")
+            raise HTTPException(422, "Choose a topic from this course.")
         return dict(topic=topic,items=[dict(front=BY_ID[k]["front"],back=BY_ID[k]["back"])
                                       for k in TOPICS[topic]])
 

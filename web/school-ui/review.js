@@ -2,6 +2,7 @@
 
 window.Reviews = (() => {
   let order = [], selected = null, cards;
+  const paperLabel = id => window.SchoolNavigation?.describe?.({id}).label || 'Past paper question';
 
   function icon(parent,name) {
     const glyph = text(parent,'i','');
@@ -19,7 +20,7 @@ window.Reviews = (() => {
 
   // Only an opened question needs its original paper. Never place a bearer in an image URL.
   function attachPaper(parent,row) {
-    const paper = fold(parent,'原卷题目');
+    const paper = fold(parent,'Original question');
     const message = text(paper,'p','');
     message.className = 'eyebrow';
     message.setAttribute('role','status');
@@ -27,17 +28,18 @@ window.Reviews = (() => {
     zoom.type = 'button';
     zoom.className = 'review-image';
     zoom.hidden = true;
-    zoom.setAttribute('aria-label','放大原题图');
+    zoom.setAttribute('aria-label','Enlarge image');
     const image = text(zoom,'img','');
-    image.alt = row.question_id+' 原卷题目';
-    const transcript = fold(paper,'题干文字');
+    const caption = 'Original question · '+paperLabel(row.question_id);
+    image.alt = caption;
+    const transcript = fold(paper,'Question text');
     text(transcript,'pre',row.prompt);
     let request, url;
-    zoom.addEventListener('click',()=>openImage(url,row.question_id));
+    zoom.addEventListener('click',()=>openImage(url,caption));
     paper.addEventListener('toggle',async () => {
       if (!paper.open || request || url) return;
       request = new AbortController();
-      message.textContent = '正在载入原卷…';
+      message.textContent = 'Loading original…';
       try {
         const response = await fetch('/v1/teacher/catalog/'+encodeURIComponent(row.question_id)+'/image',{
           headers:authHeaders(),cache:'no-store',
@@ -57,7 +59,7 @@ window.Reviews = (() => {
         if (url) URL.revokeObjectURL(url);
         url = request = null;
         image.removeAttribute('src');
-        message.textContent = '暂时无法载入原图，已展开题干文字。';
+        message.textContent = 'Showing text while the original is unavailable.';
         transcript.open = true;
       }
     });
@@ -75,7 +77,7 @@ window.Reviews = (() => {
 
   function updateLabel(view) {
     const edited = view.feedback.value || view.score.value || view.parts?.edited();
-    const state = view.submitted ? '已发布' : edited ? '有草稿' : view.state;
+    const state = view.submitted ? 'Published' : edited ? 'Draft' : view.state;
     view.meta.textContent = view.ordinal+' · '+state;
     view.indicator.className = 'ti ti-'+(edited ? 'pencil' : 'chevron-right');
   }
@@ -97,8 +99,8 @@ window.Reviews = (() => {
     toggle.className='rq-part-toggle';
     toggle.type='checkbox';
     toggle.autocomplete='off';
-    text(label,'span','按小问评分');
-    text(label,'small',limits.length+' 项');
+    text(label,'span','Marks by part');
+    text(label,'small',limits.length+' parts');
     const summary=text(shell,'div','');
     summary.className='rq-summary';
     summary.setAttribute('role','status');
@@ -118,7 +120,7 @@ window.Reviews = (() => {
       input.required=true;
       input.inputMode='numeric';
       input.autocomplete='off';
-      input.setAttribute('aria-label',part+' 得分，满分 '+cap);
+      input.setAttribute('aria-label',part+' mark out of '+cap);
       text(cell,'small','/ '+cap);
       input.onfocus=()=>{view.lastField=input;};
       input.oninput=()=>{status.textContent='';refresh();};
@@ -131,13 +133,13 @@ window.Reviews = (() => {
         const total=valid.reduce((sum,f)=>sum+f.valueAsNumber,0);
         const complete=valid.length===fields.length;
         score.value=complete?String(total):'';
-        score.placeholder=complete?'':'填完小问后自动合计';
+        score.placeholder=complete?'':'Complete all parts';
         button.disabled=!complete;
-        summary.textContent=complete?'已填完，合计 '+total+' / '+row.max_marks+' 分':
-          '已填 '+valid.length+' / '+fields.length+' 项，未得分请填 0。';
+        summary.textContent=complete?'Total · '+total+' / '+row.max_marks+' marks':
+          'Completed '+valid.length+' / '+fields.length+' parts. Enter 0 for no credit.';
         for(const f of fields)f.setAttribute('aria-invalid',String(!f.validity.valid&&!f.validity.valueMissing));
       }else{
-        summary.textContent=edited()?'分项草稿已保留。本次只发布整题分数。':'';
+        summary.textContent=edited()?'Part marks retained as a draft. Only the total will be published.':'';
         score.placeholder='';
         button.disabled=false;
       }
@@ -179,12 +181,12 @@ window.Reviews = (() => {
     const {score,feedback,status,button} = view;
     if(view.submitted||button.disabled||selected!==row.id||view.card.hidden||!view.card.isConnected)return;
     if(view.parts&&!view.parts.valid()){
-      status.textContent='请核对所有小问的得分与合计分数。';
+      status.textContent='Check the marks and total.';
       return;
     }
     const invalid = !score.checkValidity() ? score : !feedback.value.trim() ? feedback : null;
     if (invalid) {
-      status.textContent = '请核对分数并填写反馈。';
+      status.textContent = 'Check the mark and enter feedback.';
       invalid.focus();
       return;
     }
@@ -193,26 +195,26 @@ window.Reviews = (() => {
     if(parts)payload.part_scores=parts;
     button.disabled = score.disabled = feedback.disabled = true;
     view.parts?.lock(true);
-    button.textContent = '正在发布…';
+    button.textContent = 'Publishing…';
     status.textContent = '';
     try {
       await api('/v1/teacher/reviews/'+encodeURIComponent(row.id),'PUT',payload);
       view.submitted = true;
       updateLabel(view);
-      button.textContent = '已发布';
+      button.textContent = 'Published';
       // The queue snapshot advances the selection. An earlier SSE may already have done so.
       syncRows();
     } catch (error) {
       if (error.status === 409) {
-        inform('这份作答已有评分，已保留先发布的结果。');
-        button.textContent = '已批改';
+        inform('Already marked. The original result has been kept.');
+        button.textContent = 'Marked';
         syncRows();
         return;
       }
-      status.textContent = error.status ? error.message : '暂未收到确认，已保留草稿，请重试。';
+      status.textContent = error.status ? error.message : 'No confirmation. Your draft is safe. Try again.';
       button.disabled = score.disabled = feedback.disabled = false;
       view.parts?.lock(false);
-      button.textContent = '发布评分与反馈';
+      button.textContent = 'Publish mark and feedback';
     }
   }
 
@@ -220,8 +222,8 @@ window.Reviews = (() => {
     const choice = document.createElement('button');
     choice.type = 'button';
     choice.className = 'review-link';
-    choice.title = row.question_id;
-    const label = window.SchoolNavigation?.describe?.({id:row.question_id}).label || row.question_id;
+    const label = paperLabel(row.question_id);
+    choice.title = label;
     text(choice,'strong',label);
     const meta = text(choice,'small','');
     const indicator = icon(choice,'chevron-right');
@@ -231,29 +233,29 @@ window.Reviews = (() => {
     card.hidden = true;
     const answer = text(card,'section','');
     answer.className = 'card review-answer';
-    text(answer,'h2',row.display_name ? row.display_name+' · 学生作答' : '学生作答');
+    text(answer,'h2',row.display_name ? row.display_name+' · Student answer' : 'Student answer');
     text(answer,'pre',row.answer).className = 'review-response';
     const release = attachPaper(answer,row);
-    const rubric = fold(answer,'评分标准',true);
+    const rubric = fold(answer,'Mark scheme',true);
     // The PDF extractor puts some bullet markers on a line of their own.
     text(rubric,'pre',row.rubric.replace(/^([ \t]*[•●])[ \t]*\r?\n[ \t]*/gm,'$1 '));
 
     const editor = text(card,'section','');
     editor.className = 'card review-editor';
-    text(editor,'h2','教师批改');
+    text(editor,'h2','Teacher review');
     const draft = text(editor,'div','');
     draft.className = 'draft';
     draft.setAttribute('role','status');
-    const score = text(text(editor,'label','评分（满分 '+row.max_marks+'）'),'input','');
+    const score = text(text(editor,'label','Mark (out of '+row.max_marks+')'),'input','');
     score.type = 'number';
     score.min = 0;
     score.max = row.max_marks;
     score.step = 1;
     score.inputMode = 'numeric';
-    const feedback = text(text(editor,'label','反馈'),'textarea','');
+    const feedback = text(text(editor,'label','Feedback'),'textarea','');
     feedback.maxLength = 3000;
-    feedback.placeholder = '写给学生的反馈';
-    const button = text(editor,'button','发布评分与反馈');
+    feedback.placeholder = 'Feedback for the student';
+    const button = text(editor,'button','Publish mark and feedback');
     button.className = 'btn btn-primary';
     button.type = 'button';
     const status = text(editor,'p','');
@@ -282,18 +284,18 @@ window.Reviews = (() => {
     const expanded = draft.querySelector('details')?.open;
     draft.replaceChildren();
     const suggested = Number.isInteger(result?.suggested_score);
-    view.state = !result ? '处理中' : suggested ? '已有 AI 评分' : '待教师批改';
+    view.state = !result ? 'Processing' : suggested ? 'AI marked' : 'Needs marking';
     const tag = text(draft,'div','');
     tag.className = 'review-tag';
     icon(tag,!result ? 'clock' : suggested ? 'sparkles' : 'pencil-check');
-    text(tag,'strong',!result ? '作答已收到，正在处理。' : suggested ?
-      'AI 评分 · '+result.suggested_score+' / '+row.max_marks+' 分' : '请按评分标准批改');
+    text(tag,'strong',!result ? 'Answer received. Processing…' : suggested ?
+      'AI mark · '+result.suggested_score+' / '+row.max_marks+' marks' : 'Mark using the mark scheme');
     if (result?.evidence) {
-      const evidence = fold(draft,'查看评分依据或人工复核原因',expanded);
+      const evidence = fold(draft,'Marking evidence and referral details',expanded);
       const reasons = {
-        'Input requires private teacher review.':'作答可能包含个人信息，已交由教师私下复核。',
-        'External assessment not authorized or already reviewed.':'这份作答由教师直接批改。',
-        'Grading model unavailable. Teacher review required.':'评分模型暂不可用，请根据评分标准批改。'
+        'Input requires private teacher review.':'The answer may include personal information. Review it privately.',
+        'External assessment not authorized or already reviewed.':'Teacher assessment requested.',
+        'Grading model unavailable. Teacher review required.':'AI unavailable. Mark using the mark scheme.'
       };
       text(evidence,'pre',Object.hasOwn(reasons,result.evidence) ? reasons[result.evidence] : result.evidence);
     }
@@ -311,7 +313,7 @@ window.Reviews = (() => {
     el('next-review').disabled = index < 0 || index === order.length-1;
     el('review-position').textContent = (index+1)+' / '+order.length;
     const current = cards.get(id);
-    el('teacher-heading').textContent = current?.label || '批改队列';
+    el('teacher-heading').textContent = current?.label || 'Marking queue';
     if (!changed) return;
     el('teacher-main').scrollTop = el('reviews').scrollTop = 0;
     current?.choice.scrollIntoView({block:'nearest'});
@@ -329,12 +331,12 @@ window.Reviews = (() => {
     const choices = el('review-choices');
     for (const [i,id] of order.entries()) {
       const view = cards.get(id);
-      view.ordinal = rows[i].display_name || '第 '+(i+1)+' 份';
+      view.ordinal = rows[i].display_name || 'Answer '+(i+1)+'';
       updateLabel(view);
       if (view.choice !== choices.children[i]) choices.insertBefore(view.choice,choices.children[i] || null);
     }
     el('queue-count').textContent = total || order.length;
-    el('review-list').querySelector('h2').textContent=total>order.length ? '待批改 · 前 '+order.length+' 份' : '待批改';
+    el('review-list').querySelector('h2').textContent=total>order.length ? 'Pending · first '+order.length+'' : 'To mark';
     // Advance in the old slot on removal. New submissions and grading events must not steal focus.
     const slot = Math.max(0,Math.min(previousIndex,order.length-1));
     select(cards.has(selected) ? selected : order[slot] ?? null);

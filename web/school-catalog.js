@@ -1,4 +1,20 @@
 'use strict';
+// Localise stable syllabus keys for display only. Keep IDs and submissions intact.
+window.CSEnglish=(()=>{
+  const labels=new Map([["数制与单位", "Number systems"], ["补码运算", "Signed integers"], ["字符编码", "Character encoding"], ["图像表示", "Images"], ["声音采样", "Sound sampling"], ["数据压缩", "Data compression"], ["局域网与广域网", "LANs and WANs"], ["网络架构与客户端", "Clients and servers"], ["网络拓扑与传输", "Network topologies"], ["网络硬件", "Network hardware"], ["有线与无线传输", "Wired and wireless media"], ["以太网与冲突处理", "Ethernet and collisions"], ["IP 地址与子网", "IP addresses and subnets"], ["云计算", "Cloud computing"], ["互联网与网页访问", "The web and the Internet"], ["嵌入式系统", "Embedded systems"], ["传感器与执行器", "Sensors and actuators"], ["监测、控制与反馈", "Monitoring and control"], ["主存与只读存储器", "RAM and ROM"], ["静态与动态内存", "SRAM and DRAM"], ["辅助存储与介质", "Secondary storage"], ["输入与输出设备", "Input and output devices"], ["设备缓冲区", "Device buffers"], ["逻辑门的功能", "Logic gates"], ["逻辑电路与表达式", "Logic circuits"], ["真值表推演", "Completing truth tables"], ["真值表反推与纠错", "Checking truth tables"], ["处理器结构与总线", "CPU and buses"], ["寄存器与主存", "Registers and memory"], ["取指执行与寄存器传送", "Fetch–execute cycle"], ["中断与响应", "Interrupts"], ["处理器性能", "Processor performance"], ["外设连接与接口", "Peripheral interfaces"], ["汇编器与两遍扫描", "Two-pass assemblers"], ["指令与寻址方式", "Addressing modes"], ["汇编程序跟踪", "Tracing assembly code"], ["移位与按位操作", "Shifts and bitwise operations"], ["操作系统管理", "Operating systems"], ["进程与内存管理", "Process and memory management"], ["实用软件", "Utility software"], ["语言翻译器", "Translators"], ["编译与解释的选择", "Compilers and interpreters"], ["开发环境与调试", "IDEs and debugging"], ["程序库与动态链接", "Libraries and dynamic linking"], ["安全、隐私与完整性", "Security, privacy and integrity"], ["威胁识别与防护", "Threats and safeguards"], ["访问控制与传输安全", "Access and secure transfer"], ["输入校验与核对", "Validation and verification"], ["传输检错", "Transmission errors"], ["职业伦理与行为规范", "Professional ethics"], ["软件许可与版权", "Licensing and copyright"], ["人工智能应用", "Applications of AI"], ["人工智能的影响", "Impact of AI"], ["关系数据库基础", "Relational databases"], ["关系数据库与文件系统", "Databases and files"], ["主键、外键与表关系", "Keys and relationships"], ["实体关系图", "Entity–relationship diagrams"], ["范式判断", "Normal forms"], ["规范化设计", "Normalisation"], ["数据字典与管理工具", "Data dictionaries and tools"], ["数据库安全与完整性", "Database security"], ["SQL 建表与约束", "SQL tables and constraints"], ["SQL 修改表结构", "SQL ALTER TABLE"], ["SQL 记录增删改", "SQL data manipulation"], ["SQL 条件查询与统计", "SQL filters and aggregates"], ["SQL 多表查询", "SQL joins"], ["SQL 分组统计", "SQL grouping"], ["表达式求值", "Expressions"], ["条件分支", "Selection"], ["循环控制", "Loops"], ["累计与统计", "Totals and counters"], ["字符串处理", "String handling"], ["子程序接口", "Subroutine interfaces"], ["参数传递与作用域", "Parameters and scope"], ["输入检查与校验", "Input validation"], ["日期与时间运算", "Dates and times"], ["状态转换图", "State-transition diagrams"], ["模块结构图", "Structure charts"], ["跟踪表", "Trace tables"], ["测试数据与测试计划", "Test data and plans"], ["测试方法", "Testing methods"], ["错误定位与修正", "Finding and fixing errors"], ["开发环境调试", "Debugging tools"], ["程序开发周期", "Development lifecycle"], ["软件维护", "Software maintenance"], ["存储单位换算", "Storage units"], ["十进制转二进制", "Denary to binary"], ["二进制转十六进制", "Binary to hex"], ["BCD 编码", "BCD"], ["反码表示", "Ones’ complement"], ["补码表示", "Two’s complement"], ["读出有符号数", "Read signed values"], ["判断溢出后的值", "Overflow"], ["大写字母编码", "Uppercase codes"], ["由码值找字母", "Decode a character"], ["UTF-8 占用空间", "UTF-8 storage"], ["末尾补位", "Padding"], ["最小色深", "Minimum colour depth"], ["矢量文件大小", "Vector file size"], ["位图文件大小", "Bitmap file size"], ["反推色深", "Calculate colour depth"], ["量化等级", "Quantisation levels"], ["单声道样本数", "Mono sample count"], ["立体声文件大小", "Stereo file size"], ["反推时长", "Recording length"], ["游程编码", "Run-length encoding"], ["游程长度上限", "Maximum run length"], ["字典压缩", "Dictionary coding"], ["节省百分比", "Space saved"], ["综合挑战", "Mixed challenge"], ["其他闪卡", "Other cards"], ["其他", "Other"], ["学生", "Student"], ["第 1 章", "Chapter 1"]]);
+  for(const entry of [
+    ['初次练习','First attempt'],['小问巩固','Part practice'],['到期考点热身','Review due'],
+    ['知识点回练','Topic review'],['最近的挑战答错过','Missed in a recent challenge'],
+    ['闪卡标记了还没记住','Flagged in flashcards'],['间隔复习','Spaced review'],['整题','Full question']
+  ])labels.set(...entry);
+  const matcher=new RegExp(Array.from(labels.keys()).sort((a,b)=>b.length-a.length).join('|'),'g');
+  function text(value){
+    if(typeof value!=='string')return value;
+    return value.replace(matcher,key=>labels.get(key)).replace(/第\s*(\d+)\s*章/g,'Chapter $1').replaceAll('、',', ');
+  }
+  return Object.freeze({text});
+})();
+'use strict';
 window.SchoolCatalog = {
   mount(api, authenticatedFetch) {
     const el = id => document.getElementById(id);
@@ -7,14 +23,16 @@ window.SchoolCatalog = {
     root.dataset.mounted = 'true';
     const base = '/v1/teacher/catalog';
     const pageSize = 25;
+    const label = q => window.SchoolNavigation?.describe?.(q).label || 'Past paper question';
+    const topic = q => window.CSEnglish.text(q.topic);
     const names = {
-      calculation: '计算', comparison: '比较', completion: '填空', conversion: '转换',
-      definition: '定义', description: '描述', diagram: '绘图', evaluation: '评价',
-      explanation: '解释', flowchart: '流程图', identification: '识别', justification: '论证',
-      outline: '概述', practical_programming: '上机编程', pseudocode: '伪代码', selection: '选择',
-      short_answer: '简答', state_transition: '状态转移', trace_table: '跟踪表',
-      truth_table: '真值表', worked_response: '展示推导', written_response: '书面作答',
-      structured_response: '结构化作答',
+      calculation: 'Calculation', comparison: 'Comparison', completion: 'Completion', conversion: 'Conversion',
+      definition: 'Definition', description: 'Description', diagram: 'Diagram', evaluation: 'Evaluation',
+      explanation: 'Explanation', flowchart: 'Flowchart', identification: 'Identification', justification: 'Justification',
+      outline: 'Outline', practical_programming: 'Practical programming', pseudocode: 'Pseudocode', selection: 'Selection',
+      short_answer: 'Short answer', state_transition: 'State transition', trace_table: 'Trace table',
+      truth_table: 'Truth table', worked_response: 'Show working', written_response: 'Written answer',
+      structured_response: 'Structured answer',
     };
     let initialized = false, offset = 0, listVersion = 0, detailVersion = 0;
     let selected = '', revision = null, imageURL = '';
@@ -44,10 +62,10 @@ window.SchoolCatalog = {
       button.type = 'button';
       button.className = 'question-link';
       button.value = q.id;
-      button.title = q.id+' · '+q.topic;
+      button.title = label(q)+' · '+topic(q);
       const heading = document.createElement('strong'), meta = document.createElement('small');
-      heading.textContent = window.SchoolNavigation?.describe?.(q).label || q.id;
-      meta.textContent = q.max_marks+' 分 · '+q.topic;
+      heading.textContent = label(q);
+      meta.textContent = q.max_marks+' marks · '+topic(q);
       const icon = document.createElement('i');
       icon.className = 'ti ti-chevron-right';
       icon.setAttribute('aria-hidden','true');
@@ -57,10 +75,10 @@ window.SchoolCatalog = {
     }
 
     function report(error) {
-      const messages = {401:'访问令牌已失效，请重新登录。', 403:'需要本班教师权限。',
-        404:'未找到此题或该题尚未发布。', 422:'请核对题库筛选条件或大纲编码。',
-        503:'学校题库暂不可用，可稍后刷新。'};
-      message(messages[error.status] || '请求未完成，请重试。');
+      const messages = {401:'Session expired. Sign in again.', 403:'Only a teacher of this class can access this.',
+        404:'Question not found or unpublished.', 422:'Check your filters and syllabus codes.',
+        503:'The question bank is temporarily unavailable.'};
+      message(messages[error.status] || 'Please try again.');
     }
     function clearDetail() {
       detailVersion++;
@@ -73,20 +91,20 @@ window.SchoolCatalog = {
       if (imageURL) URL.revokeObjectURL(imageURL);
       imageURL = '';
       el('bank-show').disabled = false;
-      el('bank-show').textContent = '查看原题图';
+      el('bank-show').textContent = 'View original';
       el('bank-topics').value = '';
     }
     async function mapping(id, version) {
       revision = null;
       el('bank-publish').disabled = true;
-      el('bank-map-state').textContent = '正在读取本班映射…';
+      el('bank-map-state').textContent = 'Loading mapping…';
       const saved = await cached(topics,id,()=>api(path(id) + '/topics'));
       if (version !== detailVersion) return;
       revision = saved.revision;
       el('bank-topics').value = saved.topic_refs.join(', ');
       el('bank-publish').disabled = false;
-      const state = saved.topic_refs.length ? '已发布 · 修订 ' + revision : '当前未关联本班主题';
-      el('bank-map-state').textContent = state + '。多个编码用逗号分隔，留空发布可撤回。';
+      const state = saved.topic_refs.length ? 'Published · Revision ' + revision : 'No class topic linked';
+      el('bank-map-state').textContent = state + '. Separate codes with commas. Publish with no codes to remove the mapping.';
     }
     async function detail(id) {
       showSelected(id);
@@ -94,18 +112,19 @@ window.SchoolCatalog = {
       clearDetail();
       const version = detailVersion;
       if (!id) return;
-      message('正在读取题目…');
+      message('Loading question…');
       try {
         const q = await cached(questions,id,()=>api(path(id)));
         if (version !== detailVersion) return;
         selected = q.id;
-        el('bank-title').textContent = q.id + ' · ' + q.max_marks + ' 分';
-        const review = q.topic_review_state === 'reviewed_exception' ? '来源库例外复核' : '来源库规则分类';
-        el('bank-info').textContent = [q.topic, q.task_types.map(t => names[t] || t).join('、'),
-          '支持 AI 批改', review].join(' · ');
+        el('bank-title').textContent = label(q) + ' · ' + q.max_marks + ' marks';
+        el('bank-image').alt = 'Original question · '+label(q);
+        const review = q.topic_review_state === 'reviewed_exception' ? 'Reviewed exception' : 'Rule-based classification';
+        el('bank-info').textContent = [topic(q), q.task_types.map(t => names[t] || t.replaceAll('_',' ')).join(', '),
+          'AI marking available', review].join(' · ');
         const p = q.provenance;
-        el('bank-source').textContent = [p.qp.file + (p.qp_page ? ' 第 '+p.qp_page+' 页' : ''),
-          p.ms.file + (p.ms_page ? ' 第 '+p.ms_page+' 页' : '')].join(' / ');
+        el('bank-source').textContent = [p.qp.file + (p.qp_page ? ' Page '+p.qp_page+'' : ''),
+          p.ms.file + (p.ms_page ? ' Page '+p.ms_page+'' : '')].join(' / ');
         el('bank-prompt').textContent = q.prompt;
         el('bank-rubric').textContent = q.rubric;
         el('bank-detail').hidden = false;
@@ -125,7 +144,7 @@ window.SchoolCatalog = {
       el('bank-choice').disabled = true;
       el('bank-next').disabled = el('bank-back').disabled = true;
       el('bank-range').textContent = '';
-      message('正在读取目录…');
+      message('Loading…');
       const query = new URLSearchParams({limit:String(pageSize+1), offset:String(at)});
       if (el('bank-paper').value) query.set('paper',el('bank-paper').value);
       if (el('bank-type').value) query.set('task_type',el('bank-type').value);
@@ -136,26 +155,26 @@ window.SchoolCatalog = {
         offset = at;
         el('bank-rows').replaceChildren(...shown.map(displayRow));
         el('bank-rows').scrollTop = 0;
-        el('bank-choice').replaceChildren(...shown.map(q => new Option(q.id + ' · '+q.topic+' · '+q.max_marks+' 分',q.id)));
+        el('bank-choice').replaceChildren(...shown.map(q => new Option(label(q)+' · '+topic(q)+' · '+q.max_marks+' marks',q.id)));
         el('bank-choice').disabled = !shown.length;
         el('bank-next').disabled = rows.length <= pageSize;
         el('bank-back').disabled = offset === 0;
-        el('bank-range').textContent = shown.length ? (at+1)+'–'+(at+shown.length) : '0 道';
+        el('bank-range').textContent = shown.length ? (at+1)+'–'+(at+shown.length) : '0 results';
         if (autoSelectVersion !== detailVersion) {
           showSelected(selected);
         } else if (shown.length) {
           await detail(shown[0].id);
         } else {
-          message('当前筛选条件下没有题目。');
+          message('No questions match these filters.');
         }
       } catch (error) { if (version === listVersion) report(error); }
     }
     async function open() {
       try {
         const stats = await api(base+'/summary');
-        el('bank-count').textContent = stats.paired_papers+' 套试卷 · '+stats.questions+' 道大题均支持 AI 批改';
+        el('bank-count').textContent = stats.paired_papers+' papers · '+stats.questions+' questions with AI marking';
         const filter = el('bank-type'), prior = filter.value;
-        filter.replaceChildren(new Option('全部类型',''), ...Object.keys(names).sort().map(key =>
+        filter.replaceChildren(new Option('All types',''), ...Object.keys(names).sort().map(key =>
           new Option(names[key],key)));
         filter.value = prior;
         initialized = true;
@@ -173,7 +192,7 @@ window.SchoolCatalog = {
       event.preventDefault();
       const id = el('bank-id').value.trim().toLowerCase();
       if (!/^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$/.test(id)) {
-        message('请输入完整的 9618 题号，例如 9618_s22_13_q1。');
+        message('Enter a full 9618 question ID, e.g. 9618_s22_13_q1.');
         return;
       }
       el('bank-choice').value = id;
@@ -185,7 +204,7 @@ window.SchoolCatalog = {
       const img = el('bank-image'), button = el('bank-show');
       if (imageURL) {
         img.hidden = !img.hidden;
-        button.textContent = img.hidden ? '查看原题图' : '收起原题图';
+        button.textContent = img.hidden ? 'View original' : 'Hide original';
         return;
       }
       button.disabled = true;
@@ -200,7 +219,7 @@ window.SchoolCatalog = {
         if (version !== detailVersion) return;
         imageURL = URL.createObjectURL(blob);
         img.src = imageURL; img.hidden = false;
-        button.textContent = '收起原题图';
+        button.textContent = 'Hide original';
         message('');
       } catch (error) { if (version === detailVersion) report(error); }
       finally { if (version === detailVersion) button.disabled = false; }
@@ -224,7 +243,7 @@ window.SchoolCatalog = {
       const refs = el('bank-topics').value.trim().split(/[，,\s]+/).filter(Boolean);
       if (refs.length > 12 || new Set(refs).size !== refs.length ||
           refs.some(code => !/^9618\/(?:[1-9]|1[0-9]|20)(?:\.[1-9][0-9]?){0,2}$/.test(code))) {
-        message('最多可填 12 个不同的大纲编码，例如 9618/1.2。');
+        message('Use up to 12 distinct codes, e.g. 9618/1.2.');
         return;
       }
       el('bank-publish').disabled = true;
@@ -235,13 +254,13 @@ window.SchoolCatalog = {
         if (version !== detailVersion) return;
         revision = saved.revision;
         el('bank-topics').value = saved.topic_refs.join(', ');
-        el('bank-map-state').textContent = '修订 '+revision+' · '+(refs.length ? '本班映射已发布' : '本班映射已撤回');
+        el('bank-map-state').textContent = 'Revision '+revision+' · '+(refs.length ? 'Mapping published' : 'Mapping removed');
         message('');
       } catch (error) {
         if (version !== detailVersion) return;
         if (error.status === 409) {
           revision = null;
-          message('此题映射已更新，请重新载入映射后再编辑。');
+          message('This mapping has changed. Reload before editing.');
         } else report(error);
       } finally {
         if (version === detailVersion) el('bank-publish').disabled = revision === null;

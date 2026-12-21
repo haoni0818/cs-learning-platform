@@ -29,10 +29,13 @@ class CardPromptsTest(unittest.TestCase):
         for row in rows:
             with self.subTest(topic=row["topic"]):
                 self.assertEqual(set(row), {"topic", "chapter", "label", "prompt", "aliases"})
-                self.assertRegex(row["label"], "[一-龥]")
-                self.assertLessEqual(len(row["label"]), 20)
-                self.assertRegex(row["prompt"], "[一-龥]")
-                self.assertTrue(30 <= len(row["prompt"]) <= 65)
+                # English uses roughly two narrow characters per former full-width slot.
+                self.assertRegex(row["label"], r"[A-Za-z]{2,}")
+                self.assertNotRegex(row["label"], r"[\u4e00-\u9fff]")
+                self.assertLessEqual(len(row["label"]), 2 * 20)
+                self.assertRegex(row["prompt"], r"[A-Za-z]{2,}")
+                self.assertNotRegex(row["prompt"], r"[\u4e00-\u9fff]")
+                self.assertTrue(2 * 30 <= len(row["prompt"]) <= 2 * 65)
                 aliases = row["aliases"]
                 self.assertIsInstance(aliases, list)
                 self.assertTrue(1 <= len(aliases) <= 4)
@@ -51,7 +54,7 @@ class CardPromptsTest(unittest.TestCase):
         self.assertEqual(matches("AdT"), {"Stack", "Linked list", "Circular queue"})
         self.assertEqual(matches("fifo"), {"Circular queue"})
         self.assertEqual(matches("lifo"), {"Stack"})
-        self.assertEqual(matches("链表"), {"Linked list"})
+        self.assertEqual(matches("linked list"), {"Linked list"})
         self.assertIn("SQL 多表查询", matches("join"))
         self.assertEqual(matches("sql"), {topic for topic in LINKS if topic.startswith("SQL ")})
 

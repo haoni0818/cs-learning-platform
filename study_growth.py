@@ -126,11 +126,11 @@ def _summary(days, today):
             today_xp = row["xp"]
     streak = run if last and (today-last).days <= 1 else 0
     goals = [
-        ("初试身手", "完成首道真题并获得评分", total["practiced"] >= 1),
-        ("越练越好", "重做一道真题，超过首次得分", total["improved"] >= 1),
-        ("闪卡起步", "自测 3 张不同的闪卡", total["reviewed"] >= 3),
-        ("坚持三天", "连续 3 天获得学习 XP", longest >= 3),
-        ("十题里程碑", "完成 10 道不同的真题并获得评分", total["practiced"] >= 10),
+        ("First mark", "Get your first exam question marked", total["practiced"] >= 1),
+        ("New best", "Beat your first mark on an exam question", total["improved"] >= 1),
+        ("Card starter", "Review three different flashcards", total["reviewed"] >= 3),
+        ("Three in a row", "Earn study XP three days in a row", longest >= 3),
+        ("Ten down", "Earn marks on ten different exam questions", total["practiced"] >= 10),
     ]
     return dict(**total, streak=streak, today_xp=today_xp, daily_limit=DAILY_LIMIT,
                 badges=[dict(name=n, description=d, earned=ok) for n,d,ok in goals])
@@ -199,12 +199,12 @@ async def _check(db, tenant, learner, card_id, check):
     await db.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 9618027))",
                      f"{len(tenant)}:{tenant}:{learner}")
     if not await lock_card(db, tenant, card_id):
-        raise HTTPException(404, "这张闪卡已不可用。")
+        raise HTTPException(404, "Card unavailable.")
     replay = await db.fetchrow("""SELECT card_id,xp,stage,due_on FROM school_card_checks
         WHERE tenant_id=$1 AND learner_id=$2 AND request_id=$3""", tenant, learner, check.request_id)
     if replay:
         if replay["card_id"] != card_id or (replay["stage"] > 0) != check.known:
-            raise HTTPException(409, "同一请求编号不能用于另一项练习。")
+            raise HTTPException(409, "Use a new request ID for a different activity.")
         return _result(replay)
     today = await db.fetchval(TODAY_SQL)
     previous = await db.fetchrow("""SELECT stage,due_on,checked_on FROM school_card_checks

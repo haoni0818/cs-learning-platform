@@ -147,7 +147,7 @@ class SelfPracticeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((row["id"], row["answer"]), (ids[0], ANSWER))
         self.assertIs(row["practice_only"], True)
         self.assertEqual(row["phase"], "practice")
-        self.assertIn("自主练习", row["status_message"])
+        self.assertIn("Saved as practice", row["status_message"])
         self.assertIsNone(row["self_feedback"])
         self.assertEqual(self.calls, [])
 

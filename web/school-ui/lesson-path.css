@@ -108,3 +108,23 @@
  .lp-route-head{font-size:12px}
  .lp-route-head>span{font-size:12px;white-space:nowrap}
 }
+/* Make room for the lesson before the activity record. */
+@media(min-width:761px) and (max-width:1230px){
+ body:has(#sp-today) #topbar .brand{min-width:0}
+ body:has(#sp-today) #topbar{gap:16px;padding-inline:16px}
+ body:has(#sp-today) #topbar .top-links{gap:13px}
+ body:has(#sp-today) #topbar #role-name{display:none}
+ body:has(#sp-today) #topbar .top-links button{font-size:13px}
+}
+@media(min-width:761px) and (max-width:1050px){
+ body:has(#sp-today) #topbar .top-links i{display:none}
+ body:has(#sp-today) #topbar .brand{font-size:0;gap:0}
+ body:has(#sp-today) #topbar .profile{gap:6px}
+}
+#revision.sp-dashboard:has(#sp-today:not([hidden]))>.rv-top h1{font-size:clamp(22px,2.4vw,27px);margin-top:0}
+#revision.sp-dashboard:has(#sp-today:not([hidden]))>.rv-top :is(.rv-kicker,p:empty){display:none}
+#revision.sp-dashboard:has(#sp-today:not([hidden]))>.rv-top .studio-find{top:0;bottom:auto}
+@media(min-width:761px){
+ #revision.sp-dashboard:has(#sp-today:not([hidden])){padding-top:22px}
+ #revision.sp-dashboard:has(#sp-today:not([hidden]))>.sp-tabs{margin-bottom:17px}
+}

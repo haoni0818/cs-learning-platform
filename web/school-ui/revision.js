@@ -3,6 +3,9 @@ window.Revision=(()=>{
   let data,bank=[],revisited,rows,chapters,working=false,activeIndex=0,filter='all';
   const bankById=new Map(),byChapter=new Map(),practiceHistory=new Map();
   const correctionStep=3;
+  // Preserve names from the roster. Only the legacy anonymous label is a UI string.
+  const displayName=value=>(!value||value==='同学')?'Student':value;
+  const en=value=>window.CSEnglish?.text(value)??value;
   let corrections=[],correctionBox,correctionLimit=correctionStep,hasScores=false;
   const node=(parent,tag,value='',style='')=>{
     const n=text(parent,tag,value);
@@ -50,33 +53,33 @@ window.Revision=(()=>{
     return head;
   }
   function quickFind(head){
-    const open=button(head,'搜索真题',()=>{dialog.showModal();input.focus();populate();},'studio-find');
+    const open=button(head,'Search past papers',()=>{dialog.showModal();input.focus();populate();},'studio-find');
     open.prepend(icon(open,'search'));
     node(open,'kbd','Ctrl K');
     open.id='quick-open';
     const dialog=node(document.body,'dialog','','studio-dialog');
-    dialog.setAttribute('aria-label','搜索真题');
+    dialog.setAttribute('aria-label','Search past papers');
     const field=section(dialog,'quick-field');
     icon(field,'search');
     const input=node(field,'input','');
-    input.type='search'; input.placeholder='输入章节、年份、题号或关键词';input.autocomplete='off';
-    input.setAttribute('aria-label','搜索题库');
-    button(field,'关闭',()=>dialog.close(),'quick-close');
+    input.type='search'; input.placeholder='Search by chapter, year, question or keyword';input.autocomplete='off';
+    input.setAttribute('aria-label','Search the question bank');
+    button(field,'Close',()=>dialog.close(),'quick-close');
     const summary=node(dialog,'p','','quick-info');
     const list=section(dialog,'quick-list');
     function populate(){
       const words=input.value.toLowerCase().normalize('NFKC').trim().split(/\s+/);
       const found=bank.filter(q=>{
         const n=/Chapter (\d+)/.exec(q.topic)?.[1];
-        const line=[q.id,q.topic,navigation.describe(q).label,'第'+n+'章',navigation.chapterTitle(n),'Paper '+q.paper].join(' ').toLowerCase();
+        const line=[q.id,q.topic,en(q.topic),navigation.describe(q).label,'第'+n+'章',navigation.chapterTitle(n),'Paper '+q.paper].join(' ').toLowerCase();
         return words.every(word=>line.includes(word));
       });
-      summary.textContent=found.length?'匹配 '+found.length+' 道 · Enter 打开第一题':'没有匹配的真题。试试章节名或年份。';
+      summary.textContent=found.length?'Matches · '+found.length+' · Press Enter to open the first':'No matches. Try a chapter or year.';
       list.replaceChildren();
       for(const q of found.slice(0,30)){
         const b=button(list,'',()=>{dialog.close();navigation.openPractice(null,q.id);},'quick-option');
         const meta=navigation.describe(q);
-        node(b,'span',meta.label);node(b,'strong',meta.topic);icon(b,'arrow-up-right');
+        node(b,'span',meta.label);node(b,'strong',en(meta.topic));icon(b,'arrow-up-right');
       }
     }
     input.oninput=populate;
@@ -100,12 +103,12 @@ window.Revision=(()=>{
     const number=String(chapter),items=byChapter.get(number);
     if(!items?.length)return null;
     const fresh=items.find(q=>!practiceHistory.has(q.id));
-    if(fresh)return {id:fresh.id,label:'下一道未作答真题'};
+    if(fresh)return {id:fresh.id,label:'Next unanswered question'};
     const retry=corrections.find(q=>chapterOf(bankById.get(q.question_id)||{})===number);
-    if(retry)return {id:retry.question_id,label:'先订正本章错题'};
+    if(retry)return {id:retry.question_id,label:'Correct mistakes in this chapter'};
     const time=q=>Date.parse(practiceHistory.get(q.id)?.latest?.created_at)||0;
     const oldest=items.reduce((a,b)=>time(a)<=time(b)?a:b);
-    return {id:oldest.id,label:'回顾本章真题'};
+    return {id:oldest.id,label:'Review chapter questions'};
   }
   function available(b){
     const chapter=b.dataset.practiceChapter;
@@ -142,12 +145,12 @@ window.Revision=(()=>{
     if(!correctionBox||!bank.length)return;
     const next=nextInChapter(1),hint=el('rv-chapter-next');
     hint.hidden=!next||!byChapter.get('1').some(q=>practiceHistory.has(q.id));
-    hint.textContent=hint.hidden?'':next.label+'　'+navigation.describe(bankById.get(next.id)).label;
+    hint.textContent=hint.hidden?'':next.label+'  '+navigation.describe(bankById.get(next.id)).label;
     const size=corrections.length;
     correctionBox.hidden=!hasScores;
-    el('rv-correction-count').textContent=size+' 道';
+    el('rv-correction-count').textContent=size+' to correct';
     el('rv-correction-toggle').hidden=!size;
-    el('rv-correction-help').textContent=size?'每题看最近一次有效评分。重做达到 80% 后自动移出。':'已评分的真题都已达到 80%。';
+    el('rv-correction-help').textContent=size?'Based on the latest valid mark. Questions leave this list at 80%.':'All marked questions have reached 80%.';
     const list=el('rv-correction-list'),more=el('rv-correction-more');
     correctionLimit=Math.max(correctionStep,Math.min(correctionLimit,size));
     const active=document.activeElement;
@@ -161,19 +164,19 @@ window.Revision=(()=>{
       const title=section(row,'rv-correction-label');
       node(title,'strong',meta.label);
       const chapter=q&&chapterOf(q);
-      node(title,'small',chapter?'第 '+chapter+' 章 · '+navigation.chapterTitle(chapter):meta.topic);
-      if(latest?.id && latest.id!==graded.id)node(title,'small','另有较新作答，尚无有效评分');
+      node(title,'small',chapter?'Chapter '+chapter+' · '+navigation.chapterTitle(chapter):en(meta.topic));
+      if(latest?.id && latest.id!==graded.id)node(title,'small','A newer answer is awaiting a mark');
       const score=section(row,'rv-correction-score');
       node(score,'strong',graded.score+' / '+graded.max_marks);
-      node(score,'small',graded.source==='teacher'?'教师评分':'AI 评分');
+      node(score,'small',graded.source==='teacher'?'Teacher':'AI marked');
       const actions=section(row,'rv-correction-actions');
-      if(!q){node(actions,'small','本题暂未开放');continue;}
-      const feedback=button(actions,'查看反馈',()=>navigation.openAttempt(id,graded.id),'btn rv-correction-feedback');
-      const retry=button(actions,'重做原题',()=>navigation.openPractice(null,id),'btn rv-correction-retry');
+      if(!q){node(actions,'small','Question unavailable');continue;}
+      const feedback=button(actions,'Feedback',()=>navigation.openAttempt(id,graded.id),'btn rv-correction-feedback');
+      const retry=button(actions,'Try again',()=>navigation.openPractice(null,id),'btn rv-correction-retry');
       if(selected===id)(focusFeedback?feedback:retry).focus({preventScroll:true});
     }
     more.hidden=size<=correctionLimit;
-    if(!more.hidden)more.textContent='再看 '+Math.min(correctionStep,size-correctionLimit)+' 道　↓';
+    if(!more.hidden)more.textContent='Show '+Math.min(correctionStep,size-correctionLimit)+' more ↓';
   }
   function syncPractice(overview){
     practiceHistory.clear();
@@ -192,13 +195,13 @@ window.Revision=(()=>{
     correctionBox.hidden=true;
     correctionBox.setAttribute('aria-labelledby','rv-correction-title');
     const head=section(correctionBox,'rv-title');
-    const title=node(head,'h2','待订正');
+    const title=node(head,'h2','To correct');
     title.id='rv-correction-title';
     const count=node(title,'span');
     count.id='rv-correction-count';count.setAttribute('aria-live','polite');
-    const toggle=button(head,'收起',()=>{
+    const toggle=button(head,'Collapse',()=>{
       body.hidden=!body.hidden;
-      toggle.textContent=body.hidden?'展开':'收起';
+      toggle.textContent=body.hidden?'Expand':'Collapse';
       toggle.setAttribute('aria-expanded',String(!body.hidden));
     },'rv-correction-toggle');
     toggle.id='rv-correction-toggle';
@@ -221,7 +224,7 @@ window.Revision=(()=>{
     return data.exercises.filter(x=>data.progress[x.id]?.passed).length;
   }
   function markProgress(){
-    el('rv-count').textContent=counts()+' / '+data.exercises.length+' 已答对';
+    el('rv-count').textContent=counts()+' / '+data.exercises.length+' correct';
     el('rv-progress').value=counts();
     const tabs=el('rv-tabs');
     tabs.replaceChildren();
@@ -230,8 +233,8 @@ window.Revision=(()=>{
       const passed=data.progress[x.id]?.passed;
       b.classList.toggle('passed',!!passed);
       b.setAttribute('aria-current',String(activeIndex===i));
-      b.title=x.topic+(passed?' · 已答对':'');
-      b.setAttribute('aria-label','第 '+(i+1)+' 题 · '+b.title);
+      b.title=(window.CSEnglish?.text(x.topic)??x.topic)+(passed?' · Correct':'');
+      b.setAttribute('aria-label','Question '+(i+1)+' · '+b.title);
     }
   }
   function exercise(i){
@@ -240,7 +243,7 @@ window.Revision=(()=>{
     const root=el('rv-exercise');
     root.replaceChildren();
     markProgress();
-    node(root,'h3',(i+1)+'. '+q.topic);
+    node(root,'h3',(i+1)+'. '+(window.CSEnglish?.text(q.topic)??q.topic));
     node(root,'p',q.prompt,'rv-prompt').lang='en';
     const form=node(root,'form','','rv-form');
     const input=node(form,'input','','form-control');
@@ -248,14 +251,14 @@ window.Revision=(()=>{
     input.required=true;
     input.maxLength=48;
     input.autocomplete='off';
-    input.setAttribute('aria-label','你的答案 · '+q.unit);
-    input.placeholder='输入答案';
+    input.setAttribute('aria-label','Your answer · '+q.unit);
+    input.placeholder='Enter your answer';
     node(form,'span',q.unit,'rv-unit');
-    const submit=node(form,'button','核对答案','btn btn-primary');
+    const submit=node(form,'button','Check answer','btn btn-primary');
     submit.type='submit';
     const msg=node(root,'div','','rv-out');
     msg.setAttribute('role','status');
-    const next=button(root,'下一题 →',()=>exercise((i+1)%data.exercises.length),'rv-link');
+    const next=button(root,'Next →',()=>exercise((i+1)%data.exercises.length),'rv-link');
     next.hidden=true;
     let last=null;
     form.onsubmit=async e=>{
@@ -272,20 +275,20 @@ window.Revision=(()=>{
         last=null;
         markProgress();
         msg.classList.toggle('correct',result.correct);
-        msg.textContent=(result.correct?'答对了。':'再试一次。')+result.feedback;
+        msg.textContent=(result.correct?'Correct.':'Try again.')+result.feedback;
         const nextLevel=result.understanding?.chapters?.[0]?.percent;
         if(result.correct && nextLevel>previousLevel){
-          const reward=node(msg,'span','第 1 章  '+previousLevel+'% → '+nextLevel+'%','progress-reward');
+          const reward=node(msg,'span','Chapter 1 · '+previousLevel+'% → '+nextLevel+'%','progress-reward');
           reward.prepend(icon(reward,'sparkles'));
         }
         next.hidden=false;
         if (result.correct){
           submit.hidden=true;
-          next.textContent=counts()===data.exercises.length?'本轮完成 · 再练一遍':'继续练习 →';
+          next.textContent=counts()===data.exercises.length?'Round complete · Try again':'Continue →';
           next.onclick=null;
         }else{
-          submit.textContent='再次核对';
-          next.textContent='先做下一题 →';
+          submit.textContent='Check again';
+          next.textContent='Skip to next →';
         }
       }catch(error){msg.textContent=error.message;}
       finally{
@@ -296,12 +299,12 @@ window.Revision=(()=>{
     };
   }
   function showTopics(parent){
-    const levels={'Secure':'已掌握','Developing':'巩固中','Needs Review':'需复习','Not Assessed':'未评估'};
-    node(parent,'p','仅显示当时有记录的知识点。新一轮复习进度单独记录。','rv-helper');
+    const levels={'Secure':'Secure','Developing':'Developing','Needs Review':'Needs review','Not Assessed':'Not assessed'};
+    node(parent,'p','Only topics assessed at the time appear here. Current revision is tracked separately.','rv-helper');
     for(const q of data.topics){
       const item=section(parent,'rv-topic');
       node(item,'span','Ch. '+q.chapter);
-      node(item,'strong',q.topic);
+      node(item,'strong',window.CSEnglish?.text(q.topic)??q.topic);
       node(item,'span',levels[q.status]||q.status,q.status==='Needs Review'?'rv-risk':'');
     }
   }
@@ -318,27 +321,27 @@ window.Revision=(()=>{
       icon(badge,/test|mock|exam/i.test(record.title)?'clipboard-check':'file-text');
       const meta=section(summary,'rv-meta');
       node(meta,'strong',record.title);
-      node(meta,'small',record.date+'  ·  '+(items.length?items.length+' 个复查点':'归档记录'));
+      node(meta,'small',record.date+'  ·  '+(items.length?items.length+' points to review':'Archived'));
       const result=section(summary,'rv-result');
       node(result,'strong',record.score||'—');
       node(result,'small',record.label,record.provisional?'rv-risk':'');
       node(summary,'i','','ti ti-chevron-right');
-      if(!items.length)node(details,'p','这份记录没有可单独展示的错因，不能据此判断是否全部答对。','rv-helper');
+      if(!items.length)node(details,'p','No specific mistakes were recorded here. This does not mean every answer was correct.','rv-helper');
       for(const item of items){
         const entry=section(details,'rv-error');
         const block=section(entry,'rv-label');
         node(block,'strong',item.part);
         if(item.score)node(block,'span',item.score);
-        node(entry,'p',item.note||'请对照批改卷重新检查这一步，档案中没有明确错因。');
+        node(entry,'p',item.note||'Check this step against your marked paper. No reason was recorded.');
         const actions=section(entry,'rv-actions');
-        if(item.question_id)practice(actions,'重做原题',null,item.question_id,'rv-link');
+        if(item.question_id)practice(actions,'Retry',null,item.question_id,'rv-link');
         else{
           const chapter=historyChapter(record,item);
-          if(chapter)practice(actions,'同章练习 · 第 '+chapter+' 章',chapter,null,'rv-link rv-same-chapter');
+          if(chapter)practice(actions,'Practise Chapter '+chapter,chapter,null,'rv-link rv-same-chapter');
         }
         const apply=()=>{
           const done=revisited.has(item.id);
-          mark.textContent=done?'✓ 已回看':'标为已回看';
+          mark.textContent=done?'✓ Reviewed':'Mark as reviewed';
           mark.setAttribute('aria-pressed',String(done));
           entry.classList.toggle('rv-reviewed',done);
         };
@@ -356,12 +359,12 @@ window.Revision=(()=>{
       }
       n++;
     }
-    if(!n)node(rows,'p','已回看当前档案里的复查点。','rv-helper');
+    if(!n)node(rows,'p','You have reviewed every flagged point in this archive.','rv-helper');
   }
   function refreshStats(){
     const total=data.records.reduce((n,r)=>n+r.items.length,0);
-    el('rv-later').textContent='待回看 '+(total-revisited.size);
-    el('rv-subhead').textContent=data.records.length+' 份学习记录  ·  '+data.materials+' 份归档材料  ·  '+total+' 个复查点';
+    el('rv-later').textContent='To review · '+(total-revisited.size);
+    el('rv-subhead').textContent=data.records.length+' records · '+data.materials+' archived resources · '+total+' points to review';
     if(el('count-later'))el('count-later').textContent=total-revisited.size;
   }
   function progressBar(parent,label,value){
@@ -375,12 +378,12 @@ window.Revision=(()=>{
     const box=section(parent,'plan-meter');
     const title=section(box,'plan-label');
     icon(title,'sparkles');
-    node(title,'strong','Paper 1 理解进度');
+    node(title,'strong','Paper 1 progress');
     node(title,'b',model.percent+'%');
-    progressBar(box,'Paper 1 理解进度',model.percent);
+    progressBar(box,'Paper 1 progress',model.percent);
     const note=node(box,'details','','plan-description');
-    node(note,'summary',model.passed+' 道达到 80%  ·  '+model.attempted+' 道已评分');
-    node(note,'p','8 章等权。每章按不同题面最近的有效成绩，取最高 5 个得分率平均，缺少的题按零计算。第一章中热身占 20%，真题占 80%。以教师评分为先，也纳入已核实的 AI 练习分。仅阅读、保存不会加分。');
+    node(note,'summary',model.passed+' at 80% or above · '+model.attempted+' marked');
+    node(note,'p','Eight chapters count equally. Each chapter averages the best five percentages from the latest valid marks on distinct questions. Missing marks count as zero. Chapter 1 uses 20% warm-up and 80% exam questions. Teacher marks take priority over verified AI practice marks. Reading and saving do not affect progress.');
     return box;
   }
   function syncProgress(model){
@@ -395,10 +398,10 @@ window.Revision=(()=>{
       if(!ref)continue;
       const group=row.querySelector('.chapter-summary');
       group.querySelector('progress')?.remove();
-      progressBar(group,'第 '+ref.chapter+' 章理解进度',ref.percent);
+      progressBar(group,'Chapter '+ref.chapter+' progress',ref.percent);
       row.querySelector('small').textContent=ref.percent+'%';
       row.classList.toggle('chapter-done',ref.percent===100);
-      row.title=navigation.chapterTitle(ref.chapter)+' · '+ref.attempted+' 道已评分 · '+ref.passed+' 道达到 80% · 点击练习';
+      row.title=navigation.chapterTitle(ref.chapter)+' · '+ref.attempted+' marked · '+ref.passed+' at 80% or above · Practise';
     }
   }
   let updating=0;
@@ -414,17 +417,18 @@ window.Revision=(()=>{
   function basic(){
     const home=el('home-link');home.hidden=false;
     home.onclick=()=>{display('home-link');window.StudyPlan.activate();};
-    const head=header('今日学习','');head.querySelector('.rv-kicker').textContent='CAMBRIDGE 9618';
+    const head=header('Today','');head.querySelector('.rv-kicker').textContent='CAMBRIDGE 9618';
     window.StudyPlan.mount(head,false);
   }
   function student(info){
     data=info;
     revisited=new Set(info.revisited);
-    el('role-name').textContent=info.name;
+    el('role-name').textContent=displayName(info.name);
     el('home-link').hidden=false;
     el('home-link').onclick=()=>{display('home-link');refresh();window.StudyPlan.activate();window.Insights?.refresh();};
     display('home-link');
-    const head=header('你好，'+info.name,'');
+    const name=displayName(info.name);
+    const head=header(name==='Student'?'Ready to practise?':'Hello, '+name,'');
     quickFind(head);
     const plan=window.StudyPlan.mount(head,true);
     const grid=section(el('revision'),'rv-grid');
@@ -436,27 +440,27 @@ window.Revision=(()=>{
     const title=section(chapter,'rv-title');
     node(title,'span','PAPER 1   /   CHAPTER 01','rv-kicker');
     node(title,'span','','rv-counter').id='rv-count';
-    node(chapter,'h2','信息表示','rv-main-heading');
+    node(chapter,'h2','Information representation','rv-main-heading');
     node(chapter,'p','Information representation','rv-desc');
-    node(chapter,'p','进制转换、补码、图像与声音','rv-focus');
+    node(chapter,'p','Bases, two’s complement, images and sound','rv-focus');
     const prog=node(chapter,'progress');
     prog.id='rv-progress';prog.max=info.exercises.length;
-    prog.setAttribute('aria-label','热身答对数量');
+    prog.setAttribute('aria-label','Correct warm-up answers');
     const actions=section(chapter,'rv-actions');
-    const start=button(actions,'开始热身',()=>{
+    const start=button(actions,'Start warm-up',()=>{
       const box=el('rv-drill');
       box.hidden=!box.hidden;
-      start.textContent=box.hidden?'继续热身':'收起热身';
+      start.textContent=box.hidden?'Continue warm-up':'Hide warm-up';
       if(!box.hidden){box.scrollIntoView({block:'nearest'});el('rv-answer').focus({preventScroll:true});}
     },'btn btn-primary');
     start.id='rv-start';
-    if(Object.keys(data.progress).length)start.textContent=counts()===data.exercises.length?'再练一轮':'继续热身';
-    practice(actions,'进入章节真题',1).id='rv-chapter-btn';
+    if(Object.keys(data.progress).length)start.textContent=counts()===data.exercises.length?'Another round':'Continue warm-up';
+    practice(actions,'Chapter questions',1).id='rv-chapter-btn';
     const next=node(chapter,'p','','rv-chapter-next');
     next.id='rv-chapter-next';next.hidden=true;
     const drill=section(chapter,'rv-drill');
     drill.id='rv-drill';drill.hidden=true;
-    node(drill,'strong','课前热身 · 自编短题，自动核对');
+    node(drill,'strong','Warm-up · instant feedback');
     section(drill,'rv-tabs').id='rv-tabs';
     section(drill,'rv-exercise').id='rv-exercise';
     exercise(Math.max(0,data.exercises.findIndex(q=>!data.progress[q.id]?.passed)));
@@ -464,17 +468,17 @@ window.Revision=(()=>{
     window.Community?.home(main);
     const links=section(main,'studio-links');
     for(const [name,key,action,id] of [
-      ['待回看','bookmark',()=>{el('rv-later').click();log.scrollIntoView({block:'start'});},'count-later'],
-      ['知识点','bulb',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'count-topics'],
-      ['历年真题','books',()=>navigation.openPractice(),'count-bank']]){
+      ['To review','bookmark',()=>{el('rv-later').click();log.scrollIntoView({block:'start'});},'count-later'],
+      ['Topics','bulb',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'count-topics'],
+      ['Past papers','books',()=>navigation.openPractice(),'count-bank']]){
       const b=button(links,'',()=>{if(id!=='count-bank')window.StudyPlan.tab('records');action();},'studio-shortcut');
       icon(b,key);node(b,'span',name);node(b,'strong',id==='count-topics'?info.topics.length:'–').id=id;
     }
     const log=section(plan.notebook,'card rv-archive');
-    node(log,'h2','错题与学习记录');
+    node(log,'h2','Mistakes and history');
     node(log,'p','','rv-helper').id='rv-subhead';
     const tabs=section(log,'rv-filters');
-    for(const [key,label] of [['all','全部记录'],['later','待回看'],['topics','知识点']]){
+    for(const [key,label] of [['all','All'],['later','To review'],['topics','Topics']]){
       const b=button(tabs,label,()=>{
         filter=key;
         for(const t of tabs.children)t.setAttribute('aria-pressed',String(t===b));
@@ -487,19 +491,19 @@ window.Revision=(()=>{
     refreshStats();renderRecords();
     const side=section(grid,'rv-side');
     chapters=section(side,'card rv-block studio-map');
-    node(chapters,'h2','章节地图');
-    node(chapters,'p','正在载入题库…','rv-helper');
+    node(chapters,'h2','Chapter map');
+    node(chapters,'p','Loading questions…','rv-helper');
     const review=section(plan.notesSide,'card rv-block studio-weak');
-    node(review,'h2','上次的薄弱点');
+    node(review,'h2','Topics to revisit');
     const weak=info.topics.filter(q=>q.status==='Needs Review');
     for(const q of weak.slice(0,5)){
       const line=practice(review,'',q.chapter,null,'rv-weak');
       node(line,'span','Ch. '+q.chapter);
-      node(line,'strong',q.topic);
+      node(line,'strong',window.CSEnglish?.text(q.topic)??q.topic);
     }
-    if(!weak.length)node(review,'p','历史记录未标出需要复习的知识点。','rv-helper');
-    button(review,'查看历史判断 →',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'rv-link');
-    node(plan.notesSide,'p','回看标记只记录复习动作，原始批改和教师判断保持不变。','rv-foot');
+    if(!weak.length)node(review,'p','No topics were flagged for review in your records.','rv-helper');
+    button(review,'Earlier assessments →',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'rv-link');
+    node(plan.notesSide,'p','Review ticks track your activity. They do not change original marks or teacher assessments.','rv-foot');
     window.StudyPlan.registerLibrary(grid);
   }
   function ready(items){
@@ -517,11 +521,11 @@ window.Revision=(()=>{
     for(const b of el('revision').querySelectorAll('[data-practice]'))available(b);
     renderCorrections();
     el('count-bank').textContent=items.length;
-    el('rv-chapter-btn').textContent='本章真题 · '+(byChapter.get('1')?.length||0)+' 道';
+    el('rv-chapter-btn').textContent='Chapter questions · '+(byChapter.get('1')?.length||0);
     chapters.replaceChildren();
     const top=section(chapters,'rv-title');
-    node(top,'h2','章节地图');
-    node(top,'span',byChapter.size+' 章 · '+items.length+' 道','rv-counter');
+    node(top,'h2','Chapter map');
+    node(top,'span',byChapter.size+' chapters · '+items.length+' questions','rv-counter');
     const tabs=section(chapters,'map-papers');
     const list=section(chapters,'rv-directory');
     const groups=new Map();
@@ -540,17 +544,17 @@ window.Revision=(()=>{
       const q={name:navigation.describe(questions[0]).topic,n:questions.length};
       const group=groups.get(+num<=8?1:+num<=12?2:+num<=18?3:4);
       const b=practice(group.panel,'',num,null,'rv-chapter-row');
-      b.title=q.name+' · '+q.n+' 道真题';
+      b.title=q.name+' · '+q.n+' exam questions';
       if(num==='1')b.classList.add('starting');
       node(b,'span',num.padStart(2,'0'));
       b.dataset.chapter=num;
       const groupText=section(b,'chapter-summary');
       node(groupText,'strong',navigation.chapterTitle(num)||q.name);
-      node(b,'small',q.n+' 题');
+      node(b,'small',q.n+' questions');
     }
     for(const {panel,b} of groups.values())b.disabled=!panel.children.length;
     [...groups.values()].find(x=>!x.b.disabled)?.b.click();
-    practice(chapters,'浏览全部真题 →',null,null,'rv-link');
+    practice(chapters,'Browse all questions →',null,null,'rv-link');
     syncProgress(data.understanding);
   }
   async function staff(){
@@ -565,12 +569,12 @@ window.Revision=(()=>{
       if(el('revision').hidden){
         display('class-link');
         el('revision').replaceChildren();
-        header('G11 · 学习进度','按学生查看注册状态、Paper 1 练习表现和历史复查点。');
+        header('G11 · Progress','View registration, Paper 1 practice and earlier review points for each student.');
         window.ChapterClass.mount(el('revision'));
       }
       const latest=await api('/v1/teacher/revision').catch(()=>null);
       if(load!==generation || el('revision').hidden)return;
-      if(!latest){if(!background)inform('班级列表暂时无法读取，请稍后再试。');return;}
+      if(!latest){if(!background)inform('Could not load the class list. Try again later.');return;}
       const current=el('rv-roster');
       const changed=JSON.stringify(people)!==JSON.stringify(latest);
       if(background && !changed)return;
@@ -584,7 +588,7 @@ window.Revision=(()=>{
       people=latest;
       const summary=el('revision').querySelector('.rv-top p');
       const active=people.filter(p=>p.passed>0||p.understanding?.attempted>0).length;
-      if(summary)summary.textContent=people.length+' 名学生　·　'+people.filter(p=>p.registered).length+' 人已注册　·　'+active+' 人已取得练习进度';
+      if(summary)summary.textContent=people.length+(people.length===1?' student · ':' students · ')+people.filter(p=>p.registered).length+' registered · '+active+' started practice';
       el('rv-roster')?.remove();
       const roster=section(el('revision'),'card rv-archive');roster.id='rv-roster';
       for(const row of latest){
@@ -595,15 +599,15 @@ window.Revision=(()=>{
         }
         const r=section(roster,'rv-person');
         const identity=section(r,'roster-name');
-        node(identity,'strong',row.name);
-        node(identity,'small',row.registered?'已注册 · '+row.username:'待注册');
-        if(row.registered&&row.last_login)node(identity,'small','最近登录 '+new Date(row.last_login).toLocaleDateString('zh-CN'));
+        node(identity,'strong',displayName(row.name));
+        node(identity,'small',row.registered?'Registered · '+row.username:'Not registered');
+        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB'));
         const study=section(r,'roster-score');
         const u=row.understanding;
         const label=node(study,'strong','Paper 1');
         node(label,'span',(u?.percent||0)+'%');
-        progressBar(study,row.name+' Paper 1',u?.percent||0);
-        node(study,'small','热身 '+row.passed+'/7 · '+(u?.attempted||0)+' 道已评分 · '+row.items+' 个复查点');
+        progressBar(study,displayName(row.name)+' Paper 1',u?.percent||0);
+        node(study,'small','Warm-up '+row.passed+'/7 · '+(u?.attempted||0)+' marked · '+row.items+(row.items===1?' review point':' review points'));
         const controls=section(r,'roster-actions');
         window.Accounts?.inviteControls(controls,row);
         if(!row.registered && prior?.element.querySelector('.account-invite')){
@@ -612,18 +616,18 @@ window.Revision=(()=>{
         if(u){
           const more=node(r,'details','','roster-chapters');
           more.open=!!prior?.element.querySelector('.roster-chapters[open]');
-          node(more,'summary','查看 8 章进度与得分');
+          node(more,'summary','Chapter marks');
           for(const c of u.chapters){
             const item=section(more,'roster-chapter');
-            node(item,'strong',c.chapter+' · '+navigation.chapterTitle(c.chapter));
-            progressBar(item,'第 '+c.chapter+' 章',c.percent);
+            node(item,'strong','Ch. '+c.chapter+' · '+navigation.chapterTitle(c.chapter));
+            progressBar(item,'Chapter '+c.chapter,c.percent);
             node(item,'span',c.percent+'%');
-            node(item,'small',c.evidence.map(e=>navigation.describe({id:e.question_id}).label+'   '+e.score+'/'+e.max_marks+' · '+(e.source==='teacher'?'教师':'AI')).join('　')||'暂无已评分真题');
+            node(item,'small',c.evidence.map(e=>navigation.describe({id:e.question_id}).label+' · '+e.score+'/'+e.max_marks+' · '+(e.source==='teacher'?'Teacher':'AI')).join('  /  ')||'No marked questions yet');
           }
         }
         if(row.practice_set)window.PracticeSets?.staff(r,row.practice_set,prior?.element);
         if(!personal)continue;
-        const link=node(controls,'a','打开学生端 ↗','btn btn-outline-primary btn-sm');
+        const link=node(controls,'a','Student view ↗','btn btn-outline-primary btn-sm');
         link.href=row.view==='student'?'/':'/#view='+row.view;
         link.target='cs-personal-'+row.view;
         link.addEventListener('click',event=>{
@@ -651,7 +655,7 @@ window.Revision=(()=>{
     const fresh=pool.find(id=>!practiceHistory.has(id));
     const id=retry?.question_id||fresh||pool[0];
     return {id,marks:bankById.get(id).max_marks,
-      reason:retry?'订正错题':fresh?'试一道新题':'重做真题'};
+      reason:retry?'Correct a mistake':fresh?'Try a new question':'Retry a question'};
   }
   return {leave,student,basic,ready,staff,refresh,syncPractice,related};
 })();

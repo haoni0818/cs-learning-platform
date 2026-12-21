@@ -16,12 +16,12 @@ window.PracticeSets=(()=>{
   };
   const sum=items=>items.reduce((n,q)=>n+q.max_marks,0);
   const answered=items=>items.filter(q=>q.attempted).length;
-  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' 分':q.attempted?'已作答':q.max_marks+' 分';
+  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' marks':q.attempted?'Answered':q.max_marks+' marks';
   const summary=items=>{
     const required=items.filter(q=>!q.optional);
     const graded=required.filter(q=>Number.isInteger(q.score));
-    const scores=graded.length?' · 已评分 '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' 分':'';
-    return '必做 '+answered(required)+' / '+required.length+' 已作答'+scores;
+    const scores=graded.length?' · Marked '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' marks':'';
+    return 'Required '+answered(required)+' / '+required.length+' answered'+scores;
   };
   function render(){
     if(!home)return;
@@ -34,22 +34,22 @@ window.PracticeSets=(()=>{
     const required=list.filter(q=>!q.optional), bonus=list.filter(q=>q.optional);
     const unanswered=required.find(q=>!q.attempted);
     const next=unanswered||bonus.find(q=>!q.attempted)||required[0];
-    const start=unanswered?(answered(required)?'继续专项':'开始专项'):!next.attempted?'挑战选做':'回顾专项';
+    const start=unanswered?(answered(required)?'Continue set':'Start set'):!next.attempted?'Optional challenge':'Review set';
     const canOpen=!!available && list.every(q=>available.has(q.question_id));
     const banner=node(home,'div','','set-banner');
     const top=node(banner,'div','','set-line');
-    const tag=node(top,'span','个人专项','set-tag');
+    const tag=node(top,'span','Personal set','set-tag');
     tag.prepend(node(tag,'i','','ti ti-pencil-check'));
-    node(top,'small',required.length+' 道必做 · '+sum(required)+' 分'+(bonus.length?'　选做 '+sum(bonus)+' 分':''));
+    node(top,'small',required.length+' required · '+sum(required)+' marks'+(bonus.length?' Optional '+sum(bonus)+' marks':''));
     node(banner,'h2',set.title);
     node(banner,'p',set.intro);
     const actions=node(banner,'div','','set-buttons');
-    const begin=clickable(actions,available&&!canOpen?'暂时无法载入':start+' →','btn',()=>navigation.openSet(set,next.question_id));
+    const begin=clickable(actions,available&&!canOpen?'Unavailable':start+' →','btn',()=>navigation.openSet(set,next.question_id));
     begin.dataset.task='start';begin.disabled=!canOpen;
     const meter=node(actions,'div','','set-meter');
     node(meter,'span',summary(list)).setAttribute('aria-live','polite');
     const bar=node(meter,'progress','','level-bar');
-    bar.max=required.length;bar.value=answered(required);bar.setAttribute('aria-label','专项必做题作答数量');
+    bar.max=required.length;bar.value=answered(required);bar.setAttribute('aria-label','Required questions answered');
     const area=node(home,'div','','set-list');
     for(const [i,item] of list.entries()){
       const id=item.question_id, meta=navigation.describe({id});
@@ -62,7 +62,7 @@ window.PracticeSets=(()=>{
       num.setAttribute('aria-hidden','true');
       const label=node(row,'div');
       node(label,'strong',item.title);
-      node(label,'small',(item.optional?'选做 · ':'')+meta.label);
+      node(label,'small',(item.optional?'Optional · ':'')+meta.label);
       node(row,'span',status(item),'set-result');
       node(row,'i','','ti ti-chevron-right').setAttribute('aria-hidden','true');
     }
@@ -70,7 +70,7 @@ window.PracticeSets=(()=>{
   }
   function mount(parent,model){
     home=node(parent,'section','','card personal-set');
-    home.id='personal-set';home.setAttribute('aria-label','个人专项练习');
+    home.id='personal-set';home.setAttribute('aria-label','Personal practice');
     set=model;render();
   }
   function sync(model){
@@ -82,17 +82,17 @@ window.PracticeSets=(()=>{
     const data=item.check;
     const wrap=document.createElement('details');
     wrap.className='set-check';
-    node(wrap,'summary','换一组数据试试 · 不计分');
+    node(wrap,'summary','Try new values · Not marked');
     node(wrap,'p',data.prompt);
     const form=node(wrap,'form');
     const fields=data.answers.map((_,index)=>{
       const input=node(form,'input','','form-control');
       input.type='text';input.inputMode='numeric';input.autocomplete='off';
       input.maxLength=12;input.required=true;input.placeholder=String(index+1);
-      input.setAttribute('aria-label','自查第 '+(index+1)+' 个值');
+      input.setAttribute('aria-label','Check value '+(index+1)+'');
       return input;
     });
-    node(form,'button','核对','btn btn-sm btn-outline-primary').type='submit';
+    node(form,'button','Check','btn btn-sm btn-outline-primary').type='submit';
     const msg=node(wrap,'p','','check-msg');
     msg.setAttribute('role','status');
     form.oninput=()=>{msg.textContent='';};
@@ -100,14 +100,14 @@ window.PracticeSets=(()=>{
       event.preventDefault();
       const wrong=fields.findIndex((f,i)=>f.value.trim().normalize('NFKC')!==data.answers[i]);
       msg.classList.toggle('incorrect',wrong!==-1);
-      if(wrong===-1)msg.textContent='答对了。'+data.feedback;
+      if(wrong===-1)msg.textContent='Correct.'+data.feedback;
       else{
-        msg.textContent='再检查第 '+(wrong+1)+' 个值。逐步跟踪每一次操作。';
+        msg.textContent='Check value '+(wrong+1)+'. Trace each step.';
         fields[wrong].select();
       }
     };
     const why=node(wrap,'details','','set-why');
-    node(why,'summary','查看自查思路');
+    node(why,'summary','See working');
     node(why,'p',data.feedback);
     checks.set(item.question_id,wrap);
     return wrap;
@@ -120,8 +120,8 @@ window.PracticeSets=(()=>{
     shown=document.createElement('div');
     shown.className='set-guide';
     const top=node(shown,'div','','set-line');
-    node(top,'strong',(item.optional?'选做':String(pos+1).padStart(2,'0'))+' · '+item.title);
-    clickable(top,'回专项','set-back',()=>el('home-link').click());
+    node(top,'strong',(item.optional?'Optional':String(pos+1).padStart(2,'0'))+' · '+item.title);
+    clickable(top,'Back to set','set-back',()=>el('home-link').click());
     node(shown,'p',item.guide);
     if(item.check)shown.append(quickCheck(item));
     el('editor').prepend(shown);
@@ -129,12 +129,12 @@ window.PracticeSets=(()=>{
   function staff(parent,model,previous){
     const details=node(parent,'details','','roster-set');
     details.open=!!previous?.querySelector('.roster-set[open]');
-    node(details,'summary',model.title+'　'+summary(model.items));
+    node(details,'summary',model.title+' · '+summary(model.items));
     for(const q of model.items){
       const row=node(details,'div');
-      node(row,'span',(q.optional?'选做 · ':'')+q.title);
+      node(row,'span',(q.optional?'Optional · ':'')+q.title);
       node(row,'span',navigation.describe({id:q.question_id}).label);
-      node(row,'strong',q.attempted?status(q):'未作答');
+      node(row,'strong',q.attempted?status(q):'Unanswered');
     }
   }
   return {mount,sync,guide,staff,assigned:()=>!!set,

@@ -138,3 +138,36 @@ dialog.sl-demo .sl-return:active{box-shadow:none;transform:translateY(3px)}
   dialog.sl-demo [aria-pressed=true],.sl-demo .sl-tile{outline:1px solid CanvasText}
   dialog.sl-demo [aria-pressed=true]{text-decoration:underline}
 }
+
+/* The optional Today experiment replaces the illustration in the lesson card. */
+.lp-front.lp-experiment{display:grid;grid-template-columns:1fr 1.12fr;align-items:center;gap:16px;padding:22px;background:linear-gradient(112deg,#e2f8ec,#d4f3ed)}
+.lp-experiment .lp-content{width:100%;padding:0}
+.lp-experiment .lp-tip{max-width:none}
+.lp-experiment .sl-inline{display:grid;align-content:center;min-width:0;--sl-ink:#133e36;--sl-dark:#0c6855;padding:15px 16px 8px;border:1px solid #fff;border-radius:18px;background:#ffffffb8;box-shadow:0 2px 0 #0b694019;text-align:center;color:#19433a;font-variant-numeric:tabular-nums}
+.sl-inline .sl-title{font-family:inherit;font-size:15px;font-weight:700;line-height:1.35;margin:0;text-wrap:balance}
+.sl-inline .sl-picture{min-height:0;padding:10px 0}
+.sl-inline .sl-work{font-size:13px;line-height:1.5;text-wrap:balance}
+.sl-inline .sl-result{font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.sl-inline .sl-rail{display:flex;gap:10px;align-items:center;margin:5px 0 0;padding:0;color:#165849;font-size:13px;font-weight:650;text-align:left;line-height:1.3}
+.sl-inline .sl-rail input{appearance:auto;display:block;flex:1;width:0;min-width:72px;cursor:pointer;accent-color:#02775c;height:40px;margin:0;padding:0;background:transparent;border:0;box-shadow:none}
+.sl-inline .sl-rail input:focus-visible{outline:2px solid #3261a4;outline-offset:1px;border-radius:6px}
+.sl-inline .sl-banks{display:grid;width:100%;gap:4px;grid-template-columns:repeat(8,minmax(0,1fr));padding:4px 0}
+.sl-inline .sl-chip{height:49px;display:grid;gap:3px;align-content:center;padding:0 20%;border:1px dashed #a6cfc5;border-radius:6px;background:#eaf4f0}
+.sl-inline .sl-active{background:#13846c;border-color:#117b65;box-shadow:inset 0 4px #ffcd67,0 2px #105c50}
+.sl-inline .sl-active i{height:2px;border-radius:2px;background:#b1ecce}
+.sl-inline .sl-tile b{font-size:16px}
+.sl-inline .sl-tile span{font-size:12px}
+.sl-inline .sl-bits .sl-tile span{font-size:11px}
+.sl-inline .sl-picture .sl-bits{gap:2px}
+.sl-inline .sl-chart{max-height:98px}
+.sl-inline .sl-size,.sl-inline .sl-runs b{font-size:12px}
+@container(max-width:572px){
+ .lp-front.lp-experiment{display:flex;flex-direction:column;align-items:stretch;gap:13px;padding:17px}
+ .lp-experiment .lp-content{display:contents}
+ .lp-experiment .lp-tag{order:1}
+ .lp-experiment .lp-content h2{order:2;margin:0}
+ .lp-experiment .lp-next{order:3;margin:-3px 0 0}
+ .lp-experiment .lp-tip{display:none}
+ .lp-experiment .sl-inline{order:4;padding:14px 12px 6px}
+ .sp-today .lp-experiment .lp-content .lp-play{order:5;margin:0;align-self:stretch;justify-content:center}
+}

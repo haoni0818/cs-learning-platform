@@ -1,19 +1,19 @@
 'use strict';
 window.StudyPlan=(()=>{
-  const names={assigned:'老师的任务',set:'个人专项',retry:'错题订正',history:'补强薄弱点',transfer:'换题检验',
-    daily:'挑战后巩固',chapter:'章节练习',quiz:'综合三题',cards:'记忆卡',bank:'自主练习',spaced:'到期回练'};
+  const names={assigned:'Assignment',set:'Personal set',retry:'Corrections',history:'Target practice',transfer:'Skill check',
+    daily:'Follow-up',chapter:'Chapter practice',quiz:'Daily three',cards:'Flashcards',bank:'Practice',spaced:'Review due'};
   const symbols={assigned:'clipboard-check',set:'flag',retry:'pencil',history:'bulb',transfer:'sparkles',daily:'bolt',
     chapter:'book-2',quiz:'bolt',cards:'stack-2',bank:'books',spaced:'calendar-event'};
-  const topics={'Linked list':'链表','Circular queue':'循环队列',Stack:'栈','Stepwise refinement':'逐步求精',
-    Arrays:'数组',Files:'文件处理',Records:'记录类型','Constructs and loops':'程序结构与循环',
-    Abstraction:'抽象',Decomposition:'分解','Meaningful identifiers':'标识符命名','Algorithm definition':'算法定义'};
+  const topics={'Linked list':'Linked lists','Circular queue':'Circular queues',Stack:'Stacks','Stepwise refinement':'Stepwise refinement',
+    Arrays:'Arrays',Files:'Files',Records:'Records','Constructs and loops':'Control structures',
+    Abstraction:'Abstraction',Decomposition:'Decomposition','Meaningful identifiers':'Naming identifiers','Algorithm definition':'Defining algorithms'};
   const panes={},buttons={};
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
   let practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
   const add=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);n.className=cls;
-    if(value!=null)n.textContent=value;
+    if(value!=null)n.textContent=window.CSEnglish.text(value);
     p.append(n);return n;
   };
   const div=(p,cls)=>add(p,'div',cls);
@@ -60,7 +60,7 @@ window.StudyPlan=(()=>{
   let attendance,stampSeq=0,openedDay=null;
   function activityList(row){
     if(!row)return [];
-    const parts=[['获评真题',row.questions,'道'],['首次提分',row.improved,'道'],['综合三题',row.daily,'关'],['章节通过',row.chapter,'题'],['原卷小练通过',row.paper,'题'],['错题回练',row.recall,'次'],['记忆卡',row.cards,'张']];
+    const parts=[['Marked questions',row.questions,''],['Improved',row.improved,''],['Daily three',row.daily,''],['Lesson passes',row.chapter,''],['Paper drills',row.paper,''],['Reviews',row.recall,''],['Flashcards',row.cards,'']];
     return parts.filter(([,n])=>n).map(([s,n,u])=>s+' '+n+' '+u);
   }
   function dayDetail(){
@@ -74,12 +74,12 @@ window.StudyPlan=(()=>{
     const now=current.hasAttribute('aria-current');
     const done=current.dataset.done==='true';
     const row=week?.days?.find(r=>r.day===openedDay);
-    const date=now?'今天':Number(openedDay.slice(5,7))+' 月 '+Number(openedDay.slice(-2))+' 日';
-    add(detail,'strong','',date+' · '+(done?'已打卡':now?'还没打卡':'未打卡'));
+    const date=now?'Today':Number(openedDay.slice(5,7))+'/'+Number(openedDay.slice(-2))+'';
+    add(detail,'strong','',date+' · '+(done?'Checked in':now?'Not yet':'No activity'));
     const items=activityList(row);
     if(items.length&&row.xp)items.push('+'+row.xp+' XP');
-    const help=now?'答对一道章节练习、原卷小问，或自测一张闪卡就能打卡。':'这天没有打卡记录。';
-    add(detail,'span','',items.join(' · ')||(done?'已记录这天的学习。':help));
+    const help=now?'Pass one lesson question or paper drill, or review a flashcard to check in.':'No study activity that day.';
+    add(detail,'span','',items.join(' · ')||(done?'Study activity recorded.':help));
   }
   async function checkin(){
     if(!attendance||leaving||role!=='student')return;
@@ -101,11 +101,11 @@ window.StudyPlan=(()=>{
         path.setAttribute('fill',color);path.setAttribute('d',shape);svg.append(path);
       }
       mark.append(svg);
-      add(head,'strong','',d.streak?'连续 '+d.streak+' 天':'本周打卡');
-      const state=add(head,'small','',d.done?'今天已打卡':'答对 1 道小练就打卡');
+      add(head,'strong','',d.streak?d.streak+'-day streak':'This week');
+      const state=add(head,'small','',d.done?'Checked in':'Get one right to check in');
       state.dataset.done=String(d.done);
       const strip=div(bar,'sp-stamps');
-      attendance.setAttribute('aria-label','本周打卡，选日期看当天记录');
+      attendance.setAttribute('aria-label','Select a day to see your activity');
       d.week.forEach((day,i)=>{
         const future=day.day>d.day;
         const cell=future?div(strip,'sp-stamp'):button(strip,'','sp-stamp',()=>{
@@ -116,10 +116,10 @@ window.StudyPlan=(()=>{
         if(!future)cell.setAttribute('aria-controls','sp-footprint');
         cell.dataset.done=String(day.done);
         if(day.day===d.day)cell.setAttribute('aria-current','date');
-        add(cell,'span','','一二三四五六日'[i]);
+        add(cell,'span','','MTWTFSS'[i]);
         const seal=add(cell,'b','');
         if(day.done)icon(seal,'check');else seal.textContent=Number(day.day.slice(-2));
-        cell.setAttribute('aria-label',day.day+(day.done?' 已打卡':day.day===d.day?' 今天待打卡':''));
+        cell.setAttribute('aria-label',day.day+(day.done?' checked in':day.day===d.day?' today, no check-in yet':''));
       });
       const detail=div(attendance,'sp-footprint');
       detail.id='sp-footprint';
@@ -132,13 +132,13 @@ window.StudyPlan=(()=>{
   }
   function mount(head,enabled){
     rich=enabled;panel=el('revision');panel.classList.add('sp-dashboard');
-    const nav=add(panel,'nav','sp-tabs');nav.setAttribute('aria-label','我的学习');
-    const sections=rich?{today:'今天',tasks:'任务',map:'知识地图',progress:'成长',library:'章节练习',records:'错题与记录'}:{today:'今天',map:'知识地图',progress:'成长'};
+    const nav=add(panel,'nav','sp-tabs');nav.setAttribute('aria-label','My learning');
+    const sections=rich?{today:'Today',tasks:'Tasks',map:'Topic map',progress:'Progress',library:'Chapter practice',records:'History'}:{today:'Today',map:'Topic map',progress:'Progress'};
     for(const [key,label] of Object.entries(sections)){
       const b=buttons[key]=button(nav,label,'sp-tab',()=>tab(key));b.dataset.tab=key;b.setAttribute('aria-controls','sp-'+key);
       if(key==='library'||key==='records'){
         b.setAttribute('aria-label',label);
-        b.textContent=key==='library'?'章节':'错题';add(b,'span','sm-full',label.slice(2));
+        b.textContent=key==='library'?'Chapters':'History';
       }
     }
     panes.map=div(panel,'sm');panes.map.id='sp-map';
@@ -152,16 +152,16 @@ window.StudyPlan=(()=>{
     view=panes.today=div(panel,'sp-today');view.id='sp-today';
     const main=div(view,'sp-main');
     attendance=add(main,'section','sp-attendance');attendance.hidden=true;
-    attendance.setAttribute('aria-label','本周学习打卡');
+    attendance.setAttribute('aria-label','Weekly check-ins');
     queue=div(main,'sp-queue');
     side=add(view,'aside','sp-side');
     const result={};
     if(rich){
       tasks=result.tasks=panes.tasks=div(panel,'sp-tasks');tasks.id='sp-tasks';
       empty=div(tasks,'sp-box sp-empty');empty.hidden=true;
-      add(empty,'h2','','暂时没有任务');
-      add(empty,'p','','老师发布的跟进题和你的个人专项会出现在这里。');
-      button(empty,'回到今天','sp-link',()=>tab('today'),'arrow-right');
+      add(empty,'h2','','No tasks yet');
+      add(empty,'p','','Assignments and personal practice sets will appear here.');
+      button(empty,'Back to today','sp-link',()=>tab('today'),'arrow-right');
       const records=panes.records=div(panel,'rv-grid');records.id='sp-records';
       window.Recall.entry(records);
       result.notebook=div(records,'rv-main');result.notesSide=div(records,'rv-side');
@@ -180,7 +180,7 @@ window.StudyPlan=(()=>{
     if(taskSignal!==undefined&&taskSignal!==next)changed();
     taskSignal=next;
     const n=rows.filter(x=>x.active&&!x.attempted).length;
-    buttons.tasks.textContent='任务';
+    buttons.tasks.textContent='Tasks';
     if(n)add(buttons.tasks,'span','sp-count',n);
     empty.hidden=!!rows.length||!!tasks.querySelector('#personal-set:not([hidden])');
   }
@@ -243,23 +243,23 @@ window.StudyPlan=(()=>{
     const [p,w]=await Promise.allSettled([api('/v1/student-path'),api('/v1/study-week')]);
     if(id!==request||leaving)return;
     path=p.value;week=w.value;
-    status=[!path&&'推荐练习',!week&&'学习记录',home&&'今日重点'].filter(Boolean).join('和');
+    status=[!path&&'Recommendations',!week&&'Activity',home&&'Focus'].filter(Boolean).join(' and ');
     draw();
   }
   const title=id=>navigation.describe(catalog?.get(id)||{id}).label;
   function label(item){
-    const chapter=/^第 (\d+) 章$/.exec(item.topic)?.[1];
-    return topics[item.topic]||chapter&&navigation.chapterTitle(Number(chapter))||item.topic;
+    const chapter=/^(?:Chapter\s+|第\s*)(\d+)(?:\s*章)?$/i.exec(item.topic)?.[1];
+    return topics[item.topic]||chapter&&navigation.chapterTitle(Number(chapter))||window.CSEnglish.text(item.topic);
   }
   function warmup(){
     const guide=today.guide[today.completed];
     const paper=guide?.paper,point=paper?.point;
-    const why=point?title(paper.question_id)+' '+point.part+' · 上次 '+point.score+'/'+point.max_marks+' 分。先做一道短题，再回到原卷。':
-      guide?.previous?.first_correct===false?'上次需要提示或重试。今天换道题，看看能否一次答对。':
-      today.reason==='初次练习'?'先试一道新题。遇到困难时会收到提示和分步解法。':
-      today.reason==='小问巩固'?'先练一个关键步骤，再试同考点真题。':today.reason+'，用一道短题检验记忆。';
+    const why=point?title(paper.question_id)+' '+point.part+' · Last score '+point.score+'/'+point.max_marks+'. Practise one step before returning to the paper.':
+      guide?.previous?.first_correct===false?'Try a new version without a hint this time.':
+      today.reason==='初次练习'?'Try a new question. Hints and worked solutions are available.':
+      today.reason==='小问巩固'?'Practise one key step before the exam question.':today.reason+'. Try a quick recall question.';
     return {kind:'quiz',topic:today.topic,chapter:guide?.chapter,reason:why,
-      cta:today.completed||today.tries?'继续挑战':'开始挑战'};
+      cta:today.completed||today.tries?'Continue':'Start'};
   }
   function choices(){
     const list=[],questions=path?.items.filter(q=>catalog?.has(q.question_id))||[];
@@ -274,7 +274,7 @@ window.StudyPlan=(()=>{
 
     group('history','transfer','daily','chapter');
 
-    if(!list.length&&catalog&&path)list.push({kind:'bank',topic:'自由选一题',reason:'暂时没有新的推荐，按章节挑一道真题试试。',cta:'进入题库'});
+    if(!list.length&&catalog&&path)list.push({kind:'bank',topic:'Choose a question',reason:'Pick a topic from the question bank.',cta:'Browse papers'});
     return list;
   }
   async function start(item){
@@ -288,19 +288,19 @@ window.StudyPlan=(()=>{
       if(item.focus)window.StudyMap.guide(item.topic,item);
       if(item.kind==='set')return await window.PracticeSets.launch(id);
       return await navigation.openPractice(null,id);
-    }catch{inform('暂时无法打开这项练习，请稍后重试。');}
+    }catch{inform('Could not open this activity. Please try again.');}
   }
   function source(item){
-    if(item.question_id)return title(item.question_id)+' · '+item.max_marks+' 分';
-    return item.kind==='quiz'?(item.chapter?'第 '+item.chapter+' 章 · ':'')+'已过 '+today.completed+' / 3 关':'';
+    if(item.question_id)return title(item.question_id)+' · '+item.max_marks+' marks';
+    return item.kind==='quiz'?(item.chapter?'Chapter '+item.chapter+' · ':'')+'Passed '+today.completed+' / 3':'';
   }
   function feedback(wrap,item){
     if(!item.attempt_id)return;
-    button(wrap,'上次反馈','sp-link',()=>navigation.openAttempt(item.question_id,item.attempt_id));
-    if(item.discussion_count>0)button(wrap,'同题分享 '+item.discussion_count,'sp-link',
+    button(wrap,'Feedback','sp-link',()=>navigation.openAttempt(item.question_id,item.attempt_id));
+    if(item.discussion_count>0)button(wrap,'Class tips · '+item.discussion_count,'sp-link',
       ()=>window.Community.open({id:item.attempt_id,question_id:item.question_id}),'messages');
   }
-  const activity=item=>item.verification==='verified'?'七天复验':item.verification==='building'?'隔日换题':names[item.kind];
+  const activity=item=>item.verification==='verified'?'7-day review':item.verification==='building'?'Next-day check':names[item.kind];
   function hero(parent,item){
     const box=add(parent,'article','sp-hero');box.id='sp-hero';box.dataset.kind=item.kind;
     const art=add(box,'img','sp-art');art.alt='';art.src='/ui/summit.svg';
@@ -313,23 +313,23 @@ window.StudyPlan=(()=>{
     add(copy,'h2','',label(item));
     if(source(item))add(copy,'div','sp-meta',source(item));
     add(copy,'p','',item.reason);
-    if(item.focus)add(copy,'div','sp-focus','重点看 '+item.focus);
+    if(item.focus)add(copy,'div','sp-focus','Focus on '+item.focus);
     window.PartPractice.badges(copy,item.parts);
-    if(item.prior_question_id)add(copy,'div','sp-origin','原题 '+title(item.prior_question_id));
+    if(item.prior_question_id)add(copy,'div','sp-origin','Original '+title(item.prior_question_id));
     const actions=div(copy,'sp-actions');
-    button(actions,item.verification?'开始验证':item.cta||(item.kind==='retry'?'重做原题':'去练习'),'sp-primary',()=>start(item),'arrow-right');
+    button(actions,item.verification?'Start check':item.cta||(item.kind==='retry'?'Try again':'Practise'),'sp-primary',()=>start(item),'arrow-right');
     feedback(actions,item);
     if(item.kind==='quiz'){
       box.classList.add('sp-guided');
       const path=add(box,'ol','sp-route');
-      path.setAttribute('aria-label','今日挑战顺序');
+      path.setAttribute('aria-label','Today’s challenge');
       today.steps.forEach((step,i)=>{
         const row=add(path,'li',step.status);
         if(step.status==='next')row.setAttribute('aria-current','step');
         const mark=add(row,'b','',step.status==='next'?i+1:'');
         if(step.status!=='next')icon(mark,step.status==='passed'?'check':'lock');
         const name=div(row,'');
-        add(name,'small','',step.status==='passed'?'已通过':step.status==='next'?'现在练':'第 '+(i+1)+' 关');
+        add(name,'small','',step.status==='passed'?'Passed':step.status==='next'?'Current':'Chapter '+(i+1)+'');
         add(name,'strong','',label(step));
       });
     }
@@ -354,20 +354,20 @@ window.StudyPlan=(()=>{
     const graded=day.questions>0;
     const pending=path?.waiting?.[0];
     const tasks=[
-      path?.journey&&!path.journey.finished?[ 'chapter','flag','完成一组第一章练习',
-        path.journey.completed_today?'已完成':path.journey.step+' / '+path.journey.count+' 题',
+      path?.journey&&!path.journey.finished?[ 'chapter','flag','Finish a Chapter 1 set',
+        path.journey.completed_today?'Done':path.journey.step+' / '+path.journey.count+'',
         path.journey.completed_today>0,()=>tab('chapter1',path.journey.completed_today?null:path.journey.unit)]:
-        ['challenge','bolt','通过综合三题',today.finished?'回顾解法':today.completed+' / 3 关',today.finished,()=>window.Daily.open()],
-      ['exam','book-2','完成一道真题',graded?'已获评分':pending?'作答待评':'去练习',graded,()=>{
+        ['challenge','bolt','Complete the daily three',today.finished?'Review':today.completed+' / 3',today.finished,()=>window.Daily.open()],
+      ['exam','book-2','Answer a past paper question',graded?'Marked':pending?'Pending':'Practise',graded,()=>{
         if(graded)return window.StudyPlan.go('map');
         if(pending)return navigation.openAttempt(pending.question_id,pending.attempt_id);
         start(choices().find(q=>q.question_id)||{kind:'bank'});
       }],
-      ['card','stack-2','自测一张闪卡',day.cards?'已自测':'第 1 章',day.cards>0,()=>start({kind:'cards'})]
+      ['card','stack-2','Review one flashcard',day.cards?'Done':'Chapter 1',day.cards>0,()=>start({kind:'cards'})]
     ];
     const n=tasks.filter(t=>t[4]).length;
     const panel=add(side,'section','sp-box sp-goals');
-    const head=heading(panel,n===3?'今天的目标达成了！':'今日目标');
+    const head=heading(panel,n===3?'All goals met!':'Daily goals');
     const tally=add(head,'span','sp-goal-count',n+' / 3');
     icon(tally,n===3?'confetti':'flag');
     panel.dataset.done=String(n);
@@ -378,11 +378,11 @@ window.StudyPlan=(()=>{
       add(b,'strong','',caption);add(b,'span','',detail);
       icon(b,done?'circle-check':'chevron-right');
     }
-    if(n===3)add(panel,'p','sp-celebrate','三项都完成了。明天换一组题，看看还记得多少。');
+    if(n===3)add(panel,'p','sp-celebrate','All three done! Try a fresh set tomorrow.');
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
-    button(heading(box,'过去 7 天'),'我的成就','sp-link',()=>window.Community.achievements(),'chevron-right');
+    button(heading(box,'Last 7 days'),'Badges','sp-link',()=>window.Community.achievements(),'chevron-right');
     const line=div(box,'sp-line');
     const stat=(n,label)=>{
       const d=div(line,'');add(d,'strong','',n);add(d,'span','',label);
@@ -390,25 +390,25 @@ window.StudyPlan=(()=>{
     const studied=d=>d.questions||d.daily||d.cards||d.chapter||d.recall||d.paper;
     const studyDays=week.study_days??week.days.filter(studied).length;
     const short=week.days.reduce((n,d)=>n+d.daily+(d.chapter||0)+(d.recall||0)+(d.paper||0),0);
-    stat(studyDays,'学习天数');stat(short,'短练与回练');stat(week.week_xp,'获得 XP');
+    stat(studyDays,'Study days');stat(short,'Exercises');stat(week.week_xp,'XP earned');
     const calendar=add(box,'details','sp-calendar');
-    add(calendar,'summary','','查看每天的练习');
+    add(calendar,'summary','','Daily activity');
     calendar.open=!!selected&&selected!==week.days.at(-1).day;
     const days=div(calendar,'sp-days'),buttons=[],detail=div(calendar,'sp-detail');
     detail.setAttribute('aria-live','polite');
     function show(row){
       selected=row.day;
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(week.days[i].day===selected)));
-      const date=selected===week.days.at(-1).day?'今天':selected.slice(5).replace('-',' 月 ')+' 日';
+      const date=selected===week.days.at(-1).day?'Today':selected.slice(5).replace('-','/')+'';
       detail.replaceChildren();
       add(detail,'strong','',date+' · '+row.xp+' XP');
       const done=activityList(row);
-      add(detail,'span','',done.join('，')||'还没有练习记录');
+      add(detail,'span','',done.join(', ')||'No activity yet');
     }
     for(const d of week.days){
       const b=button(days,'','sp-day'+(d.xp?' earned':studied(d)?' studied':''),()=>show(d));
-      buttons.push(b);b.setAttribute('aria-label',d.day+(studied(d)?'，已练习':'，未练习')+'，'+d.xp+' XP');
-      add(b,'span','','日一二三四五六'[new Date(d.day).getUTCDay()]);
+      buttons.push(b);b.setAttribute('aria-label',d.day+(studied(d)?', studied':', no activity')+', '+d.xp+' XP');
+      add(b,'span','','SMTWTFS'[new Date(d.day).getUTCDay()]);
       add(b,'strong','',Number(d.day.slice(-2)));
     }
     show(week.days.find(d=>d.day===selected)||week.days.at(-1));
@@ -417,29 +417,29 @@ window.StudyPlan=(()=>{
     const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
     const sum=key=>week.days.reduce((n,d)=>n+count(d[key]),0);
     const totals=[count(week.week_xp),count(studyDays),sum('questions'),count(short),sum('cards')];
-    const action=button(calendar,'生成进度卡','sp-card-create',()=>{
+    const action=button(calendar,'Create progress card','sp-card-create',()=>{
       const dlg=add(calendar,'dialog','sp-card-dialog');
-      dlg.setAttribute('aria-label','学习进度卡预览');
+      dlg.setAttribute('aria-label','Progress card preview');
       const title=div(dlg,'sp-card-heading');
-      add(title,'strong','','学习进度卡');
-      button(title,'关闭','sp-card-close',()=>dlg.close());
+      add(title,'strong','','Progress card');
+      button(title,'Close','sp-card-close',()=>dlg.close());
       dlg.onclose=()=>{dlg.remove();action.focus({preventScroll:true});};
       const canvas=add(dlg,'canvas','sp-card-preview');
       canvas.width=canvas.height=1080;
       canvas.setAttribute('role','img');
       const [xp,days,questions,rounds,cards]=totals;
-      canvas.setAttribute('aria-label','过去七天获得 '+xp+' XP，学习天数 '+days+' 天，获评真题 '+
-        questions+' 道，短练与回练 '+rounds+' 次，自测闪卡 '+cards+' 张。');
+      canvas.setAttribute('aria-label','Last 7 days: '+xp+' XP, '+days+' study days, '+
+        questions+' marked questions, '+rounds+' drills and '+cards+' flashcards.');
       try{
         paintProgress(canvas,...totals);
-        add(dlg,'p','','仅在本机生成。图片只含过去七天的汇总，不含姓名和成绩。');
-        const save=add(dlg,'a','sp-card-download','下载 PNG');
+        add(dlg,'p','','Created on your device. The image shows weekly totals only. Your name and marks stay private.');
+        const save=add(dlg,'a','sp-card-download','Download PNG');
         save.download='cs-learning-week.png';
         save.href=canvas.toDataURL('image/png');
       }catch{
         canvas.remove();
         dlg.querySelector('a')?.remove();
-        add(dlg,'p','','当前浏览器无法生成图片，请换用支持 Canvas 的浏览器。').setAttribute('role','alert');
+        add(dlg,'p','','Please use a browser with Canvas support.').setAttribute('role','alert');
       }
       dlg.showModal();
     },'photo');
@@ -487,14 +487,14 @@ window.StudyPlan=(()=>{
     disc(103,95,39,ink);
     line('M91 83 L79 95 L91 107 M115 83 L127 95 L115 107 M108 77 L98 113',cream,5);
     text('CS LEARNING',162,108,36,ink);
-    text('过去 7 天',1010,108,38,ink,'right');
-    text('学习打卡',70,234,60,ink);
+    text('Last 7 days',1010,108,38,ink,'right');
+    text('Study streak',70,234,60,ink);
     const value=String(days);
     text(value,62,380,152,ink,'left',800,328);
-    text('天',82+Math.min(c.measureText(value).width,328),376,57,'#13755f');
-    text('获得 '+xp+' XP',72,459,36,ink,'left',600);
+    text(' days',82+Math.min(c.measureText(value).width,328),376,57,'#13755f');
+    text('Earned '+xp+' XP',72,459,36,ink,'left',600);
     line('M367 822 V987 M713 822 V987','#428173',3);
-    [[questions,'获评真题'],[rounds,'短练与回练'],[cards,'自测闪卡']].forEach(([n,label],i)=>{
+    [[questions,'Marked questions'],[rounds,'Practice'],[cards,'Flashcards']].forEach(([n,label],i)=>{
       const x=194+i*346;
       text(String(n),x,902,106,gold,'center',750,282);
       text(label,x,981,40,cream,'center',600);
@@ -508,32 +508,32 @@ window.StudyPlan=(()=>{
         const jump=button(side,'','sp-box sp-share gp-jump',()=>tab('progress'));
         icon(div(jump,'sp-token'),'sparkles');
         const caption=div(jump,'sp-center');
-        add(caption,'strong','','我的成长');
-        add(caption,'span','',stats.ready?stats.ready+' 个考点可以换题验证':stats.verified+stats.retained?'换题通过 '+(stats.verified+stats.retained)+' 个 · 七天复验通过 '+stats.retained+' 个':'查看 '+stats.total+' 个考点的练习记录');
+        add(caption,'strong','','My progress');
+        add(caption,'span','',stats.ready?stats.ready+' skills ready to check':stats.verified+stats.retained?'Passed: '+(stats.verified+stats.retained)+' · 7-day review: '+stats.retained+'':'View '+stats.total+' skills');
         icon(jump,'chevron-right');
       }
       const b=button(side,'','sp-box sp-share sm-jump',()=>tab('map'));
       icon(div(b,'sp-token'),'flag');
       const s=div(b,'sp-center');
-      add(s,'strong','','我的知识地图');
-      add(s,'span','',info.due?info.due+' 个考点到期回练':info.next_on?'下次回练 '+info.next_on.slice(5):'探索 '+info.topic_count+' 个真题考点');
+      add(s,'strong','','Topic map');
+      add(s,'span','',info.due?info.due+' topics due':info.next_on?'Next review '+info.next_on.slice(5):'Explore '+info.topic_count+' topics');
       icon(b,'chevron-right');
       if(info.weak_parts||info.improved_parts){
         const jump=button(side,'','sp-box sp-share pm-jump',window.StudyMap.parts);
         icon(div(jump,'sp-token'),'flag');
         const caption=div(jump,'sp-center');
-        add(caption,'strong','','小问回练');
-        add(caption,'span','',info.weak_parts+' 个需巩固 · '+info.improved_parts+' 个有进步');
+        add(caption,'strong','','Exam review');
+        add(caption,'span','',info.weak_parts+' to practise · '+info.improved_parts+' improved');
         icon(jump,'chevron-right');
       }
     }
     if(today?.finished&&(!path?.journey||path.journey.finished)){
       const b=button(side,'','sp-passed',()=>window.Daily.open());
-      icon(b,'check');add(b,'strong','','综合三题全部通过');add(b,'span','','回顾');icon(b,'chevron-right');
+      icon(b,'check');add(b,'strong','','Daily three complete');add(b,'span','','Review');icon(b,'chevron-right');
     }
     if(path?.evidence.length){
       const box=div(side,'sp-box sp-evidence');
-      heading(box,'最近的进步');
+      heading(box,'Recent progress');
       for(const a of path.evidence){
         const b=button(box,'','sp-proof',()=>navigation.openAttempt(a.question_id,a.attempt_id));
         add(b,'span','',title(a.question_id));
@@ -541,14 +541,14 @@ window.StudyPlan=(()=>{
       }
       const latest=path.evidence[0];
       const invite=div(box,'sp-invite');
-      add(invite,'span','',title(latest.question_id)+' 这次你改对了什么？');
+      add(invite,'span','',title(latest.question_id)+' What did you fix this time?');
       window.Community.improved(invite,latest);
     }
     const b=button(side,'','sp-box sp-share',()=>window.Community.open());
     icon(div(b,'sp-token'),'messages');
     const s=div(b,'sp-center');
-    add(s,'strong','','班级共学');
-    add(s,'span','','练闪卡，分享你用过的方法');
+    add(s,'strong','','Community');
+    add(s,'span','','Review cards and share your strategies.');
     icon(b,'chevron-right');
   }
   function draw(){
@@ -558,14 +558,15 @@ window.StudyPlan=(()=>{
     signature=sig;
     if(openedDay)dayDetail();
     const focused=view.contains(document.activeElement)?document.activeElement:null;
+    if(queue.contains(attendance))queue.before(attendance);
     queue.replaceChildren();side.replaceChildren();
     if(status){
       const bar=div(queue,'sp-issue');bar.setAttribute('role','status');
-      add(bar,'span','',status+'暂时无法载入');
-      button(bar,'重试','sp-link',()=>refresh(),'refresh');
+      add(bar,'span','',status+' unavailable');
+      button(bar,'Retry','sp-link',()=>refresh(),'refresh');
     }
     if(!path&&!status){
-      add(queue,'div','sp-box sp-loading','正在整理你的练习…').setAttribute('role','status');
+      add(queue,'div','sp-box sp-loading','Preparing your practice…').setAttribute('role','status');
       return;
     }
     const candidates=choices();
@@ -578,7 +579,9 @@ window.StudyPlan=(()=>{
         else tab('recall',{topic:item.topic,skill:item.skill});
       });
     }else if(candidates[0])hero(queue,candidates.shift());
-    else if(!status)add(queue,'div','sp-box sp-loading','正在整理你的练习…').setAttribute('role','status');
+    else if(!status)add(queue,'div','sp-box sp-loading','Preparing your practice…').setAttribute('role','status');
+    // Keep the action in view before the weekly record, including on phones.
+    queue.append(attendance);
     const others=lesson?candidates.filter(q=>q.kind!=='quiz'):candidates;
     const shortcuts=div(queue,'sp-quick');
     if(lesson){
@@ -587,14 +590,14 @@ window.StudyPlan=(()=>{
       const pic=add(paper,'span','sp-paper-art');
       pic.setAttribute('aria-hidden','true');
       const copy=add(paper,'span','sp-paper-copy');
-      add(copy,'strong','','原卷小练');
-      add(copy,'small','','第一章 · 6 个考点');
+      add(copy,'strong','','Paper drills');
+      add(copy,'small','','Chapter 1 · 6 topics');
       icon(paper,'chevron-right');
     }else window.ChapterRun.entry(shortcuts);
     window.Recall.entry(shortcuts);
     const more=add(queue,'details','sp-more');
     const hasMixed=lesson&&today&&!today.finished&&(today.tries||today.completed);
-    const moreLabel=lesson?(hasMixed?'综合三题 · 已过 '+today.completed+' / 3 关':'综合三题与更多练习'):'原卷小练与更多推荐';
+    const moreLabel=lesson?(hasMixed?'Daily three · '+today.completed+' / 3':'Daily three & more'):'Paper drills & more';
     add(more,'summary','',moreLabel);
     more.open=practiceOpen||backToFocus||!!focusTopic;
     more.ontoggle=()=>{if(more.isConnected)practiceOpen=more.open;};
@@ -613,7 +616,7 @@ window.StudyPlan=(()=>{
     }
     if(path?.waiting.length){
       const wait=div(queue,'sp-box sp-wait');
-      heading(wait,'已交 · 暂无评分');
+      heading(wait,'Submitted · Awaiting marks');
       for(const q of path.waiting){
         const b=button(wait,'','sp-pending',()=>navigation.openAttempt(q.question_id,q.attempt_id));
         icon(b,'clock');const c=div(b,'sp-center');add(c,'strong','',title(q.question_id));add(c,'span','',q.reason);
@@ -622,9 +625,9 @@ window.StudyPlan=(()=>{
     }
     if(others.length){
       const box=div(expanded,'sp-box sp-next');
-      const head=heading(box,'接下来');
+      const head=heading(box,'Up next');
       if(others.length>3){
-        const b=button(head,showMore?'收起':'全部 '+others.length+' 项','sp-link',()=>{
+        const b=button(head,showMore?'Show less':'Show all '+others.length+'','sp-link',()=>{
           showMore=!showMore;draw();queue.querySelector('.sp-next .sp-link')?.focus({preventScroll:true});
         },'chevron-down');
         b.setAttribute('aria-expanded',String(showMore));
@@ -633,7 +636,7 @@ window.StudyPlan=(()=>{
     }
     if(week){goals();progress();}
     const records=add(side,'details','sp-more sp-connections');
-    add(records,'summary','','班级共学与学习记录');
+    add(records,'summary','','Community & activity');
     records.open=recordOpen;
     records.ontoggle=()=>{if(records.isConnected)recordOpen=records.open;};
     const previousSide=side;
@@ -651,5 +654,5 @@ window.StudyPlan=(()=>{
     }
   }
   return {mount,activate,tab,go,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
-    topicName:topic=>topics[topic]||topic};
+    topicName:topic=>window.CSEnglish.text(topics[topic]||topic)};
 })();

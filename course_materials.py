@@ -128,15 +128,15 @@ class Publication(BaseModel):
 
 def _pdf(raw):
     if not raw.startswith(PDF_PREFIX):
-        raise HTTPException(422, "仅支持上传本地 PDF 文件。")
+        raise HTTPException(422, "Choose a local PDF.")
     try:
         data = base64.b64decode(raw[len(PDF_PREFIX):], validate=True)
     except (ValueError, binascii.Error):
-        raise HTTPException(422, "无法读取 PDF 文件。") from None
+        raise HTTPException(422, "Could not read this PDF.") from None
     if not 0 < len(data) <= MAX_PDF_BYTES:
-        raise HTTPException(413, "PDF 大小不能超过 6 MiB。")
+        raise HTTPException(413, "PDFs must be 6 MiB or smaller.")
     if not re.match(rb"%PDF-(?:1\.[0-7]|2\.0)\s", data) or not data.rstrip().endswith(b"%%EOF"):
-        raise HTTPException(422, "文件格式不符合 PDF 要求。")
+        raise HTTPException(422, "Invalid PDF.")
     try:
         # Do not give the PDF parser the service's database or provider credentials.
         environment = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG") if k in os.environ}
@@ -144,11 +144,11 @@ def _pdf(raw):
                                 timeout=12, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 env=environment, check=False)
     except subprocess.TimeoutExpired:
-        raise HTTPException(422, "PDF 检查超时，请精简文件后重试。") from None
+        raise HTTPException(422, "PDF check timed out. Try a smaller file.") from None
     except OSError:
-        raise HTTPException(503, "PDF 检查暂时不可用。") from None
+        raise HTTPException(503, "PDF checks unavailable.") from None
     if result.returncode:
-        raise HTTPException(422, "请使用完整、无密码的 PDF，并移除脚本、外部链接和嵌入文件。")
+        raise HTTPException(422, "Use an unprotected PDF without scripts, external links or embedded files.")
     return data
 
 
@@ -176,7 +176,7 @@ def make_materials_router(student, teacher, budget):
                 row = await db.fetchrow("""SELECT id,published FROM school_materials
                     WHERE tenant_id=$1 AND teacher_id=$2 AND request_id=$3 AND digest=$4""", *key, digest)
                 if not row:
-                    raise HTTPException(409, "资料内容已变更，请重新提交。")
+                    raise HTTPException(409, "This resource changed. Submit again.")
         return dict(row)
 
     @router.put("/v1/teacher/materials/{material_id}/publication")
@@ -187,7 +187,7 @@ def make_materials_router(student, teacher, budget):
             WHERE tenant_id=$1 AND id=$2 RETURNING id,published""",
             who["tenant_id"], material_id, state.published)
         if not row:
-            raise HTTPException(404, "找不到资料。")
+            raise HTTPException(404, "Resource not found.")
         return dict(row)
 
     @router.put("/v1/materials/{material_id}/read")
@@ -198,7 +198,7 @@ def make_materials_router(student, teacher, budget):
             # Serialize an acknowledgement with a concurrent withdrawal.
             if not await db.fetchval("""SELECT 1 FROM school_materials
                     WHERE tenant_id=$1 AND id=$2 AND published FOR SHARE""", tenant, material_id):
-                raise HTTPException(404, "资料未发布或已撤回。")
+                raise HTTPException(404, "Resource unpublished or withdrawn.")
             await db.execute("""INSERT INTO school_material_reads(tenant_id,material_id,learner_id)
                 VALUES ($1,$2,$3) ON CONFLICT DO NOTHING""", tenant, material_id, who["subject_id"])
         return {"read": True}
@@ -234,7 +234,7 @@ def make_materials_router(student, teacher, budget):
             row = await request.app.state.pool.fetchrow(f"""SELECT {columns},m.body
                 FROM school_materials m WHERE m.tenant_id=$1 AND m.id=$2{visible}""", *params)
             if not row:
-                raise HTTPException(404, "资料不存在或已撤回。")
+                raise HTTPException(404, "Resource missing or withdrawn.")
             return dict(row)
 
         @router.get(prefix + "/{material_id}/pdf")
@@ -244,7 +244,7 @@ def make_materials_router(student, teacher, budget):
                 FROM school_materials m WHERE m.tenant_id=$1 AND m.id=$2{visible} AND m.pdf IS NOT NULL""",
                 who["tenant_id"], material_id)
             if not row:
-                raise HTTPException(404, "附件不可用。")
+                raise HTTPException(404, "Attachment unavailable.")
             return Response(row["pdf"], media_type="application/octet-stream", headers={
                 "Content-Disposition": f'attachment; filename="paper1-ch{row["chapter"]}-{material_id}.pdf"',
                 "Content-Security-Policy": "sandbox; default-src 'none'",

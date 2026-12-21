@@ -100,7 +100,7 @@ async def read(db, tenant, author, allowed):
     params = (tenant, allowed, author, day, WINDOW)
     stats = await db.fetchrow(THRESHOLD, *params, MINIMUM)
     if not stats["permitted"]:
-        raise HTTPException(403, "当前账号无法查看投稿回顾。")
+        raise HTTPException(403, "Post insights unavailable for this account.")
     report = dict(window_days=WINDOW, minimum=MINIMUM, percent=PASS_PERCENT,
                   published=stats["published"], reached=stats["reached"], passed=False, improved=False)
     if not stats["reached"]:

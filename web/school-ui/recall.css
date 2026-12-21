@@ -69,6 +69,26 @@
 .rc-schedule{display:block;font-size:14px;font-weight:600;line-height:1.55;margin-top:4px}
 .rc-result p{margin:8px 0;white-space:pre-wrap}
 .rc-result>p{border-top:1px solid #103f3821;padding-top:12px;margin:12px 0 0}
+.rc-aside{display:grid;justify-items:end;gap:6px;flex:none}
+.rc-aside .rc-date{padding-right:5px;font-size:13px}
+.rc-shell .rc-aside button.rc-extra{font-size:14px;min-height:44px}
+.rc-practice-intro{display:flex;align-items:center;border-radius:16px;background:linear-gradient(110deg,#e6f8ee,#d3f3e9);padding:13px 20px;color:#104c40;gap:10px}
+.rc-practice-tag{display:flex;align-items:center;gap:6px;color:#116652;font-weight:700;font-size:13px}
+.rc-practice-intro strong{font-size:19px;line-height:1.4;overflow-wrap:anywhere}
+.rc-practice-art{width:24%;height:auto;max-width:118px}
+.rc-shell p.rc-no-change{margin-top:9px;color:#4f6b62;font-size:13px}
+.rc-form .rc-hint{margin-block:-5px;border-radius:12px;color:#6d480f;line-height:1.55}
+.rc-hint summary{display:flex;gap:6px;align-items:center;width:max-content;max-width:100%;font-size:14px;min-height:44px;font-weight:650;color:#77500b;list-style:none;border-radius:9px}
+.rc-hint summary::-webkit-details-marker{display:none}
+.rc-hint summary .ti:last-child{font-size:16px}
+.rc-hint[open] summary .ti:last-child{transform:rotate(180deg)}
+.rc-hint[open]{background:#fff7dd;padding:0 14px 14px}
+.rc-hint p{font-size:14px}
+.rc-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;scroll-margin-bottom:16px}
+.rc-shell .rc-actions button.rc-btn{margin:0 0 4px;min-height:48px}
+.rc-shell .rc-actions button.rc-continue{color:#305f52;padding:6px 8px;min-height:44px;font-size:14px}
+.rc-shell .rc-continue:hover{text-decoration:underline}
+.rc-result{scroll-margin-top:10px}
 @media(max-width:600px){
  .rc-hero{padding:20px;position:relative}.rc-hero h2{font-size:23px;max-width:78%;text-wrap:balance}
  .rc-hero .rc-art{position:absolute;top:10px;right:5px;width:23%;max-width:87px}.rc-hero p{padding-top:6px}
@@ -81,6 +101,10 @@
  .rc-meter span{width:17px}
  .rc-shell .rc-panel .rc-btn{margin-top:6px}
  .rc-shell .rc-date{font-size:13px}
+ .rc-practice-intro{padding:13px}
+ .rc-practice-intro strong{font-size:17px}
+ .rc-actions{display:grid;gap:4px}
+ .rc-aside{gap:5px}
  .rc-shell .rc-input input{min-height:50px}
  .sp-today button.rc-entry,.rv-grid button.rc-entry{padding:12px 9px;gap:6px}.rc-entry .rc-art{width:53px;height:auto}
  .rc-entry b{display:none}.rc-entry small{font-size:12px}
@@ -123,4 +147,14 @@
  .sp-today .sp-quick button :is(small,.cr-entry-count){font-size:12px}
  .sp-today .sp-quick :is(.cr-entry-copy,.rc-copy){align-items:flex-start;display:flex;gap:3px;flex-direction:column}
  .sp-today .sp-more>summary{min-height:42px}
+}
+
+.rc-hero h2{overflow-wrap:normal;text-wrap:balance}
+@media(max-width:480px){
+ .rc-hero h2{font-size:21px}
+ .rc-shell .rc-bar span{font-size:11px;letter-spacing:0}
+ .rc-shell button.rc-tab{font-size:12px}
+ .rc-stop{padding:0 4px;line-height:1.25}
+ .rc-stop strong{font-size:13px}
+ .rc-meter small{margin-left:0}
 }

@@ -205,7 +205,7 @@ class StudentMarks(unittest.TestCase):
         self.assertEqual((published["phase"],published["score"],published["ai_score"]), ("published",3,None))
         revoked = project(None, current_grant=False)
         self.assertIsNone(revoked["ai_score"])
-        self.assertIn("授权", revoked["status_message"])
+        self.assertIn("AI marking is disabled", revoked["status_message"])
 
     def test_material_resolver_only_receives_paper_metadata(self):
         record = dict(PAPER, question_id="9618_s25_12_q1", fingerprint="snapshot", learner="SECRET")

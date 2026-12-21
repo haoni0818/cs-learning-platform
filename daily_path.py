@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import daily_items
+import daily_quick
 import mistake_guide
 import daily_coach
 from as_cards import CARDS
@@ -45,13 +46,14 @@ class Check(BaseModel):
     tries: int = Field(strict=True, ge=0, le=2_147_483_646)
     answer: str = Field(min_length=1, max_length=32)
     request_id: UUID
+    quick: bool = Field(default=False, strict=True)
 
     @field_validator("day", mode="before")
     @classmethod
     def calendar_day(cls, value):
         if type(value) is date or isinstance(value, str) and len(value)==10 and value[4]==value[7]=="-":
             return value
-        raise ValueError("日期格式应为 YYYY-MM-DD")
+        raise ValueError("Use YYYY-MM-DD for dates.")
 
 
 async def _plan(db, tenant, learner, day, practice=None):
@@ -97,26 +99,32 @@ async def _plan(db, tenant, learner, day, practice=None):
 
 
 def item_seed(tenant, learner, day, topic, variant=0):
+    variant %= daily_quick.BASE
     key = f"daily-1\0{tenant}\0{learner}\0{day}\0{topic}\0{variant}"
     return sha256(key.encode()).hexdigest()
 
 
 def item_for(tenant, learner, day, topic, variant=0):
-    return daily_items.make(topic, item_seed(tenant,learner,day,topic,variant))
+    make = daily_quick.make if variant >= daily_quick.BASE else daily_items.make
+    return make(topic, item_seed(tenant,learner,day,topic,variant))
 
 
-def _current(tenant, learner, day, topic, last):
-    variant = last["variant"] if last else 0
+def _current(tenant, learner, day, topic, last, *, quick=False):
+    # An open first retry always uses the exact question in its previous receipt.
+    variant = last["variant"] if last else (daily_quick.BASE if quick else 0)
     item = item_for(tenant, learner, day, topic, variant)
     if not last or last["correct"] or last["attempt"]%2:
         return variant, item
     # Every second mistake reveals the solution. Give a fresh problem, even
     # when two different seeds happen to produce the same question or answer.
-    for candidate in range(variant+1,variant+65):
+    start = (variant % daily_quick.BASE) + 1
+    if quick or variant >= daily_quick.BASE:
+        start += daily_quick.BASE
+    for candidate in range(start, start+64):
         replacement = item_for(tenant, learner, day, topic, candidate)
         if replacement.prompt!=item.prompt and replacement.answer!=item.answer:
             return candidate, replacement
-    raise HTTPException(503, "暂时无法生成新练习，请稍后再试。")
+    raise HTTPException(503, "Could not generate another question. Try again later.")
 
 
 async def _state(db, tenant, learner, day, until_step=2, until_attempt=2_147_483_647, *, practice=None):
@@ -133,12 +141,12 @@ async def _state(db, tenant, learner, day, until_step=2, until_attempt=2_147_483
     return plan, {r["step_index"]:dict(r) for r in rows}
 
 
-def _render(tenant, learner, day, plan, rows):
+def _render(tenant, learner, day, plan, rows, *, quick=False):
     completed = sum(r["correct"] for r in rows.values())
     steps = []
     for index,topic in enumerate(plan["topics"]):
         last = rows.get(index)
-        _, item = _current(tenant,learner,day,topic,last)
+        _, item = _current(tenant,learner,day,topic,last,quick=quick)
         tries = last["attempt"] if last else 0
         status = "passed" if index<completed else "next" if index==completed else "locked"
         steps.append(dict(topic=topic, reason=plan["reasons"][index], prompt=item.prompt,
@@ -149,14 +157,17 @@ def _render(tenant, learner, day, plan, rows):
             steps[-1].update(mistake_guide.public(last.get("guide_code")))
         if item.options:
             steps[-1].update(stem=item.stem,options=list(item.options))
-    return dict(day=day.isoformat(), steps=steps, completed=completed, finished=completed==3)
+    view = dict(day=day.isoformat(), steps=steps, completed=completed, finished=completed==3)
+    if quick:
+        view["quick"] = True
+    return view
 
 
-async def _read(db, tenant, learner, *, guided=False):
+async def _read(db, tenant, learner, *, guided=False, quick=False):
     day = await db.fetchval(TODAY_SQL)
     practice = await daily_coach.current(db,tenant,learner,day) if guided else None
     plan, rows = await _state(db,tenant,learner,day,practice=practice)
-    view = _render(tenant,learner,day,plan,rows)
+    view = _render(tenant,learner,day,plan,rows,quick=quick)
     # Derive links at read time. Marks are never frozen into a plan or replay receipt.
     if guided:
         view["guide"] = await daily_coach.guide(db,tenant,learner,day,plan,practice)
@@ -164,7 +175,7 @@ async def _read(db, tenant, learner, *, guided=False):
 
 
 def _stale():
-    return HTTPException(409, "练习已更新，请重新加载今日挑战。")
+    return HTTPException(409, "Today’s challenge has changed. Reload to continue.")
 
 
 async def _check(db, tenant, learner, body):
@@ -194,7 +205,7 @@ async def _check(db, tenant, learner, body):
     else:
         if index!=sum(r["correct"] for r in rows.values()) or body.tries!=(last["attempt"] if last else 0):
             raise _stale()
-        variant, item = _current(tenant,learner,day,body.topic,last)
+        variant, item = _current(tenant,learner,day,body.topic,last,quick=body.quick)
         try:
             correct = daily_items.check(item,body.answer)
         except ValueError as exc:
@@ -211,17 +222,17 @@ async def _check(db, tenant, learner, body):
         rows[index] = dict(attempt=attempt, correct=correct, variant=variant,guide_code=code)
     return dict(correct=correct, hint=None if correct else item.hint,
                 explanation=item.explanation if correct or attempt%2==0 else None,
-                path=_render(tenant,learner,day,plan,rows),**mistake_guide.public(code))
+                path=_render(tenant,learner,day,plan,rows,quick=body.quick),**mistake_guide.public(code))
 
 
 def routes(student, teacher, budget):
     router = APIRouter()
 
     @router.get("/v1/daily-path")
-    async def daily(request: Request, guided: bool=False, who=Depends(student)):
+    async def daily(request: Request, guided: bool=False, quick: bool=False, who=Depends(student)):
         await budget(request,who,"daily-path",90)
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
-            return await _read(db,who["tenant_id"],who["subject_id"],guided=guided)
+            return await _read(db,who["tenant_id"],who["subject_id"],guided=guided,quick=quick)
 
     @router.post("/v1/daily-path/check")
     async def check(body: Check, request: Request, who=Depends(student)):

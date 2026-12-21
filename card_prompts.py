@@ -4,336 +4,386 @@ from learning_links import CHAPTERS, LINKS
 
 
 _LABELS = {
-    "Stepwise refinement": "逐步求精",
-    "Constructs and loops": "程序结构与循环",
-    "Abstraction": "抽象",
-    "Decomposition": "分解",
-    "Meaningful identifiers": "标识符命名",
-    "Algorithm definition": "算法定义",
-    "Linked list": "链表",
-    "Circular queue": "循环队列",
-    "Stack": "栈",
-    "Arrays": "数组",
-    "Files": "文件处理",
-    "Records": "记录类型",
+    '数制与单位': 'Number systems',
+    '补码运算': 'Signed integers',
+    '字符编码': 'Character encoding',
+    '图像表示': 'Images',
+    '声音采样': 'Sound sampling',
+    '数据压缩': 'Data compression',
+    '局域网与广域网': 'LANs and WANs',
+    '网络架构与客户端': 'Clients and servers',
+    '网络拓扑与传输': 'Network topologies',
+    '网络硬件': 'Network hardware',
+    '有线与无线传输': 'Wired and wireless media',
+    '以太网与冲突处理': 'Ethernet and collisions',
+    'IP 地址与子网': 'IP addresses and subnets',
+    '云计算': 'Cloud computing',
+    '互联网与网页访问': 'The web and the Internet',
+    '嵌入式系统': 'Embedded systems',
+    '传感器与执行器': 'Sensors and actuators',
+    '监测、控制与反馈': 'Monitoring and control',
+    '主存与只读存储器': 'RAM and ROM',
+    '静态与动态内存': 'SRAM and DRAM',
+    '辅助存储与介质': 'Secondary storage',
+    '输入与输出设备': 'Input and output devices',
+    '设备缓冲区': 'Device buffers',
+    '逻辑门的功能': 'Logic gates',
+    '逻辑电路与表达式': 'Logic circuits',
+    '真值表推演': 'Completing truth tables',
+    '真值表反推与纠错': 'Checking truth tables',
+    '处理器结构与总线': 'CPU and buses',
+    '寄存器与主存': 'Registers and memory',
+    '取指执行与寄存器传送': 'Fetch–execute cycle',
+    '中断与响应': 'Interrupts',
+    '处理器性能': 'Processor performance',
+    '外设连接与接口': 'Peripheral interfaces',
+    '汇编器与两遍扫描': 'Two-pass assemblers',
+    '指令与寻址方式': 'Addressing modes',
+    '汇编程序跟踪': 'Tracing assembly code',
+    '移位与按位操作': 'Shifts and bitwise operations',
+    '操作系统管理': 'Operating systems',
+    '进程与内存管理': 'Process and memory management',
+    '实用软件': 'Utility software',
+    '语言翻译器': 'Translators',
+    '编译与解释的选择': 'Compilers and interpreters',
+    '开发环境与调试': 'IDEs and debugging',
+    '程序库与动态链接': 'Libraries and dynamic linking',
+    '安全、隐私与完整性': 'Security, privacy and integrity',
+    '威胁识别与防护': 'Threats and safeguards',
+    '访问控制与传输安全': 'Access and secure transfer',
+    '输入校验与核对': 'Validation and verification',
+    '传输检错': 'Transmission errors',
+    '职业伦理与行为规范': 'Professional ethics',
+    '软件许可与版权': 'Licensing and copyright',
+    '人工智能应用': 'Applications of AI',
+    '人工智能的影响': 'Impact of AI',
+    '关系数据库基础': 'Relational databases',
+    '关系数据库与文件系统': 'Databases and files',
+    '主键、外键与表关系': 'Keys and relationships',
+    '实体关系图': 'Entity–relationship diagrams',
+    '范式判断': 'Normal forms',
+    '规范化设计': 'Normalisation',
+    '数据字典与管理工具': 'Data dictionaries and tools',
+    '数据库安全与完整性': 'Database security',
+    'SQL 建表与约束': 'SQL tables and constraints',
+    'SQL 修改表结构': 'SQL ALTER TABLE',
+    'SQL 记录增删改': 'SQL data manipulation',
+    'SQL 条件查询与统计': 'SQL filters and aggregates',
+    'SQL 多表查询': 'SQL joins',
+    'SQL 分组统计': 'SQL grouping',
+    '表达式求值': 'Expressions',
+    '条件分支': 'Selection',
+    '循环控制': 'Loops',
+    '累计与统计': 'Totals and counters',
+    '字符串处理': 'String handling',
+    '子程序接口': 'Subroutine interfaces',
+    '参数传递与作用域': 'Parameters and scope',
+    '输入检查与校验': 'Input validation',
+    '日期与时间运算': 'Dates and times',
+    '状态转换图': 'State-transition diagrams',
+    '模块结构图': 'Structure charts',
+    '跟踪表': 'Trace tables',
+    '测试数据与测试计划': 'Test data and plans',
+    '测试方法': 'Testing methods',
+    '错误定位与修正': 'Finding and fixing errors',
+    '开发环境调试': 'Debugging tools',
+    '程序开发周期': 'Development lifecycle',
+    '软件维护': 'Software maintenance',
 }
 
-# Search terms and a writing task. Keep examples separate from the student's draft.
+# Syllabus keys also identify existing submissions and must remain stable.
 _GUIDES = {
-    # 1
-    "数制与单位": (
-        ("二进制 binary", "十六进制 hexadecimal", "BCD", "KiB"),
-        "给两张存储卡标上不同的容量，一张用 MB，另一张用 MiB。问哪张更大，背面统一换成字节再比较。"),
-    "补码运算": (
-        ("two's complement", "one's complement", "反码", "溢出"),
-        "写一个最高位为 1 的八位二进制数。让同学分别按无符号数和补码读数，背面比较最高位的位权。"),
-    "字符编码": (
-        ("ASCII", "Unicode", "UTF-8", "character set"),
-        "选一个大写英文字母和一个常用汉字，问用 UTF-8 存储各需多少字节。背面解释字符数和字节数的区别。"),
-    "图像表示": (
-        ("bitmap", "vector", "resolution", "色深"),
-        "为像素画指定宽、高和颜色数量。问每个像素最少需要几位，再算出不含文件头和填充的图像数据量。"),
-    "声音采样": (
-        ("sampling rate", "sampling resolution", "采样率", "位深"),
-        "给录音设置时长、声道数、采样率和每个样本的位数。问只改变采样率时，未压缩的音频数据量如何变化。"),
-    "数据压缩": (
-        ("RLE", "游程编码", "lossless", "lossy"),
-        "写两行等长的黑白像素串，约定每一段的计数和颜色各占几位。背面用游程编码比较两行的压缩效果。"),
-
-    # 2
-    "局域网与广域网": (
-        ("LAN", "WAN", "network"),
-        "一家面包店要连接店内设备，还要与外地分店通信。问两段网络分别属于哪一类，背面说明判断依据。"),
-    "网络架构与客户端": (
-        ("peer-to-peer", "P2P", "client-server", "thin client"),
-        "设计一间多人共用的绘图室，问文件集中管理和对等共享各有什么代价。用一台设备离线的情形检验选择。"),
-    "网络拓扑与传输": (
-        ("topology", "star", "bus", "mesh"),
-        "让四台设备按两种拓扑连接。分别选一条连线，问它断开后谁还能互传消息，背面沿连接路径解释。"),
-    "网络硬件": (
-        ("router", "switch", "NIC", "无线接入点"),
-        "给平板安排两次传输，一次发给同一子网的打印机，一次发往外网。背面逐段说明经过的设备和作用。"),
-    "有线与无线传输": (
-        ("fibre optic", "copper", "wireless", "satellite"),
-        "为两栋厂房之间的通信设定距离和干扰条件。请同学选一种传输介质，背面解释它的优势和一个限制。"),
-    "以太网与冲突处理": (
-        ("Ethernet", "CSMA/CD", "collision", "载波监听"),
-        "在共享的半双工以太网上，两台设备几乎同时发送。问各自如何发现冲突，背面按顺序写到重新发送为止。"),
-    "IP 地址与子网": (
-        ("IPv4", "IPv6", "subnet mask", "CIDR"),
-        "自选两个私有 IPv4 地址和同一个子网掩码，问它们能否位于同一子网。背面列出两个网络地址再判断。"),
-    "云计算": (
-        ("cloud computing", "public cloud", "private cloud", "混合云"),
-        "给一个动画工作室安排短期渲染任务，问租用公有云是否合适。背面结合使用时长和素材保密需求说明取舍。"),
-    "互联网与网页访问": (
-        ("WWW", "DNS", "URL", "web browser"),
-        "假设浏览器首次访问一个网页且没有缓存。问从输入网址到显示页面会发生什么，背面区分各服务器的工作。"),
-
-    # 3
-    "嵌入式系统": (
-        ("embedded system", "microcontroller", "微控制器"),
-        "选一件带自动功能的厨房电器，问其中的计算机为何属于嵌入式系统。背面用一项具体任务说明。"),
-    "传感器与执行器": (
-        ("sensor", "actuator", "ADC", "DAC"),
-        "给温室设计一个自动开窗条件，问需要哪种传感器和执行器。背面分清要测量的量和要产生的动作。"),
-    "监测、控制与反馈": (
-        ("monitoring", "control system", "feedback", "闭环"),
-        "水箱水位偏低时，一套系统发出提醒，另一套自动加水。请同学分类，并解释再次测量水位有什么用。"),
-    "主存与只读存储器": (
-        ("RAM", "ROM", "volatile", "易失性"),
-        "给电子秤列出开机程序和称重过程中的临时数据。问各适合用哪种存储器，背面用断电后的需求解释。"),
-    "静态与动态内存": (
-        ("SRAM", "DRAM", "refresh", "刷新"),
-        "要为一小块高速缓存和一大块主存选择内存类型。背面从刷新需求、访问速度和单位容量成本解释选择。"),
-    "辅助存储与介质": (
-        ("HDD", "SSD", "optical", "secondary storage"),
-        "为经常移动的录音设备和固定的备份站各选一种存储介质。背面说明介质的物理特性怎样影响选择。"),
-    "输入与输出设备": (
-        ("input device", "output device", "touch screen", "触摸屏"),
-        "自动售票机采用电阻式触摸屏。请同学区分购票时的输入与输出，背面解释设备如何检测按压位置。"),
-    "设备缓冲区": (
-        ("buffer", "buffering", "打印缓冲"),
-        "设定电脑发送数据和打印机处理数据的不同速度。问缓冲区何时会满，背面说明满了以后怎样避免丢数据。"),
-    "逻辑门的功能": (
-        ("logic gate", "XOR", "NAND", "NOR"),
-        "挑两个容易混淆的双输入逻辑门，问哪组输入能让它们的输出不同。背面写出两个输出及理由。"),
-    "逻辑电路与表达式": (
-        ("logic circuit", "Boolean expression", "布尔代数", "逻辑表达式"),
-        "用三个输入写一个含括号和取反的逻辑式。请同学说出接线顺序，背面标出每个中间信号对应的子表达式。"),
-    "真值表推演": (
-        ("truth table", "Boolean logic", "中间输出"),
-        "选一个有两级逻辑门的三输入电路，给出两个只差一位的输入组合。背面逐列算出中间值和最终输出。"),
-    "真值表反推与纠错": (
-        ("truth table", "sum of products", "最小项", "逻辑纠错"),
-        "为两输入表达式列一张真值表，故意改错一行。问哪行与表达式矛盾，背面还原该行的计算过程。"),
-
-    # 4
-    "处理器结构与总线": (
-        ("CPU", "Von Neumann", "ALU", "system bus"),
-        "描述处理器向主存写入一个数的任务。问地址、数据和控制信号分别走哪条总线，背面注明本次传输方向。"),
-    "寄存器与主存": (
-        ("MAR", "MDR", "ACC", "IAS"),
-        "自选一个主存地址和其中的数据，问读取时 MAR 和 MDR 各保存什么。背面解释两者混淆会造成什么误读。"),
-    "取指执行与寄存器传送": (
-        ("fetch-execute cycle", "PC", "CIR", "register transfer"),
-        "给出 PC 初值和对应地址的指令，问取指结束时各寄存器有哪些变化。背面用寄存器传送记法逐步核对。"),
-    "中断与响应": (
-        ("interrupt", "ISR", "中断服务程序", "优先级"),
-        "假设处理器运行计时程序时收到设备中断。问它如何在处理完中断后继续计时，背面说明需要保留的状态。"),
-    "处理器性能": (
-        ("clock speed", "cache", "cores", "时钟频率"),
-        "设定两台主频相同、核心数不同的电脑。问压缩多个独立文件和执行单线程任务时，提速幅度为何可能不同。"),
-    "外设连接与接口": (
-        ("USB", "HDMI", "VGA", "interface"),
-        "给投影仪和电脑各列出可用接口，再指定是否要同时传声音。问能用哪条线，背面逐项核对条件。"),
-    "汇编器与两遍扫描": (
-        ("assembler", "two-pass", "symbol table", "符号表"),
-        "写一条跳向后面某个标签的汇编指令。问第一次读到它时缺什么信息，背面解释两遍扫描如何配合。"),
-    "指令与寻址方式": (
-        ("opcode", "operand", "immediate addressing", "indirect addressing"),
-        "给几个主存地址填入不同的数。用同一个操作数分别做立即寻址和直接寻址，问累加器最后各得到什么。"),
-    "汇编程序跟踪": (
-        ("assembly language", "ACC", "LDM", "JMP"),
-        "编一段含条件跳转的短汇编程序，指定累加器初值。让同学预测输出，背面列出实际执行的指令和累加器值。"),
-    "移位与按位操作": (
-        ("bitwise", "logical shift", "mask", "掩码"),
-        "选一个八位数和一个掩码，问先逻辑左移再按位与会得到什么。背面标出被移出的位和被掩码保留的位。"),
-
-    # 5
-    "操作系统管理": (
-        ("operating system", "OS", "file management", "device management"),
-        "设想两款应用同时请求打印不同文件，问操作系统需要协调哪些资源。背面从接收请求写到打印结束。"),
-    "进程与内存管理": (
-        ("process management", "scheduling", "memory management", "调度"),
-        "两项任务同时运行，其中一项要等设备响应。问操作系统能怎样安排处理器时间，并保护两项任务各自的内存。"),
-    "实用软件": (
-        ("utility software", "backup", "defragmentation", "备份"),
-        "设计两种磁盘维护需求，一种涉及误删恢复，另一种涉及机械硬盘读取变慢。背面比较适用工具及其局限。"),
-    "语言翻译器": (
-        ("translator", "compiler", "interpreter", "assembler"),
-        "让同学按翻译过程辨认两种语言翻译器。背面分别说明它们怎样处理源程序，以及执行前会生成什么。"),
-    "编译与解释的选择": (
-        ("compiler", "interpreter", "compilation", "interpretation"),
-        "程序还在频繁修改，之后要分发给多台设备。问两个阶段各适合怎样翻译和运行程序，背面结合需求解释。"),
-    "开发环境与调试": (
-        ("IDE", "syntax highlighting", "auto-completion", "编辑器"),
-        "写一行含拼写或括号错误的伪代码，问开发环境能怎样帮助发现和修正它。背面区分两种编辑辅助功能。"),
-    "程序库与动态链接": (
-        ("library", "DLL", "linker", "dynamic linking"),
-        "假设多个程序调用同一个图像处理库，问改用动态链接后，升级该库会带来什么便利和兼容风险。"),
-
-    # 6
-    "安全、隐私与完整性": (
-        ("security", "privacy", "integrity", "数据保护"),
-        "虚构一个运动记录应用，分别描述一次记录被误改和一次数据被擅自分享。背面解释两种风险及对应保护措施。"),
-    "威胁识别与防护": (
-        ("malware", "phishing", "spyware", "病毒"),
-        "设计一条虚构的可疑通知，不写网址或真实身份。让同学找出两处风险信号，背面说明如何安全核实消息。"),
-    "访问控制与传输安全": (
-        ("access rights", "authentication", "encryption", "加密"),
-        "某团队只允许编辑人员修改文档，还要防止传输途中内容泄露。问各需什么措施，背面说明两者的保护范围。"),
-    "输入校验与核对": (
-        ("validation", "verification", "double entry", "范围检查"),
-        "为仓库件数规定允许范围，再举一个范围内却抄错的值。问程序能否发现它，背面解释如何与原始单据核对。"),
-    "传输检错": (
-        ("parity bit", "checksum", "奇偶校验", "校验和"),
-        "给一串短数据加上偶校验位，分别模拟一位和两位翻转。背面核对收到的比特串，解释何时能检测出错误。"),
-
-    # 7
-    "职业伦理与行为规范": (
-        ("ethics", "code of conduct", "professional practice"),
-        "假设软件团队临近交付才发现无障碍功能有缺陷。问开发人员应怎样处理，背面说明受影响的人和职业责任。"),
-    "软件许可与版权": (
-        ("copyright", "licence", "open source", "freeware"),
-        "编两条虚构的软件许可条款，问使用者可否修改和再分发。背面指出判断依据，解释免费使用与修改权的区别。"),
-    "人工智能应用": (
-        ("AI", "machine learning", "expert system", "机器学习"),
-        "设想用人工智能按成熟度给水果分类。请同学说明系统接收什么、如何作出判断，再举一个可能误判的例子。"),
-    "人工智能的影响": (
-        ("AI", "bias", "automation", "社会影响"),
-        "一家工厂准备用人工智能检查产品缺陷。问这会怎样影响工人和顾客，背面分别分析一项收益和一项风险。"),
-
-    # 8
-    "关系数据库基础": (
-        ("relational database", "entity", "attribute", "tuple"),
-        "设计一张只含三列的行星资料表，填两行示例。请同学指出实体、属性和元组，背面结合表中内容逐个解释。"),
-    "关系数据库与文件系统": (
-        ("flat file", "redundancy", "data inconsistency", "数据冗余"),
-        "假设商品名称散落在多个订单文件中。问商品改名后可能出现什么问题，背面用关联表说明怎样减少重复修改。"),
-    "主键、外键与表关系": (
-        ("primary key", "foreign key", "candidate key", "composite key"),
-        "设计车站表和站台表，允许不同车站使用相同的站台号。问如何唯一识别每个站台，再指出连接两表的字段。"),
-    "实体关系图": (
-        ("ERD", "entity relationship", "cardinality", "多对多"),
-        "为歌曲和播放列表写两条添加规则。让同学判断两端的关系数量，背面用具体记录说明是否需要中间表。"),
-    "范式判断": (
-        ("1NF", "2NF", "3NF", "normal form"),
-        "编一张用两个字段共同作主键的表，列出字段间的函数依赖。请同学判断最高范式，背面指出限制它的依赖。"),
-    "规范化设计": (
-        ("normalisation", "normalization", "函数依赖", "3NF"),
-        "设计一张含重复供应商信息的商品表，写清字段依赖。问如何拆分到第三范式，背面列出新表的主键和外键。"),
-    "数据字典与管理工具": (
-        ("data dictionary", "metadata", "DBMS", "元数据"),
-        "为仓库的货架编号规定长度和格式。请同学写一条数据字典记录，背面解释每项定义如何帮助录入数据。"),
-    "数据库安全与完整性": (
-        ("referential integrity", "access rights", "参照完整性", "权限"),
-        "设想有人试图录入一笔商品编号不存在的订单。问怎样防止这类记录入库，再解释为什么只限制编辑权限还不够。"),
-    "SQL 建表与约束": (
-        ("CREATE TABLE", "DDL", "PRIMARY KEY", "NOT NULL"),
-        "为展品表指定编号、名称和入馆日期，规定哪些字段必填。背面写建表语句，解释数据类型和主键的选择。"),
-    "SQL 修改表结构": (
-        ("ALTER TABLE", "ADD COLUMN", "DDL"),
-        "已有的器材表需要记录下次检修日期。请同学写一条修改表结构的语句，背面说明如何处理原来已有的行。"),
-    "SQL 记录增删改": (
-        ("INSERT", "UPDATE", "DELETE", "DML"),
-        "虚构三条商品记录，只调整其中一个商品的库存。背面写出更新语句，解释修改条件会怎样影响其他记录。"),
-    "SQL 条件查询与统计": (
-        ("SELECT", "WHERE", "COUNT", "AVG"),
-        "给出几条含地区和价格的商品记录，问如何求某地区的平均价。背面写出查询，并用入选记录手算核对。"),
-    "SQL 多表查询": (
-        ("JOIN", "INNER JOIN", "SELECT", "连接查询"),
-        "设计两张分别存放专辑和曲目的表，问如何按专辑名查曲目。背面写出查询并解释两表应按什么条件连接。"),
-    "SQL 分组统计": (
-        ("GROUP BY", "HAVING", "SUM", "COUNT"),
-        "虚构几条不同场次的售票记录，每条注明张数。问如何求各场售票总数，背面解释统计行数会得到什么。"),
-
-    # 9
-    "Stepwise refinement": (
-        ("refinement", "细化", "top-down"),
-        "给出一个粗略步骤，例如统计本周最热的一天。请同学把它细化到可直接写成伪代码，背面说明如何处理并列。"),
-    "Constructs and loops": (
-        ("sequence", "selection", "iteration", "流程图"),
-        "描述一台反复接收硬币、金额足够时出票的机器。请同学找出顺序、选择和循环结构，再写明循环的终止条件。"),
-    "Abstraction": (
-        ("模型", "筛选信息", "modelling"),
-        "给停车场空位显示系统列出四项可采集的信息。问哪些必须保留，背面结合显示目标解释每一项取舍。"),
-    "Decomposition": (
-        ("问题分解", "模块化", "subproblem"),
-        "为自动售货机设计三个职责不同的模块。请同学说明各自做什么，背面举例说明两个模块之间需要传递的数据。"),
-    "Meaningful identifiers": (
-        ("变量名", "命名规范", "variable names"),
-        "用两个含义模糊的变量记录赛跑圈数和每圈用时。请同学改名并选择类型，背面解释怎样让单位一目了然。"),
-    "Algorithm definition": (
-        ("算法", "algorithm", "finite steps"),
-        "写一段只说“找到为止”的清单查找步骤。问目标不存在时会发生什么，背面补全能保证有限步内结束的算法。"),
-
-    # 10
-    "Linked list": (
-        ("ADT", "pointer", "free list", "链表插入"),
-        "用数组下标表示三个有序节点，给出表头和空闲链表头。问如何插入一个中间值，背面逐步核对所有指针。"),
-    "Circular queue": (
-        ("ADT", "FIFO", "enqueue", "dequeue"),
-        "设定队列容量，说明队尾指针指向末项还是下一空位。安排一次跨越数组末端的入队，背面跟踪指针和队长。"),
-    "Stack": (
-        ("ADT", "LIFO", "push", "pop"),
-        "写明栈顶指针的含义，给出一个容量很小的栈。设计一串入栈和出栈操作，背面标出首次上溢或下溢的位置。"),
-    "Arrays": (
-        ("index", "下标", "一维数组", "二维数组"),
-        "设计一个下标从 1 开始、存有几个负数的数组。问如何查找最大值，背面解释初值选错会造成什么后果。"),
-    "Files": (
-        ("EOF", "READFILE", "WRITEFILE", "文本文件"),
-        "写一个只有三行的虚构文本文件，把目标词放在末行。问如何找到它的行号，背面核对读文件和结束检查的顺序。"),
-    "Records": (
-        ("TYPE", "ENDTYPE", "field", "记录数组"),
-        "为桌游道具设计一个包含不同数据类型的记录。请同学声明记录数组，再说明如何修改其中某件道具的数量。"),
-
-    # 11
-    "表达式求值": (
-        ("DIV", "MOD", "operator precedence", "运算优先级"),
-        "用三个正整数写一个同时含 DIV 和加法的算式。问加上一对括号后结果是否变化，背面列出求值顺序。"),
-    "条件分支": (
-        ("IF", "ELSE", "CASE", "selection"),
-        "给包裹设置三档运费，写清每个重量边界归哪档。请同学写出判断条件，背面用恰好等于分界值的包裹核对。"),
-    "循环控制": (
-        ("FOR", "WHILE", "REPEAT", "UNTIL"),
-        "设计一个初始条件已满足退出要求的例子。问先判断和后判断的循环各执行几次，背面逐步跟踪条件值。"),
-    "累计与统计": (
-        ("total", "counter", "average", "sentinel"),
-        "给出一串带结束标记的读数，只求正数的平均值。背面逐项跟踪总和与计数，并说明没有正数时如何处理。"),
-    "字符串处理": (
-        ("string", "LENGTH", "MID", "substring"),
-        "编一个含重复字母且大小写混合的短词。问区分和忽略大小写时某字母各出现几次，背面标出匹配位置。"),
-    "子程序接口": (
-        ("procedure", "function", "过程", "函数"),
-        "一个模块负责显示倒计时，另一个负责算出剩余秒数。请同学为两者写出首行，背面说明参数和返回值的选择。"),
-    "参数传递与作用域": (
-        ("BYVAL", "BYREF", "local", "global"),
-        "写一个给参数加一的过程，交代调用前的变量值。问按值和按引用传递时，调用结束后原变量各有什么变化。"),
-    "输入检查与校验": (
-        ("validation", "range check", "length check", "格式检查"),
-        "给虚构的产品编号规定长度和字符位置。请同学写一个检查函数，背面各用一个长度错误和格式错误的输入验证。"),
-    "日期与时间运算": (
-        ("date", "time", "闰年", "跨日"),
-        "设定一个临近午夜的开始时间和一段以秒计的时长。问结束时是几点、是否已跨日，背面列出每次进位。"),
-
-    # 12
-    "状态转换图": (
-        ("state transition diagram", "state machine", "状态转移", "FSM"),
-        "给闸机设定两种状态，写出刷卡和通行触发的转换。请同学从指定状态开始追踪一串事件，逐步说明输出。"),
-    "模块结构图": (
-        ("structure chart", "模块调用", "层次结构"),
-        "为简易计分器写三个模块及其调用关系。让同学说明结果应从哪里传到哪里，背面区分调用方向和数据流向。"),
-    "跟踪表": (
-        ("trace table", "dry run", "手工跟踪"),
-        "写一段遇到特定字符就改变标志位的循环。给出一个短字符串，背面按每轮结束时的下标、标志位和输出填表。"),
-    "测试数据与测试计划": (
-        ("test plan", "normal", "abnormal", "boundary"),
-        "为只能接收某个整数区间的函数写清上下限。请同学选正常、边界和无效数据，背面逐项写出预期结果及理由。"),
-    "测试方法": (
-        ("black box", "white box", "walkthrough", "走查"),
-        "两人测试同一个小程序，一人只有功能说明，另一人还能查看源码。问各能怎样选取测试数据，背面举例比较。"),
-    "错误定位与修正": (
-        ("syntax error", "logic error", "runtime error", "逻辑错误"),
-        "写一段能运行却少统计最后一项的短程序。请同学找出错误类别和位置，背面用最短的失败示例检验修正。"),
-    "开发环境调试": (
-        ("breakpoint", "watch", "single step", "断点"),
-        "假设循环只在最后一轮算错。请同学选择断点位置和需要监视的变量，背面说明怎样逐步找到首次偏差。"),
-    "程序开发周期": (
-        ("SDLC", "waterfall", "iterative", "瀑布模型"),
-        "虚构一个需求可能多次变化的小项目。问适合采用哪种开发模型，背面说明收到反馈后怎样调整设计和测试。"),
-    "软件维护": (
-        ("corrective", "adaptive", "perfective", "maintenance"),
-        "为同一个应用设计三次更新，分别涉及故障、运行环境和使用体验。请同学判断维护类型，背面解释分类依据。"),
+    '数制与单位': (
+        ('binary', 'hexadecimal', 'BCD', 'KiB'),
+        'Compare two memory cards rated in MB and MiB. On the back, convert both capacities to bytes.'),
+    '补码运算': (
+        ("two's complement", "one's complement", 'overflow'),
+        'Choose a byte starting with 1. Compare its unsigned and two’s complement values by looking at the top bit.'),
+    '字符编码': (
+        ('ASCII', 'Unicode', 'UTF-8', 'character set'),
+        'Compare UTF-8 storage for an ASCII letter and a three-byte character. Explain why counting characters is not enough.'),
+    '图像表示': (
+        ('bitmap', 'vector', 'resolution', 'colour depth'),
+        'Design a small bitmap. Give its dimensions and palette size, then calculate the minimum storage without a header.'),
+    '声音采样': (
+        ('sampling rate', 'sampling resolution'),
+        'Choose a duration and sample resolution. Show what doubling only the sample rate does to an uncompressed recording.'),
+    '数据压缩': (
+        ('RLE', 'lossless', 'lossy'),
+        'Write two equal-length pixel rows. Encode each using the same run format and compare the space saved.'),
+    '局域网与广域网': (
+        ('LAN', 'WAN', 'network'),
+        'Describe a school with two sites. Identify the LANs and explain why the connection between sites is different.'),
+    '网络架构与客户端': (
+        ('peer-to-peer', 'P2P', 'client-server', 'thin client'),
+        'Compare peer-to-peer sharing with a file server for a lab. Who controls access in each case?'),
+    '网络拓扑与传输': (
+        ('topology', 'star', 'bus', 'mesh'),
+        'Sketch a network and remove a link. Explain exactly which devices lose contact.'),
+    '网络硬件': (
+        ('router', 'switch', 'NIC'),
+        'Trace a packet from a laptop to another network. Which device handles each stage?'),
+    '有线与无线传输': (
+        ('fibre optic', 'copper', 'wireless', 'satellite'),
+        'Choose a transmission medium for two buildings. Justify the choice using distance and interference.'),
+    '以太网与冲突处理': (
+        ('Ethernet', 'CSMA/CD', 'collision'),
+        'Describe two devices transmitting together on shared half-duplex Ethernet. Trace CSMA/CD through the retry.'),
+    'IP 地址与子网': (
+        ('IPv4', 'IPv6', 'subnet mask', 'CIDR'),
+        'Give a host address and subnet mask. Separate the network and host bits on the back.'),
+    '云计算': (
+        ('cloud computing', 'public cloud', 'private cloud'),
+        'Choose public or private cloud storage for a fictional organisation. Justify the trade-off.'),
+    '互联网与网页访问': (
+        ('WWW', 'DNS', 'URL', 'web browser'),
+        'Trace a URL from the browser to a web server. Explain the roles of DNS and HTTP.'),
+    '嵌入式系统': (
+        ('embedded system', 'microcontroller'),
+        'Pick a household appliance. Describe a dedicated task its embedded controller performs.'),
+    '传感器与执行器': (
+        ('sensor', 'actuator', 'ADC', 'DAC'),
+        'Trace one sensor reading through an ADC and explain how an actuator responds.'),
+    '监测、控制与反馈': (
+        ('monitoring', 'control system', 'feedback'),
+        'Compare a thermometer with a thermostat. Show where feedback closes the loop.'),
+    '主存与只读存储器': (
+        ('RAM', 'ROM', 'volatile'),
+        'Identify instructions needed at startup and a value that changes while running. Choose suitable memory for each.'),
+    '静态与动态内存': (
+        ('SRAM', 'DRAM', 'refresh'),
+        'Choose SRAM or DRAM for a cache. Explain the trade-off in speed, cost and refreshing.'),
+    '辅助存储与介质': (
+        ('HDD', 'SSD', 'optical', 'secondary storage'),
+        'Choose storage for a travelling photographer. Compare capacity, shock resistance and access time.'),
+    '输入与输出设备': (
+        ('input device', 'output device', 'touch screen'),
+        'Choose a device that provides both input and output. Explain each role in one scenario.'),
+    '设备缓冲区': (
+        ('buffer', 'buffering'),
+        'A printer is slower than the CPU. Explain what a buffer stores while the printer is busy.'),
+    '逻辑门的功能': (
+        ('logic gate', 'XOR', 'NAND', 'NOR'),
+        'Give two gates the same inputs. Find an input pair that produces different outputs.'),
+    '逻辑电路与表达式': (
+        ('logic circuit', 'Boolean expression'),
+        'Write a Boolean expression for a small circuit. Trace one input combination through it.'),
+    '真值表推演': (
+        ('truth table', 'Boolean logic'),
+        'Draw a truth table with columns for intermediate signals. Complete one row on the back.'),
+    '真值表反推与纠错': (
+        ('truth table', 'sum of products', 'logic errors'),
+        'Change one output in a truth table. Find the error using the original expression.'),
+    '处理器结构与总线': (
+        ('CPU', 'Von Neumann', 'ALU', 'system bus'),
+        'Trace a memory read and identify what travels on each system bus.'),
+    '寄存器与主存': (
+        ('MAR', 'MDR', 'ACC', 'IAS'),
+        'Pick two registers and show their contents during one memory operation.'),
+    '取指执行与寄存器传送': (
+        ('fetch-execute cycle', 'PC', 'CIR', 'register transfer'),
+        'Write the register transfers for fetching one instruction. Explain when the PC changes.'),
+    '中断与响应': (
+        ('interrupt', 'ISR'),
+        'Explain how a processor pauses a task, handles an interrupt and resumes the task.'),
+    '处理器性能': (
+        ('clock speed', 'cache', 'cores'),
+        'Compare two processors running the same workload. Explain why clock speed alone is insufficient.'),
+    '外设连接与接口': (
+        ('USB', 'HDMI', 'VGA', 'interface'),
+        'Choose an interface for a display or storage device. State what data it carries.'),
+    '汇编器与两遍扫描': (
+        ('assembler', 'two-pass', 'symbol table'),
+        'Write a short assembly program with a forward reference. Show what each assembler pass resolves.'),
+    '指令与寻址方式': (
+        ('opcode', 'operand', 'immediate addressing', 'indirect addressing'),
+        'Use one operand with two addressing modes. Show how each mode finds its value.'),
+    '汇编程序跟踪': (
+        ('assembly language', 'ACC', 'LDM', 'JMP'),
+        'Trace a short assembly loop. Record the accumulator and next instruction at each step.'),
+    '移位与按位操作': (
+        ('bitwise', 'logical shift', 'mask'),
+        'Use a mask to clear a chosen bit. Show the binary value before and after the operation.'),
+    '操作系统管理': (
+        ('operating system', 'OS', 'file management', 'device management'),
+        'Trace a request to open a file. Describe the operating system checks involved.'),
+    '进程与内存管理': (
+        ('process management', 'scheduling', 'memory management'),
+        'Two programs need the CPU. Explain what must be saved when switching processes.'),
+    '实用软件': (
+        ('utility software', 'backup', 'defragmentation'),
+        'Choose a utility for a specific problem. Describe how it works and one limitation.'),
+    '语言翻译器': (
+        ('translator', 'compiler', 'interpreter', 'assembler'),
+        'Compare source and output for an assembler, compiler and interpreter.'),
+    '编译与解释的选择': (
+        ('compiler', 'interpreter', 'compilation', 'interpretation'),
+        'Choose a translation method for an early prototype and a finished product. Explain each choice.'),
+    '开发环境与调试': (
+        ('IDE', 'syntax highlighting', 'auto-completion'),
+        'Plant a logic error in a loop. Explain where a breakpoint and a watch would help.'),
+    '程序库与动态链接': (
+        ('library', 'DLL', 'linker', 'dynamic linking'),
+        'Choose a library routine. Explain when its code is linked and how an update affects the program.'),
+    '安全、隐私与完整性': (
+        ('security', 'privacy', 'integrity'),
+        'Give examples of confidentiality, privacy and data integrity in a fictional library.'),
+    '威胁识别与防护': (
+        ('malware', 'phishing', 'spyware'),
+        'Describe a suspicious message. Identify two warning signs and one safe response.'),
+    '访问控制与传输安全': (
+        ('access rights', 'authentication', 'encryption'),
+        'Explain which controls protect a record in storage and which protect it in transit.'),
+    '输入校验与核对': (
+        ('validation', 'verification', 'double entry'),
+        'Give a valid but incorrect date. Explain how verification could catch what validation misses.'),
+    '传输检错': (
+        ('parity bit', 'checksum'),
+        'Choose a data word and add an even parity bit. Show a change that parity fails to detect.'),
+    '职业伦理与行为规范': (
+        ('ethics', 'code of conduct', 'professional practice'),
+        'Describe a conflict between a deadline and a duty to users. Explain a professional response.'),
+    '软件许可与版权': (
+        ('copyright', 'licence', 'open source', 'freeware'),
+        'Compare two software licences. State what a user may copy, change or redistribute.'),
+    '人工智能应用': (
+        ('AI', 'machine learning', 'expert system'),
+        'Choose an AI application. Identify its inputs, inferred output and how to check that output.'),
+    '人工智能的影响': (
+        ('AI', 'bias', 'automation'),
+        'Describe a decision made with AI. Explain one benefit, one possible bias and a safeguard.'),
+    '关系数据库基础': (
+        ('relational database', 'entity', 'attribute', 'tuple'),
+        'Design a table for a book club. Mark the fields, one record and a unique identifier.'),
+    '关系数据库与文件系统': (
+        ('flat file', 'redundancy', 'data inconsistency'),
+        'Compare a shared database with separate files. Illustrate the effect of a duplicated update.'),
+    '主键、外键与表关系': (
+        ('primary key', 'foreign key', 'candidate key', 'composite key'),
+        'Link two tables using a foreign key. Show one valid row and one invalid reference.'),
+    '实体关系图': (
+        ('ERD', 'entity relationship', 'cardinality'),
+        'Draw a relationship between clubs and members. Explain the cardinality in both directions.'),
+    '范式判断': (
+        ('1NF', '2NF', '3NF', 'normal form'),
+        'Give a small table with a dependency that breaks a normal form. Identify the dependency.'),
+    '规范化设计': (
+        ('normalisation', 'normalization', '3NF'),
+        'Split an order table to remove a repeated product description. Show how to join the new tables.'),
+    '数据字典与管理工具': (
+        ('data dictionary', 'metadata', 'DBMS'),
+        'Write data dictionary entries for two fields. Include types and appropriate constraints.'),
+    '数据库安全与完整性': (
+        ('referential integrity', 'access rights'),
+        'Compare a permission check with a referential integrity check using a library example.'),
+    'SQL 建表与约束': (
+        ('CREATE TABLE', 'DDL', 'PRIMARY KEY', 'NOT NULL'),
+        'Write CREATE TABLE for a small catalogue. Include a primary key and a meaningful constraint.'),
+    'SQL 修改表结构': (
+        ('ALTER TABLE', 'ADD COLUMN', 'DDL'),
+        'Add a required field to a table with existing rows. Explain how old rows can stay valid.'),
+    'SQL 记录增删改': (
+        ('INSERT', 'UPDATE', 'DELETE', 'DML'),
+        'Use INSERT, UPDATE and DELETE on a few fictional rows. Show which rows change.'),
+    'SQL 条件查询与统计': (
+        ('SELECT', 'WHERE', 'COUNT', 'AVG'),
+        'Write a query that filters products by price. Calculate the expected result by hand.'),
+    'SQL 多表查询': (
+        ('JOIN', 'INNER JOIN', 'SELECT'),
+        'Join orders and products. Show why the join condition matters.'),
+    'SQL 分组统计': (
+        ('GROUP BY', 'HAVING', 'SUM', 'COUNT'),
+        'Group orders by customer. Explain the difference between filtering rows and filtering groups.'),
+    'Stepwise refinement': (
+        ('refinement', 'top-down'),
+        'Refine a vague instruction until each step can be translated directly into pseudocode.'),
+    'Constructs and loops': (
+        ('sequence', 'selection', 'iteration'),
+        'Choose a task that uses sequence, selection and iteration. Label one example of each.'),
+    'Abstraction': (
+        ('modelling',),
+        'Model a bus route. State which details matter for a journey planner and which can be omitted.'),
+    'Decomposition': (
+        ('subproblem',),
+        'Break a booking system into smaller tasks. State the inputs and outputs of one task.'),
+    'Meaningful identifiers': (
+        ('variable names',),
+        'Rename three vague variables. Explain how the new names clarify the algorithm.'),
+    'Algorithm definition': (
+        ('algorithm', 'finite steps'),
+        'Write a finite algorithm for a simple task. Identify the step that ensures termination.'),
+    'Linked list': (
+        ('ADT', 'pointer', 'free list'),
+        'Draw a linked list in arrays. Trace the pointer changes when inserting at the front.'),
+    'Circular queue': (
+        ('ADT', 'FIFO', 'enqueue', 'dequeue'),
+        'Create a circular queue with the rear near the end. Trace two enqueues across the boundary.'),
+    'Stack': (
+        ('ADT', 'LIFO', 'push', 'pop'),
+        'Use PUSH and POP to predict the contents and top pointer of a small stack.'),
+    'Arrays': (
+        ('index',),
+        'Declare an array with explicit bounds. Trace a loop that visits every element once.'),
+    'Files': (
+        ('EOF', 'READFILE', 'WRITEFILE'),
+        'Trace a file read through to EOF. Explain why the final record is processed exactly once.'),
+    'Records': (
+        ('TYPE', 'ENDTYPE', 'field'),
+        'Define a record type with different field types. Show how to update one field.'),
+    '表达式求值': (
+        ('DIV', 'MOD', 'operator precedence'),
+        'Give an expression using DIV and MOD. Show the order of evaluation.'),
+    '条件分支': (
+        ('IF', 'ELSE', 'CASE', 'selection'),
+        'Write an IF or CASE statement for a range of values. Try a boundary input.'),
+    '循环控制': (
+        ('FOR', 'WHILE', 'REPEAT', 'UNTIL'),
+        'Choose a loop that must run at least once. Explain when its condition is checked.'),
+    '累计与统计': (
+        ('total', 'counter', 'average', 'sentinel'),
+        'Calculate a running average. Show why the sentinel is excluded from the total and count.'),
+    '字符串处理': (
+        ('string', 'LENGTH', 'MID', 'substring'),
+        'Extract part of a string. State the indexing convention and show the character positions.'),
+    '子程序接口': (
+        ('procedure', 'function'),
+        'Choose a procedure or a function. Specify parameters and the result, if any.'),
+    '参数传递与作用域': (
+        ('BYVAL', 'BYREF', 'local', 'global'),
+        'Trace the same subroutine with a parameter passed by value and by reference.'),
+    '输入检查与校验': (
+        ('validation', 'range check', 'length check'),
+        'Choose a range check and a format check. Supply one input rejected by each.'),
+    '日期与时间运算': (
+        ('date', 'time'),
+        'Calculate a duration across midnight. Make the change of date explicit.'),
+    '状态转换图': (
+        ('state transition diagram', 'state machine', 'FSM'),
+        'Draw a state machine for a turnstile. Trace an event sequence through it.'),
+    '模块结构图': (
+        ('structure chart',),
+        'Decompose a program into modules. Show the data passed between two modules.'),
+    '跟踪表': (
+        ('trace table', 'dry run'),
+        'Construct a trace table for a loop with a branch. Record each variable change.'),
+    '测试数据与测试计划': (
+        ('test plan', 'normal', 'abnormal', 'boundary'),
+        'Choose normal, boundary and invalid inputs. State the expected outcome for each.'),
+    '测试方法': (
+        ('black box', 'white box', 'walkthrough'),
+        'Contrast black-box and white-box tests for one function. Explain how each test was chosen.'),
+    '错误定位与修正': (
+        ('syntax error', 'logic error', 'runtime error'),
+        'Give one syntax, one logic and one runtime error. Show how to recognise each.'),
+    '开发环境调试': (
+        ('breakpoint', 'watch', 'single step'),
+        'Choose a breakpoint and a watch. Show how single stepping reveals the first unexpected value.'),
+    '程序开发周期': (
+        ('SDLC', 'waterfall', 'iterative'),
+        'Choose a development model for changing requirements. Explain when user feedback affects the design.'),
+    '软件维护': (
+        ('corrective', 'adaptive', 'perfective', 'maintenance'),
+        'Classify a bug fix, a platform change and a usability improvement by maintenance type.'),
 }
 
 

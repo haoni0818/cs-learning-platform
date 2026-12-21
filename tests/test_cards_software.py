@@ -7,6 +7,8 @@ from card_prompts import catalog
 from cards_software import CARDS
 
 
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five")
+
 ROWS = {c["id"][3:]: c for c in CARDS}
 BACK = {key: c["back"] for key, c in ROWS.items()}
 
@@ -24,13 +26,15 @@ class CardContract(unittest.TestCase):
         self.assertEqual([(c["id"], c["topic"]) for c in CARDS], expected)
         self.assertEqual(len(ROWS), 120)
 
-    def test_bilingual_unique_and_compact(self):
+    def test_english_unique_and_compact(self):
         for c in CARDS:
             with self.subTest(card=c["id"]):
                 self.assertEqual(set(c), {"id", "topic", "front", "back"})
                 self.assertTrue(all(v and v.strip() == v and v.isprintable() for v in c.values()))
                 self.assertRegex(c["front"], "[A-Za-z]")
-                self.assertRegex(c["back"], "[一-龥]")
+                self.assertRegex(c["back"], r"[A-Za-z]{2,}")
+                self.assertNotRegex(c["back"], r"[\u4e00-\u9fff]")
+                self.assertNotRegex(c["front"], r"[\u4e00-\u9fff]")
                 self.assertLessEqual(len(c["front"]), 140)
                 self.assertLessEqual(len(c["back"]), 200)
         for field in ("front", "back"):
@@ -38,16 +42,16 @@ class CardContract(unittest.TestCase):
 
     def test_key_distinctions(self):
         checks = {
-            "05-01-2": ("spooling", "排队"),
-            "05-03-2": ("defragmentation", "寻道"),
-            "05-04-3": ("虚拟机", "字节码"),
-            "06-03-1": ("authentication", "authorisation"),
-            "06-04-1": ("validation", "verification"),
-            "07-02-2": ("shareware", "试用"),
+            "05-01-2": ("Spooling", "queues"),
+            "05-03-2": ("defragmenter", "seek time"),
+            "05-04-3": ("virtual machine", "bytecode"),
+            "06-03-1": ("Authentication", "Authorisation"),
+            "06-04-1": ("Validation", "Verification"),
+            "07-02-2": ("Shareware", "trial"),
             "07-03-2": ("knowledge base", "inference engine"),
-            "08-03-2": ("StationID, PlatformNo", "外键"),
-            "08-05-2": ("2NF", "部分依赖"),
-            "08-05-3": ("最高为 2NF", "传递依赖"),
+            "08-03-2": ("StationID, No", "foreign key"),
+            "08-05-2": ("2NF", "partial dependency"),
+            "08-05-3": ("2NF.", "transitive dependency"),
             "08-06-3": ("Product(ProductID, SupplierID, Price)", "Supplier(SupplierID, SupplierName)"),
         }
         for key, words in checks.items():
@@ -65,49 +69,50 @@ class WorkedExamples(unittest.TestCase):
             if need > 3:
                 ready.append((process, need - 3))
             else:
-                self.assertIn(f"{process} 在 {clock} ms 完成", BACK["05-02-3"])
+                finish = "finishes " if process == "P" else ""
+                self.assertIn(f"{process} {finish}at {clock} ms", BACK["05-02-3"])
         watched = []
         total = 0
         for amount in (4, 7, 2):
             watched.append(str(total))
             total += amount
-        self.assertIn("、".join(watched), BACK["05-06-3"])
+        self.assertIn("{}, {} and {}".format(*watched), BACK["05-06-3"])
         self.assertIn(str(total), BACK["05-06-3"])
 
     def test_time_space_and_error_rates(self):
         n = next(i for i in range(1, 20) if 12 + 2*i < 5*i)
-        self.assertIn(f"第 {n} 次", BACK["05-05-3"])
+        self.assertIn(f"At {NUMBER_WORDS[n]} runs", BACK["05-05-3"])
         for seconds in (12+2*n, 5*n):
-            self.assertIn(f"{seconds} 秒", BACK["05-05-3"])
-        self.assertIn(f"节省 {3*2-2} MiB", BACK["05-07-3"])
-        self.assertIn(f"存成 {80-2*6}，正确为 {80-6}", BACK["06-01-3"])
+            self.assertIn(f"{seconds} s", BACK["05-05-3"])
+        self.assertIn(f"saving {3*2-2} MiB", BACK["05-07-3"])
+        self.assertIn(f"= {80-2*6} units. The correct quantity is 80 − 6 = {80-6}", BACK["06-01-3"])
         for errors, total in ((3, 120), (4, 20)):
             self.assertIn(f"{errors/total*100:g}%", BACK["07-04-3"])
         values = {"A": (8, 1), "B": (4, 5)}
         choice = max(values, key=lambda move: min(values[move]))
-        self.assertIn(f"选 {choice}", BACK["07-03-3"])
-        self.assertIn(f"{choice} 最低得到 {min(values[choice])} 分", BACK["07-03-3"])
+        self.assertIn(f"Choose {choice}", BACK["07-03-3"])
+        self.assertIn(f"{choice} guarantees min{values[choice]} = {min(values[choice])}", BACK["07-03-3"])
 
     def test_validation_and_transfer(self):
         entries = [0, 1, 50, 51, 2.5]
         passed = [n for n in entries if type(n) is int and 1 <= n <= 50]
-        self.assertIn(" 和 ".join(map(str, passed)) + " 通过", BACK["06-04-3"])
-        self.assertIn(f"{'10110000'.count('1')} 个 1", BACK["06-05-2"])
+        self.assertIn(" and ".join(map(str, passed)) + " pass", BACK["06-04-3"])
+        self.assertIn(f"{NUMBER_WORDS['10110000'.count('1')]} 1s", BACK["06-05-2"])
         words = ["1001", "0110", "0100"]
         check = sum(int(w, 2) for w in words) & 15
-        self.assertIn(f"校验和为 {check:04b}", BACK["06-05-3"])
+        self.assertIn(f"low four bits give {check:04b}", BACK["06-05-3"])
         old, new = "10100101", "01100101"
         self.assertEqual(sum(a != b for a, b in zip(old, new)), 2)
         self.assertEqual(old.count("1"), new.count("1"))
-        self.assertIn(f"都有 {old.count('1')} 个 1", BACK["06-05-4"])
+        self.assertIn(f"Both words still have {NUMBER_WORDS[old.count('1')]} 1s", BACK["06-05-4"])
 
     def test_relation_and_memberships(self):
-        self.assertIn(f"度（degree）仍为 {5}", BACK["08-01-3"])
+        self.assertIn(f"degree stays at {5}", BACK["08-01-3"])
         self.assertIn(f"= {18+3-2}", BACK["08-01-3"])
         memberships = {"A": [1, 2, 3], "B": [2, 3]}
         pairs = {(playlist, song) for playlist, ids in memberships.items() for song in ids}
-        self.assertIn(f"Song 有 {len({s for _, s in pairs})} 行", BACK["08-04-3"])
-        self.assertIn(f"PlaylistSong 有 {len(pairs)} 行", BACK["08-04-3"])
+        self.assertIn(f"Song has {len({s for _, s in pairs})} rows", BACK["08-04-3"])
+        self.assertIn(f"PlaylistSong has {len(pairs)} rows", BACK["08-04-3"])
         for p, s in pairs:
             self.assertIn(f"({p},{s})", BACK["08-04-3"])
 
@@ -121,7 +126,7 @@ class SQLCards(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys=ON")
 
     def answer(self, number):
-        statement, sep, explanation = BACK["08-" + number].partition("。")
+        statement, sep, explanation = BACK["08-" + number].partition("; ")
         self.assertTrue(sep and explanation, number)
         return self.db.execute(statement).fetchall()
 
@@ -230,5 +235,5 @@ class SQLCards(unittest.TestCase):
         """)
         self.assertEqual(self.answer("14-2"), [("B",10)])
         self.assertCountEqual(self.answer("14-4"), [("A",3,9), ("B",3,17)])
-        self.assertIn("3 笔交易", BACK["08-14-4"])
-        self.assertIn("9 张票", BACK["08-14-4"])
+        self.assertIn("3 purchases", BACK["08-14-4"])
+        self.assertIn("9 tickets", BACK["08-14-4"])

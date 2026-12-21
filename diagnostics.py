@@ -123,7 +123,7 @@ async def _members(db, tenant, state):
     for row in await db.fetch(ROSTER, tenant, allowed):
         key = tenant, row["learner_id"]
         view = account_slot(*key) if slots is None else slots[key]
-        name = names.get(key) or row["login_name"] or ("学生 " + view[:6])
+        name = names.get(key) or row["login_name"] or ("Student " + view[:6])
         members[key[1]] = dict(view=view, name=name)
     return members
 

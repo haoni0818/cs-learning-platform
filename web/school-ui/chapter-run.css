@@ -32,6 +32,11 @@
 .cr-meter{background:#cfdfdf;border-radius:12px;flex:1;height:11px;overflow:hidden}
 .cr-meter i{display:block;height:100%;border-radius:12px;background:linear-gradient(#48c699 35%,#20aa83 35%);transition:width .24s}
 .cr-banner .cr-art{width:180px}
+.cr-shell a.cr-park{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;margin-top:5px;color:#116550;font-size:14px;font-weight:670;text-decoration:none;border-radius:6px}
+.cr-shell a.cr-park:hover{text-decoration:underline}
+.cr-shell a.cr-park:focus-visible{outline:3px solid #6e68c2;outline-offset:3px}
+.cr-shell a.cr-park.cr-btn{gap:8px;margin:0}
+.cr-shell a.cr-park.cr-btn:hover{text-decoration:none}
 .cr-area{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(325px,1fr);align-items:start;gap:24px}
 .cr-road,.cr-preview,.cr-paper{background:white;border-radius:24px;border:1px solid #dfe8e2;padding:24px;box-shadow:0 3px 0 #17351e08}
 .cr-road-title{padding-bottom:17px;flex-wrap:wrap}
@@ -80,7 +85,7 @@
 .cr-now{background:var(--soft);color:var(--ink)}
 .cr-now>span{background:var(--ink);color:#fff}
 .cr-passed>.ti{font-size:23px;color:#118565}
-.cr-shell button.cr-btn,.cr-shell button.cr-share{border-radius:15px;padding:13px 18px;min-height:48px;color:#fff;background:#11765f;box-shadow:0 4px 0 #095746;font-size:16px;transition:transform .15s,filter .15s}
+.cr-shell button.cr-btn,.cr-shell a.cr-park.cr-btn,.cr-shell button.cr-share{border-radius:15px;padding:13px 18px;min-height:48px;color:#fff;background:#11765f;box-shadow:0 4px 0 #095746;font-size:16px;transition:transform .15s,filter .15s}
 .cr-shell .cr-btn:not(:disabled):hover{filter:brightness(1.08)}
 .cr-shell .cr-btn:not(:disabled):active{transform:translateY(2px)}
 .cr-shell .cr-btn:disabled{background:#e3ebe7;color:#62746d;box-shadow:0 4px 0 #d5e1dc}
@@ -236,4 +241,14 @@
  .cr-gains{gap:9px 6px}
  .cr-gains>span{gap:4px;font-size:13px}
  .cr-gains .ti{font-size:16px}
+}
+
+.cr-top span,.cr-part small{flex:none}
+.cr-shell .cr-part strong,.cr-shell .cr-stop strong{overflow-wrap:normal}
+@media(max-width:490px){
+ .cr-gains{grid-template-columns:1fr}
+ .cr-gains-title{flex-wrap:wrap}
+ .cr-shell .cr-hero-copy h2{font-size:22px;letter-spacing:0}
+ .cr-shell .cr-victory h2{font-size:20px}
+ .cr-shell button.cr-btn{font-size:15px}
 }

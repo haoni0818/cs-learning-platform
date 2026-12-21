@@ -48,9 +48,9 @@ class ChapterOneTests(unittest.TestCase):
                 self.assertTrue(result["feedback"].strip())
                 text = result["feedback"].replace(",", "").replace("−", "-")
                 self.assertNotIn(self.answers[key], text)
-        self.assertIn("声道", grade("ch1-sound", "32000")["feedback"])
+        self.assertIn("both channels", grade("ch1-sound", "32000")["feedback"])
         for key, answer in (("ch1-bitmap", "61440"), ("ch1-sound", "512000")):
-            self.assertIn("字节", grade(key, answer)["feedback"])
+            self.assertIn("Convert to bytes", grade(key, answer)["feedback"])
 
     def test_invalid_formats_are_not_marked_as_incorrect(self):
         invalid = {

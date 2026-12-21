@@ -5,11 +5,11 @@ window.TodayFocus=(()=>{
   const url=t=>'/v1/student-path?'+new URLSearchParams(t?{view:'today',topic:t}:{view:'today'});
   const label=t=>window.CardStudio.label(t);
   const exam=q=>navigation.describe({id:q}).label;
-  const when=day=>day.slice(5).replace('-','/')+' 起';
-  const earned=['还没达标','真题起步','隔日换题','七天复验'];
-  const paperNames={begin:'开始真题',history:'重练原题',retry:'订正原题',transfer:'隔日换题',retained:'七天复验'};
-  const reasons={assigned:'老师的任务',set:'个人专项',history:'历史回练',retry:'上次失分',due:'到期换题',cards:'到期闪卡',
-    resume:'接着练',spaced:'到期回练',daily:'挑战后巩固',pending:'等待评分',transfer:'换题检验',chapter:'按章学习'};
+  const when=day=>day.slice(5).replace('-','/')+' onwards';
+  const earned=['Not yet passed','First pass','Next-day check','7-day review'];
+  const paperNames={begin:'Start paper',history:'Redo question',retry:'Correct answer',transfer:'Next-day check',retained:'7-day review'};
+  const reasons={assigned:'Assignment',set:'Personal set',history:'Past mistakes',retry:'Last attempt',due:'New question due',cards:'Cards due',
+    resume:'Continue',spaced:'Review due',daily:'Consolidate',pending:'Awaiting marks',transfer:'Skill check',chapter:'Chapter study'};
   function add(p,tag,c='',txt){
     const el=document.createElement(tag);el.className=c;
     if(txt!=null)el.textContent=txt;
@@ -45,29 +45,29 @@ window.TodayFocus=(()=>{
       if(f.task?.kind==='set')await window.PracticeSets.launch(next.question_id);
       else await navigation.openPractice(null,next.question_id);
     }catch{
-      if(b.isConnected)note.textContent='暂时无法核对最新练习，请稍后再试。';
+      if(b.isConnected)note.textContent='Could not refresh practice. Please try again.';
     }finally{b.disabled=false;}
   }
   function proof(p,t){
     const line=box(p,'tf-proof');
     const point=t.latest||t.history;
-    add(line,'span','tf-tag',t.stage==='pending'?'等待评分':reasons[t.reason]||'考点回练');
+    add(line,'span','tf-tag',t.stage==='pending'?'Awaiting marks':reasons[t.reason]||'Topic review');
     if(t.stage==='pending'){
-      add(line,'span','','已提交，收到有效评分后更新。');return;
+      add(line,'span','','Submitted. Progress will update after marking.');return;
     }
     if(point){
-      add(line,'span','tf-paper-label',(t.latest?'最近 · ':'历史 · ')+exam(point.question_id));
+      add(line,'span','tf-paper-label',(t.latest?'Latest · ':'History · ')+exam(point.question_id));
       const parts=point.parts?.length?point.parts:[point];
       for(const x of parts){
         add(line,'span','tf-point '+(x.score*100<x.max_marks*80?'weak':'ok'),
-          (x.part||'整题')+' '+x.score+'/'+x.max_marks);
+          (x.part||'Full question')+' '+x.score+'/'+x.max_marks);
       }
       return;
     }
-    add(line,'span','',t.missing_parts?'综合题还缺可核对的小问分。':
-      !t.capacity?'暂时没有能单独核对这个考点的真题。':
-      t.cards.due?'先回忆到期的卡片，再尝试独立作答。':
-      t.task?'先练关键步骤，再按原卷完成任务。':'先用闪卡回想，再用真题检验。');
+    add(line,'span','',t.missing_parts?'Part marks are missing.':
+      !t.capacity?'No question available for this skill alone.':
+      t.cards.due?'Review your cards before attempting this on your own.':
+      t.task?'Practise one step, then complete the assignment.':'Review with cards, then try an exam question.');
   }
   function step(p,kind,title,sub,action){
     const b=action?button(p,'tf-step tf-'+kind,action):box(p,'tf-step tf-inactive');
@@ -79,64 +79,64 @@ window.TodayFocus=(()=>{
   }
   function render(p,t,change,back,pinned){
     const root=add(p,'section','sp-box tf-panel');
-    root.setAttribute('aria-label','今日重点');
+    root.setAttribute('aria-label','Today’s focus');
     Object.assign(root.dataset,{topic:t.topic,stage:t.stage,level:t.level});
     const header=box(root,'tf-top');
-    const h=add(header,'h2','');icon(h,'flag');h.append('今日重点');
+    const h=add(header,'h2','');icon(h,'flag');h.append('Today’s focus');
     const control=box(header,'tf-choices');
     const select=add(control,'select','tf-select');
-    select.setAttribute('aria-label','切换今日重点考点');
+    select.setAttribute('aria-label','Switch topic');
     const groups=new Map();
     for(const item of window.CardStudio.all()){
       if(!groups.has(item.chapter)){
-        const g=add(select,'optgroup');g.label='第 '+item.chapter+' 章 · '+navigation.chapterTitle(item.chapter);
+        const g=add(select,'optgroup');g.label='Ch. '+item.chapter+' · '+navigation.chapterTitle(item.chapter);
         groups.set(item.chapter,g);
       }
-      groups.get(item.chapter).append(new Option('第 '+item.chapter+' 章 · '+item.label,item.topic));
+      groups.get(item.chapter).append(new Option('Ch. '+item.chapter+' · '+item.label,item.topic));
     }
     if(!select.options.length)select.add(new Option(label(t.topic),t.topic));
     select.value=t.topic;select.onchange=()=>change(select.value);
-    if(pinned)button(control,'tf-reset',()=>change(''),'回到推荐');
+    if(pinned)button(control,'tf-reset',()=>change(''),'Recommended');
     proof(root,t);
     const note=add(root,'p','tf-note');note.setAttribute('role','status');
     const group=box(root,'tf-steps');
     const cards=t.cards,q=destination(t);
-    const cardInfo=cards.due?cards.due+' 张到期':cards.checked_today?'今天练过 '+cards.checked_today+' 张':
-      cards.seen?'自评记住 '+cards.known+'/'+cards.total+' 张':cards.total+' 张 · 未开始';
-    const follow=q?{title:t.task?'去完成任务':'去练同考点真题',
+    const cardInfo=cards.due?cards.due+' due':cards.checked_today?'Reviewed today: '+cards.checked_today+'':
+      cards.seen?'Recalled: '+cards.known+'/'+cards.total+'':cards.total+' cards · New';
+    const follow=q?{isTask:!!t.task,title:t.task?'Open task':'Practise this topic',
       start:(b,dialog,msg)=>launch(t,b,change,back,msg,dialog)}:null;
     const active=()=>!el('sp-today').hidden&&document.querySelector('#sp-today .tf-panel:not([aria-busy="true"])')?.dataset.topic===t.topic;
-    step(group,'cards',cards.due?'复习闪卡':'闪卡热身',cardInfo,()=>window.Community.practiceTopic(t.topic,follow,active));
+    step(group,'cards',cards.due?'Review cards':'Card warm-up',cardInfo,()=>window.Community.practiceTopic(t.topic,follow,active));
     if(q){
       const verb=t.task?reasons[t.task.kind]:paperNames[t.action];
       const go=step(group,'paper',verb,exam(q.question_id),()=>launch(t,go,change,back,note));
       go.dataset.question=q.question_id;
-      if(q.focus)go.title=q.focus;
+      if(q.focus)go.title=window.CSEnglish.text(q.focus);
     }else{
-      const pairs={wait:['留好新题',t.next_on?when(t.next_on):'等待复验'],complete:['复验通过','继续下一考点'],
-        pending:['等待评分','评分后更新'],empty:['暂缺新题','可先练闪卡']};
+      const pairs={wait:['New question saved',t.next_on?when(t.next_on):'Awaiting review'],complete:['Passed','Next topic'],
+        pending:['Awaiting marks','Updates after marking'],empty:['No new questions','Try cards instead']};
       const copy=pairs[t.action]||pairs.empty;
       step(group,'paper',...copy,null);
     }
-    const medalInfo=t.level?'已获'+earned[t.level]:t.stage==='pending'?'暂缓计算':t.capacity?'查看达标条件':'查看题量';
-    const medal=step(group,'medals','真题勋章',medalInfo,()=>window.Community.achievements(t.topic));
+    const medalInfo=t.level?'Earned · '+earned[t.level]:t.stage==='pending'?'On hold':t.capacity?'See criteria':'View questions';
+    const medal=step(group,'medals','Paper badges',medalInfo,()=>window.Community.achievements(t.topic));
     medal.dataset.level=t.level;
     const foot=box(root,'tf-foot');
     if(t.peers.total){
       const peers=button(foot,'tf-peers',()=>window.Community.practicePeers(t.topic,follow,active));
       peers.dataset.count=t.peers.total;
       icon(peers,'stack-2');
-      add(peers,'strong','','练同学卡 · '+t.peers.total+' 张');
-      if(t.peers.due)add(peers,'small','',t.peers.due+' 张到期');
-      else if(t.peers.checked_today)add(peers,'small','','今天练过 '+t.peers.checked_today+' 张');
+      add(peers,'strong','','Class cards · '+t.peers.total+'');
+      if(t.peers.due)add(peers,'small','',t.peers.due+' due');
+      else if(t.peers.checked_today)add(peers,'small','','Reviewed today: '+t.peers.checked_today+'');
       icon(peers,'chevron-right');
     }else{
       const copy=box(foot,'tf-invite');icon(copy,'messages');
-      add(copy,'span','',t.level?'把你的思路讲给同学听':'分享这个考点的记忆方法');
+      add(copy,'span','',t.level?'Explain your approach to the class':'Share a memory tip');
     }
     const write=button(foot,'tf-write',()=>window.Community.shareCard(t.topic));
-    icon(write,'pencil');write.append('写张卡');
-    write.setAttribute('aria-label','写张卡 · '+label(t.topic));
+    icon(write,'pencil');write.append('Create card');
+    write.setAttribute('aria-label','Create card · '+label(t.topic));
   }
   return {url,render};
 })();

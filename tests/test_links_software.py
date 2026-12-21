@@ -19,7 +19,7 @@ FAMILY = {qid:group[0] for group in FAMILIES for qid in group}
 
 def parts(scope):
     """Expand (c)(i)–(iii) and (a)–(b), preserving the parent of every roman numeral."""
-    if scope=="整题":
+    if scope=="Full question":
         return [""]
     output = []
     for span in scope.split("、"):
@@ -66,8 +66,9 @@ class SoftwareLinks(unittest.TestCase):
                     self.assertTrue(QUESTION.fullmatch(qid))
                     self.assertLessEqual(len(note),60)
                     scope,skill = note.split(" · ")
-                    self.assertRegex(skill,"[一-龥]")
-                    self.assertNotRegex(skill,r"[0-9=<>→]|正确答案|提示|解法")
+                    self.assertRegex(skill, r"[A-Za-z]{2,}")
+                    self.assertNotRegex(skill, r"[\u4e00-\u9fff]")
+                    self.assertNotRegex(skill,r"(?i)[0-9=<>→]|\b(?:answers?|hints?|solutions?)\b|答案|提示|解法")
                     for part in parts(scope):
                         self.assertNotIn(part,seen[qid])
                         seen[qid].add(part)

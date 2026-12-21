@@ -15,7 +15,7 @@ window.WriterImpact=(()=>{
   }
   function link(parent,open){
     if(!parent)return;
-    const b=button(parent,'im-link','查看我的闪卡回顾',open,'sparkles');
+    const b=button(parent,'im-link','My flashcard impact',open,'sparkles');
     icon(b,'chevron-right');
   }
   function before(parent){
@@ -31,31 +31,31 @@ window.WriterImpact=(()=>{
     host.dataset.status=status;
     if(!data){
       icon(host,'alert-circle');
-      node(host,'span','','闪卡回顾暂时无法读取，稍后会自动重试。');
+      node(host,'span','','Could not load your results. Retrying soon.');
       return;
     }
     const {reached,passed,improved,published,minimum,window_days,percent}=data;
     const header=box(host,'im-head');
     const text=box(header,'im-text');
     const title=box(text,'im-heading');
-    node(title,'h2','','我的闪卡回顾');
-    const privateTag=node(title,'span','im-private');icon(privateTag,'lock');privateTag.append('仅自己可见');
-    const lead=improved?'同学在新题上有进步':passed?'同学在真题上达标了':reached?'同学练过你的卡了':
-      published?'你的 '+published+' 张闪卡已发布':'先给同学出一道题';
+    node(title,'h2','','My flashcard impact');
+    const privateTag=node(title,'span','im-private');icon(privateTag,'lock');privateTag.append('Private');
+    const lead=improved?'Classmates improved on new questions':passed?'Classmates met the target':reached?'Classmates practised your cards':
+      published?published+(published===1?' published card':' published cards'):'Write a question for your class';
     node(text,'strong','im-title',lead);
-    node(text,'p','im-hint',!published?'从本周的三张示范卡开始，换个例子写一张自己的卡。':
-      '近 '+window_days+' 天，每项至少有 '+minimum+' 位不同同学符合条件才点亮。');
+    node(text,'p','im-hint',!published?'Study this week’s three examples. Change one and write your own card.':
+      'Last '+window_days+' days · Each badge needs '+minimum+' different classmates.');
     const actionsRow=box(text,'im-actions');
     button(actionsRow,(published?'im-soft':'co-main')+' im-start',
-      published?'去班级接力':'先练三张示范卡',actions.relay,'stack-2');
+      published?'Class relay':'Study three examples',actions.relay,'stack-2');
     button(actionsRow,(published?'co-main':'im-soft')+' im-studio',
-      published?'继续创作':'去创作室',actions.creator,'pencil');
+      published?'Keep creating':'Open studio',actions.creator,'pencil');
     const art=node(header,'img','im-art');art.src='/ui/impact.svg';art.alt='';
     const track=node(host,'ol','im-track');
     const steps=[
-      ['reach','一起练卡','同学自测了你的闪卡',reached,'stack-2'],
-      ['pass','真题达标','练卡后，同考点新题首答达标',passed,'clipboard-check'],
-      ['improve','跨题进步','同一考点，前次未达标，这次达标',improved,'sparkles']
+      ['reach','Shared practice','Classmates reviewed your cards.',reached,'stack-2'],
+      ['pass','Exam target','First attempt at a new question on the same topic met the target.',passed,'clipboard-check'],
+      ['improve','Improvement','A classmate moved from below target to a pass on another question.',improved,'sparkles']
     ];
     for(const [key,name,desc,earned,glyph] of steps){
       const unit=node(track,'li','im-step');
@@ -66,18 +66,18 @@ window.WriterImpact=(()=>{
       const copy=box(unit,'im-copy');
       const tag=box(copy,'im-tag');
       node(tag,'strong','',name);
-      node(tag,'small','',earned?minimum+' 位以上':'待点亮');
+      node(tag,'small','',earned?minimum+'+ classmates':'Not yet');
       node(copy,'span','',desc);
     }
     const rules=node(host,'details','im-rules');
     rules.open=!!keep?.open;
-    node(rules,'summary','im-summary','近 '+window_days+' 天 · 每项至少 '+minimum+' 位同学，怎么算？');
+    node(rules,'summary','im-summary','Last '+window_days+' days · At least '+minimum+' classmates · How it works');
     const explain=box(rules,'im-explain');
     for(const [label,description] of [
-      ['一起练卡','同班同学在这段时间自测过你当前已发布的闪卡。每项合并所有卡，同一人只计一次。不含自己的练习。'],
-      ['真题达标','同学用这次自测记录开始同考点真题检验，七天内提交新题首答。整题或对应的每个小问均需达到 '+percent+'%。'],
-      ['跨题进步','练卡日前 28 天内，最近一次同考点校内作答是另一题组的首次作答，尚未达标。练卡当天至检验首答之间有其他同考点作答时不作比较。'],
-      ['隐私与限制','个人练习不参与成绩比较。人数不足、证据不全或没有足够记录时都显示待点亮。撤稿和改分会重算。题目难度和其他练习也会影响结果，无法断定进步来自某张卡。徽章不增加 XP 或考试分。']
+      ['Shared practice','Counts classmates who reviewed any of your published cards in this period. Each classmate counts once per badge. Your own practice is excluded.'],
+      ['Exam target','After reviewing your card, a classmate starts a check on that topic and submits a first answer within seven days. The whole question or each linked part needs at least '+percent+'%.'],
+      ['Improvement','The most recent attempt on this topic in the 28 days before the review was a first attempt on another question family below target. Other attempts between the review day and the check exclude the comparison.'],
+      ['Privacy and limits','Private practice is excluded. Badges stay locked without enough classmates or evidence. Withdrawals and remarks update results. Question difficulty and other practice can affect marks. A badge does not prove that a card caused an improvement, and adds no marks or XP.']
     ]){
       const row=node(explain,'p');node(row,'strong','',label+'　');row.append(description);
     }
@@ -111,9 +111,9 @@ window.WriterImpact=(()=>{
     }
     stop();
     const host=node(parent,'section','im-panel');
-    host.setAttribute('aria-label','我的闪卡回顾');
+    host.setAttribute('aria-label','My flashcard impact');
     host.dataset.status='loading';
-    node(host,'span','im-loading','正在读取闪卡回顾…');
+    node(host,'span','im-loading','Loading flashcard impact…');
     // Grade and check events stay private. Refresh the threshold view on a
     // fixed cadence only while visible. Never subscribe to other learners.
     const run={host};active=run;

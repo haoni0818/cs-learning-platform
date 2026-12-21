@@ -17,7 +17,7 @@ window.AttemptHistory=(()=>{
     if(!teacher && row.phase!=='assessed')return null;
     if(!Number.isInteger(row.max_marks)||row.max_marks<1||
        !Number.isInteger(value)||value<0||value>row.max_marks)return null;
-    return {id:row.id,value,max:row.max_marks,source:teacher?'教师':'AI',
+    return {id:row.id,value,max:row.max_marks,source:teacher?'Teacher':'AI',
       parts:partScores(teacher?row.teacher_points:row.ai_points,value,teacher?row.max_marks:null)};
   }
   function partScores(points,total,maximum){
@@ -71,24 +71,24 @@ window.AttemptHistory=(()=>{
     view.comparison={key,panel};
     const heading=text(panel,'div','');
     heading.className='grade-compare-head';
-    text(heading,'strong','与上次评分对照');
-    const link=text(heading,'button','看上次作答 ↗');
+    text(heading,'strong','Compare with last mark');
+    const link=text(heading,'button','Previous answer ↗');
     link.type='button';
-    link.setAttribute('aria-label','查看上次已评分的作答与反馈');
+    link.setAttribute('aria-label','See previous marked answer and feedback');
     link.onclick=()=>jumpToGrade(prior.id);
     const totals=text(panel,'div','');
     totals.className='grade-compare-total';
-    text(totals,'span','上次 '+prior.source+' '+prior.value+' → 本次 '+now.source+' '+now.value+' / '+now.max);
-    text(totals,'b',delta>0?'提高 '+delta+' 分':delta<0?'减少 '+(-delta)+' 分':'总分持平')
+    text(totals,'span','Last '+prior.source+' '+prior.value+' → Now '+now.source+' '+now.value+' / '+now.max);
+    text(totals,'b',delta>0?'Up '+delta+' marks':delta<0?'Down '+(-delta)+' marks':'Same total')
       .className=delta>0?'gain':delta<0?'loss':'even';
     if(delta>0)window.Community?.improved(panel,view.row);
     if(!diff){
-      text(panel,'small',(now.source==='教师'&&!now.parts)||(prior.source==='教师'&&!prior.parts)
-        ?'教师评分仅对照总分。':'两次缺少可对照的分项，仅显示总分。');
+      text(panel,'small',(now.source==='Teacher'&&!now.parts)||(prior.source==='Teacher'&&!prior.parts)
+        ?'Only totals compared for teacher marks.':'No comparable part marks. Showing totals.');
       return;
     }
-    if(!diff.down.length&&!diff.up.length)text(panel,'small','各小题分数与上次一致。');
-    for(const [label,style,items] of [['重点回看','loss',diff.down],['有进步','gain',diff.up]]){
+    if(!diff.down.length&&!diff.up.length)text(panel,'small','No change to part marks.');
+    for(const [label,style,items] of [['To review','loss',diff.down],['Improved','gain',diff.up]]){
       if(!items.length)continue;
       const group=text(panel,'div','');
       group.className='grade-compare-parts '+style;
@@ -119,14 +119,14 @@ window.AttemptHistory=(()=>{
     const journal=book?.rows||recent;
     navigation.render(recent,overview,journal);
     const total=overview.total;
-    el('journal-total').textContent='共 '+total+' 次作答 · 选择记录查看题面与反馈';
+    el('journal-total').textContent=''+total+' answers · Choose one to see feedback';
     el('journal-pages').hidden=!book && total<=recent.length;
     el('journal-new').disabled=el('journal-back').disabled=!book;
     el('journal-older').disabled=book?!book.has_more:total<=recent.length;
-    el('journal-page-note').textContent=book?'较早记录 · 本页 '+journal.length+' 条':'最近 '+journal.length+' 次';
+    el('journal-page-note').textContent=book?'Earlier answers · '+journal.length+' on this page':'Last '+journal.length+' answers';
     const n=count(current);
     el('answer-pages').hidden=!focused || (!focused.unverified&&!focused.has_more&&!focused.before&&!focused.anchor);
-    el('answer-page-note').textContent=focused?.unverified?'正在重新核对本页评分…':'本题共 '+n+' 次 · 仅对照本页已评分作答';
+    el('answer-page-note').textContent=focused?.unverified?'Checking marks…':''+n+' attempts · Comparing marked answers on this page';
     el('answer-new').hidden=!focused?.before&&!focused?.anchor;
     el('answer-older').hidden=!focused?.has_more;
     for(const [id,v] of studentCards)v.card.classList.toggle('selected-answer',id===selected);
@@ -156,7 +156,7 @@ window.AttemptHistory=(()=>{
       if(run!==journalRun||leaving)return;
       if(e.status===404||direction==='sync'){book=null;draw();}
       if(direction==='sync'&&e.status!==404)throw e;
-      inform('记录暂时无法打开，请重新选择。');
+      inform('Could not open this answer. Choose again.');
     }
   }
   function reset(){
@@ -169,7 +169,7 @@ window.AttemptHistory=(()=>{
     resetLatest();
   }
   function resetLatest(){
-    el('answer-new').textContent='回到最新';
+    el('answer-new').textContent='Latest';
     el('answer-new').onclick=latest;
   }
   function openQuestion(id,attempt,mode='open'){
@@ -202,7 +202,7 @@ window.AttemptHistory=(()=>{
     const pending=el('answer-page-note');
     if(mode!=='sync'){
       el('answer-pages').hidden=false;
-      pending.textContent='正在载入本题记录…';
+      pending.textContent='Loading answers…';
       el('answer-older').hidden=el('answer-new').hidden=true;
       el('no-feedback').hidden=true;
     }
@@ -215,7 +215,7 @@ window.AttemptHistory=(()=>{
     }catch(e){
       if(run!==questionRun||leaving||current!==id)return;
       if(e.status===404){
-        reset();draw();inform('这条记录已不可用，已返回最新作答。');return;
+        reset();draw();inform('That entry is unavailable. Showing the latest answer.');return;
       }
       if(mode==='sync'){
         // Keep only the cursor for the automatic retry. Do not leave old AI
@@ -225,8 +225,8 @@ window.AttemptHistory=(()=>{
       }
       el('no-feedback').hidden=true;
       el('answer-pages').hidden=false;
-      pending.textContent='记录载入失败';
-      el('answer-new').textContent='重试';
+      pending.textContent='Could not load history';
+      el('answer-new').textContent='Retry';
       el('answer-new').hidden=false;
       el('answer-new').onclick=()=>openQuestion(id,attempt,mode);
     }
