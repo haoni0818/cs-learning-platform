@@ -1,4 +1,4 @@
-# CS Learning Platform v0.51 · School IT handover
+# CS Learning Platform v0.52 · School IT handover
 
 ## Pilot access request
 
@@ -60,6 +60,7 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 
 - **v0.48 → v0.49** requires schema 25 → 26 and a replay of grants. Update the server, client, images and student proxy rules together.
 - **v0.49 → v0.50** keeps schema 26 and the same public API surface. Update all server modules, including `paper_variants.py`, and the web client together. Corrected past-paper parts now use existing review receipts. The older client cannot fully display these records. Preserve post-upgrade changes before rollback.
+- **v0.51 → v0.52** keeps schema 27, database grants and gateway rules. Update the web, API and worker together. Check the private progress view with a synthetic account. Flashcard ratings must never change exam marks.
 - **v0.50 → v0.51** requires schema 27 and updated grants. Back up before migration and deploy the API, worker, client and student gateway together. Protect timed answers and marking links in backups. See the [rollback steps](deploy/README.md#roll-back-from-v051).
 
 Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).

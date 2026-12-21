@@ -15,7 +15,7 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.51, expect **78 allowed method and path pairs** and **44 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.52, expect **78 allowed method and path pairs** and **44 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
 The gateway adds `GET /v1/community/quest` and seven timed practice operations. Allow `GET /v1/timed`, `POST /v1/timed/start`, `GET /v1/timed/{id}`, `POST` to its `/save` and `/finish` paths, and `GET` and `POST` to its `/results` path. Finishing seals answers. Only a separate request to `POST /v1/timed/{id}/results` submits work for marking.
 

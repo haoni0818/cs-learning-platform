@@ -383,7 +383,7 @@ window.StudyPlan=(()=>{
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
-    button(heading(box,'Last 7 days'),'Badges','sp-link',()=>window.Community.achievements(),'chevron-right');
+    button(heading(box,'Last 7 days'),'My progress','sp-link',()=>tab('progress'),'chevron-right');
     const line=div(box,'sp-line');
     const stat=(n,label)=>{
       const d=div(line,'');add(d,'strong','',n);add(d,'span','',label);

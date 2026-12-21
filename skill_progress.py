@@ -37,7 +37,7 @@ GAPS = (1,7)
 
 
 def _whole(topic,q):
-    return learning_links.FOCUS.get((topic,q),"").startswith("Full question · ")
+    return learning_links.FOCUS.get((topic,q),"").startswith(("Full question · ", "整题 · "))
 
 
 def _eligible(topic,q,bank):
@@ -195,6 +195,30 @@ def _batch(sql):
               CROSS JOIN LATERAL (""" + sql.replace("$2","m.member") + ") s"
 
 
+def current_marks(attempts):
+    """Count each paper question once, under its latest submission only.
+
+    Saved or unverified answers have no attributable mark. An older result can
+    still be inspected in the evidence timeline, never as a current award.
+    """
+    counts = dict(teacher=0, ai=0, unmarked=0)
+    latest = None
+    stamp = None
+    for question_id, row in attempts.items():
+        source = row["source"]
+        if (source not in ("teacher", "ai") or row["graded_id"] != row["latest_id"]
+                or row["score"] is None or not 0 <= row["score"] <= row["max_marks"]):
+            counts["unmarked"] += 1
+            continue
+        counts[source] += 1
+        key = row["created_at"], row["latest_id"]
+        if stamp is None or key > stamp:
+            stamp = key
+            latest = dict(question_id=question_id, source=source, score=row["score"],
+                          max_marks=row["max_marks"], day=row["graded_day"])
+    return dict(**counts, latest=latest)
+
+
 def _aggregate(day,bank,members,records):
     output={}
     for learner,identity in members.items():
@@ -209,15 +233,22 @@ def _aggregate(day,bank,members,records):
     return list(output.values())
 
 
-async def _read(db,who,state,*,staff,only=None):
+async def _read(db,who,state,*,staff,only=None,activity=False):
     import student_path
     tenant=who["tenant_id"]
     day=await db.fetchval("SELECT (current_timestamp AT TIME ZONE 'Asia/Shanghai')::date")
     if not staff:
         learner=who["subject_id"]
-        bank,attempts,marks,_,_=await student_path.practice_records(db,tenant,learner)
+        bank,attempts,marks,_,tracking=await student_path.practice_records(db,tenant,learner)
         rows=await for_plan(db,tenant,learner,day,bank,attempts,marks)
-        return dict(day=day,topics=rows,summary=summary(rows),gaps=GAPS,percent=PASS_PERCENT)
+        report = dict(day=day,topics=rows,summary=summary(rows),gaps=GAPS,percent=PASS_PERCENT)
+        if activity:
+            import daily_coach
+            import evidence_activity
+            signals = await asyncio.to_thread(daily_coach.Practice,day,bank,attempts,marks,tracking)
+            report["activity"] = await evidence_activity.read(db,tenant,learner,day,signals=signals)
+            report["papers"] = current_marks(attempts)
+        return report
     members=await diagnostics._members(db,tenant,state)
     if only is not None:
         selected=set(only)
@@ -240,11 +271,11 @@ def routes(student,teacher,budget):
     router=APIRouter()
 
     @router.get("/v1/transfer")
-    async def student_report(request: Request, who=Depends(student)):
+    async def student_report(request: Request, activity: bool=False, who=Depends(student)):
         await budget(request,who,"student-transfer",90)
         state=request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
-            return await _read(db,who,state,staff=False)
+            return await _read(db,who,state,staff=False,activity=activity)
 
     @router.get("/v1/teacher/transfer")
     async def teacher_report(request: Request, who=Depends(teacher)):

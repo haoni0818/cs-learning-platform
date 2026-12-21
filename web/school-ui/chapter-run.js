@@ -67,13 +67,16 @@ window.ChapterRun=(()=>{
     node(b,'b','','Start practice');icon(b,'chevron-right');
     updateEntry();refresh();
   }
-  let direct=false;
+  let direct=false,fromProgress=false;
   function open(p,unit){
+    fromProgress=unit?.fromProgress===true;
+    if(fromProgress)unit=unit.unit;
     root=p;direct=Number.isInteger(unit)&&unit>=1&&unit<=7;
     load(direct?unit:null,direct?'play':'map');
   }
-  function back(page){
-    if(direct)heading(page,'Back to Today',()=>window.StudyPlan.go('today'));
+  function back(page,topic){
+    if(fromProgress)heading(page,'Back to progress',()=>window.SkillProgress.show(topic,'chapter'));
+    else if(direct)heading(page,'Back to Today',()=>window.StudyPlan.go('today'));
     else heading(page,'Back to path',()=>load(null,'map'));
   }
   function leave(){
@@ -188,7 +191,7 @@ window.ChapterRun=(()=>{
   function exercise(data,id){
     const q=data.current,g=data.units[q.unit-1],mixed=q.unit===7;
     const page=box(root,'cr-exercise cr-tone-'+q.unit);
-    back(page);
+    back(page,q.topic);
     const bar=box(page,'cr-strip');
     node(bar,'strong','',g.topic);meter(bar,q.step,g.count);
     node(bar,'span','',q.step+1+' / '+g.count);
@@ -288,80 +291,84 @@ window.ChapterRun=(()=>{
       }
     };
   }
+  function recap(sheet,steps,mixed){
+    const gains=box(sheet,'cr-gains');
+    if(mixed)node(gains,'strong','cr-challenge','Final challenge');
+    // A step can have several misses, including on a previous variant. Count
+    // the completed skill once and keep its reminder separate from the solution.
+    for(const corrected of [false,true]){
+      const group=steps.filter(s=>!!s.mistakes===corrected);
+      if(!group.length)continue;
+      const row=box(gains,corrected?'cr-corrected':'cr-first');
+      const label=node(row,'strong','');
+      icon(label,corrected?'refresh':'circle-check');
+      label.append(corrected?'Corrected':'First try');
+      node(row,'span','',group.map(s=>display(s.label)).join(' · '));
+    }
+    const tip=steps.filter(s=>s.mistakes&&s.reminder?.why).sort((a,b)=>b.mistakes-a.mistakes)[0];
+    if(tip){
+      const hint=box(gains,'cr-remember');
+      icon(hint,'bulb');
+      node(hint,'p','',tip.reminder.why);
+    }
+    const review=node(sheet,'details','cr-solutions');
+    const reveal=node(review,'summary','',mixed?'Challenge solutions':'See solutions');
+    icon(reveal,'chevron-down');
+    const details=box(review,'cr-worked');
+    for(const step of steps){
+      const d=node(details,'section','');
+      const line=box(d,'cr-work-title');
+      node(line,'strong','',step.label);
+      node(line,'small','',step.mistakes?'Corrected':'First try');
+      node(d,'p','cr-previous',step.prompt);node(d,'p','',step.worked);
+      if(step!==tip)window.MistakeGuide?.recap(d,step.reminder);
+    }
+  }
   function finish(data){
     const g=data.units[data.selected-1],mixed=g.unit===7;
     const page=box(root,'cr-complete cr-tone-'+g.unit);
-    back(page);
+    back(page,mixed?null:g.topic);
     const sheet=box(page,'cr-paper');
     const hero=box(sheet,'cr-victory');
     const copy=box(hero,'cr-win-copy');
-    flag(copy,'sparkles',mixed?'Chapter 1 star':'Set '+g.unit+' complete');
-    node(copy,'h2','',mixed?'30 out of 30':display(g.topic)+' · '+g.count+'/'+g.count);
-    const first=data.steps.filter(s=>!s.mistakes).length;
-    const result=first===g.count?'All correct on your first try!':first?first+' first try · '+(g.count-first)+' corrected':'All correct after revision!';
-    node(copy,'p','cr-recap',(mixed?'Challenge · ':'')+result);
+    flag(copy,'sparkles',mixed?'Chapter 1 complete':'Set '+g.unit+' complete');
+    const title=node(copy,'h2','',mixed?data.completed+' questions solved':g.topic);
+    const total=mixed?data.completed:g.count;
+    const first=mixed?data.units.reduce((n,u)=>n+u.first_try,0):g.first_try;
+    node(copy,'p','cr-recap',first===total?'All '+total+' right on your first try!':
+      first?first+' right on the first try · '+(total-first)+' corrected':'All '+total+' corrected.');
     const stamp=node(copy,'p','cr-stamp');
     art(hero);
-    if(mixed){
-      const clean=data.units.reduce((n,u)=>n+u.first_try,0);
-      const totals=box(sheet,'cr-overall');
-      for(const [v,k] of [[clean,'First try'],[30-clean,'Corrected']]){
-        const cell=box(totals,'');node(cell,'b','',v);node(cell,'span','',k);
-      }
-    }
     stamp.hidden=true;
     api('/v1/study-growth?view=checkin').then(d=>{
       if(!d.done||!stamp.isConnected||leaving)return;
       stamp.hidden=false;icon(stamp,'circle-check');
-      stamp.append('Checked in · '+d.streak+'-day streak');
+      stamp.append('Checked in today · '+d.streak+'-day streak');
     }).catch(()=>{ /* The solved exercises remain accessible offline. */ });
-    const review=node(sheet,'details','cr-solutions');
-    const label=node(review,'summary','');
-    const title=node(label,'span','cr-gains-title',mixed?'Challenge topics':'Skills practised');
-    const reveal=node(title,'span','cr-reveal','See solutions');
-    icon(reveal,'chevron-down');
-    const gains=node(label,'span','cr-gains');
-    for(const step of data.steps){
-      const skill=node(gains,'span','');
-      icon(skill,'circle-check');skill.append(display(mixed?step.topic:step.label));
-    }
-    const details=box(review,'cr-worked');
-    for(const step of data.steps){
-      const d=node(details,'details','');
-      const summary=node(d,'summary','');
-      icon(summary,step.mistakes?'refresh':'circle-check');
-      node(summary,'strong','',step.label);node(summary,'small','',step.mistakes?'Corrected':'First try');
-      icon(summary,'chevron-down');
-      node(d,'p','cr-previous',step.prompt);node(d,'p','',step.worked);
-      window.MistakeGuide?.recap(d,step.reminder);
-    }
+    recap(sheet,data.steps,mixed);
     const links=box(sheet,'cr-links');
-    if(!mixed){
-      if(!data.finished){
-        const next=data.units[data.recommended-1];
-        const action=next.unit===7?(next.completed||next.mistakes?'Resume challenge':'Start challenge'):'Next · '+display(next.topic);
-        icon(button(links,'cr-btn cr-advance',action,()=>load(null,'play')),'arrow-right');
-      }
-      if(data.finished)button(links,'cr-btn cr-practice','Past papers & flashcards',()=>toFocus(g.topic),'book-2');
-      window.PaperDrill.entry(links,g.unit);
-      const more=node(links,'details','cr-more');
-      node(more,'summary','','More practice');
-      if(!data.finished)button(more,'cr-share-look cr-practice','Past papers & flashcards',()=>toFocus(g.topic),'book-2');
-      button(more,'cr-share','Write a card for classmates',()=>window.Community.shareCard(g.topic),'pencil');
-    }else{
-      const most=[...data.steps].sort((a,b)=>b.mistakes-a.mistakes||
-        data.units[b.step].mistakes-data.units[a.step].mistakes)[0];
-      const park=data.finished&&parkLink(links,true);
-      const practice=button(links,(park?'cr-share-look':'cr-btn')+' cr-practice','Past paper · '+display(most.topic),()=>toFocus(most.topic),'book-2');
-      window.PaperDrill.entry(links,most.step+1);
-      if(park){
-        const more=node(links,'details','cr-more');
-        node(more,'summary','','More practice');
-        more.append(practice);
-      }
+    const focus=mixed?[...data.steps].sort((a,b)=>b.mistakes-a.mistakes||
+      data.units[b.step].mistakes-data.units[a.step].mistakes)[0]:g;
+    const topic=focus.topic,unit=mixed?focus.step+1:g.unit;
+    const park=mixed&&data.finished&&parkLink(links,true);
+    if(!data.finished){
+      const next=data.units[data.recommended-1];
+      const resume=next.completed||next.mistakes;
+      // The server considers due reviews when choosing the next unopened set.
+      const action=next.unit===7?(resume?'Resume challenge':'Start challenge'):resume?'Resume set':'Next set';
+      icon(button(links,'cr-btn cr-advance',action,()=>load(null,'play')),'arrow-right');
+    }else if(!park){
+      button(links,'cr-btn cr-practice','Practise '+display(topic),()=>toFocus(topic),'book-2');
     }
-    button(links,'cr-exit','Finish',()=>window.StudyPlan.go('today'));
+    const more=node(links,'details','cr-more');
+    node(more,'summary','','More options');
+    if((!fromProgress||mixed)&&window.SkillProgress?.show)button(more,'cr-progress','Progress · '+display(topic),()=>window.SkillProgress.show(topic,'chapter'),'chart-bar');
+    window.PaperDrill.entry(more,unit);
+    if(!data.finished||park)button(more,'cr-practice','Past papers & flashcards',()=>toFocus(topic),'book-2');
+    if(!mixed)button(more,'cr-share','Write a card for classmates',()=>window.Community.shareCard(topic),'pencil');
+    if(!direct)button(more,'cr-exit','Back to Today',()=>window.StudyPlan.go('today'),'arrow-left');
     node(sheet,'p','cr-private','Progress saved. No change to your exam marks.');
+    title.tabIndex=-1;title.focus({preventScroll:true});
   }
   return {mount,entry,open,leave};
 })();

@@ -1,6 +1,8 @@
-# v0.51 school deployment and recovery
+# v0.52 school deployment and recovery
 
-**v0.50 → v0.51 requires migration from schema 26 to 27.** Stop writes, encrypt the backup and verify an isolated restore. Retain the original images, configuration and question bank. Use the migration and [role grants](grants.sql) below. Deploy the web app, API, worker and student gateway together. The [student proxy preflight](internet/README.md) should report **78 allowed method and path pairs and 44 denial checks**. Keep ports 8000, 18050–18057 and 18086 local. See [school IT handover](../SCHOOL-IT.md) for identity and access requirements.
+**v0.51 → v0.52 retains schema 27.** Keep the same grants and gateway rules. Deploy the matching web client, API and worker together. The student progress query uses the existing transfer route with an opt-in query parameter. If upgrading from schema 26 or earlier, complete the migration below.
+
+**v0.50 → v0.51 requires migration from schema 26 to 27.** Stop writes, encrypt the backup and verify an isolated restore. Retain the original images, configuration and question bank. Use the migration and [role grants](grants.sql) below. Deploy the web app, API, worker and student gateway together. The [student proxy preflight](internet/README.md) should report **78 allowed method and path pairs and 44 denial checks**. Keep ports 8000, 18050–18062 and 18086 local. See [school IT handover](../SCHOOL-IT.md) for identity and access requirements.
 
 The API needs `SELECT` and `INSERT` on `school_timed_sessions`, `school_timed_items` and `school_timed_marks`. Grant `UPDATE` only on session columns `status, revision, position, closed_at` and item columns `answer, flagged`. The marking worker has no access to these three tables. Protect saved answers, flags and marking links under school backup, retention and deletion rules. The weekly class challenge reads existing community records.
 
@@ -10,7 +12,7 @@ The API needs `SELECT` and `INSERT` on `school_timed_sessions`, `school_timed_it
 
 - This release adds `school_paper_checks` and the unique index `school_paper_pass` for successful attempts. The API needs only `SELECT` and `INSERT`. The marking role has no table privileges. Receipts contain the school account identifier, question, part, attempt count, correctness, request ID, answer digest and time. The set of possible answers is small, so treat digests as personal data. Include them in school backup, retention and deletion procedures.
 - Source files contain answer keys and teaching explanations. Supply them only to authorised IT staff. Deploy `paper_practice.py`, `paper_drills.py`, `web/school-ui/paper-drill.js` and `paper-drill.css` with the other changes. Verify the published question images and hashes against the matching version. If an image is missing or its version changes, inspect the catalogue first. Never bypass validation manually.
-- The v0.49 student gateway added `GET /v1/paper-drill` and `POST /v1/paper-drill/check`. Its historical [proxy preflight](internet/README.md) covered 68 allowed method and path pairs and 44 denial checks. Use the v0.51 counts above for this deployment. Teacher endpoints remain private.
+- The v0.49 student gateway added `GET /v1/paper-drill` and `POST /v1/paper-drill/check`. Its historical [proxy preflight](internet/README.md) covered 68 allowed method and path pairs and 44 denial checks. Use the v0.52 counts above for this deployment. Teacher endpoints remain private.
 
 **v0.47 → v0.48 keeps schema 25 and existing role grants.** Preserve the original project name, protected question bank, secrets and volumes. Back up and verify recovery before upgrading the application, worker and web assets. Keep existing student profiles intact. Teacher reports must use the private gateway. The student learning path uses the existing student endpoint, so the public allowlist stays unchanged.
 
@@ -64,7 +66,7 @@ Apply older migrations in sequence. Schema 14 → 15 adds follow-up tasks, notif
 
 Replace the API, marking worker and static files together. Standard deployments use the original mark scheme without a second pass. The worker can use the school's marking policy and one automatic recheck as described in [Marking settings](../OPENAI_GRADING.md).
 
-The `cs-learning-school:0.51` image packages the Python modules in the project root and the school web app according to the [Dockerfile](Dockerfile) and [build file list](Dockerfile.dockerignore). Manual upgrades from v0.35 require the flashcard impact, example card, past-paper checkpoint, relay, daily focus and badge files listed above. Also include `as_cards.py`, `cards_systems.py`, `cards_software.py`, `cards_programming.py`, `card_path.py` and `card-trail.js`, `card-trail.css` and `trek.svg` from `web/school-ui/`. Replace all modified files together. Keep `starter_cards.py`, the creation studio, topic catalogue and all daily challenge modules. Never route requests to old and new API versions at the same time.
+The `cs-learning-school:0.52` image packages the Python modules in the project root and the school web app according to the [Dockerfile](Dockerfile) and [build file list](Dockerfile.dockerignore). Manual upgrades from v0.35 require the flashcard impact, example card, past-paper checkpoint, relay, daily focus and badge files listed above. Also include `as_cards.py`, `cards_systems.py`, `cards_software.py`, `cards_programming.py`, `card_path.py` and `card-trail.js`, `card-trail.css` and `trek.svg` from `web/school-ui/`. Replace all modified files together. Keep `starter_cards.py`, the creation studio, topic catalogue and all daily challenge modules. Never route requests to old and new API versions at the same time.
 
 PostgreSQL 17 stores learning records and account sessions. Ordinary study has no shared student seat limit. Redis 8 enforces rate limits and manages private voice tickets and leases. The private service allows five simultaneous calls across all workers and one call per learner. The server uses the OpenAI Responses API for text tutoring and suggested marks, and the Realtime API for two-way voice. PostgreSQL and Redis listen only on the internal network. The API and marking worker can reach OpenAI through the `ai_egress` network. School network policy can restrict model traffic to `api.openai.com:443`.
 
@@ -90,7 +92,7 @@ compose_school_catalog stop ingress api worker &&
   sh deploy/backup.sh "$BACKUP_DIR"
 ```
 
-**For first startup or after a successful backup with writes stopped**, confirm the project name, secrets directory, image and mounts from the v0.51 source root. Then run the following commands. For a new deployment, keep external and student access closed until the question bank is published and accounts are configured. After an upgrade, stay in maintenance mode until the upgrade checks below are complete.
+**For first startup or after a successful backup with writes stopped**, confirm the project name, secrets directory, image and mounts from the v0.52 source root. Then run the following commands. For a new deployment, keep external and student access closed until the question bank is published and accounts are configured. After an upgrade, stay in maintenance mode until the upgrade checks below are complete.
 
 ```sh
 compose_school_catalog config --quiet &&
@@ -114,9 +116,11 @@ On `school_peer_checkpoints`, `school_api` has only `SELECT` and `INSERT` privil
 - Community endpoints omit author names and school student numbers. The database still holds school identifiers for contributors and participants, along with submission text. Withdrawal, reporting and removal change visibility only. Include contributions, moderation comments, self-checks and past-paper checkpoint records in the school's personal data access, retention and deletion procedures. Once a report hides content, later requests no longer return it publicly. Content already displayed on someone else's device cannot be recalled.
 - Contributions must be plain text. The service screens common identity fields, contact details, links and HTML tags. Local preview can also match its local name mapping. The school deployment lacks that local roster. Before approval, teachers must check privacy, accuracy, relevance to the question, AS chapter and topic assignment, and restrictions on source material. Pay particular attention to flashcards that could reveal answers early. Creation, submission, moderation and practice statistics stay within the school and use no external models.
 
-## v0.51 release checks
+## v0.52 release checks
 
-1. Confirm that the migration container exited successfully, `SELECT max(version) FROM school_schema` returns 27, readiness passes and `GET /v1/session` after sign-in reports `0.51`. Check matching API, worker and web builds and the private teacher boundary. Use synthetic accounts during acceptance.
+Use the [progress checks](../docs/PROGRESS.md) with synthetic work. Confirm different learners cannot see each other’s progress. A timed answer sealed yesterday and sent for marking today must retain yesterday’s study date in the transfer view.
+
+1. Confirm that the migration container exited successfully, `SELECT max(version) FROM school_schema` returns 27, readiness passes and `GET /v1/session` after sign-in reports `0.52`. Check matching API, worker and web builds and the private teacher boundary. Use synthetic accounts during acceptance.
 2. In the mistake book, open extra practice on a scheduled or mastered skill. `GET /v1/recall/practice` takes `topic` and `skill`, plus optional `last` with the preceding practice nonce. It returns a different prompt with a hint and `nonce`. Send `topic`, `skill`, `nonce` and `answer` to `POST /v1/recall/practice` for correctness, a worked explanation and an optional reminder.
 3. Both extra practice operations use read-only transactions. Confirm that a student cannot use them to preview a due or reserved question, change marks, earn a check-in or move a review date. Reload on 409 after a date or progress change. Verify that a stale nonce cannot reveal another student’s question.
 4. Run the past-paper drill checks below. Use the [historical acceptance list](#historical-v048-upgrade-checks) for earlier features, substituting the current version, schema and gateway checks above.
@@ -435,7 +439,7 @@ The class relay recalculates from currently valid members and publication status
 
 ### Checks by restored schema
 
-- **Schema 27.** Restore matching v0.51 code, grants and gateway rules. Verify session owners, deadlines, saved answers, flags, revisions and links from sealed answers to marking attempts. Check column privileges and worker isolation, then run the [release checks](#v051-release-checks) with synthetic data. Include all earlier checks below.
+- **Schema 27.** Restore matching v0.51 or v0.52 code, grants and gateway rules. Verify session owners, deadlines, saved answers, flags, revisions and links from sealed answers to marking attempts. Check column privileges and worker isolation, then run the [release checks](#v052-release-checks) with synthetic data. Include all earlier checks below.
 - **Schema 26.** Restore the code and grants matching the archive. For the original v0.49 release, use its v0.49 code and grants. Compare `school_paper_checks` row counts and records and the `school_paper_pass` index. Sample personal progress, retries after an incorrect attempt, teacher counts and original images. Confirm the marking role has no table access. Include the earlier checks below.
 - **Schema 25.** Use v0.48 grants and code for the corresponding release. Verify the `school_recall_latest` composite unique index, mistake reviews and cross-day replay. Confirm that the recovered copy supports three review rounds and groups activity by day.
 - **Schema 24.** Use the v0.46 archive and grants. Check the hint columns in both answer tables, column privileges and historical nulls. With synthetic data, test self-check display, identical replay, switching devices, daily question replacement and chapter correction review. Preserve original practice records and indexes and include schema 23 checks.
@@ -456,6 +460,10 @@ curl --fail http://127.0.0.1:18000/health/ready
 ```
 
 Keep the recovered copy isolated after the drill. For an actual disaster recovery cutover, stop writes and task dispatch on the old instance first. Review the restored credentials, outbound policy and pending queue before starting the matching worker. Switch the reverse proxy only after identity and permission checks pass.
+
+## Roll back from v0.52
+
+Close ingress, stop writes and take a verified backup. Restore the matching v0.51 web, API and worker together on schema 27. No table changes are needed. The previous transfer report dates timed answers by their marking request. Check the difference on synthetic work before reopening.
 
 ## Roll back from v0.51
 

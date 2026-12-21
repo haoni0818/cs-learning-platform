@@ -120,7 +120,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.51',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.52',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 

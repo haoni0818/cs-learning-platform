@@ -273,7 +273,7 @@ window.Insights=(()=>{
     if(mark.basis==='parts'&&mark.parts?.length){
       for(const p of mark.parts)node(info,'span','',p.part+' '+p.score+'/'+p.max_marks);
     }else node(info,'span','','Whole question · '+mark.score+'/'+mark.max_marks);
-    const source=mark.source==='teacher'?'Teacher':mark.source==='ai'?'AI marked':'';
+    const source=mark.source==='teacher'?'Teacher':mark.source==='ai'?'AI practice':'';
     node(card,'small','',[mark.first?'First attempt':'Previous attempt',mark.passed?'Passed':'Below target',source].filter(Boolean).join(' · '));
   }
   function transferDetail(g,right){
@@ -318,7 +318,7 @@ window.Insights=(()=>{
       if(r.latest||r.prior){
         const pair=box(evidence,'ix-proof-pair');
         transferMark(pair,r.prior,'Previous');
-        transferMark(pair,r.latest,'Latest mark');
+        transferMark(pair,r.latest,r.stage==='pending'?'Last marked attempt':'Latest mark');
       }
       const review=['history','retry'].includes(r.stage)&&r.target;
       if(review?.focus)node(evidence,'p','ix-sub',en(review.focus));

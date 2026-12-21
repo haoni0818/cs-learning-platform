@@ -1,6 +1,6 @@
-# School production service · v0.51 and release history
+# School production service · v0.52 and release history
 
-**For the current v0.51 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 27. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the current v0.52 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** The current release uses application schema 27. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.52** · The [progress view](docs/PROGRESS.md) opts into Chapter 1 activity on the existing student transfer endpoint. The read-only projection uses schema 27 and the existing API grants. The date of a timed attempt in the spaced practice report is the time the paper closed. Submission history keeps the marking request timestamp.
 
 **v0.51** · A timed session saves answers, flags and position against a revision and server deadline. Finishing or expiry seals it. Only an explicit marking request submits nonblank answers for teacher or authorised AI marking. A repeat request in the same mode reuses the linked attempts. The mode is fixed on submission.
 

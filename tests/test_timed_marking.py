@@ -1,11 +1,12 @@
 """Timed marking through the production ASGI app. No worker or model is started."""
 import asyncio
+from datetime import date
 import json
 import os
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import asyncpg
 import httpx
@@ -13,8 +14,12 @@ from redis.asyncio import Redis
 from starlette.datastructures import State
 
 from ai_permissions import set_permissions
+import learning_links
+from learning_progress import PASS_PERCENT
 from production_api import app
 from production_store import import_questions, issue_token, migrate
+import skill_progress
+import student_path
 
 
 class TimedMarking(unittest.IsolatedAsyncioTestCase):
@@ -91,6 +96,57 @@ class TimedMarking(unittest.IsolatedAsyncioTestCase):
         row = await self.db.fetchrow("""SELECT (SELECT count(*) FROM school_attempts),
             (SELECT count(*) FROM school_jobs), (SELECT count(*) FROM school_timed_marks)""")
         return tuple(row)
+
+    async def test_delayed_marking_uses_sealed_day_without_reordering_history(self):
+        # An old paper sent for marking late cannot count as a fresh check
+        # after a more recent ordinary retry.
+        paper = "9618_s24_11"
+        ids = [paper + "_q1", paper + "_q2"]
+        await import_questions(self.db, [
+            dict(id=q, topic="Chapter 1", max_marks=marks, prompt="synthetic", rubric="synthetic")
+            for q, marks in zip(ids, (35, 40))])
+        session = await self.call("timed/start", dict(paper_id=paper, request_id=str(uuid4())))
+        path = "timed/" + session["id"]
+        for i, q in enumerate(ids):
+            session = await self.call(path + "/save", dict(revision=session["revision"],
+                question_id=q, position=i, answer="synthetic", flagged=False))
+        await self.call(path + "/finish", dict(revision=session["revision"]))
+        # Simulate sealing one minute before Shanghai midnight, then a retry
+        # one minute after midnight, before either timed answer goes for marking.
+        closed = await self.db.fetchval("""UPDATE school_timed_sessions
+            SET started_at='2025-06-01 15:00+00', deadline='2025-06-01 16:30+00',
+                closed_at='2025-06-01 15:59+00' WHERE id=$1 RETURNING closed_at""", UUID(session["id"]))
+        retry = uuid4()
+        await self.db.execute("""INSERT INTO school_attempts
+            (id,tenant_id,learner_id,request_id,question_id,answer,created_at)
+            VALUES($1,$2,$3,$4,$5,'synthetic','2025-06-01 16:01+00')""",
+            retry, *self.me, uuid4(), ids[0])
+        await self.db.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer)
+            VALUES($1,1,35,'OK','teacher')""", retry)
+        self.assertEqual(len(await self.db.fetch(student_path.ATTEMPTS, *self.me, PASS_PERCENT)), 1)
+        await self.call(path + "/results", dict(mode="teacher"))
+        pending = await self.db.fetch(student_path.ATTEMPTS, *self.me, PASS_PERCENT)
+        self.assertEqual((pending[0]["latest_id"], pending[0]["graded_id"]), (retry, retry))
+        self.assertIsNone(pending[1]["graded_id"])
+        await self.db.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer)
+            SELECT m.attempt_id,1,q.max_marks,'OK','teacher'
+            FROM school_timed_marks m JOIN school_questions q ON q.id=m.question_id""")
+        tenant, learner = self.me
+        with patch.dict(learning_links.LINKS, {"Arrays": ids}, clear=True), patch.dict(
+                learning_links.FOCUS, {("Arrays", q): "Full question · fixture" for q in ids}):
+            bank, attempts, marks, _, _ = await student_path.practice_records(self.db, tenant, learner)
+            topic, = skill_progress.evaluate(date(2025, 6, 2), bank, attempts, marks, [])
+        self.assertEqual(topic["stage"], "building")
+        self.assertEqual(attempts[ids[0]]["day"], date(2025, 6, 2))
+        self.assertEqual(attempts[ids[0]]["first_at"], closed)
+        self.assertEqual(attempts[ids[1]]["graded_day"], date(2025, 6, 1))
+        staff = await self.db.fetch(skill_progress._batch(student_path.ATTEMPTS),
+                                    tenant, [learner, "peer"], PASS_PERCENT)
+        self.assertEqual({r["question_id"]: r["first_at"] for r in staff}, dict.fromkeys(ids, closed))
+        # Submission history continues to use the real timestamp of the request.
+        self.assertTrue(await self.db.fetchval("""SELECT bool_and(a.created_at > $1)
+            FROM school_timed_marks m JOIN school_attempts a ON a.id=m.attempt_id""",
+            attempts[ids[0]]["created_at"]))
 
     async def test_teacher_receipts_isolation_concurrent_replay_and_partial_release(self):
         path = await self.paper({1: "  hidden-original\n", 2: " \n", 4: "hidden-end"}, finish=False)

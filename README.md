@@ -1,10 +1,12 @@
-# CS Learning Platform v0.51
+# CS Learning Platform v0.52
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.51** · Continue saved work on a second device, try a timed paper and help the class light three lamps by recognising useful work. **My learning** is for individual practice. **Community** opens the class feed. On a phone, use **Cards** for flashcards and **Feed** for classmates’ posts.
+**New in v0.52** · [My progress](http://127.0.0.1:18050/#progress) distinguishes skills passed first time from corrections, self-rated cards, teacher marks and AI estimates. Open a skill to review a mistake due today or try another example without changing its schedule. The [progress guide](docs/PROGRESS.md) explains how to interpret this page.
+
+**v0.51** · Continue saved work on a second device, try a timed paper and help the class light three lamps by recognising useful work. **My learning** is for individual practice. **Community** opens the class feed. On a phone, use **Cards** for flashcards and **Feed** for classmates’ posts.
 
 For a local sample of the feed, add `--class-examples` to the home preview command. The disposable database receives three synthetic tips and two Helpful votes. The school service does not seed this content.
 
@@ -26,7 +28,7 @@ At the default port, open [Student](http://127.0.0.1:18050/) or [Teacher](http:/
 
 **School pilot** · Seven individually approved G11 students and one teacher can sign in together. Ordinary study has no seat limit. The private voice service allows five simultaneous calls, one per learner. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the private source, including answer keys. Keep student contributions in an isolated project with synthetic data.
 
-**Release** · v0.51 requires schema **27** and updated database grants. The student proxy preflight expects **78 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker, web client and student gateway together. See [acceptance and rollback](SCHOOL-IT.md).
+**Release** · v0.52 requires schema **27** and updated database grants. The student proxy preflight expects **78 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker, web client and student gateway together. See [acceptance and rollback](SCHOOL-IT.md).
 
 ## Student quick guide
 

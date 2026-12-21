@@ -95,7 +95,7 @@ window.ExamBadges=(()=>{
       const row=box(list,'eb-proof');
       const titleLine=box(row,'eb-proof-top');
       add(titleLine,'strong','',title);
-      const hint=history?'Revision guide only':date(entry.day)+' · '+(entry.source==='teacher'?'Teacher':'AI marked');
+      const hint=history?'Revision guide only':date(entry.day)+' · '+(entry.source==='teacher'?'Teacher':'AI practice');
       add(titleLine,'span','',hint);
       add(row,'div','eb-paper',paper(entry.question_id)+(history?'':entry.first?' · First attempt':' · Previous work'));
       const points=box(row,'eb-points');

@@ -1,8 +1,9 @@
 'use strict';
 window.Recall=(()=>{
   const display=value=>window.CSEnglish?.text?.(value)??value;
-  const path='/v1/recall', tabs={due:'Due',waiting:'Later',kept:'Mastered'};
-  let root,go,seq=0,last,ref=0;
+  const path='/v1/recall', tabs={due:'Due',waiting:'Later',kept:'Reviewed'};
+  let root,go,seq=0,last,ref=0,fromProgress=null;
+  function backToProgress(){window.SkillProgress.show(fromProgress,'chapter');}
   const node=(p,t,c='',s)=>{
     const n=document.createElement(t);n.className=c;
     if(s!=null)n.textContent=s;
@@ -44,7 +45,7 @@ window.Recall=(()=>{
       const d=last;
       b.querySelector('small').textContent=!d?'Try a fresh question':
         d.due?d.due+' due today':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
-        d.kept?'Mastered · '+d.kept:'Collect missed questions';
+        d.kept?'Reviewed · '+d.kept:'Collect missed questions';
       b.querySelector('b').textContent=d?.due?'Review':'View';
     }
   }
@@ -81,12 +82,24 @@ window.Recall=(()=>{
   }
   async function load(next=false,returnTo=null){
     const id=++seq;
-    header('Back to Today',()=>go('today'));
+    fromProgress=null;
+    if(next?.fromProgress)header('Back to progress',()=>window.SkillProgress.show(next.topic,'chapter'));
+    else header('Back to Today',()=>go('today'));
     node(root,'p','rc-loading','Loading your reviews…');
     try{
       const d=await api(path);
       if(!current(id))return;
       last=d;ref++;drawEntry();
+      if(next?.fromProgress){
+        const selected=d.items.find(i=>i.topic===next.topic&&i.skill===next.skill);
+        // A second device or a new school day can change the schedule.
+        // Never upgrade an optional practice request into a graded review.
+        if(selected&&next.extra===(selected.status!=='due')){
+          fromProgress=selected.topic;
+          return play(selected,next.extra?{round:1}:null);
+        }
+        return board(d,selected);
+      }
       const due=next&&d.items.find(i=>i.status==='due'&&
         (next===true||(i.topic===next.topic&&i.skill===next.skill)));
       if(due)return play(due);
@@ -151,7 +164,7 @@ window.Recall=(()=>{
           }else{
             const aside=box(line,'rc-aside');
             const date=node(aside,'span','rc-date');
-            if(status==='kept'){icon(date,'circle-check');date.append('Mastered');}
+            if(status==='kept'){icon(date,'circle-check');date.append('3 reviews passed');}
             else date.append(dateLabel(i.due_on,d.day));
             action=button(aside,'rc-play rc-extra','Practise',()=>play(i,{round:1}));
             action.setAttribute('aria-label','Practise · '+display(i.label));icon(action,'chevron-right');
@@ -195,9 +208,9 @@ window.Recall=(()=>{
     result.dataset.ok=String(r.correct);
     const title=node(result,'h3','');
     icon(title,r.correct?'circle-check':'bulb');
-    title.append(!practice&&r.stage===3?'Three in a row! Skill mastered.':r.correct?'Correct!':'Review this step');
+    title.append(!practice&&r.stage===3?'Three reviews in a row!':r.correct?'Correct!':'Review this step');
     if(!practice&&r.due_on)node(result,'b','rc-schedule',dateLabel(r.due_on,r.day)+' · New question'+
-      (r.correct?' · '+(3-r.stage)+' more to master this skill':' · Restart with review 1'));
+      (r.correct?' · '+(3-r.stage)+' more in this sequence':' · Restart with review 1'));
     node(result,'p','',display(r.worked));window.MistakeGuide.recap(result,r.reminder);
     return result;
   }
@@ -210,14 +223,17 @@ window.Recall=(()=>{
         round:practice.round+1,last:q.nonce,more:practice.more
       }));
       icon(main,'refresh');
-      if(practice.more)button(actions,'rc-continue','Continue reviews',()=>load(true));
+      if(fromProgress)button(actions,'rc-continue','Back to progress',backToProgress);
+      else if(practice.more)button(actions,'rc-continue','Continue reviews',()=>load(true));
       else button(actions,'rc-continue','Back to mistakes',()=>load(false,i));
     }else if(!r.correct){
       main=button(actions,'rc-btn rc-extra','Try a similar question',()=>play(i,{round:1,more}));
       icon(main,'arrow-right');
-      button(actions,'rc-continue',more?'Continue reviews':'Back to mistakes',()=>load(more,more?null:i));
+      if(fromProgress)button(actions,'rc-continue','Back to progress',backToProgress);
+      else button(actions,'rc-continue',more?'Continue reviews':'Back to mistakes',()=>load(more,more?null:i));
     }else{
-      main=button(actions,'rc-btn rc-next',more?'Next question':'View schedule',()=>load(more));
+      main=fromProgress?button(actions,'rc-btn rc-next','See updated progress',backToProgress):
+        button(actions,'rc-btn rc-next',more?'Next question':'View schedule',()=>load(more));
     }
     main.focus({preventScroll:true});
     actions.scrollIntoView({block:'nearest'});
@@ -227,7 +243,8 @@ window.Recall=(()=>{
   }
   async function play(i,practice=null){
     const id=++seq;
-    header('Back to mistakes',()=>load(false,i));
+    if(fromProgress)header('Back to progress',backToProgress);
+    else header('Back to mistakes',()=>load(false,i));
     const panel=box(root,'rc-panel');
     panel.dataset.mode=practice?'practice':'review';
     const loading=node(panel,'p','rc-loading','Preparing a new question…');

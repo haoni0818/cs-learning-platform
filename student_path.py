@@ -18,10 +18,17 @@ import skill_progress
 
 # Keep the latest submission and the latest valid score separately. A newer
 # ungraded answer suspends a retry, without discarding the previous result.
+# Timed work enters this view only after a marking request creates an attempt.
+# Use the paper's seal time for ordering, freshness and Shanghai review dates.
+# Request history and grading queues keep the original submission timestamp.
 ATTEMPTS = """
 WITH attempts AS MATERIALIZED (
-    SELECT question_id, id, created_at, score, max_marks, source
+    SELECT s.question_id, s.id, coalesce(ts.closed_at,s.created_at) AS created_at,
+           s.score, s.max_marks, s.source
     FROM (""" + SCORED_ATTEMPTS_SQL + """) s
+    LEFT JOIN school_timed_marks tm ON tm.attempt_id=s.id AND tm.question_id=s.question_id
+    LEFT JOIN school_timed_sessions ts ON ts.id=tm.session_id AND ts.tenant_id=$1
+        AND ts.learner_id=s.learner_id AND ts.status IN ('submitted','expired')
 ), latest AS (
     SELECT DISTINCT ON (question_id) question_id,id,created_at,
            first_value(id) OVER (PARTITION BY question_id ORDER BY created_at,id) AS first_id,

@@ -1,0 +1,29 @@
+# My progress
+
+Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Open a Chapter 1 topic to see which skills needed a correction and when to revisit them. The optional practice link is available for a recorded mistake between scheduled reviews.
+
+## How to read the page
+
+| Evidence | How it is counted | What it tells you |
+| --- | --- | --- |
+| Foundation skills | Each of the 24 Chapter 1 skills counts once. A successful first answer is a first try. A later pass is a correction, even after several attempts. | Which steps needed help and which still need a correct answer. |
+| Mixed challenge | Six new checks after all six sets. They bring the path to 30 completed questions without adding six duplicate foundation skills. | How far the learner has progressed through the challenge. |
+| Mistake book | The next review date comes from the current daily or chapter mistake. Optional practice uses separate questions and leaves the review date, check-in and marks unchanged. | Which correction is ready to revisit. |
+| Flashcards | Latest self-rating per built-in Chapter 1 card. Shared posts are outside this count. | Which cards the learner wants to revisit. |
+| Past papers | One current submission per numbered question. A teacher review supersedes the AI estimate on that answer, including a score of zero. A newer unmarked answer suspends the current count. | How many different questions have a teacher mark, a permitted AI estimate or no current mark. |
+| Exam skill checks | Only mapped evidence qualifies. A mixed question needs a validated breakdown for its relevant parts. A later check needs a new question family on a first attempt. | Whether the learner could repeat a pass after a gap. The label shows who marked the evidence. |
+
+A practice pass does not award exam marks. Reviewed historical evidence can guide a revisit without awarding a new exam check. Regrading or withdrawing the relevant AI permission changes the readout. A paper submitted on Monday and sent for marking on Tuesday belongs to Monday for skill checks. The submission log retains Tuesday as the marking request date. School dates use Shanghai time.
+
+## Local check
+
+Use the standard home preview with its four sample exercises and default sample history. Open [My progress](http://127.0.0.1:18050/#progress). The synthetic Number systems set has one first try and three corrections. **Binary to hex** is due, **Denary to binary** has a future review and **Storage units** has three successful reviews.
+
+1. Open **Review one question**. Check the skill and return to its row. After a correct review the due date should move on.
+2. Open **Practise again** on a different skill. The screen should identify extra practice. Its results leave the schedule untouched.
+3. Choose **See solutions**. The end-of-set summary groups the four skills by first try and correction. Return to the same topic.
+4. With an authorised local bank and a synthetic profile, compare a question before and after a teacher correction. Check that a new pending answer cannot display a previous score as current. Do not use real student records for this check.
+
+The student interface requests `GET /v1/transfer?activity=true`. The existing exam report, chapter receipts, built-in flashcard ratings and review dates use the same read-only database snapshot. The current session selects the tenant and learner. The additional projection contains no names, answer text, submission IDs, prompts, marking comments or card IDs. The basic transfer request and staff report keep their existing response shapes. Schema 27 and the existing role grants are sufficient.
+
+[Duolingo's practice hub](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) informed the direct route from a specific mistake to a short review.
