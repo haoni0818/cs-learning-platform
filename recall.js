@@ -556,7 +556,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
@@ -1783,6 +1783,7 @@ window.FirstSteps = (() => {
   function phase(state, hash) {
     if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
+    if (state.reasoning||state.reasoningPending) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
       if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
@@ -2351,6 +2352,7 @@ window.StudyMarks = (() => {
       return {kind,id,index};
     }
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
+    if ((kind === 'beat' || kind === 'exam') && valid(id,18)) return {kind,id};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
@@ -2467,7 +2469,7 @@ window.SavedShelf = (() => {
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
     const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
-    const group=r=>['practice','follow','warmup'].includes(r.kind)?'questions':r.kind;
+    const group=r=>['practice','follow','warmup','beat','exam'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
     const picker=add(lead,'select','shelf-filter');
@@ -3024,4 +3026,1067 @@ window.WarmupView=(()=>{
     host.scrollTop=0;
   }
   return Object.freeze({render,title,misses});
+})();
+
+;
+'use strict';
+
+// Stable v1 case positions for bookmarks and reviews. The proposed solutions
+// are authored examples. error is the first faulty step, counting from zero.
+// A sound solution still needs a reason. Only the follow-up uses key.
+window.BeatCases = (() => {
+  const cases = [
+    {
+      topic:1, skill:'Two’s complement',
+      prompt:'Represent −13 in 8-bit two’s complement.',
+      steps:[
+        'Write +13 as 00001101.',
+        'Flip every bit to get 11110010.',
+        'Stop here and store 11110010.'
+      ],
+      error:2, ask:'What should be stored after the bits are flipped?',
+      options:['Subtract one to get 11110001.', 'Add one to get 11110011.', 'Keep the inverted bits 11110010.'],
+      key:1,
+      why:'Inverting alone gives one’s complement. Add 1 to get 11110011. Its signed value is −128 + 115 = −13.'
+    },
+    {
+      topic:0, skill:'Binary to hex',
+      prompt:'Write the byte 0000 1110 as exactly two hexadecimal digits.',
+      steps:[
+        'Split the byte into two groups of four bits.',
+        'The groups have values 0 and 14.',
+        'Use E for 14 and write 0E.'
+      ],
+      error:null, ask:'Why keep the zero in the answer?',
+      options:['The zero tells us E is negative.', 'The zero moves E into the sixteens place.', 'The left four bits need their own digit.'],
+      key:2,
+      why:'Each group of four bits maps to one hex digit. The high group is 0, so the two-digit form is 0E.'
+    },
+    {
+      topic:3, skill:'Colour depth',
+      prompt:'A bitmap uses five distinct colours. Find the minimum fixed number of bits per pixel.',
+      steps:[
+        'Two bits allow four different codes.',
+        'Give black and white the same code to fit five colours.',
+        'Choose two bits per pixel.'
+      ],
+      error:1, ask:'Which change lets a decoder distinguish all five colours?',
+      options:['Use 3 bits to give 8 possible codes.', 'Keep 2 bits and treat 00 as a fifth code.', 'Use 2 bits and reserve 11 for black.'],
+      key:0,
+      why:'The decoder needs a unique code for each colour. Two bits give only four codes. Three bits give eight, so the minimum is 3 bits per pixel.'
+    },
+    {
+      topic:5, skill:'Run-length encoding',
+      prompt:'Encode ABABAB as runs. Each original letter uses one byte. Each run stores a one-byte count and a one-byte letter.',
+      steps:[
+        'No two adjacent letters match, so there are six runs.',
+        'The runs take 6 × 2 = 12 bytes.',
+        'The encoded data is twice the original size.'
+      ],
+      error:null, ask:'Why does this encoding increase the size?',
+      options:['Every one-letter run adds a count byte.', 'Each distinct letter needs a separate dictionary.', 'The decoder sorts the letters into two runs.'],
+      key:0,
+      why:'Runs group consecutive equal letters. Here each letter stands alone, so storing six counts alongside six letters takes 12 bytes instead of 6.'
+    },
+    {
+      topic:4, skill:'Stereo sound',
+      prompt:'A two-second stereo clip stores 8,000 samples per second per channel at one byte per sample. How many data bytes are needed?',
+      steps:[
+        'Share the 8,000 samples per second equally between the two channels.',
+        'Each channel then stores 4,000 × 2 = 8,000 samples.',
+        'The clip takes 16,000 bytes.'
+      ],
+      error:0, ask:'How much space does the clip actually need?',
+      options:['16,000 bytes across both channels.', '64,000 bytes across both channels.', '32,000 bytes across both channels.'],
+      key:2,
+      why:'Each channel gets the full sampling rate. Two channels × 8,000 samples per second × 2 seconds × 1 byte = 32,000 bytes.'
+    },
+    {
+      topic:2, skill:'ASCII codes',
+      prompt:'Uppercase A has denary ASCII code 65. Find the code for uppercase C.',
+      steps:[
+        'Uppercase letters have consecutive codes.',
+        'Moving from A to C takes three increments.',
+        'The code for C is 65 + 3 = 68.'
+      ],
+      error:1, ask:'How many increments take us from A to C?',
+      options:['One increment gives 66.', 'Two increments give 67.', 'Three increments give 68.'],
+      key:1,
+      why:'Count the gaps. A to B is one increment, and B to C is another. C has code 67.'
+    },
+    {
+      topic:3, skill:'Vector file size',
+      prompt:'A vector file has a 6-byte header and three circles. Each stores x, y and radius at one byte each, plus a 3-byte fill. Find the file size.',
+      steps:[
+        'One circle takes 3 + 3 = 6 bytes.',
+        'Three circles take 18 bytes.',
+        'Add the header once for a total of 24 bytes.'
+      ],
+      error:null, ask:'If you add a fourth circle, what changes?',
+      options:['Add 3 bytes for the coordinates and radius only.', 'Add 6 bytes for one complete circle.', 'Add 12 bytes for a circle and another header.'],
+      key:1,
+      why:'The 6-byte header belongs to the whole file. Three circles bring the total to 24 bytes. One more record takes it to 30 bytes.'
+    },
+    {
+      topic:1, skill:'Signed overflow',
+      prompt:'A 4-bit two’s complement adder adds 0111 and 0001. Does signed overflow occur?',
+      steps:[
+        'Adding the bits gives 1000.',
+        'There is no carry out, so signed overflow is impossible.',
+        'The stored word represents +8.'
+      ],
+      error:1, ask:'How should we interpret the result?',
+      options:['Overflow occurred and 1000 represents −8.', 'There was no overflow and 1000 represents +8.', 'Overflow occurred and the adder stored +7.'],
+      key:0,
+      why:'Four-bit two’s complement ranges from −8 to +7. The sum +8 is outside that range. The stored word 1000 represents −8.'
+    },
+    {
+      topic:2, skill:'UTF-8 storage',
+      prompt:'A label stores A€ in UTF-8. A uses one byte and € uses three bytes. Count the data bytes only.',
+      steps:[
+        'Allow one byte for every character in the label.',
+        'There are two characters.',
+        'The label uses two bytes.'
+      ],
+      error:0, ask:'Which total uses the stated sizes?',
+      options:['Two characters use 2 bytes.', 'Two characters use 6 bytes.', 'The two sizes add up to 4 bytes.'],
+      key:2,
+      why:'UTF-8 characters can take different numbers of bytes. A uses 1 and € uses 3, for 4 bytes in total.'
+    },
+    {
+      topic:0, skill:'Reading BCD',
+      prompt:'A display stores 0101 1001 in 8421 BCD. What denary number does it show?',
+      steps:[
+        'Read all eight bits as one unsigned binary number.',
+        'The set bits have weights 64, 16, 8 and 1.',
+        'The display shows 89.'
+      ],
+      error:0, ask:'What do the two groups mean in BCD?',
+      options:['The digits are 5 then 9, giving 59.', 'The digits are 9 then 5, giving 95.', 'The digits add to 14, giving 14.'],
+      key:0,
+      why:'Restart the weights 8, 4, 2, 1 in each group. The first digit is 4 + 1 = 5. The next is 8 + 1 = 9. The display shows 59.'
+    },
+    {
+      topic:5, skill:'Space saved',
+      prompt:'A file shrinks from 80 bytes to 20 bytes. What percentage of the original size is saved?',
+      steps:[
+        'The file is 60 bytes smaller.',
+        'The new file occupies 20 ÷ 80 × 100 = 25% of the original space.',
+        'The saving is 25%.'
+      ],
+      error:2, ask:'Which calculation gives the percentage saved?',
+      options:['20 ÷ 80 × 100 = 25%.', '60 ÷ 80 × 100 = 75%.', '60 ÷ 20 × 100 = 300%.'],
+      key:1,
+      why:'Use the reduction, 60 bytes, as a fraction of the original 80 bytes. The saving is 75% and 25% remains.'
+    },
+    {
+      topic:4, skill:'Sample resolution',
+      prompt:'A recorder changes from 4 bits to 5 bits per sample. What happens to the number of possible amplitude levels?',
+      steps:[
+        'Four bits allow 16 levels.',
+        'Five bits allow 32 levels.',
+        'The number of possible levels doubles.'
+      ],
+      error:null, ask:'How does the extra bit create more levels?',
+      options:['It adds one extra level to the whole range.', 'It doubles the number of samples per second.', 'It gives each old bit pattern two possible endings.'],
+      key:2,
+      why:'Each four-bit pattern can be extended with 0 or 1. That gives 2 × 16 = 32 levels. Sampling rate is a separate setting.'
+    },
+    {
+      topic:3, skill:'Bitmap file size',
+      prompt:'An uncompressed icon has 8 × 3 pixels, 2 bits per pixel and a 10-byte header. Find its size in bytes without padding.',
+      steps:[
+        'The icon contains 24 pixels.',
+        'The pixels use 24 × 2 = 48 bits.',
+        'Adding the header gives 48 + 10 = 58 bytes.'
+      ],
+      error:2, ask:'Which total puts both sizes in bytes?',
+      options:['48 + 10 = 58 bytes.', '48 ÷ 8 = 6 bytes.', '48 ÷ 8 + 10 = 16 bytes.'],
+      key:2,
+      why:'Eight bits make one byte. The pixels take 6 bytes and the header takes another 10, so the file uses 16 bytes.'
+    },
+    {
+      topic:5, skill:'Dictionary coding',
+      prompt:'PLAN occurs three times. A single 5-byte dictionary entry stores PLAN and its code. Each occurrence uses a 1-byte code. Find the total size.',
+      steps:[
+        'Store a fresh dictionary entry for each occurrence.',
+        'The dictionary takes 3 × 5 = 15 bytes.',
+        'Add three code bytes for a total of 18 bytes.'
+      ],
+      error:0, ask:'How much storage does the scheme require?',
+      options:['3 bytes for the codes alone.', '18 bytes for three entries and three codes.', '8 bytes for one entry and three codes.'],
+      key:2,
+      why:'All three occurrences refer to the same entry. Count the entry once and each code once, giving 5 + 3 = 8 bytes.'
+    },
+    {
+      topic:4, skill:'Sampling rate',
+      prompt:'An uncompressed mono clip is recorded at 16 kHz instead of 8 kHz. Duration and bits per sample stay fixed. How does the audio data size change?',
+      steps:[
+        'The number of samples per second doubles.',
+        'Each sample must now use twice as many bits.',
+        'The audio data becomes four times as large.'
+      ],
+      error:1, ask:'Which prediction keeps the sample resolution fixed?',
+      options:['Twice as many samples take twice the space.', 'Each sample takes half the space, so the total stays fixed.', 'Twice as many bits per sample make the total four times larger.'],
+      key:0,
+      why:'The sampling rate doubles while the size of each sample stays the same. The total audio data size doubles.'
+    },
+    {
+      topic:2, skill:'Packing ASCII',
+      prompt:'Pack ten 7-bit ASCII codes together and pad only at the end. How many whole bytes are needed?',
+      steps:[
+        'Ten codes take 70 bits.',
+        'Eight full bytes hold 64 bits, leaving 6 bits to store.',
+        'One more byte holds those 6 bits, giving 9 bytes.'
+      ],
+      error:null, ask:'How much padding is in the final byte?',
+      options:['The final byte needs 6 padding bits.', 'The final byte needs 2 padding bits.', 'The final byte needs 1 padding bit.'],
+      key:1,
+      why:'Nine bytes hold 72 bits. The ten codes use 70 bits, leaving 2 padding bits in the last byte.'
+    },
+    {
+      topic:0, skill:'Storage units',
+      prompt:'How many more bytes does 2 KiB hold than 2 kB?',
+      steps:[
+        'One KiB holds 1,024 bytes and one kB holds 1,000 bytes.',
+        'A single pair differs by 24 bytes.',
+        'The difference for two units is also 24 bytes.'
+      ],
+      error:2, ask:'How do you scale the difference to two units?',
+      options:['Double 24 to get 48 bytes.', 'Halve 24 to get 12 bytes.', 'Keep the difference at 24 bytes.'],
+      key:0,
+      why:'Two KiB hold 2,048 bytes and two kB hold 2,000 bytes. The difference is 2 × 24 = 48 bytes.'
+    },
+    {
+      topic:1, skill:'One’s complement',
+      prompt:'Represent −5 in 8-bit one’s complement.',
+      steps:[
+        'Write +5 as 00000101.',
+        'Flip each bit to get 11111010.',
+        'Store 11111010 without adding one.'
+      ],
+      error:null, ask:'Which check confirms this represents −5?',
+      options:['The leading 1 followed by 0000101 encodes −5 here.', 'Flipping all eight bits back gives +5.', 'Adding one produces the original +5.'],
+      key:1,
+      why:'One’s complement uses the bitwise inverse of the positive word. Flipping 11111010 restores 00000101, which is +5.'
+    }
+  ];
+  for (const item of cases) {
+    Object.freeze(item.steps);
+    Object.freeze(item.options);
+    Object.freeze(item);
+  }
+  return Object.freeze(cases);
+})();
+
+;
+'use strict';
+
+// Original practice rubrics. Each point is worth one mark. A line index of
+// zero means the first line earns credit. Only null denotes a missing point.
+// Case positions are persistent references for bookmarks and corrections.
+window.ExamCases = (() => {
+  const point = (label,line,why) => Object.freeze({label,line,why});
+  const cases = [
+    {
+      topic:4, skill:'Sampling rate',
+      prompt:'A recorder doubles its sampling rate. Explain how this can capture a cymbal crash more accurately.',
+      lines:[
+        'It measures the sound twice as often.',
+        'The recording takes up more space.'
+      ],
+      points:[
+        point('More samples per second',0,'“Twice as often” gives the change in timing.'),
+        point('Capture faster changes',null,'File size alone gives no reason for the change in accuracy.')
+      ],
+      ask:'Which sentence would earn the missing mark?',
+      options:[
+        'Each reading now has twice as many bits.',
+        'Closer readings can capture quicker changes in the waveform.',
+        'The extra samples make the cymbal louder.'
+      ],
+      key:1,
+      why:'A shorter gap between samples helps capture rapid changes. Sample resolution can stay the same.'
+    },
+    {
+      topic:0, skill:'BCD digits',
+      prompt:'A scoreboard shows 25. Give the 8421 BCD pattern and explain how it is formed.',
+      lines:[
+        'Each decimal digit gets its own four bits.',
+        'The pattern is 0010 0101.'
+      ],
+      points:[
+        point('Encode digits separately',0,'The answer assigns a four-bit group to each digit.'),
+        point('Give the correct pattern',1,'0010 represents 2 and 0101 represents 5, in that order.')
+      ],
+      ask:'Why would 0001 1001 lose the pattern mark?',
+      options:[
+        'A BCD pattern cannot start with a zero.',
+        'The groups must be read from right to left.',
+        'Those BCD groups represent the digits 1 and 9.'
+      ],
+      key:2,
+      why:'0001 1001 is 25 in ordinary binary. In BCD the two groups display 19.'
+    },
+    {
+      topic:1, skill:'Signed overflow',
+      prompt:'A four-bit two’s complement adder adds 0111 and 0001. Does overflow occur? Justify your answer.',
+      lines:[
+        'There is no overflow.',
+        'There is no carry out of the leftmost bit.'
+      ],
+      points:[
+        point('Identify overflow',null,'The intended sum is +8, which will not fit.'),
+        point('Justify using the signed range or sign',null,'A carry out alone cannot decide signed overflow.')
+      ],
+      ask:'Which fact gives a valid reason to change the verdict?',
+      options:[
+        'The largest positive value is +7.',
+        'Four bits can store positive values up to +15 here.',
+        'Every addition with a carry between two columns overflows.'
+      ],
+      key:0,
+      why:'The sum exceeds +7. The stored bits 1000 represent −8 in this format.'
+    },
+    {
+      topic:2, skill:'ASCII codes',
+      prompt:'In ASCII, A is 65 and capital letters are consecutive. Show how to find the code for C in denary and as an eight-bit byte.',
+      lines:[
+        'C is two places after A, so I add 2.',
+        'The denary code is 67.',
+        'The byte is 0100 0010.'
+      ],
+      points:[
+        point('Find the offset',0,'C is two positions after A.'),
+        point('Give the denary code',1,'65 + 2 gives 67.'),
+        point('Write the byte',null,'The byte shown has value 66. The first two marks stand.')
+      ],
+      ask:'Which byte would complete the answer?',
+      options:['0100 0011','0100 0001','0100 0110'],
+      key:0,
+      why:'The 64, 2 and 1 positions give 67. Keep the leading zero for a full byte.'
+    },
+    {
+      topic:3, skill:'Vector logos',
+      prompt:'A logo contains one circle. Describe how a vector file stores it, give a property and explain why it scales cleanly.',
+      lines:[
+        'The drawing list contains a circle object.',
+        'The designer could edit it later.',
+        'The software redraws the circle at each new size.'
+      ],
+      points:[
+        point('Identify a drawing object',0,'The circle is an object in the drawing list.'),
+        point('Name a circle property',null,'Being able to edit an object does not name a stored property.'),
+        point('Explain how the edge stays smooth',2,'The software redraws the shape at the required scale.')
+      ],
+      ask:'Which addition names a property of the circle itself?',
+      options:[
+        'The drawing list contains one object.',
+        'The monitor is 1,920 pixels wide.',
+        'The circle has a radius of 8 mm.'
+      ],
+      key:2,
+      why:'The radius defines the size of this object. The other details describe the list or the display.'
+    },
+    {
+      topic:5, skill:'Run-length encoding',
+      prompt:'Encode AABAA as run-length pairs in (count, symbol) order. Explain how you decided where a run ends.',
+      lines:[
+        'The pairs are (4, A) (1, B).',
+        'I combined every occurrence of the same letter.'
+      ],
+      points:[
+        point('Encode the single B',0,'The pair (1, B) earns credit even though the full sequence is wrong.'),
+        point('Keep both A runs in order',null,'The B splits the A symbols into two runs.'),
+        point('State the boundary rule',null,'Matching symbols must be consecutive to form one run.')
+      ],
+      ask:'Which edit fixes the pairs?',
+      options:[
+        '(2, A) (1, B) (2, A)',
+        '(1, B) (2, A) (2, A)',
+        '(2, A) (2, A) (1, B)'
+      ],
+      key:0,
+      why:'A change of symbol ends a run. The next A after B starts a fresh count.'
+    },
+    {
+      topic:2, skill:'Multilingual text',
+      prompt:'A sign must show both English and Chinese. Explain why the designer chooses Unicode over standard ASCII.',
+      lines:[
+        'Standard ASCII has no codes for Chinese characters.',
+        'Unicode includes both scripts in one character set.'
+      ],
+      points:[
+        point('Identify the ASCII limitation',0,'The answer names characters the sign needs but ASCII lacks.'),
+        point('Relate Unicode coverage to the sign',1,'The same character set can represent both languages.')
+      ],
+      ask:'Which extra fact correctly supports the first point?',
+      options:[
+        'ASCII stores only digits and punctuation.',
+        'Standard ASCII uses seven bits, giving 128 codes.',
+        'Every ASCII code is reserved for a letter.'
+      ],
+      key:1,
+      why:'Seven bits give 128 patterns. Standard ASCII covers Latin letters, digits and other symbols, with no Chinese characters.'
+    },
+    {
+      topic:1, skill:'One’s complement',
+      prompt:'Show the positive pattern, the inversion and the final four-bit one’s complement representation of −3.',
+      lines:[
+        'I write +3 as 0011.',
+        'I invert all four bits to get 1100.',
+        'I add one and submit 1101.'
+      ],
+      points:[
+        point('Represent +3 in four bits',0,'0011 has value 3.'),
+        point('Invert every bit',1,'All four bits are correctly inverted.'),
+        point('Give the final one’s complement word',null,'The stated final answer includes an extra addition.')
+      ],
+      ask:'Which final instruction would earn the last mark?',
+      options:[
+        'Stop after the inversion and submit 1100.',
+        'Keep the magnitude and set the sign bit to give 1011.',
+        'Add one to the positive word before inverting it.'
+      ],
+      key:0,
+      why:'One’s complement ends at inversion. Adding one after inversion gives the two’s complement form.'
+    },
+    {
+      topic:4, skill:'Sampling resolution',
+      prompt:'A recorder changes from 8 to 16 bits per sample at the same rate. State the new number of amplitude levels and explain the effect on rounding.',
+      lines:[
+        'It now has 16 possible levels.',
+        'It takes readings more often, so rounding improves.'
+      ],
+      points:[
+        point('Give the number of levels',null,'16 is the bit count. Each different pattern represents a level.'),
+        point('Explain the smaller rounding error',null,'The rate is unchanged. The answer needs a link to the spacing of levels.')
+      ],
+      ask:'Which sentence would earn the rounding mark?',
+      options:[
+        'A louder signal makes each sample shorter.',
+        'The time between readings is halved.',
+        'Closer levels over the same range reduce the maximum rounding error.'
+      ],
+      key:2,
+      why:'Sixteen bits allow 65,536 levels. With evenly spaced levels across the same range, the closest level can be a better fit.'
+    },
+    {
+      topic:5, skill:'Lossless compression',
+      prompt:'A studio sends a compressed copy of a program. Choose a compression type, describe recovery and explain why it matters.',
+      lines:[
+        'Use lossless compression.',
+        'Decompression restores every original bit.',
+        'Changing even one instruction could alter what the program does.'
+      ],
+      points:[
+        point('Choose lossless compression',0,'The method is clearly named.'),
+        point('Describe exact recovery',1,'Every original bit can be reconstructed.'),
+        point('Explain the program risk',2,'The answer connects a changed instruction to changed behaviour.')
+      ],
+      ask:'Which argument best supports the method for a second file, a table of exam scores?',
+      options:[
+        'Changing a single digit could change a result.',
+        'A smaller file is always easier to read.',
+        'All files get smaller with lossless compression.'
+      ],
+      key:0,
+      why:'The values must survive exactly. The reason depends on the purpose of the file.'
+    },
+    {
+      topic:0, skill:'Hexadecimal notation',
+      prompt:'Give two reasons a technician might write a long binary pattern in hexadecimal when checking it by hand.',
+      lines:[
+        'Displaying the pattern in hex halves the RAM occupied by the original data.',
+        'The technician has fewer digits to copy.'
+      ],
+      points:[
+        point('Give a benefit for the reader',1,'A shorter written pattern means fewer digits to copy.'),
+        point('Give a second valid reason',null,'Changing the notation leaves the underlying bits unchanged.')
+      ],
+      ask:'Which sentence adds a distinct benefit?',
+      options:[
+        'Hexadecimal removes any errors already in the data.',
+        'Each hex digit maps directly to a group of four bits.',
+        'The same processor runs the pattern faster in hex.'
+      ],
+      key:1,
+      why:'The technician can check a single group against its hex digit without converting the whole number.'
+    },
+    {
+      topic:3, skill:'Colour depth',
+      prompt:'A badge uses five colours. Find the minimum fixed bits per pixel. Show how many codes that gives and why one fewer bit fails.',
+      lines:[
+        'Two bits give only four codes.',
+        'I need three bits per pixel.',
+        'Three bits give six codes.'
+      ],
+      points:[
+        point('Reject two bits',0,'Four codes cannot distinguish five colours.'),
+        point('Choose three bits per pixel',1,'Three is the smallest bit count that works.'),
+        point('Give the three-bit capacity',null,'Each extra bit doubles the number of patterns.')
+      ],
+      ask:'Which calculation completes the justification?',
+      options:['3 × 2 = 6 codes','3 × 3 = 9 codes','2 × 2 × 2 = 8 codes'],
+      key:2,
+      why:'Each of the three positions can be 0 or 1. There are eight combinations, so three codes remain unused.'
+    },
+    {
+      topic:1, skill:'Signed place values',
+      prompt:'Read 1011 as a four-bit two’s complement number. Show the sign bit’s weight, the contribution of the other bits and the final value.',
+      lines:[
+        'The leftmost 1 contributes −8.',
+        'The two rightmost ones add 2 + 1 = 3.',
+        'The value is −5.'
+      ],
+      points:[
+        point('Use the negative weight',0,'The leftmost bit in this four-bit format has weight −8.'),
+        point('Read the other positions',1,'The 4 position is zero. The remaining ones add 3.'),
+        point('Combine the contributions',2,'−8 + 3 equals −5.')
+      ],
+      ask:'Why would the same bits mean 11 in unsigned binary?',
+      options:[
+        'The rightmost bit becomes the sign bit.',
+        'The leftmost weight changes from −8 to +8.',
+        'Each of the four bits is inverted.'
+      ],
+      key:1,
+      why:'Only the interpretation changes. The unsigned weights give 8 + 2 + 1.'
+    },
+    {
+      topic:2, skill:'Extended ASCII',
+      prompt:'How many codes are available in seven-bit ASCII and in an eight-bit extension? Explain the effect of the extra bit.',
+      lines:[
+        'The two sets have 7 and 8 codes.',
+        'One more bit adds one more code.'
+      ],
+      points:[
+        point('Give the ASCII capacity',null,'Seven bits give 2⁷ distinct patterns.'),
+        point('Give the extended capacity',null,'Eight is the bit count. The number of patterns is 2⁸.'),
+        point('Explain why the capacity doubles',null,'A new bit gives two versions of every existing pattern.')
+      ],
+      ask:'Which statement explains the extra capacity?',
+      options:[
+        'All the existing codes are shifted up by one.',
+        'The new bit can be 0 or 1 for each seven-bit pattern.',
+        'Every pair of old codes is merged into one.'
+      ],
+      key:1,
+      why:'There are 128 seven-bit patterns and 256 eight-bit patterns. The extra position doubles the possibilities.'
+    },
+    {
+      topic:5, skill:'Dictionary compression',
+      prompt:'A map repeats the word “station” many times. Describe dictionary compression and give one cost that can limit the saving.',
+      lines:[
+        'Store “station” once in a dictionary.',
+        'Replace each occurrence with a shorter code.',
+        'The result must always be smaller.'
+      ],
+      points:[
+        point('Store the repeated word once',0,'The dictionary keeps the original word.'),
+        point('Refer to the stored word',1,'The shorter code takes the place of each occurrence.'),
+        point('Identify an overhead',null,'The answer assumes a saving without allowing for the dictionary.')
+      ],
+      ask:'Which addition explains why a short map file might grow?',
+      options:[
+        'A shorter code always needs more space than the word.',
+        'Every word must be stored twice after compression.',
+        'The dictionary itself could take more bytes than the codes save.'
+      ],
+      key:2,
+      why:'The file must carry the dictionary if the reader lacks a copy. Repeated codes need to save enough space to cover that cost.'
+    },
+    {
+      topic:0, skill:'Storage units',
+      prompt:'Two files are labelled 1 KiB and 1 kB. Which is larger and by how many bytes?',
+      lines:[
+        'Both files contain the same number of bytes.',
+        'The difference is zero.'
+      ],
+      points:[
+        point('Choose the larger file',null,'The prefixes represent different multipliers.'),
+        point('Find the difference in bytes',null,'The difference is greater than zero.')
+      ],
+      ask:'Which calculation shows how many more bytes 1 KiB holds than 1 kB?',
+      options:['1,024 ÷ 8 = 128','1,024 − 1,000 = 24','1,000 − 1,024 = −24'],
+      key:1,
+      why:'1 KiB contains 1,024 bytes. That is 24 bytes more than 1 kB.'
+    },
+    {
+      topic:4, skill:'Audio file size',
+      prompt:'A one-second mono clip uses 8 samples per second, 16 bits each. Find the sample count and raw size in bits and bytes.',
+      lines:[
+        'There are eight samples.',
+        'The samples need 8 × 16 = 128 bits.',
+        'That gives 128 bytes.'
+      ],
+      points:[
+        point('Count the samples',0,'One second at eight samples per second gives eight samples.'),
+        point('Compute the bit count',1,'The answer multiplies the sample count by the bits per sample.'),
+        point('Convert bits to bytes',null,'The final line changes the unit without changing the number.')
+      ],
+      ask:'Which operation converts the 128 bits to bytes?',
+      options:['Divide by 16 to get 8 bytes.','Multiply by 8 to get 1,024 bytes.','Divide by 8 to get 16 bytes.'],
+      key:2,
+      why:'A byte contains eight bits. Sixteen bits is the size of one sample here, so each sample occupies two bytes.'
+    },
+    {
+      topic:3, skill:'Bitmap dimensions',
+      prompt:'A bitmap doubles both pixel dimensions at fixed colour depth. Explain the changes to pixel count and raw pixel data size.',
+      lines:[
+        'Doubling rows and columns gives four times as many pixels.',
+        'Each uses the same bits as before, so storage also quadruples.'
+      ],
+      points:[
+        point('Explain the pixel count',0,'Both dimensions double, giving a factor of 2 × 2.'),
+        point('Link pixel count to storage',1,'With fixed bits per pixel, storage grows by the same factor.')
+      ],
+      ask:'Which change alone would double the original pixel data size?',
+      options:[
+        'Double only the number of rows.',
+        'Double the width and halve the height.',
+        'Double the width and the height.'
+      ],
+      key:0,
+      why:'Doubling just the row count doubles the number of pixels. The number of bits for each pixel stays fixed.'
+    }
+  ];
+  for (const entry of cases) {
+    for (const field of ['lines','points','options']) Object.freeze(entry[field]);
+    Object.freeze(entry);
+  }
+  return Object.freeze(cases);
+})();
+
+;
+'use strict';
+
+// Case numbers refer to the public, ordered Chapter 1 scenarios. Store only
+// the original and latest two-decision results, never the student's choices.
+window.ReasoningLog = (() => {
+  const modes = ['beat','exam'];
+  const size = 18;
+  const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const own = (obj,key) => map(obj) && Object.hasOwn(obj,key) ? obj[key] : undefined;
+  const int = (value,limit) => Number.isSafeInteger(value) && value >= 0 && value < limit;
+
+  function rows(state,mode) {
+    if (!modes.includes(mode)) return [];
+    const source = own(own(state,'reasoning'),mode);
+    const result = [];
+    if (!map(source)) return result;
+    for (let id=0; id<size; id++) {
+      const entry = own(source,id);
+      if (!map(entry)) continue;
+      const day = own(entry,'day'), first = own(entry,'first'), score = own(entry,'score');
+      const missed = own(entry,'missed');
+      if (!int(day,3000000) || !int(first,3) || !int(score,3) || typeof missed!=='boolean') continue;
+      result.push({id,day,first,score,missed:missed || first<2 || score<2});
+    }
+    return result;
+  }
+
+  function copy(state) {
+    let clean;
+    for (const mode of modes) {
+      for (const {id,...entry} of rows(state,mode)) {
+        clean ??= {};
+        (clean[mode] ??= {})[id] = entry;
+      }
+    }
+    return clean;
+  }
+
+  function record(state,mode,id,day,firstCorrect,secondCorrect) {
+    if (!map(state) || !modes.includes(mode) || !int(id,size) || !int(day,3000000) ||
+        typeof firstCorrect!=='boolean' || typeof secondCorrect!=='boolean') return false;
+    // Keep the entire previous reference available for rollback if saving fails.
+    const clean = copy(state) ?? {};
+    const cases = clean[mode] ??= {};
+    const prior = cases[id];
+    if (prior && day<prior.day) return false;
+    const score = Number(firstCorrect) + Number(secondCorrect);
+    cases[id] = {day,first:prior?.first ?? score,score,missed:score<2 || prior?.missed===true};
+    state.reasoning = clean;
+    return true;
+  }
+
+  return Object.freeze({record,rows,copy});
+})();
+
+;
+'use strict';
+
+// Every ID identifies a fixed authored example. No student work is used to
+// generate questions. Dates come from the same Shanghai calendar as Today.
+window.CasePractice=(()=>{
+  const modes=['beat','exam'];
+  const names={beat:'Beat the AI',exam:'Be the Examiner'};
+  const cases=mode=>mode==='beat'?window.BeatCases:mode==='exam'?window.ExamCases:[];
+  const key=(mode,id)=>mode[0]+id;
+  const get=(mode,id)=>Number.isInteger(id)?cases(mode)[id]:undefined;
+  const size=mode=>cases(mode).length;
+  const history=(state,mode)=>window.ReasoningLog.rows(state,mode);
+  const solved=(state,mode)=>history(state,mode).filter(row=>row.score===2).length;
+  const answer=(mode,item)=>mode==='beat'?item.error??item.steps.length:
+    item.points.filter(p=>p.line!==null).length;
+  const limit=(mode,item)=>mode==='beat'?item.steps.length:item.points.length;
+  function pending(state,mode,id){
+    const value=state.reasoningPending?.[key(mode,id)];
+    const item=get(mode,id);
+    if(item&&Number.isInteger(value)&&value>=0&&value<=limit(mode,item))return value;
+  }
+  function next(state,mode,today,except){
+    const rows=history(state,mode);
+    const remaining=cases(mode).map((_,i)=>i).filter(i=>i!==except);
+    const resume=remaining.find(i=>pending(state,mode,i)!==undefined);
+    if(resume!==undefined)return resume;
+    const queued=rows.filter(r=>r.id!==except&&r.score<2)
+      .sort((a,b)=>a.day-b.day||a.id-b.id);
+    if(queued[0]?.day<today)return queued[0].id;
+    // A miss stays available immediately in Mistakes. Give the learner a
+    // different situation before asking them to revisit it in the rotation.
+    const fresh=remaining.filter(i=>!rows.some(r=>r.id===i));
+    if(fresh.length){
+      const previous=get(mode,except);
+      return fresh.find(i=>get(mode,i).topic!==previous?.topic)??fresh[0];
+    }
+    return queued[0]?.id??null;
+  }
+  function misses(state){
+    return modes.flatMap(mode=>history(state,mode).filter(r=>r.missed)
+      .map(r=>({...r,mode,corrected:r.score===2})))
+      .sort((a,b)=>a.corrected-b.corrected||b.day-a.day||a.id-b.id);
+  }
+  function hash(mode,id){
+    return get(mode,id)?(mode==='beat'?'#beat-the-ai/':'#examiner/')+(id+1):null;
+  }
+  function parse(value){
+    const match=/^#(beat-the-ai|examiner)(?:\/([1-9]|1[0-8]))?$/.exec(value);
+    if(!match||match[0]!==value)return null;
+    return {mode:match[1]==='beat-the-ai'?'beat':'exam',id:match[2]?Number(match[2])-1:undefined};
+  }
+  function update(state,mode,id,first,second,today,save){
+    const item=get(mode,id);
+    if(!item||!Number.isInteger(first)||first<0||first>limit(mode,item))return false;
+    const prior=state.reasoning,unfinished=state.reasoningPending;
+    const done=second!==undefined;
+    const locked=pending(state,mode,id);
+    if(done){
+      if(locked!==first||!Number.isInteger(second)||!item.options[second])return false;
+      if(!window.ReasoningLog.record(state,mode,id,today,first===answer(mode,item),second===item.key))return false;
+    }else if(locked!==undefined)return false;
+    const work={...unfinished};
+    if(done)delete work[key(mode,id)];
+    else work[key(mode,id)]=first;
+    if(Object.keys(work).length)state.reasoningPending=work;
+    else delete state.reasoningPending;
+    try{if(save())return true;}catch{}
+    if(prior===undefined)delete state.reasoning;else state.reasoning=prior;
+    if(unfinished===undefined)delete state.reasoningPending;else state.reasoningPending=unfinished;
+    return false;
+  }
+  function add(host,tag,cls,text){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(text!==undefined)node.textContent=text;
+    host.append(node);
+    return node;
+  }
+  function button(host,cls,text,action){
+    const b=add(host,'button',cls,text);
+    b.type='button';b.onclick=action;return b;
+  }
+
+  // The two activity tiles share a 72 by 60 illustration grid.
+  function picture(host,mode){
+    const ns='http://www.w3.org/2000/svg';
+    const el=(p,tag,attrs)=>{
+      const node=document.createElementNS(ns,tag);
+      for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+      p.append(node);return node;
+    };
+    const svg=el(host,'svg',{viewBox:'0 0 72 60','aria-hidden':'true',class:'case-art'});
+    const path=(d,fill)=>el(svg,'path',{d,fill});
+    const rect=(x,y,width,height,rx,fill)=>el(svg,'rect',{x,y,width,height,rx,fill});
+    const dot=(cx,cy,r,fill)=>el(svg,'circle',{cx,cy,r,fill});
+    const ink='#124740';
+    el(svg,'ellipse',{cx:36,cy:55,rx:27,ry:3.3,fill:'#173a3619'});
+    if(mode==='beat'){
+      rect(28,8,4,11,2,ink);dot(30,7,5,ink);dot(30,7,3,'#ffbf52');
+      rect(2,24,9,14,4,'#efa73f');rect(51,24,9,14,4,'#efa73f');
+      rect(7,15,48,32,13,ink);rect(12,19,38,23,10,'#11675e');
+      rect(19,25,4,9,2,'#fff5cc');rect(36,25,4,9,2,'#fff5cc');
+      path('M26 34Q30 39 34 34Q30 44 26 34','#fff5cc');
+      path('M54 41L68 51Q72 58 64 57L50 45Z',ink);
+      dot(49,35,14,'#e48823');dot(49,34,14,'#ffc549');dot(49,34,10,'#f8fff9');
+      path('M47 27H51L50 35H48Z',ink);dot(49,38,1.8,ink);
+    }else{
+      rect(9,12,42,42,7,'#daa662');rect(9,9,42,42,7,'#f0bc68');
+      rect(14,13,32,33,3,'#fffefa');rect(21,6,18,9,4,ink);dot(30,7,4,ink);dot(30,7,1.7,'#fff2d1');
+      for(const y of [21,28,35])rect(19,y,18,3,1.5,'#bcd7ce');
+      path('M51 13L61 19 44 43 33 48 34 37Z','#158575');
+      path('M51 13L55 7Q58 4 61 6L66 10Q69 13 66 16L61 21Z','#ef845c');
+      path('M50 15L53 11 63 18 60 22Z',ink);
+      path('M34 37L44 43 33 48Z','#ffe0b5');path('M33 43L38 46 33 48Z',ink);
+      dot(56,42,11,ink);dot(56,41,10,'#38a97b');
+      path('M49.5 41L52 38.5 55 42 60 36.5 62.5 39 55 46Z','white');
+    }
+  }
+  function options(host,state,today,launch){
+    const group=add(host,'section','case-tiles');
+    group.setAttribute('aria-label','Reasoning practice');
+    for(const mode of modes){
+      const id=next(state,mode,today);
+      const count=solved(state,mode);
+      const resume=id!==null&&pending(state,mode,id)!==undefined;
+      const action=button(group,'case-tile '+mode,'',()=>launch(mode,id??0));
+      action.dataset.case=mode;
+      picture(action,mode);
+      const text=add(action,'span','case-tile-text');
+      add(text,'strong','',names[mode]);
+      const label=resume?'Continue case '+(id+1):count?count+' / '+size(mode)+' solved':
+        mode==='beat'?'Spot a mistake':'Mark an answer';
+      add(text,'small','',label);
+    }
+  }
+  function describe(ref){
+    const item=get(ref.kind,ref.id);
+    return {ref,kind:ref.kind,type:names[ref.kind],topic:item.skill,prompt:item.prompt,action:'Open case'};
+  }
+  function mistakes(host,rows,launch){
+    if(!rows.length)return;
+    const group=add(host,'details','book-group case-misses');
+    const count=rows.filter(row=>!row.corrected).length;
+    group.open=!!count;
+    add(group,'summary','',count?'Reasoning · '+count+' to retry':'Reasoning · All corrected');
+    for(const {mode,id,corrected,score} of rows){
+      const row=add(group,'article','mistake');
+      const line=add(row,'div','book-line'),copy=add(line,'div');
+      add(copy,'strong','',get(mode,id).skill);
+      add(copy,'span','book-date',names[mode]+' · '+(corrected?'Corrected':score+' / 2'));
+      const b=button(line,'small-btn',corrected?'Revisit':'Retry',()=>launch(mode,id));
+      b.dataset.retryCase=key(mode,id);
+    }
+  }
+
+  function notation(host,text){
+    // Keep bit patterns legible and selectable without changing the text.
+    for(const piece of text.split(/(\b[01]{4,16}\b)/g)){
+      if(/^[01]{4,16}$/.test(piece))add(host,'span','case-word',piece);
+      else if(piece)host.append(piece);
+    }
+  }
+  function lines(host,item,beat,marked=false){
+    const box=add(host,'div','case-sample');
+    add(box,'strong','case-small',beat?'Simulated AI answer':'Sample answer');
+    (beat?item.steps:item.lines).forEach((line,i)=>{
+      const row=add(box,'div','case-line');
+      if(marked){
+        if(beat&&i===item.error)row.classList.add('is-flaw');
+        if(!beat&&item.points.some(p=>p.line===i))row.classList.add('is-credit');
+      }
+      const num=add(row,'span','case-num',i+1);
+      num.setAttribute('aria-label',(beat?'Step ':'Line ')+(i+1));
+      notation(add(row,'span','case-line-text'),line);
+    });
+  }
+  function label(mode,item,choice){
+    if(mode==='beat')return choice===item.steps.length?'All steps correct':'Step '+(choice+1);
+    return choice+' / '+item.points.length;
+  }
+  function response(host,mode,item,choice){
+    const correct=answer(mode,item),yes=correct===choice;
+    const bar=add(host,'div','case-verdict '+(choice===undefined?'':yes?'pass':'miss'));
+    const line=mode==='exam'?'Practice mark · '+label(mode,item,correct):
+      item.error===null?'All steps are correct':'First error · Step '+(correct+1);
+    add(bar,'strong','',line);
+    if(choice!==undefined)add(bar,'span','',yes?'You got it':'You chose '+label(mode,item,choice));
+  }
+
+  // Describe what to look for without revealing the allocation or the key.
+  const criteria=[
+    ['What changes in the timing of measurements?', 'How does this affect the waveform captured?'],
+    ['Describe how BCD represents this value.', 'Give its complete bit pattern.'],
+    ['Decide whether the result fits.', 'Justify using the range or the sign.'],
+    ['Show the change from A to C.', 'Give the denary code.', 'Give the eight-bit representation.'],
+    ['Describe the representation.', 'Give a property of the circle.', 'Account for a smooth edge after scaling.'],
+    ['Encode the B run correctly.', 'Encode the A runs in order.', 'Explain the boundary between runs.'],
+    ['Consider the character set of ASCII.', 'Relate Unicode to both languages.'],
+    ['Give the positive pattern.', 'Show the inversion.', 'Give the final signed word.'],
+    ['Give the exact number of amplitude levels.', 'Relate the spacing of levels to rounding.'],
+    ['Choose a suitable method.', 'Explain what is recovered.', 'Connect this to the program.'],
+    ['Give one benefit when checking by hand.', 'Give another distinct benefit.'],
+    ['Rule out a shorter code.', 'Give the minimum width.', 'State its exact capacity.'],
+    ['Give the leading bit’s contribution.', 'Give the contribution of the remaining bits.', 'Calculate the total.'],
+    ['State the seven-bit capacity.', 'State the eight-bit capacity.', 'Explain how an extra bit changes the count.'],
+    ['Explain how the word is stored.', 'Explain how repeats are represented.', 'Account for one cost.'],
+    ['Choose the larger file.', 'Give the difference in bytes.'],
+    ['Count the samples.', 'Calculate the size in bits.', 'Convert to bytes.'],
+    ['Explain how the dimensions affect pixel count.', 'Relate this to storage at the same colour depth.'],
+  ];
+  function choose(host,{question,choices,kind,cta,submit}){
+    const form=add(host,'form','case-form');
+    const group=add(form,'fieldset','case-choices '+kind);
+    add(group,'legend','',question);
+    const list=add(group,'div','case-options');
+    let selected;
+    choices.forEach((text,index)=>{
+      const opt=add(list,'label','case-option');
+      const radio=add(opt,'input','');
+      radio.type='radio';radio.name='decision';radio.value=String(index);
+      radio.required=true;
+      radio.onchange=()=>{
+        if(!radio.checked)return;
+        selected=index;
+        confirm.disabled=false;
+      };
+      const mark=kind==='steps'?(index===3?'':index+1):kind==='marks'?index:'ABC'[index];
+      const token=add(opt,'span','case-token',mark);
+      token.setAttribute('aria-hidden','true');
+      if(kind==='steps'&&index===3){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        svg.setAttribute('viewBox','0 0 24 24');
+        path.setAttribute('d','M4 12L9.5 17.5 20 6.5');
+        svg.append(path);token.append(svg);
+      }
+      const copy=add(opt,'span','case-choice-text');
+      if(kind==='steps'&&index!==3)add(copy,'span','case-read','Step '+(index+1)+'. ');
+      notation(copy,text);
+    });
+    const message=add(form,'p','error case-error');
+    message.setAttribute('role','alert');
+    const confirm=add(form,'button','primary',cta);
+    confirm.disabled=true;
+    confirm.type='submit';
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!form.isConnected||confirm.disabled||selected===undefined)return;
+      confirm.disabled=true;
+      if(!submit(selected)){
+        message.textContent='Could not save this decision. Your choice is still here. Check your profile and try again.';
+        confirm.disabled=false;
+      }
+    };
+  }
+
+  function result(host,{state,mode,id,first,second,exit,launch,day,source,persistent}){
+    const item=get(mode,id);
+    const rows=history(state,mode);
+    const entry=rows.find(r=>r.id===id);
+    const perfect=entry.score===2;
+    const count=solved(state,mode);
+    const headline=perfect?(count===size(mode)?'All 18 cases solved!':
+      entry.missed?'Case corrected':mode==='beat'?'Case solved':'Marks well judged'):'Review the reasoning';
+    const top=add(host,'div','case-result '+(perfect?'perfect':''));
+    picture(top,mode);
+    const title=add(top,'div','');
+    add(title,'h2','',headline);
+    add(title,'span','',entry.score+' / 2 decisions right'+
+      (entry.first!==entry.score?' · First try '+entry.first+' / 2':''));
+    if(!persistent)add(host,'small','case-stats','Practice only · Changes will not be saved.');
+    response(host,mode,item,first);
+    if(mode==='exam'){
+      const guide=add(host,'div','case-rubric');
+      for(const p of item.points){
+        const earned=p.line!==null;
+        const row=add(guide,'div','case-point');
+        add(row,'span',earned?'earned':'missing',earned?'+1':'0');
+        const copy=add(row,'div','');
+        add(copy,'strong','',(earned?'Line '+(p.line+1)+' · ':'Missing · ')+p.label);
+        add(copy,'p','',p.why);
+      }
+    }else{
+      const line=item.error===null?'The method is sound.':item.steps[item.error];
+      if(item.error!==null)notation(add(host,'p','case-fault'),line);
+    }
+    const solution=add(host,'section','case-solution');
+    add(solution,'strong','',second===item.key?'Your reasoning was right':'Best explanation');
+    if(second!==undefined&&second!==item.key){
+      const other=add(solution,'p','case-incorrect');
+      other.append('You chose “');notation(other,item.options[second]);other.append('”');
+    }
+    notation(add(solution,'p','case-best'),item.options[item.key]);
+    notation(add(solution,'p',''),item.why);
+    const details=add(host,'details','case-revisit');
+    add(details,'summary','','See the original question');
+    add(details,'p','',item.prompt);
+    lines(details,item,mode==='beat',true);
+    const note=!persistent?'':(perfect?count+' / '+size(mode)+' cases solved':'Saved in Mistakes · Retry when ready');
+    if(note)add(host,'p','case-stats',note);
+    const following=next(state,mode,day(),id);
+    if(following!==null&&source==='skills'){
+      const resume=pending(state,mode,following)!==undefined;
+      const retry=rows.some(r=>r.id===following&&r.score<2);
+      button(host,'primary',resume?'Continue case':retry?'Retry a missed case':'Next case',()=>launch(mode,following));
+    }else if(count===size(mode)&&source==='skills'){
+      button(host,'primary','Review next case',()=>launch(mode,(id+1)%size(mode)));
+    }else{
+      button(host,'primary',source==='mistakes'?'Back to Mistakes':source==='saved'?'Back to Saved':'Back to practice',exit);
+    }
+  }
+
+  function render(host,options){
+    const {state,mode,id,source,exit,marks,terms,day,save}=options;
+    const item=get(mode,id),beat=mode==='beat';
+    const panel=add(host,'section','lesson case-panel '+mode);
+    const top=add(panel,'div','case-bar');
+    const back=source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    button(top,'exit','‹ '+back,exit);
+    add(top,'strong','',names[mode]);
+    marks.mount(top,{kind:mode,id},{compact:true,label:item.skill});
+    const progress=add(panel,'div','case-progress');
+    progress.setAttribute('role','progressbar');
+    progress.setAttribute('aria-label','Decisions made');
+    progress.setAttribute('aria-valuemin','0');
+    progress.setAttribute('aria-valuemax','2');
+    add(progress,'i','');add(progress,'i','');
+    const stage=add(panel,'div','case-stage');
+    function draw(first,second,review=false){
+      stage.replaceChildren();
+      const follow=first!==undefined,done=review||second!==undefined;
+      const step=done?2:follow?1:0;
+      progress.setAttribute('aria-valuenow',String(step));
+      [...progress.children].forEach((node,i)=>node.classList.toggle('lit',step>i));
+      if(done){
+        options.showResult();
+        result(stage,{...options,first,second});
+      }else{
+        const meta=add(stage,'div','case-meta');
+        add(meta,'span','eyebrow',item.skill);
+        add(meta,'span','','Case '+(id+1)+' / '+size(mode));
+        const prompt=add(stage,'h2','case-prompt');
+        terms(prompt,item.prompt);
+        if(!beat||follow)lines(stage,item,beat,follow);
+        if(!beat&&!follow){
+          const tips=add(stage,'details','case-guide');
+          add(tips,'summary','','Marking criteria · '+item.points.length+' marks');
+          const list=add(tips,'ul','');
+          for(const point of criteria[id])add(list,'li','',point);
+        }
+        if(follow)response(stage,mode,item,first);
+        const question=follow?item.ask:beat?'Where is the first mistake?':'How many marks would you award?';
+        const choices=follow?item.options:beat?[...item.steps,'All steps are correct']:
+          Array.from({length:item.points.length+1},(_,i)=>i+(i===1?' mark':' marks'));
+        const cta=follow?'Check reasoning':beat?'Check answer':'Check my mark';
+        choose(stage,{question,choices,kind:follow?'reasons':beat?'steps':'marks',cta,submit:value=>{
+          const a=follow?first:value,b=follow?value:undefined;
+          if(!update(state,mode,id,a,b,day(),save))return false;
+          draw(a,b);
+          return true;
+        }});
+        if(!follow)add(stage,'p','case-stats',beat?'Simulated AI solution · It could be correct.':
+          'Original example · Practice marking guide');
+      }
+      const focus=stage.querySelector('h2');
+      focus.tabIndex=-1;
+      focus.focus({preventScroll:true});
+      if(window.scrollY>panel.offsetTop)panel.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    const locked=pending(state,mode,id);
+    const review=options.restore&&locked===undefined&&history(state,mode).some(row=>row.id===id);
+    draw(locked,undefined,review);
+  }
+  return Object.freeze({names,get,hash,parse,answer,next,update,misses,mistakes,describe,options,render,criteria});
 })();
