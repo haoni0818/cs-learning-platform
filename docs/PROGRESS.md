@@ -13,6 +13,29 @@ Choose **History** on a computer or **More → Study history** on a phone. The t
 
 Viewing history never changes a grade, review date, streak or XP. The school endpoint reads only the signed-in learner’s records. It returns no submitted answer text. The standalone guest edition keeps its separate seven-day recap in the current browser.
 
+## Class warm-up
+
+In **Class insights → Daily three**, the teacher sees a suggested discussion question. Use **Choose skill** to search all 58 classroom questions. Try *Chapter 1* for the 24 foundation skills or *ADT* for stacks, circular queues and linked lists. A class without recent practice starts with a library question. No results are inferred for untried skills.
+
+**Teaching notes** contains the solution. If at least two different students match the same known error pattern on their first observed miss on that skill, the notes include an example from the teaching guide. Students’ own words never appear. **Student results · Private** requests the current roster only when opened. Close it before screen sharing.
+
+**Present question** clears the private list and displays the authored question without names, marks or class totals. Use **Show answer** or the right arrow to reveal the explanation. The left arrow hides it. **End** and Escape pause the presentation on an opaque screen. Stop sharing before choosing **Return to teacher view**.
+
+### Reading the weekly evidence
+
+- The report covers today and the previous six Shanghai dates. Each learner counts at most once under **started** and once under **finished a set**. Completion requires three passes on the same date.
+- The first 24 skills are distinct within their six topics. The remaining 34 topics each have one skill group. For each group, use the learner’s most recent day on that skill. Missing work contributes no failure.
+- **First try** requires a correct first answer in that step. **Corrected** means the learner passed on a retry or a replacement. **Unresolved** means no pass on that skill on the latest day. If a student misses storage units twice, switches to BCD and passes, storage units still need attention. The step counts once towards completion.
+- The suggested question prioritises the most unresolved learners, then the most corrections, then participation. **Topic results** keeps the older, broader view. Later passes there can cover another skill within the same topic.
+
+The private teacher API uses `GET /v1/teacher/daily-review`. The default summary contains teacher view keys, dates and outcomes. `?view=roster` returns the scoped display roster. `?view=library` contains only original questions and worked solutions. All three require a teacher. The public student gateway denies the route.
+
+A new committed receipt sends the same class’s teachers a `daily` event through the existing stream. No name, answer or score travels in that event. The visible report combines bursts of changes and checks periodically if the stream drops. The displayed slide stays fixed. The report refreshes when the teacher returns. No classroom action here changes grades or XP.
+
+### Offline teacher edition
+
+From the checkout with the school dependencies installed, run `py -3.13 -B scripts/build_teacher_warmups.py --out ../CS-v0.56-Teacher-Warmups.html` with a new output filename. Open the resulting HTML file in a browser. Search and presentation work offline. The 58 original questions include answers, so keep this file with the teacher. It has no class data, sign-in, network connection or exam assets. It cannot record student results.
+
 ## How to read the page
 
 | Evidence | How it is counted | What it tells you |

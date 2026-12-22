@@ -41,6 +41,8 @@ import writer_impact
 import card_drafts
 import daily_path
 import daily_history
+import teacher_daily
+import teacher_lessons
 import chapter_run
 import recall
 import chapter_class
@@ -122,7 +124,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.55',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.56',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -204,6 +206,7 @@ app.include_router(writer_impact.routes(student,budget))
 app.include_router(card_drafts.routes(student,budget))
 app.include_router(daily_path.routes(student,teacher,budget))
 app.include_router(daily_history.routes(student,budget))
+app.include_router(teacher_daily.routes(teacher,budget,lesson=teacher_lessons.lesson))
 app.include_router(chapter_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
 app.include_router(chapter_class.routes(teacher,budget))
@@ -282,6 +285,8 @@ async def ui_asset(asset: str):
         'daily-history.js':'text/javascript', 'daily-history.css':'text/css',
         'daily.js':'text/javascript', 'daily.css':'text/css', 'trail.svg':'image/svg+xml',
         'insights.js':'text/javascript', 'insights.css':'text/css',
+        'daily-brief.js':'text/javascript', 'daily-brief.css':'text/css',
+        'class-screen.js':'text/javascript', 'class-screen.css':'text/css',
         'study-plan.js':'text/javascript', 'study-plan.css':'text/css', 'summit.svg':'image/svg+xml',
         'study-map.js':'text/javascript', 'study-map.css':'text/css', 'meadow.svg':'image/svg+xml',
         'progress.js':'text/javascript', 'progress.css':'text/css', 'sprout.svg':'image/svg+xml',

@@ -1,6 +1,8 @@
 .ix{--ix-ink:#152f2b;--ix-brand:#106a55;--ix-line:#dfe8e2;--ix-sub:#5c7169;color:var(--ix-ink);font-size:14px;line-height:1.55}
 #insights{height:100%;overflow:auto;overscroll-behavior:contain;background:#f6f8f6}
 body:has(#insights:not([hidden])) #ai-status{display:none}
+body:has(#insights:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:empty):not([hidden]))){padding:0}
+.ix .ix-picker-mobile{display:none}
 .ix-wrap{max-width:1460px;margin-inline:auto;padding:32px clamp(24px,3vw,48px) 60px}
 .ix h1,.ix h2,.ix h3,.ix p{color:inherit;margin:0}
 .ix h1{font-size:30px;letter-spacing:-.045em;font-weight:800}
@@ -36,6 +38,12 @@ body:has(#insights:not([hidden])) #ai-status{display:none}
 .ix .ix-tab{padding:13px 0;white-space:nowrap;font-size:15px;border-radius:0;border-bottom:3px solid transparent;color:#5c6c68}
 .ix .ix-tab[aria-current=page],.ix .ix-tab:hover{border-color:#16856a;color:var(--ix-brand)}
 .ix-description{padding:22px 0 17px}
+.ix-briefing .ix-wrap{max-width:1180px}
+.ix-briefing .ix-tabs{margin-top:10px}
+.ix-daily-switch{padding:20px 0 3px}
+.ix-daily-switch+.ix-description{padding-top:8px}
+.ix-daily-switch+.ix-description>div{flex:1 1 380px}
+.ix-daily-review{min-height:10rem}
 .ix-description .ix-sub{margin-top:4px;font-size:14px}
 .ix-select{font:inherit;font-size:14px;color:var(--ix-ink);background:#fff;border:1px solid #cfdad5;border-radius:11px;padding:10px 14px;min-width:0;max-width:100%}
 .ix-select:focus{outline:2px solid #45b79c;outline-offset:1px}
@@ -132,7 +140,11 @@ body:has(#insights:not([hidden])) #ai-status{display:none}
 }
 @media(max-width:760px){
  .ix-wrap{padding:21px 15px 40px}.ix h1{font-size:25px}.ix h2{font-size:18px}
- .ix-kicker{font-size:10px}.ix .ix-main{padding:9px 13px;font-size:14px}
+ .ix .ix-tabs{display:none}
+ .ix .ix-picker-mobile{display:block;min-height:42px;max-width:100%;font-weight:650;color:var(--ix-brand);font-size:15px}
+ .ix:not(.ix-briefing) .ix-picker-mobile{flex-basis:100%}
+ .ix-daily-switch{padding:14px 0 8px}
+ .ix-kicker{display:none}.ix .ix-main{padding:9px 13px;font-size:14px}
  .ix-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0 8px}
  .ix-stat{padding:11px 13px;border-radius:14px}.ix-stat .ti{font-size:21px;padding:8px;border-radius:13px}
  .ix-stat b{font-size:22px}.ix-stat span,.ix-stat small{font-size:12px}

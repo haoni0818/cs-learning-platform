@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from preflight import HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, render, require, static_check
+from preflight import HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, TEACHER_REVIEW, render, require, static_check
 
 HOST = 'students.invalid'
 IP = '127.0.0.1'
@@ -177,7 +177,7 @@ def trial(tmp, nginx, openssl, api):
         for uri in (HISTORY, HISTORY_DAY, HISTORY_PAGE):
             request(uri,200,headers={'Cookie':cookie})
             require(api.seen[-1][1]==uri,'Daily history query changed')
-        for uri in ('/v1/teacher/daily-path/history', HISTORY_DAY+'&learner_id=other',
+        for uri in (TEACHER_REVIEW, '/v1/teacher/daily-path/history', HISTORY_DAY+'&learner_id=other',
                     HISTORY_DAY+'&step=0', HISTORY_PAGE+'&before_round=3'):
             request(uri,404,headers={'Cookie':cookie})
         for method in ('POST','PUT','PATCH','DELETE'):

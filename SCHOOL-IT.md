@@ -1,4 +1,4 @@
-# CS Learning Platform v0.55 · School IT handover
+# CS Learning Platform v0.56 · School IT handover
 
 ## Pilot access request
 
@@ -40,7 +40,7 @@ curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 
 1. Check readiness, successful migration exit, schema **28** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
 2. For existing learning records, reconcile school-held pseudonymous IDs and permissions using [accounts and learning history](deploy/README.md#accounts-and-learning-history). For a new, empty pilot only, follow the [seven-account setup](deploy/PILOT.md). Create the teacher session privately and issue invitations individually. Keep the private teacher URL away from students.
-3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **82 allowed method and path pairs and 78 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
+3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **82 allowed method and path pairs and 82 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
 4. Use seven synthetic accounts together. Check that signing out on a phone leaves the desktop session active and that a teacher reset closes both. Verify students cannot see the teacher roster, mark schemes or another learner’s records. Use two questions to confirm that pending marks keep discussion locked, a valid zero unlocks only that question, and comments appear after approval. Check one flashcard, study day, request replay, teacher mark and withdrawal. Verify automatic updates via `/v1/attempt-events` with SSE buffering and caching disabled.
 5. Before enabling off-site student access, check sign-in, certificate chain, permissions, persistent connections and content controls from an external test network. Restore a backup in an isolated environment. Keep the student entrance closed until these checks pass.
 
@@ -54,6 +54,8 @@ Finish a timed paper and check that answers are sealed without sending them for 
 
 On the private teacher site, review student counts for 24 skills, the six-question challenge and check-ins under G11 → Chapter 1. Project only anonymous summaries. Stop projection before opening individual records. Student requests to `GET /v1/teacher/chapter-class` must be denied, and the external proxy must exclude teacher paths.
 
+Open the seven-day Daily three report with a synthetic teacher account on the private site. Use **Present question** before sharing the screen. Verify that only the skill and authored starter are visible, with its solution hidden until reveal. Stop sharing before closing the presentation. The report contains individual learner progress and must stay private.
+
 Assign a quick check after one student corrects a Chapter 1 skill. Verify that only that student can open it, the worked solution appears after submission and the teacher sees the result. Confirm that marks, check-ins and XP stay unchanged. Protect assignments, results and answer digests under school retention and deletion rules.
 
 ## Upgrade and rollback
@@ -66,7 +68,8 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.51 → v0.52** keeps schema 27, database grants and gateway rules. Update the web, API and worker together. Check the private progress view with a synthetic account. Flashcard ratings must never change exam marks.
 - **v0.52 → v0.53** requires schema 28. Verify a restore of the schema 27 backup, run the migration and reapply grants for `school_quick_checks`. Update the API, marking worker, web client and regenerated student gateway together. See the [v0.53 rollback](deploy/README.md#roll-back-from-v053).
 - **v0.53 → v0.54** retains schema 28, grants and gateway rules. Verify a pre-upgrade backup and update the API, worker and web client together. Check that the Daily three recap matches the student's mistake book and that optional practice leaves the next review date unchanged. After a short scheduled review is saved, v0.53 can show the wrong solution. Follow the [compatible rollback procedure](deploy/README.md#roll-back-from-v054).
-- **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [release checks](deploy/README.md#v055-release-checks) and [rollback procedure](deploy/README.md#roll-back-from-v055).
+- **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [history rollback procedure](deploy/README.md#roll-back-from-v055).
+- **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Run the [release checks](deploy/README.md#v056-release-checks), including rejection of `GET /v1/teacher/daily-review` by the student gateway and student accounts. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
 
 Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).
 

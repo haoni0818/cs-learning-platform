@@ -1,10 +1,12 @@
-# CS Learning Platform v0.55
+# CS Learning Platform v0.56
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.55** · Open [History](http://127.0.0.1:18050/#records) to revisit the last 28 days of Daily three on a school account. See which questions you passed first time, which you corrected and which you left unfinished. Each entry shows the version you tried and links to the relevant skill in the mistake book. [How the history works](docs/PROGRESS.md#daily-three-history).
+**New in v0.56** · Open [Class warm-up](http://127.0.0.1:18050/?view=teacher#daily-review) under **Class insights → Daily three**. Use the last seven days of practice to pick one teaching point, or choose from 58 original classroom questions. Present the question and reveal its solution without displaying any student results. [Teacher guide and offline export](docs/PROGRESS.md#class-warm-up).
+
+**v0.55** · Open [History](http://127.0.0.1:18050/#records) to revisit the last 28 days of Daily three on a school account. See which questions you passed first time, which you corrected and which you left unfinished. Each entry shows the version you tried and links to the relevant skill in the mistake book. [How the history works](docs/PROGRESS.md#daily-three-history).
 
 **v0.54** · [Daily three](http://127.0.0.1:18050/#daily) now shows the exact skills that went into the mistake book and when to review each one. Try an extra question without changing the due date. Pending teacher questions stay out of scheduled and extra reviews. The [standalone guest edition](docs/VERCEL.md) schedules missed skills, revisits the original daily solutions and can run from one offline file.
 

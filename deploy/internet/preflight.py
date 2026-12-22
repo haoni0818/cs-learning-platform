@@ -85,6 +85,7 @@ GET /v1/materials/{material_id}/pdf
 PAIRS = {(m, path) for line in ROUTES.strip().splitlines()
          for methods, path in [line.split()] for m in methods.split(',')} | {('GET', '/')}
 EXCLUDE = ('/v1/teacher/', '/v1/voice/', '/health/')
+TEACHER_REVIEW = '/v1/teacher/daily-review'
 HISTORY = '/v1/daily-path/history'
 # No account selector. Validate calendar dates, the 28-day window and cursor
 # range in the API. The edge only forwards these three request shapes.
@@ -181,7 +182,7 @@ def static_check(compare=False):
                 HISTORY_DAY + '&step=2&before_round=2147483647'):
         require(decision('GET', url) == 'account', 'Daily history must require a student session')
     private_paths = ['/?view=teacher', '/?view=student', '/health/ready', '/v1/teacher/queue',
-              '/v1/teacher/daily-path/history',
+              '/v1/teacher/daily-path/history', TEACHER_REVIEW,
               '/v1/teacher/quick-checks', '/v1/teacher/quick-checks/id/cancel',
               '/v1/teacher/invites', '/v1/voice/stream', '/v1/voice/tickets', '/v1/new',
               '/v1/attempts/../teacher/queue', '/ui/../school.js', '/v1/%74eacher/queue']
@@ -205,6 +206,8 @@ def static_check(compare=False):
         sys.path.insert(0, str(HERE.parents[1]))
         from production_api import app
         paths = app.openapi()['paths']
+        require(set(paths.get(TEACHER_REVIEW, {})) == {'get'},
+                'Expected a read-only teacher daily review on the private service')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

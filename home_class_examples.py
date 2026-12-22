@@ -53,3 +53,4 @@ async def add_class_examples(db, group, student, teacher):
         vote = community.Interaction(action="helpful", active=True)
         await community._interact(db, group, classmates[0], posts[1], vote)
         await community._interact(db, group, classmates[1], posts[2], vote)
+    return tuple(classmates)

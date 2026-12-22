@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**v0.55 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
+**v0.56 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
 
 Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
@@ -10,6 +10,8 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
+| [Class warm-up](http://127.0.0.1:18074/?view=teacher#daily-review) · [Daily three](http://127.0.0.1:18074/#daily) · [History](http://127.0.0.1:18074/#records) | v0.56 synthetic class of seven. Use `--port 18074 --class-examples --daily-examples`. The main learner has eight prior practice dates and can start today’s set. |
+| [Full catalog](http://127.0.0.1:18075/#today) · [Warm-up library](http://127.0.0.1:18075/?view=teacher#daily-review) | v0.56 local preview with 970 authorised questions, verified images and no preloaded Daily three history. Run with the approved catalog and no daily examples. |
 | [Study history](http://127.0.0.1:18072/#records) · [Daily three history](http://127.0.0.1:18072/#daily-history) | v0.55 one-off local session with synthetic practice on ten dates. See unfinished steps, first tries, corrections and earlier versions. A standard home preview starts without this custom sequence. |
 | [Full catalog](http://127.0.0.1:18073/#today) | v0.55 local preview with 970 authorised questions and 970 verified images. Disposable learner history. The bank stays on this machine. |
 | [Teacher follow-up](http://127.0.0.1:18063/?view=teacher#chapter-class) · [Today](http://127.0.0.1:18063/#today) · [Progress](http://127.0.0.1:18063/#progress) | v0.53 simulated class. Use `--port 18063 --class-examples` with the sample bank. Send a question on Storage units, then switch to the student. |
@@ -34,6 +36,7 @@ For a full-bank preview on 18061, 18060, 18055 or 18057, add `--catalog "<approv
 - **Accounts** support sign-in on multiple devices and sign-out per browser. An ordinary login consumes no voice capacity. Live feedback uses a separate event stream.
 - [Park example](http://127.0.0.1:18057/park?example=1) shows a locally authored brass orrery. [Park design and pilot](docs/park-src/README.md) cover the chapter gate, private idea review and shared GLB files. [Park Studio](docs/MESHY.md) supports an independently approved, anonymous teacher brief. Paid generation remains unverified.
 - **[My progress](docs/PROGRESS.md)** uses a single snapshot to suggest one activity and separate checked practice from card ratings and exam marks. End-of-set results group the actual skills passed first time and after correction. For spaced checks, timed work uses the submission or expiry time even if marking is requested later.
+- **Class warm-up** turns recent Daily three evidence into a single classroom question. [Duolingo for Schools](https://blog.duolingo.com/duolingo-schools-equitable-learning/) informed the link between recent participation and instruction. [Khan Academy’s individual skills report](https://support.khanacademy.org/hc/en-us/articles/7265382804237-Update-New-Individual-Student-Skills-report) informed the drill-down to individual skills. [Teacher workflow](docs/PROGRESS.md#class-warm-up).
 - **Independent checks** let a teacher select corrected skills, send one new question and distinguish waiting, correct and missed responses. A learner can have one pending check. No marks, attendance or XP change.
 - **Daily three** lists the skills missed across all question variants from that day. View the exact skill in Mistakes or try another short question. Scheduled and optional reviews skip a matching unanswered teacher question. Prior unrecorded voluntary practice cannot be reconstructed.
 - **Guest practice** includes a local mistake book and daily sets that bring due skills back. [The offline build](docs/VERCEL.md) keeps practice useful when a temporary hosting trial expires. Its ratings and practice records have no connection to school accounts.

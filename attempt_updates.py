@@ -38,6 +38,7 @@ class _Pulse(asyncio.Event):
         super().__init__()
         self.sync=False
         self.club=False
+        self.daily=False
 
 
 class AttemptUpdates:
@@ -48,6 +49,13 @@ class AttemptUpdates:
         self.online = False
 
     def changed(self, conn, pid, channel, payload):
+        if channel == 'school_daily_changed':
+            # Keep teacher subscriptions in a separate namespace. A tenant
+            # hash may also be a student's tenant/subject scope hash.
+            for event in self.watchers.get((channel, payload), ()):
+                event.daily=True
+                event.set()
+            return
         for key in payload.split(':', 1):
             for event in self.watchers.get(key, ()):
                 if channel=='school_community_changed':
@@ -65,6 +73,7 @@ class AttemptUpdates:
                 conn.add_termination_listener(lambda _: lost.set())
                 await conn.add_listener('school_attempt_changed', self.changed)
                 await conn.add_listener('school_community_changed', self.changed)
+                await conn.add_listener('school_daily_changed', self.changed)
                 self.online = True
                 while not lost.is_set():
                     try:
@@ -95,11 +104,12 @@ class AttemptUpdates:
     def subscribe(self, request, who):
         if not self.online:
             raise HTTPException(503, 'Restoring live updates')
+        class_key = hashlib.sha256(who['tenant_id'].encode()).hexdigest()
         learner = who['role'] == 'student'
         if learner:
             key = student_presence.scope_id(who['tenant_id'], who['subject_id'])
         else:
-            key = hashlib.sha256(who['tenant_id'].encode()).hexdigest()
+            key = class_key
         if len(self.watchers.get(key, ())) >= 16:
             raise HTTPException(429, 'Too many open live windows for this user or class.')
         authorization=request.headers.get('authorization','')
@@ -116,9 +126,11 @@ class AttemptUpdates:
 
         async def events():
             signal = _Pulse()
-            class_feed='c'+hashlib.sha256(who['tenant_id'].encode()).hexdigest()
-            self.watchers[key].add(signal)
-            self.watchers[class_feed].add(signal)
+            scopes = [key, 'c'+class_key]
+            if who['role'] == 'teacher':
+                scopes.append(('school_daily_changed', class_key))
+            for scope in scopes:
+                self.watchers[scope].add(signal)
             try:
                 # Subscribe before the snapshot. A commit during the read sets the signal again.
                 yield b'data: sync\n\n'
@@ -130,17 +142,19 @@ class AttemptUpdates:
                     if not self.online or not await valid():
                         return
                     if signal.is_set():
-                        sync,club=signal.sync,signal.club
-                        signal.sync=signal.club=False
+                        sync,club,daily=signal.sync,signal.club,signal.daily
+                        signal.sync=signal.club=signal.daily=False
                         signal.clear()
                         if sync:
                             yield b'data: sync\n\n'
                         if club:
                             yield b'data: club\n\n'
+                        if daily:
+                            yield b'data: daily\n\n'
                     else:
                         yield b': keepalive\n\n'
             finally:
-                for scope in (key,class_feed):
+                for scope in scopes:
                     self.watchers[scope].discard(signal)
                     if not self.watchers[scope]:
                         self.watchers.pop(scope)

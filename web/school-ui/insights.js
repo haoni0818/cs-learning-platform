@@ -9,7 +9,7 @@ window.Insights=(()=>{
     tracking:'Topics from earlier assessments, ordered by students needing review. Select a row for individual results.',
     history:'Only matched question parts are shown. Orange indicates lost marks. Do not add part marks to estimate a full score.',
     questions:'Latest valid mark per student for the whole question. Marks below 80% need correction. Unmarked answers are excluded.',
-    daily:'Latest practice day per student and topic. A later pass means a correct first try on a later day after an error in the past 30 days.',
+    daily:'Latest day per topic. A later pass means a first-try pass after an earlier miss within 30 days. The questions may cover different skills.',
     transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
     tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
@@ -17,6 +17,9 @@ window.Insights=(()=>{
   let page,link,body,tabs,dialog,studentBox,teacher=false,sequence=0,report,assignments=[],impact;
   let previous='',topicKey='',tab='tracking',filter='',learner='',limit=12,bank=null,studentBank=null,studentSig='',studentOpen=false;
   let transferData=null,transferRequest=0,transferError=false;
+  let showTopics=false,briefHost=null,briefSignature='';
+  const briefing=()=>tab==='daily'&&!showTopics&&!!(window.DailyBrief&&window.ClassScreen);
+  const dailyReviewURL='/v1/teacher/daily-review';
   const transferURL='/v1/teacher/transfer';
   const node=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;
@@ -47,14 +50,18 @@ window.Insights=(()=>{
     const wrap=box(page,'ix-wrap');
     const head=box(wrap,'ix-line ix-head');
     const title=box(head,'');
-    node(title,'span','ix-kicker','CLASS INSIGHTS   /   9618');
+    node(title,'span','ix-kicker','CAMBRIDGE 9618');
     node(title,'h1','','Class insights');
     const add=btn(head,'Assign work',()=>compose(null),'ix-main','plus');
     add.id='ix-new';add.disabled=true;
     const stats=box(wrap,'ix-stats');stats.id='ix-stats';
     tabs=node(wrap,'nav','ix-tabs');tabs.setAttribute('aria-label','Learning evidence');
+    const picker=node(head,'select','ix-select ix-picker-mobile');
+    picker.id='ix-mobile';picker.setAttribute('aria-label','Learning evidence');
+    picker.onchange=()=>change(picker.value);
     for(const [k,v] of Object.entries(titles)){
-      const b=btn(tabs,v,()=>change(k),'ix-tab');b.dataset.section=k;
+      picker.add(new Option(k==='daily'?'Daily three':v,k));
+      const b=btn(tabs,k==='daily'?'Daily three':v,()=>change(k),'ix-tab');b.dataset.section=k;
     }
     body=box(wrap,'ix-view');
     dialog=node(document.body,'dialog','ix ix-modal');dialog.setAttribute('aria-labelledby','ix-title');
@@ -62,6 +69,7 @@ window.Insights=(()=>{
     window.addEventListener('hashchange',()=>{
       if(location.hash==='#insights'&&!leaving)open();
       if(location.hash==='#transfer'&&!leaving)open('transfer');
+      if(location.hash==='#daily-review'&&!leaving)open('daily');
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!page.hidden&&!dialog.open)load(true);});
     setInterval(()=>{if(!document.hidden&&!page.hidden&&!dialog.open&&!leaving)load(true);},15000);
@@ -69,6 +77,7 @@ window.Insights=(()=>{
   function hide(){
     if(!page||page.hidden)return;
     sequence++;page.hidden=true;link.removeAttribute('aria-current');
+    clearBrief();showTopics=false;
     if(dialog.open)dialog.close();
     previous='';report=null;assignments=[];impact=null;
     transferRequest++;transferData=null;transferError=false;
@@ -76,19 +85,21 @@ window.Insights=(()=>{
   }
   function open(section){
     if(!teacher||!page||leaving||el('navigator').inert)return;
-    if(section==='transfer'&&tab!=='transfer'){
-      tab='transfer';topicKey='';filter='';learner='';limit=12;page.scrollTop=0;
+    if(section==='transfer'||section==='daily'){
+      clearBrief();showTopics=false;transferRequest++;
+      tab=section;topicKey='';filter='';learner='';limit=12;page.scrollTop=0;
     }
     window.Materials?.hide();window.Community?.hide();
     for(const id of ['revision','staff','study'])el(id).hidden=true;
     document.querySelectorAll('.top-links button').forEach(b=>b.removeAttribute('aria-current'));
     link.setAttribute('aria-current','page');page.hidden=false;
-    if(!report){node(body,'p','ix-sub','Loading class records…');}
+    if(!report&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
     load();
   }
   async function load(soft=false){
-    if(!teacher||page.hidden||leaving||dialog.open)return;
+    if(!teacher||page.hidden||leaving||dialog.open||window.ClassScreen?.active())return;
     const run=++sequence;
+    if(briefing())return loadBrief(run);
     if(soft&&tab==='transfer'&&report)loadTransfer();
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
@@ -98,8 +109,10 @@ window.Insights=(()=>{
       const scroll=page.scrollTop;
       report=d;assignments=f.items;impact=s;
       if(learner&&!d.members.some(m=>m.view===learner))learner='';
-      if(first&&!d[tab]?.length&&tab!=='tasks'&&tab!=='transfer')tab=['tracking','questions','history','daily'].find(k=>d[k].length)||'tasks';
-      draw();previous=sign;if(soft)page.scrollTop=scroll;
+      if(first&&!d[tab]?.length&&tab==='tracking')tab=['questions','history','daily'].find(k=>d[k].length)||'tasks';
+      previous=sign;
+      if(briefing())return loadBrief(run);
+      draw();if(soft)page.scrollTop=scroll;
       if(tab==='transfer'&&(first||!soft))loadTransfer();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
@@ -107,12 +120,74 @@ window.Insights=(()=>{
       node(body,'p','ix-error',failure(e));btn(body,'Retry',()=>load(),'ix-quiet','refresh');
     }
   }
-  function change(k){
+  function clearBrief(){
+    window.DailyBrief?.reset();
+    briefHost=null;briefSignature='';
+  }
+  function highlight(){
+    const view=briefing();
+    el('ix-stats').hidden=view;el('ix-new').hidden=view;
+    page.classList.toggle('ix-briefing',view);
+    el('ix-mobile').value=tab;
+    for(const b of tabs.children){
+      if(b.dataset.section===tab)b.setAttribute('aria-current','page');
+      else b.removeAttribute('aria-current');
+    }
+    const selected=tabs.querySelector('[aria-current]');
+    if(selected&&tabs.scrollWidth>tabs.clientWidth){
+      const bounds=tabs.getBoundingClientRect(),item=selected.getBoundingClientRect();
+      if(item.left<bounds.left||item.right>bounds.right)tabs.scrollLeft+=item.left-bounds.left-20;
+    }
+  }
+  function dailySwitch(){
+    const line=box(body,'ix-line ix-daily-switch');
+    node(line,'h2','',briefing()?'Class warm-up':'Topic results');
+    if(window.DailyBrief&&window.ClassScreen)btn(line,briefing()?'Topic results':'Class warm-up',()=>change('daily',!showTopics),
+        'ix-link',briefing()?'layout-list':'presentation-analytics');
+  }
+  async function loadBrief(run){
+    if(!briefHost){
+      highlight();
+      body.replaceChildren();dailySwitch();
+      briefHost=box(body,'ix-daily-review');
+      node(briefHost,'p','ix-sub','Finding this week’s practice…');
+    }
+    const active=()=>run===sequence&&briefing()&&!leaving&&!page.hidden&&!window.ClassScreen.active();
+    try{
+      const data=await api(dailyReviewURL);
+      if(!active())return;
+      const signature=JSON.stringify(data);
+      if(signature===briefSignature)return;
+      if(!briefSignature)briefHost.replaceChildren();
+      const names=async()=>(await api(dailyReviewURL+'?view=roster')).members;
+      const library=async()=>(await api(dailyReviewURL+'?view=library')).lessons;
+      window.DailyBrief.render(briefHost,data,names,skill=>{
+        if(leaving||page.hidden||!briefing())return;
+        sequence++;
+        window.ClassScreen.present(skill,()=>load(true));
+      },library);
+      briefSignature=signature;
+    }catch(e){
+      if(!active())return;
+      briefSignature='';window.DailyBrief.reset();briefHost.replaceChildren();
+      node(briefHost,'p','ix-error',failure(e));
+      btn(briefHost,'Try again',()=>load(),'ix-quiet','refresh');
+    }
+  }
+  function change(k,topics=false){
+    const wasBrief=briefing();
+    if(wasBrief)clearBrief();
     transferRequest++;transferData=null;transferError=false;
-    tab=k;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
-    if(!report)return;
+    tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
+    if(briefing())return load();
+    highlight();
+    if(!report){
+      body.replaceChildren();node(body,'p','ix-sub','Loading class records…');
+      return load();
+    }
     draw();
-    if(tab==='transfer')loadTransfer();
+    if(wasBrief)load(true);
+    else if(tab==='transfer')loadTransfer();
   }
   async function loadTransfer(){
     if(!report?.members.length)return;
@@ -149,15 +224,13 @@ window.Insights=(()=>{
       node(copy,'span','',caption);node(copy,'b','',value);node(copy,'small','',unit);
     }
     el('ix-new').disabled=!report.members.length;
-    for(const b of tabs.children){
-      if(b.dataset.section===tab)b.setAttribute('aria-current','page');
-      else b.removeAttribute('aria-current');
-    }
+    highlight();
     body.replaceChildren();
+    if(tab==='daily')dailySwitch();
     if(!report.members.length){empty(body,'No study profiles in this class yet.');return;}
     if(tab==='tasks'){tasks();return;}
     const top=box(body,'ix-line ix-description');
-    const t=box(top,'');node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
+    const t=box(top,'');if(tab!=='daily')node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
     const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
     select.add(new Option('All students',''));
     for(const m of report.members)select.add(new Option(m.name,m.view));
@@ -761,16 +834,20 @@ window.Insights=(()=>{
   // SSE delivers an invalidation only. Coalesce simultaneous job commits and
   // keep one trailing refresh. The slower timer still covers a dropped event.
   let wake,lastWake=-Infinity;
-  function changed(){
+  function changed(kind='sync'){
     if(leaving||wake||document.hidden)return;
-    const visible=()=>teacher?page&&!page.hidden&&!dialog.open:studentBox&&!el('revision').hidden;
+    // Daily signals only refresh the visible teacher view. A grade event
+    // still updates the other analytics panels via their usual read path.
+    if(teacher&&kind==='sync'&&briefing())return;
+    const visible=()=>teacher?page&&!page.hidden&&!dialog.open&&!window.ClassScreen?.active()&&
+      (kind!=='daily'||tab==='daily'):studentBox&&!el('revision').hidden;
     if(!visible())return;
     wake=setTimeout(()=>{
       wake=null;
       if(leaving||document.hidden||!visible())return;
       lastWake=performance.now();
       if(teacher)load(true);else refresh();
-    },Math.max(115,(teacher?1900:1050)-(performance.now()-lastWake)));
+    },Math.max(115,(teacher?(tab==='daily'?3200:1900):1050)-(performance.now()-lastWake)));
   }
   return {mount,hide,open,home,ready,refresh,changed};
 })();

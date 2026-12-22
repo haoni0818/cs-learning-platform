@@ -80,7 +80,7 @@ class AttemptUpdatesTest(unittest.IsolatedAsyncioTestCase):
             for group, subject, role in self.accounts.values():
                 if role == "student":
                     await student_presence.leave(cache, student_presence.scope_id(group, subject))
-                lanes = ("attempt-events", "submit", "community_post", "community_actions",
+                lanes = ("attempt-events", "submit", "daily-check", "community_post", "community_actions",
                          "moderation_actions", "assign-followups", "cancel-followups")
                 await cache.delete(*(f"school:rate:{lane}:{group}:{subject}" for lane in lanes))
         self.addAsyncCleanup(release_accounts)
@@ -222,6 +222,54 @@ class AttemptUpdatesTest(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(await anext(self.room[name]),"")
             self.assertCountEqual(events,["data: sync","data: club"])
         await self.expect_club()
+
+    async def test_daily_only_notifies_teacher_after_new_committed_answer(self):
+        import daily_items
+        import daily_path
+        import daily_quick
+        import student_presence
+
+        await self.watch_club()
+        tenant, learner, _ = self.accounts["student"]
+        day = await self.db.fetchval(daily_path.TODAY_SQL)
+        topics = daily_items.TOPICS[:3]
+        await self.db.execute("""INSERT INTO school_daily_paths
+            (tenant_id,learner_id,day,topics,reasons) VALUES ($1,$2,$3,$4,$5)""",
+            tenant,learner,day,topics,["private"]*3)
+        item = daily_path.item_for(tenant,learner,day,topics[0],daily_quick.BASE)
+        wrong = item.answer[:-1] + ("1" if item.answer[-1]=="0" else "0")
+        first = daily_path.Check(day=day, index=0, topic=topics[0], tries=0, answer=wrong,
+                                 quick=True, request_id=uuid4())
+
+        transaction = self.db.transaction()
+        await transaction.start()
+        try:
+            await daily_path._check(self.db,tenant,learner,first)
+        finally:
+            await transaction.rollback()
+        # A payload equal to a learner's sync key still cannot target that
+        # learner. Use the existing two sync markers to delimit silent streams.
+        await self.db.execute("SELECT pg_notify('school_daily_changed',$1)",
+                              student_presence.scope_id(tenant,learner))
+        await self.expect_club()
+
+        async def send(body):
+            response = await self.client.post("/v1/daily-path/check", headers=self.auth["student"],
+                                              json=body.model_dump(mode="json"))
+            self.assertEqual(response.status_code,200)
+            return response.json()
+
+        retry = first.model_copy(update=dict(tries=1,answer=item.answer,request_id=uuid4()))
+        for body, expected in ((first,False),(retry,True)):
+            receipt = await send(body)
+            self.assertEqual(receipt["correct"],expected)
+            async with asyncio.timeout(5):
+                self.assertEqual(await anext(self.room["teacher"]),"data: daily")
+                self.assertEqual(await anext(self.room["teacher"]),"")
+            self.assertEqual(await send(body),receipt)
+            # No extra teacher event on replay, and no student or other-class
+            # event on either the original insert or its replay.
+            await self.expect_club()
 
     async def test_followup_wakes_only_assigned_student_and_teacher_on_commit(self):
         from production_store import import_questions

@@ -121,7 +121,13 @@ async def wait_cache():
                     await asyncio.sleep(.25)
 
 
-async def seed(catalog=None, *, class_examples=False):
+async def seed(catalog=None, *, class_examples=False, daily_examples=False):
+    if daily_examples:
+        from urllib.parse import urlsplit
+        target = urlsplit(os.environ.get("DATABASE_URL", ""))
+        if (catalog is not None or EMPTY or not class_examples or os.getenv("SCHOOL_CATALOG")
+                or target.hostname != "127.0.0.1" or target.path != "/postgres" or target.query):
+            raise RuntimeError("Daily examples require a fresh local sample class.")
     import asyncpg
     import park_ideas
     import park_membership
@@ -158,15 +164,19 @@ async def seed(catalog=None, *, class_examples=False):
             await add_examples(db,group,student)
         if class_examples:
             from home_class_examples import add_class_examples
-            await add_class_examples(db, group, student, teacher)
+            classmates = await add_class_examples(db, group, student, teacher)
             print("Sample class: three Chapter 1 memory cards and two Helpful votes.", flush=True)
+            if daily_examples:
+                from home_daily_examples import add_daily_examples
+                await add_daily_examples(db, group, student, classmates)
+                print("Daily examples: seven sample learners. Today's challenge is ready to play.", flush=True)
         return {role:("Bearer "+await issue_token(db,group,who,role,8)).encode("ascii")
                 for role,who in [("student",student),("teacher",teacher)]}
     finally:
         await db.close()
 
 
-async def serve(catalog=None, *, class_examples=False):
+async def serve(catalog=None, *, class_examples=False, daily_examples=False):
     import uvicorn
     import park_ideas
     import park_pilot
@@ -174,7 +184,7 @@ async def serve(catalog=None, *, class_examples=False):
     from starlette.datastructures import Headers
     from starlette.responses import FileResponse, Response
     await wait_cache()
-    credentials = await seed(catalog, class_examples=class_examples)
+    credentials = await seed(catalog, class_examples=class_examples, daily_examples=daily_examples)
     park_pilot.mount(app, student, teacher, budget, principal=principal)
 
     @app.get("/park", include_in_schema=False)
@@ -232,9 +242,13 @@ def main():
     parser.add_argument("--empty", action="store_true", help="Skip the synthetic learning history")
     parser.add_argument("--class-examples", action="store_true",
                         help="Add three sample Chapter 1 posts and two Helpful votes to this temporary class")
+    parser.add_argument("--daily-examples", action="store_true",
+                        help="Add synthetic Daily three history to --class-examples in sample mode only")
     parser.add_argument("--no-browser", action="store_true", help="Print the preview URL without opening a browser")
     parser.add_argument("--port", type=int, default=18050, help="Local HTTP port (default 18050)")
     args = parser.parse_args()
+    if args.daily_examples and (not args.class_examples or args.catalog is not None or args.empty):
+        parser.error("--daily-examples requires --class-examples without --catalog or --empty")
     if not 1024 <= args.port <= 65535:
         parser.error("--port must be between 1024 and 65535")
     HOST = f"127.0.0.1:{args.port}"
@@ -272,7 +286,7 @@ def main():
                             command=("redis-server","--requirepass",rd,"--appendonly","no","--save",""))
         os.environ.update(DATABASE_URL=f"postgresql://postgres:{pg}@{addr}/postgres",
                           REDIS_URL=f"redis://:{rd}@{redis}/0")
-        asyncio.run(serve(args.catalog, class_examples=args.class_examples))
+        asyncio.run(serve(args.catalog, class_examples=args.class_examples, daily_examples=args.daily_examples))
 
 
 if __name__=="__main__":

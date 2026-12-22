@@ -227,7 +227,9 @@ async def _check(db, tenant, learner, body):
         code = mistake_guide.identify(item,body.answer) if not correct and attempt%2 else None
         await db.execute("""INSERT INTO school_daily_checks
             (tenant_id,learner_id,day,request_id,step_index,attempt,correct,variant,answer_digest,guide_code)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)""",tenant,learner,day,body.request_id,
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+            RETURNING pg_notify('school_daily_changed',encode(sha256(convert_to(tenant_id,'UTF8')),'hex'))
+            """,tenant,learner,day,body.request_id,
             index,attempt,correct,variant,digest,code)
         rows[index] = dict(attempt=attempt, correct=correct, variant=variant,guide_code=code)
     return dict(correct=correct, hint=None if correct else item.hint,

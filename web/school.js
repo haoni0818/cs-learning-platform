@@ -517,6 +517,7 @@ async function watchAttempts() {
           window.StudyPlan?.clubChanged();
             window.PeerCheck?.sync();
         }
+        if (role==='teacher'&&events.includes('data: daily'))window.Insights?.changed('daily');
         if (events.includes('data: sync')) {
           syncRows();
           window.Community?.gradeChanged();
@@ -609,6 +610,7 @@ async function enterWorkspace(who) {
     Revision.staff().catch(()=>inform('Class list unavailable.'));
     if(location.hash==='#insights')window.Insights?.open();
     if(location.hash==='#transfer')window.Insights?.open('transfer');
+    if(location.hash==='#daily-review')window.Insights?.open('daily');
     if(location.hash==='#community')window.Community?.open();
     if(location.hash==='#relay')window.Community?.relay();
     if(location.hash==='#checkpoint')window.Community?.checkpoint();
