@@ -1,0 +1,64 @@
+.recap{
+  width:min(94%,530px);
+  max-height:88vh;
+  max-height:88dvh;
+  padding:0;
+  overflow:hidden;
+  border-radius:22px;
+  --side:clamp(16px,4vw,24px);
+}
+.recap[open]{display:flex;flex-direction:column}
+.recap-header,.recap-caption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.recap-header{padding:13px var(--side);border-bottom:1px solid var(--line)}
+.recap-header h2{font-size:22px}
+.recap-body{overflow-y:auto;overscroll-behavior:contain;padding:0 var(--side) 8px;overflow-wrap:anywhere}
+.recap-caption{margin:14px 0;flex-wrap:wrap;gap:3px 12px}
+.recap-caption span,.recap .recap-note{color:var(--muted);font-size:13px}
+.recap .recap-note{display:block;margin:0 0 10px}
+.recap details{margin:0}
+.recap-row{border-top:1px solid var(--line)}
+.recap-row:first-child{border-top:0}
+.recap summary{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:44px;
+  padding:14px 0;
+  font-size:15px;
+  line-height:1.35;
+  list-style:none;
+}
+.recap summary::-webkit-details-marker{display:none}
+.recap summary::before{
+  content:"";
+  flex:none;
+  width:10px;
+  height:10px;
+  background:currentColor;
+  clip-path:polygon(20% 0,80% 50%,20% 100%);
+}
+.recap details[open]>summary::before{transform:rotate(90deg)}
+.recap summary span{text-wrap:balance}
+.recap summary small{font-size:13px;margin-left:auto;white-space:nowrap}
+.recap .was-missed,.recap .recap-result{color:#934610}
+.recap .was-fixed,.recap .is-fixed{color:var(--leaf)}
+.recap .is-fixed{padding:10px 12px;background:var(--pale);border-radius:10px;outline:none}
+.recap .recap-prompt{margin:1px 0 10px;color:var(--ink);font-size:16px;white-space:pre-line}
+.recap-retry{gap:10px;margin:14px 0 4px}
+.recap-retry .field{gap:6px;min-width:0;flex:1;padding-inline:10px;color:var(--ink)}
+.recap-retry .field input{font-size:16px;height:42px}
+.recap-retry .field span{font-size:13px}
+.recap-retry .primary{padding:8px 16px;font-size:15px;min-height:44px}
+.recap .recap-result{margin:12px 0 0;font-size:14px}
+.recap .recap-result:empty{margin:0}
+.recap-solution>summary{width:fit-content;padding:10px 0;font-size:14px}
+.recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}
+.recap .worked p{color:inherit;margin:3px 0 0}
+.recap-card+.recap-caption{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
+@media(max-width:380px){
+  .recap-header{padding-block:9px}
+  .recap-caption strong,.recap .recap-prompt{font-size:15px}
+  .recap-row>summary{font-size:14px;gap:6px}
+  .recap summary small{font-size:12px}
+  .recap-retry{display:grid;grid-template-columns:minmax(0,1fr)}
+}

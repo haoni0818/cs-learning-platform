@@ -1,6 +1,6 @@
-# Public trial v0.66 and guest builds
+# Public trial v0.67 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=66#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=67#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=67) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=67#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=67#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,9 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-Use the [Today page](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) for the daily questions and a one-card memory check. Completing either goal updates the counter. The weekly homework and session ratings are separate.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=67#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+
+On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
 The [eight adapted homework fields](WEEK-01.md) and practice keys are public. Keep original exam files, student identities, code-to-name mappings and private keys out of both GitHub and the trial database. Never commit exports, passwords or administrator credentials.
 
@@ -36,7 +38,7 @@ Open the file directly in a modern browser. It includes the six revision notes, 
 
 Starting the next day, **Daily three** can revisit one missed homework skill with a fresh question alongside due practice and rotating skills. Reviews follow the Shanghai calendar. Correct scheduled reviews extend the interval to three days and then seven. A missed review restarts the cycle tomorrow. **Mistakes** offers original questions and solutions. Early retries keep the schedule, check-in and homework submission unchanged.
 
-Choose a completed day under **This week** to see that day's original three practice prompts, outcomes and worked solutions. The browser keeps item indices for up to seven days. Days from older versions without those records show attendance only. Preserve the public item order and the generator seed across compatible releases. A new public bank with different item identities requires a storage migration.
+Select a date in the seven-day strip to review the original questions or the day's card. Half rings represent one recorded goal. Ticks represent both. In-place retries are optional and update the correction in Mistakes without changing the original score, check-in, homework or review dates. Practice retains question indices for seven days and one card ID per active card day for up to 90 calendar days. Older clients retained only the latest rating per card, so some earlier dates may be incomplete. A due date or an undated rating never creates attendance. Streaks of at least 90 days show as **90+**. Preserve the public item order and the generator seed across compatible releases. A new public bank with different item identities requires a storage migration.
 
 ## Guest build on Vercel
 

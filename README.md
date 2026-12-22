@@ -1,10 +1,12 @@
-# CS Learning Platform · v0.66 public trial
+# CS Learning Platform · v0.67 public trial
 
-[**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=66#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=66#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
+[**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=67#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=67#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=67) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=67#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=67#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=67#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
 
 **Week 1 is due 28 December 2026 at 23:59 Shanghai time.** Answer eight short Chapter 1 questions. Sign in with your assigned code and password, then wait for **Submitted to your teacher** after submitting. Guests must give their teacher the latest JSON file privately. [How to submit, revise and review](docs/WEEK-01.md)
 
-**Public trial v0.66** uses seven randomly coded student accounts and a separate teacher login. Signed-in progress syncs automatically. Daily three can revisit a missed homework skill the next day. After a quiz, students can rate the experience and leave an optional comment. GitHub Pages hosts the static site. Firebase handles sign-in and data storage in [the trial environment](docs/VERCEL.md).
+**Public trial v0.67** uses seven randomly coded student accounts and a separate teacher login. Signed-in progress syncs automatically. Daily three can revisit a missed homework skill the next day. After a quiz, students can rate the experience and leave an optional comment. GitHub Pages hosts the static site. Firebase handles sign-in and data storage in [the trial environment](docs/VERCEL.md).
+
+**[First lesson](https://haoni0818.github.io/cs-learning-platform/?v=67#today)** · A new profile starts with a real Chapter 1 flashcard. Either self-rating opens three short questions. Completing them opens the weekly review. **Skip guide**, sign-in and homework remain available from the start. Returning learners go straight to their existing work.
 
 **School service v0.65 · schema 34** remains separate. In this Cambridge International AS & A Level Computer Science (9618) application, students open **Today** for one recommended task. Teachers use **Class insights** to inspect the original question and mark scheme and assign follow-up work.
 

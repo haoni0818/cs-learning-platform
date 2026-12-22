@@ -1,0 +1,102 @@
+'use strict';
+
+// Choose a single memory prompt. Nothing here marks a question, rates a card
+// or moves a review date. The deck view still offers all scheduled cards.
+((root) => {
+  // Practice skill -> concept cards, most direct first. Exercise numbers
+  // and card IDs refer to different things. No card covers bit packing or
+  // percentage saved closely enough to claim a link to these mistakes.
+  const concepts = [
+    [0], [1], [2], [3],              // storage, binary, hex, BCD
+    [10], [10,12], [11], [13],       // signs and arithmetic
+    [20], [20], [22], [],            // character codes
+    [30], [33], [31], [31,30],       // images
+    [42,40], [41], [43], [41],       // audio
+    [51,52], [51], [50], [],         // compression
+  ];
+
+  function pick(state, today, topics, pendingIds) {
+    const homework = root.GuestFollowUp.rows(state, today);
+    const planned = state.sessions?.daily;
+    const pending = pendingIds ?? (planned?.day === today && Array.isArray(planned.ids)
+      ? planned.ids.slice(planned.results?.length || 0, 3) : []);
+    const avoid = new Set();
+    for (const id of pending) {
+      const skill = Number.isInteger(id) ? id : homework.find(row => row.id === id)?.skill;
+      for (const card of concepts[skill] || []) avoid.add(card);
+      if (skill === 6) avoid.add(10); // decoding a negative value can use negation
+    }
+
+    // A draft supplies no evidence. Wait until at least the next Shanghai
+    // day after submission. A practice miss can also inform the card after
+    // the student has answered that question today.
+    const links = new Map();
+    function link(row, skill, reason) {
+      if (row.stage !== 0 || row.due < today - 6) return;
+      for (const id of concepts[skill] || []) {
+        if (!links.has(id)) links.set(id, reason);
+      }
+    }
+    // A failed Daily three transfer has already moved its next due date to
+    // tomorrow. It is still eligible once the scheduled attempt is recorded.
+    const log = state.logs?.[today] ?? (planned?.day === today ? planned.history : null);
+    for (const row of homework) {
+      const missed = row.due === today + 1 && Array.isArray(log) && log.slice(0,3).some(r =>
+        r?.id === row.id && r.scheduled === true && r.correct === false);
+      if (missed || (row.due <= today && (!row.corrected || row.misses.some(m => !m.corrected)))) {
+        link(row, row.skill, 'From homework');
+      }
+    }
+    const practice = root.GuestRecall.queue(state, today);
+    for (const row of practice) {
+      if (row.due <= today + 1) link(row, row.id, 'From a missed question');
+    }
+
+    const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
+    const ids = topics.flatMap((topic, i) => topic.cards.map((_, j) => 10 * i + j));
+    const seen = id => typeof state.cards?.[id] === 'boolean';
+    const calendar = root.GuestCards.calendar(state, today);
+    const history = Object.keys(calendar).map(Number).filter(day => day < today)
+      .sort((a,b) => b-a).map(day => calendar[day]);
+    const available = ids.filter(id => id !== calendar[today] &&
+      (!entries.has(id) || entries.get(id).day < today));
+    const safe = available.filter(id => !avoid.has(id));
+    const pool = safe.length ? safe : available;
+    const ready = pool.filter(id => !entries.has(id) || entries.get(id).status === 'due');
+    const due = ready.filter(id => entries.has(id) || state.cards?.[id] === false)
+      .sort((a, b) => (entries.get(a)?.due ?? 0) - (entries.get(b)?.due ?? 0));
+    const fresh = ready.filter(id => !seen(id));
+    const linked = [...links.keys()];
+
+    // Reserve space for new material after two repeat picks, including a
+    // card rated Again on consecutive visits. Use study days, not weekdays.
+    const repeated = history.length >= 2 && (history[0] === history[1] ||
+      (history.includes(history[0], 1) && history.includes(history[1], 2)));
+    if (!fresh.length || !repeated) {
+      // A stubborn Again should not indefinitely crowd out older reviews.
+      // After a week overdue they share the same oldest-first priority.
+      const urgent = due.find(id => !state.cards[id] || entries.get(id).due <= today - 7);
+      if (urgent !== undefined) {
+        return {id:urgent, reason:state.cards[urgent] ? 'Due for review' : 'Marked Again'};
+      }
+      const match = linked.find(id => ready.includes(id));
+      if (match !== undefined) return {id:match, reason:links.get(match)};
+      if (due.length) return {id:due[0], reason:'Due for review'};
+    }
+    if (fresh.length) {
+      const match = linked.find(id => fresh.includes(id));
+      if (match !== undefined) return {id:match, reason:links.get(match)};
+      // Move to a different topic before introducing another card from
+      // the same deck. Keep the original teaching order inside each deck.
+      const firstVisits = [...new Set(history.reverse())];
+      const previous = Math.floor((firstVisits.at(-1) ?? -1) / 10);
+      return {id:fresh.find(id => Math.floor(id / 10) > previous) ?? fresh[0], reason:'New card'};
+    }
+    // A fully rated bank may be between due dates. Pick the nearest review
+    // without treating this early recall as a successful scheduled review.
+    const id = pool.slice().sort((a, b) => (entries.get(a)?.due ?? 0) - (entries.get(b)?.due ?? 0))[0];
+    return {id:id ?? ids[0], reason:'Recall practice'};
+  }
+
+  root.GoalCard = Object.freeze({pick});
+})(window);

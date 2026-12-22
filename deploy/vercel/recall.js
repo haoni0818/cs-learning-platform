@@ -149,5 +149,26 @@
     return rows.sort((a, b) => a.due - b.due || a.id - b.id);
   }
 
-  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry});
+  // Keep one real card reference per study day. Previous clients retained
+  // only the most recent rating on each card. A due date or an undated
+  // self-rating is never evidence that the student studied on that date.
+  function calendar(state, today) {
+    const days = {};
+    const saved = state?.goalCards;
+    const valid = d => natural(d) && d >= today - 89 && d <= today;
+    if (map(saved)) {
+      for (const [key, id] of Object.entries(saved)) {
+        if (String(+key) !== key || !valid(+key)) continue;
+        const last = cardEntry(state, id);
+        if (last && last.day >= +key) days[key] = id;
+      }
+    }
+    for (const id of cardIds) {
+      const row = cardEntry(state, id);
+      if (row && valid(row.day)) days[row.day] ??= id;
+    }
+    return days;
+  }
+
+  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar});
 })(typeof window === 'undefined' ? globalThis : window);

@@ -2,13 +2,15 @@
 
 **22–28 December 2026 · Due by 23:59:59 Shanghai time (UTC+8) on 28 December.**
 
-[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66)
+[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=67#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=67#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=67)
 
 ## For students
 
-Open [Today](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) for two short daily goals. Tap **Daily three** to answer three questions and **One flashcard** to recall one idea. Flip the card, then choose **Again** or **Got it**. Either honest rating counts. Opening the card alone leaves the goal unfinished. Each goal refreshes at midnight in Shanghai. Week 1 homework stays separate.
+On [Today](https://haoni0818.github.io/cs-learning-platform/?v=67#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
 
-1. Choose **Sign in** and enter the code and password your teacher gave you. The v0.66 trial has seven student accounts.
+After your first lesson, you can do the two goals in either order. Finishing either one keeps your streak going. A half ring means one goal is complete. A tick means both. Tap a date to revisit the card or retry a missed question. Corrections leave your original score, homework and future review dates unchanged. Daily goals refresh at midnight in Shanghai.
+
+1. Choose **Sign in** and enter the code and password your teacher gave you. The v0.67 trial has seven student accounts.
 2. If asked on first sign-in, select only your own local profile and choose **Copy my progress**, or **Start fresh**. Copying keeps the original on this device and leaves old quiz ratings behind. Previously submitted homework goes to your teacher. Drafts stay private to your account.
 3. Answer all eight questions. Keep leading zeros in fixed-width binary. Your progress syncs automatically. Choose **Review answers**, then **Submit homework**. Wait for **Submitted to your teacher**. This confirms server receipt. If needed, use **Retry submission**.
 4. To revise, choose **Edit submission**, then **Update submission**. Check the new receipt. **View history** keeps earlier versions. Sign out on shared devices.
@@ -19,7 +21,7 @@ Open [Today](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) for
 
 ## For teachers
 
-Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
+Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=67). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
 
 **Class review** puts the most missed questions first. Expand one to see who needs help. **Activity feedback** shows ratings and comments separately from grades. CSV exports exclude comments and raw answers. Sign out when finished.
 

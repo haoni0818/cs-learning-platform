@@ -121,7 +121,7 @@ window.StudentLogin = (() => {
     const title = add(panel, 'div', 'profile-title');
     add(title, 'h2', '', 'Student account').id = 'student-account-heading';
     panel.setAttribute('aria-labelledby', 'student-account-heading');
-    button(title, 'student-close', '×', () => panel.close()).setAttribute('aria-label', 'Close');
+    button(title, 'student-close', '', () => panel.close()).setAttribute('aria-label', 'Close');
     const profile = add(panel, 'section', 'student-sync');
     add(profile, 'strong', '', ctx.code);
     const text = add(profile, 'span');

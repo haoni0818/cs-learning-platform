@@ -8,7 +8,7 @@ a:hover,footer button:hover,.exit:hover{text-decoration:underline}
 button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2580b1;outline-offset:3px}
 header{background:#fff;border-bottom:1px solid var(--line)}
 nav,main,footer{width:min(94%,900px);margin:auto}
-nav,.brand,footer,.week,.days,.head,.tabs,.unit,.sub,.session,.field,.pair,dialog form{display:flex;align-items:center}
+nav,.brand,footer,.head,.tabs,.unit,.sub,.session,.field,.pair,dialog form{display:flex;align-items:center}
 nav{gap:27px;min-height:70px;font-weight:630;font-size:14px;color:#3e605a}
 .brand{color:var(--ink);margin-right:auto;font-size:20px;letter-spacing:-.7px;font-weight:760;gap:10px}
 nav a[rel]{background:var(--pale);color:var(--leaf);padding:8px 14px;border-radius:11px}
@@ -28,19 +28,10 @@ h2{font-size:26px;line-height:1.3}
 .primary:hover{background:#087960}
 .primary:active{transform:translateY(2px);box-shadow:none}
 .secondary{background:#fff;border:1px solid var(--line)}
-.week,.head,footer,.session{justify-content:space-between}
-.week{margin:14px 0 27px;background:white;border:1px solid var(--line);border-radius:19px;padding:15px 29px}
-.week>div:first-child{display:grid;gap:2px}
-.week span,.total,.sub,footer,.session,.loading{font-size:14px;color:var(--muted)}
-.days{gap:8px;justify-content:space-between;width:68%;text-align:center}
-.days>:is(div,button){display:grid;justify-items:center;gap:4px}
-.days button{border-radius:9px;min-width:34px;font-weight:600}
-.days button span{text-decoration:underline;text-underline-offset:3px;color:var(--leaf)}
-.days button:hover strong{background:#064f40}
-.days span{font-size:12px}
-.days strong{height:32px;width:32px;display:grid;place-items:center;border-radius:50%;background:#f1f5f3;color:#5b736d;font-size:14px}
+.head,footer,.session{justify-content:space-between}
+.total,.sub,footer,.session,.loading{font-size:14px;color:var(--muted)}
 .today strong{color:var(--leaf);background:#fff;box-shadow:inset 0 0 0 2px #20997d}
-.days .checked strong,.number.done{background:var(--leaf);color:white}
+.number.done{background:var(--leaf);color:white}
 .head{border-bottom:1px solid var(--line);margin:0 0 17px}
 .tabs{gap:26px}
 .tabs button{color:var(--muted);padding:0 2px 10px;border-bottom:3px solid transparent}
@@ -62,7 +53,10 @@ h2{font-size:26px;line-height:1.3}
 footer{font-size:13px;margin:25px auto 40px;min-height:44px;gap:15px;flex-wrap:wrap}
 footer button{color:var(--leaf)}
 .lesson,dialog{width:min(100%,680px);padding:22px 34px 34px;margin:50px auto;border:1px solid var(--line);background:white;border-radius:26px}
-.session{gap:10px}
+.session{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;gap:10px}
+.session strong{text-align:center}
+.session .exit{justify-self:start}
+.session>span{justify-self:end;white-space:nowrap}
 .exit,.session strong,summary{color:var(--leaf)}
 .exit{font-size:15px}
 progress{width:100%;height:8px;accent-color:var(--leaf);margin:12px 0 0;border:0;border-radius:10px;overflow:hidden;background:var(--pale)}
@@ -102,8 +96,6 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .copy h2{font-size:25px}
  .copy p{font-size:15px}
  .banner img{width:76%;right:-12%}
- .week{padding:14px 17px}
- .days{width:73%}
  .grid{grid-template-columns:1fr;gap:10px}
  .unit{padding:14px 16px}
  .unit .number{width:41px;height:41px}
@@ -119,12 +111,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .copy{width:100%;padding:20px 20px clamp(60px,17vw,90px)}
  .copy p{width:83%;font-size:14px;margin:4px 0 14px}
  .copy .primary{font-size:15px;padding:8px 18px}
- .week{display:block;margin-bottom:19px}
- .week>div:first-child{display:flex;justify-content:space-between;font-size:14px}
- .week span,.total{font-size:12px}
- .days{width:100%;margin-top:9px;gap:4px}
- .days strong{width:29px;height:29px;font-size:13px}
- .days span{font-size:11px}
+ .total{font-size:12px}
  .head{margin-bottom:12px}
  .tabs{gap:17px}
  .tabs button{font-size:15px;padding-bottom:6px}
@@ -181,22 +168,6 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 @media(max-width:350px){
  .head .tabs{gap:14px;width:100%;justify-content:space-between}
  .total{display:none}
-}
-
-.recap{width:min(94%,510px);max-height:88dvh;padding:20px 24px 18px;overflow-y:auto}
-.recap h2{font-size:22px}
-.recap>p{font-size:14px;color:var(--muted);margin:0 0 20px}
-.recap details{border-top:1px solid var(--line);margin:0}
-.recap summary{display:list-item;padding:14px 0;line-height:1.45;overflow-wrap:anywhere}
-.recap summary small{float:right;margin:3px 0 0 7px}
-.recap .was-missed{color:#985110}
-.recap .scheduled-label{color:var(--muted)}
-.recap details p{font-size:15px;overflow-wrap:anywhere;white-space:pre-line;margin:4px 0 15px}
-.recap .worked{padding:14px;color:var(--ink)}
-@media(max-width:380px){
-  .recap{padding:14px 17px}
-  .days button{min-width:28px}
-  .recap summary{font-size:14px}
 }
 
 /* Flashcards use paper stacks so that recall decks look different from exercises. */
@@ -267,7 +238,10 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 #profile{display:inline-flex;align-items:center;gap:8px;min-height:39px;background:#edf5ee;color:#185340;font-size:13px;border-radius:12px;padding:8px 12px;letter-spacing:.01em;white-space:nowrap}
 #profile:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin-top:-3px}
 .profile-title{display:flex;justify-content:space-between;align-items:center}
-#profiles .close-profiles{font-size:25px;font-weight:450;width:44px;line-height:1}
+.profile-title :is(.close-profiles,.student-close){display:grid;place-items:center;flex:none;font-size:0;width:44px;height:44px;border-radius:50%;color:var(--leaf)}
+.profile-title :is(.close-profiles,.student-close):hover{background:var(--pale)}
+.profile-title :is(.close-profiles,.student-close)::before,.profile-title :is(.close-profiles,.student-close)::after{content:"";grid-area:1/1;width:19px;height:2px;background:currentColor;border-radius:2px;transform:rotate(45deg)}
+.profile-title :is(.close-profiles,.student-close)::after{transform:rotate(-45deg)}
 #profiles{max-height:90dvh;overflow:auto;padding:18px 24px 22px}
 #profiles p{margin:9px 0 18px;font-size:15px}
 #profiles .profile-note{font-size:13px;margin:14px 0 0}
@@ -307,7 +281,6 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .week-entry h2{font-size:18px}
  .week-info p{font-size:13px}
  .week-entry{margin:12px 0}
- .week{margin-top:12px}
 }
 @media(max-width:360px){
  nav{gap:9px;font-size:12px}
@@ -320,7 +293,6 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
 @media(max-width:420px){.original-miss .book-line{float:none;margin:0 0 4px}}
 .bit-word{display:inline-block;width:max-content;max-width:100%;font-variant-numeric:tabular-nums}
-@media(max-width:420px){.recap summary small{float:none;display:block;margin:2px 0 0}}
 
 /* Two selectable goals share one scene and a single primary colour. */
 .day-goals{isolation:isolate}
@@ -341,10 +313,11 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .day-goals .goal-icon img{display:block;position:static;z-index:auto;width:100%;height:auto;max-height:100%;object-fit:contain}
 .goal-row.is-next .goal-icon{background:#fff;padding:3px}
 .line-icon{display:block;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none;width:20px;height:20px}
-.days .line-icon{width:18px;height:18px}
 .goal-row.is-done{background:#ffffffc4}
 .is-done .goal-icon{border-radius:50%;background:#d7f3df;color:#11664c;font-size:0}
 .goal-extra{color:#125d50;text-align:left;padding:4px 0 0}
+.more-practice{display:block;color:var(--leaf);margin:12px auto 0;font-size:14px}
+.more-practice:hover{text-decoration:underline}
 @media(hover:hover){.goal-row:hover{box-shadow:0 0 0 2px #388871}.goal-extra:hover{text-decoration:underline}}
 @media(max-width:760px){
  .goal-copy{width:60%;padding:19px}

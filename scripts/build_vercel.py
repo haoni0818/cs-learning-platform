@@ -94,10 +94,14 @@ def build(out, student_origin=None):
     modules = ("web/school-ui/term-help.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
-               "deploy/vercel/rating.js")
+               "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
+               "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
+               "deploy/vercel/first-steps.js")
     files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
-                                    _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css")))
+                                    _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
+                                    _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
+                                    _file("deploy/vercel/first-steps.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

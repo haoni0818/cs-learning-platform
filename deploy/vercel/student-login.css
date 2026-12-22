@@ -17,7 +17,6 @@
 #profiles .student-local{border-top:1px solid var(--line);margin:0}
 #profiles .student-local>summary{font-size:15px;padding:14px 0 0;min-height:44px}
 .student-account{max-height:90dvh;overflow:auto;padding:18px 24px 23px}
-.student-close{font-size:25px;font-weight:450;width:44px;line-height:1}
 .student-signout{width:100%;color:var(--leaf)}
 .student-sync{display:grid;gap:4px;padding:16px 18px;margin-top:16px;border-radius:15px;background:var(--pale);color:var(--leaf);overflow-wrap:anywhere}
 .student-sync strong{font-size:19px;letter-spacing:.025em}

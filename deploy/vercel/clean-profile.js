@@ -104,6 +104,7 @@ window.CleanProfile = (() => {
     if (!map(state)) throw new Error('Invalid local profile.');
     const week = window.WeekOne;
     const clean = {days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}};
+    if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
     const versions = clean.homework?.versions || [];
     const fields = new Set();
@@ -151,6 +152,14 @@ window.CleanProfile = (() => {
           r.due > r.day && r.due - r.day <= [1,1,3,7,14][r.stage]) {
         clean.cardReviews[id] = {day:r.day,stage:r.stage,due:r.due};
       }
+    }
+    // Only numeric day → known card IDs may cross the profile boundary.
+    // Use validated ratings as the upper bound even on a device with a
+    // different clock. Local profile names or arbitrary metadata stay local.
+    if (map(state.goalCards)) {
+      const last = Math.max(0,...Object.values(clean.cardReviews).map(r=>r.day));
+      const saved = window.GuestCards.calendar({...clean,goalCards:state.goalCards},last);
+      if (Object.keys(saved).length) clean.goalCards = saved;
     }
     const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',
       single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard',cardGoal:'One flashcard'};

@@ -6,21 +6,27 @@ window.CloudProgress=(()=>{
   const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
+  let sending=null,checking=false,refresh,expired=false;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
-  const dirty=()=>current!==null&&current!==head?.payload;
+  const dirty=()=>current!==null&&(sending!==null||current!==head?.payload);
   function pending(payload){
-    sessionStorage.setItem(pendingKey(),JSON.stringify({revision:head?.revision||0,payload}));
+    // A second answer may arrive before the first write is acknowledged.
+    // Remember the exact in-flight snapshot only while it differs from the
+    // newest one. Both are already filtered, tab-local account data.
+    const sent=sending!==null&&sending!==payload?sending:undefined;
+    sessionStorage.setItem(pendingKey(),JSON.stringify({revision:head?.revision||0,payload,sent}));
     current=payload;
   }
   async function drain(){
-    if(blocked)throw Error('Conflict');
+    if(blocked||expired)throw Error('Cannot sync this tab');
     clearTimeout(timer);
     if(busy)return busy;
     busy=(async()=>{
       while(dirty()){
-        const data=JSON.parse(current),versions=data.homework?.versions||[];
+        const source=sending??current;
+        const data=JSON.parse(source),versions=data.homework?.versions||[];
         if(versions.length<latest())throw Error('Inconsistent history');
         const receipt=versions[latest()];
         // A guest import may contain multiple versions. Each immutable receipt
@@ -30,12 +36,15 @@ window.CloudProgress=(()=>{
           data.homework.versions=versions.slice(0,latest()+1);
           data.homework.draft=null;
         }
-        const sent=last?current:JSON.stringify(data);
+        const sent=last?source:JSON.stringify(data);
+        sending=sent;
+        if(sent!==current)pending(current);
         const prior=head;
         display('Syncing…');
         try{
           head=await api.commit(prior,sent,receipt);
         }catch(e){
+          if(e.message==='Please sign in again.')throw e;
           // A lost response may mean the write already succeeded. Resolve
           // that exact snapshot before retrying or reporting a stale device.
           const actual=await api.snapshot();
@@ -46,6 +55,8 @@ window.CloudProgress=(()=>{
             throw e;
           }
         }
+        sending=null;
+        if(current===null)return;
         if(dirty())pending(current);
         else sessionStorage.removeItem(pendingKey());
       }
@@ -53,6 +64,12 @@ window.CloudProgress=(()=>{
     })();
     try{await busy;}
     catch(e){
+      if(e.message==='Please sign in again.'){
+        expired=true;
+        document.querySelector('#app').hidden=true;
+        display('Session ended. Select Retry, then sign in with the same code in this tab to sync your changes.',true);
+        throw e;
+      }
       if(blocked)document.querySelector('#app').inert=true;
       display(blocked?'New work on another device. Reload the cloud copy before editing.':
         'Not synced yet. Keep this tab open and retry.',true);
@@ -60,7 +77,7 @@ window.CloudProgress=(()=>{
     }finally{busy=null;}
   }
   function save(state){
-    if(blocked)return false;
+    if(blocked||expired)return false;
     try{
       const value=encode(state);
       if(current===value)return true;
@@ -77,8 +94,15 @@ window.CloudProgress=(()=>{
     api.logout();location.reload();
   }
   function retry(){
+    if(expired){
+      // The tab already holds the pending snapshot under the account code.
+      // A guest or a different signed-in student cannot load it via this UI.
+      clearTimeout(timer);current=null;
+      api.logout();location.reload();
+      return;
+    }
     if(blocked){
-      if(window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
+      if(!dirty()||window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
         sessionStorage.removeItem(pendingKey());current=null;location.reload();
       }
       return;
@@ -88,6 +112,30 @@ window.CloudProgress=(()=>{
   function mount(code,login){
     window.StudentLogin.mount({code,login,logout:leave,retry});
   }
+  async function refreshVisible(){
+    // Recheck a clean tab once when the student returns. Never replace an
+    // edit begun during the request, or a lesson still open on this device.
+    if(!refresh||checking||blocked||busy||dirty()||!api.code||document.hidden)return;
+    const prior=head;
+    checking=true;
+    try{
+      let next;
+      try{
+        next=await api.snapshot();
+        if(!next||next.revision<=(prior?.revision||0)||next.version<(prior?.version||0))return;
+        next={...next,payload:encode(JSON.parse(next.payload))};
+      }catch{return;} // A failed background read must never interrupt practice.
+      if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior)return;
+      const previous=current;
+      head=next;current=next.payload;
+      try{if(current===previous||refresh())return;}
+      catch{} // Fail closed if the view could not adopt this revision.
+      head=prior;current=previous;
+      blocked=true;
+      document.querySelector('#app').inert=true;
+      display('Another device has newer progress. Retry to load it before editing.',true);
+    }finally{checking=false;}
+  }
   async function open(local,fresh){
     const code=api.resume();
     if(!code){
@@ -96,7 +144,7 @@ window.CloudProgress=(()=>{
           await api.studentLogin(code,password);
           const existing=await api.snapshot();
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
-          if(!existing){
+          if(!existing&&!sessionStorage.getItem(pendingKey())){
             const options=local.candidates();
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
@@ -125,9 +173,13 @@ window.CloudProgress=(()=>{
     }
     head=await api.snapshot();
     const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
-    if(copy?.payload!==undefined&&copy.payload!==head?.payload){
+    const same=copy?.revision===(head?.revision||0);
+    if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){
       current=copy.payload;
-      blocked=copy.revision!==(head?.revision||0);
+      const acknowledged=head&&copy.revision+1===head.revision&&copy.sent===head.payload;
+      blocked=!same&&!acknowledged;
+      if(same&&copy.sent!==undefined)sending=encode(JSON.parse(copy.sent));
+      if(acknowledged)pending(current);
     }else{
       sessionStorage.removeItem(pendingKey());
       current=head?.payload??null;
@@ -148,9 +200,10 @@ window.CloudProgress=(()=>{
     window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true;}});
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&dirty())drain().catch(()=>{});
+      else if(!document.hidden)refreshVisible();
     });
     return {id:code,cloud:true,save,read:()=>current,peek:()=>current,stale:()=>false,
-      alert:local.alert,received:latest,flush:drain};
+      alert:local.alert,received:latest,flush:drain,onRefresh:fn=>{refresh=fn;}};
   }
   return {open};
 })();
