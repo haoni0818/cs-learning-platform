@@ -121,6 +121,18 @@ window.CleanProfile = (() => {
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
+    set(clean,'reasoning',window.ReasoningLog?.copy(state));
+    // A confirmed first choice stays locked while the follow-up is open.
+    // Accept only the two canonical case prefixes and a bounded option.
+    const pending = own(state,'reasoningPending');
+    if (map(pending)) {
+      for (const prefix of ['b','e']) {
+        for (let id=0; id<18; id++) {
+          const choice = own(pending,prefix+id);
+          if (int(choice,4)) (clean.reasoningPending ??= {})[prefix+id] = choice;
+        }
+      }
+    }
     // Warm-up v1 has four variants per topic. Look up only the exact keys
     // 0 through 31, so strings like "01" never become a different attempt.
     const warmups = own(state,'warmupMisses');

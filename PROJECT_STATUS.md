@@ -1,24 +1,26 @@
 # CS Learning Platform · Project status
 
-**Public trial v0.71** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=71#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=71) · [Instructions](docs/WEEK-01.md)
+**Public trial v0.72** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=72#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=72) · [Instructions](docs/WEEK-01.md)
 
 The trial covers eight Chapter 1 fields due by the end of 28 December 2026 in Shanghai. Seven students sign in with random codes and passwords. Work syncs automatically and submitted versions reach a separate teacher account. Guests hand in the latest JSON file privately. Daily three can revisit a missed skill the next day. Students may rate each quiz and leave a comment. The teacher page checks for changes every 90 seconds while visible and idle.
+
+[**Beat the AI**](https://haoni0818.github.io/cs-learning-platform/?v=72#beat-the-ai/1) · Find the first mistake in a simulated solution or defend a correct one. [**Be the Examiner**](https://haoni0818.github.io/cs-learning-platform/?v=72#examiner/1) · Score a sample answer and check the evidence for each mark. Both activities offer 18 original Chapter 1 cases. Find them in **Practice** and revisit missed cases in **Mistakes**.
 
 [**Open the class board**](https://haoni0818.github.io/cs-learning-platform/board.html) · Pick one of eight Chapter 1 topics. Students can scan the QR code or [try a sample](https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/3) before you reveal the steps. The board opens separately and contains no accounts or class results.
 
 **Homework feedback** · The teacher dashboard suggests a teaching point using the latest submitted versions. An answer pattern can suggest a question to ask. It does not determine a student's reasoning or change a mark. Students can practise a fresh example from their own submitted feedback.
 
-[**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=71#saved) · Bookmark a question or flashcard to return to the exact item. Mark an uncertain homework question to skip it temporarily. Review all eight answers before submitting. Opening saved feedback leaves previous versions intact.
+[**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=72#saved) · Bookmark a question or flashcard to return to the exact item. Mark an uncertain homework question to skip it temporarily. Review all eight answers before submitting. Opening saved feedback leaves previous versions intact.
 
-[**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=71#week) · Tap the streak to see seven days of goals. One goal grows a sprout and two grow a flower. The summary uses original Daily three results and highlights a fresh question answered without a hint after an earlier miss or assisted answer.
+[**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=72#week) · Tap the streak to see seven days of goals. One goal grows a sprout and two grow a flower. The summary uses original Daily three results and highlights a fresh question answered without a hint after an earlier miss or assisted answer.
 
 [**Try a friend challenge**](https://haoni0818.github.io/cs-learning-platform/#challenge/1/2/1/1) · After a correct practice answer, choose a new question for the same skill, pick a hint and copy the link. Anyone with the link can play. The link contains no names, responses or scores.
 
 **Mistakes** shows three steps for each scheduled skill. A correct answer with a hint keeps your progress and brings back a fresh question tomorrow. Three independent checks on different days earn a separate confirmation.
 
-**My scenes** · Open the weekly strip on [Today](https://haoni0818.github.io/cs-learning-platform/?v=71#today) to change your background. Answer all four skills in one topic correctly to earn Paper boat. A three-day streak unlocks Autumn grove. A seven-day streak unlocks Starlight. The shortcut continues an unfinished lesson or offers just the missing skills. There is no effect on homework marks.
+**My scenes** · Open the weekly strip on [Today](https://haoni0818.github.io/cs-learning-platform/?v=72#today) to change your background. Answer all four skills in one topic correctly to earn Paper boat. A three-day streak unlocks Autumn grove. A seven-day streak unlocks Starlight. The shortcut continues an unfinished lesson or offers just the missing skills. There is no effect on homework marks.
 
-**[First lesson](https://haoni0818.github.io/cs-learning-platform/?v=71#today)** · A new profile starts with a real Chapter 1 flashcard. Either self-rating opens three short questions. Completing them opens the weekly review. **Skip guide**, sign-in and homework remain available from the start. Returning learners go straight to their existing work.
+**[First lesson](https://haoni0818.github.io/cs-learning-platform/?v=72#today)** · A new profile starts with a real Chapter 1 flashcard. Either self-rating opens three short questions. Completing them opens the weekly review. **Skip guide**, sign-in and homework remain available from the start. Returning learners go straight to their existing work.
 
 **[School service v0.65](deploy/STUDENT-HOST.md) · schema 34 · IT rollout pending.** The school catalogue retains its IDs, worked examples, bookmarks and rating history. The [public trial](docs/VERCEL.md) uses a separate Firebase backend. Follow the [contribution guide](CONTRIBUTING.md) and use synthetic examples.
 

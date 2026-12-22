@@ -150,7 +150,9 @@ window.CloudProgress=(()=>{
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
-              warmups:Object.keys(state.warmupMisses||{}).length
+              warmups:Object.keys(state.warmupMisses||{}).length,
+              cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
+              unfinished:Object.keys(state.reasoningPending||{}).length
             }));
             const id=candidates.length?await window.ProfileImport.choose({code,candidates}):null;
             const chosen=id&&options.find(o=>o.id===id);

@@ -73,6 +73,8 @@ window.ProfileImport = (() => {
         add(body,'span','import-stats',homework+(item.draft?' · Draft saved':'')+
           (item.marks?' · '+count(item.marks,'marked item'):''));
         if (item.warmups) add(body,'span','import-stats',count(item.warmups,'warm-up')+' in Mistakes');
+        if (item.cases) add(body,'span','import-stats',count(item.cases,'reasoning case')+' tried');
+        if (item.unfinished) add(body,'span','import-stats',count(item.unfinished,'unfinished case'));
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};

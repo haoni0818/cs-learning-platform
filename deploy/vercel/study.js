@@ -32,6 +32,7 @@
     return profiles.save(state);
   }
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
+  const cases=window.CasePractice;
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -318,6 +319,32 @@
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  function openCase(kind,id,source=mode,restore=false){
+    if(!['skills','saved','mistakes'].includes(source))source='skills';
+    const number=id??cases.next(state,kind,day())??0;
+    const target=cases.hash(kind,number);
+    if(!target)return;
+    const launch=(name,index)=>openCase(name,index,source);
+    const exit=()=>{
+      try{history.replaceState(null,'');}catch{}
+      openTab(source);home();
+      const tile=source==='skills'?app.querySelector('[data-case="'+kind+'"]'):null;
+      const row=source==='mistakes'?app.querySelector('[data-retry-case="'+kind[0]+number+'"]'):null;
+      if(row)row.closest('details').open=true;
+      const focus=row||tile||app.querySelector('.tabs [aria-pressed=true]');
+      if(row)row.scrollIntoView({block:'center'});else revealBook();
+      focus?.focus({preventScroll:true});
+    };
+    try{history.replaceState({caseFrom:source},'',target);}catch{}
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    // Only remember which view to restore in this history entry. A reload
+    // reads the active profile's score and the public explanation.
+    const showResult=()=>{
+      try{history.replaceState({caseFrom:source,caseDone:target},'');}catch{}
+    };
+    cases.render(app,{state,mode:kind,id:number,source,exit,launch,marks:marks(),terms,day,persistent,restore,showResult,
+      save:()=>!persistent||save()});
   }
   function cardToolbar(plan){
     const paused=state.sessions.cardReview;
@@ -764,7 +791,8 @@
     if(state.guide==='daily'&&!state.sessions.daily&&!window.FirstSteps.phase(state,'#today'))delete state.guide;
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
-      !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses;
+      !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
+      !state.reasoning&&!state.reasoningPending;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','',step?'Your first lesson':'Information representation');
@@ -819,15 +847,17 @@
         return {...row,retry:retry.index,status:row.status==='kept'?'extra':row.status};
       });
       const warmups=window.WarmupView.misses(state);
+      const decisions=cases.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
-        cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length;
+        cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
+        decisions.filter(r=>!r.corrected).length;
       add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups);return;
+      showMistakes(book,work,cards,warmups,decisions);return;
     }
     const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
     add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
-    if(!done)add(app,'p','exercise-intro','Type an answer for instant feedback. Missed skills go to Mistakes.');
+    cases.options(app,state,today,openCase);
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
     topics.forEach((topic,i)=>{
@@ -858,6 +888,7 @@
   }
   function describeSaved(ref){
     const {kind,id,index}=ref;
+    if(kind==='beat'||kind==='exam')return cases.describe(ref);
     if(kind==='warmup')return {ref,kind,type:'Class warm-up',topic:window.WarmupView.title(id),
       prompt:window.Warmup.items[id][index].prompt,action:'Try again'};
     if(kind==='homework'){
@@ -881,6 +912,7 @@
     });
   }
   function openSaved(ref){
+    if(ref.kind==='beat'||ref.kind==='exam')return openCase(ref.kind,ref.id,'saved');
     if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
     if(ref.kind==='homework')return openHomework(ref.id);
     const cards=ref.kind==='card';
@@ -962,7 +994,7 @@
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups){
+  function showMistakes(rows,work,cards,warmups,decisions){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -974,6 +1006,7 @@
       button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
     }
     personalIssues(wrap,work,cards);
+    cases.mistakes(wrap,decisions,openCase);
     if(warmups.length){
       const group=add(wrap,'details','book-group warmup-misses');
       const pending=warmups.filter(row=>!row.corrected).length;
@@ -988,7 +1021,7 @@
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length)return;
       const empty=add(wrap,'div','empty-book');
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
@@ -1401,6 +1434,11 @@
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    const ref=cases.parse(location.hash);
+    if(ref){openCase(ref.mode,ref.id,history.state?.caseFrom||'skills',history.state?.caseDone===location.hash);return;}
+    if(/^#(?:beat-the-ai|examiner)/.test(location.hash)){
+      openTab('skills');home();revealBook();return;
+    }
     if(location.hash.startsWith('#warmup')){openWarmup();return;}
     if(location.hash.startsWith('#challenge')){openChallenge();return;}
     if(location.hash==='#homework'){openHomework();return;}

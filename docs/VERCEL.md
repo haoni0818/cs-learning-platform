@@ -1,6 +1,6 @@
-# Public trial v0.71 and guest builds
+# Public trial v0.72 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=71#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=71) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=71#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=71#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=72#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=72) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=72#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=72#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=71#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=72#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -31,6 +31,12 @@ python -B scripts/verify_class_pages.py --build ../class-site
 ~~~
 
 The verifier only reads the fixed public Pages site. It returns a nonzero status for a stale or unavailable asset. Use a synthetic guest to check the live student interactions. Regular releases only deliver the online site.
+
+## Reasoning practice
+
+The public build includes 18 authored examples each for **Beat the AI** and **Be the Examiner**. The simulated solutions require no model calls. Practice rubrics are original and independent of Cambridge grading. Use stable one-based links such as [case 1](https://haoni0818.github.io/cs-learning-platform/?v=72#beat-the-ai/1) or [sample answer 1](https://haoni0818.github.io/cs-learning-platform/?v=72#examiner/1).
+
+An unfinished case stores its confirmed first choice in the active profile. Finishing replaces this choice with a first and latest score out of two, the latest study day and a flag for any past miss. The activity prioritises unfinished work, earlier mistakes and then new cases. Students can retry immediately from **Mistakes**. Homework, check-ins and scheduled reviews stay separate.
 
 ## Classroom projection
 
