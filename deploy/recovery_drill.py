@@ -735,6 +735,39 @@ async def exercise_feedback_read(conn, api_role, worker_role, tenant, learner, a
             raise RuntimeError("Restored feedback acknowledgement could not advance")
 
 
+async def exercise_feedback_checks(conn, api_role, worker_role, tenant, learner, attempt, previous=None):
+    """Check synthetic revision receipts independently of any licensed question files."""
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        await check_update_scope(conn,worker_role,"school_feedback_checks",set())
+        insert = """INSERT INTO school_feedback_checks
+            (tenant_id,learner_id,attempt_id,revision,request_id,check_key,try_no,answer_digest,correct)
+            VALUES ($1,$2,$3,1,$4,'synthetic-skill',$5,$6,$7)
+            ON CONFLICT DO NOTHING RETURNING created_at"""
+        receipt = """SELECT request_id,try_no,correct,created_at FROM school_feedback_checks
+            WHERE tenant_id=$1 AND learner_id=$2 AND attempt_id=$3 AND revision=1 ORDER BY try_no"""
+        scope = tenant,learner,attempt
+        request = previous[0] if previous else uuid4()
+        digest = hashlib.sha256(request.bytes + b"synthetic-miss").digest()
+        saved = await conn.fetchval(insert,*scope,request,1,digest,False)
+        if previous is None:
+            if saved is None:
+                raise RuntimeError("Initial feedback practice receipt missing")
+            return request,saved
+        rows = await conn.fetch(receipt,*scope)
+        if saved is not None or len(rows) != 1 or tuple(rows[0]) != (request,1,False,previous[1]):
+            raise RuntimeError("Restored feedback practice receipt changed on replay")
+        second = uuid4()
+        digest = hashlib.sha256(second.bytes + b"synthetic-pass").digest()
+        if await conn.fetchval(insert,*scope,second,2,digest,True) is None:
+            raise RuntimeError("Restored feedback practice could not resume")
+        if await conn.fetchval(insert,*scope,uuid4(),3,digest,True) is not None:
+            raise RuntimeError("Restored feedback practice admitted a second pass")
+        rows = await conn.fetch(receipt,*scope)
+        if [(r["try_no"],r["correct"]) for r in rows] != [(1,False),(2,True)]:
+            raise RuntimeError("Restored feedback practice history changed")
+
+
 async def exercise_homework_draft(conn, api_role, worker_role, question, previous=None):
     """Check private text, revision and write permissions without printing draft data."""
     async with conn.transaction():
@@ -1016,9 +1049,11 @@ async def main():
             timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
             quick = await exercise_quick_checks(conn, api_role)
             read_stamp = await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise)
+            check_receipt = await exercise_feedback_checks(conn,api_role,worker_role,tenant,learner,aid)
             before = await fingerprint(conn)
             if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(ASSESSMENT_UPDATES) + (
-                    "school_feedback_reads","school_homework_drafts","school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
+                    "school_feedback_checks","school_feedback_reads","school_homework_drafts",
+                    "school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
                 raise RuntimeError("Incomplete community, daily challenge or follow-up recovery fixture")
         finally:
             await conn.close()
@@ -1067,6 +1102,7 @@ async def main():
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
             await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
             await exercise_quick_checks(conn, api_role, quick)
+            await exercise_feedback_checks(conn,api_role,worker_role,tenant,learner,aid,check_receipt)
             await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise,read_stamp)
             voice_failure = await voice_without_redis()
             print(json.dumps(dict(schema_version=version, verified_tables=len(before[0]), fixture_rows=sum(before[0].values()),
@@ -1091,6 +1127,10 @@ async def main():
                                   restored_recall_correction_verified=True,
                                   restored_reply_verified=True, restored_rating_update_verified=True,
                                   feedback_permissions_verified=True,
+                                  feedback_checks=before[0]["school_feedback_checks"],
+                                  feedback_check_permissions_verified=True,
+                                  restored_feedback_check_replay_verified=True,
+                                  restored_feedback_check_pass_verified=True,
                                   feedback_reads=before[0]["school_feedback_reads"],
                                   feedback_read_permissions_verified=True,
                                   restored_feedback_read_replay_verified=True,

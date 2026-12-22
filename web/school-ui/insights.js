@@ -577,6 +577,11 @@ window.Insights=(()=>{
       const lead=group.rows[0];
       if(lead.focus_topic)node(data,'p','ix-sub',window.StudyPlan.topicName(lead.focus_topic)+' · '+en(lead.focus));
       node(data,'small','ix-sub',fmt(group.at)+' assigned · '+finished+' / '+group.rows.length+' marked');
+      const checks=group.rows.map(r=>r.feedback_check).filter(Boolean);
+      if(checks.length){
+        const passed=checks.filter(c=>c.status==='passed').length;
+        node(data,'p','ix-sub','Optional practice · '+passed+' passed out of '+checks.length+' started');
+      }
       const controls=box(top,'ix-tools');
       flag(controls,cancelled?'none':active?'mid':'ok',cancelled?'Withdrawn':active?'Open':finished===group.rows.length?'Complete':'Closed');
       if(active)btn(controls,'Withdraw',()=>cancel(group),'ix-link ix-cancel');
@@ -591,7 +596,15 @@ window.Insights=(()=>{
         for(const num of [r.previous,r.score,r.latest])node(tr,'td','',describe(num,r.max_marks));
         const delta=r.previous!=null&&r.score!=null?r.score-r.previous:null;
         node(tr,'td',delta>0?'ix-up':delta<0?'ix-down':'',delta==null?'—':(delta>0?'+':'')+delta+(Math.abs(delta)===1?' mark':' marks'));
-        node(tr,'td','',r.cancelled?'Withdrawn':r.score!=null?'Marked':r.superseded?'Closed':r.attempted?'Submitted · unmarked':'Not started');
+        const progress=node(tr,'td','',r.cancelled?'Withdrawn':r.score!=null?'Marked':r.superseded?'Closed':r.attempted?'Submitted · unmarked':'Not started');
+        const c=r.feedback_check;
+        if(c){
+          const result=c.status==='passed'?(c.tries===1?'Passed first try':'Passed with a hint'):
+            c.status==='retry'?'Still practising':'Needs review';
+          const target=c.skill.related?'Related practice':'Part '+c.skill.part;
+          node(progress,'small','fc-progress fc-'+c.status,result);
+          node(progress,'small','fc-topic',target+' · '+c.skill.label);
+        }
       }
     }
     if(groups.length>limit)btn(body,'More batches',()=>{limit+=12;draw();},'ix-more','chevron-down');
@@ -954,7 +967,7 @@ window.Insights=(()=>{
     studentWork=res;
     const fresh=window.HomeworkFeedback.snapshot(res.unread_feedback||[]);
     const order=new Map([...fresh.keys()].map((id,i)=>[id,i+1]));
-    const sign=JSON.stringify([res.items,res.check,res.practice_set,[...fresh.values()]]);
+    const sign=JSON.stringify([res.items,res.check,res.practice_set,res.feedback_checks,[...fresh.values()]]);
     if(sign===studentSig)return;
     // Use the complete assignment snapshot, never a page of answer history.
     // A new assignment can have the same question as an older marked one.
@@ -976,6 +989,8 @@ window.Insights=(()=>{
     })};
     const mark=q=>{
       const note=fresh.get(q.attempt_id);
+      const check=res.feedback_checks?.[q.attempt_id];
+      if(check&&Number.isInteger(q.score))q.feedbackCheck=check;
       if(note?.question_id===q.question_id&&Number.isInteger(q.score)){
         q.newFeedback=order.get(q.attempt_id);
         q.feedbackRevision=note.revision;
@@ -1029,7 +1044,8 @@ window.Insights=(()=>{
       const note=item.score!=null&&item.score===item.latest?item.score+' / '+item.max_marks+' marks':
         item.score!=null?'First '+item.score+' marks · Latest '+item.latest+' marks':
         item.attempted?'Awaiting marks':item.max_marks+' marks';
-      node(copy,'p','ix-sub',meta.label+' · '+note);
+      const practice={retry:'Practice started',passed:'Practice passed',exhausted:'Solution available'}[item.feedbackCheck];
+      node(copy,'p','ix-sub',meta.label+' · '+note+(practice?' · '+practice:''));
       if(item.focus)node(copy,'p','ix-sub',en(item.focus));
       const missing=studentBank&&!studentBank.has(item.question_id);
       const action=missing?'Unavailable':!item.attempted?'Start':item.score==null?'View submission':

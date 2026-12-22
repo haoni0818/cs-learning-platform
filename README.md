@@ -1,10 +1,12 @@
-# CS Learning Platform v0.61
+# CS Learning Platform v0.62
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.61** · Teachers can [assign an exam question](docs/PROGRESS.md#assigning-an-exam-question) by chapter, topic and paper. Students can open [new feedback](docs/PROGRESS.md#reading-teacher-feedback) from the same homework card without losing their place in another answer. Feedback and outstanding work have separate counts. See [IT release checks](deploy/README.md#v061-release-checks) for schema 32.
+**New in v0.62** · Students can [try one optional question](docs/PROGRESS.md#practising-after-feedback) inside their marked homework. Teachers can see separate practice outcomes under **Class insights → Follow-ups**. The first two chapters cover 56 exam questions with 143 mapped parts. [Release checks](deploy/README.md#v062-release-checks) cover schema 33, access and recovery.
+
+**v0.61** · Teachers can [assign an exam question](docs/PROGRESS.md#assigning-an-exam-question) by chapter, topic and paper. Students can open [new feedback](docs/PROGRESS.md#reading-teacher-feedback) from the same homework card without losing their place in another answer. Feedback and outstanding work have separate counts. See [IT release checks](deploy/README.md#v061-release-checks) for schema 32.
 
 **v0.60** · [Private homework drafts](docs/PROGRESS.md#private-homework-drafts) let students resume an assigned paper question from Today or Homework. The editor saves to the school service, checks for conflicting edits and sends work to the teacher only on submission. [IT release checks](deploy/README.md#v060-release-checks) cover schema 31, recovery and the student gateway.
 

@@ -40,6 +40,9 @@ GRANT SELECT, INSERT ON school_network_checks TO school_api;
 GRANT SELECT, INSERT ON school_recall_checks TO school_api;
 REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_paper_checks TO school_api;
+-- Checks on a teacher review are append-only and never enter grading.
+REVOKE ALL ON school_feedback_checks FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT ON school_feedback_checks TO school_api;
 -- Acknowledgements contain only the learner, attempt, teacher revision and time.
 REVOKE ALL ON school_feedback_reads FROM PUBLIC, school_api, school_worker;
 GRANT SELECT (tenant_id,learner_id,attempt_id,revision,read_at),

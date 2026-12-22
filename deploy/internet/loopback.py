@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 
-from preflight import (DRAFT, DRAFT_READ, FEEDBACK_READ, HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
+from preflight import (DRAFT, DRAFT_READ, FEEDBACK_CHECK, FEEDBACK_ID, FEEDBACK_READ, FEEDBACK_URL,
+                       HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
                        NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
 HOST = 'students.invalid'
@@ -168,6 +169,8 @@ def trial(tmp, nginx, openssl, api):
         request('/ui/accounts.js',200)
         request('/ui/homework-editor.css',200)
         request('/ui/homework-editor.js',200)
+        request('/ui/feedback-check.css',200)
+        request('/ui/feedback-check.js',200)
         request('/school.js',421,headers={'Host':'outside.invalid'})
         for path in ('/?view=teacher','/?view=student','/health/ready','/v1/teacher/queue',
                      '/v1/voice/stream','/v1/new','/v1/%74eacher/queue'):
@@ -246,6 +249,23 @@ def trial(tmp, nginx, openssl, api):
         request(FEEDBACK_READ,200,'PUT',headers,payload)
         method,uri,_,sent=api.seen[-1]
         require((method,uri,sent)==('PUT',FEEDBACK_READ,payload),'Feedback acknowledgement changed')
+        request(FEEDBACK_URL,401)
+        for uri in (FEEDBACK_URL, FEEDBACK_CHECK+'?revision=2147483647&attempt_id='+FEEDBACK_ID.upper()):
+            request(uri,200,headers={'Cookie':cookie})
+            require(api.seen[-1][1]==uri, 'Feedback check revision changed')
+        for uri in (FEEDBACK_CHECK, FEEDBACK_URL+'&revision=2', FEEDBACK_URL+'&learner_id=other',
+                    FEEDBACK_URL[:-1]+'2147483648', FEEDBACK_URL[:-1]+'01'):
+            request(uri,404,headers={'Cookie':cookie})
+        request(FEEDBACK_CHECK,401,'POST',{'Origin':origin})
+        request(FEEDBACK_CHECK,403,'POST',{'Cookie':cookie})
+        request(FEEDBACK_CHECK,404,'PUT',headers)
+        request(FEEDBACK_CHECK+'?answer=1',404,'POST',headers)
+        request(FEEDBACK_URL,404,'POST',headers)
+        payload=json.dumps(dict(attempt_id=FEEDBACK_ID,revision=1,token='a'*64,answer='1',
+                                request_id='22222222-2222-4222-a222-222222222222')).encode()
+        request(FEEDBACK_CHECK,200,'POST',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('POST',FEEDBACK_CHECK,payload),'Feedback check body changed')
         request(WARMUP,401)
         request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
         request(WARMUP,200,headers={'Cookie':cookie})
@@ -301,6 +321,7 @@ def trial(tmp, nginx, openssl, api):
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
                 network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
                 homework_query_and_body=True,homework_assets=True,feedback_read_body=True,
+                feedback_check_assets=True,feedback_check_query_and_body=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)
 

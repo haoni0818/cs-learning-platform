@@ -124,6 +124,37 @@ async def _roster(db, state, tenant, learner=None):
     return visible
 
 
+async def _practice(db, tenant, attempts, learner=None):
+    """Only current review revisions in an already authorized assignment snapshot."""
+    if not attempts:
+        return {}
+    import feedback_items
+    rows = await db.fetch("""
+        SELECT DISTINCT ON (c.attempt_id) c.attempt_id,c.try_no,c.correct,c.check_key
+        FROM school_feedback_checks c
+        JOIN school_attempts a ON a.id=c.attempt_id AND a.tenant_id=c.tenant_id
+            AND a.learner_id=c.learner_id
+        JOIN school_questions q ON q.id=a.question_id
+        JOIN LATERAL (
+            SELECT revision,score FROM school_reviews
+            WHERE attempt_id=a.id ORDER BY revision DESC LIMIT 1
+        ) r ON r.revision=c.revision
+        WHERE c.tenant_id=$1 AND c.attempt_id=ANY($2::uuid[])
+            AND ($3::text IS NULL OR c.learner_id=$3)
+            AND NOT a.practice_only AND r.score>=0 AND r.score<q.max_marks
+        ORDER BY c.attempt_id,c.try_no DESC
+    """, tenant, attempts, learner)
+    progress = {}
+    for row in rows:
+        status = "passed" if row["correct"] else "exhausted" if row["try_no"]==3 else "retry"
+        try:
+            skill = feedback_items.describe(row["check_key"])
+        except (ValueError, KeyError):
+            continue  # Retired mappings must never prevent access to homework.
+        progress[row["attempt_id"]] = dict(status=status, tries=row["try_no"], skill=skill)
+    return progress
+
+
 async def _list(db, state, who, *, teacher):
     tenant = who["tenant_id"]
     learner = None if teacher else who["subject_id"]
@@ -132,6 +163,9 @@ async def _list(db, state, who, *, teacher):
     if not roster:
         return {"items":[]}
     rows = await db.fetch(READ_SQL,tenant,learner,list(roster),None,issuer)
+    if teacher:
+        checks = await _practice(db, tenant, [r["attempt_id"] for r in rows
+            if not r["cancelled"] and not r["superseded"] and r["latest"] is not None])
     items = []
     for row in rows:
         item = dict(row)
@@ -141,7 +175,9 @@ async def _list(db, state, who, *, teacher):
         if focus:
             item.update(focus_topic=key,focus=focus)
         if teacher:
-            item.pop("attempt_id")
+            practice = checks.get(item.pop("attempt_id"))
+            if practice:
+                item["feedback_check"] = practice
             item["view"] = roster[subject]
         else:
             if item["attempt_id"]:
@@ -231,6 +267,9 @@ def routes(student, teacher, budget):
                 result["practice_set"] = await practice_sets.current(db,who["tenant_id"],who["subject_id"])
                 result["draft_ids"] = await homework_drafts.draft_ids(db,state,who["tenant_id"],who["subject_id"])
                 result["unread_feedback"] = await feedback_reads.unread(db,who["tenant_id"],who["subject_id"],result)
+                checks_by_id = await _practice(db,who["tenant_id"],feedback_reads._displayed(result),who["subject_id"])
+                if checks_by_id:
+                    result["feedback_checks"] = {str(k):v["status"] for k,v in checks_by_id.items()}
                 result["check"] = await quick_checks.pending(db,who["tenant_id"],who["subject_id"])
             return result
 

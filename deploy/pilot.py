@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 
 SIZE = 7
-VERSION = 32
+VERSION = 33
 MAX_BYTES = 8192
 BLANK = '{"materials":0,"records":[],"topics":[]}'
 # Existing questions, paper-topic metadata and schema versions may be present.

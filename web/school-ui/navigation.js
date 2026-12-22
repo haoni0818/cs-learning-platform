@@ -188,6 +188,7 @@ window.SchoolNavigation = (() => {
     el('feedback-count').textContent = total || '';
     el('no-feedback').hidden = total>0 || !!lastSubmitted;
     window.HomeworkFeedback.watch();
+    window.FeedbackCheck.watch();
     el('jump').textContent = pane==='feedback' ? 'See feedback ↓' : 'Answer ↓';
     showJump();
   }

@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 32
+SCHEMA_VERSION = 33
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -484,8 +484,48 @@ async def migrate(conn):
                 );
                 INSERT INTO school_schema VALUES(32);
             """)
+            version = 32
+        if version == 32:
+            # Practice receipts are separate from read markers and exam marks.
+            # Ownership and revision are both enforced even for retried writes.
+            await conn.execute("""
+                CREATE TABLE school_feedback_checks(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    attempt_id uuid NOT NULL, revision integer NOT NULL CHECK (revision>0),
+                    request_id uuid NOT NULL, check_key text NOT NULL CHECK (char_length(check_key) BETWEEN 1 AND 140),
+                    try_no smallint NOT NULL CHECK (try_no BETWEEN 1 AND 3),
+                    answer_digest bytea NOT NULL CHECK (octet_length(answer_digest)=32),
+                    correct boolean NOT NULL,
+                    created_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(created_at)),
+                    PRIMARY KEY (tenant_id,learner_id,attempt_id,revision,try_no),
+                    UNIQUE (tenant_id,learner_id,request_id),
+                    FOREIGN KEY (tenant_id,learner_id,attempt_id)
+                        REFERENCES school_attempts(tenant_id,learner_id,id),
+                    FOREIGN KEY (attempt_id,revision)
+                        REFERENCES school_reviews(attempt_id,revision)
+                );
+                CREATE UNIQUE INDEX school_feedback_one_pass
+                    ON school_feedback_checks(tenant_id,learner_id,attempt_id,revision) WHERE correct;
+                INSERT INTO school_schema VALUES(33);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
+
+
+async def rollback_schema_33(conn):
+    """Remove the feedback practice table only when it contains no receipts."""
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(9618022)")
+        versions = await conn.fetchval("SELECT array_agg(version ORDER BY version DESC) FROM school_schema")
+        if not versions or versions[:2] != [33, 32]:
+            raise ValueError("Expected the schema 33 upgrade over schema 32")
+        await conn.execute("LOCK TABLE school_feedback_checks IN ACCESS EXCLUSIVE MODE")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_feedback_checks)"):
+            raise ValueError("Feedback check receipts exist. Keep schema 33 and use the recovery plan.")
+        await conn.execute("""
+            DROP TABLE school_feedback_checks;
+            DELETE FROM school_schema WHERE version=33;
+        """)
 
 
 async def rollback_schema_32(conn):

@@ -337,7 +337,7 @@ window.StudyPlan=(()=>{
     const next=JSON.stringify([rows,check,personal]);
     if(!workUnavailable&&taskSignal===next)return;
     const workKey=JSON.stringify([rows,check,personal],(key,value)=>
-      key==='newFeedback'||key==='feedbackRevision'?undefined:value);
+      key==='newFeedback'||key==='feedbackRevision'||key==='feedbackCheck'?undefined:value);
     if(lastWorkKey!==undefined&&lastWorkKey!==workKey)changed();
     lastWorkKey=workKey;
     taskSignal=next;workUnavailable=false;

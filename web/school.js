@@ -789,6 +789,7 @@ function closeAccountPage(reason) {
   if(illustration)URL.revokeObjectURL(illustration);
   current=replay=lastSubmitted=null;
   window.HomeworkFeedback.reset();
+  window.FeedbackCheck.reset();
   window.HomeworkEditor.reset();
   drafts.clear();
   pendingSubmissions.clear();
@@ -809,6 +810,7 @@ click(el('out'),async () => {
   }
   leaving = true; window.DailyHistory?.reset(); window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
   window.HomeworkFeedback.reset();
+  window.FeedbackCheck.reset();
   window.HomeworkEditor.reset();
   token='';
   location.reload();

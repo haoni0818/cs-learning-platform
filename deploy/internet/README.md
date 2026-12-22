@@ -15,10 +15,13 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.61, expect **88 allowed method and path pairs** and **184 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.62, expect **90 allowed method and path pairs** and **210 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the v0.61 gateway before enabling feedback acknowledgements. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
+Regenerate the v0.62 gateway before enabling feedback practice. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
 
+- `GET /v1/feedback-check` requires exactly `attempt_id` (a hyphenated UUID) and `revision` (1 through 2147483647 without leading zeros), in either order. Reject duplicate keys, extra selectors and missing values. Both read and write requests require a student session.
+- `POST /v1/feedback-check` accepts no query. Forward the original JSON with `attempt_id`, `revision`, `token`, `answer` and `request_id`, including the session tag and origin headers. The application checks ownership, the current teacher revision and remaining tries. Keep identifiers, tokens, answers and responses out of logs.
+- Verify `/ui/feedback-check.js` and `/ui/feedback-check.css` are served from the reviewed build. Require `feedback_check_assets` and `feedback_check_query_and_body` in the synthetic loopback result.
 - Preserve `GET /v1/followups?checks=true` for the signed-in student's unread teacher feedback. `PUT /v1/feedback-read` accepts no query. Forward the original session, session tag, origin and JSON body containing only `attempt_id` (UUID) and `revision` (integer from 1 to 2147483647). The API verifies the student, attempt ownership and current teacher revision. Reject other verbs and all query selectors. Confirm `feedback_read_body` in the synthetic loopback check. Do not capture read identifiers or request content in logs.
 - `GET /v1/homework-draft?question_id=9618_s24_12_q1` accepts exactly one supported question identifier. The raw value must match `^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$`. Reject bare reads, extra or repeated keys and account selectors. The API verifies the student's active assignment.
 - `PUT /v1/homework-draft` accepts no query. Forward the original JSON with `question_id`, `version` and `answer`. Preserve whitespace, session tag and origin. Allow up to 12,000 characters within the 64 KiB request cap. Keep access logs, payload tracing and caches disabled. Never store student text in URLs or metrics.

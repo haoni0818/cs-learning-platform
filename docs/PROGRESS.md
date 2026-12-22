@@ -16,6 +16,17 @@ On a phone, opening a marked assignment puts the teacher comment above the quest
 
 A feedback update clears after the start of the comment has been visible in the foreground for about a second. The school service stores the revision and opening time. This tells the app which reminder to show. It cannot tell whether you understood the feedback. A teacher edit creates a new reminder even if your score stays the same. The indicator can take up to one dashboard refresh to clear on another device. Earlier feedback may appear as new after an upgrade because older versions did not keep this information.
 
+## Practising after feedback
+
+Open a marked answer in **Homework** or **My answers**. When a short exercise is available, choose **Try a quick check** below the teacher comment. The exercise opens in the same answer. You can open a discussion, close it with Back and keep your selection.
+
+- **Part (c)** or another part label links to an exact scored part. The exercise targets the largest mark loss among parts with a verified match. A tie favours a direct paper variant.
+- **Related practice** means the available mark is for the whole question. The exercise covers a related skill and makes no claim about which part you missed.
+- You can try the same prompt up to three times. A miss gives a hint. A correct answer or the third miss reveals the solution and explanation. If confirmation fails, use **Retry** to check the same submission. Reopening the answer restores confirmed progress.
+- A teacher edit starts a new review. Your teacher mark, check-in, XP and class discussion access are independent of this practice. The service holds back the exercise during a timed test or when related work is protected. Full marks, AI-only marks, unverified releases and unmapped losses have no exercise.
+
+Teachers can open **Class insights → Follow-ups** to see who passed first time, passed with a hint, is still practising or could use help. Only students who started a check on the current assignment and review enter the practice count. Passing one multiple-choice question is limited evidence of understanding. The school stores a private receipt for each try, including the item, answer digest and result. Practice requires no model calls.
+
 ## Private homework drafts
 
 Open a required exam question from **Today** or **Homework**. Write your answer and wait for **Draft saved** before closing the tab. **Continue homework** reopens the saved answer, including spaces and line breaks. Clearing the answer also updates the saved draft. A draft leaves the question on the to-do list and awards no check-in, marks or discussion access.

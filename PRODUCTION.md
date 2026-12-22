@@ -1,6 +1,6 @@
-# School production service · v0.61 and release history
+# School production service · v0.62 and release history
 
-**For the v0.61 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 32, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.62 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 33, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.62** · [Feedback practice](feedback_checks.py) links [original practice items](feedback_items.py) to eligible teacher reviews. The student reads `/v1/feedback-check` with an attempt UUID and revision and submits a response to the same path without a query. Schema 33 stores up to three try receipts for the learner and teacher revision. A partial unique index permits one pass per revision. Practice leaves the original mark intact. Review the [release checks](deploy/README.md#v062-release-checks) and [rollback limits](deploy/README.md#roll-back-from-v062) before accepting work.
 
 **v0.61** · [Teacher feedback acknowledgements](feedback_reads.py) track the revision seen by each student for their own attempt. `GET /v1/followups?checks=true` includes unread feedback. `PUT /v1/feedback-read` requires the attempt UUID and teacher revision. A newer review becomes unread and attempts to acknowledge an older one return 409. Schema 32 links each marker to the attempt owner and teacher review. Earlier reviews have no inferred read date. Apply [column grants](deploy/grants.sql), run the [release checks](deploy/README.md#v061-release-checks) and review the [rollback limits](deploy/README.md#roll-back-from-v061).
 

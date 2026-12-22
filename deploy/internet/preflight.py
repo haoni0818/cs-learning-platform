@@ -60,6 +60,7 @@ GET,POST /v1/recall/practice
 POST /v1/recall/check
 GET /v1/followups
 PUT /v1/feedback-read
+GET,POST /v1/feedback-check
 GET,PUT /v1/homework-draft
 GET /v1/quick-checks/current
 GET /v1/quick-checks/{id}
@@ -97,6 +98,17 @@ NETWORK_CHECK = NETWORKS + '/check'
 NETWORK_PATH = '/v1/student-path?view=today&journey=true&networks=true'
 NETWORK_QUERY = r'(?:[?]unit=(?:[1-9]|10))?'
 FEEDBACK_READ = '/v1/feedback-read'
+FEEDBACK_CHECK = '/v1/feedback-check'
+FEEDBACK_ID = '11111111-1111-4111-a111-111111111111'
+FEEDBACK_URL = FEEDBACK_CHECK + '?attempt_id=' + FEEDBACK_ID + '&revision=1'
+FEEDBACK_UUID = r'[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
+# Positive PostgreSQL int4 without leading zeros. NGINX checks the raw URI
+# before any URL decoding and forwards both parameter orders unchanged.
+FEEDBACK_REV = (r'(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}'
+                r'|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}'
+                r'|21474836[0-3][0-9]|214748364[0-7])')
+FEEDBACK_QUERY = (f'[?](?:attempt_id={FEEDBACK_UUID}&revision={FEEDBACK_REV}'
+                  f'|revision={FEEDBACK_REV}&attempt_id={FEEDBACK_UUID})')
 DRAFT = '/v1/homework-draft'
 DRAFT_QUESTION = r'9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?'
 DRAFT_READ = DRAFT + '?question_id=9618_s24_12_q1'
@@ -146,6 +158,8 @@ def proxy_rules():
         query = {HISTORY: HISTORY_QUERY, NETWORKS: NETWORK_QUERY,
                  NETWORK_CHECK: '', PAPER: PAPER_QUERY, PAPER_CHECK: '', RATING: '',
                  FEEDBACK_READ: ''}.get(path, '(?:[?].*)?')
+        if path == FEEDBACK_CHECK:
+            query = FEEDBACK_QUERY if method == 'GET' else ''
         if path == DRAFT:
             query = '[?]question_id=' + DRAFT_QUESTION if method == 'GET' else ''
         yield f'        "~^{method}:{pattern}{query}$" {kind};'
@@ -168,6 +182,21 @@ def render(host, *, test_ports=None):
         config = config.replace(marker, value)
     require(not re.search(r'@[A-Z]+@', config), 'Unexpanded template')
     return config
+
+
+def required_json(contract, path, method, keys):
+    """Check a strict JSON-only submission with no alternate URL parameters."""
+    operation = contract['paths'].get(path, {}).get(method, {})
+    body = operation.get('requestBody', {})
+    require(body.get('required') and not any(p.get('in') == 'query' for p in operation.get('parameters', [])),
+            f'{path} requires a body and no query on {method.upper()}')
+    schema = body.get('content', {}).get('application/json', {}).get('schema', {})
+    if '$ref' in schema:
+        schema = contract['components']['schemas'].get(schema['$ref'].rsplit('/',1)[-1], {})
+    fields = schema.get('properties', {})
+    require(set(fields) == set(schema.get('required', [])) == keys and schema.get('additionalProperties') is False,
+            f'Review the allowed fields for {path}')
+    return fields
 
 
 def static_check(compare=False):
@@ -204,9 +233,17 @@ def static_check(compare=False):
                     'account' if path.startswith('/v1/') else 'public')
         if path == DRAFT and method == 'GET':
             sample = DRAFT_READ
+        if path == FEEDBACK_CHECK and method == 'GET':
+            sample = FEEDBACK_URL
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
     for ext in ('css', 'js'):
         require(decision('GET', '/ui/homework-editor.' + ext) == 'public', 'Homework editor asset blocked')
+        require(decision('GET', '/ui/feedback-check.' + ext) == 'public', 'Feedback check asset blocked')
+    for revision in (1, 12, 123456789, 1000000000, 2000000000, 2147483646, 2147483647):
+        for query in (f'attempt_id={FEEDBACK_ID}&revision={revision}',
+                      f'revision={revision}&attempt_id={FEEDBACK_ID.upper()}'):
+            require(decision('GET', FEEDBACK_CHECK + '?' + query) == 'account',
+                    'Feedback checks require the learner session')
     require(decision('GET', DRAFT + '?question_id=9618_w24_43_q99') == 'account',
             'Homework drafts require a student session')
     require(decision('GET', '/v1/followups?checks=true') == 'account',
@@ -288,6 +325,19 @@ def static_check(compare=False):
         '/', '?attempt_id=11111111-1111-4111-a111-111111111111', '?revision=1',
         '?learner_id=other', '?tenant_id=other',
     ))
+    denied.extend((method, FEEDBACK_CHECK) for method in ('PUT','DELETE','PATCH','HEAD'))
+    denied.extend(('GET', FEEDBACK_CHECK + suffix) for suffix in (
+        '', '/', '?revision=1', '?attempt_id=' + FEEDBACK_ID, '?attempt_id=other&revision=1',
+        '?attempt_id=' + FEEDBACK_ID.replace('-', '') + '&revision=1',
+    ))
+    denied.extend(('GET', FEEDBACK_URL[:-1] + suffix) for suffix in (
+        '0', '01', '2147483648', '3000000000', '1&revision=2', '1&attempt_id=' + FEEDBACK_ID,
+        '1&learner_id=other', '1&tenant_id=other', '1&answer=1',
+    ))
+    denied.extend(('POST', FEEDBACK_CHECK + suffix) for suffix in (
+        '/', '?attempt_id=' + FEEDBACK_ID, '?revision=1', '?learner_id=other',
+        '?tenant_id=other', '?answer=1', '?token=synthetic',
+    ))
     for method, path in denied:
         require(decision(method, path) == 'deny', f'Unexpected student route: {method} {path}')
     for token in ('/v1/voice/stream', 'proxy_set_header Connection upgrade;',
@@ -340,34 +390,34 @@ def static_check(compare=False):
         require(len(params) == 1 and params[0]['name'] == 'question_id' and params[0].get('required')
                 and params[0]['schema'].get('pattern') == '^' + DRAFT_QUESTION + '$',
                 'Homework reads require exactly one supported question identifier')
-        save = draft.get('put', {})
-        require(save.get('requestBody', {}).get('required') and
-                not any(p.get('in') == 'query' for p in save.get('parameters', [])),
-                'Homework writes require a body and no query')
-        schema = save['requestBody']['content'].get('application/json', {}).get('schema', {})
-        if '$ref' in schema:
-            schema = contract['components']['schemas'].get(schema['$ref'].rsplit('/',1)[-1], {})
-        fields = schema.get('properties', {})
-        require(set(fields) == set(schema.get('required', [])) == {'question_id','version','answer'}
-                and schema.get('additionalProperties') is False
-                and fields['question_id'].get('pattern') == '^' + DRAFT_QUESTION + '$'
+        fields = required_json(contract, DRAFT, 'put', {'question_id','version','answer'})
+        require(fields['question_id'].get('pattern') == '^' + DRAFT_QUESTION + '$'
                 and fields['version'].get('pattern') == '^[0-9a-f]{64}$'
                 and fields['answer'].get('maxLength') == 12000,
                 'Review the private homework save contract and body size before release')
-        acknowledge = paths.get(FEEDBACK_READ, {}).get('put', {})
-        require(acknowledge.get('requestBody', {}).get('required') and
-                not any(p.get('in') == 'query' for p in acknowledge.get('parameters', [])),
-                'Feedback acknowledgements require a body and no query')
-        schema = acknowledge['requestBody']['content'].get('application/json', {}).get('schema', {})
-        if '$ref' in schema:
-            schema = contract['components']['schemas'].get(schema['$ref'].rsplit('/',1)[-1], {})
-        fields = schema.get('properties', {})
-        require(set(fields) == set(schema.get('required', [])) == {'attempt_id','revision'}
-                and schema.get('additionalProperties') is False
-                and fields['attempt_id'].get('format') == 'uuid'
+        fields = required_json(contract, FEEDBACK_READ, 'put', {'attempt_id','revision'})
+        require(fields['attempt_id'].get('format') == 'uuid'
                 and fields['revision'].get('type') == 'integer'
                 and fields['revision'].get('minimum') == 1 and fields['revision'].get('maximum') == 2147483647,
                 'Review the feedback acknowledgement contract')
+        checks = paths.get(FEEDBACK_CHECK, {})
+        selectors = {p['name']:p for p in checks.get('get', {}).get('parameters', [])
+                     if p.get('in') == 'query'}
+        require(set(selectors) == {'attempt_id','revision'} and all(p.get('required') for p in selectors.values()),
+                'A feedback check requires an attempt and a revision')
+        rev = selectors['revision']['schema']
+        require(selectors['attempt_id']['schema'].get('format') == 'uuid'
+                and (rev.get('type'),rev.get('minimum'),rev.get('maximum')) == ('integer',1,2147483647),
+                'Review feedback check selectors before release')
+        fields = required_json(contract, FEEDBACK_CHECK, 'post',
+                               {'attempt_id','revision','request_id','token','answer'})
+        require(fields['attempt_id'].get('format') == 'uuid'
+                and fields['request_id'].get('format') == 'uuid'
+                and fields['answer'].get('type') == 'string' and fields['answer'].get('enum') == ['1','2','3']
+                and fields['token'].get('pattern') == '^[0-9a-f]{64}$'
+                and fields['revision'].get('type') == 'integer'
+                and fields['revision'].get('minimum') == 1 and fields['revision'].get('maximum') == 2147483647,
+                'Review the feedback check contract')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

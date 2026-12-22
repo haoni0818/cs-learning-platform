@@ -108,6 +108,30 @@ class Followups(unittest.IsolatedAsyncioTestCase):
             SELECT $1,'private-reviewer',$2,'private-feedback',coalesce(max(revision),0)+1
             FROM school_reviews WHERE attempt_id=$1""",aid,score)
 
+    async def test_practice_is_private_and_bound_to_the_displayed_review(self):
+        import feedback_items
+        q = "9618_w21_11_q8"
+        await import_questions(self.db,[dict(id=q,topic="Chapter 2",prompt="private-prompt",
+                                             rubric="private-rubric",max_marks=9)])
+        await self.call(data=assignment(A,question=q))
+        aid = await self.mark(2, question=q)
+        key = feedback_items.choose(q, {}, "f"*64)
+        for n, status in [(1, "retry"), (2, "passed")]:
+            await self.db.execute("""INSERT INTO school_feedback_checks
+                (tenant_id,learner_id,attempt_id,revision,request_id,check_key,try_no,answer_digest,correct)
+                VALUES ($1,$2,$3,1,$4,$5,$6,$7,$8)""", CLASS,A,aid,uuid4(),key,n,bytes(32),n==2)
+            row = (await self.call())["items"][0]
+            self.assertEqual(row["feedback_check"],dict(status=status,tries=n,skill=feedback_items.describe(key)))
+            self.assertNotIn("attempt_id",row)
+            self.assertEqual(row["latest"],2)
+            self.assertFalse((await self.call(U))["items"])
+            mine = await self.call(A,path=PERSONAL+"?checks=true")
+            self.assertEqual(mine["feedback_checks"],{str(aid):status})
+            self.assertNotIn("feedback_checks",await self.call(B,path=PERSONAL+"?checks=true"))
+        await self.review(aid,3)
+        self.assertNotIn("feedback_check",(await self.call())["items"][0])
+        self.assertNotIn("feedback_checks",await self.call(A,path=PERSONAL+"?checks=true"))
+
     async def test_single_verified_topic_is_a_label_not_an_assignment_constraint(self):
         one, mixed = "9618_s24_13_q1", "9618_w21_11_q8"
         await import_questions(self.db,[dict(id=q,topic="Chapter 1",prompt="private-prompt",

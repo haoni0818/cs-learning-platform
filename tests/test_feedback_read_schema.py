@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_31, rollback_schema_32
+from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_31, rollback_schema_32, rollback_schema_33
+from schema_fixture import rollback_to_31
 from test_community import local_test_db
 
 
@@ -36,7 +37,7 @@ class FeedbackReadSchema(unittest.IsolatedAsyncioTestCase):
         db = self.db
         with self.assertRaises(ValueError):
             await rollback_schema_31(db)
-        await rollback_schema_32(db)
+        await rollback_to_31(db)
         async def snapshot():
             return [await db.fetchrow("SELECT xmin::text,ctid::text,* FROM " + table)
                     for table in ("school_attempts","school_reviews")]
@@ -53,11 +54,11 @@ class FeedbackReadSchema(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_feedback_reads"),0)
         self.assertEqual(before,await snapshot())
-        await rollback_schema_32(db)
+        await rollback_to_31(db)
         self.assertIsNone(await db.fetchval("SELECT to_regclass('school_attempt_owner')"))
         self.assertEqual(before,await snapshot())
         with self.assertRaises(ValueError):
-            await rollback_schema_32(db)
+            await rollback_to_31(db)
 
     async def test_owner_review_revision_and_no_lossy_rollback(self):
         db = self.db
@@ -78,6 +79,71 @@ class FeedbackReadSchema(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncpg.ForeignKeyViolationError):
             await db.execute("UPDATE school_feedback_reads SET revision=2")
         with self.assertRaisesRegex(ValueError,"Feedback read records exist"):
-            await rollback_schema_32(db)
+            await rollback_to_31(db)
         self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
         self.assertEqual(tuple(await db.fetchrow("SELECT revision,read_at FROM school_feedback_reads")),(1,stamp))
+
+    async def test_feedback_checks_upgrade_preserves_read_markers(self):
+        db = self.db
+        with self.assertRaises(ValueError):
+            await rollback_schema_32(db)
+        await rollback_schema_33(db)
+        await db.execute("""INSERT INTO school_feedback_reads(tenant_id,learner_id,attempt_id,revision)
+            VALUES ('class','student',$1,1)""", self.attempt)
+        snapshot = "SELECT xmin::text,ctid::text,* FROM school_feedback_reads"
+        before = await db.fetchrow(snapshot)
+        await db.execute("ALTER TABLE school_schema ADD CONSTRAINT stop_at_32 CHECK(version<=32)")
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await migrate(db)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),32)
+        self.assertIsNone(await db.fetchval("SELECT to_regclass('school_feedback_checks')"))
+        self.assertIsNone(await db.fetchval("SELECT to_regclass('school_feedback_one_pass')"))
+        await db.execute("ALTER TABLE school_schema DROP CONSTRAINT stop_at_32")
+        other = await self.connect()
+        await asyncio.gather(migrate(db),migrate(other))
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
+        self.assertEqual(await db.fetchval("SELECT count(*) FROM school_feedback_checks"),0)
+        self.assertEqual(before,await db.fetchrow(snapshot))
+        await rollback_schema_33(db)
+        self.assertIsNone(await db.fetchval("SELECT to_regclass('school_feedback_one_pass')"))
+        self.assertEqual(before,await db.fetchrow(snapshot))
+        with self.assertRaises(ValueError):
+            await rollback_schema_33(db)
+
+    async def test_feedback_checks_permissions_scope_and_uniqueness(self):
+        db = self.db
+        other = await self.connect()
+        async def add(conn, *, tenant="class", learner="student", revision=1, request=None,
+                      key="simulation", number=1, digest=b"x"*32, correct=False):
+            return await conn.fetchval("""INSERT INTO school_feedback_checks
+                (tenant_id,learner_id,attempt_id,revision,request_id,check_key,try_no,answer_digest,correct)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING created_at""",
+                tenant,learner,self.attempt,revision,request or uuid4(),key,number,digest,correct)
+        for values in (dict(tenant="other"),dict(learner="other"),dict(revision=2)):
+            with self.assertRaises(asyncpg.ForeignKeyViolationError):
+                await add(db,**values)
+        for values in (dict(number=0),dict(number=4),dict(revision=0),dict(key=""),dict(key="a"*141),
+                       dict(digest=b"x"*31),dict(digest=b"x"*33)):
+            with self.assertRaises(asyncpg.CheckViolationError):
+                await add(db,**values)
+        rid = uuid4()
+        stamp = await add(db,request=rid,key="a"*140)
+        self.assertIsNotNone(stamp.tzinfo)
+        with self.assertRaisesRegex(ValueError,"Feedback check receipts exist"):
+            await rollback_schema_33(db)
+        with self.assertRaises(asyncpg.UniqueViolationError):
+            await add(db,number=2,request=rid)
+        with self.assertRaises(asyncpg.UniqueViolationError):
+            await add(db,number=1)
+        results = await asyncio.gather(add(db,number=2,correct=True),add(other,number=3,correct=True),
+                                       return_exceptions=True)
+        failures = [err for err in results if isinstance(err,Exception)]
+        self.assertEqual(len(failures),1)
+        self.assertIsInstance(failures[0],asyncpg.UniqueViolationError)
+        self.assertEqual(failures[0].constraint_name,"school_feedback_one_pass")
+        await db.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer)
+            VALUES ($1,2,1,'Revised synthetic feedback','teacher')""",self.attempt)
+        await add(db,revision=2,correct=True)
+        self.assertEqual(await db.fetchval("SELECT count(*) FROM school_feedback_checks"),3)
+        self.assertEqual(await db.fetchval("SELECT count(*) FROM school_feedback_reads"),0)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)

@@ -87,10 +87,10 @@ async def add_homework_examples(db, group, student, teacher, classmates):
             """, aid, group, actor, uuid4(), reviewed, "LAN because the rooms are in the same building.")
             await db.execute("INSERT INTO school_jobs(attempt_id,state,result) VALUES($1,'complete','{}')", aid)
             await db.execute("""
-                INSERT INTO school_reviews(attempt_id,reviewer,score,feedback,revision)
-                VALUES ($1,$2,2,$3,1)
-            """, aid, teacher, "You identified the LAN and explained the short distance. "
-                              "For part (b), name two types of hardware that connect the computers.")
+                INSERT INTO school_reviews(attempt_id,reviewer,score,feedback,revision,part_scores)
+                VALUES ($1,$2,2,$3,1,'{"(a)":2,"(b)":0,"(c)":0}'::jsonb)
+            """, aid, teacher, "Good use of distance to identify a LAN. "
+                              "For part (c), explain how a wireless network card handles incoming signals.")
 
         request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(local_names={})))
         comments = ("I counted the computers first. Is the size of the site a better clue?",

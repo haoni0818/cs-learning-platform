@@ -55,6 +55,7 @@ import diagnostics
 import followups
 import homework_drafts
 import feedback_reads
+import feedback_checks
 import learning_impact
 import learning_links
 import student_path
@@ -127,7 +128,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.61',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.62',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -221,6 +222,7 @@ app.include_router(diagnostics.routes(student,teacher,budget))
 app.include_router(followups.routes(student,teacher,budget))
 app.include_router(homework_drafts.routes(student,budget))
 app.include_router(feedback_reads.routes(student,budget))
+app.include_router(feedback_checks.routes(student,budget))
 app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
@@ -287,6 +289,7 @@ async def ui_asset(asset: str):
         'practice-sets.js':'text/javascript', 'practice-sets.css':'text/css',
         'attempt-history.js':'text/javascript',
         'homework-editor.js':'text/javascript', 'homework-editor.css':'text/css',
+        'feedback-check.js':'text/javascript', 'feedback-check.css':'text/css',
         'class-quest.js':'text/javascript','class-quest.css':'text/css',
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
         'daily-history.js':'text/javascript', 'daily-history.css':'text/css',

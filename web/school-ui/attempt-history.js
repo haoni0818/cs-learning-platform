@@ -130,6 +130,7 @@ window.AttemptHistory=(()=>{
     el('answer-new').hidden=!focused?.before&&!focused?.anchor;
     el('answer-older').hidden=!focused?.has_more;
     for(const [id,v] of studentCards)v.card.classList.toggle('selected-answer',id===selected);
+    window.FeedbackCheck.watch();
   }
   function turnJournal(direction){
     if(direction==='sync')return fetchJournal(direction);
