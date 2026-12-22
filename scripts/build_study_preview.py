@@ -27,9 +27,13 @@ def build(out, with_park=False):
     template = source("docs/study-sample.html")
     if "<script" in template.lower():
         raise ValueError("The study sheet must be static")
-    page = template
-    if not with_park:
-        page = "\n".join(line for line in template.splitlines() if "park-sample.html?" not in line)
+    park_link = 'href="class-park.html?example=1"'
+    if template.count(park_link) != 1:
+        raise ValueError("Expected one link to the local class park")
+    if with_park:
+        page = template.replace(park_link, 'href="park-sample.html?example=1"')
+    else:
+        page = "\n".join(line for line in template.splitlines() if park_link not in line)
 
     target.mkdir(parents=True, exist_ok=False)
     path = target / "index.html"

@@ -10,6 +10,10 @@ You can help by spotting a confusing explanation, reporting a problem on your ph
 
 > On a 360 px screen I have to scroll past the question after submitting. I want to see my receipt and the edit button together.
 
+## Visit the 3D class park
+
+On GitHub, choose **Code → Download ZIP** and extract the folder, or use an existing clone. Open `docs/class-park.html` in a browser with WebGL 2. Select **See a sample creation** to inspect the brass orrery. This local sandbox uses fictional students. Reloading clears your changes. No server, sign-in or completed lesson is required.
+
 ## Try a lesson locally
 
 1. Select **Fork** on GitHub, then clone your fork with GitHub Desktop. Open the project folder.

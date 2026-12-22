@@ -462,6 +462,9 @@ async function pilot(display,gallery){
  const headers={'X-CS-Workspace':teacherMode?'teacher':'student'};
  const back=$('back'),input=$('input'),explain=document.querySelector('.explain'),title=document.querySelector('h2');
  back.hidden=false;$('where').textContent='Local learning preview · ';
+ if(!teacherMode&&new URLSearchParams(location.search).get('from')==='community'){
+   back.href='/#community';back.textContent='← Community';
+ }
  $('mode').textContent=teacherMode?'Teacher':'My class';
  const say=s=>$('message').textContent=s;
  const control=$('edit').querySelector('.primary');
@@ -554,7 +557,8 @@ import {matchIdea} from './prompt.js';
 async function interact(display){
  const seed=()=>({items:[{seat:1,object:'bench'},{seat:2,object:'flowers'}],revision:0,canUndo:false});
  let state=seed(),idea='',seat=3,waiting=false;
- const offline=location.protocol==='file:'||location.pathname.endsWith('/park-sample.html');
+ const offline=location.protocol==='file:'||location.pathname.endsWith('/park-sample.html')||
+   location.pathname.endsWith('/docs/class-park.html');
  const msg=$('message');
  let inFlight=false;
  let editor=$('input');

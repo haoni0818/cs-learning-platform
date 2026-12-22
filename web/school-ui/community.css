@@ -300,6 +300,7 @@ body:has(#community:not([hidden])) #ai-status{display:none}
 .co-more summary{padding:10px 2px;color:#375954}
 .co-more-list{position:absolute;z-index:20;right:0;top:100%;background:white;border:1px solid #dbeae3;border-radius:16px;box-shadow:0 12px 35px #0c361723;padding:7px;width:156px;display:grid}
 .co .co-more-list .co-tab{padding:8px 12px;text-align:left;justify-content:flex-start;min-height:42px;border:0;border-radius:10px}
+.co .co-more-list a.co-tab{display:flex;align-items:center;text-decoration:none;font-weight:670}
 .co .co-more-list .co-tab:hover{background:#edf6f0}
 .co .co-more-list .co-tab .cs-wide{display:inline}
 .co .co-more-list .co-tab{gap:0}

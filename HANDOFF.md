@@ -53,7 +53,7 @@ py -3.13 home_preview.py --port 18057 --catalog "<approved-directory>/catalog.sq
 
 The launcher verifies the release and imports it into a fresh temporary database. The approved catalogue and its adjacent files remain read-only. Full-bank mode starts with a fresh profile unless you explicitly request examples. Git does not supply the papers, grading evidence, lossless WebP cache or positional reading file.
 
-1. Start at [Today](http://127.0.0.1:18057/#today) or [Chapter 1](http://127.0.0.1:18057/#chapter1). Open **Visit our class park** to view the [shared scene](http://127.0.0.1:18057/park). Pass six sets of four and the six-question challenge to place one object or submit one short English idea.
+1. Start at [Today](http://127.0.0.1:18057/#today) or [Chapter 1](http://127.0.0.1:18057/#chapter1). Use the port printed by your launcher if it differs from the example. Choose **Community → More → Class park** (**Feed → More → Class park** on mobile) or **Visit our class park** in Chapter 1 to view the [shared scene](http://127.0.0.1:18057/park). Pass six sets of four and the six-question challenge to place one object or submit one short English idea.
 2. Open [teacher review](http://127.0.0.1:18057/park?view=teacher) in another tab. Use fictional briefs and models. A rejected idea frees the chapter reward. Hiding an exhibit frees its display slot and keeps the reward spent. Nothing is sent automatically to a generation service.
 3. To try a local GLB independently, run `py -3.13 docs/park_preview.py` and open [the standalone sandbox](http://127.0.0.1:18056/). Its seven simulated seats have no account or progress connection to the integrated preview.
 

@@ -247,7 +247,13 @@ window.Community=(()=>{
       if(key===view||key==='feed'&&view==='topic'||key==='mine'&&view==='returned')b.setAttribute('aria-current','page');
     }
     const moreTab=tabs.querySelector('.co-more');
-    if(moreTab)tabs.append(moreTab);
+    if(moreTab){
+      tabs.append(moreTab);
+      if(!staff&&document.querySelector('meta[name="park-pilot"][content="1"]')){
+        const park=node(moreTab.querySelector('.co-more-list'),'a','co-tab','Class park');
+        park.href='/park?from=community';
+      }
+    }
     const activeTab=tabs.querySelector('[aria-current=page]');
     if(activeTab?.parentElement===tabs)tabs.scrollLeft=activeTab.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-activeTab.offsetWidth)/2;
     pane.replaceChildren();node(pane,'p','co-sub','Loading…');load();

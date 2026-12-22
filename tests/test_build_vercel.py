@@ -8,6 +8,15 @@ from scripts import build_vercel as site
 
 
 class PublicStudy(unittest.TestCase):
+    def test_park_link_works_from_source_and_is_omitted_from_notes_only_build(self):
+        notes = site.preview.ROOT / "docs" / "study-sample.html"
+        self.assertIn('href="class-park.html?example=1"', notes.read_text("utf-8"))
+        self.assertTrue(notes.with_name("class-park.html").is_file())
+        with TemporaryDirectory() as tmp:
+            page = site.preview.build(Path(tmp) / "notes")
+            self.assertNotIn("park.html", page.read_text("utf-8"))
+            self.assertNotIn("park-sample.html", page.read_text("utf-8"))
+
     def test_public_files_and_practice(self):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "guest"
