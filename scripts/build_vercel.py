@@ -18,7 +18,7 @@ from scripts import build_study_preview as preview
 from starter_cards import CARDS
 
 
-SITE = ("index.html", "study.css", "study.js", "vercel.json")
+SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json")
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 PUBLISHED = frozenset((*SITE, *ART, "notes.html", "park-sample.html", "bank.json"))
 LOGIN = "<!--STUDENT_LOGIN-->"

@@ -1,6 +1,7 @@
 """Three daily short answers. Keep topic choices and receipts, never the submitted text."""
 from datetime import date
 from hashlib import sha256
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -171,6 +172,15 @@ async def _read(db, tenant, learner, *, guided=False, quick=False):
     # Derive links at read time. Marks are never frozen into a plan or replay receipt.
     if guided:
         view["guide"] = await daily_coach.guide(db,tenant,learner,day,plan,practice)
+        if view["finished"]:
+            # A savepoint isolates this optional read from the daily snapshot.
+            # Omit unavailable reviews instead of incorrectly claiming no misses.
+            import recall
+            try:
+                async with db.transaction():
+                    view["reviews"] = await recall.daily_reviews(db, tenant, learner, day)
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Daily review list unavailable (%s)", type(exc).__name__)
     return view
 
 

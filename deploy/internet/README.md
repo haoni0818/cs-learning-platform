@@ -15,9 +15,11 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.53, expect **81 allowed method and path pairs** and **52 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.54, expect **81 allowed method and path pairs** and **52 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the student configuration with the v0.53 release. Authenticated students need `GET /v1/quick-checks/current`, `GET /v1/quick-checks/{id}` and `POST /v1/quick-checks/{id}/answer`. Keep `POST /v1/teacher/quick-checks` and `PUT /v1/teacher/quick-checks/{id}/cancel` private. Test with two synthetic accounts. The second student must be unable to read or answer the first student’s check.
+Keep the v0.53 gateway rules. Daily three returns the private review schedule on the existing `GET /v1/daily-path?guided=true&quick=true` route. Preserve query parameters and disable shared caching.
+
+For upgrades from v0.52 or earlier, regenerate the student configuration. Authenticated students need `GET /v1/quick-checks/current`, `GET /v1/quick-checks/{id}` and `POST /v1/quick-checks/{id}/answer`. Keep `POST /v1/teacher/quick-checks` and `PUT /v1/teacher/quick-checks/{id}/cancel` private. Test with two synthetic accounts. The second student must be unable to read or answer the first student’s check.
 
 Keep `GET /v1/community/quest` and the seven timed practice operations. Allow `GET /v1/timed`, `POST /v1/timed/start`, `GET /v1/timed/{id}`, `POST` to its `/save` and `/finish` paths, and `GET` and `POST` to its `/results` path. Finishing seals answers. Only a separate request to `POST /v1/timed/{id}/results` submits work for marking.
 

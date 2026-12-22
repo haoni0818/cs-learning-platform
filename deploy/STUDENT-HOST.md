@@ -1,6 +1,8 @@
-# School IT handover · student HTTPS service · v0.53
+# School IT handover · student HTTPS service · v0.54
 
-**The public link is a doorway to the school site.** The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.53` through the school's private channel or build it from the matching private source tree. The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
+The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.54` through the school's private channel or build it from the matching private source tree. The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
+
+**Upgrading from v0.53** keeps schema 28 and the gateway rules. Back up before upgrading. Once a new short review is saved, v0.53 can reconstruct the wrong question. Follow the [rollback procedure](README.md#roll-back-from-v054) before changing images.
 
 ## What school IT supplies
 
@@ -29,7 +31,7 @@ umask 077
 unset OPENAI_API_KEY
 export SCHOOL_SECRET_DIR=/srv/school-private/cs-stage-secrets
 export SCHOOL_API_PORT=8000
-docker image inspect cs-learning-school:0.53 --format '{{.Id}}'
+docker image inspect cs-learning-school:0.54 --format '{{.Id}}'
 python3 -B deploy/prepare_secrets.py "$SCHOOL_SECRET_DIR"
 docker compose -f deploy/compose.yaml config --quiet
 docker compose -f deploy/compose.yaml up -d --no-build --wait
@@ -53,8 +55,8 @@ Verify schema 28 and the least-privilege grants. Confirm persistent PostgreSQL 1
 
 ## Rebuild this package
 
-From a reviewed v0.53 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
+From a reviewed v0.54 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
 
 ```sh
-python3 -B deploy/package_school_ops.py ../school-ops-v0.53.zip
+python3 -B deploy/package_school_ops.py ../CS-v0.54-School-Ops.zip
 ```

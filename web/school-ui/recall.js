@@ -90,12 +90,12 @@ window.Recall=(()=>{
       const d=await api(path);
       if(!current(id))return;
       last=d;ref++;drawEntry();
-      if(next?.fromProgress){
+      if(next?.fromDaily||next?.fromProgress){
         const selected=d.items.find(i=>i.topic===next.topic&&i.skill===next.skill);
         // A second device or a new school day can change the schedule.
         // Never upgrade an optional practice request into a graded review.
-        if(selected&&next.extra===(selected.status!=='due')){
-          fromProgress=selected.topic;
+        if(selected&&(next.fromProgress||next.extra)&&next.extra===(selected.status!=='due')){
+          if(next.fromProgress)fromProgress=selected.topic;
           return play(selected,next.extra?{round:1}:null);
         }
         return board(d,selected);

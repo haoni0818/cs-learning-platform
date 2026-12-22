@@ -1,4 +1,4 @@
-# CS Learning Platform v0.53 · School IT handover
+# CS Learning Platform v0.54 · School IT handover
 
 ## Pilot access request
 
@@ -64,7 +64,8 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.49 → v0.50** keeps schema 26 and the same public API surface. Update all server modules, including `paper_variants.py`, and the web client together. Corrected past-paper parts now use existing review receipts. The older client cannot fully display these records. Preserve post-upgrade changes before rollback.
 - **v0.50 → v0.51** requires schema 27 and updated grants. Back up before migration and deploy the API, worker, client and student gateway together. Protect timed answers and marking links in backups. See the [rollback steps](deploy/README.md#roll-back-from-v051).
 - **v0.51 → v0.52** keeps schema 27, database grants and gateway rules. Update the web, API and worker together. Check the private progress view with a synthetic account. Flashcard ratings must never change exam marks.
-- **v0.52 → v0.53** requires schema 28. Verify a restore of the schema 27 backup, run the migration and reapply grants for `school_quick_checks`. Update the API, marking worker, web client and regenerated student gateway together. See the [release checks](deploy/README.md#v053-release-checks) and [rollback steps](deploy/README.md#roll-back-from-v053).
+- **v0.52 → v0.53** requires schema 28. Verify a restore of the schema 27 backup, run the migration and reapply grants for `school_quick_checks`. Update the API, marking worker, web client and regenerated student gateway together. See the [v0.53 rollback](deploy/README.md#roll-back-from-v053).
+- **v0.53 → v0.54** retains schema 28, grants and gateway rules. Verify a pre-upgrade backup and update the API, worker and web client together. Check that the Daily three recap matches the student's mistake book and that optional practice leaves the next review date unchanged. After a short scheduled review is saved, v0.53 can show the wrong solution. Follow the [release checks](deploy/README.md#v054-release-checks) and [compatible rollback procedure](deploy/README.md#roll-back-from-v054).
 
 Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).
 

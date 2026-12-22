@@ -70,7 +70,8 @@ _RECALL = """
     ORDER BY learner_id,review_day DESC
 """
 _ISSUED = """
-    SELECT learner_id,variant FROM school_quick_checks
+    SELECT learner_id,variant,answered_at IS NULL AND cancelled_at IS NULL AS pending
+    FROM school_quick_checks
     WHERE tenant_id=$1 AND learner_id=ANY($2::text[]) AND unit=$3 AND step=$4
     ORDER BY learner_id,created_at DESC
 """
@@ -135,11 +136,14 @@ def _select(tenant, learner, unit, step, day, history):
         if not row["correct"] and (not source or row["day"] > source["day"]):
             source = dict(row, source="daily")
 
+    blocked = None
     for kind in ("recall", "issued"):
         for index, row in enumerate(history[kind]):
             item = (recall.item_for(*owner, topic, step, row["review_day"], row["variant"])
                     if kind == "recall" else item_for(*owner, unit, step, row["variant"]))
             seen.append(item)
+            if kind == "issued" and row.get("pending"):
+                blocked = item.stem or item.prompt
             if not index:
                 recent.add(item.answer)
     if source:
@@ -148,9 +152,15 @@ def _select(tenant, learner, unit, step, day, history):
         if due:
             avoid = recall._previous(*owner, topic, step, source, prior)
             # Overdue reviews are generated for today, not their missed date.
-            reserved, _ = recall._scheduled(*owner, topic, step, max(day, due), avoid)
+            scheduled = (*owner, topic, step, max(day, due), avoid)
+            reserved, _ = recall._scheduled(*scheduled, blocked_stem=blocked)
             seen.append(reserved)
             recent.add(reserved.answer)
+            if due <= day:
+                # A review already open in a pre-upgrade tab still has a valid
+                # token today. Keep its stem out of new assignments as well.
+                previous, _ = recall._scheduled(*scheduled, quick=False, blocked_stem=blocked)
+                seen.append(previous)
     return _choose(owner, unit, step, seen, recent)
 
 

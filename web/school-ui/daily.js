@@ -85,7 +85,7 @@ window.Daily=(()=>{
     const msg=div(grid,'dy-intro');
     node(msg,'h2','',path.finished?'All three complete!':'Daily three');
     const now=path.steps[path.completed];
-    node(msg,'p','',path.finished?'Review the solutions, then try a past-paper question.':'Start with '+title(now.topic)+' · '+display(now.reason));
+    node(msg,'p','',path.finished?'See your solutions and upcoming reviews.':'Start with '+title(now.topic)+' · '+display(now.reason));
     btn(msg,path.finished?'See results':path.completed||now.tries?'Resume':'Start challenge',open,'dy-go','arrow-right');
     const trail=div(grid,'dy-trail');
     for(const [i,s] of path.steps.entries()){
@@ -122,7 +122,7 @@ window.Daily=(()=>{
       const v=await api(dailyUrl);
       if(!modal.open||id!==loadId||leaving)return;
       path=v;paint();nextRoll();
-      if(path.finished)await finish();
+      if(path.finished)await finish(v);
       else draw(message);
     }catch(e){
       if(!modal.open||id!==loadId)return;
@@ -247,18 +247,66 @@ window.Daily=(()=>{
     };
     focusAnswer();modal.scrollTop=0;
   }
-  async function finish(){
+  // A replacement prompt can test another skill. Only the server knows which
+  // attempts entered the mistake book and when each one is due.
+  function reviewPlan(host,data,active){
+    const items=data.reviews;
+    const dateLabel=d=>{
+      const when=new Date(d+'T00:00:00Z');
+      const date=when.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+      const tomorrow=when.valueOf()-Date.parse(data.day+'T00:00:00Z')===86400000;
+      return tomorrow?'Review tomorrow, '+date:'Review on '+date;
+    };
+    const sameDay=items.every(i=>i.due_on===items[0].due_on);
+    const group=node(host,'fieldset','dy-review-plan');
+    const heading=node(group,'legend','','In your mistake book');
+    heading.prepend(icon(heading,'calendar-event'));
+    if(sameDay)node(group,'p','dy-review-day',dateLabel(items[0].due_on));
+    const choices=div(group,'dy-skill-list');
+    let selected=items[0];
+    const name=i=>i.label===i.topic?title(i.topic):display(i.label);
+    for(const item of items){
+      const row=node(choices,items.length>1?'label':'div','dy-skill');
+      if(items.length>1){
+        const radio=node(row,'input');
+        radio.type='radio';radio.name='daily-review';radio.checked=item===selected;
+        radio.onchange=()=>{if(radio.checked)selected=item;};
+      }
+      node(row,'strong','',name(item));
+      node(row,'small','','Step '+(item.step_index+1));
+      if(!sameDay)node(row,'small','dy-skill-date',dateLabel(item.due_on));
+    }
+    const visit=extra=>{
+      if(!active())return;
+      const {topic,skill}=selected;
+      modal.close();
+      if(location.hash==='#daily')history.replaceState(history.state,'',location.pathname+location.search+'#recall');
+      if(el('revision').hidden)window.StudyPlan.go('today');
+      window.StudyPlan.tab('recall',{topic,skill,fromDaily:true,extra});
+    };
+    node(group,'p','dy-review-note','Extra practice won’t change your marks or review date.');
+    const actions=div(group,'dy-review-actions');
+    btn(actions,'Try one more',()=>visit(true));
+    btn(actions,'Open mistake book',()=>visit(false),'dy-text');
+  }
+  async function finish(loaded){
     const mark=++cursor;
+    const active=()=>mark===cursor&&modal.open&&!leaving&&role==='student';
     content.replaceChildren();stages(path);
     const banner=div(content,'dy-done');
     artwork(banner);
     const copy=div(banner,'');
-    node(copy,'h3','','All three complete!');
+    const heading=node(copy,'h3','','All three complete!');
+    heading.tabIndex=-1;heading.focus({preventScroll:true});
     const tally=node(copy,'p','','Progress saved');
     const summary=div(content,'dy-review-stats');
     const first=path.steps.filter(s=>s.tries===1).length;
     node(summary,'strong','',first+' / 3 on the first try');
-    const gains=node(summary,'span','',first===3?'All correct on the first try':'Passed on retry · '+(3-first));
+    const gains=node(summary,'span','',first===3?'':(3-first)+' corrected');
+    const plan=div(content,'dy-schedule');
+    plan.setAttribute('role','status');
+    if(first<3&&!loaded)node(plan,'p','dy-review-note','Loading your review dates…');
+    const solutions=node(content,'h3','dy-solutions','Today’s solutions');
     const rows=div(content,'dy-recap');
     const extras=new Map();
     for(const s of path.steps){
@@ -277,16 +325,29 @@ window.Daily=(()=>{
       write.setAttribute('aria-label','Write a card · '+title(s.topic));
     }
     const follow=div(content,'dy-follow');
-    const peers=div(content,'dy-peers');
     const footer=div(content,'dy-actions');
-    const focus=[...path.steps].sort((a,b)=>b.tries-a.tries)[0];
-    if(focus)btn(footer,'Write a '+title(focus.topic)+' card',()=>{modal.close();window.Community.shareCard(focus.topic);},'dy-ghost','pencil');
-    btn(footer,'Done',()=>modal.close()).focus({preventScroll:true});
+    const done=btn(footer,'Done',()=>modal.close());
     modal.scrollTop=0;
-    const active=()=>mark===cursor&&modal.open&&!leaving;
-    const fresh=await api(dailyUrl).catch(()=>null);
+    api('/v1/study-growth?view=checkin').then(g=>{
+      if(active()&&g.done&&g.day===path.day)tally.textContent='Checked in · '+g.streak+'-day streak';
+    }).catch(()=>{});
+    // POST receipts omit live review dates and paper permissions. A reopened
+    // challenge already has the current guided response from reload().
+    const fresh=loaded||await api(dailyUrl).catch(()=>null);
     if(!active())return;
-    if(fresh&&fresh.day!==path.day)return reload();
+    if(fresh&&(fresh.day!==path.day||!fresh.finished))return reload();
+    plan.replaceChildren();
+    const scheduled=!!fresh?.reviews?.length;
+    if(scheduled){
+      reviewPlan(plan,fresh,active);
+      done.className='dy-text';
+    }else{
+      solutions.hidden=true;
+      if(!fresh||first<3&&!Array.isArray(fresh.reviews)){
+        node(plan,'p','dy-review-note','Your results are saved. We couldn’t load all the next steps.');
+        btn(plan,'Try again',()=>finish(),'dy-text','refresh');
+      }
+    }
     const guide=fresh?.guide||[];
     const ordered=path.steps.map((step,i)=>({...step,...guide[i]})).sort((a,b)=>
       b.tries-a.tries||Number(b.paper?.kind==='part')-Number(a.paper?.kind==='part'));
@@ -302,9 +363,14 @@ window.Daily=(()=>{
       const p=s.paper;
       if(!p||StudyPlan.waiting(p.question_id))continue;
       const extra=extras.get(s.topic);
-      extra.prepend(btn(extra,'Try a past paper',()=>openPaper(s),'dy-text','book-2'));
-      if(follow.childElementCount)continue;
-      const b=btn(follow,'',()=>openPaper(s),'dy-paper');
+      // Keep the paper link in the corresponding solution when a review
+      // already occupies the main action.
+      if(follow.childElementCount&&!scheduled){
+        extra.prepend(btn(extra,'Try a past paper',()=>openPaper(s),'dy-text','book-2'));
+        continue;
+      }
+      const b=btn(scheduled?extra:follow,'',()=>openPaper(s),'dy-paper');
+      if(scheduled)extra.prepend(b);
       icon(b,'book-2');
       const label=div(b,'');
       node(label,'strong','',({part:'Original paper',fresh:'New question',again:'Retry question'})[p.kind]+'  ·  '+title(s.topic));
@@ -313,19 +379,12 @@ window.Daily=(()=>{
       if(p.focus)node(label,'span','',p.focus);
       icon(b,'arrow-right');
     }
-    if(!fresh){
-      btn(follow,'Reload past papers',finish,'dy-ghost','refresh');
-    }
-    api('/v1/study-growth?view=checkin').then(g=>{
-      if(active()&&g.done)tally.textContent='Checked in · '+g.streak+'-day streak';
-    }).catch(()=>{});
     const counts=await Promise.all(ordered.map(s=>window.Community.topicCount(s.topic)));
     if(!active())return;
     for(const [i,s] of ordered.entries()){
       if(!counts[i])continue;
       const open=()=>{modal.close();window.Community.openTopic(s.topic);};
       btn(extras.get(s.topic),'Class tips',open,'dy-text','messages');
-      if(!peers.childElementCount)btn(peers,'Class tips for '+title(s.topic),open,'dy-community','messages');
     }
   }
   return {mount,shortcut,open,refresh};

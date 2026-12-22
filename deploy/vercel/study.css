@@ -33,7 +33,10 @@ h2{font-size:26px;line-height:1.3}
 .week>div:first-child{display:grid;gap:2px}
 .week span,.total,.sub,footer,.session,.loading{font-size:14px;color:var(--muted)}
 .days{gap:8px;justify-content:space-between;width:68%;text-align:center}
-.days>div{display:grid;justify-items:center;gap:4px}
+.days>:is(div,button){display:grid;justify-items:center;gap:4px}
+.days button{border-radius:9px;min-width:34px;font-weight:600}
+.days button span{text-decoration:underline;text-underline-offset:3px;color:var(--leaf)}
+.days button:hover strong{background:#064f40}
 .days span{font-size:12px}
 .days strong{height:32px;width:32px;display:grid;place-items:center;border-radius:50%;background:#f1f5f3;color:#5b736d;font-size:14px}
 .today strong{color:var(--leaf);background:#fff;box-shadow:inset 0 0 0 2px #20997d}
@@ -88,7 +91,7 @@ details p{color:var(--muted)}
 dialog{margin:auto;width:min(94%,440px);color:inherit}
 dialog::backdrop{background:#0a312f77}
 dialog form{justify-content:space-between;color:var(--leaf)}
-dialog button:last-child{color:#9d421b}
+#confirm button:last-child{color:#9d421b}
 @media(max-width:740px){
  nav,main,footer{width:calc(100% - 34px)}
  nav{min-height:60px;gap:15px;font-size:13px;flex-wrap:wrap}
@@ -134,3 +137,64 @@ dialog button:last-child{color:#9d421b}
  nav a[rel]{padding:3px 10px;margin-left:auto}
 }
 @media(max-width:365px){.line{width:64px}.tabs{gap:9px}.total{font-size:11px}.copy .primary{padding:8px 12px}}
+.book-intro{padding:6px 0 1px}
+.book-intro h2{font-size:21px}
+.book-intro p,.empty-book p,.mistake details p{color:var(--muted);font-size:14px;margin-top:5px;max-width:66ch}
+.empty-book{text-align:center;padding:12px 20px 24px}
+.empty-book img,.empty-book strong{display:block;margin:0 auto 9px;width:min(180px,100%)}
+.empty-book strong{font-size:18px;width:auto}
+.empty-book p{margin:0 auto;max-width:42ch}
+.book-title{margin:24px 0 10px;font-size:14px;color:var(--leaf);font-weight:680}
+.mistake{background:#fff;border:1px solid var(--line);border-radius:17px;margin-bottom:12px;padding:15px 20px 4px}
+.book-line,.end-reviews>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.book-date,.review-context,.review-note{display:block;font-size:14px;font-weight:540}
+.book-date{color:var(--muted);margin-top:3px}
+.book-date.ready{color:#8d5610}
+.small-btn{background:var(--pale);color:var(--leaf);border-radius:12px;padding:9px 18px;font-size:14px}
+.small-btn:hover{background:#cfeade}
+.mistake details{margin:0}
+.mistake details summary{font-weight:570;font-size:14px;margin:0;padding:11px 0;width:fit-content}
+.mistake details p{margin:0;white-space:pre-line;overflow-wrap:anywhere;padding:4px 0 10px}
+.mistake details .solution{color:var(--ink);padding-bottom:16px}
+.review-context{margin:-15px 0 15px;color:var(--leaf)}
+.review-note{margin-top:12px;font-weight:680}
+.end-reviews{margin:0 0 23px;text-align:left}
+.end-reviews>div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.end-reviews span{white-space:nowrap;color:var(--muted);font-size:14px}
+.error .exit{display:block}
+@media(max-width:540px){
+ .head .tabs{gap:14px}
+ .head .tabs button{font-size:14px}
+ .total{font-size:11px}
+ .book-date{font-size:13px}
+ .mistake{padding:14px 15px 3px}
+ .small-btn{padding:7px 13px}
+ .mistake details summary{font-size:13px}
+ .copy h2{font-size:23px}
+}
+@media(max-width:385px){
+ .head{align-items:flex-end;flex-wrap:wrap}
+ .head .tabs{gap:11px}
+ .head .tabs button{font-size:13px;padding-inline:0}
+ .total{font-size:11px}
+}
+@media(max-width:350px){
+ .head .tabs{gap:14px;width:100%;justify-content:space-between}
+ .total{display:none}
+}
+
+.recap{width:min(94%,510px);max-height:88dvh;padding:20px 24px 18px;overflow-y:auto}
+.recap h2{font-size:22px}
+.recap>p{font-size:14px;color:var(--muted);margin:0 0 20px}
+.recap details{border-top:1px solid var(--line);margin:0}
+.recap summary{display:list-item;padding:14px 0;line-height:1.45;overflow-wrap:anywhere}
+.recap summary small{float:right;margin:3px 0 0 7px}
+.recap .was-missed{color:#985110}
+.recap .scheduled-label{color:var(--muted)}
+.recap details p{font-size:15px;overflow-wrap:anywhere;white-space:pre-line;margin:4px 0 15px}
+.recap .worked{padding:14px;color:var(--ink)}
+@media(max-width:380px){
+  .recap{padding:14px 17px}
+  .days button{min-width:28px}
+  .recap summary{font-size:14px}
+}

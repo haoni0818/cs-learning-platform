@@ -13,7 +13,7 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.53 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, Chapter 1, flashcards and mistake review. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.54 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, Chapter 1, flashcards and mistake review. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
 ## Preview with synthetic data
 
@@ -50,10 +50,11 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 - **v0.49** ran on the original computer. Its mobile home prioritised Chapter 1 and its flashcard results focused on retrying forgotten cards. The [v0.49 walkthrough](docs/ui-preview-v049.html) is retained for comparison.
 - **v0.50** adds a return to unfinished past-paper corrections. Once corrected, the next day’s review uses a fresh, locally authored problem. Further successes schedule reviews after three and seven days. Dates follow Shanghai time. These reviews leave grades and XP unchanged. Teacher tasks and work already in progress keep priority.
+- **v0.54** keeps schema 28. Review the [release checklist](deploy/README.md) before changing the service. New short review variants use the Daily three generator flag. Older receipts retain the old builder. A rollback after new writes needs compatible readers or a tested recovery plan. A [guest-only offline export](docs/VERCEL.md) works without a Vercel account.
 - **v0.53** adds independent questions for corrected Chapter 1 skills. See [Progress](docs/PROGRESS.md#independent-checks) and [the student service](deploy/STUDENT-HOST.md). Keep [the public build](docs/VERCEL.md) separate from all school services. Never link the entire private checkout to a public deployment.
 - **v0.52** keeps schema 27. Check [My progress](docs/PROGRESS.md) after a corrected skill or a timed practice review. The default four-question home preview includes sample Chapter 1 receipts. Adding an approved full bank starts a clean student profile.
 - **v0.51** adds timed papers with optional marking and a weekly class challenge based on Helpful votes. A phone and desktop can share saved progress. The standalone study sample is a static reading page.
-- Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **78 allowed and 44 denied** checks.
+- Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **81 allowed and 52 denied** checks.
 - Start with `web/school.html`, `web/school.js` and `web/school-ui/`. Look in `study-plan.js` and `lesson-path.js` for Today, `recall.js` for mistakes and `paper-drill.js` for past-paper practice. The API starts in `production_api.py`. Recommendations and reviews use `student_path.py`, `recall.py`, `paper_practice.py` and `paper_variants.py`. See `timed_paper.py`, `timed_marking.py` and `class_quest.py` for the new routes. The database schema is **28**.
 
 ## Switch machines safely

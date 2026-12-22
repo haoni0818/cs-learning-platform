@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import chapter_run
 import daily_items
 import daily_path
+import daily_quick
 import mistake_guide
 import paper_drills
 import paper_variants
@@ -65,14 +66,24 @@ def _due(day, stage):
 
 
 def item_for(tenant, learner, topic, skill, day, variant):
+    # Preserve the seed and builder of every historical receipt. The same high
+    # bit as Daily three marks new short reviews. Extra practice has no receipt.
+    quick = isinstance(variant, int) and variant >= daily_quick.BASE
+    if quick:
+        variant -= daily_quick.BASE
+    elif isinstance(variant, str) and variant.startswith("extra-v2:"):
+        quick = True
+        variant = "extra-v1:" + variant.removeprefix("extra-v2:")
     key = f"9618-recall-v1:{len(tenant)}:{tenant}:{len(learner)}:{learner}:{topic}:{skill}:{day}:{variant}"
     if skill < 4:
-        return daily_items._BUILDERS[topic](Random(key),skill)
+        builders = daily_quick.BUILDERS if quick else daily_items._BUILDERS
+        return builders[topic](Random(key),skill)
     drill = _paper(topic,skill)
     if drill:
         seed = sha256(f"{key}:{drill.question_id}".encode()).hexdigest()
         return paper_variants.make(drill.key,seed)
-    return daily_items.make(topic,sha256(key.encode()).hexdigest())
+    make = daily_quick.make if quick else daily_items.make
+    return make(topic,sha256(key.encode()).hexdigest())
 
 
 def _changed(question, earlier):
@@ -110,7 +121,7 @@ async def _paper_sources(db, tenant, learner, day):
     return found
 
 
-async def _sources(db, tenant, learner, day):
+async def _chapter_sources(db, tenant, learner, day):
     # Each base skill and the later mixed challenge may refer to the same skill.
     # The mixed selector is fixed once all 24 foundation steps have passed.
     found = {}
@@ -131,28 +142,43 @@ async def _sources(db, tenant, learner, day):
         key = topic,skill
         if key not in found or found[key]["day"]<=row["day"]:
             found[key] = dict(row,source="chapter")
+    return found
 
+
+async def _daily_sources(db, tenant, learner, day, *, today_only=False):
     # One row per failed daily variant, newest first. Daily variants can change
     # the skill after two errors, so collapsing by day alone loses information.
-    wrong = await db.fetch("""
-        SELECT c.day,c.variant,c.request_id,p.topics[c.step_index+1] AS topic
+    comparison = "=" if today_only else "<="
+    wrong = await db.fetch(f"""
+        SELECT c.day,c.step_index,c.variant,c.request_id,p.topics[c.step_index+1] AS topic
           FROM (SELECT DISTINCT ON (day,step_index,variant)
                     day,step_index,variant,request_id,tenant_id,learner_id
                   FROM school_daily_checks
-                 WHERE tenant_id=$1 AND learner_id=$2 AND NOT correct AND day<=$3
+                 WHERE tenant_id=$1 AND learner_id=$2 AND NOT correct AND day{comparison}$3
                  ORDER BY day DESC,step_index,variant DESC,attempt DESC) c
           JOIN school_daily_paths p USING(tenant_id,learner_id,day)
          ORDER BY c.day DESC,c.step_index,c.variant DESC""",tenant,learner,day)
+    found = {}
     for row in wrong:
         topic = row["topic"]
         if topic not in daily_items.PRACTICE_TOPICS:
             continue
         seed = daily_path.item_seed(tenant,learner,row["day"],topic,row["variant"])
         key = topic,daily_items.skill_for(topic,seed)
-        # Same-day sources have no shared time ordering. Prefer chapter practice
-        # deterministically, never rank the learner by the number of errors.
-        if key not in found or found[key]["day"]<row["day"]:
+        if key not in found:
             found[key] = dict(row,source="daily")
+    return found
+
+
+def _effective_source(daily, chapter):
+    # The two practice modes have no shared attempt order. Chapter wins ties.
+    return chapter if chapter and chapter["day"] >= daily["day"] else daily
+
+
+async def _sources(db, tenant, learner, day):
+    found = await _chapter_sources(db, tenant, learner, day)
+    for key, daily in (await _daily_sources(db, tenant, learner, day)).items():
+        found[key] = _effective_source(daily, found.get(key))
     found.update(await _paper_sources(db,tenant,learner,day))
     return found
 
@@ -185,6 +211,24 @@ def _entry(key, source, prior, day):
     if drill:
         entry.update(display_topic=drill.topic,question_id=drill.question_id,part=drill.part)
     return entry
+
+
+async def daily_reviews(db, tenant, learner, day):
+    """Today's actual Daily three mistakes, grouped as in the Mistakes book."""
+    missed = await _daily_sources(db, tenant, learner, day, today_only=True)
+    if not missed:
+        return []
+    chapters = await _chapter_sources(db, tenant, learner, day)
+    reviews = []
+    for key, daily in missed.items():
+        source = _effective_source(daily, chapters.get(key))
+        # A recall receipt requires review_day > source_day. No older review
+        # can advance a cycle that started today, even on a same-skill repeat.
+        entry = _entry(key, source, None, day)
+        reviews.append(dict(step_index=daily["step_index"], first_on=_due(source["day"], 0),
+                            **{k: entry[k] for k in ("topic", "skill", "label", "source",
+                                                     "source_day", "due_on", "status", "stage")}))
+    return sorted(reviews, key=lambda review: (review["step_index"], review["skill"]))
 
 
 async def _read(db, tenant, learner, summary=False):
@@ -229,10 +273,30 @@ def _previous(tenant, learner, topic, skill, source, prior):
     return avoid
 
 
-def _scheduled(tenant, learner, topic, skill, day, avoid):
+async def _pending_stem(db, tenant, learner, topic, skill):
+    """Check both opening and submitting, including tasks from an earlier release."""
+    if skill >= 4 or topic not in chapter_run.TOPICS:
+        return None
+    unit = chapter_run.TOPICS.index(topic) + 1
+    variant = await db.fetchval("""
+        SELECT variant FROM school_quick_checks
+         WHERE tenant_id=$1 AND learner_id=$2 AND unit=$3 AND step=$4
+           AND answered_at IS NULL AND cancelled_at IS NULL
+    """, tenant, learner, unit, skill)
+    if variant is None:
+        return None
+    import quick_check_items
+    item = quick_check_items.item_for(tenant, learner, unit, skill, variant)
+    return item.stem or item.prompt
+
+
+def _scheduled(tenant, learner, topic, skill, day, avoid, *, quick=True, blocked_stem=None):
     drill = _paper(topic,skill)
-    for variant in range(256):
+    start = daily_quick.BASE if quick and not drill else 0
+    for variant in range(start, start+256):
         q = item_for(tenant,learner,topic,skill,day,variant)
+        if (q.stem or q.prompt) == blocked_stem:
+            continue
         if drill and ((q.stem or q.prompt)==drill.task or q.answer==drill.answer):
             continue
         if _changed(q,avoid):
@@ -249,7 +313,7 @@ def _view(entry,day,q):
     return view
 
 
-async def _challenge(db, tenant, learner, topic, skill):
+async def _challenge(db, tenant, learner, topic, skill, *, submitted_token=None):
     day = await db.fetchval(TODAY_SQL)
     sources,history = await _state(db,tenant,learner,day)
     key = topic,skill
@@ -260,11 +324,17 @@ async def _challenge(db, tenant, learner, topic, skill):
     if entry["status"]!="due":
         raise _stale()
     avoid = _previous(tenant,learner,topic,skill,source,prior)
-    q,variant = _scheduled(tenant,learner,topic,skill,day,avoid)
-    view = _view(entry,day,q)
-    # Preserve the original precondition for already-open scheduled reviews.
-    view["token"] = sha256(f"{len(tenant)}:{tenant}:{len(learner)}:{learner}:{source['source']}:{source['request_id']}:{source['day']}:{day}:{topic}:{skill}:{variant}:{q.prompt}".encode()).hexdigest()
-    return view,q,source,variant
+    blocked = await _pending_stem(db, tenant, learner, topic, skill)
+    # A tab opened before the upgrade may hold the v1 token. Match it to the
+    # same source, day and skill before using the historical question. If that
+    # question is now a pending teacher task, expire the tab without grading.
+    modes = (True, False) if submitted_token and source["source"] != "paper" else (True,)
+    for quick in modes:
+        q,variant = _scheduled(tenant,learner,topic,skill,day,avoid,quick=quick,blocked_stem=blocked)
+        token = sha256(f"{len(tenant)}:{tenant}:{len(learner)}:{learner}:{source['source']}:{source['request_id']}:{source['day']}:{day}:{topic}:{skill}:{variant}:{q.prompt}".encode()).hexdigest()
+        if submitted_token is None or compare_digest(submitted_token,token):
+            return dict(_view(entry,day,q),token=token),q,source,variant
+    raise _stale()
 
 
 def _grade(drill,q,answer):
@@ -288,25 +358,30 @@ async def _practice(db, tenant, learner, topic, skill, nonce=None, answer=None):
         raise _stale()
 
     avoid = _previous(tenant,learner,topic,skill,source,prior)
+    blocked = await _pending_stem(db, tenant, learner, topic, skill)
     # Never use the next scheduled question in free practice, even if two
     # independent random seeds happen to draw the same small-domain item.
     if entry["due_on"]:
-        reserved,_ = _scheduled(tenant,learner,topic,skill,entry["due_on"],avoid)
+        reserved,_ = _scheduled(tenant,learner,topic,skill,entry["due_on"],avoid,blocked_stem=blocked)
         avoid.append(reserved)
 
-    def generate(salt):
+    def generate(salt, *, legacy=False):
         # A scheduled variant is always an integer. Bind the practice
         # precondition to this student's cycle and Shanghai day across workers.
-        item = item_for(tenant,learner,topic,skill,day,"extra-v1:"+salt)
+        prefix = "extra-v1:" if legacy or source["source"]=="paper" else "extra-v2:"
+        item = item_for(tenant,learner,topic,skill,day,prefix+salt)
         binding = (tenant,learner,topic,skill,day,source["source"],source["request_id"],
                    source["day"],entry["last_on"],entry["stage"],salt,item.prompt)
         return item,salt+sha256(repr(binding).encode()).hexdigest()
 
     def fresh(item):
-        return all((item.stem or item.prompt)!=(old.stem or old.prompt) for old in avoid)
+        stem = item.stem or item.prompt
+        return stem != blocked and all(stem != (old.stem or old.prompt) for old in avoid)
 
     if nonce:
         earlier,expected = generate(nonce[:32])
+        if not compare_digest(nonce,expected) and source["source"]!="paper":
+            earlier,expected = generate(nonce[:32],legacy=True)
         if not compare_digest(nonce,expected) or not fresh(earlier):
             raise _stale()
         if answer is not None:
@@ -319,7 +394,7 @@ async def _practice(db, tenant, learner, topic, skill, nonce=None, answer=None):
         q,nonce = generate(token_hex(16))
         # Multiple-choice or small integer domains can exhaust every answer.
         # A different stem is mandatory even in that case.
-        if _changed(q,avoid) or (attempt>=32 and fresh(q)):
+        if fresh(q) and (attempt>=32 or _changed(q,avoid)):
             return dict(**_view(entry,day,q),nonce=nonce,hint=q.hint)
     raise HTTPException(503,"No new question available. Please try again later.")
 
@@ -364,9 +439,7 @@ async def _check(db, tenant, learner, body):
                 raise _stale()
         q = item_for(tenant,learner,topic,skill,old["review_day"],old["variant"])
         return _result(topic,skill,old["review_day"],q,old["correct"],old["stage"],old["guide_code"])
-    view,q,source,variant = await _challenge(db,tenant,learner,topic,skill)
-    if view["token"]!=body.token:
-        raise _stale()
+    view,q,source,variant = await _challenge(db,tenant,learner,topic,skill,submitted_token=body.token)
     correct,code = _grade(drill,q,body.answer)
     stage = view["stage"]+1 if correct else 0
     await db.execute("""INSERT INTO school_recall_checks

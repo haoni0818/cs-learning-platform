@@ -126,8 +126,6 @@ body:has(#revision:not([hidden]) #today:not([hidden])) #ai-status{display:none}
 .dy button.dy-text{background:none;padding:6px 0 10px;font-size:13px;color:#0b634c;border-radius:6px}
 .dy button.dy-text:hover{text-decoration:underline}
 .dy .dy-more .dy-write{color:#4f695f}
-.dy button.dy-community{background:#f0ebff;color:#583594;padding:12px 15px;font-size:14px;width:100%;margin-top:10px;justify-content:flex-start}
-.dy button.dy-community:hover{background:#e6dffd}
 .dy-paper .dy-point-score{font-weight:700}
 @media(max-width:680px){
  .dy-question.dy-code{font-size:15px;padding:11px;line-height:1.5}
@@ -139,4 +137,51 @@ body:has(#revision:not([hidden]) #today:not([hidden])) #ai-status{display:none}
  .dy-recap .dy-original{padding:10px 6px}
  .dy-actions{flex-wrap:wrap}
  .dy-actions .dy-go{margin-left:auto}
+}
+
+/* Daily recap. One selected skill feeds both optional practice and the book. */
+.dy-done h3:focus{outline:none}
+.dy h3.dy-solutions{font-size:15px;font-weight:700;margin:19px 0 0}
+.dy-solutions:not([hidden])+.dy-recap{margin-top:0}
+.dy .dy-actions{justify-content:flex-end;margin-top:10px}
+.dy .dy-actions .dy-go{min-width:116px}
+.dy .dy-actions .dy-text{padding:8px 12px;font-size:14px}
+.dy .dy-schedule:not(:empty){margin-top:17px}
+.dy-review-plan{margin:0;padding:0;min-width:0;border:0}
+.dy-review-plan legend{display:flex;align-items:center;gap:7px;padding:0;font-size:16px;font-weight:700}
+.dy-review-plan legend .ti{color:var(--day)}
+.dy .dy-review-day{margin:3px 0 9px;font-size:14px;color:#325e4e}
+.dy-skill-list{overflow:hidden;border:1px solid #d8e8df;border-radius:13px;margin-top:9px}
+.dy-skill{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:10px 13px;font-size:15px;min-height:46px;overflow-wrap:anywhere}
+.dy-skill+.dy-skill{border-top:1px solid #d8e8df}
+.dy-skill small{color:#47675e;font-size:13px}
+.dy-skill .dy-skill-date{grid-column:1/-1}
+label.dy-skill{cursor:pointer;grid-template-columns:20px minmax(0,1fr) auto}
+label.dy-skill .dy-skill-date{grid-column:2/-1}
+label.dy-skill:hover{background:#f4faf7}
+label.dy-skill:has(:checked){background:#e7f7ee;color:#0f5847}
+.dy-skill input{width:18px;height:18px;margin:0;accent-color:var(--day);cursor:pointer}
+.dy-skill input:focus-visible{outline:3px solid #3978ab;outline-offset:2px}
+.dy .dy-review-note{color:#48645d;font-size:13px;line-height:1.45;margin-top:10px}
+.dy-review-actions{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}
+.dy .dy-review-actions .dy-go{min-height:44px}
+.dy .dy-review-actions .dy-text{font-size:14px;min-height:44px;padding:7px 0}
+.dy .dy-more .dy-paper{margin:7px 0}
+@media(min-width:681px) and (max-height:880px){
+ .dy-modal:has(.dy-review-plan){padding-block:17px}
+ .dy-content:has(.dy-review-plan) .dy-progress{margin:11px 0 14px}
+ .dy-content:has(.dy-review-plan) .dy-pic{width:95px}
+ .dy-review-plan .dy-review-day{margin-bottom:0}
+}
+@media(max-width:680px){
+ .dy-skill{padding:9px 10px;font-size:14px}
+ .dy-review-actions{gap:3px 12px}
+ .dy .dy-review-actions .dy-go{flex:1;padding:9px 10px}
+ .dy .dy-review-actions .dy-text{font-size:13px}
+ .dy .dy-review-stats{margin-top:11px}
+ .dy .dy-schedule:not(:empty){margin-top:12px}
+ .dy h3.dy-solutions{margin-top:15px}
+}
+@media(max-width:355px){
+ .dy .dy-review-actions button{width:100%;flex-basis:100%}
 }

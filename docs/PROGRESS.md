@@ -35,3 +35,9 @@ After a learner corrects a Chapter 1 skill, open the class roster and select **C
 Students can answer from **Today**, **Tasks** or **Progress**. A valid submission is final. The worked example then becomes available. Progress retains the latest result on the corresponding skill. The teacher sees waiting, correct and missed counts separately from the original first tries and corrections. Names remain inside the individual view or recipient picker. A missed check can be followed by another variant after instruction. A passed check removes that reason to follow up.
 
 Selection checks recorded practice, earlier checks including withdrawals and currently scheduled reviews for this skill. Unrecorded practice and later changes to review dates can still lead to a repeated question. These checks do not change paper marks, XP, attendance or the spaced review schedule.
+
+## From Daily three to the mistake book
+
+A replacement question can test a different skill. The results page lists the actual skills missed on each step, even when the final attempt was correct. Select a skill and choose **Try one more** for unscored practice or **Open mistake book** to locate its schedule. Two errors in the same skill share a schedule. A Chapter 1 error on the same day takes precedence over a daily error in that skill. The next review is due the following day in Shanghai.
+
+New reviews use the short-question generator. An open teacher check on the same skill is excluded from scheduled and voluntary review prompts. If an already open review conflicts with a new teacher question, reopen the schedule to get a new prompt. Earlier receipts still reconstruct their original versions.
