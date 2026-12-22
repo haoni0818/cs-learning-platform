@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30
+from schema_fixture import rollback_to_29
+from production_store import SCHEMA_VERSION, import_questions, migrate
 from test_community import local_test_db
 
 
@@ -35,7 +36,7 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
 
     async def test_upgrade_preserves_rows_on_failure_and_retry(self):
         db = self.db
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
             ALTER TABLE school_card_drafts DROP COLUMN parent_id;
@@ -89,9 +90,9 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncpg.UniqueViolationError):
             await db.execute(query,"class","s","a",3)
         with self.assertRaisesRegex(ValueError, "Question ratings exist"):
-            await rollback_schema_30(db)
+            await rollback_to_29(db)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_question_ratings"),4)
-        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),30)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
 
     async def test_reply_isolation_revision_parent_and_safe_rollback(self):
         db = self.db
@@ -103,7 +104,7 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
                 tenant,author,item,item.bytes,question,reply,parent)
         root, draft, revision = uuid4(),uuid4(),uuid4()
         await post(root,"alice")
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         self.assertEqual(await db.fetchval("SELECT id FROM school_community_posts"),root)
         await migrate(db)
         self.assertIsNone(await db.fetchval("SELECT reply_to FROM school_community_posts"))
@@ -117,10 +118,10 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
         await post(draft,"bob",root)
         await post(revision,"bob",root,draft)
         with self.assertRaisesRegex(ValueError,"Question replies exist"):
-            await rollback_schema_30(db)
+            await rollback_to_29(db)
         self.assertEqual(tuple(await db.fetchrow("""SELECT reply_to,parent_id FROM school_community_posts
             WHERE id=$1""",revision)),(root,draft))
-        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),30)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
 
     async def test_both_foreign_keys_include_tenant_and_author(self):
         db = self.db

@@ -8,6 +8,7 @@ from as_cards import BY_ID, TOPICS
 import card_path
 import card_prompts
 import production_store
+from schema_fixture import rollback_to_29
 import starter_cards
 import test_study_growth as growth_fixture
 
@@ -104,7 +105,7 @@ class PathInPostgres(unittest.IsolatedAsyncioTestCase):
 
     async def test_bookmarks_survive_upgrade_abort_and_retry(self):
         db=self.db
-        await production_store.rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_peer_checkpoints, school_relay_lessons, school_card_drafts,
                 school_chapter_checks;
            ALTER TABLE school_daily_checks DROP COLUMN guide_code;

@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import rollback_schema_30, migrate, SCHEMA_VERSION
+from schema_fixture import rollback_to_29
+from production_store import migrate, SCHEMA_VERSION
 from test_community import local_test_db
 
 
@@ -29,7 +30,7 @@ class DraftMigration(unittest.IsolatedAsyncioTestCase):
 
     async def test_migration_rolls_back_and_can_be_retried_concurrently(self):
         db = self.db
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_card_drafts, school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
             ALTER TABLE school_community_posts DROP COLUMN parent_id, DROP CONSTRAINT school_community_owner;

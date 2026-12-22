@@ -53,6 +53,7 @@ import timed_paper
 import timed_marking
 import diagnostics
 import followups
+import homework_drafts
 import learning_impact
 import learning_links
 import student_path
@@ -125,7 +126,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.59',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.60',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -217,6 +218,7 @@ app.include_router(paper_practice.routes(student,budget))
 app.include_router(timed_paper.routes(student,budget))
 app.include_router(diagnostics.routes(student,teacher,budget))
 app.include_router(followups.routes(student,teacher,budget))
+app.include_router(homework_drafts.routes(student,budget))
 app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
@@ -282,6 +284,7 @@ async def ui_asset(asset: str):
         'materials.js':'text/javascript', 'materials.css':'text/css',
         'practice-sets.js':'text/javascript', 'practice-sets.css':'text/css',
         'attempt-history.js':'text/javascript',
+        'homework-editor.js':'text/javascript', 'homework-editor.css':'text/css',
         'class-quest.js':'text/javascript','class-quest.css':'text/css',
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
         'daily-history.js':'text/javascript', 'daily-history.css':'text/css',
@@ -380,16 +383,31 @@ class StrictBody(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
 
 class Submission(StrictBody):
+    model_config=ConfigDict(str_strip_whitespace=False)
     request_id:UUID
     question_id:str=Field(min_length=1,max_length=120)
-    answer:str=Field(min_length=1,max_length=12000)
+    homework_version:str | None=Field(None,pattern=homework_drafts.VERSION)
+    answer:str=Field(min_length=1,max_length=12000,repr=False)
     ai_grading_consent:bool=Field(default=False,strict=True)
     practice_only:bool=Field(default=False,strict=True)
+
+    @field_validator('question_id','answer',mode='before')
+    @classmethod
+    def preserve_homework(cls,value,info):
+        if isinstance(value,str):
+            if info.field_name=='answer' and info.data.get('homework_version'):
+                if not value.strip() or '\x00' in value:
+                    raise ValueError('Enter your answer.')
+                return value
+            return value.strip()
+        return value
 
 @app.post('/v1/attempts')
 async def submit(body:Submission,request:Request,who=Depends(student)):
     await budget(request,who,'submit',30)
     practice=body.practice_only if 'practice_only' in body.model_fields_set else body.ai_grading_consent
+    if body.homework_version is not None and (practice or body.ai_grading_consent):
+        raise HTTPException(422,'Send a saved assignment to your teacher only.')
     if body.ai_grading_consent:
         try:
             ensure_exam_answer(body.answer, body.question_id)
@@ -399,7 +417,7 @@ async def submit(body:Submission,request:Request,who=Depends(student)):
     try:
         # Shared across students, exclusive against followups._lock. Take the
         # submission timestamp after any in-flight assignment has committed.
-        aid=await request.app.state.pool.fetchval("""WITH guard AS MATERIALIZED (
+        query="""WITH guard AS MATERIALIZED (
             SELECT pg_advisory_xact_lock_shared(hashtextextended($2,9618029)),
                    pg_advisory_xact_lock(hashtextextended($2::text||':'||$3::text,9618049))
         ), accepted AS (
@@ -418,8 +436,19 @@ async def submit(body:Submission,request:Request,who=Depends(student)):
             INSERT INTO school_jobs(attempt_id,state)
             SELECT id,CASE WHEN $8 AND NOT $7 THEN 'complete' ELSE 'pending' END FROM accepted
             ON CONFLICT(attempt_id) DO NOTHING
-        ) SELECT id FROM accepted""",uuid4(),who['tenant_id'],who['subject_id'],body.request_id,
-            body.question_id,body.answer,body.ai_grading_consent,practice)
+        ) SELECT id FROM accepted"""
+        args=(uuid4(),who['tenant_id'],who['subject_id'],body.request_id,
+              body.question_id,body.answer,body.ai_grading_consent,practice)
+        state=request.app.state
+        if not practice and homework_drafts.relevant(body):
+            async with state.pool.acquire() as conn, conn.transaction():
+                aid=await homework_drafts.prepare_submit(conn,state,who['tenant_id'],who['subject_id'],body)
+                if not aid:
+                    aid=await conn.fetchval(query,*args)
+                    if not aid:
+                        raise HTTPException(409,'Request ID already used for another answer')
+        else:
+            aid=await state.pool.fetchval(query,*args)
     except asyncpg.ForeignKeyViolationError:
         raise HTTPException(404,'Unknown question') from None
     if not aid:

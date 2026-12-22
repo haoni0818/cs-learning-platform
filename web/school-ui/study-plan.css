@@ -12,7 +12,9 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-tab{display:flex;align-items:center;gap:6px;color:#5c6d6a;font-size:15px;padding:11px 2px 13px;margin-bottom:-1px;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
 .sp-tab[aria-pressed=true],.sp-tab:hover{color:#066750;border-color:#148368}
 .sp-count{background:#d7f4e8;color:#0a694e;border-radius:30px;padding:0 6px;font-size:12px}
-.sp-tasks{display:grid;gap:20px}
+.sp-tasks{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.sp-tasks .sp-work-summary{margin:0;color:#395f54;font-size:15px;line-height:1.5;font-weight:620;font-variant-numeric:tabular-nums}
+.sp-tasks .sp-work-summary:empty{display:none}
 .sp-today{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr);gap:23px;align-items:start;color:#18382d}
 .sp-main,.sp-side,.sp-queue{min-width:0;display:grid;align-content:start;gap:19px}
 .sp-box,.sp-today button.sp-box{box-sizing:border-box;background:white;border-radius:20px;border:1px solid #dde6e1;box-shadow:0 3px 5px #224f3b03;padding:20px 22px;min-width:0}

@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -448,8 +448,42 @@ async def migrate(conn):
                     WHERE reply_to IS NOT NULL;
                 INSERT INTO school_schema VALUES(30);
             """)
+            version = 30
+        if version == 30:
+            # The final v0.59 release had both reply links and ratings. Never
+            # mark an earlier paper-only development snapshot as upgraded.
+            await conn.execute("""
+                SELECT p.reply_to,r.stars FROM school_community_posts p,school_question_ratings r
+                    WHERE false;
+                CREATE TABLE school_homework_drafts(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    question_id text NOT NULL REFERENCES school_questions(id),
+                    assignment_key text NOT NULL CHECK (assignment_key ~ '^[0-9a-f]{64}$'),
+                    revision bigint NOT NULL DEFAULT 1 CHECK (revision>=1),
+                    answer text NOT NULL CHECK (char_length(answer)<=12000),
+                    updated_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(updated_at)),
+                    PRIMARY KEY (tenant_id,learner_id,question_id)
+                );
+                INSERT INTO school_schema VALUES(31);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
+
+
+async def rollback_schema_31(conn):
+    """Revert schema 31 only if no homework draft, even a cleared one, exists."""
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(9618022)")
+        versions = await conn.fetchval("SELECT array_agg(version ORDER BY version DESC) FROM school_schema")
+        if not versions or versions[:2] != [31, 30]:
+            raise ValueError("Expected the schema 31 upgrade over schema 30")
+        await conn.execute("LOCK TABLE school_homework_drafts IN ACCESS EXCLUSIVE MODE")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_homework_drafts)"):
+            raise ValueError("Homework draft records exist. Keep schema 31 and use the recovery plan.")
+        await conn.execute("""
+            DROP TABLE school_homework_drafts;
+            DELETE FROM school_schema WHERE version=31;
+        """)
 
 
 async def rollback_schema_30(conn):

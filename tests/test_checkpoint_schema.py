@@ -7,7 +7,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import rollback_schema_30, import_questions, migrate, SCHEMA_VERSION
+from schema_fixture import rollback_to_29
+from production_store import import_questions, migrate, SCHEMA_VERSION
 from test_community import local_test_db
 
 
@@ -41,7 +42,7 @@ class CheckpointMigration(unittest.IsolatedAsyncioTestCase):
 
     async def rollback_to_18(self):
         # On this disposable schema only, reconstruct the last release.
-        await rollback_schema_30(self.db)
+        await rollback_to_29(self.db)
         await self.db.execute("""DROP TABLE school_peer_checkpoints, school_relay_lessons, school_card_drafts,
             school_chapter_checks;
                                  ALTER TABLE school_daily_checks DROP COLUMN guide_code;

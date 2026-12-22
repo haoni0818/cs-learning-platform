@@ -685,6 +685,34 @@ async def check_update_scope(conn, worker_role, table, allowed):
         raise RuntimeError("Incorrect update permissions on " + table)
 
 
+async def exercise_homework_draft(conn, api_role, worker_role, question, previous=None):
+    """Check private text, revision and write permissions without printing draft data."""
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        await check_update_scope(conn,worker_role,"school_homework_drafts",
+                                 {"assignment_key","revision","answer","updated_at"})
+        answer = "  Synthetic first line\n    Synthetic second line  "
+        if previous is None:
+            tenant,learner = str(uuid4()),str(uuid4())
+            key = hashlib.sha256(uuid4().bytes).hexdigest()
+            saved = await conn.fetchval("""INSERT INTO school_homework_drafts
+                (tenant_id,learner_id,question_id,assignment_key,revision,answer)
+                VALUES ($1,$2,$3,$4,1,$5) RETURNING updated_at""",tenant,learner,question,key,answer)
+            return tenant,learner,key,saved
+        tenant,learner,key,saved = previous
+        row = await conn.fetchrow("""SELECT assignment_key,revision,answer,updated_at
+            FROM school_homework_drafts WHERE tenant_id=$1 AND learner_id=$2 AND question_id=$3""",
+            tenant,learner,question)
+        if not row or tuple(row) != (key,1,answer,saved):
+            raise RuntimeError("Restored homework draft mismatch")
+        update = """UPDATE school_homework_drafts SET answer='',revision=revision+1,updated_at=clock_timestamp()
+            WHERE tenant_id=$1 AND learner_id=$2 AND question_id=$3 AND assignment_key=$4 AND revision=1
+            RETURNING revision"""
+        args = tenant,learner,question,key
+        if await conn.fetchval(update,*args) != 2 or await conn.fetchval(update,*args) is not None:
+            raise RuntimeError("Restored homework revision guard failed")
+
+
 async def exercise_question_feedback(conn, api_role, worker_role, question, previous=None):
     """Verify restored reply links and the two mutable columns of a private rating."""
     async with conn.transaction():
@@ -930,13 +958,14 @@ async def main():
             report = await verify_teaching(conn, api_role, tenant, learner, teaching)
             guides = await exercise_guides(conn,api_role,learner)
             recall_state = await exercise_recall(conn,api_role,worker_role,learner,guides)
+            homework = await exercise_homework_draft(conn,api_role,worker_role,exercise)
             feedback = await exercise_question_feedback(conn,api_role,worker_role,exercise)
             paper = await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise)
             timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
             quick = await exercise_quick_checks(conn, api_role)
             before = await fingerprint(conn)
             if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(ASSESSMENT_UPDATES) + (
-                    "school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
+                    "school_homework_drafts","school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
                 raise RuntimeError("Incomplete community, daily challenge or follow-up recovery fixture")
         finally:
             await conn.close()
@@ -980,6 +1009,7 @@ async def main():
             await exercise_daily(conn, api_role, worker_role, tenant, learner, daily)
             await exercise_guides(conn,api_role,learner,guides)
             await exercise_recall(conn,api_role,worker_role,learner,guides,recall_state)
+            await exercise_homework_draft(conn,api_role,worker_role,exercise,homework)
             await exercise_question_feedback(conn,api_role,worker_role,exercise,feedback)
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
             await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
@@ -1007,6 +1037,8 @@ async def main():
                                   restored_recall_correction_verified=True,
                                   restored_reply_verified=True, restored_rating_update_verified=True,
                                   feedback_permissions_verified=True,
+                                  homework_drafts=before[0]["school_homework_drafts"],
+                                  homework_permissions_verified=True, restored_homework_revision_verified=True,
                                   paper_checks=before[0]["school_paper_checks"], paper_permissions_verified=True,
                                   restored_paper_receipt_replay_verified=True, restored_paper_progress_verified=True,
                                   restored_paper_unit_ranges_verified=True,

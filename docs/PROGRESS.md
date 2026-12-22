@@ -2,6 +2,16 @@
 
 Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Choose Chapter 1 or 2 in the progress panel, then open a topic to see first-time passes, corrected answers and unfinished work. The optional practice link is available for a recorded mistake between scheduled reviews.
 
+## Private homework drafts
+
+Open a required exam question from **Today** or **Homework**. Write your answer and wait for **Draft saved** before closing the tab. **Continue homework** reopens the saved answer, including spaces and line breaks. Clearing the answer also updates the saved draft. A draft leaves the question on the to-do list and awards no check-in, marks or discussion access.
+
+If you lose your connection, keep the tab open. Unsaved text lives in that tab until the school service confirms the save. Try **Retry save** if automatic recovery fails. If the saved copy changed elsewhere, compare it with the text in the editor. **Load saved draft** replaces the text in your tab. **Keep my version** writes your version to the school service. Ask your teacher about a withdrawn assignment before starting a replacement.
+
+Choose **Submit homework** when the answer is ready. The school service checks the saved version and sends the answer to your teacher. This action never requests AI marking. Repeating an unconfirmed submission with the same answer in the same tab retrieves the same receipt. On the task list choose **View submission** or **Feedback** to reopen that answer. The back button returns to the screen you came from.
+
+Quick checks, lesson steps, timed papers and optional practice have their own save and submission rules.
+
 ## Today and homework
 
 The check-in strip shows the school week in Shanghai time. Pass one question in **Daily three** to check in. A correct lesson step or paper drill, a scheduled review or a marked exam answer can also count. Opening the page does not count. The rest of the three-question round stays available after check-in.

@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from preflight import (HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
+from preflight import (DRAFT, DRAFT_READ, HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
                        NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
 HOST = 'students.invalid'
@@ -166,6 +166,8 @@ def trial(tmp, nginx, openssl, api):
         request('/',302)
         request('/?login=1',200)
         request('/ui/accounts.js',200)
+        request('/ui/homework-editor.css',200)
+        request('/ui/homework-editor.js',200)
         request('/school.js',421,headers={'Host':'outside.invalid'})
         for path in ('/?view=teacher','/?view=student','/health/ready','/v1/teacher/queue',
                      '/v1/voice/stream','/v1/new','/v1/%74eacher/queue'):
@@ -214,6 +216,22 @@ def trial(tmp, nginx, openssl, api):
         request(RATING,200,'POST',headers,payload)
         method,uri,_,sent=api.seen[-1]
         require((method,uri,sent)==('POST',RATING,payload),'Rating submission changed')
+        request(DRAFT_READ,401)
+        request(DRAFT_READ,200,headers={'Cookie':cookie})
+        require(api.seen[-1][1]==DRAFT_READ, 'Draft question selector changed')
+        request(DRAFT,401,'PUT',{'Origin':origin})
+        request(DRAFT,403,'PUT',{'Cookie':cookie})
+        request(DRAFT,404,headers={'Cookie':cookie})
+        request(DRAFT_READ+'&learner_id=other',404,headers={'Cookie':cookie})
+        request(DRAFT_READ+'&question_id=9618_s24_12_q2',404,headers={'Cookie':cookie})
+        request(DRAFT_READ,404,'PUT',headers)
+        request(DRAFT+'?answer=synthetic',404,'PUT',headers)
+        request(DRAFT,404,'DELETE',headers)
+        payload=json.dumps(dict(question_id='9618_s24_12_q1',version='a'*64,
+                                answer='\U0001f4dd'*12000),ensure_ascii=False).encode()
+        request(DRAFT,200,'PUT',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('PUT',DRAFT,payload),'Homework draft changed')
         request(WARMUP,401)
         request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
         request(WARMUP,200,headers={'Cookie':cookie})
@@ -268,6 +286,7 @@ def trial(tmp, nginx, openssl, api):
         proc.stderr.close()
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
                 network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
+                homework_query_and_body=True,homework_assets=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)
 

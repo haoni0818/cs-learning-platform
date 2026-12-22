@@ -146,6 +146,7 @@ async function loadQuestion(attempt) {
   if(el('sm-context').dataset.question!==id)el('sm-context').hidden=true;
   AttemptHistory.reset();
   if (current) drafts.set(current,el('answer').value);
+  window.HomeworkEditor.detach();
   current = replay = null;
   el('question').hidden = el('editor').hidden = el('history-section').hidden = true;
   el('title').textContent='Loading…';
@@ -462,10 +463,6 @@ async function syncRows() {
       }
       if (leaving) return;
       if (lastSubmitted && studentCards.has(lastSubmitted)) {
-        const card = studentCards.get(lastSubmitted).card;
-        if (!el('answer').value && !card.contains(document.activeElement)) {
-          card.scrollIntoView({block:'nearest'});
-        }
         lastSubmitted = null;
       }
       if (connected) el('connection').textContent = '';
@@ -694,10 +691,11 @@ async function enterWorkspace(who) {
         if(paperLink()[1]){
           const q=paperLink()[1];
           if(history.state?.csHomework)window.StudyPlan.workContext({question_id:q},history.state.csHomework);
-          if(history.state?.csAnswers)navigation.openAttempt(q);
+          if(history.state?.csHomework&&history.state.csAssigned===false)navigation.openAttempt(q,history.state.csAttempt);
+          else if(history.state?.csAnswers)navigation.openAttempt(q);
           else navigation.openPractice(null,q);
         }
-        else navigation.journal(false);
+        else {navigation.journal(false);window.HomeworkEditor.attach(current);}
       }
       openTeacherCheck();
       openPaperDrills();
@@ -784,6 +782,7 @@ function closeAccountPage(reason) {
   if(readingURL)URL.revokeObjectURL(readingURL);
   if(illustration)URL.revokeObjectURL(illustration);
   current=replay=lastSubmitted=null;
+  window.HomeworkEditor.reset();
   drafts.clear();
   pendingSubmissions.clear();
   studentCards.clear();
@@ -791,6 +790,7 @@ function closeAccountPage(reason) {
   location.replace('/?login=1'+(reason ? '&session='+reason : ''));
 }
 click(el('out'),async () => {
+  if(!await window.HomeworkEditor.canSignOut())return;
   try { await api('/v1/session','DELETE'); }
   catch (error) {
     if (error.status!==401) throw Error('Sign-out failed. Check your connection and try again.');
@@ -801,6 +801,7 @@ click(el('out'),async () => {
     return;
   }
   leaving = true; window.DailyHistory?.reset(); window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
+  window.HomeworkEditor.reset();
   token='';
   location.reload();
 });
@@ -813,8 +814,10 @@ for (const [id,mode] of Object.entries(submitActions)) {
 async function submitAttempt(mode, source=null) {
   if (saving || leaving || role!=='student' || !current) return;
   if (source && (source.forward.hidden || source.forwarded || source.row.question_id!==current || mode!=='teacher')) return;
-  const answer=source ? source.row.answer : el('answer').value.trim();
-  if (!answer) {
+  const assigned=window.HomeworkEditor.active(current);
+  if(assigned&&(source||mode!=='teacher'))return;
+  const answer=source ? source.row.answer : assigned ? el('answer').value : el('answer').value.trim();
+  if (!answer.trim()) {
     showSubmission('Enter your answer.',true);
     el('answer').focus();
     return;
@@ -842,6 +845,14 @@ async function submitAttempt(mode, source=null) {
   inform('');
   showSubmission(source ? '' : practice ? 'Saving…' : 'Sending to teacher…');
   try {
+    if(assigned&&!request.homework_version){
+      const version=await window.HomeworkEditor.prepare(questionId,answer);
+      if(!version||leaving||current!==questionId){
+        if(!leaving&&current===questionId)showSubmission('Homework not submitted. Check your draft below.',true);
+        return;
+      }
+      request.homework_version=version;
+    }
     const saved=await api('/v1/attempts','POST',request);
     if (!saved?.attempt_id) throw Error();
     if (source) {
@@ -852,6 +863,7 @@ async function submitAttempt(mode, source=null) {
       pendingSubmissions.delete(questionId);
       drafts.delete(questionId);
     }
+    if(!practice)window.HomeworkEditor.submitted(questionId,saved.attempt_id);
     if (current===questionId) {
       AttemptHistory.reset();
       lastSubmitted=saved.attempt_id;
@@ -860,12 +872,17 @@ async function submitAttempt(mode, source=null) {
         el('answer').value='';
         navigation.answerChanged();
       }
-      navigation.showPane('feedback');
-      showSubmission(share ? 'Practice saved.' :
+      if(!el('study').hidden&&!el('desk').hidden)navigation.showPane('feedback');
+      showSubmission(assigned ? 'Homework submitted. Awaiting teacher feedback.' : share ? 'Practice saved.' :
         practice ? 'Saved privately. No copy sent to OpenAI or your teacher.' : 'Saved and sent to your teacher.');
     }
     syncRows();
   } catch (error) {
+    if(assigned&&error.status===409){
+      pendingSubmissions.delete(questionId);
+      if(replay===request)replay=null;
+      window.HomeworkEditor.failed(questionId);
+    }
     const message=error.status ? error.message : 'No confirmation yet. Your answer is still here. Try sending it again.';
     if (source) source.status.textContent=message;
     else if (current===questionId) showSubmission(message,true);
@@ -874,5 +891,6 @@ async function submitAttempt(mode, source=null) {
     if (source) source.forward.disabled=!!source.forwarded;
     controls.forEach(id=>el(id).disabled=false);
     navigation.submitting(false);
+    navigation.answerChanged();
   }
 }

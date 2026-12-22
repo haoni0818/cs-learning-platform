@@ -205,16 +205,24 @@ class Followups(unittest.IsolatedAsyncioTestCase):
         entry = (await self.call(A))["items"][0]
         self.assertEqual(entry["previous"],0)
         self.assertFalse(entry["attempted"])
-        await self.mark()
-        pending = (await self.call(A))["items"][0]
+        private = await self.mark()
+        await self.db.execute("UPDATE school_attempts SET practice_only=true WHERE id=$1", private)
+        self.assertFalse((await self.call(A))["items"][0]["attempted"])
+        submitted = await self.mark()
+        snapshot = await self.call(A,path=PERSONAL+"?checks=true")
+        self.assertIsNone(snapshot["practice_set"])
+        pending = snapshot["items"][0]
+        self.assertEqual(pending["attempt_id"],str(submitted))
+        self.assertNotIn("attempt_id",(await self.call())["items"][0])
         self.assertTrue(pending["attempted"] and pending["active"])
         self.assertIsNone(pending["score"])
         await self.call(data=assignment(A),status=409)
         aid = await self.mark(2)
         await self.review(aid,0)
-        await self.mark(5)
+        graded = await self.mark(5)
         await self.mark()
         result = (await self.call(A))["items"][0]
+        self.assertEqual(result["attempt_id"],str(graded))
         self.assertEqual((result["score"],result["latest"],result["max_marks"]),(0,5,8))
         self.assertFalse(result["active"])
         second = await self.call(U,data=assignment(A))

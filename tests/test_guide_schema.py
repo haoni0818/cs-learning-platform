@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import rollback_schema_30, migrate, SCHEMA_VERSION
+from schema_fixture import rollback_to_29
+from production_store import migrate, SCHEMA_VERSION
 from test_community import local_test_db
 
 
@@ -69,7 +70,7 @@ class GuideChecks(unittest.IsolatedAsyncioTestCase):
             await self.write(table,1,False,None)
             await self.write(table,2,True,None)
             await db.execute("ALTER TABLE "+table+" DROP COLUMN guide_code")
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DROP TABLE school_paper_checks, school_recall_checks;
             DROP INDEX school_daily_missed;

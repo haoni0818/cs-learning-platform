@@ -8,7 +8,10 @@
   }
   body.mn-ready #topbar:not([hidden]),.mn-ready #revision>.sp-tabs{display:none}
   .mn-ready #revision.sp-dashboard>.rv-top{margin-bottom:18px}
-  .mn-ready #revision.sp-dashboard:has(#sp-today[hidden])>.rv-top{display:none}
+  .mn-ready #revision.sp-dashboard:has(#sp-today[hidden]):not(:has(#sp-tasks:not([hidden])))>.rv-top{display:none}
+  .mn-ready #revision.sp-dashboard:has(#sp-tasks:not([hidden]))>.rv-top :is(.rv-kicker,p,.studio-find){display:none}
+  .mn-ready #revision.sp-dashboard:has(#sp-tasks:not([hidden]))>.rv-top h1{font-size:23px;margin:0}
+  .mn-ready #revision.sp-dashboard:has(#sp-tasks:not([hidden]))>.rv-top{margin-bottom:8px}
   .mn-ready #revision.sp-dashboard:not(:has(#sp-today[hidden])){padding-top:calc(18px + env(safe-area-inset-top,0px))}
   .mn-ready #jump,.mn-ready>.co-toast{bottom:calc(var(--mn-height) + 14px)}
   .mn-ready #jump{right:14px}

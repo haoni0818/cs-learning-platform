@@ -2,7 +2,7 @@
 // All questions use the existing original-paper viewer and submission flow.
 // Short checks are separate, ungraded, and never leave this tab.
 window.PracticeSets=(()=>{
-  let home, set, available, shown;
+  let home, set, available, shown, combined=false;
   const checks=new Map();
   const node=(parent,tag,value='',style='')=>{
     const part=text(parent,tag,value);
@@ -16,36 +16,40 @@ window.PracticeSets=(()=>{
   };
   const sum=items=>items.reduce((n,q)=>n+q.max_marks,0);
   const answered=items=>items.filter(q=>q.attempted).length;
-  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' marks':q.attempted?'Answered':q.max_marks+' marks';
+  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' marks':
+    !q.attempted?q.max_marks+' marks':q.optional&&!q.followup?'Saved':'Awaiting marks';
   const summary=items=>{
-    const required=items.filter(q=>!q.optional);
+    const required=items.filter(q=>!q.optional||q.followup);
     const graded=required.filter(q=>Number.isInteger(q.score));
     const scores=graded.length?' · Marked '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' marks':'';
-    return 'Required '+answered(required)+' / '+required.length+' answered'+scores;
+    return 'Submitted '+answered(required)+' / '+required.length+' required'+scores;
   };
   function render(){
     if(!home)return;
     const focus=document.activeElement;
     const restore=focus && home.contains(focus) ? focus.dataset.task : null;
     home.replaceChildren();
-    home.hidden=!set;
-    if(!set)return;
+    home.hidden=!set||!combined;
+    if(home.hidden)return;
     const list=set.items;
-    const required=list.filter(q=>!q.optional), bonus=list.filter(q=>q.optional);
+    if(!list.length){home.hidden=true;return;}
+    const required=list.filter(q=>!q.optional||q.followup), bonus=list.filter(q=>q.optional&&!q.followup);
     const unanswered=required.find(q=>!q.attempted);
-    const next=unanswered||bonus.find(q=>!q.attempted)||required[0];
-    const start=unanswered?(answered(required)?'Continue set':'Start set'):!next.attempted?'Optional challenge':'Review set';
-    const canOpen=!!available && list.every(q=>available.has(q.question_id));
+    const next=unanswered||bonus.find(q=>!q.attempted)||required.find(q=>q.score==null)||required[0]||bonus[0];
+    const start=unanswered?(answered(required)?'Continue set':'Start set'):!next.attempted?'Optional challenge':
+      next.score==null?'View submission':'Review set';
+    const canOpen=available?.has(next.question_id);
     const banner=node(home,'div','','set-banner');
     const top=node(banner,'div','','set-line');
     const tag=node(top,'span','Personal set','set-tag');
     tag.prepend(node(tag,'i','','ti ti-pencil-check'));
-    node(top,'small',required.length+' required · '+sum(required)+' marks'+(bonus.length?' Optional '+sum(bonus)+' marks':''));
+    node(top,'small',required.length+' required · '+sum(required)+' marks'+(bonus.length?' · '+bonus.length+' optional':''));
     node(banner,'h2',set.title);
     node(banner,'p',set.intro);
     const actions=node(banner,'div','','set-buttons');
-    const begin=clickable(actions,available&&!canOpen?'Unavailable':start+' →','btn',()=>navigation.openSet(set,next.question_id));
+    const begin=clickable(actions,available&&!canOpen?'Unavailable':start+' →','btn',()=>window.StudyPlan.homework(next,'tasks'));
     begin.dataset.task='start';begin.disabled=!canOpen;
+    if(unanswered&&canOpen)window.Insights?.draftAction(begin,next.question_id,'Continue →');
     const meter=node(actions,'div','','set-meter');
     node(meter,'span',summary(list)).setAttribute('aria-live','polite');
     const bar=node(meter,'progress','','level-bar');
@@ -53,17 +57,20 @@ window.PracticeSets=(()=>{
     const area=node(home,'div','','set-list');
     for(const [i,item] of list.entries()){
       const id=item.question_id, meta=navigation.describe({id});
-      const row=clickable(area,'','set-row',()=>navigation.openSet(set,id));
-      row.disabled=!canOpen;
+      const row=clickable(area,'','set-row',()=>window.StudyPlan.homework(item,'tasks'));
+      row.disabled=!available?.has(id);
       row.dataset.task=id;
       row.classList.toggle('set-done',item.attempted);
-      row.classList.toggle('set-optional',item.optional);
-      const num=node(row,'span',item.attempted?'✓':item.optional?'＋':String(i+1).padStart(2,'0'),'set-number');
+      const optional=item.optional&&!item.followup;
+      row.classList.toggle('set-optional',optional);
+      const num=node(row,'span',item.attempted?'✓':optional?'＋':String(i+1).padStart(2,'0'),'set-number');
       num.setAttribute('aria-hidden','true');
       const label=node(row,'div');
       node(label,'strong',item.title);
-      node(label,'small',(item.optional?'Optional · ':'')+meta.label);
-      node(row,'span',status(item),'set-result');
+      node(label,'small',(optional?'Optional · ':item.followup?'Teacher follow-up · ':'')+meta.label);
+      if(item.focus)node(label,'small',window.CSEnglish.text(item.focus));
+      const result=node(row,'span',available&&row.disabled?'Unavailable':status(item),'set-result');
+      if(!optional&&!item.attempted&&!row.disabled)window.Insights?.draftAction(result,id);
       node(row,'i','','ti ti-chevron-right').setAttribute('aria-hidden','true');
     }
     if(restore)Array.from(home.querySelectorAll('button')).find(b=>b.dataset.task===restore)?.focus({preventScroll:true});
@@ -71,10 +78,16 @@ window.PracticeSets=(()=>{
   function mount(parent,model){
     home=node(parent,'section','','card personal-set');
     home.id='personal-set';home.setAttribute('aria-label','Personal practice');
-    set=model;render();
+    set=model;combined=false;render();
   }
-  function sync(model){
-    if(JSON.stringify(model)===JSON.stringify(set))return;
+  function sync(model,fromHomework=false){
+    // Revision progress can arrive late and has no follow-up context.
+    if(combined&&!fromHomework)return;
+    if(fromHomework&&!combined){combined=true;set=model;render();return;}
+    if(JSON.stringify(model)===JSON.stringify(set)){
+      if(home)home.hidden=!combined||!model;
+      return;
+    }
     set=model;render();
   }
   function quickCheck(item){
@@ -120,8 +133,8 @@ window.PracticeSets=(()=>{
     shown=document.createElement('div');
     shown.className='set-guide';
     const top=node(shown,'div','','set-line');
-    node(top,'strong',(item.optional?'Optional':String(pos+1).padStart(2,'0'))+' · '+item.title);
-    clickable(top,'Back to set','set-back',()=>el('home-link').click());
+    node(top,'strong',(item.optional&&!item.followup?'Optional':String(pos+1).padStart(2,'0'))+' · '+item.title);
+    if(!history.state?.csHomework)clickable(top,'Back to set','set-back',()=>window.StudyPlan.go('tasks'));
     node(shown,'p',item.guide);
     if(item.check)shown.append(quickCheck(item));
     el('editor').prepend(shown);

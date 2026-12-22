@@ -70,10 +70,13 @@ WITH batches AS (
            CASE WHEN score BETWEEN 0 AND max_marks THEN score END AS mark
     FROM (""" + SCORED_ATTEMPTS_SQL + """) a
     WHERE learner_id=ANY($3::text[]) AND ($4::text IS NULL OR question_id=$4)
+      AND (NOT practice_only OR score BETWEEN 0 AND max_marks)
 ), results AS (
     SELECT f.id,f.learner_id,f.question_id,f.created_at,q.max_marks,f.focus_topic,
            f.cancelled_at IS NOT NULL AS cancelled, f.next_at IS NOT NULL AS superseded,
            count(a.id) FILTER (WHERE a.created_at>=f.created_at)>0 AS attempted,
+           (array_agg(a.id ORDER BY (a.mark IS NOT NULL) DESC, a.created_at DESC,a.id DESC)
+             FILTER (WHERE a.created_at>=f.created_at))[1] AS attempt_id,
            (array_agg(a.mark ORDER BY a.created_at DESC,a.id DESC)
              FILTER (WHERE a.mark IS NOT NULL AND a.created_at<f.created_at))[1] AS previous,
            (array_agg(a.mark ORDER BY a.created_at,a.id)
@@ -126,7 +129,10 @@ async def _list(db, state, who, *, teacher):
         if focus:
             item.update(focus_topic=key,focus=focus)
         if teacher:
+            item.pop("attempt_id")
             item["view"] = roster[subject]
+        elif item["attempt_id"]:
+            item["attempt_id"] = str(item["attempt_id"])
         items.append(item)
     return {"items":items}
 
@@ -204,6 +210,10 @@ def routes(student, teacher, budget):
             result = await _list(db,state,who,teacher=False)
             if checks:
                 import quick_checks
+                import practice_sets
+                import homework_drafts
+                result["practice_set"] = await practice_sets.current(db,who["tenant_id"],who["subject_id"])
+                result["draft_ids"] = await homework_drafts.draft_ids(db,state,who["tenant_id"],who["subject_id"])
                 result["check"] = await quick_checks.pending(db,who["tenant_id"],who["subject_id"])
             return result
 

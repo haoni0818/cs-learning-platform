@@ -779,17 +779,94 @@ window.Insights=(()=>{
     search.oninput=find;select.onchange=recipients;find();
     if(!select.value)info.textContent=(options?.topic?'There is no verified suggestion for this topic. ':'')+'Choose from '+bank.length+' published questions.';
   }
-  let studentRequest=0;
+  let studentRequest=0,studentWork=null;
+  let draftIds=new Set();
+  // Keep the same buttons, focus, order and task counts when a draft changes.
+  // Only unsubmitted required questions register a resumable label.
+  function draftAction(control,id,resume='Continue'){
+    const label=[...control.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);
+    if(!label)return;
+    const span=node(control,'span','',draftIds.has(id)?resume:label.data);
+    span.dataset.workDraft=id;
+    span.dataset.start=label.data;
+    span.dataset.resume=resume;
+    label.replaceWith(span);
+  }
+  function showDrafts(ids){
+    const next=new Set(ids);
+    if(next.size===draftIds.size&&[...next].every(id=>draftIds.has(id)))return;
+    draftIds=next;
+    for(const label of el('revision').querySelectorAll('[data-work-draft]')){
+      const text=draftIds.has(label.dataset.workDraft)?label.dataset.resume:label.dataset.start;
+      if(label.textContent!==text)label.textContent=text;
+    }
+  }
   function home(p){
     studentBox=node(p,'section','ix ix-todo');studentBox.id='ix-todo';studentBox.hidden=true;
     refresh();
     window.addEventListener('quick-check-changed',refresh);
-    setInterval(()=>{if(!document.hidden&&!el('revision').hidden)refresh();},12000);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!el('revision').hidden)refresh();});
+    window.addEventListener('homework-draft-saved',e=>{
+      const {question_id,has_draft}=e.detail||{};
+      if(leaving||!question_id||typeof has_draft!=='boolean'||draftIds.has(question_id)===has_draft)return;
+      const next=new Set(draftIds);
+      if(has_draft)next.add(question_id);
+      else next.delete(question_id);
+      showDrafts(next);
+      // A new read supersedes any older request in flight. Only the server
+      // can confirm that the saved draft still belongs to this assignment.
+      refresh();
+    });
+    window.addEventListener('homework-submitted',e=>{
+      const {question_id,attempt_id}=e.detail||{};
+      // Only a durable submission triggers this event. Update the count before
+      // leaving the paper. The next server snapshot can supersede this batch.
+      if(studentWork&&question_id&&attempt_id){
+        const sent=q=>q.question_id===question_id&&!q.attempted?{...q,attempted:true,attempt_id}:q;
+        const set=studentWork.practice_set;
+        publishWork({...studentWork,items:studentWork.items.map(sent),
+          practice_set:set&&{...set,items:set.items.map(sent)}});
+      }
+      refresh();
+    });
+    setInterval(()=>{if(!document.hidden&&!leaving&&!el('revision').hidden)refresh();},12000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   }
   function ready(items){
     studentBank=new Set(items.map(q=>q.id));
-    studentSig='';refresh();
+    studentSig='';
+    if(studentWork)publishWork(studentWork);
+    else refresh();
+  }
+  function publishWork(res){
+    studentWork=res;
+    const sign=JSON.stringify([res.items,res.check,res.practice_set]);
+    if(sign===studentSig)return;
+    // Use the complete assignment snapshot, never a page of answer history.
+    // A new assignment can have the same question as an older marked one.
+    const follow=new Map();
+    for(const q of res.items){
+      if(!q.cancelled&&!q.superseded&&!follow.has(q.question_id))
+        follow.set(q.question_id,{...q,kind:'assigned'});
+    }
+    const personal=res.practice_set&&{...res.practice_set,items:res.practice_set.items.map(item=>{
+      const q=follow.get(item.question_id);
+      if(!q)return {...item,kind:'set'};
+      follow.delete(item.question_id);
+      // Unsubmitted work wins over an older submission. Once both have
+      // submissions, show any outstanding mark ahead of completed work.
+      const required=item.optional?[q]:[q,item];
+      const work=required.find(r=>!r.attempted)||required.find(r=>r.score==null)||required.at(-1);
+      return {...item,kind:'set',followup:true,focus:q.focus,focus_topic:q.focus_topic,
+        attempted:work.attempted,attempt_id:work.attempt_id,score:work.latest??work.score};
+    })};
+    const rank=q=>!q.attempted?0:q.score==null?1:2;
+    const rows=[...follow.values()].sort((a,b)=>rank(a)-rank(b)||Date.parse(b.created_at)-Date.parse(a.created_at));
+    const scroll=el('revision').scrollTop;
+    drawStudent(rows);
+    window.PracticeSets?.sync(personal||null,true);
+    window.StudyPlan?.assigned(rows,res.check,personal);
+    el('revision').scrollTop=scroll;
+    studentSig=sign;
   }
   async function refresh(){
     if(!studentBox||leaving||teacher)return;
@@ -797,38 +874,50 @@ window.Insights=(()=>{
     try{
       const res=await api('/v1/followups?checks=true');
       if(n!==studentRequest||leaving)return;
-      const rows=res.items.filter(x=>!x.cancelled&&!x.superseded&&(!studentBank||studentBank.has(x.question_id)))
-        .sort((a,b)=>Number(b.active)-Number(a.active)||Date.parse(b.created_at)-Date.parse(a.created_at));
-      const sign=JSON.stringify([rows,res.check]);if(sign===studentSig)return;
-      studentSig=sign;drawStudent(rows);window.StudyPlan?.assigned(rows,res.check);
+      showDrafts(res.draft_ids);
+      publishWork(res);
     }catch(e){
       if(n!==studentRequest||leaving)return;
+      studentSig='';studentWork=null;
       window.StudyPlan?.homeworkUnavailable();
-      studentSig='';studentBox.replaceChildren();studentBox.hidden=false;
-      btn(studentBox,'Could not load follow-ups. Retry',refresh,'ix-quiet','refresh');
+      studentBox.replaceChildren();studentBox.hidden=false;
+      btn(studentBox,'Could not load homework. Retry',refresh,'ix-quiet','refresh');
     }
   }
   function drawStudent(rows){
+    const focus=studentBox.contains(document.activeElement)?document.activeElement.dataset.work:null;
     studentBox.replaceChildren();studentBox.hidden=!rows.length;
     if(!rows.length)return;
-    const count=rows.filter(x=>x.active).length;
+    const count=rows.filter(x=>!x.attempted).length;
+    const pending=rows.filter(x=>x.attempted&&x.score==null).length;
     const bar=box(studentBox,'ix-line');
-    const title=node(bar,'h2','','Follow-ups from your teacher');title.prepend(icon(title,'clipboard-check'));
-    flag(bar,count?'mid':'ok',count?count+' left':'Complete');
-    for(const item of rows.slice(0,studentOpen?rows.length:count?3:1)){
+    const title=node(bar,'h2','','Teacher follow-ups');title.prepend(icon(title,'clipboard-check'));
+    if(rows.length>1)flag(bar,count?'mid':'ok',count?count+' to submit':pending?'Submitted':'Complete');
+    const limit=count||pending?3:1;
+    for(const item of rows.slice(0,studentOpen?rows.length:limit)){
       const row=box(studentBox,'ix-student-row');
       const copy=box(row,'');
       node(copy,'strong','',label(item.question_id)+'  ·  '+item.max_marks+' marks');
       if(item.focus_topic)node(copy,'p','ix-sub',window.StudyPlan.topicName(item.focus_topic)+' · '+en(item.focus));
-      const note=item.score!=null?'First '+item.score+' marks · Latest '+item.latest+' marks':
-        item.attempted?'Submitted and awaiting a mark. Check your answer history for updates.':'Complete this question independently. Your result will update when marked.';
+      const note=item.score!=null&&item.score===item.latest?item.score+' / '+item.max_marks+' marks':
+        item.score!=null?'First '+item.score+' marks · Latest '+item.latest+' marks':
+        item.attempted?'Submitted · Awaiting marks':'Answer the full question independently.';
       node(copy,'p','ix-sub',note);
-      const b=btn(row,item.active?(item.attempted?'View answer':'Start'):'Feedback',async()=>{
-        await window.StudyPlan.homework(item,'tasks');
-      },'ix-go '+(item.active?'ix-main':'ix-quiet'),'arrow-right');
-      b.disabled=!studentBank;
+      const missing=studentBank&&!studentBank.has(item.question_id);
+      const action=missing?'Unavailable':!item.attempted?'Start':item.score==null?'View submission':'Feedback';
+      const b=btn(row,action,()=>window.StudyPlan.homework(item,'tasks'),
+        'ix-go '+(!item.attempted?'ix-main':'ix-quiet'),'arrow-right');
+      b.dataset.work=item.question_id;
+      b.disabled=!studentBank||missing;
+      if(!missing&&!item.attempted)draftAction(b,item.question_id);
     }
-    if(rows.length>(count?3:1))btn(studentBox,studentOpen?'Show less':'All follow-ups · '+rows.length,()=>{studentOpen=!studentOpen;drawStudent(rows);},'ix-link');
+    if(rows.length>limit){
+      const toggle=btn(studentBox,studentOpen?'Show less':'All follow-ups · '+rows.length,()=>{
+        studentOpen=!studentOpen;drawStudent(rows);
+      },'ix-link');
+      toggle.dataset.work='more';
+    }
+    if(focus)[...studentBox.querySelectorAll('button')].find(b=>b.dataset.work===focus)?.focus({preventScroll:true});
   }
   // SSE delivers an invalidation only. Coalesce simultaneous job commits and
   // keep one trailing refresh. The slower timer still covers a dropped event.
@@ -839,7 +928,7 @@ window.Insights=(()=>{
     // still updates the other analytics panels via their usual read path.
     if(teacher&&kind==='sync'&&briefing())return;
     const visible=()=>teacher?page&&!page.hidden&&!dialog.open&&!window.ClassScreen?.active()&&
-      (kind!=='daily'||tab==='daily'):studentBox&&!el('revision').hidden;
+      (kind!=='daily'||tab==='daily'):!!studentBox;
     if(!visible())return;
     wake=setTimeout(()=>{
       wake=null;
@@ -848,5 +937,5 @@ window.Insights=(()=>{
       if(teacher)load(true);else refresh();
     },Math.max(115,(teacher?(tab==='daily'?3200:1900):1050)-(performance.now()-lastWake)));
   }
-  return {mount,hide,open,home,ready,refresh,changed};
+  return {mount,hide,open,home,ready,refresh,changed,draftAction};
 })();

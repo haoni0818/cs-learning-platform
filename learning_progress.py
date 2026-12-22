@@ -22,7 +22,7 @@ WARMUPS = tuple(item["id"] for item in chapter_one.exercises())
 # Shared by chapter progress and personal practice sets. Unscored attempts
 # remain available so a save can count as attempted without granting marks.
 SCORED_ATTEMPTS_SQL = r"""
-    SELECT a.id, a.learner_id, a.created_at, a.question_id, q.max_marks,
+    SELECT a.id, a.learner_id, a.created_at, a.question_id, q.max_marks, a.practice_only,
            q.topic, q.prompt,
            CASE WHEN r.score IS NOT NULL THEN r.score
                 WHEN a.ai_grading_consent AND g.grant_version IS NOT NULL

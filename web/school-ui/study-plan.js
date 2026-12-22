@@ -43,7 +43,7 @@ window.StudyPlan=(()=>{
     const route=quick?'quick-review':key==='map'&&location.hash==='#parts'?'parts':key;
     // Keep the preview identity private and retain a deep link on first mount.
     if(!initial&&!location.hash.startsWith('#view=')&&location.hash!=='#'+route){
-      history.replaceState({...history.state,csLesson:null,csHomework:null,csPaper:null,csAnswers:null},'', '#'+route);
+      history.replaceState({...history.state,csLesson:null,csHomework:null,csAssigned:null,csAttempt:null,csPaper:null,csAnswers:null},'', '#'+route);
     }
     active=key;
     if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'Study history',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',progress:'My progress',library:'Paper index',recall:'Mistake book'})[key]||greeting;
@@ -69,6 +69,7 @@ window.StudyPlan=(()=>{
       if(week&&(!path?.journey||Date.now()-last>3000))changed();
     }
     if(key==='map')window.StudyMap.open();
+    if(key==='tasks')window.Insights?.refresh();
     if(key==='progress')window.SkillProgress.open();
   }
   function go(key){
@@ -241,6 +242,8 @@ window.StudyPlan=(()=>{
     const result={};
     if(rich){
       tasks=result.tasks=panes.tasks=div(panel,'sp-tasks');tasks.id='sp-tasks';
+      workSummary=add(tasks,'p','sp-work-summary','Checking assignments…');
+      workSummary.setAttribute('role','status');
       quickSlot=div(tasks,'sp-quick-task');quickSlot.hidden=true;
       empty=div(tasks,'sp-box sp-empty');empty.hidden=true;
       add(empty,'h2','','No homework yet');
@@ -259,29 +262,75 @@ window.StudyPlan=(()=>{
   function registerLibrary(grid){
     (panes.library=grid).id='sp-library';grid.hidden=active!=='library';
   }
-  let quickTask=null,quickSlot,workUnavailable=false;
-  function homeworkUnavailable(){
-    if(!workUnavailable){workUnavailable=true;draw();}
+  let quickTask=null,quickSlot,workSummary,workUnavailable=false,workItems=null;
+  const isAssignment=q=>q.kind==='assigned'||q.kind==='set';
+  const required=q=>!q.optional||q.followup;
+  function homeworkItems(){
+    if(workItems){
+      return {assigned:workItems.filter(q=>required(q)&&!q.attempted),
+        pending:workItems.filter(q=>required(q)&&q.attempted&&q.score==null)};
+    }
+    if(rich)return {assigned:[],pending:[]};
+    return {assigned:path?.items.filter(isAssignment)||[],pending:path?.waiting.filter(isAssignment)||[]};
   }
-  function assigned(rows,check=null){
-    workUnavailable=false;
+  function updateHomework(){
+    const {assigned,pending}=homeworkItems();
+    const count=assigned.length+Number(!!quickTask);
+    const badge=buttons.tasks.querySelector('.sp-count');
+    if(!count)badge?.remove();
+    else if(!badge)add(buttons.tasks,'span','sp-count',count);
+    else if(badge.textContent!==String(count))badge.textContent=count;
+    const summary=workUnavailable?'':!workItems?'Checking assignments…':
+      !workItems.some(required)&&!quickTask?'':(count?count+' to submit':'All submitted')+
+      (pending.length?' · '+pending.length+' awaiting marks':'');
+    if(workSummary.textContent!==summary)workSummary.textContent=summary;
+    workSummary.hidden=!summary;
+    empty.hidden=workUnavailable||!workItems||!!quickTask||!!workItems.length;
+    // A homework event does not recreate the daily activity or the study
+    // tools the student may currently be using.
+    const box=view.querySelector('.sp-homework');
+    if(!box){
+      if(active==='today'&&(workUnavailable||workItems?.length||quickTask)){signature='';draw();}
+      return;
+    }
+    const focused=box.contains(document.activeElement)?document.activeElement:null;
+    const next=document.createDocumentFragment();
+    homeworkCard(next,assigned,pending);
+    const fresh=next.firstChild;
+    box.replaceWith(next);
+    view.querySelector('.sp-priorities').dataset.work=String(!!count);
+    const dailyButton=view.querySelector('.sp-daily-body button');
+    dailyButton?.classList.toggle('sp-quiet-action',!!count||!!today?.finished);
+    dailyButton?.classList.toggle('sp-primary',!count&&!today?.finished);
+    if(focused){
+      const same=[...fresh.querySelectorAll('button')].find(b=>b.className===focused.className&&
+        b.textContent===focused.textContent&&b.dataset.question===focused.dataset.question);
+      (same||fresh.querySelector('.sp-work-head button'))?.focus({preventScroll:true});
+    }
+  }
+  function homeworkUnavailable(){
+    if(!buttons.tasks||workUnavailable)return;
+    workUnavailable=true;workItems=null;quickTask=null;
+    quickSlot.hidden=true;
+    window.PracticeSets?.sync(null,true);
+    updateHomework();
+  }
+  function assigned(rows,check=null,personal=null){
     if(!buttons.tasks)return;
-    const next=JSON.stringify(rows.map(r=>[r.id,r.active,r.attempted,r.score]));
+    const next=JSON.stringify([rows,check,personal]);
+    if(!workUnavailable&&taskSignal===next)return;
     if(taskSignal!==undefined&&taskSignal!==next)changed();
-    taskSignal=next;
-    const incoming=check&&window.QuickCheck?check:null;
-    if(quickTask?.id!==incoming?.id){
+    taskSignal=next;workUnavailable=false;
+    const items=personal?.items||[];
+    workItems=[...rows,...items];
+    const incoming=check?.status==='pending'&&window.QuickCheck?check:null;
+    if(quickTask?.id!==incoming?.id||quickSlot.hidden!==!incoming){
       quickTask=incoming;
       quickSlot.replaceChildren();quickSlot.hidden=!quickTask;
       if(quickTask)window.QuickCheck.entry(quickSlot,quickTask);
-      draw();
       if(active==='progress')window.SkillProgress.refresh();
     }
-    const n=rows.filter(x=>x.active&&!x.attempted).length+Number(!!quickTask);
-    if(active==='today')draw();
-    buttons.tasks.textContent='Homework';
-    if(n)add(buttons.tasks,'span','sp-count',n);
-    empty.hidden=!!quickTask||!!rows.length||!!tasks.querySelector('#personal-set:not([hidden])');
+    updateHomework();
   }
   function activate(){tab(redirect||'today');refresh(true,false);}
   let networkPapers=0;
@@ -386,33 +435,50 @@ window.StudyPlan=(()=>{
       if(item.kind==='quiz')return await window.Daily.open();
       if(item.kind==='cards')return await window.Community.reviewDue(item.chapter);
       if(item.kind==='bank')return await navigation.openPractice();
+      if(isAssignment(item))return await homework(item,'today');
       if(!catalog?.has(id)||waiting(id))return refresh();
-      if(item.kind==='assigned'||item.kind==='set')return await homework(item,'today');
       window.StudyMap.guide(item.topic,item,false,false,false,()=>go('today'),'Today');
       return await navigation.openPractice(null,id);
     }catch{inform('Could not open this activity. Please try again.');}
   }
   function workContext(item,from){
+    item=workItems?.find(q=>q.question_id===item.question_id)||item;
     const key=from==='tasks'?'tasks':'today';
     const back=()=>{
       if(history.state?.csHomework===key&&location.hash==='#papers/'+item.question_id)history.back();
       else go(key);
     };
-    const topic=item.focus_topic||item.topic||title(item.question_id);
+    const topic=item.focus_topic||item.topic||item.title||title(item.question_id);
     window.StudyMap.guide(topic,item,false,false,false,back,key==='tasks'?'Homework':'Today');
+    const strip=el('sm-context');
+    if(strip.dataset.question!==item.question_id||strip.hidden)return;
+    const heading=strip.querySelector('span');
+    if(!heading)return;
+    heading.className='hw-heading';
+    heading.toggleAttribute('data-receipt',history.state?.csAssigned===false);
+    heading.replaceChildren();
+    const meta=navigation.describe(catalog.get(item.question_id));
+    add(heading,'small','',meta.label);
+    add(heading,'strong','',item.focus_topic||item.title||meta.topic);
+    if(item.focus)add(heading,'span','',item.focus);
   }
   async function homework(item,from){
     if(leaving||el('navigator').inert)return;
     const id=item.question_id;
+    const latest=workItems?.find(q=>q.question_id===id);
+    if(workUnavailable||workItems&&!latest||!catalog?.has(id))return window.Insights?.refresh();
+    item=latest||item;
+    const submitted=!!(item.attempted||item.awaiting);
+    const csAssigned=submitted?false:required(item)?true:null;
     if(!location.hash.startsWith('#view=')){
       if(location.hash!=='#'+from)history.replaceState(history.state,'','#'+from);
-      history.pushState({...history.state,csHomework:from,csLesson:null,csAnswers:null},'','#papers/'+id);
+      history.pushState({...history.state,csHomework:from,csAssigned,csAttempt:submitted?item.attempt_id:null,
+        csLesson:null,csAnswers:null},'','#papers/'+id);
     }
     workContext(item,from);
-    if(item.attempt_id&&item.awaiting)return navigation.openAttempt(id,item.attempt_id);
-    if(item.kind==='set')return window.PracticeSets.launch(id);
-    await navigation.openPractice(null,id);
-    if(current===id&&!el('study').hidden)navigation.showPane(item.attempted?'feedback':'write');
+    if(submitted)return navigation.openAttempt(id,item.attempt_id);
+    if(item.kind==='set')await window.PracticeSets.launch(id);
+    else await navigation.openPractice(null,id);
   }
   function source(item){
     if(item.question_id)return title(item.question_id)+' · '+item.max_marks+' marks';
@@ -695,24 +761,31 @@ window.StudyPlan=(()=>{
     }else if(quickTask)window.QuickCheck.entry(box,quickTask);
     else if(assigned.length){
       const item=assigned[0];
-      add(box,'strong','sp-work-title',label(item));
+      const context=path?.items.find(q=>q.question_id===item.question_id&&isAssignment(q));
+      const name=item.focus_topic||item.topic||context?.topic;
+      add(box,'strong','sp-work-title',name?label({topic:name}):item.title||'Teacher follow-up');
       add(box,'p','',source(item));
-      const go=button(box,item.kind==='set'?'Continue set':'Start homework','sp-primary',()=>start(item),'arrow-right');
+      const started=workItems?.some(q=>q.kind==='set'&&required(q)&&q.attempted);
+      const text=item.kind==='set'?(started?'Continue set':'Start set'):'Start homework';
+      const go=button(box,text,'sp-primary',()=>start(item),'arrow-right');
+      go.dataset.question=item.question_id;
       if(!catalog?.has(item.question_id)){
         go.disabled=true;go.textContent=catalog?'Question unavailable':'Loading question…';
-      }
+      }else window.Insights?.draftAction(go,item.question_id,'Continue homework');
     }else if(pending.length){
-      add(box,'p','','Submitted · Awaiting marks');
+      add(box,'p','',pending.length===1?'Submitted · Awaiting marks':pending.length+' submitted · Awaiting marks');
       const item=pending[0];
-      button(box,title(item.question_id),'sp-link',()=>homework({...item,awaiting:true},'today'),'chevron-right');
-    }else if(!path||status||rich&&taskSignal===undefined){
+      const answer=button(box,'View submission · '+title(item.question_id),'sp-link',()=>homework({...item,awaiting:true},'today'),'chevron-right');
+      answer.dataset.question=item.question_id;
+      answer.disabled=!catalog?.has(item.question_id);
+    }else if(rich?!workItems:!path||status){
       add(box,'p','',status?'Open Homework to check your tasks.':'Checking assignments…');
     }else add(box,'p','','No homework due.');
   }
   function draw(){
     if(active==='records')return renderRecent();
     if(!panel||active!=='today'||leaving)return;
-    const sig=JSON.stringify([workUnavailable,taskSignal,quickTask,!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
+    const sig=JSON.stringify([!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
     if(sig===signature)return;
     signature=sig;
     if(openedDay)dayDetail();
@@ -724,7 +797,7 @@ window.StudyPlan=(()=>{
       add(bar,'span','',status+' unavailable');
       button(bar,'Retry','sp-link',()=>refresh(),'refresh');
     }
-    if(!path&&!status&&!quickTask){
+    if(!path&&!status&&!quickTask&&!workItems?.length&&!workUnavailable){
       add(queue,'div','sp-box sp-loading','Preparing your practice…').setAttribute('role','status');
       return;
     }
@@ -737,13 +810,13 @@ window.StudyPlan=(()=>{
     const journey=currentJourney();
     const review=path?.next_review;
     const primary=div(queue,'sp-priorities');
-    const assigned=path?.items.filter(x=>x.kind==='assigned'||x.kind==='set')||[];
-    const pending=path?.waiting.filter(x=>x.kind==='assigned'||x.kind==='set')||[];
+    const {assigned,pending}=homeworkItems();
     const hasWork=!!quickTask||!!assigned.length;
     primary.dataset.work=String(hasWork);
     dailyCard(primary,hasWork);
     homeworkCard(primary,assigned,pending);
-    const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind));
+    const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind)&&
+      !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.
     const more=add(queue,'details','sp-more sp-self');
@@ -793,7 +866,8 @@ window.StudyPlan=(()=>{
         });
       }
     }
-    const waitingSelf=path?.waiting.filter(q=>!pending.includes(q))||[];
+    const waitingSelf=path?.waiting.filter(q=>!isAssignment(q)&&
+      !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id))||[];
     if(waitingSelf.length){
       const wait=div(expanded,'sp-box sp-wait');
       heading(wait,'Submitted · Awaiting marks');
@@ -828,8 +902,11 @@ window.StudyPlan=(()=>{
     side=previousSide;
     if(focused?.matches('.tf-select')){
       view.querySelector('.tf-select')?.focus({preventScroll:true});
+    }else if(focused?.matches('.sp-self>summary,.sp-connections>summary')){
+      view.querySelector(focused.closest('.sp-self')?'.sp-self>summary':'.sp-connections>summary')?.focus({preventScroll:true});
     }else if(focused){
       const same=[...view.querySelectorAll('button')].find(b=>b.className===focused.className&&
+        b.dataset.question===focused.dataset.question&&
         b.getAttribute('aria-label')===focused.getAttribute('aria-label')&&b.textContent===focused.textContent&&
         b.closest('article,.sp-tile')?.textContent===focused.closest('article,.sp-tile')?.textContent);
       same?.focus({preventScroll:true});

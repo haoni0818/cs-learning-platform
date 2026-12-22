@@ -9,7 +9,8 @@ import asyncpg
 
 from deploy.pilot import PERSONAL_TABLES, VERSION
 from deploy.recovery_drill import ASSESSMENT_UPDATES, exercise_network, exercise_quick_checks, exercise_timed
-from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30
+from schema_fixture import rollback_to_29
+from production_store import SCHEMA_VERSION, import_questions, migrate
 from test_community import local_test_db
 
 
@@ -34,7 +35,7 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
         db = self.db
         self.assertEqual(VERSION, SCHEMA_VERSION)
         self.assertTrue(set(ASSESSMENT_UPDATES).issubset(PERSONAL_TABLES))
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DELETE FROM school_schema WHERE version>=27;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=26)""")
@@ -58,7 +59,7 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
 
     async def test_v27_upgrade_preserves_active_timed_answer(self):
         db = self.db
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_network_checks, school_quick_checks;
             DELETE FROM school_schema WHERE version>=28;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=27)""")
@@ -88,7 +89,7 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
 
     async def test_v28_atomic_upgrade_preserves_timed_paper_and_creates_empty_network(self):
         db = self.db
-        await rollback_schema_30(db)
+        await rollback_to_29(db)
         await db.execute("""DROP TABLE school_network_checks;
             DELETE FROM school_schema WHERE version>=29;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=28)""")

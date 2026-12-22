@@ -1,6 +1,6 @@
-# School production service · v0.59 and release history
+# School production service · v0.60 and release history
 
-**For the v0.59 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 30, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker, Chapter 2 exercises and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.60 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 31, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker, homework editor and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.60** · [Homework drafts](homework_drafts.py) store a private working copy per learner, class and question in schema 31. A student reads the current assignment with `GET /v1/homework-draft?question_id=9618_s24_12_q1` and saves with `PUT /v1/homework-draft`. The opaque version protects a newer edit. Only a deliberate submission of the matching text and version through `POST /v1/attempts` enters teacher marking. Apply the [grants](deploy/grants.sql), check [release and restore](deploy/README.md#v060-release-checks) and review [rollback limits](deploy/README.md#roll-back-from-v060) before accepting work.
 
 **v0.59** · [Question feedback](community.py) adds one editable 1–5 star rating per learner, class and question. The student gateway admits `POST /v1/community/rating` without a query. Replies use the existing contribution route and link to the same class and question through `reply_to`. Keep `parent_id` for author revisions. The API checks eligibility and moderation. The grading worker has no access. Restore and reapply [grants](deploy/grants.sql) before reopening access.
 

@@ -48,6 +48,7 @@
 <link rel="stylesheet" href="/ui/timed-paper.css">
 <link rel="stylesheet" href="/ui/timed-feedback.css">
 <link rel="stylesheet" href="/ui/mobile-nav.css">
+<link rel="stylesheet" href="/ui/homework-editor.css">
 <script src="/ui/chapter-class.js" defer></script>
 <script src="/ui/quick-check.js" defer></script>
 <script src="/ui/lesson-path.js" defer></script>
@@ -84,6 +85,7 @@
 <script src="/ui/study-map.js" defer></script>
 <script src="/ui/parts.js" defer></script>
 <script src="/ui/progress.js" defer></script>
+<script src="/ui/homework-editor.js" defer></script>
 <script src="/school.js" defer></script>
 <script src="/ui/mobile-nav.js" defer></script>
 </head>
@@ -215,17 +217,27 @@
           <section id="editor" hidden>
             <form id="submission">
               <div class="answer-label">
-                <label for="answer">Your answer</label><span id="draft-label"></span>
+                <label for="answer">Your answer</label><span id="draft-label" role="status"></span>
               </div>
-              <textarea id="answer" class="form-control" placeholder="Start each part on a new line using the labels on the paper, e.g. (a), (b)…" required maxlength="12000"></textarea>
+              <textarea id="answer" autocomplete="off" class="form-control" placeholder="Start each part on a new line using the labels on the paper, e.g. (a), (b)…" required maxlength="12000"></textarea>
               <div class="answer-foot"><span id="answer-count">0 / 12000</span></div>
+              <div id="hw-draft" hidden>
+                <p id="hw-note">Only you can see your draft. Submit it when you’re ready for your teacher to read it.</p>
+                <div id="hw-alert" hidden>
+                  <p id="hw-message" role="status"></p>
+                  <details id="hw-copy" hidden><summary>Compare saved draft</summary><pre></pre></details>
+                  <button id="hw-retry" class="btn btn-sm" type="button">Retry save</button>
+                  <button id="hw-load" class="btn btn-sm" type="button" hidden>Load saved draft</button>
+                  <button id="hw-keep" class="btn btn-sm" type="button" hidden>Keep my version</button>
+                </div>
+              </div>
               <p id="ai-consent-note">Remove your name and personal details. Choosing AI feedback sends your answer, the question and mark scheme to OpenAI, including diagrams if needed. Your teacher will not receive this practice attempt.</p>
               <button id="send-answer" class="btn btn-primary w-100" type="button" aria-describedby="ai-consent-note">
                 <i class="ti ti-sparkles" aria-hidden="true"></i>AI feedback
               </button>
               <div class="answer-alternatives">
                 <button id="save-answer" type="button" class="btn" aria-describedby="local-note"><i class="ti ti-device-floppy" aria-hidden="true"></i>Save</button>
-                <button id="send-teacher" type="button" class="btn" aria-describedby="local-note"><i class="ti ti-send" aria-hidden="true"></i>Send to teacher</button>
+                <button id="send-teacher" type="button" class="btn" aria-describedby="local-note"><i class="ti ti-send" aria-hidden="true"></i><span>Send to teacher</span></button>
               </div>
               <p id="local-note">Saving or sending to your teacher does not share your answer with OpenAI.</p>
             </form>

@@ -40,6 +40,10 @@ GRANT SELECT, INSERT ON school_network_checks TO school_api;
 GRANT SELECT, INSERT ON school_recall_checks TO school_api;
 REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_paper_checks TO school_api;
+-- Private homework saves do not enter marking, even after an assignment changes.
+REVOKE ALL ON school_homework_drafts FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT, UPDATE (assignment_key,revision,answer,updated_at)
+ON school_homework_drafts TO school_api;
 -- The API owns autosaves and sealing. Workers receive only submitted attempts.
 REVOKE ALL ON school_timed_sessions, school_timed_items, school_timed_marks
     FROM PUBLIC, school_api, school_worker;

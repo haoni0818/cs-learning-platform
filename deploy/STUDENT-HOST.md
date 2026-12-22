@@ -1,8 +1,8 @@
-# School IT handover · student HTTPS service · v0.59
+# School IT handover · student HTTPS service · v0.60
 
-The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.59` through the school's private channel or build it from the matching private source tree. The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
+The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.60` through the school's private channel or build it from the matching private source tree. The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
 
-**Upgrading from v0.58** requires schema 30. Verify an isolated restore of the encrypted backup first. Reapply grants and regenerate the [student gateway](internet/README.md) for Chapter 2 paper practice and student ratings. Release the web client, API, exercises, approved question files and worker together. Keep the teacher report private. Run the [release checks](README.md#v059-release-checks) before opening access. The [in-place rollback](README.md#roll-back-from-v059) is available only before the first Chapter 2 paper receipt, rating or reply. Check the image digest and archive checksum against the reviewed build. Earlier paper-only test databases also used schema number 30 and are incompatible. Older installations must also follow the [compatibility notes](README.md#roll-back-from-v054) for short reviews.
+**Upgrading from v0.59** requires schema 31. Confirm the final v0.59 build includes ratings and replies. Verify an isolated restore of the encrypted backup first. Apply grants, regenerate the [student gateway](internet/README.md) for homework drafts and release matching API, worker, client and editor assets. Preserve draft privacy in storage, monitoring and backups. Run the [release checks](README.md#v060-release-checks) before enabling access. The [in-place rollback](README.md#roll-back-from-v060) is available only before any draft record exists.
 
 ## What school IT supplies
 
@@ -19,7 +19,7 @@ sha256sum -c SHA256SUMS
 python3 -B deploy/internet/preflight.py
 ```
 
-This release expects 85 allowed route and method pairs and 150 denial checks. The packager also compared the list with the application route definitions before writing the archive. Run `python3 -B deploy/internet/loopback.py` on a Linux staging host with NGINX and OpenSSL to check the proxy with synthetic requests.
+This release expects 87 allowed route and method pairs and 174 denial checks. The packager also compared the list with the application route definitions before writing the archive. Run `python3 -B deploy/internet/loopback.py` on a Linux staging host with NGINX and OpenSSL to check the proxy with synthetic requests.
 
 ## Stage privately
 
@@ -31,7 +31,7 @@ umask 077
 unset OPENAI_API_KEY
 export SCHOOL_SECRET_DIR=/srv/school-private/cs-stage-secrets
 export SCHOOL_API_PORT=8000
-docker image inspect cs-learning-school:0.59 --format '{{.Id}}'
+docker image inspect cs-learning-school:0.60 --format '{{.Id}}'
 python3 -B deploy/prepare_secrets.py "$SCHOOL_SECRET_DIR"
 docker compose -f deploy/compose.yaml config --quiet
 docker compose -f deploy/compose.yaml up -d --no-build --wait
@@ -39,7 +39,7 @@ docker compose -f deploy/compose.yaml ps -a
 curl --fail http://127.0.0.1:8000/health/ready
 ```
 
-Verify schema 30 and the least-privilege grants. Confirm persistent PostgreSQL 17 storage, Redis 8, the FastAPI service, worker and loopback-only HAProxy ingress. Readiness alone does not establish that authentication, learning or exam content works. Use the [school checklist](../SCHOOL-IT.md) and [gateway guide](internet/README.md) with synthetic accounts before enabling access. Source-build commands in the linked guides require the separate source tree.
+Verify schema 31 and the least-privilege grants. Confirm persistent PostgreSQL 17 storage, Redis 8, the FastAPI service, worker and loopback-only HAProxy ingress. Readiness alone does not establish that authentication, learning or exam content works. Use the [school checklist](../SCHOOL-IT.md) and [gateway guide](internet/README.md) with synthetic accounts before enabling access. Source-build commands in the linked guides require the separate source tree.
 
 ## Connect the Vercel entry
 
@@ -55,8 +55,8 @@ Verify schema 30 and the least-privilege grants. Confirm persistent PostgreSQL 1
 
 ## Rebuild this package
 
-From a reviewed v0.59 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
+From a reviewed v0.60 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
 
 ```sh
-python3 -B deploy/package_school_ops.py ../CS-v0.59-School-Ops-Review.zip
+python3 -B deploy/package_school_ops.py ../CS-v0.60-School-Ops.zip
 ```

@@ -66,9 +66,11 @@ async def publish(conn, tenant, learner, spec):
     digest = hashlib.sha256(plan.model_dump_json().encode()).hexdigest()
     tenant, learner = str(tenant), str(learner)
     async with conn.transaction():
+        # Serialize replacements with assignments and student writes.
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,9618029))", tenant)
         changed = await conn.fetchval("""
-            INSERT INTO school_practice_sets AS s(tenant_id,learner_id,set_key,title,intro,digest)
-            VALUES($1,$2,$3,$4,$5,$6)
+            INSERT INTO school_practice_sets AS s(tenant_id,learner_id,set_key,title,intro,digest,published_at)
+            VALUES($1,$2,$3,$4,$5,$6,clock_timestamp())
             ON CONFLICT(tenant_id,learner_id) DO UPDATE
               SET set_key=EXCLUDED.set_key, title=EXCLUDED.title, intro=EXCLUDED.intro,
                   digest=EXCLUDED.digest, published_at=EXCLUDED.published_at
@@ -96,13 +98,14 @@ WITH attempts AS (""" + SCORED_ATTEMPTS_SQL + """)
 SELECT DISTINCT ON (s.learner_id, i.position)
        s.learner_id, s.set_key, s.title, s.intro,
        i.question_id, i.title AS item_title, i.guide, i.optional, i.self_check,
-       q.max_marks, a.id IS NOT NULL AS attempted,
+       q.max_marks, a.id IS NOT NULL AS attempted, a.id AS attempt_id,
        CASE WHEN a.score BETWEEN 0 AND q.max_marks THEN a.score END AS score
 FROM school_practice_sets s
 JOIN school_practice_items i USING (tenant_id, learner_id)
 JOIN school_questions q ON q.id=i.question_id
 LEFT JOIN attempts a ON a.learner_id=s.learner_id AND a.question_id=i.question_id
                       AND a.created_at>=s.published_at
+                      AND (i.optional OR NOT a.practice_only OR a.score BETWEEN 0 AND q.max_marks)
 WHERE s.tenant_id=$1 AND ($2::text IS NULL OR s.learner_id=$2)
 ORDER BY s.learner_id, i.position,
          (a.score BETWEEN 0 AND q.max_marks) DESC NULLS LAST, a.created_at DESC, a.id DESC
@@ -121,6 +124,8 @@ async def _read(pool, tenant, learner):
             "optional": r["optional"], "check": json.loads(r["self_check"]) if r["self_check"] else None,
             "max_marks": r["max_marks"], "attempted": r["attempted"], "score": r["score"],
         })
+        if learner is not None:
+            plan["items"][-1]["attempt_id"] = str(r["attempt_id"]) if r["attempt_id"] else None
     return result
 
 

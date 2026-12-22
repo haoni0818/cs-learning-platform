@@ -105,6 +105,8 @@ class PrivateSets(unittest.IsolatedAsyncioTestCase):
         await self.attempt(Q2, 1)
         items = (await current(db, "one", "learner"))["items"]
         self.assertEqual([(i["attempted"], i["score"]) for i in items], [(False, None), (True, None)])
+        await self.attempt(Q1, 1)
+        self.assertFalse((await current(db, "one", "learner"))["items"][0]["attempted"])
         await self.attempt(Q1, 2, ai=3)
         await self.attempt(Q1, 3, ai=2, teacher=0)
         await self.attempt(Q1, 4)
@@ -115,7 +117,10 @@ class PrivateSets(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await current(db, "one", "peer"))
         self.assertIsNone(await current(db, "two", "learner"))
         self.assertEqual(await roster(db, "two"), {})
-        self.assertEqual(await roster(db, "one"), {"learner": mine})
+        staff_plan = json.loads(json.dumps(mine))
+        for item in staff_plan["items"]:
+            self.assertTrue(item.pop("attempt_id"))
+        self.assertEqual(await roster(db, "one"), {"learner": staff_plan})
         self.assertNotIn("private-", json.dumps(mine))
 
         async def actor(request: Request):
@@ -133,7 +138,7 @@ class PrivateSets(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.json()["practice_set"], expected)
             for tenant, count in (("one", 1), ("two", 0)):
                 response = await client.get("/v1/teacher/revision", headers={"tenant": tenant, "subject": "teacher"})
-                self.assertEqual([r["practice_set"] for r in response.json() if r["practice_set"]], [mine] * count)
+                self.assertEqual([r["practice_set"] for r in response.json() if r["practice_set"]], [staff_plan] * count)
 
         await db.execute("UPDATE school_ai_permissions SET grant_version=gen_random_uuid()")
         self.assertEqual([r["score"] for r in (await current(db, "one", "learner"))["items"]], [0, None])

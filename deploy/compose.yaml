@@ -1,7 +1,7 @@
 name: cs-learning
 
 x-app: &app
-  image: cs-learning-school:0.59
+  image: cs-learning-school:0.60
   build:
     context: ..
     dockerfile: deploy/Dockerfile
@@ -15,6 +15,9 @@ x-app: &app
 services:
   postgres:
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    # Keep bind values and row-level error details out of the school database logs.
+    command: [postgres, -c, log_parameter_max_length=0, -c, log_parameter_max_length_on_error=0,
+              -c, log_error_verbosity=terse]
     environment:
       POSTGRES_USER: cluster_admin
       POSTGRES_DB: learning

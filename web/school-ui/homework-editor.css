@@ -1,0 +1,45 @@
+/* An outstanding assignment has one submission path. Practice stays separate. */
+#side-pane[data-homework] :is(#send-answer,#save-answer,#ai-consent-note,#local-note,.forward-answer,#open-voice),
+#side-pane[data-checking] :is(.answer-alternatives,#hw-note),
+body:has(#study:not([hidden]) #desk:not([hidden]) #side-pane[data-homework]:not([data-checking])) #ai-status{display:none}
+#side-pane[data-homework] .answer-alternatives{grid-template-columns:minmax(0,1fr);margin-top:12px}
+#side-pane[data-homework] #submission #send-teacher{
+  min-height:46px;background:#14694f;border-color:#14694f;color:white;font-size:15px;font-weight:650;
+  box-shadow:0 2px 0 #0c4937;border-radius:12px;gap:6px
+}
+#side-pane[data-homework] #submission #send-teacher:enabled:hover{background:#10573f}
+#side-pane[data-homework] #submission #send-teacher:disabled{box-shadow:none;opacity:.6}
+#side-pane[data-homework] .answer-foot{margin-bottom:8px}
+#side-pane[data-homework] #draft-label{font-size:13px;color:#14694f}
+#side-pane[data-homework] #draft-label.hw-issue{color:#914111}
+#hw-draft{font-size:14px;color:#50625b;line-height:1.5}
+#hw-draft p{margin:0}
+#hw-alert{background:#fff6e7;color:#753b17;border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}
+#hw-draft button{min-height:40px;margin-top:8px;padding:6px 10px;background:white;color:#623212;border-color:#d8b997}
+#hw-copy{margin-top:7px}
+#hw-copy summary{cursor:pointer;font-weight:600}
+#hw-copy pre{background:#fffcf6;color:#3b352e;padding:10px;white-space:pre-wrap;max-height:150px;margin:6px 0;overflow:auto}
+@media(max-width:700px){
+  #side-pane[data-homework] #answer{font-size:16px}
+  #hw-draft button{min-height:44px}
+}
+
+/* Homework opens one question. Keep the bank controls in Past papers. */
+body:has(#study:not([hidden]) #desk:not([hidden]) :is(#side-pane[data-homework]:not([data-checking]),#sm-context:not([hidden]) .hw-heading)) .warnings:has(#notice:empty):has(#connection:empty){padding:0}
+#study:has(#sm-context:not([hidden]) .hw-heading){grid-template-columns:minmax(0,1fr)}
+#study:has(#sm-context:not([hidden]) .hw-heading) :is(#navigator,.desk-heading){display:none}
+#study #sm-context:not([hidden]):has(.hw-heading){
+  background:transparent;align-items:center;gap:16px;padding:16px 0;margin:0;flex-wrap:nowrap
+}
+#study .hw-heading{display:grid;line-height:1.3;gap:3px;color:#24332d}
+#study .hw-heading small{color:#52675e;font-size:12px;font-weight:500}
+#study .hw-heading strong{font-size:clamp(16px,2vw,21px);line-height:1.25;letter-spacing:-.02em}
+#study #sm-context:has(.hw-heading) .sm-back{min-height:44px;border-radius:14px;padding:6px 13px;gap:7px}
+#study #sm-context:has(.hw-heading) .sm-back i{font-size:18px}
+#side-pane[data-homework]:has(#hw-alert:not([hidden])) .answer-alternatives{display:none}
+
+body:has(#study:not([hidden]) #desk:not([hidden]) #sm-context:not([hidden]) .hw-heading) #ai-status,
+#desk:has(#sm-context:not([hidden]) .hw-heading) :is(#open-voice,.tutor,.attempt-source),
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) :is(#write-tab,#feedback-count,.attempt-actions,.attempt-notice,#answer-pages),
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]):has(#submit-state:not(:empty):not(.error)) .outcome[data-phase="teacher"]{display:none}
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) #history .selected-answer{outline:none}

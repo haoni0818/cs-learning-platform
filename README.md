@@ -1,10 +1,12 @@
-# CS Learning Platform v0.59
+# CS Learning Platform v0.60
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.59** · [Today](docs/PROGRESS.md#today-and-homework) puts daily check-in and homework first. Open Self-study to choose Chapter 1 or 2. Each set leads to a short paper drill when an authorised scan is available. Students with a valid mark can rate the question and reply in a moderated discussion on the feedback page. [IT release checks](deploy/README.md#v059-release-checks) cover schema 30 and the matching student gateway.
+**New in v0.60** · [Private homework drafts](docs/PROGRESS.md#private-homework-drafts) let students resume an assigned paper question from Today or Homework. The editor saves to the school service, checks for conflicting edits and sends work to the teacher only on submission. [IT release checks](deploy/README.md#v060-release-checks) cover schema 31, recovery and the student gateway.
+
+**v0.59** · [Today](docs/PROGRESS.md#today-and-homework) puts daily check-in and homework first. Open Self-study to choose Chapter 1 or 2. Each set leads to a short paper drill when an authorised scan is available. Students with a valid mark can rate the question and reply in a moderated discussion on the feedback page. [IT release checks](deploy/README.md#v059-release-checks) cover schema 30 and the matching student gateway.
 
 **v0.58** · [Chapter 2 · Communication](docs/PROGRESS.md#chapter-2-communication) adds nine short sets, a personalised mixed challenge and 54 original English scenarios. Reopen a missed step from the mistake book. Teachers can check progress by skill and learner. The [school release](deploy/README.md#v058-release-checks) requires schema 29 and the matching gateway.
 

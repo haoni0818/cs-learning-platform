@@ -64,7 +64,8 @@ window.SchoolNavigation = (() => {
     el('year').replaceChildren(new Option('All years',''),...[...years].sort().reverse().map(y=>new Option(y+'',y)));
     const target = index.has(preferred)?preferred:rows.find(r=>index.has(r.question_id))?.question_id || bank[0]?.id;
     filter(target);
-    return go(target);
+    const saved=history.state;
+    return go(target,saved?.csHomework&&saved.csAssigned===false&&target===preferred?saved.csAttempt:null);
   }
   function displayPage(number) {
     const total = Math.ceil(visible.length/pageSize);
@@ -152,10 +153,17 @@ window.SchoolNavigation = (() => {
       button.setAttribute('aria-label',button.textContent+', '+state[1]);
     }
     let count=0;
-    for (const [attemptId,{card}] of studentCards) {
-      card.hidden = card.dataset.question !== current;
+    const receipt=history.state?.csHomework&&history.state.csAssigned===false&&
+      location.hash==='#papers/'+current?history.state.csAttempt:null;
+    const pinned=Boolean(receipt&&studentCards.has(receipt));
+    for (const [attemptId,{card,row}] of studentCards) {
+      card.hidden = card.dataset.question !== current || (pinned && attemptId!==receipt);
       if (!card.hidden) {
-        card.querySelector('h3').textContent=byQuestion.get(current)?.id===attemptId ? 'Latest' : 'Earlier';
+        card.querySelector('h3').textContent=pinned?'Your submission':byQuestion.get(current)?.id===attemptId ? 'Latest' : 'Earlier';
+        if(pinned&&!el('submit-state').classList.contains('error')){
+          if(row.revision||Number.isInteger(row.ai_score))showSubmission('');
+          else if(row.phase==='teacher')showSubmission('Homework submitted. Awaiting teacher feedback.');
+        }
         count++;
       }
     }
@@ -172,7 +180,7 @@ window.SchoolNavigation = (() => {
   function answerChanged() {
     const value = el('answer').value;
     el('answer-count').textContent = value.length+' / '+el('answer').maxLength;
-    el('draft-label').textContent = value ? 'Draft stays on this page' : '';
+    if(!window.HomeworkEditor.render(current))el('draft-label').textContent = value ? 'Draft stays on this page' : '';
   }
   function showPane(name) {
     pane=name;
@@ -198,7 +206,7 @@ window.SchoolNavigation = (() => {
   }
   function question(q) {
     const meta=describe(q);
-    if(!el('study').hidden&&location.hash.startsWith('#papers/')&&location.hash!=='#papers/'+q.id){
+    if(!el('study').hidden&&!el('desk').hidden&&location.hash.startsWith('#papers/')&&location.hash!=='#papers/'+q.id){
       history.replaceState({...history.state,csHomework:null,csAnswers:null},'','#papers/'+q.id);
     }
     el('title').textContent=meta.title;
@@ -207,15 +215,19 @@ window.SchoolNavigation = (() => {
     el('view-scan').disabled=!q.has_image;
     el('viewer-title').textContent=meta.label;
     el('question').hidden=false;
+    window.HomeworkEditor.attach(q.id);
     window.PracticeSets?.guide(activeSet,q.id);
     mode(q.has_image && !readingURL);
     answerChanged();
-    showPane(byQuestion.has(current) && !el('answer').value ? 'feedback' : 'write');
+    const assigned=history.state?.csHomework?history.state.csAssigned:null;
+    showPane(assigned===true?'write':assigned===false||byQuestion.has(current)&&!el('answer').value?'feedback':'write');
     el('desk').scrollTop=el('editor').scrollTop=el('history-section').scrollTop=0;
     elements.get(current)?.button.scrollIntoView({block:'nearest'});
   }
+  let selection=0;
   async function go(id,attempt) {
     if (busy || !id || !index.has(id)) return;
+    const intent=++selection;
     inform('');
     if (positions.has(id) && !elements.has(id)) displayPage(Math.floor(positions.get(id)/pageSize));
     if (narrow.matches && !el('drawer-mask').hidden) drawer(false);
@@ -223,15 +235,21 @@ window.SchoolNavigation = (() => {
       el('item').replaceChildren(new Option(index.get(id).label,id,true,true));
       try { await loadQuestion(attempt); }
       catch (e) { if (el('item').value===id) inform('Could not load this question. Select it again.'); }
-    } else if(attempt)await AttemptHistory.openQuestion(id,attempt);
-    if (attempt && id===current) {
+    } else {
+      window.HomeworkEditor.attach(id);
+      if(attempt)await AttemptHistory.openQuestion(id,attempt);
+    }
+    if(intent!==selection||id!==current||el('study').hidden||el('desk').hidden)return false;
+    if (attempt) {
       showPane('feedback');
       const card=studentCards.get(attempt)?.card;
       if(card){
         card.querySelector('.attempt-answer').open=true;
-        card.scrollIntoView({block:'nearest'});
+        if(!history.state?.csHomework||(!el('desk').scrollTop&&!el('history-section').scrollTop))
+          card.scrollIntoView({block:'nearest'});
       }
     }
+    return true;
   }
   async function openPractice(chapter=null,id=null) {
     if (busy) return;
@@ -248,8 +266,7 @@ window.SchoolNavigation = (() => {
     const target = id || visible[0]?.id;
     if(id&&!location.hash.startsWith('#view=')&&location.hash!=='#papers/'+id)
       history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'','#papers/'+id);
-    await go(target);
-    if (current && current===target) showPane('write');
+    if(await go(target))showPane('write');
   }
   async function openSet(set,id) {
     if(busy)return;
@@ -271,14 +288,15 @@ window.SchoolNavigation = (() => {
     visible.forEach((q,i)=>positions.set(q.id,i));
     displayPage(0);
     if(current===id)window.PracticeSets?.guide(set,id);
-    await go(id);
-    if(current===id)showPane(drafts.get(id)||!byQuestion.has(id)?'write':'feedback');
+    if(await go(id))showPane(history.state?.csAssigned||drafts.get(id)||!byQuestion.has(id)?'write':'feedback');
   }
   function journal(open) {
+    selection++;
     if(role==='student'&&!location.hash.startsWith('#view=')){
       const target=open?'#answers':location.hash.startsWith('#papers/')?location.hash:'#papers';
       if(location.hash!==target)history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'',target);
     }
+    if(!history.state?.csHomework&&el('sm-context').querySelector('.hw-heading'))el('sm-context').hidden=true;
     window.Revision?.leave();
     el('practice-link').setAttribute('aria-current',open?'false':'page');
     el('history-link').setAttribute('aria-current',open?'page':'false');
@@ -392,11 +410,19 @@ window.SchoolNavigation = (() => {
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
     narrow.addEventListener('change',()=>drawer(!narrow.matches));
     document.addEventListener('keydown',e=>{if(e.key==='Escape' && !el('drawer-mask').hidden) drawer(false);});
-    el('practice-link').onclick=()=>journal(false);
+    el('practice-link').onclick=()=>{
+      if(history.state?.csHomework&&!location.hash.startsWith('#view=')){
+        history.replaceState({...history.state,csHomework:null,csAssigned:null,csAttempt:null},'','#papers');
+      }
+      if(el('sm-context').querySelector('.hw-heading'))el('sm-context').hidden=true;
+      journal(false);
+      window.HomeworkEditor.attach(current);
+      update();
+    };
     el('history-link').onclick=()=>{ AttemptHistory.draw(); journal(true); };
-    el('write-tab').onclick=()=>showPane('write');
+    el('write-tab').onclick=()=>{selection++;showPane('write');};
     el('start-writing').onclick=()=>{showPane('write');el('answer').focus();};
-    el('feedback-tab').onclick=()=>showPane('feedback');
+    el('feedback-tab').onclick=()=>{selection++;showPane('feedback');};
     el('view-scan').onclick=()=>mode(true);
     el('view-text').onclick=()=>mode(false);
     for (const name of ['paper','year','chapter']) el(name).onchange=()=>{
@@ -431,9 +457,11 @@ window.SchoolNavigation = (() => {
       el(button).onclick=()=>go(visible[(positions.get(current) ?? -1)+step]?.id);
     }
     el('answer').oninput=()=>{
+      selection++;
       showSubmission('');
       const changed=Boolean(drafts.get(current))!==Boolean(el('answer').value);
       drafts.set(current,el('answer').value);
+      window.HomeworkEditor.edit(current,el('answer').value);
       answerChanged();
       if (changed) update();
     };

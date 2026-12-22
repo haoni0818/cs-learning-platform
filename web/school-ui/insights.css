@@ -128,6 +128,12 @@ body:has(#insights:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:empt
 .ix-student-row>div{flex:1;min-width:140px}
 .ix-student-row strong{font-size:15px}.ix-student-row .ix-sub{margin-top:4px}
 .ix-todo .ix-go{flex-direction:row-reverse}.ix-todo .ix-link{margin-top:14px}
+.ix-todo .ix-student-row .ix-go{min-height:42px}
+.ix-todo .ix-student-row .ix-sub{overflow-wrap:anywhere}
+@media(max-width:460px){
+ .ix-todo .ix-student-row>div{flex-basis:100%}
+ .ix-todo .ix-student-row{gap:9px}
+}
 @media(max-width:1270px){
  .ix-wrap{padding-inline:24px}.ix-stat{padding:15px;gap:10px}.ix-stat .ti{padding:10px;font-size:22px}
  .ix-split{gap:14px}.ix-table th:first-child{padding-left:14px}
