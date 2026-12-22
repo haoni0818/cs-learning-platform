@@ -149,7 +149,28 @@
     return rows.sort((a, b) => a.due - b.due || a.id - b.id);
   }
 
-  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry});
+  // Keep one real card reference per study day. Previous clients retained
+  // only the most recent rating on each card. A due date or an undated
+  // self-rating is never evidence that the student studied on that date.
+  function calendar(state, today) {
+    const days = {};
+    const saved = state?.goalCards;
+    const valid = d => natural(d) && d >= today - 89 && d <= today;
+    if (map(saved)) {
+      for (const [key, id] of Object.entries(saved)) {
+        if (String(+key) !== key || !valid(+key)) continue;
+        const last = cardEntry(state, id);
+        if (last && last.day >= +key) days[key] = id;
+      }
+    }
+    for (const id of cardIds) {
+      const row = cardEntry(state, id);
+      if (row && valid(row.day)) days[row.day] ??= id;
+    }
+    return days;
+  }
+
+  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar});
 })(typeof window === 'undefined' ? globalThis : window);
 
 ;
@@ -1323,4 +1344,392 @@ window.RoundRating = (() => {
     return root;
   }
   return Object.freeze({mount});
+})();
+
+;
+'use strict';
+
+// Choose a single memory prompt. Nothing here marks a question, rates a card
+// or moves a review date. The deck view still offers all scheduled cards.
+((root) => {
+  // Practice skill -> concept cards, most direct first. Exercise numbers
+  // and card IDs refer to different things. No card covers bit packing or
+  // percentage saved closely enough to claim a link to these mistakes.
+  const concepts = [
+    [0], [1], [2], [3],              // storage, binary, hex, BCD
+    [10], [10,12], [11], [13],       // signs and arithmetic
+    [20], [20], [22], [],            // character codes
+    [30], [33], [31], [31,30],       // images
+    [42,40], [41], [43], [41],       // audio
+    [51,52], [51], [50], [],         // compression
+  ];
+
+  function pick(state, today, topics, pendingIds) {
+    const homework = root.GuestFollowUp.rows(state, today);
+    const planned = state.sessions?.daily;
+    const pending = pendingIds ?? (planned?.day === today && Array.isArray(planned.ids)
+      ? planned.ids.slice(planned.results?.length || 0, 3) : []);
+    const avoid = new Set();
+    for (const id of pending) {
+      const skill = Number.isInteger(id) ? id : homework.find(row => row.id === id)?.skill;
+      for (const card of concepts[skill] || []) avoid.add(card);
+      if (skill === 6) avoid.add(10); // decoding a negative value can use negation
+    }
+
+    // A draft supplies no evidence. Wait until at least the next Shanghai
+    // day after submission. A practice miss can also inform the card after
+    // the student has answered that question today.
+    const links = new Map();
+    function link(row, skill, reason) {
+      if (row.stage !== 0 || row.due < today - 6) return;
+      for (const id of concepts[skill] || []) {
+        if (!links.has(id)) links.set(id, reason);
+      }
+    }
+    // A failed Daily three transfer has already moved its next due date to
+    // tomorrow. It is still eligible once the scheduled attempt is recorded.
+    const log = state.logs?.[today] ?? (planned?.day === today ? planned.history : null);
+    for (const row of homework) {
+      const missed = row.due === today + 1 && Array.isArray(log) && log.slice(0,3).some(r =>
+        r?.id === row.id && r.scheduled === true && r.correct === false);
+      if (missed || (row.due <= today && (!row.corrected || row.misses.some(m => !m.corrected)))) {
+        link(row, row.skill, 'From homework');
+      }
+    }
+    const practice = root.GuestRecall.queue(state, today);
+    for (const row of practice) {
+      if (row.due <= today + 1) link(row, row.id, 'From a missed question');
+    }
+
+    const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
+    const ids = topics.flatMap((topic, i) => topic.cards.map((_, j) => 10 * i + j));
+    const seen = id => typeof state.cards?.[id] === 'boolean';
+    const calendar = root.GuestCards.calendar(state, today);
+    const history = Object.keys(calendar).map(Number).filter(day => day < today)
+      .sort((a,b) => b-a).map(day => calendar[day]);
+    const available = ids.filter(id => id !== calendar[today] &&
+      (!entries.has(id) || entries.get(id).day < today));
+    const safe = available.filter(id => !avoid.has(id));
+    const pool = safe.length ? safe : available;
+    const ready = pool.filter(id => !entries.has(id) || entries.get(id).status === 'due');
+    const due = ready.filter(id => entries.has(id) || state.cards?.[id] === false)
+      .sort((a, b) => (entries.get(a)?.due ?? 0) - (entries.get(b)?.due ?? 0));
+    const fresh = ready.filter(id => !seen(id));
+    const linked = [...links.keys()];
+
+    // Reserve space for new material after two repeat picks, including a
+    // card rated Again on consecutive visits. Use study days, not weekdays.
+    const repeated = history.length >= 2 && (history[0] === history[1] ||
+      (history.includes(history[0], 1) && history.includes(history[1], 2)));
+    if (!fresh.length || !repeated) {
+      // A stubborn Again should not indefinitely crowd out older reviews.
+      // After a week overdue they share the same oldest-first priority.
+      const urgent = due.find(id => !state.cards[id] || entries.get(id).due <= today - 7);
+      if (urgent !== undefined) {
+        return {id:urgent, reason:state.cards[urgent] ? 'Due for review' : 'Marked Again'};
+      }
+      const match = linked.find(id => ready.includes(id));
+      if (match !== undefined) return {id:match, reason:links.get(match)};
+      if (due.length) return {id:due[0], reason:'Due for review'};
+    }
+    if (fresh.length) {
+      const match = linked.find(id => fresh.includes(id));
+      if (match !== undefined) return {id:match, reason:links.get(match)};
+      // Move to a different topic before introducing another card from
+      // the same deck. Keep the original teaching order inside each deck.
+      const firstVisits = [...new Set(history.reverse())];
+      const previous = Math.floor((firstVisits.at(-1) ?? -1) / 10);
+      return {id:fresh.find(id => Math.floor(id / 10) > previous) ?? fresh[0], reason:'New card'};
+    }
+    // A fully rated bank may be between due dates. Pick the nearest review
+    // without treating this early recall as a successful scheduled review.
+    const id = pool.slice().sort((a, b) => (entries.get(a)?.due ?? 0) - (entries.get(b)?.due ?? 0))[0];
+    return {id:id ?? ids[0], reason:'Recall practice'};
+  }
+
+  root.GoalCard = Object.freeze({pick});
+})(window);
+
+;
+'use strict';
+
+window.GoalWeek = (() => {
+  // Day numbers already follow the Shanghai calendar. Use UTC only to
+  // format the corresponding date, even when the device is elsewhere.
+  const weekday = new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'});
+  const dateLabel = new Intl.DateTimeFormat('en-GB',{
+    weekday:'long',day:'numeric',month:'long',timeZone:'UTC'
+  });
+
+  function streak(today,days,cardDays) {
+    const active = new Set([...days,...cardDays]);
+    // Yesterday's run stays alive until today's opportunity has passed.
+    const end = active.has(today) ? today : today-1;
+    let length = 0;
+    while (active.has(end-length)) length++;
+    return length;
+  }
+
+  function add(parent,tag,cls,label) {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (label !== undefined) node.textContent = label;
+    parent.append(node);
+    return node;
+  }
+
+  function icon(parent,kind) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const path = (d,fill) => {
+      const p = document.createElementNS(ns,'path');
+      p.setAttribute('d',d);
+      p.setAttribute('fill',fill);
+      svg.append(p);
+    };
+    if (kind === 'flame') {
+      path('M12 23a9 9 0 0 1-9-9c0-3 1.6-5.6 3.5-7.4 0 2 .7 3.2 1.6 3.9C9 7 12 6 11 1c4 1.5 6 5.5 5.7 9.6 1-.6 1.8-1.7 2.1-3C20.5 10 21 12 21 14a9 9 0 0 1-9 9Z','#ed6c28');
+      path('M12 22a4.5 4.5 0 0 1-4.5-4.5c0-2.8 3.3-4.6 4.6-7.4.2 3.2 4.4 4.6 4.4 7.4A4.5 4.5 0 0 1 12 22Z','#ffd063');
+    } else {
+      path('M4 12L9.4 17.5 20 6.5','none');
+    }
+    parent.append(svg);
+  }
+
+  function render(host,{today,days,cardDays,openDay}) {
+    const daily = new Set(days),cards = new Set(cardDays);
+    const length = streak(today,days,cardDays);
+    const week = add(host,'section','goal-week');
+    week.setAttribute('aria-label','Last 7 days of daily goals');
+    const summary = add(week,'div','goal-week-summary');
+    const heading = add(summary,'strong','goal-run');
+    if (length) icon(heading,'flame');
+    add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
+    add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
+    const strip = add(week,'div','goal-dates');
+    for (let d=today-6; d<=today; d++) {
+      const count = Number(daily.has(d))+Number(cards.has(d));
+      const stamp = new Date(d*86400000);
+      const day = add(strip,count ? 'button' : 'div','goal-day');
+      const when = (d===today ? 'Today, ' : '')+dateLabel.format(stamp);
+      if (count) {
+        const progress = count===2 ? 'Both goals complete' :
+          (daily.has(d) ? 'Daily three' : 'One flashcard')+' complete, 1 of 2 goals';
+        day.type = 'button';
+        day.title = when+' · '+progress;
+        day.setAttribute('aria-label',day.title+'. View details');
+        day.setAttribute('aria-haspopup','dialog');
+        day.onclick = () => openDay(d);
+      } else {
+        day.setAttribute('role','img');
+        day.setAttribute('aria-label',when+', no goals recorded');
+      }
+      if (d===today) day.setAttribute('aria-current','date');
+      add(day,'span','goal-weekday',d===today ? 'Today' : weekday.format(stamp));
+      const mark = add(day,'span','goal-stamp '+['empty','partial','full'][count]);
+      if (count===2) icon(mark,'check');
+      else mark.textContent = stamp.getUTCDate();
+    }
+  }
+  return Object.freeze({render,streak});
+})();
+
+;
+'use strict';
+
+window.GoalRecap = (() => {
+  function add(parent,tag,cls='',text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text!==undefined) node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+
+  // Only the outcome leaves this form. First attempts and the review
+  // calendar remain independent of these optional corrections.
+  function retry(detail,row,status,{check,record}) {
+    const form = add(detail,'form','recap-retry');
+    form.autocomplete = 'off';
+    const field = add(form,'label','field');
+    const input = add(field,'input');
+    input.placeholder = 'Try again';
+    input.setAttribute('aria-label','Retry '+row.skill.name);
+    input.maxLength = 32;
+    input.spellcheck = false;
+    input.autocapitalize = 'off';
+    input.setAttribute('autocorrect','off');
+    if (row.item.format==='binary') input.inputMode = 'numeric';
+    if (row.item.unit) add(field,'span','',row.item.unit);
+    add(form,'button','primary','Check').type = 'submit';
+    const note = add(detail,'p','recap-result');
+    note.setAttribute('role','status');
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!form.isConnected) return;
+      let right;
+      try { right = check(row.item,input.value); }
+      catch (error) { note.textContent = error.message; input.focus(); return; }
+      const saved = record(row,right);
+      if (right && saved) {
+        status.className = 'was-fixed';
+        status.textContent = 'Corrected';
+        form.remove();
+        note.textContent = 'Correct. Your score and review dates stay the same.';
+        note.classList.add('is-fixed');
+        note.tabIndex = -1;
+        note.focus({preventScroll:true});
+        return;
+      }
+      if (saved) {
+        status.className = 'was-missed';
+        status.textContent = 'Missed';
+        note.textContent = 'Not quite. '+(row.item.hint || 'Try again or check the solution.');
+      } else {
+        note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
+      }
+      input.focus();
+      input.select();
+    };
+  }
+
+  function questions(body,options) {
+    const {rows,terms,corrected,focus} = options;
+    const caption = add(body,'div','recap-caption');
+    add(caption,'strong','','Daily three');
+    if (!rows?.length) {
+      add(caption,'span','','Completed');
+      add(body,'p','recap-note','Questions were not saved for this check-in.');
+      return;
+    }
+    const score = rows.filter(row=>row.correct).length;
+    add(caption,'span','','Original score · '+score+' / '+rows.length);
+    const firstMiss = rows.findIndex(row=>!row.correct);
+    rows.forEach((row,i) => {
+      const {item,skill,correct} = row;
+      const detail = add(body,'details','recap-row');
+      detail.open = focus!=='card' && i===Math.max(0,firstMiss);
+      const summary = add(detail,'summary');
+      add(summary,'span','',skill.name);
+      const fixed = !correct && corrected(row);
+      const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
+        correct?'Correct':fixed?'Corrected':'Missed');
+      if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
+      else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
+      terms(add(detail,'p','recap-prompt'),item.prompt);
+      if (!correct && !fixed) retry(detail,row,status,options);
+      const solution = add(detail,'details','recap-solution');
+      add(solution,'summary','','Solution');
+      const box = add(solution,'div','worked');
+      const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
+      add(box,'strong','',item.answer+unit);
+      terms(add(box,'p'),item.explanation);
+      solution.open = correct || fixed;
+    });
+  }
+
+  function flashcard(body,{card,terms,focus,daily}) {
+    const detail = add(body,'details','recap-row recap-card');
+    detail.open = focus==='card' || !daily;
+    add(detail,'summary','','Flashcard · '+card.topic);
+    terms(add(detail,'p','recap-prompt'),card.front);
+    const answer = add(detail,'details','recap-solution');
+    add(answer,'summary','','Answer');
+    terms(add(answer,'p','worked'),card.back);
+  }
+
+  function open(options) {
+    const {date,card,daily,focus} = options;
+    const from = document.activeElement;
+    const dlg = add(document.body,'dialog','recap');
+    const header = add(dlg,'div','recap-header');
+    add(header,'h2','',date).id = 'recap-title';
+    dlg.setAttribute('aria-labelledby','recap-title');
+    const done = add(header,'button','small-btn','Done');
+    done.type = 'button';
+    done.autofocus = true;
+    done.onclick = () => dlg.close();
+    const body = add(dlg,'div','recap-body');
+    if (card && focus==='card') flashcard(body,options);
+    if (daily) questions(body,options);
+    if (card && focus!=='card') flashcard(body,options);
+    if (!daily && !card) add(body,'p','recap-note','No details were saved for this day.');
+    dlg.onclose = () => {
+      dlg.remove();
+      if (from?.isConnected) from.focus({preventScroll:true});
+    };
+    dlg.showModal();
+  }
+  return Object.freeze({open});
+})();
+
+;
+'use strict';
+
+// Start with a real Chapter 1 card. A reveal alone is never a learning event.
+// Existing study records and links directly into the library always take priority.
+window.FirstSteps = (() => {
+  const cardId = 2;
+  function phase(state, hash) {
+    if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
+    if (state.homework?.draft || state.homework?.versions?.length) return null;
+    if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
+      if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;
+      if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
+      return 'daily';
+    }
+    if (['cards','tries','sessions','reviews','passed','skillMisses'].some(k => Object.keys(state[k] || {}).length)) return null;
+    return 'card';
+  }
+
+  function render(host, {step, card, paused, known, add, button, art, terms, rate, start, skip}) {
+    const daily = step === 'daily';
+    const panel = add(host,'section','first-steps banner');
+    panel.setAttribute('aria-label','Quick start');
+    art(panel,'meadow');
+    const content = add(panel,'div','first-copy');
+    const bar = add(content,'div','first-bar');
+    const label = add(bar,'strong','',daily ? 'Step 2 · Daily three' : 'Step 1 · Flashcard');
+    label.setAttribute('aria-label',daily ? 'Step 2 of 2, Daily three' : 'Step 1 of 2, One flashcard');
+    const track = add(bar,'span','first-track');
+    track.setAttribute('aria-hidden','true');
+    add(track,'i',daily ? 'complete' : 'current');
+    add(track,'i',daily ? 'current' : '');
+    const title = add(content,'h2');
+    if (daily) {
+      title.textContent = paused ? 'Pick up where you left off' : 'Daily three unlocked!';
+      const message = paused ? paused.results.length+' of 3 answered. Your place is saved.' :
+        (known ? 'Card recalled. ' : 'We’ll bring that card back. ')+'Try three short questions. Use a hint if you need one.';
+      add(content,'p','first-guide',message);
+      button(content,'primary',paused ? 'Continue daily three' : 'Start daily three',start);
+      add(content,'span','first-next','Finish to unlock your weekly review.');
+    } else {
+      terms(title,card.front);
+      const turn = add(content,'div','first-turn');
+      add(turn,'p','first-guide','Think of your answer, then flip the card.');
+      button(turn,'primary','Show answer',() => {
+        turn.replaceChildren();
+        const answer = add(turn,'p','first-answer');
+        terms(answer,card.back);
+        answer.tabIndex = -1;
+        const line = add(turn,'p','first-guide','Did you remember it?');
+        const choices = add(turn,'div','pair');
+        choices.setAttribute('role','group');
+        choices.setAttribute('aria-label',line.textContent);
+        for (const [rating,caption] of [[false,'Again'],[true,'Got it']]) {
+          button(choices,rating?'primary':'secondary',caption,() => {
+            if (turn.isConnected) rate(cardId,rating);
+          });
+        }
+        add(turn,'span','first-next','Either choice unlocks Daily three.');
+        answer.focus({preventScroll:true});
+      });
+      add(turn,'span','first-next','Next up · Daily three');
+    }
+    button(content,'first-skip','Skip guide',skip);
+    return title;
+  }
+  return Object.freeze({phase,render});
 })();
