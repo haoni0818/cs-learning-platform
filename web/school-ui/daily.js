@@ -103,6 +103,7 @@ window.Daily=(()=>{
       modal.oncancel=e=>{if(busy)e.preventDefault();};
       modal.onclose=()=>{
         if(modal.open)return;
+        if(location.hash==='#daily')history.replaceState(history.state,'','#today');
         loadId++;cursor++;modal.replaceChildren();
         window.Community?.refresh();window.StudyPlan?.refresh(false);refresh();
       };
@@ -113,6 +114,17 @@ window.Daily=(()=>{
     btn(top,'',()=>{if(!busy)modal.close();},'dy-close','x').setAttribute('aria-label','Close challenge');
     content=div(modal,'dy-content');
     modal.showModal();
+    // Back dismisses the check-in without navigating away from the school page.
+    if(location.hash!=='#daily'){
+      const hash=location.hash,mark=crypto.randomUUID();
+      history.pushState({...history.state,csDaily:mark},'');
+      const back=()=>{if(modal.open&&history.state?.csDaily!==mark)modal.close();};
+      window.addEventListener('popstate',back);
+      modal.addEventListener('close',()=>{
+        window.removeEventListener('popstate',back);
+        if(!leaving&&location.hash===hash&&history.state?.csDaily===mark)history.back();
+      },{once:true});
+    }
     await reload();
   }
   async function reload(message){

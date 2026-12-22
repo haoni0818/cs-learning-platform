@@ -62,7 +62,7 @@ async def fingerprint(conn):
     return counts, digest.digest()
 
 
-SHARING_TABLES = ("school_community_posts", "school_community_interactions",
+SHARING_TABLES = ("school_community_posts", "school_community_interactions", "school_question_ratings",
                   "school_card_checks", "school_peer_checkpoints", "school_relay_lessons",
                   "school_card_drafts")
 CHECKPOINT_QUESTION = "9618_w22_13_q9"
@@ -666,6 +666,54 @@ async def verify_teaching(conn, api_role, tenant, learner, fixture, previous=Non
             raise RuntimeError("Restored assignment could not be cancelled")
 
 
+async def check_update_scope(conn, worker_role, table, allowed):
+    if await conn.fetchval("""
+        SELECT NOT has_table_privilege($1::text,'SELECT')
+            OR NOT has_table_privilege($1::text,'INSERT')
+            OR has_any_column_privilege($1::text,'REFERENCES')
+            OR has_table_privilege($1::text,'DELETE,TRUNCATE,TRIGGER')
+            OR has_any_column_privilege($2::name,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')
+            OR has_table_privilege($2::name,$1::text,'DELETE,TRUNCATE,TRIGGER')
+    """, table, worker_role):
+        raise RuntimeError("Unexpected access on " + table)
+    writable = await conn.fetch("""
+        SELECT attname FROM pg_attribute
+         WHERE attrelid=$1::text::regclass AND attnum>0 AND NOT attisdropped
+           AND has_column_privilege(attrelid,attnum,'UPDATE')
+    """, table)
+    if {row["attname"] for row in writable} != allowed:
+        raise RuntimeError("Incorrect update permissions on " + table)
+
+
+async def exercise_question_feedback(conn, api_role, worker_role, question, previous=None):
+    """Verify restored reply links and the two mutable columns of a private rating."""
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        for table, allowed in (
+            ("school_question_ratings", {"stars","changed_at"}),
+            ("school_community_posts", {"state","featured","review_note","reviewer_id","revision","changed_at"}),
+        ):
+            await check_update_scope(conn, worker_role, table, allowed)
+        if previous is None:
+            tenant,root,reply = str(uuid4()),uuid4(),uuid4()
+            for item,author,reference in ((root,"a",None),(reply,"b",root)):
+                await conn.execute("""INSERT INTO school_community_posts
+                    (tenant_id,author_id,id,request_id,content_key,kind,question_id,title,body,topic,reply_to)
+                    VALUES($1,$2,$3,$3,$4,'solution',$5,'Synthetic','Synthetic reply','Test',$6)""",
+                    tenant,author,item,item.bytes,question,reference)
+            await conn.execute("""INSERT INTO school_question_ratings(tenant_id,learner_id,question_id,stars)
+                VALUES ($1,'b',$2,4)""",tenant,question)
+            return tenant,root,reply
+        tenant,root,reply = previous
+        if await conn.fetchval("""SELECT reply_to FROM school_community_posts
+                WHERE tenant_id=$1 AND id=$2 AND question_id=$3""",tenant,reply,question) != root:
+            raise RuntimeError("Restored question reply changed")
+        if await conn.fetchval("""UPDATE school_question_ratings SET stars=5,changed_at=clock_timestamp()
+                WHERE tenant_id=$1 AND learner_id='b' AND question_id=$2 AND stars=4
+                RETURNING stars""",tenant,question) != 5:
+            raise RuntimeError("Restored question rating unavailable")
+
+
 async def exercise_paper_checks(conn, api_role, worker_role, tenant, learner, question, previous=None):
     """Validate restored short-practice receipts and indexes with the real API role."""
     async with conn.transaction(isolation="read_committed"):
@@ -679,30 +727,45 @@ async def exercise_paper_checks(conn, api_role, worker_role, tenant, learner, qu
             raise RuntimeError("Excessive paper drill access")
         insert = """INSERT INTO school_paper_checks
             (tenant_id,learner_id,request_id,drill_key,question_id,unit,attempt,correct,answer_digest)
-            VALUES ($1,$2,$3,$4,$5,1,$6,$7,$8)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
             ON CONFLICT (tenant_id,learner_id,request_id) DO NOTHING RETURNING checked_at"""
-        attempts = previous or [(uuid4(),1,False),(uuid4(),2,True)]
-        for rid,n,correct in attempts:
-            created = await conn.fetchval(insert,tenant,learner,rid,"demo-v1",question,n,correct,
+        # One short response per chapter with a miss and a correction. The
+        # second Chapter 2 unit at 109 is checked after restore, below.
+        attempts = previous or [(uuid4(),unit,f"demo-{unit}",n,n==2)
+                                for unit in (1,101) for n in (1,2)]
+        for rid,unit,key,n,correct in attempts:
+            created = await conn.fetchval(insert,tenant,learner,rid,key,question,unit,n,correct,
                                           hashlib.sha256(rid.bytes+b"fixture").digest())
             if (created is None) != (previous is not None):
                 raise RuntimeError("Paper receipt replay changed a stored attempt")
-        restored = await conn.fetch("""SELECT request_id,attempt,correct FROM school_paper_checks
-            WHERE tenant_id=$1 AND learner_id=$2 AND drill_key='demo-v1' ORDER BY attempt""",tenant,learner)
+        restored = await conn.fetch("""SELECT request_id,unit,drill_key,attempt,correct FROM school_paper_checks
+            WHERE tenant_id=$1 AND learner_id=$2 AND drill_key IN ('demo-1','demo-101')
+            ORDER BY unit,attempt""",tenant,learner)
         if [tuple(r) for r in restored] != attempts:
-            raise RuntimeError("Paper receipt order or outcome changed")
+            raise RuntimeError("Paper receipt chapter, order or outcome changed")
         if previous is not None:
-            try:
-                async with conn.transaction():
-                    await conn.fetchval(insert,tenant,learner,uuid4(),"demo-v1",question,3,True,b"x"*32)
-            except asyncpg.UniqueViolationError as exc:
-                if exc.constraint_name != "school_paper_pass":
-                    raise
-            else:
-                raise RuntimeError("Duplicate success accepted on the restored drill")
-            # A second part of the very same paper remains independently playable.
-            if not await conn.fetchval(insert,tenant,learner,uuid4(),"demo-v2",question,1,True,b"x"*32):
-                raise RuntimeError("Cannot progress after restoring a paper drill")
+            for unit in (1,101):
+                try:
+                    async with conn.transaction():
+                        await conn.fetchval(insert,tenant,learner,uuid4(),f"demo-{unit}",question,unit,3,True,b"x"*32)
+                except asyncpg.UniqueViolationError as exc:
+                    if exc.constraint_name != "school_paper_pass":
+                        raise
+                else:
+                    raise RuntimeError("Duplicate success accepted on the restored drill")
+            for unit in (7,100,110):
+                try:
+                    async with conn.transaction():
+                        await conn.fetchval(insert,tenant,learner,uuid4(),"invalid",question,unit,1,True,b"x"*32)
+                except asyncpg.CheckViolationError as exc:
+                    if exc.constraint_name != "school_paper_checks_unit_check":
+                        raise
+                else:
+                    raise RuntimeError("Invalid paper unit accepted after restore")
+            # Another part of the same paper remains independently playable.
+            for unit in (1,109):
+                if not await conn.fetchval(insert,tenant,learner,uuid4(),f"next-{unit}",question,unit,1,True,b"x"*32):
+                    raise RuntimeError("Cannot progress after restoring a paper drill")
         return attempts
 
 
@@ -752,22 +815,7 @@ async def exercise_timed(conn, api_role, worker_role, tenant, learner, question,
     async with conn.transaction():
         await conn.execute("SET LOCAL ROLE " + api_role)
         for table, allowed in ASSESSMENT_UPDATES.items():
-            if await conn.fetchval("""
-                SELECT NOT has_table_privilege($1::text,'SELECT')
-                    OR NOT has_table_privilege($1::text,'INSERT')
-                    OR has_any_column_privilege($1::text,'REFERENCES')
-                    OR has_table_privilege($1::text,'DELETE,TRUNCATE,TRIGGER')
-                    OR has_any_column_privilege($2::name,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')
-                    OR has_table_privilege($2::name,$1::text,'DELETE,TRUNCATE,TRIGGER')
-            """, table, worker_role):
-                raise RuntimeError("Unexpected assessment access on " + table)
-            writable = await conn.fetch("""
-                SELECT attname FROM pg_attribute
-                 WHERE attrelid=$1::text::regclass AND attnum>0 AND NOT attisdropped
-                   AND has_column_privilege(attrelid,attnum,'UPDATE')
-            """, table)
-            if {row["attname"] for row in writable} != allowed:
-                raise RuntimeError("Incorrect assessment update permissions on " + table)
+            await check_update_scope(conn, worker_role, table, allowed)
 
         sid = previous or uuid4()
         if previous is None:
@@ -882,6 +930,7 @@ async def main():
             report = await verify_teaching(conn, api_role, tenant, learner, teaching)
             guides = await exercise_guides(conn,api_role,learner)
             recall_state = await exercise_recall(conn,api_role,worker_role,learner,guides)
+            feedback = await exercise_question_feedback(conn,api_role,worker_role,exercise)
             paper = await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise)
             timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
             quick = await exercise_quick_checks(conn, api_role)
@@ -931,6 +980,7 @@ async def main():
             await exercise_daily(conn, api_role, worker_role, tenant, learner, daily)
             await exercise_guides(conn,api_role,learner,guides)
             await exercise_recall(conn,api_role,worker_role,learner,guides,recall_state)
+            await exercise_question_feedback(conn,api_role,worker_role,exercise,feedback)
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
             await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
             await exercise_quick_checks(conn, api_role, quick)
@@ -955,8 +1005,11 @@ async def main():
                                   recall_checks=before[0]["school_recall_checks"], recall_permissions_verified=True,
                                   restored_recall_replay_verified=True, restored_recall_schedule_verified=True,
                                   restored_recall_correction_verified=True,
+                                  restored_reply_verified=True, restored_rating_update_verified=True,
+                                  feedback_permissions_verified=True,
                                   paper_checks=before[0]["school_paper_checks"], paper_permissions_verified=True,
                                   restored_paper_receipt_replay_verified=True, restored_paper_progress_verified=True,
+                                  restored_paper_unit_ranges_verified=True,
                                   timed_permissions_verified=True, restored_timed_marking_link_verified=True,
                                   quick_checks=before[0]["school_quick_checks"], quick_permissions_verified=True,
                                   restored_quick_replay_verified=True, restored_quick_cancel_verified=True,

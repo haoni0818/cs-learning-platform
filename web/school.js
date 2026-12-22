@@ -643,14 +643,36 @@ async function enterWorkspace(who) {
       await navigation.setItems(items,paperLink()?.[1]);
       if (home?.enabled) Revision.ready(items);
       window.StudyPlan?.ready(items);
+      const link=paperLink();
+      if(link?.[1]&&current===link[1]&&history.state?.csHomework){
+        window.StudyPlan.workContext({question_id:current},history.state.csHomework);
+      }
     }
     // Apply the starting tab once, before the paginated catalog loads. A slow
     // question image or index must never overwrite a newer user selection.
-    if(['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records'].includes(location.hash)){
-      if(home?.enabled)window.StudyPlan.tab(location.hash.slice(1));
+    if(['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records','#library'].includes(location.hash)){
+      const resume=history.state?.csLesson;
+      const set=resume&&location.hash==='#chapter'+resume.chapter?resume.unit:undefined;
+      if(home?.enabled)window.StudyPlan.tab(location.hash.slice(1),set);
       else window.StudyPlan?.go(location.hash.slice(1));
     }
     if(location.hash==='#parts')window.StudyMap.parts();
+    function openPaperDrills(){
+      const match=/^#chapter([12])-papers(?:\/([1-9]))?$/.exec(location.hash);
+      if(!match||leaving||!window.PaperDrill)return;
+      const chapter=Number(match[1]),unit=Number(match[2]||0);
+      window.StudyPlan?.go('chapter'+chapter);
+      window.PaperDrill.open(chapter===1&&unit>6?0:unit,document.activeElement,false,chapter,null,true);
+    }
+    openPaperDrills();
+    const savedPaper=history.state?.csPaper;
+    if(savedPaper&&[1,2].includes(savedPaper.chapter)&&!location.hash.startsWith('#view=')){
+      const {chapter,unit,fromSet}=savedPaper;
+      const set=history.state?.csLesson;
+      const resume=fromSet&&set?.chapter===chapter?
+        ()=>window.StudyPlan.tab('chapter'+chapter,set.unit):null;
+      window.PaperDrill.open(unit,document.activeElement,false,chapter,resume);
+    }
     async function openTeacherCheck(){
       if(location.hash!=='#quick-check'||leaving||!window.QuickCheck)return;
       const current=await api('/v1/quick-checks/current').catch(()=>null);
@@ -665,18 +687,26 @@ async function enterWorkspace(who) {
     }
     openTeacherCheck();
     if(paperLink())navigation.journal(false);
+    if(location.hash==='#answers')el('history-link').click();
     window.addEventListener('hashchange',()=>{
+      if(!leaving&&location.hash==='#answers')el('history-link').click();
       if(paperLink()&&!leaving){
-        if(paperLink()[1])navigation.openPractice(null,paperLink()[1]);
+        if(paperLink()[1]){
+          const q=paperLink()[1];
+          if(history.state?.csHomework)window.StudyPlan.workContext({question_id:q},history.state.csHomework);
+          if(history.state?.csAnswers)navigation.openAttempt(q);
+          else navigation.openPractice(null,q);
+        }
         else navigation.journal(false);
       }
       openTeacherCheck();
+      openPaperDrills();
       if(location.hash==='#timed'&&!leaving)window.TimedPaper.open();
       if(location.hash==='#daily'&&!leaving)window.Daily?.open();
       if(location.hash==='#daily-history'&&!leaving)window.DailyHistory?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
-      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records'].includes(location.hash))window.StudyPlan?.go(location.hash.slice(1));
+      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records','#library'].includes(location.hash))window.StudyPlan?.go(location.hash.slice(1));
     });
     AttemptHistory.init();
     const initial=syncRows();

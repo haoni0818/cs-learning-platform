@@ -1,7 +1,9 @@
 /* A route through the AS topics, with evidence beside the current stop. */
 .sp-tab:has(.sm-full){gap:0}
 #sm-context:not([hidden]){flex:none;display:flex;margin:0 0 11px;align-items:center;gap:12px;border-radius:13px;background:#e5f4ec;padding:7px 12px;font-size:13px;line-height:1.55;color:#205746;overflow-wrap:anywhere}
-#sm-context .sm-back{display:inline-flex;align-items:center;gap:5px;background:white;min-height:34px;border:1px solid #c1dfd1;color:#09674b;cursor:pointer;border-radius:9px;padding:4px 10px;font-weight:600;white-space:nowrap}
+#sm-context .sm-back{display:inline-flex;flex:0 0 auto;align-items:center;gap:5px;background:white;min-height:34px;border:1px solid #c1dfd1;color:#09674b;cursor:pointer;border-radius:9px;padding:4px 10px;font-weight:600;white-space:nowrap}
+#sm-context>span{min-width:0}
+@media(max-width:480px){#sm-context:not([hidden]){align-items:flex-start;flex-wrap:wrap;gap:6px 10px}#sm-context>span{flex:1 1 160px}}
 #sm-context .sm-back:hover{background:#f5fffa}
 .sm{max-width:1240px;margin-inline:auto;min-width:0;color:#16372e;--sm-border:#dfe8e1;--sm-muted:#516b63;--sm-green:#087758}
 .sm [hidden]{display:none!important}

@@ -13,7 +13,7 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.58 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.59 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
 ## Preview with synthetic data
 
@@ -47,6 +47,8 @@ The launcher verifies the release and imports it into a fresh temporary database
 Port 18055 is also used for bank development. Port 18086 belongs to the original machine’s separate personal workspace. Leave that service and its records untouched. See [project status](PROJECT_STATUS.md) for priorities. The school release excludes the preview routes and temporary park tables.
 
 ## Where to resume
+
+- **v0.59** focuses on [Today and homework](docs/PROGRESS.md#today-and-homework), the first two chapters and discussion after a mark. Keep the daily check-in and teacher tasks visible. Keep independent practice folded until the learner opens it. Check a phone and desktop with and without homework. Verify Back, reload and the saved scroll position when opening a discussion over feedback. Use the authorised full catalog for original scans. A fresh profile has no graded work. See the [school release checks](deploy/README.md#v059-release-checks) for the schema 30 upgrade and rollback conditions.
 
 - **v0.49** ran on the original computer. Its mobile home prioritised Chapter 1 and its flashcard results focused on retrying forgotten cards. The [v0.49 walkthrough](docs/ui-preview-v049.html) is retained for comparison.
 - **v0.50** adds a return to unfinished past-paper corrections. Once corrected, the next day’s review uses a fresh, locally authored problem. Further successes schedule reviews after three and seven days. Dates follow Shanghai time. These reviews leave grades and XP unchanged. Teacher tasks and work already in progress keep priority.

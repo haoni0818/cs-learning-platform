@@ -104,6 +104,7 @@ class PathInPostgres(unittest.IsolatedAsyncioTestCase):
 
     async def test_bookmarks_survive_upgrade_abort_and_retry(self):
         db=self.db
+        await production_store.rollback_schema_30(db)
         await db.execute("""DROP TABLE school_peer_checkpoints, school_relay_lessons, school_card_drafts,
                 school_chapter_checks;
            ALTER TABLE school_daily_checks DROP COLUMN guide_code;

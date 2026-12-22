@@ -8,7 +8,7 @@ from uuid import uuid4
 import asyncpg
 
 from as_cards import BY_ID
-from production_store import migrate, SCHEMA_VERSION
+from production_store import rollback_schema_30, migrate, SCHEMA_VERSION
 from test_community import local_test_db
 
 
@@ -33,6 +33,7 @@ class LessonMigration(unittest.IsolatedAsyncioTestCase):
 
     async def test_upgrade_abort_retry_and_no_backfill(self):
         db = self.db
+        await rollback_schema_30(db)
         await db.execute("""DROP TABLE school_relay_lessons, school_card_drafts, school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
             ALTER TABLE school_community_posts DROP COLUMN parent_id, DROP CONSTRAINT school_community_owner;

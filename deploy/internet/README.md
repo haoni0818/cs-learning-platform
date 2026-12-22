@@ -15,9 +15,14 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.58, expect **84 allowed method and path pairs** and **110 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.59, expect **85 allowed method and path pairs** and **150 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the v0.58 gateway before opening Chapter 2. The student session is required for both new routes. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true`. The summary is off by default.
+Regenerate the v0.59 gateway before opening Chapter 2 paper practice. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
+
+- `POST /v1/community/rating` accepts a JSON body with `question_id` and an integer `stars` from 1 through 5. Forward the session, session tag, origin and body unchanged. Reject other methods and any query. The API checks the student role and requires an eligible marked attempt. Replies use `POST /v1/community` with a `reply_to` field. Keep moderation private. Do not log request bodies.
+- `GET /v1/paper-drill` defaults to Chapter 1. The optional `chapter` may be 1 or 2. Omit `unit` or use 0 for the overview. Accept units 1–6 on Chapter 1 and 1–9 on Chapter 2. Accept either parameter order. Reject leading zeros, duplicate keys, additional selectors and unsupported values.
+- `POST /v1/paper-drill/check` accepts no query. Forward the original JSON body, session tag and origin without logging answers. The API validates `chapter` (default 1), `unit` (a topic, never 0), `key`, `tries`, `request_id` and `answer`. Never send a database unit such as 101.
+- Confirm `?chapter=2&unit=9` and `?unit=9&chapter=2` reach the same upstream path and carry the original query. Reject `?unit=9`, `?chapter=2&unit=10` and any request for another learner.
 
 - `GET /v1/chapters/2` accepts no query or a single `?unit=N` with an integer from 1 to 10 and no leading zero. Keep all other chapters and paths under this prefix blocked.
 - `POST /v1/chapters/2/check` takes the answer and request ID in the JSON body. Forward the original body, session tag and origin. Do not allow query parameters or record the body.

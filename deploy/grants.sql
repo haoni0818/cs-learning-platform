@@ -21,6 +21,9 @@ GRANT SELECT (id, prompt, rubric, max_marks, fingerprint) ON school_questions TO
 GRANT SELECT (attempt_id) ON school_reviews TO school_worker;
 GRANT SELECT ON school_ai_permissions TO school_api, school_worker;
 GRANT SELECT, UPDATE (state, result, lease_id, lease_until, next_run_at, tries) ON school_jobs TO school_worker;
+-- The application may insert replies, but may never reparent an existing post.
+REVOKE ALL ON school_question_ratings, school_community_posts FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT, UPDATE (stars,changed_at) ON school_question_ratings TO school_api;
 GRANT SELECT,INSERT,UPDATE (state,featured,review_note,reviewer_id,revision,changed_at) ON school_community_posts TO school_api;
 GRANT SELECT,INSERT,UPDATE (saved,helpful,reported,changed_at,helpful_since) ON school_community_interactions TO school_api;
 GRANT SELECT, INSERT ON school_card_checks TO school_api;

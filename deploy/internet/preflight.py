@@ -17,6 +17,7 @@ PUT /v1/revision/items/{item}
 GET /v1/community/quest
 GET /v1/community/relay
 GET,POST /v1/community
+POST /v1/community/rating
 GET /v1/community/by-topic
 GET /v1/community/active-cards
 GET /v1/community/creator
@@ -93,6 +94,12 @@ NETWORKS = '/v1/chapters/2'
 NETWORK_CHECK = NETWORKS + '/check'
 NETWORK_PATH = '/v1/student-path?view=today&journey=true&networks=true'
 NETWORK_QUERY = r'(?:[?]unit=(?:[1-9]|10))?'
+RATING = '/v1/community/rating'
+PAPER = '/v1/paper-drill'
+PAPER_CHECK = PAPER + '/check'
+# Keep legacy Chapter 1 links. A missing chapter always means 1.
+PAPER_QUERY = (r'(?:[?](?:chapter=1(?:&unit=[0-6])?|chapter=2(?:&unit=[0-9])?'
+               r'|unit=[0-6](?:&chapter=1)?|unit=[0-9]&chapter=2))?')
 HISTORY = '/v1/daily-path/history'
 # No account selector. Validate calendar dates, the 28-day window and cursor
 # range in the API. The edge only forwards these three request shapes.
@@ -131,7 +138,7 @@ def proxy_rules():
         pattern = '/'.join('[A-Za-z0-9][A-Za-z0-9_.-]*' if part.startswith('{')
                            else part.replace('.', '[.]') for part in path.split('/'))
         query = {HISTORY: HISTORY_QUERY, NETWORKS: NETWORK_QUERY,
-                 NETWORK_CHECK: ''}.get(path, '(?:[?].*)?')
+                 NETWORK_CHECK: '', PAPER: PAPER_QUERY, PAPER_CHECK: '', RATING: ''}.get(path, '(?:[?].*)?')
         yield f'        "~^{method}:{pattern}{query}$" {kind};'
 
 
@@ -189,6 +196,16 @@ def static_check(compare=False):
     require(decision('GET', WARMUP) == 'account', 'Warm-up requires the student account route')
     for url in [NETWORK_PATH] + [NETWORKS + f'?unit={n}' for n in range(1, 11)]:
         require(decision('GET', url) == 'account', 'Network lessons must require a student session')
+    for chapter, limit in ((1, 6), (2, 9)):
+        prefix = PAPER + f'?chapter={chapter}'
+        require(decision('GET', prefix) == 'account', 'Drill overview requires a session')
+        for unit in range(limit + 1):
+            legacy = PAPER + f'?unit={unit}'
+            queries = [prefix + f'&unit={unit}', legacy + f'&chapter={chapter}']
+            if chapter == 1:
+                queries.append(legacy)
+            for url in queries:
+                require(decision('GET', url) == 'account', 'Paper practice requires a student session')
     for url in (HISTORY, HISTORY_DAY, HISTORY_PAGE, HISTORY_DAY + '&step=1&before_round=1',
                 HISTORY_DAY + '&step=2&before_round=2147483647'):
         require(decision('GET', url) == 'account', 'Daily history must require a student session')
@@ -219,6 +236,21 @@ def static_check(compare=False):
     ))
     denied.extend((method, '/v1/chapters/' + suffix) for method, suffix in (
         ('GET', '1'), ('POST', '1/check'), ('GET', '3'), ('POST', '3/check'),
+    ))
+    denied.extend((method, path) for path, valid in ((PAPER, 'GET'), (PAPER_CHECK, 'POST'))
+                  for method in ('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD') if method != valid)
+    denied.extend(('GET', PAPER + suffix) for suffix in (
+        '/', '?chapter=', '?chapter=0', '?chapter=3', '?chapter=02', '?unit=', '?unit=7',
+        '?chapter=1&unit=7', '?unit=9&chapter=1', '?chapter=2&unit=10', '?chapter=2&unit=01',
+        '?chapter=2&unit=101', '?chapter=2&chapter=1', '?unit=1&unit=2',
+        '?chapter=2&unit=1&learner_id=other', '?tenant_id=other',
+    ))
+    denied.extend(('POST', PAPER_CHECK + suffix) for suffix in (
+        '/', '?chapter=2', '?unit=1', '?learner_id=other',
+    ))
+    denied.extend((method, RATING) for method in ('GET', 'PUT', 'PATCH', 'DELETE', 'HEAD'))
+    denied.extend(('POST', RATING + suffix) for suffix in (
+        '/', '?stars=5', '?question_id=abc', '?learner_id=other', '?tenant_id=other',
     ))
     for method, path in denied:
         require(decision(method, path) == 'deny', f'Unexpected student route: {method} {path}')
@@ -251,6 +283,21 @@ def static_check(compare=False):
         require(check.get('requestBody', {}).get('required') and
                 not any(p.get('in') == 'query' for p in check.get('parameters', [])),
                 'Network submissions require a body and no query')
+        params = {p['name']:p.get('schema', {}) for p in paths.get(PAPER, {}).get('get', {}).get('parameters', [])
+                  if p.get('in') == 'query' and not p.get('required')}
+        require(set(params)=={'chapter','unit'}, 'Review the drill selectors')
+        for name, low, high, default in (('chapter',1,2,1),('unit',0,9,0)):
+            s = params[name]
+            require((s.get('type'),s.get('minimum'),s.get('maximum'),s.get('default')) ==
+                    ('integer',low,high,default), 'Check paper practice query bounds before release')
+        check = paths.get(PAPER_CHECK, {}).get('post', {})
+        require(check.get('requestBody', {}).get('required') and
+                not any(p.get('in') == 'query' for p in check.get('parameters', [])),
+                'Paper submissions require a body and no query')
+        rating = paths.get(RATING, {}).get('post', {})
+        require(rating.get('requestBody', {}).get('required') and
+                not any(p.get('in') == 'query' for p in rating.get('parameters', [])),
+                'Ratings require a body and no query')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

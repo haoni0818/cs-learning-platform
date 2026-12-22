@@ -2,11 +2,25 @@
 
 Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Choose Chapter 1 or 2 in the progress panel, then open a topic to see first-time passes, corrected answers and unfinished work. The optional practice link is available for a recorded mistake between scheduled reviews.
 
+## Today and homework
+
+The check-in strip shows the school week in Shanghai time. Pass one question in **Daily three** to check in. A correct lesson step or paper drill, a scheduled review or a marked exam answer can also count. Opening the page does not count. The rest of the three-question round stays available after check-in.
+
+**Homework** shows a teacher check, an assigned question or a required part of a personal set. **View all** opens the list. A submitted answer can still be awaiting a mark. A checked-in learner can still have homework left. On a phone, Homework is also in the bottom bar. Flashcards are under **More**.
+
+Open **Self-study** for the two chapter paths, the mistake book and independent practice. Tap a set to begin. A refresh returns to the same set and asks the server for the next step. An unchecked answer is not saved. Select **Paper drills** on either path for the available topics. An assignment, a timed paper in progress or a pending mark can pause an overlapping drill.
+
+### Rating and discussing a question
+
+Open **My answers → a marked answer → Rate & discuss**. Give the question one to five stars for usefulness. A later rating replaces your earlier one. Only learners who have a valid mark on that question can participate or see the average. The stars have no effect on grades or XP.
+
+Use **Comment** or **Reply** to share a short explanation in your own words. Keep names, contact information, copied exam text and full answers out of posts. Comments and replies require approval and appear anonymously to eligible classmates. Replies are one level deep. When the original is hidden, its replies are hidden too. The discussion opens over feedback. Back closes the editor, then the discussion, keeping the answer in place.
+
 ## Chapter 2 Communication
 
 **Students** · Open **More → Lesson paths** on a phone, or choose the path below your recommended task. Switch to **Ch. 2**. The [Communication path](http://127.0.0.1:18050/#chapter2) covers nine network topics. You can choose any set. The three questions in each set check different skills. A new account starts with Chapter 1.
 
-- **Try again** gives one hint with the original choices. A second miss changes the situation. The explanation appears after you pass. Open **Mistake book → Chapter 2** to resume a missed step or review the version you corrected. A skill with several attempts appears once per step. Chapter 2 has no automatic one, three or seven day schedule.
+- **Try again** gives one hint with the original choices. A second miss changes the situation. The explanation appears after you pass. Open **Mistake book → Chapter 2** to resume a missed step or review the version you corrected. A skill with several attempts appears once per step. Lesson corrections can be revisited at any time. The separate paper drills below have a review schedule.
 - **My progress** shows the three skills per set and the mixed challenge separately. Your first passed step of the day can complete a daily goal and check you in. Opening or missing a question alone earns neither. The chapter switch changes the report you are viewing. Checking an answer sets the chapter to resume across devices.
 - **Mixed challenge** opens after 27 passes. It picks the skill that took the most attempts in each topic and switches to the other scenario. Repeated retries may have shown both scenarios. A 36th pass earns the Communication badge. A corrected answer stays labelled as corrected.
 - **More practice** links the completed set to flashcards, the topic and a blank card editor. Class contributions still need consent and moderation. Viewing a lesson or writing a card never unlocks discussion of an unmarked paper.
@@ -15,9 +29,19 @@ Open **My learning → Progress** or **More → My progress** on a phone. The pa
 
 **Scope** · These are original single-choice practice questions, with the topic sequence informed by [Cambridge 9618 section 2.1](https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf#page=16). The design draws on [Duolingo’s learning path](https://blog.duolingo.com/new-duolingo-home-screen-design/) and [Khan Academy’s skill and unit reporting](https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery). Completing the path records practice. It does not establish performance on unseen written exam questions.
 
+### Chapter 2 paper drills
+
+With the authorised bank, nine sets each have two independent checks drawn from 16 whole questions. Eleven take a short answer. Seven use practice options written for this platform. Each task asks for one part of the original. Open the scan to see the printed wording, zoom or locate the part. A pass covers only the requested point. It does not award an exam mark or unlock discussion.
+
+The lesson suggests a related part, prioritising unfinished corrections and skills that needed retries. After correcting a missed paper drill, practise the idea again tomorrow in a different context. The 72 locally authored examples provide four situations for each of the 18 checks. The regular review intervals are one, three and seven days. Extra practice leaves the next scheduled review in place. This flow uses no paid AI calls.
+
+In **Class practice → Chapter 2**, paper drills have separate first-try, corrected and open counts. Each student contributes at most one result per drill. **View students** shows unresolved topics. Teacher and student instructions should use the same distinction between a lesson, a drill and a marked answer.
+
+The separation between optional practice and planned review draws on [Duolingo’s practice hub](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) and [spaced repetition](https://blog.duolingo.com/spaced-repetition-for-learning/).
+
 ## Chapter 1 quick review
 
-When reviews are due, **Today** offers up to three different Chapter 1 skills. Assignments, work in progress and required corrections keep their priority. The round picks older reviews first and switches topics where possible. It draws on the same schedule as **Mistake book**, including eligible follow-ups after a corrected paper.
+When reviews are due, **Today → Self-study** offers up to three eligible skills from Chapter 1 and corrected paper drills across both chapters. Assignments, work in progress and required corrections keep their priority. The round picks older reviews first and switches topics where possible. It draws on the same schedule as **Mistake book**, including eligible follow-ups after a corrected paper.
 
 - Check one answer at a time. A miss shows the worked solution and schedules another review tomorrow. Successful reviews advance along the existing one, three and seven day schedule. They leave paper grades and XP unchanged.
 - Resume on the same school day from Today or use `#quick-review`. Each scheduled skill counts once, including reviews already answered in the notebook. Optional extra practice leaves this count alone. At midnight in Shanghai the next day uses its own schedule.

@@ -70,6 +70,7 @@ window.NetworkRun=(()=>{
     try{
       const d=await api(endpoint+(unit?'?unit='+unit:''));
       if(!active(id))return;
+      window.StudyPlan.remember(2,unit&&(d.current||d.units[unit-1].status==='complete')?unit:null);
       pane.replaceChildren();el('revision').scrollTop=0;
       if(unit&&d.current)question(d,id);
       else if(unit&&d.units[unit-1].status==='complete')finish(d);
@@ -82,40 +83,85 @@ window.NetworkRun=(()=>{
       button(fail,'cr-btn','Reload',()=>load(unit),'refresh');
     }finally{if(active(id))pane.removeAttribute('aria-busy');}
   }
+  // A missing bank or an older API must never prevent the next lesson.
+  async function paperLink(host,unit=0,advance,extra,chapter=2){
+    const valid=()=>host.isConnected&&!host.closest('[hidden],[aria-busy="true"]')&&!leaving;
+    let data;
+    try{data=await api('/v1/paper-drill?'+(chapter===2?'chapter=2&':'')+'unit=0');}catch{return;}
+    if(!valid()||(data.chapter||1)!==chapter||!data.total)return;
+    const g=unit&&data.units.find(r=>r.unit===unit);
+    const label='Paper drills · '+data.completed+' / '+data.total;
+    if(!unit){
+      const link=host.querySelector('.nr-papers')||button(host,'nr-papers','',()=>
+        window.PaperDrill.open(0,link,false,chapter,()=>{if(valid())paperLink(host,0,null,null,chapter);}));
+      if(host.firstChild!==link)host.replaceChildren(link);
+      link.textContent=label;icon(link,'chevron-right');
+      return;
+    }
+    let primary=host.querySelector('.nr-original');
+    const available=g&&g.passed+g.blocked<g.total;
+    const promote=available&&(g.pending||!g.passed);
+    if(!primary){
+      primary=button(host,'nr-original','',()=>window.PaperDrill.open(unit,primary,false,chapter,()=>{
+        if(valid())paperLink(host,unit,advance,extra,chapter);
+      }));
+    }
+    const restore=document.activeElement===primary;
+    primary.textContent=g?.pending?'Finish the paper drill':g?.passed?'Try another paper drill':'Try one exam part';
+    primary.hidden=!available;
+    primary.className='nr-original'+(promote?' cr-btn':'');
+    advance.classList.toggle('cr-btn',!promote);
+    advance.classList.toggle('nr-skip',!!promote);
+    if(promote){
+      icon(primary,'arrow-right');
+      host.prepend(primary);
+    }else{
+      extra.querySelector('summary').after(primary);
+      if(restore)advance.focus({preventScroll:true});
+    }
+  }
   function map(d){
     fromProgress=false;fromBook=false;
     const page=box(pane,'nr-map');
     heading(page,true);
-    const next=d.units[d.recommended-1],final=next.unit===10;
+    path(page,d,2,load);
+  }
+  function path(page,d,chapter,play){
+    const first=chapter===1,limit=d.units.length;
+    page.dataset.chapter=chapter;
+    const next=d.units[d.recommended-1],final=next.unit===limit;
     const banner=box(page,'nr-banner');
     const body=box(banner,'nr-copy');
     const status=box(body,'nr-tag');
     icon(status,d.finished?'circle-check':'book-2');
-    status.append(d.finished?'Chapter 2 complete':'Chapter 2 · Communication');
-    const title=node(body,'h2','',d.finished?'Communication':next.title);
+    const name=first?'Information representation':'Communication';
+    status.append('Chapter '+chapter+(d.finished?' complete':' · '+name));
+    const title=node(body,'h2','',d.finished?name:next.title);
     const line=box(body,'nr-total');
-    meter(line,d.completed,d.total,'Chapter 2 passes');
+    meter(line,d.completed,d.total,'Chapter '+chapter+' passes');
     node(line,'strong','',d.completed+' / '+d.total);
     const resume=!!d.current?.tries||next.completed>0;
     const action=d.finished?'View results':resume?'Continue':final?'Start challenge':d.completed?'Next set':'Start lesson';
-    button(body,'cr-btn nr-start',action,()=>load(next.unit),'arrow-right');
-    art(banner);
+    button(body,'cr-btn nr-start'+(first?' cr-start':''),action,()=>play(next.unit),'arrow-right');
+    art(banner,first?'chapter-flag':'signal-hill');
     const head=box(page,'cr-road-title');
     node(head,'h3','','Your path');
-    node(head,'small','',d.units.filter(u=>u.status==='complete'&&u.unit!==10).length+' / 9 sets');
+    const completed=d.units.filter(u=>u.status==='complete'&&u.unit!==limit).length;
+    paperLink(node(head,'small','nr-paper-slot',completed+' / '+(limit-1)+' sets'),0,null,null,chapter);
     const list=box(page,'nr-road');
     for(const u of d.units){
       const done=u.status==='complete',locked=u.status==='locked',now=!done&&u.unit===d.recommended;
-      const b=button(list,'nr-unit','',()=>load(u.unit));
+      const b=button(list,'nr-unit','',()=>play(u.unit));
       b.disabled=locked;b.dataset.unit=u.unit;b.dataset.state=done?'done':now?'next':u.status;
       if(now)b.setAttribute('aria-current','step');
       const dot=node(b,'span','nr-index');
-      if(locked||done||u.unit===10)icon(dot,locked?'lock':done?'check':'flag');
+      if(locked||done||u.unit===limit)icon(dot,locked?'lock':done?'check':'flag');
       else dot.textContent=u.unit;
       const label=node(b,'span','nr-name');
       node(label,'strong','',u.title);
-      if(locked)node(label,'small','','Pass all nine sets to unlock');
-      if(now&&d.current)node(label,'small','',d.current.skill);
+      if(locked)node(label,'small','','Pass all '+(limit-1)+' sets to unlock');
+      else if(now&&d.current)node(label,'small','',d.current.skill);
+      else if(!done&&u.description)node(label,'small','',u.description);
       if(!locked){
         node(b,'span','nr-count',done?'Review':u.completed+' / '+u.total);
         icon(b,'chevron-right');
@@ -234,9 +280,11 @@ window.NetworkRun=(()=>{
       button(actions,'cr-btn nr-advance',next.completed?'Continue set':next.unit===10?'Start challenge':'Next set',()=>load(next.unit),'arrow-right');
     }else button(actions,'cr-btn nr-advance','Back to Today',()=>window.StudyPlan.go('today'),'arrow-right');
     if(mixed)node(copy,'p','cr-stamp','Communication badge earned');
-    const topic=mixed?d.units[[...d.steps].sort((a,b)=>b.tries-a.tries)[0].step].topic:u.topic;
+    const group=mixed?d.units[[...d.steps].sort((a,b)=>b.tries-a.tries)[0].step]:u;
+    const topic=group.topic;
     const extra=node(actions,'details','cr-more');
     node(extra,'summary','','More practice');
+    paperLink(actions,group.unit,actions.querySelector('.nr-advance'),extra);
     if(mixed)button(extra,'','View badges',()=>window.Community.achievements(),'sparkles');
     button(extra,'','Flashcards on this topic',()=>window.Community.practiceTopic(topic),'stack-2');
     button(extra,'','Explore this topic',()=>toFocus(topic),'book-2');
@@ -244,5 +292,5 @@ window.NetworkRun=(()=>{
     node(sheet,'p','cr-private','Progress saved · Exam marks unchanged');
     focus(title);
   }
-  return {open,leave,picker};
+  return {open,leave,picker,path,paperLink};
 })();

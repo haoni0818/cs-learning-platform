@@ -13,10 +13,13 @@ def secret(name):
     return quote(value, safe="")
 
 
-async def migrate_and_grant():
-    from production_store import connect, migrate
+async def migrate_and_grant(*, rollback=False):
+    from production_store import connect, migrate, rollback_schema_30
     conn = await connect()
     try:
+        if rollback:
+            await rollback_schema_30(conn)
+            return
         async with conn.transaction():
             await migrate(conn)
             await conn.execute(Path(__file__).with_name("grants.sql").read_text(encoding="utf8"))
@@ -33,6 +36,8 @@ def main():
     command = sys.argv[1:]
     if command == ["migrate"]:
         asyncio.run(migrate_and_grant())
+    elif command == ["rollback-schema-30"] and role == "school_owner":
+        asyncio.run(migrate_and_grant(rollback=True))
     else:
         os.execvp(command[0], command)
 

@@ -27,8 +27,8 @@ window.PaperDrill=(()=>{
     b.setAttribute('aria-label',label);b.title=label;
     return b;
   }
-  function entry(parent,unit=0){
-    const b=button(parent,'pd-entry',unit?'Try a past-paper question':'Past papers · Ch. 1',()=>open(unit,b),'file-search');
+  function entry(parent,unit=0,chapter=1){
+    const b=button(parent,'pd-entry',unit?'Try a past-paper question':'Paper drills · Ch. '+chapter,()=>open(unit,b,false,chapter),'file-search');
     b.setAttribute('aria-haspopup','dialog');
     icon(b,'chevron-right');return b;
   }
@@ -47,16 +47,33 @@ window.PaperDrill=(()=>{
     s.unbind?.();session=null;
     clear(s);
     s.el.close();s.el.remove();
+    if(s.pop)window.removeEventListener('popstate',s.pop);
+    if(!leaving&&s.route===location.hash){
+      if(s.direct)history.replaceState(history.state,'',s.origin);
+      else if(history.state?.csPaper?.id===s.marker)history.back();
+    }
     if(notify&&!leaving&&role==='student'){
       if(s.trigger?.isConnected)s.trigger.focus({preventScroll:true});
-      if(s.changed)window.StudyPlan?.changed?.();
+      if(s.changed){
+        window.StudyPlan?.changed?.();
+        s.after?.();
+      }
     }
   }
-  function open(unit=0,trigger=document.activeElement,correction=false){
-    if(leaving||role!=='student'||!Number.isInteger(unit)||unit<0||unit>6||session)return;
+  function open(unit=0,trigger=document.activeElement,correction=false,chapter=1,after=null,direct=false){
+    if(leaving||role!=='student'||!Number.isInteger(unit)||unit<0||unit>(chapter===2?9:6)||session)return;
     const el=add(document.body,'dialog','pd-dialog');
     el.setAttribute('aria-labelledby','pd-heading');
-    const s=session={el,trigger,id:0};
+    const s=session={el,trigger,id:0,chapter,after,origin:location.href,fromSet:!!(after&&unit)};
+    s.direct=direct;
+    if(!direct){
+      const saved=history.state?.csPaper;
+      s.marker=saved?.id||crypto.randomUUID();
+      if(!saved)history.pushState({...history.state,csPaper:{id:s.marker}},'');
+      s.pop=()=>{if(history.state?.csPaper?.id!==s.marker)close(s);};
+      window.addEventListener('popstate',s.pop);
+    }
+    el.dataset.chapter=chapter;
     const top=box(el,'pd-top');
     s.back=tool(top,'arrow-left','Back to topics',()=>load(s,0),'pd-back');
     s.title=add(top,'h2','pd-heading');
@@ -105,11 +122,21 @@ window.PaperDrill=(()=>{
     const id=s.id;
     s.el.dataset.view=unit?'question':'topics';
     s.back.hidden=!unit;
-    s.title.textContent='Past papers';
-    add(s.body,'p','pd-loading',unit?'Loading question…':'Loading Chapter 1…');
+    if(s.direct){
+      s.route='#chapter'+s.chapter+'-papers'+(unit?'/'+unit:'');
+      history.replaceState(history.state,'',s.route);
+    }else{
+      s.route=location.hash;
+      history.replaceState({...history.state,csPaper:{id:s.marker,chapter:s.chapter,unit,fromSet:s.fromSet}},'');
+    }
+    s.title.textContent='Paper drills';
+    add(s.body,'p','pd-loading',unit?'Loading question…':'Loading Chapter '+s.chapter+'…');
     focus(s);
     let data;
-    try{data=await api(path+'?unit='+unit);}
+    try{
+      data=await api(path+(s.chapter===2?'?chapter=2&unit=':'?unit=')+unit);
+      if((data.chapter||1)!==s.chapter)throw Error('Chapter unavailable');
+    }
     catch(e){
       if(!current(s,id))return;
       if(e.status===403||e.status===401)return close(s);
@@ -124,7 +151,7 @@ window.PaperDrill=(()=>{
     }
     const group=data.units.find(g=>g.unit===unit);
     if(!group)return problem(s,'This set has changed.','See topics',()=>load(s,0));
-    s.title.textContent=display(group.topic);
+    s.title.textContent=group.title||display(group.topic);
     if(!data.item)return recap(s,group,data);
     const q=data.item;
     if(q.unit!==unit||!(q.start>=0&&q.end>q.start&&q.end<=1)){
@@ -157,15 +184,16 @@ window.PaperDrill=(()=>{
   function nextGroup(s,data,skip){
     const available=data.units.filter(g=>g.unit!==skip&&g.passed+g.blocked<g.total);
     return available.find(g=>g.pending&&g.unit===s.recent)||available.find(g=>g.pending)||
-      available.find(g=>g.unit===s.recent)||available.find(g=>g.passed>0)||available[0];
+      available.find(g=>g.unit===s.recent)||available.find(g=>g.unit===data.recommended)||
+      available.find(g=>g.passed>0)||available[0];
   }
-  function emblem(host){
+  function emblem(host,s){
     const img=add(host,'img','pd-mascot');
-    img.src='/ui/chapter-flag.svg';img.alt='';img.width=240;img.height=176;
+    img.src=s.chapter===2?'/ui/signal-hill.svg':'/ui/chapter-flag.svg';img.alt='';img.width=240;img.height=176;
   }
   function progress(host,data){
     const summary=add(host,'span','pd-tally');
-    add(summary,'span','','Chapter 1 progress');
+    add(summary,'span','','Chapter '+(data.chapter||1)+' drills');
     add(summary,'strong','',data.completed+' / '+data.total);
     const line=add(host,'span','pd-meter');
     line.setAttribute('aria-hidden','true');
@@ -176,10 +204,10 @@ window.PaperDrill=(()=>{
       const card=box(s.body,'pd-empty');
       icon(card,'book-2');
       add(card,'h3','','No past papers here yet');
-      add(card,'p','','Once your teacher publishes Chapter 1 questions, they’ll appear here. In the meantime, practise the same skills in a lesson.');
-      button(card,'pd-action','Go to Chapter 1',()=>{
+      add(card,'p','','Once your teacher publishes Chapter '+s.chapter+' questions, they’ll appear here. In the meantime, practise the same skills in a lesson.');
+      button(card,'pd-action','Go to Chapter '+s.chapter,()=>{
         close(s,false);
-        window.StudyPlan.go('chapter1');
+        window.StudyPlan.go('chapter'+s.chapter);
       },'arrow-right');
       return focus(s);
     }
@@ -189,18 +217,18 @@ window.PaperDrill=(()=>{
       const b=button(rows,'pd-group pd-atlas pd-lead','',()=>load(s,lead.unit));
       b.dataset.unit=lead.unit;
       const tag=add(b,'span','pd-tag');
-      icon(tag,'book-2');tag.append('Ch. 1 · Information representation');
-      add(b,'strong','pd-lead-topic',lead.topic);
+      icon(tag,'book-2');tag.append(s.chapter===2?'Ch. 2 · Communication':'Ch. 1 · Information representation');
+      add(b,'strong','pd-lead-topic',lead.title||lead.topic);
       add(b,'span','pd-lead-meta',(lead.pending?'To correct · '+lead.pending+' · Passed ':'Passed ')+lead.passed+' / '+lead.total+
-        (lead.blocked?' · '+lead.blocked+' assigned or awaiting marks':''));
+        (lead.blocked?' · '+lead.blocked+' on hold':''));
       const action=add(b,'span','pd-lead-action',lead.pending?'Correct now':lead.passed||lead.unit===s.recent?'Resume':'Start');
       icon(action,'arrow-right');
-      emblem(b);
+      emblem(b,s);
       progress(b,data);
     }else{
       const head=box(rows,'pd-atlas');
-      const tag=box(head,'pd-tag');icon(tag,'book-2');tag.append('Ch. 1 · Information representation');
-      add(head,'h3','',data.total===data.completed?'Chapter complete':'Remaining questions are assigned or awaiting marks');
+      const tag=box(head,'pd-tag');icon(tag,'book-2');tag.append(s.chapter===2?'Ch. 2 · Communication':'Ch. 1 · Information representation');
+      add(head,'h3','',data.total===data.completed?'Drills complete':'Remaining questions are on hold');
       if(data.total)progress(head,data);
     }
     for(const g of data.units){
@@ -208,11 +236,12 @@ window.PaperDrill=(()=>{
       const done=g.total>0&&g.passed===g.total;
       const b=button(rows,'pd-group','',()=>load(s,g.unit));
       b.dataset.unit=g.unit;
-      const patch=add(b,'span','pd-glyph');icon(patch,glyphs[g.unit-1]);
+      const patch=add(b,'span','pd-glyph');if(s.chapter===2)patch.textContent=g.unit;
+      else icon(patch,glyphs[g.unit-1]);
       const title=add(b,'span','pd-name');
-      add(title,'strong','',g.topic);
+      add(title,'strong','',g.title||g.topic);
       if(g.pending)add(title,'small','',g.pending+' to correct');
-      if(g.blocked)add(title,'small','',g.blocked+' assigned or awaiting marks');
+      if(g.blocked)add(title,'small','',g.blocked+' on hold');
       add(b,'span','pd-stat',!g.total?'Not available':done?'Passed':g.passed+' / '+g.total);
       icon(b,done?'circle-check':'chevron-right');
       b.disabled=!g.total;
@@ -229,30 +258,30 @@ window.PaperDrill=(()=>{
       const all=data.completed===data.total;
       card.classList.add('pd-finish');
       const scene=box(card,'pd-scene');
-      emblem(scene);
+      emblem(scene,s);
       const seal=add(scene,'span','pd-seal');
       icon(seal,'circle-check');seal.append(g.passed+' / '+g.total);
-      add(card,'h3','',all?'All Chapter 1 questions passed':'Set complete');
-      add(card,'p','',g.topic+' · '+g.passed+' correct');
+      add(card,'h3','',all?'All Chapter '+s.chapter+' drills passed':'Set complete');
+      add(card,'p','',(g.title||g.topic)+' · '+g.passed+' correct');
       progress(card,data);
       if(next){
-        const text=(next.passed?'Resume':'Next')+' · '+display(next.topic);
+        const text=(next.passed?'Resume':'Next')+' · '+(next.title||display(next.topic));
         const go=button(card,'pd-action pd-forward',text,()=>load(s,next.unit));
         icon(go,'arrow-right');
       }else{
-        if(!all)add(card,'p','','Come back once the remaining assignments have been marked.');
+        if(!all)add(card,'p','','More drills will open when your exam or marking is complete.');
         button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
       }
     }else{
       icon(card,g.blocked?'clock':'file-search');
-      add(card,'h3','',g.blocked?'Assigned or awaiting marks':'No questions in this set');
-      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. Finish the assignment and wait for your marks, then try again.':'Choose another topic for now.');
+      add(card,'h3','',g.blocked?'Practice on hold':'No questions in this set');
+      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. A timed paper, assignment or pending mark can pause a drill.':'Choose another topic for now.');
       button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
     }
     focus(s);
   }
   function paper(s,host,q,image){
-    const ref=navigation.describe({id:q.question_id}).label+' '+q.part;
+    const ref=navigation.describe({id:q.question_id}).label+(q.part==='Full question'?'':' '+q.part);
     const b=button(host,'pd-scan',null,()=>viewer(s,q,image,ref));
     b.setAttribute('aria-label',ref+', enlarge the full question');
     b.setAttribute('aria-haspopup','dialog');
@@ -316,19 +345,34 @@ window.PaperDrill=(()=>{
     const root=s.body;root.replaceChildren();
     const tag=box(root,'pd-tag');
     icon(tag,'file-search');
-    add(tag,'span','','Past papers');
+    add(tag,'span','',s.chapter===2?'One marking point':'Past papers');
     add(tag,'span','pd-pass','Passed '+g.passed+' / '+g.total);
     const task=add(root,'h3','pd-task',q.task);task.id='pd-task';
     paper(s,root,q,image);
     const form=add(root,'form','pd-form');
-    const label=add(form,'label','pd-label','Your answer');
-    label.htmlFor='pd-answer';
-    const row=box(form,'pd-input');
+    const choice=q.format==='choice'&&q.options?.length===3;
+    const label=add(form,choice?'div':'label','pd-label',choice?'Choose one · Practice options':'Your answer');
+    if(!choice)label.htmlFor='pd-answer';
+    const row=box(form,choice?'pd-choices':'pd-input');
     const answer=add(row,'input','pd-answer');
     answer.id='pd-answer';answer.required=true;answer.maxLength=64;
+    const radios=[];
+    if(choice){
+      answer.type='hidden';row.setAttribute('role','radiogroup');
+      row.setAttribute('aria-labelledby','pd-task');row.setAttribute('aria-describedby','pd-feedback');
+      for(const [n,text] of q.options.entries()){
+        const option=add(row,'label','pd-option');
+        const radio=add(option,'input');
+        radio.type='radio';radio.name='pd-choice';radio.value=n+1;radio.required=true;
+        radio.onchange=()=>{answer.value=radio.value;answer.dispatchEvent(new Event('input'));};
+        radios.push(radio);
+        add(option,'b','','ABC'[n]).setAttribute('aria-hidden','true');
+        add(option,'span','',text);
+      }
+    }
     answer.spellcheck=false;answer.autocapitalize='off';answer.autocomplete='off';
     answer.placeholder=({integer:'Whole number',hex:'Hexadecimal digits',binary:'Enter the required bits',
-      letter:'Letter',word:'Follow the prompt',decimal:'Number'})[q.format]||'Your answer';
+      letter:'Letter',word:'Follow the prompt',term:'Short answer',decimal:'Number'})[q.format]||'Your answer';
     answer.setAttribute('aria-describedby','pd-task pd-feedback');
     answer.inputMode=q.format==='decimal'?'decimal':['binary','integer'].includes(q.format)?'numeric':'text';
     answer.enterKeyHint='done';
@@ -346,7 +390,7 @@ window.PaperDrill=(()=>{
     note.id='pd-feedback';note.setAttribute('role','status');
     const go=button(form,'pd-action pd-submit','Check answer');
     go.type='submit';go.disabled=true;
-    add(form,'p','pd-note','This checks one answer and leaves your exam marks unchanged.');
+    add(form,'p','pd-note',s.chapter===2?'Practice only · Exam marks stay unchanged.':'This checks one answer and leaves your exam marks unchanged.');
     function feedback(kind,title,detail){
       note.replaceChildren();note.dataset.kind=kind;
       const name=add(note,'strong');
@@ -356,20 +400,21 @@ window.PaperDrill=(()=>{
     }
     function lock(value){
       answer.disabled=value;
-      for(const b of row.querySelectorAll('button'))b.disabled=value;
+      for(const b of row.querySelectorAll('button,input[type=radio]'))b.disabled=value||b.parentElement.dataset.result==='miss';
     }
     if(q.hint)feedback('hint','Previous hint',q.hint);
-    let tries=q.tries,pending,busy=false;
+    let tries=q.tries,pending,busy=false,missed='';
     answer.oninput=()=>{
-      go.disabled=busy||!answer.value.trim();
+      go.disabled=busy||!answer.value.trim()||answer.value.trim()===missed;
       if(note.dataset.kind==='invalid')note.replaceChildren();
     };
     form.onsubmit=async e=>{
       e.preventDefault();
       const value=answer.value.trim();
-      if(!current(s,id)||!value||busy||go.disabled)return;
+      if(!current(s,id)||!value||value===missed||busy||go.disabled)return;
       if(!pending||pending.answer!==value||pending.tries!==tries){
         pending={unit:q.unit,key:q.key,tries,answer:value,request_id:crypto.randomUUID()};
+        if(s.chapter===2)pending.chapter=2;
       }
       busy=true;lock(true);go.disabled=true;go.textContent='Checking…';
       // A retry of the same value after a lost response must use the same ID.
@@ -389,15 +434,20 @@ window.PaperDrill=(()=>{
           invalid?(e.message&&!e.message.includes('[object')?e.message:'Follow the format in the question.'):
           e.status===429?'Wait a moment and try again.':'Your answer is still here. Try again.');
         busy=false;lock(false);go.disabled=false;go.textContent=invalid?'Check again':'Retry';
-        answer.focus({preventScroll:true});go.scrollIntoView({block:'nearest'});
+        (choice?radios.find(b=>b.checked):answer)?.focus({preventScroll:true});go.scrollIntoView({block:'nearest'});
         return;
       }
       if(!current(s,id))return;
       s.recent=q.unit;tries=reply.tries;pending=null;go.disabled=false;s.changed=true;
       if(!reply.correct){
-        busy=false;lock(false);go.textContent='Check again';
+        missed=value;busy=false;lock(false);go.disabled=true;go.textContent='Check again';
         feedback('hint','Try again',reply.hint);
-        answer.focus({preventScroll:true});answer.select();
+        if(choice){
+          const previous=radios.find(b=>b.checked);
+          if(previous){previous.checked=false;previous.disabled=true;previous.parentElement.dataset.result='miss';}
+          answer.value='';go.disabled=true;
+          radios.find(b=>b.parentElement.dataset.result!=='miss')?.focus({preventScroll:true});
+        }else{answer.focus({preventScroll:true});answer.select();}
       }else{
         tag.querySelector('.pd-pass').textContent='Passed '+(g.passed+1)+' / '+g.total;
         feedback('right',tries>1?'Correction complete':'Correct',reply.explanation);
@@ -406,13 +456,23 @@ window.PaperDrill=(()=>{
           icon(line,'calendar-event');
           add(line,'span','','Added to your mistake book. Try a similar question tomorrow.');
         }
-        go.type='button';go.textContent=g.passed+1+g.blocked>=g.total?'See progress':'Next question';
-        icon(go,'arrow-right');go.onclick=()=>load(s,q.unit);go.focus({preventScroll:true});
+        if(choice)radios.find(b=>b.checked).parentElement.dataset.result='pass';
+        go.type='button';
+        go.textContent=s.fromSet?'Back to lesson':g.passed+1+g.blocked>=g.total?'See progress':'Next question';
+        icon(go,'arrow-right');
+        go.onclick=s.fromSet?()=>close(s):()=>load(s,q.unit);
+        go.focus({preventScroll:true});
       }
       go.scrollIntoView({block:'nearest'});
     };
     focus(s);
   }
-  window.addEventListener('pagehide',()=>close(session,false));
+  window.addEventListener('hashchange',()=>{
+    if(session&&location.hash!==session.route)close(session);
+  });
+  window.addEventListener('pagehide',()=>{
+    if(session)session.route=null;
+    close(session,false);
+  });
   return {open,entry,leave:()=>close(session,false)};
 })();

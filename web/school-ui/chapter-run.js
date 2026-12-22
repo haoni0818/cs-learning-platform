@@ -114,6 +114,7 @@ window.ChapterRun=(()=>{
       last=Date.now();updateEntry();
       root.replaceChildren();
       if(scroll)top();
+      window.StudyPlan.remember(1,view==='map'||data.units[data.selected-1].status==='locked'?null:data.selected);
       if(view==='map')world(data);
       else if(data.current)exercise(data,id);
       else if(data.units[data.selected-1].status==='complete')finish(data);
@@ -127,67 +128,13 @@ window.ChapterRun=(()=>{
     }finally{if(root&&id===seq)root.removeAttribute('aria-busy');}
   }
   function world(data){
-    const u=data.units[data.selected-1],mixed=u.unit===7,done=u.status==='complete';
-    const container=box(root,'cr-world');
+    const container=box(root,'cr-world nr-map');
     heading(container,'Back to Today',()=>window.StudyPlan.go('today'));
-    window.NetworkRun?.picker(container.querySelector('.cr-top'),1);
-    const banner=box(container,'cr-banner');
-    const hero=box(banner,'cr-hero-copy');
-    flag(hero,'book-2','Chapter 1 review');
-    node(hero,'h2','','Information representation');
-    const total=box(hero,'cr-total');
-    meter(total,data.completed,30);node(total,'strong','',data.completed+' / 30');
-    parkLink(hero);
-    art(banner);
-    const area=box(container,'cr-area');
-    const road=node(area,'section','cr-road');
-    const label=box(road,'cr-road-title');
-    node(label,'h3','','Your path');
-    const groups=data.units.filter(item=>item.unit!==7&&item.status==='complete').length;
-    node(label,'small','',data.finished?'Chapter complete':groups===6?'Challenge unlocked':groups+' / 6 sets');
-    const trail=box(road,'cr-trail');
-    for(const item of data.units){
-      const pick=item.unit===u.unit,locked=item.status==='locked',passed=item.status==='complete';
-      const b=button(trail,'cr-node cr-tone-'+item.unit,'',()=>{
-        if(pick){root.querySelector('.cr-start')?.focus();return;}
-        load(item.unit,'map',false);
-      });
-      b.dataset.unit=item.unit;b.dataset.status=item.status;
-      b.setAttribute('aria-pressed',String(pick));b.disabled=locked;
-      const next=item.unit===data.recommended&&!passed&&!locked;
-      if(next)b.setAttribute('aria-current','step');
-      const bubble=box(b,'cr-bubble');icon(bubble,locked?'lock':passed?'check':symbols[item.unit-1]);
-      const meta=box(b,'cr-stop');
-      node(meta,'strong','',item.topic);
-      node(meta,'small','',locked?'Finish all six sets to unlock':guide[item.unit-1]);
-      if(!locked){
-        const count=item.completed+' / '+item.count;
-        node(b,'span','cr-number',passed?'Passed':next?'Next':item.completed?count:'');
-        if(next||passed)b.setAttribute('aria-label',display(item.topic)+', '+guide[item.unit-1]+', '+(next?'Next, ':'')+'Passed '+count);
-      }
-    }
-    const side=node(area,'aside','cr-preview cr-tone-'+u.unit);
-    const intro=box(side,'cr-intro');
-    const group=box(intro,'cr-school');
-    icon(group,symbols[u.unit-1]);
-    const section=box(intro,'');
-    node(section,'small','',(mixed?'Final challenge':'Set '+u.unit)+' · '+(done?'Passed':u.completed?'Passed '+u.completed+' / '+u.count:u.count+' questions'));
-    node(section,'h3','',u.topic);
-    node(side,'p','cr-why',data.recommended===u.unit?data.reason:
-      done?'All correct. Revisit the solutions any time.':guide[u.unit-1]+'.');
-    const entries=box(side,'cr-list');
-    for(const step of data.steps){
-      const state=step.completed?'passed':step.step===u.completed?'now':'later';
-      const row=box(entries,'cr-part cr-'+state);
-      if(step.completed)icon(row,'circle-check');else node(row,'span','',step.step+1);
-      node(row,'strong','',mixed?step.topic:step.label);
-      if(state==='now')node(row,'small','',data.current?.tries?'Resume':'Next');
-    }
-    const go=button(side,'cr-btn cr-start',done?'Review this set':u.completed||data.current?.tries?'Continue':mixed?'Start challenge':'Start practice',()=>load(u.unit,'play'));
-    icon(go,'arrow-right');
-    window.PaperDrill.entry(side);
-    node(side,'p','cr-private','Progress saves after each check. No exam marks or XP.');
-    if(el('revision').scrollTop>0&&window.innerWidth<=810)side.scrollIntoView({block:'nearest'});
+    window.NetworkRun.picker(container.querySelector('.cr-top'),1);
+    const units=data.units.map(u=>({...u,title:display(u.topic),total:u.count,description:guide[u.unit-1]}));
+    const current=data.current&&{...data.current,skill:display(data.current.label)};
+    window.NetworkRun.path(container,{...data,units,current,total:30},1,unit=>load(unit,'play'));
+    parkLink(container);
   }
   function exercise(data,id){
     const q=data.current,g=data.units[q.unit-1],mixed=q.unit===7;
@@ -199,7 +146,8 @@ window.ChapterRun=(()=>{
     const sheet=node(page,'article','cr-paper');
     const tag=flag(sheet,symbols[mixed?q.step:q.unit-1],q.label);
     if(q.revisit)node(tag,'span','cr-revisit','Review');
-    node(sheet,'h2','cr-question',q.prompt).lang='en';
+    const question=node(sheet,'h2','cr-question',q.prompt);question.lang='en';
+    question.tabIndex=-1;question.focus({preventScroll:true});
     if(q.worked){
       const details=node(sheet,'details','cr-prior');
       node(details,'summary','','Previous solution');
@@ -234,7 +182,7 @@ window.ChapterRun=(()=>{
       del.setAttribute('aria-label','Delete one digit');
     }else keys.hidden=true;
     const error=node(form,'p','cr-error');error.setAttribute('role','alert');
-    let attempt=q.tries,pending,busy=false;
+    let attempt=q.tries,pending,busy=false,missed='';
     const feed=box(sheet,'cr-feedback');feed.setAttribute('role','status');feed.hidden=true;
     const foot=box(sheet,'cr-foot');
     const submit=button(foot,'cr-btn cr-submit','Check answer',()=>form.requestSubmit(),'check');
@@ -247,13 +195,13 @@ window.ChapterRun=(()=>{
     }
     if(q.hint)feedback(false,false,q.hint,q.guide);
     answer.addEventListener('input',()=>{
-      error.textContent='';submit.disabled=busy||!answer.value.trim();
+      error.textContent='';submit.disabled=busy||!answer.value.trim()||answer.value.trim()===missed;
     });
     form.onsubmit=async e=>{
       e.preventDefault();
       if(busy||!active(id)||submit.disabled)return;
       const value=answer.value.trim();
-      if(!value)return;
+      if(!value||value===missed)return;
       if(!pending||pending.answer!==value||pending.tries!==attempt)
         pending={unit:q.unit,step:q.step,tries:attempt,...(q.quick?{quick:true}:{}),answer:value,request_id:crypto.randomUUID()};
       busy=true;error.textContent='';submit.disabled=true;answer.disabled=true;
@@ -273,9 +221,9 @@ window.ChapterRun=(()=>{
             bar.querySelector('.cr-meter').setAttribute('aria-valuenow',q.step+1);
           }
         }else{
-          busy=false;answer.disabled=false;answer.select();
+          missed=value;busy=false;answer.disabled=false;answer.focus({preventScroll:true});answer.select();
           for(const n of keys.children)n.disabled=false;
-          submit.disabled=false;submit.textContent='Check again';
+          submit.disabled=true;submit.textContent='Check again';
         }
         foot.scrollIntoView({block:'nearest'});
       }catch(e){
@@ -364,7 +312,9 @@ window.ChapterRun=(()=>{
     const more=node(links,'details','cr-more');
     node(more,'summary','','More options');
     if((!fromProgress||mixed)&&window.SkillProgress?.show)button(more,'cr-progress','Progress · '+display(topic),()=>window.SkillProgress.show(topic,'chapter'),'chart-bar');
-    window.PaperDrill.entry(more,unit);
+    const next=links.querySelector('.cr-advance');
+    if(next)window.NetworkRun.paperLink(links,unit,next,more,1);
+    else window.PaperDrill.entry(more,unit);
     if(park&&window.NetworkRun)button(more,'cr-practice','Explore Chapter 2',()=>window.StudyPlan.go('chapter2'),'arrow-right');
     button(more,'cr-practice','Past papers & flashcards',()=>toFocus(topic),'book-2');
     if(!mixed)button(more,'cr-share','Write a card for classmates',()=>window.Community.shareCard(topic),'pencil');

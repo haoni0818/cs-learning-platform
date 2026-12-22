@@ -20,6 +20,7 @@ window.Community=(()=>{
   const sampleClass=!!document.querySelector('meta[name="class-examples"][content="1"]');
   let staff,root,link,pane,tabs,quest,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset,thanked;
   let topicDeck=null,reading=0,noticeTimer,liveDeck,deckTimer;
+  let thread=null,threadSerial=0;
   let credits=4,refilled=0;
   function node(parent,tag,cls='',value){
     const n=document.createElement(tag);
@@ -38,6 +39,12 @@ window.Community=(()=>{
   }
   function art(p){const img=node(p,'img','co-art');img.alt='';img.src='/ui/cards.svg';}
   function message(content){
+    if(thread?.host.open){
+      const t=thread;
+      clearTimeout(t.clearNote);t.note.textContent=content;
+      t.clearNote=setTimeout(()=>{t.note.textContent='';},4000);
+      return;
+    }
     const host=document.querySelector('dialog[open]:not(.co-modal)')||document.body;
     if(host!==toast.parentElement)host.append(toast);
     clearTimeout(alertTimer);toast.textContent=content;toast.hidden=false;
@@ -53,6 +60,7 @@ window.Community=(()=>{
   }
   function hide(){
     if(!root)return;
+    thread?.host.close();
     if(!root.hidden&&Object.values(sections).includes(location.hash))address('');
     window.WriterImpact.stop();
     clearInterval(poll);epoch++;root.hidden=true;
@@ -88,7 +96,7 @@ window.Community=(()=>{
     }
   }
   function changed(){
-    if(!root||leaving||document.hidden||noticeTimer||root.hidden&&!liveDeck)return;
+    if(!root||leaving||document.hidden||noticeTimer||root.hidden&&!liveDeck&&!thread)return;
     // Permit short classroom bursts. A continuous run of updates is coalesced
     // to one snapshot per two seconds, leaving room for user actions.
     const now=performance.now();
@@ -96,7 +104,7 @@ window.Community=(()=>{
     noticeTimer=setTimeout(()=>{
       noticeTimer=null;
       if(leaving||document.hidden)return;
-      if(reading){changed();return;}
+      if(thread?thread.reading:reading){changed();return;}
       credits--;watch();
     },Math.max(150,Math.ceil((1-credits)*2000)));
   }
@@ -122,13 +130,14 @@ window.Community=(()=>{
       }
       if(scope?.topic)return shareCard(scope.topic);
       const post=view==='feed'&&(kind||(AttemptHistory.eligible().some(question)?'solution':'flashcard'));
-      compose(post||'flashcard',scope?.question_id);
+      compose(post||'flashcard');
     },'co-main','plus');
     tabs=node(shell,'nav','co-tabs');tabs.setAttribute('aria-label',staff?'Moderation sections':'Community sections');
     pane=box(shell,'co-content');
     dialog=node(document.body,'dialog','co co-modal');dialog.setAttribute('aria-labelledby','co-modal-title');
     dialog.addEventListener('close',()=>{if(!dialog.open){
       dialog.replaceChildren();dialog.onkeydown=null;clearDeck();
+      if(thread)return;
       if(!root.hidden)load(true);
       if(!staff&&!el('revision').hidden)window.StudyPlan?.refresh();
     }});
@@ -144,6 +153,10 @@ window.Community=(()=>{
     document.addEventListener('visibilitychange',watch);
   }
   function watch(){
+    if(thread){
+      if(!leaving&&!document.hidden&&!dialog.open)readThread(thread);
+      return;
+    }
     if(dialog.open&&liveDeck)return checkDeck();
     if(root.hidden||document.hidden||leaving||reading||dialog.open&&!topicDeck)return;
     load(true);
@@ -165,14 +178,15 @@ window.Community=(()=>{
   function relay(){open(null,null,'relay');}
   function checkpoint(topic=null){window.PeerCheck.choose(topic);open(null,null,'checkpoint');}
   function open(row=null,topic=null,section=null){
-    if(!root||leaving||dialog.open||el('navigator').inert)return;
+    if(!root||leaving||dialog.open||thread||el('navigator').inert)return;
+    if(!staff&&row?.question_id)return discuss(row.question_id);
     window.Insights?.hide();
     window.Materials?.hide();
     for(const id of ['study','staff','revision'])el(id).hidden=true;
     document.querySelectorAll('.top-links button').forEach(n=>n.removeAttribute('aria-current'));
     root.hidden=false;
-    scope=topic?{topic,from:section}:row?{question_id:row.question_id,id:row.id,from:row.from}:null;
-    change(section==='checkpoint'?'checkpoint':section==='relay'?'relay':staff?'pending':topic?'topic':scope?'feed':section||'feed');
+    scope=topic?{topic,from:section}:null;
+    change(section==='checkpoint'?'checkpoint':section==='relay'?'relay':staff?'pending':topic?'topic':section||'feed');
   }
   function change(next,filter='',start=0){
     window.WriterImpact.stop();
@@ -197,7 +211,7 @@ window.Community=(()=>{
       root.querySelector('.co-kicker').textContent=personal?'MY LEARNING':sampleClass?'COMMUNITY · SAMPLE CLASS':'COMMUNITY';
       root.querySelector('.co-head h1').textContent=
         ({cards:'Flashcards',badges:'Achievements',checkpoint:'Exam check'})[view]||'Class feed';
-      root.querySelector('.co-head > button').hidden=personal||!!scope?.question_id;
+      root.querySelector('.co-head > button').hidden=personal;
       if(view==='feed'&&!scope&&!kind&&!offset){
         quest=document.createElement('div');quest.className='co-quest';tabs.after(quest);
         window.ClassQuest?.mount(quest);
@@ -239,13 +253,12 @@ window.Community=(()=>{
     pane.replaceChildren();node(pane,'p','co-sub','Loading…');load();
   }
   async function load(silent=false){
-    if(root.hidden||leaving)return;
+    if(root.hidden||leaving||thread)return;
     const version=++epoch;
     reading=version;
     const deck=view==='cards'||view==='badges';
     const query=new URLSearchParams({view:deck?'feed':view,offset,limit:deck?1:size});
     if(kind)query.set('kind',kind);
-    if(scope?.question_id)query.set('question_id',scope.question_id);
     const endpoint=view==='topic'?topicURL(scope.topic):'/v1/'+(staff?'teacher/':'')+'community?'+query;
     try{
       if(view==='checkpoint'){
@@ -513,14 +526,6 @@ window.Community=(()=>{
       }
       description={pending:'Approved posts are visible to the class. Check the topic and accuracy. Look for names, contact details or exam answers before publishing.',reported:'These posts are hidden while you review them. Restore any that are appropriate.',published:'Teacher picks appear first. Remove posts with errors or private information.',archived:'Posts returned for edits, removed or withdrawn by their authors.'}[view];
     }else{
-      if(scope){
-        const target=scope;
-        const r=box(pane,'co-scope');
-        if(target.id)button(r,'Back to answer',()=>navigation.openAttempt(target.question_id,target.id),'co-link','arrow-left');
-        else button(r,target.from==='saved'?'Back to saved':'Class feed',()=>open(null,null,target.from==='saved'?'saved':'feed'),'co-link','arrow-left');
-        node(r,'strong','',describe(target.question_id));
-        button(r,'Comment',()=>comment(target),'co-main co-remark','pencil');
-      }
       if(view==='mine'){
         window.Resubmit.banner(pane,d.revision_task_count,()=>change('returned'));
         window.WriterImpact.mount(pane,previous,{relay,creator,confirmPractice:()=>{
@@ -542,29 +547,24 @@ window.Community=(()=>{
       description={feed:sampleClass?'Example posts and votes.':'Approved posts are anonymous. A mark unlocks discussion for that question.',
         returned:d.revision_task_count?'Posts needing edits come first. Original submissions stay here.':'No changes needed. Your original posts and teacher feedback stay here.',
         saved:'Saved items · '+d.saved_count+' · only you can see them.'}[view];
-      if(scope?.question_id){
-        description='Classmates with a mark on this question can read approved comments. Names stay hidden.';
-      }else{
-        const row=box(pane,'co-stream-tools');
-        const choices={'':'All posts',solution:'Solutions',pitfall:'Common mistakes',flashcard:'Study tips'};
-        if(view==='saved')choices.flashcard='Saved cards';
-        node(row,'p','co-sub',description||'Your posts and their review status');
-        description=null;
-        const filter=select(row,'co-stream-filter',choices,kind);
-        filter.setAttribute('aria-label','Filter posts');
-        filter.onchange=()=>change(view,filter.value);
-      }
+      const row=box(pane,'co-stream-tools');
+      const choices={'':'All posts',solution:'Solutions',pitfall:'Common mistakes',flashcard:'Study tips'};
+      if(view==='saved')choices.flashcard='Saved cards';
+      node(row,'p','co-sub',description||'Your posts and their review status');
+      description=null;
+      const filter=select(row,'co-stream-filter',choices,kind);
+      filter.setAttribute('aria-label','Filter posts');
+      filter.onchange=()=>change(view,filter.value);
     }
     if(description)node(pane,'p','co-sub co-desc',description);
     if(d.items.length)list(d.items);
     else{
       const empty=box(pane,'co-empty');icon(empty,staff?'checks':'messages');
       const heading=staff?(view==='pending'?'No posts to review':'Nothing here yet'):
-        kind?'No posts of this type yet':scope?'No posts on this question yet':view==='saved'?'Nothing saved yet':view==='mine'?'No posts yet':view==='returned'?'No returns or removals':'Be the first to post';
+        kind?'No posts of this type yet':view==='saved'?'Nothing saved yet':view==='mine'?'No posts yet':view==='returned'?'No returns or removals':'Be the first to post';
       node(empty,'h2','',heading);
       if(!staff&&view!=='returned'){
         node(empty,'p','co-sub',view==='saved'?'Save a card or solution you want to revisit.':
-          scope?.question_id?'Share a step that helped you solve this question.':
           'Share a memory trick or explain a step you found useful.');
         if(view==='saved')button(empty,'Browse posts',()=>change('feed'),'co-secondary');
         else if(kind)button(empty,'Show all posts',()=>change(view),'co-secondary');
@@ -577,8 +577,164 @@ window.Community=(()=>{
       button(pager,'Next',()=>change(view,kind,offset+size)).disabled=offset+size>=d.total;
     }
   }
-  function list(items){
-    const grid=box(pane,'co-grid');
+  // Keep the underlying answer, study map or feed mounted. A history entry
+  // belongs only to its open dialog and never contains a question or post.
+  function backCloses(panel){
+    const marker=Date.now()+'-'+(++threadSerial),url=location.href;
+    try{history.pushState({...history.state,csDiscussion:marker},'');}
+    catch{return;} // A sandbox can disallow writing to browser history.
+    const back=()=>{
+      if(panel.open&&history.state?.csDiscussion!==marker)panel.close();
+    };
+    window.addEventListener('popstate',back);
+    panel.addEventListener('close',()=>{
+      window.removeEventListener('popstate',back);
+      if(!leaving&&location.href===url&&history.state?.csDiscussion===marker)history.back();
+    },{once:true});
+  }
+  function discuss(id){
+    if(!question(id)||thread||dialog.open||leaving)return;
+    epoch++;
+    const host=node(document.body,'dialog','co co-modal co-social co-discussion');
+    const t=thread={host,question_id:id,offset:0,version:0,signature:null};
+    host.setAttribute('aria-labelledby','co-discussion-title');
+    const head=box(host,'co-line');
+    const info=box(head,'');
+    node(info,'small','co-sub',describe(id));
+    node(info,'h2','','Question discussion').id='co-discussion-title';
+    const close=button(head,'',()=>host.close(),'co-close','x');
+    close.setAttribute('aria-label','Close discussion');
+    const scroll=t.scroll=box(host,'co-discussion-scroll');
+    const tools=t.tools=box(scroll,'co-discussion-tools');
+    tools.hidden=true;
+    const rate=box(tools,'co-rating'),copy=box(rate,'');
+    node(copy,'strong','','How useful was this question?');
+    t.summary=node(copy,'p','co-sub');
+    t.stars=box(rate,'co-stars');
+    t.stars.setAttribute('role','group');t.stars.setAttribute('aria-label','Rate this question');
+    for(let n=1;n<=5;n++){
+      const b=button(t.stars,'',()=>rateQuestion(t,n),'co-star');
+      const label=n===1?'1 star':n+' stars';
+      b.setAttribute('aria-label',label);b.title=label;
+      b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!t.saving)paintStars(t,n);};
+    }
+    t.stars.onpointerleave=()=>{if(!t.saving)paintStars(t,t.mine);};
+    const bar=box(tools,'co-line co-thread-line');
+    node(bar,'p','co-sub','Anonymous after teacher approval.');
+    button(bar,'Comment',()=>comment(t),'co-main co-remark','pencil');
+    t.feed=box(scroll,'co-discussion-posts');
+    node(t.feed,'p','co-sub','Loading discussion…');
+    t.note=node(host,'div','co-thread-note');
+    t.note.setAttribute('role','status');
+    host.addEventListener('close',()=>{
+      clearTimeout(t.clearNote);clearInterval(t.timer);
+      if(thread===t)thread=null;
+      host.remove();
+      if(!root.hidden&&!leaving)load(true);
+    },{once:true});
+    host.showModal();backCloses(host);
+    // The community feed already polls when it is the background screen.
+    if(root.hidden)t.timer=setInterval(watch,12000);
+    readThread(t);
+  }
+  function paintStars(t,count){
+    [...t.stars.children].forEach((b,i)=>{
+      b.textContent=i<count?'★':'☆';
+      b.classList.toggle('filled',i<count);
+      b.setAttribute('aria-pressed',String(i+1===t.mine));
+    });
+  }
+  function showRating(t,rating){
+    t.mine=rating.mine;
+    paintStars(t,t.mine);
+    const {count,average}=rating;
+    t.summary.textContent=count&&Number.isFinite(average)?
+      'Class average '+average.toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet';
+  }
+  function lockThread(t){
+    t.tools.hidden=true;
+    t.feed.replaceChildren();
+    node(t.feed,'p','co-sub','A mark on this question unlocks ratings and discussion.');
+    t.signature=null;
+  }
+  async function rateQuestion(t,stars){
+    if(t!==thread||t.saving||t.tools.hidden||leaving||stars===t.mine)return;
+    t.saving=true;t.version++;
+    t.stars.setAttribute('aria-busy','true');
+    paintStars(t,stars);
+    try{
+      const data=await api('/v1/community/rating','POST',{question_id:t.question_id,stars});
+      if(t!==thread||leaving)return;
+      showRating(t,data);
+      message('Rating saved · '+data.mine+' / 5');
+    }catch(e){
+      if(t!==thread||leaving)return;
+      if(e.status===403)lockThread(t);
+      else{paintStars(t,t.mine);message(errorText(e));}
+    }finally{
+      t.saving=false;t.stars.removeAttribute('aria-busy');
+    }
+  }
+  async function readThread(t,start=t.offset,force=false){
+    if(t!==thread||!t.host.open||leaving||t.saving||t.reading&&!force)return;
+    const version=++t.version;
+    t.reading=version;
+    const current=()=>thread===t&&t.host.open&&version===t.version&&!dialog.open&&!leaving;
+    const params=new URLSearchParams({question_id:t.question_id,view:'feed',limit:size,offset:start});
+    try{
+      const d=await api('/v1/community?'+params);
+      if(!current())return;
+      if(!d.rating)return lockThread(t);
+      t.tools.hidden=false;
+      showRating(t,d.rating);
+      if(!d.items.length&&start)return readThread(t,Math.max(0,start-size),true);
+      const signature=JSON.stringify([start,d.total,d.items]);
+      if(t.signature===signature)return;
+      const moved=t.offset!==start;
+      t.offset=start;t.signature=signature;
+      const y=t.scroll.scrollTop;
+      const posts=()=>[...t.feed.querySelectorAll('.co-post')];
+      const anchor=posts().find(p=>p.getBoundingClientRect().bottom>t.scroll.getBoundingClientRect().top);
+      const top=anchor?.getBoundingClientRect().top;
+      const focused=document.activeElement;
+      const active=focused.closest('.co-post');
+      const index=active?[...active.querySelectorAll('button')].indexOf(focused):-1;
+      t.feed.replaceChildren();
+      if(d.items.length)list(d.items,t);
+      else node(t.feed,'p','co-sub co-first-comment','No comments yet. Share a step that helped you.');
+      if(start||d.total>size){
+        const nav=box(t.feed,'co-pager');
+        button(nav,'Previous',()=>readThread(t,start-size,true)).disabled=!start;
+        node(nav,'span','co-sub',start+1+'–'+(start+d.items.length)+' / '+d.total);
+        button(nav,'Next',()=>readThread(t,start+size,true)).disabled=start+size>=d.total;
+      }
+      t.scroll.scrollTop=moved?0:y;
+      if(!moved&&anchor&&y>0){
+        const match=posts().find(p=>p.dataset.post===anchor.dataset.post);
+        if(match)t.scroll.scrollTop+=match.getBoundingClientRect().top-top;
+      }
+      if(!moved&&index>=0){
+        const match=posts().find(p=>p.dataset.post===active.dataset.post);
+        match?.querySelectorAll('button')[index]?.focus({preventScroll:true});
+      }
+    }catch(e){
+      if(!current())return;
+      if(e.status===403)return lockThread(t);
+      if(t.signature)return message(errorText(e));
+      t.feed.replaceChildren();
+      node(t.feed,'p','co-warn',errorText(e));
+      button(t.feed,'Retry',()=>readThread(t,start,true),'co-plain','refresh');
+    }finally{if(t.reading===version)t.reading=0;}
+  }
+  function list(items,discussion=null){
+    const grid=box(discussion?.feed||pane,'co-grid');
+    if(discussion){
+      // Group only visible parents. A parent outside this page is represented
+      // by the approved title returned with the reply.
+      const parents=new Set(items.filter(p=>!p.reply_to).map(p=>p.id));
+      items=items.filter(p=>!parents.has(p.reply_to))
+        .flatMap(p=>[p,...items.filter(reply=>reply.reply_to===p.id).reverse()]);
+    }
     for(const item of items){
       const p=node(grid,'article','co-post');p.dataset.post=item.id;
       const meta=box(p,'co-meta');
@@ -587,8 +743,13 @@ window.Community=(()=>{
       if(item.featured)node(meta,'span','co-choice','✦ Teacher pick');
       if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':statuses[item.status]);
       if(item.previous)node(meta,'span','rv-tag','Revised');
-      node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
-      node(p,'h3','',item.starter?en(item.title):item.title);
+      if(!discussion)node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
+      if(item.reply_to){
+        p.classList.add('co-response');
+        const context=node(p,'small','co-reply-context',item.reply_title?'Reply to “'+item.reply_title+'”':'Reply · Original comment unavailable');
+        context.prepend(icon(context,'corner-down-left'));
+      }
+      if(!item.reply_to||item.title!=='Reply')node(p,'h3','',item.starter?en(item.title):item.title);
       const isCard=item.kind==='flashcard';
       // In the social feed the card is a peer's explanation, ready to read.
       // Question solutions remain server-gated. Personal saved decks keep reveal.
@@ -612,7 +773,9 @@ window.Community=(()=>{
             thanked=null;
           }
         }else if(item.helpful_count)node(a,'small','co-sub',item.helpful_count+' found this helpful');
-        if(!isCard&&!scope?.question_id)button(a,'Discuss',()=>open({question_id:item.question_id,from:view}),'co-link','messages');
+        if(!isCard&&!discussion)button(a,'Discuss',()=>open({question_id:item.question_id}),'co-link','messages');
+        if(discussion&&!item.reply_to&&!isCard&&item.question_id===discussion.question_id)
+          button(a,'Reply',()=>comment(discussion,item),'co-link co-reply','corner-down-left');
         const save=button(a,item.saved?'Saved':'Save',b=>react(b,item,'save',!item.saved),'co-plain co-save','bookmark');
         save.setAttribute('aria-pressed',item.saved);
         save.title=item.saved?'Remove from saved posts':'Save this post';
@@ -637,7 +800,8 @@ window.Community=(()=>{
   function moderation(a,item){
     if(item.question_id)button(a,'Question and mark scheme',()=>reference(item),'co-link','book-2');
     if(item.status==='pending'){
-      button(a,item.reported?'Restore':'Publish',e=>review(e,item,'approve'),'co-main','check');
+      if(!item.reply_to||item.reply_title)
+        button(a,item.reported?'Restore':'Publish',e=>review(e,item,'approve'),'co-main','check');
       if(!item.reported)button(a,'Return for edits',()=>confirmAction(item,'reject'),'co-plain');
     }
     if(item.status==='published'){
@@ -664,14 +828,20 @@ window.Community=(()=>{
     }catch(e){content.textContent=errorText(e);}
   }
   async function mutate(btn,request,done){
+    const origin=thread;
     btn.disabled=true;epoch++;
+    if(origin)origin.version++;
     try{
       await request();
+      if(origin!==thread||leaving)return;
       if(dialog.open&&dialog.contains(btn))dialog.close();
-      message(done);await load(true);
+      message(done);
+      if(origin)await readThread(origin,origin.offset,true);
+      else await load(true);
     }catch(e){
+      if(origin!==thread||leaving)return;
       if(dialog.contains(btn)&&dialog.open)dialog.querySelector('.co-warn').textContent=errorText(e);
-      else{message(errorText(e));await load(true);}
+      else{message(errorText(e));if(origin)readThread(origin,origin.offset,true);else await load(true);}
     }finally{btn.disabled=false;}
   }
   const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
@@ -693,6 +863,7 @@ window.Community=(()=>{
     node(h,'h2','',title).id='co-modal-title';
     const b=button(h,'',()=>dialog.close(),'co-close','x');b.setAttribute('aria-label','Close');
     dialog.showModal();
+    if(thread)backCloses(dialog);
   }
   function warn(p){
     const w=node(p,'p','co-warn');w.setAttribute('role','alert');return w;
@@ -718,17 +889,24 @@ window.Community=(()=>{
     for(const [key,name] of Object.entries(labels))field.add(new Option(name,key));
     field.value=value;return field;
   }
-  function comment(target){
-    if(staff||dialog.open||!question(target.question_id)||leaving)return;
-    modal('Write a comment');
+  function comment(target,reply=null){
+    if(staff||dialog.open||target!==thread||target.tools.hidden||!question(target.question_id)||leaving)return;
+    modal(reply?'Write a reply':'Write a comment');
     const form=node(dialog,'form','co-form co-comment');
     node(form,'strong','',describe(target.question_id));
-    const selectLabel=node(form,'label','','Share');
-    const kind=select(form,'co-comment-type',{pitfall:'An easy step to miss',solution:'My approach'},'pitfall');
-    selectLabel.htmlFor=kind.id;
+    let kind;
+    if(reply){
+      const quote=box(form,'co-note co-reply-quote');
+      node(quote,'strong','',reply.title);
+      node(quote,'p','',reply.body);
+    }else{
+      const selectLabel=node(form,'label','','Share');
+      kind=select(form,'co-comment-type',{pitfall:'An easy step to miss',solution:'My approach'},'pitfall');
+      selectLabel.htmlFor=kind.id;
+    }
     const body=node(form,'textarea','co-field');body.rows=4;body.required=true;body.maxLength=600;
     body.placeholder='Explain an idea or a common mistake in your own words. Leave out exam text, full answers and personal details.';
-    body.setAttribute('aria-label','Comment');
+    body.setAttribute('aria-label',reply?'Reply':'Comment');
     const label=node(form,'label','co-consent');
     const agree=node(label,'input');agree.type='checkbox';agree.required=true;
     node(label,'span','','I agree to share this anonymously after approval with classmates who have a mark on this question.');
@@ -736,25 +914,29 @@ window.Community=(()=>{
     const send=node(form,'button','co-main','Submit for review');send.type='submit';
     let pending,busy=false;
     function enable(){send.disabled=busy||!agree.checked||!body.value.trim();}
-    body.oninput=kind.onchange=()=>{agree.checked=false;enable();};
+    body.oninput=()=>{agree.checked=false;enable();};
+    if(kind)kind.onchange=body.oninput;
     agree.onchange=enable;enable();body.focus();
     form.onsubmit=async e=>{
       e.preventDefault();
       if(send.disabled||busy||leaving||!dialog.open)return;
       busy=true;enable();msg.textContent='Submitting…';
-      for(const f of [kind,body,agree])f.disabled=true;
+      const fields=[kind,body,agree].filter(Boolean);
+      for(const f of fields)f.disabled=true;
       const value=body.value.trim();
-      if(!pending||value!==pending.body||kind.value!==pending.kind)
-        pending={kind:kind.value,question_id:target.question_id,title:kind.selectedOptions[0].textContent,
-                 body:value,request_id:crypto.randomUUID()};
+      const type=reply?reply.kind:kind.value;
+      if(!pending||value!==pending.body||type!==pending.kind)
+        pending={kind:type,question_id:target.question_id,title:reply?'Reply':kind.selectedOptions[0].textContent,
+                 body:value,request_id:crypto.randomUUID(),...(reply?{reply_to:reply.id}:{})};
       try{
         await api('/v1/community','POST',pending);
         if(!form.isConnected||!dialog.open||leaving)return;
-        dialog.close();message('Comment submitted. Track it under My posts.');
+        dialog.close();message((reply?'Reply':'Comment')+' sent for teacher approval.');
       }catch(err){
         if(!form.isConnected)return;
-        msg.textContent=err.status===403?'Your mark has changed. Check your answer history.':errorText(err);
-        for(const f of [kind,body,agree])f.disabled=false;
+        msg.textContent=err.status===403?'Your mark has changed. Check your answer history.':
+          reply&&err.status===404?'The original comment is no longer available.':errorText(err);
+        for(const f of fields)f.disabled=false;
         busy=false;enable();
       }
     };
@@ -847,6 +1029,7 @@ window.Community=(()=>{
       const saved=card&&editor.saved();
       const content=saved?{title:payload.title,body:payload.body,topic:payload.topic,revision:saved.revision,consent:true}:payload;
       if(origin)content.parent_id=origin.id;
+      if(origin?.previous?.reply_to)content.reply_to=origin.previous.reply_to;
       const key=JSON.stringify([saved?.id,content]);
       if(previous!==key){request={...content,request_id:crypto.randomUUID()};previous=key;}
       const fields=[...form.elements].filter(n=>!n.disabled);form.dataset.sending='yes';
@@ -855,7 +1038,7 @@ window.Community=(()=>{
         await api(saved?'/v1/community/drafts/'+saved.id+'/submit':'/v1/community','POST',request);
         if(!dialog.contains(form)||!dialog.open||leaving)return;
         dialog.close();message('Submitted. Your class can see the post after approval.');
-        if(!root.hidden&&view!=='relay')change('mine');
+        if(!root.hidden&&view!=='relay'&&!origin?.previous?.reply_to)change('mine');
       }catch(e){
         delete form.dataset.sending;
         msg.textContent=errorText(e);fields.forEach(n=>n.disabled=false);
@@ -1067,8 +1250,12 @@ window.Community=(()=>{
   function attach(parent,row){
     if(staff||!question(row.question_id))return;
     const group=box(parent,'co-related');
-    button(group,'Question discussion · Unlocked',()=>open(row),'co-inline co-unlocked','messages');
-    button(group,'Continue studying',()=>window.StudyPlan?.go('today'),'co-inline','arrow-right');
+    button(group,'Rate & discuss',()=>open(row),'co-inline co-unlocked','messages');
+    button(group,'Back',()=>{
+      if(history.state?.csAnswers&&location.hash==='#papers/'+row.question_id)history.back();
+      else if(history.state?.csHomework==='tasks')window.StudyPlan?.go('tasks');
+      else window.StudyPlan?.go('today');
+    },'co-inline','arrow-left');
   }
   function improved(p,row){
     if(!staff&&question(row.question_id))button(p,'Share how you improved',()=>compose('solution',row.question_id),'co-inline','sparkles');
@@ -1104,6 +1291,7 @@ window.Community=(()=>{
   const practicePeers=(t,follow,active)=>openCards('peers',t,follow,active);
   const reviewDue=chapter=>openCards('next',null,null,null,chapter===2?2:1);
   function gradeChanged(){
+    if(thread){changed();return;}
     if(root&&!root.hidden&&view==='checkpoint'){changed();return;}
     if(!staff&&root&&!root.hidden&&['badges','cards','creator'].includes(view))changed();
   }

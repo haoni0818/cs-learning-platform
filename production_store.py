@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 29
+SCHEMA_VERSION = 30
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -416,8 +416,68 @@ async def migrate(conn):
                     (tenant_id,learner_id,unit,step) WHERE correct;
                 INSERT INTO school_schema VALUES(29);
             """)
+            version = 29
+        if version == 29:
+            # Preserve Chapter 1 receipts and their keys. The API converts
+            # Chapter 2 unit numbers 1..9 to a disjoint storage range.
+            await conn.execute("""
+                ALTER TABLE school_paper_checks
+                    DROP CONSTRAINT school_paper_checks_unit_check,
+                    ADD CONSTRAINT school_paper_checks_unit_check
+                    CHECK (unit BETWEEN 1 AND 6 OR unit BETWEEN 101 AND 109);
+                CREATE TABLE school_question_ratings(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    question_id text NOT NULL REFERENCES school_questions(id),
+                    stars smallint NOT NULL CHECK (stars BETWEEN 1 AND 5),
+                    changed_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(changed_at)),
+                    PRIMARY KEY (tenant_id,learner_id,question_id)
+                );
+                CREATE INDEX school_rating_totals ON school_question_ratings(tenant_id,question_id)
+                    INCLUDE (stars);
+                ALTER TABLE school_community_posts
+                    ADD COLUMN reply_to uuid,
+                    ADD CONSTRAINT school_community_reply_target UNIQUE (tenant_id,id,question_id),
+                    ADD CONSTRAINT school_community_reply_check CHECK (reply_to IS NULL OR
+                        (question_id IS NOT NULL AND reply_to<>id AND reply_to IS DISTINCT FROM parent_id));
+                -- parent_id tracks revisions by the same author. A reply can be
+                -- by a classmate, but must refer to the same published question.
+                ALTER TABLE school_community_posts
+                    ADD CONSTRAINT school_community_reply FOREIGN KEY (tenant_id,reply_to,question_id)
+                        REFERENCES school_community_posts(tenant_id,id,question_id);
+                CREATE INDEX school_community_replies ON school_community_posts(tenant_id,reply_to,created_at,id)
+                    WHERE reply_to IS NOT NULL;
+                INSERT INTO school_schema VALUES(30);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
+
+
+async def rollback_schema_30(conn):
+    """Revert schema 30 only if all new data structures are unused."""
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(9618022)")
+        versions = await conn.fetchval("SELECT array_agg(version ORDER BY version DESC) FROM school_schema")
+        if not versions or versions[:2] != [30, 29]:
+            raise ValueError("Expected the schema 30 upgrade over schema 29")
+        await conn.execute("""LOCK TABLE school_paper_checks, school_community_posts,
+            school_question_ratings IN ACCESS EXCLUSIVE MODE""")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_paper_checks WHERE unit > 6)"):
+            raise ValueError("Chapter 2 paper receipts exist. Keep schema 30 and use the recovery plan.")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_question_ratings)"):
+            raise ValueError("Question ratings exist. Keep schema 30 and use the recovery plan.")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_community_posts WHERE reply_to IS NOT NULL)"):
+            raise ValueError("Question replies exist. Keep schema 30 and use the recovery plan.")
+        await conn.execute("""
+            ALTER TABLE school_community_posts DROP CONSTRAINT school_community_reply;
+            ALTER TABLE school_community_posts
+                DROP COLUMN reply_to, DROP CONSTRAINT school_community_reply_target;
+            DROP TABLE school_question_ratings;
+            ALTER TABLE school_paper_checks
+                DROP CONSTRAINT school_paper_checks_unit_check,
+                ADD CONSTRAINT school_paper_checks_unit_check CHECK (unit BETWEEN 1 AND 6);
+            DELETE FROM school_schema WHERE version=30;
+        """)
+
 
 async def issue_token(conn, tenant, subject, role, hours):
     if role not in ('student', 'teacher') or not 0 < hours <= 168:

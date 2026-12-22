@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**v0.58 development · schema 29 · school rollout pending.** Continue from this private checkout. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
+**v0.59 development · schema 30 · school rollout pending.** Continue from this private checkout. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
 
 Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
@@ -10,6 +10,8 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
+| [Today](http://127.0.0.1:18083/#today) · [Homework](http://127.0.0.1:18083/#tasks) · [My answers](http://127.0.0.1:18083/#answers) | v0.59 local session with one assigned question, a synthetic mark and two approved peer posts. Choose the marked answer, then Rate & discuss. The sample history lives only in this session. |
+| [Chapter 1](http://127.0.0.1:18083/#chapter1) · [Chapter 2](http://127.0.0.1:18083/#chapter2) · [Paper drills](http://127.0.0.1:18083/#chapter2-papers) | v0.59 full authorised bank. The first two paths support original scans and a new review scenario after a correction. Older preview processes have earlier APIs and disposable databases. |
 | [Chapter 2](http://127.0.0.1:18082/#chapter2) · [Today](http://127.0.0.1:18082/#today) | v0.58 full authorised local bank. Start with Number systems, or switch to Communication. 970 questions with verified images, including 26 classified under Chapter 2. |
 | [Progress](http://127.0.0.1:18081/#progress) · [Mistake book](http://127.0.0.1:18081/#recall) · [Class practice](http://127.0.0.1:18081/?view=teacher#chapter-class) | v0.58 synthetic practice. The temporary session includes one completed set, with two first-time passes and one correction. A fresh launch with `--class-examples` requires doing the set again. |
 | [Today](http://127.0.0.1:18077/#today) · [Quick review](http://127.0.0.1:18077/#quick-review) | v0.57 synthetic class. Use `--port 18077 --class-examples --daily-examples` for Chapter 1 reviews and mobile daily goals. |
@@ -31,11 +33,13 @@ These links work only on the computer running each local service. Keep every pre
 | [Original personal workspace](http://127.0.0.1:18086/) | Separate private service on the original computer. Leave its identities, records and running process untouched. |
 | [Appearance studies](http://127.0.0.1:18054/reward-preview.html) | Earlier visual experiments for comparison. The 3D neon experiment is archived. |
 
-For a full-bank preview on 18082, 18061, 18060, 18055 or 18057, add `--catalog "<approved-directory>/catalog.sqlite3"` to the home command with your chosen port. Keep the approved snapshot and its [matching supplements](QUESTION_BANK.md#authorised-home-preview) read-only and outside Git. Full-bank mode starts without example progress. Ports alone do not select content.
+For a full-bank preview on 18083, 18082, 18061, 18060, 18055 or 18057, add `--catalog "<approved-directory>/catalog.sqlite3"` to the home command with your chosen port. Keep the approved snapshot and its [matching supplements](QUESTION_BANK.md#authorised-home-preview) read-only and outside Git. Full-bank mode starts without example progress. Ports alone do not select content.
 
 ## Current work
 
-- **[Chapter 2](docs/PROGRESS.md#chapter-2-communication)** has 27 skills, two original scenarios per skill and a nine-step challenge. The direct path, first-attempt feedback, correction, check-in and private teacher totals were exercised with synthetic accounts. Chapter 2 corrections and mixed practice are separate from Chapter 1 spaced review. The new questions still need subject-teacher sign-off.
+- **[Today and homework](docs/PROGRESS.md#today-and-homework)** share a mobile check-in strip. A short practice pass never unlocks the discussion for a whole paper question. Question ratings mean usefulness. Comments and one level of replies require teacher approval. A hidden original also hides its replies. Deployment requires [schema 30](deploy/README.md#v059-release-checks), updated grants, the matching API and the student gateway.
+
+- **[Chapter 2](docs/PROGRESS.md#chapter-2-communication)** has 27 skills, two original scenarios per skill and a nine-step challenge. The direct path, first-attempt feedback, correction, check-in and private teacher totals were exercised with synthetic accounts. Lesson corrections remain available on demand. Corrected Chapter 2 paper drills now join the existing review schedule. The new questions still need subject-teacher sign-off.
 - **My learning** puts the current task first. Flashcards, badges and practice stay here. [Today](http://127.0.0.1:18060/#today) and the [offline study sheet](docs/STUDY_PREVIEW.md) no longer show experimental controls. The prototypes remain outside the web bundle.
 - **Community** opens on approved posts from the class. A mark unlocks discussion of that question. Each week, three different readers can light the three lamps by marking peer posts helpful. The totals are anonymous and reflect withdrawals. [Duolingo's feed](https://blog.duolingo.com/core-tabs-redesign/) and [Friends Quests](https://blog.duolingo.com/friends-quests/) informed the simple reaction and shared goal.
 - **Timed practice** supports complete Paper 1 and 2 sets, server deadlines, question flags, autosave, resume and a final review. Marking requires an explicit request. Allowed AI practice marking also needs consent and a privacy check. Blank questions count as zero. Pending marks keep the total hidden.

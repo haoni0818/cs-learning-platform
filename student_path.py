@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+import community
 import daily_items
 import diagnostics
 import followups
@@ -62,7 +63,8 @@ SELECT l.question_id,l.id AS latest_id,l.created_at,l.first_at,l.first_id,
        (g.created_at AT TIME ZONE 'Asia/Shanghai')::date AS graded_day,
        (g.corrected_at AT TIME ZONE 'Asia/Shanghai')::date AS corrected_day,
        (SELECT count(*) FROM school_community_posts p
-        WHERE p.tenant_id=$1 AND p.question_id=g.question_id AND p.state='published') AS discussions
+        WHERE p.tenant_id=$1 AND p.question_id=g.question_id AND p.state='published'
+          AND """ + community._THREAD_VISIBLE + """) AS discussions
 FROM latest l LEFT JOIN graded g ON g.question_id=l.question_id
 LEFT JOIN timeline t ON t.question_id=l.question_id
 ORDER BY l.created_at DESC,l.id DESC
@@ -318,9 +320,10 @@ async def practice_records(db, tenant, learner):
     return bank,attempts,marks,memory,tracking
 
 
-async def _next_review(db, tenant, learner, today, *, progress=None):
+async def _next_review(db, tenant, learner, today, *, progress=None, paper_state=None, network_groups=None):
     """Reflect today's notebook queue without displacing original paper corrections."""
     import paper_practice
+    import network_papers
     import recall
 
     # Uncorrected original subparts stay on the original scan. The same
@@ -332,7 +335,7 @@ async def _next_review(db, tenant, learner, today, *, progress=None):
             GROUP BY drill_key HAVING NOT bool_or(correct)
         )""",tenant,learner)
     if open_item:
-        bank,held,latest=await paper_practice._state(db,tenant,learner)
+        bank,held,latest=paper_state or await paper_practice._state(db,tenant,learner)
         try:
             groups,_=paper_practice._plan(0,bank,held,latest)
         except HTTPException as exc:
@@ -346,6 +349,11 @@ async def _next_review(db, tenant, learner, today, *, progress=None):
                     return dict(kind="paper",unit=group["unit"],title=group["topic"],
                                 pending=group["pending"])
 
+        for group in network_groups or ():
+            if group["pending"]:
+                return dict(kind="paper",chapter=2,unit=group["unit"],
+                            title=network_papers.TITLES[group["unit"]-1],pending=group["pending"])
+
     notebook = await recall._read(db,tenant,learner,summary=True,warmup=True,today=today)
     warmup = notebook["warmup"]
     if progress is not None:
@@ -353,7 +361,9 @@ async def _next_review(db, tenant, learner, today, *, progress=None):
     if not warmup["queue"]:
         return None
     row = warmup["queue"][0]
-    return dict(kind="recall",topic=row["topic"],skill=row["skill"],
+    scope={r.get("chapter",1) for r in warmup["queue"]+warmup["results"]}
+    extra={"chapter":2 if scope=={2} else 0} if 2 in scope else {}
+    return dict(kind="recall",topic=row["topic"],skill=row["skill"],**extra,
                 title=row.get("display_topic") or row["topic"],label=row["label"],
                 stage=row["stage"],source=row["source"],
                 warmup={key:warmup[key] for key in ("day","goal","done")})
@@ -396,10 +406,19 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
             signals = daily_coach.Practice(today,bank,attempts,marks,tracking,plan=plan)
             lesson = result["journey"] = chapter_run.journey(rows,today,signals)
             network_rows = {}
+            paper_state = network_groups = None
             if networks:
                 import network_run
                 network_rows = await network_run._latest(db,tenant,learner)
                 other = result["networks"] = network_run.journey(network_rows,today)
+                import paper_practice
+                paper_state = await paper_practice._state(db,tenant,learner,None)
+                try:
+                    network_groups,_ = paper_practice._plan(0,*paper_state,chapter=2)
+                    result["network_drills"] = paper_practice.network_overview(network_groups,network_rows)
+                except HTTPException as exc:
+                    if exc.status_code!=503:
+                        raise
                 # A read, preview or chapter switch alone cannot replace the
                 # current lesson. Use the most recent answer across devices.
                 result["lesson_chapter"] = 1
@@ -417,7 +436,8 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
             mandatory=any(x["kind"] in ("assigned","set") for x in queue.items)
             if not mandatory and not lesson["resumed"]:
                 progress_summary = {}
-                result["next_review"]=await _next_review(db,tenant,learner,today,progress=progress_summary)
+                result["next_review"]=await _next_review(db,tenant,learner,today,progress=progress_summary,
+                                                        paper_state=paper_state,network_groups=network_groups)
                 if progress_summary:
                     result["warmup"] = progress_summary
             suggested = lesson.get("focus_topic",lesson.get("topic"))

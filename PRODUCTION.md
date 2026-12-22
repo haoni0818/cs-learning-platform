@@ -1,6 +1,6 @@
-# School production service · v0.58 and release history
+# School production service · v0.59 and release history
 
-**For the v0.58 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 29, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker, Chapter 2 exercises and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.59 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 30, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker, Chapter 2 exercises and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,10 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.59** · [Question feedback](community.py) adds one editable 1–5 star rating per learner, class and question. The student gateway admits `POST /v1/community/rating` without a query. Replies use the existing contribution route and link to the same class and question through `reply_to`. Keep `parent_id` for author revisions. The API checks eligibility and moderation. The grading worker has no access. Restore and reapply [grants](deploy/grants.sql) before reopening access.
+
+**v0.59** · [Chapter 2 paper practice](paper_practice.py) links nine topics to [verified original paper fields](network_papers.py). Both paper routes accept `chapter=2` and default to Chapter 1. Omit the unit or request unit 0 for an overview. Answers use Chapter 1 units 1–6 or Chapter 2 units 1–9. Schema 30 stores Chapter 2 as 101–109 in `school_paper_checks`. Existing Chapter 1 receipts, identifiers and grants stay unchanged. The optional Today summary includes paper progress. These field checks leave exam grades and XP unchanged. Follow the [release checks](deploy/README.md#v059-release-checks) and [rollback limits](deploy/README.md#roll-back-from-v059).
 
 **v0.58** · [Chapter 2 communication](network_run.py) adds nine topic sets and one mixed challenge. The student reads `GET /v1/chapters/2` and submits to `POST /v1/chapters/2/check`. The optional Today query `?view=today&journey=true&networks=true` on `/v1/student-path` adds a personal summary. Store Chapter 2 practice in `school_network_checks` separately from exam marks. Only the API can read and append receipts. Preserve the [versioned questions](network_items.py), order and option shuffle when restoring a backup. Test [replay, scope and recovery](deploy/README.md#v058-release-checks) with synthetic accounts.
 

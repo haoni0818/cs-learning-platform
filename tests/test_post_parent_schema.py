@@ -1,4 +1,4 @@
-"""Schema 22. Each submitted revision follows a single post in its author's class."""
+"""Class isolation, rating ownership and independent revision and reply links."""
 import asyncio
 import os
 import unittest
@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import migrate, SCHEMA_VERSION
+from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30
 from test_community import local_test_db
 
 
@@ -35,6 +35,7 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
 
     async def test_upgrade_preserves_rows_on_failure_and_retry(self):
         db = self.db
+        await rollback_schema_30(db)
         await db.execute("""DROP TABLE school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
             ALTER TABLE school_card_drafts DROP COLUMN parent_id;
@@ -64,9 +65,62 @@ class PostParents(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(migrate(db), migrate(other))
         await migrate(db)
         self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"), SCHEMA_VERSION)
-        self.assertEqual(await snapshot(), [dict(row, parent_id=None) for row in before])
+        self.assertEqual(await snapshot(), [dict(before[0], parent_id=None, reply_to=None),
+                                            dict(before[1], parent_id=None)])
         self.assertTrue(await other.fetchval("""SELECT indisvalid AND indisunique AND indpred IS NOT NULL
             FROM pg_index WHERE indexrelid='school_community_one_successor'::regclass"""))
+
+    async def seed_questions(self):
+        await import_questions(self.db,[dict(id=q,topic="Test",prompt="Synthetic prompt " + q,
+            rubric="Synthetic criteria",max_marks=1) for q in ("a","b")])
+
+    async def test_rating_ownership_bounds_and_safe_rollback(self):
+        db = self.db
+        await self.seed_questions()
+        query = """INSERT INTO school_question_ratings(tenant_id,learner_id,question_id,stars)
+            VALUES ($1,$2,$3,$4) RETURNING changed_at"""
+        for score in (0,6):
+            with self.assertRaises(asyncpg.CheckViolationError):
+                await db.execute(query,"class","s","a",score)
+        with self.assertRaises(asyncpg.ForeignKeyViolationError):
+            await db.execute(query,"class","s","unknown",3)
+        for row in (("class","s","a",1),("other","s","a",5),("class","t","a",4),("class","s","b",2)):
+            self.assertIsNotNone((await db.fetchval(query,*row)).tzinfo)
+        with self.assertRaises(asyncpg.UniqueViolationError):
+            await db.execute(query,"class","s","a",3)
+        with self.assertRaisesRegex(ValueError, "Question ratings exist"):
+            await rollback_schema_30(db)
+        self.assertEqual(await db.fetchval("SELECT count(*) FROM school_question_ratings"),4)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),30)
+
+    async def test_reply_isolation_revision_parent_and_safe_rollback(self):
+        db = self.db
+        await self.seed_questions()
+        async def post(item, author, reply=None, parent=None, *, tenant="class", question="a"):
+            await db.execute("""INSERT INTO school_community_posts
+                (tenant_id,author_id,id,request_id,content_key,kind,question_id,title,body,topic,reply_to,parent_id)
+                VALUES ($1,$2,$3,$3,$4,'solution',$5,'Synthetic','Synthetic reply','Test',$6,$7)""",
+                tenant,author,item,item.bytes,question,reply,parent)
+        root, draft, revision = uuid4(),uuid4(),uuid4()
+        await post(root,"alice")
+        await rollback_schema_30(db)
+        self.assertEqual(await db.fetchval("SELECT id FROM school_community_posts"),root)
+        await migrate(db)
+        self.assertIsNone(await db.fetchval("SELECT reply_to FROM school_community_posts"))
+        for invalid in (dict(tenant="other"),dict(question="b")):
+            with self.assertRaises(asyncpg.ForeignKeyViolationError):
+                await post(uuid4(),"bob",root,**invalid)
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await post(draft,"bob",draft)
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await post(draft,"alice",root,root)
+        await post(draft,"bob",root)
+        await post(revision,"bob",root,draft)
+        with self.assertRaisesRegex(ValueError,"Question replies exist"):
+            await rollback_schema_30(db)
+        self.assertEqual(tuple(await db.fetchrow("""SELECT reply_to,parent_id FROM school_community_posts
+            WHERE id=$1""",revision)),(root,draft))
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),30)
 
     async def test_both_foreign_keys_include_tenant_and_author(self):
         db = self.db

@@ -803,6 +803,7 @@ window.Insights=(()=>{
       studentSig=sign;drawStudent(rows);window.StudyPlan?.assigned(rows,res.check);
     }catch(e){
       if(n!==studentRequest||leaving)return;
+      window.StudyPlan?.homeworkUnavailable();
       studentSig='';studentBox.replaceChildren();studentBox.hidden=false;
       btn(studentBox,'Could not load follow-ups. Retry',refresh,'ix-quiet','refresh');
     }
@@ -823,9 +824,7 @@ window.Insights=(()=>{
         item.attempted?'Submitted and awaiting a mark. Check your answer history for updates.':'Complete this question independently. Your result will update when marked.';
       node(copy,'p','ix-sub',note);
       const b=btn(row,item.active?(item.attempted?'View answer':'Start'):'Feedback',async()=>{
-        if(item.focus_topic)window.StudyMap.guide(item.focus_topic,item);
-        await navigation.openPractice(null,item.question_id);
-        if(current===item.question_id)navigation.showPane(item.attempted?'feedback':'write');
+        await window.StudyPlan.homework(item,'tasks');
       },'ix-go '+(item.active?'ix-main':'ix-quiet'),'arrow-right');
       b.disabled=!studentBank;
     }

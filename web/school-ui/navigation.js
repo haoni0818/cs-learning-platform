@@ -198,6 +198,9 @@ window.SchoolNavigation = (() => {
   }
   function question(q) {
     const meta=describe(q);
+    if(!el('study').hidden&&location.hash.startsWith('#papers/')&&location.hash!=='#papers/'+q.id){
+      history.replaceState({...history.state,csHomework:null,csAnswers:null},'','#papers/'+q.id);
+    }
     el('title').textContent=meta.title;
     el('series').textContent=meta.series;
     el('marks').textContent=q.max_marks+' marks';
@@ -243,6 +246,8 @@ window.SchoolNavigation = (() => {
     if (!id || index.get(id).chapter===number) el('chapter').value=number;
     filter(id);
     const target = id || visible[0]?.id;
+    if(id&&!location.hash.startsWith('#view=')&&location.hash!=='#papers/'+id)
+      history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'','#papers/'+id);
     await go(target);
     if (current && current===target) showPane('write');
   }
@@ -270,6 +275,10 @@ window.SchoolNavigation = (() => {
     if(current===id)showPane(drafts.get(id)||!byQuestion.has(id)?'write':'feedback');
   }
   function journal(open) {
+    if(role==='student'&&!location.hash.startsWith('#view=')){
+      const target=open?'#answers':location.hash.startsWith('#papers/')?location.hash:'#papers';
+      if(location.hash!==target)history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'',target);
+    }
     window.Revision?.leave();
     el('practice-link').setAttribute('aria-current',open?'false':'page');
     el('history-link').setAttribute('aria-current',open?'page':'false');
@@ -284,7 +293,9 @@ window.SchoolNavigation = (() => {
     if(!index.has(id)){inform('Practice unavailable for this question.');return;}
     if(!positions.has(id)){clearFilters();filter(id);}
     journal(false);
-    return go(id,attempt);
+    if(!location.hash.startsWith('#view=')&&location.hash!=='#papers/'+id)
+      history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'','#papers/'+id);
+    return go(id,attempt||byQuestion.get(id)?.id);
   }
   function render(items,overview,journalRows) {
     const previousRows=new Map(rows.map(r=>[r.id,r]));
@@ -323,11 +334,15 @@ window.SchoolNavigation = (() => {
       info.className='journal-meta';
       const q=index.get(id);
       text(info,'strong',q ? q.title : describe({id}).label);
-      text(info,'small',id+' · '+new Date(row.created_at).toLocaleString('en-GB'));
+      text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB'));
       if (unread.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
       text(button,'i','').className='ti ti-chevron-right';
-      button.addEventListener('click',()=>openAttempt(id,row.id));
+      button.addEventListener('click',()=>{
+        if(busy)return;
+        if(location.hash==='#answers')history.pushState({...history.state,csAnswers:true},'','#papers/'+id);
+        openAttempt(id,row.id);
+      });
     }
     el('journal-entries').replaceChildren(fragment);
     if(previous) Array.from(el('journal-entries').children).find(v=>v.dataset.attempt===previous)?.focus({preventScroll:true});

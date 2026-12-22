@@ -25,7 +25,7 @@ http {
     ssl_early_data off;
 
     # Match the raw path including method. Preserve authorised queries verbatim.
-    # Restrict daily history paging and Chapter 2 unit selection to canonical queries.
+    # Restrict history, Chapter 2 lessons, paper drills and ratings to approved request shapes.
     # No teacher, workspace preview, administrative, voice or health routes.
     map "$request_method:$request_uri" $student_route {
         default deny;

@@ -40,6 +40,9 @@
   .mn-tab[aria-current=page]{font-weight:800;color:#075949}
   .mn-tab[aria-current=page] .mn-art{background:#d8f5e9;color:#075949}
   .mn-tab:active .mn-art{background:#e9f5ed}
+  .mn-tab .mn-caption{white-space:nowrap}
+  .mn-dot[hidden]{display:none}
+  @media(max-width:370px){.mn-tab .mn-caption{font-size:11px}}
   .mn-dot{position:absolute;right:8px;top:1px;width:11px;height:11px;background:#cf4e26;box-shadow:0 0 0 2px #fff;border-radius:50%}
   .mn-sheet{
     width:min(510px,100%);max-width:none;max-height:calc(100dvh - 18px - env(safe-area-inset-top,0px));

@@ -24,7 +24,7 @@ window.LessonPath=(()=>{
     if(round){
       el.dataset.bounded='true';
       const remaining=round.goal-round.done;
-      icon(tag,'history');add(tag,'span','','Chapter 1 · Quick review');
+      icon(tag,'history');add(tag,'span','',item.chapter===0?'Quick review':'Chapter '+(item.chapter||1)+' · Quick review');
       add(text,'h2','',round.done?remaining+(remaining===1?' skill left':' skills left'):
         'Review '+round.goal+(round.goal===1?' skill':' skills'));
       const progress=add(text,'div','lp-short-count');

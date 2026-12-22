@@ -15,7 +15,7 @@ import threading
 import time
 
 from preflight import (HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
-                       NETWORKS, TEACHER_REVIEW, WARMUP, render, require, static_check)
+                       NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
 HOST = 'students.invalid'
 IP = '127.0.0.1'
@@ -190,6 +190,30 @@ def trial(tmp, nginx, openssl, api):
             request(uri,404,headers={'Cookie':cookie})
         for uri in (NETWORKS, NETWORK_CHECK+'?unit=1', NETWORK_CHECK+'?tenant_id=other'):
             request(uri,404,'POST',headers)
+        request(PAPER+'?chapter=2&unit=1',401)
+        for uri in (PAPER, PAPER+'?unit=6', PAPER+'?chapter=2&unit=0', PAPER+'?chapter=2&unit=9'):
+            request(uri,200,headers={'Cookie':cookie})
+            require(api.seen[-1][1]==uri, 'Paper practice query changed')
+        payload=(b'{"chapter":2,"unit":1,"key":"sample","tries":0,"answer":"abc",'
+                 b'"request_id":"11111111-1111-4111-a111-111111111111"}')
+        request(PAPER_CHECK,401,'POST',{'Origin':origin})
+        request(PAPER_CHECK,403,'POST',{'Cookie':cookie})
+        request(PAPER_CHECK,200,'POST',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('POST',PAPER_CHECK,payload),'Paper submission changed')
+        for suffix in ('?chapter=1&unit=7','?unit=9','?chapter=2&unit=101','?chapter=2&unit=10',
+                       '?chapter=2&unit=2&learner_id=other','?chapter=2&chapter=1','?unit=1&unit=2'):
+            request(PAPER+suffix,404,headers={'Cookie':cookie})
+        request(PAPER_CHECK+'?chapter=2',404,'POST',headers)
+        payload=b'{"question_id":"synthetic","stars":4}'
+        request(RATING,401,'POST',{'Origin':origin})
+        request(RATING,403,'POST',{'Cookie':cookie})
+        request(RATING,404,headers={'Cookie':cookie})
+        request(RATING+'?stars=5',404,'POST',headers)
+        request(RATING+'?learner_id=other',404,'POST',headers)
+        request(RATING,200,'POST',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('POST',RATING,payload),'Rating submission changed')
         request(WARMUP,401)
         request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
         request(WARMUP,200,headers={'Cookie':cookie})
@@ -243,7 +267,7 @@ def trial(tmp, nginx, openssl, api):
             proc.wait(8)
         proc.stderr.close()
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
-                network_query_and_body=True,private_upgrade_headers=True,
+                network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)
 

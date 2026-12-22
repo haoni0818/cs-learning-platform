@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import SCHEMA_VERSION, import_questions, migrate
+from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30
 from test_community import local_test_db
 
 INSERT = """INSERT INTO school_paper_checks
@@ -86,8 +86,39 @@ class PaperReceipts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_paper_checks"),8)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_paper_checks WHERE correct"),4)
 
+    async def test_v29_drill_upgrade_preserves_rows_and_refuses_lossy_rollback(self):
+        db = self.db
+        await db.fetchval(INSERT, *receipt(unit=6, correct=True))
+        await rollback_schema_30(db)
+        with self.assertRaises(ValueError):
+            await rollback_schema_30(db)
+        query = "SELECT xmin::text,ctid::text,* FROM school_paper_checks WHERE unit=6"
+        before = await db.fetchrow(query)
+        await db.execute("ALTER TABLE school_schema ADD CONSTRAINT stop_at_29 CHECK (version<=29)")
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await migrate(db)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"), 29)
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await db.fetchval(INSERT, *receipt(unit=101, drill_key="network:test"))
+        await db.execute("ALTER TABLE school_schema DROP CONSTRAINT stop_at_29")
+        other = await self.connect()
+        await asyncio.gather(migrate(db), migrate(other))
+        self.assertEqual(await other.fetchval("SELECT max(version) FROM school_schema"), SCHEMA_VERSION)
+        self.assertEqual(await db.fetchrow(query), before)
+        for unit in (7, 100, 110):
+            with self.subTest(unit=unit), self.assertRaises(asyncpg.CheckViolationError):
+                await db.fetchval(INSERT, *receipt(unit=unit, drill_key=f"network:{unit}"))
+        for unit in range(101,110):
+            await db.fetchval(INSERT, *receipt(unit=unit, drill_key=f"network:{unit}"))
+        with self.assertRaisesRegex(ValueError, "Chapter 2 paper receipts exist"):
+            await rollback_schema_30(other)
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"), SCHEMA_VERSION)
+        self.assertEqual(await db.fetchval("SELECT count(*) FROM school_paper_checks"), 10)
+        self.assertEqual(await db.fetchrow(query), before)
+
     async def test_v25_failure_atomic_then_serialized_upgrade_without_backfill(self):
         db = self.db
+        await rollback_schema_30(db)
         await db.execute("""DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DROP TABLE school_paper_checks;
             DELETE FROM school_schema WHERE version>=26;

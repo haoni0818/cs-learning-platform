@@ -35,10 +35,11 @@ class PaperPractice(unittest.IsolatedAsyncioTestCase):
         self.app.include_router(practice.routes(student,AsyncMock()))
         self.app.state.local_names={(TENANT,ME):'example A',(TENANT,PEER):'example B'}
         self.app.state.local_slots={(TENANT,ME):'student',(TENANT,PEER):'other'}
-        source=next(d for d in paper_drills.DRILLS if d.topic=='数制与单位' and d.format=='integer')
-        self.rows=[replace(source,question_id=Q[n],answer=str(3000+n),key='v1-question-'+str(n),
+        # Preserve registered review keys so a correction can enter the actual notebook.
+        sources=[d for d in paper_drills.DRILLS if d.topic=='数制与单位' and d.format=='integer']
+        self.rows=[replace(source,question_id=Q[n],answer=str(3000+n),
                            hint='next hint',explanation='worked solution',image_sha256=sha256(IMG).hexdigest())
-                   for n in (1,3)]
+                   for n,source in zip((1,3),sources)]
         self.enterContext(patch.object(paper_drills,'DRILLS',self.rows))
         reviews={}
         for d in self.rows:

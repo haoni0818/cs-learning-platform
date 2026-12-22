@@ -11,14 +11,14 @@
       ['M4 13 16 3 28 13V26Q28 29 25 29H7Q4 29 4 26Z','mint'],
       ['M2 15 16 3 30 15'],['M12 29V20Q12 18 14 18H18Q20 18 20 20V29','white']
     ]],
+    ['tasks','Homework',[
+      ['M6 6H26V29H6Z','sand'],
+      ['M12 4Q12 2 16 2Q20 2 20 4H22V9H10V4Z','white'],
+      ['M10 18L14 22L22 14']
+    ]],
     ['practice','Papers',[
       ['M9 3H20L26 9V26Q26 29 23 29H9Q6 29 6 26V6Q6 3 9 3Z','sand'],
       ['M19 4V10H25M11 15H21M11 20H16'],['M18 24 21 27 29 18']
-    ]],
-    ['cards','Cards',[
-      ['M3 10Q2 7 5 6L17 3Q20 2 21 5L25 21Q26 24 23 25L11 28Q8 29 7 26Z','mint'],
-      ['M12 9Q12 6 15 6H27Q30 6 30 9V26Q30 29 27 29H15Q12 29 12 26Z','lilac'],
-      ['M21 11 23 16 26 17 23 19 21 24 19 19 16 17 19 16Z','white']
     ]],
     ['feed','Feed',[
       ['M15 10H25Q30 10 30 15V20Q30 24 26 24V29L20 24H15Q11 24 11 20V15Q11 10 15 10Z','sand'],
@@ -29,7 +29,7 @@
       ['M5 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M23 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0','ink']
     ]]
   ];
-  const labels={progress:'My progress',tasks:'My tasks',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
+  const labels={cards:'Flashcards',progress:'My progress',tasks:'Homework',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
     library:'Paper index',records:'Study history',history:'My feedback',materials:'Resources',
     timed:'Timed paper',feed:'Class feed',creator:'Studio',logout:'Sign out'};
   function node(parent,tag,style,text){
@@ -80,10 +80,12 @@
       }
     }
     for(const [key,label,paths] of tabs){
+      if(key==='tasks'&&!$('sp-tasks'))continue;
       const b=buttons[key]=action(bar,'mn-tab',key,()=>select(key));
       const art=node(b,'span','mn-art');
       symbol(art,paths);
       node(b,'span','mn-caption',label);
+      if(key==='tasks')node(art,'span','mn-dot').hidden=true;
     }
     buttons.more.setAttribute('aria-haspopup','dialog');
     buttons.more.setAttribute('aria-controls',sheet.id);
@@ -109,7 +111,7 @@
       }
     }
     group('Study tools',[
-      ['tasks','clipboard-check','sp-tasks'],['timed','clock'],['history','history','history-link'],
+      ['cards','stack-2'],['timed','clock'],['history','history','history-link'],
       ['recall','book-2'],['progress','chart-bar'],['records','list-details','sp-records'],
       ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link']
     ]);
@@ -124,7 +126,7 @@
         for(const key of ['today','progress','tasks','map','chapter1','chapter2','library','records','recall'])
           if($('sp-'+key)&&!$('sp-'+key).hidden)return key;
       }
-      if(!$('study').hidden)return $('journal').hidden?'practice':'history';
+      if(!$('study').hidden)return $('journal').hidden?(history.state?.csHomework?'tasks':'practice'):'history';
       if(!$('community').hidden){
         const selected=$('community').dataset.section||document.querySelector('.co-tabs [aria-current=page]')?.dataset.view;
         return selected==='cards'?'cards':['badges','checkpoint'].includes(selected)?'progress':'feed';
@@ -142,7 +144,12 @@
         b.disabled=$('navigator').inert;
       }
       const notices=[];
-      for(const [key,tag] of [['history',$('new-feedback')],['tasks',document.querySelector('.sp-tabs .sp-count')]]){
+      if(buttons.tasks){
+        const n=Number(document.querySelector('.sp-tab[data-tab=tasks] .sp-count')?.textContent||0);
+        buttons.tasks.querySelector('.mn-dot').hidden=!n;
+        buttons.tasks.setAttribute('aria-label',n?'Homework · '+n+' open':'Homework');
+      }
+      for(const [key,tag] of [['history',$('new-feedback')]]){
         const count=items[key]?.querySelector('.mn-count');
         if(!count)continue;
         const n=tag&&!tag.hidden?Number(tag.textContent):0;

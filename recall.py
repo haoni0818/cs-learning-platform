@@ -20,6 +20,7 @@ import daily_quick
 import mistake_guide
 import paper_drills
 import paper_variants
+import network_papers
 
 TODAY_SQL = daily_path.TODAY_SQL
 INTERVALS = (1, 3, 7)
@@ -48,7 +49,8 @@ def _paper(topic, skill):
     if skill != 4 or not topic.startswith(PAPER_PREFIX):
         return None
     key = topic[len(PAPER_PREFIX):]
-    drill = next((d for d in paper_drills.DRILLS if d.key == key), None)
+    bank = network_papers.catalog() if key.startswith("net1-") else paper_drills.DRILLS
+    drill = next((d for d in bank if d.key == key), None)
     if drill is None:
         raise _stale()
     return drill
@@ -57,6 +59,8 @@ def _paper(topic, skill):
 def _label(topic, skill):
     drill = _paper(topic,skill)
     if drill:
+        if isinstance(drill,network_papers.Drill):
+            return network_papers.label(drill)
         return paper_variants.label(drill.key)
     return chapter_run.SKILLS[chapter_run.TOPICS.index(topic)][skill] if skill < 4 else topic
 
@@ -81,6 +85,9 @@ def item_for(tenant, learner, topic, skill, day, variant):
     drill = _paper(topic,skill)
     if drill:
         seed = sha256(f"{key}:{drill.question_id}".encode()).hexdigest()
+        if isinstance(drill,network_papers.Drill):
+            slot=variant%4 if isinstance(variant,int) else None
+            return network_papers.make(drill,seed,slot)
         return paper_variants.make(drill.key,seed)
     make = daily_quick.make if quick else daily_items.make
     return make(topic,sha256(key.encode()).hexdigest())
@@ -109,11 +116,16 @@ async def _paper_sources(db, tenant, learner, day):
                   AND m.checked_at<=p.checked_at
            )""",tenant,learner,day)
     catalog = {d.key:d for d in paper_drills.DRILLS}
+    if any(101<=r["unit"]<=109 for r in rows):
+        catalog.update((d.key,d) for d in network_papers.catalog())
     found = {}
     for row in rows:
         drill = catalog.get(row["drill_key"])
-        if (not drill or drill.question_id != row["question_id"]
-                or drill.topic != chapter_run.TOPICS[row["unit"]-1]):
+        if not drill or drill.question_id != row["question_id"]:
+            continue
+        expected = (drill.unit+100 if isinstance(drill,network_papers.Drill)
+                    else chapter_run.TOPICS.index(drill.topic)+1)
+        if row["unit"]!=expected:
             continue
         topic = PAPER_PREFIX + drill.key
         if len(topic) <= 80:
@@ -224,6 +236,8 @@ def _entry(key, source, prior, day):
     drill = _paper(topic,skill)
     if drill:
         entry.update(display_topic=drill.topic,question_id=drill.question_id,part=drill.part)
+        if isinstance(drill,network_papers.Drill):
+            entry.update(chapter=2,display_topic=network_papers.TITLES[drill.unit-1])
     return entry
 
 
@@ -353,8 +367,17 @@ async def _pending_stem(db, tenant, learner, topic, skill):
     return item.stem or item.prompt
 
 
-def _scheduled(tenant, learner, topic, skill, day, avoid, *, quick=True, blocked_stem=None):
+def _scheduled(tenant, learner, topic, skill, day, avoid, *, quick=True, blocked_stem=None, stage=0):
     drill = _paper(topic,skill)
+    if isinstance(drill,network_papers.Drill):
+        # The stored variant fixes both the scenario and option order.
+        # Alternate a repeated stage-zero miss with the spare scenario.
+        for slot in (stage,3):
+            for variant in range(slot,256,4):
+                q=item_for(tenant,learner,topic,skill,day,variant)
+                if _changed(q,avoid):
+                    return q,variant
+        raise HTTPException(503,"No new question available. Please try again later.")
     start = daily_quick.BASE if quick and not drill else 0
     for variant in range(start, start+256):
         q = item_for(tenant,learner,topic,skill,day,variant)
@@ -393,7 +416,7 @@ async def _challenge(db, tenant, learner, topic, skill, *, submitted_token=None)
     # question is now a pending teacher task, expire the tab without grading.
     modes = (True, False) if submitted_token and source["source"] != "paper" else (True,)
     for quick in modes:
-        q,variant = _scheduled(tenant,learner,topic,skill,day,avoid,quick=quick,blocked_stem=blocked)
+        q,variant = _scheduled(tenant,learner,topic,skill,day,avoid,quick=quick,blocked_stem=blocked,stage=entry["stage"])
         token = sha256(f"{len(tenant)}:{tenant}:{len(learner)}:{learner}:{source['source']}:{source['request_id']}:{source['day']}:{day}:{topic}:{skill}:{variant}:{q.prompt}".encode()).hexdigest()
         if submitted_token is None or compare_digest(submitted_token,token):
             return dict(_view(entry,day,q),token=token),q,source,variant
@@ -402,7 +425,10 @@ async def _challenge(db, tenant, learner, topic, skill, *, submitted_token=None)
 
 def _grade(drill,q,answer):
     try:
-        correct = (paper_variants.check if drill else daily_items.check)(q,answer)
+        if isinstance(drill,network_papers.Drill):
+            correct = network_papers.chosen(answer)==int(q.answer)
+        else:
+            correct = (paper_variants.check if drill else daily_items.check)(q,answer)
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from None
     return correct,None if correct else mistake_guide.identify(q,answer)
@@ -425,7 +451,7 @@ async def _practice(db, tenant, learner, topic, skill, nonce=None, answer=None):
     # Never use the next scheduled question in free practice, even if two
     # independent random seeds happen to draw the same small-domain item.
     if entry["due_on"]:
-        reserved,_ = _scheduled(tenant,learner,topic,skill,entry["due_on"],avoid,blocked_stem=blocked)
+        reserved,_ = _scheduled(tenant,learner,topic,skill,entry["due_on"],avoid,blocked_stem=blocked,stage=entry["stage"])
         avoid.append(reserved)
 
     def generate(salt, *, legacy=False):
@@ -472,7 +498,8 @@ def _result(topic, skill, day, q, correct, stage, code):
                   **mistake_guide.public(code,brief=True))
     drill = _paper(topic,skill)
     if drill:
-        result.update(source="paper",display_topic=drill.topic)
+        result.update(source="paper",display_topic=network_papers.TITLES[drill.unit-1]
+                      if isinstance(drill,network_papers.Drill) else drill.topic)
     return result
 
 

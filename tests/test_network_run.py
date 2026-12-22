@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request
 
 import network_run as run
 import recall
-from production_store import SCHEMA_VERSION, migrate
+from production_store import SCHEMA_VERSION, migrate, rollback_schema_30
 import test_student_path as fixtures
 from test_student_path import TENANT, OTHER, ME, PEER
 
@@ -53,6 +53,7 @@ class NetworkRun(unittest.IsolatedAsyncioTestCase):
 
     async def test_upgrade_and_receipt_constraints(self):
         # Only the fixture's schema owner emulates an existing v28 install.
+        await rollback_schema_30(self.db)
         await self.db.execute("""
             DROP TABLE school_network_checks;
             DELETE FROM school_schema WHERE version = 29;

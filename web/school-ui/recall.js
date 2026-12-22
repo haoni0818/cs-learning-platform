@@ -27,7 +27,7 @@ window.Recall=(()=>{
     node(line,'span','rc-source',label);
     if(paper&&i.question_id){
       line.dataset.paper='';
-      const ref=navigation.describe({id:i.question_id}).label+(i.part||'');
+      const ref=navigation.describe({id:i.question_id}).label+(i.part&&i.part!=='Full question'?i.part:'');
       node(line,'span','rc-ref',ref);
     }
     node(line,'span','rc-age',(paper?'Corrected ':'Added ')+dateLabel(i.source_day,day).replace(/^(Yesterday|Today|Tomorrow)$/,day=>day.toLowerCase()));
@@ -152,7 +152,8 @@ window.Recall=(()=>{
     const panel=box(root,'rc-panel rc-recap');
     const hero=box(panel,'rc-recap-head');
     const copy=box(hero,'rc-copy');
-    node(copy,'small','rc-kicker','Chapter 1 · Today’s review');
+    const chapters=new Set(w.results.map(r=>r.chapter||1));
+    node(copy,'small','rc-kicker',(chapters.size===1?'Chapter '+[...chapters][0]+' · ':'')+'Today’s review');
     const title=node(copy,'h2','','Review complete');
     node(copy,'p','',w.done+' reviewed · '+w.correct+' correct');
     const image=node(hero,'img','rc-trophy');
@@ -164,7 +165,7 @@ window.Recall=(()=>{
       icon(row,i.correct?'circle-check':'refresh');
       const detail=box(row,'rc-recap-skill');
       node(detail,'strong','',display(i.label));
-      const sub=i.source==='paper'&&i.question_id?navigation.describe({id:i.question_id}).label+(i.part||''):topicText(i);
+      const sub=i.source==='paper'&&i.question_id?navigation.describe({id:i.question_id}).label+(i.part&&i.part!=='Full question'?i.part:''):topicText(i);
       if(sub)node(detail,'small','',sub);
       const outcome=box(row,'rc-recap-date');
       node(outcome,'b','',i.correct?'Correct':'Missed');
@@ -179,7 +180,7 @@ window.Recall=(()=>{
     const group=node(root,'details','rc-network');
     group.open=!!only;
     const label=node(group,'summary');
-    node(label,'strong','','Chapter 2 · Corrections');
+    node(label,'strong','','Chapter 2 · Lesson corrections');
     node(label,'small','',net.pending?net.pending+' to retry':net.corrected+' corrected');
     icon(label,'chevron-down');
     for(const i of net.items){
@@ -224,7 +225,7 @@ window.Recall=(()=>{
     node(copy,'p','',summary);
     if(first)button(copy,'rc-btn rc-start',d.reviewed_today?'Continue':'Start review',()=>play(first));
     else if(fix)button(copy,'rc-btn','Continue lesson',()=>window.StudyPlan.tab('chapter2',{unit:fix.unit,fromBook:true}));
-    else if(done||complete||netOnly)button(copy,'rc-btn','Back to Today',()=>go('today'));
+    else if(done||complete||netOnly||next)button(copy,'rc-btn','Back to Today',()=>go('today'));
     else button(copy,'rc-btn','Start Chapter 1',()=>go('chapter1'));
     art(hero);
     const w=d.warmup;
@@ -349,7 +350,7 @@ window.Recall=(()=>{
   }
   async function play(i,practice=null,warmup=null,changed=false){
     const id=++seq;
-    if(warmup)header('Back to Today',()=>go('today'),'Chapter 1');
+    if(warmup)header('Back to Today',()=>go('today'),'Chapter '+(i.chapter||1));
     else if(fromProgress)header('Back to progress',backToProgress);
     else header('Back to mistakes',()=>load(false,i));
     const panel=box(root,'rc-panel');

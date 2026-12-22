@@ -433,7 +433,7 @@ window.Revision=(()=>{
     el('home-link').onclick=()=>{display('home-link');refresh();window.StudyPlan.activate();window.Insights?.refresh();};
     display('home-link');
     const name=displayName(info.name);
-    const head=header(name==='Student'?'Ready to practise?':'Hello, '+name,'');
+    const head=header(name==='Student'?'Today':'Hello, '+name,'');
     quickFind(head);
     const plan=window.StudyPlan.mount(head,true);
     const grid=section(el('revision'),'rv-grid');

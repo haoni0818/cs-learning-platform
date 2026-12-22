@@ -309,7 +309,6 @@ body:has(#community:not([hidden])) #ai-status{display:none}
 
 .co .co-comment label.co-consent{display:flex;align-items:flex-start;gap:9px;font-weight:500;line-height:1.6}
 .co .co-comment input[type=checkbox]{flex:none;width:17px;height:17px;margin-top:2px}
-.co .co-scope .co-remark{padding:8px 14px;font-size:14px;min-height:40px}
 .co .co-filters[hidden],.co .co-head>button[hidden]{display:none!important}
 .co .co-comment textarea{resize:vertical}
 
@@ -402,4 +401,66 @@ body:has(#community:not([hidden])) #ai-status{display:none}
   .co-social .co-post .co-buttons button{font-size:13px;gap:4px;min-height:42px}
   .co-social .co-post .co-buttons .co-save{font-size:0;gap:0;min-width:40px;border-radius:12px}
   .co-social .co-post .co-save[aria-pressed=true]{background:#e3f4eb}
+}
+
+/* A marked question opens over the current page. Only the thread scrolls. */
+body:has(.co-discussion[open]){overflow:hidden}
+.co.co-discussion{
+  width:min(94vw,670px);max-height:min(88dvh,850px);padding:0;overflow:hidden;
+  background:#f7faf8;overscroll-behavior:contain
+}
+.co-discussion[open]{display:flex;flex-direction:column}
+.co-discussion>.co-line{flex-wrap:nowrap;flex:none;background:white;border-bottom:1px solid #e0ece5;padding:16px 22px}
+.co-discussion>.co-line small{display:block;color:#527066;font-size:13px}
+.co-discussion>.co-line h2{line-height:1.35}
+.co-discussion>.co-line .co-close{flex:none;width:42px;height:42px}
+.co-discussion-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding:0 22px 22px}
+.co-discussion-tools[hidden]{display:none}
+.co-rating,.co-thread-line{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.co-rating{padding:16px 0;border-bottom:1px solid #dde9e1}
+.co-rating .co-sub{font-variant-numeric:tabular-nums;font-size:13px}
+.co-stars{display:flex;align-items:center}
+.co-stars .co-star{
+  padding:0;min-width:42px;height:44px;font:30px/1 system-ui,sans-serif;
+  background:transparent;color:#566c62;touch-action:manipulation;box-shadow:none
+}
+.co-stars .co-star.filled{color:#aa6006}
+.co-stars .co-star[aria-pressed=true]{background:#fff0d3}
+.co-stars[aria-busy=true] .co-star{cursor:progress}
+.co-discussion button:focus-visible{outline:3px solid #278875;outline-offset:2px}
+.co-thread-line{margin:14px 0 17px}
+.co-thread-line .co-sub{font-size:13px}
+.co-thread-line .co-remark{padding:8px 14px;font-size:14px;min-height:40px}
+.co-discussion-posts>.co-sub,.co-discussion-posts>.co-warn{padding:18px 0}
+.co-discussion .co-first-comment{background:#fff;border-radius:16px;text-align:center;padding:19px}
+.co-discussion .co-grid{gap:10px}
+.co-discussion .co-post{padding:16px 18px;gap:7px}
+.co-discussion .co-post h3{font-size:17px}
+.co-discussion .co-post .co-buttons{gap:12px;padding-top:6px}
+.co-discussion .co-post .co-buttons:empty{display:none}
+.co-discussion .co-post.co-response{margin-left:22px;border-left:3px solid #a8d5bf}
+.co-response .co-reply-context{display:flex;align-items:baseline;gap:6px;font-size:13px;color:#3c6b59;overflow-wrap:anywhere}
+.co-reply-context .ti{font-size:16px;flex:none;transform:scaleX(-1)}
+.co-dialog .co-reply,.co-discussion .co-reply{text-decoration:none}
+.co-reply .ti{transform:scaleY(-1);display:inline-block}
+.co-comment .co-reply-quote{max-height:18dvh;overflow:auto;white-space:pre-wrap}
+.co-comment .co-reply-quote p{margin-top:3px}
+.co-discussion .co-thread-note{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);pointer-events:none;
+  width:max-content;max-width:92%;background:#153d34;color:white;box-shadow:0 3px 15px #123a2524;
+  text-align:center;border-radius:14px;padding:10px 16px;font-size:14px;overflow-wrap:anywhere
+}
+.co-thread-note:empty{display:none}
+@media(max-width:600px){
+  .co.co-discussion{width:100%;max-width:100%;max-height:92dvh;margin:auto 0 0;border-radius:22px 22px 0 0}
+  .co-discussion>.co-line{padding:14px 16px}
+  .co-discussion-scroll{padding:0 14px calc(18px + env(safe-area-inset-bottom))}
+  .co-rating{padding:14px 0 10px;justify-content:center;text-align:center}
+  .co-stars .co-star{min-width:46px}
+  .co-thread-line .co-sub{flex:1;min-width:118px}
+  .co-discussion .co-post{padding:14px}
+  .co-discussion .co-post .co-buttons{gap:8px}
+  .co-discussion .co-post.co-response{margin-left:12px}
+  .co-comment .co-field{font-size:16px}
+  .co-discussion .co-thread-note{bottom:calc(16px + env(safe-area-inset-bottom))}
 }

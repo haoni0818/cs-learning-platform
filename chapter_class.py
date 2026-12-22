@@ -99,6 +99,8 @@ def _summary(roster, today, checked, results, papers=()):
         import paper_drills
         index={d.key:d for d in paper_drills.DRILLS}
         for r in papers:
+            if not 1 <= r["unit"] <= len(chapter_run.TOPICS):
+                continue
             d=index.get(r["drill_key"])
             if not d or d.question_id!=r["question_id"] or d.topic!=chapter_run.TOPICS[r["unit"]-1]:
                 continue
@@ -154,7 +156,7 @@ def _ordered(roster):
     return sorted(roster.items(), key=lambda m: (m[1]["view"] != "student", m[1]["name"], m[1]["view"]))
 
 
-def _add_networks(report, roster, results):
+def _add_networks(report, roster, results, papers=()):
     """Keep Chapter 2 outside the Chapter 1 intervention and recipient lists."""
     units = [dict(unit=u["unit"], title=u["title"], first=0, retry=0, pending=0,
                   unseen=len(roster) * u["total"]) for u in network_run._progress({})]
@@ -188,6 +190,29 @@ def _add_networks(report, roster, results):
         finished=sum(s["first"] + s["retry"] == network_run.TOTAL for s in students.values()),
         waiting=sum(s["pending"] > 0 for s in students.values()),
         focus=[skills[k] for k in sorted(skills, key=lambda k: (-skills[k]["pending"], k))[:3]])
+    if papers:
+        _network_papers(report["networks"], students, papers)
+
+
+def _network_papers(summary, students, papers):
+    """One result per learner and drill, separate from lessons and exam marks."""
+    import network_papers
+    index = {d.key: d for d in network_papers.catalog()}
+    for r in papers:
+        drill = index.get(r["drill_key"])
+        if (not drill or r["unit"] != 100 + drill.unit or r["question_id"] != drill.question_id
+                or r["learner_id"] not in students):
+            continue
+        state = "first" if r["first_try"] else "retry" if r["passed"] else "pending"
+        totals = summary.setdefault("papers", dict(first=0, retry=0, pending=0))
+        student = students[r["learner_id"]].setdefault("papers", dict(first=0, retry=0, pending=0, needs=[]))
+        totals[state] += 1
+        student[state] += 1
+        if state == "pending":
+            student["needs"].append(network_papers.label(drill))
+    for student in students.values():
+        if "papers" in student:
+            student["papers"]["needs"].sort()
 
 
 def _add_checks(report, tenant, roster, current):
@@ -245,7 +270,7 @@ async def _report(db, tenant, state, *, issuer=None, networks=False):
     papers = await db.fetch(PAPER_RESULTS, tenant, ids)
     report = _summary(roster, today, checked, results, papers)
     if networks:
-        _add_networks(report, roster, await db.fetch(NETWORK_RESULTS, tenant, ids))
+        _add_networks(report, roster, await db.fetch(NETWORK_RESULTS, tenant, ids), papers)
     if issuer is not None:
         import quick_checks
         current = await quick_checks.class_status(db, tenant, ids, teacher=issuer)

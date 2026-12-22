@@ -133,15 +133,19 @@ def _recommend(rows,units,signals):
 
 async def practice_week(db,tenant,learner,day,rows,week,*,networks=None):
     """Augment opted-in home weeks without changing the XP or badge contracts."""
-    reviewed = await db.fetch("""SELECT review_day, false AS paper, count(*) AS total
+    reviewed = await db.fetch("""SELECT review_day, false AS paper, count(*) AS total,
+               NULL::integer AS paper_chapter
         FROM school_recall_checks WHERE tenant_id=$1 AND learner_id=$2
           AND review_day BETWEEN $3::date-6 AND $3 GROUP BY review_day
         UNION ALL
-        SELECT (checked_at AT TIME ZONE 'Asia/Shanghai')::date, true, count(*)
+        SELECT (checked_at AT TIME ZONE 'Asia/Shanghai')::date, true, count(*),
+               (array_agg(CASE WHEN unit BETWEEN 101 AND 109 THEN 2 ELSE 1 END
+                          ORDER BY checked_at DESC, request_id DESC))[1]
         FROM school_paper_checks WHERE tenant_id=$1 AND learner_id=$2 AND correct
           AND (checked_at AT TIME ZONE 'Asia/Shanghai')::date BETWEEN $3::date-6 AND $3
         GROUP BY 1""",tenant,learner,day)
     reviews = {(r["review_day"].isoformat(),r["paper"]):r["total"] for r in reviewed}
+    paper_chapters = {r["review_day"].isoformat():r["paper_chapter"] for r in reviewed if r["paper"]}
     passed = {}
     for row in (*rows.values(), *(networks or {}).values()):
         if row["correct"]:
@@ -150,6 +154,8 @@ async def practice_week(db,tenant,learner,day,rows,week,*,networks=None):
     for d in week["days"]:
         d.update(chapter=passed.get(d["day"],0), recall=reviews.get((d["day"],False),0),
                  paper=reviews.get((d["day"],True),0))
+        if d["paper"]:
+            d["paper_chapter"] = paper_chapters[d["day"]]
     week["study_days"] = sum(any(d[k] for k in ("questions","daily","cards","chapter","recall","paper"))
                              for d in week["days"])
 

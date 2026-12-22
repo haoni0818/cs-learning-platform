@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import migrate, SCHEMA_VERSION
+from production_store import rollback_schema_30, migrate, SCHEMA_VERSION
 from test_community import local_test_db
 
 
@@ -37,6 +37,7 @@ class ChapterChecks(unittest.IsolatedAsyncioTestCase):
 
     async def test_v22_upgrade_aborts_then_two_migrations_preserve_daily_records(self):
         db = self.db
+        await rollback_schema_30(db)
         await db.execute("""DROP TABLE school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
             DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;

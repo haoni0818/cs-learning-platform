@@ -70,6 +70,13 @@ class Contribution(BaseModel):
     topic: str = Field("", max_length=40)
     request_id: UUID
     parent_id: UUID | None = None
+    reply_to: UUID | None = None
+
+
+class QuestionRating(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question_id: str = Field(pattern=QID)
+    stars: int = Field(ge=1, le=5)
 
 
 class Interaction(BaseModel):
@@ -132,10 +139,18 @@ WITH eligible AS MATERIALIZED (
 )
 """
 _HAS_ACCESS = "(p.question_id IS NULL OR p.question_id IN (SELECT question_id FROM eligible))"
-_PUBLIC = "p.state='published' AND " + _HAS_ACCESS
+# A reply is only as visible as its original post. This also covers an
+# already published reply while a report on the original is under review.
+_THREAD_ROOT = """FROM school_community_posts root
+    WHERE root.tenant_id=p.tenant_id AND root.id=p.reply_to AND root.question_id=p.question_id
+      AND root.reply_to IS NULL AND root.state='published'"""
+_THREAD_VISIBLE = "(p.reply_to IS NULL OR EXISTS (SELECT " + _THREAD_ROOT + "))"
+_PUBLIC = "p.state='published' AND " + _HAS_ACCESS + " AND " + _THREAD_VISIBLE
+_REPLY_FIELDS = "p.reply_to::text AS reply_to,(SELECT root.title " + _THREAD_ROOT + ") AS reply_title"
 
 _FIELDS = """
 SELECT p.id::text AS id,p.kind,p.question_id,p.title,p.body,p.topic,
+       """ + _REPLY_FIELDS + """,
        CASE WHEN p.author_id=$2 THEN p.created_at END AS created_at,
        CASE WHEN p.state='reported' THEN 'pending' ELSE p.state END AS status,
        p.featured,p.revision,false AS starter,
@@ -214,7 +229,7 @@ async def _summary(db, tenant, subject):
           SELECT p.id,p.featured,count(v.learner_id) AS votes
           FROM school_community_posts p LEFT JOIN school_community_interactions v
             ON v.tenant_id=p.tenant_id AND v.post_id=p.id AND v.helpful AND v.learner_id<>p.author_id
-          WHERE p.tenant_id=$1 AND p.author_id=$2 AND p.state='published'
+          WHERE p.tenant_id=$1 AND p.author_id=$2 AND p.state='published' AND """ + _THREAD_VISIBLE + """
           GROUP BY p.id,p.featured
         )
         SELECT count(*) AS published, count(*) FILTER (WHERE featured) AS featured_count,
@@ -240,8 +255,8 @@ async def _contributions(db, tenant, subject):
     topics = list(dict.fromkeys(card["topic"] for card in CARDS))
     row = await db.fetchrow("""
         WITH mine AS MATERIALIZED (
-            SELECT id,kind,topic,state FROM school_community_posts
-            WHERE tenant_id=$1 AND author_id=$2 AND state<>'withdrawn'
+            SELECT id,kind,topic,state FROM school_community_posts p
+            WHERE tenant_id=$1 AND author_id=$2 AND state<>'withdrawn' AND """ + _THREAD_VISIBLE + """
         ), live AS (
             SELECT id,kind FROM mine WHERE state='published'
         )
@@ -264,7 +279,7 @@ async def _contributions(db, tenant, subject):
             SELECT FROM school_community_posts p JOIN school_community_posts old
               ON (old.tenant_id,old.author_id,old.id)=(p.tenant_id,p.author_id,p.parent_id)
             WHERE p.tenant_id=$1 AND p.author_id=$2 AND p.state='published'
-              AND old.state IN ('rejected','removed'))""",tenant,subject):
+              AND old.state IN ('rejected','removed') AND """ + _THREAD_VISIBLE + ")",tenant,subject):
         row = dict(row,revised_published=True)
     return dict(row,topics=[t for t in topics if t in row["topics"]],
                 pending_topics=[t for t in topics if t in row["pending_topics"] and t not in row["topics"]])
@@ -373,6 +388,41 @@ async def _revision_info(db, tenant, items, *, owner):
                 by_id[draft["source"]]["draft_id"] = draft["draft"]
 
 
+async def _rating(db, tenant, subject, question_id):
+    # The existing scored-attempt projection handles teacher overrides and
+    # revoked AI consent. Count each still-eligible learner once, even after
+    # several attempts. A locked viewer cannot see whether anyone has voted.
+    row = await db.fetchrow("""
+        WITH qualified AS MATERIALIZED (
+            SELECT DISTINCT learner_id FROM (""" + SCORED_ATTEMPTS_SQL + """) scored
+            WHERE question_id=$3 AND score BETWEEN 0 AND max_marks
+        )
+        SELECT max(r.stars) FILTER (WHERE r.learner_id=$4) AS mine,
+               count(*) AS count, avg(r.stars)::double precision AS average
+        FROM school_question_ratings r JOIN qualified USING (learner_id)
+        WHERE r.tenant_id=$1 AND r.question_id=$3
+        HAVING EXISTS (SELECT FROM qualified WHERE learner_id=$4)
+    """, tenant, None, question_id, subject)
+    return dict(row) if row else None
+
+
+async def _rate(db, tenant, subject, rating):
+    changed = await db.fetchval(_ELIGIBLE + """
+        INSERT INTO school_question_ratings AS r(tenant_id,learner_id,question_id,stars)
+        SELECT $1,$2,question_id,$4 FROM eligible WHERE question_id=$3
+        ON CONFLICT (tenant_id,learner_id,question_id) DO UPDATE
+        SET stars=EXCLUDED.stars,changed_at=clock_timestamp()
+        WHERE r.stars IS DISTINCT FROM EXCLUDED.stars
+        RETURNING true
+    """, tenant, subject, rating.question_id, rating.stars)
+    result = await _rating(db, tenant, subject, rating.question_id)
+    if result is None:
+        raise HTTPException(403, "Get a valid mark on this question first.")
+    if changed:
+        await _alert(db, tenant, subject, public=True)
+    return result
+
+
 async def _page(db, tenant, subject, view, kind, qid, offset, limit):
     params = tenant,subject,kind,qid
     first = []
@@ -380,6 +430,10 @@ async def _page(db, tenant, subject, view, kind, qid, offset, limit):
         first = await _builtins(db, tenant, subject,saved_only=True)
     where = {"mine":"p.author_id=$2","saved":_PUBLIC+" AND i.saved","feed":_PUBLIC,
              "returned":"p.author_id=$2 AND p.state IN ('rejected','removed')"}[view]
+    if view in ("mine","returned"):
+        # A private history entry must not expose another author's title
+        # after the original disappears or the viewer loses eligibility.
+        where += " AND " + _THREAD_VISIBLE + " AND (p.reply_to IS NULL OR " + _HAS_ACCESS + ")"
     clause = _FROM + """
        AND ($3::text IS NULL OR p.kind=$3)
        AND ($4::text IS NULL OR p.question_id=$4) AND """ + where
@@ -392,11 +446,14 @@ async def _page(db, tenant, subject, view, kind, qid, offset, limit):
                               *params,max(0,offset-len(first)),limit-len(items))
         items.extend(dict(row) for row in rows)
     page = dict(items=items,total=total,**await _summary(db,tenant,subject))
+    if qid:
+        page["rating"] = await _rating(db, tenant, subject, qid)
     if view in ("mine","returned"):
         await _revision_info(db,tenant,items,owner=subject)
-        page["revision_task_count"] = await db.fetchval(
+        page["revision_task_count"] = await db.fetchval(_ELIGIBLE +
             "SELECT count(*) FROM school_community_posts p WHERE p.tenant_id=$1 AND p.author_id=$2 AND "
-            + _OPEN_RETURN,tenant,subject)
+            + _OPEN_RETURN + " AND " + _THREAD_VISIBLE + " AND (p.reply_to IS NULL OR " + _HAS_ACCESS + ")",
+            tenant,subject)
     return page
 
 def _not_found():
@@ -430,8 +487,8 @@ async def _receipt(db, tenant, subject, x):
         SELECT id,state FROM school_community_posts
         WHERE tenant_id=$1 AND author_id=$2 AND request_id=$3 AND kind=$4
           AND question_id IS NOT DISTINCT FROM $5 AND title=$6 AND body=$7 AND topic=$8
-          AND parent_id IS NOT DISTINCT FROM $9
-    """,tenant,subject,x.request_id,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id)
+          AND parent_id IS NOT DISTINCT FROM $9 AND reply_to IS NOT DISTINCT FROM $10
+    """,tenant,subject,x.request_id,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id,x.reply_to)
     if not row:
         raise HTTPException(409, "Already submitted. Check My contributions.")
     return dict(ok=True,id=str(row["id"]),status="pending" if row["state"]=="reported" else row["state"])
@@ -440,7 +497,7 @@ async def _receipt(db, tenant, subject, x):
 async def _revision_source(db,tenant,subject,parent_id,kind,question_id):
     # Serialise a direct submit, a draft send and a withdrawal on one parent.
     # The unique index also protects inserts outside this application.
-    row = await db.fetchrow("""SELECT state,kind,question_id,title,body FROM school_community_posts
+    row = await db.fetchrow("""SELECT state,kind,question_id,title,body,reply_to FROM school_community_posts
         WHERE tenant_id=$1 AND author_id=$2 AND id=$3 FOR UPDATE""",tenant,subject,parent_id)
     if not row:
         raise _not_found()
@@ -451,27 +508,45 @@ async def _revision_source(db,tenant,subject,parent_id,kind,question_id):
     return row
 
 
+async def _reply_target(db, tenant, question_id, reply_to):
+    # Hold the approved original through commit, including when a teacher
+    # approves a reply concurrently with a withdrawal or report.
+    return await db.fetchval("""
+        SELECT true FROM school_community_posts
+        WHERE tenant_id=$1 AND question_id=$2 AND id=$3
+          AND reply_to IS NULL AND state='published' FOR SHARE
+    """, tenant, question_id, reply_to)
+
+
 async def _submit(db, tenant, subject, x, *, allow_replay=True):
     if (x.kind=="flashcard") != (x.question_id is None):
         raise HTTPException(422, "Submit flashcards separately. Solutions and common mistakes need a linked question.")
     if x.kind=="flashcard":
+        if x.reply_to:
+            raise HTTPException(422, "Only question discussions support replies.")
         _card_quality(x.title,x.body)
     if x.parent_id:
         old = await _revision_source(db,tenant,subject,x.parent_id,x.kind,x.question_id)
+        if x.reply_to and x.reply_to != old["reply_to"]:
+            raise HTTPException(422, "Keep your reply in the original discussion.")
+        if old["reply_to"]:
+            x = x.model_copy(update={"reply_to":old["reply_to"]})
         if (_compact(old["title"]),_compact(old["body"])) == (_compact(x.title),_compact(x.body)):
             raise HTTPException(422, "Edit the title or body. A topic, spacing or case change alone does not count.")
     if x.question_id and not await db.fetchval(
             _ELIGIBLE + "SELECT 1 FROM eligible WHERE question_id=$3",tenant,subject,x.question_id):
         raise HTTPException(403, "Get a valid mark on this question first.")
+    if x.reply_to and not await _reply_target(db,tenant,x.question_id,x.reply_to):
+        raise _not_found()
     # Tags and whitespace changes don't earn duplicate points.
     key = "\0".join((x.kind,x.question_id or "",x.title,x.body))
     digest = sha256("".join(unicodedata.normalize("NFKC",key).casefold().split()).encode()).digest()
     result = await db.fetchrow("""
         INSERT INTO school_community_posts(tenant_id,id,author_id,request_id,content_key,
-                                            kind,question_id,title,body,topic,parent_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                                            kind,question_id,title,body,topic,parent_id,reply_to)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
         ON CONFLICT DO NOTHING RETURNING id,state
-    """,tenant,uuid4(),subject,x.request_id,digest,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id)
+    """,tenant,uuid4(),subject,x.request_id,digest,x.kind,x.question_id,x.title,x.body,x.topic,x.parent_id,x.reply_to)
     if not result:
         if not allow_replay:
             raise HTTPException(409, "Already submitted. Check My contributions.")
@@ -513,7 +588,7 @@ async def _interact(db, tenant, subject, item, x):
         raise _not_found() from None
     # All mutations lock the post first, including teacher actions. A stale
     # reaction cannot make content visible again or award points after removal.
-    row = await db.fetchrow("""SELECT state,revision,question_id,author_id FROM school_community_posts
+    row = await db.fetchrow("""SELECT state,revision,question_id,author_id,reply_to FROM school_community_posts
         WHERE tenant_id=$1 AND id=$2 FOR UPDATE""",tenant,pid)
     if row is None:
         raise _not_found()
@@ -531,6 +606,8 @@ async def _interact(db, tenant, subject, item, x):
                revision=revision+1,changed_at=now() WHERE tenant_id=$1 AND id=$2""",tenant,pid)
             await _alert(db,tenant,subject,public=row["state"]=="published")
         return
+    if row["reply_to"] and not await _reply_target(db,tenant,row["question_id"],row["reply_to"]):
+        raise _not_found()
     if row["state"]!="published":
         if x.action=="report" and row["state"]=="reported" and await db.fetchval("""
             SELECT 1 FROM school_community_interactions WHERE tenant_id=$1 AND learner_id=$2
@@ -574,6 +651,7 @@ async def _moderation_page(db,tenant,view,offset,limit):
     """,tenant,states)
     items = await db.fetch("""
         SELECT p.id::text AS id,p.kind,p.question_id,p.title,p.body,p.topic,p.created_at,
+               """ + _REPLY_FIELDS + """,
                CASE WHEN p.state='reported' THEN 'pending' ELSE p.state END AS status,
                p.featured,p.revision,false AS starter,false AS mine,false AS saved,
                false AS helpful,p.state='reported' AS reported,p.review_note AS reason,
@@ -590,7 +668,8 @@ async def _moderation_page(db,tenant,view,offset,limit):
 
 
 async def _moderate(request,db,tenant,reviewer,pid,x):
-    row = await db.fetchrow("""SELECT state,revision,featured,title,body,topic,author_id FROM school_community_posts
+    row = await db.fetchrow("""SELECT state,revision,featured,title,body,topic,author_id,question_id,reply_to
+                            FROM school_community_posts
                             WHERE tenant_id=$1 AND id=$2 FOR UPDATE""",tenant,pid)
     if not row:
         raise _not_found()
@@ -605,6 +684,8 @@ async def _moderate(request,db,tenant,reviewer,pid,x):
         raise HTTPException(409, "Review status changed. Check the latest queue.")
     reason = x.reason or None
     if target=="published":
+        if row["reply_to"] and not await _reply_target(db,tenant,row["question_id"],row["reply_to"]):
+            raise HTTPException(409, "The original comment is no longer visible.")
         _screen(request,row["title"],row["body"],row["topic"])
         reason = None
     elif reason:
@@ -689,6 +770,14 @@ def routes(student, teacher, budget):
         _screen(request,body.title,body.body,body.topic)
         async with request.app.state.pool.acquire() as db, db.transaction():
             return await _submit(db,who["tenant_id"],who["subject_id"],body)
+
+    @router.post("/v1/community/rating")
+    async def rate(request:Request, body:QuestionRating, who=Depends(student)):
+        await budget(request,who,"community_actions",80)
+        if request.query_params:
+            raise HTTPException(422, "Send the question and stars in the request body only.")
+        async with request.app.state.pool.acquire() as db, db.transaction():
+            return await _rate(db,who["tenant_id"],who["subject_id"],body)
 
     @router.put("/v1/community/{item}/action")
     async def react(item:str,request:Request,body:Interaction,who=Depends(student)):

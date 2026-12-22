@@ -143,3 +143,76 @@
  #revision.sp-dashboard:has(#sp-today:not([hidden])){padding-top:22px}
  #revision.sp-dashboard:has(#sp-today:not([hidden]))>.sp-tabs{margin-bottom:17px}
 }
+
+/* Today keeps check-in and teacher work in a stable position. */
+#sp-today.sp-today{max-width:920px;margin-inline:auto;display:block}
+#sp-today.sp-today[hidden]{display:none}
+#sp-today .sp-main,#sp-today .sp-queue{gap:16px}
+#sp-today .sp-side{display:block;margin-top:12px}
+#sp-today .sp-attendance{border-radius:20px;padding:14px 22px}
+#sp-today .sp-stampbar{gap:22px}
+#sp-today .sp-stamps{max-width:520px}
+.sp-priorities{display:grid;grid-template-columns:1.25fr minmax(320px,1fr);gap:16px}
+.sp-priorities>*{border-radius:24px;overflow:hidden;box-sizing:border-box;min-width:0}
+.sp-ritual{display:flex;align-items:center;background:linear-gradient(120deg,#e4f5ff,#cae7ff);position:relative;isolation:isolate;min-height:235px}
+.sp-ritual[data-done=true]{background:linear-gradient(120deg,#e2f8ec,#cdeee6)}
+.sp-ritual>img{position:absolute;bottom:0;right:0;width:48%;height:auto;z-index:-1}
+.sp-daily-body{padding:24px;width:69%}
+.sp-ritual .sp-tag{font-size:14px;color:#1f5385}
+.sp-ritual[data-done=true] .sp-tag{color:#126952}
+.sp-today .sp-ritual h2{margin:10px 0 8px;line-height:1.15;font-size:clamp(26px,3.2vw,34px);font-weight:800;color:#14385a;letter-spacing:-.025em}
+.sp-today .sp-ritual[data-done=true] h2{color:#114d40}
+.sp-today .sp-daily-caption,.sp-today .sp-homework>p{font-size:15px;line-height:1.48;margin:0;color:#345861;text-wrap:pretty}
+.sp-today .sp-daily-body button,.sp-today .sp-homework>.sp-primary{width:auto;display:inline-flex;min-height:46px;padding:10px 19px;margin-top:20px;gap:8px;align-items:center;justify-content:center;border-radius:15px;font-size:16px;font-weight:700}
+.sp-today .sp-ritual .sp-quiet-action{background:#fff;color:#105a4b;box-shadow:0 3px #12383021}
+.sp-today .sp-ritual .sp-quiet-action:hover{background:#f5fbf8}
+.sp-homework{background:white;border:1px solid #dae7e0;padding:24px;display:flex;align-items:flex-start;flex-direction:column;gap:8px}
+.sp-work-head{width:100%;display:flex;gap:9px;align-items:center}
+.sp-work-head>.ti{font-size:23px;color:#14755c}
+.sp-today .sp-work-head h2{font-size:19px;margin:0;color:#173931;font-weight:740}
+.sp-today .sp-work-head .sp-link{margin-left:auto;min-height:40px;display:inline-flex;align-items:center;gap:3px;padding:0;font-size:14px;color:#116e54}
+.sp-work-title{font-size:20px;line-height:1.3;text-wrap:balance}
+.sp-homework .qc-entry{width:100%;max-width:100%;box-sizing:border-box}
+.sp-today .sp-homework>.sp-primary{margin-top:auto}
+.sp-today .sp-self{background:white;border:1px solid #dce7e0;border-radius:20px;overflow:hidden}
+.sp-today details.sp-self>summary{display:flex;align-items:center;gap:14px;padding:16px 22px;color:#21483e;justify-content:flex-start;cursor:pointer;min-height:66px}
+.sp-today details.sp-self>summary::before,.sp-today details.sp-self>summary::after{content:none}
+.sp-today details.sp-self>summary>.ti{font-size:22px}
+.sp-self-title{display:grid;gap:3px;font-size:17px;text-align:left;margin-right:auto}
+.sp-self-title small{font-weight:500;color:#55726b;font-size:14px}
+.sp-self[open]>summary>.ti-chevron-down{transform:rotate(180deg)}
+.sp-self>.sp-expanded{padding:8px 16px 18px}
+.sp-chapter-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-today .sp-path-choice{background:#e5f7ee;border-radius:17px;display:flex;align-items:center;gap:12px;min-height:90px;padding:12px;color:#153f34;text-align:left}
+.sp-today .sp-path-choice:nth-child(2){background:#e8f4ff;color:#113f63}
+.sp-path-choice img{width:68px}
+.sp-path-choice span{display:grid;gap:5px;line-height:1.3;font-size:16px}
+.sp-path-choice small{font-size:13px;font-weight:550}
+.sp-path-choice .ti{margin-left:auto}
+.sp-today .sp-path-choice:hover{filter:brightness(.97)}
+.sp-today .sp-self>summary:focus-visible{outline-offset:-4px}
+@media(max-width:950px){
+ .sp-priorities{grid-template-columns:1fr;gap:14px}
+ .sp-ritual{min-height:205px}
+ .sp-ritual>img{max-width:235px}
+ .sp-homework{padding:15px 20px 19px;gap:6px}
+ .sp-today .sp-homework>.sp-primary{margin-top:9px}
+ #sp-today .sp-attendance{padding:12px 18px}
+ #sp-today .sp-stampbar{gap:9px}
+ .sp-work-head .sp-link{margin-block:-4px}
+ .sp-daily-body{padding:20px}
+ .sp-today .sp-main,.sp-today .sp-queue{gap:14px}
+}
+@media(max-width:640px){
+ .sp-ritual>img{width:42%}
+ .sp-daily-body{width:68%;padding:19px 6px 22px 19px}
+ .sp-today .sp-daily-caption{font-size:14px;max-width:190px}
+ .sp-chapter-choices{grid-template-columns:1fr}
+ .sp-today .sp-path-choice{min-height:76px}
+ .sp-path-choice img{width:50px}
+ .sp-today details.sp-self>summary{padding:15px 17px;gap:10px}
+ .sp-self-title small{font-size:13px}
+ .sp-today .sp-self>.sp-expanded{padding-inline:10px}
+ .sp-today .sp-work-head h2{font-size:17px}
+ .sp-today .sp-daily-body button{font-size:15px;padding-inline:16px}
+}

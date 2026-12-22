@@ -82,6 +82,9 @@ window.ChapterClass=(()=>{
         add(cell,'small','',name);
       }
     }
+    function drillCounts(p){
+      return p.first+' first try · '+p.retry+' corrected · '+p.pending+' open';
+    }
     function networkTable(parent,students){
       const table=add(parent,'table','cc-net-table');
       table.setAttribute('aria-label',students?'Chapter 2 results by student':'Chapter 2 results by set');
@@ -110,6 +113,13 @@ window.ChapterClass=(()=>{
           const issue=add(rows,'tr','cc-net-needs');
           add(issue,'td','','Needs another try · '+counts.needs.join(', ')).colSpan=5;
         }
+        if(students&&counts.papers){
+          const p=counts.papers;
+          const cell=add(add(rows,'tr','cc-net-drill'),'td');
+          cell.colSpan=5;
+          add(cell,'span','','Paper drills · '+drillCounts(p));
+          if(p.needs.length)add(cell,'strong','cc-pending','Retry · '+p.needs.join(', '));
+        }
       }
     }
     function networkSummary(){
@@ -119,16 +129,26 @@ window.ChapterClass=(()=>{
       box.ontoggle=()=>{if(box.isConnected)networkOpen=box.open;};
       const head=add(box,'summary');
       add(head,'strong','','Chapter 2 · Communication');
-      add(head,'span',n.waiting?'cc-pending':'',n.waiting?n.waiting+' to retry':n.started+' started');
+      const open=n.papers?.pending;
+      const status=n.waiting?n.waiting+' to retry':open?open+(open===1?' drill open':' drills open'):
+        !n.started&&n.papers?'Paper drills':n.started+' started';
+      add(head,'span',n.waiting||open?'cc-pending':'',status);
       icon(head,'chevron-down');
       const contents=line(box,'cc-net-body');
-      if(!n.started){
+      if(!n.started&&!n.papers){
         add(contents,'p','cc-help','No attempts yet. Students can start with LANs and WANs on the Chapter 2 path.');
         return;
       }
       const lead=line(contents,'cc-student-head');
-      add(lead,'strong','',n.started+' started · '+n.finished+' finished');
+      add(lead,'strong','',(n.papers?'Lessons · ':'')+n.started+' started · '+n.finished+' finished');
       button(lead,'cc-link','View students',()=>show('networks'));
+      if(n.papers){
+        const drills=line(contents,'cc-net-drills');
+        add(drills,'strong','','Past paper drills');
+        add(drills,'span','',drillCounts(n.papers));
+        add(drills,'small','','One result per student per drill. Excluded from lesson totals and exam marks.');
+      }
+      if(!n.started)return;
       if(n.focus.length){
         const area=line(contents,'cc-net-focus');
         add(area,'strong','','Skills to revisit');
@@ -151,7 +171,8 @@ window.ChapterClass=(()=>{
         networkOpen=true;show('plan');
         body.querySelector('.cc-net summary')?.focus({preventScroll:true});
       });
-      add(body,'p','cc-help','Each student has 27 topic questions and a nine-question challenge. Open questions need another try.');
+      add(body,'p','cc-help','Each student has 27 topic questions and a nine-question challenge. Open questions need another try.'+
+        (data.networks.papers?' Paper drills are listed separately and do not affect exam marks.':''));
       networkTable(line(body,'cc-net-list'),true);
       add(body,'p','cc-foot','First try · Fixed after a retry · Open for retry · New or locked');
     }
@@ -499,7 +520,7 @@ window.ChapterClass=(()=>{
         return;
       }
       add(lead,'h3','cc-sub',filter===null?'Chapter 1 progress':data.skills[filter].label);
-      if(filter===null&&data.networks?.started)button(lead,'cc-link','Chapter 2',()=>show('networks'));
+      if(filter===null&&(data.networks?.started||data.networks?.papers))button(lead,'cc-link','Chapter 2',()=>show('networks'));
       if(filter!==null){
         button(lead,'cc-link','Back to skill',()=>show('plan',filter));
       }

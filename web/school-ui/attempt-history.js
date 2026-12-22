@@ -119,7 +119,7 @@ window.AttemptHistory=(()=>{
     const journal=book?.rows||recent;
     navigation.render(recent,overview,journal);
     const total=overview.total;
-    el('journal-total').textContent=''+total+' answers · Choose one to see feedback';
+    el('journal-total').textContent=total===1?'1 answer · Open to see feedback':total+' answers · Choose one to see feedback';
     el('journal-pages').hidden=!book && total<=recent.length;
     el('journal-new').disabled=el('journal-back').disabled=!book;
     el('journal-older').disabled=book?!book.has_more:total<=recent.length;
