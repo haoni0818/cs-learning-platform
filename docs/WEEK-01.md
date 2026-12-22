@@ -2,33 +2,40 @@
 
 **22–28 December 2026 · Due by 23:59:59 Shanghai time (UTC+8) on 28 December.**
 
-[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=65#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=65#mistakes) · [Recall concepts](https://haoni0818.github.io/cs-learning-platform/?v=65#flashcards)
+[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66)
 
 ## For students
 
-1. Open the homework in a normal browser tab and check your local code, such as `CS-4A7B81EF`. Keep using the same device, browser and code. Earlier guest progress stays with the first local profile on this site. On a shared device, tap the code and choose **Create a separate profile** for a new learner.
-2. Enter one answer per question. Keep leading zeros in fixed-width binary. **Review answers** lets you check all eight fields before **Submit homework** saves this version locally.
-3. Read the feedback. To correct an answer, choose **Edit submission**, then **Update submission**. **View history** keeps earlier versions. Trying a question under **Mistakes** leaves your submission unchanged.
-4. **Choose Download record after your final submission.** Give the latest JSON file to your teacher through the private channel they specify. It includes every submitted version. A saved draft is excluded. If you update the work later, download and hand in the newer file.
+1. Choose **Sign in** and enter the code and password your teacher gave you. The v0.66 trial has seven student accounts.
+2. If asked on first sign-in, select only your own local profile and choose **Copy my progress**, or **Start fresh**. Copying keeps the original on this device and leaves old quiz ratings behind. Previously submitted homework goes to your teacher. Drafts stay private to your account.
+3. Answer all eight questions. Keep leading zeros in fixed-width binary. Your progress syncs automatically. Choose **Review answers**, then **Submit homework**. Wait for **Submitted to your teacher**. This confirms server receipt. If needed, use **Retry submission**.
+4. To revise, choose **Edit submission**, then **Update submission**. Check the new receipt. **View history** keeps earlier versions. Sign out on shared devices.
 
-The public page has no school login, submission server or automatic delivery. The code does not restore progress on a different device. Other people using the same browser can switch profiles. Clearing site data or closing private browsing may erase your work. Keep names, contact details and school IDs out of your answers. Never post exports on GitHub or in public chat.
+**Guest or offline?** Stay on the same device, browser and local profile. Anyone using the browser can switch local profiles. After submitting, choose **Download record** and send the latest JSON file privately to your teacher. It includes every submitted version and excludes drafts. Download and send it again after any revision.
+
+**Review and feedback.** Open **Mistakes** to practise without changing your submission. From the next day, **Daily three** can include a new question on a missed homework skill. After a Daily three or Practice quiz, you can skip the rating or choose 1–5 stars. Five stars sends immediately. For 1–4 stars, you can add a comment before sending. Online ratings from students or guests go to the teacher through Firebase. Leave out names, school IDs and contact details.
 
 ## For teachers
 
-Build the matching offline reader from the v0.65 checkout using a new output filename, or open the supplied reader directly.
+Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
+
+**Class review** puts the most missed questions first. Expand one to see who needs help. **Activity feedback** shows ratings and comments separately from grades. CSV exports exclude comments and raw answers. Sign out when finished.
+
+### Offline collection
+
+Open the supplied offline reader or build it with a new output filename.
 
 ```sh
 python -B scripts/build_week_reader.py --out ../Week-1-Reader.html
 ```
 
-1. Collect the latest JSON per student privately. Keep any mapping between codes and learners in an approved school location. A local code and device timestamp cannot authenticate a learner or prove when work was handed in.
-2. Open the reader in a browser and select or drop several JSON files. It recalculates the eight points offline. Import up to 100 files per batch, 256 KiB per file and 10 MiB per batch.
-3. Choose a code and switch versions to compare scores and changed answers. **Late** uses the browser-reported submission time after the deadline. Check the actual hand-in time separately. Matching histories merge. If the same code and version disagree, the reader excludes that code. Verify the correct file privately, clear the list and re-import the consistent set.
-4. Optionally export a CSV for Excel with anonymous codes, version numbers, times and scores. Raw answers stay out of the CSV. Reloading clears the imported list. Keep both JSON and CSV files private.
+Collect the latest homework JSON privately. The offline student page also offers **Download feedback** as a separate file. Drop either or both into the reader. It works without a network and clears imports on reload. Each batch accepts up to 100 files, 256 KiB per file and 10 MiB total.
+
+Matching histories merge. Conflicting versions exclude that code until you clear and re-import a consistent set. Verify identity and delivery time separately for guest submissions. Keep exports and any code-to-name mapping in an approved private location.
 
 ## Question sources
 
-Each task adapts a single answer field from Cambridge International AS & A Level Computer Science 9618. The practice score is out of eight, one point per field. It does not cover working, other blanks or the official mark allocation. The answers are public. Use the separate school application for authenticated work and formal marking.
+Each task adapts one answer field from Cambridge International AS & A Level Computer Science 9618. Each field earns one practice point. Working, other blanks and official mark allocations are outside this score. Answers are public. Formal marking belongs in the separate school service v0.65, schema 34.
 
 | # | Series | Paper | Field |
 | --- | --- | --- | --- |

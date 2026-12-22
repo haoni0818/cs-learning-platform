@@ -1,4 +1,4 @@
-"""Build a standalone teacher reader for the Chapter 1 practice exports."""
+"""Build a standalone reader for Week 1 homework and anonymous study feedback."""
 
 import argparse
 from base64 import b64encode
@@ -17,6 +17,7 @@ const Reader = (() => {
   const limit = 256 * 1024;
   const keys = week.items.map(item => item.id);
   const records = new Map(), conflicts = new Map();
+  const ratings = new Map(), ratingConflicts = new Set();
   function requireThat(ok, reason) {
     if (!ok) throw new Error(reason);
   }
@@ -49,8 +50,27 @@ const Reader = (() => {
     }
     return payload;
   }
+  function readFeedback(data) {
+    requireThat(exact(data, ['format','ratings']), 'Unexpected feedback fields.');
+    requireThat(Array.isArray(data.ratings) && data.ratings.length >= 1 && data.ratings.length <= 60,
+      'Expected 1 to 60 ratings.');
+    for (const r of data.ratings) {
+      requireThat(exact(r, ['id','day','activity','stars','comment']), 'Unexpected rating fields.');
+      requireThat(typeof r.id === 'string' && /^[a-f0-9]{32}$/.test(r.id), 'Invalid rating ID.');
+      requireThat(typeof r.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.day) &&
+        Number.isFinite(Date.parse(r.day)) && new Date(r.day).toISOString().slice(0, 10) === r.day,
+        'Invalid feedback date.');
+      requireThat(r.activity === 'daily' || r.activity === 'practice', 'Unknown activity.');
+      requireThat(Number.isInteger(r.stars) && r.stars >= 1 && r.stars <= 5, 'Expected 1 to 5 stars.');
+      requireThat(typeof r.comment === 'string' && r.comment.length <= 300 &&
+        !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(r.comment) &&
+        (r.stars !== 5 || r.comment === ''), 'Invalid comment.');
+    }
+    return data;
+  }
   function read(text) {
     const data = decode(text);
+    if (data?.format === 'cs-learning-feedback-v1') return readFeedback(data);
     requireThat(exact(data, ['format', 'assignment', 'profile', 'versions']), 'Unexpected file fields.');
     requireThat(data.format === 'cs-learning-homework-v1' && data.assignment === week.id,
       'Wrong export format or homework set.');
@@ -78,7 +98,22 @@ const Reader = (() => {
     return {code:data.profile, versions};
   }
   function merge(text) {
-    const {code, versions} = read(text);
+    const input = read(text);
+    // Validation covers the entire file before any mutation. An ambiguous
+    // rating ID affects only that rating, never a learner's homework.
+    if (input.ratings) {
+      for (const r of input.ratings) {
+        if (ratingConflicts.has(r.id)) continue;
+        const prior = ratings.get(r.id);
+        if (!prior) ratings.set(r.id, r);
+        else if (['day','activity','stars','comment'].some(field => prior[field] !== r[field])) {
+          ratings.delete(r.id);
+          ratingConflicts.add(r.id);
+        }
+      }
+      return 'feedback';
+    }
+    const {code, versions} = input;
     const prior = records.get(code) || [];
     requireThat(!conflicts.has(code), code + ' is excluded until cleared.');
     for (let i = 0; i < Math.min(prior.length, versions.length); i++) {
@@ -97,14 +132,70 @@ const Reader = (() => {
   function time(stamp) {
     return new Date(Date.parse(stamp) + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
   }
-  function csv() {
+  function feedback() {
+    return ['daily','practice'].map(activity => {
+      const votes = [...ratings.values()].filter(r => r.activity === activity);
+      const count = votes.length;
+      const mean = count ? votes.reduce((total, r) => total + r.stars, 0) / count : null;
+      const distribution = [0,0,0,0,0];
+      for (const vote of votes) distribution[vote.stars - 1]++;
+      const comments = votes.filter(r => r.comment.trim())
+        .sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id))
+        .map(({day, stars, comment}) => ({day, stars, comment}));
+      return {activity, count, mean, distribution, comments};
+    }).filter(row => row.count);
+  }
+  // Recompute from accepted histories. A conflict can remove a previously
+  // accepted code, and repeated imports must never add another learner.
+  function questions() {
+    if (!records.size) return [];
+    const rows = keys.map((_, index) => ({
+      index, total:records.size, first:0, latest:0, corrected:0, still:[], newly:[], missed:0,
+    }));
+    for (const [code, versions] of records) {
+      const start = versions[0].points, end = versions[versions.length - 1].points;
+      for (const row of rows) {
+        const i = row.index;
+        row.first += start[i];
+        row.latest += end[i];
+        if (!end[i]) {
+          row.missed++;
+          (start[i] ? row.newly : row.still).push(code);
+        } else if (!start[i]) {
+          row.corrected++;
+        }
+      }
+    }
+    for (const row of rows) {
+      row.still.sort();
+      row.newly.sort();
+    }
+    return rows.sort((a, b) => b.missed - a.missed || b.still.length - a.still.length || a.index - b.index);
+  }
+  function questionCsv() {
+    const rows = [['Question','Topic','Source','Learners','First correct','Latest correct',
+      'Corrected','Still incorrect','Newly incorrect','Latest incorrect']];
+    for (const q of questions()) {
+      const item = week.items[q.index];
+      rows.push([q.index + 1, item.topic, item.source, q.total, q.first, q.latest,
+        q.corrected, q.still.length, q.newly.length, q.missed]);
+    }
+    return spreadsheet(rows);
+  }
+  function csv(receipts) {
     // No paths, file names, raw answers, free text or unverified scores.
-    const rows = [['Code','Version','Submitted (UTC+8)','Timing','First score','Latest score','Out of',...keys]];
+    const columns = receipts ? ['Last received (UTC+8)','Device time (UTC+8)','Device timing'] :
+      ['Submitted (UTC+8)','Timing'];
+    const rows = [['Code','Version',...columns,'First score','Latest score','Out of',...keys]];
     for (const [code, versions] of records) {
       const last = versions[versions.length - 1];
-      rows.push([code, last.version, time(last.stamp), last.late ? 'Late' : 'On time',
+      const received = receipts ? [receipts.get(code) || 'Unavailable'] : [];
+      rows.push([code, last.version, ...received, time(last.stamp), last.late ? 'Late' : 'On time',
         versions[0].score, last.score, keys.length, ...last.points]);
     }
+    return spreadsheet(rows);
+  }
+  function spreadsheet(rows) {
     function quote(value) {
       const cell = String(value);
       requireThat(!/^\s*[=+\-@]/.test(cell) && !/[\u0000-\u001F]/.test(cell), 'Unsafe spreadsheet value.');
@@ -112,17 +203,22 @@ const Reader = (() => {
     }
     return '\uFEFF' + rows.map(row => row.map(quote).join(',')).join('\r\n') + '\r\n';
   }
-  function clear() { records.clear(); conflicts.clear(); }
-  return {records, conflicts, merge, read, clear, time, csv, limit};
+  function clear() {
+    records.clear(); conflicts.clear();
+    ratings.clear(); ratingConflicts.clear();
+  }
+  return {records, conflicts, merge, read, clear, time, csv, questions, questionCsv,
+    feedback, ratingConflicts, limit};
 })();
 """
 
-VIEW = r"""
-(() => {
+REVIEW_VIEW = r"""
+const Review = (() => {
   const el = id => document.getElementById(id);
   const {records, conflicts, merge, time} = Reader;
   const picker = el('files'), drop = el('drop'), status = el('status');
-  let busy = false;
+  let busy = false, receipts = null;
+  const downloads = new Set();
   function add(parent, tag, value, cls) {
     const n = document.createElement(tag);
     if (value !== undefined) n.textContent = value;
@@ -136,7 +232,9 @@ VIEW = r"""
     button.onclick = fn;
     return button;
   }
-  function stamp(v) { return time(v.stamp) + (v.late ? ' · Late' : ' · On time'); }
+  function stamp(v) {
+    return (receipts ? 'Device · ' : '') + time(v.stamp) + (v.late ? ' · Late' : ' · On time');
+  }
   function score(v) { return v.score + ' / ' + window.WeekOne.items.length; }
   function show(code) {
     const versions = records.get(code);
@@ -155,6 +253,16 @@ VIEW = r"""
       const opt = add(choose, 'option', 'v' + v.version + ' · ' + score(v) + ' · ' + stamp(v));
       opt.value = String(v.version);
     }
+    if (receipts) action(top, 'Close submission', () => {
+      host.hidden = true;
+      host.replaceChildren();
+      const selected = el('rows').querySelector('button[aria-pressed="true"]');
+      if (selected) {
+        selected.setAttribute('aria-pressed','false');
+        selected.focus({preventScroll:true});
+        selected.scrollIntoView({block:'nearest'});
+      }
+    });
     const detail = add(host, 'div');
     function render() {
       const index = Number(choose.value) - 1;
@@ -187,12 +295,114 @@ VIEW = r"""
     title.focus({preventScroll:true});
     host.scrollIntoView({block:'nearest'});
   }
-  function draw() {
+  function explain(row, host) {
+    const item = window.WeekOne.items[row.index];
+    add(host, 'small', item.source);
+    add(host, 'h3', item.prompt);
+    add(host, 'p', 'Answer · ' + item.answer + '. ' + item.explanation);
+    const counts = add(host, 'div', undefined, 'counts');
+    for (const [label, count] of [
+      ['Corrected', row.corrected], ['Still incorrect', row.still.length], ['Newly incorrect', row.newly.length]
+    ]) {
+      const cell = add(counts, 'div');
+      add(cell, 'strong', count);
+      add(cell, 'span', label);
+    }
+    if (!row.missed) return;
+    add(host, 'h3', 'Who to follow up with');
+    add(host, 'p', 'Latest answers for this question', 'hint');
+    const list = add(host, 'ul', undefined, 'follow-up');
+    for (const codes of [row.still, row.newly]) {
+      for (const code of codes) {
+        const versions = records.get(code);
+        if (!versions) continue;
+        const last = versions[versions.length - 1];
+        const line = add(list, 'li');
+        add(line, 'b', code);
+        add(line, 'span', versions.length === 1 ? 'One submission' :
+          codes === row.still ? 'Still incorrect' : 'Newly incorrect');
+        add(line, 'code', last.answers[row.index]);
+      }
+    }
+  }
+  function drawQuestions() {
+    const target = el('questions');
+    target.replaceChildren();
+    el('class-review').hidden = !records.size;
+    el('save-questions').disabled = busy || !records.size;
+    const rows = Reader.questions();
+    const note = el('question-note');
+    note.replaceChildren();
+    if (!rows.length) return;
+    const learners = records.size + (records.size === 1 ? ' learner' : ' learners');
+    note.textContent = learners + ' · ' + (rows[0].missed ?
+      'Most missed on the latest submission first. Open a question to see who needs help.' :
+      'All latest answers are correct. Open a question to see earlier mistakes.');
+    for (const row of rows) {
+      const item = window.WeekOne.items[row.index];
+      const question = add(target, 'details', undefined, 'question');
+      const summary = add(question, 'summary');
+      const title = add(summary, 'span', undefined, 'topic');
+      add(title, 'b', 'Q' + (row.index + 1));
+      add(title, 'strong', item.topic);
+      const movement = add(summary, 'span', undefined, 'movement');
+      add(movement, 'span', row.first + ' / ' + row.total + ' → ');
+      add(movement, 'strong', row.latest + ' / ' + row.total);
+      add(movement, 'span', ' correct');
+      add(summary, 'span', row.missed ? row.missed + ' missed' : 'All correct',
+        row.missed ? 'badge needs' : 'badge');
+      const body = add(question, 'div', undefined, 'breakdown');
+      question.ontoggle = () => {
+        body.replaceChildren();
+        if (question.open && question.isConnected && !busy) explain(row, body);
+      };
+    }
+  }
+  function drawFeedback() {
+    const target = el('activities');
+    target.replaceChildren();
+    const reports = Reader.feedback(), excluded = Reader.ratingConflicts.size;
+    el('feedback').hidden = !reports.length && !excluded;
+    el('rating-conflicts').textContent = excluded ? excluded +
+      (excluded === 1 ? ' conflicting rating excluded.' : ' conflicting ratings excluded.') +
+      (picker ? ' Clear the list to start again.' : '') : '';
+    for (const report of reports) {
+      const panel = add(target, 'details', undefined, 'activity');
+      const summary = add(panel, 'summary');
+      add(summary, 'strong', report.activity === 'daily' ? 'Daily three' : 'Practice');
+      add(summary, 'b', report.mean.toFixed(1) + ' / 5');
+      const n = report.comments.length;
+      add(summary, 'small', report.count + (report.count === 1 ? ' rating' : ' ratings') +
+        ' · ' + n + (n === 1 ? ' comment' : ' comments'));
+      const body = add(panel, 'div', undefined, 'breakdown');
+      panel.ontoggle = () => {
+        body.replaceChildren();
+        if (!panel.open || !panel.isConnected || busy) return;
+        const distribution = add(body, 'div', undefined, 'distribution');
+        for (let i = 5; i >= 1; i--) {
+          const part = add(distribution, 'span');
+          add(part,'small', i + (i === 1 ? ' star' : ' stars'));
+          add(part,'b', report.distribution[i - 1]);
+        }
+        for (const {day, stars, comment} of report.comments) {
+          const entry = add(body, 'article');
+          add(entry, 'small', day + ' · ' + stars + ' / 5');
+          const note = add(entry, 'p', comment);
+          note.dir = 'auto';
+        }
+      };
+    }
+  }
+  function draw(received = null) {
+    receipts = received;
+    drawQuestions();
+    drawFeedback();
     el('results').hidden = !records.size;
     el('conflict').hidden = !conflicts.size;
     el('save').disabled = busy || !records.size;
-    el('clear').disabled = busy || !(records.size || conflicts.size || status.textContent);
-    el('total').textContent = records.size + (records.size === 1 ? ' learner' : ' learners');
+    if (picker) el('clear').disabled = busy || !(records.size || conflicts.size || !el('feedback').hidden || status.textContent);
+    el('total').textContent = receipts ? 'Submitted work' :
+      records.size + (records.size === 1 ? ' learner' : ' learners');
     const excluded = el('excluded');
     excluded.replaceChildren();
     for (const [code, version] of conflicts) add(excluded, 'li', code + ' · Conflict at version ' + version);
@@ -205,12 +415,38 @@ VIEW = r"""
       add(row, 'td', 'v' + last.version);
       add(row, 'td', score(versions[0]));
       add(row, 'td', score(last));
+      if (receipts) add(row, 'td', receipts.get(code) || 'Unavailable');
       add(row, 'td', time(last.stamp));
       add(row, 'td', last.late ? 'Late' : 'On time', last.late ? 'wrong' : 'right');
     }
     el('details').hidden = true;
     el('details').replaceChildren();
   }
+  function reset() {
+    Reader.clear();
+    for (const url of downloads) URL.revokeObjectURL(url);
+    downloads.clear();
+    draw();
+  }
+  function download(makeCsv, name) {
+    if (busy || !records.size) return;
+    const url = URL.createObjectURL(new Blob([makeCsv()], {type:'text/csv;charset=utf-8'}));
+    downloads.add(url);
+    const link = add(document.body, 'a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    link.remove();
+    setTimeout(() => {
+      if (downloads.delete(url)) URL.revokeObjectURL(url);
+    }, 10000);
+  }
+  el('save').onclick = () => download(() => Reader.csv(receipts), 'chapter-1-week-1-results.csv');
+  el('save-questions').onclick = () => download(Reader.questionCsv, 'chapter-1-week-1-questions.csv');
+  draw();
+"""
+
+OFFLINE_FILES = r"""
   async function load(files) {
     if (!files.length || busy) return;
     status.replaceChildren();
@@ -218,8 +454,8 @@ VIEW = r"""
       add(status, 'p', 'Select up to 100 files and 10 MiB per batch.', 'wrong');
       return;
     }
-    busy = picker.disabled = el('save').disabled = el('clear').disabled = true;
-    const count = {added:0, updated:0, duplicate:0};
+    busy = picker.disabled = el('save').disabled = el('save-questions').disabled = el('clear').disabled = true;
+    const count = {added:0, updated:0, duplicate:0, feedback:0};
     const errors = [];
     try {
       for (const [index, file] of files.entries()) {
@@ -236,8 +472,14 @@ VIEW = r"""
       }
     } finally {
       busy = picker.disabled = false;
-      add(status, 'p', count.added + ' added · ' + count.updated + ' updated · ' +
-        count.duplicate + ' duplicate' + (count.duplicate === 1 ? '' : 's') + ' · ' + errors.length + ' rejected');
+      const summary = [];
+      if (count.added || count.updated || count.duplicate) {
+        summary.push('Homework · ' + count.added + ' added · ' + count.updated + ' updated · ' +
+          count.duplicate + ' duplicate' + (count.duplicate === 1 ? '' : 's'));
+      }
+      if (count.feedback) summary.push(count.feedback + (count.feedback === 1 ? ' feedback file' : ' feedback files'));
+      if (errors.length) summary.push(errors.length + ' rejected');
+      add(status, 'p', summary.join(' · '));
       if (errors.length) {
         const list = add(status, 'ul', undefined, 'wrong');
         for (const line of errors) add(list, 'li', line);
@@ -259,20 +501,15 @@ VIEW = r"""
     drop.classList.remove('over');
     load(Array.from(e.dataTransfer.files));
   };
-  el('clear').onclick = () => {Reader.clear();status.replaceChildren();draw();};
-  el('save').onclick = () => {
-    if (busy || !records.size) return;
-    const url = URL.createObjectURL(new Blob([Reader.csv()], {type:'text/csv;charset=utf-8'}));
-    const link = add(document.body, 'a');
-    link.href = url;
-    link.download = 'chapter-1-week-1-results.csv';
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  };
-  draw();
+  el('clear').onclick = () => {status.replaceChildren();reset();};
+"""
+
+REVIEW_END = r"""
+  return {draw, reset, exporting:() => downloads.size > 0};
 })();
 """
+
+VIEW = REVIEW_VIEW + OFFLINE_FILES + REVIEW_END
 
 CSS = """
 *{box-sizing:border-box}
@@ -299,6 +536,36 @@ input:focus-visible + .choose,:focus-visible{outline:3px solid #2b9883;outline-o
 .panel{padding:clamp(15px,3vw,28px);background:white;border:1px solid #d9e5dc;border-radius:20px;margin-top:20px}
 #conflict{background:#fff5e4;border-color:#ecce96}
 #conflict h2{color:#80380d}
+.hint,#question-note{font-size:.89rem}
+.question{border-top:1px solid #d9e5dc;font-variant-numeric:tabular-nums}
+.question summary{display:grid;grid-template-columns:minmax(0,1fr) 12rem 6rem .9rem;align-items:center;gap:10px;padding:12px 4px;list-style:none;cursor:pointer}
+.question summary::-webkit-details-marker{display:none}
+.question summary::after{content:"";width:8px;height:8px;border:solid #4f665c;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.question[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.question summary:hover,.question[open] summary{color:#096854;background:#f8faf6}
+.topic{display:flex;align-items:baseline;gap:10px}
+.topic b{color:#096854;font-size:.85rem}
+.movement{color:#4f665c;font-size:.91rem}
+.movement strong{color:#183b32}
+.badge{border-radius:20px;font-size:.81rem;font-weight:680;padding:4px 9px;justify-self:end;background:#e4f5ed;color:#08654a;white-space:nowrap}
+.badge.needs{background:#fff1df;color:#8a380f}
+.breakdown{padding:14px clamp(10px,3vw,32px) 18px;background:#f8faf6}
+.breakdown h3{margin-bottom:4px}
+.counts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:15px;color:#4f665c;font-size:.89rem}
+.counts strong{color:#183b32;margin-right:6px}
+.counts+h3{margin-top:16px}
+.follow-up{list-style:none;padding:0;margin:0;font-size:.9rem}
+.follow-up li{display:grid;grid-template-columns:9rem 10rem minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid #d9e5dc;align-items:baseline}
+.follow-up span{color:#4f665c}
+.follow-up code{white-space:pre-wrap;overflow-wrap:anywhere}
+.activity{border-top:1px solid #d9e5dc}
+.activity summary{padding:12px 4px;cursor:pointer;color:#096854}
+.activity summary b{margin-left:14px;font-variant-numeric:tabular-nums;color:#183b32}
+.activity summary small{float:right}
+.activity article{border-top:1px solid #d9e5dc;margin-top:12px;padding-top:12px}
+.activity article p{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;color:#183b32;margin:4px 0 0}
+.distribution{display:flex;flex-wrap:wrap;gap:12px 22px}
+.distribution b{display:block}
 .scroll{overflow:auto}
 table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 td,th{border-bottom:1px solid #d9e5dc;padding:10px 12px}
@@ -315,10 +582,37 @@ tbody button{padding:8px 12px}
 .answer p,.answer small{white-space:pre-wrap;margin:3px 0}
 footer{margin-top:18px;font-size:.85rem}
 footer span{flex:1 1 26rem}
+@media(max-width:740px){
+ .question summary{grid-template-columns:minmax(0,1fr) auto .75rem;gap:2px 8px;padding:12px 0}
+ .question .movement{grid-column:1;grid-row:2;font-size:.83rem}
+ .question .badge{grid-column:2;grid-row:1/3}
+ .question summary::after{grid-column:3;grid-row:1/3}
+ .question .topic{gap:6px;font-size:.93rem;overflow-wrap:anywhere}
+ .follow-up li{grid-template-columns:1fr auto;gap:4px}
+ .follow-up span{font-size:.81rem}
+ .follow-up code{grid-column:1/-1}
+ .activity summary small{display:block;float:none;margin-left:18px}
+ .bar{margin-bottom:10px;gap:4px 10px}
+}
 @media(max-width:660px){
  .field{display:block}.answer{margin:10px 0}.detail-head label,.detail-head select{display:block;width:100%}
  #drop{padding:18px}.panel{padding:14px}
 }
+"""
+
+CLASS_PANELS = """
+<section class="panel" id="feedback" hidden>
+  <h2>Activity feedback</h2>
+  <p class="hint">Each rating represents one session. Open an activity to read comments. Feedback stays separate from scores and CSV files.</p>
+  <p class="wrong" id="rating-conflicts"></p>
+  <div id="activities"></div>
+</section>
+<section class="panel" id="class-review" hidden>
+  <div class="bar"><h2>Class review · Week 1</h2><button id="save-questions" disabled>Export questions to CSV</button></div>
+  <p id="question-note"></p>
+  <p class="hint">Correct answers · first → latest. A single submission counts as both.</p>
+  <div id="questions"></div>
+</section>
 """
 
 PAGE = """<!doctype html>
@@ -328,17 +622,16 @@ PAGE = """<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '__JS_HASH__'; style-src '__CSS_HASH__'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Week 1 homework · Offline review</title>
+<title>Homework &amp; feedback · Offline review</title>
 <style>__CSS__</style>
 </head>
 <body>
 <main>
 <header>CS Learning · Teacher <span>Offline review</span></header>
-<h1>Chapter 1 · Week 1 homework</h1>
-<p>Due 28 December 2026, end of day (UTC+8). Each of the eight answer fields earns one practice point.</p>
-<p>The browser reports the learner code and submission time. Neither is verified. Practice scores are unofficial.</p>
+<h1>Homework &amp; feedback</h1>
+<p>Import Week 1 homework, anonymous activity feedback or both. Files stay in this tab.</p>
 <label id="drop">
-  <input id="files" type="file" multiple accept=".json,application/json" aria-label="Choose homework JSON files">
+  <input id="files" type="file" multiple accept=".json,application/json" aria-label="Choose homework or feedback JSON files">
   <span class="choose">Choose JSON files</span>
   <small>or drop them here · 256 KiB per file · 100 files and 10 MiB per batch</small>
 </label>
@@ -348,8 +641,10 @@ PAGE = """<!doctype html>
   <p>Check the files with the learner. Clear this list and import a consistent history for each code.</p>
   <ul id="excluded"></ul>
 </section>
+""" + CLASS_PANELS + """
 <section class="panel" id="results" hidden>
   <div class="bar"><h2 id="total">Results</h2><button id="save" disabled>Export scores to CSV</button></div>
+  <p class="hint">Chapter 1 · Due 28 December 2026, end of day (UTC+8). One practice point per answer. Codes and submission times are unverified. Practice scores are unofficial.</p>
   <p>Select a learner code to see individual answers and earlier versions.</p>
   <div class="scroll"><table>
     <thead><tr><th>Code</th><th>Latest</th><th>First score</th><th>Latest score</th><th>Submitted (UTC+8)</th><th>Timing</th></tr></thead>
@@ -358,7 +653,7 @@ PAGE = """<!doctype html>
 </section>
 <section class="panel" id="details" hidden></section>
 <footer>
-  <span>Files remain in this tab. Reloading clears all imports. The CSV includes codes, times and scores only.</span>
+  <span>Reloading clears this tab. The question CSV contains class counts. The score CSV includes codes, times and scores. Neither includes answers.</span>
   <button id="clear" disabled>Clear list</button>
 </footer>
 </main>

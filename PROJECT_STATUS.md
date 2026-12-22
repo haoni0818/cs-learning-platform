@@ -1,10 +1,10 @@
 # CS Learning Platform · Project status
 
-**v0.65 · schema 34 · school rollout pending.** Use the [public contribution guide](CONTRIBUTING.md) and synthetic examples. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
+**Public trial v0.66** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Instructions](docs/WEEK-01.md)
 
-The [Week 1 trial](https://haoni0818.github.io/cs-learning-platform/?v=65#homework) covers eight Chapter 1 fields due by the end of 28 December 2026 in Shanghai. The [guest edition](docs/VERCEL.md) stores work in this browser. Students hand in the latest JSON file privately. Teachers can [review a batch offline](docs/WEEK-01.md#for-teachers). Codes and timestamps are self-reported. The site cannot verify attendance or collect work automatically.
+The trial covers eight Chapter 1 fields due by the end of 28 December 2026 in Shanghai. Seven students sign in with random codes and passwords. Work syncs automatically and submitted versions reach a separate teacher account. Guests hand in the latest JSON file privately. Daily three can revisit a missed skill the next day. Students may rate each quiz and leave a comment. The teacher page checks for changes every 90 seconds while visible and idle.
 
-The [private school service](deploy/STUDENT-HOST.md) remains separate and requires IT deployment. Its Chapter 1 concepts accompany the original worked examples. The school catalogue retains the original IDs, bookmarks and rating history.
+**[School service v0.65](deploy/STUDENT-HOST.md) · schema 34 · IT rollout pending.** The school catalogue retains its IDs, worked examples, bookmarks and rating history. The [public trial](docs/VERCEL.md) uses a separate Firebase backend. Follow the [contribution guide](CONTRIBUTING.md) and use synthetic examples.
 
 ## Open the right preview
 

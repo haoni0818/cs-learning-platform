@@ -1,0 +1,99 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const browser = {};
+for (const name of ['week-one','transfer','recall','follow-up','clean-profile']) {
+  vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8'),{window:browser});
+}
+const week = browser.WeekOne;
+const field = week.items[0].id;
+const stamp = '2026-12-22T07:00:00.000Z';
+const day = Math.floor(Date.parse(stamp)/86400000);
+const copy = state => JSON.parse(JSON.stringify(browser.CleanProfile.copy(state)));
+const answers = Object.fromEntries(week.items.map(item => [item.id,item.answer]));
+function original() {
+  const versions = [
+    {version:1,submitted:stamp,answers:{...answers,[field]:'3000'}},
+    {version:2,submitted:'2026-12-22T07:02:00.000Z',answers:{...answers}},
+  ];
+  const draft = {base:2,current:field,reviewing:false,updated:stamp,answers:{...answers,[field]:'1,'}};
+  const history = [{id:field,index:0,correct:false,scheduled:true}];
+  const state = {
+    homework:{id:week.id,versions,draft},
+    days:[day],logs:{[day]:[...history,{id:1,index:2,correct:true,scheduled:false},{id:8,index:1,correct:true,scheduled:false}]},
+    passed:{1:true},cardMisses:{34:true},tries:{1:1,bonus:5},recent:{1:2},
+    sessions:{
+      daily:{day:day+1,ids:[field,1,8],cards:false,pos:0,results:[false],title:'Daily three',scheduled:[field],
+        optional:false,item:0,variants:{[field]:0},history},
+      'cards-3':{day,ids:[30,31,32,33,34],cards:true,pos:2,results:[true,false],title:'Images',scheduled:[],optional:false},
+      single:{day,ids:[1],cards:false,pos:0,results:[],title:'Retry',scheduled:[],optional:true,item:2,variants:{1:2}},
+    },
+    hwRetry:{[field]:{version:1,correct:true,day}},
+  };
+  browser.GuestCards.record(state,34,day,false);
+  browser.GuestRecall.remember(state,1,2,false,1);
+  browser.GuestRecall.record(state,1,2,day,false);
+  assert.ok(browser.GuestFollowUp.record(state,field,0,day+1,false,true));
+  return state;
+}
+
+test('real card, review, follow-up, draft and unfinished sessions survive without sharing references', () => {
+  const state = original();
+  const expected = JSON.parse(JSON.stringify(state));
+  const result = browser.CleanProfile.copy(state);
+  assert.deepEqual(copy(result),expected);
+  result.homework.versions[0].answers[field] = '1';
+  result.sessions.daily.history[0].correct = true;
+  result.followUps[field].misses.length = 0;
+  assert.deepEqual(JSON.parse(JSON.stringify(state)),expected);
+});
+
+test('arbitrary nested extensions, local profile codes, comments and ratings stay local', () => {
+  const state = original();
+  const expected = copy(state);
+  const privateText = 'CS-00112233';
+  for (const obj of [state,state.logs[day][0],state.sessions.daily,state.sessions.daily.history[0],
+    state.followUps[field],state.followUps[field].misses[0],state.hwRetry[field],state.reviews[1],
+    state.skillMisses[1][0],state.homework,state.homework.versions[0],state.homework.draft,
+    state.homework.draft.answers,state.homework.versions[0].answers,state.cardReviews[34]]) {
+    obj.comment = privateText;
+  }
+  state.profile = state.sessions.daily.title = privateText;
+  state.ratings = [{stars:3,comment:privateText}];
+  state.sessions[privateText] = state.sessions.daily;
+  state.sessions.daily.variants[privateText] = 1;
+  state.tries[privateText] = 2;
+  state.days.push(privateText);
+  state.logs[privateText] = state.logs[day];
+  assert.deepEqual(copy(state),expected);
+});
+
+test('invalid submitted history is rejected as a unit', () => {
+  for (const change of [
+    w => { w.id = 'another-week'; }, w => { w.versions[1].version = 3; },
+    w => { w.versions[0].submitted = '2026-02-30T00:00:00.000Z'; },
+    w => { w.versions[0].answers[field] = 'any text'; }, w => { delete w.versions[1].answers[field]; },
+    w => { w.versions = new Array(101).fill(w.versions[0]); }
+  ]) {
+    const state = original();
+    change(state.homework);
+    assert.throws(() => copy(state),/Invalid homework history/);
+  }
+});
+
+test('unsafe draft or session cannot replace valid submissions or other progress', () => {
+  const state = original();
+  state.homework.draft.answers[field] = 'free text';
+  state.sessions.daily.ids = ['local name',1,8];
+  state.sessions.single.results = ['hidden comment'];
+  const safe = copy(state);
+  assert.equal(safe.homework.draft,null);
+  assert.equal(safe.homework.versions.length,2);
+  assert.deepEqual(Object.keys(safe.sessions),['cards-3']);
+  assert.equal(safe.cards[34],false);
+  assert.equal(copy({days:[],comments:['unrelated text']}).comments,undefined);
+});

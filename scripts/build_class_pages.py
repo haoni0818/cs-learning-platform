@@ -1,0 +1,58 @@
+"""Build the class site with an explicit public Firebase Web configuration."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts import build_cloud_teacher, build_pages
+
+PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html'}
+PROJECT = 'cs9618-feedback-7i6ef1'
+CONNECT = ('https://identitytoolkit.googleapis.com https://firestore.googleapis.com '
+           'https://securetoken.googleapis.com')
+
+
+def build(out, config):
+    if set(config) != {'project', 'key'} or config['project'] != PROJECT or not re.fullmatch(
+            r'AIza[0-9a-zA-Z_-]{35}', config['key']):
+        raise ValueError('Expected only the class project ID and public Firebase Web API key')
+    source = build_pages.ROOT / 'deploy/vercel'
+    public = (source / 'cloud.js').read_text('utf-8')
+    public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
+    modules = ['clean-profile', 'student-login', 'import-profile', 'cloud-progress']
+    code = ';\n'.join((source / (name + '.js')).read_text('utf-8') for name in modules)
+    styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
+                       for name in ('student-login', 'import-profile'))
+    teacher = build_cloud_teacher.render()
+    index = build_pages.build(out)
+    site = index.parent
+    html = index.read_text('utf-8')
+    client = (site / 'study.js').read_text('utf-8')
+    original = re.search(r'recall\.js\?v=([a-f0-9]{12})', html)[1]
+    version = sha256((original + public + code + styles + teacher).encode()).hexdigest()[:12]
+    html = build_pages._replace(html, "connect-src 'self'", "connect-src 'self' " + CONNECT)
+    html = build_pages._replace(html, '<script src="./study.js',
+                                '<script src="./cloud.js?v=' + original + '" defer></script>\n<script src="./study.js')
+    html = html.replace('?v=' + original, '?v=' + version)
+    teacher = build_pages._replace(teacher, '"./cloud.js"', '"./cloud.js?v=' + version + '"')
+    (site / 'cloud.js').write_bytes(public.encode())
+    (site / 'teacher.html').write_bytes(teacher.encode())
+    (site / 'study.js').write_bytes((code + ';\n' + client.replace('?v=' + original, '?v=' + version)).encode())
+    (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
+    index.write_bytes(html.encode())
+    if {p.name for p in site.iterdir()} != PUBLISHED:
+        raise ValueError('Unexpected public files')
+    return index
+
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--out', type=Path, required=True)
+    cli.add_argument('--web-config', type=Path, required=True)
+    args = cli.parse_args()
+    print(build(args.out, json.loads(args.web_config.read_text('utf-8-sig'))))

@@ -319,3 +319,5 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .original-miss .small-btn{font-size:13px;padding:8px 12px}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
 @media(max-width:420px){.original-miss .book-line{float:none;margin:0 0 4px}}
+.bit-word{display:inline-block;width:max-content;max-width:100%;font-variant-numeric:tabular-nums}
+@media(max-width:420px){.recap summary small{float:none;display:block;margin:2px 0 0}}

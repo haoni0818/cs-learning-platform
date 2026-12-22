@@ -92,10 +92,12 @@ def build(out, student_origin=None):
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
     modules = ("web/school-ui/term-help.js", "deploy/vercel/week-one.js",
-               "deploy/vercel/profiles.js", "deploy/vercel/homework.js")
+               "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
+               "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
+               "deploy/vercel/rating.js")
     files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
-                                    _file("deploy/vercel/homework.css")))
+                                    _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

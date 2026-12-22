@@ -1,0 +1,235 @@
+'use strict';
+
+// Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
+// and transport. No credential or class snapshot is written to browser storage.
+(() => {
+  const el = id => document.getElementById(id);
+  const cloud = window.ClassCloud;
+  const form = el('signin-form'), login = el('teacher-login'), password = el('teacher-password');
+  const code = el('teacher-code'), message = el('signin-status'), dashboard = el('dashboard');
+  const refresh = el('refresh-class'), logout = el('sign-out'), checked = el('class-status');
+  const interval = 90000;
+  let epoch = 0, signedIn = false, reading = false, timer = null, dueAt = 0;
+  let previous = null, lastCheck = '', idleAfter = 0, interaction = 0;
+  const canPoll = () => signedIn && !dashboard.hidden && !document.hidden &&
+    globalThis.navigator?.onLine !== false;
+  function inspecting() {
+    return Date.now() < idleAfter || Review.exporting() || !el('details').hidden ||
+      dashboard.querySelector('details[open]') || window.getSelection()?.isCollapsed === false ||
+      document.activeElement?.matches('input,textarea,select,[contenteditable],button:focus-visible,summary:focus-visible');
+  }
+  function pauseTimer() {
+    clearTimeout(timer);
+    timer = null;
+  }
+  function schedule() {
+    pauseTimer();
+    if (!reading && canPoll()) timer = setTimeout(poll, Math.max(0, dueAt - Date.now()));
+  }
+  function poll() {
+    if (reading || !canPoll()) return;
+    // While a review is open, only check local UI state. No server calls.
+    if (inspecting()) timer = setTimeout(poll, 10000);
+    else loadClass(epoch, true);
+  }
+  function markInteraction() {
+    interaction++;
+    idleAfter = Date.now() + 8000;
+  }
+  for (const event of ['keydown','pointerdown','pointerup','wheel','selectstart']) {
+    window.addEventListener(event, markInteraction, {passive:true, capture:true});
+  }
+  for (const event of ['visibilitychange','online','offline']) {
+    window.addEventListener(event, schedule);
+  }
+
+  function resetScreen() {
+    dashboard.hidden = true;
+    Review.reset();
+    for (const id of ['submitted-count','waiting','check-records','report-warning','class-status']) {
+      el(id).replaceChildren();
+    }
+  }
+  function sessionEnd(note = '', error = false) {
+    // Invalidate a pending read before touching the UI or the auth adapter.
+    epoch++;
+    signedIn = false;
+    pauseTimer();
+    reading = false;
+    previous = null;
+    lastCheck = '';
+    resetScreen();
+    logout.hidden = true;
+    form.reset();
+    password.value = code.value = '';
+    form.hidden = false;
+    login.disabled = code.disabled = password.disabled = false;
+    message.className = error ? 'wrong' : '';
+    message.textContent = note;
+    try { cloud.logout(); } catch { login.disabled = true; message.textContent = 'Reload to sign in again.'; }
+  }
+  function showCodes(id, label, codes) {
+    const host = el(id);
+    host.replaceChildren();
+    host.hidden = !codes.length;
+    if (!codes.length) return;
+    const title = document.createElement('strong');
+    title.textContent = label + ' · ' + codes.length;
+    host.append(title);
+    for (const value of codes) {
+      const chip = document.createElement('span');
+      chip.textContent = value;
+      host.append(chip);
+    }
+  }
+  function importFeedback(rows) {
+    const merge = ratings => Reader.merge(JSON.stringify({format:'cs-learning-feedback-v1', ratings}));
+    let skipped = 0;
+    for (let i = 0; i < rows.length; i += 60) {
+      const batch = rows.slice(i, i + 60);
+      try { merge(batch); }
+      catch {
+        // One malformed record must not hide the other ratings in its batch.
+        for (const row of batch) {
+          try { merge([row]); } catch { skipped++; }
+        }
+      }
+    }
+    return skipped;
+  }
+  function receipt(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value) ||
+        !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 19) !== value.slice(0, 19)) {
+      return 'Unavailable';
+    }
+    return Reader.time(value);
+  }
+  function present({roster, homework, feedback, received}) {
+    if (!Array.isArray(roster) || !roster.every(c => typeof c === 'string' && /^CS-[A-F0-9]{8}$/.test(c)) ||
+        !Array.isArray(homework) || !Array.isArray(feedback) || !received || typeof received !== 'object' ||
+        Array.isArray(received)) throw new Error('Invalid class snapshot');
+    const members = new Set(roster), receipts = new Map(), affected = new Set();
+    if (members.size !== roster.length) throw new Error('Repeated account');
+    Reader.clear();
+    let rejected = 0;
+    for (const record of homework) {
+      // A valid export for a different class must not change this class's
+      // denominator, even if the account code is otherwise well formed.
+      if (!members.has(record?.profile)) { rejected++; continue; }
+      try { Reader.merge(JSON.stringify(record)); }
+      catch { affected.add(record.profile); }
+    }
+    const missing = [], check = [];
+    for (const member of [...members].sort()) {
+      const receivedAt = Object.hasOwn(received, member) ? received[member] : null;
+      if (Reader.records.has(member)) receipts.set(member, receipt(receivedAt));
+      else if (!affected.has(member) && !receivedAt) missing.push(member);
+      else check.push(member);
+    }
+    const skipped = importFeedback(feedback);
+    const warnings = [];
+    if (rejected) warnings.push('Unrecognised homework records excluded · ' + rejected);
+    if (skipped) warnings.push('Invalid ratings excluded · ' + skipped);
+    if (affected.size) warnings.push('Homework records with invalid or conflicting histories · ' + affected.size);
+    el('submitted-count').textContent = Reader.records.size + ' of ' + members.size + ' submitted';
+    showCodes('waiting', 'Not submitted', missing);
+    showCodes('check-records', 'Check record', check);
+    el('report-warning').textContent = warnings.join(' · ');
+    el('report-warning').hidden = !warnings.length;
+    Review.draw(receipts);
+  }
+  // Query order can change without any change to the class. Keep version
+  // order, but compare top-level documents and map fields in stable order.
+  function signature(snapshot) {
+    const stable = value => JSON.stringify(value, (_, entry) =>
+      entry && typeof entry === 'object' && !Array.isArray(entry) ?
+        Object.fromEntries(Object.keys(entry).sort().map(k => [k, entry[k]])) : entry);
+    return JSON.stringify([snapshot.roster.map(stable).sort(), snapshot.homework.map(stable).sort(),
+      snapshot.feedback.map(stable).sort(), stable(snapshot.received)]);
+  }
+  async function loadClass(ticket, automatic = false) {
+    if (reading) return;
+    reading = true;
+    pauseTimer();
+    const started = interaction;
+    if (!automatic) {
+      refresh.disabled = true;
+      checked.textContent = 'Loading class…';
+    }
+    try {
+      let snapshot;
+      try { snapshot = await cloud.readClass(); }
+      catch (err) {
+        if (ticket !== epoch) return;
+        const lostAccess = [400,401,403].includes(err?.status) ||
+          ['Please sign in again.','Signed out','Sign in as a teacher.'].includes(err?.message);
+        if (lostAccess || previous === null) {
+          sessionEnd(lostAccess ? 'Please sign in again.' :
+            'Could not load the class. Check your connection and sign in again.', true);
+        } else {
+          checked.textContent = 'Refresh unavailable. Showing the class as of ' + lastCheck + ' Shanghai.';
+        }
+        return;
+      }
+      if (ticket !== epoch || !signedIn) return;
+      // A submission may have been opened while a slow request was in flight.
+      if (automatic && (!canPoll() || started !== interaction || inspecting())) return;
+      const current = signature(snapshot);
+      if (current !== previous) {
+        present(snapshot);
+        previous = current;
+      }
+      lastCheck = Reader.time(new Date().toISOString());
+      checked.textContent = 'Last checked · ' + lastCheck + ' Shanghai · Checks every 90 seconds while idle';
+      if (dashboard.hidden) {
+        form.hidden = true;
+        dashboard.hidden = false;
+        el('class-heading').focus({preventScroll:true});
+      }
+    } catch {
+      if (ticket === epoch) sessionEnd('Could not verify the class data. Sign in to try again.', true);
+    } finally {
+      if (ticket === epoch) {
+        reading = false;
+        refresh.disabled = false;
+        dueAt = Date.now() + interval;
+        schedule();
+      }
+    }
+  }
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (login.disabled || signedIn) return;
+    const account = code.value.trim().toUpperCase();
+    if (!account || !password.value) return;
+    const ticket = ++epoch;
+    login.disabled = code.disabled = password.disabled = true;
+    message.className = '';
+    message.textContent = 'Signing in…';
+    try {
+      const ready = cloud.teacherLogin(account, password.value);
+      password.value = '';
+      await ready;
+      if (ticket !== epoch) return;
+      signedIn = true;
+      code.value = '';
+      logout.hidden = false;
+      message.textContent = 'Loading class…';
+      await loadClass(ticket);
+    } catch {
+      if (ticket === epoch) sessionEnd('Sign-in failed. Check your teacher code and password.', true);
+    }
+  };
+  refresh.onclick = () => { if (signedIn && !refresh.disabled) loadClass(epoch); };
+  logout.onclick = () => {
+    sessionEnd('Signed out.');
+    code.focus();
+  };
+  // Do not leave a rendered class in the back/forward cache.
+  window.addEventListener('pagehide', () => sessionEnd());
+  if (window.top !== window.self || !cloud ||
+      !['teacherLogin','readClass','logout'].every(key => typeof cloud[key] === 'function')) {
+    message.textContent = 'Open the teacher page directly and reload to sign in.';
+    code.disabled = password.disabled = true;
+  } else login.disabled = false;
+})();

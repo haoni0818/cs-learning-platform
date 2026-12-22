@@ -1,0 +1,164 @@
+'use strict';
+
+// Construct a new, bounded record from the public study client. In particular,
+// profile labels, local feedback, comments and future fields never cross over.
+window.CleanProfile = (() => {
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const own = (v,k) => map(v) && Object.hasOwn(v,k) ? v[k] : undefined;
+  const bool = v => typeof v === 'boolean';
+  const int = (v,limit) => Number.isSafeInteger(v) && v >= 0 && v < limit;
+  const day = d => int(d,3000000);
+  const stamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)
+    && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
+  const topics = ['Number systems','Signed integers','Character encoding','Images','Sound sampling','Data compression'];
+  const cardSizes = [4,4,3,5,4,4];
+  const card = id => int(id,54) && id%10 < cardSizes[Math.floor(id/10)];
+  const skill = id => int(id,24);
+  const size = id => skill(id) ? (id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
+  const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
+
+  function homework(source,week) {
+    const fail = () => { throw new Error('Invalid homework history.'); };
+    if (!map(source) || source.id !== week.id || !Array.isArray(source.versions) || source.versions.length > 100) fail();
+    const versions = [];
+    for (const row of source.versions) {
+      if (!map(row) || row.version !== versions.length+1 || !stamp(row.submitted)) fail();
+      const answers = {};
+      for (const {id} of week.items) {
+        const raw = own(row.answers,id);
+        if (typeof raw !== 'string' || week.validate(id,raw)) fail();
+        answers[id] = raw;
+      }
+      versions.push({version:row.version,submitted:row.submitted,answers});
+    }
+    const result = {id:week.id,versions,draft:null};
+    const d = source.draft;
+    if (map(d) && d.base === versions.length && versions.length < 100 && map(d.answers) &&
+        week.items.some(q => q.id === d.current) && bool(d.reviewing) && stamp(d.updated)) {
+      const answers = {};
+      for (const {id} of week.items) {
+        const raw = own(d.answers,id);
+        if (raw !== undefined && (typeof raw !== 'string' || !week.safeDraft(id,raw))) return result;
+        answers[id] = raw ?? '';
+      }
+      result.draft = {base:d.base,answers,current:d.current,reviewing:d.reviewing,updated:d.updated};
+    }
+    return result;
+  }
+
+  function misses(values,id,practice) {
+    const result = [];
+    if (!Array.isArray(values)) return result;
+    for (const m of values.slice(0,size(id))) {
+      if (!map(m) || !int(m.index,size(id)) || !bool(m.corrected) || result.some(r=>r.index===m.index)) continue;
+      if (practice && (!int(m.via,8) || !m.via)) continue;
+      const row = {index:m.index,corrected:m.corrected};
+      if (practice) row.via = m.via;
+      result.push(row);
+    }
+    return result;
+  }
+
+  function history(values,validId) {
+    if (!Array.isArray(values) || values.length > 3) return;
+    const rows = [];
+    for (const r of values) {
+      if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
+      rows.push({id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true});
+    }
+    return rows;
+  }
+
+  function session(raw,key,title,validId) {
+    if (!map(raw) || !day(raw.day) || !Array.isArray(raw.ids) || !raw.ids.length || raw.ids.length > 5 ||
+        !Array.isArray(raw.results) || raw.results.length > raw.ids.length ||
+        !int(raw.pos,raw.ids.length+1) || ![raw.pos,raw.pos+1].includes(raw.results.length)) return;
+    const ids = [...raw.ids], results = [...raw.results];
+    const cards = key.startsWith('card');
+    if (!results.every(bool) || new Set(ids).size !== ids.length || !ids.every(cards ? card : validId)) return;
+    if (key === 'daily' && ids.length !== 3) return;
+    const scheduled = ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
+    if (raw.title === 'Review') title = 'Review';
+    else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
+    const optional = raw.optional === true || key === 'extra' || (!cards && title === 'Review');
+    const clean = {day:raw.day,ids,cards,pos:raw.pos,results,title,scheduled,optional};
+    if (cards) return clean;
+    const current = ids[raw.pos];
+    if (current !== undefined && int(raw.item,size(current))) clean.item = raw.item;
+    // A saved result without its question would show feedback for a different item.
+    if (results.length > raw.pos && clean.item === undefined) return;
+    for (const id of ids) {
+      const index = own(raw.variants,id);
+      if (int(index,size(id))) (clean.variants ??= {})[id] = index;
+    }
+    if (key === 'daily') {
+      const rows = history(raw.history,validId);
+      if (rows && rows.length === results.length && rows.every((r,i) => r.id===ids[i] && r.correct===results[i])) {
+        clean.history = rows;
+      }
+    }
+    return clean;
+  }
+
+  function copy(state) {
+    if (!map(state)) throw new Error('Invalid local profile.');
+    const week = window.WeekOne;
+    const clean = {days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}};
+    if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
+    const versions = clean.homework?.versions || [];
+    const fields = new Set();
+    for (const {id} of week.items) {
+      if (!versions.some(v => !week.check(id,v.answers[id]))) continue;
+      fields.add(id);
+      const retry = own(state.hwRetry,id), progress = own(state.followUps,id);
+      const submitted = v => int(v,versions.length+1) && v > 0;
+      if (map(retry) && submitted(retry.version) && bool(retry.correct) && day(retry.day)) {
+        (clean.hwRetry ??= {})[id] = {version:retry.version,correct:retry.correct,day:retry.day};
+      }
+      if (map(progress) && submitted(progress.start) && day(progress.day) && int(progress.stage,4) &&
+          int(progress.index,size(id))) {
+        (clean.followUps ??= {})[id] = {start:progress.start,day:progress.day,stage:progress.stage,
+          index:progress.index,misses:misses(progress.misses,id,false)};
+      }
+    }
+    const validId = id => skill(id) || fields.has(id);
+    if (Array.isArray(state.days)) {
+      clean.days = [...new Set(state.days.slice(-90).filter(day))];
+      for (const d of clean.days.slice(-7)) {
+        const rows = history(own(state.logs,d),validId);
+        if (rows?.length === 3) clean.logs[d] = rows;
+      }
+    }
+    for (let id=0; id<24; id++) {
+      const recent = own(state.recent,id), tries = own(state.tries,id), r = own(state.reviews,id);
+      if (own(state.passed,id) === true) clean.passed[id] = true;
+      if (int(recent,size(id))) clean.recent[id] = recent;
+      if (int(tries,10000000)) clean.tries[id] = tries;
+      if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
+          r.due === (r.stage === 3 ? null : r.day + [1,3,7][r.stage])) {
+        clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+      }
+      const previous = misses(own(state.skillMisses,id),id,true);
+      if (previous.length) (clean.skillMisses ??= {})[id] = previous;
+    }
+    if (int(own(state.tries,'bonus'),10000000)) clean.tries.bonus = state.tries.bonus;
+    for (let id=0; id<54; id++) {
+      if (!card(id)) continue;
+      const known = own(state.cards,id), r = own(state.cardReviews,id);
+      if (bool(known)) clean.cards[id] = known;
+      if (own(state.cardMisses,id) === true) (clean.cardMisses ??= {})[id] = true;
+      if (map(r) && day(r.day) && day(r.due) && int(r.stage,5) && known === (r.stage > 0) &&
+          r.due > r.day && r.due - r.day <= [1,1,3,7,14][r.stage]) {
+        clean.cardReviews[id] = {day:r.day,stage:r.stage,due:r.due};
+      }
+    }
+    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',
+      single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard'};
+    topics.forEach((title,i) => { titles['skills-'+i] = titles['cards-'+i] = title; });
+    for (const [key,title] of Object.entries(titles)) {
+      set(clean.sessions,key,session(own(state.sessions,key),key,title,validId));
+    }
+    return clean;
+  }
+  return Object.freeze({copy});
+})();

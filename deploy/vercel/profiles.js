@@ -121,5 +121,23 @@ window.LocalProfiles=(()=>{
   };
   panel.querySelector('.create-profile').onclick=()=>switchTo(null);
   panel.querySelector('.close-profiles').onclick=()=>panel.close();
-  return {open,read,peek:()=>localStorage.getItem(storageKey()),save,alert,stale,conflict,get id(){return identity;}};
+  function candidates(){
+    if(!available)return [];
+    try{
+      const options=[];
+      for(const id of index().ids){
+        const name=id===firstKey?base:base+':'+id;
+        const raw=localStorage.getItem(name);
+        if(!raw)continue;
+        try{
+          const state=window.CleanProfile.copy(JSON.parse(raw));
+          if(!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
+             !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
+          options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
+        }catch{} // Inconsistent local data is never uploaded.
+      }
+      return options;
+    }catch{return [];}
+  }
+  return {open,read,candidates,peek:()=>localStorage.getItem(storageKey()),save,alert,stale,conflict,get id(){return identity;}};
 })();

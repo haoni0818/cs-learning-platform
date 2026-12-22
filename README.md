@@ -1,18 +1,18 @@
-# CS Learning Platform v0.65
+# CS Learning Platform · v0.66 public trial
 
-[**Week 1 homework**](https://haoni0818.github.io/cs-learning-platform/?v=65#homework) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=65#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=65#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=65#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
+[**Week 1 homework**](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=66#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=66#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
 
-**Due 28 December 2026, end of day in Shanghai.** Answer eight short Chapter 1 questions. On the public site, **Submit homework** saves to this browser only. Select **Download record** and give your teacher the latest JSON file privately. [Student instructions and offline teacher review](docs/WEEK-01.md)
+**Week 1 is due 28 December 2026 at 23:59 Shanghai time.** Answer eight short Chapter 1 questions. Sign in with your assigned code and password, then wait for **Submitted to your teacher** after submitting. Guests must give their teacher the latest JSON file privately. [How to submit, revise and review](docs/WEEK-01.md)
 
-The public site has no account or submission server. The separate school application provides verified sign-in, teacher assignments, grading and the paper bank.
+**Public trial v0.66** uses seven randomly coded student accounts and a separate teacher login. Signed-in progress syncs automatically. Daily three can revisit a missed homework skill the next day. After a quiz, students can rate the experience and leave an optional comment. GitHub Pages hosts the static site. Firebase handles sign-in and data storage in [the trial environment](docs/VERCEL.md).
 
-A Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
+**School service v0.65 · schema 34** remains separate. In this Cambridge International AS & A Level Computer Science (9618) application, students open **Today** for one recommended task. Teachers use **Class insights** to inspect the original question and mark scheme and assign follow-up work.
 
 **Building this with your class?** [Start here](CONTRIBUTING.md) to try a local lesson, suggest a fix or open your first pull request. This repository is public. Use fictional examples in issues, screenshots, code and AI prompts. The school service, accounts, submissions and licensed exam library stay separate.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.65** · Use **Flashcards** to recall a concept and rate yourself. Use **Practice** to enter an answer and get a check. Revisit missed work in **Mistakes**. The school version keeps the existing card IDs and worked examples. See the [school release checks](deploy/README.md#v065-release-checks).
+**v0.65** · Use **Flashcards** to recall a concept and rate yourself. Use **Practice** to enter an answer and get a check. Revisit missed work in **Mistakes**. The school version keeps the existing card IDs and worked examples. See the [school release checks](deploy/README.md#v065-release-checks).
 
 **v0.64** · [Review flagged questions](docs/PROGRESS.md#reviewing-flags) before looking back at a previous answer. Today resumes the most recently saved unfinished assignment. The weekly progress card reports days studied. See the [schema 34 release checks](deploy/README.md#v064-release-checks).
 

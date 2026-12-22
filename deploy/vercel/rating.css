@@ -1,0 +1,35 @@
+.round-rating{margin:0 auto 22px;border-top:1px solid var(--line);padding-top:16px;text-align:center}
+.rating-question{font-size:15px;font-weight:640}
+.rating-stars{display:flex;justify-content:center;gap:3px;max-width:100%;margin:2px auto}
+.rating-star{display:grid;place-items:center;width:44px;min-width:0;min-height:44px;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.rating-star svg{display:block;width:min(28px,100%);fill:#f2f6f4;stroke:#6b8d80;stroke-width:1.65;stroke-linejoin:round}
+.rating-star.rating-lit svg{stroke:#a56607;fill:#ffcf5b}
+.rating-star:disabled,.rating-submit:disabled{cursor:wait}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .rating-star svg{transition:fill .12s,stroke .12s,transform .12s}
+ .rating-star:not(:disabled):hover svg{transform:translateY(-2px) scale(1.08)}
+}
+.rating-destination,.rating-counter,.rating-hint{display:block;font-size:13px;color:var(--muted);font-weight:450}
+.rating-notice:not(:empty){font-size:14px;color:var(--leaf)}
+.rating-destination + .rating-notice:not(:empty),.rating-dialog .rating-error:not(:empty){margin-top:10px}
+.rating-error{color:#983f18;font-size:14px}
+.rating-retry{padding:0 10px;text-decoration:underline;text-underline-offset:3px}
+.rating-receipt{display:inline-block;border-radius:14px;padding:10px 16px;background:var(--pale);font-weight:620}
+.rating-dialog{width:min(94%,416px);max-height:90dvh;overflow:auto;padding:26px 28px 24px;text-align:left}
+.rating-heading{text-align:center;font-size:22px}
+.rating-dialog .rating-stars{margin:10px auto 18px}
+.rating-label,.rating-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rating-label{font-size:15px;font-weight:620}
+.rating-counter{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rating-comment{display:block;width:100%;min-height:88px;margin:7px 0 9px;padding:11px 13px;resize:vertical;font:inherit;color:var(--ink);border:1px solid #8bafa2;border-radius:13px}
+.rating-comment:focus{outline:2px solid var(--leaf);outline-offset:1px}
+.rating-comment::placeholder{color:#697670;opacity:1}
+.rating-actions{margin-top:17px}
+.rating-cancel{padding:0 10px;color:var(--leaf)}
+.rating-dialog .rating-submit{min-height:46px;width:auto;padding:10px 21px}
+@media(max-width:380px){
+ .rating-dialog{padding:20px 16px}
+ .rating-heading{font-size:20px}
+ .rating-actions{font-size:15px}
+ .rating-dialog .rating-submit{padding-inline:15px}
+}

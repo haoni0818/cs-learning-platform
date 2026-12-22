@@ -92,7 +92,7 @@ window.GuestHomework = (() => {
       }
       work = next;
       error.textContent = '';
-      if (saveNote) saveNote.textContent = 'Draft saved on this device';
+      if (saveNote) saveNote.textContent = ctx.account ? 'Draft saved in this tab · Auto-sync on' : 'Draft saved on this device';
       return true;
     }
     function saveDraft(index, reviewing = false) {
@@ -162,7 +162,7 @@ window.GuestHomework = (() => {
       add(field,'span','',q.format).id = 'hw-format';
       const msg = add(form,'p','hw-error');
       msg.id = 'hw-error';msg.setAttribute('role','alert');
-      saveNote = add(form,'p','hw-save',work.draft?'Draft saved on this device':'Saved on this device as you type');
+      saveNote = add(form,'p','hw-save',ctx.account?'Drafts sync with your account':work.draft?'Draft saved on this device':'Saved on this device as you type');
       saveNote.setAttribute('role','status');
       const markInvalid = text => {
         msg.textContent = text;
@@ -239,7 +239,9 @@ window.GuestHomework = (() => {
       } else {
         const action = latest()?'Update submission':'Submit homework';
         const note = late(Date.now())?'This version will be marked late. ':'';
-        add(panel,'p','hw-help',note+'This saves version '+(version()+1)+' on this device. Download the record afterwards and give it to your teacher.');
+        add(panel,'p','hw-help',note+(ctx.account?
+          'This sends version '+(version()+1)+' to your teacher. Earlier versions stay in your history.':
+          'This saves version '+(version()+1)+' on this device. Download the record afterwards and give it to your teacher.'));
         button(panel,'primary hw-full hw-submit',action,() => submit(index));
       }
       if (latest() && !same(answers)) button(panel,'hw-link hw-view-current','View submitted version',endEdit);
@@ -292,7 +294,7 @@ window.GuestHomework = (() => {
     function receipt(v, historic = false) {
       const {panel} = historic ? page('Week 1 · History',historyList,'Back to history') : page('Week 1 · Chapter 1');
       const correct = score(v);
-      const title = add(panel,'h1','hw-heading',historic?'Version '+v.version:'Submitted on this device');
+      const title = add(panel,'h1','hw-heading',historic?'Version '+v.version:ctx.account?'Sending submission…':'Submitted on this device');
       add(panel,'p','hw-time',(historic?'':'Version '+v.version+' · ')+when(v));
       const result = box(panel,'hw-score');
       const tally = box(result,'');
@@ -302,9 +304,32 @@ window.GuestHomework = (() => {
       bar.setAttribute('aria-hidden','true');
       for (const q of items) add(bar,'span',week.check(q.id,v.answers[q.id])?'hw-hit':'');
       if (!historic) {
-        add(panel,'p','hw-help','To hand in your work, download the record and send the file to your teacher.');
-        button(panel,'primary hw-full hw-download','Download record',ctx.download);
+        if (ctx.account) {
+          const note = add(panel,'p','hw-help');
+          note.setAttribute('role','status');
+          const retry = button(panel,'primary hw-full hw-send','Retry submission',send);
+          async function send() {
+            retry.hidden = true;
+            title.textContent = 'Sending submission…';
+            note.textContent = 'Waiting for confirmation. Keep this tab open.';
+            try {
+              if (ctx.account.received() < v.version) await ctx.account.flush();
+              if (ctx.account.received() < v.version) throw Error();
+              title.textContent = 'Submitted to your teacher';
+              note.textContent = 'Version '+v.version+' received. No file to send.';
+            } catch {
+              title.textContent = 'Submission not confirmed';
+              note.textContent = 'Saved in this tab. Check your connection before leaving.';
+              retry.hidden = false;
+            }
+          }
+          send();
+        } else {
+          add(panel,'p','hw-help','To hand in your work, download the record and send the file to your teacher.');
+          button(panel,'primary hw-full hw-download','Download record',ctx.download);
+        }
         const links = box(panel,'hw-links');
+        if (ctx.account) button(links,'hw-link hw-download','Download a copy',ctx.download);
         if (version() < limit) {
           button(links,'hw-link hw-edit',work.draft?'Continue editing':'Edit submission',beginEdit);
         } else {

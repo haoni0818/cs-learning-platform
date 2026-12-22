@@ -1,0 +1,134 @@
+"""Render the teacher-only sign-in page. No accounts or classroom data enter the build."""
+
+from scripts import build_week_reader as reader
+
+
+CSS = """
+[hidden]{display:none!important}
+header strong{font-size:1.07rem}
+.signin{max-width:420px;margin:clamp(20px,10vh,112px) auto}
+.signin h1{font-size:2rem}
+.signin p{font-size:.93rem}
+.signin label{display:block;margin-top:16px;font-weight:620;font-size:.92rem}
+.signin input{display:block;width:100%;min-height:48px;margin-top:6px;border-radius:10px;
+  border:1px solid #bacfc3;color:#183b32;background:white;padding:10px 12px;font:inherit;font-size:1rem}
+.signin button{width:100%;padding:13px;margin:22px 0 0;background:#096854;color:white;border-color:#096854}
+.signin button:hover{background:#075744}
+.signin p[role=status]:not(:empty){margin:12px 0 0}
+#class-heading{font-size:clamp(1.7rem,4vw,2.15rem);margin:0}
+#delivery{padding:18px 22px;background:#e4f4e8;border-radius:16px;margin:16px 0 0}
+#delivery h2{margin:0;font-variant-numeric:tabular-nums}
+#delivery p{margin:8px 0 0}
+#waiting,#check-records{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+#delivery span{font-size:.86rem;color:#183b32;background:white;padding:4px 10px;border-radius:8px}
+#class-status{margin:7px 0 0;font-size:.88rem}
+#results .bar{margin-bottom:6px}
+#results th,#results td{padding-inline:8px}
+#results th:first-child,#results td:first-child{padding-left:0}
+#results td{font-size:.92rem}
+#results td:last-child{padding-right:0}
+#results td button{font-size:.9rem}
+#results th:nth-child(5),#results td:nth-child(5){font-weight:650;color:#096854}
+#results td:nth-child(6){color:#4f665c}
+#results .hint{margin-top:8px}
+@media(min-width:741px) and (max-width:860px){
+  #results th,#results td{padding-inline:4px}
+  #results td button{padding-inline:7px}
+  #results td:nth-child(5),#results td:nth-child(6){white-space:normal}
+}
+@media(max-width:740px){
+  #delivery{padding:15px}
+  #results table,#results tbody{display:block}
+  #results thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  #results tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;
+    padding:10px 0;border-top:1px solid #d9e5dc}
+  #results tbody td{padding:3px 0;border:0;font-size:.87rem;white-space:normal}
+  #results tbody td:first-child{grid-column:1/3;grid-row:1}
+  #results tbody td:nth-child(2){grid-column:2;grid-row:1;text-align:right;pointer-events:none}
+  #results td:nth-child(3)::before{content:"First  "}
+  #results td:nth-child(4)::before{content:"Latest  "}
+  #results td:nth-child(n+5){grid-column:1 / -1;font-size:.8rem}
+  #results td:nth-child(5)::before{content:"Last received  "}
+  #results td:nth-child(6)::before{content:"Device time  "}
+  #results td:nth-child(7)::before{content:"Device status · "}
+  .detail-head select{font-size:.83rem}
+}
+"""
+
+PAGE = """<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' '__JS_HASH__'; style-src '__CSS_HASH__'; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>CS Learning · Teacher</title>
+<style>__CSS__</style>
+</head>
+<body>
+<main>
+<header><strong>CS Learning · Teacher</strong><button type="button" id="sign-out" hidden>Sign out</button></header>
+<form class="panel signin" id="signin-form" method="post" aria-labelledby="signin-heading">
+  <h1 id="signin-heading">Teacher sign in</h1>
+  <p>Review class submissions and activity feedback.</p>
+  <label>Teacher code
+    <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
+  </label>
+  <label>Password
+    <input id="teacher-password" type="password" autocomplete="current-password" required>
+  </label>
+  <button id="teacher-login" type="submit" disabled>Sign in</button>
+  <p id="signin-status" role="status"></p>
+  <noscript>Enable JavaScript to sign in.</noscript>
+</form>
+<section id="dashboard" hidden aria-labelledby="class-heading">
+  <div class="bar">
+    <h1 id="class-heading" tabindex="-1">Chapter 1 · Week 1</h1>
+    <button type="button" id="refresh-class">Refresh class</button>
+  </div>
+  <p id="class-status"></p>
+  <section id="delivery">
+    <h2 id="submitted-count"></h2>
+    <p id="waiting"></p>
+    <p id="check-records" class="wrong" hidden></p>
+    <p id="report-warning" class="wrong" hidden></p>
+  </section>
+  <section class="panel" id="conflict" hidden>
+    <h2>Conflicting histories excluded</h2>
+    <p>Check the submission history for these accounts.</p>
+    <ul id="excluded"></ul>
+  </section>
+  <section class="panel" id="results" hidden>
+    <div class="bar"><h2 id="total">Submitted work</h2><button id="save" disabled>Export scores to CSV</button></div>
+    <p>Choose an account to review its answers and earlier versions.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Account</th><th>Version</th><th>First</th><th>Latest</th><th>Last received</th><th>Device time</th><th>Device status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="hint">All times in Shanghai (UTC+8). Last received is the server receipt. On time and late use the student's device clock against the end of 28 December 2026. Scores are for practice.</p>
+  </section>
+  <section class="panel" id="details" hidden></section>
+""" + reader.CLASS_PANELS + """
+</section>
+</main>
+<script src="./cloud.js"></script>
+<script>__JS__</script>
+</body>
+</html>
+"""
+
+
+def render():
+    assets = reader.ROOT / "deploy/vercel"
+    script = "\n".join((
+        "(() => { 'use strict';", (assets / "week-one.js").read_text("utf-8"),
+        reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
+        (assets / "teacher.js").read_text("utf-8"), "})();",
+    ))
+    style = reader.CSS + CSS
+    if "</script" in script.lower() or "</style" in style.lower():
+        raise ValueError("Unexpected inline markup")
+    return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))
+            .replace("__CSS__", style).replace("__JS__", script))

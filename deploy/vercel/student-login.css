@@ -1,0 +1,32 @@
+#profile[data-student-login=guest]{background:var(--leaf);color:#fff;padding-inline:15px}
+#profile[data-student-login=guest]::after{display:none}
+#profiles .student-intro{margin:2px 0 17px}
+#profiles .student-login{display:grid;grid-template-columns:minmax(0,1fr);color:var(--ink)}
+.student-label,.student-show{font-size:14px;font-weight:630}
+.student-label{margin-bottom:6px}
+.student-input{width:100%;min-width:0;height:46px;border:1px solid #acc7bc;padding:8px 12px;border-radius:12px;font-size:16px;background:#fff}
+.student-input::placeholder{color:#647c75}
+#student-code{text-transform:uppercase;letter-spacing:.04em;margin-bottom:14px}
+#student-password::-ms-reveal{display:none}
+.student-show{display:flex;align-items:center;gap:8px;color:var(--muted);min-height:44px;width:fit-content;font-weight:520;cursor:pointer}
+.student-show input{width:17px;height:17px;accent-color:var(--leaf);margin:0}
+.student-login-error:not(:empty){color:#a23918;font-size:14px;overflow-wrap:anywhere;margin:2px 0 10px}
+.student-login .primary{margin:6px 0 3px}
+.student-login button:disabled,.student-retry:disabled{cursor:wait;opacity:.7}
+#profiles .student-note,.student-account .student-note{font-size:14px;margin:14px 0 18px}
+#profiles .student-local{border-top:1px solid var(--line);margin:0}
+#profiles .student-local>summary{font-size:15px;padding:14px 0 0;min-height:44px}
+.student-account{max-height:90dvh;overflow:auto;padding:18px 24px 23px}
+.student-close{font-size:25px;font-weight:450;width:44px;line-height:1}
+.student-signout{width:100%;color:var(--leaf)}
+.student-sync{display:grid;gap:4px;padding:16px 18px;margin-top:16px;border-radius:15px;background:var(--pale);color:var(--leaf);overflow-wrap:anywhere}
+.student-sync strong{font-size:19px;letter-spacing:.025em}
+.student-sync span,.student-sync-warning{font-size:14px}
+.sync-error .student-sync,.student-sync-warning{background:#fff0ce;color:#743c12}
+.student-sync-warning:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:12;padding:4px max(5%,calc((100% - 900px)/2));overflow-wrap:anywhere}
+.student-retry{width:fit-content;flex:none;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:420px){
+  #profiles:has(.student-login),.student-account{padding:12px 18px 18px}
+  #profiles:has(.student-login) h2,.student-account h2{font-size:23px}
+  #profile[data-student-login=guest]{font-size:13px;padding-inline:12px}
+}
