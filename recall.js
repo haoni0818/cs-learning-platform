@@ -555,7 +555,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
+          if(!state.marks?.length&&!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
         }catch{} // Inconsistent local data is never uploaded.
@@ -588,6 +588,9 @@ window.GuestHomework = (() => {
   function mount(host, ctx) {
     const week = window.WeekOne, items = week.items, count = items.length;
     const {state} = ctx;
+    const target = items.findIndex(q => q.id === ctx.openItem);
+    const markRef = q => ({kind:'homework',id:q.id});
+    const marked = q => !!ctx.marks?.has(markRef(q));
     const deadline = Date.parse(ctx.deadline);
     const late = time => time > deadline;
     const saved = state.homework;
@@ -618,7 +621,16 @@ window.GuestHomework = (() => {
       b.onclick = () => { if (live(b)) act(); };
       return b;
     }
-    function page(label, back = ctx.home, backLabel = 'Back to Today') {
+    function markButton(host, q, after) {
+      ctx.marks?.mount(host,markRef(q),{compact:true,after,
+        label:'Question '+(items.indexOf(q)+1)+' · '+q.topic});
+    }
+    function source(parent, q, withTopic = false, after) {
+      const line = box(parent,'hw-source-line');
+      add(line,'span','hw-source',q.source+(withTopic?' · '+q.topic:''));
+      markButton(line,q,after);
+    }
+    function page(label, back = ctx.home, backLabel = ctx.backLabel || (target >= 0?'Back to Saved':'Back to Today')) {
       root.replaceChildren();
       const bar = box(root,'hw-top');
       button(bar,'hw-link hw-back',backLabel,back);
@@ -711,7 +723,10 @@ window.GuestHomework = (() => {
       }
       const form = add(panel,'form','hw-question');
       form.autocomplete = 'off';
-      add(form,'p','hw-source',q.source+' · '+q.topic);
+      source(form,q,true,() => {
+        if (marked(q)) markInvalid('');
+        refreshAction();
+      });
       const prompt = add(form,'h1','hw-prompt');
       prompt.id = 'hw-prompt';
       ctx.terms(prompt,q.prompt);
@@ -748,6 +763,7 @@ window.GuestHomework = (() => {
         }
         markInvalid('');
         answers[q.id] = raw;
+        refreshAction();
         const ok = saveDraft(index);
         if (ok) delete saveNote.dataset.failed;
         else saveNote.dataset.failed = 'true';
@@ -761,13 +777,18 @@ window.GuestHomework = (() => {
         });
       }
       const last = fromReview || index === count-1;
-      const submit = add(actions,'button','primary hw-next',last?'Review answers':'Next question');
+      const submit = add(actions,'button','primary hw-next');
       submit.type = 'submit';
+      function refreshAction() {
+        submit.textContent = last?'Review answers':marked(q)&&!valid(q,input.value)?'Skip for now':'Next question';
+      }
+      refreshAction();
       form.onsubmit = e => {
         e.preventDefault();
         if (!live(form)) return;
         if (input.value !== answers[q.id] && !change()) return;
-        if (!valid(q,input.value)) {
+        // Saving a question for later permits navigation, never a blank submission.
+        if (!valid(q,input.value) && !marked(q)) {
           markInvalid(week.validate(q.id,input.value.trim()) || 'Enter an answer to continue.');
           input.focus();return;
         }
@@ -783,13 +804,20 @@ window.GuestHomework = (() => {
       const {panel} = page(editTitle());
       const n = complete(answers);
       const heading = add(panel,'h1','hw-heading','Review answers');
-      add(panel,'p','hw-count',n+' of '+count+' complete');
+      const tally = add(panel,'p','hw-count');
+      tally.setAttribute('role','status');
+      const refreshCount = () => {
+        const saved = items.filter(marked).length;
+        tally.textContent = n+' of '+count+' complete'+(saved?' · '+saved+' saved for later':'');
+      };
+      refreshCount();
       const list = box(panel,'hw-list');
       let missing = -1;
       for (const [i,q] of items.entries()) {
         const ok = valid(q,answers[q.id]);
         if (!ok && missing < 0) missing = i;
-        const b = button(list,'hw-row','',() => {
+        const line = ctx.marks?box(list,'hw-check-item'):list;
+        const b = button(line,'hw-row','',() => {
           if (saveDraft(i)) question(i,true);
         });
         b.dataset.question = q.id;
@@ -797,6 +825,11 @@ window.GuestHomework = (() => {
         add(b,'span','hw-topic',q.topic);
         add(b,'span',ok?'hw-answer':'hw-missing',ok?answers[q.id].trim():answers[q.id].trim()?'Incomplete':'Blank');
         add(b,'span','hw-change','Edit');
+        if (ctx.marks) {
+          const refresh = () => { line.dataset.saved = String(marked(q)); };
+          refresh();
+          markButton(line,q,() => { refresh(); refreshCount(); });
+        }
       }
       if (missing >= 0) {
         button(panel,'primary hw-full','Continue at question '+(missing+1),() => {
@@ -831,6 +864,18 @@ window.GuestHomework = (() => {
       answers = {};
       receipt(snapshot);
     }
+    function explanation(parent, q, raw, correct) {
+      source(parent,q);
+      ctx.terms(add(parent,'p','hw-original'),q.prompt);
+      const pair = box(parent,'hw-comparison');
+      add(pair,'span','','Your answer');
+      add(pair,'strong','hw-answer',raw);
+      if (!correct) {
+        add(pair,'span','','Correct answer');
+        add(pair,'strong','hw-answer',q.answer);
+      }
+      ctx.terms(add(parent,'p','hw-why'),q.explanation);
+    }
     function feedback(panel, v) {
       add(panel,'h2','hw-subheading','Feedback by question');
       const list = box(panel,'hw-feedback');
@@ -842,20 +887,29 @@ window.GuestHomework = (() => {
         add(row,'span','hw-num',i+1);
         add(row,'span','hw-topic',q.topic);
         add(row,'span','hw-label-score',correct?'Correct':'Incorrect');
-        const answer = box(item,'hw-detail');
-        add(answer,'small','hw-source',q.source);
-        ctx.terms(add(answer,'p','hw-original'),q.prompt);
-        const pair = box(answer,'hw-comparison');
-        add(pair,'span','','Your answer');
-        add(pair,'strong','hw-answer',raw);
-        if (!correct) {
-          add(pair,'span','','Correct answer');
-          add(pair,'strong','hw-answer',q.answer);
-          if (first) item.open = true;
+        explanation(box(item,'hw-detail'),q,raw,correct);
+        if (!correct && first) {
+          item.open = true;
           first = false;
         }
-        ctx.terms(add(answer,'p','hw-why'),q.explanation);
       }
+    }
+    // Opening a saved answer must not silently start a new draft or resend a version.
+    function submittedQuestion(index) {
+      const q = items[index], v = latest(), raw = v.answers[q.id];
+      const correct = week.check(q.id,raw);
+      const {panel} = page('Week 1 · Version '+v.version);
+      const header = box(panel,correct?'hw-progress hw-good':'hw-progress hw-miss');
+      add(header,'strong','','Question '+(index+1)+' of '+count);
+      add(header,'span','hw-label-score',correct?'Correct':'Incorrect');
+      const title = add(panel,'h1','hw-heading',q.topic);
+      explanation(panel,q,raw,correct);
+      if (version() < limit) button(panel,'primary hw-full hw-edit','Edit this answer',() => {
+        answers = copy(v.answers);
+        if (saveDraft(index)) question(index,true);
+      });
+      button(panel,'hw-link hw-view-current','View submission',() => receipt(v));
+      show(title);
     }
     function when(v) {
       return stamp(v.submitted)+' Shanghai · '+(late(Date.parse(v.submitted))?'Late':'On time');
@@ -941,12 +995,14 @@ window.GuestHomework = (() => {
       show(title);
     } else if (draft && version() < limit) {
       answers = copy(draft.answers);
-      resume(draft);
+      if (target >= 0) question(target,draft.reviewing);
+      else resume(draft);
     } else if (latest()) {
-      receipt(latest());
+      if (target >= 0) submittedQuestion(target);
+      else receipt(latest());
     } else {
       answers = copy({});
-      question(0);
+      question(Math.max(0,target));
     }
   }
 
@@ -1530,15 +1586,22 @@ window.GoalWeek = (() => {
     parent.append(svg);
   }
 
-  function render(host,{today,days,cardDays,openDay,scenes}) {
+  function render(host,{today,days,cardDays,openDay,scenes,openWeek}) {
     const daily = new Set(days),cards = new Set(cardDays);
     const length = streak(today,days,cardDays);
     const week = add(host,'section','goal-week');
     week.setAttribute('aria-label','Last 7 days of daily goals');
     const summary = add(week,'div','goal-week-summary');
-    const heading = add(summary,'strong','goal-run');
+    const heading = add(summary,openWeek?'button':'strong',openWeek?'goal-run open-week':'goal-run');
     if (length) icon(heading,'flame');
     add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
+    if (openWeek) {
+      heading.type = 'button';
+      heading.title = 'View your week';
+      heading.setAttribute('aria-label',heading.textContent+' · View your week');
+      heading.setAttribute('aria-haspopup','dialog');
+      heading.onclick = openWeek;
+    }
     if(scenes) scenes(summary);
     else add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
     const strip = add(week,'div','goal-dates');
@@ -1652,7 +1715,9 @@ window.GoalRecap = (() => {
         correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
       if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
       else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
-      terms(add(detail,'p','recap-prompt'),item.prompt);
+      const prompt=add(detail,'div','recap-question');
+      terms(add(prompt,'p','recap-prompt'),item.prompt);
+      options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
       if (!correct && !fixed) retry(detail,row,status,options);
       const solution = add(detail,'details','recap-solution');
       add(solution,'summary','','Solution');
@@ -1665,11 +1730,13 @@ window.GoalRecap = (() => {
     });
   }
 
-  function flashcard(body,{card,terms,focus,daily}) {
+  function flashcard(body,{card,terms,focus,daily,marks}) {
     const detail = add(body,'details','recap-row recap-card');
     detail.open = focus==='card' || !daily;
     add(detail,'summary','','Flashcard · '+card.topic);
-    terms(add(detail,'p','recap-prompt'),card.front);
+    const prompt=add(detail,'div','recap-question');
+    terms(add(prompt,'p','recap-prompt'),card.front);
+    marks?.mount(prompt,{kind:'card',id:card.id},{compact:true,label:card.topic});
     const answer = add(detail,'details','recap-solution');
     add(answer,'summary','','Answer');
     terms(add(answer,'p','worked'),card.back);
@@ -1693,6 +1760,7 @@ window.GoalRecap = (() => {
     if (!daily && !card) add(body,'p','recap-note','No details were saved for this day.');
     dlg.onclose = () => {
       dlg.remove();
+      options.closed?.();
       if (from?.isConnected) from.focus({preventScroll:true});
     };
     dlg.showModal();
@@ -1715,7 +1783,7 @@ window.FirstSteps = (() => {
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
       return 'daily';
     }
-    if (['cards','tries','sessions','reviews','passed','skillMisses'].some(k => Object.keys(state[k] || {}).length)) return null;
+    if (['cards','tries','sessions','reviews','passed','skillMisses','marks'].some(k => Object.keys(state[k] || {}).length)) return null;
     return 'card';
   }
 
@@ -2255,4 +2323,365 @@ window.ReviewProgress = (() => {
     b.onclick=open;
   }
   return Object.freeze({steps,result,challenge});
+})();
+
+;
+'use strict';
+
+// Keep only public item references, newest first. A mark is independent of
+// answers, submission versions, review dates and card self-ratings.
+window.StudyMarks = (() => {
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const valid = (n,size) => Number.isInteger(n) && n >= 0 && n < size;
+  const cardSizes = [4,4,3,5,4,4];
+
+  function reference(value) {
+    if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
+    const {kind,id} = value;
+    const index = Object.hasOwn(value,'index') ? value.index : undefined;
+    if (kind === 'card' && valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) {
+      return {kind,id};
+    }
+    if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
+      return {kind,id,index};
+    }
+    if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
+    if (kind === 'homework') return {kind,id};
+    if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
+      return {kind,id,index};
+    }
+  }
+
+  const same = (a,b) => a.kind === b.kind && a.id === b.id && a.index === b.index;
+  const saved = state => map(state) && Object.hasOwn(state,'marks') && Array.isArray(state.marks)
+    ? state.marks : [];
+  function list(state) {
+    // The finite bank bounds the list. Never evict an older valid mark to
+    // make room for a duplicate or an invalid reference during import.
+    const seen = new Set(), rows = [];
+    for (const raw of saved(state)) {
+      const item = reference(raw);
+      if (!item) continue;
+      const key = item.kind+'/'+item.id+'/'+(item.index ?? '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(item);
+    }
+    return rows;
+  }
+
+  function has(state,ref) {
+    const item = reference(ref);
+    // Called for each visible row. Do not rebuild the entire list per button.
+    return !!item && saved(state).some(raw => {
+      if (raw?.kind !== item.kind || raw.id !== item.id) return false;
+      const row = reference(raw);
+      return row && same(row,item);
+    });
+  }
+
+  function toggle(state,ref) {
+    const item = reference(ref);
+    if (!map(state) || !item) return false;
+    const rows = list(state);
+    const pos = rows.findIndex(row => same(row,item));
+    if (pos < 0) rows.unshift(item);
+    else rows.splice(pos,1);
+    if (rows.length) state.marks = rows;
+    else delete state.marks;
+    return true;
+  }
+
+  return Object.freeze({list,has,toggle});
+})();
+
+;
+'use strict';
+
+// All actions work on references to the bundled material. A bookmark never
+// contains an answer, a question body, an account code or a grade.
+window.SavedShelf = (() => {
+  function add(host,tag,cls,text) {
+    const el=document.createElement(tag);
+    el.className=cls;
+    if(text!=null)el.textContent=text;
+    host.append(el);
+    return el;
+  }
+  function icon(host) {
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d','M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6Z');
+    svg.append(path);
+    host.append(svg);
+  }
+  function controls(state,save,alert) {
+    const model=window.StudyMarks;
+    const has=ref=>model.has(state,ref);
+    function change(ref){
+      const before=state.marks;
+      if(!model.toggle(state,ref))return false;
+      try{if(save())return true;}catch{}
+      if(before===undefined)delete state.marks;
+      else state.marks=before;
+      alert('Could not save this change. Check your profile and try again.');
+      return false;
+    }
+    function mount(host,ref,{compact=false,label='',after}={}){
+      const b=add(host,'button','save-mark'+(compact?' compact':''));
+      b.type='button';
+      icon(b);
+      const text=compact?null:add(b,'span','');
+      function update(){
+        const saved=has(ref);
+        const action=saved?'Remove from Saved':'Save for later';
+        b.title=action;
+        b.setAttribute('aria-label',action+(label?' · '+label:''));
+        b.setAttribute('aria-pressed',String(saved));
+        if(text)text.textContent=saved?'Saved':'Save';
+      }
+      update();
+      b.onclick=()=>{
+        if(!b.isConnected||!change(ref))return;
+        update();
+        after?.(ref);
+      };
+      return b;
+    }
+    return {mount,has,change};
+  }
+
+  function render(host,{items,marks,open,update,filter='all',select}){
+    const section=add(host,'section','saved-shelf');
+    section.setAttribute('aria-label','Saved for later');
+    const lead=add(section,'div','shelf-lead');
+    const title=add(lead,'h2','','Saved for later');
+    title.tabIndex=-1;
+    const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
+    const group=r=>['practice','follow'].includes(r.kind)?'questions':r.kind;
+    const groups=new Set(items.map(group));
+    let kind=groups.has(filter)&&groups.size>1?filter:'all';
+    const picker=add(lead,'select','shelf-filter');
+    picker.setAttribute('aria-label','Filter saved items');
+    for(const [value,name] of Object.entries(fields)){
+      if(value!=='all'&&!groups.has(value))continue;
+      const option=add(picker,'option','',name);
+      option.value=value;
+    }
+    picker.value=kind;
+    picker.hidden=groups.size<2;
+    const message=add(section,'div','shelf-change');
+    message.setAttribute('role','status');
+    const list=add(section,'div','shelf-list');
+    function draw(){
+      list.replaceChildren();
+      const visible=items.filter(r=>marks.has(r.ref)&&(kind==='all'||group(r)===kind));
+      if(!visible.length){
+        const empty=add(list,'div','shelf-empty');
+        icon(empty);
+        add(empty,'strong','',kind==='all'?'Nothing saved yet':'No saved '+fields[kind].toLowerCase());
+        add(empty,'p','','Use the bookmark on a question or flashcard to keep it here.');
+      }
+      for(const item of visible){
+        const row=add(list,'article','shelf-item');
+        const content=add(row,'button','shelf-open');
+        content.type='button';
+        content.onclick=()=>open(item.ref);
+        const tag=add(content,'span','shelf-meta',item.type+' · '+item.topic);
+        tag.title=item.topic;
+        add(content,'span','shelf-preview',item.prompt);
+        const label=add(content,'span','shelf-go',item.action);
+        label.setAttribute('aria-hidden','true');
+        content.setAttribute('aria-label',item.action+' · '+tag.textContent+' · '+item.prompt);
+        marks.mount(row,item.ref,{compact:true,label:item.topic,after:()=>{
+          message.replaceChildren();
+          add(message,'span','','Removed from Saved');
+          const undo=add(message,'button','','Undo');
+          undo.type='button';
+          undo.onclick=()=>{
+            if(!undo.isConnected||!marks.change(item.ref))return;
+            message.replaceChildren();
+            draw();
+            update();
+            title.focus({preventScroll:true});
+          };
+          draw();
+          update();
+          undo.focus({preventScroll:true});
+        }});
+      }
+    }
+    picker.onchange=()=>{
+      kind=picker.value;
+      select(kind);
+      draw();
+    };
+    draw();
+  }
+  return Object.freeze({controls,render});
+})();
+
+;
+'use strict';
+
+window.WeekInsight = (() => {
+  const date = (day,format) => new Date(day*86400000).toLocaleDateString('en-GB',{...format,timeZone:'UTC'});
+  const stamp = day => date(day,{day:'numeric',month:'short'});
+  const weekday = day => date(day,{weekday:'short'});
+
+  function skillName(row,topics) {
+    if (!Number.isInteger(row?.index) || row.index<0 || typeof row.correct!=='boolean') return;
+    if (Number.isInteger(row.id) && row.id>=0) {
+      const skill = topics[Math.floor(row.id/4)]?.skills[row.id%4];
+      if (skill?.items[row.index]) return skill.name;
+    } else if (typeof row.id==='string' && window.GuestTransfer?.items[row.id]?.[row.index]) {
+      return window.WeekOne?.items.find(q=>q.id===row.id)?.topic;
+    }
+  }
+
+  // Use the same seven Shanghai dates as the calendar. A completed day
+  // without a saved round counts for attendance only, never as a zero.
+  function summary({state,today,topics}) {
+    const days = [], attempts = [];
+    const latest = new Map();
+    let rounds=0, gain=null;
+    for (let day=today-6; day<=today; day++) {
+      const daily = state.days.includes(day);
+      const id = state.goalCards?.[day];
+      const card = Number.isInteger(id) && id>=0 && !!topics[Math.floor(id/10)]?.cards[id%10];
+      days.push({day,daily,card});
+      const log = state.logs?.[day];
+      if (!daily || !Array.isArray(log) || log.length!==3 || new Set(log.map(r=>r?.id)).size!==3 ||
+          !log.every(r=>skillName(r,topics))) continue;
+      rounds++;
+      for (const row of log) {
+        const prior = latest.get(row.id);
+        // Do not infer independent recall from a missing flag on legacy records.
+        if (prior && prior.index!==row.index && row.correct && row.hintUsed===false &&
+            (!prior.correct || prior.hintUsed===true)) {
+          gain={skill:skillName(row,topics),from:prior.day,to:day,helped:prior.correct};
+        }
+        latest.set(row.id,{...row,day});
+        attempts.push(row);
+      }
+    }
+    const right = attempts.filter(r=>r.correct);
+    const solo = right.filter(r=>r.hintUsed===false).length;
+    const helped = right.filter(r=>r.hintUsed===true).length;
+    return {days,active:days.filter(d=>d.daily||d.card).length,rounds,
+      missing:days.filter(d=>d.daily).length-rounds,correct:right.length,solo,helped,
+      unknown:right.length-solo-helped,gain};
+  }
+
+  function next({state,today,topics,upcoming,daily,card,review,practice}) {
+    const first = upcoming?.find(row=>Number.isInteger(row.due));
+    if (daily && !state.days.includes(today)) {
+      return {label:state.sessions?.daily?.day===today?'Continue daily three':'Start daily three',go:daily};
+    }
+    if (card) return {label:'Review one flashcard',go:card};
+    if (first && review) {
+      const when = first.due<=today?'Ready now':first.due===today+1?'Tomorrow':stamp(first.due);
+      return {note:when+' · '+first.name,label:'Open Mistakes',go:review};
+    }
+    const topic = topics.findIndex((t,i)=>t.skills.some((_,j)=>!state.passed?.[i*4+j]));
+    const index = topic<0 ? 0 : topic;
+    return {label:'Practise '+topics[index].name,go:()=>practice(index)};
+  }
+
+  function add(host,tag,cls,text) {
+    const node=document.createElement(tag);
+    if (cls) node.className=cls;
+    if (text!==undefined) node.textContent=text;
+    host.append(node);
+    return node;
+  }
+
+  function plant(host,{day,daily,card},today) {
+    const slot=add(host,'div','insight-plant');
+    const status=daily&&card?'Both goals':daily?'Daily three':card?'Flashcard':'No goals';
+    slot.setAttribute('role','img');
+    slot.setAttribute('aria-label',stamp(day)+', '+status);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 48 60');
+    svg.setAttribute('aria-hidden','true');
+    slot.append(svg);
+    function path(d,fill) {
+      const shape=document.createElementNS(svg.namespaceURI,'path');
+      shape.setAttribute('fill',fill);
+      shape.setAttribute('d',d);
+      svg.append(shape);
+    }
+    const bloom=daily&&card;
+    if (daily||card) {
+      path(bloom?'M22 51V16h4v35Z':'M22 51V35h4v16Z','#166b4e');
+      path('M24 43Q7 43 5 26Q21 24 24 43','#47a16c');
+      path('M24 39Q23 22 43 21Q41 37 24 39','#23885b');
+      if (bloom) {
+        path('M18 10a6 6 0 1 1 12 0a6 6 0 1 1 4 11a6 6 0 1 1-10 6a6 6 0 1 1-10-6a6 6 0 1 1 4-11Z','#ffb73d');
+        path('M18 17a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z','#fff7cc');
+      }
+    }
+    path('M5 54Q8 44 18 46Q31 37 43 54Z',daily||card?'#9b6944':'#c2d9c7');
+    path('M5 54Q8 44 18 46Q24 46 28 54Z',daily||card?'#c99160':'#d2e3d3');
+    add(slot,'span','',day===today?'Today':weekday(day));
+  }
+
+  function open(options) {
+    const info=summary(options), {today}=options;
+    const dialog=add(document.body,'dialog','week-insight');
+    const head=add(dialog,'div','insight-head');
+    const title=add(head,'div');
+    add(title,'h2','','Your week').id='insight-title';
+    dialog.setAttribute('aria-labelledby','insight-title');
+    add(title,'span','',stamp(today-6)+' – '+stamp(today));
+    const done=add(head,'button','small-btn','Done');
+    done.type='button';
+    done.autofocus=true;
+    done.onclick=()=>dialog.close();
+    const body=add(dialog,'div','insight-body');
+    const garden=add(body,'div','insight-garden');
+    add(garden,'strong','',info.active?'Active on '+info.active+' of 7 days':'Grow a new sprout');
+    const strip=add(garden,'div','insight-strip');
+    info.days.forEach(d=>plant(strip,d,today));
+    add(garden,'p','','One goal to sprout. Two to bloom.');
+    if (info.rounds) {
+      const score=add(body,'div','insight-score');
+      add(score,'strong','','Daily three');
+      add(score,'strong','',info.correct+' / '+info.rounds*3+' correct');
+      const detail=[];
+      if (info.solo) detail.push(info.solo+(info.solo===1?' without a hint':' without hints'));
+      if (info.helped) detail.push(info.helped+(info.helped===1?' with a hint':' with hints'));
+      add(body,'p','',['First tries',...detail].join(' · '));
+      if (info.unknown) add(body,'p','','Hint use unknown for '+info.unknown+' correct '+(info.unknown===1?'answer.':'answers.'));
+    }
+    if (info.missing) {
+      add(body,'p','',info.missing+(info.missing===1?' round has':' rounds have')+' no saved results.');
+    } else if (!info.rounds) {
+      add(body,'p','','Finish Daily three to see your first attempts here.');
+    }
+    if (info.gain) {
+      const {skill,from,to,helped}=info.gain;
+      const gain=add(body,'div','insight-gain');
+      add(gain,'strong','',skill);
+      add(gain,'p','','You '+(helped?'used a hint':'missed one')+' on '+weekday(from)+'. '+
+        (to===today?'Today':'On '+weekday(to))+' you solved a new question without '+(helped?'one.':'a hint.'));
+    }
+    const action=next(options);
+    const cta=add(body,'div','insight-next');
+    if (action.note) add(cta,'strong','',action.note);
+    const go=add(cta,'button','primary',action.label);
+    go.type='button';
+    go.onclick=()=>{
+      if (!dialog.open) return;
+      dialog.close();
+      action.go();
+    };
+    dialog.onclose=()=>dialog.remove();
+    dialog.showModal();
+    return dialog;
+  }
+  return Object.freeze({open,summary,next});
 })();
