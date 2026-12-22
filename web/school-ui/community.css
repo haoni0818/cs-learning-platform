@@ -179,7 +179,7 @@ body:has(#community:not([hidden])) #ai-status{display:none}
 .co-study .co-close{flex:none;min-width:42px;min-height:42px}
 .co-study .co-plain:hover,.co-study .co-close:hover{background:#d0eadb}
 .co-study :is(button,summary):focus-visible{outline:3px solid #518e7d;outline-offset:3px}
-.co-deck{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px;min-width:0}
+.co-deck{--deck-gap:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--deck-gap);margin-top:12px;min-width:0}
 .co-deck .co-meter{--bar:#9aefd1;background:#384c5e;height:7px}
 .co-deck .co-line small{color:#48645d;font-size:14px}
 .co-deck .co-line{font-size:14px}
@@ -195,8 +195,17 @@ body:has(#community:not([hidden])) #ai-status{display:none}
 .is-back .co-phrase{font-size:22px;line-height:1.6}
 .co-flip.is-long .co-phrase{font-size:17px;font-weight:550;text-align:left}
 .co-tip{font-size:14px;color:#43685d}
+.co-study .co-example{font-size:14px;line-height:1.5;color:#294e43;overflow-wrap:anywhere}
+.co-example summary{cursor:pointer;line-height:42px;color:#106351;font-weight:670;padding-inline:6px}
+.co-example strong,.co-example p{display:block;white-space:pre-wrap;padding:0 12px 8px;border-left:3px solid #a4dfc7}
+.co-example[hidden]{display:none}
+/* The example takes the foot of the question card when the answer appears. */
+.co .co-flip:has(+ .co-example[hidden]){height:calc(clamp(205px,38dvh,372px) + 42px + var(--deck-gap))}
 .co-answers{display:flex;gap:14px;margin-top:10px}
-.co-answers button{flex:1;min-height:50px}
+.co .co-answers button{flex:1;min-width:0;min-height:60px;padding-block:9px}
+.co .co-answers :is(.co-again,.co-know){flex-direction:column;gap:2px}
+.co-card-rating{display:inline-flex;align-items:center;gap:6px}
+.co-answers small{font-size:13px;font-weight:500;line-height:1.35;color:inherit}
 .co .co-reveal,.co .co-know{background:#11785d;color:#fff;box-shadow:0 4px #085741}
 .co .co-again{background:#ffdfb4;color:#5a3423;box-shadow:0 4px #d89c71}
 .co-finish{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
@@ -260,7 +269,7 @@ body:has(#community:not([hidden])) #ai-status{display:none}
  .co .co-filter{padding:8px 12px;font-size:13px}.co-post,.co-modal{padding:18px}
  .co-post .co-buttons{gap:7px}.co .co-plain{font-size:13px;padding:7px 10px}
  .co .co-flip{padding:22px 16px}.is-back .co-phrase{font-size:19px}
- .co .co-again,.co .co-know{padding:10px 6px}.co-deck{gap:11px}
+ .co .co-again,.co .co-know{padding:10px 6px}.co-deck{--deck-gap:11px}
  .co-home{padding:9px 13px;gap:9px}.co-home img{width:65px}
 }
 @media(max-width:365px){
@@ -285,10 +294,14 @@ body:has(#community:not([hidden])) #ai-status{display:none}
 .co-study .co-finish .ls-reflect{color:white}
 .co-study .co-finish:has(.ls-create,.pc-offer)>.co-plain,.co-study .co-finish>.co-main~.co-plain{background:transparent;color:#48645d}
 .co-after-actions>.co-exit{border-bottom:1px solid #deeae3;border-radius:0}
+@media(max-height:625px){
+ .co-study .co-deck{--deck-gap:8px;margin-top:6px}
+ .co-study .co-flip{gap:8px;padding:12px 15px}
+ .co-study .co-answers{margin-top:1px}
+}
 @media(max-height:560px){
  .co-study .co-finish{gap:8px}
  .co-study .co-finish-art{width:95px}
- .co-study .co-deck{gap:8px;margin-top:6px}
 }
 .co-after summary,.co-more summary,.sp-more>summary,.sp-calendar>summary,.cr-more summary{cursor:pointer;list-style:none;font-size:14px;font-weight:630;line-height:1.4}
 .co-after summary,.cr-more summary{text-align:center;padding:13px}

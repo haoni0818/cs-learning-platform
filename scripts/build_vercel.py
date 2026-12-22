@@ -15,7 +15,7 @@ if not __package__:
 
 import daily_quick
 from scripts import build_study_preview as preview
-from starter_cards import CARDS
+from starter_cards import CONCEPT_CARDS
 
 
 SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json")
@@ -55,7 +55,7 @@ def _items(topic, step):
 def bank():
     topics = []
     for key, name, labels in TOPICS:
-        cards = [dict(front=c["front"], back=c["back"]) for c in CARDS if c["topic"] == key]
+        cards = [dict(front=c["front"], back=c["back"]) for c in CONCEPT_CARDS if c["topic"] == key]
         if not cards:
             raise ValueError(f"Missing original flashcards for {name}")
         skills = [dict(name=label, items=_items(key, step)) for step, label in enumerate(labels)]
@@ -89,6 +89,13 @@ def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
     files.update({name: _file(f"web/school-ui/{name}") for name in ART})
+    # Bundle an explicit, browser-only list for both the project subpath and
+    # the offline handout. No source repository, teacher tools or scans.
+    modules = ("web/school-ui/term-help.js", "deploy/vercel/week-one.js",
+               "deploy/vercel/profiles.js", "deploy/vercel/homework.js")
+    files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
+    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
+                                    _file("deploy/vercel/homework.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

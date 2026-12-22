@@ -1055,6 +1055,10 @@ window.Community=(()=>{
   }
   function practice(cards,session=null,follow=null){
     if(!cards.length||dialog.open)return;
+    // A relay warm-up can request the same topic endpoint as a personal deck.
+    // Keep the original prompts in class activities and assignment hand-offs.
+    const personal=(!session||['learn','resume','review','topic'].includes(session.kind))&&
+      !follow?.isTask&&(root.hidden||view!=='relay');
     modal(session?.kind==='lesson'?window.RelayLesson.source(session.set)+' · Recall before you flip':'Flashcards','co-study');
     if(view==='topic'&&!root.hidden&&!session)topicDeck=cards.map(c=>c.id);
     else{
@@ -1081,11 +1085,11 @@ window.Community=(()=>{
       const done=box(area,'co-finish');
       const art=node(done,'img','co-finish-art');
       art.alt='';art.src='/ui/cards.svg';
-      const result=node(done,'strong','co-score','Recalled '+remembered+' / '+total+' cards');
+      const result=node(done,'strong','co-score','Recalled '+remembered+' / '+total+(total===1?' card':' cards'));
       result.setAttribute('role','status');
       progress(done);
       const meta=box(done,'co-results');
-      node(meta,'span','',nextReview?'Next review · '+reviewDate(nextReview):'Round saved');
+      node(meta,'span','',wrong?wrong+' due again today':nextReview?'Next review · '+reviewDate(nextReview):'Round saved');
       if(xp)node(meta,'b','','+'+xp+' XP');
       else node(meta,'span','','No new XP this round');
       function extras(title){
@@ -1148,11 +1152,12 @@ window.Community=(()=>{
       heading.textContent=studyTitle;
       area.replaceChildren();front=true;
       const card=cards[index];
+      const concept=personal&&card.starter&&card.concept?.front&&card.concept.back?card.concept:null;
       const head=box(area,'co-line');
       node(head,'span','',window.CardStudio.label(card.topic));node(head,'b','',(index+1)+' / '+total);
       progress(area);
       const row=box(area,'co-line');
-      const feedback=node(row,'small','',note||'Recall the answer before you flip');
+      const feedback=node(row,'small');
       const peer=['peers','relay'].includes(session?.kind)&&!card.starter;
       let helpful;
       if(peer){
@@ -1202,7 +1207,27 @@ window.Community=(()=>{
       save.setAttribute('aria-pressed',card.saved);
       const face=button(area,'',()=>flip(),'co-flip');
       const tag=node(face,'span','co-face-tag'),phrase=node(face,'span','co-phrase'),tip=node(face,'span','co-tip');
+      phrase.setAttribute('aria-live','polite');
+      let example;
+      if(concept?.example===true){
+        example=node(area,'details','co-example');
+        node(example,'summary','','Worked example');
+        node(example,'strong','',en(card.title));
+        node(example,'p','',en(card.body));
+      }
       const msg=warn(area);const actions=box(area,'co-answers');
+      function rating(known){
+        const cls=known?'co-know':'co-again';
+        const b=button(actions,'',()=>submit(known),cls);
+        const label=node(b,'span','co-card-rating');
+        icon(label,known?'check':'refresh');
+        label.append(known?'Got it':'Again');
+        const hint=node(b,'small','',known?'Review later':'Retry today');
+        hint.id=cls+'-hint';
+        b.setAttribute('aria-label',label.textContent);
+        b.setAttribute('aria-describedby',hint.id);
+        b.setAttribute('aria-keyshortcuts',known?'ArrowRight':'ArrowLeft');
+      }
       let pending;
       submit=async known=>{
         if(front||locked||saveBusy||!alive())return;
@@ -1217,7 +1242,7 @@ window.Community=(()=>{
           xp+=value.xp_awarded;index++;
           if(!known){misses.push(card);wrong++;}else remembered++;
           if(known&&(!nextReview||value.due_at<nextReview))nextReview=value.due_at;
-          const when=known?'Next review · '+reviewDate(value.due_at):'Added for another try';
+          const when=known?'Next review · '+reviewDate(value.due_at):'Due again today';
           draw((value.xp_awarded?'+'+value.xp_awarded+' XP  ·  ':'')+when);
         }catch(e){msg.textContent=errorText(e);}
         finally{
@@ -1228,26 +1253,26 @@ window.Community=(()=>{
       function render(){
         face.classList.toggle('is-back',!front);
         if(helpful){helpful.hidden=front;feedback.hidden=!front;}
-        else feedback.textContent=front?(note||'Recall the answer before you flip'):'Did you get it right?';
-        tag.textContent=front?'QUESTION':'ANSWER';
-        const text=front?card.title:card.body;
+        feedback.textContent=front?(note||'Try from memory first'):'Self-rating · Ungraded';
+        tag.textContent=front?(concept?'CONCEPT':'QUESTION'):(concept?'KEY IDEA':peer?'SELF-CHECK · UNGRADED':'ANSWER');
+        const text=concept?(front?concept.front:concept.back):(front?card.title:card.body);
         phrase.textContent=card.starter?en(text):text;
         face.classList.toggle('is-long',phrase.textContent.length>(front?112:68));
         face.scrollTop=0;
         tip.textContent=front?'Tap to flip  ↻':'See question  ↻';
+        if(example){example.open=false;example.hidden=front;}
         actions.replaceChildren();
+        actions.setAttribute('role','group');
+        actions.setAttribute('aria-label',front?'Reveal':concept?'Rate your recall of the idea':'Rate your recall');
         if(front)button(actions,'Show answer',()=>flip(),'co-reveal','eye');
-        else{
-          button(actions,'Again',()=>submit(false),'co-again','refresh');
-          button(actions,'Got it',()=>submit(true),'co-know','check');
-        }
+        else{rating(false);rating(true);}
         face.focus({preventScroll:true});
       }
       flip=()=>{if(!locked&&!saveBusy){front=!front;render();}};
       render();
     }
     dialog.onkeydown=e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit)return;
+      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
       if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();submit(e.key==='ArrowRight');}
     };
@@ -1268,7 +1293,7 @@ window.Community=(()=>{
     if(staff)return;
     const b=button(p,'',cardsHome,'co-home');
     art(b);const t=box(b,'');node(t,'strong','','AS · Flashcards');
-    node(t,'span','','Test your recall and earn XP');icon(b,'arrow-right');
+    node(t,'span','','Recall, flip and rate yourself');icon(b,'arrow-right');
   }
   function shareCard(topic){compose('flashcard',null,{topic});}
   function teacherPaper(id,title){

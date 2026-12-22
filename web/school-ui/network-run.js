@@ -181,6 +181,7 @@ window.NetworkRun=(()=>{
     const meta=box(sheet,'nr-tag');
     icon(meta,u.unit===10?'flag':'book-2');meta.append(u.unit===10?'Mixed challenge · '+q.skill:q.skill);
     const title=node(sheet,'h2','cr-question',q.prompt);title.id='nr-prompt';
+    window.TermHelp?.render(title,q.prompt);
     const group=node(sheet,'fieldset','nr-answers');group.setAttribute('aria-labelledby',title.id);
     const feedback=box(sheet,'nr-response');feedback.setAttribute('role','status');
     const error=box(sheet,'cr-error');error.setAttribute('role','alert');

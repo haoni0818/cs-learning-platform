@@ -1,5 +1,6 @@
 """Build a self-contained, ungraded GitHub Pages project site in a new directory."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -32,7 +33,12 @@ def _render(bundle):
     for name in ("recall.js", "study.js"):
         home = _replace(home, f'src="/{name}"', f'src="./{name}"')
 
-    client = _replace(read("study.js"), "fetch('/bank.json'", "fetch('./bank.json'")
+    # A newly loaded page must not mix a cached scheduler with a later client.
+    version = sha256(b"\0".join((bundle / name).read_bytes() for name in
+                                ("study.js", "study.css", "recall.js", "bank.json"))).hexdigest()[:12]
+    for name in ("study.css", "recall.js", "study.js"):
+        home = _replace(home, f'"./{name}"', f'"./{name}?v={version}"')
+    client = _replace(read("study.js"), "fetch('/bank.json'", f"fetch('./bank.json?v={version}'")
     client = _replace(client, "'/'+file+'.svg'", "'./'+file+'.svg'")
     # Projects under one github.io origin otherwise share the same progress key.
     client = _replace(client, "const key='cs-guest-ch1-v1';",

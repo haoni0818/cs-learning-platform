@@ -13,7 +13,13 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.63 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.65 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+
+## Week 1 guest trial
+
+[Homework](https://haoni0818.github.io/cs-learning-platform/?v=65#homework) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=65#mistakes) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=65#flashcards) · [Teacher reader](docs/WEEK-01.md#for-teachers)
+
+The homework trial uses browser profiles and private JSON hand-in. A clone on a second computer has no access to the original device's storage. Keep the assignment ID, item IDs, version order, due time and answer checks aligned with the matching offline reader. Save that reader for the whole collection period. Use only synthetic files for development. Keep real exports, results and code-to-name lists out of Git.
 
 ## Preview with synthetic data
 
@@ -61,7 +67,8 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 ## Where to resume
 
-- **v0.64** adds [private review rounds](docs/PROGRESS.md#reviewing-flags) and resumes saved required work on Today. The gateway adds one student GET route. Schema 34 is unchanged. Build the public project site with `python scripts/build_pages.py --out ../pages-site` in a fresh directory. Publish only its 14 generated files on the dedicated `gh-pages` branch. The site has no school API. Updating `main` alone does not republish this branch.
+- **v0.65** adds [Week 1](docs/WEEK-01.md) and separate concept recall. The first local profile continues earlier guest records on the same origin and path. School schema 34 is unchanged. Follow the [current guest build instructions](docs/VERCEL.md) and [school release checks](deploy/README.md#v065-release-checks).
+- **v0.64** adds [private review rounds](docs/PROGRESS.md#reviewing-flags) and resumes saved required work on Today. The gateway adds one student GET route. Schema 34 is unchanged. The v0.64 project site used 14 generated files on the dedicated `gh-pages` branch. The site has no school API. Updating `main` alone does not republish this branch.
 - **v0.63** adds [submission edits](docs/PROGRESS.md#editing-a-submission), [private question flags](docs/PROGRESS.md#flagging-a-question) and [delayed homework review](docs/PROGRESS.md#returning-to-a-homework-skill). Use the [schema 34 upgrade and recovery instructions](deploy/README.md#v063-release-checks). A loopback preview works only on the computer running it. Starting a fresh preview creates new synthetic accounts.
 - **v0.62** adds [optional practice](docs/PROGRESS.md#practising-after-feedback) under a published teacher mark. Review the current outcome in **Class insights → Follow-ups**. Reissuing a mark starts a fresh revision. Check the [school upgrade and recovery steps](deploy/README.md#v062-release-checks) before migrating to schema 33. Keep saved question keys and their generators stable across releases.
 - **v0.61** links [teacher assignment](docs/PROGRESS.md#assigning-an-exam-question) with a student’s [new feedback](docs/PROGRESS.md#reading-teacher-feedback). Check for a stable cursor when a mark arrives during a different question. A comment-only revision should notify the learner again. See the [schema 32 release checks](deploy/README.md#v061-release-checks).

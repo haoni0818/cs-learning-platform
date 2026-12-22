@@ -57,3 +57,26 @@ test('review misses restart tomorrow, ordered by date and skill, with fresh vari
   assert.equal(pick(state, 3, 7, 1), 0);
   assert.equal(pick(state, 3, 7, 0), null);
 });
+
+test('exact misses remain available, even outside the schedule, without changing it', () => {
+  const {remember, book} = browser.GuestRecall;
+  const state = {};
+  remember(state, 1, 4, true, 2);
+  assert.equal(book(state, 0).length, 0);
+  remember(state, 1, 5, false, 4);
+  assert.equal(book(state, 1)[0].status, 'extra');
+  remember(state, 1, 5, true, 4);
+  assert.equal(book(state, 1)[0].corrected, true);
+  assert.equal(queue(state, 1).length, 0);
+  remember(state, 1, 5, false, 1);
+  remember(state, 1, 6, false, 2);
+  record(state, 1, 6, 1, false);
+  record(state, 1, 7, 2, true, true);
+  remember(state, 1, 7, true, 1);
+  assert.equal(state.skillMisses[1].length, 2);
+  assert.equal(state.skillMisses[1][0].index, 6);
+  assert.equal(state.skillMisses[1][1].via, 5);
+  assert.equal(state.skillMisses[1][1].corrected, false);
+  assert.equal(book(state, 3).length, 1);
+  assert.equal(book(state, 3)[0].due, 5);
+});

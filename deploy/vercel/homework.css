@@ -1,0 +1,86 @@
+.hw-week{width:min(100%,700px);margin:18px auto 40px;overflow-wrap:anywhere}
+.hw-week :is(h1,h2,p){margin:0}
+.hw-week .hw-top,.hw-week .hw-meta,.hw-week .hw-progress,.hw-week .hw-actions,.hw-week .hw-links,.hw-week .hw-score{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.hw-week .hw-top{padding:0 6px 9px}
+.hw-week .hw-profile,.hw-week .hw-time,.hw-week .hw-count,.hw-week .hw-save,.hw-week .hw-help,.hw-week .hw-due,.hw-week .hw-source{font-size:14px;color:var(--muted)}
+.hw-week .hw-link,.hw-week .hw-change{font-size:14px;color:var(--leaf);font-weight:680}
+.hw-week .hw-link:hover,.hw-week .hw-row:hover .hw-change{text-decoration:underline}
+.hw-week .hw-back:before,.hw-week .hw-prev:before{content:"‹";display:inline-block;margin-right:8px;font-size:20px;line-height:1;vertical-align:-1px}
+.hw-week .hw-panel{background:white;border:1px solid var(--line);border-radius:23px;padding:clamp(16px,4vw,34px);box-shadow:0 3px 0 #11362e06}
+.hw-week .hw-meta{font-size:14px;line-height:1.3;color:var(--leaf);margin-bottom:10px}
+.hw-week .hw-due{font-size:13px}
+.hw-week .hw-error:not(:empty){color:#a33921;font-size:14px;margin:9px 0}
+.hw-week .hw-unsaved{display:block;text-decoration:underline}
+.hw-week .hw-steps,.hw-week .hw-meter{display:flex;gap:5px}
+.hw-week .hw-steps span,.hw-week .hw-meter span{display:block;height:7px;border-radius:6px;background:#e4ede9;flex:1}
+.hw-week .hw-steps .hw-answered,.hw-week .hw-meter .hw-hit{background:#2fa07d}
+.hw-week .hw-steps .hw-active{background:#fff;box-shadow:inset 0 0 0 2px var(--leaf)}
+.hw-week .hw-source{display:block;font-size:13px}
+.hw-week .hw-question{margin-top:27px}
+.hw-week .hw-prompt{font-size:clamp(21px,3.5vw,27px);line-height:1.42;letter-spacing:-.023em;margin:9px 0 28px;white-space:pre-line;text-wrap:pretty}
+.hw-week .hw-label{font-size:14px;font-weight:660;display:block;margin:0 0 6px}
+.hw-week .hw-field{display:flex;align-items:center;gap:10px;border:2px solid #bed7cd;border-radius:14px;padding:0 15px;min-height:56px}
+.hw-week .hw-field:focus-within{border-color:#0e805f;box-shadow:0 0 0 4px #138f6919}
+.hw-week .hw-field span{font-size:14px;color:var(--muted);max-width:44%;line-height:1.25;text-align:right}
+.hw-week .hw-field input{font:600 18px/1.4 ui-monospace,Consolas,monospace;background:none;padding:10px 0;min-width:0;flex:1;border:0;outline:none}
+.hw-week .hw-save{font-size:13px;margin-top:9px}
+.hw-week .hw-actions{margin-top:24px}
+.hw-week .hw-actions .primary{margin-left:auto;min-width:min(52%,230px)}
+.hw-week .hw-view-current{display:block;margin:15px auto 0}
+.hw-week .hw-heading{font-size:clamp(23px,4vw,31px);margin:17px 0 6px}
+.hw-week .hw-list,.hw-week .hw-feedback{display:grid;margin-top:16px;border-block:1px solid var(--line)}
+.hw-week .hw-list{margin-bottom:16px}
+.hw-week .hw-row{display:flex;gap:12px;align-items:center;min-height:50px;padding:10px 4px;text-align:left;width:100%;font-weight:550;list-style:none;cursor:pointer;color:var(--ink)}
+.hw-week .hw-row:hover{background:#f5faf7}
+.hw-week .hw-row::-webkit-details-marker{display:none}
+.hw-week .hw-list .hw-row+.hw-row,.hw-week details+details{border-top:1px solid var(--line)}
+.hw-week .hw-num{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:#f0f5f3;font-size:13px}
+.hw-week .hw-topic{font-size:15px;min-width:0;flex:1}
+.hw-week .hw-answer,.hw-week .hw-missing{font:600 15px/1.4 ui-monospace,Consolas,monospace}
+.hw-week .hw-row .hw-answer{max-width:45%}
+.hw-week .hw-missing{font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;color:#9d540d}
+.hw-week .hw-full{width:100%;margin-top:14px}
+.hw-week .hw-help{font-size:15px;line-height:1.5}
+.hw-week .hw-score{padding:17px 20px;background:#e8f6ee;border-radius:16px;margin:20px 0;gap:15px}
+.hw-week .hw-score span{font-weight:650;color:var(--leaf);font-size:14px}
+.hw-week .hw-score strong{display:block;letter-spacing:-.025em;font-size:26px;line-height:1.25}
+.hw-week .hw-meter{flex:1;max-width:55%}
+.hw-week .hw-meter span{height:12px;background:#c4dbd2}
+.hw-week .hw-links{margin-top:12px;justify-content:center;gap:0 22px}
+.hw-week .hw-subheading{font-size:20px;margin-top:19px}
+.hw-week .hw-label-score{border-radius:8px;background:var(--pale);padding:4px 9px;color:#14604f;font-size:13px}
+.hw-week .hw-miss .hw-label-score{background:#fef0dc;color:#8b440f}
+.hw-week summary:after{content:"";width:7px;height:7px;border-right:2px solid #5a7d72;border-bottom:2px solid #5a7d72;margin:-4px 4px 0 0;transform:rotate(45deg)}
+.hw-week details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}
+.hw-week .hw-detail{padding:4px 5px 22px 44px}
+.hw-week .hw-original{margin:7px 0 12px}
+.hw-week .hw-comparison{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:4px 16px;margin-bottom:10px;color:var(--leaf)}
+.hw-week .hw-comparison span{font-size:14px;color:var(--muted)}
+.hw-week .hw-miss .hw-comparison strong:first-of-type{color:#91451c}
+.hw-week .hw-why{background:#f5f8f6;color:#345951;padding:12px 14px;border-radius:12px;font-size:15px}
+.hw-week .hw-version>span:first-child{flex:1}
+.hw-week .hw-version small{display:block;font-weight:480;color:var(--muted);font-size:13px;margin-top:4px}
+@media(max-width:580px){
+  .hw-week{margin-top:6px}
+  .hw-week .hw-top{padding-bottom:3px}
+  .hw-week .hw-panel{border-radius:18px}
+  .hw-week .hw-meta{gap:5px}
+  .hw-week .hw-due{font-size:12px}
+  .hw-week .hw-row{gap:7px;padding:11px 0}
+  .hw-week .hw-row .hw-topic,.hw-week .hw-row .hw-answer{font-size:14px}
+  .hw-week .hw-row .hw-answer{max-width:43%}
+  .hw-week .hw-num{width:24px;height:24px;font-size:12px}
+  .hw-week .hw-detail{padding:5px 0 18px}
+  .hw-week .hw-change{font-size:13px}
+  .hw-week .hw-links{gap:0 15px}
+  .hw-week .hw-links .hw-link{font-size:13px}
+  .hw-week .hw-score{padding:15px}
+  .hw-week .hw-meter{gap:3px}
+  .hw-week .hw-actions{gap:8px}
+  .hw-week .hw-next{padding-inline:14px}
+}
+@media(max-width:395px){
+  .hw-week .hw-list .hw-num{display:none}
+  .hw-week .hw-row .hw-answer{font-size:13px}
+  .hw-week .hw-actions .primary:only-child{width:100%}
+}

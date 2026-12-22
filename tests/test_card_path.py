@@ -63,6 +63,25 @@ class PathInPostgres(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status_code,code,r.text[:90])
         return r.json()
 
+    async def test_personal_concept_face_preserves_original_card_keys_and_worked_prompts(self):
+        route = "/v1/card-session"
+        data = await self.read(route, mode="next", chapter=1)
+        self.assertEqual([c["id"] for c in data["cards"]], [c["id"] for c in starter_cards.CARDS[:4]])
+        concepts = {c["id"]: c for c in starter_cards.CONCEPT_CARDS}
+        for topic in dict.fromkeys(c["topic"] for c in starter_cards.CARDS):
+            data = await self.read(route, mode="topic", topic=topic)
+            self.assertEqual(len(data["cards"]), len(TOPICS[topic]))
+            for card in data["cards"]:
+                key = card["id"]
+                self.assertEqual((card["title"],card["body"]), (BY_ID[key]["front"],BY_ID[key]["back"]))
+                self.assertEqual(card["concept"]["front"], concepts[key]["front"])
+                self.assertEqual(card["concept"]["back"], concepts[key]["back"])
+                self.assertIsInstance(card["concept"]["example"], bool)
+        other = await self.read(route, mode="next", chapter=2)
+        self.assertTrue(other["cards"])
+        self.assertTrue(all("concept" not in c for c in other["cards"]))
+        self.assertEqual((await self.read())["summary"]["seen"],0)
+
     async def test_progress_and_cross_day_evidence(self):
         session="/v1/card-session"
         report=await self.read()

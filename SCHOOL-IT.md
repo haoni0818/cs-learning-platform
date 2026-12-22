@@ -1,4 +1,4 @@
-# CS Learning Platform v0.64 · School IT handover
+# CS Learning Platform v0.65 · School IT handover
 
 ## Pilot access request
 
@@ -50,6 +50,8 @@ curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 
 ## Check the learning flow
 
+Use the [v0.65 release checks](deploy/README.md#v065-release-checks) with synthetic accounts. Open a Chapter 1 flashcard in personal study. Check the concept, reveal the answer and open a worked example if offered. Verify the original bookmark and rating history still follow the same card. The public guest site's review dates are local to the browser and give no school credit.
+
 Use the [v0.64 release checks](deploy/README.md#v064-release-checks) with synthetic accounts. Compare a flagged question with the student's own previously marked work. Verify that an active timed sitting and held questions hide comparisons. Review notes stay in the current page's memory only. Changing a flag must leave homework submissions, grades and drafts untouched.
 
 Also run the [v0.63 release checks](deploy/README.md#v063-release-checks) with synthetic accounts. Edit unmarked homework and verify that a stale teacher screen cannot publish against the superseded answer. Confirm the original answer is preserved and the worker cannot read the edit table. Check that a private question flag follows the same student across devices and can be removed without affecting a classmate. Verify a saved targeted daily plan after restore. Include edits and private flags in retention and erasure procedures.
@@ -91,6 +93,7 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [history rollback procedure](deploy/README.md#roll-back-from-v055).
 - **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Verify that the student gateway and student accounts cannot access `GET /v1/teacher/daily-review`. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
 - **v0.56 → v0.57** retains schema 28, grants and student gateway rules. Check that `GET /v1/recall?warmup=true` requires student authentication and that the proxy preserves the query. Confirm that opening a warm-up leaves the review schedule unchanged. Run the [release checks](deploy/README.md#v057-release-checks) and keep the [rollback procedure](deploy/README.md#roll-back-from-v057) available.
+- **v0.64 → v0.65** preserves schema 34, grants and gateway rules. Update the application, worker and web assets together. To [roll back](deploy/README.md#roll-back-from-v065), restore the matching v0.64 services and retain the database.
 - **v0.63 → v0.64** retains schema 34. Update the API and web assets together with the regenerated student gateway. Review requires the student-only comparison route. To roll back to v0.63, restore its matching application and gateway.
 - **v0.62 → v0.63** requires schema 34, matching grants and a regenerated [student gateway](deploy/internet/README.md). Verify an isolated restore of the encrypted backup. The [in-place rollback](deploy/README.md#roll-back-from-v063) refuses to discard edits, flags or targeted daily plans.
 - **v0.61 → v0.62** requires schema 33, append-only API access to practice receipts and an updated [student gateway](deploy/internet/README.md) for `GET` and `POST` at `/v1/feedback-check`. Verify an isolated restore. The [in-place rollback](deploy/README.md#roll-back-from-v062) refuses to discard any practice receipt.

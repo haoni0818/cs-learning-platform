@@ -173,8 +173,11 @@ window.Daily=(()=>{
     const form=node(content,'form','dy-form');
     const choices=step.options?.length>0;
     const stem=step.stem||step.prompt;
-    const prompt=node(form,choices?'p':'label','dy-question'+(stem.includes('\n')?' dy-code':''),stem);
+    // Keep definition buttons outside the label and out of code snippets.
+    const words=!stem.includes('\n')&&(!guide?.chapter||[1,2].includes(guide.chapter));
+    const prompt=node(form,choices||words?'p':'label','dy-question'+(stem.includes('\n')?' dy-code':''),stem);
     prompt.id='dy-stem';prompt.lang='en';
+    if(words)window.TermHelp?.render(prompt,prompt.textContent);
     const enter=div(form,choices?'dy-options':'dy-input');
     const input=node(enter,'input');input.id='dy-answer';input.autocomplete='off';
     if(choices){
@@ -187,7 +190,9 @@ window.Daily=(()=>{
         node(row,'b','',n+1);node(row,'span','',option).lang='en';
       }
     }else{
-      prompt.htmlFor=input.id;input.required=true;
+      if(words)input.setAttribute('aria-labelledby',prompt.id);
+      else prompt.htmlFor=input.id;
+      input.required=true;
       // Keep bit strings as text so that leading zeroes survive. Signed
       // answers and hexadecimal digits need the full keyboard on phones.
       const digits=['8 bits','7 bits','bytes','bits','bits per pixel','levels','seconds','samples','%','pairs','pixels'];

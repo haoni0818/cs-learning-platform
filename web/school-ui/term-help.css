@@ -1,0 +1,18 @@
+/* Underlined vocabulary stays on the original baseline and takes no extra row. */
+:is(p,h1,h2,h3,div,span) button.term-help-word{
+  display:inline;margin:0;padding:0;border:0;border-radius:3px;min-height:0;min-width:0;
+  font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;vertical-align:baseline;
+  background:transparent;box-shadow:none;text-decoration:underline dotted #297961;
+  text-decoration-thickness:1.5px;text-underline-offset:.17em;cursor:help
+}
+button.term-help-word:is(:hover,[aria-expanded=true]){background:#dcf3e8;color:#095d4a}
+button.term-help-word:focus-visible{outline:2px solid #167760;outline-offset:2px}
+.term-help-note{
+  font:400 15px/1.5 'Segoe UI',system-ui,sans-serif;letter-spacing:normal;overflow-wrap:anywhere;
+  padding:11px 14px;color:#244d42;background:#edf7f1;border-left:3px solid #65b297;border-radius:8px;
+  margin:0 0 16px;min-width:0
+}
+.term-help-note[hidden]{display:none}
+.dy-form>.term-help-note{margin:0}
+:is(p,h1,h2,h3):has(>button.term-help-word[aria-expanded=true]){margin-bottom:10px}
+.dy-form .dy-question:has(>button.term-help-word[aria-expanded=true]){margin-bottom:0}

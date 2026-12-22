@@ -15,9 +15,9 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.64, expect **94 allowed method and path pairs** and **266 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.65, expect **94 allowed method and path pairs** and **266 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the v0.64 gateway before enabling flagged question reviews. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
+The v0.64 gateway rules are unchanged. Chapter 1 recall prompts use the existing `GET /v1/card-session` route. For upgrades from releases older than v0.64, regenerate the gateway before enabling flagged question reviews. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
 
 - `GET /v1/feedback-check` requires exactly `attempt_id` (a hyphenated UUID) and `revision` (1 through 2147483647 without leading zeros), in either order. Reject duplicate keys, extra selectors and missing values. Both read and write requests require a student session.
 - `PUT /v1/homework-edit` accepts JSON with `attempt_id`, `revision`, `request_id` and `answer`. The API checks the signed-in owner, eligibility and expected revision. The gateway rejects any query. Teacher marking, including the new `answer_revision` check, stays on the staff service.

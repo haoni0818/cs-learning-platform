@@ -17,20 +17,29 @@
     <a class="brand" href="/"><svg aria-hidden="true" width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#09634f"/><path d="m9 11 6 6-6 6M18 24h9" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26" cy="10" r="3" fill="#ffcd65"/></svg>CS Learning</a>
     <a href="/notes.html">Notes</a>
     <a href="/park-sample.html?example=1">Class park</a>
+    <button type="button" id="profile" aria-haspopup="dialog">Local profile</button>
     <!--STUDENT_LOGIN-->
   </nav>
 </header>
+<div id="save-warning" role="alert" hidden></div>
+<dialog id="profiles" aria-labelledby="profile-heading">
+  <div class="profile-title"><h2 id="profile-heading">Local profiles</h2><button class="close-profiles" type="button" aria-label="Close">×</button></div>
+  <p>Use the same browser and code for each lesson. Anyone using this browser can switch profiles.</p>
+  <div class="profile-list"></div>
+  <button class="create-profile secondary" type="button">Create a separate profile</button>
+  <p class="profile-note" role="status">Your homework file includes the code <strong class="active-code"></strong>. Share it privately with your teacher. This code cannot sign you in on another device.</p>
+</dialog>
 <main id="app" tabindex="-1">
   <p class="loading" role="status">Preparing practice…</p>
   <noscript>Enable JavaScript for practice or open <a href="/notes.html">the revision sheet</a>.</noscript>
 </main>
 <footer>
-  <span id="storage">Guest practice · Saved in this browser only</span>
-  <button id="clear" type="button" hidden>Clear progress</button>
+  <span id="storage">Local profile · Saved in this browser only</span>
+  <button id="clear" type="button" hidden>Clear practice</button>
 </footer>
 <dialog id="confirm">
-  <h2>Clear progress?</h2>
-  <p>This removes your practice history, solutions, card ratings and check-ins from this browser.</p>
+  <h2>Clear practice progress?</h2>
+  <p>This clears exercises, self-ratings and check-ins for the current profile. Homework drafts and submissions will stay on this device.</p>
   <form method="dialog"><button value="cancel" autofocus>Keep progress</button><button value="reset">Clear</button></form>
 </dialog>
 </body>

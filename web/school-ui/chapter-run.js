@@ -147,6 +147,7 @@ window.ChapterRun=(()=>{
     const tag=flag(sheet,symbols[mixed?q.step:q.unit-1],q.label);
     if(q.revisit)node(tag,'span','cr-revisit','Review');
     const question=node(sheet,'h2','cr-question',q.prompt);question.lang='en';
+    window.TermHelp?.render(question,question.textContent);
     question.tabIndex=-1;question.focus({preventScroll:true});
     if(q.worked){
       const details=node(sheet,'details','cr-prior');

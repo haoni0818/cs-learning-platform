@@ -44,7 +44,7 @@ window.CardTrail=(()=>{
       icon(b,'stack-2');
       const copy=box(b,'co-topic-copy');
       add(copy,'strong','',window.CardStudio.label(t.topic,true));
-      add(copy,'span',t.due?'co-due':'co-sub',t.due?t.due+' due':t.total+' cards · reviewed '+t.seen);
+      add(copy,'span',t.due?'co-due':'co-sub',t.due?t.due+' due':t.total+(t.total===1?' card':' cards')+' · reviewed '+t.seen);
       icon(b,'chevron-right');
     }
   }

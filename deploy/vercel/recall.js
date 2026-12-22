@@ -72,5 +72,82 @@
     return index;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick});
+  // Keep one reference per missed question, independent of the schedule.
+  // This also covers extra practice. No free text goes into the book.
+  function remember(state, id, index, correct, origin) {
+    if (!map(state) || !skill(id) || !natural(index) ||
+        typeof correct !== 'boolean' || ![1, 2, 4].includes(origin)) return;
+    const saved = state.skillMisses?.[id];
+    const previous = Array.isArray(saved) ? saved : [];
+    const before = previous.find(m => m?.index === index);
+    if (correct && !before) return;
+    if (!map(state.skillMisses)) state.skillMisses = {};
+    const via = (before?.via || 0) | (correct ? 0 : origin);
+    const row = {index, via, corrected: correct};
+    const others = previous.filter(m => m?.index !== index);
+    state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
+  }
+
+  function book(state, day) {
+    const rows = queue(state, day);
+    for (let id = 0; id < 24; id++) {
+      const history = state.skillMisses?.[id];
+      if (!Array.isArray(history) || !history.length) continue;
+      if (rows.some(r => r.id === id)) continue;
+      rows.push({id, status:'extra', corrected:history.every(m => m?.corrected)});
+    }
+    return rows;
+  }
+
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book});
+
+  // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
+  // so a self-rating must never update the exercise queue or daily check-in.
+  const cardIds = new Set([
+    0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22,
+    30, 31, 32, 33, 34, 40, 41, 42, 43, 50, 51, 52, 53,
+  ]);
+  const cardIntervals = [1, 1, 3, 7, 14]; // Again, then four levels of Got it.
+
+  function cardEntry(state, id) {
+    const rows = state?.cardReviews, ratings = state?.cards;
+    if (!cardIds.has(id) || !map(rows) || !Object.hasOwn(rows, id) ||
+        !map(ratings) || !Object.hasOwn(ratings, id) || !map(rows[id])) return null;
+    const {stage, day, due} = rows[id], known = ratings[id];
+    // Early practice can leave less than a full interval until the due date.
+    if (!natural(stage) || stage >= cardIntervals.length || known !== (stage > 0) ||
+        !natural(day) || !natural(due) || due <= day || due - day > cardIntervals[stage]) return null;
+    return {id, stage, due, day, known};
+  }
+
+  function rateCard(state, id, day, known) {
+    if (!map(state) || !cardIds.has(id) || !natural(day) || typeof known !== 'boolean') return false;
+    const prior = cardEntry(state, id);
+    if (prior && day < prior.day) return false;
+    let stage = 0;
+    if (known) {
+      // Only a successful recall on or after the due day earns a longer gap.
+      // Recalling a missed card on the same day still schedules it for tomorrow.
+      stage = prior?.known ? Math.min(prior.stage + Number(day >= prior.due), cardIntervals.length - 1) : 1;
+    }
+    const due = known && prior && day < prior.due ? prior.due : day + cardIntervals[stage];
+    if (!natural(due)) return false;
+    if (!map(state.cards)) state.cards = {};
+    if (!map(state.cardReviews)) state.cardReviews = {};
+    state.cards[id] = known;
+    state.cardReviews[id] = {day, stage, due};
+    return true;
+  }
+
+  function cardQueue(state, day) {
+    const rows = [];
+    if (!natural(day)) return rows;
+    for (const id of cardIds) {
+      const row = cardEntry(state, id);
+      if (row) rows.push({...row, status: row.due <= day ? 'due' : 'waiting'});
+    }
+    return rows.sort((a, b) => a.due - b.due || a.id - b.id);
+  }
+
+  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry});
 })(typeof window === 'undefined' ? globalThis : window);

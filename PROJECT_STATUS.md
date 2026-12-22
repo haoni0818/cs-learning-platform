@@ -1,8 +1,10 @@
 # CS Learning Platform · Project status
 
-**v0.64 development · schema 34 · school rollout pending.** Use the [public contribution guide](CONTRIBUTING.md) and synthetic examples. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
+**v0.65 · schema 34 · school rollout pending.** Use the [public contribution guide](CONTRIBUTING.md) and synthetic examples. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
 
-Use [the GitHub Pages site](https://haoni0818.github.io/cs-learning-platform/) or the [Vercel build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
+The [Week 1 trial](https://haoni0818.github.io/cs-learning-platform/?v=65#homework) covers eight Chapter 1 fields due by the end of 28 December 2026 in Shanghai. The [guest edition](docs/VERCEL.md) stores work in this browser. Students hand in the latest JSON file privately. Teachers can [review a batch offline](docs/WEEK-01.md#for-teachers). Codes and timestamps are self-reported. The site cannot verify attendance or collect work automatically.
+
+The [private school service](deploy/STUDENT-HOST.md) remains separate and requires IT deployment. Its Chapter 1 concepts accompany the original worked examples. The school catalogue retains the original IDs, bookmarks and rating history.
 
 ## Open the right preview
 

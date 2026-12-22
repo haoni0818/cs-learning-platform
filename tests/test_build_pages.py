@@ -73,7 +73,14 @@ class Pages(unittest.TestCase):
                         self.assertIn(url.path[len(prefix):] or "index.html", files)
 
             script = (out / "study.js").read_text("utf-8")
-            self.assertIn("fetch('./bank.json'", script)
+            version = sha256(b"\0".join(
+                (out / name).read_bytes() if name != "study.js" else
+                build_pages.build_vercel._file("deploy/vercel/study.js")
+                for name in ("study.js", "study.css", "recall.js", "bank.json")
+            )).hexdigest()[:12]
+            for name in ("study.css", "recall.js", "study.js"):
+                self.assertIn(f'"./{name}?v={version}"', (out / "index.html").read_text("utf-8"))
+            self.assertIn(f"fetch('./bank.json?v={version}'", script)
             self.assertIn("'./'+file+'.svg'", script)
             self.assertIn("new URL('./',location.href).pathname", script)
             self.assertNotIn("/v1/", script)

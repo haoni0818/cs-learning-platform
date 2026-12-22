@@ -146,3 +146,110 @@ CARDS = [
         "back": "A podcast can omit less audible sounds. Losing one bit of an executable can change an instruction.",
     },
 ]
+
+
+# Each key refers to the original worked example above. It is never a second
+# school card ID. Keep the original prompts intact for saved work and relays.
+_CONCEPTS = {
+    "ch1-01": (
+        "Why does 1 MiB hold more bytes than 1 MB?",
+        "A MiB contains 1,024 KiB of 1,024 bytes each. An MB contains 1,000 kB of 1,000 bytes each.",
+    ),
+    "ch1-02": (
+        "Why can you add leading zeros to fill an unsigned binary byte?",
+        "Each added bit contributes zero. The original bits keep their place values.",
+    ),
+    "ch1-03": (
+        "Why does one hexadecimal digit fit exactly four bits?",
+        "Four bits give 16 patterns, one for each hex digit from 0 to F.",
+    ),
+    "ch1-04": (
+        "What does each group of four bits represent in standard BCD?",
+        "One decimal digit. Only the codes 0000 to 1001 are valid, even when two digits share a byte.",
+    ),
+    "ch1-05": (
+        "How do you negate a positive value in one’s and two’s complement?",
+        "Invert every bit for one’s complement. For two’s complement, invert every bit and then add 1.",
+    ),
+    "ch1-06": (
+        "How does the leftmost bit of a byte differ in unsigned binary and two’s complement?",
+        "Its weight is +128 in unsigned binary and −128 in two’s complement. The other weights stay the same.",
+    ),
+    "ch1-07": (
+        "How can a binary adder subtract B from A using two’s complement?",
+        "Invert the bits of B, add 1, then add the result to A. Keep only the original number of bits.",
+    ),
+    "ch1-08": (
+        "How can the signs reveal overflow in two’s complement addition?",
+        "Both inputs have the same sign, but the stored sum has the opposite sign.",
+    ),
+    "ch1-09": (
+        "How can you find the ASCII code for any capital letter if you know the code for A?",
+        "The capitals A to Z have consecutive codes. Each step forward adds 1 to the code.",
+    ),
+    "ch1-10": (
+        "Why can two extended ASCII systems display the same byte differently?",
+        "Different code pages can assign different characters to the same byte in the range 128 to 255.",
+    ),
+    "ch1-11": (
+        "Why can two Unicode code points take up different amounts of space in UTF-8?",
+        "UTF-8 uses one to four bytes per code point. A takes one byte and the euro sign takes three.",
+    ),
+    "ch1-12": (
+        "How does one extra bit of colour depth affect the number of possible colours?",
+        "It doubles the number of colour codes per pixel. Each old code can now end in either 0 or 1.",
+    ),
+    "ch1-13": (
+        "Why can an uncompressed bitmap file be larger than its pixel data?",
+        "The file also has a header that stores metadata such as image dimensions and colour depth.",
+    ),
+    "ch1-14": (
+        "Does zooming in on a saved bitmap make the file larger?",
+        "No. Zoom changes the view. The stored pixels and colour depth stay the same.",
+    ),
+    "ch1-15": (
+        "How does a vector drawing list describe a filled circle?",
+        "It records the centre coordinates, radius and fill colour, plus any outline colour and width.",
+    ),
+    "ch1-16": (
+        "Why use vectors for a logo and a bitmap for a photograph?",
+        "A vector logo stays sharp when enlarged. A bitmap captures fine colour detail in a photograph.",
+    ),
+    "ch1-17": (
+        "How does an analogue sound signal become a sequence of binary samples?",
+        "Sample the amplitude at regular intervals. Quantise each sample and encode its level in binary.",
+    ),
+    "ch1-18": (
+        "What changes when you increase only the sampling rate of a recording?",
+        "The recorder takes more samples per second. The number of amplitude levels stays the same.",
+    ),
+    "ch1-19": (
+        "How does increasing sample resolution improve a sound recording?",
+        "More bits per sample give more amplitude levels, so the recorder can round to a closer level.",
+    ),
+    "ch1-20": (
+        "At the same sample rate, bit depth and duration, why is raw stereo twice the size of mono?",
+        "At each sampling instant, stereo stores two samples, one per channel. Mono stores one.",
+    ),
+    "ch1-21": (
+        "How does dictionary compression avoid storing a long word many times?",
+        "The dictionary stores the word once. A short code points to that entry each time the word occurs.",
+    ),
+    "ch1-22": (
+        "When does run-length encoding (RLE) start a new count for a row of pixels?",
+        "Start a new pair if the next pixel has a different value or the current count is full.",
+    ),
+    "ch1-23": (
+        "Why can RLE make a row of alternating black and white pixels larger?",
+        "Each run has just one pixel. Storing a count with every pixel adds extra data.",
+    ),
+    "ch1-24": (
+        "Why can lossy compression suit a podcast but not an executable program?",
+        "A podcast can omit less audible sounds. Losing one bit of an executable can change an instruction.",
+    ),
+}
+
+CONCEPT_CARDS = [
+    {**card, "front": _CONCEPTS[card["id"]][0], "back": _CONCEPTS[card["id"]][1]}
+    for card in CARDS
+]

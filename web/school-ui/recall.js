@@ -384,6 +384,7 @@ window.Recall=(()=>{
         if(!warmup)progress=meter(skill,q.stage);
       }
       const heading=node(panel,'h2','rc-english',q.stem||q.prompt);
+      if(!heading.textContent.includes('\n'))window.TermHelp?.render(heading,heading.textContent);
       const form=node(panel,'form','rc-form');
       let input,selected='',busy=false,pending;
       const choices=[];

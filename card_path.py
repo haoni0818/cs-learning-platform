@@ -6,12 +6,22 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from as_cards import BY_ID, TOPICS
+from starter_cards import CONCEPT_CARDS
 import card_studio
 import community
 import class_relay
 import learning_links
 import skill_progress
 import study_growth
+
+
+# Keep the permanent prompt and its study key intact. A concept is an
+# additional face for individual study only. Offer the original example
+# when it demonstrates a calculation or a concrete case.
+_WORKED = {1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 18, 19, 20, 22, 23}
+_CONCEPT = {c["id"]: dict(front=c["front"], back=c["back"],
+                          example=int(c["id"].split("-")[1]) in _WORKED)
+            for c in CONCEPT_CARDS}
 
 
 # Same ordering and bounded set as study_growth.DUE_SQL. The path sends no
@@ -184,6 +194,8 @@ async def _payload(db,who,mode,topic,chapter=None):
         own=flags.get(key,{})
         card=dict(id=key,topic=deck.names[key],title=title,body=body,
                   starter=bool(source),saved=own.get("saved",False))
+        if mode in ("next", "topic") and key in _CONCEPT:
+            card["concept"] = dict(_CONCEPT[key])
         if mode=="peers":
             card["helpful"]=own.get("helpful",False)
         cards.append(card)

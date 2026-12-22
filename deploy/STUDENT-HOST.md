@@ -1,10 +1,12 @@
-# School IT handover · student HTTPS service · v0.64
+# School IT handover · student HTTPS service · v0.65
 
-The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.64` through the school's private channel or build it from a matching reviewed commit in the [public source repository](https://github.com/haoni0818/cs-learning-platform). The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
+The school hosts the login page, learning app, API, database and live updates. This operations package contains the service configuration, gateway, deployment and recovery scripts. Obtain the matching reviewed application image `cs-learning-school:0.65` through the school's private channel or build it from a matching reviewed commit in the [public source repository](https://github.com/haoni0818/cs-learning-platform). The ZIP excludes application source, images, build outputs, credentials, rosters, exam content and student records. The Dockerfile describes the build and requires the source tree.
 
 Anyone can read the source and commit history, including answers and explanations for 42 practice items. Reserve these for open practice and use separate materials for confidential assessments. Access to the repository does not grant access to the school service. Keep credentials, student data, original papers, licensed question banks and mark schemes in school-controlled storage outside Git.
 
-**Upgrading from v0.63** retains schema 34 and existing privileges. Verify an isolated restore of the encrypted backup. Regenerate the [student gateway](internet/README.md) for the student-only comparison route, then deploy the matching API, worker and web assets together. Follow the [release checks](README.md#v064-release-checks) before opening access. To [roll back to v0.63](README.md#roll-back-from-v064), restore the previous services and gateway while keeping schema 34.
+**Upgrading from v0.64** keeps schema 34, current grants and student gateway rules. Deploy the matching API, worker and web assets together. Verify the [Chapter 1 flashcard checks](README.md#v065-release-checks) and the [rollback plan](README.md#roll-back-from-v065) before opening access.
+
+**Upgrading from v0.63 to v0.64** retains schema 34 and existing privileges. Verify an isolated restore of the encrypted backup. Regenerate the [student gateway](internet/README.md) for the student-only comparison route, then deploy the matching API, worker and web assets together. Follow the [release checks](README.md#v064-release-checks) before opening access. To [roll back to v0.63](README.md#roll-back-from-v064), restore the previous services and gateway while keeping schema 34.
 
 ## What school IT supplies
 
@@ -33,7 +35,7 @@ umask 077
 unset OPENAI_API_KEY
 export SCHOOL_SECRET_DIR=/srv/school-private/cs-stage-secrets
 export SCHOOL_API_PORT=8000
-docker image inspect cs-learning-school:0.64 --format '{{.Id}}'
+docker image inspect cs-learning-school:0.65 --format '{{.Id}}'
 python3 -B deploy/prepare_secrets.py "$SCHOOL_SECRET_DIR"
 docker compose -f deploy/compose.yaml config --quiet
 docker compose -f deploy/compose.yaml up -d --no-build --wait
@@ -57,8 +59,8 @@ Verify schema 34 and the least-privilege grants. Confirm persistent PostgreSQL 1
 
 ## Rebuild this package
 
-From a reviewed v0.64 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
+From a reviewed v0.65 source checkout with production Python dependencies installed, create a new ZIP outside the checkout. The packager refuses existing output paths and files whose contents differ from its reviewed list. Review any intentional source changes before updating that list.
 
 ```sh
-python3 -B deploy/package_school_ops.py ../CS-v0.64-School-Ops.zip
+python3 -B deploy/package_school_ops.py ../CS-v0.65-School-Ops.zip
 ```
