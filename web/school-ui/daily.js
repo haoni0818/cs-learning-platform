@@ -176,6 +176,11 @@ window.Daily=(()=>{
       }
     }else{
       prompt.htmlFor=input.id;input.required=true;
+      // Keep bit strings as text so that leading zeroes survive. Signed
+      // answers and hexadecimal digits need the full keyboard on phones.
+      const digits=['8 bits','7 bits','bytes','bits','bits per pixel','levels','seconds','samples','%','pairs','pixels'];
+      input.inputMode=digits.includes(step.unit)?'numeric':'text';
+      input.enterKeyHint='done';
       input.placeholder='Your answer';input.maxLength=32;input.spellcheck=false;input.autocapitalize='off';
       node(enter,'span','',step.unit).id='dy-unit';input.setAttribute('aria-describedby','dy-unit');
     }

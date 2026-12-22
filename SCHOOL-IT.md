@@ -1,4 +1,4 @@
-# CS Learning Platform v0.56 · School IT handover
+# CS Learning Platform v0.57 · School IT handover
 
 ## Pilot access request
 
@@ -69,7 +69,8 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.52 → v0.53** requires schema 28. Verify a restore of the schema 27 backup, run the migration and reapply grants for `school_quick_checks`. Update the API, marking worker, web client and regenerated student gateway together. See the [v0.53 rollback](deploy/README.md#roll-back-from-v053).
 - **v0.53 → v0.54** retains schema 28, grants and gateway rules. Verify a pre-upgrade backup and update the API, worker and web client together. Check that the Daily three recap matches the student's mistake book and that optional practice leaves the next review date unchanged. After a short scheduled review is saved, v0.53 can show the wrong solution. Follow the [compatible rollback procedure](deploy/README.md#roll-back-from-v054).
 - **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [history rollback procedure](deploy/README.md#roll-back-from-v055).
-- **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Run the [release checks](deploy/README.md#v056-release-checks), including rejection of `GET /v1/teacher/daily-review` by the student gateway and student accounts. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
+- **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Verify that the student gateway and student accounts cannot access `GET /v1/teacher/daily-review`. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
+- **v0.56 → v0.57** retains schema 28, grants and student gateway rules. Check that `GET /v1/recall?warmup=true` requires student authentication and that the proxy preserves the query. Confirm that opening a warm-up leaves the review schedule unchanged. Run the [release checks](deploy/README.md#v057-release-checks) and keep the [rollback procedure](deploy/README.md#roll-back-from-v057) available.
 
 Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).
 

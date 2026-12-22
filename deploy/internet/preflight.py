@@ -86,6 +86,7 @@ PAIRS = {(m, path) for line in ROUTES.strip().splitlines()
          for methods, path in [line.split()] for m in methods.split(',')} | {('GET', '/')}
 EXCLUDE = ('/v1/teacher/', '/v1/voice/', '/health/')
 TEACHER_REVIEW = '/v1/teacher/daily-review'
+WARMUP = '/v1/recall?warmup=true'
 HISTORY = '/v1/daily-path/history'
 # No account selector. Validate calendar dates, the 28-day window and cursor
 # range in the API. The edge only forwards these three request shapes.
@@ -178,6 +179,7 @@ def static_check(compare=False):
         expected = ('auth' if path.startswith('/v1/auth/') else
                     'account' if path.startswith('/v1/') else 'public')
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
+    require(decision('GET', WARMUP) == 'account', 'Warm-up requires the student account route')
     for url in (HISTORY, HISTORY_DAY, HISTORY_PAGE, HISTORY_DAY + '&step=1&before_round=1',
                 HISTORY_DAY + '&step=2&before_round=2147483647'):
         require(decision('GET', url) == 'account', 'Daily history must require a student session')
@@ -208,6 +210,11 @@ def static_check(compare=False):
         paths = app.openapi()['paths']
         require(set(paths.get(TEACHER_REVIEW, {})) == {'get'},
                 'Expected a read-only teacher daily review on the private service')
+        params = paths.get('/v1/recall', {}).get('get', {}).get('parameters', [])
+        warmup = next((p for p in params if p.get('in') == 'query' and p.get('name') == 'warmup'), {})
+        schema = warmup.get('schema', {})
+        require(not warmup.get('required') and schema.get('type') == 'boolean' and schema.get('default') is False,
+                'Expected opt-in warmup query on the student recall route')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

@@ -9,6 +9,8 @@ window.StudyPlan=(()=>{
     Abstraction:'Abstraction',Decomposition:'Decomposition','Meaningful identifiers':'Naming identifiers','Algorithm definition':'Defining algorithms'};
   const panes={},buttons={};
   let dashboardTitle,greeting;
+  const compact=matchMedia('(max-width:950px)');
+  compact.addEventListener('change',()=>{signature='';draw();});
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
   let practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
@@ -31,6 +33,10 @@ window.StudyPlan=(()=>{
     return linksPromise;
   }
   function tab(key,unit){
+    if(key==='quick-review'){key='recall';unit={warmup:true};}
+    if(active==='recall'&&key!=='recall'&&location.hash==='#quick-review'){
+      history.replaceState(history.state,'',location.pathname+location.search+'#'+key);
+    }
     if(!panes[key])key='today';
     active=key;
     if(dashboardTitle)dashboardTitle.textContent=key==='records'?'Study history':greeting;
@@ -138,7 +144,7 @@ window.StudyPlan=(()=>{
     add(detail,'strong','',date+' · '+(done?'Checked in':hasDaily(row)?'Started':now?'Not yet':'No check-in'));
     const items=activityList(row);
     if(row?.xp)items.push('+'+row.xp+' XP');
-    const help=now?'Pass one lesson question or paper drill, or review a flashcard to check in.':'No study activity that day.';
+    const help=now?'Answer a scheduled review, pass a question or rate a flashcard to check in.':'No study activity that day.';
     if(items.length||!hasDaily(row))add(detail,'span','',items.join(' · ')||(done?'Study activity recorded.':help));
     dailyRecap(detail,row);
   }
@@ -163,7 +169,7 @@ window.StudyPlan=(()=>{
       }
       mark.append(svg);
       add(head,'strong','',d.streak?d.streak+'-day streak':'This week');
-      const state=add(head,'small','',d.done?'Checked in':'Get one right to check in');
+      const state=add(head,'small','',d.done?'Checked in':'Practise to check in');
       state.dataset.done=String(d.done);
       const strip=div(bar,'sp-stamps');
       attendance.setAttribute('aria-label','Select a day to see your activity');
@@ -423,25 +429,37 @@ window.StudyPlan=(()=>{
   function heading(p,title){
     const head=div(p,'sp-head');add(head,'h2','',title);return head;
   }
+  function skillGoal(day){
+    // One short practice action. A valid paper mark remains eligible even
+    // when the score is zero. Unmarked submissions never count as marked.
+    const round=path?.warmup?.day===day.day?path.warmup:null;
+    const completed=!!(day.recall||round?.done);
+    if(completed||(round?.goal&&!day.chapter&&!day.paper&&!day.questions)){
+      const recap=round?.done>0&&round.done>=round.goal;
+      const open=()=>tab('recall',round?.goal?{warmup:true,day:round.day}:false);
+      return ['review','history',recap?'Chapter 1 review':'Review one mistake',completed?(recap?'Recap':'Done'):'Start',completed,open];
+    }
+    if(day.paper)return ['paper','book-2','Pass a paper drill','Done',true,()=>window.PaperDrill.open()];
+    if(day.questions)return ['exam','book-2','Get a paper marked','Done',true,()=>tab('map')];
+    if(day.chapter||(path?.journey&&!path.journey.finished)){
+      const j=path?.journey;
+      return ['chapter','flag','Pass one lesson question',day.chapter?'Done':'Chapter 1',!!day.chapter,
+        ()=>tab('chapter1',day.chapter||!j?null:j.unit)];
+    }
+    return ['exam','book-2','Get a paper marked','Practise',false,()=>{
+      start(choices().find(q=>q.question_id)||{kind:'bank'});
+    }];
+  }
   function goals(){
     const day=week.days.at(-1);
     if(!today||day.day!==today.day)return;
-    const graded=day.questions>0;
-    const pending=path?.waiting?.[0];
     const tasks=[
-      path?.journey&&!path.journey.finished?[ 'chapter','flag','Finish a Chapter 1 set',
-        path.journey.completed_today?'Done':path.journey.step+' / '+path.journey.count+'',
-        path.journey.completed_today>0,()=>tab('chapter1',path.journey.completed_today?null:path.journey.unit)]:
-        ['challenge','bolt','Complete the daily three',today.finished?'Review':today.completed+' / 3',today.finished,()=>window.Daily.open()],
-      ['exam','book-2','Answer a past paper question',graded?'Marked':pending?'Pending':'Practise',graded,()=>{
-        if(graded)return window.StudyPlan.go('map');
-        if(pending)return navigation.openAttempt(pending.question_id,pending.attempt_id);
-        start(choices().find(q=>q.question_id)||{kind:'bank'});
-      }],
+      skillGoal(day),
+      ['challenge','bolt','Complete Daily three',today.finished?'Review':today.completed+' / 3',today.finished,()=>window.Daily.open()],
       ['card','stack-2','Review one flashcard',day.cards?'Done':'Chapter 1',day.cards>0,()=>start({kind:'cards'})]
     ];
     const n=tasks.filter(t=>t[4]).length;
-    const panel=add(side,'section','sp-box sp-goals');
+    const panel=add(compact.matches?queue:side,'section','sp-box sp-goals');
     const head=heading(panel,n===3?'All goals met!':'Daily goals');
     const tally=add(head,'span','sp-goal-count',n+' / 3');
     icon(tally,n===3?'confetti':'flag');
@@ -659,6 +677,7 @@ window.StudyPlan=(()=>{
     else if(lesson){
       window.LessonPath.hero(queue,journey,unit=>tab('chapter1',unit),()=>tab('chapter1'),review,(item,b)=>{
         if(item.kind==='paper')window.PaperDrill.open(item.unit,b,true);
+        else if(item.warmup)tab('recall',{warmup:true,day:item.warmup.day});
         else tab('recall',{topic:item.topic,skill:item.skill});
       });
     }else if(candidates[0])hero(queue,candidates.shift());
@@ -666,6 +685,7 @@ window.StudyPlan=(()=>{
     // Keep the action in view before the weekly record, including on phones.
     queue.append(attendance);
     const others=lesson?candidates.filter(q=>q.kind!=='quiz'):candidates;
+    if(week)goals();
     const shortcuts=div(queue,'sp-quick');
     if(lesson){
       const paper=window.PaperDrill.entry(shortcuts);
@@ -679,14 +699,15 @@ window.StudyPlan=(()=>{
     }else window.ChapterRun.entry(shortcuts);
     window.Recall.entry(shortcuts);
     const more=add(queue,'details','sp-more');
-    const hasMixed=lesson&&today&&!today.finished&&(today.tries||today.completed);
-    const moreLabel=lesson?(hasMixed?'Daily three · '+today.completed+' / 3':'Daily three & more'):'Paper drills & more';
+    const hasDailyGoal=week&&today&&week.days.at(-1)?.day===today.day;
+    const moreLabel=lesson?(hasDailyGoal?'More practice':'Daily three & more'):'Paper drills & more';
     add(more,'summary','',moreLabel);
     more.open=practiceOpen||backToFocus||!!focusTopic;
     more.ontoggle=()=>{if(more.isConnected)practiceOpen=more.open;};
     const expanded=div(more,'sp-expanded');
-    if(lesson)window.LessonPath.mixed(expanded,today);
-    else window.PaperDrill.entry(expanded);
+    if(lesson){
+      if(!hasDailyGoal)window.LessonPath.mixed(expanded,today);
+    }else window.PaperDrill.entry(expanded);
     if(path?.focus){
       window.TodayFocus.render(expanded,path.focus,focusOn,returnToFocus,!!focusTopic);
       if(backToFocus&&path.focus.topic===focusTopic&&visible()){
@@ -717,7 +738,8 @@ window.StudyPlan=(()=>{
       }
       for(const item of others.slice(0,showMore?undefined:3))row(box,item);
     }
-    if(week){goals();progress();}
+    if(!expanded.childElementCount)more.hidden=true;
+    if(week)progress();
     const records=add(side,'details','sp-more sp-connections');
     add(records,'summary','','Community & activity');
     records.open=recordOpen;

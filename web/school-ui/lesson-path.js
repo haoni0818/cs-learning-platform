@@ -20,7 +20,30 @@ window.LessonPath=(()=>{
     art.src=correction?'/ui/trek.svg':'/ui/cards.svg';
     const text=add(front,'div','lp-content');
     const tag=add(text,'div','lp-tag');
-    icon(tag,correction?'pencil':'sun');
+    const round=!correction&&item.warmup;
+    if(round){
+      el.dataset.bounded='true';
+      const remaining=round.goal-round.done;
+      icon(tag,'history');add(tag,'span','','Chapter 1 · Quick review');
+      add(text,'h2','',round.done?remaining+(remaining===1?' skill left':' skills left'):
+        'Review '+round.goal+(round.goal===1?' skill':' skills'));
+      const progress=add(text,'div','lp-short-count');
+      progress.setAttribute('role','progressbar');
+      progress.setAttribute('aria-label','Skills reviewed today');
+      progress.setAttribute('aria-valuenow',String(round.done));
+      progress.setAttribute('aria-valuemax',String(round.goal));
+      for(let n=0;n<round.goal;n++){
+        const mark=add(progress,'span');
+        mark.dataset.state=n<round.done?'done':n===round.done?'next':'later';
+      }
+      const first=add(text,'p','lp-now');
+      add(first,'span','',round.done?'Up next':'First up');
+      add(first,'strong','',item.label);
+      const main=btn(text,'sp-primary lp-play',round.done?'Continue':'Start review',()=>open(item,main));
+      icon(main,'arrow-right');
+      return;
+    }
+    icon(tag,correction?'pencil':'history');
     add(tag,'span','',correction?'Paper practice · In progress':'Daily warm-up · 1 question');
     add(text,'h2','',item.title);
     const step=add(text,'p','lp-next');
@@ -53,7 +76,7 @@ window.LessonPath=(()=>{
       const step=add(text,'p','lp-next');
       add(step,'span','','Question '+(j.step+1)+'');
       add(step,'strong','',j.skill);
-      const reason=j.completed_today&&!j.resumed?'Sets finished today: '+j.completed_today+'. Keep going when ready.':
+      const reason=j.completed_today&&!j.resumed?j.completed_today+(j.completed_today===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
         final&&!j.resumed?'One new question per topic.':
         j.resumed?'Pick up where you left off.':
         j.source==='weak'?'Start with a skill you found tricky.':
@@ -64,7 +87,7 @@ window.LessonPath=(()=>{
       icon(action,'arrow-right');
     }
     const route=btn(el,'lp-overview','',overview);
-    route.setAttribute('aria-label','Chapter 1 path. Passed '+total+' of 30. Current set: '+j.unit+'');
+    route.setAttribute('aria-label','Chapter 1 path. Passed '+total+' of 30. Current set '+j.unit+'');
     const heading=add(route,'span','lp-route-head');
     add(heading,'strong','',review&&!j.finished?'Chapter 1 · '+j.topic:'Chapter 1 path');
     const caption=add(heading,'span','',total+' / 30');icon(caption,'chevron-right');

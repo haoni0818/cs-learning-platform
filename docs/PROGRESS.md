@@ -2,6 +2,15 @@
 
 Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Open a Chapter 1 topic to see which skills needed a correction and when to revisit them. The optional practice link is available for a recorded mistake between scheduled reviews.
 
+## Chapter 1 quick review
+
+When reviews are due, **Today** offers up to three different Chapter 1 skills. Assignments, work in progress and required corrections keep their priority. The round picks older reviews first and switches topics where possible. It draws on the same schedule as **Mistake book**, including eligible follow-ups after a corrected paper.
+
+- Check one answer at a time. A miss shows the worked solution and schedules another review tomorrow. Successful reviews advance along the existing one, three and seven day schedule. They leave paper grades and XP unchanged.
+- Resume on the same school day from Today or use `#quick-review`. Each scheduled skill counts once, including reviews already answered in the notebook. Optional extra practice leaves this count alone. At midnight in Shanghai the next day uses its own schedule.
+- **Recap** shows the result and next review date for each skill reviewed today, including any additional scheduled reviews finished in the notebook. Extra due skills stay in the notebook. With nothing due and no recap, the link opens the notebook.
+- On a phone, look below the streak for **Daily goals**. One scheduled review completes the skill goal even if it needs another try. A passed lesson question, a passed paper drill or a valid exam mark also qualifies. The other goals are to finish Daily three and rate a flashcard. Check-in and these three goals are separate.
+
 ## Daily three history
 
 Choose **History** on a computer or **More → Study history** on a phone. The three most recent practice dates in the past week appear first. Select **Last 28 days** to browse all practice dates in that window. A day starts at midnight in Shanghai. You can also select a date under **Today** or open history from the end of a daily session.

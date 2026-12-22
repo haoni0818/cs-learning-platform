@@ -183,16 +183,30 @@ async def _sources(db, tenant, learner, day):
     return found
 
 
-async def _state(db, tenant, learner, day):
+async def _state(db, tenant, learner, day, *, warmup=False):
     sources = await _sources(db,tenant,learner,day)
     history = {}
     if sources:
-        rows = await db.fetch("""
+        latest = """
             SELECT DISTINCT ON (topic,skill) topic,skill,source_id,source_day,
                    review_day,variant,stage,correct,guide_code
               FROM school_recall_checks
              WHERE tenant_id=$1 AND learner_id=$2 AND review_day<=$3
-             ORDER BY topic,skill,review_day DESC""",tenant,learner,day)
+             ORDER BY topic,skill,review_day DESC"""
+        if warmup:
+            # Rebuild each completed skill's original place in today's queue.
+            # Only today's receipts need a previous interval, in the same cycle.
+            latest = """
+                SELECT r.*, prev.review_day AS previous_day, prev.stage AS previous_stage
+                  FROM (""" + latest + """) r
+                  LEFT JOIN LATERAL (
+                      SELECT p.review_day,p.stage FROM school_recall_checks p
+                       WHERE r.review_day=$3 AND p.tenant_id=$1 AND p.learner_id=$2
+                         AND p.topic=r.topic AND p.skill=r.skill AND p.review_day<$3
+                         AND p.source_id=r.source_id AND p.source_day=r.source_day
+                       ORDER BY p.review_day DESC LIMIT 1
+                  ) prev ON TRUE"""
+        rows = await db.fetch(latest, tenant, learner, day)
         history = {(r["topic"],r["skill"]):r for r in rows}
     return sources,history
 
@@ -231,14 +245,60 @@ async def daily_reviews(db, tenant, learner, day):
     return sorted(reviews, key=lambda review: (review["step_index"], review["skill"]))
 
 
-async def _read(db, tenant, learner, summary=False):
-    day = await db.fetchval(TODAY_SQL)
-    sources,history = await _state(db,tenant,learner,day)
+def _warmup(day, items, history):
+    """Project a three-question target without a second schedule or attendance record."""
+    pool, upcoming = [], []
+    for entry in items:
+        topic, skill = entry["topic"], entry["skill"]
+        if not (topic in chapter_run.TOPICS and skill < 4 or entry["source"]=="paper"):
+            continue
+        # Copy before the notebook attaches past prompts and worked solutions.
+        row = dict(entry)
+        receipt = history.get((topic,skill))
+        if row["status"]=="waiting":
+            upcoming.append(row["due_on"])
+        if receipt and receipt["review_day"]==day:
+            # A later miss can start a new cycle today. Count the actual review
+            # while showing the current schedule for this skill.
+            row.update(correct=receipt["correct"], review_stage=receipt["stage"])
+            stage = receipt["previous_stage"] or 0
+            due = _due(receipt["previous_day"] or receipt["source_day"],stage)
+        elif row["status"]=="due":
+            due,stage = row["due_on"],row["stage"]
+        else:
+            continue
+        pool.append(((due or date.max,stage,topic,skill),row))
+
+    # Interleave on the display topic (including paper variants). Keep today's
+    # completed entries in the ordering pass so the tail survives a refresh.
+    pool.sort(key=lambda pair:pair[0])
+    previous = None
+    results, waiting = [], []
+    while pool:
+        index = next((i for i,(_,row) in enumerate(pool)
+                      if row.get("display_topic",row["topic"]) != previous),0)
+        _, row = pool.pop(index)
+        previous = row.get("display_topic",row["topic"])
+        (results if "correct" in row else waiting).append(row)
+    done, remaining = len(results), len(waiting)
+    goal = min(3, done+remaining)
+    queue = waiting[:max(0,goal-done)]
+    if remaining > len(queue):
+        upcoming.append(day+timedelta(days=1))
+    return dict(day=day, goal=goal, done=done, correct=sum(r["correct"] for r in results),
+                remaining=remaining, queue=queue, results=results, next_on=min(upcoming,default=None))
+
+
+async def _read(db, tenant, learner, summary=False, warmup=False, *, today=None):
+    day = today or await db.fetchval(TODAY_SQL)
+    sources,history = await _state(db,tenant,learner,day,warmup=warmup)
     items = [_entry(key,src,history.get(key),day) for key,src in sources.items()]
     counts = {name:sum(i["status"]==name for i in items) for name in ("due","waiting","kept")}
     upcoming = [i["due_on"] for i in items if i["status"]=="waiting"]
     result = dict(day=day,next_on=min(upcoming,default=None),
                   reviewed_today=sum(r["review_day"]==day for r in history.values()),**counts)
+    if warmup:
+        result["warmup"] = _warmup(day, items, history)
     if not summary:
         items.sort(key=lambda i:(i["due_on"] or date.max,i["stage"],i["topic"],i["skill"]))
         # Only a past *review* has a worked solution here, never a pending
@@ -460,8 +520,8 @@ def routes(student,budget):
             return await fn(db,who["tenant_id"],who["subject_id"],*args)
 
     @router.get("")
-    async def notebook(request:Request,who=Depends(student)):
-        return await read(request,who,_read)
+    async def notebook(request:Request,warmup:bool=False,who=Depends(student)):
+        return await read(request,who,_read,False,warmup)
 
     @router.get("/summary")
     async def summary(request:Request,who=Depends(student)):

@@ -160,7 +160,8 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-mission>.ti{color:#687f78;font-size:17px}
 .sp-mission[data-done=true]>.ti{color:#087f59}
 .sp-burst{width:35px;height:35px;display:grid;place-items:center;background:#fff0c4;color:#915805;border-radius:11px;font-size:20px;flex:none}
-[data-goal=exam] .sp-burst{color:#29589b;background:#e3eeff}
+[data-goal=review] .sp-burst{color:#0a674e;background:#dcf6e7}
+[data-goal=challenge] .sp-burst,[data-goal=paper] .sp-burst,[data-goal=exam] .sp-burst{color:#29589b;background:#e3eeff}
 [data-goal=card] .sp-burst{color:#6246a4;background:#ede8fc}
 .sp-celebrate{font-size:13px;line-height:1.6;margin:6px 0 0;background:#e1f6eb;padding:10px 12px;color:#105e4b;border-radius:12px}
 @media(max-width:1150px){
@@ -225,6 +226,15 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 }
 @media(max-width:900px){
   .sp-log-days{grid-template-columns:1fr}
+  .sp-queue .sp-goals{padding:11px 15px 7px}
+  .sp-queue .sp-goals .sp-head{margin:0 0 3px}
+  .sp-queue .sp-goals .sp-head h2{font-size:16px}
+  .sp-queue .sp-goals .sp-mission{min-height:48px;gap:9px}
+  .sp-queue .sp-goals .sp-burst{height:30px;width:30px;border-radius:10px;font-size:18px}
+  .sp-queue .sp-goals .sp-mission>strong{flex:1}
+  .sp-queue .sp-goals .sp-mission[data-done=true]>.sp-burst{color:#0b674d;background:#daf5e5}
+  .sp-queue .sp-goals .sp-mission[data-done=true] strong{color:#44635b}
+  .sp-queue .sp-goals .sp-mission:focus-visible{outline:2px solid #0b7898;outline-offset:2px}
   .sp-daily-log .sp-log-day{padding:10px 2px}
   .sp-log-day+.sp-log-day{border-top:1px solid #e9f0ec}
 }

@@ -646,7 +646,7 @@ async function enterWorkspace(who) {
     }
     // Apply the starting tab once, before the paginated catalog loads. A slow
     // question image or index must never overwrite a newer user selection.
-    if(['#today','#tasks','#map','#progress','#chapter1','#recall','#records'].includes(location.hash)){
+    if(['#today','#tasks','#map','#progress','#chapter1','#recall','#quick-review','#records'].includes(location.hash)){
       if(home?.enabled)window.StudyPlan.tab(location.hash.slice(1));
       else window.StudyPlan?.go(location.hash.slice(1));
     }
@@ -676,7 +676,7 @@ async function enterWorkspace(who) {
       if(location.hash==='#daily-history'&&!leaving)window.DailyHistory?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
-      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#recall','#records'].includes(location.hash))window.StudyPlan?.go(location.hash.slice(1));
+      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#recall','#quick-review','#records'].includes(location.hash))window.StudyPlan?.go(location.hash.slice(1));
     });
     AttemptHistory.init();
     const initial=syncRows();

@@ -318,9 +318,8 @@ async def practice_records(db, tenant, learner):
     return bank,attempts,marks,memory,tracking
 
 
-async def _next_review(db, tenant, learner, today):
-    """One optional Chapter 1 action. Recheck eligibility when the learner opens it."""
-    import chapter_run
+async def _next_review(db, tenant, learner, today, *, progress=None):
+    """Reflect today's notebook queue without displacing original paper corrections."""
     import paper_practice
     import recall
 
@@ -347,23 +346,17 @@ async def _next_review(db, tenant, learner, today):
                     return dict(kind="paper",unit=group["unit"],title=group["topic"],
                                 pending=group["pending"])
 
-    sources,previous=await recall._state(db,tenant,learner,today)
-    # A single warm-up per day. More items remain available in the notebook.
-    if any(row["review_day"]==today for row in previous.values()):
+    notebook = await recall._read(db,tenant,learner,summary=True,warmup=True,today=today)
+    warmup = notebook["warmup"]
+    if progress is not None:
+        progress.update({key:warmup[key] for key in ("day","done","goal","correct","remaining","next_on")})
+    if not warmup["queue"]:
         return None
-    due=[]
-    for key,source in sources.items():
-        if source["source"]!="paper" and key[0] not in chapter_run.TOPICS:
-            continue
-        row=recall._entry(key,source,previous.get(key),today)
-        if row["status"]=="due":
-            due.append(row)
-    if not due:
-        return None
-    row=min(due,key=lambda i:(i["due_on"],i["stage"],i["topic"],i["skill"]))
+    row = warmup["queue"][0]
     return dict(kind="recall",topic=row["topic"],skill=row["skill"],
                 title=row.get("display_topic") or row["topic"],label=row["label"],
-                stage=row["stage"],source=row["source"])
+                stage=row["stage"],source=row["source"],
+                warmup={key:warmup[key] for key in ("day","goal","done")})
 
 
 async def _read(db, state, who, *, full_map=False, home=False, topic=None, journey=False):
@@ -411,7 +404,10 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
             # Do not interrupt a required task or the middle of a lesson.
             mandatory=any(x["kind"] in ("assigned","set") for x in queue.items)
             if not mandatory and not lesson["resumed"]:
-                result["next_review"]=await _next_review(db,tenant,learner,today)
+                progress_summary = {}
+                result["next_review"]=await _next_review(db,tenant,learner,today,progress=progress_summary)
+                if progress_summary:
+                    result["warmup"] = progress_summary
             if topic is None and lesson["focus_topic"] in learning_links.LINKS:
                 topic = lesson["focus_topic"]
         result.update(await today_focus.read(db,who,today,topic,bank,attempts,marks,archive,progress,queue,daily_log=journey))

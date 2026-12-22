@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**v0.56 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
+**v0.57 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
 
 Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
@@ -10,6 +10,9 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
+| [Today](http://127.0.0.1:18077/#today) · [Quick review](http://127.0.0.1:18077/#quick-review) | v0.57 synthetic class. Use `--port 18077 --class-examples --daily-examples` for Chapter 1 reviews and mobile daily goals. |
+| [Review recap](http://127.0.0.1:18078/#quick-review) | v0.57 separate local session after three scheduled reviews. Two passed and one is due tomorrow. A fresh launch requires completing a round to see this screen. |
+| [Full catalog](http://127.0.0.1:18079/#today) | v0.57 local preview with 970 authorised questions and verified images. A learner with no practice history starts with Number systems. |
 | [Class warm-up](http://127.0.0.1:18074/?view=teacher#daily-review) · [Daily three](http://127.0.0.1:18074/#daily) · [History](http://127.0.0.1:18074/#records) | v0.56 synthetic class of seven. Use `--port 18074 --class-examples --daily-examples`. The main learner has eight prior practice dates and can start today’s set. |
 | [Full catalog](http://127.0.0.1:18075/#today) · [Warm-up library](http://127.0.0.1:18075/?view=teacher#daily-review) | v0.56 local preview with 970 authorised questions, verified images and no preloaded Daily three history. Run with the approved catalog and no daily examples. |
 | [Study history](http://127.0.0.1:18072/#records) · [Daily three history](http://127.0.0.1:18072/#daily-history) | v0.55 one-off local session with synthetic practice on ten dates. See unfinished steps, first tries, corrections and earlier versions. A standard home preview starts without this custom sequence. |

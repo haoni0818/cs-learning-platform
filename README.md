@@ -1,10 +1,12 @@
-# CS Learning Platform v0.56
+# CS Learning Platform v0.57
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.56** · Open [Class warm-up](http://127.0.0.1:18050/?view=teacher#daily-review) under **Class insights → Daily three**. Use the last seven days of practice to pick one teaching point, or choose from 58 original classroom questions. Present the question and reveal its solution without displaying any student results. [Teacher guide and offline export](docs/PROGRESS.md#class-warm-up).
+**New in v0.57** · [Chapter 1 quick review](docs/PROGRESS.md#chapter-1-quick-review) brings up to three due skills to **Today**. Resume after a break or reopen the recap to see what to practise next. On phones, daily goals now sit just below the check-in strip.
+
+**v0.56** · Open [Class warm-up](http://127.0.0.1:18050/?view=teacher#daily-review) under **Class insights → Daily three**. Use the last seven days of practice to pick one teaching point, or choose from 58 original classroom questions. Present the question and reveal its solution without displaying any student results. [Teacher guide and offline export](docs/PROGRESS.md#class-warm-up).
 
 **v0.55** · Open [History](http://127.0.0.1:18050/#records) to revisit the last 28 days of Daily three on a school account. See which questions you passed first time, which you corrected and which you left unfinished. Each entry shows the version you tried and links to the relevant skill in the mistake book. [How the history works](docs/PROGRESS.md#daily-three-history).
 
@@ -82,7 +84,7 @@ The [mistakes notebook](http://127.0.0.1:18050/#recall) also draws on chapter pr
 
 ### Daily three
 
-The three daily goals are to complete all three short questions, submit an exam answer that receives a valid mark and rate a flashcard. A valid zero or a marked resubmission counts. Saving, waiting for a mark, opening a card or simply turning it over does not complete those goals.
+The three daily goals are to practise one skill, complete Daily three and rate one flashcard. For the skill goal, answer one scheduled review, pass a lesson question or paper drill, or get a valid exam mark. A valid zero or a marked resubmission counts. A pending mark, a saved draft, optional practice between reviews and turning over a card alone do not complete these goals.
 
 [Daily question generation](daily_items.py) covers 40 AS topics and 150 original question types across Papers 1 and 2. Three distinct topics are chosen, with up to two targeted slots. Priority goes to recent first-attempt mistakes without a later first-attempt success, verified weak parts, forgotten cards, due practice and historical concerns. Chapter 1 rotates in where possible. Pending marks pause targeted recommendations. The first valid answer locks the day's selection, even if incorrect.
 

@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from preflight import HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, TEACHER_REVIEW, render, require, static_check
+from preflight import HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, TEACHER_REVIEW, WARMUP, render, require, static_check
 
 HOST = 'students.invalid'
 IP = '127.0.0.1'
@@ -173,6 +173,10 @@ def trial(tmp, nginx, openssl, api):
         request('/v1/voice/tickets',404,'POST',{'Cookie':cookie,'Origin':origin})
         request('/v1/session',401)
         request('/v1/session',401,headers={'Cookie':'cs_study=short'})
+        request(WARMUP,401)
+        request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
+        request(WARMUP,200,headers={'Cookie':cookie})
+        require(api.seen[-1][1]==WARMUP, 'Warm-up query changed')
         request(HISTORY,401)
         for uri in (HISTORY, HISTORY_DAY, HISTORY_PAGE):
             request(uri,200,headers={'Cookie':cookie})

@@ -158,3 +158,62 @@
  .rc-stop strong{font-size:13px}
  .rc-meter small{margin-left:0}
 }
+
+/* Today's short review has its own progress strip. The skill streak stays
+   on the full schedule, where it cannot be mistaken for this question count. */
+.rc-round{margin-bottom:20px}
+.rc-round-line,.rc-round-strip,.rc-recap-head,.rc-recap-link span{display:flex;align-items:center}
+.rc-round-line{gap:12px;justify-content:space-between;color:#135949}
+.rc-round-line strong{font-size:19px;letter-spacing:-.02em}
+.rc-round-line span{font-size:14px;color:#44685d;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-round-strip{gap:6px;margin-top:10px}
+.rc-round-strip span{height:9px;flex:1;border-radius:8px;background:#e3ede7}
+.rc-round-strip .rc-current{background:#a3dfc4}
+.rc-round-strip .rc-finished{background:#14976e}
+.rc-shell p.rc-updated{margin-bottom:12px;color:#624b0f;background:#fff4d8;border-radius:10px;padding:9px 12px;font-size:14px}
+.rc-panel[data-mode=warmup] .rc-origin{margin-bottom:8px}
+.rc-panel[data-mode=warmup] .rc-skill{padding-bottom:0;border:none}
+.rc-panel[data-mode=warmup] h2{margin-top:12px}
+.rc-panel[data-mode=warmup] .rc-actions{justify-content:flex-end}
+.rc-panel[data-mode=warmup] .rc-next{min-width:160px}
+.rc-shell button.rc-recap-link{margin:10px 0 0;width:100%;padding:8px 12px;justify-content:space-between;gap:6px;color:#326052;font-size:14px;font-weight:540;min-height:44px}
+.rc-recap-link span{gap:3px;color:#10694e;font-weight:650}
+.rc-recap-link:hover{background:#e8f6ef}
+.rc-panel.rc-recap{padding:20px;max-width:620px}
+.rc-recap-head{gap:13px;padding:17px 21px;border-radius:16px;background:linear-gradient(110deg,#def6e8,#eff9df)}
+.rc-recap-head .rc-copy{gap:2px}
+.rc-recap-head small.rc-kicker{font-size:13px;color:#19644c;letter-spacing:0}
+.rc-recap-head h2{margin:3px 0;font-size:27px;letter-spacing:-.03em;line-height:1.2;font-weight:760;outline:none}
+.rc-recap-head p{font-size:15px;color:#305e50;font-variant-numeric:tabular-nums}
+.rc-trophy{width:25%;max-width:118px;height:auto}
+.rc-recap-list{margin:9px 3px 19px}
+.rc-recap-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;padding:15px 4px}
+.rc-recap-item+.rc-recap-item{border-top:1px solid #dfebe5}
+.rc-recap-item>.ti,.rc-recap-item b{color:#12694e}
+.rc-recap-item>.ti{font-size:21px}
+.rc-recap-item[data-ok=false] :is(.ti,b){color:#965412}
+.rc-recap-date,.rc-recap-skill{display:grid;gap:3px;overflow-wrap:anywhere}
+.rc-recap-date{text-align:right;font-size:14px}
+.rc-recap .rc-actions{padding-inline:4px;justify-content:space-between}
+@media(max-width:600px){
+ .rc-panel.rc-recap{padding:13px}
+ .rc-recap-head{padding:14px;gap:6px}
+ .rc-recap-head h2{font-size:22px}
+ .rc-recap-head p,.rc-recap-date{font-size:13px}
+ .rc-recap-head small.rc-kicker{font-size:12px}
+ .rc-recap-list{margin:4px 0 10px}
+ .rc-recap-item{padding:14px 2px;gap:8px}
+ .rc-recap-item strong{font-size:14px}
+ .rc-recap-item small{font-size:12px}
+ .rc-round{margin-bottom:14px}
+ .rc-round-line strong{font-size:17px}
+ .rc-round-line span{font-size:13px}
+ .rc-recap .rc-actions{grid-template-columns:minmax(0,1fr);padding:0}
+ .rc-shell button.rc-recap-link{font-size:13px;padding-inline:5px}
+}
+@media(max-width:355px){
+ .rc-recap-head h2{font-size:20px}
+ .rc-trophy{width:19%}
+ .rc-recap-item{grid-template-columns:auto 1fr;gap:5px 9px}
+ .rc-recap-date{grid-column:2;display:flex;gap:7px;text-align:left}
+}

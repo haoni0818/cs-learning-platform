@@ -1,7 +1,7 @@
 'use strict';
 window.Recall=(()=>{
   const display=value=>window.CSEnglish?.text?.(value)??value;
-  const path='/v1/recall', tabs={due:'Due',waiting:'Later',kept:'Reviewed'};
+  const path='/v1/recall',book=path+'?warmup=true',tabs={due:'Due',waiting:'Later',kept:'Reviewed'};
   let root,go,seq=0,last,ref=0,fromProgress=null;
   function backToProgress(){window.SkillProgress.show(fromProgress,'chapter');}
   const node=(p,t,c='',s)=>{
@@ -15,7 +15,7 @@ window.Recall=(()=>{
   }
   function icon(p,key){const n=node(p,'i','ti ti-'+key);n.setAttribute('aria-hidden','true');}
   function art(p){const n=node(p,'img','rc-art');n.src='/ui/recall-book.svg';n.alt='';n.width=210;n.height=156;}
-  function current(id){return id===seq&&root&&!root.hidden&&!el('revision').hidden&&!leaving;}
+  function current(id){return id===seq&&root&&root.isConnected&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';}
   function dateLabel(d,day){
     const diff=(Date.parse(d)-Date.parse(day))/86400000;
     return diff===1?'Tomorrow':diff===0?'Today':diff===-1?'Yesterday':new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
@@ -69,11 +69,11 @@ window.Recall=(()=>{
       }
     });
   }
-  function header(text,fn){
+  function header(text,fn,caption='My review · 9618'){
     root.replaceChildren();el('revision').scrollTop=0;
     const bar=box(root,'rc-bar');
     const back=button(bar,'rc-back','',fn);icon(back,'arrow-left');back.append(text);
-    node(bar,'span','','My review · 9618');
+    node(bar,'span','',caption);
   }
   function fail(owner,err,fn){
     const m=node(owner,'p','rc-error',err.status===409?'Your progress changed. Check your new schedule.':'Unable to connect. Please try again.');
@@ -87,9 +87,18 @@ window.Recall=(()=>{
     else header('Back to Today',()=>go('today'));
     node(root,'p','rc-loading','Loading your reviews…');
     try{
-      const d=await api(path);
+      const d=await api(book);
       if(!current(id))return;
       last=d;ref++;drawEntry();
+      if(next?.warmup){
+        const w=d.warmup;
+        if(!w)return board(d);
+        if(w.day!==d.day||next.day&&next.day!==w.day)return changedDay();
+        if(w.goal&&w.done>=w.goal)return recap(w);
+        const i=w.queue[0];
+        if(w.goal>w.done&&i?.status==='due')return play(i,null,w,next.changed);
+        return board(d);
+      }
       if(next?.fromDaily||next?.fromProgress){
         const selected=d.items.find(i=>i.topic===next.topic&&i.skill===next.skill);
         // A second device or a new school day can change the schedule.
@@ -110,6 +119,61 @@ window.Recall=(()=>{
     m.replaceChildren();m.setAttribute('role','img');m.setAttribute('aria-label','Streak of '+stage+' out of 3 correct answers');
     for(let i=0;i<3;i++)node(m,'span',i<stage?'rc-fill':'');
     node(m,'small','','Streak '+stage+' / 3');return m;
+  }
+  function changedDay(){
+    root.replaceChildren();el('revision').scrollTop=0;
+    const panel=box(root,'rc-panel');
+    focusTitle(node(panel,'h2','','A new review day has started'));
+    node(panel,'p','','Open Today to see your current questions.');
+    button(panel,'rc-btn','Back to Today',()=>go('today'));
+  }
+  function roundProgress(panel,w){
+    const head=box(panel,'rc-round');
+    const line=box(head,'rc-round-line');
+    node(line,'strong','','Today’s review');
+    const step=w.done+1;
+    const label=node(line,'span','','Question '+step+' of '+w.goal);
+    const strip=box(head,'rc-round-strip');
+    strip.setAttribute('aria-hidden','true');
+    for(let k=1;k<=w.goal;k++)node(strip,'span',k<step?'rc-finished':k===step?'rc-current':'');
+    return ()=>{
+      label.textContent=step+' of '+w.goal+' reviewed';
+      strip.children[step-1].className='rc-finished';
+    };
+  }
+  function nextDate(i,day){
+    if(!i.due_on)return i.stage===3?'Mastered':'No review scheduled';
+    if(i.due_on<=day)return 'Due today';
+    const d=dateLabel(i.due_on,day);
+    return d==='Tomorrow'?'Review tomorrow':'Review on '+d;
+  }
+  function recap(w){
+    root.replaceChildren();el('revision').scrollTop=0;
+    const panel=box(root,'rc-panel rc-recap');
+    const hero=box(panel,'rc-recap-head');
+    const copy=box(hero,'rc-copy');
+    node(copy,'small','rc-kicker','Chapter 1 · Today’s review');
+    const title=node(copy,'h2','','Review complete');
+    node(copy,'p','',w.done+' reviewed · '+w.correct+' correct');
+    const image=node(hero,'img','rc-trophy');
+    image.src='/ui/trail.svg';image.alt='';
+    const list=box(panel,'rc-recap-list');
+    for(const i of w.results){
+      const row=box(list,'rc-recap-item');
+      row.dataset.ok=String(i.correct);
+      icon(row,i.correct?'circle-check':'refresh');
+      const detail=box(row,'rc-recap-skill');
+      node(detail,'strong','',display(i.label));
+      const sub=i.source==='paper'&&i.question_id?navigation.describe({id:i.question_id}).label+(i.part||''):topicText(i);
+      if(sub)node(detail,'small','',sub);
+      const outcome=box(row,'rc-recap-date');
+      node(outcome,'b','',i.correct?'Correct':'Missed');
+      node(outcome,'small','',nextDate(i,w.day));
+    }
+    const actions=box(panel,'rc-actions');
+    button(actions,'rc-btn','Back to Today',()=>go('today'));
+    if(w.remaining>0)button(actions,'rc-continue','Mistake book · '+w.remaining+' more due',()=>load());
+    focusTitle(title);
   }
   function board(d,returnTo){
     header('Back to Today',()=>go('today'));
@@ -133,6 +197,11 @@ window.Recall=(()=>{
     else if(done||complete)button(copy,'rc-btn','Back to Today',()=>go('today'));
     else button(copy,'rc-btn','Start Chapter 1',()=>go('chapter1'));
     art(hero);
+    const w=d.warmup;
+    if(w?.goal&&w.done>=w.goal){
+      const summary=button(root,'rc-recap-link','Today’s review · '+w.done+' done',()=>load({warmup:true,day:w.day}));
+      const text=node(summary,'span','','See recap');icon(text,'chevron-right');
+    }
     if(!d.items.length){
       const empty=box(root,'rc-empty');
       node(empty,'h3','','How do I master a skill?');
@@ -203,22 +272,28 @@ window.Recall=(()=>{
     img.src='/ui/cards.svg';img.alt='';img.width=120;img.height=82;
     node(panel,'p','rc-no-change','Practice leaves marks, check-ins and review dates unchanged.');
   }
-  function verdict(panel,r,practice){
+  function verdict(panel,r,practice,warmup){
     const result=box(panel,'rc-result');result.setAttribute('role','status');
     result.dataset.ok=String(r.correct);
     const title=node(result,'h3','');
     icon(title,r.correct?'circle-check':'bulb');
-    title.append(!practice&&r.stage===3?'Three reviews in a row!':r.correct?'Correct!':'Review this step');
-    if(!practice&&r.due_on)node(result,'b','rc-schedule',dateLabel(r.due_on,r.day)+' · New question'+
+    if(!practice&&r.stage===3)title.append(warmup?'Three correct reviews for this skill!':'Three reviews in a row!');
+    else title.append(r.correct?'Correct!':warmup?'Not quite':'Review this step');
+    if(warmup&&r.due_on)node(result,'b','rc-schedule',nextDate(r,r.day));
+    else if(!practice&&r.due_on)node(result,'b','rc-schedule',dateLabel(r.due_on,r.day)+' · New question'+
       (r.correct?' · '+(3-r.stage)+' more in this sequence':' · Restart with review 1'));
     node(result,'p','',display(r.worked));window.MistakeGuide.recap(result,r.reminder);
     return result;
   }
-  function followup(panel,i,q,r,practice,more){
-    const result=verdict(panel,r,practice);
+  function followup(panel,i,q,r,practice,more,warmup){
+    const result=verdict(panel,r,practice,warmup);
     const actions=box(panel,'rc-actions');
     let main;
-    if(practice){
+    if(warmup){
+      const lastOne=warmup.done+1>=warmup.goal;
+      main=button(actions,'rc-btn rc-next',lastOne?'See recap':'Continue',()=>load({warmup:true,day:warmup.day}));
+      icon(main,'arrow-right');
+    }else if(practice){
       main=button(actions,'rc-btn rc-next','Try another',()=>play(i,{
         round:practice.round+1,last:q.nonce,more:practice.more
       }));
@@ -241,12 +316,18 @@ window.Recall=(()=>{
       result.scrollIntoView({block:'start'});
     }
   }
-  async function play(i,practice=null){
+  async function play(i,practice=null,warmup=null,changed=false){
     const id=++seq;
-    if(fromProgress)header('Back to progress',backToProgress);
+    if(warmup)header('Back to Today',()=>go('today'),'Chapter 1');
+    else if(fromProgress)header('Back to progress',backToProgress);
     else header('Back to mistakes',()=>load(false,i));
     const panel=box(root,'rc-panel');
-    panel.dataset.mode=practice?'practice':'review';
+    panel.dataset.mode=warmup?'warmup':practice?'practice':'review';
+    const resume=()=>load({warmup:true,day:warmup.day,changed:true});
+    // The server checks the signed review token again on submission. Avoid
+    // sending a draft from a tab left open across Shanghai midnight.
+    const schoolDay=()=>Math.floor((Date.now()+8*3600000)/86400000);
+    const opened=schoolDay();
     const loading=node(panel,'p','rc-loading','Preparing a new question…');
     loading.setAttribute('role','status');
     try{
@@ -254,15 +335,20 @@ window.Recall=(()=>{
       if(practice?.last)params.set('last',practice.last);
       const q=await api(path+(practice?'/practice?':'/item?')+params);
       if(!current(id))return;
+      if(warmup&&q.day!==warmup.day)return changedDay();
       loading.remove();
-      let skill,progress,hint;
+      let skill,progress,hint,advance;
       if(practice)practiceIntro(panel,i,practice);
       else{
+        if(warmup){
+          advance=roundProgress(panel,warmup);
+          if(changed)node(panel,'p','rc-updated','Your schedule changed. Here’s the next review.').setAttribute('role','status');
+        }
         origin(panel,i,q.day);
         skill=box(panel,'rc-skill');
         const topic=topicText(i);
         node(skill,'strong','',display(i.label)+(topic?' · '+topic:''));
-        progress=meter(skill,q.stage);
+        if(!warmup)progress=meter(skill,q.stage);
       }
       const heading=node(panel,'h2','rc-english',q.stem||q.prompt);
       const form=node(panel,'form','rc-form');
@@ -283,7 +369,8 @@ window.Recall=(()=>{
         node(label,'span','','Your answer'+(q.unit?' · '+q.unit:''));
         input=node(label,'input','rc-answer');input.autocomplete='off';input.spellcheck=false;
         input.maxLength=32;input.autocapitalize='off';input.setAttribute('autocorrect','off');
-        input.inputMode=q.format==='binary'?'numeric':'text';input.enterKeyHint='done';
+        const unsigned=q.format==='denary'&&i.skill<4&&q.topic!=='补码运算';
+        input.inputMode=q.format==='binary'||unsigned?'numeric':'text';input.enterKeyHint='done';
         input.placeholder=({binary:'Keep leading zeros',hex:'Enter hexadecimal digits',letter:'Check capitalisation',
           words:'Separate words with spaces',rle:'Count first, then colour code'})[q.format]||'Whole number only';
         input.oninput=()=>{send.disabled=!input.value.trim();note.textContent='';};
@@ -306,6 +393,7 @@ window.Recall=(()=>{
         e.preventDefault();
         const answer=input?input.value.trim():selected;
         if(!answer||busy||!current(id))return;
+        if(warmup&&schoolDay()!==opened)return resume();
         if(pending?.answer!==answer)pending=practice?
           {topic:i.topic,skill:i.skill,nonce:q.nonce,answer}:
           {topic:i.topic,skill:i.skill,token:q.token,request_id:crypto.randomUUID(),answer};
@@ -313,13 +401,18 @@ window.Recall=(()=>{
         try{
           const r=await api(path+(practice?'/practice':'/check'),'POST',pending);
           if(!current(id))return;
+          if(warmup&&r.day!==warmup.day)return changedDay();
           const more=last?.due>1;
           pending=null;send.remove();hint?.remove();
-          if(!practice){ref++;last=null;meter(skill,r.stage,progress);}
-          followup(panel,i,q,r,practice,more);
+          if(!practice){
+            ref++;last=null;
+            if(warmup)advance();else meter(skill,r.stage,progress);
+          }
+          followup(panel,i,q,r,practice,more,warmup);
         }catch(e){
           if(!current(id))return;
           if(e.status===409){
+            if(warmup)return resume();
             send.remove();hint?.remove();note.textContent='Your progress has changed.';
             button(panel,'rc-btn','View progress',()=>load(false,i));return;
           }
@@ -335,9 +428,13 @@ window.Recall=(()=>{
       };
     }catch(e){
       if(!current(id))return;
+      if(warmup){
+        if(e.status===409&&!changed)return resume();
+        loading.remove();fail(panel,e,resume);return;
+      }
       if(e.status===409)return load(false,i);
       loading.remove();fail(panel,e,()=>play(i,practice));
     }
   }
-  return {mount,entry,refresh,open(p,autoPlay=false){root=p;load(autoPlay);},leave(){seq++;root?.replaceChildren();root=null;}};
+  return {mount,entry,refresh,open(p,autoPlay=false){root=p;load(autoPlay);},leave(){seq++;root?.replaceChildren();root=null;fromProgress=null;}};
 })();
