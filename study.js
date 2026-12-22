@@ -122,6 +122,7 @@ window.CleanProfile = (() => {
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
     set(clean,'reasoning',window.ReasoningLog?.copy(state));
+    set(clean,'labs',window.LabLog?.copy(state));
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
@@ -475,6 +476,7 @@ window.ProfileImport = (() => {
         if (item.warmups) add(body,'span','import-stats',count(item.warmups,'warm-up')+' in Mistakes');
         if (item.cases) add(body,'span','import-stats',count(item.cases,'reasoning case')+' tried');
         if (item.unfinished) add(body,'span','import-stats',count(item.unfinished,'unfinished case'));
+        if (item.labs) add(body,'span','import-stats',count(item.labs,'lab')+' tried');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};
@@ -650,6 +652,7 @@ window.CloudProgress=(()=>{
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
+              labs:Object.keys(state.labs||{}).length,
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
             }));
@@ -745,6 +748,7 @@ window.CloudProgress=(()=>{
   }
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
   const cases=window.CasePractice;
+  const labs=window.CSLab;
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -818,6 +822,7 @@ window.CloudProgress=(()=>{
     });
   }
   function clear(){
+    window.LabMedia.stop();
     app.replaceChildren();app.focus({preventScroll:true});window.scrollTo(0,0);
   }
   function read(){
@@ -1031,6 +1036,29 @@ window.CloudProgress=(()=>{
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  function openLab(id,source='skills',view,initial){
+    if(!['saved','mistakes'].includes(source)||!Number.isInteger(id))source='skills';
+    const target=labs.slug(id);
+    if(!target)return;
+    function remember(labView){
+      try{history.replaceState({labFrom:source,labView,labTarget:target},'',target);}catch{}
+    }
+    const exit=()=>{
+      try{history.replaceState(null,'');}catch{}
+      openTab(source);home();
+      const row=source==='mistakes'?app.querySelector('[data-retry-lab="'+id+'"]'):null;
+      const tile=source==='skills'?app.querySelector('[data-lab="menu"]'):null;
+      if(row){
+        row.closest('details').open=true;
+        row.scrollIntoView({block:'center'});
+      }else revealBook();
+      (row||tile||app.querySelector('.tabs [aria-pressed=true]'))?.focus({preventScroll:true});
+    };
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    remember(view);
+    labs.render(app,{state,id,source,open:openLab,exit,view,initial,remember,add,button,marks:marks(),day,persistent,
+      save:()=>!persistent||save()});
   }
   function openCase(kind,id,source=mode,restore=false){
     if(!['skills','saved','mistakes'].includes(source))source='skills';
@@ -1504,7 +1532,7 @@ window.CloudProgress=(()=>{
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending;
+      !state.reasoning&&!state.reasoningPending&&!state.labs;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','',step?'Your first lesson':'Information representation');
@@ -1560,16 +1588,18 @@ window.CloudProgress=(()=>{
       });
       const warmups=window.WarmupView.misses(state);
       const decisions=cases.misses(state);
+      const experiments=labs.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
-        decisions.filter(r=>!r.corrected).length;
+        decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length;
       add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions);return;
+      showMistakes(book,work,cards,warmups,decisions,experiments);return;
     }
     const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
     add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
-    cases.options(app,state,today,openCase);
+    const activities=cases.options(app,state,today,openCase);
+    labs.tile(activities,state,openLab,{add,button});
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
     topics.forEach((topic,i)=>{
@@ -1600,6 +1630,7 @@ window.CloudProgress=(()=>{
   }
   function describeSaved(ref){
     const {kind,id,index}=ref;
+    if(kind==='lab')return labs.describe(ref);
     if(kind==='beat'||kind==='exam')return cases.describe(ref);
     if(kind==='warmup')return {ref,kind,type:'Class warm-up',topic:window.WarmupView.title(id),
       prompt:window.Warmup.items[id][index].prompt,action:'Try again'};
@@ -1624,6 +1655,7 @@ window.CloudProgress=(()=>{
     });
   }
   function openSaved(ref){
+    if(ref.kind==='lab')return openLab(ref.id,'saved');
     if(ref.kind==='beat'||ref.kind==='exam')return openCase(ref.kind,ref.id,'saved');
     if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
     if(ref.kind==='homework')return openHomework(ref.id);
@@ -1706,7 +1738,7 @@ window.CloudProgress=(()=>{
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -1719,6 +1751,7 @@ window.CloudProgress=(()=>{
     }
     personalIssues(wrap,work,cards);
     cases.mistakes(wrap,decisions,openCase);
+    labs.mistakes(wrap,experiments,openLab,{add,button});
     if(warmups.length){
       const group=add(wrap,'details','book-group warmup-misses');
       const pending=warmups.filter(row=>!row.corrected).length;
@@ -1733,7 +1766,7 @@ window.CloudProgress=(()=>{
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length)return;
       const empty=add(wrap,'div','empty-book');
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
@@ -2104,7 +2137,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=d0f974421b8c',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=49e6896835e5',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -2146,6 +2179,11 @@ window.CloudProgress=(()=>{
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(location.hash.startsWith('#lab')){
+      const id=labs.parse(location.hash);
+      const previous=history.state?.labTarget===location.hash?history.state:null;
+      openLab(id??null,previous?.labFrom,previous?.labView,window.LabLessons.decode(location.hash));return;
+    }
     const ref=cases.parse(location.hash);
     if(ref){openCase(ref.mode,ref.id,history.state?.caseFrom||'skills',history.state?.caseDone===location.hash);return;}
     if(/^#(?:beat-the-ai|examiner)/.test(location.hash)){

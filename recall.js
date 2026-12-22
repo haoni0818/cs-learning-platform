@@ -556,7 +556,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
@@ -1783,7 +1783,7 @@ window.FirstSteps = (() => {
   function phase(state, hash) {
     if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
-    if (state.reasoning||state.reasoningPending) return null;
+    if (state.reasoning||state.reasoningPending||state.labs) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
       if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
@@ -2353,6 +2353,7 @@ window.StudyMarks = (() => {
     }
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
     if ((kind === 'beat' || kind === 'exam') && valid(id,18)) return {kind,id};
+    if (kind === 'lab' && valid(id,4)) return {kind,id};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
@@ -2468,7 +2469,7 @@ window.SavedShelf = (() => {
     const lead=add(section,'div','shelf-lead');
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
-    const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
+    const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework',lab:'Labs'};
     const group=r=>['practice','follow','warmup','beat','exam'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
@@ -2491,7 +2492,7 @@ window.SavedShelf = (() => {
         const empty=add(list,'div','shelf-empty');
         icon(empty);
         add(empty,'strong','',kind==='all'?'Nothing saved yet':'No saved '+fields[kind].toLowerCase());
-        add(empty,'p','','Use the bookmark on a question or flashcard to keep it here.');
+        add(empty,'p','','Use the bookmark on a question, flashcard or lab to keep it here.');
       }
       for(const item of visible){
         const row=add(list,'article','shelf-item');
@@ -3835,7 +3836,7 @@ window.CasePractice=(()=>{
   }
   function options(host,state,today,launch){
     const group=add(host,'section','case-tiles');
-    group.setAttribute('aria-label','Reasoning practice');
+    group.setAttribute('aria-label','Practice activities');
     for(const mode of modes){
       const id=next(state,mode,today);
       const count=solved(state,mode);
@@ -3849,6 +3850,7 @@ window.CasePractice=(()=>{
         mode==='beat'?'Spot a mistake':'Mark an answer';
       add(text,'small','',label);
     }
+    return group;
   }
   function describe(ref){
     const item=get(ref.kind,ref.id);
@@ -4088,5 +4090,936 @@ window.CasePractice=(()=>{
     const review=options.restore&&locked===undefined&&history(state,mode).some(row=>row.id===id);
     draw(locked,undefined,review);
   }
-  return Object.freeze({names,get,hash,parse,answer,next,update,misses,mistakes,describe,options,render,criteria});
+  return Object.freeze({names,get,hash,parse,answer,next,update,misses,mistakes,describe,options,render,criteria,choose});
+})();
+
+;
+'use strict';
+
+// The four public labs use stable numeric IDs. A prediction is only needed
+// until the learner finishes the check. Only the check can count as a miss.
+window.LabLog = (() => {
+  const size = 4;
+  const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const own = (obj,key) => map(obj) && Object.hasOwn(obj,key) ? obj[key] : undefined;
+  const int = (value,limit) => Number.isSafeInteger(value) && value >= 0 && value < limit;
+  const bool = value => typeof value === 'boolean';
+
+  function entry(state,id) {
+    if (!int(id,size)) return;
+    const raw = own(own(state,'labs'),id);
+    const day = own(raw,'day');
+    if (!int(day,3000000)) return;
+    const prediction = own(raw,'prediction'), first = own(raw,'first'), correct = own(raw,'correct');
+    const row = {day};
+    if (int(prediction,3)) {
+      row.prediction = prediction;
+      row.compared = own(raw,'compared') === true;
+    }
+    if (bool(first) && bool(correct)) {
+      row.first = first;
+      row.correct = correct;
+      row.missed = !first || !correct || own(raw,'missed') === true;
+    }
+    if (row.prediction !== undefined || row.correct !== undefined) return row;
+  }
+
+  function read(state,id) {
+    return {day:0,prediction:undefined,compared:false,first:undefined,correct:undefined,missed:false,
+      ...entry(state,id)};
+  }
+
+  function copy(state) {
+    let clean;
+    for (let id=0; id<size; id++) {
+      const row = entry(state,id);
+      if (row) (clean ??= {})[id] = row;
+    }
+    return clean;
+  }
+
+  function update(state,id,action,value,today,save) {
+    if (!map(state) || !int(id,size) || !int(today,3000000) || typeof save !== 'function') return false;
+    const labs = copy(state) ?? {};
+    const row = labs[id] ??= {day:today};
+    if (today < row.day) return false;
+    if (action === 'predict') {
+      if (row.prediction !== undefined || !int(value,3)) return false;
+      row.prediction = value;
+      row.compared = false;
+    } else if (action === 'compare') {
+      if (row.prediction === undefined || value !== true) return false;
+      if (row.compared) return true;
+      row.compared = true;
+    } else if (action === 'finish') {
+      if (!row.compared || !bool(value)) return false;
+      row.first ??= value;
+      row.correct = value;
+      row.missed = row.missed === true || !value;
+      delete row.prediction;
+      delete row.compared;
+    } else return false;
+    row.day = today;
+    const previous = own(state,'labs');
+    state.labs = labs;
+    try { if (save() === true) return true; } catch {}
+    if (previous === undefined) delete state.labs;
+    else state.labs = previous;
+    return false;
+  }
+  return Object.freeze({read,copy,update});
+})();
+
+;
+'use strict';
+
+// IDs are stable across lessons, bookmarks, profile imports and shared links.
+// All sizes describe uncompressed data only. A bit stream is packed into bytes.
+window.LabLessons=(()=>{
+  const widths=[80,160,320],colours=[1,4,8,24],rates=[4000,8000,16000],depths=[4,8,16];
+  const number=n=>n.toLocaleString('en-GB');
+  const dimensions=w=>w+' × '+w*5/8;
+  const units=['px','bits per pixel','Hz','bits per sample'];
+  const topics=[
+    {
+      slug:'resolution',title:'Image resolution',action:'Watch the balloon ropes and the distant trees.',
+      start:[320,24],end:[160,24],
+      prompt:'Halve the width and height. How much pixel data is left?',
+      choices:['Half','A quarter','The same amount'],answer:1,
+      discovery:'A quarter of the data',
+      why:'Half as many rows and half as many pixels in each row leave one pixel for every four. Fine lines lose detail.',
+      checks:[
+        ['A camera doubles both dimensions. The colour depth stays fixed. How does the pixel data change?',
+          ['It doubles.','It stays the same.','It quadruples.'],2,
+          'The number of rows doubles and the number of pixels in each row doubles. Together they multiply storage by four.'],
+        ['A banner becomes twice as wide but keeps its height and colour depth. How much pixel data does it need?',
+          ['Twice as much','Four times as much','The same amount'],0,
+          'The number of rows stays fixed. There are twice as many pixels in each row, so there are twice as many bits.'],
+        ['A 320 × 200 image is stored at 160 × 400 with the same colour depth. How much pixel data is needed?',
+          ['Half as much','The same amount','Twice as much'],1,
+          'The width halves while the height doubles. Both sizes contain 64,000 pixels.']
+      ]
+    },
+    {
+      slug:'colour-depth',title:'Colour depth',action:'Look for bands of colour in the sky.',
+      start:[320,24],end:[320,8],
+      prompt:'Go from 24 to 8 bits per pixel. What changes in the sky?',
+      choices:['Fewer shades are available.','There are fewer pixels.','The picture gets narrower.'],answer:0,
+      discovery:'The same pixels, fewer shades',
+      why:'Eight bits give 256 codes per pixel. This palette rounds many shades to the same colour, leaving visible bands. The pixels need a third of the data.',
+      checks:[
+        ['A game icon needs 32 distinct colours. What is the smallest fixed number of bits per pixel that works?',
+          ['4 bits','5 bits','8 bits'],1,
+          'Four bits give 16 codes. Five give 32, so all the colours fit without using a sixth bit.'],
+        ['A badge needs 17 distinct colours. Why will a 4-bit palette fail?',
+          ['The image has too few rows.','Four bits store only four colours.','Four bits give only 16 codes.'],2,
+          'Four bits allow 2⁴ = 16 codes. The seventeenth colour needs an extra bit, even in a larger image.'],
+        ['A bitmap goes from 8 to 24 bits per pixel at the same dimensions. What happens to the pixel data?',
+          ['It triples.','It doubles.','It grows by 16 bytes per pixel.'],0,
+          'Each pixel takes three bytes instead of one. The pixel count stays the same.']
+      ]
+    },
+    {
+      slug:'sampling-rate',title:'Sampling rate',action:'Listen for the brightness at the start of each note.',
+      start:[4000,16],end:[16000,16],
+      prompt:'Take four times as many samples per second. What happens to the sound data?',
+      choices:['It stays the same.','It doubles.','It quadruples.'],answer:2,
+      discovery:'Four times the sound data',
+      why:'More frequent readings can capture faster changes. Here, the higher rate keeps more of the high frequencies that brighten each note. Playback still lasts two seconds.',
+      checks:[
+        ['A bird call loses its highest notes. Which change lets the recorder capture faster changes in the wave?',
+          ['Raise the sampling rate.','Make the recording longer.','Use more bits per sample.'],0,
+          'More samples per second leave shorter gaps between measurements. Extra bits refine the height measured at each instant.'],
+        ['A recorder changes from 8,000 Hz to 16,000 Hz. What happens to the gap between samples?',
+          ['It doubles.','It halves.','It stays the same.'],1,
+          'Twice as many equally spaced readings must fit into the same second. Each gap is half as long.'],
+        ['At the same bits per sample, a mono clip doubles its sampling rate and halves its duration. How much data is needed?',
+          ['Twice as much','Half as much','The same amount'],2,
+          'Samples per second double but there are half as many seconds. The total sample count stays fixed.']
+      ]
+    },
+    {
+      slug:'sampling-resolution',title:'Sampling resolution',action:'Listen to how each note fades away.',
+      start:[16000,16],end:[16000,4],
+      prompt:'Reduce each sample from 16 bits to 4 bits. What do you lose?',
+      choices:['Time between samples','Precision in the measured height','Seconds of playback'],answer:1,
+      discovery:'Fewer amplitude levels',
+      why:'Four bits give only 16 levels instead of 65,536. Rounding each wave height to a coarser level can make quiet sounds rough or silent.',
+      checks:[
+        ['A recorder uses 8 bits for each sample. How many different amplitude levels can it represent?',
+          ['8','64','256'],2,
+          'Eight bits allow 2⁸ = 256 patterns. Each pattern can identify one amplitude level.'],
+        ['A recorder uses more bits per sample at the same rate. Why can a quiet note sound smoother?',
+          ['Heights are rounded to closer levels.','There are more samples per second.','Playback becomes slower.'],0,
+          'More codes divide the same amplitude range into smaller steps. The stored height can be closer to the original.'],
+        ['A mono clip changes from 8 bits to 16 bits per sample. The rate and duration stay fixed. How does storage change?',
+          ['It stays the same.','It doubles.','It quadruples.'],1,
+          'There are just as many samples. Each uses twice as many bits, even though the number of possible levels increases much more.']
+      ]
+    },
+  ];
+
+  function measure(sound,[x,bits]){
+    if(!(sound?rates:widths).includes(x)||!(sound?depths:colours).includes(bits))return null;
+    const count=sound?2*x:x*(x*5/8);
+    const formula=(sound?number(x)+' Hz × 2 s':dimensions(x))+' × '+bits+(bits===1?' bit':' bits')+' ÷ 8';
+    return {count,bytes:count*bits/8,formula,
+      detail:sound?number(count)+' samples · '+number(2**bits)+' levels':
+        number(count)+' pixels · '+number(2**bits)+' possible colours'};
+  }
+  const label=(id,v)=>id===0?dimensions(v):number(v)+' '+(v===1?'bit per pixel':units[id]);
+  const slug=id=>id===null?'#lab':topics[id]?'#lab/'+topics[id].slug:
+    id==='images'||id==='sound'?'#lab/'+id:null;
+  const preset=(id,values)=>['images','sound'].includes(id)&&Array.isArray(values)&&values.length===2&&
+    measure(id==='sound',values)?slug(id)+'/'+values.join('/'):null;
+  function decode(hash){
+    const [,id,x,bits]=hash.split('/');
+    const values=[Number(x),Number(bits)];
+    return preset(id,values)===hash?values:undefined;
+  }
+  function parse(hash){
+    if(hash==='#lab')return null;
+    if(decode(hash))return hash.split('/')[1];
+    return [0,1,2,3,'images','sound'].find(id=>slug(id)===hash);
+  }
+  const variant=row=>row.correct===undefined?0:row.correct?2:1;
+  return Object.freeze({topics,number,dimensions,measure,label,slug,parse,variant,preset,decode,settings:[widths,colours,rates,depths]});
+})();
+
+;
+'use strict';
+
+// A single original 320 x 200 landscape is the source for every comparison.
+// All brush marks are repeatable so only the selected parameter changes.
+window.LabImage=(()=>{
+  const W=320,H=200;
+  let source;
+  function landscape(){
+    const canvas=document.createElement('canvas');
+    canvas.width=W;canvas.height=H;
+    const g=canvas.getContext('2d',{willReadFrequently:true});
+    let seed=2027;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    function gradient(y,end,...inks){
+      const blend=g.createLinearGradient(0,y,0,end);
+      inks.forEach((ink,i)=>blend.addColorStop(i/(inks.length-1),ink));
+      return blend;
+    }
+    function fill(ink,d){
+      g.fillStyle=ink;g.fill(new Path2D(d));
+    }
+    function line(ink,width,d){
+      g.strokeStyle=ink;g.lineWidth=width;g.stroke(new Path2D(d));
+    }
+    function rect(ink,x,y,w,h){
+      g.fillStyle=ink;g.fillRect(x,y,w,h);
+    }
+    function oval(ink,x,y,rx,ry=rx){
+      g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fillStyle=ink;g.fill();
+    }
+    function place(x,y,scale,paint){
+      g.save();g.translate(x,y);g.scale(scale,scale);paint();g.restore();
+    }
+    function cloud(){
+      fill('#fff5d4','M0 12Q6 8 18 9Q25 0 34 3Q47-11 59 5Q75 2 80 9L99 11Z');
+      fill('#ffdeb6','M8 12Q22 9 26 10Q33 1 44 5Q52 4 59 10L83 10Z');
+      fill('#fff1c8','M43 16L98 14L81 16Z');
+    }
+    function pine(x,y,h,ink){
+      place(x,y,h/40,()=>{
+        fill(ink,'M0-40L4-28L2-29L7-20L4-21L10-11L6-13L12-4L1-6L1 0H-1L-1-6L-12-4L-7-13L-10-12L-4-21L-6-20L-2-29L-4-28Z');
+      });
+    }
+    function fir(x,y,h){
+      place(x,y,h/100,()=>{
+        fill('#192f45','M-2 0L0-100L2 0Z');
+        for(let i=0;i<11;i++){
+          const length=6+i*1.9;
+          for(const side of [-1,1]){
+            g.save();
+            g.translate(0,-100+i*7+rand()*3);
+            g.scale(side*length/20,1);
+            fill(side<0?'#15384b':'#1a4654','M0-2Q9 11 18 12L15 13L22 17L13 16L16 19L0 14Z');
+            if(side>0)fill('#477469','M6 6L20 12L15 12L17 14L9 11Z');
+            g.restore();
+          }
+        }
+      });
+    }
+    function balloon(){
+      // Backlit silk with curved gores, suspension lines and a wicker basket.
+      line('#542742',0.9,'M-12 46L-4 63M-5 48L-2 63M5 48L2 63M12 46L4 63');
+      fill('#582c38','M-5 61H5L4 68H-4Z');
+      rect('#d5803d',-4,62,4,5);
+      rect('#ffcd73',-5,61,10,1.4);
+      const canopy=new Path2D('M-9 50C-17 40-36 22-36 4C-36-17-21-31 0-31C21-31 36-17 36 4C36 22 17 40 9 50Z');
+      g.save();g.clip(canopy);
+      rect(gradient(-31,50,'#ff8133','#f33628','#881034'),-36,-31,72,82);
+      const silk=gradient(-31,50,'#fffce0','#ffda8e','#e26d45');
+      fill(silk,'M0-31C-15-26-15 3-3 50H3C15 3 15-26 0-31M-4-31C-45-23-30 21-8 50H-5C-23 7-25-23-4-31M4-31C45-23 30 21 8 50H5C23 7 25-23 4-31');
+      const shade=g.createLinearGradient(-36,0,36,12);
+      shade.addColorStop(0,'#ffdc66bd');shade.addColorStop(.38,'#ffbd3500');
+      shade.addColorStop(1,'#650e54a3');
+      rect(shade,-36,-31,72,82);
+      line('#fef1b56e',1,'M-31-2Q-30-20-15-26M-34 7Q-33 14-31 18');
+      line('#64264488',.85,'M-24 33Q0 39 24 33');
+      g.restore();
+      fill('#5a2844','M-11 48Q0 50 11 48L8 52H-8Z');
+      rect('#ffaf4c',-8,52,16,1);
+    }
+
+    // Sunset and distant ridges.
+    rect(gradient(0,113,'#217cab','#88c6db','#ffcea2','#ff9468','#fa7770'),0,0,W,120);
+    const glow=g.createRadialGradient(96,76,15,96,76,96);
+    glow.addColorStop(0,'#fff795a3');glow.addColorStop(1,'#fff5bc00');
+    rect(glow,0,0,195,120);
+    place(-14,23,.92,cloud);place(264,17,.66,cloud);place(111,43,.46,cloud);
+    oval('#fffacd',96,77,21);
+    fill('#fff0ab','M4 67L42 63L83 66L60 67ZM100 74L127 71L155 73L117 74Z');
+    fill(gradient(50,114,'#9a6993','#d77982','#ffba72'),
+      'M0 81L26 67L49 84L58 82L81 95L97 101L126 88L139 89L162 67L169 65L180 52L195 75L210 80L228 101L265 82L307 47L320 50V120H0Z');
+    fill('#ffe1b6','M147 81L162 67L169 65L180 52L174 71L172 66L165 75L164 71L154 80L158 74ZM278 71L307 47L300 61L296 60L283 69L285 65Z');
+    fill('#8a5b8738','M166 84L180 52L181 67L190 79L179 72L177 79L174 74ZM282 80L307 47L320 50L307 56L298 70L300 64Z');
+    fill(gradient(56,120,'#6f5886','#ad7e97','#f8b094'),
+      'M0 54Q27 63 42 84L57 93L73 98L91 109H116Q139 94 152 97L180 84L197 88L243 113L273 82L320 64V120H0Z');
+    fill('#526784','M0 74Q26 82 38 98L61 106L87 116H0ZM135 115Q157 100 186 102T232 95L281 78L320 75V120Z');
+    fill('#2a5666','M0 92L54 111L77 117H0ZM186 119L259 99L320 86V123Z');
+    for(let i=0;i<90;i++){
+      const x=220+rand()*102;
+      pine(x,117-(x-220)*.25,5+rand()*12,'#2a5666');
+    }
+    line('#4a4964',1.15,'M108 30Q113 29 116 34Q118 28 123 28M126 23Q129 22 131 25Q132 21 136 21M90 41Q94 40 96 44Q97 40 100 39');
+    place(222,36,.9,balloon);
+    place(147,60,.24,balloon);
+
+    // Reflect the landscape a scan line at a time. Ripples widen towards us.
+    const lake=116;
+    rect(gradient(lake,H,'#ffc790','#55cbd1','#208eae','#154c6b'),0,lake,W,H-lake);
+    const reflection=document.createElement('canvas');
+    reflection.width=W;reflection.height=lake;
+    reflection.getContext('2d',{willReadFrequently:true}).drawImage(canvas,0,0);
+    g.globalAlpha=.43;
+    for(let y=0;y<H-lake;y++){
+      const shift=(rand()-.5)*(3+y*.28);
+      g.drawImage(reflection,0,lake-1-y,W,1,Math.round(shift),lake+y,W,1);
+    }
+    g.globalAlpha=1;
+    for(let i=0;i<260;i++){
+      const y=rand()*84,len=2+rand()*(5+y*.14);
+      rect(i%3?'#ffeed257':'#1649773d',rand()*W,lake+y,len,.25+rand()*.9);
+      if(i<140){
+        const x=96+(rand()-.5)*(18+y*.58);
+        rect(i%3?'#ffdb84':'#fffccd',x-len/2,lake+y,len,.4+rand()*1.1);
+      }
+    }
+    fill('#153e50','M248 124Q269 116 283 113L320 103V125Z');
+    for(let i=0;i<15;i++){
+      const x=270+rand()*55;
+      pine(x,124-(x-270)*.1,(x-270)*.8+rand()*20,'#153e50');
+    }
+    // Boat, sails and wake.
+    fill('#ffefc8','M25 154Q77 147 129 150L122 152Z');
+    fill('#3a394f','M93 144Q112 147 131 143L124 150H99Z');
+    rect('#ff9950',99,146,25,1);
+    rect('#523345',110,109,1.1,36);
+    fill('#fff8cb','M112 109Q117 131 131 141L112 143ZM108 118L94 141L108 143Z');
+    fill('#ff8350','M110 109L103 111L110 113ZM112 133L123 131L126 135L112 137Z');
+    line('#ffe9ae',1,'M98 156H126M103 159H119M109 163H123');
+
+    // Wildflowers along the near bank frame the open water.
+    fill('#123f4a','M0 153Q66 175 100 184L180 200H0ZM188 200Q272 188 320 157V200Z');
+    for(let i=0;i<22;i++){
+      const x=rand()*59;
+      pine(x,165+x*.25,21+rand()*45,'#1e5961');
+    }
+    fir(17,179,118);fir(46,178,81);
+    for(let i=0;i<380;i++){
+      const x=rand()*320,y=169+rand()*38+28*Math.sin(x/100);
+      if(y>207)continue;
+      const h=5+rand()*14,dx=rand()*16-8;
+      const ink=['#28575b','#599463','#0e3948','#98bc61'][i%4];
+      line(ink,1.3,'M'+x+' '+y+'l'+dx+' -'+h);
+      if(i%4===0){
+        const petal=['#ff5743','#ffb92e','#fff3c3'][i%3],r=.8+rand()*1.6;
+        oval(petal,x+dx-r*.62,y-h-.3,r);
+        oval(petal,x+dx+r*.62,y-h-1,r);
+        oval('#ffdb59',x+dx,y-h,.9);
+      }
+    }
+    return g.getImageData(0,0,W,H).data;
+  }
+
+  // Four bits index a fixed, scene-specific palette. Eight bits use RGB332.
+  const palette=[0x123746,0x2b5769,0x4888a9,0x60a8b9,0x99d1d4,0x757393,0xb28b92,0x538764,
+    0x803249,0xd84c36,0xff9057,0xffbe74,0xfee0a9,0xfff9d0,0xefa19a,0x4a374a];
+  function colour(r,g,b,bits){
+    if(bits===1)return 299*r+587*g+114*b>=127500?0xffffff:0;
+    if(bits===4){
+      let distance=Infinity,best;
+      for(const ink of palette){
+        const diff=(r-(ink>>16))**2+(g-(ink>>8&255))**2+(b-(ink&255))**2;
+        if(diff<distance){distance=diff;best=ink;}
+      }
+      return best;
+    }
+    if(bits===8){
+      r=Math.round(Math.round(r*7/255)*255/7);
+      g=Math.round(Math.round(g*7/255)*255/7);
+      b=Math.round(b/85)*85;
+    }
+    return (r<<16)|(g<<8)|b;
+  }
+  function rasterise(rgba,width,bits){
+    if(![320,160,80].includes(width)||![1,4,8,24].includes(bits))throw RangeError('Invalid bitmap settings');
+    const stride=W/width,n=stride*stride;
+    const result=new Uint8ClampedArray(W*H*4/n);
+    let out=0;
+    // Average non-overlapping source blocks before palette lookup.
+    for(let y=0;y<H;y+=stride)for(let x=0;x<W;x+=stride){
+      let r=0,g=0,b=0;
+      for(let dy=0;dy<stride;dy++)for(let dx=0;dx<stride;dx++){
+        const i=((y+dy)*W+x+dx)*4;
+        r+=rgba[i];g+=rgba[i+1];b+=rgba[i+2];
+      }
+      const ink=colour(Math.round(r/n),Math.round(g/n),Math.round(b/n),bits);
+      result[out++]=ink>>16;
+      result[out++]=ink>>8&255;
+      result[out++]=ink&255;
+      result[out++]=255;
+    }
+    return result;
+  }
+  function draw(canvas,width,bits){
+    source??=landscape();
+    const pixels=rasterise(source,width,bits);
+    canvas.width=width;canvas.height=width*H/W;
+    canvas.getContext('2d').putImageData(new ImageData(pixels,width),0,0);
+  }
+  return Object.freeze({draw,rasterise});
+})();
+
+;
+'use strict';
+
+// A two-second mono chime. Each recorded sample uses the same musical clock
+// so changing the rate never changes the melody or its duration.
+window.LabSound=(()=>{
+  const rates=[4000,8000,16000];
+  const notes=[[0,392],[0.56,493.88],[1.12,587.33]];
+  // Harmonic, relative amplitude, phase. Upper harmonics fade first.
+  const voices=[[1,1,0],[2,.23,.7],[3,.14,2.5],[5,.17,.3],[6,.14,3.2],[9,.1,1],[12,.09,4]];
+  function make(rate,bits){
+    if(!rates.includes(rate)||![4,8,16].includes(bits))throw new RangeError('Unknown recording setting');
+    const samples=new Float32Array(rate*2);
+    const scale=2**(bits-1);
+    for(const [start,frequency] of notes){
+      const offset=Math.round(start*rate);
+      // Band-limit before sampling. Allow room for the attack envelope
+      // below the highest representable frequency.
+      for(const [n,level,phase] of voices){
+        if(n*frequency>=.46*rate)continue;
+        const step=2*Math.PI*frequency*n/rate;
+        const decay=Math.exp(-(4.4+.36*n)/rate);
+        let amplitude=.46*level;
+        for(let i=offset;i<samples.length;i++){
+          const j=i-offset;
+          const rise=j<.018*rate ? .5-.5*Math.cos(Math.PI*j/(.018*rate)):1;
+          samples[i]+=rise*amplitude*Math.sin(step*j+phase);
+          amplitude*=decay;
+        }
+      }
+    }
+    // Round the final mix onto the signed sample grid, including true zero.
+    for(let i=0;i<samples.length;i++){
+      const tail=Math.min(1,(samples.length-1-i)/(.055*rate));
+      samples[i]=Math.round(samples[i]*tail*scale)/scale||0;
+    }
+    return samples;
+  }
+
+  // Some audio devices cannot play a 4 kHz buffer directly. Reconstruct
+  // the recorded samples at 48 kHz with a short Lanczos filter so playback
+  // preserves timing without adding high-pitched copies of the melody.
+  function playbackBuffer(ctx,samples,rate){
+    const stride=48000/rate;
+    const buffer=ctx.createBuffer(1,samples.length*stride,48000);
+    const data=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)data[i*stride]=samples[i];
+    const radius=16;
+    for(let phase=1;phase<stride;phase++){
+      for(let k=1-radius;k<=radius;k++){
+        const x=Math.PI*(phase/stride-k);
+        const weight=Math.sin(x)/x*Math.sin(x/radius)/(x/radius);
+        const end=Math.min(samples.length,samples.length-k);
+        for(let i=Math.max(0,-k);i<end;i++){
+          data[i*stride+phase]+=weight*samples[i+k];
+        }
+      }
+    }
+    return buffer;
+  }
+
+  let context,active;
+  function stop(){
+    const source=active;
+    if(!source)return;
+    active=null;
+    source.onended=null;
+    try{source.stop();}catch{}
+    source.disconnect();
+  }
+
+  async function play(samples,rate,onEnd){
+    stop();
+    if(!rates.includes(rate)||!(samples instanceof Float32Array)||samples.length!==2*rate){
+      throw new RangeError('Expected a two-second recording');
+    }
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)throw new Error('Audio is unavailable in this browser');
+    if(!context||context.state==='closed')context=new Audio();
+    const source=context.createBufferSource();
+    active=source;
+    try{
+      source.buffer=playbackBuffer(context,samples,rate);
+      source.connect(context.destination);
+      source.onended=()=>{
+        if(active!==source)return;
+        active=null;
+        source.disconnect();
+        onEnd?.();
+      };
+      // Start and resume in the same tap, including on mobile Safari.
+      source.start();
+      if(context.state!=='running'){
+        let timer;
+        try{
+          await Promise.race([context.resume(),new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(new Error('Audio did not start')),3000);
+          })]);
+        }finally{clearTimeout(timer);}
+        if(context.state!=='running')throw new Error('Audio is paused');
+      }
+    }catch(error){
+      if(active!==source)return;
+      stop();
+      throw error;
+    }
+  }
+
+  // Each column spans the same time at all three rates. Keep one fixed
+  // vertical scale for both recordings. The two layers show peak and RMS.
+  function draw(canvas,samples,rate,color){
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const {width,height}=canvas;
+    const count=120,step=width/count,mid=height/2;
+    ctx.clearRect(0,0,width,height);
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.strokeStyle=color;
+    ctx.lineWidth=step*.68;
+    const levels=[];
+    for(let col=0;col<count;col++){
+      const start=Math.floor(col*rate*2/count),end=Math.floor((col+1)*rate*2/count);
+      let peak=0,sum=0;
+      for(let i=start;i<end;i++){
+        peak=Math.max(peak,Math.abs(samples[i]));
+        sum+=samples[i]*samples[i];
+      }
+      levels.push([peak,Math.sqrt(sum/(end-start))]);
+    }
+    for(let layer=0;layer<2;layer++){
+      ctx.globalAlpha=layer===0 ? .35:1;
+      ctx.beginPath();
+      for(let col=0;col<count;col++){
+        const x=(col+.5)*step,y=Math.max(.5,levels[col][layer]*mid*1.32);
+        ctx.moveTo(x,mid-y);
+        ctx.lineTo(x,mid+y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  return Object.freeze({make,play,stop,draw});
+})();
+
+;
+'use strict';
+
+// Nothing is recorded or fetched. Playback only starts on an explicit tap.
+window.LabMedia=(()=>{
+  const {number,dimensions,measure}=window.LabLessons;
+  let release;
+  function stop(){
+    release?.();release=undefined;
+    window.LabSound.stop();
+  }
+  window.addEventListener('pagehide',stop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+
+  function samplesView(canvas,data,rate){
+    // A two-millisecond slice of the first note. Dots are recorded values,
+    // with a fixed time axis and vertical scale across settings.
+    const ctx=canvas.getContext('2d'),{width:w,height:h}=canvas;
+    if(!ctx)return;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#c7c9ee';
+    for(let j=1;j<8;j++)ctx.fillRect(j*w/8,0,2,h);
+    ctx.fillRect(0,h/2-1,w,2);
+    const n=rate/500,from=rate/20;
+    for(let i=0;i<n;i++){
+      const x=(i+.5)*w/n,y=(.5-data[from+i]*.7)*h;
+      ctx.fillStyle='#9c94dd';
+      ctx.fillRect(x-2,h/2,4,y-h/2);
+      ctx.fillStyle='#5140a2';
+      ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
+    }
+  }
+
+  function mount(host,sound,{add,button,id}){
+    const box=add(host,'div','lab-media '+(sound?'lab-audio':'lab-picture'));
+    const canvas=add(box,'canvas','');
+    canvas.setAttribute('role','img');
+    const caption=add(box,'div','lab-caption');
+    const spec=add(caption,'span','');
+    const err=add(box,'p','lab-audio-error');
+    err.setAttribute('role','status');
+    let samples,rate,bits,playing=false,zoom=false,toggle,play;
+    function drawSound(){
+      const hint=zoom?number(rate/500)+' recorded values in 2 ms':'Two seconds of three rising notes';
+      canvas.setAttribute('aria-label',hint+' at '+number(rate)+' Hz, '+bits+' bits per sample.');
+      if(zoom)samplesView(canvas,samples,rate);
+      else window.LabSound.draw(canvas,samples,rate,'#5b49b4');
+      toggle.textContent=zoom?'Full wave':'Zoom to 2 ms';
+      const fixed=id===2?' · '+bits+' bits':id===3?' · '+number(rate)+' Hz':'';
+      spec.textContent=zoom?(rate/500)+' samples in 2 ms':'2 s · Mono'+fixed;
+    }
+    if(sound){
+      canvas.width=960;canvas.height=300;
+      toggle=button(caption,'lab-zoom','',()=>{zoom=!zoom;drawSound();});
+      function reset(){
+        playing=false;
+        play.textContent='Play';play.classList.remove('playing');
+      }
+      play=button(box,'lab-play','Play',()=>{
+        const pause=playing;
+        stop();
+        if(pause)return;
+        err.textContent='';
+        playing=true;release=reset;
+        play.textContent='Stop';play.classList.add('playing');
+        window.LabSound.play(samples,rate,reset).catch(()=>{
+          reset();err.textContent='Audio could not start. Use the waveform or tap Play to try again.';
+        });
+      });
+    }
+    return settings=>{
+      stop();err.textContent='';
+      const [x,depth]=settings;
+      if(sound){
+        rate=x;bits=depth;
+        samples=window.LabSound.make(x,depth);drawSound();
+      }else{
+        try{
+          window.LabImage.draw(canvas,x,depth);
+        }catch{
+          canvas.hidden=true;
+          err.textContent='Your browser cannot show the preview. You can still compare the data sizes.';
+        }
+        spec.textContent=dimensions(x)+' · '+depth+(depth===1?' bit':' bits')+' per pixel';
+        canvas.setAttribute('aria-label','Mountain lake and hot air balloon at sunset. '+spec.textContent);
+      }
+    };
+  }
+  function meter(host,sound,add,folded=false){
+    const detail=add(host,'details','lab-formula');
+    add(detail,'summary','','How is this calculated?');
+    const area=add(folded?detail:host,'div','lab-meter');
+    if(!folded)host.insertBefore(area,detail);
+    area.setAttribute('aria-live','polite');area.setAttribute('aria-atomic','true');
+    const row=add(area,'div','lab-bytes');
+    const copy=add(row,'span','',sound?'Sound data':'Pixel data');
+    const total=add(row,'strong','');
+    const line=add(area,'p','');
+    const formula=add(detail,'strong','');
+    add(detail,'p','',sound?'One channel, two seconds. Divide by 8 to convert bits to bytes. No compression or file header.':
+      'Width × height gives the pixel count. Divide the bits by 8 for bytes. This excludes compression, headers and any palette table.');
+    return settings=>{
+      const info=measure(sound,settings);
+      total.textContent=number(info.bytes)+' bytes';
+      copy.title=info.formula;
+      line.textContent=info.detail;
+      formula.textContent=info.formula+' = '+number(info.bytes)+' bytes';
+    };
+  }
+  return Object.freeze({mount,meter,stop});
+})();
+
+;
+'use strict';
+
+window.CSLab=(()=>{
+  const {topics,settings,variant,number,measure,label,slug,parse}=window.LabLessons;
+  const {read,update}=window.LabLog;
+  const media=window.LabMedia;
+  const all=state=>topics.map((topic,id)=>({id,...read(state,id)}));
+  const done=state=>all(state).filter(row=>row.correct).length;
+  const misses=state=>all(state).filter(row=>row.missed).sort((a,b)=>a.correct-b.correct);
+  const describe=ref=>({ref,kind:'lab',type:'CS Lab',topic:topics[ref.id].title,prompt:topics[ref.id].prompt,action:'Open lab'});
+  const art=(host)=>{
+    const ns='http://www.w3.org/2000/svg';
+    function svg(parent,tag,attrs){
+      const node=document.createElementNS(ns,tag);
+      for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+      parent.append(node);return node;
+    }
+    const icon=svg(host,'svg',{class:'case-art',viewBox:'0 0 72 60','aria-hidden':'true'});
+    const path=(d,fill)=>svg(icon,'path',{d,fill});
+    const dot=(cx,cy,r,fill)=>svg(icon,'circle',{cx,cy,r,fill});
+    svg(icon,'ellipse',{cx:36,cy:54,rx:26,ry:4,fill:'#d5ccec'});
+    const ink='#343468';
+    path('M25 7H45V23L60 44Q66 55 53 55H17Q4 55 10 44L25 23Z',ink);
+    path('M29 11H41V24L56 46Q59 51 52 51H18Q11 51 14 46L29 24Z','#f4feff');
+    path('M15 45L23 34Q29 30 36 34Q42 38 48 34L56 46Q59 51 52 51H18Q11 51 14 46Z','#7e64db');
+    svg(icon,'rect',{x:21,y:5,width:28,height:8,rx:4,fill:ink});
+    svg(icon,'rect',{x:24,y:7,width:22,height:3,rx:1.5,fill:'#b0aff7'});
+    dot(29,42,4,'#faf3ff');dot(41,45,2,'#faf3ff');dot(37,29,3,'#aca0f3');
+    dot(14,20,4,'#249785');dot(9,30,2,'#249785');
+    path('M57 9L60 17 68 20 60 23 57 31 54 23 46 20 54 17Z','#ffad28');
+  };
+  function tile(host,state,open,{button,add}){
+    host.classList.add('with-lab');
+    const b=button(host,'case-tile lab-tile','',()=>open(null));
+    b.dataset.lab='menu';art(b);
+    const copy=add(b,'span','case-tile-text');
+    add(copy,'strong','','CS Lab');
+    const count=done(state);
+    const resume=all(state).some(row=>row.prediction!==undefined);
+    add(copy,'small','',resume?'Continue lab':count?count+' / 4 solved':'Images & sound');
+  }
+  function mistakes(host,rows,open,{button,add}){
+    if(!rows.length)return;
+    const group=add(host,'details','book-group case-misses lab-misses');
+    const count=rows.filter(row=>!row.correct).length;
+    group.open=count>0;
+    add(group,'summary','',count?'CS Lab · '+count+' to retry':'CS Lab · All corrected');
+    for(const row of rows){
+      const article=add(group,'article','mistake'),line=add(article,'div','book-line');
+      const copy=add(line,'div','');
+      add(copy,'strong','',topics[row.id].title);
+      add(copy,'span','book-date',row.correct?'Corrected':'Quick check');
+      const text=row.prediction!==undefined?'Continue':row.correct?'Revisit':'Retry';
+      button(line,'small-btn',text,()=>open(row.id,'mistakes')).dataset.retryLab=row.id;
+    }
+  }
+
+  function menu(host,{state,open,button,add}){
+    add(host,'h1','','CS Lab');
+    add(host,'p','lab-sub','Make a prediction, try it out and check what you learnt.');
+    const group=add(host,'div','lab-pair');
+    for(const sound of [false,true]){
+      const card=add(group,'section','lab-card');
+      const cover=add(card,'div','lab-cover'+(sound?' lab-sound-cover':''));
+      const canvas=add(cover,'canvas','');
+      canvas.setAttribute('aria-hidden','true');
+      if(sound){
+        canvas.width=960;canvas.height=300;
+        window.LabSound.draw(canvas,window.LabSound.make(16000,16),16000,'#6248b8');
+      }else{
+        try{window.LabImage.draw(canvas,320,24);}catch{cover.hidden=true;}
+      }
+      const line=add(card,'div','lab-card-title');
+      add(line,'h2','',sound?'Sound':'Images');
+      const name=sound?'sound':'images';
+      const explore=button(line,'lab-explore','Free play',()=>open(name));
+      explore.setAttribute('aria-label','Free play with '+name);
+      explore.dataset.explore=name;
+      for(const id of sound?[2,3]:[0,1]){
+        const log=read(state,id);
+        const b=button(card,'lab-topic','',()=>open(id));
+        b.dataset.lesson=id;
+        add(b,'span','',topics[id].title);
+        const resume=log.prediction!==undefined;
+        const status=resume?'Continue':log.correct?'Solved':log.correct===false?'Retry':'';
+        if(status)add(b,'small',!resume&&log.correct?'solved':'',status);
+        add(b,'span','lab-chevron').setAttribute('aria-hidden','true');
+      }
+    }
+  }
+  function segmented(host,title,options,selected,onchange,{add,button}){
+    const line=add(host,'div','lab-options');
+    line.setAttribute('role','group');line.setAttribute('aria-label',title);
+    function apply(i){
+      for(const [j,b] of buttons.entries())b.setAttribute('aria-pressed',i===j);
+    }
+    const buttons=options.map((option,i)=>button(line,'lab-switch',option,()=>{
+      if(onchange(i)!==false)apply(i);
+    }));
+    apply(selected);
+    return line;
+  }
+  function sandbox(host,bar,sound,api){
+    const {add,button,id,initial}=api;
+    const share=button(bar,'lab-copy','Copy link',copy);
+    const message=add(host,'div','lab-copy-note');
+    message.setAttribute('role','status');
+    add(host,'h2','case-prompt',sound?'Sound studio':'Image studio');
+    const show=media.mount(host,sound,api);
+    const controls=add(host,'div','lab-controls');
+    const report=media.meter(host,sound,add);
+    const values=initial??(sound?[16000,16]:[320,24]);
+    const target=()=>window.LabLessons.preset(id,values);
+    async function copy(){
+      // No query string, profile, score, saved answer or arbitrary text.
+      const preset=target();
+      const url=new URL(location.pathname,location.origin);
+      url.hash=preset;
+      message.replaceChildren();
+      try{
+        await navigator.clipboard.writeText(url.href);
+        if(preset===target())share.textContent='Copied';
+      }catch{
+        if(preset!==target()||!message.isConnected)return;
+        const box=add(message,'input','');
+        box.setAttribute('aria-label','Copy this settings link');
+        box.readOnly=true;box.value=url.href;box.select();
+      }
+    }
+    function apply(){
+      share.textContent='Copy link';message.replaceChildren();
+      try{history.replaceState({labTarget:target()},'',target());}catch{}
+      show(values);report(values);
+    }
+    for(const axis of [0,1]){
+      const id=axis+(sound?2:0),title=topics[id].title;
+      const unit=['',' · bits per pixel',' · Hz',' · bits per sample'][id];
+      add(controls,'strong','',title+unit);
+      const valuesForAxis=settings[id];
+      const names=valuesForAxis.map(v=>id===0?label(id,v):number(v));
+      segmented(controls,title+unit,names,valuesForAxis.indexOf(values[axis]),i=>{
+        if(values[axis]===valuesForAxis[i])return;
+        values[axis]=valuesForAxis[i];apply();
+      },api);
+    }
+    apply();
+  }
+  function compare(host,id,api,advance){
+    const {state,add,button,day,save}=api;
+    const item=topics[id],sound=id>1,axis=id%2;
+    const row=read(state,id);
+    let current=row.compared?1:0;
+    add(host,'h2','case-prompt',item.action);
+    const preview=media.mount(host,sound,api);
+    const values=[item.start,item.end];
+    const text=values.map(s=>label(id,s[axis]));
+    const switches=segmented(host,item.title,text,current,change,api);
+    const note=add(host,'p','lab-tip');
+    note.setAttribute('role','status');
+    const meter=media.meter(host,sound,add,true);
+    const finding=add(host,'section','lab-discovery');
+    const caption=row.prediction===item.answer?'Your prediction matched':'You predicted “'+item.choices[row.prediction]+'”';
+    add(finding,'small','',caption);
+    add(finding,'strong','',item.discovery);
+    add(finding,'p','',item.why);
+    const next=button(host,'primary lab-next','Quick check',advance);
+    const sizes=values.map(s=>number(measure(sound,s).bytes)+' bytes');
+    add(switches.children[0],'small','',sizes[0]);
+    const size=add(switches.children[1],'small','');
+    function render(){
+      preview(values[current]);meter(values[current]);
+      note.textContent='';
+      size.textContent=row.compared?sizes[1]:'Try this setting';
+      if(row.compared)note.textContent=text[current]+' · '+sizes[current]+'. '+item.discovery+'.';
+      note.classList.toggle('case-read',row.compared);
+      finding.hidden=next.hidden=!row.compared;
+    }
+    function change(i){
+      if(current===i)return;
+      // The original has been rendered. Record a comparison only on selecting
+      // the altered setting. A failed write keeps the original on screen.
+      if(!row.compared&&!update(state,id,'compare',true,day(),save)){
+        note.textContent='Could not save this change. Please try again.';return false;
+      }
+      current=i;row.compared=true;render();
+    }
+    switches.classList.add('lab-compare');
+    render();
+  }
+
+  function render(host,api){
+    const {id,source,state,add,button,open,exit,day,save,marks,view,remember,persistent}=api;
+    const item=topics[id];
+    const hub=id===null;
+    const parent=source==='mistakes'?'Mistakes':source==='saved'?'Saved':hub?'Practice':'CS Lab';
+    const back=source==='skills'&&!hub?()=>open(null):exit;
+    const panel=add(host,'section','lesson case-panel lab-panel'+(hub?' lab-hub':''));
+    const bar=add(panel,'div','case-bar');
+    button(bar,'exit','‹ '+parent,back);
+    add(bar,'strong','',hub?'':item?item.title:'Free play');
+    if(item)marks.mount(bar,{kind:'lab',id},{compact:true,label:item.title});
+    if(hub){
+      add(bar,'span','lab-progress',done(state)+' / 4 solved');
+      menu(panel,api);return;
+    }
+    if(!item){sandbox(panel,bar,id==='sound',api);return;}
+    const progress=add(panel,'div','case-progress');
+    for(let i=0;i<3;i++)add(progress,'i','');
+    const stage=add(panel,'div','case-stage');
+    const old=read(state,id);
+    const restore=view?.step==='result'&&old.prediction===undefined&&old.correct!==undefined&&item.checks[view.index];
+    const index=restore?view.index:variant(old);
+    const [question,choices,key,reason]=item.checks[index];
+
+    function draw(step,selected){
+      media.stop();
+      remember({step,index});
+      const row=read(state,id);
+      stage.replaceChildren();stage.dataset.step=step;
+      const n=['predict','compare','check','result'].indexOf(step);
+      [...progress.children].forEach((e,i)=>e.classList.toggle('lit',n>i));
+      add(stage,'p','eyebrow',n<3?['1 of 3 · Predict','2 of 3 · Compare','3 of 3 · Quick check'][n]:'Lab result');
+      if(step==='predict'){
+        add(stage,'h2','case-prompt',item.prompt);
+        media.mount(stage,id>1,api)(item.start);
+        window.CasePractice.choose(stage,{question:'Your prediction',choices:item.choices,kind:'reasons',cta:'Test my prediction',submit:value=>{
+          if(!update(state,id,'predict',value,day(),save))return false;
+          draw('compare');return true;
+        }});
+        add(stage,'p','case-stats','Predictions are ungraded.');
+      }else if(step==='compare'){
+        compare(stage,id,api,()=>draw('check'));
+      }else if(step==='check'){
+        add(stage,'h2','case-prompt',question);
+        window.CasePractice.choose(stage,{question:'Choose one answer',choices,kind:'reasons',cta:'Check answer',submit:value=>{
+          if(!update(state,id,'finish',value===key,day(),save))return false;
+          draw('result',value);return true;
+        }});
+        button(stage,'lab-link','Compare again',()=>draw('compare'));
+      }else{
+        const verdict=add(stage,'div','lab-result'+(row.correct?'':' review'));
+        art(verdict);
+        const summary=add(verdict,'div','');
+        add(summary,'h2','',row.correct?(row.missed?'Corrected':done(state)===4?'All four labs solved!':'Lab solved'):'One more look');
+        add(summary,'p','',persistent?row.correct?done(state)+' / 4 labs solved':'Saved in Mistakes':'Progress is temporary');
+        add(stage,'p','lab-question',question);
+        const solution=add(stage,'div','case-solution');
+        if(!row.correct&&selected!==undefined)add(solution,'p','case-incorrect','You chose “'+choices[selected]+'”');
+        add(solution,'strong','case-best',choices[key]);
+        add(solution,'p','',reason);
+        const next=all(state).filter(r=>r.id!==id&&!r.correct);
+        const suggestion=next.find(r=>r.prediction!==undefined)??next[0];
+        if(source!=='skills')button(stage,'primary','Back to '+parent,exit);
+        else if(!row.correct)button(stage,'primary','Try this lab again',()=>open(id));
+        else if(suggestion)button(stage,'primary','Next · '+topics[suggestion.id].title,()=>open(suggestion.id));
+        else button(stage,'primary','Back to CS Lab',back);
+        if(source==='skills')button(stage,'lab-link','Try your own settings',()=>open(id>1?'sound':'images'));
+      }
+      const title=stage.querySelector('h2');
+      title.tabIndex=-1;title.focus({preventScroll:true});
+      if(window.scrollY>panel.offsetTop)panel.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    draw(restore?'result':old.prediction===undefined?'predict':
+      old.compared&&view?.step==='check'?'check':'compare');
+  }
+  return Object.freeze({slug,parse,tile,describe,misses,mistakes,render});
 })();
