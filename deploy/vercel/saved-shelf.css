@@ -1,0 +1,126 @@
+.save-mark{
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  flex:none;
+  font:650 14px/1.2 system-ui,sans-serif;
+  min-height:44px;
+  padding:0 10px;
+  color:var(--muted);
+  border-radius:12px;
+  text-align:center;
+}
+.save-mark.compact{padding:0;width:44px;height:44px}
+.save-mark[aria-pressed=true]{color:#92601c;background:#fff4d8}
+.save-mark svg,.shelf-empty svg{
+  display:block;
+  width:20px;
+  height:20px;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  fill:none;
+  flex:none;
+}
+.save-mark[aria-pressed=true] svg{fill:#ffc752}
+.save-mark span{min-width:41px}
+.question-kicker,.shelf-lead,.shelf-change{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+.question-kicker{margin:-10px -6px -2px 0}
+.question-kicker .eyebrow{min-width:0;overflow-wrap:anywhere}
+.memory .memory-top:has(.save-mark){
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:0;
+}
+.memory-subject{display:flex;align-items:center;justify-content:center;gap:8px;grid-column:2}
+.memory-top .save-mark{justify-self:end}
+.recap-question{display:flex;gap:8px;align-items:flex-start}
+.recap-question .recap-prompt{flex:1}
+.recap-question .save-mark{margin:-8px 0 8px}
+.shelf-lead{margin:4px 0 12px;min-height:44px}
+.shelf-lead h2{font-size:21px}
+.shelf-filter{
+  font:inherit;
+  font-size:14px;
+  font-weight:650;
+  color:var(--leaf);
+  background:white;
+  border:1px solid var(--line);
+  border-radius:12px;
+  min-height:44px;
+  padding-inline:10px;
+}
+.shelf-change:not(:empty){padding:0 14px;background:var(--pale);border-radius:12px;margin-bottom:12px;font-size:14px}
+.shelf-change button{color:var(--leaf)}
+.shelf-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shelf-item{
+  display:grid;
+  align-items:start;
+  grid-template-columns:minmax(0,1fr) 44px;
+  gap:4px;
+  background:white;
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:8px;
+}
+.shelf-open{
+  display:grid;
+  gap:6px;
+  text-align:left;
+  line-height:1.45;
+  border-radius:12px;
+  min-width:0;
+  overflow-wrap:anywhere;
+  padding:6px 6px 6px 10px;
+  height:100%;
+  grid-template-rows:auto 1fr auto;
+}
+.shelf-preview{white-space:pre-line;font-weight:630}
+.shelf-meta,.shelf-go{font-size:13px}
+.shelf-meta{color:var(--muted);font-weight:530}
+.shelf-go{color:var(--leaf);display:flex;align-items:center;gap:6px}
+.shelf-go::after,.goal-week .open-week::after{
+  content:"";
+  width:7px;height:7px;
+  border-right:2px solid currentColor;border-top:2px solid currentColor;
+  transform:rotate(45deg);
+  flex:none;
+}
+.shelf-empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:28px 16px}
+.shelf-empty strong{display:block;margin:8px;color:var(--ink)}
+.shelf-empty svg{margin:auto}
+.goal-week .open-week{justify-content:flex-start;gap:6px;color:var(--ink);min-height:44px}
+.goal-week .open-week::after{color:var(--leaf);margin-right:5px}
+@media(hover:hover){
+  .save-mark:hover{background:#fff4d8;color:#7f5313}
+  .shelf-item:has(.shelf-open:hover){border-color:#68af9c}
+  .goal-week .open-week:hover{color:var(--leaf)}
+}
+@media(max-width:740px){
+  .shelf-list{grid-template-columns:1fr}
+  .head:has(.has-saved) .tabs{width:100%;justify-content:space-between;gap:6px}
+  .head:has(.has-saved) .total{display:none}
+}
+@media(max-width:540px){
+  .memory .memory-top:has(.save-mark){grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .memory-subject{grid-column:1;justify-content:flex-start;text-align:left}
+  .question-kicker{margin-top:-6px}
+  .shelf-lead h2{font-size:18px}
+  .shelf-item{gap:0}
+  .shelf-open{font-size:15px;padding-left:7px}
+}
+@media(max-width:365px){
+  .head .tabs.has-saved{gap:5px;flex-wrap:wrap}
+  .head .tabs.has-saved button{font-size:12px}
+  .head .tabs.has-saved button.has-cards::after{width:5px;height:5px;margin-left:2px}
+}
+@media(forced-colors:active){
+  .save-mark[aria-pressed=true] svg{fill:ButtonText}
+}

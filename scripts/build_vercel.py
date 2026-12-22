@@ -100,14 +100,17 @@ def build(out, student_origin=None):
                "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
                "deploy/vercel/first-steps.js", "deploy/vercel/topic-plan.js",
                "deploy/vercel/scenes.js", "deploy/vercel/challenge.js",
-               "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js")
+               "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js",
+               "deploy/vercel/marks.js", "deploy/vercel/saved-shelf.js", "deploy/vercel/week-insight.js")
     files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
                                     _file("deploy/vercel/first-steps.css"), _file("deploy/vercel/scenes.css"),
                                     _file("deploy/vercel/challenge-picker.css"),
-                                    _file("deploy/vercel/review-progress.css")))
+                                    _file("deploy/vercel/review-progress.css"),
+                                    _file("deploy/vercel/saved-shelf.css"),
+                                    _file("deploy/vercel/week-insight.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

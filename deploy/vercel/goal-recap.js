@@ -80,7 +80,9 @@ window.GoalRecap = (() => {
         correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
       if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
       else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
-      terms(add(detail,'p','recap-prompt'),item.prompt);
+      const prompt=add(detail,'div','recap-question');
+      terms(add(prompt,'p','recap-prompt'),item.prompt);
+      options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
       if (!correct && !fixed) retry(detail,row,status,options);
       const solution = add(detail,'details','recap-solution');
       add(solution,'summary','','Solution');
@@ -93,11 +95,13 @@ window.GoalRecap = (() => {
     });
   }
 
-  function flashcard(body,{card,terms,focus,daily}) {
+  function flashcard(body,{card,terms,focus,daily,marks}) {
     const detail = add(body,'details','recap-row recap-card');
     detail.open = focus==='card' || !daily;
     add(detail,'summary','','Flashcard · '+card.topic);
-    terms(add(detail,'p','recap-prompt'),card.front);
+    const prompt=add(detail,'div','recap-question');
+    terms(add(prompt,'p','recap-prompt'),card.front);
+    marks?.mount(prompt,{kind:'card',id:card.id},{compact:true,label:card.topic});
     const answer = add(detail,'details','recap-solution');
     add(answer,'summary','','Answer');
     terms(add(answer,'p','worked'),card.back);
@@ -121,6 +125,7 @@ window.GoalRecap = (() => {
     if (!daily && !card) add(body,'p','recap-note','No details were saved for this day.');
     dlg.onclose = () => {
       dlg.remove();
+      options.closed?.();
       if (from?.isConnected) from.focus({preventScroll:true});
     };
     dlg.showModal();

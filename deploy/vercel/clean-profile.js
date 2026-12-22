@@ -65,7 +65,7 @@ window.CleanProfile = (() => {
     for (const r of values) {
       if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
       const row = {id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true};
-      if (r.hintUsed === true) row.hintUsed = true;
+      if (bool(r.hintUsed)) row.hintUsed = r.hintUsed;
       rows.push(row);
     }
     return rows;
@@ -119,6 +119,8 @@ window.CleanProfile = (() => {
     const week = window.WeekOne;
     const clean = {days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}};
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
+    const marks = window.StudyMarks?.list(state);
+    if (marks?.length) clean.marks = marks;
     if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
     const versions = clean.homework?.versions || [];
     const fields = new Set();

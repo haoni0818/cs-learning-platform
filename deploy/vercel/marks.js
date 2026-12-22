@@ -1,0 +1,68 @@
+'use strict';
+
+// Keep only public item references, newest first. A mark is independent of
+// answers, submission versions, review dates and card self-ratings.
+window.StudyMarks = (() => {
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const valid = (n,size) => Number.isInteger(n) && n >= 0 && n < size;
+  const cardSizes = [4,4,3,5,4,4];
+
+  function reference(value) {
+    if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
+    const {kind,id} = value;
+    const index = Object.hasOwn(value,'index') ? value.index : undefined;
+    if (kind === 'card' && valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) {
+      return {kind,id};
+    }
+    if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
+      return {kind,id,index};
+    }
+    if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
+    if (kind === 'homework') return {kind,id};
+    if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
+      return {kind,id,index};
+    }
+  }
+
+  const same = (a,b) => a.kind === b.kind && a.id === b.id && a.index === b.index;
+  const saved = state => map(state) && Object.hasOwn(state,'marks') && Array.isArray(state.marks)
+    ? state.marks : [];
+  function list(state) {
+    // The finite bank bounds the list. Never evict an older valid mark to
+    // make room for a duplicate or an invalid reference during import.
+    const seen = new Set(), rows = [];
+    for (const raw of saved(state)) {
+      const item = reference(raw);
+      if (!item) continue;
+      const key = item.kind+'/'+item.id+'/'+(item.index ?? '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(item);
+    }
+    return rows;
+  }
+
+  function has(state,ref) {
+    const item = reference(ref);
+    // Called for each visible row. Do not rebuild the entire list per button.
+    return !!item && saved(state).some(raw => {
+      if (raw?.kind !== item.kind || raw.id !== item.id) return false;
+      const row = reference(raw);
+      return row && same(row,item);
+    });
+  }
+
+  function toggle(state,ref) {
+    const item = reference(ref);
+    if (!map(state) || !item) return false;
+    const rows = list(state);
+    const pos = rows.findIndex(row => same(row,item));
+    if (pos < 0) rows.unshift(item);
+    else rows.splice(pos,1);
+    if (rows.length) state.marks = rows;
+    else delete state.marks;
+    return true;
+  }
+
+  return Object.freeze({list,has,toggle});
+})();

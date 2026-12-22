@@ -19,6 +19,9 @@ window.GuestHomework = (() => {
   function mount(host, ctx) {
     const week = window.WeekOne, items = week.items, count = items.length;
     const {state} = ctx;
+    const target = items.findIndex(q => q.id === ctx.openItem);
+    const markRef = q => ({kind:'homework',id:q.id});
+    const marked = q => !!ctx.marks?.has(markRef(q));
     const deadline = Date.parse(ctx.deadline);
     const late = time => time > deadline;
     const saved = state.homework;
@@ -49,7 +52,16 @@ window.GuestHomework = (() => {
       b.onclick = () => { if (live(b)) act(); };
       return b;
     }
-    function page(label, back = ctx.home, backLabel = 'Back to Today') {
+    function markButton(host, q, after) {
+      ctx.marks?.mount(host,markRef(q),{compact:true,after,
+        label:'Question '+(items.indexOf(q)+1)+' · '+q.topic});
+    }
+    function source(parent, q, withTopic = false, after) {
+      const line = box(parent,'hw-source-line');
+      add(line,'span','hw-source',q.source+(withTopic?' · '+q.topic:''));
+      markButton(line,q,after);
+    }
+    function page(label, back = ctx.home, backLabel = ctx.backLabel || (target >= 0?'Back to Saved':'Back to Today')) {
       root.replaceChildren();
       const bar = box(root,'hw-top');
       button(bar,'hw-link hw-back',backLabel,back);
@@ -142,7 +154,10 @@ window.GuestHomework = (() => {
       }
       const form = add(panel,'form','hw-question');
       form.autocomplete = 'off';
-      add(form,'p','hw-source',q.source+' · '+q.topic);
+      source(form,q,true,() => {
+        if (marked(q)) markInvalid('');
+        refreshAction();
+      });
       const prompt = add(form,'h1','hw-prompt');
       prompt.id = 'hw-prompt';
       ctx.terms(prompt,q.prompt);
@@ -179,6 +194,7 @@ window.GuestHomework = (() => {
         }
         markInvalid('');
         answers[q.id] = raw;
+        refreshAction();
         const ok = saveDraft(index);
         if (ok) delete saveNote.dataset.failed;
         else saveNote.dataset.failed = 'true';
@@ -192,13 +208,18 @@ window.GuestHomework = (() => {
         });
       }
       const last = fromReview || index === count-1;
-      const submit = add(actions,'button','primary hw-next',last?'Review answers':'Next question');
+      const submit = add(actions,'button','primary hw-next');
       submit.type = 'submit';
+      function refreshAction() {
+        submit.textContent = last?'Review answers':marked(q)&&!valid(q,input.value)?'Skip for now':'Next question';
+      }
+      refreshAction();
       form.onsubmit = e => {
         e.preventDefault();
         if (!live(form)) return;
         if (input.value !== answers[q.id] && !change()) return;
-        if (!valid(q,input.value)) {
+        // Saving a question for later permits navigation, never a blank submission.
+        if (!valid(q,input.value) && !marked(q)) {
           markInvalid(week.validate(q.id,input.value.trim()) || 'Enter an answer to continue.');
           input.focus();return;
         }
@@ -214,13 +235,20 @@ window.GuestHomework = (() => {
       const {panel} = page(editTitle());
       const n = complete(answers);
       const heading = add(panel,'h1','hw-heading','Review answers');
-      add(panel,'p','hw-count',n+' of '+count+' complete');
+      const tally = add(panel,'p','hw-count');
+      tally.setAttribute('role','status');
+      const refreshCount = () => {
+        const saved = items.filter(marked).length;
+        tally.textContent = n+' of '+count+' complete'+(saved?' · '+saved+' saved for later':'');
+      };
+      refreshCount();
       const list = box(panel,'hw-list');
       let missing = -1;
       for (const [i,q] of items.entries()) {
         const ok = valid(q,answers[q.id]);
         if (!ok && missing < 0) missing = i;
-        const b = button(list,'hw-row','',() => {
+        const line = ctx.marks?box(list,'hw-check-item'):list;
+        const b = button(line,'hw-row','',() => {
           if (saveDraft(i)) question(i,true);
         });
         b.dataset.question = q.id;
@@ -228,6 +256,11 @@ window.GuestHomework = (() => {
         add(b,'span','hw-topic',q.topic);
         add(b,'span',ok?'hw-answer':'hw-missing',ok?answers[q.id].trim():answers[q.id].trim()?'Incomplete':'Blank');
         add(b,'span','hw-change','Edit');
+        if (ctx.marks) {
+          const refresh = () => { line.dataset.saved = String(marked(q)); };
+          refresh();
+          markButton(line,q,() => { refresh(); refreshCount(); });
+        }
       }
       if (missing >= 0) {
         button(panel,'primary hw-full','Continue at question '+(missing+1),() => {
@@ -262,6 +295,18 @@ window.GuestHomework = (() => {
       answers = {};
       receipt(snapshot);
     }
+    function explanation(parent, q, raw, correct) {
+      source(parent,q);
+      ctx.terms(add(parent,'p','hw-original'),q.prompt);
+      const pair = box(parent,'hw-comparison');
+      add(pair,'span','','Your answer');
+      add(pair,'strong','hw-answer',raw);
+      if (!correct) {
+        add(pair,'span','','Correct answer');
+        add(pair,'strong','hw-answer',q.answer);
+      }
+      ctx.terms(add(parent,'p','hw-why'),q.explanation);
+    }
     function feedback(panel, v) {
       add(panel,'h2','hw-subheading','Feedback by question');
       const list = box(panel,'hw-feedback');
@@ -273,20 +318,29 @@ window.GuestHomework = (() => {
         add(row,'span','hw-num',i+1);
         add(row,'span','hw-topic',q.topic);
         add(row,'span','hw-label-score',correct?'Correct':'Incorrect');
-        const answer = box(item,'hw-detail');
-        add(answer,'small','hw-source',q.source);
-        ctx.terms(add(answer,'p','hw-original'),q.prompt);
-        const pair = box(answer,'hw-comparison');
-        add(pair,'span','','Your answer');
-        add(pair,'strong','hw-answer',raw);
-        if (!correct) {
-          add(pair,'span','','Correct answer');
-          add(pair,'strong','hw-answer',q.answer);
-          if (first) item.open = true;
+        explanation(box(item,'hw-detail'),q,raw,correct);
+        if (!correct && first) {
+          item.open = true;
           first = false;
         }
-        ctx.terms(add(answer,'p','hw-why'),q.explanation);
       }
+    }
+    // Opening a saved answer must not silently start a new draft or resend a version.
+    function submittedQuestion(index) {
+      const q = items[index], v = latest(), raw = v.answers[q.id];
+      const correct = week.check(q.id,raw);
+      const {panel} = page('Week 1 · Version '+v.version);
+      const header = box(panel,correct?'hw-progress hw-good':'hw-progress hw-miss');
+      add(header,'strong','','Question '+(index+1)+' of '+count);
+      add(header,'span','hw-label-score',correct?'Correct':'Incorrect');
+      const title = add(panel,'h1','hw-heading',q.topic);
+      explanation(panel,q,raw,correct);
+      if (version() < limit) button(panel,'primary hw-full hw-edit','Edit this answer',() => {
+        answers = copy(v.answers);
+        if (saveDraft(index)) question(index,true);
+      });
+      button(panel,'hw-link hw-view-current','View submission',() => receipt(v));
+      show(title);
     }
     function when(v) {
       return stamp(v.submitted)+' Shanghai · '+(late(Date.parse(v.submitted))?'Late':'On time');
@@ -372,12 +426,14 @@ window.GuestHomework = (() => {
       show(title);
     } else if (draft && version() < limit) {
       answers = copy(draft.answers);
-      resume(draft);
+      if (target >= 0) question(target,draft.reviewing);
+      else resume(draft);
     } else if (latest()) {
-      receipt(latest());
+      if (target >= 0) submittedQuestion(target);
+      else receipt(latest());
     } else {
       answers = copy({});
-      question(0);
+      question(Math.max(0,target));
     }
   }
 

@@ -45,15 +45,22 @@ window.GoalWeek = (() => {
     parent.append(svg);
   }
 
-  function render(host,{today,days,cardDays,openDay,scenes}) {
+  function render(host,{today,days,cardDays,openDay,scenes,openWeek}) {
     const daily = new Set(days),cards = new Set(cardDays);
     const length = streak(today,days,cardDays);
     const week = add(host,'section','goal-week');
     week.setAttribute('aria-label','Last 7 days of daily goals');
     const summary = add(week,'div','goal-week-summary');
-    const heading = add(summary,'strong','goal-run');
+    const heading = add(summary,openWeek?'button':'strong',openWeek?'goal-run open-week':'goal-run');
     if (length) icon(heading,'flame');
     add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
+    if (openWeek) {
+      heading.type = 'button';
+      heading.title = 'View your week';
+      heading.setAttribute('aria-label',heading.textContent+' · View your week');
+      heading.setAttribute('aria-haspopup','dialog');
+      heading.onclick = openWeek;
+    }
     if(scenes) scenes(summary);
     else add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
     const strip = add(week,'div','goal-dates');

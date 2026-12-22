@@ -12,7 +12,7 @@ window.FirstSteps = (() => {
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
       return 'daily';
     }
-    if (['cards','tries','sessions','reviews','passed','skillMisses'].some(k => Object.keys(state[k] || {}).length)) return null;
+    if (['cards','tries','sessions','reviews','passed','skillMisses','marks'].some(k => Object.keys(state[k] || {}).length)) return null;
     return 'card';
   }
 

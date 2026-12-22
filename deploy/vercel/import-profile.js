@@ -70,7 +70,8 @@ window.ProfileImport = (() => {
           count(item.days,'check-in'), count(item.attempts,'answer'), count(item.cards,'card')
         ].join(' · '));
         const homework = item.version ? 'Homework V'+item.version : 'No submission';
-        add(body,'span','import-stats',homework+(item.draft?' · Draft saved':''));
+        add(body,'span','import-stats',homework+(item.draft?' · Draft saved':'')+
+          (item.marks?' · '+count(item.marks,'marked item'):''));
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};

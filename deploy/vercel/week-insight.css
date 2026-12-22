@@ -1,0 +1,57 @@
+.week-insight{
+  width:min(94%,470px);
+  max-height:90vh;
+  max-height:90dvh;
+  --space:clamp(14px,4vw,22px);
+  padding:0;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+}
+.week-insight[open]{display:flex;flex-direction:column}
+.insight-head,.insight-score{display:flex;align-items:center;justify-content:space-between;gap:4px 16px}
+.insight-head{padding:15px var(--space) 12px}
+.insight-head h2{font-size:23px}
+.insight-head span,.insight-plant{color:var(--muted);font-size:13px}
+.insight-body{overflow:auto;overscroll-behavior:contain;padding:4px var(--space) calc(var(--space) + 4px)}
+.week-insight p{font-size:14px;margin:5px 0 0}
+.insight-garden{
+  text-align:center;
+  background:linear-gradient(175deg,#dcf3f5 5%,#e5f6e5 75%);
+  padding:16px 10px;
+  border-radius:16px;
+  margin:0 0 18px;
+}
+.insight-garden strong{font-size:19px;letter-spacing:-.025em}
+.insight-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:12px 0}
+.insight-plant{display:grid;justify-items:center;align-content:start;gap:1px;min-width:0}
+.insight-plant svg{display:block;width:min(100%,48px);height:auto}
+.insight-plant:last-child{color:var(--leaf);font-weight:700}
+.insight-garden p{font-size:13px;color:#426359}
+.insight-score{flex-wrap:wrap}
+.insight-score strong:last-child{color:var(--leaf);font-variant-numeric:tabular-nums}
+.week-insight .insight-gain{margin-top:13px}
+.insight-gain strong{font-size:15px}
+.insight-gain p{margin:0}
+.insight-next{display:grid;gap:13px;margin-top:18px}
+.insight-next strong{font-size:14px;padding-top:14px;border-top:1px solid var(--line)}
+.insight-next .primary{padding-inline:10px}
+@media(max-width:390px){
+  .insight-plant{font-size:11px}
+  .insight-garden{padding-inline:6px}
+  .insight-garden p{font-size:12px}
+  .insight-score{font-size:15px}
+}
+@media(max-height:650px){
+  .week-insight{max-height:95vh;max-height:95dvh}
+  .insight-head{padding-block:8px}
+  .insight-head h2{font-size:19px}
+  .insight-garden{padding-block:8px;margin-bottom:10px}
+  .insight-strip{margin:4px 0}
+  .insight-body p{font-size:13px;margin-top:2px}
+  .insight-next,.week-insight .insight-gain{margin-top:9px}
+  .insight-next{gap:8px}
+  .insight-next strong{padding-top:8px}
+}
+@media(forced-colors:active){
+  .insight-plant svg{forced-color-adjust:none}
+}
