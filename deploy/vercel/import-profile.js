@@ -75,6 +75,7 @@ window.ProfileImport = (() => {
         if (item.warmups) add(body,'span','import-stats',count(item.warmups,'warm-up')+' in Mistakes');
         if (item.cases) add(body,'span','import-stats',count(item.cases,'reasoning case')+' tried');
         if (item.unfinished) add(body,'span','import-stats',count(item.unfinished,'unfinished case'));
+        if (item.labs) add(body,'span','import-stats',count(item.labs,'lab')+' tried');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};

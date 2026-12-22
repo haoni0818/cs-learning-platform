@@ -118,7 +118,7 @@ window.CasePractice=(()=>{
   }
   function options(host,state,today,launch){
     const group=add(host,'section','case-tiles');
-    group.setAttribute('aria-label','Reasoning practice');
+    group.setAttribute('aria-label','Practice activities');
     for(const mode of modes){
       const id=next(state,mode,today);
       const count=solved(state,mode);
@@ -132,6 +132,7 @@ window.CasePractice=(()=>{
         mode==='beat'?'Spot a mistake':'Mark an answer';
       add(text,'small','',label);
     }
+    return group;
   }
   function describe(ref){
     const item=get(ref.kind,ref.id);
@@ -371,5 +372,5 @@ window.CasePractice=(()=>{
     const review=options.restore&&locked===undefined&&history(state,mode).some(row=>row.id===id);
     draw(locked,undefined,review);
   }
-  return Object.freeze({names,get,hash,parse,answer,next,update,misses,mistakes,describe,options,render,criteria});
+  return Object.freeze({names,get,hash,parse,answer,next,update,misses,mistakes,describe,options,render,criteria,choose});
 })();

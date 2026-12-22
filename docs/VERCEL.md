@@ -1,6 +1,6 @@
-# Public trial v0.72 and guest builds
+# Public trial v0.73 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=72#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=72) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=72#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=72#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=73#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=73) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=73#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=73#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=72#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=73#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -32,9 +32,17 @@ python -B scripts/verify_class_pages.py --build ../class-site
 
 The verifier only reads the fixed public Pages site. It returns a nonzero status for a stale or unavailable asset. Use a synthetic guest to check the live student interactions. Regular releases only deliver the online site.
 
+## CS Lab
+
+The [four guided labs](https://haoni0818.github.io/cs-learning-platform/?v=73#lab) use IDs 0 to 3 for image resolution, colour depth, sampling rate and sampling resolution. Each saves one pending prediction and a comparison flag until a quick check records the first and most recent outcomes, the study day and any previous miss. Free play changes only the URL fragment. **Copy link** builds the URL from the page path and two validated settings. It excludes the query string and learning records.
+
+The image is an original 320 × 200 canvas scene. Smaller versions average the source pixels before conversion to a fixed palette or 24-bit RGB. The melody is a synthetic two-second mono signal. Upper harmonics are limited before sampling. The audio is quantised at the selected resolution and resampled for device playback. The whole-wave display summarises amplitude. The 2 ms detail shows individual samples starting 50 ms into the first note. Audio starts on a tap and stops on navigation. There are no audio or image uploads.
+
+Sizes show the uncompressed pixel or sample payload, excluding headers and palette storage. Free play supports widths of 80, 160 and 320 pixels, depths of 1, 4, 8 and 24 bits per pixel, rates of 4, 8 and 16 kHz and sample resolutions of 4, 8 and 16 bits.
+
 ## Reasoning practice
 
-The public build includes 18 authored examples each for **Beat the AI** and **Be the Examiner**. The simulated solutions require no model calls. Practice rubrics are original and independent of Cambridge grading. Use stable one-based links such as [case 1](https://haoni0818.github.io/cs-learning-platform/?v=72#beat-the-ai/1) or [sample answer 1](https://haoni0818.github.io/cs-learning-platform/?v=72#examiner/1).
+The public build includes 18 authored examples each for **Beat the AI** and **Be the Examiner**. The simulated solutions require no model calls. Practice rubrics are original and independent of Cambridge grading. Use stable one-based links such as [case 1](https://haoni0818.github.io/cs-learning-platform/?v=73#beat-the-ai/1) or [sample answer 1](https://haoni0818.github.io/cs-learning-platform/?v=73#examiner/1).
 
 An unfinished case stores its confirmed first choice in the active profile. Finishing replaces this choice with a first and latest score out of two, the latest study day and a flag for any past miss. The activity prioritises unfinished work, earlier mistakes and then new cases. Students can retry immediately from **Mistakes**. Homework, check-ins and scheduled reviews stay separate.
 

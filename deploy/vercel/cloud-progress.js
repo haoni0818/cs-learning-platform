@@ -151,6 +151,7 @@ window.CloudProgress=(()=>{
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
+              labs:Object.keys(state.labs||{}).length,
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
             }));

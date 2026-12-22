@@ -62,7 +62,7 @@ window.SavedShelf = (() => {
     const lead=add(section,'div','shelf-lead');
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
-    const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
+    const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework',lab:'Labs'};
     const group=r=>['practice','follow','warmup','beat','exam'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
@@ -85,7 +85,7 @@ window.SavedShelf = (() => {
         const empty=add(list,'div','shelf-empty');
         icon(empty);
         add(empty,'strong','',kind==='all'?'Nothing saved yet':'No saved '+fields[kind].toLowerCase());
-        add(empty,'p','','Use the bookmark on a question or flashcard to keep it here.');
+        add(empty,'p','','Use the bookmark on a question, flashcard or lab to keep it here.');
       }
       for(const item of visible){
         const row=add(list,'article','shelf-item');

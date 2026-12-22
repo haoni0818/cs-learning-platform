@@ -13,11 +13,11 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue the v0.72 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Keep real student data private. Only publish reviewed code and public assets to the existing GitHub repository and Pages site under the project owner’s instructions. Keep new hosting and paid APIs disabled.
+> Continue the v0.73 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Keep real student data private. Only publish reviewed code and public assets to the existing GitHub repository and Pages site under the project owner’s instructions. Keep new hosting and paid APIs disabled.
 
-## Week 1 public trial · v0.72
+## Week 1 public trial · v0.73
 
-[Homework](https://haoni0818.github.io/cs-learning-platform/?v=72#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=72) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=72#mistakes) · [Student and teacher guide](docs/WEEK-01.md)
+[Homework](https://haoni0818.github.io/cs-learning-platform/?v=73#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=73) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=73#mistakes) · [Student and teacher guide](docs/WEEK-01.md)
 
 The release target is the [live class website](https://haoni0818.github.io/cs-learning-platform/). Keep reviewed source on `main` and the matching generated site on `gh-pages`. Follow the [Pages release checks](docs/VERCEL.md#github-pages-trial) on every update, including the unversioned address students have bookmarked. Do not generate separate offline handouts or ZIP files for routine releases.
 
@@ -71,6 +71,7 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 ## Where to resume
 
+- **v0.73 public trial** adds four guided labs, two free play studios and shareable settings. Keep lab IDs 0 through 3 stable. Use generated scenes and audio. Only the final check enters Mistakes.
 - **v0.72 public trial** adds two optional Chapter 1 activities in Practice. Keep the 18 case positions in each bank stable for links, saved work and retries. The examples are authored and use no student responses or live AI.
 - **v0.71 public trial** adds an isolated public class board, 32 warm-ups, targeted feedback after submission and a suggested teaching point. Keep the teacher dashboard off the projector. Warm-up links contain only fixed public item IDs.
 - **v0.70 public trial** brings Saved and a seven-day summary to the hosted classroom. Daily rounds now distinguish known hint use from unavailable historical data. Verify the deployed assets with scripts/verify_class_pages.py.
