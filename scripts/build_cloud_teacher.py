@@ -95,6 +95,7 @@ PAGE = """<!doctype html>
     <p id="check-records" class="wrong" hidden></p>
     <p id="report-warning" class="wrong" hidden></p>
   </section>
+  <section id="lesson-focus" hidden aria-label="Suggested class review"></section>
   <section class="panel" id="conflict" hidden>
     <h2>Conflicting histories excluded</h2>
     <p>Check the submission history for these accounts.</p>
@@ -124,10 +125,12 @@ def render():
     assets = reader.ROOT / "deploy/vercel"
     script = "\n".join((
         "(() => { 'use strict';", (assets / "week-one.js").read_text("utf-8"),
+        (assets / "answer-patterns.js").read_text("utf-8"),
+        (assets / "class-focus.js").read_text("utf-8"),
         reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
-    style = reader.CSS + CSS
+    style = reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")
     return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))

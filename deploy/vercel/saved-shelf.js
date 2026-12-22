@@ -63,7 +63,7 @@ window.SavedShelf = (() => {
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
     const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
-    const group=r=>['practice','follow'].includes(r.kind)?'questions':r.kind;
+    const group=r=>['practice','follow','warmup'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
     const picker=add(lead,'select','shelf-filter');

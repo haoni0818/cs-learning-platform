@@ -1,0 +1,42 @@
+.class-focus{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px 24px;
+  margin-top:16px;
+  padding:17px 22px;
+  background:#fff;
+  border:1px solid #d9e5dc;
+  border-radius:16px;
+  overflow-wrap:anywhere;
+}
+.focus-label{display:block;font-size:.85rem;color:#096854;font-weight:700}
+.focus-topic h2{font-size:1.17rem;letter-spacing:-.02em;margin:2px 0}
+.class-focus p{margin:0;line-height:1.42}
+.class-focus .focus-score{font-size:.9rem;font-variant-numeric:tabular-nums;margin-bottom:9px}
+.class-focus .focus-match{color:#89511b;font-weight:590;font-size:.91rem;margin-bottom:3px}
+.class-focus .focus-ask{color:#183b32;font-size:1rem}
+.focus-action{display:grid;text-align:center;gap:5px}
+.focus-action small{font-size:.8rem}
+.focus-board{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:46px;
+  border-radius:12px;
+  background:#096854;
+  color:#fff;
+  padding:10px 18px;
+  text-decoration:none;
+  font-weight:660;
+  font-size:.96rem;
+}
+.focus-board:hover{background:#075744}
+.focus-inline{padding:14px 16px}
+.focus-inline .focus-board{color:#096854;border:1px solid #a2caba;background:#fff}
+.focus-inline .focus-board:hover{background:#e4f4e8}
+.focus-inline+h3{margin-top:16px}
+@media(max-width:680px){
+  .class-focus{grid-template-columns:minmax(0,1fr);padding:15px;gap:12px}
+  .focus-inline{padding:12px}
+}

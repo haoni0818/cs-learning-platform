@@ -308,6 +308,7 @@ const Review = (() => {
       add(cell, 'strong', count);
       add(cell, 'span', label);
     }
+    window.ClassFocus?.attach(host, Reader, row);
     if (!row.missed) return;
     add(host, 'h3', 'Who to follow up with');
     add(host, 'p', 'Latest answers for this question', 'hint');

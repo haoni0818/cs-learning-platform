@@ -1,6 +1,6 @@
-# Public trial v0.70 and guest builds
+# Public trial v0.71 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=70#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=70) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=70#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=70#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=71#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=71) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=71#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=71#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=70#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=71#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -22,7 +22,7 @@ For the account-enabled site, pass only the public Firebase Web configuration to
 python -B scripts/build_class_pages.py --out ../class-site --web-config ../firebase-web.json
 ```
 
-Verify the generated directory includes `cloud.js` and `teacher.html`. Publish only that directory on the dedicated `gh-pages` branch. Updating `main` alone leaves the hosted site unchanged. Keep the manual offline reader and imports outside the public directory. The separate `scripts/build_pages.py` builder produces a guest-only site.
+Verify the generated directory includes `cloud.js`, `teacher.html` and `board.html`. Publish only that directory on the dedicated `gh-pages` branch. Updating `main` alone leaves the hosted site unchanged. Keep the manual offline reader and imports outside the public directory. The separate `scripts/build_pages.py` builder produces a guest-only site.
 
 Publish reviewed source and the matching class build together. When the Pages deployment finishes, compare the live root address, teacher page, scripts, question bank and visual assets against the exact generated directory.
 
@@ -31,6 +31,14 @@ python -B scripts/verify_class_pages.py --build ../class-site
 ~~~
 
 The verifier only reads the fixed public Pages site. It returns a nonzero status for a stale or unavailable asset. Use a synthetic guest to check the live student interactions. Regular releases only deliver the online site.
+
+## Classroom projection
+
+The [public class board](https://haoni0818.github.io/cs-learning-platform/board.html) runs in a separate tab with a self-contained script and stylesheet. Its content security policy disallows network connections. It does not load the Firebase client or the teacher dashboard. Only the public topic and example numbers appear in links. Keep version 1 topic and example positions stable.
+
+The builder reads precomputed QR bitmaps for the 32 public links. If the site address changes, update the canonical URL in the builder and warm-up module, then run `python -B scripts/build_class_board.py --generate-codes` with `segno==1.6.6` available. A normal build has no QR library dependency. Verify the codes independently against the student links.
+
+Homework marking remains unchanged. Exact matches to a known answer pattern can trigger additional advice after submission. Ambiguous matches are suppressed. The teacher view counts one latest valid submission per account and requires at least two matching responses for a shared pattern. On the student side, only saved item references and missed or corrected flags are retained for warm-ups. They remain in the selected profile and stay out of teacher receipts.
 
 ## Saved and Your week
 

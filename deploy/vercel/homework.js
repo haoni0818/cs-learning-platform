@@ -304,8 +304,11 @@ window.GuestHomework = (() => {
       if (!correct) {
         add(pair,'span','','Correct answer');
         add(pair,'strong','hw-answer',q.answer);
+        const pattern=window.AnswerPatterns?.diagnose(q.id,raw);
+        if(pattern)ctx.terms(add(parent,'p','hw-coach'),pattern.student);
       }
       ctx.terms(add(parent,'p','hw-why'),q.explanation);
+      if(ctx.warmup)button(parent,'hw-example','Try a new example',()=>ctx.warmup(items.indexOf(q)));
     }
     function feedback(panel, v) {
       add(panel,'h2','hw-subheading','Feedback by question');

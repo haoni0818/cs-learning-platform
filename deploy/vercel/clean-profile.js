@@ -121,6 +121,13 @@ window.CleanProfile = (() => {
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
+    // Warm-up v1 has four variants per topic. Look up only the exact keys
+    // 0 through 31, so strings like "01" never become a different attempt.
+    const warmups = own(state,'warmupMisses');
+    for (let key=0; key<32; key++) {
+      const corrected = own(warmups,key);
+      if (bool(corrected)) (clean.warmupMisses ??= {})[key] = corrected;
+    }
     if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
     const versions = clean.homework?.versions || [];
     const fields = new Set();

@@ -10,7 +10,7 @@ const run = (name,context) => vm.runInNewContext(
   readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8'),context);
 function client() {
   const window = {};
-  for (const name of ['week-one','transfer','recall','marks','clean-profile']) run(name,{window});
+  for (const name of ['week-one','transfer','recall','warmup','marks','clean-profile']) run(name,{window});
   return window;
 }
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -21,7 +21,7 @@ test('marks keep distinct skills, variants, cards and homework in most recent or
   const field = WeekOne.items[0].id;
   const rows = [
     {kind:'card',id:2},{kind:'practice',id:2,index:0},{kind:'practice',id:2,index:1},
-    {kind:'homework',id:field},{kind:'follow',id:field,index:0},
+    {kind:'homework',id:field},{kind:'follow',id:field,index:0},{kind:'warmup',id:2,index:0},
   ];
   assert.equal('marks' in CleanProfile.copy(state),false);
   for (const ref of rows) assert.equal(marks.toggle(state,{...ref,answer:'private'}),true);
@@ -31,6 +31,7 @@ test('marks keep distinct skills, variants, cards and homework in most recent or
   assert.equal(marks.toggle(state,rows[1]),true);
   assert.equal(marks.has(state,rows[1]),false);
   assert.equal(marks.has(state,rows[2]),true);
+  assert.equal(marks.has(state,rows.at(-1)),true);
   assert.deepEqual(plain(saved),recent);
   marks.toggle(state,rows[1]);
   assert.deepEqual(plain(marks.list(state)[0]),rows[1]);
@@ -39,7 +40,7 @@ test('marks keep distinct skills, variants, cards and homework in most recent or
 });
 
 test('all public items survive a clean round trip without duplicates, arbitrary text or invalid IDs', () => {
-  const {StudyMarks:marks,WeekOne,GuestTransfer,CleanProfile} = client();
+  const {StudyMarks:marks,WeekOne,GuestTransfer,Warmup,CleanProfile} = client();
   const refs = [];
   [4,4,3,5,4,4].forEach((count,topic)=>{
     for (let i=0;i<count;i++) refs.push({kind:'card',id:10*topic+i});
@@ -51,10 +52,13 @@ test('all public items survive a clean round trip without duplicates, arbitrary 
     refs.push({kind:'homework',id});
     GuestTransfer.items[id].forEach((_,index)=>refs.push({kind:'follow',id,index}));
   }
-  assert.equal(refs.length,450);
+  Warmup.items.forEach((group,id)=>group.forEach((_,index)=>refs.push({kind:'warmup',id,index})));
+  assert.equal(refs.length,482);
   const invalid = [null,[],{kind:'homework',id:'private'},{kind:'follow',id:'constructor',index:0},
     {kind:'follow',id:WeekOne.items[0].id,index:6},{kind:'card',id:23},{kind:'card',id:'1'},
     {kind:'practice',id:24,index:0},{kind:'practice',id:16,index:9},{kind:'practice',id:0,index:9},
+    {kind:'warmup',id:8,index:0},{kind:'warmup',id:0,index:4},{kind:'warmup',id:2,index:'2'},
+    {kind:'warmup',id:'0',index:1},{kind:'warmup',id:-1,index:0},{kind:'warmup',id:2,index:0.5},
     {kind:'practice',id:1,index:-1},{kind:'practice',id:1,index:0.5},{kind:'private',id:2}];
   const state = {marks:[...invalid,...refs.map(ref=>({...ref,answer:'private'})),...refs]};
   for (const ref of invalid) assert.equal(marks.toggle(state,ref),false);
@@ -66,7 +70,28 @@ test('all public items survive a clean round trip without duplicates, arbitrary 
   assert.deepEqual(plain(marks.list(state)),refs);
 });
 
-test('a guest with only a mark can choose to import it and then unmark on the account', async () => {
+test('warm-up retries keep only exact keys and boolean values, separate from homework history', () => {
+  const {WeekOne:week,CleanProfile:clean} = client();
+  const answers = Object.fromEntries(week.items.map(q=>[q.id,q.answer]));
+  const homework = {id:week.id,draft:null,versions:[{version:1,submitted:'2026-12-22T08:30:00.000Z',answers}]};
+  const all = Object.fromEntries(Array.from({length:32},(_,i)=>[i,i%2===0]));
+  const copy = clean.copy(clean.copy({homework,warmupMisses:all}));
+  assert.deepEqual(plain(copy.homework),homework);
+  assert.deepEqual(plain(copy.warmupMisses),all);
+  copy.warmupMisses[31] = true;
+  assert.equal(all[31],false);
+  const messy = Object.assign(Object.create({6:true}),{
+    '00':true,'01':true,'1.0':true,'2e0':true,' 3':false,'4 ':false,'+5':true,'-1':true,
+    '32':true,'9':1,'10':'false','11':{answer:'private'},'12':null,'15':[],comment:'private',
+    '0':false,'31':true
+  });
+  assert.deepEqual(plain(clean.copy({warmupMisses:messy}).warmupMisses),{0:false,31:true});
+  for (const invalid of [null,{},[true,false],true,{'-0':true},{2:'true'}]) {
+    assert.equal('warmupMisses' in clean.copy({warmupMisses:invalid}),false);
+  }
+});
+
+async function importGuest(seed) {
   const window = client(), local = new Map(), tab = new Map();
   const storage = map => ({getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)});
   const panel = {open:true,querySelector:()=>({}),setAttribute(){}};
@@ -88,12 +113,12 @@ test('a guest with only a mark can choose to import it and then unmark on the ac
   run('cloud-progress',context);
   const {LocalProfiles:guest,CloudProgress:cloud} = window;
   guest.open('guest');
-  const ref = {kind:'practice',id:0,index:8};
-  guest.save({marks:[ref],comment:'private'});
+  guest.save({...seed,comment:'private'});
   const original = guest.read();
   window.ProfileImport = {choose:async ({candidates})=>{
     assert.equal(candidates.length,1);
-    assert.equal(candidates[0].marks,1);
+    assert.equal(candidates[0].marks,seed.marks?.length||0);
+    assert.equal(candidates[0].warmups,Object.keys(seed.warmupMisses||{}).length);
     assert.equal(head,undefined);
     return candidates[0].id;
   }};
@@ -101,12 +126,33 @@ test('a guest with only a mark can choose to import it and then unmark on the ac
   await login('example','synthetic');
   const account = await cloud.open(guest);
   await account.flush();
-  assert.deepEqual(JSON.parse(head.payload).marks,[ref]);
   assert.equal(head.payload.includes('private'),false);
+  return {window,account,original,guest,snapshot:()=>JSON.parse(head.payload)};
+}
+
+test('a guest with only a mark can choose to import it and then unmark on the account', async () => {
+  const ref = {kind:'practice',id:0,index:8};
+  const {window,account,original,guest,snapshot} = await importGuest({marks:[ref]});
+  assert.deepEqual(snapshot().marks,[ref]);
   const state = JSON.parse(account.read());
   window.StudyMarks.toggle(state,ref);
   account.save(state);
   await account.flush();
-  assert.equal('marks' in JSON.parse(head.payload),false);
+  assert.equal('marks' in snapshot(),false);
+  assert.equal(guest.read(),original);
+});
+
+test('a guest with only warm-up mistakes can import, correct and bookmark without a homework receipt', async () => {
+  const {window,account,original,guest,snapshot} = await importGuest({warmupMisses:{0:false,5:true}});
+  assert.deepEqual(snapshot().warmupMisses,{0:false,5:true});
+  const state = JSON.parse(account.read());
+  const ref = {kind:'warmup',id:0,index:0};
+  state.warmupMisses[0] = true;
+  assert.ok(window.StudyMarks.toggle(state,ref));
+  assert.ok(account.save(state));
+  await account.flush();
+  assert.deepEqual(snapshot().warmupMisses,{0:true,5:true});
+  assert.deepEqual(snapshot().marks,[ref]);
+  assert.equal('homework' in snapshot(),false);
   assert.equal(guest.read(),original);
 });

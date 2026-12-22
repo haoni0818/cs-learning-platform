@@ -45,6 +45,8 @@
 
   function resetScreen() {
     dashboard.hidden = true;
+    el('lesson-focus').hidden = true;
+    el('lesson-focus').replaceChildren();
     Review.reset();
     for (const id of ['submitted-count','waiting','check-records','report-warning','class-status']) {
       el(id).replaceChildren();
@@ -137,6 +139,7 @@
     el('report-warning').textContent = warnings.join(' · ');
     el('report-warning').hidden = !warnings.length;
     Review.draw(receipts);
+    window.ClassFocus?.render(el('lesson-focus'),Reader);
   }
   // Query order can change without any change to the class. Keep version
   // order, but compare top-level documents and map fields in stable order.

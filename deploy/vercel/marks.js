@@ -17,6 +17,7 @@ window.StudyMarks = (() => {
     if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
       return {kind,id,index};
     }
+    if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {

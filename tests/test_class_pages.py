@@ -17,7 +17,16 @@ class ClassPages(unittest.TestCase):
                     release.build(target, wrong)
                 self.assertFalse(target.exists())
             html = release.build(target, config).read_text('utf8')
-            self.assertEqual(set(p.name for p in target.iterdir()), build_pages.PUBLISHED | {'teacher.html','cloud.js'})
+            self.assertEqual(set(p.name for p in target.iterdir()),
+                             build_pages.PUBLISHED | {'teacher.html','cloud.js','board.html'})
+            board = (target / 'board.html').read_text('utf8')
+            self.assertIn("connect-src 'none'", board)
+            self.assertNotRegex(board, r'cloud\.js|classCloud|ClassCloud|sessionStorage|localStorage|fetch\(|WeekOne\.items|unsafe-inline')
+            links = re.findall(r'"https://haoni0818\.github\.io/cs-learning-platform/#warmup/1/(\d+)/(\d+)":', board)
+            self.assertCountEqual(links, [(str(q), str(v)) for q in range(1,9) for v in range(1,5)])
+            for tag in ('script','style'):
+                [source] = re.findall(f"<{tag}>(.*?)</{tag}>", board, re.S)
+                self.assertIn("'" + release.build_class_board.digest(source) + "'", board)
             teacher = (target / 'teacher.html').read_text('utf8')
             version, = re.findall(r'src="\./cloud.js\?v=([a-f0-9]{12})"',html)
             self.assertIn(f'src="./cloud.js?v={version}"', teacher)

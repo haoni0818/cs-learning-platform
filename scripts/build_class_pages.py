@@ -9,9 +9,9 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import build_cloud_teacher, build_pages
+from scripts import build_class_board, build_cloud_teacher, build_pages
 
-PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html'}
+PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html'}
 PROJECT = 'cs9618-feedback-7i6ef1'
 CONNECT = ('https://identitytoolkit.googleapis.com https://firestore.googleapis.com '
            'https://securetoken.googleapis.com')
@@ -29,6 +29,7 @@ def build(out, config):
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
                        for name in ('student-login', 'import-profile'))
     teacher = build_cloud_teacher.render()
+    board = build_class_board.render()
     index = build_pages.build(out)
     site = index.parent
     html = index.read_text('utf-8')
@@ -42,6 +43,7 @@ def build(out, config):
     teacher = build_pages._replace(teacher, '"./cloud.js"', '"./cloud.js?v=' + version + '"')
     (site / 'cloud.js').write_bytes(public.encode())
     (site / 'teacher.html').write_bytes(teacher.encode())
+    (site / 'board.html').write_bytes(board.encode())
     (site / 'study.js').write_bytes((code + ';\n' + client.replace('?v=' + original, '?v=' + version)).encode())
     (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
     index.write_bytes(html.encode())

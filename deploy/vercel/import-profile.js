@@ -72,6 +72,7 @@ window.ProfileImport = (() => {
         const homework = item.version ? 'Homework V'+item.version : 'No submission';
         add(body,'span','import-stats',homework+(item.draft?' · Draft saved':'')+
           (item.marks?' · '+count(item.marks,'marked item'):''));
+        if (item.warmups) add(body,'span','import-stats',count(item.warmups,'warm-up')+' in Mistakes');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};

@@ -118,6 +118,7 @@
     items: Object.freeze(items),
     safeDraft: (id, raw) => !parse(id, raw, true).error,
     validate: (id, raw) => parse(id, raw).error || '',
+    normalise: (id, raw) => parse(id, raw).value ?? null,
     check(id, raw) {
       const parsed = parse(id, raw);
       return !parsed.error && parsed.value === byId.get(id).answer;
