@@ -130,6 +130,7 @@ window.ChapterRun=(()=>{
     const u=data.units[data.selected-1],mixed=u.unit===7,done=u.status==='complete';
     const container=box(root,'cr-world');
     heading(container,'Back to Today',()=>window.StudyPlan.go('today'));
+    window.NetworkRun?.picker(container.querySelector('.cr-top'),1);
     const banner=box(container,'cr-banner');
     const hero=box(banner,'cr-hero-copy');
     flag(hero,'book-2','Chapter 1 review');
@@ -357,14 +358,15 @@ window.ChapterRun=(()=>{
       // The server considers due reviews when choosing the next unopened set.
       const action=next.unit===7?(resume?'Resume challenge':'Start challenge'):resume?'Resume set':'Next set';
       icon(button(links,'cr-btn cr-advance',action,()=>load(null,'play')),'arrow-right');
-    }else if(!park){
-      button(links,'cr-btn cr-practice','Practise '+display(topic),()=>toFocus(topic),'book-2');
+    }else if(!park&&window.NetworkRun){
+      button(links,'cr-btn cr-practice','Explore Chapter 2',()=>window.StudyPlan.go('chapter2'),'arrow-right');
     }
     const more=node(links,'details','cr-more');
     node(more,'summary','','More options');
     if((!fromProgress||mixed)&&window.SkillProgress?.show)button(more,'cr-progress','Progress · '+display(topic),()=>window.SkillProgress.show(topic,'chapter'),'chart-bar');
     window.PaperDrill.entry(more,unit);
-    if(!data.finished||park)button(more,'cr-practice','Past papers & flashcards',()=>toFocus(topic),'book-2');
+    if(park&&window.NetworkRun)button(more,'cr-practice','Explore Chapter 2',()=>window.StudyPlan.go('chapter2'),'arrow-right');
+    button(more,'cr-practice','Past papers & flashcards',()=>toFocus(topic),'book-2');
     if(!mixed)button(more,'cr-share','Write a card for classmates',()=>window.Community.shareCard(topic),'pencil');
     if(!direct)button(more,'cr-exit','Back to Today',()=>window.StudyPlan.go('today'),'arrow-left');
     node(sheet,'p','cr-private','Progress saved. No change to your exam marks.');

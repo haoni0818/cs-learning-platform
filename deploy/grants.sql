@@ -31,6 +31,9 @@ ON school_card_drafts TO school_api;
 -- Optional guide codes share their attempt's immutable, API-only permissions.
 GRANT SELECT, INSERT ON school_daily_paths, school_daily_checks TO school_api;
 GRANT SELECT, INSERT ON school_chapter_checks TO school_api;
+-- Chapter 2 uses append-only receipts, separate from the Chapter 1 schedule.
+REVOKE ALL ON school_network_checks FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT ON school_network_checks TO school_api;
 GRANT SELECT, INSERT ON school_recall_checks TO school_api;
 REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_paper_checks TO school_api;

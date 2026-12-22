@@ -4,7 +4,7 @@ Run this NGINX instance separately on the school’s Linux server. The checks be
 
 The [Compose deployment](../README.md) publishes HAProxy on `127.0.0.1:8000` only. The student proxy must forward requests exclusively to this address. Never direct it to a personal preview, database or model service. Give teachers a separate, protected HTTPS address.
 
-**Keep ports 8000, 18050–18057 and 18086 local.** Only the student HTTPS listener on port 443 should be reachable from the internet. Keep teacher access, PostgreSQL, Redis, administration and monitoring endpoints private.
+**Keep port 8000 and all preview ports, including 18086, local.** Only the student HTTPS listener on port 443 should be reachable from the internet. Keep teacher access, PostgreSQL, Redis, administration and monitoring endpoints private.
 
 ## Check the configuration offline
 
@@ -15,11 +15,17 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.57, expect **82 allowed method and path pairs** and **82 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.58, expect **84 allowed method and path pairs** and **110 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+
+Regenerate the v0.58 gateway before opening Chapter 2. The student session is required for both new routes. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true`. The summary is off by default.
+
+- `GET /v1/chapters/2` accepts no query or a single `?unit=N` with an integer from 1 to 10 and no leading zero. Keep all other chapters and paths under this prefix blocked.
+- `POST /v1/chapters/2/check` takes the answer and request ID in the JSON body. Forward the original body, session tag and origin. Do not allow query parameters or record the body.
+- Using synthetic accounts, confirm the gateway returns 401 on a read without a cookie, 403 for a write without the correct origin and 404 for a learner selector, invalid unit, repeated unit or wrong method. Confirm that the application rechecks the session and keeps two students’ progress separate.
 
 Chapter 1 warm-ups use the existing authenticated `GET /v1/recall` route. Preserve `?warmup=true` exactly, including at any upstream school proxy. The plain request must keep its previous behaviour. The route comparison checks that `warmup` is an optional boolean that defaults to false. Never add a new public warm-up path or a separate login. Keep the response private with `Cache-Control: no-store`.
 
-The v0.56 teacher report uses `GET /v1/teacher/daily-review` only on the private teacher service. Leave the student allowlist unchanged from v0.55. The preflight checks that the private route supports only GET and that the public proxy denies it. Verify a 404 through the student gateway, including with a valid student cookie. On the private service, verify a signed-in student receives 403 and a teacher sees only their own class. Keep report responses out of caches and logs.
+The v0.56 teacher report uses `GET /v1/teacher/daily-review` only on the private teacher service. Keep that route outside the student allowlist. The preflight checks that the private route supports only GET and that the public proxy denies it. Verify a 404 through the student gateway, including with a valid student cookie. On the private service, verify a signed-in student receives 403 and a teacher sees only their own class. Keep report responses out of caches and logs.
 
 When upgrading from v0.54 or earlier, regenerate the student gateway for `GET /v1/daily-path/history`. This requires a student session. Accept only the bare path, `?day=YYYY-MM-DD`, or `?day=YYYY-MM-DD&step=0&before_round=9` in that order. Steps are 0, 1 or 2. A cursor is a positive decimal integer without leading zeros. The edge checks the syntax and a ten-digit limit. The application validates the date, 28-day window and maximum cursor of 2147483647. Keep the existing `GET /v1/daily-path?guided=true&quick=true` route. Preserve allowed query strings and disable shared caching.
 
@@ -35,7 +41,7 @@ On a Linux host with NGINX and OpenSSL installed, run the separate loopback chec
 python3 -B deploy/internet/loopback.py
 ```
 
-The check creates a disposable certificate in a temporary directory and starts a synthetic backend and temporary NGINX on random loopback ports. It runs `nginx -t`, then checks TLS, rejection of incorrect hostnames, blocked teacher and token access, registration and login requests, rate limits, cookie forwarding, request size limits, allowed repeated query values, history paging and rejection of history writes. It checks exact forwarding of the authenticated warm-up query and rejects anonymous reads and POST requests to that URL. It verifies the teacher daily review is blocked and checks timely delivery of the first server-sent event (SSE). A separate local listener checks the private WebSocket upgrade and subprotocol headers.
+The check creates a disposable certificate in a temporary directory and starts a synthetic backend and temporary NGINX on random loopback ports. It runs `nginx -t`, then checks TLS, rejection of incorrect hostnames, blocked teacher and token access, registration and login requests, rate limits, cookie forwarding, request size limits, allowed repeated query values, history paging and rejection of history writes. It checks the Chapter 2 query and request body, rejects unexpected selectors and verifies exact forwarding of the authenticated warm-up query and rejects anonymous reads and POST requests to that URL. It verifies the teacher daily review is blocked and checks timely delivery of the first server-sent event (SSE). A separate local listener checks the private WebSocket upgrade and subprotocol headers.
 
 The check stops the temporary processes and listeners and removes the certificate when finished. It uses no school certificates, accounts, student records or external services. Validate real sessions, firewalls, the teacher VPN, the public certificate chain and voice inference separately.
 

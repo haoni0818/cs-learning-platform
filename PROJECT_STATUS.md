@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**v0.57 development · schema 28 · school rollout pending.** Continue from this private checkout. Start with the Chapter 1 student journey and the teacher’s view of the same work. Run design work and school preparation in parallel.
+**v0.58 development · schema 29 · school rollout pending.** Continue from this private checkout. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
 
 Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
@@ -10,6 +10,8 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
+| [Chapter 2](http://127.0.0.1:18082/#chapter2) · [Today](http://127.0.0.1:18082/#today) | v0.58 full authorised local bank. Start with Number systems, or switch to Communication. 970 questions with verified images, including 26 classified under Chapter 2. |
+| [Progress](http://127.0.0.1:18081/#progress) · [Mistake book](http://127.0.0.1:18081/#recall) · [Class practice](http://127.0.0.1:18081/?view=teacher#chapter-class) | v0.58 synthetic practice. The temporary session includes one completed set, with two first-time passes and one correction. A fresh launch with `--class-examples` requires doing the set again. |
 | [Today](http://127.0.0.1:18077/#today) · [Quick review](http://127.0.0.1:18077/#quick-review) | v0.57 synthetic class. Use `--port 18077 --class-examples --daily-examples` for Chapter 1 reviews and mobile daily goals. |
 | [Review recap](http://127.0.0.1:18078/#quick-review) | v0.57 separate local session after three scheduled reviews. Two passed and one is due tomorrow. A fresh launch requires completing a round to see this screen. |
 | [Full catalog](http://127.0.0.1:18079/#today) | v0.57 local preview with 970 authorised questions and verified images. A learner with no practice history starts with Number systems. |
@@ -29,10 +31,11 @@ These links work only on the computer running each local service. Keep every pre
 | [Original personal workspace](http://127.0.0.1:18086/) | Separate private service on the original computer. Leave its identities, records and running process untouched. |
 | [Appearance studies](http://127.0.0.1:18054/reward-preview.html) | Earlier visual experiments for comparison. The 3D neon experiment is archived. |
 
-For a full-bank preview on 18061, 18060, 18055 or 18057, add `--catalog "<approved-directory>/catalog.sqlite3"` to the home command with your chosen port. Keep the approved snapshot and its [matching supplements](QUESTION_BANK.md#authorised-home-preview) read-only and outside Git. Full-bank mode starts without example progress. Ports alone do not select content.
+For a full-bank preview on 18082, 18061, 18060, 18055 or 18057, add `--catalog "<approved-directory>/catalog.sqlite3"` to the home command with your chosen port. Keep the approved snapshot and its [matching supplements](QUESTION_BANK.md#authorised-home-preview) read-only and outside Git. Full-bank mode starts without example progress. Ports alone do not select content.
 
 ## Current work
 
+- **[Chapter 2](docs/PROGRESS.md#chapter-2-communication)** has 27 skills, two original scenarios per skill and a nine-step challenge. The direct path, first-attempt feedback, correction, check-in and private teacher totals were exercised with synthetic accounts. Chapter 2 corrections and mixed practice are separate from Chapter 1 spaced review. The new questions still need subject-teacher sign-off.
 - **My learning** puts the current task first. Flashcards, badges and practice stay here. [Today](http://127.0.0.1:18060/#today) and the [offline study sheet](docs/STUDY_PREVIEW.md) no longer show experimental controls. The prototypes remain outside the web bundle.
 - **Community** opens on approved posts from the class. A mark unlocks discussion of that question. Each week, three different readers can light the three lamps by marking peer posts helpful. The totals are anonymous and reflect withdrawals. [Duolingo's feed](https://blog.duolingo.com/core-tabs-redesign/) and [Friends Quests](https://blog.duolingo.com/friends-quests/) informed the simple reaction and shared goal.
 - **Timed practice** supports complete Paper 1 and 2 sets, server deadlines, question flags, autosave, resume and a final review. Marking requires an explicit request. Allowed AI practice marking also needs consent and a privacy check. Blank questions count as zero. Pending marks keep the total hidden.
@@ -61,7 +64,7 @@ For a full-bank preview on 18061, 18060, 18055 or 18057, add `--catalog "<approv
 | 1 · Student | [Today](web/school-ui/study-plan.js), Chapter 1, flashcards, quick drills, exam corrections and [mistake review](web/school-ui/recall.js). | Check English phone and desktop flows with one main action per screen. Prioritise assigned and unfinished work. Check Chapter 1 cards after refresh, original scans and zoom, all six sets of four exam parts, automatic feedback, retries and cross-device resume. Preserve old daily questions on replay. Optional practice must leave marks, check-ins, XP and review dates unchanged. |
 | 2 · Teacher and records | Class insights, assignments, moderation and [Student Memory exchange](STUDENT_MEMORY_EXCHANGE.md). | Reconcile seven approved G11 histories with the records project via its versioned local handover. Validate UUID mappings, duplicate deliveries and corrections. Leave that session’s working files and original teaching materials untouched. Verify targeted ADT practice and Chapter 1 revision after the Paper 2 mock. |
 | 3 · Assessment | [Grading worker](OPENAI_GRADING.md), automatic results and teacher override. | Compare G11 and G12 mock parts against final teacher decisions. Preserve positive marking, mark-scheme evidence, annotated scans and right-margin reasons. Track disagreements, missed evidence, review rate, latency and cost on withheld examples. Keep practice estimates separate from final grades and paper thresholds. |
-| 4 · Class participation | Question discussion, reactions, student cards and teacher review. The local park offers a preset object or a teacher-reviewed art idea for completing Chapter 1. | Verify discussion unlocks, reporting and withdrawal. Check the park on phones, review safe model handling and agree school moderation and retention before enabling it. Chapters 2–12 still need verified completion sources. Plan a separate invitation-only class GitHub repo with synthetic issues and reviewed pull requests. |
+| 4 · Class participation | Question discussion, reactions, student cards and teacher review. The local park offers a preset object or a teacher-reviewed art idea for completing Chapter 1. | Verify discussion unlocks, reporting and withdrawal. Check the park on phones, review safe model handling and agree school moderation and retention before enabling it. Chapter 2 now records completion. The park gate stays on Chapter 1. Chapters 3–12 still need verified completion sources. Plan a separate invitation-only class GitHub repo with synthetic issues and reviewed pull requests. |
 
 ## Release gates
 

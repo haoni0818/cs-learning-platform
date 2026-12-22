@@ -85,7 +85,7 @@ class RecallChecks(unittest.IsolatedAsyncioTestCase):
 
     async def test_v24_failed_upgrade_rolls_back_then_serializes_without_backfill(self):
         db = self.db
-        await db.execute("""DROP TABLE school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
+        await db.execute("""DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DROP TABLE school_paper_checks, school_recall_checks;
             DROP INDEX school_daily_missed;
             DELETE FROM school_schema WHERE version >= 25;

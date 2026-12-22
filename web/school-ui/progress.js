@@ -1,6 +1,6 @@
 'use strict';
 window.SkillProgress=(()=>{
-  let root,bank,data,wanted,loading,stamp='',filter='all',fromLesson=false;
+  let root,bank,data,wanted,loading,stamp='',filter='all',fromLesson=false,chapterChoice;
   const stages={history:'Revisit',retry:'Correct',pending:'Pending',building:'First pass',verified:'Next-day check passed',retained:'7-day check passed'};
   const visible=()=>root&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student'&&!document.hidden;
   const add=(p,tag,cls='',value)=>{
@@ -31,7 +31,7 @@ window.SkillProgress=(()=>{
   const name=t=>window.StudyPlan.topicName(t.topic);
   function mount(p){root=p;}
   function ready(catalog){bank=catalog;if(visible())open();}
-  function show(topic,source){wanted=topic;fromLesson=source==='chapter';filter='all';window.StudyPlan.go('progress');}
+  function show(topic,source){if(source==='chapter')chapterChoice=1;wanted=topic;fromLesson=source==='chapter';filter='all';window.StudyPlan.go('progress');}
   function notice(text){
     let msg=root.querySelector('.gp-note');
     if(!msg){msg=add(root,'div','gp-note');msg.setAttribute('role','status');root.prepend(msg);}
@@ -81,7 +81,8 @@ window.SkillProgress=(()=>{
   function recall(topic,skill,extra=false){
     window.StudyPlan.tab('recall',{topic,skill,extra,fromProgress:true});
   }
-  function goToSet(unit){
+  function goToSet(unit,network=false){
+    if(network)return window.StudyPlan.tab('chapter2',{unit,fromProgress:true});
     window.StudyPlan.tab('chapter1',{unit,fromProgress:true});
   }
   function suggested(activity){
@@ -90,12 +91,18 @@ window.SkillProgress=(()=>{
       if(s&&window.QuickCheck)return ['From your teacher',s.label,'One new question on a skill you corrected.','Start check',()=>window.QuickCheck.open(s.check)];
     }
     const n=activity.next;
+    const other=activity.networks;
+    if(other?.active&&(other.next.resumed||n?.kind!=='recall')){
+      const j=other.next;
+      return ['Chapter 2',j.skill,j.title+' · Question '+(j.step+1)+' of '+j.count,
+        j.resumed?'Continue set':j.unit===10?'Start challenge':'Start set',()=>goToSet(j.unit,true)];
+    }
     const exam=data.topics.find(t=>due(t)&&bank.has(t.target.question_id));
     const spot=n&&activity.topics.find(t=>t.topic===n.topic);
     if(n?.kind==='recall'){
       const worked=spot?.skills[n.skill];
       const why=worked?.review?.source==='daily'?'You missed this in the daily three.':worked?.state==='retry'?'You corrected this in practice.':'This skill is due for review.';
-      return ['Review due',n.label,why+' Try a fresh question from memory.','Review one question',()=>recall(n.topic,n.skill)];
+      return [other?.active?'Review due · Chapter 1':'Review due',n.label,why+' Try a fresh question from memory.','Review one question',()=>recall(n.topic,n.skill)];
     }
     if(n?.kind==='chapter'&&spot?.skills[n.skill]?.state==='pending'&&n.unit!==7)
       return ['Try again',n.label,'Pick up the step you missed in '+name(spot)+'.','Try again',()=>goToSet(n.unit)];
@@ -132,13 +139,13 @@ window.SkillProgress=(()=>{
       node.scrollIntoView({block:'nearest'});
     });
   }
-  function topicDetails(panel,t,expanded){
+  function topicDetails(panel,t,expanded,network=false){
     const details=add(panel,'details','gp-unit');
-    details.dataset.unit=t.unit;
+    details.dataset.unit=(network?'net-':'')+t.unit;
     const row=add(details,'summary','');
     const states=t.skills.map(x=>x.state);
     const passed=t.checked.first+t.checked.retry;
-    const label=add(row,'span','gp-unit-name',name(t));
+    const label=add(row,'span','gp-unit-name',t.title||name(t));
     const dueHere=t.skills.some(x=>x.review?.status==='due');
     if(t.skills.some(k=>k.check?.status==='pending'))add(label,'small','gp-reminder','Teacher follow-up');
     else if(dueHere||t.checked.pending)add(label,'small','gp-reminder',t.checked.pending?'Try again':'Review due');
@@ -167,22 +174,37 @@ window.SkillProgress=(()=>{
       if(skill.state==='pending'||(r&&(!check||r.status==='due'))){
         const extra=r&&r.status!=='due';
         const act=skill.state==='pending'?'Try again':extra?'Practise again':'Review';
-        const trigger=button(text,'gp-skill-link',act,()=>skill.state==='pending'?goToSet(t.unit):recall(t.topic,skill.step,extra));
+        const trigger=button(text,'gp-skill-link',act,()=>skill.state==='pending'?goToSet(t.unit,network):recall(t.topic,skill.step,extra));
         trigger.setAttribute('aria-label',act+' · '+skill.label);
       }
     }
     const foot=div(body,'gp-skill-foot');
     if(t.cards.seen)add(foot,'small','',t.cards.known+' of '+t.cards.seen+' cards rated “Got it”');
-    if(!t.checked.pending)button(foot,'gp-text',passed===t.checked.total?'See solutions':passed?'Continue set':'Start set',()=>goToSet(t.unit));
+    if(!t.checked.pending)button(foot,'gp-text',passed===t.checked.total?'See solutions':passed?'Continue set':'Start set',()=>goToSet(t.unit,network));
     const match=wanted===t.topic&&fromLesson;
-    details.open=match||expanded.has(String(t.unit));
+    details.open=match||expanded.has(details.dataset.unit);
     if(match)focusWhenReady(row);
   }
-  function activityBlock(activity,expanded){
+  function activityBlock(first,expanded){
+    const network=!!first.networks&&(chapterChoice===2||(!chapterChoice&&first.networks.active));
+    const activity=network?first.networks:first;
     const outline=div(root,'gp-notebook');
     const checked=activity.checked,m=activity.mixed;
     const chapter=add(outline,'section','gp-summary gp-chapter');
-    heading(chapter,'Chapter 1', (checked.first+checked.retry+m.passed)+' / '+(checked.total+m.total)+' passed');
+    const number=network?2:1;
+    const head=heading(chapter,'Chapter '+number, (checked.first+checked.retry+m.passed)+' / '+(checked.total+m.total)+' passed');
+    if(first.networks){
+      head.classList.add('gp-choose');
+      const switcher=add(head,'select','gp-chapters');
+      switcher.setAttribute('aria-label','Chapter progress');
+      for(const n of [1,2])add(switcher,'option','','Chapter '+n).value=n;
+      switcher.value=number;
+      head.firstElementChild.replaceWith(switcher);
+      switcher.onchange=()=>{
+        chapterChoice=Number(switcher.value);render();
+        root.querySelector('.gp-chapters')?.focus({preventScroll:true});
+      };
+    }
     const key=div(chapter,'gp-legend');
     for(const [category,n,title] of [['first',checked.first,'first try'],['retry',checked.retry,'corrected'],['pending',checked.pending,'to retry']]){
       if(!n)continue;
@@ -190,13 +212,13 @@ window.SkillProgress=(()=>{
       add(chip,'i','gp-'+category);
       chip.append(n+' '+title);
     }
-    if(!key.children.length)add(key,'small','','Open a topic to see the four skills in each set.');
-    for(const t of activity.topics)topicDetails(chapter,t,expanded);
+    if(!key.children.length)add(key,'small','','Open a topic to see the skills in each set.');
+    for(const t of activity.topics)topicDetails(chapter,t,expanded,network);
     const mixed=div(chapter,'gp-mixed');
     icon(mixed,m.finished?'circle-check':m.unlocked?'flag':'lock');
     add(mixed,'strong','','Mixed challenge');
-    if(m.unlocked)button(mixed,'gp-text',m.finished?'See solutions':m.passed?'Continue':'Start',()=>goToSet(7));
-    else add(mixed,'span','','Finish all six sets');
+    if(m.unlocked)button(mixed,'gp-text',m.finished?'See solutions':m.passed?'Continue':'Start',()=>goToSet(network?10:7,network));
+    else add(mixed,'span','',network?'Finish all nine sets':'Finish all six sets');
     if(m.unlocked)add(mixed,'span','gp-tally',m.passed+' / '+m.total);
     const side=div(outline,'gp-side');
     const cards=activity.cards;
@@ -208,9 +230,9 @@ window.SkillProgress=(()=>{
       add(total,'strong','',cards.known+' Got it');
       add(total,'span','',cards.missed+' Again');
       const rest=cards.due?count(cards.due,'card')+' due.':cards.next_on?'Next review '+date(cards.next_on)+'.':'';
-      add(box,'p','gp-caption',cards.seen+' of '+cards.total+' Chapter 1 cards seen. '+rest);
+      add(box,'p','gp-caption',cards.seen+' of '+cards.total+' Chapter '+number+' cards seen. '+rest);
     }else add(box,'p','gp-caption','Your ratings here schedule the next review. They never change exam marks.');
-    button(box,'gp-text',cards.due?'Review due cards':'Open flashcards',()=>cards.due?window.Community.reviewDue():window.Community.cardsHome());
+    button(box,'gp-text',cards.due?'Review due cards':'Open flashcards',()=>cards.due||network?window.Community.reviewDue(number):window.Community.cardsHome());
     const papers=add(side,'section','gp-summary');
     const marks=data.papers;
     heading(papers,'Past papers');

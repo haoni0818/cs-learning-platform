@@ -289,7 +289,7 @@ def _warmup(day, items, history):
                 remaining=remaining, queue=queue, results=results, next_on=min(upcoming,default=None))
 
 
-async def _read(db, tenant, learner, summary=False, warmup=False, *, today=None):
+async def _read(db, tenant, learner, summary=False, warmup=False, networks=False, *, today=None):
     day = today or await db.fetchval(TODAY_SQL)
     sources,history = await _state(db,tenant,learner,day,warmup=warmup)
     items = [_entry(key,src,history.get(key),day) for key,src in sources.items()]
@@ -299,6 +299,9 @@ async def _read(db, tenant, learner, summary=False, warmup=False, *, today=None)
                   reviewed_today=sum(r["review_day"]==day for r in history.values()),**counts)
     if warmup:
         result["warmup"] = _warmup(day, items, history)
+    if networks:
+        import network_run
+        result["networks"] = await network_run.mistakes(db,tenant,learner,summary=summary)
     if not summary:
         items.sort(key=lambda i:(i["due_on"] or date.max,i["stage"],i["topic"],i["skill"]))
         # Only a past *review* has a worked solution here, never a pending
@@ -520,12 +523,12 @@ def routes(student,budget):
             return await fn(db,who["tenant_id"],who["subject_id"],*args)
 
     @router.get("")
-    async def notebook(request:Request,warmup:bool=False,who=Depends(student)):
-        return await read(request,who,_read,False,warmup)
+    async def notebook(request:Request,warmup:bool=False,networks:bool=False,who=Depends(student)):
+        return await read(request,who,_read,False,warmup,networks)
 
     @router.get("/summary")
-    async def summary(request:Request,who=Depends(student)):
-        return await read(request,who,_read,True)
+    async def summary(request:Request,networks:bool=False,who=Depends(student)):
+        return await read(request,who,_read,True,False,networks)
 
     @router.get("/item")
     async def item(request:Request,topic:str=Query(min_length=1,max_length=80),

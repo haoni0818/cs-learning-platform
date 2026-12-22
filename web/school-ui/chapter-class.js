@@ -2,7 +2,7 @@
 window.ChapterClass=(()=>{
   const display=value=>window.CSEnglish?.text?.(value)??value;
   const states={first:'First try',retry:'Corrected',pending:'Pending',unseen:'Unseen'};
-  const tabs={plan:'Teaching plan',skills:'24 skills',students:'Students'};
+  const tabs={plan:'Teaching plan',skills:'Ch. 1 skills',students:'Students'};
   const add=(parent,tag,style,value)=>{
     const el=document.createElement(tag);
     if(style)el.className=style;
@@ -30,18 +30,18 @@ window.ChapterClass=(()=>{
     entry.setAttribute('aria-haspopup','dialog');
     icon(entry,'report-analytics');
     const words=add(entry,'span');
-    add(words,'strong','','Chapter 1 · Information representation');
-    add(words,'small','','Common errors, check-ins and progress');
+    add(words,'strong','','Chapter practice');
+    add(words,'small','','Chapters 1 and 2 · Check-ins and progress');
     icon(entry,'chevron-right');
   }
 
   function open(panel){
     if(leaving||role!=='teacher'||panel.hidden||panel.querySelector('.cc-dialog'))return;
     const dlg=add(panel,'dialog','cc-dialog');
-    dlg.setAttribute('aria-label','Chapter 1 class practice');
+    dlg.setAttribute('aria-label','Class practice for Chapters 1 and 2');
     const bar=line(dlg,'cc-bar');
     const heading=line(bar);
-    add(heading,'small','cc-kicker','Chapter 1 · Information representation');
+    add(heading,'small','cc-kicker','Chapters 1 and 2');
     add(heading,'h2','','Class practice');
     const stamp=add(bar,'span','cc-stamp');
     const close=button(bar,'cc-close','',()=>dlg.close());
@@ -59,6 +59,7 @@ window.ChapterClass=(()=>{
     body.tabIndex=0;
     body.setAttribute('aria-label','Practice details');
     let page='plan',filter=null,selected=null,data=null,busy=false,last='',paperUnit=0;
+    let networkOpen=false;
     let editing=false,submitting=false,epoch=0,notice='',wake,lastRead=0;
     const expanded=new Set();
     const active=()=>dlg.open&&dlg.isConnected&&!panel.hidden&&role==='teacher'&&!leaving;
@@ -71,7 +72,7 @@ window.ChapterClass=(()=>{
       selected=key==='plan'?i:null;
       paint();
       body.scrollTop=0;
-      if(i!==null)body.focus({preventScroll:true});
+      if(i!==null||key==='networks')body.focus({preventScroll:true});
     }
     function measure(host,skill){
       const row=line(host,'cc-measure');
@@ -80,6 +81,79 @@ window.ChapterClass=(()=>{
         add(cell,'strong','',skill[key]);
         add(cell,'small','',name);
       }
+    }
+    function networkTable(parent,students){
+      const table=add(parent,'table','cc-net-table');
+      table.setAttribute('aria-label',students?'Chapter 2 results by student':'Chapter 2 results by set');
+      const head=add(add(table,'thead'),'tr');
+      add(head,'th','',students?'Student':'Set').scope='col';
+      for(const [key,short] of Object.entries({first:'First',retry:'Fixed',pending:'Open',unseen:'New'})){
+        const cell=add(head,'th','cc-'+key,short);
+        cell.scope='col';cell.title=states[key];
+        cell.setAttribute('aria-label',states[key]);
+      }
+      const rows=add(table,'tbody');
+      for(const item of students?data.members:data.networks.units){
+        const counts=students?item.networks:item;
+        const row=add(rows,'tr');
+        const title=add(row,'th');
+        title.scope='row';
+        if(students){
+          add(title,'strong').textContent=item.name;
+          const done=counts.first+counts.retry;
+          add(title,'small','',done+' / '+data.networks.total+' passed');
+        }else title.textContent=item.title;
+        for(const key of Object.keys(states)){
+          add(row,'td',counts[key]?'cc-'+key:'cc-zero',counts[key]);
+        }
+        if(students&&counts.needs.length){
+          const issue=add(rows,'tr','cc-net-needs');
+          add(issue,'td','','Needs another try · '+counts.needs.join(', ')).colSpan=5;
+        }
+      }
+    }
+    function networkSummary(){
+      const n=data.networks;
+      const box=add(body,'details','cc-net');
+      box.open=networkOpen;
+      box.ontoggle=()=>{if(box.isConnected)networkOpen=box.open;};
+      const head=add(box,'summary');
+      add(head,'strong','','Chapter 2 · Communication');
+      add(head,'span',n.waiting?'cc-pending':'',n.waiting?n.waiting+' to retry':n.started+' started');
+      icon(head,'chevron-down');
+      const contents=line(box,'cc-net-body');
+      if(!n.started){
+        add(contents,'p','cc-help','No attempts yet. Students can start with LANs and WANs on the Chapter 2 path.');
+        return;
+      }
+      const lead=line(contents,'cc-student-head');
+      add(lead,'strong','',n.started+' started · '+n.finished+' finished');
+      button(lead,'cc-link','View students',()=>show('networks'));
+      if(n.focus.length){
+        const area=line(contents,'cc-net-focus');
+        add(area,'strong','','Skills to revisit');
+        for(const skill of n.focus){
+          const r=line(area,'cc-result');
+          const text=line(r);
+          add(text,'small','',(skill.mixed?'Challenge · ':'')+skill.title);
+          add(text,'strong','',skill.label);
+          add(r,'span','cc-pending',skill.pending+' to retry');
+        }
+      }
+      add(contents,'p','cc-help','Counts are questions across the class. Each set has three questions per student. The challenge has nine.');
+      networkTable(contents,false);
+      add(contents,'p','cc-foot','First try · Fixed after a retry · Open for retry · New or locked');
+    }
+    function networkStudents(){
+      const head=line(body,'cc-student-head');
+      add(head,'h3','cc-sub','Chapter 2 · Communication');
+      button(head,'cc-link','Back to sets',()=>{
+        networkOpen=true;show('plan');
+        body.querySelector('.cc-net summary')?.focus({preventScroll:true});
+      });
+      add(body,'p','cc-help','Each student has 27 topic questions and a nine-question challenge. Open questions need another try.');
+      networkTable(line(body,'cc-net-list'),true);
+      add(body,'p','cc-foot','First try · Fixed after a retry · Open for retry · New or locked');
     }
     function choose(host,i,caption){
       const skill=data.skills[i];
@@ -230,6 +304,8 @@ window.ChapterClass=(()=>{
       return submit;
     }
     function plan(){
+      if(data.networks&&selected===null)networkSummary();
+      add(body,'h3','cc-chapter-one','Chapter 1 · Information representation');
       const {skills,priorities,strengths,members}=data;
       const followed=skills.map((s,i)=>i).filter(i=>skills[i].checks&&checkSummary(skills[i].checks))
         .sort((a,b)=>skills[b].checks.pending-skills[a].checks.pending);
@@ -422,7 +498,8 @@ window.ChapterClass=(()=>{
         data.members.forEach((m,n)=>{if(m.papers.some(p=>p.unit===paperUnit))person(group,m,n);});
         return;
       }
-      add(lead,'h3','cc-sub',filter===null?'Class progress':data.skills[filter].label);
+      add(lead,'h3','cc-sub',filter===null?'Chapter 1 progress':data.skills[filter].label);
+      if(filter===null&&data.networks?.started)button(lead,'cc-link','Chapter 2',()=>show('networks'));
       if(filter!==null){
         button(lead,'cc-link','Back to skill',()=>show('plan',filter));
       }
@@ -434,7 +511,8 @@ window.ChapterClass=(()=>{
     function paint(){
       status.hidden=!notice&&!!data;
       status.textContent=notice||'Loading progress…';
-      for(const key of Object.keys(tabs))buttons[key].setAttribute('aria-pressed',String(key===page));
+      const activePage=page==='networks'?'students':page;
+      for(const key of Object.keys(tabs))buttons[key].setAttribute('aria-pressed',String(key===activePage));
       body.replaceChildren();
       if(!data)return;
       stamp.textContent='Today '+data.members.filter(m=>m.checked_in).length+' / '+data.members.length;
@@ -445,6 +523,7 @@ window.ChapterClass=(()=>{
       }
       if(page==='plan')plan();
       else if(page==='skills')skills();
+      else if(page==='networks'&&data.networks)networkStudents();
       else students();
     }
     function schedule(){
@@ -457,13 +536,14 @@ window.ChapterClass=(()=>{
       const token=epoch;
       busy=true;lastRead=Date.now();
       try{
-        const report=await api('/v1/teacher/chapter-class?checks=true');
+        const report=await api('/v1/teacher/chapter-class?checks=true&networks=true');
         if(!active()||token!==epoch||editing)return;
         const signature=JSON.stringify(report);
         if(signature===last)return;
         if(last)notice='';
         if(data&&data.members.map(m=>m.name).join('\n')!==report.members.map(m=>m.name).join('\n'))expanded.clear();
         const pos=body.scrollTop;
+        networkOpen=body.querySelector('.cc-net')?.open??networkOpen;
         const open=body.querySelector('.cc-example details')?.open;
         const paperExpanded=body.querySelector('.cc-papers:not(.cc-other-checks)')?.open;
         const otherExpanded=body.querySelector('.cc-other-checks')?.open;

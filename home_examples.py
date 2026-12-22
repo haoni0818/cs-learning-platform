@@ -16,6 +16,7 @@ async def add_examples(db, group, student):
     async with db.transaction():
         if await db.fetchval("""SELECT EXISTS(SELECT FROM school_tokens)
             OR EXISTS(SELECT FROM school_chapter_checks)
+            OR EXISTS(SELECT FROM school_network_checks)
             OR EXISTS(SELECT FROM school_recall_checks)
             OR EXISTS(SELECT FROM school_questions WHERE id NOT LIKE 'demo-%')"""):
             raise RuntimeError("Example data requires a fresh synthetic home preview.")

@@ -1,0 +1,248 @@
+'use strict';
+// Both chapters share the shell and check-in. Only the server selects the
+// question, checks an answer, awards a pass and unlocks the challenge.
+window.NetworkRun=(()=>{
+  const endpoint='/v1/chapters/2';
+  let pane,seq=0,toFocus,fromProgress,fromBook;
+  const node=(p,t,c='',s)=>{
+    const n=document.createElement(t);n.className=c;
+    if(s!=null)n.textContent=s;
+    p.append(n);return n;
+  };
+  const box=(p,c,s)=>node(p,'div',c,s);
+  function icon(p,k){
+    const n=node(p,'i','ti ti-'+k);n.setAttribute('aria-hidden','true');
+  }
+  function button(p,c,s,fn,glyph){
+    const b=node(p,'button',c,s);b.type='button';b.onclick=fn;
+    if(glyph)icon(b,glyph);
+    return b;
+  }
+  function art(p,src='signal-hill'){
+    const img=node(p,'img','cr-art');img.src='/ui/'+src+'.svg';img.alt='';
+  }
+  function meter(p,n,max,label){
+    const el=box(p,'cr-meter');
+    el.setAttribute('role','progressbar');el.setAttribute('aria-label',label);
+    el.setAttribute('aria-valuemin',0);el.setAttribute('aria-valuemax',max);
+    const bar=node(el,'i');
+    const set=v=>{el.setAttribute('aria-valuenow',v);bar.style.width=v/max*100+'%';};
+    set(n);return set;
+  }
+  function focus(el){
+    el.tabIndex=-1;el.focus({preventScroll:true});
+  }
+  function picker(top,active){
+    top.querySelector('span')?.remove();
+    const choose=node(top,'nav','nr-picker');
+    choose.setAttribute('aria-label','Lesson paths');
+    for(const n of [1,2]){
+      const b=button(choose,'','Ch. '+n,()=>{if(active!==n)window.StudyPlan.go('chapter'+n);});
+      b.setAttribute('aria-label','Chapter '+n+' · '+(n===1?'Information representation':'Communication'));
+      if(active===n)b.setAttribute('aria-current','page');
+    }
+  }
+  function heading(p,home=false){
+    const row=box(p,'cr-top');
+    const back=button(row,'cr-back','',home?()=>window.StudyPlan.go('today'):
+      fromBook?()=>window.StudyPlan.go('recall'):fromProgress?()=>window.StudyPlan.go('progress'):()=>load(),'arrow-left');
+    back.append(home?'Back to Today':fromBook?'Back to mistakes':fromProgress?'Back to progress':'Chapter 2 path');
+    if(home)picker(row,2);
+    else node(row,'span','','9618  /  CHAPTER 02');
+  }
+  function open(p,unit,focusTopic){
+    pane=p;toFocus=focusTopic;
+    fromProgress=unit?.fromProgress===true;
+    fromBook=unit?.fromBook===true;
+    if(fromBook||fromProgress)unit=unit.unit;
+    load(Number.isInteger(unit)&&unit>=1&&unit<=10?unit:null);
+  }
+  function leave(){
+    seq++;pane?.removeAttribute('aria-busy');pane?.replaceChildren();pane=null;
+  }
+  const active=id=>id===seq&&pane&&!pane.hidden&&!el('revision').hidden&&!leaving;
+  async function load(unit){
+    const id=++seq;
+    if(!active(id))return;
+    if(!pane.firstChild)node(pane,'p','cr-wait','Loading Chapter 2…');
+    pane.setAttribute('aria-busy','true');
+    pane.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{
+      const d=await api(endpoint+(unit?'?unit='+unit:''));
+      if(!active(id))return;
+      pane.replaceChildren();el('revision').scrollTop=0;
+      if(unit&&d.current)question(d,id);
+      else if(unit&&d.units[unit-1].status==='complete')finish(d);
+      else map(d);
+    }catch(e){
+      if(!active(id))return;
+      pane.replaceChildren();heading(pane,true);
+      const fail=box(pane,'cr-paper cr-oops');
+      node(fail,'p','','Could not load this lesson. Check your connection and try again.');
+      button(fail,'cr-btn','Reload',()=>load(unit),'refresh');
+    }finally{if(active(id))pane.removeAttribute('aria-busy');}
+  }
+  function map(d){
+    fromProgress=false;fromBook=false;
+    const page=box(pane,'nr-map');
+    heading(page,true);
+    const next=d.units[d.recommended-1],final=next.unit===10;
+    const banner=box(page,'nr-banner');
+    const body=box(banner,'nr-copy');
+    const status=box(body,'nr-tag');
+    icon(status,d.finished?'circle-check':'book-2');
+    status.append(d.finished?'Chapter 2 complete':'Chapter 2 · Communication');
+    const title=node(body,'h2','',d.finished?'Communication':next.title);
+    const line=box(body,'nr-total');
+    meter(line,d.completed,d.total,'Chapter 2 passes');
+    node(line,'strong','',d.completed+' / '+d.total);
+    const resume=!!d.current?.tries||next.completed>0;
+    const action=d.finished?'View results':resume?'Continue':final?'Start challenge':d.completed?'Next set':'Start lesson';
+    button(body,'cr-btn nr-start',action,()=>load(next.unit),'arrow-right');
+    art(banner);
+    const head=box(page,'cr-road-title');
+    node(head,'h3','','Your path');
+    node(head,'small','',d.units.filter(u=>u.status==='complete'&&u.unit!==10).length+' / 9 sets');
+    const list=box(page,'nr-road');
+    for(const u of d.units){
+      const done=u.status==='complete',locked=u.status==='locked',now=!done&&u.unit===d.recommended;
+      const b=button(list,'nr-unit','',()=>load(u.unit));
+      b.disabled=locked;b.dataset.unit=u.unit;b.dataset.state=done?'done':now?'next':u.status;
+      if(now)b.setAttribute('aria-current','step');
+      const dot=node(b,'span','nr-index');
+      if(locked||done||u.unit===10)icon(dot,locked?'lock':done?'check':'flag');
+      else dot.textContent=u.unit;
+      const label=node(b,'span','nr-name');
+      node(label,'strong','',u.title);
+      if(locked)node(label,'small','','Pass all nine sets to unlock');
+      if(now&&d.current)node(label,'small','',d.current.skill);
+      if(!locked){
+        node(b,'span','nr-count',done?'Review':u.completed+' / '+u.total);
+        icon(b,'chevron-right');
+      }
+    }
+    focus(title);
+  }
+  function question(d,id){
+    const q=d.current,u=d.units[d.selected-1];
+    const page=box(pane,'cr-exercise cr-tone-2');
+    heading(page);
+    const line=box(page,'cr-strip');
+    const update=meter(line,q.step,u.total,'Passed in this set');
+    const position=node(line,'span','',q.step+1+' / '+u.total);
+    position.setAttribute('aria-label','Question '+(q.step+1)+' of '+u.total);
+    const sheet=node(page,'form','cr-paper nr-question');
+    const meta=box(sheet,'nr-tag');
+    icon(meta,u.unit===10?'flag':'book-2');meta.append(u.unit===10?'Mixed challenge · '+q.skill:q.skill);
+    const title=node(sheet,'h2','cr-question',q.prompt);title.id='nr-prompt';
+    const group=node(sheet,'fieldset','nr-answers');group.setAttribute('aria-labelledby',title.id);
+    const feedback=box(sheet,'nr-response');feedback.setAttribute('role','status');
+    const error=box(sheet,'cr-error');error.setAttribute('role','alert');
+    const foot=box(sheet,'nr-foot');
+    const submit=node(foot,'button','cr-btn',q.hint?'Check again':'Check answer');
+    submit.type='submit';submit.disabled=true;
+    const options=[];
+    let pending=null,tries=q.tries,awaiting=false,ended=false;
+    for(const [i,text] of q.options.entries()){
+      const label=node(group,'label','nr-option');
+      const radio=node(label,'input');radio.type='radio';radio.name='answer';radio.value=i;
+      radio.required=true;
+      node(label,'span','nr-letter','ABC'[i]).setAttribute('aria-hidden','true');
+      node(label,'span','nr-text',text);
+      radio.onchange=()=>{if(!awaiting&&!ended)submit.disabled=false;};
+      options.push(radio);
+    }
+    function notice(type,heading,copy){
+      feedback.replaceChildren();feedback.dataset.state=type;
+      icon(feedback,type==='ok'?'circle-check':'bulb');
+      const text=box(feedback,'');node(text,'strong','',heading);node(text,'p','',copy);
+    }
+    if(q.hint)notice('hint','Try once more',q.hint);
+    else if(tries)notice('hint','New example','Use the same idea in this situation.');
+    if(q.step&&u.unit!==10)node(foot,'small','',u.title);
+    focus(title);
+    sheet.onsubmit=async e=>{
+      e.preventDefault();
+      if(!active(id)||awaiting||ended)return;
+      const answer=options.findIndex(o=>o.checked);
+      if(answer<0)return;
+      // On an uncertain network result replay exactly the same request.
+      pending??={unit:u.unit,step:q.step,tries,answer,request_id:crypto.randomUUID()};
+      group.disabled=true;submit.disabled=true;awaiting=true;error.textContent='';
+      try{
+        const r=await api(endpoint+'/check','POST',pending);
+        if(!active(id))return;
+        tries=r.tries;pending=null;
+        const selected=options[answer].parentElement;
+        selected.dataset.result=r.correct?'yes':'no';
+        if(r.correct||r.changed){
+          ended=true;foot.replaceChildren();
+          const last=q.step+1===u.total;
+          if(r.correct){
+            update(q.step+1);
+            notice('ok',tries===1?'Correct':'Good correction',r.worked);
+            window.StudyPlan.checkin();
+          }else notice('hint','Let’s try a different example','The next question checks the same skill.');
+          const next=button(foot,'cr-btn nr-next',r.changed?'Try another example':last?'See results':'Continue',()=>load(q.unit),'arrow-right');
+          next.focus({preventScroll:true});
+        }else{
+          notice('hint','Try once more',r.hint);
+          group.disabled=false;
+          options[answer].checked=false;options[answer].disabled=true;
+          submit.textContent='Check again';
+          options.find(o=>!o.disabled).focus({preventScroll:true});
+        }
+      }catch(err){
+        if(!active(id))return;
+        if(err.status===409||err.status===422){
+          ended=true;
+          error.textContent='Your question has changed. Reopen the lesson to continue.';
+          foot.replaceChildren();button(foot,'cr-btn','View progress',()=>load(q.unit),'refresh');
+        }else{
+          error.textContent='We couldn’t confirm this answer. Retry to check whether it was saved.';
+          submit.disabled=false;submit.textContent='Retry';
+        }
+      }finally{awaiting=false;}
+      if(active(id))foot.scrollIntoView({block:'nearest'});
+    };
+  }
+  function finish(d){
+    const u=d.units[d.selected-1],mixed=u.unit===10;
+    const page=box(pane,'cr-complete cr-tone-'+(mixed?7:2));
+    heading(page);
+    const sheet=box(page,'cr-paper nr-finish'),hero=box(sheet,'cr-victory');
+    const copy=box(hero,'cr-win-copy');
+    const tag=box(copy,'cr-kicker');icon(tag,'circle-check');
+    tag.append(mixed?'Chapter 2 complete':'Set '+u.unit+' complete');
+    const title=node(copy,'h2','',mixed?'36 questions solved':u.title);
+    const first=d.steps.filter(s=>s.tries===1).length;
+    node(copy,'p','cr-recap',(mixed?'Final challenge · ':'')+
+      (first===u.total?'All '+first+' right on the first try!':first+' first try · '+(u.total-first)+' corrected'));
+    art(hero,mixed?'trail':'signal-hill');
+    const details=node(sheet,'details','nr-answers-key');
+    const reveal=node(details,'summary','','Review answers');icon(reveal,'chevron-down');
+    for(const s of d.steps){
+      const row=node(details,'section');
+      const title=box(row,'cr-work-title');
+      node(title,'strong','',s.skill);node(title,'small','',s.tries===1?'First try':'Corrected');
+      node(row,'p','',s.prompt);
+      node(row,'b','',s.options[s.choice]);node(row,'p','',s.worked);
+    }
+    const actions=box(sheet,'cr-links');
+    if(!d.finished){
+      const next=d.units[d.recommended-1];
+      button(actions,'cr-btn nr-advance',next.completed?'Continue set':next.unit===10?'Start challenge':'Next set',()=>load(next.unit),'arrow-right');
+    }else button(actions,'cr-btn nr-advance','Back to Today',()=>window.StudyPlan.go('today'),'arrow-right');
+    if(mixed)node(copy,'p','cr-stamp','Communication badge earned');
+    const topic=mixed?d.units[[...d.steps].sort((a,b)=>b.tries-a.tries)[0].step].topic:u.topic;
+    const extra=node(actions,'details','cr-more');
+    node(extra,'summary','','More practice');
+    if(mixed)button(extra,'','View badges',()=>window.Community.achievements(),'sparkles');
+    button(extra,'','Flashcards on this topic',()=>window.Community.practiceTopic(topic),'stack-2');
+    button(extra,'','Explore this topic',()=>toFocus(topic),'book-2');
+    button(extra,'','Write a card for the class',()=>window.Community.shareCard(topic),'pencil');
+    node(sheet,'p','cr-private','Progress saved · Exam marks unchanged');
+    focus(title);
+  }
+  return {open,leave,picker};
+})();

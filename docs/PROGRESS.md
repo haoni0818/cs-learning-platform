@@ -1,6 +1,19 @@
 # My progress
 
-Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Open a Chapter 1 topic to see which skills needed a correction and when to revisit them. The optional practice link is available for a recorded mistake between scheduled reviews.
+Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Choose Chapter 1 or 2 in the progress panel, then open a topic to see first-time passes, corrected answers and unfinished work. The optional practice link is available for a recorded mistake between scheduled reviews.
+
+## Chapter 2 Communication
+
+**Students** · Open **More → Lesson paths** on a phone, or choose the path below your recommended task. Switch to **Ch. 2**. The [Communication path](http://127.0.0.1:18050/#chapter2) covers nine network topics. You can choose any set. The three questions in each set check different skills. A new account starts with Chapter 1.
+
+- **Try again** gives one hint with the original choices. A second miss changes the situation. The explanation appears after you pass. Open **Mistake book → Chapter 2** to resume a missed step or review the version you corrected. A skill with several attempts appears once per step. Chapter 2 has no automatic one, three or seven day schedule.
+- **My progress** shows the three skills per set and the mixed challenge separately. Your first passed step of the day can complete a daily goal and check you in. Opening or missing a question alone earns neither. The chapter switch changes the report you are viewing. Checking an answer sets the chapter to resume across devices.
+- **Mixed challenge** opens after 27 passes. It picks the skill that took the most attempts in each topic and switches to the other scenario. Repeated retries may have shown both scenarios. A 36th pass earns the Communication badge. A corrected answer stays labelled as corrected.
+- **More practice** links the completed set to flashcards, the topic and a blank card editor. Class contributions still need consent and moderation. Viewing a lesson or writing a card never unlocks discussion of an unmarked paper.
+
+**Teachers** · Open **Class insights → Class practice → Chapter 2**. Unit totals count steps. A first pass, a later correction, a pending retry and an unseen step are mutually exclusive. A row for a topic covers three steps per learner. The challenge covers nine. View students privately to see who needs help. Use the skill names to plan a follow-up. Teacher-issued independent checks still cover Chapter 1 only. Neither report changes a grade.
+
+**Scope** · These are original single-choice practice questions, with the topic sequence informed by [Cambridge 9618 section 2.1](https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf#page=16). The design draws on [Duolingo’s learning path](https://blog.duolingo.com/new-duolingo-home-screen-design/) and [Khan Academy’s skill and unit reporting](https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery). Completing the path records practice. It does not establish performance on unseen written exam questions.
 
 ## Chapter 1 quick review
 

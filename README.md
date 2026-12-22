@@ -1,10 +1,12 @@
-# CS Learning Platform v0.57
+# CS Learning Platform v0.58
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.57** · [Chapter 1 quick review](docs/PROGRESS.md#chapter-1-quick-review) brings up to three due skills to **Today**. Resume after a break or reopen the recap to see what to practise next. On phones, daily goals now sit just below the check-in strip.
+**New in v0.58** · [Chapter 2 · Communication](docs/PROGRESS.md#chapter-2-communication) adds nine short sets, a personalised mixed challenge and 54 original English scenarios. Reopen a missed step from the mistake book. Teachers can check progress by skill and learner. The [school release](deploy/README.md#v058-release-checks) requires schema 29 and the matching gateway.
+
+**v0.57** · [Chapter 1 quick review](docs/PROGRESS.md#chapter-1-quick-review) brings up to three due skills to **Today**. Resume after a break or reopen the recap to see what to practise next. On phones, daily goals now sit just below the check-in strip.
 
 **v0.56** · Open [Class warm-up](http://127.0.0.1:18050/?view=teacher#daily-review) under **Class insights → Daily three**. Use the last seven days of practice to pick one teaching point, or choose from 58 original classroom questions. Present the question and reveal its solution without displaying any student results. [Teacher guide and offline export](docs/PROGRESS.md#class-warm-up).
 
@@ -50,6 +52,7 @@ Paths below apply after sign-in. The linked local examples use the default synth
 | --- | --- |
 | [Today](http://127.0.0.1:18050/#today) | Continue the recommended activity, inspect the evidence or select a day in the weekly strip. |
 | [Chapter 1](http://127.0.0.1:18050/#chapter1) | Work through six groups on data representation, then the mixed challenge. |
+| [Chapter 2](http://127.0.0.1:18050/#chapter2) | Choose a communication topic or resume your current set. Pass 27 steps to open the nine-question challenge. |
 | [Daily three](http://127.0.0.1:18050/#daily) | Answer three short questions across AS topics. |
 | [Timed paper](http://127.0.0.1:18050/#timed) | Resume saved answers and decide whether to submit the finished paper for marking. |
 | [Mistake review](http://127.0.0.1:18050/#recall) | Try a new version of an earlier mistake when it is due. |
@@ -60,7 +63,7 @@ Paths below apply after sign-in. The linked local examples use the default synth
 | [Card studio](http://127.0.0.1:18050/#creator) · [My submissions](http://127.0.0.1:18050/#impact) | Save a draft, request review or act on private teacher feedback. |
 | [Class relay](http://127.0.0.1:18050/#relay) · [Exam check](http://127.0.0.1:18050/#checkpoint) | Practise classmates’ cards and optionally try a fresh exam question. |
 
-On mobile, the bottom bar gives access to Today, exam practice, flashcards, progress and More. More includes tasks, feedback, Chapter 1, mistake review, resources, sharing and sign-out.
+On a phone, use the bottom bar for Today, Papers, Cards, Feed and More. Find both chapters under **More → Lesson paths**. **Paper index** lists the available exam questions by chapter.
 
 ### Today and the study week
 
@@ -68,7 +71,7 @@ Teacher follow-ups and required personal practice come first. Resume an unfinish
 
 The focus panel shows the latest reliable whole-question or part mark and explains its recommendation. Change the focus by chapter without moving any deadlines. Warm up with built-in cards, practise classmates’ cards, open the related question or write a card. A change to an assignment or mark triggers a fresh check of the suggested question.
 
-A study day counts once. Qualifying activity includes a correct daily or Chapter 1 answer, a flashcard rating, a completed mistake review, past-paper drills and valid marked exam work. Exam work counts on the submission date. Withdrawal of a mark triggers recalculation. Yesterday's streak remains visible until today ends. Check-ins and XP are tracked separately.
+A study day counts once. Qualifying activity includes a correct Daily three, Chapter 1 or Chapter 2 answer, a flashcard rating, a completed mistake review, past-paper drills and valid marked exam work. Exam work counts on the submission date. Withdrawal of a mark triggers recalculation. Yesterday's streak remains visible until today ends. Check-ins and XP are tracked separately.
 
 Explore the last seven days to see activities and the latest improvements. Up to three questions with improved marks from the past 30 days appear in the progress summary. Students may download a summary card containing no name, account, question or mark. Sharing is voluntary. A shared solution starts with an empty draft and only the question selected.
 
@@ -81,6 +84,12 @@ Explore the last seven days to see activities and the latest improvements. Up to
 5. With the full bank, each topic also has four distinct past-paper drills. Zoom into the scan, answer the specified part and read the hint or explanation. Unfinished corrections take priority. After correction, a locally authored variant appears the next day. Progress syncs across devices. A drill records study activity without awarding XP, changing official marks or unlocking whole-question discussion.
 
 The [mistakes notebook](http://127.0.0.1:18050/#recall) also draws on chapter practice, the mixed challenge and Daily three. It groups the 24 Chapter 1 skills separately and supports another 34 short-practice topics. Try one new version per item per day. A first success schedules another in three days, a second in seven days and a third completes the sequence. A mistake shows the method and schedules tomorrow. Overdue work stays available. New mistakes can restart the cycle. Reviews leave XP and official marks unchanged.
+
+### Chapter 2 · Communication
+
+Select **Ch. 2** at the top of either lesson path. Answer a short scenario, use the hint after a miss and check the explanation after a pass. Each of the nine sets has three steps. The final challenge revisits the skill that took the most tries in each set. Each skill has two versions, so a repeated retry can show a familiar question.
+
+**Today** follows the last chapter where you checked an answer. Opening a path alone leaves your recommendation unchanged. A passed step qualifies for check-in and the skill goal. Completing the chapter earns a private badge. Lesson results leave exam marks, XP and access to exam discussions unchanged. [Student and teacher guide](docs/PROGRESS.md#chapter-2-communication).
 
 ### Daily three
 

@@ -321,7 +321,7 @@ window.Community=(()=>{
       }
       const personal=!staff&&(view==='mine'||view==='badges');
       const [data,g,contributions,retention,studio,exams]=await Promise.all([api(endpoint),
-        view==='cards'?api('/v1/card-path?tracks=true'):view==='badges'?api('/v1/study-growth?view=summary'):null,
+        view==='cards'?api('/v1/card-path?tracks=true'):view==='badges'?api('/v1/study-growth?view=summary&lessons=true'):null,
         personal?api('/v1/community/contributions'):null,
         personal?api('/v1/community/card-retention').catch(()=>null):null,
         view==='badges'?api('/v1/community/creator').catch(()=>null):null,
@@ -428,6 +428,7 @@ window.Community=(()=>{
     for(const [n,name] of [[3,'Across chapters'],[6,'Connecting ideas'],[12,'All chapters']]){
       goals.push({name,description:'Publish cards in '+n+' different chapters.',earned:c.chapters===null?null:c.chapters>=n});
     }
+    if(g.lessons)goals.push(...g.lessons);
     titleLine(pane,'My badges',goals.filter(x=>x.earned).length+' / '+goals.length+' earned');
     const grid=box(pane,'co-awards');
     goals.forEach((t,i)=>{
@@ -1091,14 +1092,17 @@ window.Community=(()=>{
       const q=new URLSearchParams({mode});if(topic)q.set('topic',topic);if(mode==='next')q.set('chapter',chapter);
       const [data]=await Promise.all([api('/v1/card-session?'+q),window.CardStudio.catalog().catch(()=>null)]);
       if(leaving||dialog.open||(active&&!active())||[root.hidden,view,location.hash,el('revision').hidden,scope].some((v,i)=>v!==here[i]))return;
-      if(data.cards.length)practice(data.cards,{...data,chapter},follow);
+      if(data.cards.length){
+        const section=topic?window.CardStudio.get(topic)?.chapter:null;
+        practice(data.cards,{...data,chapter:section||chapter},follow);
+      }
       else {cardsHome();message(en(data.reason));}
     }catch(e){if(!leaving&&(!active||active())){message(errorText(e));if(mode==='peers')window.StudyPlan?.clubChanged();if(mode==='relay')changed();}}
     finally{opening=false;}
   }
   const practiceTopic=(t,follow,active)=>openCards('topic',t,follow,active);
   const practicePeers=(t,follow,active)=>openCards('peers',t,follow,active);
-  const reviewDue=()=>openCards('next',null,null,null,1);
+  const reviewDue=chapter=>openCards('next',null,null,null,chapter===2?2:1);
   function gradeChanged(){
     if(root&&!root.hidden&&view==='checkpoint'){changed();return;}
     if(!staff&&root&&!root.hidden&&['badges','cards','creator'].includes(view))changed();

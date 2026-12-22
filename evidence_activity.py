@@ -9,6 +9,8 @@ from collections import Counter
 import as_cards
 import card_path
 import chapter_run
+import network_items
+import network_run
 import recall
 
 
@@ -92,7 +94,10 @@ async def read(db, tenant, learner, day, *, signals=None):
     mixed = dict(passed=challenge["completed"], total=challenge["count"],
                  unlocked=challenge["status"] != "locked", finished=challenge["status"] == "complete")
     ids = [key for topic in chapter_run.TOPICS for key in as_cards.TOPICS[topic]]
-    cards = {r["card_id"]: r for r in await db.fetch(LATEST_CARDS, tenant, learner, ids, day)}
+    net_ids = [key for topic in network_items.TOPICS for key in as_cards.TOPICS[topic]]
+    receipts = {r["card_id"]: r for r in await db.fetch(LATEST_CARDS,tenant,learner,ids+net_ids,day)}
+    cards = {key:receipts[key] for key in ids if key in receipts}
+    networks = await _network_activity(db,tenant,learner,day,rows,mixed["finished"],net_ids,receipts)
     sources, history = await recall._state(db, tenant, learner, day)
     topics, due, waiting = [], [], []
     reviews = dict(due=0, waiting=0, kept=0)
@@ -115,4 +120,19 @@ async def read(db, tenant, learner, day, *, signals=None):
     reviews["next_on"] = min(waiting, default=None)
     return dict(checked=_checked(s for t in topics for s in t["skills"]),
                 cards=_cards(ids, cards, day), reviews=reviews, topics=topics,
-                mixed=mixed, next=_next(rows, units, due, cards, day, signals))
+                mixed=mixed, networks=networks, next=_next(rows, units, due, cards, day, signals))
+
+
+async def _network_activity(db,tenant,learner,day,first,first_finished,ids,receipts):
+    rows = await network_run._latest(db,tenant,learner)
+    j = network_run.journey(rows,day)
+    chosen = network_run.preferred(first,rows,first_finished=first_finished,second_finished=j["finished"])
+    topics = []
+    for unit,(topic,labels) in enumerate(zip(network_items.TOPICS,network_items.SKILLS),1):
+        skills = [dict(step=i,label=label,state=_state(rows.get((unit,i)))) for i,label in enumerate(labels)]
+        topics.append(dict(unit=unit,topic=topic,title=network_items.TITLES[unit-1],skills=skills,
+                           checked=_checked(skills),cards=_cards(as_cards.TOPICS[topic],receipts,day)))
+    mixed = dict(passed=j["progress"][-1],total=9,unlocked=sum(j["progress"][:-1])==27,finished=j["finished"])
+    return dict(active=chosen,checked=_checked(s for t in topics for s in t["skills"]),
+                cards=_cards(ids,receipts,day),topics=topics,mixed=mixed,
+                next={k:j[k] for k in ("unit","title","step","skill","count","resumed")})

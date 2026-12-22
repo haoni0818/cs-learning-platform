@@ -27,6 +27,7 @@ import daily_path
 import diagnostics
 import followups
 import learning_impact
+import network_run
 import quick_checks
 import recall
 import study_growth
@@ -73,6 +74,7 @@ TIMED_UPDATES = {
 }
 ASSESSMENT_UPDATES = {
     **TIMED_UPDATES,
+    "school_network_checks": set(),
     "school_quick_checks": {"cancelled_at", "answered_at", "correct", "answer_digest", "answer_request_id"},
 }
 
@@ -352,6 +354,48 @@ async def exercise_chapter(conn, api_role, worker_role, tenant, learner, prior=N
         _, receipt = await submit_step(1,2,fresh.answer)
         if not receipt["correct"] or (await current())["step"] != 2:
             raise RuntimeError("Recovered chapter practice cannot progress")
+
+
+async def exercise_network(conn, api_role, tenant, learner, prior=None):
+    """Recover Chapter 2 variant selection, feedback, replay and continued work."""
+    async with conn.transaction(isolation="read_committed"):
+        await conn.execute("SET LOCAL ROLE " + api_role)
+
+        async def submit(step, tries, correct):
+            rows = await network_run._latest(conn, tenant, learner)
+            item, _, _ = network_run._question(tenant, learner, rows, 1, step)
+            answer = item.key if correct else (item.key + 1) % len(item.options)
+            body = network_run.Check(unit=1, step=step, tries=tries, answer=answer, request_id=uuid4())
+            return body, await network_run._check(conn, tenant, learner, body)
+
+        async def view():
+            return await network_run._read(conn, tenant, learner, unit=1)
+
+        if prior is None:
+            checks = [await submit(0, 0, True), await submit(1, 0, False)]
+            retry = (await view())["current"]
+            checks.append(await submit(1, 1, False))
+            saved = await view()
+            current = saved["current"]
+            if (saved["completed"] != 1 or not retry["hint"] or not checks[2][1]["changed"]
+                    or current["step"] != 1 or current["tries"] != 2
+                    or current["prompt"] == retry["prompt"] or current.get("worked")):
+                raise RuntimeError("Chapter 2 replacement or private feedback differs")
+            return checks, saved
+
+        checks, saved = prior
+        if await view() != saved:
+            raise RuntimeError("Chapter 2 progress or option order changed after recovery")
+        for body, receipt in checks:
+            if await network_run._check(conn, tenant, learner, body) != receipt:
+                raise RuntimeError("Chapter 2 receipt changed on replay")
+        count = await conn.fetchval("""SELECT count(*) FROM school_network_checks
+            WHERE tenant_id=$1 AND learner_id=$2""", tenant, learner)
+        if count != len(checks):
+            raise RuntimeError("Duplicate Chapter 2 receipts on replay")
+        _, receipt = await submit(1, 2, True)
+        if not receipt["correct"] or (await view())["current"]["step"] != 2:
+            raise RuntimeError("Recovered Chapter 2 practice cannot progress")
 
 
 async def exercise_daily(conn, api_role, worker_role, tenant, learner, prior=None):
@@ -833,6 +877,7 @@ async def main():
             revisions = await exercise_revisions(conn, api_role, tenant)
             daily = await exercise_daily(conn, api_role, worker_role, tenant, learner)
             chapter = await exercise_chapter(conn, api_role, worker_role, tenant, learner)
+            network = await exercise_network(conn, api_role, tenant, learner)
             teaching = await seed_teaching(conn, api_role, tenant, learner, question)
             report = await verify_teaching(conn, api_role, tenant, learner, teaching)
             guides = await exercise_guides(conn,api_role,learner)
@@ -882,6 +927,7 @@ async def main():
             await exercise_drafts(conn, api_role, worker_role, tenant, learner, drafts)
             await exercise_revisions(conn, api_role, tenant, revisions)
             await exercise_chapter(conn, api_role, worker_role, tenant, learner, chapter)
+            await exercise_network(conn, api_role, tenant, learner, network)
             await exercise_daily(conn, api_role, worker_role, tenant, learner, daily)
             await exercise_guides(conn,api_role,learner,guides)
             await exercise_recall(conn,api_role,worker_role,learner,guides,recall_state)
@@ -898,6 +944,9 @@ async def main():
                                   draft_edit_verified=True, draft_text_erased=True, draft_submit_replay_verified=True,
                                   revision_links_and_notes_verified=True, revision_replay_verified=True,
                                   restored_resubmission_verified=True,
+                                  network_checks=before[0]["school_network_checks"],
+                                  network_permissions_verified=True, restored_network_replay_verified=True,
+                                  restored_network_variant_verified=True, restored_network_progress_verified=True,
                                   chapter_checks=before[0]["school_chapter_checks"],
                                   chapter_replay_verified=True, restored_chapter_replacement_verified=True,
                                   restored_chapter_progress_verified=True, chapter_permissions_verified=True,

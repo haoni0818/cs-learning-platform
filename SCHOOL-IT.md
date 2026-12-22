@@ -1,4 +1,4 @@
-# CS Learning Platform v0.57 · School IT handover
+# CS Learning Platform v0.58 · School IT handover
 
 ## Pilot access request
 
@@ -38,9 +38,9 @@ docker compose -f deploy/compose.yaml ps -a
 curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 ```
 
-1. Check readiness, successful migration exit, schema **28** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
+1. Check readiness, successful migration exit, schema **29** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
 2. For existing learning records, reconcile school-held pseudonymous IDs and permissions using [accounts and learning history](deploy/README.md#accounts-and-learning-history). For a new, empty pilot only, follow the [seven-account setup](deploy/PILOT.md). Create the teacher session privately and issue invitations individually. Keep the private teacher URL away from students.
-3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **82 allowed method and path pairs and 82 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
+3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **84 allowed method and path pairs and 110 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
 4. Use seven synthetic accounts together. Check that signing out on a phone leaves the desktop session active and that a teacher reset closes both. Verify students cannot see the teacher roster, mark schemes or another learner’s records. Use two questions to confirm that pending marks keep discussion locked, a valid zero unlocks only that question, and comments appear after approval. Check one flashcard, study day, request replay, teacher mark and withdrawal. Verify automatic updates via `/v1/attempt-events` with SSE buffering and caching disabled.
 5. Before enabling off-site student access, check sign-in, certificate chain, permissions, persistent connections and content controls from an external test network. Restore a backup in an isolated environment. Keep the student entrance closed until these checks pass.
 
@@ -49,6 +49,8 @@ curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 Use a synthetic class with the approved bank. In Chapter 1 past-paper practice expect **six groups of four questions**. Check image zoom, first-error hints, retries, resuming after refresh, the teacher’s first-attempt and correction views, and isolation between students. After a correction check that the next day’s review offers a new question. Practice counts towards study days and leaves grades and XP unchanged. No external model is required. Apply school data rules to questions, accounts, results and request digests.
 
 Complete one Chapter 1 set. Check that the same account resumes checked progress across phone and desktop and the first error offers a hint. The weekly report should include practice even when it earns no XP. On mobile, check feedback, tasks and sign-out under More.
+
+In Chapter 2, use two synthetic accounts. Check that only the first student's account shows that student's progress. After one miss the hint and option order should survive refresh. After two misses expect a different scenario. Verify that only the nine completed topic sets unlock the mixed challenge. Include Chapter 2 receipts and their answer digests in protected backup, retention and deletion procedures.
 
 Finish a timed paper and check that answers are sealed without sending them for marking. Request teacher marking separately. Keep AI marking disabled without specific approval. In Community, three distinct students marking a peer’s published work Helpful should light three lamps. Check that the weekly total reveals no names.
 
@@ -71,6 +73,7 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [history rollback procedure](deploy/README.md#roll-back-from-v055).
 - **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Verify that the student gateway and student accounts cannot access `GET /v1/teacher/daily-review`. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
 - **v0.56 → v0.57** retains schema 28, grants and student gateway rules. Check that `GET /v1/recall?warmup=true` requires student authentication and that the proxy preserves the query. Confirm that opening a warm-up leaves the review schedule unchanged. Run the [release checks](deploy/README.md#v057-release-checks) and keep the [rollback procedure](deploy/README.md#roll-back-from-v057) available.
+- **v0.57 → v0.58** requires schema 29 and updated grants. Verify an isolated restore before upgrading. Regenerate the [student gateway](deploy/internet/README.md) for authenticated Chapter 2 reads and submissions. Deliver the API, worker, question bank and web files together. Run the [release checks](deploy/README.md#v058-release-checks) before access. Keep the [rollback procedure](deploy/README.md#roll-back-from-v058) available.
 
 Validate staging first, pause writes, back up, upgrade, verify and reopen. To roll back, restore the pre-upgrade snapshot in a separate database with the previous application version. Reconcile new records and permission changes before switching over. See the [deployment and recovery manual](deploy/README.md).
 

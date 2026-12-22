@@ -45,6 +45,39 @@
 .cc-pending{color:#9d4116}
 .cc-unseen{color:#586b6a}
 .cc-zero{color:#687e7c}
+.cc-chapter-one{font-size:14px;color:var(--cc-brand);margin:0 0 8px}
+.cc-net,.cc-net-list{border:1px solid var(--cc-line);background:#fff;border-radius:14px;padding:0 16px;margin-bottom:16px}
+.cc-net>summary{display:flex;gap:8px;align-items:center;font-size:15px;min-height:54px;padding:10px 0}
+.cc-net>summary::-webkit-details-marker{display:none}
+.cc-net>summary span{margin-left:auto;white-space:nowrap;font-size:13px;font-weight:600}
+.cc-net[open]>summary .ti{transform:rotate(180deg)}
+.cc-net-body{border-top:1px solid var(--cc-line);padding:6px 0 12px}
+.cc-net-focus{padding:12px 14px;background:#f6f8fc;border:1px solid #e4ebf5;border-radius:12px;margin:5px 0 12px;font-size:14px}
+.cc-net-focus .cc-result{padding:8px 0 4px}
+.cc-net-focus .cc-result>span{white-space:nowrap}
+.cc-net-focus small,.cc-net-table small{color:var(--cc-note);font-weight:400;font-size:13px}
+.cc-net-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0;font-variant-numeric:tabular-nums;font-size:14px}
+.cc-net-table :is(th,td){padding:9px 2px;border-top:1px solid var(--cc-line);text-align:center}
+.cc-net-table th:first-child{text-align:left;width:44%}
+.cc-net-table thead th{font-size:13px;border-top:none}
+.cc-net-table tbody th{font-weight:500}
+.cc-net-table tbody td:not(.cc-zero){font-weight:600}
+.cc-net-table .cc-net-needs td{font-size:13px;text-align:left;color:#944013;border:none;padding:0 0 10px}
+.cc-net-list{margin:12px 0}
+.cc-net-body>.cc-foot{margin:0}
+.cc-dialog .cc-student-head>.cc-link{flex:none}
+@media(max-width:560px){
+ .cc-net,.cc-net-list{padding:0 10px}
+ .cc-net>summary{font-size:14px;gap:5px}
+ .cc-net>summary span,.cc-net-table thead th,.cc-net-table small,.cc-net-focus small{font-size:12px}
+ .cc-net-table th:first-child{width:39%}
+ .cc-net-table :is(th,td){padding-inline:0}
+ .cc-net-table,.cc-net-body .cc-student-head{font-size:13px}
+}
+@media(max-width:350px){
+ .cc-net-table thead th{font-size:11px}
+ .cc-net-table th:first-child{width:35%}
+}
 .cc-count.cc-first{background:#e0f6ed}
 .cc-count.cc-retry{background:#ebf0fd}
 .cc-count.cc-pending{background:#fff0dd}

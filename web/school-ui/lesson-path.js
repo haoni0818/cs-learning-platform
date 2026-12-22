@@ -59,26 +59,28 @@ window.LessonPath=(()=>{
     const main=btn(text,'sp-primary lp-play',correction?'Try again':'Warm up',()=>open(item,main));
     icon(main,'arrow-right');
   }
-  function hero(p,j,play,overview,review,open){
+  function hero(p,j,play,overview,review,open,chapter=1){
+    const network=chapter===2,last=network?10:7,limit=network?36:30;
     const el=add(p,'article','lp-hero');
-    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=j.unit;
+    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=j.unit;el.dataset.chapter=chapter;
     const total=j.progress.reduce((a,b)=>a+b,0);
     if(review)reviewCard(el,review,open);
     else{
       const front=add(el,'div','lp-front');
-      const art=add(front,'img','lp-art');art.alt='';art.src='/ui/summit.svg';
+      const art=add(front,'img','lp-art');art.alt='';art.src=network?'/ui/signal-hill.svg':'/ui/summit.svg';
       const text=add(front,'div','lp-content');
       const tag=add(text,'div','lp-tag');
       icon(tag,j.completed_today?'circle-check':'book-2');
-      add(tag,'span','','Chapter 1 · Information representation');
-      const final=j.unit===7;
-      add(text,'h2','',j.topic);
+      add(tag,'span','',network?'Chapter 2 · Communication':'Chapter 1 · Information representation');
+      const final=j.unit===last;
+      add(text,'h2','',network?j.title:j.topic);
       const step=add(text,'p','lp-next');
       add(step,'span','','Question '+(j.step+1)+'');
       add(step,'strong','',j.skill);
       const reason=j.completed_today&&!j.resumed?j.completed_today+(j.completed_today===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
-        final&&!j.resumed?'One new question per topic.':
+        final&&!j.resumed?'One question per topic.':
         j.resumed?'Pick up where you left off.':
+        network?'Three short questions. Work at your own pace.':
         j.source==='weak'?'Start with a skill you found tricky.':
         j.source==='due'?'Time to revisit this topic.':'Four short questions. Work at your own pace.';
       add(text,'p','lp-tip',reason);
@@ -87,21 +89,21 @@ window.LessonPath=(()=>{
       icon(action,'arrow-right');
     }
     const route=btn(el,'lp-overview','',overview);
-    route.setAttribute('aria-label','Chapter 1 path. Passed '+total+' of 30. Current set '+j.unit+'');
+    route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+j.unit+'');
     const heading=add(route,'span','lp-route-head');
-    add(heading,'strong','',review&&!j.finished?'Chapter 1 · '+j.topic:'Chapter 1 path');
-    const caption=add(heading,'span','',total+' / 30');icon(caption,'chevron-right');
+    add(heading,'strong','',review&&!j.finished?'Chapter '+chapter+' · '+(network?j.title:j.topic):'Chapter '+chapter+' path');
+    const caption=add(heading,'span','',total+' / '+limit);icon(caption,'chevron-right');
     const track=add(route,'span','lp-track');
     track.setAttribute('aria-hidden','true');
     j.progress.forEach((n,i)=>{
-      const max=i===6?6:4, state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
+      const max=network?(i===9?9:3):(i===6?6:4), state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
       const tray=add(track,'span','lp-station');
       tray.dataset.state=state;
       const point=add(tray,'span','lp-point');
       point.style.setProperty('--part',(n/max*100)+'%');
       const circle=add(point,'span','lp-center');
       if(n===max)icon(circle,'check');
-      else if(i===6)icon(circle,'flag');
+      else if(i===last-1)icon(circle,'flag');
       else circle.textContent=i+1;
     });
   }

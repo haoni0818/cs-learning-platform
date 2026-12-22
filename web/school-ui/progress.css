@@ -153,3 +153,7 @@
  .gp-art{width:41%;right:-4%}
 }
 @media(max-width:360px){.gp .gp-dots{display:none}.gp-tally{margin-left:auto}.gp .gp-unit summary{gap:7px}.gp .gp-copy{padding:15px}}
+
+.gp .gp-choose{gap:9px;flex-wrap:wrap;align-items:center}
+.gp .gp-chapters{font:inherit;font-size:17px;font-weight:720;padding:6px 8px 6px 2px;min-height:40px;width:auto;color:#145945;border:0;background:transparent;cursor:pointer}
+.gp .gp-chapters:focus-visible{outline:3px solid #6085c6;outline-offset:2px}

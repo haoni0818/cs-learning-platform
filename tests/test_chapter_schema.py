@@ -39,7 +39,7 @@ class ChapterChecks(unittest.IsolatedAsyncioTestCase):
         db = self.db
         await db.execute("""DROP TABLE school_chapter_checks;
             ALTER TABLE school_daily_checks DROP COLUMN guide_code;
-            DROP TABLE school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
+            DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DROP TABLE school_paper_checks, school_recall_checks;
             DROP INDEX school_daily_missed;
             DELETE FROM school_schema WHERE version >= 23;

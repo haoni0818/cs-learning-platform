@@ -44,6 +44,7 @@ import daily_history
 import teacher_daily
 import teacher_lessons
 import chapter_run
+import network_run
 import recall
 import chapter_class
 import quick_checks
@@ -124,7 +125,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.57',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.58',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -208,6 +209,7 @@ app.include_router(daily_path.routes(student,teacher,budget))
 app.include_router(daily_history.routes(student,budget))
 app.include_router(teacher_daily.routes(teacher,budget,lesson=teacher_lessons.lesson))
 app.include_router(chapter_run.routes(student,budget))
+app.include_router(network_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
 app.include_router(chapter_class.routes(teacher,budget))
 app.include_router(quick_checks.routes(student,teacher,budget))
@@ -308,6 +310,7 @@ async def ui_asset(asset: str):
         'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
         'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
         'chapter-run.js':'text/javascript','chapter-run.css':'text/css','chapter-flag.svg':'image/svg+xml',
+        'network-run.js':'text/javascript','network-run.css':'text/css','signal-hill.svg':'image/svg+xml',
         'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',
         'peer-checkpoint.js':'text/javascript','peer-checkpoint.css':'text/css','checkpoint.svg':'image/svg+xml',
         'parts.js':'text/javascript', 'parts.css':'text/css',

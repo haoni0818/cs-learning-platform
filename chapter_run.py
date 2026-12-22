@@ -131,7 +131,7 @@ def _recommend(rows,units,signals):
     return active[0],"Follow the chapter order or choose any topic."
 
 
-async def practice_week(db,tenant,learner,day,rows,week):
+async def practice_week(db,tenant,learner,day,rows,week,*,networks=None):
     """Augment opted-in home weeks without changing the XP or badge contracts."""
     reviewed = await db.fetch("""SELECT review_day, false AS paper, count(*) AS total
         FROM school_recall_checks WHERE tenant_id=$1 AND learner_id=$2
@@ -143,7 +143,7 @@ async def practice_week(db,tenant,learner,day,rows,week):
         GROUP BY 1""",tenant,learner,day)
     reviews = {(r["review_day"].isoformat(),r["paper"]):r["total"] for r in reviewed}
     passed = {}
-    for row in rows.values():
+    for row in (*rows.values(), *(networks or {}).values()):
         if row["correct"]:
             key = row["checked_day"].isoformat()
             passed[key] = passed.get(key,0)+1

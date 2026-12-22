@@ -1,6 +1,6 @@
-# School production service · v0.57 and release history
+# School production service · v0.58 and release history
 
-**For the v0.57 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Keep schema 28 and its grants. Keep the [student gateway](deploy/internet/README.md) rules from v0.55 or v0.56. Check that the proxy forwards the warm-up query intact and continues to block the teacher report. Regenerate the gateway on older versions. Earlier installations must migrate to schema 28 and reapply grants. Verify backup recovery before updating the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.58 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 29, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker, Chapter 2 exercises and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -159,6 +159,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.58** · [Chapter 2 communication](network_run.py) adds nine topic sets and one mixed challenge. The student reads `GET /v1/chapters/2` and submits to `POST /v1/chapters/2/check`. The optional Today query `?view=today&journey=true&networks=true` on `/v1/student-path` adds a personal summary. Store Chapter 2 practice in `school_network_checks` separately from exam marks. Only the API can read and append receipts. Preserve the [versioned questions](network_items.py), order and option shuffle when restoring a backup. Test [replay, scope and recovery](deploy/README.md#v058-release-checks) with synthetic accounts.
 
 **v0.57** · [Chapter 1 warm-ups](recall.py) use `GET /v1/recall?warmup=true` with the signed-in student's existing review records. The plain request retains the previous response. The daily goal covers up to three distinct scheduled skills, including variants after past-paper corrections. Each answered skill counts once on the Shanghai calendar day, even after a miss. Only correct scheduled answers advance the review stage. Optional practice and unrelated AS skills do not count towards this goal. Run the [warm-up checks](deploy/README.md#v057-release-checks) after upgrading.
 

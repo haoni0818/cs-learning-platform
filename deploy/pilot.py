@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 
 SIZE = 7
-VERSION = 28
+VERSION = 29
 MAX_BYTES = 8192
 BLANK = '{"materials":0,"records":[],"topics":[]}'
 # Existing questions, paper-topic metadata and schema versions may be present.
@@ -28,6 +28,7 @@ PERSONAL_TABLES = (
     "school_peer_checkpoints", "school_relay_lessons", "school_followups", "school_daily_paths",
     "school_daily_checks", "school_chapter_checks", "school_recall_checks", "school_paper_checks",
     "school_timed_sessions", "school_timed_items", "school_timed_marks", "school_quick_checks",
+    "school_network_checks",
 )
 
 

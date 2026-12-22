@@ -241,6 +241,9 @@ CHECKIN_SQL = """
         SELECT (checked_at AT TIME ZONE 'Asia/Shanghai')::date FROM school_chapter_checks
           WHERE tenant_id=$1 AND learner_id=$2 AND correct
         UNION
+        SELECT (checked_at AT TIME ZONE 'Asia/Shanghai')::date FROM school_network_checks
+          WHERE tenant_id=$1 AND learner_id=$2 AND correct
+        UNION
         SELECT (checked_at AT TIME ZONE 'Asia/Shanghai')::date FROM school_paper_checks
           WHERE tenant_id=$1 AND learner_id=$2 AND correct
         UNION
@@ -282,12 +285,27 @@ def routes(student, teacher, budget):
             return await _week(db, who["tenant_id"], who["subject_id"], daily_log=daily_log)
 
     @router.get("/v1/study-growth")
-    async def personal(request: Request, view:Literal["all","summary","saved","checkin"]="all", who=Depends(student)):
+    async def personal(request: Request, view:Literal["all","summary","saved","checkin"]="all",
+                       lessons:bool=False, who=Depends(student)):
         await budget(request, who, "study-growth", 90)
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="repeatable_read", readonly=True):
             if view=="checkin":
                 return await _checkin(db,who["tenant_id"],who["subject_id"])
-            return await _read(db, who["tenant_id"], who["subject_id"],view)
+            result=await _read(db, who["tenant_id"], who["subject_id"],view)
+            if lessons and view=="summary":
+                # Passing a question is immutable and unique per step.
+                counts=await db.fetchrow("""
+                    SELECT (SELECT count(*) FROM school_chapter_checks
+                              WHERE tenant_id=$1 AND learner_id=$2 AND correct) AS one,
+                           (SELECT count(*) FROM school_network_checks
+                              WHERE tenant_id=$1 AND learner_id=$2 AND correct) AS two
+                """,who["tenant_id"],who["subject_id"])
+                result["lessons"] = [
+                    dict(name="Information representation",description="Pass all 30 Chapter 1 questions.",
+                         earned=counts["one"]==30),
+                    dict(name="Communication",description="Pass all 36 Chapter 2 questions.",
+                         earned=counts["two"]==36)]
+            return result
 
     @router.post("/v1/study-growth/cards/{card_id}")
     async def practice(card_id: str, check: SelfCheck, request: Request, who=Depends(student)):

@@ -359,7 +359,7 @@ async def _next_review(db, tenant, learner, today, *, progress=None):
                 warmup={key:warmup[key] for key in ("day","goal","done")})
 
 
-async def _read(db, state, who, *, full_map=False, home=False, topic=None, journey=False):
+async def _read(db, state, who, *, full_map=False, home=False, topic=None, journey=False, networks=False):
     tenant, learner = who["tenant_id"],who["subject_id"]
     today = await db.fetchval("SELECT (current_timestamp AT TIME ZONE 'Asia/Shanghai')::date")
     bank,attempts,marks,memory,tracking = await practice_records(db,tenant,learner)
@@ -395,6 +395,18 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
             rows = await chapter_run._latest(db,tenant,learner)
             signals = daily_coach.Practice(today,bank,attempts,marks,tracking,plan=plan)
             lesson = result["journey"] = chapter_run.journey(rows,today,signals)
+            network_rows = {}
+            if networks:
+                import network_run
+                network_rows = await network_run._latest(db,tenant,learner)
+                other = result["networks"] = network_run.journey(network_rows,today)
+                # A read, preview or chapter switch alone cannot replace the
+                # current lesson. Use the most recent answer across devices.
+                result["lesson_chapter"] = 1
+                if network_run.preferred(rows,network_rows,first_finished=lesson["finished"],
+                                         second_finished=other["finished"]):
+                    result["lesson_chapter"] = 2
+                    lesson = other
             active_paper = await db.fetchrow("""
                 SELECT title FROM school_timed_sessions
                 WHERE tenant_id=$1 AND learner_id=$2 AND status='active' AND deadline>now()
@@ -408,11 +420,12 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
                 result["next_review"]=await _next_review(db,tenant,learner,today,progress=progress_summary)
                 if progress_summary:
                     result["warmup"] = progress_summary
-            if topic is None and lesson["focus_topic"] in learning_links.LINKS:
-                topic = lesson["focus_topic"]
+            suggested = lesson.get("focus_topic",lesson.get("topic"))
+            if topic is None and suggested in learning_links.LINKS:
+                topic = suggested
         result.update(await today_focus.read(db,who,today,topic,bank,attempts,marks,archive,progress,queue,daily_log=journey))
         if journey:
-            await chapter_run.practice_week(db,tenant,learner,today,rows,result["week"])
+            await chapter_run.practice_week(db,tenant,learner,today,rows,result["week"],networks=network_rows)
     return result
 
 
@@ -421,15 +434,15 @@ def routes(student, teacher, budget):
 
     @router.get("/v1/student-path")
     async def recommended(request: Request, view:Literal["plan","today"]="plan",
-                          topic:str|None=Query(None,min_length=1,max_length=40),journey:bool=False,who=Depends(student)):
+                          topic:str|None=Query(None,min_length=1,max_length=40),journey:bool=False,networks:bool=False,who=Depends(student)):
         await budget(request,who,"student-path",90)
-        if journey and view!="today":
+        if (journey and view!="today") or (networks and not journey):
             raise HTTPException(422,"Open your learning path from Today.")
         if topic is not None and (view!="today" or topic not in learning_links.LINKS):
             raise HTTPException(422,"Choose a topic from today’s list.")
         state = request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
-            return await _read(db,state,who,home=view=="today",topic=topic,journey=journey)
+            return await _read(db,state,who,home=view=="today",topic=topic,journey=journey,networks=networks)
 
     @router.get("/v1/study-map")
     async def topic_map(request: Request, who=Depends(student)):

@@ -1,4 +1,4 @@
-"""Chapter 1 progress for the authenticated teacher's configured roster."""
+"""Chapter practice for the authenticated teacher's configured roster."""
 
 from collections import Counter
 
@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Request
 
 import chapter_run
 import diagnostics
+import network_items
+import network_run
 from learning_progress import SCORED_ATTEMPTS_SQL
 from mistake_guide import public
 from study_growth import TODAY_SQL
@@ -24,6 +26,16 @@ RESULTS = """
     GROUP BY learner_id,unit,step
 """
 
+# One result per learner and lesson step. Retries replace an open result,
+# and a mixed question remains independent of the original topic check.
+NETWORK_RESULTS = """
+    SELECT DISTINCT ON (learner_id,unit,step)
+           learner_id,unit,step,skill,attempt,correct
+      FROM school_network_checks
+     WHERE tenant_id=$1 AND learner_id=ANY($2::text[])
+     ORDER BY learner_id,unit,step,attempt DESC
+"""
+
 # Batch equivalent of study_growth.CHECKIN_SQL for one Shanghai day. Keep
 # grade validation, revocations and submission date identical to student
 # check-in. A login or a wrong chapter answer alone cannot earn a stamp.
@@ -35,6 +47,10 @@ CHECKED_IN = """
      WHERE tenant_id=$1 AND learner_id=ANY($3::text[]) AND correct AND day=$4::date
     UNION
     SELECT learner_id FROM school_chapter_checks
+     WHERE tenant_id=$1 AND learner_id=ANY($3::text[]) AND correct
+       AND (checked_at AT TIME ZONE 'Asia/Shanghai')::date=$4::date
+    UNION
+    SELECT learner_id FROM school_network_checks
      WHERE tenant_id=$1 AND learner_id=ANY($3::text[]) AND correct
        AND (checked_at AT TIME ZONE 'Asia/Shanghai')::date=$4::date
     UNION
@@ -138,6 +154,42 @@ def _ordered(roster):
     return sorted(roster.items(), key=lambda m: (m[1]["view"] != "student", m[1]["name"], m[1]["view"]))
 
 
+def _add_networks(report, roster, results):
+    """Keep Chapter 2 outside the Chapter 1 intervention and recipient lists."""
+    units = [dict(unit=u["unit"], title=u["title"], first=0, retry=0, pending=0,
+                  unseen=len(roster) * u["total"]) for u in network_run._progress({})]
+    students = {}
+    for member, (learner, _) in zip(report["members"], _ordered(roster), strict=True):
+        students[learner] = member["networks"] = dict(
+            first=0, retry=0, pending=0, unseen=network_run.TOTAL, challenge=0, needs=[])
+    skills = {}
+    for r in results:
+        unit, step, skill = r["unit"], r["step"], r["skill"]
+        state = "pending" if not r["correct"] else "first" if r["attempt"] == 1 else "retry"
+        student = students[r["learner_id"]]
+        for counts in (units[unit-1], student):
+            counts[state] += 1
+            counts["unseen"] -= 1
+        mixed = unit == network_run.MIXED
+        if mixed and r["correct"]:
+            student["challenge"] += 1
+        if state != "pending":
+            continue
+        topic = step + 1 if mixed else unit
+        label = network_items.SKILLS[topic-1][skill]
+        student["needs"].append(("Challenge · " if mixed else "") + label)
+        item = skills.setdefault((unit, topic, skill), dict(
+            title=network_items.TITLES[topic-1], mixed=mixed, label=label, pending=0))
+        item["pending"] += 1
+    # Count people once in the collapsed header, even with multiple open sets.
+    report["networks"] = dict(
+        units=units, total=network_run.TOTAL,
+        started=sum(s["unseen"] < network_run.TOTAL for s in students.values()),
+        finished=sum(s["first"] + s["retry"] == network_run.TOTAL for s in students.values()),
+        waiting=sum(s["pending"] > 0 for s in students.values()),
+        focus=[skills[k] for k in sorted(skills, key=lambda k: (-skills[k]["pending"], k))[:3]])
+
+
 def _add_checks(report, tenant, roster, current):
     """The teacher can address a roster member without seeing a login slot.
 
@@ -179,16 +231,21 @@ def _add_checks(report, tenant, roster, current):
     return report
 
 
-async def _report(db, tenant, state, *, issuer=None):
+async def _report(db, tenant, state, *, issuer=None, networks=False):
     roster = await diagnostics._members(db, tenant, state)
     today = await db.fetchval(TODAY_SQL)
     if not roster:
-        return _summary({}, today, set(), [])
+        report = _summary({}, today, set(), [])
+        if networks:
+            _add_networks(report, {}, [])
+        return report
     ids = list(roster)
     checked = {r["learner_id"] for r in await db.fetch(CHECKED_IN, tenant, None, ids, today)}
     results = await db.fetch(RESULTS, tenant, ids)
     papers = await db.fetch(PAPER_RESULTS, tenant, ids)
     report = _summary(roster, today, checked, results, papers)
+    if networks:
+        _add_networks(report, roster, await db.fetch(NETWORK_RESULTS, tenant, ids))
     if issuer is not None:
         import quick_checks
         current = await quick_checks.class_status(db, tenant, ids, teacher=issuer)
@@ -200,10 +257,11 @@ def routes(teacher, budget):
     router = APIRouter()
 
     @router.get("/v1/teacher/chapter-class")
-    async def chapter_class(request: Request, checks: bool=False, who=Depends(teacher)):
+    async def chapter_class(request: Request, checks: bool=False, networks: bool=False, who=Depends(teacher)):
         await budget(request, who, "teacher-chapter-class", 30)
         state = request.app.state
         async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read", readonly=True):
-            return await _report(db, who["tenant_id"], state, issuer=who["subject_id"] if checks else None)
+            return await _report(db, who["tenant_id"], state, issuer=who["subject_id"] if checks else None,
+                                 networks=networks)
 
     return router

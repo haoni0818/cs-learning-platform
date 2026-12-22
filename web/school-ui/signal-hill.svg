@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 306" fill="none">
+ <defs>
+  <linearGradient id="water" x2=".1" y2="1">
+   <stop stop-color="#7ccbd6"/><stop offset="1" stop-color="#489eba"/>
+  </linearGradient>
+  <linearGradient id="grass" x2=".3" y2="1">
+   <stop stop-color="#93d698"/><stop offset="1" stop-color="#49ac89"/>
+  </linearGradient>
+  <g id="tree"><path d="M0 2V-28" stroke="#328471" stroke-width="5" stroke-linecap="round"/><path d="M-14-12-6-27H-11L0-51 11-27H6L14-12Z" fill="#42a689"/></g>
+  <g id="leaf"><path d="M0 0Q-17-26-22-12Q-25-1 0 0M0 0Q-4-25 8-24Q19-20 0 0" fill="#278768"/></g>
+ </defs>
+ <circle cx="303" cy="112" r="64" fill="#ffdf87"/>
+ <g fill="#fbffff">
+  <path d="M208 81Q207 68 224 68A26 26 0 0 1 274 61Q295 57 300 81Z"/>
+  <path d="M332 118Q333 104 350 105A21 21 0 0 1 388 101Q400 99 406 118Z"/>
+ </g>
+ <path d="M15 284Q128 130 239 149T412 119V296H15Z" fill="#86c0c9"/>
+ <path d="M174 214Q213 168 290 181T412 145V239H174Z" fill="#5eafad"/>
+ <path d="M100 218H412V306H100Z" fill="url(#water)"/>
+ <path d="M298 235H331M367 244H389M358 271H378M330 249H345" stroke="#c0f3e5" stroke-width="4" stroke-linecap="round"/>
+ <g stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M310 194 335 66 360 194M321 145H350M326 116H344M315 174H355" stroke="#e46d43"/>
+  <path d="M325 115 331 87M345 115 339 87M316 170 321 146M354 170 349 146" stroke="#fff7e6"/>
+  <path d="M335 68V46" stroke="#364f67"/>
+  <circle cx="335" cy="45" r="9" fill="#ff8a40" stroke="#fffae9" stroke-width="4"/>
+  <path d="M316 27Q299 46 317 64M354 27Q371 46 353 64M301 13Q273 45 301 77M369 13Q397 45 369 77" stroke="#3779a8" stroke-width="6"/>
+ </g>
+ <path d="M271 199Q320 163 368 186T412 174V206H271Z" fill="#368f7d"/>
+ <use href="#tree" x="381" y="185"/><use href="#tree" x="403" y="182"/>
+ <path d="M0 306Q49 230 148 212Q250 194 309 254Q351 295 412 282V306Z" fill="url(#grass)"/>
+ <path d="M83 306Q102 272 198 251Q235 243 212 231Q290 245 206 274L172 306Z" fill="#ffe0a7"/>
+ <ellipse cx="189" cy="249" rx="80" ry="12" fill="#207c6a" opacity=".26"/>
+ <g stroke-linecap="round">
+  <path d="M160 217 147 240H134M210 219 218 244H232" stroke="#173e39" stroke-width="23" stroke-linejoin="round"/>
+  <rect x="109" y="150" width="62" height="62" rx="18" fill="#e37835"/>
+  <rect x="103" y="154" width="39" height="44" rx="12" fill="#ffb33e"/>
+  <rect x="138" y="141" width="91" height="88" rx="36" fill="#254e48"/>
+  <rect x="159" y="170" width="60" height="51" rx="23" fill="#d5f6d6"/>
+  <path d="M219 188Q240 206 252 163M151 184Q135 208 167 210" stroke="#163c39" stroke-width="21"/>
+  <path d="M151 159Q192 177 226 155M151 164Q133 148 114 156" stroke="#ff8a42" stroke-width="15"/>
+  <g transform="rotate(6 185 122)">
+   <path d="M186 91V59" stroke="#163e39" stroke-width="6"/>
+   <circle cx="186" cy="57" r="10" fill="#143c37"/><circle cx="186" cy="56" r="6" fill="#ffce58"/>
+   <path d="M165 48Q160 58 166 66M205 48Q211 58 206 66M150 40Q140 58 151 74M220 40Q231 58 221 74" stroke="#3486af" stroke-width="5"/>
+   <rect x="118" y="79" width="132" height="85" rx="41" fill="#173f3b"/>
+   <rect x="126" y="82" width="120" height="74" rx="37" fill="#244e45"/>
+   <rect x="145" y="89" width="99" height="61" rx="30" fill="#12302d"/>
+   <g fill="#fffdf1"><ellipse cx="176" cy="115" rx="9" ry="14"/><ellipse cx="218" cy="115" rx="9" ry="14"/></g>
+   <path d="M189 128Q197 137 203 127" stroke="#c5f5dc" stroke-width="4"/>
+   <ellipse cx="161" cy="129" rx="6" ry="3" fill="#ffb98c"/><ellipse cx="230" cy="129" rx="6" ry="3" fill="#ffb98c"/>
+   <rect x="114" y="103" width="20" height="32" rx="9" fill="#ffca58"/>
+  </g>
+  <g transform="rotate(12 251 176)">
+    <path d="M257 157V124" stroke="#172e37" stroke-width="6"/>
+    <rect x="234" y="146" width="36" height="51" rx="8" fill="#365669" stroke="#192f37" stroke-width="4"/>
+    <path d="M244 157H260M244 164H260" stroke="#0d2f34" stroke-width="4"/>
+    <circle cx="253" cy="181" r="6" fill="#ffca58"/>
+  </g>
+ </g>
+ <path d="M301 306Q331 263 354 285Q376 248 390 275Q392 253 412 248V306Z" fill="#2b8d7e"/>
+ <use href="#leaf" x="74" y="270"/><use href="#leaf" x="280" y="266"/><use href="#leaf" x="250" y="298"/>
+</svg>

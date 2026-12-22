@@ -1,4 +1,4 @@
-"""Timed papers and quick checks on a synthetic schema with restricted roles."""
+"""Timed papers, quick checks and network lessons on a synthetic schema with restricted roles."""
 import asyncio
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ from uuid import uuid4
 import asyncpg
 
 from deploy.pilot import PERSONAL_TABLES, VERSION
-from deploy.recovery_drill import ASSESSMENT_UPDATES, exercise_quick_checks, exercise_timed
+from deploy.recovery_drill import ASSESSMENT_UPDATES, exercise_network, exercise_quick_checks, exercise_timed
 from production_store import SCHEMA_VERSION, import_questions, migrate
 from test_community import local_test_db
 
@@ -34,7 +34,7 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
         db = self.db
         self.assertEqual(VERSION, SCHEMA_VERSION)
         self.assertTrue(set(ASSESSMENT_UPDATES).issubset(PERSONAL_TABLES))
-        await db.execute("""DROP TABLE school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
+        await db.execute("""DROP TABLE school_network_checks, school_quick_checks, school_timed_marks, school_timed_items, school_timed_sessions;
             DELETE FROM school_schema WHERE version>=27;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=26)""")
         await db.execute("""INSERT INTO school_paper_checks
@@ -57,8 +57,8 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
 
     async def test_v27_upgrade_preserves_active_timed_answer(self):
         db = self.db
-        await db.execute("""DROP TABLE school_quick_checks;
-            DELETE FROM school_schema WHERE version=28;
+        await db.execute("""DROP TABLE school_network_checks, school_quick_checks;
+            DELETE FROM school_schema WHERE version>=28;
             ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=27)""")
         sid = uuid4()
         await db.execute("""INSERT INTO school_timed_sessions
@@ -84,6 +84,28 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_quick_checks"), 0)
         self.assertEqual(await db.fetchrow(query), before)
 
+    async def test_v28_atomic_upgrade_preserves_timed_paper_and_creates_empty_network(self):
+        db = self.db
+        await db.execute("""DROP TABLE school_network_checks;
+            DELETE FROM school_schema WHERE version>=29;
+            ALTER TABLE school_schema ADD CONSTRAINT refuse_upgrade CHECK (version<=28)""")
+        await db.execute("""INSERT INTO school_timed_sessions
+            (id,tenant_id,learner_id,request_id,paper_id,title,minutes,marks,started_at,deadline)
+            VALUES ($1,'class','student',$2,'sample','Synthetic',6,2,now(),now()+interval '6 minutes')
+        """, uuid4(), uuid4())
+        query = "SELECT xmin::text,ctid::text,* FROM school_timed_sessions"
+        before = await db.fetchrow(query)
+        with self.assertRaises(asyncpg.CheckViolationError):
+            await migrate(db)
+        self.assertIsNone(await db.fetchval("SELECT to_regclass('school_network_checks')"))
+        self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"), 28)
+        await db.execute("ALTER TABLE school_schema DROP CONSTRAINT refuse_upgrade")
+        other = await self.connect()
+        await asyncio.gather(migrate(db), migrate(other))
+        self.assertEqual(await other.fetchval("SELECT max(version) FROM school_schema"), SCHEMA_VERSION)
+        self.assertEqual(await other.fetchval("SELECT count(*) FROM school_network_checks"), 0)
+        self.assertEqual(await other.fetchrow(query), before)
+
     async def test_api_column_grants_worker_denial_and_marking_link(self):
         db = self.db
         if not await db.fetchval("SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname=current_user"):
@@ -100,6 +122,8 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
             await db.execute(f"GRANT {api},{worker} TO CURRENT_USER")
             await db.execute(f"GRANT UPDATE(deadline) ON school_timed_sessions TO {api};"
                              f"GRANT UPDATE(variant) ON school_quick_checks TO {api};"
+                             f"GRANT UPDATE(skill) ON school_network_checks TO {api};"
+                             f"GRANT SELECT(answer_digest) ON school_network_checks TO {worker};"
                              f"GRANT SELECT(answer_digest) ON school_quick_checks TO {worker};"
                              f"GRANT SELECT(answer) ON school_timed_items TO {worker}")
             await db.execute(grants)
@@ -109,8 +133,11 @@ class TimedSchema(unittest.IsolatedAsyncioTestCase):
                 VALUES ($1,'class','student',$2,'synthetic','synthetic answer',false)""",
                 attempt, uuid4())
             args = db, api, worker, "class", "student", "synthetic", attempt
+            # Seed synthetic profiles before SET LOCAL ROLE in nested fixture transactions.
             quick = await exercise_quick_checks(db, api)
             await exercise_quick_checks(db, api, previous=quick)
+            network = await exercise_network(db, api, "class", "student")
+            await exercise_network(db, api, "class", "student", network)
             sid = await exercise_timed(*args)
             await exercise_timed(*args, previous=sid)
         finally:

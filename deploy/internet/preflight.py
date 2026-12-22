@@ -50,6 +50,8 @@ POST /v1/paper-drill/check
 GET /v1/chapter-run/summary
 GET /v1/chapter-run
 POST /v1/chapter-run/check
+GET /v1/chapters/2
+POST /v1/chapters/2/check
 GET /v1/recall
 GET /v1/recall/summary
 GET /v1/recall/item
@@ -87,6 +89,10 @@ PAIRS = {(m, path) for line in ROUTES.strip().splitlines()
 EXCLUDE = ('/v1/teacher/', '/v1/voice/', '/health/')
 TEACHER_REVIEW = '/v1/teacher/daily-review'
 WARMUP = '/v1/recall?warmup=true'
+NETWORKS = '/v1/chapters/2'
+NETWORK_CHECK = NETWORKS + '/check'
+NETWORK_PATH = '/v1/student-path?view=today&journey=true&networks=true'
+NETWORK_QUERY = r'(?:[?]unit=(?:[1-9]|10))?'
 HISTORY = '/v1/daily-path/history'
 # No account selector. Validate calendar dates, the 28-day window and cursor
 # range in the API. The edge only forwards these three request shapes.
@@ -124,7 +130,8 @@ def proxy_rules():
         # Only single-segment application IDs, no percent-encoded or dot segments.
         pattern = '/'.join('[A-Za-z0-9][A-Za-z0-9_.-]*' if part.startswith('{')
                            else part.replace('.', '[.]') for part in path.split('/'))
-        query = HISTORY_QUERY if path == HISTORY else '(?:[?].*)?'
+        query = {HISTORY: HISTORY_QUERY, NETWORKS: NETWORK_QUERY,
+                 NETWORK_CHECK: ''}.get(path, '(?:[?].*)?')
         yield f'        "~^{method}:{pattern}{query}$" {kind};'
 
 
@@ -180,6 +187,8 @@ def static_check(compare=False):
                     'account' if path.startswith('/v1/') else 'public')
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
     require(decision('GET', WARMUP) == 'account', 'Warm-up requires the student account route')
+    for url in [NETWORK_PATH] + [NETWORKS + f'?unit={n}' for n in range(1, 11)]:
+        require(decision('GET', url) == 'account', 'Network lessons must require a student session')
     for url in (HISTORY, HISTORY_DAY, HISTORY_PAGE, HISTORY_DAY + '&step=1&before_round=1',
                 HISTORY_DAY + '&step=2&before_round=2147483647'):
         require(decision('GET', url) == 'account', 'Daily history must require a student session')
@@ -199,6 +208,18 @@ def static_check(compare=False):
         HISTORY_DAY + '&step=0&before_round=09', HISTORY_DAY + '&before_round=9&step=0',
         HISTORY_PAGE + '&step=1', HISTORY_PAGE + '&before_round=3',
     ))
+    denied.extend((method, path) for path, valid in ((NETWORKS, 'GET'), (NETWORK_CHECK, 'POST'))
+                  for method in ('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD') if method != valid)
+    denied.extend(('GET', NETWORKS + suffix) for suffix in (
+        '/', '?unit=', '?unit=0', '?unit=11', '?unit=01', '?unit=1&unit=2',
+        '?unit=1&learner_id=other', '?tenant_id=other', '/summary', '/check?unit=1',
+    ))
+    denied.extend(('POST', NETWORK_CHECK + suffix) for suffix in (
+        '/', '?unit=1', '?learner_id=other', '?tenant_id=other',
+    ))
+    denied.extend((method, '/v1/chapters/' + suffix) for method, suffix in (
+        ('GET', '1'), ('POST', '1/check'), ('GET', '3'), ('POST', '3/check'),
+    ))
     for method, path in denied:
         require(decision(method, path) == 'deny', f'Unexpected student route: {method} {path}')
     for token in ('/v1/voice/stream', 'proxy_set_header Connection upgrade;',
@@ -215,6 +236,21 @@ def static_check(compare=False):
         schema = warmup.get('schema', {})
         require(not warmup.get('required') and schema.get('type') == 'boolean' and schema.get('default') is False,
                 'Expected opt-in warmup query on the student recall route')
+        params = paths.get('/v1/student-path', {}).get('get', {}).get('parameters', [])
+        networks = next((p for p in params if p.get('in') == 'query' and p.get('name') == 'networks'), {})
+        schema = networks.get('schema', {})
+        require(not networks.get('required') and schema.get('type') == 'boolean' and schema.get('default') is False,
+                'Expected opt-in networks query on the student path')
+        params = [p for p in paths.get(NETWORKS, {}).get('get', {}).get('parameters', []) if p.get('in') == 'query']
+        require(len(params) == 1 and params[0]['name'] == 'unit' and not params[0].get('required'),
+                'Network lessons accept one optional unit selector')
+        schema = params[0]['schema']
+        require(any(p.get('type') == 'integer' and p.get('minimum') == 1 and p.get('maximum') == 10
+                    for p in schema.get('anyOf', [schema])), 'Check network unit bounds before release')
+        check = paths.get(NETWORK_CHECK, {}).get('post', {})
+        require(check.get('requestBody', {}).get('required') and
+                not any(p.get('in') == 'query' for p in check.get('parameters', [])),
+                'Network submissions require a body and no query')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

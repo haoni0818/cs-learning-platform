@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -388,6 +388,34 @@ async def migrate(conn):
             import quick_checks
             await conn.execute(quick_checks.SCHEMA)
             await conn.execute("INSERT INTO school_schema VALUES(28)")
+            version = 28
+        if version == 28:
+            # Chapter 2 practice is distinct from the Chapter 1 park gate,
+            # exam evidence and the teacher's independent checks.
+            await conn.execute("""
+                CREATE TABLE school_network_checks(
+                    tenant_id text NOT NULL,
+                    learner_id text NOT NULL,
+                    request_id uuid NOT NULL,
+                    unit smallint NOT NULL CHECK (unit BETWEEN 1 AND 10),
+                    step smallint NOT NULL CHECK (
+                        step BETWEEN 0 AND CASE WHEN unit=10 THEN 8 ELSE 2 END),
+                    attempt integer NOT NULL CHECK (attempt > 0),
+                    skill smallint NOT NULL CHECK (
+                        skill BETWEEN 0 AND 2 AND (unit=10 OR skill=step)),
+                    variant smallint NOT NULL CHECK (variant IN (0,1)),
+                    version smallint NOT NULL DEFAULT 1 CHECK (version=1),
+                    correct boolean NOT NULL,
+                    answer_digest bytea NOT NULL CHECK (octet_length(answer_digest)=32),
+                    checked_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(checked_at)),
+                    PRIMARY KEY (tenant_id,learner_id,request_id)
+                );
+                CREATE UNIQUE INDEX school_network_latest ON school_network_checks
+                    (tenant_id,learner_id,unit,step,attempt DESC);
+                CREATE UNIQUE INDEX school_network_pass ON school_network_checks
+                    (tenant_id,learner_id,unit,step) WHERE correct;
+                INSERT INTO school_schema VALUES(29);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
 

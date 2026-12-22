@@ -29,8 +29,8 @@
       ['M5 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M23 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0','ink']
     ]]
   ];
-  const labels={progress:'My progress',tasks:'My tasks',map:'Topic map',chapter1:'Chapter 1 path',recall:'Mistakes',
-    library:'Chapters',records:'Study history',history:'My feedback',materials:'Resources',
+  const labels={progress:'My progress',tasks:'My tasks',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
+    library:'Paper index',records:'Study history',history:'My feedback',materials:'Resources',
     timed:'Timed paper',feed:'Class feed',creator:'Studio',logout:'Sign out'};
   function node(parent,tag,style,text){
     const item=document.createElement(tag);
@@ -76,7 +76,7 @@
       }else if(key==='feed'||key==='creator'){
         window.Community.open(null,null,key);
       }else if($('sp-'+key)){
-        window.StudyPlan.go(key);
+        window.StudyPlan.go(key==='chapter1'?window.StudyPlan.lessonKey():key);
       }
     }
     for(const [key,label,paths] of tabs){
@@ -121,7 +121,7 @@
     });
     function current(){
       if(!revision.hidden){
-        for(const key of ['today','progress','tasks','map','chapter1','library','records','recall'])
+        for(const key of ['today','progress','tasks','map','chapter1','chapter2','library','records','recall'])
           if($('sp-'+key)&&!$('sp-'+key).hidden)return key;
       }
       if(!$('study').hidden)return $('journal').hidden?'practice':'history';
@@ -133,7 +133,7 @@
     }
     function render(){
       const selected=current();
-      const major=selected==='chapter1'?'today':buttons[selected]?selected:'more';
+      const major=['chapter1','chapter2'].includes(selected)?'today':buttons[selected]?selected:'more';
       bar.inert=header.inert;
       for(const [key,b] of Object.entries({...items,...buttons})){
         const active=buttons[key]?major===key:selected===key;

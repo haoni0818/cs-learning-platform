@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 
-from preflight import HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, TEACHER_REVIEW, WARMUP, render, require, static_check
+from preflight import (HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
+                       NETWORKS, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
 HOST = 'students.invalid'
 IP = '127.0.0.1'
@@ -173,6 +174,22 @@ def trial(tmp, nginx, openssl, api):
         request('/v1/voice/tickets',404,'POST',{'Cookie':cookie,'Origin':origin})
         request('/v1/session',401)
         request('/v1/session',401,headers={'Cookie':'cs_study=short'})
+        request(NETWORKS,401)
+        for uri in (NETWORK_PATH, NETWORKS, NETWORKS+'?unit=1', NETWORKS+'?unit=10'):
+            request(uri,200,headers={'Cookie':cookie})
+            require(api.seen[-1][1]==uri, 'Chapter 2 query changed')
+        headers={'Cookie':cookie,'Origin':origin,'Content-Type':'application/json'}
+        payload=b'{"unit":1,"step":0,"tries":0,"answer":2,"request_id":"11111111-1111-4111-a111-111111111111"}'
+        request(NETWORK_CHECK,401,'POST',{'Origin':origin})
+        request(NETWORK_CHECK,403,'POST',{'Cookie':cookie})
+        request(NETWORK_CHECK,200,'POST',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('POST',NETWORK_CHECK,payload),'Chapter 2 submission changed')
+        for uri in (NETWORKS+'?unit=11', NETWORKS+'?unit=1&unit=2', NETWORKS+'?learner_id=other',
+                    NETWORK_CHECK, '/v1/chapters/3'):
+            request(uri,404,headers={'Cookie':cookie})
+        for uri in (NETWORKS, NETWORK_CHECK+'?unit=1', NETWORK_CHECK+'?tenant_id=other'):
+            request(uri,404,'POST',headers)
         request(WARMUP,401)
         request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
         request(WARMUP,200,headers={'Cookie':cookie})
@@ -226,7 +243,8 @@ def trial(tmp, nginx, openssl, api):
             proc.wait(8)
         proc.stderr.close()
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
-                private_upgrade_headers=True,sse_unbuffered=True,observed_statuses=counts,
+                network_query_and_body=True,private_upgrade_headers=True,
+                sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)
 
 

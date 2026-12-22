@@ -44,15 +44,15 @@ window.Recall=(()=>{
     for(const b of document.querySelectorAll('.rc-entry')){
       const d=last;
       b.querySelector('small').textContent=!d?'Try a fresh question':
-        d.due?d.due+' due today':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
-        d.kept?'Reviewed · '+d.kept:'Collect missed questions';
+        d.due?d.due+' due today':d.networks?.pending?d.networks.pending+' to correct':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
+        d.kept?'Reviewed · '+d.kept:d.networks?.corrected?d.networks.corrected+' corrected':'Collect missed questions';
       b.querySelector('b').textContent=d?.due?'Review':'View';
     }
   }
   async function refresh(){
     if(role!=='student'||leaving)return;
     const id=++ref;
-    try{const data=await api(path+'/summary');if(id===ref&&!leaving){last=data;drawEntry();}}
+    try{const data=await api(path+'/summary?networks=true');if(id===ref&&!leaving){last=data;drawEntry();}}
     catch{if(id===ref){last=null;drawEntry();}}
   }
   function entry(p){
@@ -87,7 +87,7 @@ window.Recall=(()=>{
     else header('Back to Today',()=>go('today'));
     node(root,'p','rc-loading','Loading your reviews…');
     try{
-      const d=await api(book);
+      const d=await api(next?.warmup?book:book+'&networks=true');
       if(!current(id))return;
       last=d;ref++;drawEntry();
       if(next?.warmup){
@@ -175,26 +175,56 @@ window.Recall=(()=>{
     if(w.remaining>0)button(actions,'rc-continue','Mistake book · '+w.remaining+' more due',()=>load());
     focusTitle(title);
   }
+  function corrections(net,day,only){
+    const group=node(root,'details','rc-network');
+    group.open=!!only;
+    const label=node(group,'summary');
+    node(label,'strong','','Chapter 2 · Corrections');
+    node(label,'small','',net.pending?net.pending+' to retry':net.corrected+' corrected');
+    icon(label,'chevron-down');
+    for(const i of net.items){
+      const row=box(group,'rc-nr-line');
+      const sub=i.title+(i.unit===10?' · Mixed challenge':'')+' · '+dateLabel(i.day,day);
+      if(i.corrected){
+        const more=node(row,'details','rc-detail');
+        const head=node(more,'summary','',i.skill);
+        node(head,'small','',sub);
+        node(more,'p','rc-english',i.prompt);
+        node(more,'strong','rc-english',i.answer);
+        node(more,'p','',i.worked);
+      }else{
+        const b=button(row,'rc-nr-jump','',()=>window.StudyPlan.tab('chapter2',{unit:i.unit,fromBook:true}));
+        const copy=box(b,'rc-copy');node(copy,'strong','',i.skill);node(copy,'small','',sub);
+        node(b,'span','','Retry');icon(b,'chevron-right');
+      }
+    }
+  }
   function board(d,returnTo){
     header('Back to Today',()=>go('today'));
     const hero=box(root,'rc-hero'),copy=box(hero,'rc-copy');
     node(copy,'small','rc-kicker','Mistake book');
     const first=d.items.find(i=>i.status==='due');
     const next=d.waiting?dateLabel(d.next_on,d.day):'';
-    const complete=d.kept&&!first&&!next;
+    const net=d.networks;
+    const fix=net?.items.find(i=>!i.corrected);
+    const netOnly=net?.corrected&&!d.items.length&&!fix;
+    const complete=d.kept&&!first&&!next&&!fix;
     const done=!first&&d.reviewed_today>0;
-    hero.dataset.state=complete||done?'done':first?'due':next?'waiting':'empty';
-    const title=first?'Due today · '+d.due:complete?'All mastered':done?'Done for today':
+    hero.dataset.state=first||fix?'due':complete||done||netOnly?'done':next?'waiting':'empty';
+    const title=first?'Due today · '+d.due:fix?'Chapter 2 · Try again':
+      netOnly?'Corrections complete':complete?'All mastered':done?'Done for today':
       next?'Next review · '+next:'Start practising';
     const heading=node(copy,'h2','',title);
     const summary=first?'Try a new question on '+display(first.label)+'.':
-      complete?'Three correct reviews in a row for every skill. Choose one for extra practice.':
+      fix?fix.skill+' · '+fix.title:netOnly?'Revisit the explanations below or continue your lesson.':
+      complete?'Three correct reviews in a row for every scheduled skill. Choose one for extra practice.':
       done?'Reviewed today · '+d.reviewed_today+'. '+(next?'Next review · '+next+'.':''):
       next?'Try extra practice below without changing your review date.':
       'Missed questions from lessons and the daily three appear here. Correct a past-paper mistake to get a new question tomorrow.';
     node(copy,'p','',summary);
     if(first)button(copy,'rc-btn rc-start',d.reviewed_today?'Continue':'Start review',()=>play(first));
-    else if(done||complete)button(copy,'rc-btn','Back to Today',()=>go('today'));
+    else if(fix)button(copy,'rc-btn','Continue lesson',()=>window.StudyPlan.tab('chapter2',{unit:fix.unit,fromBook:true}));
+    else if(done||complete||netOnly)button(copy,'rc-btn','Back to Today',()=>go('today'));
     else button(copy,'rc-btn','Start Chapter 1',()=>go('chapter1'));
     art(hero);
     const w=d.warmup;
@@ -202,7 +232,8 @@ window.Recall=(()=>{
       const summary=button(root,'rc-recap-link','Today’s review · '+w.done+' done',()=>load({warmup:true,day:w.day}));
       const text=node(summary,'span','','See recap');icon(text,'chevron-right');
     }
-    if(!d.items.length){
+    if(net?.items.length)corrections(net,d.day,!d.items.length);
+    if(!d.items.length&&!net?.items.length){
       const empty=box(root,'rc-empty');
       node(empty,'h3','','How do I master a skill?');
       const route=box(empty,'rc-route');
@@ -210,7 +241,7 @@ window.Recall=(()=>{
         const stop=box(route,'rc-stop');node(stop,'strong','',delay);node(stop,'small','',step);
       }
       node(empty,'p','','Answer correctly in three reviews in a row. If you miss one, restart the next day.');
-    }else{
+    }else if(d.items.length){
       const nav=box(root,'rc-nav'),list=box(root,'rc-list'),controls={};
       function select(status,restore){
         list.replaceChildren();
