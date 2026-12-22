@@ -322,6 +322,46 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .bit-word{display:inline-block;width:max-content;max-width:100%;font-variant-numeric:tabular-nums}
 @media(max-width:420px){.recap summary small{float:none;display:block;margin:2px 0 0}}
 
+/* Two selectable goals share one scene and a single primary colour. */
+.day-goals{isolation:isolate}
+.day-goals>img{width:69%;right:-3%;bottom:0}
+.goal-copy{position:relative;padding:24px 30px 26px;width:min(54%,450px)}
+.goal-head,.goal-row{display:flex;align-items:center;gap:12px}
+.goal-head{justify-content:space-between;margin-bottom:14px}
+.goal-head h2{font-size:clamp(20px,3vw,26px);line-height:1.15}
+.goal-count{font-variant-numeric:tabular-nums;color:#075c47;background:#ffffffa8;white-space:nowrap;border-radius:99px;padding:4px 11px;font-size:14px}
+.goal-row{width:100%;padding:11px 15px;border-radius:16px;background:#fffffff2;color:var(--ink);text-align:left;box-shadow:0 2px 0 #174e401d;margin-top:10px}
+.goal-row.is-next{background:#086954;color:#fff;box-shadow:0 3px 0 #084c40}
+.goal-words{display:grid;gap:2px;line-height:1.3;min-width:0}
+.goal-words strong{font-size:17px;font-weight:725}
+.goal-words small{color:var(--muted);font-size:13px;font-weight:500}
+.is-next .goal-words small{color:#d4f6e8}
+.goal-arrow{margin-left:auto;font-size:21px;line-height:1;font-weight:600}
+.goal-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;flex:none}
+.day-goals .goal-icon img{display:block;position:static;z-index:auto;width:100%;height:auto;max-height:100%;object-fit:contain}
+.goal-row.is-next .goal-icon{background:#fff;padding:3px}
+.line-icon{display:block;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none;width:20px;height:20px}
+.days .line-icon{width:18px;height:18px}
+.goal-row.is-done{background:#ffffffc4}
+.is-done .goal-icon{border-radius:50%;background:#d7f3df;color:#11664c;font-size:0}
+.goal-extra{color:#125d50;text-align:left;padding:4px 0 0}
+@media(hover:hover){.goal-row:hover{box-shadow:0 0 0 2px #388871}.goal-extra:hover{text-decoration:underline}}
+@media(max-width:760px){
+ .goal-copy{width:60%;padding:19px}
+ .day-goals>img{width:82%;right:-14%}
+ .goal-head{gap:8px}
+}
+@media(max-width:620px){
+ .goal-copy{width:100%;padding:17px}
+ .day-goals>img{width:300px;height:99px;object-fit:contain;top:0;right:-43px;bottom:auto}
+ .goal-head{flex-direction:column;align-items:flex-start;gap:6px;padding-right:86px;min-height:63px;justify-content:center;margin-bottom:8px}
+ .goal-count{font-size:12px;padding:2px 10px}
+ .goal-row{padding:10px 12px;gap:10px}
+ .goal-words strong{font-size:16px}
+ .goal-words small{font-size:12px}
+ .goal-icon{height:34px;width:34px}
+}
+
 /* Underlined vocabulary stays on the original baseline and takes no extra row. */
 :is(p,h1,h2,h3,div,span) button.term-help-word{
   display:inline;margin:0;padding:0;border:0;border-radius:3px;min-height:0;min-width:0;
