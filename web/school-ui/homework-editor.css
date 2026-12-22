@@ -40,6 +40,40 @@ body:has(#study:not([hidden]) #desk:not([hidden]) :is(#side-pane[data-homework]:
 
 body:has(#study:not([hidden]) #desk:not([hidden]) #sm-context:not([hidden]) .hw-heading) #ai-status,
 #desk:has(#sm-context:not([hidden]) .hw-heading) :is(#open-voice,.tutor,.attempt-source),
-#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) :is(#write-tab,#feedback-count,.attempt-actions,.attempt-notice,#answer-pages),
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) :is(#write-tab,#feedback-count,.attempt-actions,.attempt-notice),
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) #answer-pages:has(#answer-new[hidden]),
 #desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]):has(#submit-state:not(:empty):not(.error)) .outcome[data-phase="teacher"]{display:none}
 #desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) #history .selected-answer{outline:none}
+
+/* Keep the check-in and assigned work prominent. The small mark cue never
+   increases the number of outstanding questions. */
+.sp-tab[data-tab=tasks][data-feedback]:not([data-feedback="0"]):not(:has(.sp-count))::after{
+  content:"";width:7px;height:7px;border-radius:50%;background:#0d8266
+}
+.sp-today .sp-work-head .sp-new-marks{font-weight:700;white-space:nowrap}
+.sp-work-head .sp-new-marks::before{
+  content:"";width:7px;height:7px;border-radius:50%;background:#0d8266;margin-right:4px
+}
+.sp-today .sp-homework>.sp-read-feedback{
+  display:inline-flex;align-items:center;justify-content:center;min-height:46px;gap:8px;
+  padding:9px 16px;color:#09634b;background:#e7f6ee;border-radius:14px;
+  font-weight:700;font-size:15px;margin-top:10px
+}
+.sp-today .sp-homework>.sp-read-feedback:hover{background:#d9efe4}
+.sp-today .sp-homework>.sp-read-feedback i{font-size:18px}
+#sp-tasks .hw-fresh :is(.ix-go,.set-result){background:#e7f6ee;color:#09634b;font-weight:700}
+#sp-tasks .hw-fresh .set-result{padding:6px 9px;border-radius:10px;text-wrap:balance}
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history article:not([hidden]){
+  display:flex;flex-direction:column
+}
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .outcome[data-phase=published]{
+  order:-1;margin-top:0;padding:16px;background:#edf8f2;color:#15593f;border-radius:14px
+}
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .outcome[data-phase=published]>pre{
+  white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;color:#234d41;line-height:1.55
+}
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .attempt-answer>summary{min-height:32px}
+@media(max-width:850px){
+  #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #side-pane{order:-1}
+  #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #jump{display:none}
+}

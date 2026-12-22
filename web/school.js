@@ -602,9 +602,12 @@ async function enterWorkspace(who) {
       if (leaving || role!=='teacher') return;
       if (location.hash==='#materials') el('materials-link')?.click();
       if (location.hash==='#class' && !el('class-link').hidden) el('class-link').click();
+      if (location.hash==='#marking') el('queue-link').click();
+      if (location.hash==='#bank') el('bank-link').click();
     });
     if(location.hash==='#materials')el('materials-link')?.click();
     Revision.staff().catch(()=>inform('Class list unavailable.'));
+    if(location.hash==='#bank')el('bank-link').click();
     if(location.hash==='#insights')window.Insights?.open();
     if(location.hash==='#transfer')window.Insights?.open('transfer');
     if(location.hash==='#daily-review')window.Insights?.open('daily');
@@ -704,7 +707,10 @@ async function enterWorkspace(who) {
       if(location.hash==='#daily-history'&&!leaving)window.DailyHistory?.open();
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
-      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records','#library'].includes(location.hash))window.StudyPlan?.go(location.hash.slice(1));
+      if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records','#library'].includes(location.hash)){
+        window.StudyPlan?.go(location.hash.slice(1));
+        window.StudyPlan?.restoreWork();
+      }
     });
     AttemptHistory.init();
     const initial=syncRows();
@@ -782,6 +788,7 @@ function closeAccountPage(reason) {
   if(readingURL)URL.revokeObjectURL(readingURL);
   if(illustration)URL.revokeObjectURL(illustration);
   current=replay=lastSubmitted=null;
+  window.HomeworkFeedback.reset();
   window.HomeworkEditor.reset();
   drafts.clear();
   pendingSubmissions.clear();
@@ -801,6 +808,7 @@ click(el('out'),async () => {
     return;
   }
   leaving = true; window.DailyHistory?.reset(); window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
+  window.HomeworkFeedback.reset();
   window.HomeworkEditor.reset();
   token='';
   location.reload();

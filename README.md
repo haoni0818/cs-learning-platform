@@ -1,10 +1,12 @@
-# CS Learning Platform v0.60
+# CS Learning Platform v0.61
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.60** · [Private homework drafts](docs/PROGRESS.md#private-homework-drafts) let students resume an assigned paper question from Today or Homework. The editor saves to the school service, checks for conflicting edits and sends work to the teacher only on submission. [IT release checks](deploy/README.md#v060-release-checks) cover schema 31, recovery and the student gateway.
+**New in v0.61** · Teachers can [assign an exam question](docs/PROGRESS.md#assigning-an-exam-question) by chapter, topic and paper. Students can open [new feedback](docs/PROGRESS.md#reading-teacher-feedback) from the same homework card without losing their place in another answer. Feedback and outstanding work have separate counts. See [IT release checks](deploy/README.md#v061-release-checks) for schema 32.
+
+**v0.60** · [Private homework drafts](docs/PROGRESS.md#private-homework-drafts) let students resume an assigned paper question from Today or Homework. The editor saves to the school service, checks for conflicting edits and sends work to the teacher only on submission. [IT release checks](deploy/README.md#v060-release-checks) cover schema 31, recovery and the student gateway.
 
 **v0.59** · [Today](docs/PROGRESS.md#today-and-homework) puts daily check-in and homework first. Open Self-study to choose Chapter 1 or 2. Each set leads to a short paper drill when an authorised scan is available. Students with a valid mark can rate the question and reply in a moderated discussion on the feedback page. [IT release checks](deploy/README.md#v059-release-checks) cover schema 30 and the matching student gateway.
 

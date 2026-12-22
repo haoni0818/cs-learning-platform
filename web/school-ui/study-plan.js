@@ -79,6 +79,15 @@ window.StudyPlan=(()=>{
     el('home-link').click();
     redirect=null;
   }
+  function restoreWork(){
+    const spot=history.state?.csWorkReturn;
+    if(!spot||location.hash!=='#'+spot.from||!visible()||active!==spot.from)return;
+    const target=[...panes[active].querySelectorAll('button[data-work],button[data-task],button[data-question]')]
+      .find(b=>[b.dataset.work,b.dataset.task,b.dataset.question].includes(spot.id));
+    if(target&&!target.disabled)target.focus({preventScroll:true});
+    el('revision').scrollTop=Math.max(0,Number(spot.offset)||0);
+    history.replaceState({...history.state,csWorkReturn:null},'');
+  }
   let attendance,stampSeq=0,openedDay=null;
   const dateText=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   const hasDaily=row=>!!(row?.daily||row?.daily_attempted);
@@ -262,9 +271,12 @@ window.StudyPlan=(()=>{
   function registerLibrary(grid){
     (panes.library=grid).id='sp-library';grid.hidden=active!=='library';
   }
-  let quickTask=null,quickSlot,workSummary,workUnavailable=false,workItems=null;
+  let quickTask=null,quickSlot,workSummary,workUnavailable=false,workItems=null,lastWorkKey;
   const isAssignment=q=>q.kind==='assigned'||q.kind==='set';
   const required=q=>!q.optional||q.followup;
+  const freshMarks=()=>(workItems||[]).filter(q=>required(q)&&q.newFeedback)
+    .sort((a,b)=>a.newFeedback-b.newFeedback);
+  const markCount=n=>n+(n===1?' new mark':' new marks');
   function homeworkItems(){
     if(workItems){
       return {assigned:workItems.filter(q=>required(q)&&!q.attempted),
@@ -276,13 +288,18 @@ window.StudyPlan=(()=>{
   function updateHomework(){
     const {assigned,pending}=homeworkItems();
     const count=assigned.length+Number(!!quickTask);
+    const updates=freshMarks().length;
+    const tab=buttons.tasks;
+    if(tab.dataset.feedback!==String(updates))tab.dataset.feedback=String(updates);
+    tab.setAttribute('aria-label',['Homework',count?count+' to submit':'',updates?markCount(updates):''].filter(Boolean).join(' · '));
     const badge=buttons.tasks.querySelector('.sp-count');
     if(!count)badge?.remove();
     else if(!badge)add(buttons.tasks,'span','sp-count',count);
     else if(badge.textContent!==String(count))badge.textContent=count;
     const summary=workUnavailable?'':!workItems?'Checking assignments…':
       !workItems.some(required)&&!quickTask?'':(count?count+' to submit':'All submitted')+
-      (pending.length?' · '+pending.length+' awaiting marks':'');
+      (pending.length?' · '+pending.length+' awaiting marks':'')+
+      (updates?' · '+markCount(updates):'');
     if(workSummary.textContent!==summary)workSummary.textContent=summary;
     workSummary.hidden=!summary;
     empty.hidden=workUnavailable||!workItems||!!quickTask||!!workItems.length;
@@ -319,7 +336,10 @@ window.StudyPlan=(()=>{
     if(!buttons.tasks)return;
     const next=JSON.stringify([rows,check,personal]);
     if(!workUnavailable&&taskSignal===next)return;
-    if(taskSignal!==undefined&&taskSignal!==next)changed();
+    const workKey=JSON.stringify([rows,check,personal],(key,value)=>
+      key==='newFeedback'||key==='feedbackRevision'?undefined:value);
+    if(lastWorkKey!==undefined&&lastWorkKey!==workKey)changed();
+    lastWorkKey=workKey;
     taskSignal=next;workUnavailable=false;
     const items=personal?.items||[];
     workItems=[...rows,...items];
@@ -456,10 +476,13 @@ window.StudyPlan=(()=>{
     if(!heading)return;
     heading.className='hw-heading';
     heading.toggleAttribute('data-receipt',history.state?.csAssigned===false);
+    // Only a deliberate open from Homework puts feedback above the scan.
+    // A mark arriving while the student is writing must not move the page.
+    heading.toggleAttribute('data-review',history.state?.csAssigned===false);
     heading.replaceChildren();
     const meta=navigation.describe(catalog.get(item.question_id));
     add(heading,'small','',meta.label);
-    add(heading,'strong','',item.focus_topic||item.title||meta.topic);
+    add(heading,'strong','',item.focus_topic||item.title||item.topic||meta.topic);
     if(item.focus)add(heading,'span','',item.focus);
   }
   async function homework(item,from){
@@ -472,10 +495,12 @@ window.StudyPlan=(()=>{
     const csAssigned=submitted?false:required(item)?true:null;
     if(!location.hash.startsWith('#view=')){
       if(location.hash!=='#'+from)history.replaceState(history.state,'','#'+from);
-      history.pushState({...history.state,csHomework:from,csAssigned,csAttempt:submitted?item.attempt_id:null,
+      history.replaceState({...history.state,csWorkReturn:{from,id,offset:el('revision').scrollTop}},'');
+      history.pushState({...history.state,csWorkReturn:null,csHomework:from,csAssigned,csAttempt:submitted?item.attempt_id:null,
         csLesson:null,csAnswers:null},'','#papers/'+id);
     }
     workContext(item,from);
+    el('desk').scrollTop=el('history-section').scrollTop=0;
     if(submitted)return navigation.openAttempt(id,item.attempt_id);
     if(item.kind==='set')await window.PracticeSets.launch(id);
     else await navigation.openPractice(null,id);
@@ -751,9 +776,18 @@ window.StudyPlan=(()=>{
     add(header,'h2','','Homework');
     const total=assigned.length+Number(!!quickTask);
     if(total)add(header,'span','sp-count',total);
+    const updates=freshMarks();
     if(tasks){
-      const all=button(header,'View all','sp-link',()=>tab('tasks'),'chevron-right');
-      all.setAttribute('aria-label','View all homework');
+      const hasUpdate=!!(updates.length&&total);
+      const latest=hasUpdate&&updates[0];
+      const all=button(header,hasUpdate?'New feedback':'View all','sp-link',
+        ()=>latest?homework(latest,'today'):tab('tasks'),'chevron-right');
+      all.setAttribute('aria-label',latest?'Read feedback for '+title(latest.question_id):'View all homework');
+      if(latest){
+        all.dataset.question=latest.question_id;
+        all.disabled=!catalog?.has(latest.question_id);
+        all.classList.add('sp-new-marks');
+      }
     }
     if(workUnavailable&&tasks){
       add(box,'p','','Could not refresh homework.');
@@ -762,7 +796,8 @@ window.StudyPlan=(()=>{
     else if(assigned.length){
       const item=assigned[0];
       const context=path?.items.find(q=>q.question_id===item.question_id&&isAssignment(q));
-      const name=item.focus_topic||item.topic||context?.topic;
+      const name=item.focus_topic||item.topic||context?.topic||(!item.title&&catalog?.has(item.question_id)?
+        navigation.describe(catalog.get(item.question_id)).topic:null);
       add(box,'strong','sp-work-title',name?label({topic:name}):item.title||'Teacher follow-up');
       add(box,'p','',source(item));
       const started=workItems?.some(q=>q.kind==='set'&&required(q)&&q.attempted);
@@ -772,6 +807,16 @@ window.StudyPlan=(()=>{
       if(!catalog?.has(item.question_id)){
         go.disabled=true;go.textContent=catalog?'Question unavailable':'Loading question…';
       }else window.Insights?.draftAction(go,item.question_id,'Continue homework');
+    }else if(updates.length){
+      const item=updates[0];
+      add(box,'strong','sp-work-title',updates.length===1?'New teacher feedback':markCount(updates.length));
+      const topic=item.focus_topic||item.title||item.topic||
+        (catalog?.has(item.question_id)&&navigation.describe(catalog.get(item.question_id)).topic);
+      add(box,'p','',[topic,title(item.question_id)].filter(Boolean).join(' · '));
+      const review=button(box,'Read feedback','sp-quiet-action sp-read-feedback',
+        ()=>homework(item,'today'),'arrow-right');
+      review.dataset.question=item.question_id;
+      review.disabled=!catalog?.has(item.question_id);
     }else if(pending.length){
       add(box,'p','',pending.length===1?'Submitted · Awaiting marks':pending.length+' submitted · Awaiting marks');
       const item=pending[0];
@@ -912,6 +957,6 @@ window.StudyPlan=(()=>{
       same?.focus({preventScroll:true});
     }
   }
-  return {mount,activate,tab,go,remember,homework,homeworkUnavailable,workContext,lessonKey,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
+  return {mount,activate,tab,go,restoreWork,remember,homework,homeworkUnavailable,workContext,lessonKey,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
     topicName:topic=>window.CSEnglish.text(topics[topic]||topic)};
 })();

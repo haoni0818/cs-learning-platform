@@ -40,6 +40,11 @@ GRANT SELECT, INSERT ON school_network_checks TO school_api;
 GRANT SELECT, INSERT ON school_recall_checks TO school_api;
 REVOKE ALL ON school_paper_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_paper_checks TO school_api;
+-- Acknowledgements contain only the learner, attempt, teacher revision and time.
+REVOKE ALL ON school_feedback_reads FROM PUBLIC, school_api, school_worker;
+GRANT SELECT (tenant_id,learner_id,attempt_id,revision,read_at),
+      INSERT (tenant_id,learner_id,attempt_id,revision), UPDATE (revision,read_at)
+ON school_feedback_reads TO school_api;
 -- Private homework saves do not enter marking, even after an assignment changes.
 REVOKE ALL ON school_homework_drafts FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT, UPDATE (assignment_key,revision,answer,updated_at)

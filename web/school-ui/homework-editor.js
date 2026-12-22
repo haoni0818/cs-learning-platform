@@ -227,3 +227,108 @@ window.HomeworkEditor=(()=>{
   });
   return {render,attach,detach,edit,prepare,submitted,failed,reset,canSignOut,active:id=>entries.has(id)};
 })();
+
+// Only count a teacher comment once the learner has actually had it on screen.
+// A background refresh, a score in a list, or an open overlay cannot clear it.
+window.HomeworkFeedback=(()=>{
+  let unread=new Map(),observer,retry;
+  const acknowledged=new Map(),watching=new Map(),sending=new Set();
+  const saved=item=>item.revision<=(acknowledged.get(item.attempt_id)||0);
+  function visible(entry){
+    if(leaving||document.hidden||!document.hasFocus()||document.querySelector('dialog[open]')||
+        entry.item.question_id!==current||!entry.target.isConnected||
+        el('study').hidden||el('desk').hidden||el('history-section').hidden)return false;
+    const {left,top,width,height}=entry.target.getBoundingClientRect();
+    if(!width||!height)return false;
+    const x=left+width/2;
+    // Check the beginning of the actual feedback, including clipping by the
+    // desktop split pane, the phone navigation bar and any sheet above it.
+    return [Math.min(4,height/3),Math.min(36,height*.8)].every(offset=>
+      entry.target.contains(document.elementFromPoint(x,top+offset)));
+  }
+  function stop(entry){
+    clearTimeout(entry.timer);
+    entry.timer=null;
+  }
+  function forget(id){
+    const entry=watching.get(id);
+    if(!entry)return;
+    stop(entry);
+    observer.unobserve(entry.target);
+    watching.delete(id);
+  }
+  async function acknowledge(entry){
+    const {attempt_id,revision}=entry.item;
+    stop(entry);
+    if(sending.has(attempt_id)||watching.get(attempt_id)!==entry||!visible(entry))return;
+    sending.add(attempt_id);
+    try{
+      const result=await api('/v1/feedback-read','PUT',{attempt_id,revision});
+      if(leaving||result?.ok!==true)return;
+      acknowledged.set(attempt_id,revision);
+      window.Insights?.feedbackSeen(attempt_id,revision);
+    }catch(error){
+      if(leaving)return;
+      // An updated mark belongs to its own revision. Never acknowledge it
+      // using a timer that started while the old comment was visible.
+      if(error.status===409||error.status===404){
+        forget(attempt_id);
+        window.Insights?.changed();
+      }else{
+        clearTimeout(retry);
+        retry=setTimeout(check,12000);
+      }
+    }finally{
+      sending.delete(attempt_id);
+      if(watching.get(attempt_id)!==entry)check();
+    }
+  }
+  function check(){
+    for(const [id,entry] of watching){
+      if(!visible(entry)){stop(entry);continue;}
+      if(!entry.timer&&!sending.has(id))entry.timer=setTimeout(()=>acknowledge(entry),1200);
+    }
+  }
+  function watch(){
+    if(!unread.size&&!watching.size)return;
+    for(const [id,entry] of watching){
+      if(entry.item.revision!==unread.get(id)?.revision||!entry.target.isConnected||
+          entry.item.question_id!==current||studentCards.get(id)?.row.revision!==entry.item.revision)forget(id);
+    }
+    for(const [id,item] of unread){
+      if(watching.has(id)||item.question_id!==current)continue;
+      const view=studentCards.get(id);
+      if(!view||view.row.revision!==item.revision||view.row.phase!=='published')continue;
+      const comment=view.outcome.querySelector(':scope > pre');
+      const target=comment?.textContent.trim()?comment:view.outcome.querySelector(':scope > strong');
+      if(!target)continue;
+      observer??=new IntersectionObserver(check,{threshold:[0,.05,.25,.5,.75,1]});
+      watching.set(id,{item,target});
+      observer.observe(target);
+    }
+    check();
+  }
+  function snapshot(items){
+    unread=new Map(items.filter(item=>!saved(item)).map(item=>[item.attempt_id,item]));
+    watch();
+    return unread;
+  }
+  function reset(){
+    clearTimeout(retry);
+    for(const id of watching.keys())forget(id);
+    observer?.disconnect();
+    unread.clear();
+    acknowledged.clear();
+  }
+  let frame;
+  function revisit(){
+    if(!watching.size||frame)return;
+    frame=requestAnimationFrame(()=>{frame=0;check();});
+  }
+  for(const event of ['blur','focus','online'])window.addEventListener(event,check);
+  document.addEventListener('visibilitychange',check);
+  document.addEventListener('scroll',revisit,{passive:true,capture:true});
+  document.addEventListener('close',revisit,true);
+  document.addEventListener('toggle',event=>{if(event.target.matches('dialog'))check();},true);
+  return {snapshot,watch,reset};
+})();

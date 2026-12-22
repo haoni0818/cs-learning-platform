@@ -1,7 +1,7 @@
 name: cs-learning
 
 x-app: &app
-  image: cs-learning-school:0.60
+  image: cs-learning-school:0.61
   build:
     context: ..
     dockerfile: deploy/Dockerfile

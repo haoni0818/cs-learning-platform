@@ -2,6 +2,20 @@
 
 Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Choose Chapter 1 or 2 in the progress panel, then open a topic to see first-time passes, corrected answers and unfinished work. The optional practice link is available for a recorded mistake between scheduled reviews.
 
+## Assigning an exam question
+
+In **Class insights**, choose **Assign work**. Select a chapter to see the full questions filed under it, including those without a topic link. A specific topic may also match a verified part in another chapter. The list identifies the primary chapter. The mark value and the assignment apply to the entire question.
+
+Filter by paper or search by year and question. Select one result to see its marks and preview the question and mark scheme. Choose the recipients and check the count on **Assign**. Learners who already have that question open are excluded. The confirmation stays on the current screen. In **Marking**, enter a total or use the available part marks, add feedback and publish.
+
+## Reading teacher feedback
+
+**Today** keeps open homework and daily practice available when a teacher publishes a mark. **New feedback** on the homework card opens the latest teacher comment directly. If all work is submitted, use **Read feedback**. The **Homework** tab lists the remaining assignments and marks separately. The number beside Homework counts open work only.
+
+On a phone, opening a marked assignment puts the teacher comment above the question. Use **Show my answer** to compare it with what you submitted. **Rate & discuss** opens the class discussion on top of that answer. Back closes the discussion first, then returns you to the screen where you opened the question.
+
+A feedback update clears after the start of the comment has been visible in the foreground for about a second. The school service stores the revision and opening time. This tells the app which reminder to show. It cannot tell whether you understood the feedback. A teacher edit creates a new reminder even if your score stays the same. The indicator can take up to one dashboard refresh to clear on another device. Earlier feedback may appear as new after an upgrade because older versions did not keep this information.
+
 ## Private homework drafts
 
 Open a required exam question from **Today** or **Homework**. Write your answer and wait for **Draft saved** before closing the tab. **Continue homework** reopens the saved answer, including spaces and line breaks. Clearing the answer also updates the saved draft. A draft leaves the question on the to-do list and awards no check-in, marks or discussion access.

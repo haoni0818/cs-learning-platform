@@ -15,10 +15,11 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.60, expect **87 allowed method and path pairs** and **174 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.61, expect **88 allowed method and path pairs** and **184 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the v0.60 gateway before enabling homework drafts. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
+Regenerate the v0.61 gateway before enabling feedback acknowledgements. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
 
+- Preserve `GET /v1/followups?checks=true` for the signed-in student's unread teacher feedback. `PUT /v1/feedback-read` accepts no query. Forward the original session, session tag, origin and JSON body containing only `attempt_id` (UUID) and `revision` (integer from 1 to 2147483647). The API verifies the student, attempt ownership and current teacher revision. Reject other verbs and all query selectors. Confirm `feedback_read_body` in the synthetic loopback check. Do not capture read identifiers or request content in logs.
 - `GET /v1/homework-draft?question_id=9618_s24_12_q1` accepts exactly one supported question identifier. The raw value must match `^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$`. Reject bare reads, extra or repeated keys and account selectors. The API verifies the student's active assignment.
 - `PUT /v1/homework-draft` accepts no query. Forward the original JSON with `question_id`, `version` and `answer`. Preserve whitespace, session tag and origin. Allow up to 12,000 characters within the 64 KiB request cap. Keep access logs, payload tracing and caches disabled. Never store student text in URLs or metrics.
 - Verify static delivery of `/ui/homework-editor.js` and `/ui/homework-editor.css`. In the synthetic loopback check, require `homework_assets` and `homework_query_and_body` to be true. Use real student-role checks only in a separate staging environment with synthetic accounts.

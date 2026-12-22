@@ -145,9 +145,13 @@
       }
       const notices=[];
       if(buttons.tasks){
-        const n=Number(document.querySelector('.sp-tab[data-tab=tasks] .sp-count')?.textContent||0);
-        buttons.tasks.querySelector('.mn-dot').hidden=!n;
-        buttons.tasks.setAttribute('aria-label',n?'Homework · '+n+' open':'Homework');
+        const tab=document.querySelector('.sp-tab[data-tab=tasks]');
+        const count=Number(tab?.querySelector('.sp-count')?.textContent||0);
+        const updates=Number(tab?.dataset.feedback||0);
+        const dot=buttons.tasks.querySelector('.mn-dot');
+        dot.hidden=!count&&!updates;
+        dot.classList.toggle('mn-feedback',!count&&!!updates);
+        buttons.tasks.setAttribute('aria-label',tab?.getAttribute('aria-label')||'Homework');
       }
       for(const [key,tag] of [['history',$('new-feedback')]]){
         const count=items[key]?.querySelector('.mn-count');
@@ -155,7 +159,7 @@
         const n=tag&&!tag.hidden?Number(tag.textContent):0;
         count.hidden=!n;
         count.textContent=n>99?'99+':n||'';
-        if(n)notices.push(n+(key==='tasks'?' open tasks':' new comments'));
+        if(n)notices.push(n+(n===1?' feedback update':' feedback updates'));
       }
       alert.hidden=!notices.length;
       buttons.more.setAttribute('aria-label',['More',...notices].join(', '));
@@ -170,7 +174,7 @@
     }
     for(const pane of [header,$('navigator')])observe.observe(pane,{attributes:true,attributeFilter:['inert']});
     for(const badge of [$('new-feedback'),document.querySelector('.sp-tab[data-tab=tasks]'),document.querySelector('.co-tabs')]){
-      if(badge)observe.observe(badge,{attributes:true,attributeFilter:['hidden','aria-current'],childList:true,subtree:true});
+      if(badge)observe.observe(badge,{attributes:true,attributeFilter:['hidden','aria-current','data-feedback','aria-label'],childList:true,subtree:true});
     }
     render();
     document.body.classList.add('mn-ready');

@@ -35,9 +35,10 @@ window.PracticeSets=(()=>{
     if(!list.length){home.hidden=true;return;}
     const required=list.filter(q=>!q.optional||q.followup), bonus=list.filter(q=>q.optional&&!q.followup);
     const unanswered=required.find(q=>!q.attempted);
-    const next=unanswered||bonus.find(q=>!q.attempted)||required.find(q=>q.score==null)||required[0]||bonus[0];
+    const fresh=required.filter(q=>q.newFeedback).sort((a,b)=>a.newFeedback-b.newFeedback)[0];
+    const next=unanswered||fresh||bonus.find(q=>!q.attempted)||required.find(q=>q.score==null)||required[0]||bonus[0];
     const start=unanswered?(answered(required)?'Continue set':'Start set'):!next.attempted?'Optional challenge':
-      next.score==null?'View submission':'Review set';
+      next.newFeedback?'Read feedback':next.score==null?'View submission':'Review set';
     const canOpen=available?.has(next.question_id);
     const banner=node(home,'div','','set-banner');
     const top=node(banner,'div','','set-line');
@@ -61,6 +62,7 @@ window.PracticeSets=(()=>{
       row.disabled=!available?.has(id);
       row.dataset.task=id;
       row.classList.toggle('set-done',item.attempted);
+      row.classList.toggle('hw-fresh',!!item.newFeedback);
       const optional=item.optional&&!item.followup;
       row.classList.toggle('set-optional',optional);
       const num=node(row,'span',item.attempted?'✓':optional?'＋':String(i+1).padStart(2,'0'),'set-number');
@@ -69,7 +71,8 @@ window.PracticeSets=(()=>{
       node(label,'strong',item.title);
       node(label,'small',(optional?'Optional · ':item.followup?'Teacher follow-up · ':'')+meta.label);
       if(item.focus)node(label,'small',window.CSEnglish.text(item.focus));
-      const result=node(row,'span',available&&row.disabled?'Unavailable':status(item),'set-result');
+      const result=node(row,'span',available&&row.disabled?'Unavailable':
+        item.newFeedback?'New feedback · '+status(item):status(item),'set-result');
       if(!optional&&!item.attempted&&!row.disabled)window.Insights?.draftAction(result,id);
       node(row,'i','','ti ti-chevron-right').setAttribute('aria-hidden','true');
     }

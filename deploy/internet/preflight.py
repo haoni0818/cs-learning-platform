@@ -59,6 +59,7 @@ GET /v1/recall/item
 GET,POST /v1/recall/practice
 POST /v1/recall/check
 GET /v1/followups
+PUT /v1/feedback-read
 GET,PUT /v1/homework-draft
 GET /v1/quick-checks/current
 GET /v1/quick-checks/{id}
@@ -95,6 +96,7 @@ NETWORKS = '/v1/chapters/2'
 NETWORK_CHECK = NETWORKS + '/check'
 NETWORK_PATH = '/v1/student-path?view=today&journey=true&networks=true'
 NETWORK_QUERY = r'(?:[?]unit=(?:[1-9]|10))?'
+FEEDBACK_READ = '/v1/feedback-read'
 DRAFT = '/v1/homework-draft'
 DRAFT_QUESTION = r'9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?'
 DRAFT_READ = DRAFT + '?question_id=9618_s24_12_q1'
@@ -142,7 +144,8 @@ def proxy_rules():
         pattern = '/'.join('[A-Za-z0-9][A-Za-z0-9_.-]*' if part.startswith('{')
                            else part.replace('.', '[.]') for part in path.split('/'))
         query = {HISTORY: HISTORY_QUERY, NETWORKS: NETWORK_QUERY,
-                 NETWORK_CHECK: '', PAPER: PAPER_QUERY, PAPER_CHECK: '', RATING: ''}.get(path, '(?:[?].*)?')
+                 NETWORK_CHECK: '', PAPER: PAPER_QUERY, PAPER_CHECK: '', RATING: '',
+                 FEEDBACK_READ: ''}.get(path, '(?:[?].*)?')
         if path == DRAFT:
             query = '[?]question_id=' + DRAFT_QUESTION if method == 'GET' else ''
         yield f'        "~^{method}:{pattern}{query}$" {kind};'
@@ -206,6 +209,8 @@ def static_check(compare=False):
         require(decision('GET', '/ui/homework-editor.' + ext) == 'public', 'Homework editor asset blocked')
     require(decision('GET', DRAFT + '?question_id=9618_w24_43_q99') == 'account',
             'Homework drafts require a student session')
+    require(decision('GET', '/v1/followups?checks=true') == 'account',
+            'Unread feedback requires a student session')
     require(decision('GET', WARMUP) == 'account', 'Warm-up requires the student account route')
     for url in [NETWORK_PATH] + [NETWORKS + f'?unit={n}' for n in range(1, 11)]:
         require(decision('GET', url) == 'account', 'Network lessons must require a student session')
@@ -278,6 +283,11 @@ def static_check(compare=False):
     denied.extend(('PUT', DRAFT + suffix) for suffix in (
         '?question_id=9618_s24_12_q1', '?learner_id=other', '?tenant_id=other', '?answer=synthetic',
     ))
+    denied.extend((method, FEEDBACK_READ) for method in ('GET','POST','DELETE','PATCH','HEAD'))
+    denied.extend(('PUT', FEEDBACK_READ + suffix) for suffix in (
+        '/', '?attempt_id=11111111-1111-4111-a111-111111111111', '?revision=1',
+        '?learner_id=other', '?tenant_id=other',
+    ))
     for method, path in denied:
         require(decision(method, path) == 'deny', f'Unexpected student route: {method} {path}')
     for token in ('/v1/voice/stream', 'proxy_set_header Connection upgrade;',
@@ -344,6 +354,20 @@ def static_check(compare=False):
                 and fields['version'].get('pattern') == '^[0-9a-f]{64}$'
                 and fields['answer'].get('maxLength') == 12000,
                 'Review the private homework save contract and body size before release')
+        acknowledge = paths.get(FEEDBACK_READ, {}).get('put', {})
+        require(acknowledge.get('requestBody', {}).get('required') and
+                not any(p.get('in') == 'query' for p in acknowledge.get('parameters', [])),
+                'Feedback acknowledgements require a body and no query')
+        schema = acknowledge['requestBody']['content'].get('application/json', {}).get('schema', {})
+        if '$ref' in schema:
+            schema = contract['components']['schemas'].get(schema['$ref'].rsplit('/',1)[-1], {})
+        fields = schema.get('properties', {})
+        require(set(fields) == set(schema.get('required', [])) == {'attempt_id','revision'}
+                and schema.get('additionalProperties') is False
+                and fields['attempt_id'].get('format') == 'uuid'
+                and fields['revision'].get('type') == 'integer'
+                and fields['revision'].get('minimum') == 1 and fields['revision'].get('maximum') == 2147483647,
+                'Review the feedback acknowledgement contract')
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
     return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),

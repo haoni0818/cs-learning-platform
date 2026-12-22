@@ -284,11 +284,12 @@ window.Reviews = (() => {
     const expanded = draft.querySelector('details')?.open;
     draft.replaceChildren();
     const suggested = Number.isInteger(result?.suggested_score);
-    view.state = !result ? 'Processing' : suggested ? 'AI marked' : 'Needs marking';
+    const processing=!result&&!row.teacher_marking;
+    view.state = processing ? 'Processing' : suggested ? 'AI marked' : 'Ready to mark';
     const tag = text(draft,'div','');
     tag.className = 'review-tag';
-    icon(tag,!result ? 'clock' : suggested ? 'sparkles' : 'pencil-check');
-    text(tag,'strong',!result ? 'Answer received. Processing…' : suggested ?
+    icon(tag,processing ? 'clock' : suggested ? 'sparkles' : 'pencil-check');
+    text(tag,'strong',processing ? 'Answer received. Processing…' : suggested ?
       'AI mark · '+result.suggested_score+' / '+row.max_marks+' marks' : 'Mark using the mark scheme');
     if (result?.evidence) {
       const evidence = fold(draft,'Marking evidence and referral details',expanded);
@@ -316,8 +317,10 @@ window.Reviews = (() => {
     el('teacher-heading').textContent = current?.label || 'Marking queue';
     if (!changed) return;
     el('teacher-main').scrollTop = el('reviews').scrollTop = 0;
-    current?.choice.scrollIntoView({block:'nearest'});
-    current?.lastField?.focus();
+    if(!el('staff').hidden&&!el('teacher-workspace').hidden&&!document.querySelector('dialog[open]')){
+      current?.choice.scrollIntoView({block:'nearest'});
+      current?.lastField?.focus({preventScroll:true});
+    }
   }
 
   function render(rows,views,total) {

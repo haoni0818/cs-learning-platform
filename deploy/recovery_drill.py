@@ -25,6 +25,7 @@ import chapter_run
 import community
 import daily_path
 import diagnostics
+import feedback_reads
 import followups
 import learning_impact
 import network_run
@@ -685,6 +686,55 @@ async def check_update_scope(conn, worker_role, table, allowed):
         raise RuntimeError("Incorrect update permissions on " + table)
 
 
+async def exercise_feedback_read(conn, api_role, worker_role, tenant, learner, attempt, question, previous=None):
+    """Use the application read and acknowledgement paths against synthetic reviews."""
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        if await conn.fetchval("""
+            SELECT has_table_privilege('school_feedback_reads','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')
+                OR has_any_column_privilege('school_feedback_reads','REFERENCES')
+                OR has_any_column_privilege($1::name,'school_feedback_reads','SELECT,INSERT,UPDATE,REFERENCES')
+                OR has_table_privilege($1::name,'school_feedback_reads','DELETE,TRUNCATE,TRIGGER')
+        """, worker_role):
+            raise RuntimeError("Excessive feedback read access")
+        for privilege,expected in (("SELECT",{"tenant_id","learner_id","attempt_id","revision","read_at"}),
+                                   ("INSERT",{"tenant_id","learner_id","attempt_id","revision"}),
+                                   ("UPDATE",{"revision","read_at"})):
+            columns = await conn.fetch("""SELECT attname FROM pg_attribute
+                WHERE attrelid='school_feedback_reads'::regclass AND attnum>0 AND NOT attisdropped
+                AND has_column_privilege(attrelid,attnum,$1)""",privilege)
+            if {r["attname"] for r in columns} != expected:
+                raise RuntimeError("Unexpected feedback read column privileges")
+        work = {"items":[dict(question_id=question, attempt_id=str(attempt), attempted=True, score=1,
+                              cancelled=False, superseded=False)]}
+        body = feedback_reads.Acknowledgement(attempt_id=attempt,revision=1)
+        marker = """SELECT revision,read_at FROM school_feedback_reads
+            WHERE tenant_id=$1 AND learner_id=$2 AND attempt_id=$3"""
+        args = tenant,learner,attempt
+        if previous is not None:
+            row = await conn.fetchrow(marker,*args)
+            if not row or tuple(row) != (1,previous):
+                raise RuntimeError("Restored feedback marker mismatch")
+        await feedback_reads._acknowledge(conn,tenant,learner,body)
+        stamp = await conn.fetchrow(marker,*args)
+        if await feedback_reads.unread(conn,tenant,learner,work):
+            raise RuntimeError("Acknowledged teacher feedback is still unread")
+        if previous is None:
+            return stamp["read_at"]
+        if stamp["read_at"] != previous:
+            raise RuntimeError("Replaying the same revision changed the timestamp")
+        await conn.execute("""INSERT INTO school_reviews(attempt_id,revision,score,feedback,reviewer)
+            VALUES ($1,2,1,'Synthetic replacement','teacher')""",attempt)
+        unread = await feedback_reads.unread(conn,tenant,learner,work)
+        if len(unread) != 1 or unread[0]["revision"] != 2:
+            raise RuntimeError("Replacement teacher feedback did not become unread")
+        updated = feedback_reads.Acknowledgement(attempt_id=attempt,revision=2)
+        await feedback_reads._acknowledge(conn,tenant,learner,updated)
+        if (await conn.fetchval(marker,*args) != 2 or
+                await feedback_reads.unread(conn,tenant,learner,work)):
+            raise RuntimeError("Restored feedback acknowledgement could not advance")
+
+
 async def exercise_homework_draft(conn, api_role, worker_role, question, previous=None):
     """Check private text, revision and write permissions without printing draft data."""
     async with conn.transaction():
@@ -925,8 +975,10 @@ async def main():
                 # The drill isolates PostgreSQL; the rate-counter dependency is synthetic.
                 state = SimpleNamespace(pool=conn, redis=SimpleNamespace(eval=AsyncMock(return_value=1)))
                 request = SimpleNamespace(app=SimpleNamespace(state=state))
+                # This synthetic attempt later receives teacher feedback. The
+                # default for a legacy AI-only submission is private practice.
                 body = Submission(request_id=uuid4(), question_id=exercise, answer="synthetic answer",
-                                  ai_grading_consent=True)
+                                  ai_grading_consent=True, practice_only=False)
                 who = {"subject_id": learner, "tenant_id": tenant}
                 first = await submit(body, request, who)
                 if await submit(body, request, who) != first:
@@ -963,9 +1015,10 @@ async def main():
             paper = await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise)
             timed = await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid)
             quick = await exercise_quick_checks(conn, api_role)
+            read_stamp = await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise)
             before = await fingerprint(conn)
             if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(ASSESSMENT_UPDATES) + (
-                    "school_homework_drafts","school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
+                    "school_feedback_reads","school_homework_drafts","school_followups","school_chapter_checks","school_recall_checks","school_paper_checks")):
                 raise RuntimeError("Incomplete community, daily challenge or follow-up recovery fixture")
         finally:
             await conn.close()
@@ -1014,6 +1067,7 @@ async def main():
             await exercise_paper_checks(conn,api_role,worker_role,tenant,learner,exercise,paper)
             await exercise_timed(conn,api_role,worker_role,tenant,learner,exercise,aid,timed)
             await exercise_quick_checks(conn, api_role, quick)
+            await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise,read_stamp)
             voice_failure = await voice_without_redis()
             print(json.dumps(dict(schema_version=version, verified_tables=len(before[0]), fixture_rows=sum(before[0].values()),
                                   dump_seconds=round(dumped-tick, 3), restore_seconds=round(recovered-dumped, 3),
@@ -1037,6 +1091,10 @@ async def main():
                                   restored_recall_correction_verified=True,
                                   restored_reply_verified=True, restored_rating_update_verified=True,
                                   feedback_permissions_verified=True,
+                                  feedback_reads=before[0]["school_feedback_reads"],
+                                  feedback_read_permissions_verified=True,
+                                  restored_feedback_read_replay_verified=True,
+                                  restored_feedback_revision_verified=True,
                                   homework_drafts=before[0]["school_homework_drafts"],
                                   homework_permissions_verified=True, restored_homework_revision_verified=True,
                                   paper_checks=before[0]["school_paper_checks"], paper_permissions_verified=True,

@@ -1253,9 +1253,7 @@ window.Community=(()=>{
     button(group,'Rate & discuss',()=>open(row),'co-inline co-unlocked','messages');
     button(group,'Back',()=>{
       if(history.state?.csAnswers&&location.hash==='#papers/'+row.question_id)history.back();
-      else if(history.state?.csHomework==='tasks')window.StudyPlan?.go('tasks');
-      else window.StudyPlan?.go('today');
-    },'co-inline','arrow-left');
+    },'co-inline co-back-answers','arrow-left');
   }
   function improved(p,row){
     if(!staff&&question(row.question_id))button(p,'Share how you improved',()=>compose('solution',row.question_id),'co-inline','sparkles');

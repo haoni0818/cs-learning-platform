@@ -108,6 +108,18 @@ class Followups(unittest.IsolatedAsyncioTestCase):
             SELECT $1,'private-reviewer',$2,'private-feedback',coalesce(max(revision),0)+1
             FROM school_reviews WHERE attempt_id=$1""",aid,score)
 
+    async def test_single_verified_topic_is_a_label_not_an_assignment_constraint(self):
+        one, mixed = "9618_s24_13_q1", "9618_w21_11_q8"
+        await import_questions(self.db,[dict(id=q,topic="Chapter 1",prompt="private-prompt",
+                                             rubric="private-rubric",max_marks=9) for q in (one,mixed)])
+        for q in (one,mixed):
+            await self.call(data=assignment(A,question=q))
+        mine = {item["question_id"]:item for item in (await self.call(A))["items"]}
+        self.assertEqual(mine[one]["topic"],"数制与单位")
+        self.assertNotIn("focus_topic",mine[one])
+        self.assertNotIn("topic",mine[mixed])
+        self.assertTrue(all("topic" not in item for item in (await self.call())["items"]))
+
     async def test_optional_focus_is_verified_and_part_of_idempotency(self):
         from learning_links import FOCUS
         q="9618_s25_12_q2"

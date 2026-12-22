@@ -14,11 +14,12 @@ def secret(name):
 
 
 async def migrate_and_grant(*, rollback=None):
-    from production_store import connect, migrate, rollback_schema_30, rollback_schema_31
+    from production_store import connect, migrate, rollback_schema_30, rollback_schema_31, rollback_schema_32
     conn = await connect()
     try:
         if rollback is not None:
-            revert = {"rollback-schema-30": rollback_schema_30, "rollback-schema-31": rollback_schema_31}
+            revert = {"rollback-schema-30": rollback_schema_30, "rollback-schema-31": rollback_schema_31,
+                      "rollback-schema-32": rollback_schema_32}
             await revert[rollback](conn)
             return
         async with conn.transaction():
@@ -37,7 +38,7 @@ def main():
     command = sys.argv[1:]
     if command == ["migrate"]:
         asyncio.run(migrate_and_grant())
-    elif command in (["rollback-schema-30"], ["rollback-schema-31"]):
+    elif command in (["rollback-schema-30"], ["rollback-schema-31"], ["rollback-schema-32"]):
         if role != "school_owner":
             raise PermissionError("Rollbacks require the migration role")
         asyncio.run(migrate_and_grant(rollback=command[0]))

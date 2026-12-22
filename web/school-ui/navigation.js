@@ -15,11 +15,26 @@ window.SchoolNavigation = (() => {
   const compact = matchMedia('(max-width:850px)');
   const byQuestion = new Map();
   const unread = new Set();
+  let assignedAttempts=new Set(),newMarks=new Set();
+  // A teacher mark on an assignment belongs in Homework. Keep the general
+  // My answers alert for independent practice so the same mark is counted once.
+  function homeworkAttempts(items){
+    assignedAttempts=new Set(items.filter(q=>q.attempt_id).map(q=>q.attempt_id));
+    newMarks=new Set(items.filter(q=>q.newFeedback).map(q=>q.attempt_id));
+    for(const id of assignedAttempts)unread.delete(id);
+    indicateChanges();
+    for(const b of el('journal-entries').querySelectorAll('[data-attempt]')){
+      const id=b.dataset.attempt;
+      const tag=b.querySelector('.new-tag');
+      if(!unread.has(id)&&!newMarks.has(id))tag?.remove();
+      else if(!tag)text(b.querySelector('.journal-meta'),'span','New feedback').className='new-tag';
+    }
+  }
   function indicateChanges() {
     const badge=el('new-feedback');
     badge.hidden=unread.size===0;
     badge.textContent=unread.size ? String(unread.size) : '';
-    badge.setAttribute('aria-label',unread.size+' new comments');
+    badge.setAttribute('aria-label',unread.size+' feedback updates');
     el('feedback-tab').classList.toggle('has-update',rows.some(r=>r.question_id===current && unread.has(r.id)));
   }
   function describe(q) {
@@ -160,6 +175,8 @@ window.SchoolNavigation = (() => {
       card.hidden = card.dataset.question !== current || (pinned && attemptId!==receipt);
       if (!card.hidden) {
         card.querySelector('h3').textContent=pinned?'Your submission':byQuestion.get(current)?.id===attemptId ? 'Latest' : 'Earlier';
+        const back=card.querySelector('.co-back-answers');
+        if(back)back.hidden=!history.state?.csAnswers||location.hash!=='#papers/'+current;
         if(pinned&&!el('submit-state').classList.contains('error')){
           if(row.revision||Number.isInteger(row.ai_score))showSubmission('');
           else if(row.phase==='teacher')showSubmission('Homework submitted. Awaiting teacher feedback.');
@@ -170,6 +187,7 @@ window.SchoolNavigation = (() => {
     const total=AttemptHistory.count(current)||count;
     el('feedback-count').textContent = total || '';
     el('no-feedback').hidden = total>0 || !!lastSubmitted;
+    window.HomeworkFeedback.watch();
     el('jump').textContent = pane==='feedback' ? 'See feedback ↓' : 'Answer ↓';
     showJump();
   }
@@ -242,11 +260,11 @@ window.SchoolNavigation = (() => {
     if(intent!==selection||id!==current||el('study').hidden||el('desk').hidden)return false;
     if (attempt) {
       showPane('feedback');
-      const card=studentCards.get(attempt)?.card;
-      if(card){
-        card.querySelector('.attempt-answer').open=true;
-        if(!history.state?.csHomework||(!el('desk').scrollTop&&!el('history-section').scrollTop))
-          card.scrollIntoView({block:'nearest'});
+      const view=studentCards.get(attempt);
+      if(view){
+        const reviewing=history.state?.csHomework&&history.state.csAssigned===false;
+        view.card.querySelector('.attempt-answer').open=!reviewing||!view.row.revision;
+        if(!reviewing)view.card.scrollIntoView({block:'nearest'});
       }
     }
     return true;
@@ -313,6 +331,10 @@ window.SchoolNavigation = (() => {
     journal(false);
     if(!location.hash.startsWith('#view=')&&location.hash!=='#papers/'+id)
       history.replaceState({...history.state,csLesson:null,csHomework:null,csAnswers:null},'','#papers/'+id);
+    if(history.state?.csHomework&&history.state.csAssigned===false){
+      el('desk').scrollTop=el('history-section').scrollTop=0;
+      if(id===current)showPane('feedback');
+    }
     return go(id,attempt||byQuestion.get(id)?.id);
   }
   function render(items,overview,journalRows) {
@@ -331,7 +353,7 @@ window.SchoolNavigation = (() => {
         const graded=['assessed','review','published'].includes(item.phase) &&
           (item.phase!==previous.phase || item.revision!==previous.revision ||
            item.ai_score!==previous.ai_score || item.ai_feedback!==previous.ai_feedback);
-        if (checked || graded) unread.add(item.id);
+        if ((checked || graded)&&!assignedAttempts.has(item.id)) unread.add(item.id);
       }
     }
     rows=items;
@@ -353,7 +375,7 @@ window.SchoolNavigation = (() => {
       const q=index.get(id);
       text(info,'strong',q ? q.title : describe({id}).label);
       text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB'));
-      if (unread.has(row.id)) text(info,'span','New feedback').className='new-tag';
+      if (unread.has(row.id)||newMarks.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
       text(button,'i','').className='ti ti-chevron-right';
       button.addEventListener('click',()=>{
@@ -368,6 +390,8 @@ window.SchoolNavigation = (() => {
   }
   function staff(bank) {
     window.Revision?.leave();
+    const destination=bank?'#bank':'#marking';
+    if(location.hash!==destination)history.replaceState(history.state,'',destination);
     el('queue-link').setAttribute('aria-current',bank?'false':'page');
     el('bank-link').setAttribute('aria-current',bank?'page':'false');
     el('teacher-workspace').hidden=bank;
@@ -470,7 +494,7 @@ window.SchoolNavigation = (() => {
     new ResizeObserver(showJump).observe(el('question'));
     split();
   }
-  return {describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,
+  return {describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,homeworkAttempts,
     chapterTitle:number=>chapters[number],
     resume(){
       const latest=rows.find(row=>index.has(row.question_id));

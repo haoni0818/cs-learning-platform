@@ -13,7 +13,7 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.60 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.61 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
 ## Preview with synthetic data
 
@@ -30,6 +30,18 @@ Open [Student](http://127.0.0.1:18050/) or [Teacher](http://127.0.0.1:18050/?vie
 
 The default has four sample questions and one completed Chapter 1 group with reviews in different states. All home previews use synthetic identities. They run without external models, voice or a marking worker. Anyone using the computer can switch roles. Keep them on loopback and off shared computers.
 
+### Try the full homework flow
+
+On an authorised machine with the approved local question bank, run the command below. Add `--local-services` if using local PostgreSQL and Redis binaries. The launcher verifies the catalog before creating the fictional class.
+
+```powershell
+py -3.13 home_preview.py --port 18089 --catalog "<approved-directory>/catalog.sqlite3" --class-examples --homework-examples
+```
+
+1. Open [Today](http://127.0.0.1:18089/#today). Start the Chapter 1 question, type an answer and wait for **Draft saved**. Return to Today. Open **New feedback** for the Chapter 2 question, then **Rate & discuss**. Back closes the discussion. Back again returns to Today.
+2. Choose **Continue homework** and submit your answer. In a separate [teacher tab](http://127.0.0.1:18089/?view=teacher#marking), mark it. The student sees a new feedback link. Keep the teacher tab private.
+3. In [Class insights](http://127.0.0.1:18089/?view=teacher#insights) choose **Assign work**. Filter by chapter, inspect the paper and select the synthetic class. A student already assigned the same open question cannot receive it twice. Only the disposable local preview includes these sample records.
+
 ### Full bank and class park
 
 On an authorised computer with the [approved private bank](QUESTION_BANK.md#authorised-home-preview), substitute the actual path and run the following from the repository root. Add `--local-services` for installed binaries. Omit `--catalog` and its path for sample mode.
@@ -38,7 +50,7 @@ On an authorised computer with the [approved private bank](QUESTION_BANK.md#auth
 py -3.13 home_preview.py --port 18057 --catalog "<approved-directory>/catalog.sqlite3"
 ```
 
-The launcher verifies the release and imports it into a fresh temporary database. The approved catalogue and its adjacent files remain read-only. Full-bank mode skips example progress. Git does not supply the papers, grading evidence, lossless WebP cache or positional reading file.
+The launcher verifies the release and imports it into a fresh temporary database. The approved catalogue and its adjacent files remain read-only. Full-bank mode starts with a fresh profile unless you explicitly request examples. Git does not supply the papers, grading evidence, lossless WebP cache or positional reading file.
 
 1. Start at [Today](http://127.0.0.1:18057/#today) or [Chapter 1](http://127.0.0.1:18057/#chapter1). Open **Visit our class park** to view the [shared scene](http://127.0.0.1:18057/park). Pass six sets of four and the six-question challenge to place one object or submit one short English idea.
 2. Open [teacher review](http://127.0.0.1:18057/park?view=teacher) in another tab. Use fictional briefs and models. A rejected idea frees the chapter reward. Hiding an exhibit frees its display slot and keeps the reward spent. Nothing is sent automatically to a generation service.
@@ -48,6 +60,7 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 ## Where to resume
 
+- **v0.61** links [teacher assignment](docs/PROGRESS.md#assigning-an-exam-question) with a student’s [new feedback](docs/PROGRESS.md#reading-teacher-feedback). Check for a stable cursor when a mark arrives during a different question. A comment-only revision should notify the learner again. See the [schema 32 release checks](deploy/README.md#v061-release-checks).
 - **v0.60** adds [private homework drafts](docs/PROGRESS.md#private-homework-drafts). Assign a Chapter 1 or 2 exam question to a synthetic learner. Open it from Today, enter an indented answer and wait for Draft saved. Reopen from Homework, compare edits in two tabs, submit once and reload the receipt. Verify that the teacher sees only the final submission and the original screen is still available via Back. See the [release checks](deploy/README.md#v060-release-checks). A draft row blocks schema rollback even after its text has been cleared.
 - **v0.59** focuses on [Today and homework](docs/PROGRESS.md#today-and-homework), the first two chapters and discussion after a mark. Keep the daily check-in and teacher tasks visible. Keep independent practice folded until the learner opens it. Check a phone and desktop with and without homework. Verify Back, reload and the saved scroll position when opening a discussion over feedback. Use the authorised full catalog for original scans. A fresh profile has no graded work. See the [school release checks](deploy/README.md#v059-release-checks) for the schema 30 upgrade and rollback conditions.
 

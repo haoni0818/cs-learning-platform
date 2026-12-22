@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 31
+SCHEMA_VERSION = 32
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -466,8 +466,43 @@ async def migrate(conn):
                 );
                 INSERT INTO school_schema VALUES(31);
             """)
+            version = 31
+        if version == 31:
+            # Bind each marker to both the learner's own attempt and an
+            # existing teacher revision. Leave historical reviews unchanged.
+            await conn.execute("""
+                CREATE UNIQUE INDEX school_attempt_owner ON school_attempts(tenant_id,learner_id,id);
+                CREATE TABLE school_feedback_reads(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    attempt_id uuid NOT NULL, revision integer NOT NULL CHECK (revision>0),
+                    read_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(read_at)),
+                    PRIMARY KEY (tenant_id,learner_id,attempt_id),
+                    FOREIGN KEY (tenant_id,learner_id,attempt_id)
+                        REFERENCES school_attempts(tenant_id,learner_id,id),
+                    FOREIGN KEY (attempt_id,revision)
+                        REFERENCES school_reviews(attempt_id,revision)
+                );
+                INSERT INTO school_schema VALUES(32);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
+
+
+async def rollback_schema_32(conn):
+    """Revert schema 32 only before the first review acknowledgement."""
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(9618022)")
+        versions = await conn.fetchval("SELECT array_agg(version ORDER BY version DESC) FROM school_schema")
+        if not versions or versions[:2] != [32, 31]:
+            raise ValueError("Expected the schema 32 upgrade over schema 31")
+        await conn.execute("LOCK TABLE school_feedback_reads IN ACCESS EXCLUSIVE MODE")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_feedback_reads)"):
+            raise ValueError("Feedback read records exist. Keep schema 32 and use the recovery plan.")
+        await conn.execute("""
+            DROP TABLE school_feedback_reads;
+            DROP INDEX school_attempt_owner;
+            DELETE FROM school_schema WHERE version=32;
+        """)
 
 
 async def rollback_schema_31(conn):

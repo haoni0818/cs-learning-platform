@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**v0.60 development · schema 31 · school rollout pending.** Continue from this private checkout. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
+**v0.61 development · schema 32 · school rollout pending.** Continue from this private checkout. Compare both student lesson paths with the corresponding private teacher view. Run design work and school preparation in parallel.
 
 Use [the public practice build](docs/VERCEL.md) for guest practice only. Deliver the [private school service](deploy/STUDENT-HOST.md) through IT. No school account or assessment data is connected to the public site.
 
@@ -10,8 +10,9 @@ These links work only on the computer running each local service. Keep every pre
 
 | Local entry | Scope |
 | --- | --- |
-| [Today](http://127.0.0.1:18085/#today) · [Homework](http://127.0.0.1:18085/#tasks) · [My answers](http://127.0.0.1:18085/#answers) | v0.60 local session with one assigned question, a synthetic mark and two approved peer posts. Choose the marked answer, then Rate & discuss. The sample history lives only in this session. |
-| [Chapter 1](http://127.0.0.1:18085/#chapter1) · [Chapter 2](http://127.0.0.1:18085/#chapter2) · [Paper drills](http://127.0.0.1:18085/#chapter2-papers) | v0.60 full authorised bank. The first two paths support original scans and a new review scenario after a correction. Older preview processes have earlier APIs and disposable databases. |
+| [Assign work](http://127.0.0.1:18089/?view=teacher#insights) · [Marking](http://127.0.0.1:18089/?view=teacher#marking) | Teacher view for the same disposable class. Follow [the preview instructions](HANDOFF.md#try-the-full-homework-flow) to recreate the session on an authorised machine. |
+| [Today](http://127.0.0.1:18089/#today) · [Homework](http://127.0.0.1:18089/#tasks) · [My answers](http://127.0.0.1:18089/#answers) | v0.61 local session with an open Chapter 1 question and Chapter 2 teacher feedback. Select New feedback, then Rate & discuss. The sample history lives only in this session. |
+| [Chapter 1](http://127.0.0.1:18089/#chapter1) · [Chapter 2](http://127.0.0.1:18089/#chapter2) · [Paper drills](http://127.0.0.1:18089/#chapter2-papers) | v0.61 full authorised bank. The first two paths support original scans and a new review scenario after a correction. Older preview processes have earlier APIs and disposable databases. |
 | [Chapter 2](http://127.0.0.1:18082/#chapter2) · [Today](http://127.0.0.1:18082/#today) | v0.58 full authorised local bank. Start with Number systems, or switch to Communication. 970 questions with verified images, including 26 classified under Chapter 2. |
 | [Progress](http://127.0.0.1:18081/#progress) · [Mistake book](http://127.0.0.1:18081/#recall) · [Class practice](http://127.0.0.1:18081/?view=teacher#chapter-class) | v0.58 synthetic practice. The temporary session includes one completed set, with two first-time passes and one correction. A fresh launch with `--class-examples` requires doing the set again. |
 | [Today](http://127.0.0.1:18077/#today) · [Quick review](http://127.0.0.1:18077/#quick-review) | v0.57 synthetic class. Use `--port 18077 --class-examples --daily-examples` for Chapter 1 reviews and mobile daily goals. |
@@ -37,8 +38,9 @@ For a full-bank preview on 18083, 18082, 18061, 18060, 18055 or 18057, add `--ca
 
 ## Current work
 
+- **[Teacher feedback](docs/PROGRESS.md#reading-teacher-feedback)** stays linked to the assigned submission and the published revision. Opening a visible comment clears that notification. A later revision is a new notification. The live preview uses fictional work. [School checks](deploy/README.md#v061-release-checks) cover migration, access, receipt isolation and recovery.
 - **[Private homework drafts](docs/PROGRESS.md#private-homework-drafts)** save text for assigned questions and required questions in a personal set. Private saves keep the question outstanding. The student gets a single submission action, a receipt and access to the corresponding feedback. [School release checks](deploy/README.md#v060-release-checks) include a restore rehearsal, identity boundaries and a gateway check. The preview uses disposable data and has no AI key.
-- **[Today and homework](docs/PROGRESS.md#today-and-homework)** share a mobile check-in strip. A short practice pass never unlocks the discussion for a whole paper question. Question ratings mean usefulness. Comments and one level of replies require teacher approval. A hidden original also hides its replies. Deployment requires [schema 31](deploy/README.md#v060-release-checks), updated grants, the matching API and the student gateway.
+- **[Today and homework](docs/PROGRESS.md#today-and-homework)** share a mobile check-in strip. A short practice pass never unlocks the discussion for a whole paper question. Question ratings mean usefulness. Comments and one level of replies require teacher approval. A hidden original also hides its replies. Deployment requires [schema 32](deploy/README.md#v061-release-checks), updated grants, the matching API and the student gateway.
 
 - **[Chapter 2](docs/PROGRESS.md#chapter-2-communication)** has 27 skills, two original scenarios per skill and a nine-step challenge. The direct path, first-attempt feedback, correction, check-in and private teacher totals were exercised with synthetic accounts. Lesson corrections remain available on demand. Corrected Chapter 2 paper drills now join the existing review schedule. The new questions still need subject-teacher sign-off.
 - **My learning** puts the current task first. Flashcards, badges and practice stay here. [Today](http://127.0.0.1:18060/#today) and the [offline study sheet](docs/STUDY_PREVIEW.md) no longer show experimental controls. The prototypes remain outside the web bundle.

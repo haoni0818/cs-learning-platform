@@ -45,6 +45,7 @@
   .mn-tab:active .mn-art{background:#e9f5ed}
   .mn-tab .mn-caption{white-space:nowrap}
   .mn-dot[hidden]{display:none}
+  .mn-dot.mn-feedback{background:#0d8266}
   @media(max-width:370px){.mn-tab .mn-caption{font-size:11px}}
   .mn-dot{position:absolute;right:8px;top:1px;width:11px;height:11px;background:#cf4e26;box-shadow:0 0 0 2px #fff;border-radius:50%}
   .mn-sheet{

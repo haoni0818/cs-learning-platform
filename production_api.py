@@ -54,6 +54,7 @@ import timed_marking
 import diagnostics
 import followups
 import homework_drafts
+import feedback_reads
 import learning_impact
 import learning_links
 import student_path
@@ -126,7 +127,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.60',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.61',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -219,6 +220,7 @@ app.include_router(timed_paper.routes(student,budget))
 app.include_router(diagnostics.routes(student,teacher,budget))
 app.include_router(followups.routes(student,teacher,budget))
 app.include_router(homework_drafts.routes(student,budget))
+app.include_router(feedback_reads.routes(student,budget))
 app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
@@ -492,7 +494,7 @@ app.include_router(timed_marking.routes(student,budget,ATTEMPT_VIEW))
 async def queue(request:Request,response:Response,who=Depends(teacher),limit:int=Query(50,ge=1,le=100)):
     import part_marks
     rows=await request.app.state.pool.fetch("""SELECT a.id,a.learner_id,a.question_id,a.answer,q.prompt,q.rubric,q.fingerprint,
-        s.login_name,
+        s.login_name,NOT a.ai_grading_consent AS teacher_marking,
         q.max_marks,j.state,j.result,count(*) OVER () AS total FROM school_attempts a JOIN school_questions q ON q.id=a.question_id
         LEFT JOIN school_accounts s ON s.tenant_id=a.tenant_id AND s.learner_id=a.learner_id
         JOIN school_jobs j ON j.attempt_id=a.id WHERE a.tenant_id=$1 AND NOT a.practice_only

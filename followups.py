@@ -10,6 +10,18 @@ from student_accounts import account_slot
 import learning_links
 
 
+# Keep the student label consistent across Today, Homework and the paper.
+# A label is not a teacher instruction. Mixed questions keep their chapter.
+def _single_topics():
+    linked = {}
+    for topic, question in learning_links.FOCUS:
+        linked.setdefault(question, set()).add(topic)
+    return {qid: next(iter(topics)) for qid, topics in linked.items() if len(topics) == 1}
+
+
+_SINGLE_TOPIC = _single_topics()
+
+
 SCHEMA = """
 CREATE TABLE school_followups (
     tenant_id text NOT NULL, teacher_id text NOT NULL, learner_id text NOT NULL,
@@ -131,8 +143,11 @@ async def _list(db, state, who, *, teacher):
         if teacher:
             item.pop("attempt_id")
             item["view"] = roster[subject]
-        elif item["attempt_id"]:
-            item["attempt_id"] = str(item["attempt_id"])
+        else:
+            if item["attempt_id"]:
+                item["attempt_id"] = str(item["attempt_id"])
+            if not focus and item["question_id"] in _SINGLE_TOPIC:
+                item["topic"] = _SINGLE_TOPIC[item["question_id"]]
         items.append(item)
     return {"items":items}
 
@@ -212,8 +227,10 @@ def routes(student, teacher, budget):
                 import quick_checks
                 import practice_sets
                 import homework_drafts
+                import feedback_reads
                 result["practice_set"] = await practice_sets.current(db,who["tenant_id"],who["subject_id"])
                 result["draft_ids"] = await homework_drafts.draft_ids(db,state,who["tenant_id"],who["subject_id"])
+                result["unread_feedback"] = await feedback_reads.unread(db,who["tenant_id"],who["subject_id"],result)
                 result["check"] = await quick_checks.pending(db,who["tenant_id"],who["subject_id"])
             return result
 

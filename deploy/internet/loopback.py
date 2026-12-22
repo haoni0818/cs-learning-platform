@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from preflight import (DRAFT, DRAFT_READ, HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
+from preflight import (DRAFT, DRAFT_READ, FEEDBACK_READ, HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
                        NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
 HOST = 'students.invalid'
@@ -232,6 +232,20 @@ def trial(tmp, nginx, openssl, api):
         request(DRAFT,200,'PUT',headers,payload)
         method,uri,_,sent=api.seen[-1]
         require((method,uri,sent)==('PUT',DRAFT,payload),'Homework draft changed')
+        uri='/v1/followups?checks=true'
+        request(uri,401)
+        request(uri,200,headers={'Cookie':cookie})
+        require(api.seen[-1][1]==uri, 'Follow-up query changed')
+        request(FEEDBACK_READ,401,'PUT',{'Origin':origin})
+        request(FEEDBACK_READ,403,'PUT',{'Cookie':cookie})
+        request(FEEDBACK_READ,404,headers={'Cookie':cookie})
+        request(FEEDBACK_READ,404,'POST',headers)
+        request(FEEDBACK_READ+'?revision=1',404,'PUT',headers)
+        request(FEEDBACK_READ+'?learner_id=other',404,'PUT',headers)
+        payload=b'{"attempt_id":"11111111-1111-4111-a111-111111111111","revision":2}'
+        request(FEEDBACK_READ,200,'PUT',headers,payload)
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('PUT',FEEDBACK_READ,payload),'Feedback acknowledgement changed')
         request(WARMUP,401)
         request(WARMUP,404,'POST',{'Cookie':cookie,'Origin':origin})
         request(WARMUP,200,headers={'Cookie':cookie})
@@ -286,7 +300,7 @@ def trial(tmp, nginx, openssl, api):
         proc.stderr.close()
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
                 network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
-                homework_query_and_body=True,homework_assets=True,
+                homework_query_and_body=True,homework_assets=True,feedback_read_body=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)
 

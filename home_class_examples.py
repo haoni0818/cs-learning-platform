@@ -54,3 +54,51 @@ async def add_class_examples(db, group, student, teacher):
         await community._interact(db, group, classmates[0], posts[1], vote)
         await community._interact(db, group, classmates[1], posts[2], vote)
     return tuple(classmates)
+
+
+async def add_homework_examples(db, group, student, teacher, classmates):
+    """Add two synthetic homework states before the local preview issues any credentials."""
+    assigned = "9618_s24_13_q1"
+    reviewed = "9618_w21_11_q8"
+    async with db.transaction():
+        fresh = await db.fetchval("""
+            SELECT NOT EXISTS (SELECT FROM school_tokens)
+               AND NOT EXISTS (SELECT FROM school_accounts)
+               AND NOT EXISTS (SELECT FROM school_attempts)
+               AND NOT EXISTS (SELECT FROM school_followups)
+               AND (SELECT count(*) FROM school_revision_profiles) = 4
+               AND (SELECT count(*) FROM school_revision_profiles
+                    WHERE tenant_id=$1 AND learner_id=ANY($2::text[])) = 4
+               AND (SELECT count(*) FROM school_questions
+                    WHERE id=ANY($3::text[]) AND max_marks=9) = 2
+        """, group, [student, *classmates], [assigned, reviewed])
+        if not fresh:
+            raise RuntimeError("Sample work requires a fresh local sample class and the matching catalog.")
+        await db.executemany("""
+            INSERT INTO school_followups (tenant_id,teacher_id,learner_id,question_id,id,request_id,created_at)
+            VALUES ($1,$2,$3,$4,$5,$6,now()-$7::integer*interval '1 day')
+        """, [(group, teacher, student, q, uuid4(), uuid4(), days) for q, days in ((reviewed, 2), (assigned, 0))])
+        for actor in (student, *classmates[:2]):
+            aid = uuid4()
+            await db.execute("""
+                INSERT INTO school_attempts
+                    (id,tenant_id,learner_id,request_id,question_id,answer,practice_only,created_at)
+                VALUES ($1,$2,$3,$4,$5,$6,false,now()-interval '1 day')
+            """, aid, group, actor, uuid4(), reviewed, "LAN because the rooms are in the same building.")
+            await db.execute("INSERT INTO school_jobs(attempt_id,state,result) VALUES($1,'complete','{}')", aid)
+            await db.execute("""
+                INSERT INTO school_reviews(attempt_id,reviewer,score,feedback,revision)
+                VALUES ($1,$2,2,$3,1)
+            """, aid, teacher, "You identified the LAN and explained the short distance. "
+                              "For part (b), name two types of hardware that connect the computers.")
+
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(local_names={})))
+        comments = ("I counted the computers first. Is the size of the site a better clue?",
+                    "I sketch a boundary around the building before I choose a network type.")
+        for author, body in zip(classmates, comments):
+            post = community.Contribution(kind="solution", question_id=reviewed, title="Choosing a network",
+                                          body=body, request_id=uuid4())
+            community._screen(request, post.title, post.body, post.topic)
+            receipt = await community._submit(db, group, author, post)
+            await community._moderate(request, db, group, teacher, UUID(receipt["id"]),
+                                      community.Review(action="approve", revision=1))

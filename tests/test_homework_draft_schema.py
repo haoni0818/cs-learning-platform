@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import asyncpg
 
-from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30, rollback_schema_31
+from production_store import SCHEMA_VERSION, import_questions, migrate, rollback_schema_30
+from schema_fixture import rollback_to_30
 from test_community import local_test_db
 
 
@@ -38,7 +39,7 @@ class HomeworkSchema(unittest.IsolatedAsyncioTestCase):
         db = self.db
         with self.assertRaises(ValueError):
             await rollback_schema_30(db)
-        await rollback_schema_31(db)
+        await rollback_to_30(db)
         await db.execute("""INSERT INTO school_question_ratings(tenant_id,learner_id,question_id,stars)
             VALUES ('a','s','9618_s24_12_q1',3)""")
         snapshot = "SELECT xmin::text,ctid::text,* FROM school_question_ratings"
@@ -54,10 +55,10 @@ class HomeworkSchema(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_homework_drafts"),0)
         self.assertEqual(before,await db.fetchrow(snapshot))
-        await rollback_schema_31(db)
+        await rollback_to_30(db)
         self.assertEqual(before,await db.fetchrow(snapshot))
         with self.assertRaises(ValueError):
-            await rollback_schema_31(db)
+            await rollback_to_30(db)
 
     async def test_scoped_rows_limits_and_guard_after_clear(self):
         db = self.db
@@ -76,12 +77,12 @@ class HomeworkSchema(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncpg.UniqueViolationError):
             await self.save(key="1"*64)
         with self.assertRaisesRegex(ValueError,"Homework draft records exist"):
-            await rollback_schema_31(db)
+            await rollback_to_30(db)
         await self.save(tenant="b")
         await self.save(learner="other")
         await db.execute("UPDATE school_homework_drafts SET answer='', revision=revision+1")
         with self.assertRaisesRegex(ValueError,"Homework draft records exist"):
-            await rollback_schema_31(db)
+            await rollback_to_30(db)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_homework_drafts WHERE answer=''"),3)
         self.assertEqual(await db.fetchval("SELECT max(version) FROM school_schema"),SCHEMA_VERSION)
         self.assertEqual(await db.fetchval("SELECT count(*) FROM school_attempts"),0)

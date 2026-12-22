@@ -161,6 +161,7 @@ class SelfPracticeTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.work())
         queued, = await self.call("teacher", path="/v1/teacher/queue")
         self.assertEqual(queued["id"], regular)
+        self.assertTrue(queued["teacher_marking"])
         self.assertEqual(await self.call("other_teacher", path="/v1/teacher/queue"), [])
         await self.publish(regular, 404, "other_teacher")
         await self.publish(practice, 404)

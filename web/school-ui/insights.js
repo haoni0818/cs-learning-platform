@@ -93,6 +93,7 @@ window.Insights=(()=>{
     for(const id of ['revision','staff','study'])el(id).hidden=true;
     document.querySelectorAll('.top-links button').forEach(b=>b.removeAttribute('aria-current'));
     link.setAttribute('aria-current','page');page.hidden=false;
+    rememberSection();
     if(!report&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
     load();
   }
@@ -174,11 +175,16 @@ window.Insights=(()=>{
       btn(briefHost,'Try again',()=>load(),'ix-quiet','refresh');
     }
   }
+  function rememberSection(){
+    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':'#insights';
+    if(location.hash!==target)history.replaceState(history.state,'',target);
+  }
   function change(k,topics=false){
     const wasBrief=briefing();
     if(wasBrief)clearBrief();
     transferRequest++;transferData=null;transferError=false;
     tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
+    rememberSection();
     if(briefing())return load();
     highlight();
     if(!report){
@@ -608,9 +614,13 @@ window.Insights=(()=>{
       }
       await api(url,method,payload);
       if(!dialog.isConnected||!dialog.open||leaving||!dialog.contains(err))return;
-      tab='tasks';filter='';learner='';limit=12;previous='';page.scrollTop=0;
       dialog.close();
-      body.replaceChildren();node(body,'p','ix-sub','Updating follow-ups…');
+      const message=payload?'Assigned '+label(payload.question_id)+' to '+payload.views.length+
+        (payload.views.length===1?' student.':' students.'):'Assignment withdrawn.';
+      page.querySelector('.ix-notice')?.remove();
+      const notice=node(page,'div','ix-notice',message);
+      notice.setAttribute('role','status');
+      setTimeout(()=>notice.remove(),4000);
     }catch(e){
       err.textContent=failure(e);err.scrollIntoView({block:'nearest'});
     }finally{
@@ -631,10 +641,45 @@ window.Insights=(()=>{
     const choices=views.map(v=>eligibleQuestions(rows.find(r=>r.view===v),tasks));
     return (choices[0]||[]).filter(id=>choices.every(ids=>ids.includes(id)));
   }
+  // The published chapter describes the whole question. A reviewed link can
+  // also describe a subpart of a question filed in a different chapter.
+  function indexQuestions(available,topics){
+    const links=new Map();
+    for(const [key,refs] of Object.entries(topics)){
+      for(const ref of refs){
+        if(!links.has(ref.question_id))links.set(ref.question_id,[]);
+        links.get(ref.question_id).push({key,name:window.StudyPlan.topicName(key),focus:en(ref.focus)});
+      }
+    }
+    return available.map(q=>{
+      const refs=links.get(q.id)||[];
+      const chapter=Number(/^chapter\s+([1-9]|1[0-9]|20)(?:\D|$)/i.exec(q.topic)?.[1]||0);
+      const type=(q.task_type||'').replaceAll('_',' ');
+      const [,session,component,num]=q.id.split('_');
+      const month=session[0]==='s'?'June':'November';
+      const title=month.slice(0,3)+' 20'+session.slice(1)+' · 9618/'+component+' · '+num.toUpperCase();
+      const words=[title,month,label(q.id),q.id,q.id.replaceAll('_',' '),en(q.topic),type,
+        ...refs.flatMap(r=>[r.name,r.focus])].join(' ').normalize('NFKC').toLowerCase();
+      return {q,chapter,title,refs,words,type:type.charAt(0).toUpperCase()+type.slice(1)};
+    });
+  }
+  function findQuestions(entries,chapter,topic,paper,query){
+    const search=query.normalize('NFKC').toLowerCase();
+    const named=/\bch(?:apter)?\.?\s*(\d{1,2})\b/.exec(search);
+    const terms=(named?search.replace(named[0],' '):search).trim().split(/\s+/);
+    return entries.filter(({q,chapter:primary,refs,words})=>{
+      if(paper&&q.paper!==paper)return false;
+      if(named&&primary!==Number(named[1]))return false;
+      if(topic&&!refs.some(r=>r.key===topic))return false;
+      if(!topic&&chapter&&primary!==chapter)return false;
+      return terms.every(term=>/^(?:(?:9618_)?[sw]\d\d_\d\d_)?q\d+$/.test(term)?
+        q.id===term||q.id.endsWith('_'+term):words.includes(term));
+    });
+  }
   async function compose(options){
     if(!report||!teacher||dialog.open)return;
     const testing=!!options?.transfer;
-    popup(testing?'Assign a new question':'Assign follow-up');
+    popup(testing?'Assign a new question':'Assign homework','ix-assignment');
     const area=box(dialog,'ix-compose');
     const msg=node(area,'p','ix-sub','Checking available questions…');
     let topics;
@@ -663,100 +708,166 @@ window.Insights=(()=>{
     const picked=new Set(options?.views||[]);
     const suggested=(options?.ids||[]).map(id=>bank.find(q=>q.id===id)).filter(Boolean);
     const available=testing?suggested:[...suggested,...bank.filter(q=>!suggested.includes(q))];
-    const bar=box(area,'ix-line');
+    const indexed=indexQuestions(available,topics);
+    const byId=new Map(indexed.map(entry=>[entry.q.id,entry]));
+    const marked=new Set(suggested);
+    const library=box(area,'ix-library');
+    const bar=box(library,'ix-line');
     node(bar,'b','','1 · Choose a question');
-    const preview=btn(bar,'Preview question and mark scheme',()=>paper(select.value,bank.find(q=>q.id===select.value)?.topic),'ix-link','eye');
-    const focusFilter=node(area,'select','ix-select');
-    focusFilter.id='ix-focus-filter';focusFilter.setAttribute('aria-label','Revision topic');
-    focusFilter.add(new Option('All topics',''));
-    for(let n=1;n<=12;n++){
-      const group=document.createElement('optgroup');
-      group.label='Chapter '+n+' · '+navigation.chapterTitle(n);
-      for(const [topic,refs] of Object.entries(topics)){
-        if(refs[0]?.chapter!==n)continue;
-        group.append(new Option('Ch. '+n+' · '+window.StudyPlan.topicName(topic)+' · '+refs.length+(refs.length===1?' question':' questions'),topic));
-      }
-      if(group.children.length)focusFilter.append(group);
+    const total=node(bar,'small','ix-result-total');total.setAttribute('role','status');
+    const filters=box(library,'ix-picker');
+    function dropdown(id,name){
+      const control=node(filters,'select','ix-select');control.id=id;
+      control.setAttribute('aria-label',name);
+      return control;
     }
-    if(options?.refs?.length)focusFilter.value=options.topic;
-    if(testing)focusFilter.disabled=true;
-    if(focusFilter.options.length<=1){
-      focusFilter.disabled=true;
-      focusFilter.options[0].textContent='No linked topics · assign a whole question';
+    const chapter=dropdown('ix-chapter','Chapter');
+    chapter.add(new Option('All chapters',''));
+    const chapters=new Set(indexed.map(entry=>entry.chapter).filter(Boolean));
+    for(const group of Object.values(topics))if(group.length)chapters.add(group[0].chapter);
+    for(const n of [...chapters].sort((a,b)=>a-b)){
+      chapter.add(new Option('Chapter '+n+' · '+navigation.chapterTitle(n),String(n)));
     }
-    const filters=box(area,'ix-picker');
-    const series=node(filters,'select','ix-select');series.setAttribute('aria-label','Select paper');
+    const focusFilter=dropdown('ix-focus-filter','Revision topic');
+    const series=dropdown('ix-series','Select paper');
     for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'All papers',String(i)));
-    if(testing){
-      series.value=String(suggested[0].paper);
-      series.disabled=true;
-    }
     const search=node(filters,'input','ix-select');search.type='search';
-    search.placeholder='Year, question or chapter';search.setAttribute('aria-label','Filter questions');
-    const select=node(area,'select','ix-select');select.id='ix-paper';select.setAttribute('aria-label','Question to assign');
-    const info=node(area,'p','ix-sub');
-    const line=box(area,'ix-line');
-    node(line,'b','','2 · Check recipients');
+    search.placeholder='Year, topic or ID';search.setAttribute('aria-label','Filter questions');
+    function availableTopics(){
+      focusFilter.replaceChildren(new Option('All topics',''));
+      for(const n of [...chapters].sort((a,b)=>a-b)){
+        if(chapter.value&&+chapter.value!==n)continue;
+        const group=document.createElement('optgroup');
+        group.label='Chapter '+n+' · '+navigation.chapterTitle(n);
+        for(const [topic,refs] of Object.entries(topics)){
+          if(refs[0]?.chapter!==n)continue;
+          group.append(new Option(window.StudyPlan.topicName(topic)+' · '+refs.length,topic));
+        }
+        if(group.children.length)focusFilter.append(group);
+      }
+      focusFilter.disabled=testing||focusFilter.options.length<2;
+    }
+    if(options?.refs?.length)chapter.value=String(options.refs[0].chapter);
+    availableTopics();
+    if(options?.refs?.length)focusFilter.value=options.topic;
+    if(testing){chapter.disabled=true;series.disabled=true;search.disabled=true;}
+    const results=box(library,'ix-question-list');results.id='ix-paper';
+    results.setAttribute('role','radiogroup');results.setAttribute('aria-label','Question to assign');
+    const plan=box(area,'ix-assignment-plan');
+    const detail=box(plan,'ix-picked');
+    const info=box(detail,'ix-picked-info');
+    const preview=btn(detail,'Preview question and mark scheme',
+      ()=>paper(selectedId,byId.get(selectedId)?.q.topic),'ix-link','eye');
+    const line=box(plan,'ix-line');
+    node(line,'b','','2 · Select students');
     const candidates=testing?report.members.filter(m=>options.views.includes(m.view)):report.members;
-    btn(line,testing?'Select group':'Select all available',()=>{candidates.forEach(m=>picked.add(m.view));recipients();},'ix-link');
-    const roster=box(area,'ix-checks');
-    node(area,'p','ix-note',testing?'Only new questions available to everyone due in this group appear here. Attempts and assignments are checked again before sending. Students answer the whole question.':
-      'This question appears on the study home page. Only future answers count towards this assignment. Personal practice and past marks are kept.');
-    const err=node(area,'p','ix-error');err.setAttribute('role','alert');
-    const footer=box(area,'ix-actions');
+    const all=btn(line,'Select all available',()=>{
+      const clear=selected().length===checks.filter(cb=>!cb.disabled).length;
+      for(const cb of checks)if(!cb.disabled){
+        cb.checked=!clear;
+        if(clear)picked.delete(cb.value);else picked.add(cb.value);
+      }
+      count();
+    },'ix-link');
+    const roster=box(plan,'ix-checks');
+    const checks=candidates.map(m=>{
+      const row=node(roster,'label','ix-member');
+      const cb=node(row,'input');cb.type='checkbox';cb.value=m.view;
+      cb.onchange=()=>{if(cb.checked)picked.add(m.view);else picked.delete(m.view);count();};
+      node(row,'span','',m.name);
+      node(row,'small','','Assigned').hidden=true;
+      return cb;
+    });
+    if(!checks.length)node(roster,'p','ix-sub','No students are available.');
+    node(plan,'p','ix-note',testing?'Only new questions shared by this group are listed. Eligibility is checked again before sending.':
+      'Students answer the whole question. Only new submissions count.');
+    const err=node(plan,'p','ix-error');err.setAttribute('role','alert');
+    const footer=box(plan,'ix-actions');
     btn(footer,'Cancel',()=>dialog.close(),'ix-quiet');
     const submit=btn(footer,'Assign',confirm,'ix-main','send');submit.id='ix-submit';
-    let request,signature;
+    let request,signature,selectedId=testing?options.preferred:
+      options?.ids?.length===1&&suggested.length===1?suggested[0].id:'';
     function selected(){
-      return [...roster.querySelectorAll('input:checked:not(:disabled)')].map(i=>i.value);
+      return checks.filter(cb=>cb.checked&&!cb.disabled).map(cb=>cb.value);
     }
     function count(){
-      const n=selected().length;
-      submit.disabled=!select.value||!n;
-      submit.textContent='Assign · '+n;submit.prepend(icon(submit,'send'));
+      const n=selected().length,eligible=checks.filter(cb=>!cb.disabled).length;
+      all.disabled=!eligible;all.textContent=n&&n===eligible?'Clear selection':'Select all available';
+      submit.disabled=!selectedId||!n;
+      submit.textContent=n?'Assign · '+n:'Assign';submit.prepend(icon(submit,'send'));
     }
     function recipients(){
-      const id=select.value;
-      const q=bank.find(item=>item.id===id);
-      preview.disabled=!q;roster.replaceChildren();
-      info.textContent=!q?'No matching questions. Try another search.':(suggested.includes(q)?
-        (options.topic===q.topic?'Original question · ':'Suggested · '+en(options.topic)+'  /  ') : '')+en(q.topic)+'  ·  '+q.max_marks+' marks';
-      const focus=topics[focusFilter.value]?.find(ref=>ref.question_id===id)?.focus;
-      if(focus)info.textContent=en(focus)+'. Mark the whole question out of '+q.max_marks+'.';
-      for(const m of candidates){
-        const row=node(roster,'label','ix-member');
-        const active=assignments.some(x=>x.active&&x.question_id===id&&x.view===m.view);
-        const cb=node(row,'input');cb.type='checkbox';cb.value=m.view;cb.disabled=active;cb.checked=!active&&picked.has(m.view);
-        cb.onchange=()=>{if(cb.checked)picked.add(m.view);else picked.delete(m.view);count();};
-        node(row,'span','',m.name);
-        if(active)node(row,'small','','Assigned');
+      const entry=byId.get(selectedId);
+      preview.disabled=!entry;
+      info.replaceChildren();err.textContent='';
+      if(entry){
+        const {q,chapter:primary,refs,title}=entry;
+        const focus=refs.find(r=>r.key===focusFilter.value);
+        node(info,'strong','',title+' · '+q.max_marks+(q.max_marks===1?' mark':' marks'));
+        node(info,'p','ix-sub',en(q.topic));
+        if(focus?.focus)node(info,'p','ix-focus-note',focus.focus);
+        else if(refs.length)node(info,'p','ix-focus-note',refs.map(r=>r.name).join(' · '));
+        else if(entry.type)node(info,'p','ix-focus-note',entry.type+' · Whole question');
+        if(focus&&primary&&primary!==topics[focus.key][0].chapter)
+          node(info,'small','ix-cross','This topic covers part of a Chapter '+primary+' question.');
+      }else{
+        node(info,'strong','','No question selected');
+        node(info,'p','ix-sub','Choose a question to check the marks and preview the original paper.');
+      }
+      for(const cb of checks){
+        const active=assignments.some(x=>x.active&&x.question_id===selectedId&&x.view===cb.value);
+        cb.disabled=active;cb.checked=!active&&picked.has(cb.value);
+        cb.parentElement.querySelector('small').hidden=!active;
       }
       count();
     }
     function find(){
-      const term=search.value.normalize('NFKC').toLowerCase().trim();
-      const previous=select.value;select.replaceChildren();
-      const entries=document.createDocumentFragment();
-      const matches=topics[focusFilter.value];
-      for(const q of available){
-        if(+series.value&&+q.paper!==+series.value)continue;
-        const match=matches?.find(item=>item.question_id===q.id);
-        if(matches&&!match)continue;
-        const title=label(q.id)+'  ·  '+q.max_marks+' marks · '+en(q.topic);
-        const words=(title+' '+q.id+' '+q.task_type+' '+en(match?.focus||'')).toLowerCase();
-        if(term&&!term.split(/\s+/).every(t=>words.includes(t)))continue;
-        entries.append(new Option((suggested.includes(q)?'★ ':'')+title,q.id));
+      const matches=findQuestions(indexed,+chapter.value,focusFilter.value,+series.value,search.value);
+      const selectedAt=matches.findIndex(({q})=>q.id===selectedId);
+      if(selectedAt<0)selectedId='';
+      total.textContent=matches.length+(matches.length===1?' question':' questions');
+      results.replaceChildren();
+      if(!matches.length)node(results,'p','ix-no-match','No matches. Change a filter or try another search.');
+      let shown=0;
+      function more(batch){
+        const end=Math.min(matches.length,shown+batch);
+        const fragment=document.createDocumentFragment();
+        for(const {q,title,chapter:primary,refs,type} of matches.slice(shown,end)){
+          const row=node(fragment,'label','ix-question');
+          const radio=node(row,'input');radio.type='radio';radio.name='ix-question';radio.value=q.id;
+          radio.checked=q.id===selectedId;
+          radio.onchange=()=>{if(radio.checked){selectedId=q.id;recipients();}};
+          const copy=box(row,'');
+          node(copy,'strong','',title);
+          const tags=focusFilter.value?refs.filter(r=>r.key===focusFilter.value):refs;
+          const topic=tags.map(r=>r.name).join(' · ')||type||navigation.chapterTitle(primary);
+          const detail=focusFilter.value&&tags[0]?.focus;
+          const sub=node(copy,'small','',detail||(primary?'Ch. '+primary+' · ':'')+topic);
+          sub.title=sub.textContent;
+          const marks=box(row,'ix-marks');
+          node(marks,'b','',q.max_marks+(q.max_marks===1?' mark':' marks'));
+          if(marked.has(q)&&!testing)node(marks,'small','','Suggested');
+        }
+        results.append(fragment);
+        shown=end;
+        if(shown<matches.length){
+          const next=btn(results,'Show more · '+(matches.length-shown)+' remaining',()=>{
+            const y=results.scrollTop;
+            next.remove();more(24);results.scrollTop=y;
+          },'ix-more');
+        }
       }
-      select.append(entries);
-      if([...select.options].some(o=>o.value===previous))select.value=previous;
-      if(!matches&&!suggested.length&&!term&&!+series.value&&!previous)select.selectedIndex=-1;
+      more(Math.max(24,selectedAt+1));
+      const selectedRow=results.querySelector('input:checked')?.parentElement;
+      results.scrollTop=selectedRow?Math.max(0,selectedRow.offsetTop+selectedRow.offsetHeight-results.clientHeight):0;
       recipients();
     }
     function confirm(){
-      const views=selected();if(!views.length||!select.value||submit.disabled)return;
-      const key=JSON.stringify([select.value,views,focusFilter.value]);
+      const views=selected();if(!views.length||!selectedId||submit.disabled)return;
+      if(results.querySelector('input:checked')?.value!==selectedId)return;
+      const key=JSON.stringify([selectedId,views,focusFilter.value]);
       if(signature!==key){
-        request={request_id:crypto.randomUUID(),question_id:select.value,views};
+        request={request_id:crypto.randomUUID(),question_id:selectedId,views};
         if(focusFilter.value)request.focus_topic=focusFilter.value;
         if(testing)request.verify_topic=options.topic;
         signature=key;
@@ -770,14 +881,10 @@ window.Insights=(()=>{
       };
       send('/v1/teacher/followups','POST',request,err,testing?verify:null);
     }
-    focusFilter.onchange=()=>{series.value='0';search.value='';find();};
-    series.onchange=()=>{
-      const chapter=topics[focusFilter.value]?.[0]?.chapter;
-      if(chapter&&+series.value&&+series.value!==(chapter<=8?1:2))focusFilter.value='';
-      find();
-    };
-    search.oninput=find;select.onchange=recipients;find();
-    if(!select.value)info.textContent=(options?.topic?'There is no verified suggestion for this topic. ':'')+'Choose from '+bank.length+' published questions.';
+    chapter.onchange=()=>{availableTopics();series.value='0';find();};
+    focusFilter.onchange=series.onchange=find;
+    search.oninput=find;
+    find();
   }
   let studentRequest=0,studentWork=null;
   let draftIds=new Set();
@@ -832,14 +939,22 @@ window.Insights=(()=>{
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   }
   function ready(items){
-    studentBank=new Set(items.map(q=>q.id));
+    studentBank=new Map(items.map(q=>[q.id,q]));
     studentSig='';
     if(studentWork)publishWork(studentWork);
     else refresh();
   }
+  function feedbackSeen(attempt_id,revision){
+    if(!studentWork||leaving)return;
+    const unread_feedback=(studentWork.unread_feedback||[]).filter(
+      f=>f.attempt_id!==attempt_id||f.revision>revision);
+    publishWork({...studentWork,unread_feedback});
+  }
   function publishWork(res){
     studentWork=res;
-    const sign=JSON.stringify([res.items,res.check,res.practice_set]);
+    const fresh=window.HomeworkFeedback.snapshot(res.unread_feedback||[]);
+    const order=new Map([...fresh.keys()].map((id,i)=>[id,i+1]));
+    const sign=JSON.stringify([res.items,res.check,res.practice_set,[...fresh.values()]]);
     if(sign===studentSig)return;
     // Use the complete assignment snapshot, never a page of answer history.
     // A new assignment can have the same question as an older marked one.
@@ -859,8 +974,19 @@ window.Insights=(()=>{
       return {...item,kind:'set',followup:true,focus:q.focus,focus_topic:q.focus_topic,
         attempted:work.attempted,attempt_id:work.attempt_id,score:work.latest??work.score};
     })};
-    const rank=q=>!q.attempted?0:q.score==null?1:2;
-    const rows=[...follow.values()].sort((a,b)=>rank(a)-rank(b)||Date.parse(b.created_at)-Date.parse(a.created_at));
+    const mark=q=>{
+      const note=fresh.get(q.attempt_id);
+      if(note?.question_id===q.question_id&&Number.isInteger(q.score)){
+        q.newFeedback=order.get(q.attempt_id);
+        q.feedbackRevision=note.revision;
+      }
+    };
+    for(const q of personal?.items||[])mark(q);
+    for(const q of follow.values())mark(q);
+    const rank=q=>!q.attempted?0:q.newFeedback?1:q.score==null?2:3;
+    const rows=[...follow.values()].sort((a,b)=>rank(a)-rank(b)||a.newFeedback-b.newFeedback||
+      Date.parse(b.created_at)-Date.parse(a.created_at));
+    navigation.homeworkAttempts([...rows,...(personal?.items||[]).filter(q=>!q.optional||q.followup)]);
     const scroll=el('revision').scrollTop;
     drawStudent(rows);
     window.PracticeSets?.sync(personal||null,true);
@@ -888,23 +1014,27 @@ window.Insights=(()=>{
     const focus=studentBox.contains(document.activeElement)?document.activeElement.dataset.work:null;
     studentBox.replaceChildren();studentBox.hidden=!rows.length;
     if(!rows.length)return;
-    const count=rows.filter(x=>!x.attempted).length;
-    const pending=rows.filter(x=>x.attempted&&x.score==null).length;
     const bar=box(studentBox,'ix-line');
-    const title=node(bar,'h2','','Teacher follow-ups');title.prepend(icon(title,'clipboard-check'));
-    if(rows.length>1)flag(bar,count?'mid':'ok',count?count+' to submit':pending?'Submitted':'Complete');
-    const limit=count||pending?3:1;
-    for(const item of rows.slice(0,studentOpen?rows.length:limit)){
+    const title=node(bar,'h2','','Assigned questions');title.prepend(icon(title,'clipboard-check'));
+    // Keep the latest feedback reachable even with a backlog of open work.
+    const fresh=rows.find(q=>q.newFeedback);
+    const limit=rows.some(q=>q.score==null||q.newFeedback)?3:1;
+    const shown=rows.slice(0,studentOpen?rows.length:limit);
+    if(fresh&&!shown.includes(fresh))shown[shown.length-1]=fresh;
+    for(const item of shown){
       const row=box(studentBox,'ix-student-row');
       const copy=box(row,'');
-      node(copy,'strong','',label(item.question_id)+'  ·  '+item.max_marks+' marks');
-      if(item.focus_topic)node(copy,'p','ix-sub',window.StudyPlan.topicName(item.focus_topic)+' · '+en(item.focus));
+      const meta=navigation.describe(studentBank?.get(item.question_id)||{id:item.question_id});
+      node(copy,'strong','',window.StudyPlan.topicName(item.focus_topic||item.topic||meta.topic));
       const note=item.score!=null&&item.score===item.latest?item.score+' / '+item.max_marks+' marks':
         item.score!=null?'First '+item.score+' marks · Latest '+item.latest+' marks':
-        item.attempted?'Submitted · Awaiting marks':'Answer the full question independently.';
-      node(copy,'p','ix-sub',note);
+        item.attempted?'Awaiting marks':item.max_marks+' marks';
+      node(copy,'p','ix-sub',meta.label+' · '+note);
+      if(item.focus)node(copy,'p','ix-sub',en(item.focus));
       const missing=studentBank&&!studentBank.has(item.question_id);
-      const action=missing?'Unavailable':!item.attempted?'Start':item.score==null?'View submission':'Feedback';
+      const action=missing?'Unavailable':!item.attempted?'Start':item.score==null?'View submission':
+        item.newFeedback?'Read new feedback':'Feedback';
+      row.classList.toggle('hw-fresh',!!item.newFeedback);
       const b=btn(row,action,()=>window.StudyPlan.homework(item,'tasks'),
         'ix-go '+(!item.attempted?'ix-main':'ix-quiet'),'arrow-right');
       b.dataset.work=item.question_id;
@@ -912,7 +1042,7 @@ window.Insights=(()=>{
       if(!missing&&!item.attempted)draftAction(b,item.question_id);
     }
     if(rows.length>limit){
-      const toggle=btn(studentBox,studentOpen?'Show less':'All follow-ups · '+rows.length,()=>{
+      const toggle=btn(studentBox,studentOpen?'Show less':'All questions · '+rows.length,()=>{
         studentOpen=!studentOpen;drawStudent(rows);
       },'ix-link');
       toggle.dataset.work='more';
@@ -937,5 +1067,5 @@ window.Insights=(()=>{
       if(teacher)load(true);else refresh();
     },Math.max(115,(teacher?(tab==='daily'?3200:1900):1050)-(performance.now()-lastWake)));
   }
-  return {mount,hide,open,home,ready,refresh,changed,draftAction};
+  return {mount,hide,open,home,ready,refresh,changed,draftAction,feedbackSeen};
 })();

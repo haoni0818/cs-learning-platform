@@ -25,7 +25,7 @@ http {
     ssl_early_data off;
 
     # Match the raw path including method. Preserve authorised queries verbatim.
-    # Restrict history, lessons, paper drills, ratings and homework drafts to approved request shapes.
+    # Restrict history, lessons, paper drills, ratings, homework drafts and feedback reads to approved request shapes.
     # No teacher, workspace preview, administrative, voice or health routes.
     map "$request_method:$request_uri" $student_route {
         default deny;

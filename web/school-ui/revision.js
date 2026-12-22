@@ -657,7 +657,10 @@ window.Revision=(()=>{
         });
       }
     }
-    entry.onclick=()=>updateRoster();
+    entry.onclick=()=>{
+      if(location.hash!=='#class')history.replaceState(history.state,'','#class');
+      updateRoster();
+    };
     async function openClassLink(){
       if(leaving||!['#class','#chapter-class'].includes(location.hash))return;
       await updateRoster();
