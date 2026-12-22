@@ -45,7 +45,7 @@ window.GoalWeek = (() => {
     parent.append(svg);
   }
 
-  function render(host,{today,days,cardDays,openDay}) {
+  function render(host,{today,days,cardDays,openDay,scenes}) {
     const daily = new Set(days),cards = new Set(cardDays);
     const length = streak(today,days,cardDays);
     const week = add(host,'section','goal-week');
@@ -54,7 +54,8 @@ window.GoalWeek = (() => {
     const heading = add(summary,'strong','goal-run');
     if (length) icon(heading,'flame');
     add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
-    add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
+    if(scenes) scenes(summary);
+    else add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
     const strip = add(week,'div','goal-dates');
     for (let d=today-6; d<=today; d++) {
       const count = Number(daily.has(d))+Number(cards.has(d));

@@ -1,0 +1,77 @@
+/* The same illustration appears in the collection, the reward and Today. */
+[data-scene=meadow]{--scene-sky:linear-gradient(106deg,#e2f5e5 10%,#d8f1e7 48%,#cdeaf7 97%)}
+[data-scene=coast]{--scene-sky:linear-gradient(110deg,#fff2da 2%,#c5f4ed 57%,#a2dee9)}
+[data-scene=grove]{--scene-sky:linear-gradient(115deg,#fff5d8 8%,#ffcf8f)}
+[data-scene=starlight]{--scene-sky:linear-gradient(112deg,#282953 15%,#464784)}
+.day-goals[data-scene],.scene-picture{background:var(--scene-sky)}
+.day-goals[data-scene=starlight] :is(h2,.goal-extra){color:white}
+.day-goals[data-scene=starlight] .goal-count{color:white;background:#ffffff28}
+.day-goals[data-scene=starlight] .goal-row.is-done{background:#f9f8ff}
+.day-goals[data-scene=starlight] .goal-row.is-next{background:#157561;box-shadow:0 3px #022b32}
+.day-goals[data-scene=starlight] button:focus-visible{outline-color:#ffdd68}
+.goal-week-summary:has(.scene-open){gap:0}
+.scene-open{display:flex;align-items:center;justify-content:center;gap:6px;justify-self:start;min-height:40px;font-size:14px;font-weight:600;color:var(--leaf);border-radius:8px}
+.scene-open svg,.scene-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.15}
+.scene-open.has-new:after{content:"";width:7px;height:7px;border-radius:50%;background:#e27817}
+.scene-open:hover{text-decoration:underline}
+.scene-dialog{padding:17px 23px 22px;width:min(94%,510px);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+.scene-heading,.scene-topic,.scene-streak{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scene-heading h2{font-size:24px}
+.scene-dialog p{font-size:14px;line-height:1.45;color:var(--muted);margin:7px 0 14px}
+.scene-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.scene-tile{position:relative;display:flex;flex-direction:column;text-align:left;gap:1px;background:white;padding:4px 4px 8px;border:2px solid var(--line);border-radius:18px}
+.scene-tile:not(:disabled):hover{border-color:#79ae97}
+.scene-tile[aria-pressed=true]{background:#f3fbf7;border-color:var(--leaf)}
+.scene-tile:disabled{cursor:default;color:var(--ink);opacity:1}
+.scene-tile strong,.scene-tile small{margin:0 7px;overflow-wrap:anywhere}
+.scene-tile strong{font-size:16px;letter-spacing:-.015em}
+.scene-tile small{font-size:13px;font-weight:520;color:var(--muted)}
+.scene-tile[aria-pressed=true] small{color:var(--leaf);font-weight:700}
+.scene-picture{position:relative;display:block;border-radius:12px;overflow:hidden;aspect-ratio:2.1;width:100%;margin-bottom:4px}
+.scene-picture img{display:block;width:100%;height:100%;object-fit:cover;object-position:65% center}
+.scene-mark{position:absolute;top:6px;left:6px;display:none;place-items:center;background:#ffffffed;color:#254939;height:26px;width:26px;border-radius:50%}
+.scene-mark svg{width:15px;height:15px}
+.scene-tile:disabled .scene-mark{display:grid}
+.scene-tile[aria-pressed=true] .scene-mark{display:grid;color:white;background:var(--leaf)}
+.scene-topic,.scene-streak{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.scene-topic>div{display:grid}
+.scene-topic strong{font-size:16px}
+.scene-topic span,.scene-streak span{font-size:14px;color:var(--muted)}
+.scene-topic button{flex:none}
+.scene-dialog .scene-note{margin:9px 0 0;font-size:13px}
+.scene-streak{align-items:baseline}
+.scene-streak strong{white-space:nowrap;color:var(--leaf);font-size:15px}
+.end .scene-award{display:grid;text-align:left;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin:0 auto 18px;padding:0 14px 12px;width:min(100%,355px);border-radius:18px;background:#f4f8f6;border:1px solid var(--line)}
+.scene-award .scene-picture{grid-column:1/-1;width:calc(100% + 28px);margin:0 -14px 11px;aspect-ratio:3.05;border-radius:17px 17px 0 0}
+.end .scene-picture img{width:100%;margin:0}
+.scene-award strong{font-size:17px}
+.scene-award small{font-weight:500;color:var(--muted)}
+.scene-award .small-btn{grid-area:2/2/4/3;min-width:95px}
+.scene-award .small-btn:disabled{cursor:default;color:#21594c;background:#e3f2e7}
+@media(max-width:570px){
+ .goal-week:has(.scene-open){padding-top:6px}
+ .goal-week:has(.scene-open) .goal-week-summary{padding-inline:8px}
+ .scene-open{font-size:13px;min-height:40px}
+ .scene-dialog{padding:12px 15px 16px}
+ .scene-grid{gap:9px}
+ .scene-tile strong{font-size:15px}
+ .scene-tile small{font-size:12px}
+ .scene-picture{aspect-ratio:1.74}
+ .scene-topic{gap:9px}
+ .scene-streak span,.scene-topic span{font-size:13px}
+ .scene-mark{height:22px;width:22px;top:4px;left:4px}
+ .scene-mark svg{width:14px;height:14px}
+}
+@media(max-width:380px){
+ .scene-tile strong,.scene-tile small{margin-inline:4px}
+ .scene-topic .small-btn{font-size:13px;padding-inline:10px}
+ .scene-tile strong{font-size:14px}
+ .scene-dialog{padding-inline:12px}
+ .scene-streak{gap:8px}
+ .end .scene-award{gap:1px 8px}
+ .scene-award .small-btn{padding-inline:9px;font-size:13px;min-width:83px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .scene-award .scene-picture{animation:scene-arrive .32s ease-out}
+ @keyframes scene-arrive{from{opacity:.1;transform:translateY(4px)}to{opacity:1;transform:none}}
+}

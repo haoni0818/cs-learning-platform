@@ -27,6 +27,8 @@ class OfflineGuest(unittest.TestCase):
             self.assertEqual(html.count("<article>"), 6)
             self.assertIn('href="#notes"', html)
             self.assertIn('rel="icon" href="data:image/svg+xml;base64,', html)
+            for name in ("coast", "grove", "starlight"):
+                self.assertIn(f'"{name}": "data:image/svg+xml;base64,', html)
             self.assertNotIn("park-sample.html", html)
             self.assertNotIn("Class sign in", html)
             self.assertNotIn("<script src=", html)

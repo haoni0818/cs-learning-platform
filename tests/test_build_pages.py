@@ -33,7 +33,7 @@ class Pages(unittest.TestCase):
             self.assertEqual(files, {
                 ".nojekyll", "index.html", "notes.html", "park-sample.html", "study.css", "study.js",
                 "recall.js", "bank.json", "meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg",
-                "chapter-flag.svg", "summit.svg",
+                "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
             })
             self.assertTrue(all(p.is_file() and not p.is_symlink() for p in out.iterdir()))
             self.assertEqual((out / ".nojekyll").read_bytes(), b"")

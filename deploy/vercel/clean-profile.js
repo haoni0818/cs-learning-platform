@@ -81,6 +81,11 @@ window.CleanProfile = (() => {
     if (raw.title === 'Review') title = 'Review';
     else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
     const optional = raw.optional === true || key === 'extra' || (!cards && title === 'Review');
+    if (key === 'focus') {
+      const topic = Math.floor(ids[0]/4);
+      if (raw.cards || optional || raw.scheduled?.length || !ids.every(id=>skill(id) && Math.floor(id/4)===topic)) return;
+      title = topics[topic];
+    }
     const clean = {day:raw.day,ids,cards,pos:raw.pos,results,title,scheduled,optional};
     if (cards) return clean;
     const current = ids[raw.pos];
@@ -161,7 +166,20 @@ window.CleanProfile = (() => {
       const saved = window.GuestCards.calendar({...clean,goalCards:state.goalCards},last);
       if (Object.keys(saved).length) clean.goalCards = saved;
     }
-    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',
+    // Scene unlocks are cosmetic. Never copy an asset URL,
+    // profile name or arbitrary nested fields from a browser.
+    if (map(state.scenes)) {
+      const scenes = state.scenes;
+      const run = [3,7].includes(scenes.run) ? scenes.run : 0;
+      const available = ['meadow'];
+      if (topics.some((_,i)=>[0,1,2,3].every(j=>clean.passed[4*i+j]))) available.push('coast');
+      if (run>=3) available.push('grove');
+      if (run>=7) available.push('starlight');
+      const choice = available.includes(scenes.choice) ? scenes.choice : 'meadow';
+      const seen = available.filter(id=>id!=='meadow' && Array.isArray(scenes.seen) && scenes.seen.includes(id));
+      if (available.length>1) clean.scenes = {choice,run,seen};
+    }
+    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',focus:'Practice',
       single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard',cardGoal:'One flashcard'};
     topics.forEach((title,i) => { titles['skills-'+i] = titles['cards-'+i] = title; });
     for (const [key,title] of Object.entries(titles)) {

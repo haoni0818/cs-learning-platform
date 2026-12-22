@@ -51,6 +51,9 @@ def _render(bundle):
 
     style = read("study.css") + NOTES_STYLE
     art = {name: icon(name) for name in ("meadow", "sprout", "summit", "bit-stack", "cards")}
+    for scene in build_vercel.SCENES:
+        name = Path(scene).stem
+        art[name] = icon(name)
     script = ("window.GuestArt=" + json.dumps(art) + ";\n"
               + read("recall.js") + "\n" + read("study.js"))
     if "</style" in style.lower() or "</script" in script.lower() or "offline-bank" not in script:

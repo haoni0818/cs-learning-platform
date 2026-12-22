@@ -20,7 +20,8 @@ from starter_cards import CONCEPT_CARDS
 
 SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json")
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
-PUBLISHED = frozenset((*SITE, *ART, "notes.html", "park-sample.html", "bank.json"))
+SCENES = ("coast.svg", "grove.svg", "starlight.svg")
+PUBLISHED = frozenset((*SITE, *ART, *SCENES, "notes.html", "park-sample.html", "bank.json"))
 LOGIN = "<!--STUDENT_LOGIN-->"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
@@ -89,6 +90,7 @@ def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
     files.update({name: _file(f"web/school-ui/{name}") for name in ART})
+    files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
     modules = ("web/school-ui/term-help.js", "deploy/vercel/week-one.js",
@@ -96,12 +98,13 @@ def build(out, student_origin=None):
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
                "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
-               "deploy/vercel/first-steps.js")
+               "deploy/vercel/first-steps.js", "deploy/vercel/topic-plan.js",
+               "deploy/vercel/scenes.js")
     files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
-                                    _file("deploy/vercel/first-steps.css")))
+                                    _file("deploy/vercel/first-steps.css"), _file("deploy/vercel/scenes.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

@@ -24,7 +24,7 @@ class PublicStudy(unittest.TestCase):
             self.assertEqual({p.name for p in out.iterdir()}, {
                 "index.html", "notes.html", "park-sample.html", "study.css", "recall.js", "study.js",
                 "vercel.json", "bank.json", "meadow.svg", "cards.svg", "sprout.svg",
-                "bit-stack.svg", "chapter-flag.svg", "summit.svg",
+                "bit-stack.svg", "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
             })
             html = index.read_text("utf-8")
             self.assertNotIn("STUDENT_LOGIN", html)

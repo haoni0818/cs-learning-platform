@@ -1,6 +1,6 @@
-# Public trial v0.67 and guest builds
+# Public trial v0.68 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=67#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=67) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=67#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=67#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=68#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=68#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=68#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=67#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=68#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -33,6 +33,21 @@ python -B scripts/build_guest_offline.py --out ../CS-Learning-Chapter-1.html
 ```
 
 Open the file directly in a modern browser. It includes the six revision notes, 24 skills, 370 practice prompts, 24 cards and a local mistake book. The offline page works without a network and saves quiz ratings locally. Hand in the homework JSON and optional feedback file through a private channel for [manual review](WEEK-01.md#offline-collection). Saving progress for local files depends on the browser. Keep the same filename, location and browser profile. Private browsing can discard progress when the window closes.
+
+## My scenes
+
+After the guided lesson, open **My scenes** in the seven-day strip. Guests keep selections in the current profile. Signed-in students also keep them in the private progress snapshot. The artwork ships with the site and offline file. Only a selection, viewed scene IDs and the highest unlocked streak tier need saving for scenes. No new external service or teacher access is required.
+
+| Scene | How to earn it |
+| --- | --- |
+| Meadow | Available from the start |
+| Paper boat | Pass each of the four practice skills in one topic |
+| Autumn grove | Reach a three-day streak |
+| Starlight | Reach a seven-day streak |
+
+Either daily goal counts once per Shanghai day. Past progress counts where records still exist. A gap ends a streak and leaves earned scenes available. **Clear practice** on a local profile also clears scenes.
+
+The topic shortcut prioritises a paused round. Otherwise it offers the remaining skills from a topic close to completion, preferring due skills in a tie. A new round uses ordinary practice marking. An incorrect response adds a review. The shortcut does not advance a scheduled review, submit homework or complete a daily goal. A self-rating, a draft, an optional retry and a visit to the page cannot pass a skill.
 
 ## Review schedule
 
