@@ -1,4 +1,590 @@
 'use strict';
+
+// Construct a new, bounded record from the public study client. In particular,
+// profile labels, local feedback, comments and future fields never cross over.
+window.CleanProfile = (() => {
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const own = (v,k) => map(v) && Object.hasOwn(v,k) ? v[k] : undefined;
+  const bool = v => typeof v === 'boolean';
+  const int = (v,limit) => Number.isSafeInteger(v) && v >= 0 && v < limit;
+  const day = d => int(d,3000000);
+  const stamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)
+    && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
+  const topics = ['Number systems','Signed integers','Character encoding','Images','Sound sampling','Data compression'];
+  const cardSizes = [4,4,3,5,4,4];
+  const card = id => int(id,54) && id%10 < cardSizes[Math.floor(id/10)];
+  const skill = id => int(id,24);
+  const size = id => skill(id) ? (id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
+  const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
+
+  function homework(source,week) {
+    const fail = () => { throw new Error('Invalid homework history.'); };
+    if (!map(source) || source.id !== week.id || !Array.isArray(source.versions) || source.versions.length > 100) fail();
+    const versions = [];
+    for (const row of source.versions) {
+      if (!map(row) || row.version !== versions.length+1 || !stamp(row.submitted)) fail();
+      const answers = {};
+      for (const {id} of week.items) {
+        const raw = own(row.answers,id);
+        if (typeof raw !== 'string' || week.validate(id,raw)) fail();
+        answers[id] = raw;
+      }
+      versions.push({version:row.version,submitted:row.submitted,answers});
+    }
+    const result = {id:week.id,versions,draft:null};
+    const d = source.draft;
+    if (map(d) && d.base === versions.length && versions.length < 100 && map(d.answers) &&
+        week.items.some(q => q.id === d.current) && bool(d.reviewing) && stamp(d.updated)) {
+      const answers = {};
+      for (const {id} of week.items) {
+        const raw = own(d.answers,id);
+        if (raw !== undefined && (typeof raw !== 'string' || !week.safeDraft(id,raw))) return result;
+        answers[id] = raw ?? '';
+      }
+      result.draft = {base:d.base,answers,current:d.current,reviewing:d.reviewing,updated:d.updated};
+    }
+    return result;
+  }
+
+  function misses(values,id,practice) {
+    const result = [];
+    if (!Array.isArray(values)) return result;
+    for (const m of values.slice(0,size(id))) {
+      if (!map(m) || !int(m.index,size(id)) || !bool(m.corrected) || result.some(r=>r.index===m.index)) continue;
+      if (practice && (!int(m.via,8) || !m.via)) continue;
+      const row = {index:m.index,corrected:m.corrected};
+      if (practice) row.via = m.via;
+      result.push(row);
+    }
+    return result;
+  }
+
+  function history(values,validId) {
+    if (!Array.isArray(values) || values.length > 3) return;
+    const rows = [];
+    for (const r of values) {
+      if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
+      rows.push({id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true});
+    }
+    return rows;
+  }
+
+  function session(raw,key,title,validId) {
+    if (!map(raw) || !day(raw.day) || !Array.isArray(raw.ids) || !raw.ids.length || raw.ids.length > 5 ||
+        !Array.isArray(raw.results) || raw.results.length > raw.ids.length ||
+        !int(raw.pos,raw.ids.length+1) || ![raw.pos,raw.pos+1].includes(raw.results.length)) return;
+    const ids = [...raw.ids], results = [...raw.results];
+    const cards = key.startsWith('card');
+    if (!results.every(bool) || new Set(ids).size !== ids.length || !ids.every(cards ? card : validId)) return;
+    if (key === 'daily' && ids.length !== 3) return;
+    const scheduled = ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
+    if (raw.title === 'Review') title = 'Review';
+    else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
+    const optional = raw.optional === true || key === 'extra' || (!cards && title === 'Review');
+    const clean = {day:raw.day,ids,cards,pos:raw.pos,results,title,scheduled,optional};
+    if (cards) return clean;
+    const current = ids[raw.pos];
+    if (current !== undefined && int(raw.item,size(current))) clean.item = raw.item;
+    // A saved result without its question would show feedback for a different item.
+    if (results.length > raw.pos && clean.item === undefined) return;
+    for (const id of ids) {
+      const index = own(raw.variants,id);
+      if (int(index,size(id))) (clean.variants ??= {})[id] = index;
+    }
+    if (key === 'daily') {
+      const rows = history(raw.history,validId);
+      if (rows && rows.length === results.length && rows.every((r,i) => r.id===ids[i] && r.correct===results[i])) {
+        clean.history = rows;
+      }
+    }
+    return clean;
+  }
+
+  function copy(state) {
+    if (!map(state)) throw new Error('Invalid local profile.');
+    const week = window.WeekOne;
+    const clean = {days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}};
+    if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
+    const versions = clean.homework?.versions || [];
+    const fields = new Set();
+    for (const {id} of week.items) {
+      if (!versions.some(v => !week.check(id,v.answers[id]))) continue;
+      fields.add(id);
+      const retry = own(state.hwRetry,id), progress = own(state.followUps,id);
+      const submitted = v => int(v,versions.length+1) && v > 0;
+      if (map(retry) && submitted(retry.version) && bool(retry.correct) && day(retry.day)) {
+        (clean.hwRetry ??= {})[id] = {version:retry.version,correct:retry.correct,day:retry.day};
+      }
+      if (map(progress) && submitted(progress.start) && day(progress.day) && int(progress.stage,4) &&
+          int(progress.index,size(id))) {
+        (clean.followUps ??= {})[id] = {start:progress.start,day:progress.day,stage:progress.stage,
+          index:progress.index,misses:misses(progress.misses,id,false)};
+      }
+    }
+    const validId = id => skill(id) || fields.has(id);
+    if (Array.isArray(state.days)) {
+      clean.days = [...new Set(state.days.slice(-90).filter(day))];
+      for (const d of clean.days.slice(-7)) {
+        const rows = history(own(state.logs,d),validId);
+        if (rows?.length === 3) clean.logs[d] = rows;
+      }
+    }
+    for (let id=0; id<24; id++) {
+      const recent = own(state.recent,id), tries = own(state.tries,id), r = own(state.reviews,id);
+      if (own(state.passed,id) === true) clean.passed[id] = true;
+      if (int(recent,size(id))) clean.recent[id] = recent;
+      if (int(tries,10000000)) clean.tries[id] = tries;
+      if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
+          r.due === (r.stage === 3 ? null : r.day + [1,3,7][r.stage])) {
+        clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+      }
+      const previous = misses(own(state.skillMisses,id),id,true);
+      if (previous.length) (clean.skillMisses ??= {})[id] = previous;
+    }
+    if (int(own(state.tries,'bonus'),10000000)) clean.tries.bonus = state.tries.bonus;
+    for (let id=0; id<54; id++) {
+      if (!card(id)) continue;
+      const known = own(state.cards,id), r = own(state.cardReviews,id);
+      if (bool(known)) clean.cards[id] = known;
+      if (own(state.cardMisses,id) === true) (clean.cardMisses ??= {})[id] = true;
+      if (map(r) && day(r.day) && day(r.due) && int(r.stage,5) && known === (r.stage > 0) &&
+          r.due > r.day && r.due - r.day <= [1,1,3,7,14][r.stage]) {
+        clean.cardReviews[id] = {day:r.day,stage:r.stage,due:r.due};
+      }
+    }
+    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',
+      single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard'};
+    topics.forEach((title,i) => { titles['skills-'+i] = titles['cards-'+i] = title; });
+    for (const [key,title] of Object.entries(titles)) {
+      set(clean.sessions,key,session(own(state.sessions,key),key,title,validId));
+    }
+    return clean;
+  }
+  return Object.freeze({copy});
+})();
+;
+'use strict';
+
+// Presentation only. The host handles authentication, sync and sign-out.
+window.StudentLogin = (() => {
+  let cloud, sync = {message:'Checking sync…', error:false};
+
+  function add(host, tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    host.append(node);
+    return node;
+  }
+  function button(host, cls, label, click) {
+    const b = add(host, 'button', cls, label);
+    b.type = 'button';
+    b.onclick = click;
+    return b;
+  }
+  function input(form, id, title, type, autocomplete) {
+    const label = add(form, 'label', 'student-label', title);
+    const field = add(form, 'input', 'student-input');
+    label.htmlFor = field.id = id;
+    field.type = type;
+    field.autocomplete = autocomplete;
+    field.autocapitalize = 'off';
+    field.spellcheck = false;
+    field.required = true;
+    return field;
+  }
+
+  function guest(launch, ctx) {
+    const panel = document.querySelector('#profiles');
+    const existing = [...panel.children].filter(n => !n.classList.contains('profile-title'));
+    launch.textContent = 'Sign in';
+    launch.setAttribute('aria-label', 'Sign in or switch local profile');
+    launch.setAttribute('aria-controls', panel.id);
+    panel.querySelector('#profile-heading').textContent = 'Student sign in';
+    add(panel, 'p', 'student-intro', 'Use the code and password from your teacher.');
+    const form = add(panel, 'form', 'student-login');
+    form.method = 'dialog';
+    form.noValidate = true;
+    const code = input(form, 'student-code', 'Student code', 'text', 'username');
+    code.placeholder = 'CS-XXXXXXXX';
+    const password = input(form, 'student-password', 'Password', 'password', 'current-password');
+    const toggle = add(form, 'label', 'student-show');
+    const show = add(toggle, 'input');
+    show.type = 'checkbox';
+    toggle.append('Show password');
+    show.onchange = () => { password.type = show.checked ? 'text' : 'password'; };
+    const warning = add(form, 'div', 'student-login-error');
+    warning.setAttribute('role', 'alert');
+    const submit = add(form, 'button', 'primary', 'Sign in');
+    submit.type = 'submit';
+    add(panel, 'p', 'student-note', 'On your first sign-in, we’ll ask before copying any local progress to your account.');
+
+    // Keep the existing switcher, active code, create button and click handlers.
+    const local = add(panel, 'details', 'student-local');
+    add(local, 'summary', '', 'Local profiles');
+    local.append(...existing);
+    function hidePassword() {
+      password.value = '';
+      password.type = 'password';
+      show.checked = false;
+    }
+    function busy(pending) {
+      local.inert = pending;
+      code.disabled = password.disabled = show.disabled = submit.disabled = pending;
+      submit.textContent = pending ? 'Signing in…' : 'Sign in';
+      form.setAttribute('aria-busy', String(pending));
+    }
+    panel.addEventListener('close', () => {
+      form.reset();
+      hidePassword();
+      warning.textContent = '';
+      local.open = false;
+      panel.scrollTop = 0;
+    });
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      code.value = code.value.trim().toUpperCase();
+      if (!/^CS-[A-Z0-9]{8}$/.test(code.value)) {
+        warning.textContent = 'Enter CS- followed by eight letters or digits.';
+        code.focus();
+        return;
+      }
+      if (!password.value) {
+        warning.textContent = 'Enter your password.';
+        password.focus();
+        return;
+      }
+      warning.textContent = '';
+      busy(true);
+      try {
+        const result = ctx.login(code.value, password.value);
+        hidePassword();
+        await result;
+      } catch (error) {
+        hidePassword();
+        busy(false);
+        if (!panel.open) return;
+        warning.textContent = error?.message || 'Could not sign in. Try again.';
+        password.focus();
+      }
+    };
+  }
+
+  function status(message, isError = false) {
+    sync = {message, error:!!isError};
+    if (!cloud) return;
+    cloud.text.textContent = message;
+    cloud.panel.classList.toggle('sync-error', sync.error);
+    cloud.retry.hidden = cloud.banner.hidden = !sync.error;
+    cloud.alert.textContent = sync.error ? message : '';
+  }
+
+  function account(launch, ctx) {
+    const panel = add(document.body, 'dialog', 'student-account');
+    panel.id = 'student-account';
+    const title = add(panel, 'div', 'profile-title');
+    add(title, 'h2', '', 'Student account').id = 'student-account-heading';
+    panel.setAttribute('aria-labelledby', 'student-account-heading');
+    button(title, 'student-close', '×', () => panel.close()).setAttribute('aria-label', 'Close');
+    const profile = add(panel, 'section', 'student-sync');
+    add(profile, 'strong', '', ctx.code);
+    const text = add(profile, 'span');
+    text.setAttribute('role', 'status');
+    const retry = button(profile, 'student-retry', 'Retry', retrySync);
+    add(panel, 'p', 'student-note', 'On a shared device, sign out before you leave.');
+    button(panel, 'secondary student-signout', 'Sign out', () => ctx.logout());
+    launch.textContent = ctx.code;
+    launch.setAttribute('aria-label', 'Student account ' + ctx.code);
+    launch.setAttribute('aria-controls', panel.id);
+    launch.disabled = false;
+    launch.onclick = () => panel.showModal();
+
+    const banner = document.createElement('div');
+    banner.className = 'student-sync-warning';
+    document.querySelector('header').after(banner);
+    const alert = add(banner, 'span');
+    alert.setAttribute('role', 'alert');
+    const retryOutside = button(banner, 'student-retry', 'Retry', retrySync);
+    async function retrySync() {
+      const previous = sync;
+      retry.disabled = retryOutside.disabled = true;
+      try {
+        await ctx.retry();
+      } catch {
+        if (previous === sync) status('Sync failed. Check your connection and try again.', true);
+      } finally {
+        retry.disabled = retryOutside.disabled = false;
+      }
+    }
+    cloud = {panel, text, retry, banner, alert};
+    status(sync.message, sync.error);
+  }
+
+  function mount(ctx) {
+    const launch = document.querySelector('#profile');
+    if (launch.dataset.studentLogin) return;
+    launch.dataset.studentLogin = ctx.code ? 'account' : 'guest';
+    if (ctx.code) account(launch, ctx);
+    else guest(launch, ctx);
+  }
+
+  return Object.freeze({mount, status});
+})();
+;
+'use strict';
+
+// A selection only updates this dialog. The caller gets a profile code solely
+// through the explicit confirmation button and owns all data access.
+window.ProfileImport = (() => {
+  const add = (parent,tag,cls,text) => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  const count = (n,unit) => n+' '+unit+(n === 1 ? '' : 's');
+
+  function choose({candidates,code}) {
+    return new Promise((resolve,reject) => {
+      const dialog = add(document.body,'dialog','profile-import');
+      dialog.setAttribute('aria-label','Copy local progress');
+      const heading = add(dialog,'h2','import-heading','Bring your progress?');
+      heading.tabIndex = -1;
+      heading.autofocus = true;
+      const intro = add(dialog,'p','import-intro','Choose only your own local profile for ');
+      add(intro,'strong','',code);
+      intro.append('.');
+      const list = add(dialog,'div','import-list');
+      list.setAttribute('role','radiogroup');
+      list.setAttribute('aria-label','Profiles saved on this device');
+      const selection = add(dialog,'div','import-selection');
+      selection.setAttribute('role','status');
+      const line = add(selection,'strong','import-target','No profile selected');
+      const detail = add(selection,'p','import-detail');
+      add(dialog,'p','import-note',
+        'The original stays on this device. Comments stay here too.');
+      const actions = add(dialog,'div','import-actions');
+      let selected = null, settled = false;
+      function finish(value) {
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        if (value === undefined) reject(new Error('Cancelled'));
+        else resolve(value);
+      }
+      function action(cls,title,handler) {
+        const b = add(actions,'button',cls,title);
+        b.type = 'button';
+        b.onclick = handler;
+        return b;
+      }
+      const confirm = action('primary import-confirm','Copy my progress',() => {
+        if (selected?.radio.checked && !confirm.disabled) finish(selected.id);
+      });
+      confirm.disabled = true;
+      action('import-fresh','Start fresh',() => finish(null));
+      action('import-cancel','Cancel',() => finish());
+      detail.textContent = 'Start fresh to sign in without copying anything.';
+      for (const item of candidates) {
+        const option = add(list,'label','import-option');
+        option.dataset.id = item.id;
+        const radio = add(option,'input','import-radio');
+        radio.type = 'radio';
+        radio.name = 'local-profile';
+        radio.value = item.id;
+        radio.autocomplete = 'off';
+        const body = add(option,'span','import-body');
+        const header = add(body,'span','import-code');
+        add(header,'strong','',item.id);
+        if (item.current) add(header,'small','import-current','Current');
+        add(body,'span','import-stats',[
+          count(item.days,'check-in'), count(item.attempts,'answer'), count(item.cards,'card')
+        ].join(' · '));
+        const homework = item.version ? 'Homework V'+item.version : 'No submission';
+        add(body,'span','import-stats',homework+(item.draft?' · Draft saved':''));
+        radio.onchange = () => {
+          if (!radio.checked || settled) return;
+          selected = {radio,id:item.id};
+          line.textContent = item.id+' → '+code;
+          detail.textContent = item.version
+            ? 'Copy practice and homework to your account. Your teacher will receive submitted homework.'
+            : 'Copy your progress to your account. Your teacher will receive homework when you submit it.';
+          confirm.disabled = false;
+        };
+      }
+      dialog.oncancel = event => {
+        event.preventDefault();
+        finish();
+      };
+      dialog.onclose = () => finish();
+      try { dialog.showModal(); }
+      catch (error) { dialog.remove(); reject(error); }
+    });
+  }
+  return Object.freeze({choose});
+})();
+;
+'use strict';
+// This adapter replaces LocalProfiles only in a signed-in Pages tab.
+// Never write the account's working copy into a guest profile.
+window.CloudProgress=(()=>{
+  const api=window.ClassCloud;
+  const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
+  const clean=value=>window.CleanProfile.copy(value);
+  let head=null,current=null,busy=null,timer,blocked=false;
+  const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
+  const encode=value=>JSON.stringify(clean(value));
+  const latest=()=>head?.version||0;
+  const dirty=()=>current!==null&&current!==head?.payload;
+  function pending(payload){
+    sessionStorage.setItem(pendingKey(),JSON.stringify({revision:head?.revision||0,payload}));
+    current=payload;
+  }
+  async function drain(){
+    if(blocked)throw Error('Conflict');
+    clearTimeout(timer);
+    if(busy)return busy;
+    busy=(async()=>{
+      while(dirty()){
+        const data=JSON.parse(current),versions=data.homework?.versions||[];
+        if(versions.length<latest())throw Error('Inconsistent history');
+        const receipt=versions[latest()];
+        // A guest import may contain multiple versions. Each immutable receipt
+        // is committed with its own matching, recoverable snapshot.
+        const last=versions.length<=latest()+1;
+        if(!last){
+          data.homework.versions=versions.slice(0,latest()+1);
+          data.homework.draft=null;
+        }
+        const sent=last?current:JSON.stringify(data);
+        const prior=head;
+        display('Syncing…');
+        try{
+          head=await api.commit(prior,sent,receipt);
+        }catch(e){
+          // A lost response may mean the write already succeeded. Resolve
+          // that exact snapshot before retrying or reporting a stale device.
+          const actual=await api.snapshot();
+          if(actual?.payload===sent&&actual.revision===(prior?.revision||0)+1){
+            head=actual;
+          }else{
+            if(actual?.stamp!==prior?.stamp)blocked=true;
+            throw e;
+          }
+        }
+        if(dirty())pending(current);
+        else sessionStorage.removeItem(pendingKey());
+      }
+      display('Synced with your account');
+    })();
+    try{await busy;}
+    catch(e){
+      if(blocked)document.querySelector('#app').inert=true;
+      display(blocked?'New work on another device. Reload the cloud copy before editing.':
+        'Not synced yet. Keep this tab open and retry.',true);
+      throw e;
+    }finally{busy=null;}
+  }
+  function save(state){
+    if(blocked)return false;
+    try{
+      const value=encode(state);
+      if(current===value)return true;
+      pending(value);
+      display('Syncing…');clearTimeout(timer);
+      const immediate=(state.homework?.versions?.length||0)>latest();
+      timer=setTimeout(()=>drain().catch(()=>{}),immediate?0:500);
+      return true;
+    }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
+  }
+  function leave(){
+    if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
+    clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
+    api.logout();location.reload();
+  }
+  function retry(){
+    if(blocked){
+      if(window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
+        sessionStorage.removeItem(pendingKey());current=null;location.reload();
+      }
+      return;
+    }
+    return drain();
+  }
+  function mount(code,login){
+    window.StudentLogin.mount({code,login,logout:leave,retry});
+  }
+  async function open(local,fresh){
+    const code=api.resume();
+    if(!code){
+      mount('',async(code,password)=>{
+        try{
+          await api.studentLogin(code,password);
+          const existing=await api.snapshot();
+          if(!document.querySelector('#profiles').open)throw Error('Cancelled');
+          if(!existing){
+            const options=local.candidates();
+            const candidates=options.map(({state,id,current})=>({
+              id,current,days:state.days.length,version:state.homework?.versions?.length||0,
+              attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
+              cards:Object.keys(state.cards).length,draft:!!state.homework?.draft
+            }));
+            const id=candidates.length?await window.ProfileImport.choose({code,candidates}):null;
+            const chosen=id&&options.find(o=>o.id===id);
+            if(id&&!chosen)throw Error('Cancelled');
+            if(chosen&&!chosen.unchanged())throw Error('Profile changed. Sign in again.');
+            // Only a confirmed selection crosses the boundary. If another
+            // device wins the first write, the transaction refuses to replace it.
+            // Visiting from a new browser alone must not close the import
+            // opportunity on the device where the student actually practised.
+            if(candidates.length)pending(encode(chosen?chosen.state:fresh()));
+          }
+          api.persist();
+          location.reload();
+        }catch(e){
+          api.logout();
+          if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
+          throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
+        }
+      });
+      return local;
+    }
+    head=await api.snapshot();
+    const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+    if(copy?.payload!==undefined&&copy.payload!==head?.payload){
+      current=copy.payload;
+      blocked=copy.revision!==(head?.revision||0);
+    }else{
+      sessionStorage.removeItem(pendingKey());
+      current=head?.payload??null;
+    }
+    if(current!==null){
+      const safe=encode(JSON.parse(current));
+      if(head?.payload===current)head.payload=safe;
+      current=safe;
+    }
+    mount(code);
+    if(!dirty())display('Synced with your account');
+    else if(blocked){
+      document.querySelector('#app').inert=true;
+      display('Another device has newer progress. Reload the cloud copy before editing.',true);
+    }
+    else drain().catch(()=>{});
+    window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});});
+    window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true;}});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&dirty())drain().catch(()=>{});
+    });
+    return {id:code,cloud:true,save,read:()=>current,peek:()=>current,stale:()=>false,
+      alert:local.alert,received:latest,flush:drain};
+  }
+  return {open};
+})();
+;
+'use strict';
 // Browser-local revision. Only homework stores responses, limited to validated fields.
 (()=>{
   const app=document.querySelector('#app'),storage=document.querySelector('#storage');
@@ -6,7 +592,7 @@
   if('scrollRestoration' in history)history.scrollRestoration='manual';
   const key='cs-guest-ch1-v1:'+new URL('./',location.href).pathname;
   const fresh=()=>({days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}});
-  const profiles=window.LocalProfiles;
+  let profiles=window.LocalProfiles;
   let homeworkOpen=false;
   let state=fresh(),topics,mode='skills',session,slot,persistent=true;
   const day=()=>Math.floor((Date.now()+8*3600000)/86400000);
@@ -54,6 +640,7 @@
       const original=state;
       state=fresh();
       if(original.homework)state.homework=original.homework;
+      if(original.ratings)state.ratings=original.ratings;
       if(persistent&&!save())state=original;
       home();
     }
@@ -71,8 +658,8 @@
     const log=state.logs[d];
     if(!Array.isArray(log)||log.length!==3)return null;
     const rows=log.map(r=>{
-      if(!Number.isInteger(r?.id)||r.id<0||r.id>23||!Number.isInteger(r.index)||typeof r.correct!=='boolean')return null;
-      const skill=skillFor(r.id),item=skill.items[r.index];
+      if(!Number.isInteger(r?.index)||typeof r.correct!=='boolean')return null;
+      const skill=skillFor(r.id),item=skill?.items[r.index];
       return item?{...r,skill,item}:null;
     });
     return rows.every(Boolean)?rows:null;
@@ -91,9 +678,10 @@
       const summary=add(detail,'summary');
       add(summary,'span','',skill.name);
       add(summary,'small',correct?'was-right':'was-missed',correct?'Correct':'Missed');
-      if(scheduled)add(detail,'small','scheduled-label','Scheduled review');
-      add(detail,'p','',item.prompt);
-      add(detail,'p','worked',item.explanation);
+      if(skill.number)add(detail,'small','scheduled-label','New practice question · Homework unchanged');
+      else if(scheduled)add(detail,'small','scheduled-label','Scheduled review');
+      terms(add(detail,'p'),item.prompt);
+      terms(add(detail,'p','worked'),item.explanation);
       detail.open=i===Math.max(0,firstMiss);
     });
     dlg.onclose=()=>dlg.remove();
@@ -264,11 +852,31 @@
     target?.scrollIntoView({block:'nearest'});
   }
   const assignment=window.WeekOne;
+  // Numeric IDs remain the original practice bank. String IDs refer to
+  // separate follow-ups, so a recap never substitutes a similar skill.
+  const followSkills=new Map(assignment.items.map((item,i)=>[item.id,{
+    number:i+1,name:'Homework Q'+(i+1)+' · '+item.topic,items:window.GuestTransfer.items[item.id],
+  }]));
+  const followRows=()=>window.GuestFollowUp.rows(state,day());
   const deadline='2026-12-28T23:59:59.999+08:00';
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
-  const terms=(owner,txt)=>window.TermHelp.render(owner,txt);
+  function terms(owner,txt){
+    window.TermHelp.render(owner,txt);
+    if(owner.tagName!=='H2')return;
+    // Keep grouped operands together on phones, preserving the original
+    // spaces for a copied question and any glossary buttons around them.
+    for(const node of [...owner.childNodes]){
+      if(node.nodeType!==Node.TEXT_NODE)continue;
+      const bits=node.data.match(/\b[01]{4}(?: [01]{4}){1,2}\b[.,?!]?/);
+      if(!bits)continue;
+      const part=node.splitText(bits.index);
+      part.splitText(bits[0].length);
+      const word=document.createElement('span');
+      word.className='bit-word';part.replaceWith(word);word.append(part);
+    }
+  }
   const late=stamp=>Date.parse(stamp)>Date.parse(deadline);
   function exportHomework(){
     const profile=profiles.id;
@@ -307,6 +915,7 @@
       try{history.pushState({source:mode},'','#homework');}catch{}
     }
     window.GuestHomework.mount(app,{state,save,day,terms,deadline,profile:profiles.id,download:exportHomework,
+      account:profiles.cloud?profiles:null,
       home:()=>{openTab(mode);home();},
       openMistakes:()=>{openTab('mistakes');home();revealBook();}
     });
@@ -318,9 +927,13 @@
     add(title,'strong','','Homework · Week 1');
     const latest=latestVersion(),draft=assignmentState()?.draft;
     const expired=Date.now()>Date.parse(deadline);
-    const saved=latest?'V'+latest.version+(late(latest.submitted)?' · Late':' saved'):'';
+    const saved=latest?'V'+latest.version+(profiles.cloud?
+      (profiles.received()>=latest.version?' received':' pending'):(late(latest.submitted)?' · Late':' saved')):'';
     const status=draft?latest?'Editing V'+(latest.version+1):'In progress':latest?saved:expired?'Past due':'Due 28 Dec';
-    add(title,'span',latest&&!draft?'week-ok':'week-due',status);
+    const badge=add(title,'span',latest&&!draft?'week-ok':'week-due',status);
+    if(profiles.cloud&&latest&&!draft&&profiles.received()<latest.version){
+      profiles.flush().then(()=>{if(profiles.received()>=latest.version)badge.textContent='V'+latest.version+' received';}).catch(()=>{});
+    }
     add(info,'h2','','Number systems & signed integers');
     add(info,'p','','8 past-paper tasks · 9618 Chapter 1');
     const label=draft?'Continue':latest?'View submission':'Start homework';
@@ -329,21 +942,21 @@
   function homeworkIssues(){
     const versions=homeworkVersions(),last=latestVersion();
     if(!last)return [];
-    return assignment.items.flatMap(item=>{
+    return followRows().map(follow=>{
+      const item=assignment.items[follow.number-1];
       const failed=versions.filter(v=>!assignment.check(item.id,v.answers[item.id]));
-      if(!failed.length)return [];
-      const correct=failed.at(-1).version!==last.version;
       const retried=state.hwRetry?.[item.id];
       const practised=!!(retried?.correct&&retried.version===last.version);
-      return [{item,last,failed:failed.at(-1),correct,practised}];
+      return {item,last,failed:failed.at(-1),correct:follow.corrected,practised,follow};
     });
   }
+  const needsWork=r=>!r.correct||r.follow.status!=='kept'||r.follow.misses.some(m=>!m.corrected);
   function retryHomework(item,version){
     clear();session=null;reset.hidden=true;
     const panel=add(app,'section','lesson');
-    button(panel,'exit','‹ Mistakes',backToMistakes);
+    button(panel,'exit','‹ Mistakes',()=>returnToBook(item.id));
     const area=add(panel,'article','question');
-    add(area,'div','eyebrow','Homework · Practice only');
+    add(area,'div','eyebrow','Homework Q'+skillFor(item.id).number+' · Original question');
     terms(add(area,'h2'),item.prompt);
     add(area,'p','review-context',item.source);
     const form=add(area,'form');
@@ -365,7 +978,7 @@
       add(result,'strong','',correct?'Correct':'Answer · '+item.answer);
       add(result,'p','',item.explanation);
       add(area,'p','unchanged','Your submitted answers are unchanged. Edit homework to submit a correction.');
-      button(area,'primary','Back to mistakes',backToMistakes).focus({preventScroll:true});
+      button(area,'primary','Back to mistakes',()=>returnToBook(item.id)).focus({preventScroll:true});
       button(area,'exit','Open homework',openHomework);
     };
   }
@@ -389,21 +1002,34 @@
     const learned=cards.filter(id=>state.cards[id]).length;
     if(work.length){
       const group=add(wrap,'details','book-group');
-      group.open=cleared<work.length;
+      group.open=work.some(r=>!r.correct||r.follow.status==='due'||r.follow.misses.some(m=>!m.corrected));
       add(group,'summary','','Homework · '+(work.length-cleared)+' to correct'+(cleared?' · '+cleared+' corrected':''));
-      for(const {item,last,failed,correct,practised} of work.sort((a,b)=>a.correct-b.correct)){
+      add(group,'p','book-tip','Daily three revisits one homework skill at a time. Reviews and retries leave submitted answers unchanged.');
+      for(const {item,last,failed,correct,practised,follow} of work){
         const row=add(group,'article','mistake');
+        row.dataset.skill=item.id;
         const line=add(row,'div','book-line'),copy=add(line,'div');
-        add(copy,'strong','',item.topic);
+        add(copy,'strong','','Q'+follow.number+' · '+item.topic);
         add(copy,'span','book-date',correct?'Corrected in V'+last.version:
           practised?'Correct in practice · V'+last.version+' unchanged':'Missed in V'+last.version);
-        button(line,'small-btn','Retry',()=>retryHomework(item,last.version));
+        const due=follow.status==='due';
+        add(copy,'span',due?'book-date ready':'book-date',follow.due===null?'3 reviews passed':
+          'Review · '+when(follow.due)+' · '+follow.stage+' / 3 passed');
+        const retry=()=>retryHomework(item,last.version);
+        if(due)button(line,'small-btn','Review',()=>rebuildSession('single',[item.id],'Homework review',[item.id]));
+        else button(line,'small-btn','Retry',retry);
         const review=add(row,'details');
-        add(review,'summary','','Last miss and solution');
+        add(review,'summary','','Original question · V'+failed.version);
         add(review,'p','',item.source);
-        add(review,'p','',item.prompt);
+        terms(add(review,'p'),item.prompt);
         add(review,'p','', 'Your answer · '+failed.answers[item.id]+'   /   Correct · '+item.answer);
         add(review,'p','solution',item.explanation);
+        if(due)button(review,'small-btn','Retry original',retry);
+        if(follow.misses.length){
+          const fixed=follow.misses.filter(m=>m.corrected).length;
+          const label='Practice · '+(fixed===follow.misses.length?fixed+' corrected':(follow.misses.length-fixed)+' to retry');
+          missedExamples(row,item.id,follow.misses,label);
+        }
       }
     }
     if(cards.length){
@@ -425,9 +1051,10 @@
     clear();session=null;homeworkOpen=false;
     const today=day(),done=state.days.includes(today);
     renderedDay=today;
-    const rows=reviewRows(),due=rows.filter(r=>r.status==='due');
+    const rows=reviewRows(),due=dueNow();
     const [headline,tip,label,action]=bannerAction(today,done,due);
-    reset.hidden=!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&!Object.keys(state.cards).length&&!rows.length;
+    reset.hidden=!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
+      !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry;
     const heading=add(app,'div','intro');
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','','Information representation');
@@ -440,12 +1067,12 @@
     homeworkEntry();
     const week=add(app,'section','week');
     const text=add(week,'div');
-    const monday=today-(today+3)%7;
-    const total=state.days.filter(d=>d>=monday&&d<=today).length;
-    add(text,'strong','','This week');
+    const first=today-6;
+    const total=state.days.filter(d=>d>=first&&d<=today).length;
+    add(text,'strong','','Last 7 days');
     add(text,'span','',total+' of 7 days');
     const days=add(week,'div','days');
-    for(let d=monday;d<monday+7;d++){
+    for(let d=first;d<=today;d++){
       const checked=state.days.includes(d);
       const rows=checked&&recapRows(d);
       const date=new Date(d*86400000);
@@ -484,7 +1111,7 @@
     if(mode==='mistakes'){
       const work=homeworkIssues(),cards=missedCards();
       const book=window.GuestRecall.book(state,today);
-      const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(r=>!r.correct).length+cards.filter(id=>!state.cards[id]).length;
+      const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+cards.filter(id=>!state.cards[id]).length;
       add(head,'span','total',n+' to revisit');
       showMistakes(book,work,cards);return;
     }
@@ -510,39 +1137,47 @@
     });
   }
   const info=id=>topics[Math.floor(id/4)];
-  const skillFor=id=>info(id).skills[id%4];
+  const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
   const reviewRows=()=>window.GuestRecall.queue(state,day());
-  const dueNow=()=>reviewRows().filter(r=>r.status==='due');
+  const reviewFor=id=>(followSkills.has(id)?followRows():reviewRows()).find(r=>r.id===id);
+  const dueNow=()=>followRows().concat(reviewRows()).filter(r=>r.status==='due');
+  // A transfer replaces one review slot. Its coarser practice skill must
+  // not appear again in the same round, even with a full review queue.
+  function dueSet(rows,limit){
+    const work=rows.find(r=>followSkills.has(r.id));
+    const regular=rows.filter(r=>Number.isInteger(r.id)&&r.id!==work?.skill).map(r=>r.id);
+    return {work,regular,due:work?[work.id,...regular.slice(0,limit-1)]:regular.slice(0,limit)};
+  }
   function when(d){
     if(d===null)return '3 reviews passed';
     if(d<=day())return 'Due today';
     if(d===day()+1)return 'Tomorrow';
     return new Date(d*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
   }
-  function skillPlan(today,extra){
+  function skillPlan(today,extra,ready=dueNow()){
     // Retain one rotating slot for breadth, even with a backlog. Prefer the
     // oldest reviews and do not repeat a skill inside a three-question round.
     const rows=reviewRows();
-    const ready=rows.filter(r=>r.status==='due').map(r=>r.id);
-    const due=extra?[]:ready.slice(0,2);
+    const {work,regular,due}=dueSet(extra?ready.filter(r=>Number.isInteger(r.id)):ready,extra?0:2);
     const offset=extra?1+(state.tries.bonus||0):0;
     const ids=due.slice();
     const cycle=Array.from({length:24},(_,n)=>((today+offset)*3+n)*7%24);
     const active=new Set(rows.filter(r=>r.status!=='kept').map(r=>r.id));
     // If every skill is already in the book, use waiting skills first.
-    const pool=[...cycle.filter(id=>!active.has(id)),...cycle.filter(id=>!ready.includes(id)),...ready];
+    const pool=[...cycle.filter(id=>!active.has(id)),...cycle.filter(id=>!regular.includes(id)),...regular];
     for(const id of pool){
       if(ids.length===3)break;
-      if(!ids.includes(id)){
+      if(id!==work?.skill&&!ids.includes(id)){
         ids.push(id);
-        if(!extra&&ready.includes(id))due.push(id);
+        if(!extra&&regular.includes(id))due.push(id);
       }
     }
     return {ids,due};
   }
-  function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false){
+  function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants){
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
+    if(variants)session.variants=variants;
     save();show();
   }
   function start(key,i){
@@ -558,7 +1193,7 @@
       rebuildSession(key,ids,extra?'Extra practice':'Daily three',due,false,extra);return;
     }
     if(key==='scheduled'){
-      const ids=dueNow().slice(0,3).map(r=>r.id);
+      const {due:ids}=dueSet(dueNow(),3);
       if(ids.length)rebuildSession(key,ids,'Mistake review',ids);
       else home();
       return;
@@ -611,30 +1246,32 @@
           rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
         });
         b.setAttribute('aria-label',b.textContent+' · '+skill.name);
-        if(misses.length){
-          const reveal=add(row,'details');
-          add(reveal,'summary','',misses.length===1?'Missed question':misses.length+' missed questions');
-          for(const m of misses){
-            const old=skill.items[m.index],example=add(reveal,'section','original-miss');
-            terms(add(example,'p'),old.prompt);
-            const actions=add(example,'div','book-line');
-            button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
-              slot='single';
-              session=state.sessions.single={day:day(),ids:[r.id],pos:0,results:[],title:'Retry',item:m.index,optional:true};
-              save();show();
-            });
-            const solution=add(example,'details');
-            add(solution,'summary','','Show solution');
-            add(solution,'strong','',old.answer);
-            terms(add(solution,'p','solution'),old.explanation);
-          }
-        }
+        if(misses.length)missedExamples(row,r.id,misses);
       }
+    }
+  }
+  function missedExamples(row,id,misses,label){
+    const reveal=add(row,'details');
+    const count=misses.length;
+    add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
+    for(const m of misses){
+      const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
+      terms(add(example,'p'),old.prompt);
+      const actions=add(example,'div','book-line');
+      button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
+        rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
+      });
+      const solution=add(example,'details');
+      add(solution,'summary','','Show solution');
+      add(solution,'strong','',old.answer);
+      terms(add(solution,'p','solution'),old.explanation);
     }
   }
   function returnToBook(id){
     openTab('mistakes');home();
     const b=app.querySelector('.mistake[data-skill="'+id+'"] button');
+    const group=b?.closest('.book-group');
+    if(group)group.open=true;
     if(b){b.focus({preventScroll:true});b.closest('article').scrollIntoView({block:'center'});}
   }
   function bannerAction(today,done,due){
@@ -656,13 +1293,14 @@
       return ['Continue '+p.title.toLowerCase(),p.results.length+' of '+p.ids.length+' answered','Resume',paused];
     }
     if(!done){
-      const count=skillPlan(today,false).due.length;
+      const plan=skillPlan(today,false,due),count=plan.due.length;
+      if(followSkills.has(plan.ids[0]))return ['Daily three','Revisit homework Q'+skillFor(plan.ids[0]).number+' with new numbers.','Start daily three','daily'];
       const note=count?['','One review','Two reviews','Three reviews'][count]+' in this set. First up · '+skillFor(due[0].id).name:
         'Three short questions to refresh your memory.';
       return ['Daily three',note,'Start daily three','daily'];
     }
     if(due.length)return ['Daily three complete',due.length+(due.length===1?' review is':' reviews are')+' ready when you are.','Review mistakes','scheduled'];
-    const upcoming=reviewRows().find(r=>r.status==='waiting');
+    const upcoming=followRows().concat(reviewRows()).filter(r=>r.status==='waiting').sort((a,b)=>a.due-b.due)[0];
     return ['Daily three complete',upcoming?'Next review · '+when(upcoming.due)+' · '+skillFor(upcoming.id).name:'Try a topic or come back tomorrow.','Extra practice','extra'];
   }
   function show(){
@@ -678,14 +1316,24 @@
     const progress=add(panel,'progress');progress.max=ids.length;progress.value=results.length;
     progress.setAttribute('aria-label','Answered');
     if(pos===ids.length){finish(panel);return;}
-    const id=ids[pos],topic=cards?topics[Math.floor(id/10)]:info(id),skill=topic.skills[id%4];
-    const scheduled=session.scheduled?.includes(id)&&dueNow().some(r=>r.id===id);
-    if(!cards&&results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
+    const id=ids[pos];
+    if(cards)return flashcard(panel,id);
+    const skill=skillFor(id),follow=followSkills.has(id);
+    const current=reviewFor(id);
+    const scheduled=session.scheduled?.includes(id)&&current?.status==='due'&&
+      (!follow||session.item===undefined||session.item===current.index);
+    if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
       delete state.sessions[slot];save();returnToBook(id);return;
     }
-    if(cards)return flashcard(panel,id);
     const question=add(panel,'article','question');
     add(question,'div','eyebrow',skill.name);
+    if(session.item===undefined&&session.variants?.[id]!==undefined)session.item=session.variants[id];
+    if(follow&&session.item===undefined){
+      session.item=current.index;
+      session.variants??={};
+      session.variants[id]=session.item;
+      save();
+    }
     if(!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
@@ -705,17 +1353,18 @@
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
       add(block,'strong','',right?'Correct':'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
       terms(add(block,'p'),item.explanation);
-      const existing=reviewRows().find(r=>r.id===id);
+      const existing=reviewFor(id);
       if(existing){
         const note=session.optional?'Extra practice · Schedule unchanged':existing.due===null?'3 reviews passed':
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
-        add(block,'small','review-note',note);
+        add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
       const b=button(question,'primary',slot==='single'?'Back to mistakes':slot==='apply'?'Back to flashcards':pos===ids.length-1?'See results':'Continue',advance);
       b.focus();
     }
     if(results.length>pos){feedback();return;}
-    if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
+    if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
+    else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
     const field=add(form,'label','field');
@@ -740,18 +1389,25 @@
         button(msg,'exit','Start today’s three',()=>{delete state.sessions.daily;save();start('daily');});
         return;
       }
-      if(scheduled&&!dueNow().some(r=>r.id===id)){home();return;}
+      if(follow){
+        if(!window.GuestFollowUp.record(state,id,index,today,correct,!!scheduled)){
+          msg.textContent='This review has changed. Return home to see the current plan.';return;
+        }
+      }else{
+        if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
+        state.recent[id]=index;
+        state.tries[id]=(state.tries[id]||0)+1;
+        window.GuestRecall.remember(state,id,index,correct,slot==='daily'?1:session.optional?4:2);
+        if(!session.optional){
+          window.GuestRecall.record(state,id,index,today,correct,!!scheduled);
+          if(correct)state.passed[id]=true;
+        }
+      }
       if(slot==='daily'){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
       }
-      state.recent[id]=index;
-      results.push(correct);state.tries[id]=(state.tries[id]||0)+1;
-      window.GuestRecall.remember(state,id,index,correct,slot==='daily'?1:session.optional?4:2);
-      if(!session.optional){
-        window.GuestRecall.record(state,id,index,today,correct,!!scheduled);
-        if(correct)state.passed[id]=true;
-      }
+      results.push(correct);
       if(results.length===ids.length){
         if(slot==='daily'&&!state.days.includes(today)){
           state.days=[...state.days,today].slice(-90);
@@ -782,13 +1438,22 @@
     add(end,'h2','',missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' · Checked in today':session.optional?' · Schedule unchanged':''));
+    const activity=slot==='daily'?'daily':'practice';
+    const ratingId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    window.RoundRating.mount(end,{activity,cloud:!!window.ClassCloud,submit:async(stars,comment)=>{
+      if(window.ClassCloud)return window.ClassCloud.rate(ratingId,activity,stars,comment);
+      const original=state.ratings||[];
+      const date=new Date(day()*86400000).toISOString().slice(0,10);
+      state.ratings=[...original,{id:ratingId,activity,day:date,stars,comment}].slice(-60);
+      if(!save()){state.ratings=original;throw Error();}
+    }});
     if(session.optional&&!cards){
       button(end,'primary','Back to practice',home);return;
     }
     if(!cards&&!session.optional&&missed.length){
       const follow=add(end,'div','end-reviews');
       for(const id of missed){
-        const item=reviewRows().find(r=>r.id===id);
+        const item=reviewFor(id);
         if(!item)continue;
         const row=add(follow,'div');
         add(row,'strong','',skillFor(id).name);
@@ -797,7 +1462,7 @@
     }
     if(missed.length)button(end,'primary','Practise '+missed.length+' now',()=>{
       const k=slot==='daily'||slot==='scheduled'||slot==='extra'?'review':slot;
-      rebuildSession(k,missed,'Review',[],false,true);
+      rebuildSession(k,missed,'Review',[],false,true,session.variants);
     });
     button(end,missed.length?'exit':'primary','Back to practice',home);
   }
@@ -823,16 +1488,35 @@
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=09809fada267',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=09716e687116',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
-      persistent=profiles.open(key);
+      const local=window.LocalProfiles;
+      persistent=local.open(key);
+      if(window.ClassCloud){
+        profiles=await window.CloudProgress.open(local,fresh);
+        if(profiles.cloud){
+          persistent=true;
+          storage.textContent='Student account · Sign out on shared devices';
+        }
+      }else{
+        const exportButton=document.createElement('button');
+        exportButton.type='button';exportButton.textContent='Download feedback';
+        exportButton.onclick=()=>{
+          if(!state.ratings?.length){profiles.alert('No session ratings saved for this profile.');return;}
+          const url=URL.createObjectURL(new Blob([JSON.stringify({format:'cs-learning-feedback-v1',ratings:state.ratings})],{type:'application/json'}));
+          const a=add(document.body,'a');a.href=url;a.download='CS-feedback.json';a.click();a.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),60000);
+        };
+        document.querySelector('#profiles').append(exportButton);
+      }
       if(!persistent)storage.textContent='Practice only · No local storage';
       read();route();
     }catch{
-      clear();add(app,'p','loading','Could not open practice.');
-      button(app,'primary','Retry',init);
+      topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
+      button(app,'primary','Retry',()=>location.reload());
+      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{window.ClassCloud.logout();location.reload();});
     }
   }
   function route(){

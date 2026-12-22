@@ -508,7 +508,25 @@ window.LocalProfiles=(()=>{
   };
   panel.querySelector('.create-profile').onclick=()=>switchTo(null);
   panel.querySelector('.close-profiles').onclick=()=>panel.close();
-  return {open,read,peek:()=>localStorage.getItem(storageKey()),save,alert,stale,conflict,get id(){return identity;}};
+  function candidates(){
+    if(!available)return [];
+    try{
+      const options=[];
+      for(const id of index().ids){
+        const name=id===firstKey?base:base+':'+id;
+        const raw=localStorage.getItem(name);
+        if(!raw)continue;
+        try{
+          const state=window.CleanProfile.copy(JSON.parse(raw));
+          if(!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
+             !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
+          options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
+        }catch{} // Inconsistent local data is never uploaded.
+      }
+      return options;
+    }catch{return [];}
+  }
+  return {open,read,candidates,peek:()=>localStorage.getItem(storageKey()),save,alert,stale,conflict,get id(){return identity;}};
 })();
 
 ;
@@ -606,7 +624,7 @@ window.GuestHomework = (() => {
       }
       work = next;
       error.textContent = '';
-      if (saveNote) saveNote.textContent = 'Draft saved on this device';
+      if (saveNote) saveNote.textContent = ctx.account ? 'Draft saved in this tab · Auto-sync on' : 'Draft saved on this device';
       return true;
     }
     function saveDraft(index, reviewing = false) {
@@ -676,7 +694,7 @@ window.GuestHomework = (() => {
       add(field,'span','',q.format).id = 'hw-format';
       const msg = add(form,'p','hw-error');
       msg.id = 'hw-error';msg.setAttribute('role','alert');
-      saveNote = add(form,'p','hw-save',work.draft?'Draft saved on this device':'Saved on this device as you type');
+      saveNote = add(form,'p','hw-save',ctx.account?'Drafts sync with your account':work.draft?'Draft saved on this device':'Saved on this device as you type');
       saveNote.setAttribute('role','status');
       const markInvalid = text => {
         msg.textContent = text;
@@ -753,7 +771,9 @@ window.GuestHomework = (() => {
       } else {
         const action = latest()?'Update submission':'Submit homework';
         const note = late(Date.now())?'This version will be marked late. ':'';
-        add(panel,'p','hw-help',note+'This saves version '+(version()+1)+' on this device. Download the record afterwards and give it to your teacher.');
+        add(panel,'p','hw-help',note+(ctx.account?
+          'This sends version '+(version()+1)+' to your teacher. Earlier versions stay in your history.':
+          'This saves version '+(version()+1)+' on this device. Download the record afterwards and give it to your teacher.'));
         button(panel,'primary hw-full hw-submit',action,() => submit(index));
       }
       if (latest() && !same(answers)) button(panel,'hw-link hw-view-current','View submitted version',endEdit);
@@ -806,7 +826,7 @@ window.GuestHomework = (() => {
     function receipt(v, historic = false) {
       const {panel} = historic ? page('Week 1 · History',historyList,'Back to history') : page('Week 1 · Chapter 1');
       const correct = score(v);
-      const title = add(panel,'h1','hw-heading',historic?'Version '+v.version:'Submitted on this device');
+      const title = add(panel,'h1','hw-heading',historic?'Version '+v.version:ctx.account?'Sending submission…':'Submitted on this device');
       add(panel,'p','hw-time',(historic?'':'Version '+v.version+' · ')+when(v));
       const result = box(panel,'hw-score');
       const tally = box(result,'');
@@ -816,9 +836,32 @@ window.GuestHomework = (() => {
       bar.setAttribute('aria-hidden','true');
       for (const q of items) add(bar,'span',week.check(q.id,v.answers[q.id])?'hw-hit':'');
       if (!historic) {
-        add(panel,'p','hw-help','To hand in your work, download the record and send the file to your teacher.');
-        button(panel,'primary hw-full hw-download','Download record',ctx.download);
+        if (ctx.account) {
+          const note = add(panel,'p','hw-help');
+          note.setAttribute('role','status');
+          const retry = button(panel,'primary hw-full hw-send','Retry submission',send);
+          async function send() {
+            retry.hidden = true;
+            title.textContent = 'Sending submission…';
+            note.textContent = 'Waiting for confirmation. Keep this tab open.';
+            try {
+              if (ctx.account.received() < v.version) await ctx.account.flush();
+              if (ctx.account.received() < v.version) throw Error();
+              title.textContent = 'Submitted to your teacher';
+              note.textContent = 'Version '+v.version+' received. No file to send.';
+            } catch {
+              title.textContent = 'Submission not confirmed';
+              note.textContent = 'Saved in this tab. Check your connection before leaving.';
+              retry.hidden = false;
+            }
+          }
+          send();
+        } else {
+          add(panel,'p','hw-help','To hand in your work, download the record and send the file to your teacher.');
+          button(panel,'primary hw-full hw-download','Download record',ctx.download);
+        }
         const links = box(panel,'hw-links');
+        if (ctx.account) button(links,'hw-link hw-download','Download a copy',ctx.download);
         if (version() < limit) {
           button(links,'hw-link hw-edit',work.draft?'Continue editing':'Edit submission',beginEdit);
         } else {
@@ -870,5 +913,414 @@ window.GuestHomework = (() => {
     }
   }
 
+  return Object.freeze({mount});
+})();
+
+;
+'use strict';
+
+// Original short questions for the skills in Week 1. A saved attempt refers
+// to a field ID and an index, so append variants without reordering the lists.
+(() => {
+  const bits = (value, width) => value.toString(2).padStart(width, '0');
+  const grouped = word => word.match(/..../g).join(' ');
+  const invert = word => word.replace(/[01]/g, bit => bit === '1' ? '0' : '1');
+  const places = value => [...bits(value, 12)].flatMap((bit, i) =>
+    bit === '1' ? [2 ** (11 - i)] : []).join(' + ');
+
+  function storage(size) {
+    const answer = String(size * 1024);
+    const hint = size === 1 ? 'Which power of two is just above 1000?' :
+      size === 1.5 ? 'Find the bytes in one KiB and add half as many again.' :
+      size < 1 ? 'Find the bytes in one KiB. ' + (size === 0.5 ? 'Halve that number.' : 'Halve it twice.') :
+      'Find the bytes in one KiB. ' + (size === 2 ? 'Double that number.' : 'Double it twice.');
+    const working = size === 1 ? '' : size < 1 ? ` Divide by ${1 / size} to get ${answer} bytes.` :
+      size === 1.5 ? ' One and a half KiB takes 1024 + 512 = 1536 bytes.' :
+      ` For ${size} KiB, multiply ${size} × 1024 = ${answer} bytes.`;
+    return {
+      prompt: `A file occupies ${size} KiB. How many bytes is that?`,
+      answer, format: 'denary', unit: 'bytes', hint,
+      explanation: 'The binary prefix Ki means 2¹⁰. One KiB holds 1024 bytes.' + working,
+    };
+  }
+
+  function hexadecimal(value) {
+    const byte = bits(value, 8);
+    const answer = value.toString(16).toUpperCase().padStart(2, '0');
+    const steps = byte.match(/..../g).map((part, index) => {
+      const digit = answer[index];
+      const n = parseInt(part, 2);
+      return `${part} gives ${n}` + (n >= 10 ? ` (hex ${digit})` : '');
+    });
+    return {
+      prompt: `Convert the byte ${byte} to exactly two hexadecimal digits.`,
+      answer, format: 'hex', unit: '2 hex digits',
+      hint: 'Split the byte in half. Each four-bit group gives one digit, with A to F for 10 to 15.',
+      explanation: `${steps.join(' and ')}. Keep both digits in order to get ${answer}.`,
+    };
+  }
+
+  function bcd(value) {
+    const digits = [...String(value)];
+    const groups = digits.map(d => bits(Number(d), 4));
+    return {
+      prompt: `A counter stores ${groups.join(' ')} in BCD. What denary number does it show?`,
+      answer: String(value), format: 'denary', unit: 'denary',
+      hint: 'Use the weights 8, 4, 2 and 1 separately for each group of four bits.',
+      explanation: `Each group is one digit. Read ${digits.join(', ')} from left to right to get ${value}.`,
+    };
+  }
+
+  function unsigned(value) {
+    const answer = bits(value, 12);
+    return {
+      prompt: `Write denary ${value} in unsigned 12-bit binary. Keep the leading zeros.`,
+      answer, format: 'binary', unit: '12 bits',
+      hint: 'Find the largest power of two that fits, then repeat with the remainder.',
+      explanation: `${value} = ${places(value)}. Set those positions to 1 and all others to 0 to get ${grouped(answer)}.`,
+    };
+  }
+
+  function encode(magnitude, twos) {
+    const positive = bits(magnitude, 8);
+    const flipped = invert(positive);
+    const answer = twos ? bits(parseInt(flipped, 2) + 1, 8) : flipped;
+    return {
+      prompt: `Represent denary −${magnitude} in 8-bit ${twos ? 'two’s' : 'one’s'} complement.`,
+      answer, format: 'binary', unit: '8 bits',
+      hint: 'Start with the positive value in eight bits. ' + (twos ? 'Flip each bit and add 1.' : 'Flip each bit and stop.'),
+      explanation: `+${magnitude} is ${grouped(positive)}. Flipping all eight bits gives ${grouped(flipped)}.` +
+        (twos ? ` Add 1 to get ${grouped(answer)}.` : ' That is the final one’s complement pattern.'),
+    };
+  }
+
+  function decode(value) {
+    const word = bits(value < 0 ? 4096 + value : value, 12);
+    return {
+      prompt: `A 12-bit two’s complement register contains ${grouped(word)}. What is its denary value?`,
+      answer: String(value), format: 'denary', unit: 'denary',
+      hint: 'Check the first bit. For a negative value, flip the bits and add 1 to find the magnitude.',
+      explanation: value < 0 ?
+        `The leading 1 means negative. Flip to ${grouped(invert(word))} and add 1 to get ${grouped(bits(-value, 12))}. The magnitude is ${-value}, so the value is −${-value}.` :
+        `The leading 0 means the value is non-negative. Add the set positions to get ${places(value)} = ${value}.`,
+    };
+  }
+
+  const items = {
+    s24_13_q1_a: [2, 1, 4, 0.5, 0.25, 1.5].map(storage),
+    w22_13_q9_a_i: [0x25, 0xA2, 0x0F, 0xC0, 0x7D, 0xEB].map(hexadecimal),
+    w23_12_q3_b_ii: [214, 503, 702, 940, 118, 680].map(bcd),
+    s25_12_q2_a: [18, 35, 69, 130, 260, 513].map(unsigned),
+    s22_11_q1_b: [3, 6, 8, 12, 17, 20].map(n => encode(n, true)),
+    s23_12_q4_b: [4, 9, 10, 13, 18, 24].map(n => encode(n, false)),
+    s26_13_q6_c: [5, 9, 20, 26, 34, 72].map(decode),
+    w25_11_q1_a_iii: [-2, -5, -7, -10, -16, -21].map(decode),
+  };
+  for (const list of Object.values(items)) {
+    list.forEach(Object.freeze);
+    Object.freeze(list);
+  }
+  window.GuestTransfer = Object.freeze({items: Object.freeze(items)});
+})();
+
+;
+'use strict';
+
+// A follow-up belongs to a particular homework field, even when two fields
+// share a practice skill. Only the scheduler and missed variants are stored.
+((root) => {
+  const skills = [0, 2, 3, 1, 5, 4, 6, 6];
+  const gaps = [1, 3, 7];
+  const natural = n => Number.isSafeInteger(n) && n >= 0;
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const shanghaiDay = stamp => Math.floor((Date.parse(stamp) + 8 * 3600000) / 86400000);
+
+  // The start version distinguishes two misses separated by a correction,
+  // including resubmissions on the same day. A draft has no effect here.
+  function sources(state) {
+    const week = root.WeekOne, work = state?.homework;
+    if (!week || work?.id !== week.id || !Array.isArray(work.versions) ||
+        !work.versions.length || work.versions.length > 100) return [];
+    const fields = week.items.map(({id}, i) => ({
+      id, number:i + 1, skill:skills[i], start:0, corrected:true,
+    }));
+    for (const [i, v] of work.versions.entries()) {
+      if (v?.version !== i + 1 || !map(v.answers) || typeof v.submitted !== 'string') return [];
+      const day = shanghaiDay(v.submitted);
+      if (!natural(day)) return [];
+      for (const field of fields) {
+        const answer = v.answers[field.id];
+        if (week.validate(field.id, answer)) return [];
+        const correct = week.check(field.id, answer);
+        if (!correct && field.corrected) {
+          field.start = v.version;
+          field.day = day;
+        }
+        field.corrected = correct;
+      }
+    }
+    return fields.filter(f => f.start && root.GuestTransfer?.items[f.id]?.length);
+  }
+
+  function progress(state, source, today) {
+    const {id, number, skill, start, corrected} = source;
+    const count = root.GuestTransfer.items[id].length;
+    const prior = state.followUps?.[id];
+    const active = prior?.start === start && natural(prior.day) && prior.day >= source.day &&
+      natural(prior.stage) && prior.stage <= gaps.length;
+    const day = active ? prior.day : source.day;
+    const stage = active ? prior.stage : 0;
+    const due = stage === gaps.length ? null : day + gaps[stage];
+    const status = due === null ? 'kept' : due <= today ? 'due' : 'waiting';
+    const valid = i => natural(i) && i < count;
+    const index = valid(prior?.index) ? prior.index : 0;
+    // Keep specific misses through a new cycle. Never return storage references.
+    const misses = [];
+    if (Array.isArray(prior?.misses)) {
+      for (const m of prior.misses) {
+        if (valid(m?.index) && typeof m.corrected === 'boolean' && !misses.some(p => p.index === m.index)) {
+          misses.push({index:m.index, corrected:m.corrected});
+        }
+      }
+    }
+    return {day, row:{id, number, skill, stage, due, status, index, corrected, misses}};
+  }
+
+  function rows(state, today) {
+    if (!natural(today)) return [];
+    return sources(state).map(source => progress(state, source, today).row)
+      .sort((a,b) => (a.due ?? Infinity) - (b.due ?? Infinity) ||
+        Number(a.corrected) - Number(b.corrected) || a.number - b.number);
+  }
+
+  function record(state, id, index, today, correct, scheduled = false) {
+    if (!map(state) || !natural(today) || !natural(index) ||
+        typeof correct !== 'boolean' || typeof scheduled !== 'boolean') return false;
+    const source = sources(state).find(f => f.id === id);
+    if (!source) return false;
+    const count = root.GuestTransfer.items[id].length;
+    if (index >= count) return false;
+    const {day, row} = progress(state, source, today);
+    if (today < day || (scheduled && row.status !== 'due')) return false;
+
+    const misses = row.misses.filter(m => m.index !== index);
+    if (!correct) misses.unshift({index, corrected:false});
+    else if (misses.length < row.misses.length) misses.push({index, corrected:true});
+    const next = {start:source.start, day, stage:row.stage, index:row.index, misses};
+    if (scheduled) {
+      next.day = today;
+      next.stage = correct ? row.stage + 1 : 0;
+      if (next.stage < gaps.length && !natural(today + gaps[next.stage])) return false;
+      next.index = (index + 1) % count;
+    }
+    if (!map(state.followUps)) state.followUps = {};
+    state.followUps[id] = next;
+    return true;
+  }
+
+  root.GuestFollowUp = Object.freeze({rows, record});
+})(window);
+
+;
+'use strict';
+
+// A round can be left without a rating. The host owns the submission and
+// profile, and decides whether a classroom collection service is available.
+window.RoundRating = (() => {
+  let serial = 0;
+  const add = (host,tag,cls,text) => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (text != null) node.textContent = text;
+    host.append(node);
+    return node;
+  };
+  function button(host,cls,label,action) {
+    const b = add(host,'button',cls,label);
+    b.type = 'button';
+    b.onclick = action;
+    return b;
+  }
+  function stars(host,caption,choose,selected = 0) {
+    const row = add(host,'div','rating-stars');
+    row.setAttribute('role','toolbar');
+    row.setAttribute('aria-label',caption);
+    const buttons = [];
+    function paint(level) {
+      for (const b of buttons) b.classList.toggle('rating-lit',Number(b.dataset.stars) <= level);
+    }
+    function select(level) {
+      selected = level;
+      for (const b of buttons) b.setAttribute('aria-pressed',String(Number(b.dataset.stars) === level));
+      paint(level);
+    }
+    for (let n = 1; n <= 5; n++) {
+      const b = button(row,'rating-star',null,() => choose(n));
+      b.dataset.stars = String(n);
+      b.tabIndex = n === (selected || 1) ? 0 : -1;
+      const label = n + (n === 1 ? ' star' : ' stars');
+      b.setAttribute('aria-label',label);
+      if (n === 5) b.title = 'Submit 5 stars without a comment';
+      else if (!selected) b.setAttribute('aria-haspopup','dialog');
+      const ns = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(ns,'svg');
+      const star = document.createElementNS(ns,'path');
+      icon.setAttribute('viewBox','0 0 24 24');
+      icon.setAttribute('aria-hidden','true');
+      star.setAttribute('d','M12 2.4 15 8.7 22 9.6 16.9 14.5 18.2 21.5 12 18.1 5.8 21.5 7.1 14.5 2 9.6 9 8.7Z');
+      icon.append(star);
+      b.append(icon);
+      buttons.push(b);
+      b.onpointerenter = e => { if (e.pointerType === 'mouse') paint(n); };
+      // One Tab skips all five controls. Arrow keys only preview a rating.
+      b.onfocus = () => {
+        for (const other of buttons) other.tabIndex = other === b ? 0 : -1;
+        paint(n);
+      };
+      b.onblur = () => paint(selected);
+      b.onkeydown = e => {
+        const to = {ArrowLeft:n-2,ArrowRight:n,Home:0,End:4}[e.key];
+        if (!Number.isInteger(to)) return;
+        e.preventDefault();
+        buttons[Math.max(0,Math.min(4,to))].focus();
+      };
+    }
+    row.onpointerleave = () => paint(selected);
+    if (selected) select(selected);
+    return {buttons,select,paint};
+  }
+
+  function mount(parent,{activity,submit,cloud}) {
+    const root = add(parent,'section','round-rating');
+    const title = activity === 'daily' ? 'How was the Daily three?' : 'How was this practice round?';
+    const destination = cloud ? 'Shared with your teacher' : 'Saved on this device only';
+    const id = 'round-rating-' + (++serial);
+    root.setAttribute('aria-label','Optional feedback');
+    add(root,'strong','rating-question',title);
+    const choices = stars(root,title,n => {
+      if (busy || done) return;
+      notice.replaceChildren();
+      if (n === 5) save(5,'');
+      else comment(n);
+    });
+    const note = add(root,'small','rating-destination','Optional · ' + destination);
+    note.id = id;
+    for (const b of choices.buttons) b.setAttribute('aria-describedby',id);
+    const notice = add(root,'div','rating-notice');
+    notice.setAttribute('role','status');
+    let busy = false, done = false;
+
+    async function save(n,text,popup) {
+      if (busy || done || !root.isConnected) return;
+      busy = true;
+      const working = cloud ? 'Sending…' : 'Saving…';
+      const error = cloud ? 'Could not send your rating.' : 'Could not save your rating on this device.';
+      choices.paint(n);
+      for (const b of choices.buttons) b.disabled = true;
+      notice.textContent = working;
+      if (popup) popup.pending(working);
+      try {
+        await submit(n,n === 5 ? '' : text.trim());
+        done = true;
+      } catch {
+        busy = false;
+        if (!root.isConnected) return;
+        for (const b of choices.buttons) b.disabled = false;
+        notice.replaceChildren();
+        if (popup?.dialog.open) {
+          popup.failed(error);
+        } else {
+          add(notice,'span','rating-error',error);
+          const retry = button(notice,'rating-retry','Try again',() => {
+            if (n === 5) save(5,'');
+            else comment(n,text);
+          });
+          retry.focus({preventScroll:true});
+        }
+        return;
+      }
+      if (!root.isConnected) return;
+      if (popup?.dialog.open) popup.dialog.close();
+      root.replaceChildren(notice);
+      notice.replaceChildren();
+      add(notice,'div','rating-receipt',cloud ? 'Thanks! Your rating was sent to your teacher.' :
+        'Thanks! Your rating was saved on this device.');
+    }
+
+    function comment(n,draft = '') {
+      if (busy || done || !root.isConnected) return;
+      notice.replaceChildren();
+      const dialog = add(root,'dialog','rating-dialog');
+      const heading = add(dialog,'h2','rating-heading',title);
+      heading.id = id + '-heading';
+      dialog.setAttribute('aria-labelledby',heading.id);
+      const levels = stars(dialog,'Change your rating',value => {
+        if (busy) return;
+        n = value;
+        levels.select(n);
+        error.textContent = '';
+        send.textContent = action;
+        if (n === 5) save(n,'',popup);
+      },n);
+      const label = add(dialog,'label','rating-label','Comment (optional)');
+      const field = add(dialog,'textarea','rating-comment');
+      field.id = label.htmlFor = id + '-comment';
+      field.placeholder = 'What could we improve?';
+      field.autocomplete = 'off';
+      field.rows = 3;
+      field.maxLength = 300;
+      field.value = draft;
+      const counter = add(label,'span','rating-counter');
+      field.oninput = () => {
+        counter.textContent = field.value.length + ' / 300';
+        error.textContent = '';
+      };
+      const hint = add(dialog,'small','rating-hint',destination + '. Please leave out names and contact details.');
+      hint.id = id + '-hint';
+      field.setAttribute('aria-describedby',hint.id);
+      const error = add(dialog,'div','rating-error');
+      error.setAttribute('role','alert');
+      const actions = add(dialog,'div','rating-actions');
+      const cancel = button(actions,'rating-cancel','Cancel',() => dialog.close());
+      const action = cloud ? 'Send rating' : 'Save rating';
+      const send = button(actions,'primary rating-submit',action,() => {
+        if (n < 5 && /CS-[A-Z0-9]{8}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]*){10,}/i.test(field.value)) {
+          error.textContent = 'Please remove account codes and contact details.';
+          field.focus();
+          return;
+        }
+        if (n < 5 && field.value.length > field.maxLength) {
+          error.textContent = 'Keep your comment to 300 characters.';
+          field.focus();
+          return;
+        }
+        save(n,field.value,popup);
+      });
+      const popup = {
+        dialog,
+        pending(message) {
+          error.textContent = '';
+          send.textContent = message;
+          cancel.textContent = 'Close';
+          for (const b of [...levels.buttons,field,send]) b.disabled = true;
+        },
+        failed(message) {
+          error.textContent = message;
+          send.textContent = 'Try again';
+          cancel.textContent = 'Cancel';
+          for (const b of [...levels.buttons,field,send]) b.disabled = false;
+          send.focus();
+        }
+      };
+      dialog.onclose = () => {
+        dialog.remove();
+        if (!busy && !done) choices.paint(0);
+      };
+      field.oninput();
+      levels.buttons[n-1].autofocus = true;
+      dialog.showModal();
+    }
+    return root;
+  }
   return Object.freeze({mount});
 })();
