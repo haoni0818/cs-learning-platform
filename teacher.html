@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LG872QnluXIlKRus6W2fdKGKy5mNLPYU8IXszZVYULY='; style-src 'sha256-T+0M27zmHVJIlaZOB0+uN0ie/joNPCJJXz7O/deAziY='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AGJePrqrkxh3d8Jl5dQAsLp8mR6j0hDBnGumpQj2Pqc='; style-src 'sha256-lQNAvHontn6MOzpwgWYm+2uqrMH6MHnckNx369OT4K0='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -145,6 +145,48 @@ header strong{font-size:1.07rem}
   #results td:nth-child(7)::before{content:"Device status · "}
   .detail-head select{font-size:.83rem}
 }
+.class-focus{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px 24px;
+  margin-top:16px;
+  padding:17px 22px;
+  background:#fff;
+  border:1px solid #d9e5dc;
+  border-radius:16px;
+  overflow-wrap:anywhere;
+}
+.focus-label{display:block;font-size:.85rem;color:#096854;font-weight:700}
+.focus-topic h2{font-size:1.17rem;letter-spacing:-.02em;margin:2px 0}
+.class-focus p{margin:0;line-height:1.42}
+.class-focus .focus-score{font-size:.9rem;font-variant-numeric:tabular-nums;margin-bottom:9px}
+.class-focus .focus-match{color:#89511b;font-weight:590;font-size:.91rem;margin-bottom:3px}
+.class-focus .focus-ask{color:#183b32;font-size:1rem}
+.focus-action{display:grid;text-align:center;gap:5px}
+.focus-action small{font-size:.8rem}
+.focus-board{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:46px;
+  border-radius:12px;
+  background:#096854;
+  color:#fff;
+  padding:10px 18px;
+  text-decoration:none;
+  font-weight:660;
+  font-size:.96rem;
+}
+.focus-board:hover{background:#075744}
+.focus-inline{padding:14px 16px}
+.focus-inline .focus-board{color:#096854;border:1px solid #a2caba;background:#fff}
+.focus-inline .focus-board:hover{background:#e4f4e8}
+.focus-inline+h3{margin-top:16px}
+@media(max-width:680px){
+  .class-focus{grid-template-columns:minmax(0,1fr);padding:15px;gap:12px}
+  .focus-inline{padding:12px}
+}
 </style>
 </head>
 <body>
@@ -175,6 +217,7 @@ header strong{font-size:1.07rem}
     <p id="check-records" class="wrong" hidden></p>
     <p id="report-warning" class="wrong" hidden></p>
   </section>
+  <section id="lesson-focus" hidden aria-label="Suggested class review"></section>
   <section class="panel" id="conflict" hidden>
     <h2>Conflicting histories excluded</h2>
     <p>Check the submission history for these accounts.</p>
@@ -206,7 +249,7 @@ header strong{font-size:1.07rem}
 
 </section>
 </main>
-<script src="./cloud.js?v=1330f781934c"></script>
+<script src="./cloud.js?v=4a89d216fbd7"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -328,6 +371,7 @@ header strong{font-size:1.07rem}
     items: Object.freeze(items),
     safeDraft: (id, raw) => !parse(id, raw, true).error,
     validate: (id, raw) => parse(id, raw).error || '',
+    normalise: (id, raw) => parse(id, raw).value ?? null,
     check(id, raw) {
       const parsed = parse(id, raw);
       return !parsed.error && parsed.value === byId.get(id).answer;
@@ -335,6 +379,191 @@ header strong{font-size:1.07rem}
   });
   if (typeof window !== 'undefined') window.WeekOne = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})();
+
+'use strict';
+
+// Submitted Week 1 answers only. An exact numerical match is a clue for
+// discussion. It cannot establish which method the learner actually used.
+window.AnswerPatterns = (() => {
+  const week = window.WeekOne;
+  const rules = new Map();
+  const reverse = text => [...text].reverse().join('');
+  const bits = n => n.toString(2).padStart(8,'0');
+
+  for (const {id,answer} of week.items) {
+    const matches = new Map();
+    rules.set(id,matches);
+    function add(value,key,label,student,teacher) {
+      const result = week.normalise(id,String(value));
+      if (result === null || result === answer) return;
+      // Suppress collisions, even if a third rule has the same result.
+      matches.set(result, matches.has(result) ? null : Object.freeze({key,label,student,teacher}));
+    }
+    switch (id) {
+      case 's24_13_q1_a':
+        add(Number(answer)/1024*1000, 'decimal-kb', 'Decimal kilobytes',
+          'This matches a conversion using 1,000 bytes per unit. The “i” in KiB signals a power of two.',
+          'How many bytes make one kB and one KiB? Which unit is printed here?');
+        add(Number(answer)*8, 'bit-count', 'Size in bits',
+          'This matches the size in bits. Check the requested unit and group eight bits into each byte.',
+          'What changes when the same file size is expressed in bits and then in bytes?');
+        break;
+      case 'w22_13_q9_a_i': {
+        const byte = bits(parseInt(answer,16));
+        add(reverse(answer), 'swapped-groups', 'Hex digits swapped',
+          'The two hex digits are in reverse order. The first four bits give the left digit.',
+          'Which four bits contribute to the sixteens place?');
+        add(parseInt(reverse(byte),2).toString(16).padStart(2,'0'), 'reversed-byte', 'Byte read backwards',
+          'This matches reading all eight bits from right to left. Split the byte first, then use weights 8, 4, 2, 1 in each half.',
+          'Where does the highest weight go in each four-bit group?');
+        break;
+      }
+      case 'w23_12_q3_b_ii':
+        add(parseInt(answer,16), 'whole-word', 'BCD read as one binary value',
+          'This matches the value of the entire binary word. In BCD, each four-bit group gives one decimal digit.',
+          'Where do the weights 8, 4, 2, 1 restart in BCD?');
+        add(reverse(answer), 'reversed-bcd', 'BCD digits reversed',
+          'The decimal digits are in reverse order. Keep the four-bit groups in their original order.',
+          'Which group represents the hundreds digit?');
+        break;
+      case 's25_12_q2_a': {
+        const decimal = String(parseInt(answer,2));
+        const packed = [...decimal].map(d=>Number(d).toString(2).padStart(4,'0')).join('');
+        add(packed, 'packed-bcd', 'BCD encoding',
+          'This matches a separate four-bit code for each digit. Use one set of binary place values for the whole number.',
+          'How does the value of the leftmost group change between BCD and unsigned binary?');
+        add(reverse(answer), 'reversed-register', 'Register read backwards',
+          'The 12 bits are in reverse order. Label the rightmost position 1 and double the weight at each step to the left.',
+          'Which end holds the units bit? What does the last bit tell you about an even number?');
+        add(answer.replace(/^0+/,'').padEnd(answer.length,'0'), 'right-padding', 'Zeros on the right',
+          'The digits match a value padded on the right. Each extra zero on the right doubles the value.',
+          'Where can we add zeros to an unsigned value without changing it?');
+        break;
+      }
+      case 's22_11_q1_b':
+      case 's23_12_q4_b': {
+        const twos = id === 's22_11_q1_b';
+        const magnitude = (twos ? 256 : 255)-parseInt(answer,2);
+        add(bits(magnitude), 'positive-word', 'Positive magnitude',
+          'This matches the positive value. Start there, then apply the requested complement rule to all eight bits.',
+          'What should the leading bit be for a negative value?');
+        add(bits(128+magnitude), 'sign-magnitude', 'Sign and magnitude',
+          'This matches a sign bit followed by the positive magnitude. In a complement representation, the other bits change too.',
+          'Which bits change when we switch from a positive number to its complement representation?');
+        if (twos) {
+          add(bits(255-magnitude), 'ones-word', 'One’s complement pattern',
+            'This matches the inverted bits. For two’s complement, add one and follow the carry.',
+            'After inverting the bits, where does the carry stop when we add one?');
+        } else {
+          add(bits(256-magnitude), 'twos-word', 'Two’s complement pattern',
+            'This matches the inverted bits plus one. For one’s complement, stop after inverting all eight bits.',
+            'At which step do the two complement methods diverge?');
+        }
+        break;
+      }
+      case 's26_13_q6_c':
+        add(-Number(answer), 'negative-sign', 'Negative sign on a positive value',
+          'The magnitude matches. A leading zero in two’s complement means the value is non-negative.',
+          'Which bit decides the sign in a 12-bit register?');
+        add(Number(answer)%256, 'low-byte', 'Low eight bits',
+          'This matches the last eight bits alone. Include the contributions of the leftmost four positions.',
+          'What is the weight of the first position to the left of the low byte?');
+        break;
+      case 'w25_11_q1_a_iii':
+        add(4096+Number(answer), 'unsigned-word', 'Unsigned value',
+          'This matches an unsigned reading. The leftmost bit in 12-bit two’s complement has weight −2,048.',
+          'How does the leading bit’s weight change when we switch from unsigned to two’s complement?');
+        add(-Number(answer), 'magnitude-only', 'Magnitude without the sign',
+          'The magnitude matches. Read the leading bit of the original register to decide which sign to use.',
+          'After finding the magnitude, which bit tells us whether to use a minus sign?');
+        add(Number(answer)+1, 'ones-reading', 'One’s complement value',
+          'This matches the negative of the inverted bits. In two’s complement, add one to the inverted bits to find the magnitude.',
+          'How do we recover the magnitude after inverting a negative two’s complement word?');
+        break;
+    }
+  }
+
+  function diagnose(id,raw) {
+    const matches = rules.get(id);
+    if (!matches) return null;
+    return matches.get(week.normalise(id,raw)) ?? null;
+  }
+  return Object.freeze({diagnose});
+})();
+
+'use strict';
+
+// Work with the reader's checked, deduplicated submissions. Only the public
+// exercise number crosses into the separate class board.
+window.ClassFocus = (() => {
+  function sharedPattern(reader,index) {
+    const counts = new Map();
+    const {id} = window.WeekOne.items[index];
+    for (const versions of reader.records.values()) {
+      const last = versions.at(-1);
+      if (last?.points[index] !== 0) continue;
+      const hint = window.AnswerPatterns.diagnose(id,last.answers[index]);
+      if (!hint) continue;
+      const match = counts.get(hint.key) || {hint,count:0};
+      match.count++;
+      counts.set(hint.key,match);
+    }
+    // A tie must not depend on the order in which students submitted.
+    return [...counts.values()].filter(m=>m.count>=2)
+      .sort((a,b)=>b.count-a.count || a.hint.key.localeCompare(b.hint.key))[0];
+  }
+
+  function add(host,tag,cls,text) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text) el.textContent = text;
+    host.append(el);
+    return el;
+  }
+
+  function card(host,reader,row,summary) {
+    const q = window.WeekOne.items[row.index];
+    if (!q) return;
+    const number = row.index+1;
+    const panel = add(host,'div',summary?'class-focus':'class-focus focus-inline');
+    const body = add(panel,'div','focus-topic');
+    if (summary) {
+      add(body,'span','focus-label',row.missed?'Review first':'Check after revisions');
+      add(body,'h2','','Q'+number+' · '+q.topic);
+      add(body,'p','focus-score','Correct · First '+row.first+'/'+row.total+' · Latest '+row.latest+'/'+row.total);
+    }
+    const pattern = row.missed && sharedPattern(reader,row.index);
+    if (pattern) {
+      add(body,'p','focus-match',pattern.count+' latest answers match “'+pattern.hint.label+'”.');
+      add(body,'p','focus-ask',pattern.hint.teacher);
+    } else {
+      add(body,'p','focus-ask',row.missed?'Try a new example together.':
+        'Try the same skill with new numbers to check understanding.');
+    }
+    const action = add(panel,'div','focus-action');
+    const link = add(action,'a','focus-board','Open class board');
+    link.href = './board.html#warmup/1/'+number+'/1';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label','Open class board for Q'+number+' in a new tab');
+    add(action,'small','','New tab · No student data');
+  }
+
+  function render(host,reader) {
+    host.replaceChildren();
+    const rows = reader.questions();
+    // Use the reader's order for current misses. Once resolved, revisit the
+    // question with the most first-to-latest corrections.
+    const choice = rows.find(row=>row.missed) ||
+      rows.filter(row=>row.corrected).sort((a,b)=>b.corrected-a.corrected)[0];
+    host.hidden = !choice;
+    if (choice) card(host,reader,choice,true);
+  }
+  function attach(host,reader,row) {
+    card(host,reader,row,false);
+  }
+  return Object.freeze({render,attach});
 })();
 
 
@@ -636,6 +865,7 @@ const Review = (() => {
       add(cell, 'strong', count);
       add(cell, 'span', label);
     }
+    window.ClassFocus?.attach(host, Reader, row);
     if (!row.missed) return;
     add(host, 'h3', 'Who to follow up with');
     add(host, 'p', 'Latest answers for this question', 'hint');
@@ -824,6 +1054,8 @@ const Review = (() => {
 
   function resetScreen() {
     dashboard.hidden = true;
+    el('lesson-focus').hidden = true;
+    el('lesson-focus').replaceChildren();
     Review.reset();
     for (const id of ['submitted-count','waiting','check-records','report-warning','class-status']) {
       el(id).replaceChildren();
@@ -916,6 +1148,7 @@ const Review = (() => {
     el('report-warning').textContent = warnings.join(' · ');
     el('report-warning').hidden = !warnings.length;
     Review.draw(receipts);
+    window.ClassFocus?.render(el('lesson-focus'),Reader);
   }
   // Query order can change without any change to the class. Keep version
   // order, but compare top-level documents and map fields in stable order.

@@ -121,6 +121,13 @@ window.CleanProfile = (() => {
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
+    // Warm-up v1 has four variants per topic. Look up only the exact keys
+    // 0 through 31, so strings like "01" never become a different attempt.
+    const warmups = own(state,'warmupMisses');
+    for (let key=0; key<32; key++) {
+      const corrected = own(warmups,key);
+      if (bool(corrected)) (clean.warmupMisses ??= {})[key] = corrected;
+    }
     if (own(state,'homework') != null) clean.homework = homework(state.homework,week);
     const versions = clean.homework?.versions || [];
     const fields = new Set();
@@ -453,6 +460,7 @@ window.ProfileImport = (() => {
         const homework = item.version ? 'Homework V'+item.version : 'No submission';
         add(body,'span','import-stats',homework+(item.draft?' · Draft saved':'')+
           (item.marks?' · '+count(item.marks,'marked item'):''));
+        if (item.warmups) add(body,'span','import-stats',count(item.warmups,'warm-up')+' in Mistakes');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};
@@ -626,7 +634,8 @@ window.CloudProgress=(()=>{
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
-              cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0
+              cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
+              warmups:Object.keys(state.warmupMisses||{}).length
             }));
             const id=candidates.length?await window.ProfileImport.choose({code,candidates}):null;
             const chosen=id&&options.find(o=>o.id===id);
@@ -722,6 +731,9 @@ window.CloudProgress=(()=>{
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
+  // The board starts with example 1. Start homework practice on another
+  // example and rotate locally, without adding any data to the submission.
+  const nextExamples=new Map();
   const sceneProgress=()=>window.StudyScenes.progress(state,day());
   function rememberScenes(before){
     const after=sceneProgress();
@@ -899,6 +911,55 @@ window.CloudProgress=(()=>{
   function leaveChallenge(){
     try{history.replaceState(history.state,'','#today');}catch{}
     mode='skills';home();
+  }
+  // Homework opens another example over the submitted solution. A public
+  // class URL opens the exact same exercise as a standalone student page.
+  function warmup(q,variant=0,source='homework'){
+    const standalone=source==='link';
+    const parent=standalone?app:document.body;
+    if(standalone){clear();session=null;reset.hidden=true;homeworkOpen=false;}
+    const panel=add(parent,standalone?'section':'dialog','lesson warmup-panel');
+    const view=window.WarmupView;
+    const before=[state.marks,state.warmupMisses];
+    const current=state,from=document.activeElement;
+    const close=standalone?leaveChallenge:()=>panel.close();
+    const back=standalone?'Today':source==='saved'?'Back to Saved':source==='mistakes'?'Back to Mistakes':'Back to homework';
+    const render=v=>{
+      nextExamples.set(q,(v+1)%4);
+      view.render(panel,{q,variant:v,add,button,marks:marks(),terms,state,save,check,close,back,
+        change:next=>{
+          if(standalone){
+            const hash=new URL(window.Warmup.url(q,next)).hash;
+            try{history.replaceState(history.state,'',hash);}catch{}
+            window.scrollTo(0,0);
+          }
+          render(next);
+        }});
+    };
+    if(!standalone){
+      panel.setAttribute('aria-labelledby','warmup-title');
+      panel.onclose=()=>{
+        panel.remove();
+        if(state!==current||!from?.isConnected)return;
+        if(source==='homework'||(before[0]===state.marks&&before[1]===state.warmupMisses)){
+          from.focus({preventScroll:true});return;
+        }
+        const y=window.scrollY;
+        home();window.scrollTo(0,y);
+        app.querySelector('.tabs [aria-pressed=true]')?.focus({preventScroll:true});
+      };
+      panel.showModal();
+    }
+    render(variant);
+  }
+  function openWarmup(){
+    const ref=window.Warmup.parse(location.hash);
+    if(ref)return warmup(ref.q,ref.variant,'link');
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    const notice=add(app,'section','lesson challenge-unavailable');
+    add(notice,'h2','','This warm-up is unavailable');
+    add(notice,'p','','Scan the code on the class board again.');
+    button(notice,'primary','Go to Today',leaveChallenge);
   }
   function openChallenge(){
     homeworkOpen=false;
@@ -1158,7 +1219,7 @@ window.CloudProgress=(()=>{
       try{history.pushState({source:mode},'','#homework');}catch{}
     }
     window.GuestHomework.mount(app,{state,save,day,terms,deadline,profile:profiles.id,download:exportHomework,
-      account:profiles.cloud?profiles:null,marks:marks(),openItem,
+      account:profiles.cloud?profiles:null,marks:marks(),openItem,warmup:q=>warmup(q,nextExamples.get(q)??1),
       backLabel:openItem?'Back to Saved':undefined,
       home:()=>{
         if(openItem)return backToSaved();
@@ -1399,7 +1460,7 @@ window.CloudProgress=(()=>{
     if(state.guide==='daily'&&!state.sessions.daily&&!window.FirstSteps.phase(state,'#today'))delete state.guide;
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
-      !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry;
+      !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','',step?'Your first lesson':'Information representation');
@@ -1453,9 +1514,11 @@ window.CloudProgress=(()=>{
         // Keep the earned review progress and leave its schedule untouched.
         return {...row,retry:retry.index,status:row.status==='kept'?'extra':row.status};
       });
-      const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+cards.filter(id=>!state.cards[id]).length;
+      const warmups=window.WarmupView.misses(state);
+      const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
+        cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length;
       add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards);return;
+      showMistakes(book,work,cards,warmups);return;
     }
     const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
     add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
@@ -1491,6 +1554,8 @@ window.CloudProgress=(()=>{
   }
   function describeSaved(ref){
     const {kind,id,index}=ref;
+    if(kind==='warmup')return {ref,kind,type:'Class warm-up',topic:window.WarmupView.title(id),
+      prompt:window.Warmup.items[id][index].prompt,action:'Try again'};
     if(kind==='homework'){
       const i=assignment.items.findIndex(q=>q.id===id),item=assignment.items[i];
       const readOnly=latestVersion()&&!assignmentState()?.draft;
@@ -1512,6 +1577,7 @@ window.CloudProgress=(()=>{
     });
   }
   function openSaved(ref){
+    if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
     if(ref.kind==='homework')return openHomework(ref.id);
     const cards=ref.kind==='card';
     const key=!cards&&pendingSaved(ref);
@@ -1592,7 +1658,7 @@ window.CloudProgress=(()=>{
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards){
+  function showMistakes(rows,work,cards,warmups){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -1604,8 +1670,21 @@ window.CloudProgress=(()=>{
       button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
     }
     personalIssues(wrap,work,cards);
+    if(warmups.length){
+      const group=add(wrap,'details','book-group warmup-misses');
+      const pending=warmups.filter(row=>!row.corrected).length;
+      group.open=pending>0;
+      add(group,'summary','',pending?'Class warm-ups · '+pending+' to retry':'Class warm-ups · All corrected');
+      for(const {q,variant,corrected} of warmups){
+        const row=add(group,'article','mistake');
+        const line=add(row,'div','book-line'),copy=add(line,'div');
+        add(copy,'strong','',window.WarmupView.title(q));
+        add(copy,'span','book-date','Example '+(variant+1)+(corrected?' · Corrected':''));
+        button(line,'small-btn','Retry',()=>warmup(q,variant,'mistakes'));
+      }
+    }
     if(!rows.length){
-      if(work.length||cards.length)return;
+      if(work.length||cards.length||warmups.length)return;
       const empty=add(wrap,'div','empty-book');
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
@@ -1976,7 +2055,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=1330f781934c',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=4a89d216fbd7',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -2017,6 +2096,8 @@ window.CloudProgress=(()=>{
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer'));
   function route(){
     if(!topics)return;
+    document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(location.hash.startsWith('#warmup')){openWarmup();return;}
     if(location.hash.startsWith('#challenge')){openChallenge();return;}
     if(location.hash==='#homework'){openHomework();return;}
     if(location.hash==='#week'){

@@ -1080,6 +1080,24 @@ body:has(.first-steps,main>.loading) nav .brand{font-size:18px;gap:8px}
   .insight-plant svg{forced-color-adjust:none}
 }
 
+.warmup-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.warmup-head strong{font-size:17px;letter-spacing:-.02em}
+dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-behavior:contain;width:min(94%,600px);padding:18px clamp(16px,5vw,30px) 24px}
+.warmup-panel form{display:block;color:var(--ink)}
+.warmup-panel h2:focus{outline:none}
+.warmup-panel .question{padding-top:20px}
+.warmup-panel .question h2{margin:8px 0 22px}
+.warmup-panel .feedback p,.warmup-panel details p{margin:6px 0 0;color:inherit}
+.warmup-panel .question .exit{display:block;margin:8px auto 0}
+.warmup-panel .warmup-note{color:var(--muted);font-size:13px;text-align:center;margin:18px 0 0}
+.hw-week .hw-coach{padding:10px 0;margin:8px 0;font-size:15px;line-height:1.55;color:#784216}
+.hw-week .hw-example{display:inline-flex;align-items:center;gap:9px;margin-top:8px;min-height:44px;color:var(--leaf);font-size:15px;font-weight:660}
+.hw-example::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+@media(max-width:400px){
+  .warmup-head strong{font-size:15px}
+  .warmup-head .small-btn{font-size:13px;padding:7px 10px}
+}
+
 #profile[data-student-login=guest]{background:var(--leaf);color:#fff;padding-inline:15px}
 #profile[data-student-login=guest]::after{display:none}
 #profiles .student-intro{margin:2px 0 17px}

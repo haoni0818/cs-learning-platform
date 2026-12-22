@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lcpFErV1lq+n1tvraIPJPY/RUQX+8epd7S645Z4k0mY='; style-src 'sha256-5eb/uos7f9Kj60ybbRctIsn35ODEg1WjYZmCOuretsY='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Class board · Chapter 1</title>
+<style>:root {
+  color:#143630;
+  background:#f7faf7;
+  font:16px/1.45 "Segoe UI",system-ui,sans-serif;
+  --board-ink:#143630;
+  --board-green:#086850;
+  --board-line:#d9e7de;
+}
+*{box-sizing:border-box}
+body,h1,p{margin:0}
+button,input,a{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2986ba;outline-offset:3px}
+[hidden]{display:none!important}
+.class-board{
+  display:grid;
+  grid-template-rows:auto minmax(auto,1fr) auto auto;
+  gap:clamp(10px,2.2vh,40px);
+  width:min(90%,1820px);
+  min-height:100vh;
+  min-height:100svh;
+  margin:auto;
+  padding-block:clamp(12px,2.6vh,44px) clamp(20px,3.4vh,54px);
+}
+.class-board :is(button,a){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  border-radius:14px;
+  gap:.5em;
+  font-weight:650;
+  color:var(--board-green);
+  text-decoration:none;
+  padding:8px 14px;
+}
+.class-board :is(button,a,.board-brand)>svg{
+  width:1.15em;
+  height:1.15em;
+  flex:none;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.board-top,.board-controls,.board-meta,.board-brand,.board-navigation{
+  display:flex;
+  align-items:center;
+  gap:clamp(8px,1vw,18px);
+}
+.board-top,.board-controls{justify-content:space-between}
+.board-top{
+  padding-bottom:clamp(8px,1.6vh,28px);
+  border-bottom:1px solid var(--board-line);
+  font-size:clamp(16px,1.35vw,24px);
+}
+.board-brand{font-size:1.2em;letter-spacing:-.035em}
+.board-brand>svg{
+  box-sizing:content-box;
+  padding:6px;
+  border-radius:10px;
+  color:white;
+  background:radial-gradient(circle at 75% 26%,#ffcf5f 0 7%,transparent 8%),var(--board-green);
+}
+.board-top .board-topics{padding-inline:10px}
+.board-main{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(192px,24vw,450px);
+  align-items:center;
+  gap:5vw;
+  padding-block:.6vh;
+}
+.board-question h1{
+  margin-top:.42em;
+  font-size:clamp(31px,min(3.9vw,7.25vh),80px);
+  letter-spacing:-.035em;
+  line-height:1.24;
+  font-weight:720;
+  text-wrap:balance;
+  outline:none;
+}
+.board-meta{
+  color:var(--board-green);
+  font-size:clamp(18px,1.7vw,32px);
+  font-weight:650;
+}
+.board-number{
+  background:#d9f1e5;
+  border-radius:.58em;
+  padding:.17em .55em;
+  font-size:.9em;
+}
+.board-bits{
+  font:650 .94em/1.45 ui-monospace,"Cascadia Mono",Consolas,monospace;
+  letter-spacing:.015em;
+  white-space:nowrap;
+  color:var(--board-green);
+}
+.board-question .board-bits span{
+  background:#fff0c6;
+  color:#49360e;
+  border-radius:.18em;
+  padding:0 .10em;
+}
+.board-share,.board-share-actions{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:.28em;
+  min-width:0;
+}
+.board-share{font-size:clamp(17px,1.5vw,28px)}
+.board-share-actions{max-width:100%}
+.board-qr{
+  display:grid;
+  place-items:center;
+  width:min(100%,max(170px,31vh));
+  aspect-ratio:1;
+  padding:4%;
+  border:1px solid var(--board-line);
+  border-radius:8%;
+  background:#fff;
+  margin-bottom:.3em;
+}
+.board-qr :is(svg,img){display:block;width:100%;height:auto;max-width:100%}
+.board-copy{font-size:.9em;background:#e2f1e9}
+.board-copy-note{font-size:.87em;color:var(--board-green)}
+.board-copy:not([hidden])+.board-copy-note{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+.board-fallback{
+  display:block;
+  min-width:0;
+  width:100%;
+  padding:8px;
+  font-size:16px;
+  border:2px solid var(--board-green);
+  border-radius:8px;
+  background:#fff;
+}
+.board-solution{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  align-content:center;
+  gap:.34em .8em;
+  background:#e9f3ed;
+  border-radius:clamp(16px,1.4vw,28px);
+  padding:.85em 1.08em;
+  font-size:clamp(20px,min(2.15vw,4vh),42px);
+  min-height:6.65em;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.board-label{
+  display:block;
+  color:var(--board-green);
+  font-size:.76em;
+  font-weight:720;
+}
+.board-solution p{width:100%;font-weight:540}
+.board-answer{font-size:1.27em;letter-spacing:-.025em}
+.board-solution.solved{background:#d8f3e6}
+.board-controls{font-size:clamp(17px,1.45vw,26px)}
+.class-board .board-change{padding-left:0}
+.class-board .board-next{
+  min-width:10.5em;
+  min-height:2.85em;
+  flex-direction:row-reverse;
+  background:var(--board-green);
+  border-radius:.8em;
+  color:white;
+  padding:.6em 1.35em;
+  box-shadow:0 4px #034435;
+  font-size:1.13em;
+}
+.class-board .board-previous{
+  height:2.85em;
+  width:2.85em;
+  padding:0;
+  background:#fff;
+  border:1px solid var(--board-line);
+  font-size:1.13em;
+}
+@media(hover:hover){
+  .board-topics:hover,.board-change:hover{text-decoration:underline}
+  .board-copy:hover,.class-board .board-previous:hover{background:#d6ece1}
+  .class-board .board-next:hover{background:#085a46}
+}
+@media(min-width:600px) and (max-height:699px){
+  .class-board{gap:1.45vh;padding-block:1.6vh 2.8vh}
+  .board-top{padding-bottom:6px}
+  .board-share,.board-controls{font-size:16px}
+  .board-qr{width:min(100%,max(140px,30vh))}
+  .board-question h1{font-size:clamp(24px,min(3.85vw,6.9vh),46px)}
+  .board-solution{font-size:clamp(17px,min(2.1vw,3.8vh),27px)}
+}
+@media(min-width:600px) and (max-height:520px){
+  .board-main{gap:3vw;grid-template-columns:minmax(0,1fr) 145px}
+  .board-share-actions strong{display:none}
+  .board-controls,.board-meta,.board-top{font-size:14px}
+  .board-qr{width:min(100%,29vh);margin-bottom:0}
+  .board-solution{padding:.5em 1em;min-height:6.1em;font-size:16px}
+  .board-question h1{font-size:clamp(21px,min(3.6vw,6.25vh),34px)}
+}
+@media(max-width:760px) and (min-height:580px), (max-width:599px){
+  .class-board{width:min(92%,640px);gap:16px;padding-block:12px 20px}
+  .board-main{grid-template-columns:1fr;align-content:center;gap:22px;padding-block:4px}
+  .board-question h1{font-size:clamp(23px,6.5vw,36px)}
+  .board-meta{font-size:17px}
+  .board-share{flex-direction:row;justify-content:center;gap:20px}
+  .board-share-actions{align-items:flex-start;text-align:left}
+  .board-qr{width:clamp(125px,33vw,170px);padding:6px;margin:0;flex:none}
+  .board-no-qr .board-share{justify-content:flex-start}
+  .board-no-qr .board-share-actions{flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px}
+  .board-solution{font-size:clamp(17px,4vw,21px);min-height:8em;padding:.88em}
+  .board-controls{font-size:16px}
+  .board-controls .board-next,.board-controls .board-previous{font-size:16px;border-radius:12px}
+  .board-controls .board-next{min-width:9.8em;padding:.6em .9em}
+}
+@media(max-width:440px){
+  .board-top{font-size:14px;padding-bottom:8px}
+  .board-top .board-topics{padding-inline:0}
+  .board-controls{font-size:14px}
+  .board-controls .board-change{padding-inline:0}
+  .board-share{gap:14px}
+  .board-qr{width:40%;max-width:148px}
+  .board-answer{font-size:1.12em}
+  .board-controls .board-next{font-size:15px}
+  .board-controls .board-change svg{display:none}
+}
+@media(max-width:355px){
+  .board-brand{font-size:1.09em}
+  .board-number{padding-inline:7px}
+  .board-top .board-brand>svg{padding:4px;border-radius:7px}
+  .board-solution{font-size:16px}
+  .board-controls .board-next{min-width:8em;padding-inline:10px}
+  .board-controls .board-next svg{display:none}
+  .class-board{gap:10px}
+}
+@media(max-width:440px) and (max-height:660px){
+  .class-board{gap:7px;padding-block:4px 12px}
+  .board-main{gap:10px}
+  .board-solution{min-height:8.2em;padding:.58em .85em}
+  .board-qr{max-width:122px}
+  .board-question h1{margin-top:.28em}
+}
+@media(forced-colors:active){
+  .class-board :is(.board-next,.board-previous,.board-copy){border:2px solid ButtonText}
+  .board-qr{forced-color-adjust:none}
+}
+
+.board-menu{max-width:1024px;margin:auto;padding:clamp(22px,6vw,76px) clamp(18px,4vw,44px)}
+.board-menu p{font-size:clamp(16px,1.65vw,21px);line-height:1.55;margin:8px 0;color:#425f53}
+.board-menu p:first-child{font-weight:700;font-size:15px;letter-spacing:.04em;color:#0c7255}
+.board-menu h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.04em;margin:14px 0 6px;color:#13372d}
+.board-menu nav{margin-top:32px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.board-menu a{
+  display:flex;align-items:center;gap:16px;min-width:0;
+  padding:clamp(14px,2.1vw,24px);border-radius:18px;color:#12392e;text-decoration:none;
+  background:white;border:1px solid #d2e3d8;font-size:clamp(17px,2vw,22px);font-weight:650;
+}
+.board-menu span{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:14px;color:#0b6f52;background:#def4e7;font-size:16px}
+.board-menu a:nth-child(n+5) span{color:#765008;background:#fff1cf}
+.board-menu a:is(:focus-visible,:hover){outline:3px solid #267c62;outline-offset:1px}
+.board-qr svg{background:white}
+@media(max-width:720px){.board-menu nav{grid-template-columns:1fr;gap:9px}}
+</style>
+</head>
+<body>
+<main id="board"><noscript>Enable JavaScript to view the class board.</noscript></main>
+<script>(() => { 'use strict';
+const qrSize = 37;
+const qrCodes = {"https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/1":"/tnx6/wV8XNQbqdjvrt0f7nF26oFDC7BDvb1B/qqqq/gAnK4AJ+1vIS9i8Byz5uWiS9aIaLALvZhqYo0vv3wuGBsh1lr/AUcAe2/l91zKii1bsoDwUJHgysgRc+ccRQjeDjZm7xYyP+PfTMRCfW9EtLkox4JduLMO9SubTdZzhIKy6mArf4AQ9kEW/vkX6owUH1LEbqBFt+V17cHMq6T5msnBPnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/2":"/uDx6/wVMXNQbqFDvrt0XbnF264FDC7BDPb1B/qqqq/gBjK4AJ/9vIS+o5Byz5+wiS9aYJLALvZxqYo0+v/wuGBsD1lr5I2cAe0/Gd1zKo01bsoLw0JHg2kgRc+cYRQjeDj7m7xa+OePfSIRyfW9DjrkoxygZuLMN9SubTdb3hIKy7mArf4AYdkEW/pkXqowXP1PEbrPFt+V1ncHMq6R5msnBPnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/3":"/ru28/wRdXNQboQfzrt16WKl268QWS7BVJtBB/qqqq/gGc1HAIu0Mr/O4zTghrH+I4XxQiCJCmemtfvz/t3wuGB47p53mh6xtza+7IgmeGgTtae7psx/YPHvujBt7izA9lxp0pjLe8Ul14AUrWf0RuUjv22BtuLMDpWyHPAxSMlnfuzV+PsAWrS0Q/tEvSoQQ8K1HrromO/105OVe66bTMGNBGu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/4":"/qM28/wRPXNQboBfzrt1yWKl26tQWS7BdJtBB/qqqq/gFc1HAIuaMr/NQzTghrX8I4XxIjCJCmentfvz+t3wuGFYfp53g5LxtzZmjIgme8xTtae/gMx/YLP/ujBv7yzA9hhr0pjJSlUl15mcbWf0no0jv22p9uLMCvOyHPBzaMlnfu3V+PsAWrS0Q/vcvKoQSwKxHrrkmO/10sOVe66ZTMGNBEu6Re/opGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/1":"/tyqg/wVXv1QbpNqmrt1mKW126aXRS7BMM4VB/qqqq/gGbyAALc2mBJcQEwDCLfCwAvJyYojoMCrxDzvnFPIW+0du8oiyhGtwvG7kPnhZygW4PLUqvSc7sEIpkGnZIZqXOSqXKAoidMdNBuyh81et64/zqggxWz026TnSaUoOQ57ALwS5PqAT+HkV/unMirwW/NzEroOMk/d1Tt29a6jr0+1BPEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/2":"/tNx6/wVfXNQbqcDvrt0fbnF264FDC7BPPb1B/qqqq/gDnK4AJ+3vIS+rwByz5f2iS9aAoLALvZgqYo0ut/wuGNcF1hr9YVcBe2rV91zKaV1bsoHxUJHgwkwRc+ecBQjeHj5m7xY+O+PfTIRyfW9xvDkoxyhNuLMM7aubTdb7hIKyaiArf4AY9kEW/r8XqowVP1PEbqJFt+V1+cHMq6T5msnBMnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/3":"/vnx6/wVOXNQbqVDvrt0f7nF26pFDC7BP/b1B/qqqq/gDnK4AJ+dvIS8poByz5OSiS9aAKLALvZwqYo0vv3wuGBch1hr/Y0cBe1/991zKC3lbsoPw0JHg2oARc+ccRQjeDj5m7xb2WePfSIdifW9kl7kox2A5uLMO7CubTdYzhIKyaiArf4AQ9kEW/vkXqowVD1LEbrNFt+V1ycHMq6T5msnBMnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/4":"/teqg/wVkv1QbpNKmrt1mKW126KXRS7BEc4VB/qqqq/gEfyAALd6mBJewZwDCLOCwAvJ6oojoMCqxDzv2HPIW+89M8oiwx0twvE33vnhZaFG4PLQiPSc7qIopkGndIZqXOCKXKArqdMdNAM2x81eJ4A/zquARWz028TnSaVrKQ57AK0S5PqATeHkV/unMqrwX3N3EroIMk/d1Wt29a6jr0+1BNEQ70/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/1":"/sjx6/wV+XNQbqMjvrt0X7nF26pFDC7BHfb1B/qqqq/gCvK4AJ+XvIS+p1Byz5f0iS9aY6LALvRgqYo0+v3wuGJMj1hr9YVcAe0r9d1zKg11bsoPo0JHgwggRc+cYBQjeDzbm7xa+P+PfSuRCfW93pTkoxwltuLMO5SubTc67hIKybiArf4AQdkEW/p0X6owVL1LEbrFFt+V1/cHMq6V5msnBOnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/2":"/vHx6/wVOXNQbqUDvrt0fbnF265FDC7BH/b1B/qqqq/gDrK4AJ/fvIS9jwByz5PSiS9aIpLALvRwqYo0vv/wuGJMB1hr7Q3cAe2re91zKqj1bsoHoUJHg0ogRc+ccBQjeDz5m7xYyOePfTqRyfW9wnzkox6MpuLMN5SubTc4/hIKyaiArf4AY9kEW/v0XqowWD1PEbqLFt+V1jcHMq6X5msnBOnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/3":"/m2qg/wTRZDQbq5nLLt1uKW126shni7BZBV5B/qqqq/gFlE2AL5RLsvmQZwDCJ6SG2Z+GFFOFhK7xDzvgj5+gIBoBRFPYhntxvFbSZRXu8PrVimUyvSc78qefSwa410H6mCIXKAreyar72kTsRYz+2Q/zqwjTgFCLduK/39KGQ57C+GkP/8AezqMY/g3MyrwUB7FGbrrhJ+11et29a6zdCIDBAp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/4":"/rI28/wRNXNQboQfzrt16WKl26sQWS7BZ5tBB/qqqq/gHU1HAIu4Mr/Ob6TghrmeI4XxYDCJCmWmtfvzvt3wuGN4dp93ihKxtzby7ogme+mTtaez4sx/YJD/ujBv/izA9hxp0pjLelUl14EcbWf0Ussjv2+FNuLMCrOyHPAQSMlnfPzV+PsAWLS0Q/pMvKoQT8KxHrqgmO/10oOVe66fTMGNBFu6Re/opGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/1":"/tvx6/wVcXNQbqdDvrt0f7nF264FDC7BLPb1B/qqqq/gDrK4AJ/TvIS9p9Byz5fUiS9aYpLALvRxqYo0ut/wuGJMh1nr/IUcBe2zU91zKgE1bsoHp0JHgysQRc+cYRQjeHjZm7xbyPePfSMRSfW9zvbkoxyE9uLMM/SubTcbzhIKybmArf4AY9kEW/t0X6owXD1LEbqjFt+V1ncHMq6R5msnBPnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/2":"/uLx6/wVsXNQbqFjvrt0XbnF26oFDC7BLvb1B/qqqq/gCvK4AJ+bvIS+j4Byz5PyiS9aI6LALvRhqYo0/t3wuGJMD1nr5A2cBe0z3d1zKqS1bsoPpUJHg2kQRc+ccRQjeHj7m7xZ+O+PfTIRifW90h7kox4t5uLMP/SubTcZ3hIKyamArf4AQdkEW/r0XqowUL1PEbrtFt+V17cHMq6T5msnBPnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/3":"/n6qg/wTzZDQbqoHLLt1mKW1269hni7BVRV5B/qqqq/gEhE2AL4VLsvlQRwDCJ6yG2Z+GWFOFhKqxDzvwhx+gIBoDRDPaxmtwvHD75RXu8+rVimczvSc7+mufSwa4l0H6iSKXKAqSy6r72GT8RYz6wY/zqyCDgFCJbuK/39rOQ57C+CkP/8AWTqMY/k3MyrwWJ7FGbqNhJ+11Gt29a63dCIDBBp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/4":"/mYqg/wThZDQbq5HLLt1uKW126shni7BdRV5B/qqqq/gHhE2AL47Lsvm4RwDCJqwG2Z+eXFOFhKrxDzvxhx+gIFInRDPcpXtwvEbj5RXuGvrVimY6PSc76u+fSwY410H6mCIXKAoer6r73gbMRYzM24/zqyqTgFCId2K/38pGQ57C+GkP/8AWTqMY/mvMqrwUF7BGbqBhJ+11Tt29a61dCIDBDp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/1":"/vlx6/wVNXNQbqVDvrt0f7nF265FDC7BD/b1B/qqqq/gDnK4AJ+7vIS+h9Byz5PwiS9aQoLALvZhqYo0vv/wuGNcl1nr5A2cAe2zf91zKQy1bsoHw0JHg2gARc+eYRQjeDzZm7xb+P+PfSuRSfW9ynrkox6pZuLMN9aubTd43hIKybmArf4AY9kEW/p8X6owUP1LEbqhFt+V16cHMq6V5msnBNnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/2":"/sBx6/wV9XNQbqNjvrt0XbnF26pFDC7BDfb1B/qqqq/gCjK4AJ/zvIS9r4Byz5fWiS9aA7LALvZxqYo0+v3wuGNcH1nr/IUcAe0z8d1zKak1bsoPwUJHgyoARc+ecRQjeDz7m7xZyOePfTqRifW91pLkoxwAduLMO9aubTd6zhIKyamArf4AQdkEW/v8XqowXH1PEbrvFt+V1mcHMq6X5msnBNnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/3":"/urx6/wVsXNQbqEjvrt0X7nF264FDC7BDvb1B/qqqq/gCjK4AJ/ZvIS/pgByz5OyiS9aAZLALvZhqYo0/t/wuGBcj1nr9I1cAe3nUd1zKCGlbsoHx0JHg0kwRc+ccBQjeHz7m7xa6W+PfSqdyfW9gjzkox0hpuLMM9CubTd57hIKyamArf4AYdkEW/rkXqowXL1LEbqrFt+V1qcHMq6X5msnBNnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/4":"/oO28/wR+XNQboJ/zrt1yWKl268QWS7BdZtBB/qqqq/gGc1HAIuUMr/OTyTghr2aI4XxQRCJCmentfvz+t/wuGJobp73m5pxtzZqZIgmeOhTtae7gsx/YPDfujBt/yzA9hxr0pjKelUl14EcLWf0RiUjv20J5uLMBvGyHPBSeMlnfP3V+PsAerS0Q/pEvKoQS4KxHrrEmO/10tOVe66fTMGNBGu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/1":"/srx6/wVeXNQbqMDvrt0X7nF265FDC7BP/b1B/qqqq/gBjK4AJ/xvIS+i0Byz5u2iS9aIJLALvZwqYo0/t/wuGBsj1jr9QVcBe0nMd1zKiT1bsoLxUJHgwgQRc+ccBQjeHzbm7xZ+PePfTuRSfW9ArDkox6oNuLMM7SubTd47hIKy6iArf4AYdkEW/rkX6owWP1LEbrnFt+V1jcHMq6X5msnBOnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/2":"/oI28/wRuXNQboI/zrt1y2Kl268QWS7BZptBB/qqqq/gHY1HAIvaMr/P6jTghrW6I4XxQTCJCmentfvzut3wuGN4dp/3mxaxszby6ogmeezDtae7pMx/YLHvujBv7izA9lhr0pjJakUl15iYrWf0Aikjv2wBJuLMDvOyHPATSMlnfu3V+PsAWLS0Q/tcvSoQS4KxHrrKmO/10tOVe66fTMGNBHu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/3":"/m+qg/wTxZDQbq5HLLt1uKW1268hni7BRhV5B/qqqq/gGpE2AL43LsvmbYwDCJLQG2Z+W2FOFhCrxDzvhhx+gIJIBRHPYpntwvFXjZRXu+prVimQrPSc78qufSwa810H6iCIXKAoey6r73kT8RYzJ0A/zq6uzgFCJfuK/38IGQ57CfGkP/8AWzqMY/inMyrwXF7FGbrJhJ+11Ct29a6xdCIDBAp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/4":"/vcqg/wVVv1QbpFqmrt1mKW126bXRS7BEM4VB/qqqq/gHfyAALd0mBJdzYwDCLvkwAvJiaojoMCqxDzv2HHIW+wNI8qi2xWtwvE7NvnhZoVG4PLUivSc7uEIpkGlZIZqXOSKXKAomdMdNBu2h81e/yg/zqsgVWz018bnSaVKOQ57Ar0S5PqAbeHkV/o/MqrwX/N3ErooMk/d1Xt29a6lr0+1BPEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/1":"/l6qg/wTBZDQbqgnLLt1mKW1268hni7BZBV5B/qqqq/gHhE2AL49LsvkbFwDCJa2G2Z+OGFOFhK7xDzvwhx+gIBYDRHPapGtxvEDj5RXucr7VimQzPSc76iOfSwa4l0H6iSqXKApWrar73CfcRYza4o/zq8LngFCJd+K/39qOQ57CeGkP/8AWTqMY/k3MirwXN7FGbrBhJ+11Pt29a63dCIDBCp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/2":"/meqg/wTxZDQbq4HLLt1uqW126shni7BZhV5B/qqqq/gGlE2AL51LsvnRAwDCJKQG2Z+eVFOFhKrxDzvhh5+gIBYhRHPchktxvGDAZRXuW97VimYzvSc7+qOfSwa8l0H6iSIXKAraq6r72GfsRYzd2I/zq2ijgFCKd+K/39oKQ57CfGkP/8AezqMY/i3MyrwUF7BGbqPhJ+11Tt29a61dCIDBCp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/3":"/k0qg/wTgZDQbqxHLLt1uKW1269hni7BZRV5B/qqqq/gGlE2AL5fLsvlTYwDCJb0G2Z+e3FOFhK7xDzvgjx+gINYFRHPehFtxvFXoZRXuOfrVimQyPSc74m+fSwY810H6mSIXKAoSyar73GT8RYzI8w/zqyDXgFCIdmK/39rCQ57CfGkP/8AWzqMY/mvMyrwUJ7FGbrLhJ+11ft29a61dCIDBCp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/4":"/tWqg/wVEv1QbpNqmrt1mKW126aXRS7BM84VB/qqqq/gHTyAALccmBJe7YwDCL/AwAvJqbojoMK6xDzv3FHIW+0dM8qiw50txvE7GvnhZYjG4PLU7vSc7qIYpkGnZIZqXKCKXKAoqdsdNBM2h81e+6Q/zqkNxWz00+TnSaUpKQ57Ar0S5PqAbeHkV/s3MqrwUzN3EroqMk/d1Kt29a6hr0+1BNEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/1":"/utx6/wV/XNQbqEjvrt0XbnF26oFDC7BDfb1B/qqqq/gCvK4AJ/5vIS/LlByz5vQiS9aIoLALvZhqYo0/t3wmGJsn1lr7YEcBe0jGd1zKSmlbsoPhUJHgwkARc+eYRQjeDjZm7xbyOePfSIZCfW9Ttrkox2IZuLMP5aubTd6/hIKybiArf4AYdkEW/pkX6owWP1LEbqvFt+V1ycHMq6T5msnBOnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/2":"/mSqg/wTBZDQbq4nLLt1uKW1268hni7BdxV5B/qqqq/gFlE2AL4VLsvlwRwDCJbSG2Z+W1FOFhCqxDzvgjx+oINIhRBPchXtwvGHBZRXuW+rVimc6vSc76iOfSwa410H6iSKXKAparar73CX8RYzP4Q/zqyvTgFCId+K/38JKQ57C+GkP/8AezqMY/k/MyrwXJ7BGbrFhJ+11ft29a61dCIDBAp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/3":"/k4qg/wTQZDQbqxnLLt1uqW126thni7BdBV5B/qqqq/gFlE2AL4/LsvnyJwDCJK2G2Z+WXFOFhC6xDzvhh5+oIBIFRBPeh2twvFTpZRXuOc7VimU7PSc78u+fSwY4l0H6mSKXKAqSz6r72CbsRYzayo/zq2OngFCKdmK/38KCQ57C+GkP/8AWzqMY/gnMyrwXF7FGbqBhJ+11Tt29a61dCIDBAp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/4":"/pG28/wRMXNQboYfzrt162Kl26tQWS7Bd5tBB/qqqq/gHU1HAIvWMr/P5qTghrW6I4XxIRCJCmentfvzuv3wmGNYZp53khbxszb6AogmeM1DtaezxMx/YJHfujBt/yzA9hhr0pjKSk0l14iUbWf0woUjv24o5uLMDrGyHPBQWMlnfPzV+PsAeLS0Q/pcvKoQQ4KxHrrKmO/10lOVe66ZTMGNBFu6Re/opGFzgA=="};
+'use strict';
+
+// Version 1 uses the public WeekOne order. Keep these positions stable for
+// existing links. Projector steps stop before the final answer is revealed.
+window.Warmup = (() => {
+  const bits = (n,width) => n.toString(2).padStart(width,'0');
+  const group = word => word.match(/..../g).join(' ');
+  const places = n => [...bits(n,12)].flatMap((bit,i)=>bit==='1'?[2**(11-i)]:[]).join(' + ');
+
+  function storage([size,working]) {
+    const answer = String(size*1024);
+    return {
+      prompt:`A file takes up ${size} KiB. How many bytes does it contain?`,
+      format:'denary',unit:'bytes',answer,
+      hint:'The Ki prefix means a power of two. Start with the number of bytes in one KiB.',
+      steps:['1 KiB contains 2¹⁰ bytes, which is 1,024 bytes.',working],
+      explanation:`${working} This gives ${answer} bytes.`
+    };
+  }
+
+  function hex(n) {
+    const word = bits(n,8);
+    const answer = n.toString(16).toUpperCase().padStart(2,'0');
+    const parts = group(word).split(' ');
+    const read = (part,i) => {
+      const decimal = parseInt(part,2);
+      return part+' gives '+decimal+(decimal>9?' ('+answer[i]+')':'');
+    };
+    return {
+      prompt:`Write the byte ${group(word)} as two hexadecimal digits.`,
+      format:'hex',unit:'2 hex digits',answer,
+      hint:'Each hexadecimal digit represents four bits. Keep both digits, even if one is zero.',
+      steps:['Use the weights 8, 4, 2, 1 within each group.',
+        `The left group ${parts[0]} gives ${n>>4} in denary. Work out the right group.`,
+        'Map values 10 to 15 to A through F, then write the left digit first.'],
+      explanation:parts.map(read).join(' and ')+'. Together they give '+answer+'.'
+    };
+  }
+
+  function bcd(n) {
+    const digits = [...String(n)];
+    const parts = digits.map(d=>bits(Number(d),4));
+    return {
+      prompt:`A display stores ${parts.join(' ')} in 8421 BCD. What denary number does it show?`,
+      format:'denary',unit:'denary',answer:String(n),
+      hint:'Each group of four bits represents one decimal digit.',
+      steps:[`Read the first group with weights 8, 4, 2 and 1. ${parts[0]} gives ${digits[0]}.`,
+        'Restart the weights at 8 for each group. Keep a zero wherever a group contains four zeros.'],
+      explanation:parts.map((part,i)=>part+' gives '+digits[i]).join(', ')+'. The display reads '+n+'.'
+    };
+  }
+
+  function unsigned(n) {
+    const answer = bits(n,12);
+    const largest = 2**Math.floor(Math.log2(n));
+    return {
+      prompt:`Store denary ${n} in a 12-bit unsigned register. Write all twelve bits.`,
+      format:'binary',unit:'12 bits',answer,
+      hint:'Find the highest power of two that fits. Put zeros to its left.',
+      steps:[`Set the ${largest} position to 1. That leaves ${n-largest}.`,
+        'Fill the remaining positions, then check that you have three groups of four bits.'],
+      explanation:`Use the place value${n===largest?'':'s'} ${places(n)}. With leading zeros the register holds ${group(answer)}.`
+    };
+  }
+
+  function encode(n,twos) {
+    const positive = group(bits(n,8));
+    const inverted = bits(255-n,8);
+    const answer = twos?bits(256-n,8):inverted;
+    const steps = [`Write +${n} in eight bits as ${positive}.`];
+    if (twos) steps.push(`Flip every bit to get ${group(inverted)}.`,'Add 1 at the right. Carry across any run of ones.');
+    else steps.push('Swap every 0 and 1 in all eight positions. Stop after this inversion.');
+    return {
+      prompt:`Write −${n} in 8-bit ${twos?'two’s':'one’s'} complement.`,
+      format:'binary',unit:'8 bits',answer,
+      hint:twos?'Write the positive magnitude, flip all eight bits, then add one.':
+        'Write the positive magnitude using eight bits, then flip each bit once.',
+      steps,
+      explanation:`Flip the bits of ${positive} to get ${group(inverted)}.`+
+        (twos?` Adding 1 gives ${group(answer)}.`:' This is the one’s complement value.')
+    };
+  }
+
+  function signed(n) {
+    const word = group(bits(n<0?4096+n:n,12));
+    const flipped = n<0?group(bits(-n-1,12)):null;
+    return {
+      prompt:`A 12-bit two’s complement register holds ${word}. What is its denary value?`,
+      format:'denary',unit:'denary',answer:String(n),
+      hint:'Start with the leftmost bit. Decide whether the number is negative.',
+      steps:n<0?['The leading 1 means the value is negative.',`Flip all twelve bits to get ${flipped}.`,
+        'Add 1 to find the magnitude, then apply the negative sign.']:
+        ['The leading 0 means the value is non-negative. Read the other bits directly.',
+          `Add the place values of the ones (${places(n)}).`],
+      explanation:n<0?`Flip the bits to get ${flipped}. Add 1 for a magnitude of ${-n}. The leading 1 means the result is −${-n}.`:
+        `The leading 0 means the number is non-negative. The ones give ${places(n)} = ${n}.`
+    };
+  }
+
+  const items = [
+    [[5,'Split 5 × 1,024 into 5,000 + 120.'],[0.125,'One eighth of a KiB is 1,024 ÷ 8.'],
+      [0.75,'Three quarters of a KiB is 1,024 − 256.'],[1.25,'One and a quarter KiB is 1,024 + 256.']].map(storage),
+    [0x0B,0xD0,0x4E,0xA5].map(hex),
+    [409,650,881,216].map(bcd),
+    [17,64,129,264].map(unsigned),
+    [1,7,16,22].map(n=>encode(n,true)),
+    [14,23,32,33].map(n=>encode(n,false)),
+    [6,19,40,68].map(signed),
+    [-1,-4,-9,-18].map(signed)
+  ];
+  for (const row of items) {
+    for (const item of row) {
+      Object.freeze(item.steps);
+      Object.freeze(item);
+    }
+    Object.freeze(row);
+  }
+
+  function url(q,variant) {
+    if (!Number.isInteger(q)||q<0||q>=items.length||
+        !Number.isInteger(variant)||variant<0||variant>=items[q].length) return null;
+    return 'https://haoni0818.github.io/cs-learning-platform/#warmup/1/'+(q+1)+'/'+(variant+1);
+  }
+
+  function parse(hash) {
+    if (typeof hash!=='string') return null;
+    const match = /^#warmup\/1\/([1-8])\/([1-4])$/.exec(hash);
+    return match?{q:Number(match[1])-1,variant:Number(match[2])-1}:null;
+  }
+  return Object.freeze({items:Object.freeze(items),url,parse});
+})();
+
+'use strict';
+
+// The board only knows the current public question and the student link.
+// Replacing it always starts a fresh reveal, even when returning to a topic.
+window.ClassBoard = (() => {
+  function add(host,tag,cls,text) {
+    const node=document.createElement(tag);
+    if (cls) node.className=cls;
+    if (text!==undefined) node.textContent=text;
+    if (tag==='button') node.type='button';
+    host.append(node);
+    return node;
+  }
+
+  function icon(host,d) {
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d',d);
+    svg.append(path);
+    host.prepend(svg);
+  }
+
+  // Keep each register on one line and preserve leading zeros in every group.
+  function notation(host,text) {
+    const bits=/\b[01]{4}(?: ?[01]{4}){1,2}\b/g;
+    let pos=0;
+    for (const match of text.matchAll(bits)) {
+      host.append(text.slice(pos,match.index));
+      const code=add(host,'span','board-bits');
+      const groups=match[0].replaceAll(' ','').match(/.{4}/g);
+      groups.forEach((group,i)=>{
+        if (i) code.append(' ');
+        add(code,'span','',group);
+      });
+      pos=match.index+match[0].length;
+    }
+    host.append(text.slice(pos));
+  }
+
+  function share(host,link,qr) {
+    const panel=add(host,'aside','board-share');
+    panel.setAttribute('aria-label','Student link');
+    const holder=add(panel,'div','board-qr');
+    try { qr?.(holder,link); } catch { holder.replaceChildren(); }
+    holder.hidden=!holder.firstElementChild;
+    holder.setAttribute('role','img');
+    holder.setAttribute('aria-label','Scan to open this question on your device');
+    const actions=add(panel,'div','board-share-actions');
+    add(actions,'strong','',holder.hidden?'Try this question':'Scan to try');
+    const copy=add(actions,'button','board-copy');
+    const label=add(copy,'span','','Copy link');
+    copy.setAttribute('aria-label','Copy link for students');
+    icon(copy,'M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.8 4.8 0 0 0-6.8-6.8L11 5.8M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.8 4.8 0 0 0 6.8 6.8l2.2-2.2');
+    const notice=add(actions,'div','board-copy-note');
+    notice.setAttribute('role','status');
+    const manual=add(actions,'input','board-fallback');
+    manual.readOnly=true;
+    manual.hidden=true;
+    manual.setAttribute('aria-label','Student link to copy');
+    manual.onclick=()=>manual.select();
+    copy.onclick=async()=>{
+      if (copy.hasAttribute('aria-disabled')) return;
+      copy.setAttribute('aria-disabled','true');
+      try {
+        await navigator.clipboard.writeText(link);
+        label.textContent='Link copied';
+        notice.textContent='Student link copied.';
+      } catch {
+        if (!host.isConnected) return;
+        copy.hidden=true;
+        notice.textContent='Copy this link manually.';
+        manual.value=link;
+        manual.hidden=false;
+        manual.focus();
+        manual.select();
+      } finally {
+        copy.removeAttribute('aria-disabled');
+      }
+    };
+    return !holder.hidden;
+  }
+
+  function render(host,{q,variant,item,link,topic,change,qr}) {
+    host.replaceChildren();
+    const page=add(host,'div','class-board');
+    const header=add(page,'header','board-top');
+    const brand=add(header,'strong','board-brand','Class warm-up');
+    icon(brand,'M5 7l5 5-5 5M12 17h7');
+    const choose=add(header,'a','board-topics','Choose topic');
+    choose.href='#topics';
+
+    const main=add(page,'div','board-main');
+    const question=add(main,'section','board-question');
+    const meta=add(question,'div','board-meta');
+    add(meta,'span','board-number','Q'+(q+1));
+    add(meta,'span','',topic);
+    const title=add(question,'h1');
+    title.tabIndex=-1;
+    notation(title,item.prompt);
+    if (!share(main,link,qr)) main.classList.add('board-no-qr');
+
+    const solution=add(page,'section','board-solution');
+    solution.setAttribute('aria-live','polite');
+    solution.setAttribute('aria-atomic','true');
+    solution.id='board-work';
+    const controls=add(page,'footer','board-controls');
+    const changeButton=add(controls,'button','board-change','New example');
+    icon(changeButton,'M4 10a8 8 0 0 1 13-4l3 3M20 4v5h-5M20 14a8 8 0 0 1-13 4l-3-3M4 20v-5h5');
+    changeButton.onclick=()=>change((variant+1)%4);
+    const nav=add(controls,'div','board-navigation');
+    const back=add(nav,'button','board-previous');
+    back.setAttribute('aria-label','Go back one step');
+    back.setAttribute('aria-controls',solution.id);
+    back.setAttribute('aria-keyshortcuts','ArrowLeft PageUp');
+    back.title='Go back one step';
+    icon(back,'M15 5l-7 7 7 7');
+    const next=add(nav,'button','board-next');
+    next.setAttribute('aria-controls',solution.id);
+    next.setAttribute('aria-keyshortcuts','ArrowRight PageDown');
+    const steps=item.steps;
+    let position=0;
+
+    function show(n) {
+      position=n;
+      solution.replaceChildren();
+      back.hidden=n===0;
+      const done=n===steps.length+1;
+      solution.classList.toggle('solved',done);
+      if (done) {
+        add(solution,'span','board-label','Answer');
+        const answer=add(solution,'strong','board-answer');
+        const unit=item.format==='denary' && item.unit && item.unit!=='denary'?' '+item.unit:'';
+        notation(answer,String(item.answer).replace(/^-/,'−')+unit);
+        notation(add(solution,'p'),item.explanation);
+      } else if (n) {
+        add(solution,'span','board-label','Step '+n+' of '+steps.length);
+        notation(add(solution,'p'),steps[n-1]);
+      } else {
+        add(solution,'span','board-label','Example '+(variant+1)+' of 4');
+        add(solution,'p','','Try it first. Be ready to explain your method.');
+      }
+      next.textContent=done?'Start over':n===steps.length?'Reveal answer':n?'Next step':'Show first step';
+      if (done) icon(next,'M4 9a8 8 0 1 1 0 6M4 3v6h6');
+      else icon(next,'M5 12h14M12 5l7 7-7 7');
+      next.classList.toggle('restart',done);
+    }
+    next.onclick=()=>show(position>steps.length?0:position+1);
+    back.onclick=()=>{
+      if (!position) return;
+      show(position-1);
+      if (!position) next.focus({preventScroll:true});
+    };
+    // Support presenter remotes without taking over the topic picker or
+    // keyboard selection in the manual link field.
+    page.onkeydown=event=>{
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+          event.target.closest('input') || !['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (event.key==='ArrowLeft'||event.key==='PageUp') back.click();
+      else if (position<=steps.length) next.click();
+    };
+    show(0);
+    title.focus({preventScroll:true});
+  }
+
+  return Object.freeze({render});
+})();
+
+'use strict';
+
+// This document has no access to the class adapter. Its fragment names only
+// a fixed example. The QR is precomputed locally from that same public link.
+(() => {
+  const host=document.getElementById('board');
+  const topics=['Storage units','Binary to hex','Binary-coded decimal','Denary to binary',
+    'Two’s complement','One’s complement','Reading positive values','Reading negative values'];
+  const hash=(q,v)=>new URL(window.Warmup.url(q,v)).hash;
+  function qr(box,link){
+    if(!Object.hasOwn(qrCodes,link))return;
+    const bytes=atob(qrCodes[link]);
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg'),pixels=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','-4 -4 '+(qrSize+8)+' '+(qrSize+8));
+    svg.setAttribute('shape-rendering','crispEdges');
+    svg.setAttribute('aria-label','Scan to try this question');
+    svg.setAttribute('role','img');
+    let path='';
+    for(let k=0;k<qrSize*qrSize;k++){
+      if(bytes.charCodeAt(k>>3)&(128>>(k%8)))path+='M'+(k%qrSize)+' '+Math.floor(k/qrSize)+'h1v1h-1Z';
+    }
+    pixels.setAttribute('d',path);
+    pixels.setAttribute('fill','#071e19');
+    svg.append(pixels);box.append(svg);
+  }
+  function menu(invalid){
+    const section=document.createElement('section');
+    section.className='board-menu';
+    const label=document.createElement('p');
+    label.textContent='Cambridge 9618  /  Chapter 1';
+    const title=document.createElement('h1');
+    title.textContent='Class warm-ups';
+    const note=document.createElement('p');
+    note.textContent=invalid?'This example is unavailable. Choose a topic below.':
+      'Choose a topic. Students can scan the question before you reveal each step.';
+    const list=document.createElement('nav');
+    list.setAttribute('aria-label','Warm-up topics');
+    topics.forEach((name,i)=>{
+      const link=document.createElement('a');
+      const no=document.createElement('span');
+      no.textContent='0'+(i+1);
+      link.href=hash(i,0);
+      link.append(no,name);list.append(link);
+    });
+    section.append(label,title,note,list);
+    host.replaceChildren(section);
+  }
+  function show(){
+    const ref=window.Warmup.parse(location.hash);
+    if(!ref)return menu(!!location.hash&&location.hash!=='#topics');
+    const {q,variant}=ref;
+    window.ClassBoard.render(host,{q,variant,topic:topics[q],item:window.Warmup.items[q][variant],
+      link:window.Warmup.url(q,variant),qr,change:next=>{
+        if(window.Warmup.url(q,next)){
+          history.replaceState(null,'',hash(q,next));
+          show();
+        }
+      }});
+  }
+  window.addEventListener('hashchange',show);
+  show();
+})();
+
+})();</script>
+</body>
+</html>

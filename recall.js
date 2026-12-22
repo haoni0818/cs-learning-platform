@@ -412,6 +412,7 @@
     items: Object.freeze(items),
     safeDraft: (id, raw) => !parse(id, raw, true).error,
     validate: (id, raw) => parse(id, raw).error || '',
+    normalise: (id, raw) => parse(id, raw).value ?? null,
     check(id, raw) {
       const parsed = parse(id, raw);
       return !parsed.error && parsed.value === byId.get(id).answer;
@@ -555,7 +556,8 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.days.length&&
+             !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
         }catch{} // Inconsistent local data is never uploaded.
@@ -873,8 +875,11 @@ window.GuestHomework = (() => {
       if (!correct) {
         add(pair,'span','','Correct answer');
         add(pair,'strong','hw-answer',q.answer);
+        const pattern=window.AnswerPatterns?.diagnose(q.id,raw);
+        if(pattern)ctx.terms(add(parent,'p','hw-coach'),pattern.student);
       }
       ctx.terms(add(parent,'p','hw-why'),q.explanation);
+      if(ctx.warmup)button(parent,'hw-example','Try a new example',()=>ctx.warmup(items.indexOf(q)));
     }
     function feedback(panel, v) {
       add(panel,'h2','hw-subheading','Feedback by question');
@@ -1783,7 +1788,7 @@ window.FirstSteps = (() => {
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
       return 'daily';
     }
-    if (['cards','tries','sessions','reviews','passed','skillMisses','marks'].some(k => Object.keys(state[k] || {}).length)) return null;
+    if (['cards','tries','sessions','reviews','passed','skillMisses','marks','warmupMisses'].some(k => Object.keys(state[k] || {}).length)) return null;
     return 'card';
   }
 
@@ -2345,6 +2350,7 @@ window.StudyMarks = (() => {
     if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
       return {kind,id,index};
     }
+    if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
@@ -2461,7 +2467,7 @@ window.SavedShelf = (() => {
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
     const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework'};
-    const group=r=>['practice','follow'].includes(r.kind)?'questions':r.kind;
+    const group=r=>['practice','follow','warmup'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
     const picker=add(lead,'select','shelf-filter');
@@ -2684,4 +2690,338 @@ window.WeekInsight = (() => {
     return dialog;
   }
   return Object.freeze({open,summary,next});
+})();
+
+;
+'use strict';
+
+// Submitted Week 1 answers only. An exact numerical match is a clue for
+// discussion. It cannot establish which method the learner actually used.
+window.AnswerPatterns = (() => {
+  const week = window.WeekOne;
+  const rules = new Map();
+  const reverse = text => [...text].reverse().join('');
+  const bits = n => n.toString(2).padStart(8,'0');
+
+  for (const {id,answer} of week.items) {
+    const matches = new Map();
+    rules.set(id,matches);
+    function add(value,key,label,student,teacher) {
+      const result = week.normalise(id,String(value));
+      if (result === null || result === answer) return;
+      // Suppress collisions, even if a third rule has the same result.
+      matches.set(result, matches.has(result) ? null : Object.freeze({key,label,student,teacher}));
+    }
+    switch (id) {
+      case 's24_13_q1_a':
+        add(Number(answer)/1024*1000, 'decimal-kb', 'Decimal kilobytes',
+          'This matches a conversion using 1,000 bytes per unit. The “i” in KiB signals a power of two.',
+          'How many bytes make one kB and one KiB? Which unit is printed here?');
+        add(Number(answer)*8, 'bit-count', 'Size in bits',
+          'This matches the size in bits. Check the requested unit and group eight bits into each byte.',
+          'What changes when the same file size is expressed in bits and then in bytes?');
+        break;
+      case 'w22_13_q9_a_i': {
+        const byte = bits(parseInt(answer,16));
+        add(reverse(answer), 'swapped-groups', 'Hex digits swapped',
+          'The two hex digits are in reverse order. The first four bits give the left digit.',
+          'Which four bits contribute to the sixteens place?');
+        add(parseInt(reverse(byte),2).toString(16).padStart(2,'0'), 'reversed-byte', 'Byte read backwards',
+          'This matches reading all eight bits from right to left. Split the byte first, then use weights 8, 4, 2, 1 in each half.',
+          'Where does the highest weight go in each four-bit group?');
+        break;
+      }
+      case 'w23_12_q3_b_ii':
+        add(parseInt(answer,16), 'whole-word', 'BCD read as one binary value',
+          'This matches the value of the entire binary word. In BCD, each four-bit group gives one decimal digit.',
+          'Where do the weights 8, 4, 2, 1 restart in BCD?');
+        add(reverse(answer), 'reversed-bcd', 'BCD digits reversed',
+          'The decimal digits are in reverse order. Keep the four-bit groups in their original order.',
+          'Which group represents the hundreds digit?');
+        break;
+      case 's25_12_q2_a': {
+        const decimal = String(parseInt(answer,2));
+        const packed = [...decimal].map(d=>Number(d).toString(2).padStart(4,'0')).join('');
+        add(packed, 'packed-bcd', 'BCD encoding',
+          'This matches a separate four-bit code for each digit. Use one set of binary place values for the whole number.',
+          'How does the value of the leftmost group change between BCD and unsigned binary?');
+        add(reverse(answer), 'reversed-register', 'Register read backwards',
+          'The 12 bits are in reverse order. Label the rightmost position 1 and double the weight at each step to the left.',
+          'Which end holds the units bit? What does the last bit tell you about an even number?');
+        add(answer.replace(/^0+/,'').padEnd(answer.length,'0'), 'right-padding', 'Zeros on the right',
+          'The digits match a value padded on the right. Each extra zero on the right doubles the value.',
+          'Where can we add zeros to an unsigned value without changing it?');
+        break;
+      }
+      case 's22_11_q1_b':
+      case 's23_12_q4_b': {
+        const twos = id === 's22_11_q1_b';
+        const magnitude = (twos ? 256 : 255)-parseInt(answer,2);
+        add(bits(magnitude), 'positive-word', 'Positive magnitude',
+          'This matches the positive value. Start there, then apply the requested complement rule to all eight bits.',
+          'What should the leading bit be for a negative value?');
+        add(bits(128+magnitude), 'sign-magnitude', 'Sign and magnitude',
+          'This matches a sign bit followed by the positive magnitude. In a complement representation, the other bits change too.',
+          'Which bits change when we switch from a positive number to its complement representation?');
+        if (twos) {
+          add(bits(255-magnitude), 'ones-word', 'One’s complement pattern',
+            'This matches the inverted bits. For two’s complement, add one and follow the carry.',
+            'After inverting the bits, where does the carry stop when we add one?');
+        } else {
+          add(bits(256-magnitude), 'twos-word', 'Two’s complement pattern',
+            'This matches the inverted bits plus one. For one’s complement, stop after inverting all eight bits.',
+            'At which step do the two complement methods diverge?');
+        }
+        break;
+      }
+      case 's26_13_q6_c':
+        add(-Number(answer), 'negative-sign', 'Negative sign on a positive value',
+          'The magnitude matches. A leading zero in two’s complement means the value is non-negative.',
+          'Which bit decides the sign in a 12-bit register?');
+        add(Number(answer)%256, 'low-byte', 'Low eight bits',
+          'This matches the last eight bits alone. Include the contributions of the leftmost four positions.',
+          'What is the weight of the first position to the left of the low byte?');
+        break;
+      case 'w25_11_q1_a_iii':
+        add(4096+Number(answer), 'unsigned-word', 'Unsigned value',
+          'This matches an unsigned reading. The leftmost bit in 12-bit two’s complement has weight −2,048.',
+          'How does the leading bit’s weight change when we switch from unsigned to two’s complement?');
+        add(-Number(answer), 'magnitude-only', 'Magnitude without the sign',
+          'The magnitude matches. Read the leading bit of the original register to decide which sign to use.',
+          'After finding the magnitude, which bit tells us whether to use a minus sign?');
+        add(Number(answer)+1, 'ones-reading', 'One’s complement value',
+          'This matches the negative of the inverted bits. In two’s complement, add one to the inverted bits to find the magnitude.',
+          'How do we recover the magnitude after inverting a negative two’s complement word?');
+        break;
+    }
+  }
+
+  function diagnose(id,raw) {
+    const matches = rules.get(id);
+    if (!matches) return null;
+    return matches.get(week.normalise(id,raw)) ?? null;
+  }
+  return Object.freeze({diagnose});
+})();
+
+;
+'use strict';
+
+// Version 1 uses the public WeekOne order. Keep these positions stable for
+// existing links. Projector steps stop before the final answer is revealed.
+window.Warmup = (() => {
+  const bits = (n,width) => n.toString(2).padStart(width,'0');
+  const group = word => word.match(/..../g).join(' ');
+  const places = n => [...bits(n,12)].flatMap((bit,i)=>bit==='1'?[2**(11-i)]:[]).join(' + ');
+
+  function storage([size,working]) {
+    const answer = String(size*1024);
+    return {
+      prompt:`A file takes up ${size} KiB. How many bytes does it contain?`,
+      format:'denary',unit:'bytes',answer,
+      hint:'The Ki prefix means a power of two. Start with the number of bytes in one KiB.',
+      steps:['1 KiB contains 2¹⁰ bytes, which is 1,024 bytes.',working],
+      explanation:`${working} This gives ${answer} bytes.`
+    };
+  }
+
+  function hex(n) {
+    const word = bits(n,8);
+    const answer = n.toString(16).toUpperCase().padStart(2,'0');
+    const parts = group(word).split(' ');
+    const read = (part,i) => {
+      const decimal = parseInt(part,2);
+      return part+' gives '+decimal+(decimal>9?' ('+answer[i]+')':'');
+    };
+    return {
+      prompt:`Write the byte ${group(word)} as two hexadecimal digits.`,
+      format:'hex',unit:'2 hex digits',answer,
+      hint:'Each hexadecimal digit represents four bits. Keep both digits, even if one is zero.',
+      steps:['Use the weights 8, 4, 2, 1 within each group.',
+        `The left group ${parts[0]} gives ${n>>4} in denary. Work out the right group.`,
+        'Map values 10 to 15 to A through F, then write the left digit first.'],
+      explanation:parts.map(read).join(' and ')+'. Together they give '+answer+'.'
+    };
+  }
+
+  function bcd(n) {
+    const digits = [...String(n)];
+    const parts = digits.map(d=>bits(Number(d),4));
+    return {
+      prompt:`A display stores ${parts.join(' ')} in 8421 BCD. What denary number does it show?`,
+      format:'denary',unit:'denary',answer:String(n),
+      hint:'Each group of four bits represents one decimal digit.',
+      steps:[`Read the first group with weights 8, 4, 2 and 1. ${parts[0]} gives ${digits[0]}.`,
+        'Restart the weights at 8 for each group. Keep a zero wherever a group contains four zeros.'],
+      explanation:parts.map((part,i)=>part+' gives '+digits[i]).join(', ')+'. The display reads '+n+'.'
+    };
+  }
+
+  function unsigned(n) {
+    const answer = bits(n,12);
+    const largest = 2**Math.floor(Math.log2(n));
+    return {
+      prompt:`Store denary ${n} in a 12-bit unsigned register. Write all twelve bits.`,
+      format:'binary',unit:'12 bits',answer,
+      hint:'Find the highest power of two that fits. Put zeros to its left.',
+      steps:[`Set the ${largest} position to 1. That leaves ${n-largest}.`,
+        'Fill the remaining positions, then check that you have three groups of four bits.'],
+      explanation:`Use the place value${n===largest?'':'s'} ${places(n)}. With leading zeros the register holds ${group(answer)}.`
+    };
+  }
+
+  function encode(n,twos) {
+    const positive = group(bits(n,8));
+    const inverted = bits(255-n,8);
+    const answer = twos?bits(256-n,8):inverted;
+    const steps = [`Write +${n} in eight bits as ${positive}.`];
+    if (twos) steps.push(`Flip every bit to get ${group(inverted)}.`,'Add 1 at the right. Carry across any run of ones.');
+    else steps.push('Swap every 0 and 1 in all eight positions. Stop after this inversion.');
+    return {
+      prompt:`Write −${n} in 8-bit ${twos?'two’s':'one’s'} complement.`,
+      format:'binary',unit:'8 bits',answer,
+      hint:twos?'Write the positive magnitude, flip all eight bits, then add one.':
+        'Write the positive magnitude using eight bits, then flip each bit once.',
+      steps,
+      explanation:`Flip the bits of ${positive} to get ${group(inverted)}.`+
+        (twos?` Adding 1 gives ${group(answer)}.`:' This is the one’s complement value.')
+    };
+  }
+
+  function signed(n) {
+    const word = group(bits(n<0?4096+n:n,12));
+    const flipped = n<0?group(bits(-n-1,12)):null;
+    return {
+      prompt:`A 12-bit two’s complement register holds ${word}. What is its denary value?`,
+      format:'denary',unit:'denary',answer:String(n),
+      hint:'Start with the leftmost bit. Decide whether the number is negative.',
+      steps:n<0?['The leading 1 means the value is negative.',`Flip all twelve bits to get ${flipped}.`,
+        'Add 1 to find the magnitude, then apply the negative sign.']:
+        ['The leading 0 means the value is non-negative. Read the other bits directly.',
+          `Add the place values of the ones (${places(n)}).`],
+      explanation:n<0?`Flip the bits to get ${flipped}. Add 1 for a magnitude of ${-n}. The leading 1 means the result is −${-n}.`:
+        `The leading 0 means the number is non-negative. The ones give ${places(n)} = ${n}.`
+    };
+  }
+
+  const items = [
+    [[5,'Split 5 × 1,024 into 5,000 + 120.'],[0.125,'One eighth of a KiB is 1,024 ÷ 8.'],
+      [0.75,'Three quarters of a KiB is 1,024 − 256.'],[1.25,'One and a quarter KiB is 1,024 + 256.']].map(storage),
+    [0x0B,0xD0,0x4E,0xA5].map(hex),
+    [409,650,881,216].map(bcd),
+    [17,64,129,264].map(unsigned),
+    [1,7,16,22].map(n=>encode(n,true)),
+    [14,23,32,33].map(n=>encode(n,false)),
+    [6,19,40,68].map(signed),
+    [-1,-4,-9,-18].map(signed)
+  ];
+  for (const row of items) {
+    for (const item of row) {
+      Object.freeze(item.steps);
+      Object.freeze(item);
+    }
+    Object.freeze(row);
+  }
+
+  function url(q,variant) {
+    if (!Number.isInteger(q)||q<0||q>=items.length||
+        !Number.isInteger(variant)||variant<0||variant>=items[q].length) return null;
+    return 'https://haoni0818.github.io/cs-learning-platform/#warmup/1/'+(q+1)+'/'+(variant+1);
+  }
+
+  function parse(hash) {
+    if (typeof hash!=='string') return null;
+    const match = /^#warmup\/1\/([1-8])\/([1-4])$/.exec(hash);
+    return match?{q:Number(match[1])-1,variant:Number(match[2])-1}:null;
+  }
+  return Object.freeze({items:Object.freeze(items),url,parse});
+})();
+
+;
+'use strict';
+
+// A public class example has no connection to homework versions or check-ins.
+// A missed example can be corrected in the learner's own mistake book.
+window.WarmupView=(()=>{
+  function title(q){
+    return q===6?'Reading positive values':q===7?'Reading negative values':window.WeekOne.items[q].topic;
+  }
+  function misses(state){
+    const rows=[];
+    for(let n=0;n<32;n++){
+      const value=state.warmupMisses?.[n];
+      if(typeof value==='boolean')rows.push({q:Math.floor(n/4),variant:n%4,corrected:value});
+    }
+    return rows.sort((a,b)=>Number(a.corrected)-Number(b.corrected));
+  }
+  function record(state,q,variant,right,save){
+    const n=4*q+variant;
+    const previous=state.warmupMisses;
+    if(right&&typeof previous?.[n]!=='boolean')return null;
+    if(previous?.[n]===right)return true;
+    state.warmupMisses={...previous,[n]:right};
+    try{if(save())return true;}catch{}
+    if(previous)state.warmupMisses=previous;
+    else delete state.warmupMisses;
+    return false;
+  }
+
+  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back}){
+    const item=window.Warmup.items[q][variant];
+    host.replaceChildren();
+    const top=add(host,'div','warmup-head');
+    add(top,'strong','','Class warm-up');
+    button(top,'small-btn',back,close);
+    const question=add(host,'article','question');
+    const header=add(question,'div','question-kicker');
+    add(header,'span','eyebrow',title(q)+' · Ex. '+(variant+1));
+    marks.mount(header,{kind:'warmup',id:q,index:variant});
+    const prompt=add(question,'h2');
+    prompt.id='warmup-title';
+    prompt.tabIndex=-1;
+    terms(prompt,item.prompt);
+    const form=add(question,'form');
+    const field=add(form,'label','field');
+    const input=add(field,'input');
+    input.name='answer';input.autocomplete='off';input.spellcheck=false;
+    input.autocapitalize='off';input.placeholder='Your answer';input.maxLength=32;
+    input.setAttribute('aria-label','Your answer');
+    if(item.format==='binary')input.inputMode='numeric';
+    if(item.unit)add(field,'span','',item.unit);
+    const error=add(form,'p','error');
+    error.setAttribute('role','alert');
+    const hint=add(form,'details');
+    const tip=add(hint,'summary','','Hint');
+    terms(add(hint,'p'),item.hint);
+    let helped=false;
+    const useHint=()=>{helped=true;tip.textContent='Hint used';};
+    tip.onclick=()=>{if(!hint.open)useHint();};
+    hint.ontoggle=()=>{if(hint.open)useHint();};
+    add(form,'button','primary','Check answer').type='submit';
+    const note=add(question,'p','warmup-note','Practice only · No score sent to your teacher.');
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!form.isConnected)return;
+      let right;
+      try{right=check(item,input.value);}
+      catch(err){error.textContent=err.message;input.focus();return;}
+      const result=record(state,q,variant,right,save);
+      const answer=item.format==='binary'?item.answer.match(/..../g).join(' '):
+        item.answer+(item.unit==='bytes'?' bytes':'');
+      form.remove();note.remove();
+      const feedback=add(question,'div','feedback '+(right?'yes':'no'));
+      feedback.setAttribute('role','status');
+      add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+answer);
+      terms(add(feedback,'p'),item.explanation);
+      if(result!==null)add(feedback,'small','review-note',
+        result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
+      const done=button(question,'primary','Done',close);
+      button(question,'exit','Try another example',()=>change((variant+1)%4));
+      done.focus({preventScroll:true});
+      done.scrollIntoView({block:'nearest'});
+    };
+    prompt.focus({preventScroll:true});
+    host.scrollTop=0;
+  }
+  return Object.freeze({render,title,misses});
 })();
