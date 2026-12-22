@@ -1498,7 +1498,7 @@ window.GoalWeek = (() => {
     parent.append(svg);
   }
 
-  function render(host,{today,days,cardDays,openDay}) {
+  function render(host,{today,days,cardDays,openDay,scenes}) {
     const daily = new Set(days),cards = new Set(cardDays);
     const length = streak(today,days,cardDays);
     const week = add(host,'section','goal-week');
@@ -1507,7 +1507,8 @@ window.GoalWeek = (() => {
     const heading = add(summary,'strong','goal-run');
     if (length) icon(heading,'flame');
     add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
-    add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
+    if(scenes) scenes(summary);
+    else add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
     const strip = add(week,'div','goal-dates');
     for (let d=today-6; d<=today; d++) {
       const count = Number(daily.has(d))+Number(cards.has(d));
@@ -1732,4 +1733,205 @@ window.FirstSteps = (() => {
     return title;
   }
   return Object.freeze({phase,render});
+})();
+
+;
+'use strict';
+
+// Practice uses four consecutive skill IDs per topic. Card IDs overlap those
+// numbers and homework follow-ups have their own marks and review schedules.
+window.TopicPlan = (() => {
+  const natural = n => Number.isSafeInteger(n) && n >= 0;
+
+  function plan(state, topics, topic) {
+    const unit = topics?.[topic];
+    if (!natural(topic) || topic >= 6 || !Array.isArray(unit?.skills) || unit.skills.length !== 4) return null;
+    const ids = [0,1,2,3].map(i => 4*topic+i);
+    const passed = state?.passed;
+    const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
+    return {topic,name:unit.name,passed:4-remaining.length,total:4,remaining,resume:false,key:'focus'};
+  }
+
+  function resumable(session, topics, topic, today, focus) {
+    if (!session || session.cards || session.optional || session.title === 'Review' ||
+        !natural(session.day) || session.day > today) return false;
+    if (focus && session.scheduled?.length) return false;
+    const {ids,results,pos,item} = session;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 4 || new Set(ids).size !== ids.length ||
+        !ids.every(id => natural(id) && Math.floor(id/4) === topic) ||
+        !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
+        !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
+    // A standard unit always starts with all four skills. Older optional
+    // retries used the same slot with just the missed questions.
+    if (!focus && (ids.length !== 4 || ids.some((id,i) => id !== 4*topic+i))) return false;
+    // A feedback screen must retain the exact prompt it was marked against.
+    if (results.length > pos) {
+      const items = topics[topic].skills[ids[pos]%4]?.items;
+      if (!natural(item) || (items && !items[item])) return false;
+    }
+    return true;
+  }
+
+  // A last answer can earn the reward before the learner dismisses its
+  // feedback. Keep that screen accessible even when no new practice is due.
+  function pending(state, topics, today) {
+    const session = state?.sessions?.focus;
+    const first = session?.ids?.[0];
+    if (!natural(first)) return null;
+    const topic = Math.floor(first/4);
+    const entry = plan(state,topics,topic);
+    if (!entry || !resumable(session,topics,topic,today,true)) return null;
+    return {...entry,resume:true};
+  }
+
+  function unanswered(session, remaining) {
+    return session.ids.slice(session.results.length).some(id => remaining.includes(id));
+  }
+
+  function closest(state, topics, today) {
+    const focus = pending(state,topics,today);
+    if (focus && unanswered(state.sessions.focus,focus.remaining)) return focus;
+    const due = new Set(window.GuestRecall.queue(state,today).filter(r => r.status === 'due').map(r => r.id));
+    const candidates = [];
+    for (let topic=0; topic<6; topic++) {
+      const entry = plan(state,topics,topic);
+      if (!entry?.remaining.length) continue;
+      const key = 'skills-'+topic;
+      const session = state?.sessions?.[key];
+      if (resumable(session,topics,topic,today,false) && unanswered(session,entry.remaining)) {
+        entry.key = key;
+        entry.resume = true;
+      }
+      candidates.push(entry);
+    }
+    const hasDue = entry => entry.remaining.some(id => due.has(id));
+    candidates.sort((a,b) => b.resume-a.resume || b.passed-a.passed || hasDue(b)-hasDue(a) || a.topic-b.topic);
+    return candidates[0] || null;
+  }
+
+  return Object.freeze({closest,pending});
+})();
+
+;
+'use strict';
+
+// Cosmetic, private milestones. They never affect marks, assignment access,
+// or review intervals. No page visit or card flip earns a day on its own.
+window.StudyScenes = (() => {
+  const titles = {meadow:'Meadow',coast:'Paper boat',grove:'Autumn grove',starlight:'Starlight'};
+  const steps = {grove:3,starlight:7};
+  const ids = Object.keys(titles);
+
+  function progress(state,today) {
+    const days = [...new Set([...(state.days || []), ...Object.keys(window.GuestCards.calendar(state,today)).map(Number)])]
+      .filter(d=>Number.isSafeInteger(d) && d>=0 && d<=today).sort((a,b)=>a-b);
+    let best = 0, count = 0;
+    for (const [i,day] of days.entries()) {
+      count = day===days[i-1]+1 ? count+1 : 1;
+      best = Math.max(best,count);
+    }
+    const previous = state.scenes;
+    if ([3,7].includes(previous?.run)) best = Math.max(best,previous.run);
+    const run = best>=7 ? 7 : best>=3 ? 3 : 0;
+    const complete = Array.from({length:6},(_,i)=>i).some(i=>
+      [0,1,2,3].every(j=>state.passed?.[4*i+j]===true));
+    const earned = ids.filter(id=>id==='meadow'||(id==='coast' ? complete : run>=steps[id]));
+    const choice = earned.includes(previous?.choice) ? previous.choice : 'meadow';
+    const seen = earned.filter(id=>id!=='meadow' &&
+      (id===choice || (Array.isArray(previous?.seen) && previous.seen.includes(id))));
+    const fresh = earned.filter(id=>id!=='meadow'&&!seen.includes(id));
+    const current = window.GoalWeek.streak(today,days,[]);
+    return {choice,current,earned,fresh,record:earned.length>1 ? {choice,run,seen} : null};
+  }
+
+  function icon(host,kind) {
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('viewBox','0 0 24 24');
+    const shapes={
+      lock:'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+      tick:'M4 12 9 17 20 6',
+      picture:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Zm-2 12 6-6 6 6 3-3 3 3M15 8h.3'
+    };
+    p.setAttribute('d',shapes[kind]);
+    svg.append(p);host.append(svg);
+  }
+
+  function label(button,view) {
+    button.replaceChildren();
+    icon(button,'picture');
+    const total = view.earned.length+' of '+ids.length+' unlocked';
+    button.append(view.fresh.length ? 'New scene' : 'My scenes');
+    button.classList.toggle('has-new',!!view.fresh.length);
+    button.setAttribute('aria-label','My scenes · '+total+(view.fresh.length?' · New scene':''));
+    button.setAttribute('aria-haspopup','dialog');
+  }
+
+  function open({view,plan,add,button,art,save,start}) {
+    const dlg=add(document.body,'dialog','scene-dialog');
+    const heading=add(dlg,'div','scene-heading');
+    add(heading,'h2','','My scenes').id='scene-title';
+    dlg.setAttribute('aria-labelledby','scene-title');
+    const done=button(heading,'small-btn','Done',()=>dlg.close());
+    done.autofocus=true;
+    const copy=add(dlg,'p','scene-instruction','Choose a background for Today.');
+    copy.setAttribute('role','status');
+    const grid=add(dlg,'div','scene-grid');
+    let selected=view.choice;
+    function select(id) {
+      if (!view.earned.includes(id)) return;
+      if (!save(id)) {
+        copy.textContent='Could not save. Check your connection or browser storage.';
+        return;
+      }
+      selected=id;
+      for (const tile of grid.children) {
+        const active=tile.dataset.scene===selected;
+        tile.setAttribute('aria-pressed',String(active));
+        if (!tile.disabled) tile.querySelector('small').textContent=active?'In use':'Available';
+      }
+      copy.textContent='Selected · '+titles[id];
+    }
+    for (const id of ids) {
+      const locked=!view.earned.includes(id),active=id===selected;
+      const tile=button(grid,'scene-tile','',()=>select(id));
+      tile.type='button';
+      tile.dataset.scene=id;
+      tile.disabled=locked;
+      tile.setAttribute('aria-pressed',String(active));
+      const picture=add(tile,'span','scene-picture');
+      art(picture,id);
+      const mark=add(picture,'span','scene-mark');
+      icon(mark,locked?'lock':'tick');
+      add(tile,'strong','',titles[id]);
+      const status=locked?(id==='coast'?'Finish one topic':steps[id]+'-day streak'):active?'In use':'Available';
+      add(tile,'small','',status);
+      if (locked)tile.setAttribute('aria-label',titles[id]+' locked · '+status);
+    }
+    if (plan) {
+      const area=add(dlg,'div','scene-topic');
+      const detail=add(area,'div');
+      add(detail,'strong','',plan.name);
+      add(detail,'span','',plan.passed+' / '+plan.total+' skills passed');
+      const n=plan.remaining.length;
+      const action=plan.resume?'Continue':n===1?'Try 1 question':'Try '+n+' questions';
+      button(area,'small-btn',action,()=>{dlg.close();start();});
+      if (!view.earned.includes('coast')) {
+        const hint=plan.targets?.length?'Pass '+plan.targets.join(' and ')+' to unlock Paper boat.':
+          'Pass all four skills in one topic to unlock Paper boat. You can do this over several days.';
+        add(dlg,'p','scene-note',hint);
+      }
+    }
+    const next=view.earned.includes('starlight')?null:view.earned.includes('grove')?'starlight':'grove';
+    if (next) {
+      const run=add(dlg,'div','scene-streak');
+      add(run,'strong','',view.current+' / '+steps[next]+' days');
+      add(run,'span','','Finish either daily goal each day for '+titles[next]+'.');
+    }
+    dlg.onclose=()=>dlg.remove();
+    dlg.showModal();
+  }
+
+  return Object.freeze({progress,label,open,titles:Object.freeze(titles)});
 })();
