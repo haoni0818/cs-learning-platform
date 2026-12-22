@@ -271,7 +271,7 @@ window.StudyPlan=(()=>{
   function registerLibrary(grid){
     (panes.library=grid).id='sp-library';grid.hidden=active!=='library';
   }
-  let quickTask=null,quickSlot,workSummary,workUnavailable=false,workItems=null,lastWorkKey;
+  let quickTask=null,quickSlot,workSummary,workUnavailable=false,workItems=null,lastWorkKey,workDrafts=[];
   const isAssignment=q=>q.kind==='assigned'||q.kind==='set';
   const required=q=>!q.optional||q.followup;
   const freshMarks=()=>(workItems||[]).filter(q=>required(q)&&q.newFeedback)
@@ -284,6 +284,17 @@ window.StudyPlan=(()=>{
     }
     if(rich)return {assigned:[],pending:[]};
     return {assigned:path?.items.filter(isAssignment)||[],pending:path?.waiting.filter(isAssignment)||[]};
+  }
+  function nextAssignment(assigned){
+    // Server order is newest save first, across follow-ups and personal sets.
+    // Match only still-open required work, even during a submission refresh.
+    if(workDrafts.length&&assigned.length){
+      const open=new Map(assigned.map(q=>[q.question_id,q]));
+      for(const id of workDrafts){
+        if(open.has(id)&&(!catalog||catalog.has(id)))return open.get(id);
+      }
+    }
+    return quickTask?null:assigned[0];
   }
   function updateHomework(){
     const {assigned,pending}=homeworkItems();
@@ -322,20 +333,31 @@ window.StudyPlan=(()=>{
     if(focused){
       const same=[...fresh.querySelectorAll('button')].find(b=>b.className===focused.className&&
         b.textContent===focused.textContent&&b.dataset.question===focused.dataset.question);
-      (same||fresh.querySelector('.sp-work-head button'))?.focus({preventScroll:true});
+      // A different question may now be first. Do not give a keyboard user
+      // an unrelated action (such as opening new feedback) under Enter.
+      const target=same||fresh.querySelector('.sp-work-head h2');
+      if(!same)target.tabIndex=-1;
+      target.focus({preventScroll:true});
     }
   }
   function homeworkUnavailable(){
     if(!buttons.tasks||workUnavailable)return;
-    workUnavailable=true;workItems=null;quickTask=null;
+    workUnavailable=true;workItems=null;quickTask=null;workDrafts=[];
     quickSlot.hidden=true;
     window.PracticeSets?.sync(null,true);
     updateHomework();
   }
-  function assigned(rows,check=null,personal=null){
+  function assigned(rows,check=null,personal=null,drafts=[]){
     if(!buttons.tasks)return;
     const next=JSON.stringify([rows,check,personal]);
-    if(!workUnavailable&&taskSignal===next)return;
+    if(!workUnavailable&&taskSignal===next){
+      const open=homeworkItems().assigned;
+      const before=nextAssignment(open);
+      workDrafts=drafts;
+      if(before!==nextAssignment(open))updateHomework();
+      return;
+    }
+    workDrafts=drafts;
     const workKey=JSON.stringify([rows,check,personal],(key,value)=>
       key==='newFeedback'||key==='feedbackRevision'||key==='feedbackCheck'?undefined:value);
     if(lastWorkKey!==undefined&&lastWorkKey!==workKey)changed();
@@ -685,10 +707,10 @@ window.StudyPlan=(()=>{
     line('M91 83 L79 95 L91 107 M115 83 L127 95 L115 107 M108 77 L98 113',cream,5);
     text('CS LEARNING',162,108,36,ink);
     text('Last 7 days',1010,108,38,ink,'right');
-    text('Study streak',70,234,60,ink);
+    text('Days studied',70,234,60,ink);
     const value=String(days);
     text(value,62,380,152,ink,'left',800,328);
-    text(' days',82+Math.min(c.measureText(value).width,328),376,57,'#13755f');
+    text(days===1?' day':' days',82+Math.min(c.measureText(value).width,328),376,57,'#13755f');
     text('Earned '+xp+' XP',72,459,36,ink,'left',600);
     line('M367 822 V987 M713 822 V987','#428173',3);
     [[questions,'Marked questions'],[rounds,'Practice'],[cards,'Flashcards']].forEach(([n,label],i)=>{
@@ -775,6 +797,7 @@ window.StudyPlan=(()=>{
     icon(header,'clipboard-check');
     add(header,'h2','','Homework');
     const total=assigned.length+Number(!!quickTask);
+    const item=nextAssignment(assigned);
     if(total)add(header,'span','sp-count',total);
     const updates=freshMarks();
     if(tasks){
@@ -792,9 +815,7 @@ window.StudyPlan=(()=>{
     if(workUnavailable&&tasks){
       add(box,'p','','Could not refresh homework.');
       button(box,'Retry','sp-link',()=>window.Insights.refresh(),'refresh');
-    }else if(quickTask)window.QuickCheck.entry(box,quickTask);
-    else if(assigned.length){
-      const item=assigned[0];
+    }else if(item){
       const context=path?.items.find(q=>q.question_id===item.question_id&&isAssignment(q));
       const name=item.focus_topic||item.topic||context?.topic||(!item.title&&catalog?.has(item.question_id)?
         navigation.describe(catalog.get(item.question_id)).topic:null);
@@ -807,7 +828,8 @@ window.StudyPlan=(()=>{
       if(!catalog?.has(item.question_id)){
         go.disabled=true;go.textContent=catalog?'Question unavailable':'Loading question…';
       }else window.Insights?.draftAction(go,item.question_id,'Continue homework');
-    }else if(updates.length){
+    }else if(quickTask)window.QuickCheck.entry(box,quickTask);
+    else if(updates.length){
       const item=updates[0];
       add(box,'strong','sp-work-title',updates.length===1?'New teacher feedback':markCount(updates.length));
       const topic=item.focus_topic||item.title||item.topic||

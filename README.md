@@ -1,4 +1,8 @@
-# CS Learning Platform v0.63
+# CS Learning Platform v0.64
+
+[**Open Chapter 1 on your tablet**](https://haoni0818.github.io/cs-learning-platform/) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
+
+The public site has original practice activities with browser-local progress and a sample park. Sign-in, assignments, grading and the paper bank require the separate school application.
 
 A Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
@@ -6,7 +10,9 @@ A Cambridge International AS & A Level Computer Science (9618) practice platform
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.63** · Students can [edit a submitted assignment](docs/PROGRESS.md#editing-a-submission) before marking and [flag a question](docs/PROGRESS.md#flagging-a-question) for private review. One of the Daily three can revisit a [recent homework mistake](docs/PROGRESS.md#returning-to-a-homework-skill). See the [schema 34 release checks](deploy/README.md#v063-release-checks).
+**New in v0.64** · [Review flagged questions](docs/PROGRESS.md#reviewing-flags) before looking back at a previous answer. Today resumes the most recently saved unfinished assignment. The weekly progress card reports days studied. See the [schema 34 release checks](deploy/README.md#v064-release-checks).
+
+**v0.63** · Students can [edit a submitted assignment](docs/PROGRESS.md#editing-a-submission) before marking and [flag a question](docs/PROGRESS.md#flagging-a-question) for private review. One of the Daily three can revisit a [recent homework mistake](docs/PROGRESS.md#returning-to-a-homework-skill). See the [schema 34 release checks](deploy/README.md#v063-release-checks).
 
 **v0.62** · Students can [try one optional question](docs/PROGRESS.md#practising-after-feedback) inside their marked homework. Teachers can see separate practice outcomes under **Class insights → Follow-ups**. The first two chapters cover 56 exam questions with 143 mapped parts. [Release checks](deploy/README.md#v062-release-checks) cover schema 33, access and recovery.
 

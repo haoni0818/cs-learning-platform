@@ -38,6 +38,7 @@ window.SchoolNavigation = (() => {
       control.querySelector('.flag-count').textContent=flags?String(flags.size):readingFlags?'…':'Retry';
     }
     el('flagged-only').setAttribute('aria-pressed',String(onlyFlags));
+    window.FlagReview.sync(flags,onlyFlags&&!activeSet?visible:null);
     const note=el('flag-status');
     note.hidden=button.hidden;
     note.classList.toggle('visually-hidden',!failed);
@@ -80,7 +81,10 @@ window.SchoolNavigation = (() => {
     const id=current;
     if(leaving||!canFlag(id)||savingFlags.has(id))return;
     if(!flags)return readFlags();
-    const flagged=!flags.has(id);
+    return setFlag(id,!flags.has(id));
+  }
+  async function setFlag(id,flagged){
+    if(leaving||!flags||!canFlag(id)||savingFlags.has(id))return false;
     flagRevision++;
     savingFlags.add(id);
     paintFlags();
@@ -92,8 +96,10 @@ window.SchoolNavigation = (() => {
       if(flagged)flags=new Set([id,...flags]);
       else flags.delete(id);
       syncFlagList();
+      return true;
     }catch{
       failedFlags.add(id);
+      return false;
     }finally{
       savingFlags.delete(id);
       if(!leaving)paintFlags();
@@ -542,14 +548,15 @@ window.SchoolNavigation = (() => {
     }
     el('expand').onclick=()=>drawer(true);
     el('question-flag').onclick=toggleFlag;
+    el('flag-review-start').onclick=()=>{if(onlyFlags&&!busy&&!activeSet)window.FlagReview.open(visible.map(q=>q.id));};
     el('flagged-only').onclick=()=>showFlags(false);
     el('flagged-shortcut').onclick=()=>showFlags(true);
     document.addEventListener('visibilitychange',()=>{
-      if(!document.hidden&&!el('study').hidden)readFlags();
+      if(!document.hidden&&(!el('study').hidden||document.querySelector('.fr-book')))readFlags();
     });
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
     narrow.addEventListener('change',()=>drawer(!narrow.matches));
-    document.addEventListener('keydown',e=>{if(e.key==='Escape' && !el('drawer-mask').hidden) drawer(false);});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape' && !document.querySelector('dialog[open]') && !el('drawer-mask').hidden) drawer(false);});
     el('practice-link').onclick=()=>{
       if(history.state?.csHomework&&!location.hash.startsWith('#view=')){
         history.replaceState({...history.state,csHomework:null,csAssigned:null,csAttempt:null},'','#papers');
@@ -610,7 +617,7 @@ window.SchoolNavigation = (() => {
     new ResizeObserver(showJump).observe(el('question'));
     split();
   }
-  return {describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,homeworkAttempts,
+  return {readFlags,removeFlag:id=>setFlag(id,false),describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,homeworkAttempts,
     chapterTitle:number=>chapters[number],
     resume(){
       const latest=rows.find(row=>index.has(row.question_id));

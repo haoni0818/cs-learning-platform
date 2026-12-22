@@ -228,6 +228,7 @@ window.Recall=(()=>{
     else if(done||complete||netOnly||next)button(copy,'rc-btn','Back to Today',()=>go('today'));
     else button(copy,'rc-btn','Start Chapter 1',()=>go('chapter1'));
     art(hero);
+    window.FlagReview.entry(root);
     const w=d.warmup;
     if(w?.goal&&w.done>=w.goal){
       const summary=button(root,'rc-recap-link','Today’s review · '+w.done+' done',()=>load({warmup:true,day:w.day}));

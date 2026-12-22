@@ -10,6 +10,10 @@ You can help by spotting a confusing explanation, reporting a problem on your ph
 
 > On a 360 px screen I have to scroll past the question after submitting. I want to see my receipt and the edit button together.
 
+## Try it on a tablet
+
+[Open guest practice](https://haoni0818.github.io/cs-learning-platform/). Choose Daily three for a short exercise or Class park for the sample garden. Progress stays in your browser. Use the local application below to work on school features.
+
 ## Visit the 3D class park
 
 On GitHub, choose **Code → Download ZIP** and extract the folder, or use an existing clone. Open `docs/class-park.html` in a browser with WebGL 2. Select **See a sample creation** to inspect the brass orrery. This local sandbox uses fictional students. Reloading clears your changes. No server, sign-in or completed lesson is required.

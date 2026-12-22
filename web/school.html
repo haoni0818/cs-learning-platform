@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="/ui/mobile-nav.css">
 <link rel="stylesheet" href="/ui/homework-editor.css">
 <link rel="stylesheet" href="/ui/feedback-check.css">
+<link rel="stylesheet" href="/ui/flag-review.css">
 <script src="/ui/chapter-class.js" defer></script>
 <script src="/ui/quick-check.js" defer></script>
 <script src="/ui/lesson-path.js" defer></script>
@@ -88,6 +89,7 @@
 <script src="/ui/progress.js" defer></script>
 <script src="/ui/homework-editor.js" defer></script>
 <script src="/ui/feedback-check.js" defer></script>
+<script src="/ui/flag-review.js" defer></script>
 <script src="/school.js" defer></script>
 <script src="/ui/mobile-nav.js" defer></script>
 </head>
@@ -170,6 +172,7 @@
         <span id="results-count" role="status" aria-live="polite"></span>
         <button type="button" id="clear-filters">Clear filters</button>
       </div>
+      <button type="button" id="flag-review-start" class="fr-launch" aria-haspopup="dialog" hidden></button>
       <select id="item" hidden aria-label="Current question"></select>
       <div id="question-list" class="list-group list-group-flush" aria-label="Question list" role="group"></div>
       <div class="question-pages" id="question-pages" hidden>

@@ -1,6 +1,6 @@
-# School production service · v0.63 and release history
+# School production service · v0.64 and release history
 
-**For the v0.63 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 34, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.64 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Use schema 34 (unchanged since v0.63), reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 

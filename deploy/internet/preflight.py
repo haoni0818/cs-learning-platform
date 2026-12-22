@@ -64,6 +64,7 @@ GET,POST /v1/feedback-check
 GET,PUT /v1/homework-draft
 PUT /v1/homework-edit
 GET,PUT /v1/question-flags
+GET /v1/question-flags/review
 GET /v1/quick-checks/current
 GET /v1/quick-checks/{id}
 POST /v1/quick-checks/{id}/answer
@@ -114,6 +115,8 @@ FEEDBACK_QUERY = (f'[?](?:attempt_id={FEEDBACK_UUID}&revision={FEEDBACK_REV}'
 DAILY_CHECK = '/v1/daily-path/check'
 EDIT = '/v1/homework-edit'
 FLAGS = '/v1/question-flags'
+FLAG_REVIEW = FLAGS + '/review'
+FLAG_REVIEW_URL = FLAG_REVIEW + '?question_id=9618_s24_12_q1'
 DRAFT = '/v1/homework-draft'
 DRAFT_QUESTION = r'9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?'
 DRAFT_READ = DRAFT + '?question_id=9618_s24_12_q1'
@@ -165,7 +168,7 @@ def proxy_rules():
                  DAILY_CHECK: '', EDIT: '', FLAGS: '', FEEDBACK_READ: ''}.get(path, '(?:[?].*)?')
         if path == FEEDBACK_CHECK:
             query = FEEDBACK_QUERY if method == 'GET' else ''
-        if path == DRAFT:
+        if path in (DRAFT, FLAG_REVIEW):
             query = '[?]question_id=' + DRAFT_QUESTION if method == 'GET' else ''
         yield f'        "~^{method}:{pattern}{query}$" {kind};'
 
@@ -237,14 +240,17 @@ def static_check(compare=False):
         sample = re.sub(r'{\w+}', 'abc-123', path)
         expected = ('auth' if path.startswith('/v1/auth/') else
                     'account' if path.startswith('/v1/') else 'public')
-        if path == DRAFT and method == 'GET':
-            sample = DRAFT_READ
+        if path in (DRAFT, FLAG_REVIEW) and method == 'GET':
+            sample = DRAFT_READ if path == DRAFT else FLAG_REVIEW_URL
         if path == FEEDBACK_CHECK and method == 'GET':
             sample = FEEDBACK_URL
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
     for ext in ('css', 'js'):
         require(decision('GET', '/ui/homework-editor.' + ext) == 'public', 'Homework editor asset blocked')
         require(decision('GET', '/ui/feedback-check.' + ext) == 'public', 'Feedback check asset blocked')
+        require(decision('GET', '/ui/flag-review.' + ext) == 'public', 'Flag review asset blocked')
+    require(decision('GET', FLAG_REVIEW + '?question_id=9618_w24_43_q99') == 'account',
+            'Flag comparison requires a student session')
     for revision in (1, 12, 123456789, 1000000000, 2000000000, 2147483646, 2147483647):
         for query in (f'attempt_id={FEEDBACK_ID}&revision={revision}',
                       f'revision={revision}&attempt_id={FEEDBACK_ID.upper()}'):
@@ -314,15 +320,17 @@ def static_check(compare=False):
         '/', '?stars=5', '?question_id=abc', '?learner_id=other', '?tenant_id=other',
     ))
     denied.extend((method, DRAFT) for method in ('POST','DELETE','PATCH','HEAD'))
-    denied.extend(('GET', DRAFT + suffix) for suffix in (
-        '', '/', '?question_id=', '?answer=synthetic', '?question_id=unknown',
-        '?question_id=9618_m24_12_q1', '?question_id=9618_S24_12_q1',
-        '?question_id=9618_s24_14_q1', '?question_id=9618_s24_52_q1',
-        '?question_id=9618_s24_12_q0', '?question_id=9618_s24_12_q01', '?question_id=9618_s24_12_q100',
-    ))
-    denied.extend(('GET', DRAFT_READ + suffix) for suffix in (
-        '&question_id=9618_w24_43_q9', '&learner_id=other', '&tenant_id=other', '&answer=synthetic',
-    ))
+    denied.extend((method, FLAG_REVIEW_URL) for method in ('POST','PUT','DELETE','PATCH','HEAD'))
+    for endpoint, valid_read in ((DRAFT, DRAFT_READ), (FLAG_REVIEW, FLAG_REVIEW_URL)):
+        denied.extend(('GET', endpoint + suffix) for suffix in (
+            '', '/', '?question_id=', '?answer=synthetic', '?question_id=unknown',
+            '?question_id=9618_m24_12_q1', '?question_id=9618_S24_12_q1',
+            '?question_id=9618_s24_14_q1', '?question_id=9618_s24_52_q1',
+            '?question_id=9618_s24_12_q0', '?question_id=9618_s24_12_q01', '?question_id=9618_s24_12_q100',
+        ))
+        denied.extend(('GET', valid_read + suffix) for suffix in (
+            '&question_id=9618_w24_43_q9', '&learner_id=other', '&tenant_id=other', '&answer=synthetic',
+        ))
     denied.extend(('PUT', DRAFT + suffix) for suffix in (
         '?question_id=9618_s24_12_q1', '?learner_id=other', '?tenant_id=other', '?answer=synthetic',
     ))
@@ -361,7 +369,19 @@ def static_check(compare=False):
         require(token in private, 'Incomplete private WebSocket snippet')
     if compare:
         sys.path.insert(0, str(HERE.parents[1]))
-        from production_api import app
+        import asyncio
+        from production_api import app, ui_asset
+        web = HERE.parents[1] / 'web'
+        page = (web / 'school.html').read_text('utf8')
+        # The wildcard UI route alone cannot prove an asset is in the build
+        # or that the application actually allows the browser to load it.
+        for ext, mime in (('js','text/javascript'), ('css','text/css')):
+            name = 'flag-review.' + ext
+            source = web / 'school-ui' / name
+            response = asyncio.run(ui_asset(name))
+            require(response.path == source and response.media_type == mime and source.is_file()
+                    and source.stat().st_size and f'"/ui/{name}"' in page,
+                    f'Check the flag review asset and school page reference for {name}')
         contract = app.openapi()
         paths = contract['paths']
         require(set(paths.get(TEACHER_REVIEW, {})) == {'get'},
@@ -401,11 +421,13 @@ def static_check(compare=False):
         require(rating.get('requestBody', {}).get('required') and
                 not any(p.get('in') == 'query' for p in rating.get('parameters', [])),
                 'Ratings require a body and no query')
-        draft = paths.get(DRAFT, {})
-        params = [p for p in draft.get('get', {}).get('parameters', []) if p.get('in') == 'query']
-        require(len(params) == 1 and params[0]['name'] == 'question_id' and params[0].get('required')
-                and params[0]['schema'].get('pattern') == '^' + DRAFT_QUESTION + '$',
-                'Homework reads require exactly one supported question identifier')
+        require(set(paths.get(FLAG_REVIEW, {})) == {'get'}, 'Flag review must be read-only')
+        for path in (DRAFT, FLAG_REVIEW):
+            read = paths.get(path, {}).get('get', {})
+            params = [p for p in read.get('parameters', []) if p.get('in') == 'query']
+            require('requestBody' not in read and len(params) == 1 and params[0]['name'] == 'question_id'
+                    and params[0].get('required') and params[0]['schema'].get('pattern') == '^' + DRAFT_QUESTION + '$',
+                    f'{path} requires exactly one supported question identifier and no request body')
         fields = required_json(contract, DRAFT, 'put', {'question_id','version','answer'})
         require(fields['question_id'].get('pattern') == '^' + DRAFT_QUESTION + '$'
                 and fields['version'].get('pattern') == '^[0-9a-f]{64}$'

@@ -130,7 +130,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.63',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.64',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -294,6 +294,7 @@ async def ui_asset(asset: str):
         'attempt-history.js':'text/javascript',
         'homework-editor.js':'text/javascript', 'homework-editor.css':'text/css',
         'feedback-check.js':'text/javascript', 'feedback-check.css':'text/css',
+        'flag-review.js':'text/javascript', 'flag-review.css':'text/css',
         'class-quest.js':'text/javascript','class-quest.css':'text/css',
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
         'daily-history.js':'text/javascript', 'daily-history.css':'text/css',

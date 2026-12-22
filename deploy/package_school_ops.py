@@ -1,4 +1,4 @@
-"""Build a reviewed v0.63 operations ZIP outside the project, without publishing it."""
+"""Build a reviewed v0.64 operations ZIP outside the project, without publishing it."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -14,21 +14,21 @@ ROOT = Path(__file__).resolve().parents[1]
 # Pin contents as well as names. Local edits to a Compose file or a guide might
 # contain personal data or service credentials. Review before changing a pin.
 REVIEWED = {
-    "SCHOOL-IT.md": "5433e3a0345a3d1eff9543d90a94e3b3436e2b0a5c40026d0b708194af3c7d7d",
-    "deploy/README.md": "6c84f1ccacc3450665993ed827a2a773d9e044b42fc14556c42c5dbd8017f666",
-    "deploy/STUDENT-HOST.md": "d51efa0e09fb8c1be832a638367c6f2c1d16188fdfc5d21689114e9d94d1c877",
+    "SCHOOL-IT.md": "1807d9bd5e4076ced0bfa7921fcffcbeffb7b3d76a765a648ddb9e459a62dc53",
+    "deploy/README.md": "bbd293053b9da61578e703716af96a188f308ad8ddc0cc33e5c308c68d9d6561",
+    "deploy/STUDENT-HOST.md": "1bbf8a26a680ff2d2b90969943491c7bfe4538c1b3396b77e8ee6e1b79721c2c",
     "deploy/Dockerfile": "003452f2f05577ec08ee20081ed18de4a94397ce9ce611f8a468a4bf62767fcb",
     "deploy/Dockerfile.dockerignore": "81623d5bde2f9678ca6e660d0dd9afee4a4ad742eda9f288f190def69ebd33f3",
     "deploy/backup.sh": "bd893ba5c76d76355f197771820a1fbb18ac0cdddd639c5728f0dda3586ffe23",
     "deploy/bootstrap.sh": "0161238f2475c7c44e2300af8d46d3b70123e204942c926b7b9519bddff61f70",
     "deploy/compose.catalog.yaml": "6df95dfce4cf549c69848bbc39c56754b27a2a5d68716a28751fc15e4ae45ff6",
-    "deploy/compose.yaml": "948c9779915f44cd2f330003432dd2c5ed97dddcfdfda04f85684cbb43b79351",
+    "deploy/compose.yaml": "f7456a53c3a04247ca2b2ed45e190c48bc406612247157a3f45faa116149eab8",
     "deploy/failure_drill.py": "f05b6ba11cdb8bb2f78c1830dcb08ba2ce4ba421e78715fae19f9d26b10e35bd",
     "deploy/grants.sql": "fc6b2eeea6aa1b40ad9e06e2e83962113d890688cbee16e596e3ae410127a9c4",
     "deploy/haproxy.cfg": "06bc571610a59a6e9d7d3cd81b0d91665bd45663c50d730a57692fb9f729e3b4",
-    "deploy/internet/README.md": "d05a643f7eb2f35e6ae76de244bc5d838aa92f324a451569bbcdf84bc148e8d0",
-    "deploy/internet/loopback.py": "eb58d3f81e2f4310309dd02a13a817e83e9eb3b638874fe212175b1068ca577e",
-    "deploy/internet/preflight.py": "9ec486b2cf73ad4e44efda17460ca468385696b43bb3142a432326d8c268dc5f",
+    "deploy/internet/README.md": "91d54b99600873a0236dca951cacd921a80ce4e45a3e5cea1b52469a10612510",
+    "deploy/internet/loopback.py": "bf0c2e3ab4e756f9e5d60b2541d06de66ae4303c89be64f1c821b0160de2b997",
+    "deploy/internet/preflight.py": "858d5e7604712484405e1b499855bb9abf95d3e435e3151eb9850f10e70e86be",
     "deploy/internet/private-voice.inc": "0ca2e12db087d3d22b0f3a022e655fbdbcc0ba87bbb9132653d557a5926e8ff0",
     "deploy/internet/student.conf.in": "36f99e0e53d93763b08e427ecf3e933c1c21ec7e4e91b2f2d0c081d69773cc92",
     "deploy/launch.py": "3fd8fbdba06b88cb7485c3a185580544a53998b5a7b5e21cfba1a987fecfbc6a",
@@ -53,8 +53,8 @@ def build():
     checks = json.loads(subprocess.check_output(
         [sys.executable, "-I", "-B", "deploy/internet/preflight.py", "--routes"], cwd=ROOT))
     if (checks["allowed_methods_and_paths"], checks["denied_checks"],
-            checks["compared_with_fastapi"], checks["network_calls"]) != (93, 245, True, 0):
-        raise ValueError("Unexpected v0.63 gateway check results")
+            checks["compared_with_fastapi"], checks["network_calls"]) != (94, 266, True, 0):
+        raise ValueError("Unexpected v0.64 gateway check results")
     files["SHA256SUMS"] = "".join(f"{digest}  {name}\n" for name, digest in REVIEWED.items()).encode()
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:

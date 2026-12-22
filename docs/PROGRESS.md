@@ -14,6 +14,12 @@ Choose **Homework → View submission → Edit submission**. Check your text and
 
 Editing is available on the latest unmarked teacher submission for a current assignment or a required personal set item. Timed attempts, AI grading and optional practice are excluded. Editing pauses during an active timed paper. The school keeps the original and later versions under one attempt. The teacher queue shows the latest version. If the student changes it while a teacher is marking, the teacher must read the new answer before publishing. The marking draft stays in place.
 
+## Reviewing flags
+
+Choose **Past papers → Flagged** and optionally filter by chapter or paper. Open **Review** to try up to three questions. You can also start from **Mistake book → Flagged questions**. A flag means you want another look. It never counts as a mistake.
+
+Work on paper or type in the private scratchpad. The scratchpad stays in this tab while you close and reopen the panel. Finishing that question, removing its flag, signing out or reloading clears it. **Compare answers** checks for your most recent ordinary answer and any published teacher feedback. Comparisons are withheld during a timed sitting and when related work is protected. A missing answer is shown as such. Choose **Keep flagged** to revisit a question or **Remove flag** to take it off your list. Neither action submits work, grants XP, counts as a check-in, edits a draft or changes a mark.
+
 ## Flagging a question
 
 Select the small flag beside the marks on an assignment or past paper. You can flag a question before answering or after seeing the mark. Your own **Past papers → Flagged** list is available on the same school account across devices. On a phone choose **Papers → Flagged**. Open a question and select its flag again to remove it. The question and the current answer stay on screen. The mark, homework status and daily check-in stay unchanged. A flag inside a timed paper belongs to that sitting.

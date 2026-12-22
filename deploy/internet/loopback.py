@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 
-from preflight import (DAILY_CHECK, EDIT, FLAGS, DRAFT, DRAFT_READ, FEEDBACK_CHECK, FEEDBACK_ID, FEEDBACK_READ, FEEDBACK_URL,
+from preflight import (DAILY_CHECK, EDIT, FLAGS, FLAG_REVIEW, FLAG_REVIEW_URL,
+                       DRAFT, DRAFT_READ, FEEDBACK_CHECK, FEEDBACK_ID, FEEDBACK_READ, FEEDBACK_URL,
                        HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
                        NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
@@ -171,6 +172,8 @@ def trial(tmp, nginx, openssl, api):
         request('/ui/homework-editor.js',200)
         request('/ui/feedback-check.css',200)
         request('/ui/feedback-check.js',200)
+        request('/ui/flag-review.css',200)
+        request('/ui/flag-review.js',200)
         request('/school.js',421,headers={'Host':'outside.invalid'})
         for path in ('/?view=teacher','/?view=student','/health/ready','/v1/teacher/queue',
                      '/v1/voice/stream','/v1/new','/v1/%74eacher/queue'):
@@ -255,6 +258,16 @@ def trial(tmp, nginx, openssl, api):
         request(FLAGS+'?learner_id=other',404,headers={'Cookie':cookie})
         request(FLAGS,200,headers={'Cookie':cookie})
         require(api.seen[-1][1]==FLAGS, 'Private question flags route changed')
+        request(FLAG_REVIEW_URL,401)
+        request(FLAG_REVIEW_URL,403,headers={'Cookie':cookie,'Origin':'https://outside.invalid'})
+        for uri in (FLAG_REVIEW, FLAG_REVIEW_URL+'&learner_id=other',
+                    FLAG_REVIEW_URL+'&question_id=9618_w24_43_q9', FLAG_REVIEW_URL+'&answer=synthetic'):
+            request(uri,404,headers={'Cookie':cookie})
+        request(FLAG_REVIEW_URL,404,'POST',headers)
+        request(FLAG_REVIEW_URL,404,'PUT',headers)
+        request(FLAG_REVIEW_URL,200,headers={'Cookie':cookie})
+        method,uri,_,sent=api.seen[-1]
+        require((method,uri,sent)==('GET',FLAG_REVIEW_URL,b''), 'Flag comparison request changed')
         request(FEEDBACK_READ,401,'PUT',{'Origin':origin})
         request(FEEDBACK_READ,403,'PUT',{'Cookie':cookie})
         request(FEEDBACK_READ,404,headers={'Cookie':cookie})
@@ -338,6 +351,7 @@ def trial(tmp, nginx, openssl, api):
                 network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
                 homework_query_and_body=True,homework_assets=True,feedback_read_body=True,
                 homework_edit_body=True,question_flags_verified=True,daily_variant_body=True,
+                flag_review_assets=True,flag_review_query=True,
                 feedback_check_assets=True,feedback_check_query_and_body=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)

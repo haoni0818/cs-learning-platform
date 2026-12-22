@@ -74,7 +74,11 @@ function renderPaper(pages) {
   const host=el('paper-layout');
   host.replaceChildren();
   if(readingURL){URL.revokeObjectURL(readingURL);readingURL=null;}
-  if(!pages?.length)return false;
+  readingURL=paperLayoutURL(pages,host);
+  return !!readingURL;
+}
+function paperLayoutURL(pages,host) {
+  if(!pages?.length)return null;
   const make=(parent,tag,attrs)=>{
     const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
     for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
@@ -100,8 +104,18 @@ function renderPaper(pages) {
     }
     top+=page.height+12;
   }
-  readingURL=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
-  return true;
+  return URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+}
+async function originalBlob(id,signal){
+  const response=await fetch('/v1/questions/'+encodeURIComponent(id)+'/image',{
+    headers:{...authHeaders(),Accept:'image/webp, image/png'},cache:'no-store',
+    mode:'same-origin',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])
+  });
+  if(response.status===401)closeAccountPage('expired');
+  if(!response.ok)throw Error('Original unavailable');
+  const blob=await response.blob();
+  if(!['image/png','image/webp'].includes(blob.type))throw Error('Invalid scan');
+  return blob;
 }
 async function requestOriginal(){
   const run=generation,id=current;
@@ -112,15 +126,8 @@ async function requestOriginal(){
   el('image-message').textContent='Loading the original…';
   let url;
   try {
-    const response=await fetch('/v1/questions/'+encodeURIComponent(id)+'/image',{
-      headers:{...authHeaders(),Accept:'image/webp, image/png'},cache:'no-store',
-      mode:'same-origin',redirect:'error',signal:AbortSignal.any([control.signal,AbortSignal.timeout(15000)])
-    });
-    if(response.status===401){closeAccountPage('expired');return;}
-    if(!response.ok)throw Error('Original unavailable');
-    const blob=await response.blob();
+    const blob=await originalBlob(id,control.signal);
     if(run!==generation || control.signal.aborted)return;
-    if(!['image/png','image/webp'].includes(blob.type))throw Error('Invalid scan');
     url=URL.createObjectURL(blob);
     const image=el('illustration');
     image.src=url;
@@ -795,6 +802,7 @@ function closeAccountPage(reason) {
   window.HomeworkFeedback.reset();
   window.SubmissionEdit.reset();
   window.FeedbackCheck.reset();
+  window.FlagReview.reset();
   window.HomeworkEditor.reset();
   drafts.clear();
   pendingSubmissions.clear();
@@ -818,6 +826,7 @@ click(el('out'),async () => {
   window.HomeworkFeedback.reset();
   window.SubmissionEdit.reset();
   window.FeedbackCheck.reset();
+  window.FlagReview.reset();
   window.HomeworkEditor.reset();
   token='';
   location.reload();

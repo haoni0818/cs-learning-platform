@@ -1,0 +1,91 @@
+"""The GitHub Pages release is the guest practice site at any project path."""
+from base64 import b64encode
+from hashlib import sha256
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from urllib.parse import urljoin, urlsplit
+
+from scripts import build_pages
+
+
+class References(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+        self.policies = []
+
+    def handle_starttag(self, tag, attrs):
+        self.urls.extend(value for key, value in attrs if key in {"href", "src", "action"})
+        fields = dict(attrs)
+        if tag == "meta" and fields.get("http-equiv") == "Content-Security-Policy":
+            self.policies.append(fields["content"])
+
+
+class Pages(unittest.TestCase):
+    def test_public_site_is_portable_and_preserves_csp(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "pages"
+            self.assertEqual(build_pages.build(out), out / "index.html")
+            files = {p.name for p in out.iterdir()}
+            self.assertEqual(files, {
+                ".nojekyll", "index.html", "notes.html", "park-sample.html", "study.css", "study.js",
+                "recall.js", "bank.json", "meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg",
+                "chapter-flag.svg", "summit.svg",
+            })
+            self.assertTrue(all(p.is_file() and not p.is_symlink() for p in out.iterdir()))
+            self.assertEqual((out / ".nojekyll").read_bytes(), b"")
+            bank = json.loads((out / "bank.json").read_bytes())
+            self.assertEqual(bank, build_pages.build_vercel.bank())
+            self.assertEqual(len(bank["topics"]), 6)
+
+            for name in ("index.html", "notes.html", "park-sample.html"):
+                page = (out / name).read_text("utf-8")
+                parser = References()
+                parser.feed(page)
+                self.assertEqual(len(parser.policies), 1)
+                policy = parser.policies[0]
+                self.assertIn("base-uri 'none'", policy)
+                self.assertIn("form-action 'none'", policy)
+                self.assertNotIn("Class sign in", page)
+                self.assertIn("./", parser.urls)
+                if name == "park-sample.html":
+                    code = page.split("<script>", 1)[1].split("</script>", 1)[0]
+                    digest = b64encode(sha256(code.encode()).digest()).decode("ascii")
+                    self.assertIn(f"script-src 'sha256-{digest}'", policy)
+                    self.assertIn("connect-src blob:;", policy)
+                    self.assertIn("default-src 'none'", policy)
+                    self.assertIn('location.pathname.endsWith("/park-sample.html")', code)
+                    self.assertNotIn("Everyone in this class can see it.", page)
+                else:
+                    self.assertIn("./park-sample.html?example=1", parser.urls)
+                if name == "index.html":
+                    self.assertIn("connect-src 'self'", policy)
+                    self.assertIn("./notes.html", parser.urls)
+                for prefix in ("/", "/cs-learning-platform/", "/review/a/project/"):
+                    base = "https://guest.invalid" + prefix
+                    for ref in parser.urls:
+                        url = urlsplit(urljoin(base + name, ref))
+                        self.assertEqual(url.netloc, "guest.invalid")
+                        self.assertTrue(url.path.startswith(prefix), (name, ref))
+                        self.assertIn(url.path[len(prefix):] or "index.html", files)
+
+            script = (out / "study.js").read_text("utf-8")
+            self.assertIn("fetch('./bank.json'", script)
+            self.assertIn("'./'+file+'.svg'", script)
+            self.assertIn("new URL('./',location.href).pathname", script)
+            self.assertNotIn("/v1/", script)
+
+    def test_output_cannot_overwrite_files_or_publish_the_checkout(self):
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                build_pages.build(tmp)
+            self.assertFalse(list(Path(tmp).iterdir()))
+        with self.assertRaises(ValueError):
+            build_pages.build(build_pages.ROOT / "_pages")
+
+
+if __name__ == "__main__":
+    unittest.main()

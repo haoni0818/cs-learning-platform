@@ -964,11 +964,14 @@ window.Insights=(()=>{
     publishWork({...studentWork,unread_feedback});
   }
   function publishWork(res){
+    // A save on another device can change the order without adding a draft.
+    // Only Today uses that order. Keep the Homework list and its focus intact.
+    const draftsChanged=JSON.stringify(res.draft_ids)!==JSON.stringify(studentWork?.draft_ids);
     studentWork=res;
     const fresh=window.HomeworkFeedback.snapshot(res.unread_feedback||[]);
     const order=new Map([...fresh.keys()].map((id,i)=>[id,i+1]));
     const sign=JSON.stringify([res.items,res.check,res.practice_set,res.feedback_checks,[...fresh.values()]]);
-    if(sign===studentSig)return;
+    if(sign===studentSig&&!draftsChanged)return;
     // Use the complete assignment snapshot, never a page of answer history.
     // A new assignment can have the same question as an older marked one.
     const follow=new Map();
@@ -1001,11 +1004,13 @@ window.Insights=(()=>{
     const rank=q=>!q.attempted?0:q.newFeedback?1:q.score==null?2:3;
     const rows=[...follow.values()].sort((a,b)=>rank(a)-rank(b)||a.newFeedback-b.newFeedback||
       Date.parse(b.created_at)-Date.parse(a.created_at));
-    navigation.homeworkAttempts([...rows,...(personal?.items||[]).filter(q=>!q.optional||q.followup)]);
     const scroll=el('revision').scrollTop;
-    drawStudent(rows);
-    window.PracticeSets?.sync(personal||null,true);
-    window.StudyPlan?.assigned(rows,res.check,personal);
+    if(sign!==studentSig){
+      navigation.homeworkAttempts([...rows,...(personal?.items||[]).filter(q=>!q.optional||q.followup)]);
+      drawStudent(rows);
+      window.PracticeSets?.sync(personal||null,true);
+    }
+    window.StudyPlan?.assigned(rows,res.check,personal,res.draft_ids);
     el('revision').scrollTop=scroll;
     studentSig=sign;
   }
