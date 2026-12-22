@@ -51,7 +51,7 @@ window.CleanProfile = (() => {
     if (!Array.isArray(values)) return result;
     for (const m of values.slice(0,size(id))) {
       if (!map(m) || !int(m.index,size(id)) || !bool(m.corrected) || result.some(r=>r.index===m.index)) continue;
-      if (practice && (!int(m.via,8) || !m.via)) continue;
+      if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
       result.push(row);
@@ -64,7 +64,9 @@ window.CleanProfile = (() => {
     const rows = [];
     for (const r of values) {
       if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
-      rows.push({id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true});
+      const row = {id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true};
+      if (r.hintUsed === true) row.hintUsed = true;
+      rows.push(row);
     }
     return rows;
   }
@@ -90,6 +92,8 @@ window.CleanProfile = (() => {
     if (cards) return clean;
     const current = ids[raw.pos];
     if (current !== undefined && int(raw.item,size(current))) clean.item = raw.item;
+    if (clean.item !== undefined && bool(raw.hintUsed)) clean.hintUsed = raw.hintUsed;
+    if (results.length > raw.pos && scheduled.includes(current) && raw.reviewed === true) clean.reviewed = true;
     // A saved result without its question would show feedback for a different item.
     if (results.length > raw.pos && clean.item === undefined) return;
     for (const id of ids) {
@@ -103,6 +107,11 @@ window.CleanProfile = (() => {
       }
     }
     return clean;
+  }
+
+  function evidence(target,source) {
+    if (source.assisted === true && target.stage < 3) target.assisted = true;
+    if (int(source.independent,target.stage+1)) target.independent = source.independent;
   }
 
   function copy(state) {
@@ -125,9 +134,17 @@ window.CleanProfile = (() => {
           int(progress.index,size(id))) {
         (clean.followUps ??= {})[id] = {start:progress.start,day:progress.day,stage:progress.stage,
           index:progress.index,misses:misses(progress.misses,id,false)};
+        evidence(clean.followUps[id],progress);
       }
     }
     const validId = id => skill(id) || fields.has(id);
+    // One in-progress hinted prompt per skill. Never retain hint text.
+    for (const id of [...Array(24).keys(),...fields]) {
+      const marked = own(state.reviewHints,id);
+      if (map(marked) && day(marked.day) && int(marked.index,size(id))) {
+        (clean.reviewHints ??= {})[id] = {day:marked.day,index:marked.index};
+      }
+    }
     if (Array.isArray(state.days)) {
       clean.days = [...new Set(state.days.slice(-90).filter(day))];
       for (const d of clean.days.slice(-7)) {
@@ -141,8 +158,9 @@ window.CleanProfile = (() => {
       if (int(recent,size(id))) clean.recent[id] = recent;
       if (int(tries,10000000)) clean.tries[id] = tries;
       if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
-          r.due === (r.stage === 3 ? null : r.day + [1,3,7][r.stage])) {
+          r.due === (r.stage === 3 ? null : r.day + (r.assisted === true ? 1 : [1,3,7][r.stage]))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        evidence(clean.reviews[id],r);
       }
       const previous = misses(own(state.skillMisses,id),id,true);
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;

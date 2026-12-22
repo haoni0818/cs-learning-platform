@@ -1,14 +1,18 @@
-# CS Learning Platform · v0.68 public trial
+# CS Learning Platform · v0.69 public trial
 
-[**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=68#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=68#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=68#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=68#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=68#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
+[**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=69#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=69#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=69) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=69#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=69#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=69#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
 
 **Week 1 is due 28 December 2026 at 23:59 Shanghai time.** Answer eight short Chapter 1 questions. Sign in with your assigned code and password, then wait for **Submitted to your teacher** after submitting. Guests must give their teacher the latest JSON file privately. [How to submit, revise and review](docs/WEEK-01.md)
 
-**Public trial v0.68** uses seven randomly coded student accounts and a separate teacher login. Signed-in progress syncs automatically. Daily three can revisit a missed homework skill the next day. After a quiz, students can rate the experience and leave an optional comment. GitHub Pages hosts the static site. Firebase handles sign-in and data storage in [the trial environment](docs/VERCEL.md).
+**Public trial v0.69** uses seven randomly coded student accounts and a separate teacher login. Signed-in progress syncs automatically. Daily three can revisit a missed homework skill the next day. After a quiz, students can rate the experience and leave an optional comment. GitHub Pages hosts the static site. Firebase handles sign-in and data storage in [the trial environment](docs/VERCEL.md).
 
-**My scenes** · Open the weekly strip on [Today](https://haoni0818.github.io/cs-learning-platform/?v=68#today) to change your background. Answer all four skills in one topic correctly to earn Paper boat. A three-day streak unlocks Autumn grove. A seven-day streak unlocks Starlight. The shortcut continues an unfinished lesson or offers just the missing skills. There is no effect on homework marks.
+[**Try a friend challenge**](https://haoni0818.github.io/cs-learning-platform/#challenge/1/2/1/1) · After a correct practice answer, choose a new question for the same skill, pick a hint and copy the link. Anyone with the link can play. The link contains no names, responses or scores.
 
-**[First lesson](https://haoni0818.github.io/cs-learning-platform/?v=68#today)** · A new profile starts with a real Chapter 1 flashcard. Either self-rating opens three short questions. Completing them opens the weekly review. **Skip guide**, sign-in and homework remain available from the start. Returning learners go straight to their existing work.
+**Mistakes** shows three steps for each scheduled skill. A correct answer with a hint keeps your progress and brings back a fresh question tomorrow. Three independent checks on different days earn a separate confirmation.
+
+**My scenes** · Open the weekly strip on [Today](https://haoni0818.github.io/cs-learning-platform/?v=69#today) to change your background. Answer all four skills in one topic correctly to earn Paper boat. A three-day streak unlocks Autumn grove. A seven-day streak unlocks Starlight. The shortcut continues an unfinished lesson or offers just the missing skills. There is no effect on homework marks.
+
+**[First lesson](https://haoni0818.github.io/cs-learning-platform/?v=69#today)** · A new profile starts with a real Chapter 1 flashcard. Either self-rating opens three short questions. Completing them opens the weekly review. **Skip guide**, sign-in and homework remain available from the start. Returning learners go straight to their existing work.
 
 **School service v0.65 · schema 34** remains separate. In this Cambridge International AS & A Level Computer Science (9618) application, students open **Today** for one recommended task. Teachers use **Class insights** to inspect the original question and mark scheme and assign follow-up work.
 

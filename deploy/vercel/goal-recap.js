@@ -11,7 +11,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome leaves this form. First attempts and the review
   // calendar remain independent of these optional corrections.
-  function retry(detail,row,status,{check,record}) {
+  function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const field = add(form,'label','field');
@@ -40,6 +40,7 @@ window.GoalRecap = (() => {
         form.remove();
         note.textContent = 'Correct. Your score and review dates stay the same.';
         note.classList.add('is-fixed');
+        offer?.(detail,row.id,row.index);
         note.tabIndex = -1;
         note.focus({preventScroll:true});
         return;
@@ -76,7 +77,7 @@ window.GoalRecap = (() => {
       add(summary,'span','',skill.name);
       const fixed = !correct && corrected(row);
       const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
-        correct?'Correct':fixed?'Corrected':'Missed');
+        correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
       if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
       else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
       terms(add(detail,'p','recap-prompt'),item.prompt);
@@ -88,6 +89,7 @@ window.GoalRecap = (() => {
       add(box,'strong','',item.answer+unit);
       terms(add(box,'p'),item.explanation);
       solution.open = correct || fixed;
+      if(correct||fixed)options.offer?.(detail,row.id,row.index);
     });
   }
 

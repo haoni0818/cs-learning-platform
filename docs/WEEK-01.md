@@ -2,17 +2,21 @@
 
 **22–28 December 2026 · Due by 23:59:59 Shanghai time (UTC+8) on 28 December.**
 
-[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=68#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=68#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68)
+[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=69#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=69#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=69)
 
 ## For students
 
-On [Today](https://haoni0818.github.io/cs-learning-platform/?v=68#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
+On [Today](https://haoni0818.github.io/cs-learning-platform/?v=69#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
 
 After your first lesson, you can do the two goals in either order. Finishing either one keeps your streak going. A half ring means one goal is complete. A tick means both. Tap a date to revisit the card or retry a missed question. Corrections leave your original score, homework and future review dates unchanged. Daily goals refresh at midnight in Shanghai.
 
+**Challenge a friend** appears after a correct practice answer and on eligible questions in the weekly review. Use **Swap** to change the question. Choose one of two hints, then **Copy challenge link** and share it yourself. Anyone with the link can play without signing in. Each player keeps their own results. Missed challenges appear in **Mistakes** and can be retried there. Challenges leave daily goals and homework marks unchanged.
+
+**Mistakes** shows your next review date and up to three completed checks. Answer a new question from memory after one day, then three days, then seven. If you use a hint and get it right, you keep earlier checks and try again tomorrow. An incorrect scheduled answer restarts the cycle. Your submitted homework stays the same.
+
 **My scenes** sits next to your streak. Choose a background there or use **Use scene** on the results screen. Finish one topic by answering a question correctly for each of its four skills. You can do this over several sessions. A three-day or seven-day streak also earns a new scene. Missing a day leaves your scenes available.
 
-1. Choose **Sign in** and enter the code and password your teacher gave you. The v0.68 trial has seven student accounts.
+1. Choose **Sign in** and enter the code and password your teacher gave you. The v0.69 trial has seven student accounts.
 2. If asked on first sign-in, select only your own local profile and choose **Copy my progress**, or **Start fresh**. Copying keeps the original on this device and leaves old quiz ratings behind. Previously submitted homework goes to your teacher. Drafts stay private to your account.
 3. Answer all eight questions. Keep leading zeros in fixed-width binary. Your progress syncs automatically. Choose **Review answers**, then **Submit homework**. Wait for **Submitted to your teacher**. This confirms server receipt. If needed, use **Retry submission**.
 4. To revise, choose **Edit submission**, then **Update submission**. Check the new receipt. **View history** keeps earlier versions. Sign out on shared devices.
@@ -23,7 +27,7 @@ After your first lesson, you can do the two goals in either order. Finishing eit
 
 ## For teachers
 
-Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
+Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=69). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
 
 **Class review** puts the most missed questions first. Expand one to see who needs help. **Activity feedback** shows ratings and comments separately from grades. CSV exports exclude comments and raw answers. Sign out when finished.
 

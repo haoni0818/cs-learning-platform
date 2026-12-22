@@ -13,11 +13,11 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue the v0.68 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue the v0.69 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
-## Week 1 public trial · v0.68
+## Week 1 public trial · v0.69
 
-[Homework](https://haoni0818.github.io/cs-learning-platform/?v=68#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=68#mistakes) · [Student and teacher guide](docs/WEEK-01.md)
+[Homework](https://haoni0818.github.io/cs-learning-platform/?v=69#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=69) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=69#mistakes) · [Student and teacher guide](docs/WEEK-01.md)
 
 GitHub Pages serves the static site. The trial uses Firebase Authentication and Firestore Standard in Singapore for seven randomly coded student accounts and a separate teacher account. Keep the account list, passwords, code-to-name mapping, exports and deployment secrets out of Git. Use a simulated cloud adapter and synthetic records for development.
 
@@ -69,6 +69,7 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 ## Where to resume
 
+- **v0.69 public trial** adds optional friend challenges using fixed question and hint IDs. Keep version 1 IDs stable. A correct scheduled review with a hint keeps the current stage and schedules a new question tomorrow. Older records retain their dates without gaining unverified independent passes.
 - **v0.68 public trial** adds three unlockable home scenes and a shortcut to practise the remaining skills in one topic. The new artwork is included in the Pages allowlist and the single-file handout.
 - **v0.67 public trial** introduces the optional guided first lesson, a two-goal week view and in-place corrections. Daily practice and rated cards both count towards the streak.
 - **v0.66 public trial** adds account sync, teacher collection, optional quiz feedback and next-day homework review. School service v0.65 stays on schema 34.

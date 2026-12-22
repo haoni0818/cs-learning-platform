@@ -52,6 +52,31 @@ test('real card, review, follow-up, draft and unfinished sessions survive withou
   assert.deepEqual(JSON.parse(JSON.stringify(state)),expected);
 });
 
+test('review evidence and a challenge miss survive a profile round trip without text', () => {
+  const state = original();
+  const {GuestRecall:practice,GuestFollowUp:homework} = browser;
+  assert.ok(practice.record(state,1,3,day+1,true,true,false));
+  assert.ok(practice.record(state,1,4,day+4,true,true,true));
+  assert.ok(homework.record(state,field,1,day+2,true,true,false));
+  assert.ok(homework.record(state,field,2,day+5,true,true,true));
+  practice.remember(state,2,1,false,8);
+  state.sessions.daily.hintUsed = state.sessions.daily.reviewed = true;
+  state.logs[day][1].hintUsed = true;
+  state.reviewHints = {2:{day,index:1,text:'discard'},25:{day,index:0},3:{day,index:-1}};
+  const saved = copy(copy(state));
+  assert.deepEqual(saved.reviewHints,{2:{day,index:1}});
+  assert.equal(saved.reviews[1].due,day+5);
+  for (const row of [saved.reviews[1],saved.followUps[field]]) {
+    assert.equal(row.assisted,true);
+    assert.equal(row.independent,1);
+    assert.equal(row.stage,1);
+  }
+  assert.equal(saved.sessions.daily.hintUsed,true);
+  assert.equal(saved.sessions.daily.reviewed,true);
+  assert.equal(saved.logs[day][1].hintUsed,true);
+  assert.deepEqual(saved.skillMisses[2],[{index:1,via:8,corrected:false}]);
+});
+
 test('arbitrary nested extensions, local profile codes, comments and ratings stay local', () => {
   const state = original();
   const expected = copy(state);

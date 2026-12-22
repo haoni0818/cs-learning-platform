@@ -1,6 +1,6 @@
-# Public trial v0.68 and guest builds
+# Public trial v0.69 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=68#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=68) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=68#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=68#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=69#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=69) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=69#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=69#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=68#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=69#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -34,6 +34,12 @@ python -B scripts/build_guest_offline.py --out ../CS-Learning-Chapter-1.html
 
 Open the file directly in a modern browser. It includes the six revision notes, 24 skills, 370 practice prompts, 24 cards and a local mistake book. The offline page works without a network and saves quiz ratings locally. Hand in the homework JSON and optional feedback file through a private channel for [manual review](WEEK-01.md#offline-collection). Saving progress for local files depends on the browser. Keep the same filename, location and browser profile. Private browsing can discard progress when the window closes.
 
+## Friend challenges
+
+**Challenge a friend** opens a preview of another question for the same skill. Students can swap the question and choose a hint. Only **Copy challenge link** requests clipboard access. If copying fails, select the address manually. The offline handout also produces a public Pages link. Opening the shared link requires internet access.
+
+Anyone holding a [sample link](https://haoni0818.github.io/cs-learning-platform/#challenge/1/2/1/1) can practise without signing in. The fragment holds only the format version, skill ID, question index and hint choice. Keep the order of version 1 questions and hints stable when extending the bank. The recipient sees no sender identity, grades or replies. There is no inbox. A missed question is stored in the player's own mistake book. Retrying one leaves homework, daily goals and scheduled review progress unchanged.
+
 ## My scenes
 
 After the guided lesson, open **My scenes** in the seven-day strip. Guests keep selections in the current profile. Signed-in students also keep them in the private progress snapshot. The artwork ships with the site and offline file. Only a selection, viewed scene IDs and the highest unlocked streak tier need saving for scenes. No new external service or teacher access is required.
@@ -51,7 +57,7 @@ The topic shortcut prioritises a paused round. Otherwise it offers the remaining
 
 ## Review schedule
 
-Starting the next day, **Daily three** can revisit one missed homework skill with a fresh question alongside due practice and rotating skills. Reviews follow the Shanghai calendar. Correct scheduled reviews extend the interval to three days and then seven. A missed review restarts the cycle tomorrow. **Mistakes** offers original questions and solutions. Early retries keep the schedule, check-in and homework submission unchanged.
+Starting the next day, **Daily three** can revisit one missed homework skill with a fresh question alongside due practice and rotating skills. Reviews follow the Shanghai calendar. Correct scheduled reviews without hints extend the interval to three days and then seven. A correct review with a hint keeps the current stage and brings the skill back tomorrow. The same rule applies to practice and homework follow-ups. Reopening a hinted review on the same day keeps the hint flag for that question. Older profiles retain their schedule. Only recorded passes without hints contribute to the independent recall message. A missed review restarts the cycle tomorrow. **Mistakes** offers original questions and solutions. Early retries keep the schedule, check-in and homework submission unchanged.
 
 Select a date in the seven-day strip to review the original questions or the day's card. Half rings represent one recorded goal. Ticks represent both. In-place retries are optional and update the correction in Mistakes without changing the original score, check-in, homework or review dates. Practice retains question indices for seven days and one card ID per active card day for up to 90 calendar days. Older clients retained only the latest rating per card, so some earlier dates may be incomplete. A due date or an undated rating never creates attendance. Streaks of at least 90 days show as **90+**. Preserve the public item order and the generator seed across compatible releases. A new public bank with different item identities requires a storage migration.
 

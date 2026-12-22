@@ -7,6 +7,7 @@
   const natural = n => Number.isSafeInteger(n) && n >= 0;
   const skill = id => natural(id) && id < 24;
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
 
   function entry(state, id) {
     const rows = state?.reviews;
@@ -14,13 +15,16 @@
     const row = rows[id];
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
         !natural(row.lastItem) || !natural(row.sourceItem) || !natural(row.day)) return null;
-    const due = row.stage === intervals.length ? null : row.day + intervals[row.stage];
+    const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due ? row : null;
   }
 
-  function record(state, id, itemIndex, day, correct, scheduled = false) {
+  // An omitted hint flag is unknown on older clients. Only explicit false
+  // gives evidence of an independent pass. Never infer it from the stage.
+  function record(state, id, itemIndex, day, correct, scheduled = false, assisted) {
     if (!map(state) || !skill(id) || !natural(itemIndex) || !natural(day) ||
-        typeof correct !== 'boolean' || typeof scheduled !== 'boolean') return false;
+        typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
+        (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const prior = entry(state, id);
     if (prior && prior.day > day) return false;
     if (scheduled) {
@@ -30,14 +34,23 @@
       return false;
     }
 
-    const stage = correct ? prior.stage + 1 : 0;
-    const due = stage === intervals.length ? null : day + intervals[stage];
+    // A correct answer with help keeps earlier passes. Move to a fresh
+    // variant tomorrow, even if the current interval is three or seven days.
+    const helped = correct && assisted === true;
+    const stage = correct ? prior.stage + Number(!helped) : 0;
+    const due = stage === intervals.length ? null : day + (helped ? 1 : intervals[stage]);
     if (due !== null && !natural(due)) return false;
     if (!map(state.reviews)) state.reviews = {};
-    state.reviews[id] = {
+    const next = {
       day, stage, due, lastItem: itemIndex,
       sourceItem: scheduled ? prior.sourceItem : itemIndex,
     };
+    if (helped) next.assisted = true;
+    const passed = verified(prior);
+    if (assisted !== undefined || passed !== undefined) {
+      next.independent = correct ? (passed ?? 0) + Number(assisted === false) : 0;
+    }
+    state.reviews[id] = next;
     return true;
   }
 
@@ -49,7 +62,10 @@
       if (!row) continue;
       const {due, stage, lastItem} = row;
       const status = due === null ? 'kept' : due <= day ? 'due' : 'waiting';
-      rows.push({id, due, stage, lastItem, status});
+      const item = {id, due, stage, lastItem, status};
+      if (row.assisted === true && due !== null) item.assisted = true;
+      if (verified(row) !== undefined) item.independent = row.independent;
+      rows.push(item);
     }
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
@@ -76,7 +92,7 @@
   // This also covers extra practice. No free text goes into the book.
   function remember(state, id, index, correct, origin) {
     if (!map(state) || !skill(id) || !natural(index) ||
-        typeof correct !== 'boolean' || ![1, 2, 4].includes(origin)) return;
+        typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
     const previous = Array.isArray(saved) ? saved : [];
     const before = previous.find(m => m?.index === index);

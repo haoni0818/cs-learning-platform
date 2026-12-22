@@ -44,7 +44,8 @@
       natural(prior.stage) && prior.stage <= gaps.length;
     const day = active ? prior.day : source.day;
     const stage = active ? prior.stage : 0;
-    const due = stage === gaps.length ? null : day + gaps[stage];
+    const helped = active && prior.assisted === true && stage < gaps.length;
+    const due = stage === gaps.length ? null : day + (helped ? 1 : gaps[stage]);
     const status = due === null ? 'kept' : due <= today ? 'due' : 'waiting';
     const valid = i => natural(i) && i < count;
     const index = valid(prior?.index) ? prior.index : 0;
@@ -57,7 +58,10 @@
         }
       }
     }
-    return {day, row:{id, number, skill, stage, due, status, index, corrected, misses}};
+    const row = {id, number, skill, stage, due, status, index, corrected, misses};
+    if (helped) row.assisted = true;
+    if (active && natural(prior.independent) && prior.independent <= stage) row.independent = prior.independent;
+    return {day, row};
   }
 
   function rows(state, today) {
@@ -67,9 +71,10 @@
         Number(a.corrected) - Number(b.corrected) || a.number - b.number);
   }
 
-  function record(state, id, index, today, correct, scheduled = false) {
+  function record(state, id, index, today, correct, scheduled = false, assisted) {
     if (!map(state) || !natural(today) || !natural(index) ||
-        typeof correct !== 'boolean' || typeof scheduled !== 'boolean') return false;
+        typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
+        (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const source = sources(state).find(f => f.id === id);
     if (!source) return false;
     const count = root.GuestTransfer.items[id].length;
@@ -83,9 +88,20 @@
     const next = {start:source.start, day, stage:row.stage, index:row.index, misses};
     if (scheduled) {
       next.day = today;
-      next.stage = correct ? row.stage + 1 : 0;
-      if (next.stage < gaps.length && !natural(today + gaps[next.stage])) return false;
+      const helped = correct && assisted === true;
+      if (helped) next.assisted = true;
+      next.stage = correct ? row.stage + Number(!helped) : 0;
+      if (next.stage < gaps.length && !natural(today + (helped ? 1 : gaps[next.stage]))) return false;
+      // Old passes still count towards the schedule. Only a recorded
+      // unassisted answer is evidence of an independent check.
+      if (assisted !== undefined || row.independent !== undefined) {
+        next.independent = correct ? (row.independent ?? 0) + Number(assisted === false) : 0;
+      }
       next.index = (index + 1) % count;
+    } else {
+      // An optional retry updates the exact miss only.
+      if (row.assisted) next.assisted = true;
+      if (row.independent !== undefined) next.independent = row.independent;
     }
     if (!map(state.followUps)) state.followUps = {};
     state.followUps[id] = next;
