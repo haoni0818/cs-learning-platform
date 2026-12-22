@@ -326,6 +326,16 @@ window.Daily=(()=>{
     }
     const follow=div(content,'dy-follow');
     const footer=div(content,'dy-actions');
+    if(window.DailyHistory){
+      const historyLink=btn(footer,'Daily history',()=>{
+        if(!active())return;
+        const date=path.day;
+        modal.close();
+        if(location.hash==='#daily')history.replaceState(history.state,'',location.pathname+location.search+'#daily-history');
+        window.DailyHistory.open(date);
+      },'dy-text dy-open-history','history');
+      historyLink.setAttribute('aria-haspopup','dialog');
+    }
     const done=btn(footer,'Done',()=>modal.close());
     modal.scrollTop=0;
     api('/v1/study-growth?view=checkin').then(g=>{

@@ -37,6 +37,7 @@ GET /v1/community/drafts
 GET,PUT,DELETE /v1/community/drafts/{draft_id}
 POST /v1/community/drafts/{draft_id}/submit
 GET /v1/daily-path
+GET /v1/daily-path/history
 POST /v1/daily-path/check
 GET /v1/timed
 POST /v1/timed/start
@@ -84,6 +85,13 @@ GET /v1/materials/{material_id}/pdf
 PAIRS = {(m, path) for line in ROUTES.strip().splitlines()
          for methods, path in [line.split()] for m in methods.split(',')} | {('GET', '/')}
 EXCLUDE = ('/v1/teacher/', '/v1/voice/', '/health/')
+HISTORY = '/v1/daily-path/history'
+# No account selector. Validate calendar dates, the 28-day window and cursor
+# range in the API. The edge only forwards these three request shapes.
+HISTORY_QUERY = (r'(?:[?]day=[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                 r'(?:&step=[012]&before_round=[1-9][0-9]{0,9})?)?')
+HISTORY_DAY = HISTORY + '?day=2026-11-19'
+HISTORY_PAGE = HISTORY_DAY + '&step=0&before_round=9'
 
 
 def require(ok, message):
@@ -114,7 +122,8 @@ def proxy_rules():
         # Only single-segment application IDs, no percent-encoded or dot segments.
         pattern = '/'.join('[A-Za-z0-9][A-Za-z0-9_.-]*' if part.startswith('{')
                            else part.replace('.', '[.]') for part in path.split('/'))
-        yield f'        "~^{method}:{pattern}(?:[?].*)?$" {kind};'
+        query = HISTORY_QUERY if path == HISTORY else '(?:[?].*)?'
+        yield f'        "~^{method}:{pattern}{query}$" {kind};'
 
 
 def render(host, *, test_ports=None):
@@ -144,6 +153,7 @@ def static_check(compare=False):
         'ssl_protocols TLSv1.2 TLSv1.3;', 'listen 443 ssl default_server;',
         'client_max_body_size 64k;', 'proxy_pass http://127.0.0.1:8000;',
         'proxy_pass_request_headers off;', 'proxy_buffering off;', 'proxy_cache off;',
+        'add_header Cache-Control "no-store" always;', 'proxy_hide_header Cache-Control;',
         'proxy_set_header Authorization "";', 'proxy_set_header X-CS-Workspace "";',
         'proxy_set_header X-CS-Session-Tag $http_x_cs_session_tag;',
         'if ($http_authorization != "") { return 403; }',
@@ -167,13 +177,27 @@ def static_check(compare=False):
         expected = ('auth' if path.startswith('/v1/auth/') else
                     'account' if path.startswith('/v1/') else 'public')
         require(decision(method, sample) == expected, f'Route mismatch: {path}')
-    denied = ['/?view=teacher', '/?view=student', '/health/ready', '/v1/teacher/queue',
+    for url in (HISTORY, HISTORY_DAY, HISTORY_PAGE, HISTORY_DAY + '&step=1&before_round=1',
+                HISTORY_DAY + '&step=2&before_round=2147483647'):
+        require(decision('GET', url) == 'account', 'Daily history must require a student session')
+    private_paths = ['/?view=teacher', '/?view=student', '/health/ready', '/v1/teacher/queue',
+              '/v1/teacher/daily-path/history',
               '/v1/teacher/quick-checks', '/v1/teacher/quick-checks/id/cancel',
               '/v1/teacher/invites', '/v1/voice/stream', '/v1/voice/tickets', '/v1/new',
               '/v1/attempts/../teacher/queue', '/ui/../school.js', '/v1/%74eacher/queue']
-    for path in denied:
-        for method in ('GET','POST','DELETE','PUT'):
-            require(decision(method, path) == 'deny', 'Private endpoint accidentally exposed')
+    denied = [(method, path) for path in private_paths for method in ('GET','POST','DELETE','PUT')]
+    denied.extend((method, path) for path in (HISTORY, HISTORY_PAGE)
+                  for method in ('POST', 'PUT', 'PATCH', 'DELETE'))
+    denied.extend(('GET', url) for url in (
+        HISTORY + '/learner', HISTORY + '?day=', HISTORY + '?day=2026-1-2',
+        HISTORY + '?step=0&before_round=9', HISTORY_DAY + '&learner_id=other',
+        HISTORY_DAY + '&day=2026-11-18', HISTORY_DAY + '&step=0', HISTORY_DAY + '&before_round=9',
+        HISTORY_DAY + '&step=3&before_round=9', HISTORY_DAY + '&step=2&before_round=0',
+        HISTORY_DAY + '&step=0&before_round=09', HISTORY_DAY + '&before_round=9&step=0',
+        HISTORY_PAGE + '&step=1', HISTORY_PAGE + '&before_round=3',
+    ))
+    for method, path in denied:
+        require(decision(method, path) == 'deny', f'Unexpected student route: {method} {path}')
     for token in ('/v1/voice/stream', 'proxy_set_header Connection upgrade;',
                   'proxy_set_header Sec-WebSocket-Protocol $http_sec_websocket_protocol;'):
         require(token in private, 'Incomplete private WebSocket snippet')
@@ -183,7 +207,7 @@ def static_check(compare=False):
         paths = app.openapi()['paths']
         known = {(v.upper(), p) for p, verbs in paths.items() if not p.startswith(EXCLUDE) for v in verbs}
         require(known == PAIRS, f'Review route changes before release: {sorted(known ^ PAIRS)}')
-    return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied)*4,
+    return dict(allowed_methods_and_paths=len(PAIRS), denied_checks=len(denied),
                 compared_with_fastapi=compare, rendered_only=True, network_calls=0)
 
 

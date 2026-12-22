@@ -359,12 +359,17 @@ window.Revision=(()=>{
       }
       n++;
     }
-    if(!n)node(rows,'p','You have reviewed every flagged point in this archive.','rv-helper');
+    if(!n&&data.records.length)node(rows,'p','No earlier assessment points are waiting for review.','rv-helper');
   }
   function refreshStats(){
     const total=data.records.reduce((n,r)=>n+r.items.length,0);
     el('rv-later').textContent='To review · '+(total-revisited.size);
-    el('rv-subhead').textContent=data.records.length+' records · '+data.materials+' archived resources · '+total+' points to review';
+    const text=[];
+    if(data.records.length)text.push(data.records.length+(data.records.length===1?' assessment':' assessments'));
+    if(data.materials)text.push(data.materials+(data.materials===1?' resource':' resources'));
+    if(total)text.push((total-revisited.size)+' of '+total+' points left to review');
+    el('rv-subhead').textContent=text.join(' · ');
+    el('rv-subhead').hidden=!text.length;
     if(el('count-later'))el('count-later').textContent=total-revisited.size;
   }
   function progressBar(parent,label,value){
@@ -475,7 +480,8 @@ window.Revision=(()=>{
       icon(b,key);node(b,'span',name);node(b,'strong',id==='count-topics'?info.topics.length:'–').id=id;
     }
     const log=section(plan.notebook,'card rv-archive');
-    node(log,'h2','Mistakes and history');
+    node(log,'h2','Earlier assessments');
+    log.hidden=!info.records.length&&!info.topics.length&&!info.materials;
     node(log,'p','','rv-helper').id='rv-subhead';
     const tabs=section(log,'rv-filters');
     for(const [key,label] of [['all','All'],['later','To review'],['topics','Topics']]){
@@ -487,6 +493,11 @@ window.Revision=(()=>{
       b.id='rv-'+key;
       b.setAttribute('aria-pressed',String(key===filter));
     }
+    if(!info.records.length){
+      tabs.hidden=true;
+      if(info.topics.length)filter='topics';
+    }
+    if(!info.topics.length)el('rv-topics').hidden=true;
     rows=section(log,'rv-rows');
     refreshStats();renderRecords();
     const side=section(grid,'rv-side');
@@ -494,16 +505,20 @@ window.Revision=(()=>{
     node(chapters,'h2','Chapter map');
     node(chapters,'p','Loading questions…','rv-helper');
     const review=section(plan.notesSide,'card rv-block studio-weak');
-    node(review,'h2','Topics to revisit');
+    node(review,'h2','From earlier assessments');
     const weak=info.topics.filter(q=>q.status==='Needs Review');
     for(const q of weak.slice(0,5)){
       const line=practice(review,'',q.chapter,null,'rv-weak');
       node(line,'span','Ch. '+q.chapter);
       node(line,'strong',window.CSEnglish?.text(q.topic)??q.topic);
     }
-    if(!weak.length)node(review,'p','No topics were flagged for review in your records.','rv-helper');
-    button(review,'Earlier assessments →',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'rv-link');
-    node(plan.notesSide,'p','Review ticks track your activity. They do not change original marks or teacher assessments.','rv-foot');
+    if(weak.length)button(review,'All assessed topics →',()=>{el('rv-topics').click();log.scrollIntoView({block:'start'});},'rv-link');
+    else review.hidden=true;
+    if(info.records.some(r=>r.items.length)){
+      node(plan.notesSide,'p','Review ticks track your activity. They do not change original marks or teacher assessments.','rv-foot');
+    }else if(!weak.length)plan.notesSide.hidden=true;
+    el('count-later').closest('button').hidden=!info.records.some(r=>r.items.length);
+    el('count-topics').closest('button').hidden=!info.topics.length;
     window.StudyPlan.registerLibrary(grid);
   }
   function ready(items){

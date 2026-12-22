@@ -2,6 +2,17 @@
 
 Open **My learning → Progress** or **More → My progress** on a phone. The page recommends one task. Open a Chapter 1 topic to see which skills needed a correction and when to revisit them. The optional practice link is available for a recorded mistake between scheduled reviews.
 
+## Daily three history
+
+Choose **History** on a computer or **More → Study history** on a phone. The three most recent practice dates in the past week appear first. Select **Last 28 days** to browse all practice dates in that window. A day starts at midnight in Shanghai. You can also select a date under **Today** or open history from the end of a daily session.
+
+- **First try** means the very first answer to that step was correct. **Corrected** includes a pass after a question changed. Passing the replacement counts once, even if it took several versions.
+- **In progress** means a step can still be finished today. Earlier incomplete steps stay **Unfinished**. A day with only misses remains visible. Those misses alone earn no check-in or XP.
+- Each entry reconstructs the question you tried from its saved version. Open **Earlier versions** for more than eight versions of a step. A solution, reminder and review link stay hidden while the same question is active in a saved daily challenge or an unanswered teacher check.
+- The mistake book shows the current review date for that skill. If the service cannot verify the date within its lookup of 512 recent missed versions on relevant topics, it leaves the schedule unavailable. The older questions remain readable.
+
+Viewing history never changes a grade, review date, streak or XP. The school endpoint reads only the signed-in learner’s records. It returns no submitted answer text. The standalone guest edition keeps its separate seven-day recap in the current browser.
+
 ## How to read the page
 
 | Evidence | How it is counted | What it tells you |

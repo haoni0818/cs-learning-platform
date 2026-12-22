@@ -201,6 +201,46 @@ class GrowthInPostgres(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((revised["week_xp"],revised["active_days"],revised["streak"]),(25,2,1))
             self.assertEqual(revised["days"][-2]["questions"],0)
 
+    async def test_week_daily_log_counts_steps_without_rewarding_misses(self):
+        today = date(2028,1,3)
+        # A clean day, a replacement followed by a pass, then only misses.
+        for age, checks in (
+            (2, [(0,1,True), (1,1,True), (2,1,True)]),
+            (1, [(0,1,False), (0,2,False), (0,3,True), (1,1,True), (2,1,False)]),
+            (0, [(0,1,False), (0,2,False), (0,3,False)]),
+        ):
+            day = today-timedelta(days=age)
+            await self.db.execute("""INSERT INTO school_daily_paths VALUES(
+                'tenant','learner',$1,$2,$3)""",day,["A","B","C"],["Private"]*3)
+            await self.db.executemany("""INSERT INTO school_daily_checks(
+                tenant_id,learner_id,day,request_id,step_index,attempt,correct,variant,answer_digest)
+                VALUES('tenant','learner',$1,$2,$3,$4,$5,$6,$7)""",
+                [(day,uuid4(),step,attempt,correct,(attempt-1)//2,b"x"*32)
+                 for step,attempt,correct in checks])
+
+        async def report(who="self", query="?daily_log=true"):
+            res = await self.client.get("/v1/study-week"+query,headers={"fixture":who})
+            self.assertEqual(res.status_code,200)
+            return res.json()
+
+        with patch.object(growth, "TODAY_SQL", "SELECT DATE '2028-01-03'"):
+            original = await report(query="")
+            logged = await report()
+            self.assertEqual(len(logged["days"]),7)
+            self.assertEqual([(d["daily_attempted"],d["daily_first"],d["daily"],d["xp"])
+                              for d in logged["days"]],[(0,0,0,0)]*4+[(3,3,3,9),(3,1,2,6),(1,0,0,0)])
+            self.assertEqual((logged["week_xp"],logged["today_xp"],logged["active_days"]),(15,0,2))
+            self.assertFalse((await self.client.get(self.uri+"?view=checkin")).json()["done"])
+            for day in logged["days"]:
+                for field in ("daily_attempted","daily_first"):
+                    self.assertIs(type(day.pop(field)),int)
+                self.assertEqual(set(day),{"day","xp","questions","improved","daily","cards"})
+            self.assertEqual(logged,original)
+            for who in ("peer","outside"):
+                other = await report(who)
+                self.assertEqual([(d["daily_attempted"],d["daily_first"],d["daily"],d["xp"])
+                                  for d in other["days"]],[(0,0,0,0)]*7)
+
     async def test_week_keeps_lifetime_streak_and_counts_due_card_once(self):
         today = await self.db.fetchval(growth.TODAY_SQL)
         await self.db.execute("""INSERT INTO school_card_checks

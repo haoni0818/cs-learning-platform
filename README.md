@@ -1,10 +1,12 @@
-# CS Learning Platform v0.54
+# CS Learning Platform v0.55
 
 A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.54** · [Daily three](http://127.0.0.1:18050/#daily) now shows the exact skills that went into the mistake book and when to review each one. Try an extra question without changing the due date. Pending teacher questions stay out of scheduled and extra reviews. The [standalone guest edition](docs/VERCEL.md) schedules missed skills, revisits the original daily solutions and can run from one offline file.
+**New in v0.55** · Open [History](http://127.0.0.1:18050/#records) to revisit the last 28 days of Daily three on a school account. See which questions you passed first time, which you corrected and which you left unfinished. Each entry shows the version you tried and links to the relevant skill in the mistake book. [How the history works](docs/PROGRESS.md#daily-three-history).
+
+**v0.54** · [Daily three](http://127.0.0.1:18050/#daily) now shows the exact skills that went into the mistake book and when to review each one. Try an extra question without changing the due date. Pending teacher questions stay out of scheduled and extra reviews. The [standalone guest edition](docs/VERCEL.md) schedules missed skills, revisits the original daily solutions and can run from one offline file.
 
 **v0.53** · A teacher can follow a Chapter 1 correction with one independent question. Choose students in [Class practice](http://127.0.0.1:18050/?view=teacher#chapter-class), answer from [Today](http://127.0.0.1:18050/#today) and read the latest outcome in Progress. This needs schema 28 and the new student gateway rules. See [the teacher workflow](docs/PROGRESS.md#independent-checks) and [school hosting](deploy/STUDENT-HOST.md).
 

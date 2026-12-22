@@ -414,7 +414,7 @@ async def _read(db, state, who, *, full_map=False, home=False, topic=None, journ
                 result["next_review"]=await _next_review(db,tenant,learner,today)
             if topic is None and lesson["focus_topic"] in learning_links.LINKS:
                 topic = lesson["focus_topic"]
-        result.update(await today_focus.read(db,who,today,topic,bank,attempts,marks,archive,progress,queue))
+        result.update(await today_focus.read(db,who,today,topic,bank,attempts,marks,archive,progress,queue,daily_log=journey))
         if journey:
             await chapter_run.practice_week(db,tenant,learner,today,rows,result["week"])
     return result

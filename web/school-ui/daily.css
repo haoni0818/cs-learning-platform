@@ -185,3 +185,6 @@ label.dy-skill:has(:checked){background:#e7f7ee;color:#0f5847}
 @media(max-width:355px){
  .dy .dy-review-actions button{width:100%;flex-basis:100%}
 }
+
+.dy .dy-actions .dy-open-history{margin-right:auto;min-height:44px;padding-left:0}
+.dy .dy-actions .dy-open-history .ti{margin-right:5px}

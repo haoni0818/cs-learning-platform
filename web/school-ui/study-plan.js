@@ -8,6 +8,7 @@ window.StudyPlan=(()=>{
     Arrays:'Arrays',Files:'Files',Records:'Records','Constructs and loops':'Control structures',
     Abstraction:'Abstraction',Decomposition:'Decomposition','Meaningful identifiers':'Naming identifiers','Algorithm definition':'Defining algorithms'};
   const panes={},buttons={};
+  let dashboardTitle,greeting;
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
   let practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
@@ -32,6 +33,7 @@ window.StudyPlan=(()=>{
   function tab(key,unit){
     if(!panes[key])key='today';
     active=key;
+    if(dashboardTitle)dashboardTitle.textContent=key==='records'?'Study history':greeting;
     for(const [name,pane] of Object.entries(panes)){
       pane.hidden=name!==key;
       if(buttons[name])buttons[name].setAttribute('aria-pressed',String(name===key));
@@ -40,6 +42,10 @@ window.StudyPlan=(()=>{
     if(key==='recall')window.Recall.open(panes.recall,unit||false);
     else window.Recall.leave();
     if(key==='today'||key==='records')window.Recall.refresh();
+    if(key==='records'){
+      renderRecent();
+      if(!week||Date.now()-last>3000)changed();
+    }
     if(key==='chapter1')window.ChapterRun.open(panes.chapter1,unit);
     else if(panes.chapter1)window.ChapterRun.leave();
     if(key==='today'){
@@ -58,10 +64,64 @@ window.StudyPlan=(()=>{
     redirect=null;
   }
   let attendance,stampSeq=0,openedDay=null;
+  const dateText=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+  const hasDaily=row=>!!(row?.daily||row?.daily_attempted);
+  function dailyRecap(host,row){
+    if(!window.DailyHistory||!hasDaily(row))return;
+    const b=button(host,'','sp-day-questions',()=>window.DailyHistory.open(row.day));
+    icon(b,'history');
+    add(b,'span','','Daily three · '+row.daily+' of 3 passed');
+    icon(b,'chevron-right');
+    b.setAttribute('aria-label','Review Daily three from '+dateText(row.day)+' · '+row.daily+' of 3 passed');
+    b.setAttribute('aria-haspopup','dialog');
+  }
+  let recentDaily,logKey='';
+  function dailyHistoryEntry(records){
+    if(!window.DailyHistory)return;
+    const log=add(records,'section','sp-daily-log');
+    const bar=div(log,'sp-log-head');
+    const art=add(bar,'img');art.src='/ui/bit-stack.svg';art.alt='';art.loading='lazy';
+    const copy=div(bar,'');
+    add(copy,'h2','','Daily three history');
+    add(copy,'small','','Questions and solutions');
+    const all=button(bar,'Last 28 days','sp-log-all',()=>window.DailyHistory.open(),'chevron-right');
+    all.setAttribute('aria-haspopup','dialog');
+    all.setAttribute('aria-label','Daily three history · Last 28 days');
+    recentDaily=div(log,'sp-log-days');
+  }
+  function renderRecent(){
+    if(!recentDaily||active!=='records'||!week?.days?.length||leaving)return;
+    const latest=week.days.filter(hasDaily).slice(-3).reverse();
+    const today=week.days.at(-1).day;
+    const sig=JSON.stringify([today,latest]);
+    if(sig===logKey)return;
+    const focus=recentDaily.contains(document.activeElement)?document.activeElement.dataset.day:null;
+    logKey=sig;
+    recentDaily.replaceChildren();
+    if(!latest.length)add(recentDaily,'p','sp-log-none','No attempts in the last 7 days.');
+    for(const row of latest){
+      const b=button(recentDaily,'','sp-log-day',()=>window.DailyHistory.open(row.day));
+      b.dataset.day=row.day;
+      b.setAttribute('aria-haspopup','dialog');
+      const copy=add(b,'span','');
+      const date=add(copy,'strong','',row.day===today?'Today':dateText(row.day));
+      const first=row.daily_first;
+      const summary=[];
+      if(first)summary.push(first+' right first time');
+      if(row.daily>first)summary.push((row.daily-first)+' corrected');
+      if(row.daily<3)summary.push(row.day===today?'In progress':'Unfinished');
+      add(copy,'small','',summary.join(' · ')||'Open questions');
+      const tally=add(b,'span','sp-log-tally',row.daily+' / 3');
+      if(row.daily===3)tally.classList.add('sp-log-done');
+      b.setAttribute('aria-label',date.textContent+' · '+row.daily+' of 3 passed · '+summary.join(', '));
+      icon(b,'chevron-right');
+      if(focus===row.day)b.focus({preventScroll:true});
+    }
+  }
   function activityList(row){
     if(!row)return [];
-    const parts=[['Marked questions',row.questions,''],['Improved',row.improved,''],['Daily three',row.daily,''],['Lesson passes',row.chapter,''],['Paper drills',row.paper,''],['Reviews',row.recall,''],['Flashcards',row.cards,'']];
-    return parts.filter(([,n])=>n).map(([s,n,u])=>s+' '+n+' '+u);
+    const parts=[['Marked questions',row.questions],['Improved',row.improved],['Daily three',window.DailyHistory?0:row.daily],['Lesson passes',row.chapter],['Paper drills',row.paper],['Reviews',row.recall],['Flashcards',row.cards]];
+    return parts.filter(([,n])=>n).map(([s,n])=>s+' '+n);
   }
   function dayDetail(){
     const detail=attendance.querySelector('.sp-footprint');
@@ -74,12 +134,13 @@ window.StudyPlan=(()=>{
     const now=current.hasAttribute('aria-current');
     const done=current.dataset.done==='true';
     const row=week?.days?.find(r=>r.day===openedDay);
-    const date=now?'Today':Number(openedDay.slice(5,7))+'/'+Number(openedDay.slice(-2))+'';
-    add(detail,'strong','',date+' · '+(done?'Checked in':now?'Not yet':'No activity'));
+    const date=now?'Today':dateText(openedDay);
+    add(detail,'strong','',date+' · '+(done?'Checked in':hasDaily(row)?'Started':now?'Not yet':'No check-in'));
     const items=activityList(row);
-    if(items.length&&row.xp)items.push('+'+row.xp+' XP');
+    if(row?.xp)items.push('+'+row.xp+' XP');
     const help=now?'Pass one lesson question or paper drill, or review a flashcard to check in.':'No study activity that day.';
-    add(detail,'span','',items.join(' · ')||(done?'Study activity recorded.':help));
+    if(items.length||!hasDaily(row))add(detail,'span','',items.join(' · ')||(done?'Study activity recorded.':help));
+    dailyRecap(detail,row);
   }
   async function checkin(){
     if(!attendance||leaving||role!=='student')return;
@@ -131,6 +192,8 @@ window.StudyPlan=(()=>{
     return panel&&role==='student'&&!leaving&&!document.hidden&&!el('revision').hidden;
   }
   function mount(head,enabled){
+    dashboardTitle=head.querySelector('h1');
+    greeting=dashboardTitle?.textContent;
     rich=enabled;panel=el('revision');panel.classList.add('sp-dashboard');
     const nav=add(panel,'nav','sp-tabs');nav.setAttribute('aria-label','My learning');
     const sections=rich?{today:'Today',tasks:'Tasks',map:'Topic map',progress:'Progress',library:'Chapter practice',records:'History'}:{today:'Today',map:'Topic map',progress:'Progress'};
@@ -166,6 +229,7 @@ window.StudyPlan=(()=>{
       button(empty,'Back to today','sp-link',()=>tab('today'),'arrow-right');
       const records=panes.records=div(panel,'rv-grid');records.id='sp-records';
       window.Recall.entry(records);
+      dailyHistoryEntry(records);
       result.notebook=div(records,'rv-main');result.notesSide=div(records,'rv-side');
     }
     document.addEventListener('visibilitychange',()=>{if(visible())refresh(!rich);});
@@ -251,7 +315,7 @@ window.StudyPlan=(()=>{
       }
     }
     // The rest of the practice plan stays usable if the combined view is unavailable.
-    const [p,w]=await Promise.allSettled([api('/v1/student-path'),api('/v1/study-week')]);
+    const [p,w]=await Promise.allSettled([api('/v1/student-path'),api('/v1/study-week?daily_log=true')]);
     if(id!==request||leaving)return;
     path=p.value;week=w.value;
     status=[!path&&'Recommendations',!week&&'Activity',home&&'Focus'].filter(Boolean).join(' and ');
@@ -410,15 +474,16 @@ window.StudyPlan=(()=>{
     function show(row){
       selected=row.day;
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(week.days[i].day===selected)));
-      const date=selected===week.days.at(-1).day?'Today':selected.slice(5).replace('-','/')+'';
+      const date=selected===week.days.at(-1).day?'Today':dateText(selected);
       detail.replaceChildren();
       add(detail,'strong','',date+' · '+row.xp+' XP');
       const done=activityList(row);
-      add(detail,'span','',done.join(', ')||'No activity yet');
+      if(done.length||!hasDaily(row))add(detail,'span','',done.join(' · ')||'No activity yet');
+      dailyRecap(detail,row);
     }
     for(const d of week.days){
       const b=button(days,'','sp-day'+(d.xp?' earned':studied(d)?' studied':''),()=>show(d));
-      buttons.push(b);b.setAttribute('aria-label',d.day+(studied(d)?', studied':', no activity')+', '+d.xp+' XP');
+      buttons.push(b);b.setAttribute('aria-label',d.day+(studied(d)?', studied':hasDaily(d)?', started Daily three':', no activity')+', '+d.xp+' XP');
       add(b,'span','','SMTWTFS'[new Date(d.day).getUTCDay()]);
       add(b,'strong','',Number(d.day.slice(-2)));
     }
@@ -563,6 +628,7 @@ window.StudyPlan=(()=>{
     icon(b,'chevron-right');
   }
   function draw(){
+    if(active==='records')return renderRecent();
     if(!panel||active!=='today'||leaving)return;
     const sig=JSON.stringify([quickTask,!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
     if(sig===signature)return;

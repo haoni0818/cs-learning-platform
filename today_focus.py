@@ -69,7 +69,7 @@ def _focus(day,requested,bank,attempts,marks,archive,progress,items,deck):
                 peers=_stats(deck,deck.peers.get(t,())))
 
 
-async def read(db,who,day,requested,bank,attempts,marks,archive,progress,queue):
+async def read(db,who,day,requested,bank,attempts,marks,archive,progress,queue,*,daily_log=False):
     tenant,learner=who["tenant_id"],who["subject_id"]
     state={row["card_id"]:row for row in await db.fetch(study_growth.LAST_SQL,tenant,learner)}
     shared=await db.fetch(card_path.SHARED,tenant,learner,community.CARD_LIMIT,day)
@@ -77,6 +77,6 @@ async def read(db,who,day,requested,bank,attempts,marks,archive,progress,queue):
     # Derive weekly counters from this exact same deck. The route cannot disagree
     # with itself as a new Shanghai day starts or a peer card is withdrawn.
     due=dict(due_new=sum(k not in state for k in deck.names),due_review=len(deck.due))
-    week=await study_growth._week(db,tenant,learner,today=day,due=due)
+    week=await study_growth._week(db,tenant,learner,today=day,due=due,daily_log=daily_log)
     focus=await asyncio.to_thread(_focus,day,requested,bank,attempts,marks,archive,progress,queue.items,deck)
     return dict(week=week,focus=focus)

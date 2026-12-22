@@ -40,6 +40,7 @@ import relay_lesson
 import writer_impact
 import card_drafts
 import daily_path
+import daily_history
 import chapter_run
 import recall
 import chapter_class
@@ -121,7 +122,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.54',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.55',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -202,6 +203,7 @@ app.include_router(relay_lesson.routes(student,teacher,budget))
 app.include_router(writer_impact.routes(student,budget))
 app.include_router(card_drafts.routes(student,budget))
 app.include_router(daily_path.routes(student,teacher,budget))
+app.include_router(daily_history.routes(student,budget))
 app.include_router(chapter_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
 app.include_router(chapter_class.routes(teacher,budget))
@@ -277,6 +279,7 @@ async def ui_asset(asset: str):
         'attempt-history.js':'text/javascript',
         'class-quest.js':'text/javascript','class-quest.css':'text/css',
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
+        'daily-history.js':'text/javascript', 'daily-history.css':'text/css',
         'daily.js':'text/javascript', 'daily.css':'text/css', 'trail.svg':'image/svg+xml',
         'insights.js':'text/javascript', 'insights.css':'text/css',
         'study-plan.js':'text/javascript', 'study-plan.css':'text/css', 'summit.svg':'image/svg+xml',

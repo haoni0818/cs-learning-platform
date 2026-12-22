@@ -79,15 +79,18 @@ WEEK_SQL = _EVENTS_SQL + ", totals AS (" + _TOTALS_SQL + """
     FROM school_card_checks WHERE tenant_id=$1 AND learner_id=$2
       AND checked_on BETWEEN $4::date-6 AND $4 GROUP BY checked_on
 ), passed AS (
-    SELECT day,count(*) AS daily
-    FROM school_daily_checks WHERE tenant_id=$1 AND learner_id=$2 AND correct
+    SELECT day,count(*) FILTER (WHERE correct) AS daily,
+           count(*) FILTER (WHERE attempt=1) AS daily_attempted,
+           count(*) FILTER (WHERE attempt=1 AND correct) AS daily_first
+    FROM school_daily_checks WHERE tenant_id=$1 AND learner_id=$2
       AND day BETWEEN $4::date-6 AND $4 GROUP BY day
 )
 SELECT day,coalesce(xp,0) AS xp,coalesce(practiced,0) AS practiced,
        coalesce(improved,0) AS improved,coalesce(reviewed,0) AS reviewed,
-       coalesce(q.questions,0) AS questions,coalesce(c.cards,0) AS cards,coalesce(d.daily,0) AS daily
+       coalesce(q.questions,0) AS questions,coalesce(c.cards,0) AS cards,coalesce(d.daily,0) AS daily,
+       coalesce(d.daily_attempted,0) AS daily_attempted,coalesce(d.daily_first,0) AS daily_first
 FROM totals FULL JOIN questions q USING(day)
-LEFT JOIN cards c USING(day) LEFT JOIN passed d USING(day)
+LEFT JOIN cards c USING(day) FULL JOIN passed d USING(day)
 ORDER BY day
 """
 
@@ -175,7 +178,7 @@ async def _read(db, tenant, learner,view="all"):
     return dict(**_summary(days, today), cards=cards)
 
 
-async def _week(db, tenant, learner, *, today=None, due=None):
+async def _week(db, tenant, learner, *, today=None, due=None, daily_log=False):
     today = today or await db.fetchval(TODAY_SQL)
     totals = await db.fetch(WEEK_SQL, tenant, learner, DAILY_LIMIT, today)
     lifetime = _summary(totals, today)
@@ -188,6 +191,10 @@ async def _week(db, tenant, learner, *, today=None, due=None):
         day = today-timedelta(days=offset)
         row = recent.get(day, {})
         counts = {k:row.get(k, 0) for k in ("xp", "questions", "improved", "daily", "cards")}
+        # A day with attempts but no passes is still available in personal
+        # history. Its zero passes must not grant rewards or a check-in.
+        if daily_log:
+            counts.update(daily_attempted=row.get("daily_attempted",0),daily_first=row.get("daily_first",0))
         days.append(dict(day=day.isoformat(), **counts))
     return dict(**result, **due, days=days, week_xp=sum(d["xp"] for d in days),
                 active_days=sum(d["xp"] > 0 for d in days))
@@ -269,10 +276,10 @@ def routes(student, teacher, budget):
     router = APIRouter()
 
     @router.get("/v1/study-week")
-    async def weekly(request: Request, who=Depends(student)):
+    async def weekly(request: Request, daily_log: bool=False, who=Depends(student)):
         await budget(request, who, "study-week", 90)
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="repeatable_read", readonly=True):
-            return await _week(db, who["tenant_id"], who["subject_id"])
+            return await _week(db, who["tenant_id"], who["subject_id"], daily_log=daily_log)
 
     @router.get("/v1/study-growth")
     async def personal(request: Request, view:Literal["all","summary","saved","checkin"]="all", who=Depends(student)):

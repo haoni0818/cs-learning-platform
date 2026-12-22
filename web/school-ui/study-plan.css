@@ -187,3 +187,54 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-resume-timed .ti-chevron-right{margin-left:auto}
 .sp-resume-timed span{font-size:13px}
 .sp-today button.sp-resume-timed:hover{background:#ffeabe}
+
+/* The private practice log is available from the selected day. */
+.sp-today button.sp-day-questions{
+  display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;width:100%;margin-top:4px;
+  color:#0b644e;background:#eaf7f0;border:0;text-align:left;border-radius:12px;
+  font:inherit;font-size:14px;font-weight:660;line-height:1.35;padding:10px 13px;
+}
+.sp-today button.sp-day-questions:hover{background:#d9f1e4}
+.sp-today .sp-day-questions .ti,.sp-daily-log .ti{font-size:18px}
+.sp-day-questions .ti-chevron-right{margin-left:auto}
+.sp-today button.sp-day-questions:focus-visible,.sp-daily-log button:focus-visible{outline:3px solid #236bb4;outline-offset:2px}
+#sp-library .studio-shortcut[hidden],#sp-records [hidden]{display:none!important}
+.sp-log-none{grid-column:1/-1;font-size:14px;color:#47655a;margin:12px 0 8px}
+#sp-records .rv-main:has(+.rv-side[hidden]){grid-column:1/-1}
+#sp-records>.rv-main:not(:has(>:not([hidden]))){display:none}
+#sp-records .sp-daily-log{grid-column:1/-1;color:#164b3f;border:1px solid #d1e5da;border-radius:20px;background:white;padding:0 18px 6px;box-shadow:0 3px #e3eee9}
+.sp-log-head,.sp-daily-log button{display:flex;align-items:center}
+.sp-log-head{padding:13px 0 9px;gap:10px}
+.sp-log-head img{width:51px;height:48px;object-fit:contain}
+.sp-log-head h2{font:inherit;font-size:17px;font-weight:720;margin:0 0 2px}
+.sp-log-head small,.sp-log-day small{display:block;font-size:13px;font-weight:450;color:#47655a;line-height:1.5}
+.sp-daily-log button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0;line-height:1.4}
+.sp-daily-log .sp-log-all{margin-left:auto;font-size:14px;font-weight:630;color:#086851;gap:4px;white-space:nowrap}
+.sp-log-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sp-log-days:not(:empty){border-top:1px solid #e4ede8}
+.sp-daily-log .sp-log-day{padding:13px 12px;gap:8px;justify-content:space-between;text-align:left;min-width:0}
+.sp-log-day>span:first-child{flex:1;min-width:0}
+.sp-log-day>span strong{font-size:15px;display:block;color:#1b3830}
+.sp-log-day .ti{color:#67857a}
+.sp-log-tally{font-size:13px;font-weight:640;background:#f1f4f2;color:#465e53;white-space:nowrap;padding:4px 10px;border-radius:12px}
+.sp-log-done{color:#0a684e;background:#e4f8ed}
+.sp-log-all:hover{text-decoration:underline}
+.sp-log-day:hover{background:#f2faf6}
+@media(min-width:901px){
+  .sp-log-day+.sp-log-day{border-left:1px solid #e4ede8}
+}
+@media(max-width:900px){
+  .sp-log-days{grid-template-columns:1fr}
+  .sp-daily-log .sp-log-day{padding:10px 2px}
+  .sp-log-day+.sp-log-day{border-top:1px solid #e9f0ec}
+}
+@media(max-width:680px){
+  #sp-records .sp-daily-log{padding:0 15px 4px}
+  .sp-log-head{gap:7px}
+  .sp-log-head img{width:36px;height:auto}
+  .sp-log-head small,.sp-log-day small{font-size:12px}
+  .sp-daily-log .sp-log-all,.sp-today button.sp-day-questions{font-size:13px}
+}
+@media(max-width:425px){
+  .sp-log-head img{display:none}
+}

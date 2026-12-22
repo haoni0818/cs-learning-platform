@@ -1,6 +1,6 @@
-# School production service · v0.54 and release history
+# School production service · v0.55 and release history
 
-**For the v0.54 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Keep the v0.53 database schema 28, grants and gateway rules. Earlier installations must migrate to schema 28 and reapply grants. Verify backup recovery before updating the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.55 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Keep schema 28 and its grants. Regenerate the [student gateway](deploy/internet/README.md) for the authenticated history route. Earlier installations must migrate to schema 28 and reapply grants. Verify backup recovery before updating the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
 
@@ -160,7 +160,9 @@ Recommendations use school-held records. This flow sends no cards or learning da
 
 ## Submissions, progress and live marking
 
-**v0.54** · The Daily three recap links missed skills to the private mistake book. Optional practice leaves marks and review dates unchanged. New short scheduled reviews use a variant identifier that v0.53 can misinterpret. Follow the [release checks](deploy/README.md#v054-release-checks) and [restore compatible data or retain a compatible reader](deploy/README.md#roll-back-from-v054).
+**v0.55** · [Daily three history](daily_history.py) shows a student's attempted questions over 28 Shanghai calendar days, including today. `GET /v1/daily-path/history` uses a read-only transaction and the signed-in student's identity. The first page shows up to eight rounds per step. Earlier rounds use the same day, step and a cursor. Active questions and matching pending teacher checks keep their solutions hidden. Opening history leaves marks, XP and review dates unchanged. Run the [release checks](deploy/README.md#v055-release-checks) after regenerating the student gateway.
+
+**v0.54** · The Daily three recap links missed skills to the private mistake book. Optional practice leaves marks and review dates unchanged. New short scheduled reviews use a variant identifier that v0.53 can misinterpret. Follow the [review checks](deploy/README.md#v055-release-checks) and [restore compatible data or retain a compatible reader](deploy/README.md#roll-back-from-v054).
 
 **v0.53** · After a student corrects a Chapter 1 skill, a teacher can assign a fresh [quick check](quick_checks.py). The student has one attempt and can reopen the worked solution after answering. The teacher sees the outcome. Local checking makes no model call and leaves marks, check-ins and XP unchanged. Schema 28 stores the private assignment, variant and result in `school_quick_checks`. Treat answer digests and request IDs as personal data. See the [v0.53 rollback](deploy/README.md#roll-back-from-v053).
 

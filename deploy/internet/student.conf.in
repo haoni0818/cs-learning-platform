@@ -24,7 +24,8 @@ http {
     ssl_session_tickets off;
     ssl_early_data off;
 
-    # Match the raw path including method. Preserve repeated query values.
+    # Match the raw path including method. Preserve authorised queries verbatim.
+    # Preflight restricts daily history to account GETs and canonical paging.
     # No teacher, workspace preview, administrative, voice or health routes.
     map "$request_method:$request_uri" $student_route {
         default deny;
