@@ -8,6 +8,22 @@ In **Class insights**, choose **Assign work**. Select a chapter to see the full 
 
 Filter by paper or search by year and question. Select one result to see its marks and preview the question and mark scheme. Choose the recipients and check the count on **Assign**. Learners who already have that question open are excluded. The confirmation stays on the current screen. In **Marking**, enter a total or use the available part marks, add feedback and publish.
 
+## Editing a submission
+
+Choose **Homework → View submission → Edit submission**. Check your text and select **Update submission**. Your changes stay in this tab until you send them. Cancel returns to your saved submission. A lost confirmation can be retried. If another tab has already sent a newer answer or a mark is published while you type, you can still copy your text.
+
+Editing is available on the latest unmarked teacher submission for a current assignment or a required personal set item. Timed attempts, AI grading and optional practice are excluded. Editing pauses during an active timed paper. The school keeps the original and later versions under one attempt. The teacher queue shows the latest version. If the student changes it while a teacher is marking, the teacher must read the new answer before publishing. The marking draft stays in place.
+
+## Flagging a question
+
+Select the small flag beside the marks on an assignment or past paper. You can flag a question before answering or after seeing the mark. Your own **Past papers → Flagged** list is available on the same school account across devices. On a phone choose **Papers → Flagged**. Open a question and select its flag again to remove it. The question and the current answer stay on screen. The mark, homework status and daily check-in stay unchanged. A flag inside a timed paper belongs to that sitting.
+
+## Returning to a homework skill
+
+One of the Daily three can revisit a short practice item you missed in the previous seven days, including one you solved with a hint. You see **Homework review** and a different question on the same skill. No extra task appears on Today.
+
+The selection uses an exact part from the latest teacher mark. It skips total-only feedback, items you passed straight away, protected work and skills without a suitable new prompt. The first two chapters have 92 eligible part links across 54 exam questions. Chapter 1 keeps the opening slot when available. A new Chapter 2 review follows it. Your first recorded answer fixes all three questions for the day. Another device can continue them, including the selected version. A daily answer only earns the usual daily credit and cannot change a homework mark.
+
 ## Reading teacher feedback
 
 **Today** keeps open homework and daily practice available when a teacher publishes a mark. **New feedback** on the homework card opens the latest teacher comment directly. If all work is submitted, use **Read feedback**. The **Homework** tab lists the remaining assignments and marks separately. The number beside Homework counts open work only.

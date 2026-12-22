@@ -151,7 +151,11 @@ ORDER BY topic,c.day DESC
 async def guide(db,tenant,learner,day,plan,practice):
     previous = {r["topic"]:r for r in await db.fetch(_PREVIOUS,tenant,learner,day,plan["topics"])}
     items = []
-    for t in plan["topics"]:
+    for index,t in enumerate(plan["topics"]):
+        if plan.get("start_variants",(0,0,0))[index]:
+            # A new skill check conveys neither the source exam nor its mark.
+            items.append(dict(topic=t,chapter=learning_links.CHAPTERS.get(t),paper=None,previous=None))
+            continue
         prior = previous.get(t)
         items.append(dict(topic=t,chapter=learning_links.CHAPTERS.get(t),paper=practice.paper(t),
                           previous=dict(day=prior["day"].isoformat(),first_correct=prior["correct"]) if prior else None))

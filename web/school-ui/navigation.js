@@ -15,6 +15,99 @@ window.SchoolNavigation = (() => {
   const compact = matchMedia('(max-width:850px)');
   const byQuestion = new Map();
   const unread = new Set();
+  // These are personal review flags for the paper bank. Timed papers keep
+  // a separate per-sitting list. Neither shares a store with answer drafts.
+  const flagPath='/v1/question-flags';
+  const canFlag=id=>/^9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?$/.test(id);
+  const savingFlags=new Set(),failedFlags=new Set();
+  let flags=null,onlyFlags=false,readingFlags=false,flagRevision=0,hasPapers=false,removedAt=null;
+  function paintFlags(){
+    const button=el('question-flag');
+    const marked=!!flags?.has(current);
+    const failed=failedFlags.has(current)||(!flags&&!readingFlags);
+    button.hidden=!canFlag(current);
+    button.disabled=savingFlags.has(current)||(!flags&&readingFlags);
+    button.setAttribute('aria-pressed',String(marked));
+    button.title=failed?'Retry flag update':marked?'Remove flag':'Flag for review';
+    button.setAttribute('aria-label',button.title);
+    button.querySelector('span').textContent=failed?'Retry':marked?'Flagged':'Flag';
+    for(const id of ['flagged-only','flagged-shortcut']){
+      const control=el(id);
+      control.hidden=!hasPapers||!!activeSet;
+      control.disabled=!flags&&readingFlags;
+      control.querySelector('.flag-count').textContent=flags?String(flags.size):readingFlags?'…':'Retry';
+    }
+    el('flagged-only').setAttribute('aria-pressed',String(onlyFlags));
+    const note=el('flag-status');
+    note.hidden=button.hidden;
+    note.classList.toggle('visually-hidden',!failed);
+    const message=failed?'Could not confirm your flag. Tap the flag to retry.':
+      !flags?'':marked?'Flagged for review.':'Not flagged.';
+    if(note.textContent!==message)note.textContent=message;
+  }
+  function syncFlagList(){
+    // Never pick a different paper in response to a network reply, even
+    // when the last flag was removed from the filtered list.
+    if(onlyFlags){
+      const list=el('question-list'),offset=list.scrollTop;
+      const focus=list.contains(document.activeElement)?document.activeElement.dataset.id:null;
+      filter(current,false,positions.get(current)??removedAt);
+      list.scrollTop=offset;
+      if(focus)elements.get(focus)?.button.focus({preventScroll:true});
+    }else update();
+  }
+  async function readFlags(){
+    if(leaving||readingFlags||savingFlags.size||!hasPapers)return;
+    const revision=flagRevision;
+    readingFlags=true;
+    paintFlags();
+    try{
+      const result=await api(flagPath);
+      if(leaving||revision!==flagRevision)return;
+      const next=new Set(result.question_ids.filter(id=>canFlag(id)&&index.has(id)));
+      const changed=!flags||flags.size!==next.size||[...flags].some(id=>!next.has(id));
+      flags=next;
+      failedFlags.clear();
+      if(changed)syncFlagList();
+    }catch{
+      // Keep the last confirmed list on a failed background refresh.
+    }finally{
+      readingFlags=false;
+      if(!leaving)paintFlags();
+    }
+  }
+  async function toggleFlag(){
+    const id=current;
+    if(leaving||!canFlag(id)||savingFlags.has(id))return;
+    if(!flags)return readFlags();
+    const flagged=!flags.has(id);
+    flagRevision++;
+    savingFlags.add(id);
+    paintFlags();
+    try{
+      const result=await api(flagPath,'PUT',{question_id:id,flagged});
+      if(leaving)return;
+      if(result.question_id!==id||result.flagged!==flagged)throw Error('Flag not confirmed');
+      failedFlags.delete(id);
+      if(flagged)flags=new Set([id,...flags]);
+      else flags.delete(id);
+      syncFlagList();
+    }catch{
+      failedFlags.add(id);
+    }finally{
+      savingFlags.delete(id);
+      if(!leaving)paintFlags();
+    }
+  }
+  function showFlags(shortcut){
+    if(!flags)return readFlags();
+    if(busy||activeSet)return;
+    const on=shortcut||!onlyFlags;
+    clearFilters();
+    onlyFlags=on;
+    filter(current,false);
+    if(shortcut)drawer(true);
+  }
   let assignedAttempts=new Set(),newMarks=new Set();
   // A teacher mark on an assignment belongs in Homework. Keep the general
   // My answers alert for independent practice so the same mark is counted once.
@@ -78,6 +171,8 @@ window.SchoolNavigation = (() => {
       .map(n=>new Option('Chapter '+n+' · '+(chapters[n] || 'Other'),n)));
     el('year').replaceChildren(new Option('All years',''),...[...years].sort().reverse().map(y=>new Option(y+'',y)));
     const target = index.has(preferred)?preferred:rows.find(r=>index.has(r.question_id))?.question_id || bank[0]?.id;
+    hasPapers=bank.some(q=>canFlag(q.id));
+    if(hasPapers)readFlags();
     filter(target);
     const saved=history.state;
     return go(target,saved?.csHomework&&saved.csAssigned===false&&target===preferred?saved.csAttempt:null);
@@ -99,7 +194,8 @@ window.SchoolNavigation = (() => {
       button.addEventListener('click',()=>go(q.id));
       elements.set(q.id,{button,icon});
     }
-    if (!visible.length) text(fragment,'p',bank.length ? 'Try another chapter, paper or year, or clear the filters.' :
+    if (!visible.length) text(fragment,'p',onlyFlags&&!flags.size?'Flag a question to review it here. Only you can see this list.':
+      bank.length ? 'Try another chapter, paper or year, or clear the filters.' :
       'No practice available yet.').className='filter-help';
     el('question-list').replaceChildren(fragment);
     el('question-list').scrollTop=0;
@@ -109,7 +205,7 @@ window.SchoolNavigation = (() => {
     el('catalog-page').textContent='Page '+(page+1)+' / '+total+'';
     update();
   }
-  function filter(target=current) {
+  function filter(target=current,reveal=true,previousIndex=null) {
     if(activeSet){
       activeSet=null;
       el('navigator').classList.remove('set-active');
@@ -128,17 +224,21 @@ window.SchoolNavigation = (() => {
       if (/^paper[1-4]$/.test(word)) return String(q.paper)===word.at(-1);
       return q.terms.includes(word);
     }
-    visible = bank.filter(q=>(!paper || String(q.paper)===paper) && (!year || q.year===year) &&
+    const source=onlyFlags?[...flags].map(id=>index.get(id)).filter(Boolean):bank;
+    visible = source.filter(q=>(!paper || String(q.paper)===paper) && (!year || q.year===year) &&
       (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===term :
         words.every(word=>matches(q,word))));
     positions.clear();
     visible.forEach((q,i)=>positions.set(q.id,i));
     el('results-count').textContent = visible.length ? ''+visible.length+(visible.length===1?' question':' questions') : 'No matching questions';
-    el('clear-filters').disabled=!(term || paper || year || chapter);
-    displayPage(Math.floor((positions.get(target) || 0)/pageSize));
-    elements.get(target)?.button.scrollIntoView({block:'nearest'});
+    el('clear-filters').disabled=!(term || paper || year || chapter || onlyFlags);
+    removedAt=onlyFlags&&!positions.has(current)&&previousIndex!=null?Math.min(previousIndex,visible.length):null;
+    displayPage(Math.floor((positions.get(target)??removedAt??0)/pageSize));
+    if(reveal)elements.get(target)?.button.scrollIntoView({block:'nearest'});
   }
   function clearFilters() {
+    onlyFlags=false;
+    removedAt=null;
     for (const id of ['paper','year','chapter','search-questions']) el(id).value='';
   }
   function resultLabel(row) {
@@ -148,11 +248,18 @@ window.SchoolNavigation = (() => {
     }
     return row.status_message;
   }
+  function adjacent(step){
+    // Unflagging the middle question leaves the paper open. The two arrows
+    // still lead to its former neighbours in the review list.
+    if(onlyFlags&&!positions.has(current)&&removedAt!=null)return visible[removedAt+(step<0?-1:0)];
+    return visible[(positions.get(current)??-1)+step];
+  }
   function update() {
+    paintFlags();
     const position = positions.get(current) ?? -1;
     el('position').textContent = (position>=0 ? position+1 : '–')+' / '+visible.length;
-    el('first').disabled = busy || position<=0;
-    el('more').disabled = busy || position>=visible.length-1;
+    el('first').disabled = busy || !adjacent(-1);
+    el('more').disabled = busy || !adjacent(1);
     for (const [id,{button,icon}] of elements) {
       const row = byQuestion.get(id);
       const state = (id===current ? el('answer').value : drafts.get(id)) ? ['pencil','Draft']
@@ -165,7 +272,9 @@ window.SchoolNavigation = (() => {
       button.setAttribute('aria-current',String(id===current));
       icon.className = 'ti ti-'+state[0];
       button.title=icon.title=state[1];
-      button.setAttribute('aria-label',button.textContent+', '+state[1]);
+      const marked=flags?.has(id);
+      button.classList.toggle('is-flagged',!!marked);
+      button.setAttribute('aria-label',button.textContent+', '+state[1]+(marked?', Flagged':''));
     }
     let count=0;
     const receipt=history.state?.csHomework&&history.state.csAssigned===false&&
@@ -432,6 +541,12 @@ window.SchoolNavigation = (() => {
       return;
     }
     el('expand').onclick=()=>drawer(true);
+    el('question-flag').onclick=toggleFlag;
+    el('flagged-only').onclick=()=>showFlags(false);
+    el('flagged-shortcut').onclick=()=>showFlags(true);
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden&&!el('study').hidden)readFlags();
+    });
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
     narrow.addEventListener('change',()=>drawer(!narrow.matches));
     document.addEventListener('keydown',e=>{if(e.key==='Escape' && !el('drawer-mask').hidden) drawer(false);});
@@ -452,7 +567,7 @@ window.SchoolNavigation = (() => {
     el('view-text').onclick=()=>mode(false);
     for (const name of ['paper','year','chapter']) el(name).onchange=()=>{
       filter();
-      if (!positions.has(current) && !narrow.matches) go(visible[0]?.id);
+      if (!onlyFlags && !positions.has(current) && !narrow.matches) go(visible[0]?.id);
     };
     el('clear-filters').onclick=()=>{clearFilters(); filter(); el('search-questions').focus();};
     el('catalog-prev').onclick=()=>displayPage(page-1);
@@ -479,7 +594,7 @@ window.SchoolNavigation = (() => {
     };
     el('item').onchange=()=>go(el('item').value);
     for (const [button,step] of [['first',-1],['more',1]]) {
-      el(button).onclick=()=>go(visible[(positions.get(current) ?? -1)+step]?.id);
+      el(button).onclick=()=>go(adjacent(step)?.id);
     }
     el('answer').oninput=()=>{
       selection++;

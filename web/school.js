@@ -256,6 +256,7 @@ function buildTutor(card, attemptId) {
   }
   const consent = option('I agree to share this question, my anonymised request and relevant anonymous learning evidence with OpenAI.');
   const include = option('Include my answer');
+  include.parentElement.classList.add('answer-sharing');
   const button = text(details,'button','Ask tutor');
   button.className='btn btn-outline-primary';
   const status = text(details,'p','');
@@ -313,7 +314,8 @@ function buildAttempt(row) {
       el('question').scrollIntoView({block:'start'});
     }
   });
-  text(answer,'summary','Show my answer');
+  const summary=text(answer,'summary','Show my answer');
+  answer.ontoggle=()=>{summary.textContent=answer.open?'My answer':'Show my answer';};
   text(answer,'pre',row.answer);
   const outcome = text(card,'div','');
   outcome.className = 'outcome';
@@ -334,12 +336,12 @@ function buildAttempt(row) {
   edit.addEventListener('click',()=>{
     if (saving || leaving || current!==row.question_id) return;
     const field=el('answer');
-    if (field.value && field.value!==row.answer) {
+    if (field.value && field.value!==view.row.answer) {
       status.textContent='Save or clear your current draft before opening another answer.';
       return;
     }
     status.textContent='';
-    field.value=row.answer;
+    field.value=view.row.answer;
     field.dispatchEvent(new Event('input'));
     navigation.showPane('write');
     field.focus();
@@ -380,7 +382,9 @@ function showAIResult(outcome,row) {
   }
 }
 function updateAttempt(view,row) {
+  if((view.row.answer_revision||0)>(row.answer_revision||0))return;
   view.row=row;
+  window.SubmissionEdit.show(view);
   const outcome = view.outcome;
   const assessed=Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks;
   view.forward.hidden=!row.practice_only || row.phase!=='review' || assessed || !!row.revision;
@@ -789,6 +793,7 @@ function closeAccountPage(reason) {
   if(illustration)URL.revokeObjectURL(illustration);
   current=replay=lastSubmitted=null;
   window.HomeworkFeedback.reset();
+  window.SubmissionEdit.reset();
   window.FeedbackCheck.reset();
   window.HomeworkEditor.reset();
   drafts.clear();
@@ -798,6 +803,7 @@ function closeAccountPage(reason) {
   location.replace('/?login=1'+(reason ? '&session='+reason : ''));
 }
 click(el('out'),async () => {
+  if(window.SubmissionEdit.pending()&&!window.confirm('Discard your unsent changes and sign out?'))return;
   if(!await window.HomeworkEditor.canSignOut())return;
   try { await api('/v1/session','DELETE'); }
   catch (error) {
@@ -810,6 +816,7 @@ click(el('out'),async () => {
   }
   leaving = true; window.DailyHistory?.reset(); window.QuickCheck?.reset(); window.TimedPaper?.reset(); window.PaperDrill?.leave(); stopUpdates.abort(); clearTimeout(retryTimer); detachVoice();
   window.HomeworkFeedback.reset();
+  window.SubmissionEdit.reset();
   window.FeedbackCheck.reset();
   window.HomeworkEditor.reset();
   token='';

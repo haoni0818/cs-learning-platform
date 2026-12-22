@@ -24,8 +24,11 @@ import card_drafts
 import chapter_run
 import community
 import daily_path
+import daily_items
+import daily_quick
 import diagnostics
 import feedback_reads
+import homework_edits
 import followups
 import learning_impact
 import network_run
@@ -399,6 +402,73 @@ async def exercise_network(conn, api_role, tenant, learner, prior=None):
             raise RuntimeError("Recovered Chapter 2 practice cannot progress")
 
 
+async def exercise_homework_review(conn, api_role, worker_role, learner, question, previous=None):
+    """Replay a frozen daily prompt, an edited submission and a private flag after restore."""
+    if previous is None:
+        tenant,attempt,request = str(uuid4()),uuid4(),uuid4()
+        await save_snapshot(conn,tenant,learner,dict(records=[],topics=[]))
+    else:
+        tenant,attempt,request,edited,flagged,body,receipt = previous
+    async with conn.transaction():
+        await conn.execute("SET LOCAL ROLE " + api_role)
+        await check_update_scope(conn,worker_role,"school_homework_edits",set())
+        await check_update_scope(conn,worker_role,"school_question_flags",set(),deletable=True)
+        day = await conn.fetchval(daily_path.TODAY_SQL)
+        start = daily_quick.BASE + 13
+        if previous is None:
+            await conn.execute("""INSERT INTO school_followups
+                (tenant_id,teacher_id,learner_id,question_id,id,request_id,created_at)
+                VALUES($1,'synthetic',$2,$3,$4,$5,now()-interval '1 minute')""",
+                tenant,learner,question,uuid4(),uuid4())
+            await conn.execute("""INSERT INTO school_attempts
+                (id,tenant_id,learner_id,question_id,request_id,answer)
+                VALUES($1,$2,$3,$4,$5,'synthetic original')""",attempt,tenant,learner,question,uuid4())
+            await conn.execute("""INSERT INTO school_daily_paths
+                (tenant_id,learner_id,day,topics,reasons,start_variants)
+                VALUES($1,$2,$3,$4,'{"Homework review",Example,Example}',$5)""",
+                tenant,learner,day,list(daily_items.TOPICS[:3]),[start,0,0])
+        async def edit(revision,key,text):
+            payload = homework_edits.Edit(attempt_id=attempt,revision=revision,request_id=key,answer=text)
+            result = await homework_edits._save(conn, SimpleNamespace(), tenant, learner, payload)
+            if result["answer_revision"] != revision+1:
+                raise RuntimeError("Unexpected homework edit revision")
+        await edit(0,request,"synthetic edit")
+        changed = await conn.fetchval("""SELECT created_at FROM school_homework_edits
+            WHERE tenant_id=$1 AND learner_id=$2 AND request_id=$3""",tenant,learner,request)
+        marked = await conn.fetchval("""INSERT INTO school_question_flags
+            (tenant_id,learner_id,question_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING created_at""",
+            tenant,learner,question)
+        path = await daily_path._read(conn,tenant,learner,quick=True)
+        item = daily_path.item_for(tenant,learner,day,daily_items.TOPICS[0],start)
+        if (path["steps"][0].get("start_variant") != start or path["steps"][0]["prompt"] != item.prompt):
+            raise RuntimeError("Targeted daily variant or question differs")
+        if previous is None:
+            if not changed or not marked:
+                raise RuntimeError("Synthetic homework edit or flag missing")
+            body = daily_path.Check(day=day,index=0,topic=daily_items.TOPICS[0],tries=0,quick=True,
+                                    start_variant=start,request_id=uuid4(),answer=item.answer)
+            receipt = await daily_path._check(conn,tenant,learner,body)
+            if not receipt["correct"] or receipt["path"]["completed"] != 1:
+                raise RuntimeError("Daily homework item could not be completed")
+            return tenant,attempt,request,changed,marked,body,receipt
+        if (path != receipt["path"] or await daily_path._check(conn,tenant,learner,body) != receipt
+                or await conn.fetchval("SELECT count(*) FROM school_daily_checks WHERE tenant_id=$1",tenant)!=1):
+            raise RuntimeError("Restored targeted daily check differs on replay")
+        rows = await conn.fetch("""SELECT a.answer,e.answer,e.request_id,e.created_at,f.created_at
+            FROM school_attempts a
+            JOIN school_homework_edits e ON a.tenant_id=e.tenant_id AND a.learner_id=e.learner_id AND a.id=e.attempt_id
+            JOIN school_question_flags f USING (question_id)
+            WHERE a.tenant_id=$1 AND a.learner_id=$2 AND a.id=$3
+              AND f.tenant_id=a.tenant_id AND f.learner_id=a.learner_id AND e.revision=1""",tenant,learner,attempt)
+        if changed!=edited or marked or len(rows)!=1 or tuple(rows[0])!=("synthetic original","synthetic edit",request,edited,flagged):
+            raise RuntimeError("Restored homework edits or flags changed")
+        await edit(1,uuid4(),"second synthetic edit")
+        deleted = await conn.fetchval("""DELETE FROM school_question_flags
+            WHERE tenant_id=$1 AND learner_id=$2 AND question_id=$3 RETURNING true""",tenant,learner,question)
+        if not deleted:
+            raise RuntimeError("Unable to clear a restored private flag")
+
+
 async def exercise_daily(conn, api_role, worker_role, tenant, learner, prior=None):
     """Persist step 1, then verify replay and progression from the restored plan."""
     async with conn.transaction():
@@ -659,7 +729,8 @@ async def verify_teaching(conn, api_role, tenant, learner, fixture, previous=Non
     async with conn.transaction():
         await conn.execute("SET LOCAL ROLE " + api_role)
         replay = await followups._assign(conn, fixture.state, fixture.who, fixture.body)
-        if replay != fixture.assigned or await conn.fetchval("SELECT count(*) FROM school_followups") != 1:
+        if replay != fixture.assigned or await conn.fetchval(
+                "SELECT count(*) FROM school_followups WHERE tenant_id=$1", tenant) != 1:
             raise RuntimeError("Restored follow-up was duplicated")
         await followups._cancel(conn, fixture.state, fixture.who, replay["id"])
         tasks = await followups._list(conn, fixture.state, fixture.who, teacher=True)
@@ -667,15 +738,16 @@ async def verify_teaching(conn, api_role, tenant, learner, fixture, previous=Non
             raise RuntimeError("Restored assignment could not be cancelled")
 
 
-async def check_update_scope(conn, worker_role, table, allowed):
+async def check_update_scope(conn, worker_role, table, allowed, *, deletable=False):
     if await conn.fetchval("""
         SELECT NOT has_table_privilege($1::text,'SELECT')
             OR NOT has_table_privilege($1::text,'INSERT')
             OR has_any_column_privilege($1::text,'REFERENCES')
-            OR has_table_privilege($1::text,'DELETE,TRUNCATE,TRIGGER')
+            OR has_table_privilege($1::text,'TRUNCATE,TRIGGER')
+            OR has_table_privilege($1::text,'DELETE') <> $3::boolean
             OR has_any_column_privilege($2::name,$1::text,'SELECT,INSERT,UPDATE,REFERENCES')
             OR has_table_privilege($2::name,$1::text,'DELETE,TRUNCATE,TRIGGER')
-    """, table, worker_role):
+    """, table, worker_role, deletable):
         raise RuntimeError("Unexpected access on " + table)
     writable = await conn.fetch("""
         SELECT attname FROM pg_attribute
@@ -1050,6 +1122,7 @@ async def main():
             quick = await exercise_quick_checks(conn, api_role)
             read_stamp = await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise)
             check_receipt = await exercise_feedback_checks(conn,api_role,worker_role,tenant,learner,aid)
+            homework_review = await exercise_homework_review(conn,api_role,worker_role,learner,exercise)
             before = await fingerprint(conn)
             if any(not before[0].get(table) for table in SHARING_TABLES + DAILY_TABLES + tuple(ASSESSMENT_UPDATES) + (
                     "school_feedback_checks","school_feedback_reads","school_homework_drafts",
@@ -1104,6 +1177,7 @@ async def main():
             await exercise_quick_checks(conn, api_role, quick)
             await exercise_feedback_checks(conn,api_role,worker_role,tenant,learner,aid,check_receipt)
             await exercise_feedback_read(conn,api_role,worker_role,tenant,learner,aid,exercise,read_stamp)
+            await exercise_homework_review(conn,api_role,worker_role,learner,exercise,homework_review)
             voice_failure = await voice_without_redis()
             print(json.dumps(dict(schema_version=version, verified_tables=len(before[0]), fixture_rows=sum(before[0].values()),
                                   dump_seconds=round(dumped-tick, 3), restore_seconds=round(recovered-dumped, 3),
@@ -1144,6 +1218,10 @@ async def main():
                                   quick_checks=before[0]["school_quick_checks"], quick_permissions_verified=True,
                                   restored_quick_replay_verified=True, restored_quick_cancel_verified=True,
                                   restored_single_pass_verified=True,
+                                  homework_edits=before[0]["school_homework_edits"],
+                                  question_flags=before[0]["school_question_flags"],
+                                  restored_edit_replay_verified=True,restored_flag_removal_verified=True,
+                                  restored_targeted_daily_replay_verified=True,homework_review_permissions_verified=True,
                                   daily_rows={name: before[0][name] for name in DAILY_TABLES},
                                   followup_rows=before[0]["school_followups"],
                                   diagnostics_match=True, helpful_timestamps_verified=True,

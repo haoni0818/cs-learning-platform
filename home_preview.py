@@ -175,7 +175,7 @@ async def seed(catalog=None, *, class_examples=False, daily_examples=False, home
             if homework_examples:
                 from home_class_examples import add_homework_examples
                 await add_homework_examples(db, group, student, teacher, classmates)
-                print("Sample homework: Chapter 1 to submit and Chapter 2 feedback with discussion.", flush=True)
+                print("Sample homework: Chapter 1 to submit or edit and Chapter 2 feedback with discussion.", flush=True)
             if daily_examples:
                 from home_daily_examples import add_daily_examples
                 await add_daily_examples(db, group, student, classmates)
@@ -254,7 +254,7 @@ def main():
     parser.add_argument("--class-examples", action="store_true",
                         help="Add three sample Chapter 1 posts and two Helpful votes to this temporary class")
     parser.add_argument("--homework-examples", action="store_true",
-                        help="Add an assignment, teacher feedback and discussion to --class-examples with --catalog")
+                        help="Add an assignment, an editable submission, teacher feedback and discussion to --class-examples with --catalog")
     parser.add_argument("--daily-examples", action="store_true",
                         help="Add synthetic Daily three history to --class-examples in sample mode only")
     parser.add_argument("--no-browser", action="store_true", help="Print the preview URL without opening a browser")

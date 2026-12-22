@@ -32,7 +32,7 @@ _RESULTS = """
      ORDER BY v.learner_id, v.day DESC, v.step_index, v.first_attempt
 """
 
-_TOPIC_ORDER = {topic: i for i, topic in enumerate(daily_items.PRACTICE_TOPICS)}
+_TOPIC_ORDER = {topic: i for i, topic in enumerate(daily_items.SUPPORTED_TOPICS)}
 _STATES = ("unresolved", "corrected", "first")
 
 

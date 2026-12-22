@@ -1,8 +1,14 @@
-# School production service · v0.62 and release history
+# School production service · v0.63 and release history
 
-**For the v0.62 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 33, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
+**For the v0.63 pilot, start with the [school IT handover](SCHOOL-IT.md) and [deployment and recovery manual](deploy/README.md).** Verify an isolated restore of the pre-upgrade backup. Migrate to schema 34, reapply grants and regenerate the [student gateway](deploy/internet/README.md). Release the API, worker and web client together. IT verifies approved identities, the student HTTPS entrance and the private staff entrance before access.
 
 The historical sections record the service design at **v0.43 (schema 21)** and the upgrade path from v0.35 through v0.43. Use scripts, grants, images and configuration from the matching release for a historical migration or restore. Repository links here open the files in the current checkout. Never apply a historical schema target to a current installation.
+
+## Public source and school access
+
+The complete [source repository](https://github.com/haoni0818/cs-learning-platform) and its commit history are public. Anyone can inspect answers and explanations for the 42 Chapter 1 and 2 practice items. Use these for open revision. Use separate protected materials for confidential assessments.
+
+Students and other contributors can work in the same repository with synthetic fixtures. IT reviews the selected commit before deployment. School accounts, student records, submitted work, service credentials, database dumps, original papers and mark schemes stay in controlled storage outside Git. Repository access grants no access to the school service.
 
 ## Service layout
 
@@ -159,6 +165,8 @@ The student client reads [`GET /v1/card-path`](card_path.py) for personal progre
 Recommendations use school-held records. This flow sends no cards or learning data to OpenAI. Keep self-ratings separate from exam marks. The image can include the static card catalogue. Prevent shared caching of personal routes, bookmarks and practice responses. Check older bookmarks, later-day review of new cards, withdrawn class cards and retries separately. Catalogue size says nothing about how many cards a student has mastered.
 
 ## Submissions, progress and live marking
+
+**v0.63** · [Homework revisions](homework_edits.py) preserve the original submission. Teachers submit the version they marked. [Question flags](question_flags.py) are personal to each student. A [daily plan](homework_daily.py) can freeze one starting variant for a later homework review. Verify schema 34, updated grants and gateway, [release checks](deploy/README.md#v063-release-checks) and [rollback safeguards](deploy/README.md#roll-back-from-v063).
 
 **v0.62** · [Feedback practice](feedback_checks.py) links [original practice items](feedback_items.py) to eligible teacher reviews. The student reads `/v1/feedback-check` with an attempt UUID and revision and submits a response to the same path without a query. Schema 33 stores up to three try receipts for the learner and teacher revision. A partial unique index permits one pass per revision. Practice leaves the original mark intact. Review the [release checks](deploy/README.md#v062-release-checks) and [rollback limits](deploy/README.md#roll-back-from-v062) before accepting work.
 

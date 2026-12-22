@@ -310,3 +310,51 @@ time{font-size:12px;color:var(--muted)}
   #question .mode-switch button{padding-inline:8px;font-size:12px}
   #question .mode-switch i,#question #zoom span{display:none}
 }
+/* One flag shared by both question formats. Keep the list in Past papers. */
+#question .pane-bar{container:paper-tools / inline-size}
+#question-flag,.flag-list{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;
+  border-radius:10px;min-height:38px;font-size:13px;font-weight:600;color:#53645b
+}
+#question-flag{width:92px}
+#question-flag:hover:not(:disabled),.flag-list:hover:not(:disabled){background:#f4f6f3}
+#navigator #flagged-only{margin-bottom:10px;justify-content:flex-start;padding-inline:10px;border:1px solid #dbe4df;background:white}
+#flagged-only .flag-count{margin-left:auto;font-variant-numeric:tabular-nums}
+#question-flag[aria-pressed=true],#navigator #flagged-only[aria-pressed=true]{
+  background:#fff3dc;color:#8c4c0b;border-color:#ecc584
+}
+#question-flag[aria-pressed=true] svg{fill:#efaf4e}
+#flag-status:not(.visually-hidden){font-size:13px;color:#88400a;padding:6px 12px;background:#fff4e4}
+#question-list .is-flagged strong:before{
+  content:"";display:inline-block;width:10px;height:12px;margin-right:6px;background:#b26613;
+  clip-path:polygon(0 0,100% 0,100% 62%,18% 62%,18% 100%,0 100%)
+}
+#flagged-shortcut{display:none;padding-inline:8px;font-size:12px}
+#study.no-rail #flagged-shortcut{display:inline-flex}
+#flagged-shortcut .flag-count{min-width:0;color:inherit;font-size:inherit}
+@media(max-width:1100px){
+  #flagged-shortcut{display:inline-flex}
+  #navigator #flagged-only{min-height:44px}
+}
+@media(max-width:630px){
+  #desk .desk-heading{gap:6px}
+  #desk .desk-heading h1{font-size:16px;line-height:1.3}
+}
+@media(max-width:420px){
+  #flagged-shortcut .ti{display:none}
+  #flagged-shortcut{padding-inline:6px}
+}
+@container paper-tools (max-width:495px){
+  #question-flag{width:40px;height:42px}
+  #question-flag span,#question .mode-switch i,#question #zoom span{display:none}
+  #question .mode-switch button{font-size:12px;padding-inline:7px;white-space:nowrap}
+}
+@container paper-tools (max-width:335px){
+  #question #marks{padding-inline:4px;font-size:11px}
+  #question .mode-switch button{padding-inline:5px}
+  #question #zoom{min-width:30px;width:30px;padding:0}
+}
+@container paper-tools (max-width:287px){
+  #question .mode-switch button{padding-inline:3px;font-size:11px}
+  #question-flag{width:34px}
+}

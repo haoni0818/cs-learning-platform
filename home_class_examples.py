@@ -57,8 +57,9 @@ async def add_class_examples(db, group, student, teacher):
 
 
 async def add_homework_examples(db, group, student, teacher, classmates):
-    """Add two synthetic homework states before the local preview issues any credentials."""
+    """Add three synthetic homework states before the local preview issues any credentials."""
     assigned = "9618_s24_13_q1"
+    submitted = "9618_w21_11_q7"
     reviewed = "9618_w21_11_q8"
     async with db.transaction():
         fresh = await db.fetchval("""
@@ -71,13 +72,21 @@ async def add_homework_examples(db, group, student, teacher, classmates):
                     WHERE tenant_id=$1 AND learner_id=ANY($2::text[])) = 4
                AND (SELECT count(*) FROM school_questions
                     WHERE id=ANY($3::text[]) AND max_marks=9) = 2
-        """, group, [student, *classmates], [assigned, reviewed])
+               AND EXISTS (SELECT FROM school_questions WHERE id=$4 AND max_marks=8)
+        """, group, [student, *classmates], [assigned, reviewed], submitted)
         if not fresh:
             raise RuntimeError("Sample work requires a fresh local sample class and the matching catalog.")
         await db.executemany("""
             INSERT INTO school_followups (tenant_id,teacher_id,learner_id,question_id,id,request_id,created_at)
             VALUES ($1,$2,$3,$4,$5,$6,now()-$7::integer*interval '1 day')
-        """, [(group, teacher, student, q, uuid4(), uuid4(), days) for q, days in ((reviewed, 2), (assigned, 0))])
+        """, [(group, teacher, student, q, uuid4(), uuid4(), days) for q, days in ((reviewed, 2), (submitted, 1), (assigned, 0))])
+        pending = uuid4()
+        await db.execute("""
+            INSERT INTO school_attempts
+                (id,tenant_id,learner_id,request_id,question_id,answer,practice_only,created_at)
+            VALUES ($1,$2,$3,$4,$5,$6,false,now()-interval '6 hours')
+        """, pending, group, student, uuid4(), submitted, "(a)(i) Sample rate is the number of samples taken each second.")
+        await db.execute("INSERT INTO school_jobs(attempt_id,state,result) VALUES($1,'complete','{}')", pending)
         for actor in (student, *classmates[:2]):
             aid = uuid4()
             await db.execute("""

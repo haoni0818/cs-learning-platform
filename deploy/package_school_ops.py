@@ -1,4 +1,4 @@
-"""Build a reviewed v0.62 operations ZIP outside the project, without publishing it."""
+"""Build a reviewed v0.63 operations ZIP outside the project, without publishing it."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -14,28 +14,28 @@ ROOT = Path(__file__).resolve().parents[1]
 # Pin contents as well as names. Local edits to a Compose file or a guide might
 # contain personal data or service credentials. Review before changing a pin.
 REVIEWED = {
-    "SCHOOL-IT.md": "a3c63119081d5545f1dc0e63893976bc998d627722ab8e460a7c4d8b27eabf41",
-    "deploy/README.md": "dc02a48cb3f93e76e6cb282e3cddbcabd187eef4bfa4742ffc8cdfce6bcd638a",
-    "deploy/STUDENT-HOST.md": "2b03e670ef1832b5878d2eca65621e7c101957b6dcc312d09c3ae3f9738c5784",
+    "SCHOOL-IT.md": "5433e3a0345a3d1eff9543d90a94e3b3436e2b0a5c40026d0b708194af3c7d7d",
+    "deploy/README.md": "6c84f1ccacc3450665993ed827a2a773d9e044b42fc14556c42c5dbd8017f666",
+    "deploy/STUDENT-HOST.md": "d51efa0e09fb8c1be832a638367c6f2c1d16188fdfc5d21689114e9d94d1c877",
     "deploy/Dockerfile": "003452f2f05577ec08ee20081ed18de4a94397ce9ce611f8a468a4bf62767fcb",
     "deploy/Dockerfile.dockerignore": "81623d5bde2f9678ca6e660d0dd9afee4a4ad742eda9f288f190def69ebd33f3",
     "deploy/backup.sh": "bd893ba5c76d76355f197771820a1fbb18ac0cdddd639c5728f0dda3586ffe23",
     "deploy/bootstrap.sh": "0161238f2475c7c44e2300af8d46d3b70123e204942c926b7b9519bddff61f70",
     "deploy/compose.catalog.yaml": "6df95dfce4cf549c69848bbc39c56754b27a2a5d68716a28751fc15e4ae45ff6",
-    "deploy/compose.yaml": "ae732a66a71d7f8edce62f2aab530b09726f3d2c8ab0fe6269533421ac482909",
+    "deploy/compose.yaml": "948c9779915f44cd2f330003432dd2c5ed97dddcfdfda04f85684cbb43b79351",
     "deploy/failure_drill.py": "f05b6ba11cdb8bb2f78c1830dcb08ba2ce4ba421e78715fae19f9d26b10e35bd",
-    "deploy/grants.sql": "d74fc7853a752b99c9437a0ab3984b5b1c50ab1ec8b33790601474122ced05a1",
+    "deploy/grants.sql": "fc6b2eeea6aa1b40ad9e06e2e83962113d890688cbee16e596e3ae410127a9c4",
     "deploy/haproxy.cfg": "06bc571610a59a6e9d7d3cd81b0d91665bd45663c50d730a57692fb9f729e3b4",
-    "deploy/internet/README.md": "fb5f35a05451c51350cbff41edb7216ee803be2311061c4f3386720735d0dbea",
-    "deploy/internet/loopback.py": "77623dbdc48327b353472305f60ee3ab16f92b64854905ca83181d0cc58e87ca",
-    "deploy/internet/preflight.py": "225134de084ee8d2265db4ae412ecc62983b55eb3a5cdf0f97d0af2c3d44331b",
+    "deploy/internet/README.md": "d05a643f7eb2f35e6ae76de244bc5d838aa92f324a451569bbcdf84bc148e8d0",
+    "deploy/internet/loopback.py": "eb58d3f81e2f4310309dd02a13a817e83e9eb3b638874fe212175b1068ca577e",
+    "deploy/internet/preflight.py": "9ec486b2cf73ad4e44efda17460ca468385696b43bb3142a432326d8c268dc5f",
     "deploy/internet/private-voice.inc": "0ca2e12db087d3d22b0f3a022e655fbdbcc0ba87bbb9132653d557a5926e8ff0",
     "deploy/internet/student.conf.in": "36f99e0e53d93763b08e427ecf3e933c1c21ec7e4e91b2f2d0c081d69773cc92",
-    "deploy/launch.py": "c253215aff70af0888e73124cf69b9c73bf81f1451863d02011442d967bc97f0",
+    "deploy/launch.py": "3fd8fbdba06b88cb7485c3a185580544a53998b5a7b5e21cfba1a987fecfbc6a",
     "deploy/nginx.example.conf": "bce0efc59ec2c266b76e4de7af0f2cbeb8d8d50e2248c1633271db77ab3cccac",
-    "deploy/pilot.py": "3a2ea9a6451d6246c2aa8bd2e0acaff2fb546b1b54f9d9b01cbd447478248fbf",
+    "deploy/pilot.py": "407ba2a1bb2a545a1f4163dddf5f9885ea90e796d47d0a6c25b18c489e1ab738",
     "deploy/prepare_secrets.py": "e3e6844e28b73e578ab537c30a5adbf37fb9dd0ea37293026b8b8847b485fcaa",
-    "deploy/recovery_drill.py": "0665d2c8a9837b9e50cb5d71f3d4560fb778249f4d9bf21167bb75f549a030b8",
+    "deploy/recovery_drill.py": "93382183de4284e3fc6c7ceb43693fc0136f2ee777a9bcd85e6734097602e39c",
     "deploy/redis.sh": "3ff4bb5bc8787e1764fb4b4f9dc17c2b26da58784699bb865fb3551035ea7733",
 }
 
@@ -53,8 +53,8 @@ def build():
     checks = json.loads(subprocess.check_output(
         [sys.executable, "-I", "-B", "deploy/internet/preflight.py", "--routes"], cwd=ROOT))
     if (checks["allowed_methods_and_paths"], checks["denied_checks"],
-            checks["compared_with_fastapi"], checks["network_calls"]) != (90, 210, True, 0):
-        raise ValueError("Unexpected v0.62 gateway check results")
+            checks["compared_with_fastapi"], checks["network_calls"]) != (93, 245, True, 0):
+        raise ValueError("Unexpected v0.63 gateway check results")
     files["SHA256SUMS"] = "".join(f"{digest}  {name}\n" for name, digest in REVIEWED.items()).encode()
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:

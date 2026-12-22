@@ -22,7 +22,7 @@ Choose a completed day under **This week** to see that day's original three prac
 
 ## Release
 
-From the private checkout, choose a **new folder outside the repository** and run the following commands. Use Python 3.13, Node.js and the Vercel CLI.
+From the project root, choose a **new folder outside the repository** and run the following commands. Use Python 3.13, Node.js and the Vercel CLI.
 
 ```sh
 python -B scripts/build_vercel.py --out ../cs-learning-9618
@@ -31,7 +31,7 @@ npx vercel login
 npx vercel deploy
 ```
 
-Select the correct scope and the existing practice project when updating it. Check the preview before running `npx vercel deploy --prod` from that same directory. Never import the private repository into the public site. No database or API keys belong in this build.
+Select the correct scope and the existing practice project when updating it. Check the preview before running `npx vercel deploy --prod` from that same directory. Keep the full repository outside the static hosting project. No database or API keys belong in this build.
 
 The release contains exactly 14 files before the CLI adds its own local settings. Keep `park-sample.html` with its full extension. If a signed-out trial is needed, use [Vercel's temporary deployment and claim process](https://vercel.com/docs/deployments/claim-deployments). Treat any claim link as a secret until used. Never include claim links, tokens or CLI metadata in a public archive or Git. If an unclaimed trial expires, rebuild and deploy from a signed-in account.
 

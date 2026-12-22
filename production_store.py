@@ -9,7 +9,7 @@ from uuid import UUID
 import asyncpg
 from production_grading import process_batch
 
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 SCHEMA = """
 CREATE TABLE school_tokens(
     digest bytea PRIMARY KEY, tenant_id text NOT NULL, subject_id text NOT NULL,
@@ -508,8 +508,68 @@ async def migrate(conn):
                     ON school_feedback_checks(tenant_id,learner_id,attempt_id,revision) WHERE correct;
                 INSERT INTO school_schema VALUES(33);
             """)
+            version = 33
+        if version == 33:
+            # One optional targeted item in a frozen three-step plan. A zero
+            # keeps the original choice of standard or short generator.
+            await conn.execute("""
+                ALTER TABLE school_daily_paths
+                    ADD COLUMN start_variants integer[] NOT NULL DEFAULT ARRAY[0,0,0],
+                    ADD CONSTRAINT school_daily_start_variants CHECK ((
+                        array_ndims(start_variants)=1 AND array_lower(start_variants,1)=1
+                        AND cardinality(start_variants)=3 AND (
+                            start_variants=ARRAY[0,0,0]
+                            OR (start_variants[1] BETWEEN 1073741824 AND 1073742847
+                                AND start_variants[2]=0 AND start_variants[3]=0)
+                            OR (start_variants[2] BETWEEN 1073741824 AND 1073742847
+                                AND start_variants[1]=0 AND start_variants[3]=0)
+                            OR (start_variants[3] BETWEEN 1073741824 AND 1073742847
+                                AND start_variants[1]=0 AND start_variants[2]=0)
+                        )
+                    ) IS TRUE);
+                CREATE TABLE school_homework_edits(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    attempt_id uuid NOT NULL, revision integer NOT NULL CHECK (revision>0),
+                    request_id uuid NOT NULL, answer text NOT NULL CHECK (char_length(answer) BETWEEN 1 AND 12000),
+                    created_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(created_at)),
+                    PRIMARY KEY (tenant_id,learner_id,attempt_id,revision),
+                    UNIQUE (tenant_id,learner_id,request_id),
+                    FOREIGN KEY (tenant_id,learner_id,attempt_id)
+                        REFERENCES school_attempts(tenant_id,learner_id,id)
+                );
+                CREATE TABLE school_question_flags(
+                    tenant_id text NOT NULL, learner_id text NOT NULL,
+                    question_id text NOT NULL REFERENCES school_questions(id),
+                    created_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(created_at)),
+                    PRIMARY KEY (tenant_id,learner_id,question_id)
+                );
+                INSERT INTO school_schema VALUES(34);
+            """)
         elif version != SCHEMA_VERSION:
             raise ValueError("Unsupported database schema version")
+
+
+async def rollback_schema_34(conn):
+    """Require no edits, flags or targeted daily plans before removing schema 34."""
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(9618022)")
+        versions = await conn.fetchval("SELECT array_agg(version ORDER BY version DESC) FROM school_schema")
+        if not versions or versions[:2] != [34, 33]:
+            raise ValueError("Expected the schema 34 upgrade over schema 33")
+        await conn.execute("""LOCK TABLE school_daily_paths,school_homework_edits,school_question_flags
+                              IN ACCESS EXCLUSIVE MODE""")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_homework_edits)"):
+            raise ValueError("Homework edits exist. Keep schema 34 and use the recovery plan.")
+        if await conn.fetchval("SELECT EXISTS (SELECT FROM school_question_flags)"):
+            raise ValueError("Question flags exist. Keep schema 34 and use the recovery plan.")
+        if await conn.fetchval("""SELECT EXISTS (
+                SELECT FROM school_daily_paths WHERE start_variants IS DISTINCT FROM ARRAY[0,0,0])"""):
+            raise ValueError("Targeted daily practice exists. Keep schema 34 and use the recovery plan.")
+        await conn.execute("""
+            DROP TABLE school_homework_edits,school_question_flags;
+            ALTER TABLE school_daily_paths DROP COLUMN start_variants;
+            DELETE FROM school_schema WHERE version=34;
+        """)
 
 
 async def rollback_schema_33(conn):

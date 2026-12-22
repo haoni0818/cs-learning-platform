@@ -74,6 +74,27 @@ body:has(#study:not([hidden]) #desk:not([hidden]) #sm-context:not([hidden]) .hw-
 }
 #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .attempt-answer>summary{min-height:32px}
 @media(max-width:850px){
-  #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #side-pane{order:-1}
-  #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #jump{display:none}
+  #desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) #side-pane{order:-1}
+  #desk:has(#sm-context:not([hidden]) .hw-heading[data-receipt]) #jump{display:none}
 }
+
+/* The current version stays beside the original question during an edit. */
+#history .hw-edit{margin:8px 0;line-height:1.45;min-width:0}
+.hw-edit button,.hw-edit-warning button{
+  font-size:14px;font-weight:640;border-radius:12px;min-height:44px;
+  border:1px solid #b1d9cd;color:#09614e;background:#fff;padding:8px 14px
+}
+.hw-edit-note{font-size:13px;color:#4e685f}
+.hw-edit .hw-edit-note:not(:empty){display:block;margin-top:7px}
+#history .hw-edit-answer{
+  width:100%;font:16px/1.48 ui-monospace,Consolas,monospace;white-space:pre-wrap;
+  min-height:clamp(175px,26vh,340px);resize:vertical;border-radius:12px;padding:13px
+}
+#history .hw-edit form>p{margin:9px 0;color:#496055;font-size:14px}
+.hw-edit form>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#history .hw-edit-send{background:#09735b;color:white;border-color:transparent}
+#history .hw-edit-send:disabled{background:#e3ece9;color:#536960}
+#history .hw-edit-close{border-color:transparent}
+#reviews .hw-edit-warning{padding:13px;background:#fff4db;border-radius:12px;color:#70410e}
+#reviews .hw-edit-warning p{margin:0 0 10px}
+#reviews .hw-edit-warning button{border-color:#e0c291;color:#69410a}

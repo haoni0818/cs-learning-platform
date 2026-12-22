@@ -77,7 +77,7 @@ window.Reviews = (() => {
 
   function updateLabel(view) {
     const edited = view.feedback.value || view.score.value || view.parts?.edited();
-    const state = view.submitted ? 'Published' : edited ? 'Draft' : view.state;
+    const state = view.submitted ? 'Published' : view.changed ? 'Updated' : edited ? 'Draft' : view.state;
     view.meta.textContent = view.ordinal+' · '+state;
     view.indicator.className = 'ti ti-'+(edited ? 'pencil' : 'chevron-right');
   }
@@ -134,14 +134,14 @@ window.Reviews = (() => {
         const complete=valid.length===fields.length;
         score.value=complete?String(total):'';
         score.placeholder=complete?'':'Complete all parts';
-        button.disabled=!complete;
+        button.disabled=!!view.changed||!complete;
         summary.textContent=complete?'Total · '+total+' / '+row.max_marks+' marks':
           'Completed '+valid.length+' / '+fields.length+' parts. Enter 0 for no credit.';
         for(const f of fields)f.setAttribute('aria-invalid',String(!f.validity.valid&&!f.validity.valueMissing));
       }else{
         summary.textContent=edited()?'Part marks retained as a draft. Only the total will be published.':'';
         score.placeholder='';
-        button.disabled=false;
+        button.disabled=!!view.changed;
       }
       updateLabel(view);
     }
@@ -179,7 +179,7 @@ window.Reviews = (() => {
 
   async function publish(view,row) {
     const {score,feedback,status,button} = view;
-    if(view.submitted||button.disabled||selected!==row.id||view.card.hidden||!view.card.isConnected)return;
+    if(view.submitted||view.changed||button.disabled||selected!==row.id||view.card.hidden||!view.card.isConnected)return;
     if(view.parts&&!view.parts.valid()){
       status.textContent='Check the marks and total.';
       return;
@@ -191,6 +191,7 @@ window.Reviews = (() => {
       return;
     }
     const payload={previous_revision:0,score:score.valueAsNumber,feedback:feedback.value};
+    if(view.answerRevision)payload.answer_revision=view.answerRevision;
     const parts=view.parts?.scores();
     if(parts)payload.part_scores=parts;
     button.disabled = score.disabled = feedback.disabled = true;
@@ -206,14 +207,18 @@ window.Reviews = (() => {
       syncRows();
     } catch (error) {
       if (error.status === 409) {
-        inform('Already marked. The original result has been kept.');
-        button.textContent = 'Marked';
+        status.textContent = 'This submission has changed. Check the latest answer before publishing.';
+        score.disabled=feedback.disabled=false;
+        view.parts?.lock(false);
+        button.disabled=true;
+        button.textContent = 'Publish mark and feedback';
         syncRows();
         return;
       }
       status.textContent = error.status ? error.message : 'No confirmation. Your draft is safe. Try again.';
       button.disabled = score.disabled = feedback.disabled = false;
       view.parts?.lock(false);
+      if(view.changed)button.disabled=true;
       button.textContent = 'Publish mark and feedback';
     }
   }
@@ -234,7 +239,10 @@ window.Reviews = (() => {
     const answer = text(card,'section','');
     answer.className = 'card review-answer';
     text(answer,'h2',row.display_name ? row.display_name+' · Student answer' : 'Student answer');
-    text(answer,'pre',row.answer).className = 'review-response';
+    const versionLabel=text(answer,'small','');
+    versionLabel.className='hw-edit-note';
+    const response=text(answer,'pre',row.answer);
+    response.className = 'review-response';
     const release = attachPaper(answer,row);
     const rubric = fold(answer,'Mark scheme',true);
     // The PDF extractor puts some bullet markers on a line of their own.
@@ -243,6 +251,11 @@ window.Reviews = (() => {
     const editor = text(card,'section','');
     editor.className = 'card review-editor';
     text(editor,'h2','Teacher review');
+    const notice = text(editor,'div','');
+    notice.className='hw-edit-warning';notice.hidden=true;
+    text(notice,'p','The student updated their answer. Check the latest version before publishing. Your draft is still here.').setAttribute('role','status');
+    const confirm=text(notice,'button','I’ve reviewed the update');
+    confirm.type='button';
     const draft = text(editor,'div','');
     draft.className = 'draft';
     draft.setAttribute('role','status');
@@ -272,11 +285,38 @@ window.Reviews = (() => {
     }
     score.classList.add('rq-total');
     partEditor(view,row);
+    view.answerRevision=row.answer_revision||0;
+    view.readAnswer=incoming=>{
+      const next=incoming.answer_revision||0;
+      if(next<view.answerRevision)return;
+      if(next>view.answerRevision){
+        response.textContent=incoming.answer;
+        if(!card.hidden||feedback.value||score.value||view.parts?.edited()){
+          view.changed=true;
+          notice.hidden=false;
+          button.disabled=true;
+          updateLabel(view);
+        }
+        view.answerRevision=next;
+      }
+      versionLabel.hidden=!next;
+      versionLabel.textContent=next?'Updated · Version '+(next+1):'';
+    };
+    confirm.onclick=()=>{
+      if(score.disabled||view.submitted)return;
+      view.changed=false;
+      notice.hidden=true;
+      button.disabled=false;
+      status.textContent='';
+      view.parts?.lock(false);
+      updateLabel(view);
+    };
     button.addEventListener('click',()=>publish(view,row));
     return view;
   }
 
   function update(view,row) {
+    view.readAnswer(row);
     const version = JSON.stringify([row.state,row.result]);
     if (view.version === version) return;
     view.version = version;

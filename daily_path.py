@@ -48,6 +48,7 @@ class Check(BaseModel):
     answer: str = Field(min_length=1, max_length=32)
     request_id: UUID
     quick: bool = Field(default=False, strict=True)
+    start_variant: int | None = Field(None, strict=True, ge=daily_quick.BASE, le=daily_quick.BASE+1023)
 
     @field_validator("day", mode="before")
     @classmethod
@@ -96,7 +97,9 @@ async def _plan(db, tenant, learner, day, practice=None):
             missed[topic] = max(missed.get(topic,date.min),checked)
 
     practice = practice or await daily_coach.current(db,tenant,learner,day)
-    return daily_coach.select(practice,practiced,clean,wrong,missed)
+    import homework_daily
+    plan = daily_coach.select(practice,practiced,clean,wrong,missed)
+    return await homework_daily.include(db,tenant,learner,day,plan,practice.plan.waiting)
 
 
 def item_seed(tenant, learner, day, topic, variant=0):
@@ -110,9 +113,9 @@ def item_for(tenant, learner, day, topic, variant=0):
     return make(topic, item_seed(tenant,learner,day,topic,variant))
 
 
-def _current(tenant, learner, day, topic, last, *, quick=False):
+def _current(tenant, learner, day, topic, last, *, quick=False, start_variant=0):
     # An open first retry always uses the exact question in its previous receipt.
-    variant = last["variant"] if last else (daily_quick.BASE if quick else 0)
+    variant = last["variant"] if last else start_variant or (daily_quick.BASE if quick else 0)
     item = item_for(tenant, learner, day, topic, variant)
     if not last or last["correct"] or last["attempt"]%2:
         return variant, item
@@ -123,13 +126,14 @@ def _current(tenant, learner, day, topic, last, *, quick=False):
         start += daily_quick.BASE
     for candidate in range(start, start+64):
         replacement = item_for(tenant, learner, day, topic, candidate)
-        if replacement.prompt!=item.prompt and replacement.answer!=item.answer:
+        if ((replacement.stem or replacement.prompt)!=(item.stem or item.prompt)
+                and replacement.answer!=item.answer):
             return candidate, replacement
     raise HTTPException(503, "Could not generate another question. Try again later.")
 
 
 async def _state(db, tenant, learner, day, until_step=2, until_attempt=2_147_483_647, *, practice=None):
-    plan = await db.fetchrow("""SELECT topics,reasons,TRUE AS persisted FROM school_daily_paths
+    plan = await db.fetchrow("""SELECT topics,reasons,start_variants,TRUE AS persisted FROM school_daily_paths
         WHERE tenant_id=$1 AND learner_id=$2 AND day=$3""",tenant,learner,day)
     if not plan:
         return await _plan(db,tenant,learner,day,practice), {}
@@ -147,13 +151,16 @@ def _render(tenant, learner, day, plan, rows, *, quick=False):
     steps = []
     for index,topic in enumerate(plan["topics"]):
         last = rows.get(index)
-        _, item = _current(tenant,learner,day,topic,last,quick=quick)
+        start = plan.get("start_variants",(0,0,0))[index]
+        _, item = _current(tenant,learner,day,topic,last,quick=quick,start_variant=start)
         tries = last["attempt"] if last else 0
         status = "passed" if index<completed else "next" if index==completed else "locked"
         steps.append(dict(topic=topic, reason=plan["reasons"][index], prompt=item.prompt,
                           unit=item.unit, status=status, tries=tries,
                           worked=item.explanation if status=="passed" else None,
                           hint=item.hint if status=="next" and tries%2 else None))
+        if start:
+            steps[-1]["start_variant"] = start
         if status=="next" and tries%2:
             steps[-1].update(mistake_guide.public(last.get("guide_code")))
         if item.options:
@@ -205,7 +212,8 @@ async def _check(db, tenant, learner, body):
         raise _stale()
     boundary = (index,attempt) if replay else ()
     plan, rows = await _state(db,tenant,learner,day,*boundary)
-    if plan["topics"][index]!=body.topic:
+    starts = plan.get("start_variants",[0,0,0])
+    if plan["topics"][index]!=body.topic or (body.start_variant or 0)!=starts[index]:
         raise _stale()
     last = rows.get(index)
     if replay:
@@ -215,15 +223,15 @@ async def _check(db, tenant, learner, body):
     else:
         if index!=sum(r["correct"] for r in rows.values()) or body.tries!=(last["attempt"] if last else 0):
             raise _stale()
-        variant, item = _current(tenant,learner,day,body.topic,last,quick=body.quick)
+        variant, item = _current(tenant,learner,day,body.topic,last,quick=body.quick,start_variant=starts[index])
         try:
             correct = daily_items.check(item,body.answer)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         # A restored plan can exist even before the first check. Preserve its topics.
         if not plan.get("persisted"):
-            await db.execute("""INSERT INTO school_daily_paths(tenant_id,learner_id,day,topics,reasons)
-                VALUES($1,$2,$3,$4,$5)""",tenant,learner,day,plan["topics"],plan["reasons"])
+            await db.execute("""INSERT INTO school_daily_paths(tenant_id,learner_id,day,topics,reasons,start_variants)
+                VALUES($1,$2,$3,$4,$5,$6)""",tenant,learner,day,plan["topics"],plan["reasons"],starts)
         code = mistake_guide.identify(item,body.answer) if not correct and attempt%2 else None
         await db.execute("""INSERT INTO school_daily_checks
             (tenant_id,learner_id,day,request_id,step_index,attempt,correct,variant,answer_digest,guide_code)
@@ -249,6 +257,8 @@ def routes(student, teacher, budget):
     @router.post("/v1/daily-path/check")
     async def check(body: Check, request: Request, who=Depends(student)):
         await budget(request,who,"daily-check",40)
+        if request.query_params:
+            raise HTTPException(422,"Send daily answers in the request body.")
         async with request.app.state.pool.acquire() as db, db.transaction():
             return await _check(db,who["tenant_id"],who["subject_id"],body)
 

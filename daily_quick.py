@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import daily_items as original
+import daily_network
 import daily_quick_other
 
 # The upper positive bit of an existing non-negative PostgreSQL integer
@@ -219,4 +220,6 @@ def make(topic, seed):
     if topic in BUILDERS:
         rng, skill = original._chapter_rng(topic, seed)
         return BUILDERS[topic](rng, skill)
+    if topic in daily_network.TOPICS:
+        return daily_network.make(topic, seed)
     return daily_quick_other.make(topic, seed) or original.make(topic, seed)

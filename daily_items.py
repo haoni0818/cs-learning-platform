@@ -9,6 +9,7 @@ import re
 
 import daily_programming
 import daily_logic
+import daily_network
 import daily_theory
 
 
@@ -304,6 +305,9 @@ if (len(_EXTRA)!=sum(len(g.BUILDERS) for g in (daily_logic,daily_theory,daily_pr
         or set(TOPICS)&_EXTRA.keys()):
     raise RuntimeError("Ambiguous daily topic")
 PRACTICE_TOPICS = (*TOPICS, *_EXTRA)
+# Keep the ordinary practice rotation stable. Only a targeted daily plan
+# selects the additional Chapter 2 topics.
+SUPPORTED_TOPICS = (*PRACTICE_TOPICS, *daily_network.TOPICS)
 
 
 def _chapter_rng(topic, seed):
@@ -317,8 +321,10 @@ def skill_for(topic, seed):
 
 
 def make(topic: str, seed: str) -> Item:
-    if not isinstance(topic, str) or topic not in PRACTICE_TOPICS or not isinstance(seed, str):
+    if not isinstance(topic, str) or topic not in SUPPORTED_TOPICS or not isinstance(seed, str):
         raise ValueError("Choose a supported topic and supply a text seed.")
+    if topic in daily_network.TOPICS:
+        return daily_network.make(topic, seed)
     if topic in _EXTRA:
         return _EXTRA[topic](Random(f"9618-as-v1:{topic}:{seed}"))
     rng, skill = _chapter_rng(topic,seed)

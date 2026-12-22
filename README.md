@@ -1,10 +1,14 @@
-# CS Learning Platform v0.62
+# CS Learning Platform v0.63
 
-A private Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
+A Cambridge International AS & A Level Computer Science (9618) practice platform. Students open **Today** for one recommended task and a reason to do it. Teachers use **Class insights** to check the evidence, inspect the original question and mark scheme, and assign follow-up work.
+
+**Building this with your class?** [Start here](CONTRIBUTING.md) to try a local lesson, suggest a fix or open your first pull request. This repository is public. Use fictional examples in issues, screenshots, code and AI prompts. The school service, accounts, submissions and licensed exam library stay separate.
 
 [Project status](PROJECT_STATUS.md) · [Offline interface preview](docs/ui-preview-v050.html) · [Continue on another computer](HANDOFF.md) · [School IT handover](SCHOOL-IT.md) · [Deployment and recovery](deploy/README.md)
 
-**New in v0.62** · Students can [try one optional question](docs/PROGRESS.md#practising-after-feedback) inside their marked homework. Teachers can see separate practice outcomes under **Class insights → Follow-ups**. The first two chapters cover 56 exam questions with 143 mapped parts. [Release checks](deploy/README.md#v062-release-checks) cover schema 33, access and recovery.
+**New in v0.63** · Students can [edit a submitted assignment](docs/PROGRESS.md#editing-a-submission) before marking and [flag a question](docs/PROGRESS.md#flagging-a-question) for private review. One of the Daily three can revisit a [recent homework mistake](docs/PROGRESS.md#returning-to-a-homework-skill). See the [schema 34 release checks](deploy/README.md#v063-release-checks).
+
+**v0.62** · Students can [try one optional question](docs/PROGRESS.md#practising-after-feedback) inside their marked homework. Teachers can see separate practice outcomes under **Class insights → Follow-ups**. The first two chapters cover 56 exam questions with 143 mapped parts. [Release checks](deploy/README.md#v062-release-checks) cover schema 33, access and recovery.
 
 **v0.61** · Teachers can [assign an exam question](docs/PROGRESS.md#assigning-an-exam-question) by chapter, topic and paper. Students can open [new feedback](docs/PROGRESS.md#reading-teacher-feedback) from the same homework card without losing their place in another answer. Feedback and outstanding work have separate counts. See [IT release checks](deploy/README.md#v061-release-checks) for schema 32.
 
@@ -24,7 +28,7 @@ A private Cambridge International AS & A Level Computer Science (9618) practice 
 
 **v0.53** · A teacher can follow a Chapter 1 correction with one independent question. Choose students in [Class practice](http://127.0.0.1:18050/?view=teacher#chapter-class), answer from [Today](http://127.0.0.1:18050/#today) and read the latest outcome in Progress. This needs schema 28 and the new student gateway rules. See [the teacher workflow](docs/PROGRESS.md#independent-checks) and [school hosting](deploy/STUDENT-HOST.md).
 
-The [public Vercel build](docs/VERCEL.md) contains original Chapter 1 self-practice and browser-only progress. Deploy only the generated directory. Keep the school application, keys, licensed material and student information private.
+The [public Vercel build](docs/VERCEL.md) contains original Chapter 1 self-practice and browser-only progress. Deploy only the generated directory. Keep the school service, keys, licensed material and student information private.
 
 **v0.52** · [My progress](http://127.0.0.1:18050/#progress) distinguishes skills passed first time from corrections, self-rated cards, teacher marks and AI estimates. Open a skill to review a mistake due today or try another example without changing its schedule. The [progress guide](docs/PROGRESS.md) explains how to interpret this page.
 
@@ -48,7 +52,7 @@ At the default port, open [Student](http://127.0.0.1:18050/) or [Teacher](http:/
 
 **Class park pilot** · Run `py -3.13 home_preview.py --port 18057` for [Chapter 1](http://127.0.0.1:18057/#chapter1), the [student park](http://127.0.0.1:18057/park) and [teacher review](http://127.0.0.1:18057/park?view=teacher). Visit any time. Passing all 30 checks unlocks one contribution, either a preset object or an idea for teacher review. For a separate seven-seat design sandbox with local GLB previews, run `py -3.13 docs/park_preview.py` and open [port 18056](http://127.0.0.1:18056/). Both parks are local experiments outside the school release.
 
-**School pilot** · Seven individually approved G11 students and one teacher can sign in together. Ordinary study has no seat limit. The private voice service allows five simultaneous calls, one per learner. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the private source, including answer keys. Keep student contributions in an isolated project with synthetic data.
+**School pilot** · Seven individually approved G11 students and one teacher can sign in together. Ordinary study has no seat limit. The private voice service allows five simultaneous calls, one per learner. Students need a school-approved HTTPS entrance for access at school and at home. Staff use an internal or VPN-only entrance. IT reviews and deploys releases. GitHub hosts the public source. The 42 paper practice answers and their explanations are available to everyone. Use separate assessment material when answers must remain confidential.
 
 **Release** · v0.52 requires schema **27** and updated database grants. The student proxy preflight expects **78 allowed and 44 denied** checks. Before switching versions, pause writes, back up the database and verify a restore in an isolated environment. IT updates the API, marking worker, web client and student gateway together. See [acceptance and rollback](SCHOOL-IT.md).
 

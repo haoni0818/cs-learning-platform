@@ -286,7 +286,7 @@ class _Queue:
     def daily(self, results):
         for row in results:
             topic = row["topic"]
-            if (topic not in daily_items.PRACTICE_TOPICS or topic in self.covered or row["first_correct"]
+            if (topic not in daily_items.SUPPORTED_TOPICS or topic in self.covered or row["first_correct"]
                     or (self.today-row["day"]).days>=30):
                 continue
             ids = learning_links.LINKS.get(topic,())

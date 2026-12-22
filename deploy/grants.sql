@@ -43,6 +43,10 @@ GRANT SELECT, INSERT ON school_paper_checks TO school_api;
 -- Checks on a teacher review are append-only and never enter grading.
 REVOKE ALL ON school_feedback_checks FROM PUBLIC, school_api, school_worker;
 GRANT SELECT, INSERT ON school_feedback_checks TO school_api;
+-- Edits preserve the original submission. Only flags can be removed by the API.
+REVOKE ALL ON school_homework_edits, school_question_flags FROM PUBLIC, school_api, school_worker;
+GRANT SELECT, INSERT ON school_homework_edits TO school_api;
+GRANT SELECT, INSERT, DELETE ON school_question_flags TO school_api;
 -- Acknowledgements contain only the learner, attempt, teacher revision and time.
 REVOKE ALL ON school_feedback_reads FROM PUBLIC, school_api, school_worker;
 GRANT SELECT (tenant_id,learner_id,attempt_id,revision,read_at),

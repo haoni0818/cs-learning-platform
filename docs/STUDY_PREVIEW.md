@@ -8,7 +8,7 @@ py -3 -B scripts/build_study_preview.py --out "$HOME/CS-Study-Preview" --with-pa
 
 Open `index.html` locally. The optional park link opens `park-sample.html?example=1` from the same folder. The sample is a static, script-free Chapter 1 revision sheet. It awards no credit. No database, user accounts, roster, API credentials, assessments, student submissions or licensed papers are included. Both pages are self-contained.
 
-For an approved static hosting trial, publish only the generated folder with its two HTML files. Leave the private repository, the home preview and the school server outside the hosting project. Keep both filenames unchanged. No package installation, backend or environment variables are required. Verify access from school and home networks before relying on it. A link on a public host is public even if the Git repository is private.
+For an approved static hosting trial, publish only the generated folder with its two HTML files. Leave the full source tree, the home preview and the school server outside the hosting project. Keep both filenames unchanged. No package installation, backend or environment variables are required. Verify access from school and home networks before relying on it. A link on a public host is public even if the Git repository is private.
 
 ## School application
 

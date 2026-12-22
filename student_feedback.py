@@ -79,6 +79,10 @@ def student_attempt(row):
     public = {field: row[field] for field in (
         'id', 'question_id', 'answer', 'created_at', 'state', 'score', 'feedback', 'revision', 'max_marks'
     )}
+    if row.get('answer_revision'):
+        public['answer_revision'] = row['answer_revision']
+    if row.get('can_edit') and not (row['revision'] or row['ai_grading_consent'] or row.get('practice_only')):
+        public['can_edit'] = True
     state = row['state']
     code = row['validation_code']
     if not row['revision']:

@@ -1,6 +1,6 @@
 # Continue development on another computer
 
-This is the teacher’s **private** repository. It includes answer keys and marking rules. Keep it private and use a separate, sanitised project for student contributions.
+The source and its history are public. Start with [the contribution guide](CONTRIBUTING.md) for class projects. The 42 paper practice answers and marking rules are visible to everyone. Use synthetic data and keep school records, licensed materials and service credentials out of all public channels.
 
 ## Get the code
 
@@ -13,7 +13,7 @@ cd cs-learning-platform
 
 Open the cloned directory in Codex. A suggested brief for the next session is below.
 
-> Continue CS Learning Platform v0.62 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
+> Continue CS Learning Platform v0.63 from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Do not access real student data, publish externally, purchase cloud resources or enable paid APIs.
 
 ## Preview with synthetic data
 
@@ -35,12 +35,13 @@ The default has four sample questions and one completed Chapter 1 group with rev
 On an authorised machine with the approved local question bank, run the command below. Add `--local-services` if using local PostgreSQL and Redis binaries. The launcher verifies the catalog before creating the fictional class.
 
 ```powershell
-py -3.13 home_preview.py --port 18091 --catalog "<approved-directory>/catalog.sqlite3" --class-examples --homework-examples
+py -3.13 home_preview.py --port 18093 --catalog "<approved-directory>/catalog.sqlite3" --class-examples --homework-examples
 ```
 
-1. Open [Today](http://127.0.0.1:18091/#today). Start the Chapter 1 question, type an answer and wait for **Draft saved**. Return to Today. Open **New feedback** for the Chapter 2 question, then expand **Try a quick check**. The sample targets the wireless network card in part (c). Choose an answer and open **Rate & discuss** before checking it. Back closes the discussion and keeps your choice. Check it and compare your practice result with the unchanged teacher mark. Back again returns to Today.
-2. Choose **Continue homework** and submit your answer. In a separate [teacher tab](http://127.0.0.1:18091/?view=teacher#marking), mark it. The student sees a new feedback link. Keep the teacher tab private.
-3. In [Class insights](http://127.0.0.1:18091/?view=teacher#insights) choose **Assign work**. Filter by chapter, inspect the paper and select the synthetic class. A student already assigned the same open question cannot receive it twice. Only the disposable local preview includes these sample records.
+1. Open [Today](http://127.0.0.1:18093/#today). Start the Chapter 1 question, type an answer and wait for **Draft saved**. Return to Today. Open **New feedback** for the Chapter 2 question, then expand **Try a quick check**. The sample targets the wireless network card in part (c). Choose an answer and open **Rate & discuss** before checking it. Back closes the discussion and keeps your choice. Check it and compare your practice result with the unchanged teacher mark. Back again returns to Today.
+2. In [Homework](http://127.0.0.1:18093/#tasks), choose **View submission** on the 2021/11 Paper 11 Q7 example. Open a private [teacher tab](http://127.0.0.1:18093/?view=teacher#marking) and start a draft. In the student tab, choose **Edit submission** and **Update submission**. The teacher can check the updated answer and publish without losing the draft. The student sees a new feedback link.
+3. Select the small flag by the marks on any paper question. Open **Papers → Flagged**. Remove the flag and confirm that the question and any unsent answer stay on screen.
+4. In [Class insights](http://127.0.0.1:18093/?view=teacher#insights) choose **Assign work**. Filter by chapter, inspect the paper and select the synthetic class. A student already assigned the same open question cannot receive it twice. Only the disposable local preview includes these sample records.
 
 ### Full bank and class park
 
@@ -60,6 +61,7 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 
 ## Where to resume
 
+- **v0.63** adds [submission edits](docs/PROGRESS.md#editing-a-submission), [private question flags](docs/PROGRESS.md#flagging-a-question) and [delayed homework review](docs/PROGRESS.md#returning-to-a-homework-skill). Use the [schema 34 upgrade and recovery instructions](deploy/README.md#v063-release-checks). A loopback preview works only on the computer running it. Starting a fresh preview creates new synthetic accounts.
 - **v0.62** adds [optional practice](docs/PROGRESS.md#practising-after-feedback) under a published teacher mark. Review the current outcome in **Class insights → Follow-ups**. Reissuing a mark starts a fresh revision. Check the [school upgrade and recovery steps](deploy/README.md#v062-release-checks) before migrating to schema 33. Keep saved question keys and their generators stable across releases.
 - **v0.61** links [teacher assignment](docs/PROGRESS.md#assigning-an-exam-question) with a student’s [new feedback](docs/PROGRESS.md#reading-teacher-feedback). Check for a stable cursor when a mark arrives during a different question. A comment-only revision should notify the learner again. See the [schema 32 release checks](deploy/README.md#v061-release-checks).
 - **v0.60** adds [private homework drafts](docs/PROGRESS.md#private-homework-drafts). Assign a Chapter 1 or 2 exam question to a synthetic learner. Open it from Today, enter an indented answer and wait for Draft saved. Reopen from Homework, compare edits in two tabs, submit once and reload the receipt. Verify that the teacher sees only the final submission and the original screen is still available via Back. See the [release checks](deploy/README.md#v060-release-checks). A draft row blocks schema rollback even after its text has been cleared.
@@ -72,7 +74,7 @@ Port 18055 is also used for bank development. Port 18086 belongs to the original
 - **v0.56** adds [Class warm-up](docs/PROGRESS.md#class-warm-up) and an optional offline question library. For the sample class, run `py -3.13 home_preview.py --class-examples --daily-examples --port 18074` and open [the teacher view](http://127.0.0.1:18074/?view=teacher#daily-review) and [Daily three](http://127.0.0.1:18074/#daily) in separate windows. A new answer updates the teacher’s open report. Check the [v0.56 release steps](deploy/README.md#v056-release-checks) before deployment. Schema 28 and grants remain unchanged.
 - **v0.55** adds [Daily three history](docs/PROGRESS.md#daily-three-history) for school accounts. Check a day with no passes, a corrected question and a first try in the same week. Look in `daily_history.py` and `web/school-ui/daily-history.js`. Schema 28 and grants stay the same. Update the gateway and run the [release checks](deploy/README.md#v055-release-checks). The guest edition still has its own seven-day recap on the current device.
 - **v0.54** keeps schema 28. Review the [release checklist](deploy/README.md) before changing the service. New short review variants use the Daily three generator flag. Older receipts retain the old builder. A rollback after new writes needs compatible readers or a tested recovery plan. A [guest-only offline export](docs/VERCEL.md) works without a Vercel account.
-- **v0.53** adds independent questions for corrected Chapter 1 skills. See [Progress](docs/PROGRESS.md#independent-checks) and [the student service](deploy/STUDENT-HOST.md). Keep [the public build](docs/VERCEL.md) separate from all school services. Never link the entire private checkout to a public deployment.
+- **v0.53** adds independent questions for corrected Chapter 1 skills. See [Progress](docs/PROGRESS.md#independent-checks) and [the student service](deploy/STUDENT-HOST.md). Keep [the public build](docs/VERCEL.md) separate from all school services. Deploy only the dedicated guest export to a public site.
 - **v0.52** keeps schema 27. Check [My progress](docs/PROGRESS.md) after a corrected skill or a timed practice review. The default four-question home preview includes sample Chapter 1 receipts. Adding an approved full bank starts a clean student profile.
 - **v0.51** adds timed papers with optional marking and a weekly class challenge based on Helpful votes. A phone and desktop can share saved progress. The standalone study sample is a static reading page.
 - Check the live mobile and desktop layouts and a clean Docker start. In an authorised school staging environment with the full bank, check all six sets of four Chapter 1 past-paper parts, retries, next-day review and cross-device continuation. School deployment is pending. The student proxy preflight expects **82 allowed method and path pairs and 82 denial checks**.

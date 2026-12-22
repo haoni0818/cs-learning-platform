@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from preflight import (DRAFT, DRAFT_READ, FEEDBACK_CHECK, FEEDBACK_ID, FEEDBACK_READ, FEEDBACK_URL,
+from preflight import (DAILY_CHECK, EDIT, FLAGS, DRAFT, DRAFT_READ, FEEDBACK_CHECK, FEEDBACK_ID, FEEDBACK_READ, FEEDBACK_URL,
                        HERE, HISTORY, HISTORY_DAY, HISTORY_PAGE, NETWORK_CHECK, NETWORK_PATH,
                        NETWORKS, PAPER, PAPER_CHECK, RATING, TEACHER_REVIEW, WARMUP, render, require, static_check)
 
@@ -239,6 +239,22 @@ def trial(tmp, nginx, openssl, api):
         request(uri,401)
         request(uri,200,headers={'Cookie':cookie})
         require(api.seen[-1][1]==uri, 'Follow-up query changed')
+        daily=dict(day='2026-12-14',index=0,topic='Synthetic',tries=0,answer='1',
+                   request_id=FEEDBACK_ID,quick=True,start_variant=1073741824)
+        edit=dict(attempt_id=FEEDBACK_ID,revision=0,request_id=FEEDBACK_ID,answer='\U0001f4dd'*12000)
+        flag=dict(question_id='9618_s24_12_q1',flagged=True)
+        for endpoint,verb,body in ((DAILY_CHECK,'POST',daily),(EDIT,'PUT',edit),(FLAGS,'PUT',flag)):
+            request(endpoint,401,verb,{'Origin':origin})
+            request(endpoint,403,verb,{'Cookie':cookie})
+            request(endpoint+'?answer=1',404,verb,headers)
+            payload=json.dumps(body,ensure_ascii=False).encode()
+            request(endpoint,200,verb,headers,payload)
+            method,uri,_,sent=api.seen[-1]
+            require((method,uri,sent)==(verb,endpoint,payload),'Private student write changed')
+        request(FLAGS,401)
+        request(FLAGS+'?learner_id=other',404,headers={'Cookie':cookie})
+        request(FLAGS,200,headers={'Cookie':cookie})
+        require(api.seen[-1][1]==FLAGS, 'Private question flags route changed')
         request(FEEDBACK_READ,401,'PUT',{'Origin':origin})
         request(FEEDBACK_READ,403,'PUT',{'Cookie':cookie})
         request(FEEDBACK_READ,404,headers={'Cookie':cookie})
@@ -321,6 +337,7 @@ def trial(tmp, nginx, openssl, api):
     return dict(syntax_ok=True,student_https=tls,foreign_sni_rejected=True,login_limit=True,
                 network_query_and_body=True,paper_query_and_body=True,rating_body=True,private_upgrade_headers=True,
                 homework_query_and_body=True,homework_assets=True,feedback_read_body=True,
+                homework_edit_body=True,question_flags_verified=True,daily_variant_body=True,
                 feedback_check_assets=True,feedback_check_query_and_body=True,
                 sse_unbuffered=True,observed_statuses=counts,
                 synthetic_upstream=True,non_loopback_connections=0)

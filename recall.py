@@ -173,7 +173,7 @@ async def _daily_sources(db, tenant, learner, day, *, today_only=False):
     found = {}
     for row in wrong:
         topic = row["topic"]
-        if topic not in daily_items.PRACTICE_TOPICS:
+        if topic not in daily_items.SUPPORTED_TOPICS:
             continue
         seed = daily_path.item_seed(tenant,learner,row["day"],topic,row["variant"])
         key = topic,daily_items.skill_for(topic,seed)

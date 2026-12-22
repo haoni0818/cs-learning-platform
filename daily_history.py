@@ -56,7 +56,7 @@ _ROUNDS = """
 """
 
 _OPEN = """
-    SELECT p.topics[slot.i+1] AS topic, last.variant, last.attempt, last.correct
+    SELECT p.topics[slot.i+1] AS topic, p.start_variants[slot.i+1] AS start_variant, last.variant, last.attempt, last.correct
       FROM school_daily_paths p
       CROSS JOIN generate_series(0,2) AS slot(i)
       LEFT JOIN LATERAL (
@@ -91,7 +91,7 @@ async def _locked_stems(db, tenant, learner, today):
         q = quick_check_items.item_for(tenant, learner, pending["unit"], pending["step"], pending["variant"])
         stems.add(q.stem or q.prompt)
     for row in await db.fetch(_OPEN, tenant, learner, today):
-        if row["topic"] not in daily_items.PRACTICE_TOPICS:
+        if row["topic"] not in daily_items.SUPPORTED_TOPICS:
             continue
         # A saved plan already has live next and locked questions. Without
         # a receipt, either generator may be shown. The same is true for a
@@ -100,7 +100,7 @@ async def _locked_stems(db, tenant, learner, today):
         either_mode = last is None or (last["attempt"] % 2 == 0 and last["variant"] < daily_quick.BASE)
         for quick in ((False, True) if either_mode else (True,)):
             try:
-                _, q = daily_path._current(tenant, learner, today, row["topic"], last, quick=quick)
+                _, q = daily_path._current(tenant, learner, today, row["topic"], last, quick=quick, start_variant=row["start_variant"])
             except HTTPException as exc:
                 if exc.status_code != 503:
                     raise

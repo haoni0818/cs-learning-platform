@@ -155,6 +155,9 @@
     <div id="drawer-mask" hidden></div>
     <aside id="navigator" aria-label="Question picker">
       <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock"></i> Timed</button><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div>
+      <button id="flagged-only" type="button" class="flag-list" aria-pressed="false" aria-controls="question-list" hidden>
+        <i class="ti ti-flag" aria-hidden="true"></i> Flagged <span class="flag-count"></span>
+      </button>
       <select id="chapter" class="form-select" aria-label="Chapter"><option value="">All chapters</option></select>
       <div class="question-filters">
         <select id="paper" class="form-select" aria-label="Paper"><option value="">All papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option><option value="4">Paper 4</option></select>
@@ -183,6 +186,9 @@
           <h1 id="title"></h1>
         </div>
         <div class="pager">
+          <button id="flagged-shortcut" type="button" class="flag-list" aria-controls="navigator" hidden>
+            <i class="ti ti-flag" aria-hidden="true"></i> Flagged <span class="flag-count"></span>
+          </button>
           <button id="first" class="btn icon-btn" title="Previous" aria-label="Previous"><i class="ti ti-chevron-left"></i></button>
           <span id="position"></span>
           <button id="more" class="btn icon-btn" title="Next" aria-label="Next"><i class="ti ti-chevron-right"></i></button>
@@ -198,8 +204,13 @@
               <button id="view-text" aria-pressed="false"><i class="ti ti-file-text"></i>Paper layout</button>
             </div>
             <span class="marks" id="marks"></span>
+            <button id="question-flag" type="button" aria-pressed="false" aria-label="Flag for review" hidden>
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/></svg>
+              <span>Flag</span>
+            </button>
             <button id="zoom" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in" hidden><i class="ti ti-zoom-in"></i><span>Zoom</span></button>
           </div>
+          <p id="flag-status" role="status" class="visually-hidden"></p>
           <div class="paper-body">
             <p id="image-message" role="status"></p>
             <img id="illustration" hidden alt="Original exam question. Click to enlarge.">

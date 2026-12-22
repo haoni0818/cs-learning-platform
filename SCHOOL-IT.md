@@ -1,4 +1,4 @@
-# CS Learning Platform v0.62 · School IT handover
+# CS Learning Platform v0.63 · School IT handover
 
 ## Pilot access request
 
@@ -10,7 +10,11 @@ All seven students can sign in together and use more than one device. Ordinary s
 
 ## Release contents and responsibilities
 
-The private source release includes the application and PostgreSQL migrations. The separate operations ZIP contains Docker Compose, grants, the student NGINX template and deployment and recovery scripts. Supply the matching reviewed image or private source separately. Server-side answer keys and explanations are restricted to authorised staff and IT. Keep the package out of student repositories. The school manages account details, identity mappings, submissions, backups, model keys, the licensed question bank and paper images separately in controlled storage.
+The [GitHub repository](https://github.com/haoni0818/cs-learning-platform) is public. Anyone, including people outside the school, can read the full source, PostgreSQL migrations and commit history. Students can propose changes in the same project using synthetic examples. Keep names, account details, real submissions, logs and classroom screenshots out of commits, issues and pull requests.
+
+The answers and explanations for all **42 practice items** are public. These include 24 Chapter 1 items and 18 Chapter 2 items. Use them for revision. Choose different, access-controlled material for any assessment that requires confidential questions or answers.
+
+The operations ZIP contains Docker Compose, grants, the student NGINX template and deployment and recovery scripts. IT builds or obtains the matching reviewed image and controls access to the live school installation. Keep identity mappings, submissions, backups, credentials, model keys, original papers, licensed question banks and mark schemes in separate school-controlled storage.
 
 | Area | Requested IT review |
 | --- | --- |
@@ -38,13 +42,15 @@ docker compose -f deploy/compose.yaml ps -a
 curl --fail "http://127.0.0.1:$SCHOOL_API_PORT/health/ready"
 ```
 
-1. Check readiness, successful migration exit, schema **33** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
+1. Check readiness, successful migration exit, schema **34** and internal-only PostgreSQL and Redis. An empty instance can verify services only. For full practice, follow the [bank release procedure](deploy/README.md#full-bank-release) to mount and import the approved release. Verify all 970 questions against the same snapshot, images and grading manifests.
 2. For existing learning records, reconcile school-held pseudonymous IDs and permissions using [accounts and learning history](deploy/README.md#accounts-and-learning-history). For a new, empty pilot only, follow the [seven-account setup](deploy/PILOT.md). Create the teacher session privately and issue invitations individually. Keep the private teacher URL away from students.
-3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **90 allowed method and path pairs and 210 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
+3. Review the [student HTTPS configuration and loopback checks](deploy/internet/README.md). Replace the hostname and certificate. Expect **93 allowed method and path pairs and 245 denial checks**. Run the comparison with FastAPI before rendering the student gateway. Keep the application API bound to host loopback. Students sign in at `/?login=1` on the approved student site. The public template excludes voice and all teacher routes.
 4. Use seven synthetic accounts together. Check that signing out on a phone leaves the desktop session active and that a teacher reset closes both. Verify students cannot see the teacher roster, mark schemes or another learner’s records. Use two questions to confirm that pending marks keep discussion locked, a valid zero unlocks only that question, and comments appear after approval. Check one flashcard, study day, request replay, teacher mark and withdrawal. Verify automatic updates via `/v1/attempt-events` with SSE buffering and caching disabled.
 5. Before enabling off-site student access, check sign-in, certificate chain, permissions, persistent connections and content controls from an external test network. Restore a backup in an isolated environment. Keep the student entrance closed until these checks pass.
 
 ## Check the learning flow
+
+Use the [v0.63 release checks](deploy/README.md#v063-release-checks) with synthetic accounts. Edit unmarked homework and verify that a stale teacher screen cannot publish against the superseded answer. Confirm the original answer is preserved and the worker cannot read the edit table. Check that a private question flag follows the same student across devices and can be removed without affecting a classmate. Verify a saved targeted daily plan after restore. Include edits and private flags in retention and erasure procedures.
 
 For a supported question with lost marks, verify a learner can retry the same short practice item, resume after refresh and finish after a pass or three tries. The original score must stay unchanged. Confirm another student cannot use the link and that a teacher revision invalidates an old practice submission. Keep answer digests and receipts private. Use the [v0.62 checks](deploy/README.md#v062-release-checks) with synthetic accounts.
 
@@ -83,6 +89,7 @@ Keep configuration, secrets and bank mounts outside the package. Include the rel
 - **v0.54 → v0.55** retains schema 28 and grants. Update the API, worker and web client together. Regenerate the [student gateway](deploy/internet/README.md) for `GET /v1/daily-path/history` before opening access. Check the 28-day window, earlier rounds and separation of two student accounts. Keep teachers on the private site. See the [history rollback procedure](deploy/README.md#roll-back-from-v055).
 - **v0.55 → v0.56** keeps schema 28, grants and student gateway rules. Replace the API, worker and browser assets together. Verify that the student gateway and student accounts cannot access `GET /v1/teacher/daily-review`. See the [rollback procedure](deploy/README.md#roll-back-from-v056).
 - **v0.56 → v0.57** retains schema 28, grants and student gateway rules. Check that `GET /v1/recall?warmup=true` requires student authentication and that the proxy preserves the query. Confirm that opening a warm-up leaves the review schedule unchanged. Run the [release checks](deploy/README.md#v057-release-checks) and keep the [rollback procedure](deploy/README.md#roll-back-from-v057) available.
+- **v0.62 → v0.63** requires schema 34, matching grants and a regenerated [student gateway](deploy/internet/README.md). Verify an isolated restore of the encrypted backup. The [in-place rollback](deploy/README.md#roll-back-from-v063) refuses to discard edits, flags or targeted daily plans.
 - **v0.61 → v0.62** requires schema 33, append-only API access to practice receipts and an updated [student gateway](deploy/internet/README.md) for `GET` and `POST` at `/v1/feedback-check`. Verify an isolated restore. The [in-place rollback](deploy/README.md#roll-back-from-v062) refuses to discard any practice receipt.
 - **v0.60 → v0.61** requires schema 32, column grants and the [student gateway](deploy/internet/README.md) for `PUT /v1/feedback-read`. Verify an isolated restore before opening the site. The [in-place rollback](deploy/README.md#roll-back-from-v061) refuses to discard an acknowledgement.
 - **v0.59 → v0.60** requires schema 31, grants and the updated [student gateway](deploy/internet/README.md). Use the final v0.59 release with ratings and replies as the upgrade source. Verify an isolated restore before accepting work. The [in-place rollback](deploy/README.md#roll-back-from-v060) refuses to discard any draft record, even after the student clears the answer.

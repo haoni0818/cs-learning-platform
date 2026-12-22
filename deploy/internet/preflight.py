@@ -62,6 +62,8 @@ GET /v1/followups
 PUT /v1/feedback-read
 GET,POST /v1/feedback-check
 GET,PUT /v1/homework-draft
+PUT /v1/homework-edit
+GET,PUT /v1/question-flags
 GET /v1/quick-checks/current
 GET /v1/quick-checks/{id}
 POST /v1/quick-checks/{id}/answer
@@ -109,6 +111,9 @@ FEEDBACK_REV = (r'(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-
                 r'|21474836[0-3][0-9]|214748364[0-7])')
 FEEDBACK_QUERY = (f'[?](?:attempt_id={FEEDBACK_UUID}&revision={FEEDBACK_REV}'
                   f'|revision={FEEDBACK_REV}&attempt_id={FEEDBACK_UUID})')
+DAILY_CHECK = '/v1/daily-path/check'
+EDIT = '/v1/homework-edit'
+FLAGS = '/v1/question-flags'
 DRAFT = '/v1/homework-draft'
 DRAFT_QUESTION = r'9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?'
 DRAFT_READ = DRAFT + '?question_id=9618_s24_12_q1'
@@ -157,7 +162,7 @@ def proxy_rules():
                            else part.replace('.', '[.]') for part in path.split('/'))
         query = {HISTORY: HISTORY_QUERY, NETWORKS: NETWORK_QUERY,
                  NETWORK_CHECK: '', PAPER: PAPER_QUERY, PAPER_CHECK: '', RATING: '',
-                 FEEDBACK_READ: ''}.get(path, '(?:[?].*)?')
+                 DAILY_CHECK: '', EDIT: '', FLAGS: '', FEEDBACK_READ: ''}.get(path, '(?:[?].*)?')
         if path == FEEDBACK_CHECK:
             query = FEEDBACK_QUERY if method == 'GET' else ''
         if path == DRAFT:
@@ -184,7 +189,7 @@ def render(host, *, test_ports=None):
     return config
 
 
-def required_json(contract, path, method, keys):
+def required_json(contract, path, method, keys, *, optional=frozenset()):
     """Check a strict JSON-only submission with no alternate URL parameters."""
     operation = contract['paths'].get(path, {}).get(method, {})
     body = operation.get('requestBody', {})
@@ -194,7 +199,8 @@ def required_json(contract, path, method, keys):
     if '$ref' in schema:
         schema = contract['components']['schemas'].get(schema['$ref'].rsplit('/',1)[-1], {})
     fields = schema.get('properties', {})
-    require(set(fields) == set(schema.get('required', [])) == keys and schema.get('additionalProperties') is False,
+    require(set(fields) == keys | optional and set(schema.get('required', [])) == keys
+            and schema.get('additionalProperties') is False,
             f'Review the allowed fields for {path}')
     return fields
 
@@ -320,6 +326,16 @@ def static_check(compare=False):
     denied.extend(('PUT', DRAFT + suffix) for suffix in (
         '?question_id=9618_s24_12_q1', '?learner_id=other', '?tenant_id=other', '?answer=synthetic',
     ))
+    for endpoint, methods in ((DAILY_CHECK, ('GET','PUT','DELETE','PATCH','HEAD')),
+                              (EDIT, ('GET','POST','DELETE','PATCH','HEAD')),
+                              (FLAGS, ('POST','DELETE','PATCH','HEAD'))):
+        denied.extend((method, endpoint) for method in methods)
+    for method, endpoint in (('POST',DAILY_CHECK), ('PUT',EDIT), ('GET',FLAGS), ('PUT',FLAGS)):
+        denied.extend((method, endpoint + suffix) for suffix in (
+            '/', '?learner_id=other', '?tenant_id=other', '?answer=synthetic'))
+    denied.extend([('PUT',EDIT+'?revision=0'), ('PUT',EDIT+'?attempt_id='+FEEDBACK_ID),
+                   ('GET',FLAGS+'?question_id=9618_s24_12_q1'), ('PUT',FLAGS+'?flagged=true'),
+                   ('POST',DAILY_CHECK+'?start_variant=1073741824')])
     denied.extend((method, FEEDBACK_READ) for method in ('GET','POST','DELETE','PATCH','HEAD'))
     denied.extend(('PUT', FEEDBACK_READ + suffix) for suffix in (
         '/', '?attempt_id=11111111-1111-4111-a111-111111111111', '?revision=1',
@@ -395,6 +411,30 @@ def static_check(compare=False):
                 and fields['version'].get('pattern') == '^[0-9a-f]{64}$'
                 and fields['answer'].get('maxLength') == 12000,
                 'Review the private homework save contract and body size before release')
+        fields = required_json(contract, DAILY_CHECK, 'post',
+                               {'day','index','topic','tries','answer','request_id'},
+                               optional={'quick','start_variant'})
+        selector = fields['start_variant']
+        require(any((p.get('type'), p.get('minimum'), p.get('maximum')) == ('integer',1073741824,1073742847)
+                    for p in selector.get('anyOf',[selector])),
+                'Review the selected daily variant bounds')
+        fields = required_json(contract, EDIT, 'put', {'attempt_id','revision','request_id','answer'})
+        require(fields['attempt_id'].get('format') == 'uuid' and fields['request_id'].get('format') == 'uuid'
+                and fields['revision'].get('type') == 'integer' and fields['revision'].get('minimum') == 0
+                and fields['answer'].get('type') == 'string' and fields['answer'].get('minLength') == 1
+                and fields['answer'].get('maxLength') == 12000, 'Review the homework edit contract')
+        flags = paths.get(FLAGS,{})
+        require(set(flags) == {'get','put'} and not any(p.get('in') == 'query'
+                for p in flags['get'].get('parameters', [])), 'Question flags require the current student')
+        fields = required_json(contract, FLAGS, 'put', {'question_id','flagged'})
+        require(fields['flagged'].get('type') == 'boolean'
+                and fields['question_id'].get('pattern') == '^'+DRAFT_QUESTION+'$',
+                'Review the private question flag contract')
+        fields = required_json(contract, '/v1/teacher/reviews/{attempt_id}', 'put',
+                               {'previous_revision','score','feedback'}, optional={'answer_revision','part_scores'})
+        require(fields['answer_revision'].get('type') == 'integer'
+                and fields['answer_revision'].get('minimum') == fields['answer_revision'].get('default') == 0,
+                'Review the marked submission revision guard')
         fields = required_json(contract, FEEDBACK_READ, 'put', {'attempt_id','revision'})
         require(fields['attempt_id'].get('format') == 'uuid'
                 and fields['revision'].get('type') == 'integer'

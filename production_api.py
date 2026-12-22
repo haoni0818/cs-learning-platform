@@ -54,8 +54,10 @@ import timed_marking
 import diagnostics
 import followups
 import homework_drafts
+import homework_edits
 import feedback_reads
 import feedback_checks
+import question_flags
 import learning_impact
 import learning_links
 import student_path
@@ -128,7 +130,7 @@ async def lifespan(app):
         await cache.aclose()
         await pool.close()
 
-app=FastAPI(title='CS Learning Platform',version='0.62',lifespan=lifespan,
+app=FastAPI(title='CS Learning Platform',version='0.63',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(RequestLimits)
 
@@ -221,8 +223,10 @@ app.include_router(timed_paper.routes(student,budget))
 app.include_router(diagnostics.routes(student,teacher,budget))
 app.include_router(followups.routes(student,teacher,budget))
 app.include_router(homework_drafts.routes(student,budget))
+app.include_router(homework_edits.routes(student,budget))
 app.include_router(feedback_reads.routes(student,budget))
 app.include_router(feedback_checks.routes(student,budget))
+app.include_router(question_flags.routes(student,budget))
 app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
@@ -460,7 +464,9 @@ async def submit(body:Submission,request:Request,who=Depends(student)):
         raise HTTPException(409,'Request ID already used for another answer')
     return {'attempt_id':aid}
 
-ATTEMPT_VIEW="""SELECT a.id,a.question_id,a.answer,a.created_at,j.state,r.score,r.feedback,r.revision,
+ATTEMPT_VIEW="""SELECT a.id,a.question_id,coalesce(edited.answer,a.answer) AS answer,
+    coalesce(edited.revision,0) AS answer_revision,(""" + homework_edits.ELIGIBLE + """) AS can_edit,
+    a.created_at,j.state,r.score,r.feedback,r.revision,
     q.max_marks,q.fingerprint,r.part_scores,a.ai_grading_consent,j.tries,a.practice_only,
     (g.grant_version IS NOT NULL) AS current_grant,
     CASE WHEN g.grant_version IS NOT NULL AND a.ai_grading_consent AND j.state='complete'
@@ -482,7 +488,7 @@ ATTEMPT_VIEW="""SELECT a.id,a.question_id,a.answer,a.created_at,j.state,r.score,
     LEFT JOIN school_ai_permissions g ON g.tenant_id=a.tenant_id AND g.subject_id=a.learner_id
       AND g.purpose='grading' AND g.grant_version=a.ai_grading_grant_version
     LEFT JOIN LATERAL (SELECT revision,score,feedback,part_scores FROM school_reviews WHERE attempt_id=a.id
-    ORDER BY revision DESC LIMIT 1) r ON true """
+    ORDER BY revision DESC LIMIT 1) r ON true """ + homework_edits.LATEST
 
 @app.get('/v1/attempts')
 async def history(request:Request,who=Depends(student)):
@@ -496,11 +502,14 @@ app.include_router(timed_marking.routes(student,budget,ATTEMPT_VIEW))
 @app.get('/v1/teacher/queue')
 async def queue(request:Request,response:Response,who=Depends(teacher),limit:int=Query(50,ge=1,le=100)):
     import part_marks
-    rows=await request.app.state.pool.fetch("""SELECT a.id,a.learner_id,a.question_id,a.answer,q.prompt,q.rubric,q.fingerprint,
+    rows=await request.app.state.pool.fetch("""SELECT a.id,a.learner_id,a.question_id,
+        coalesce(edited.answer,a.answer) AS answer,coalesce(edited.revision,0) AS answer_revision,
+        q.prompt,q.rubric,q.fingerprint,
         s.login_name,NOT a.ai_grading_consent AS teacher_marking,
         q.max_marks,j.state,j.result,count(*) OVER () AS total FROM school_attempts a JOIN school_questions q ON q.id=a.question_id
         LEFT JOIN school_accounts s ON s.tenant_id=a.tenant_id AND s.learner_id=a.learner_id
-        JOIN school_jobs j ON j.attempt_id=a.id WHERE a.tenant_id=$1 AND NOT a.practice_only
+        JOIN school_jobs j ON j.attempt_id=a.id
+        """ + homework_edits.LATEST + """ WHERE a.tenant_id=$1 AND NOT a.practice_only
         AND NOT EXISTS(SELECT 1 FROM school_reviews WHERE attempt_id=a.id)
         ORDER BY a.created_at,a.id LIMIT $2""",who['tenant_id'],limit)
     response.headers['X-Queue-Total'] = str(rows[0]['total'] if rows else 0)
@@ -524,6 +533,7 @@ async def queue(request:Request,response:Response,who=Depends(teacher),limit:int
     return await asyncio.to_thread(present)
 
 class Review(StrictBody):
+    answer_revision:int=Field(default=0,ge=0,le=2_147_483_647,strict=True)
     previous_revision:int=Field(ge=0,strict=True)
     score:int=Field(ge=0,strict=True)
     feedback:str=Field(min_length=1,max_length=3000)
@@ -542,11 +552,19 @@ class Review(StrictBody):
 
 @app.put('/v1/teacher/reviews/{attempt_id}')
 async def review(attempt_id:UUID,body:Review,request:Request,who=Depends(teacher)):
-    async with request.app.state.pool.acquire() as conn, conn.transaction():
-        question=await conn.fetchrow("""SELECT q.id,q.fingerprint,q.max_marks FROM school_attempts a JOIN school_questions q
+    async with request.app.state.pool.acquire() as conn, conn.transaction(isolation='read_committed'):
+        question=await conn.fetchrow("""SELECT q.id,q.fingerprint,q.max_marks,a.learner_id FROM school_attempts a JOIN school_questions q
                 ON q.id=a.question_id WHERE a.tenant_id=$1 AND a.id=$2 AND NOT a.practice_only FOR UPDATE OF a""",who['tenant_id'],attempt_id)
         if question is None:
             raise HTTPException(404,'Unknown attempt')
+        # An edit can commit while the attempt row is locked. Check again
+        # from a fresh statement snapshot after acquiring that same lock.
+        answer_revision=await conn.fetchval("""
+            SELECT revision FROM school_homework_edits
+            WHERE tenant_id=$1 AND learner_id=$2 AND attempt_id=$3 ORDER BY revision DESC LIMIT 1
+        """,who["tenant_id"],question["learner_id"],attempt_id)
+        if body.answer_revision!=(answer_revision or 0):
+            raise HTTPException(409,"The student changed this answer. Review the latest submission before marking.")
         if body.score>question['max_marks']:
             raise HTTPException(422,'Score exceeds question total')
         previous=await conn.fetchrow("""SELECT revision,score,feedback,reviewer,part_scores

@@ -15,11 +15,14 @@ python3 -B deploy/internet/preflight.py
 python3 -B deploy/internet/preflight.py --routes
 ```
 
-For v0.62, expect **90 allowed method and path pairs** and **210 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
+For v0.63, expect **93 allowed method and path pairs** and **245 denial checks**. The second command must also report `compared_with_fastapi: true`. New endpoints are blocked by default. Review their authentication and access requirements before adding them to the allowlist.
 
-Regenerate the v0.62 gateway before enabling feedback practice. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
+Regenerate the v0.63 gateway before enabling homework edits, private flags or targeted daily review. The existing routes require a student session. Preserve the complete query on `GET /v1/student-path?view=today&journey=true&networks=true` to request the optional lesson and paper summary.
 
 - `GET /v1/feedback-check` requires exactly `attempt_id` (a hyphenated UUID) and `revision` (1 through 2147483647 without leading zeros), in either order. Reject duplicate keys, extra selectors and missing values. Both read and write requests require a student session.
+- `PUT /v1/homework-edit` accepts JSON with `attempt_id`, `revision`, `request_id` and `answer`. The API checks the signed-in owner, eligibility and expected revision. The gateway rejects any query. Teacher marking, including the new `answer_revision` check, stays on the staff service.
+- `GET /v1/question-flags` lists the current student's flags. `PUT /v1/question-flags` accepts `question_id` and a boolean `flagged`. Both routes reject queries. Keep lists, answers, session data and identifiers out of logs and caches.
+- `POST /v1/daily-path/check` accepts only a JSON body. Preserve the optional `start_variant` for a selected item. The API validates it against the signed-in student's plan. The loopback output must include `homework_edit_body`, `question_flags_verified` and `daily_variant_body`.
 - `POST /v1/feedback-check` accepts no query. Forward the original JSON with `attempt_id`, `revision`, `token`, `answer` and `request_id`, including the session tag and origin headers. The application checks ownership, the current teacher revision and remaining tries. Keep identifiers, tokens, answers and responses out of logs.
 - Verify `/ui/feedback-check.js` and `/ui/feedback-check.css` are served from the reviewed build. Require `feedback_check_assets` and `feedback_check_query_and_body` in the synthetic loopback result.
 - Preserve `GET /v1/followups?checks=true` for the signed-in student's unread teacher feedback. `PUT /v1/feedback-read` accepts no query. Forward the original session, session tag, origin and JSON body containing only `attempt_id` (UUID) and `revision` (integer from 1 to 2147483647). The API verifies the student, attempt ownership and current teacher revision. Reject other verbs and all query selectors. Confirm `feedback_read_body` in the synthetic loopback check. Do not capture read identifiers or request content in logs.

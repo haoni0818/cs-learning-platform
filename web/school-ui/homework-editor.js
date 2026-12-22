@@ -196,6 +196,7 @@ window.HomeworkEditor=(()=>{
     if(current===id&&history.state?.csHomework&&location.hash==='#papers/'+id){
       history.replaceState({...history.state,csAssigned:false,csAttempt:attempt},'',location.href);
       el('sm-context').querySelector('.hw-heading')?.setAttribute('data-receipt','');
+      if(matchMedia('(max-width:850px)').matches)el('desk').scrollTop=el('history-section').scrollTop=0;
     }
     window.dispatchEvent(new CustomEvent('homework-submitted',{detail:{question_id:id,attempt_id:attempt}}));
   }
@@ -331,4 +332,125 @@ window.HomeworkFeedback=(()=>{
   document.addEventListener('close',revisit,true);
   document.addEventListener('toggle',event=>{if(event.target.matches('dialog'))check();},true);
   return {snapshot,watch,reset};
+})();
+
+// Edit a submitted answer in place. Unsaved text is kept in this tab only.
+// A newer publication or another tab's edit never rebases text silently.
+window.SubmissionEdit=(()=>{
+  const edits=new Map();
+  function build(view){
+    const box=document.createElement('div');
+    box.className='hw-edit';box.hidden=true;
+    const details=view.card.querySelector('.attempt-answer');
+    details.after(box);
+    const launch=text(box,'button','Edit submission');
+    launch.type='button';launch.className='hw-edit-open';
+    const note=text(box,'small','');
+    note.className='hw-edit-note';note.setAttribute('role','status');
+    const form=text(box,'form','');
+    form.hidden=true;
+    const field=text(form,'textarea','');
+    field.className='form-control hw-edit-answer';
+    field.setAttribute('aria-label','Revised answer');
+    field.maxLength=12000;field.autocomplete='off';field.spellcheck=false;
+    const message=text(form,'p','');
+    message.setAttribute('role','status');
+    const bar=text(form,'div','');
+    const cancel=text(bar,'button','Cancel');
+    cancel.type='button';cancel.className='hw-edit-close';
+    const save=text(bar,'button','Update submission');
+    save.type='submit';save.className='hw-edit-send';
+    const ui={box,launch,form,field,details,message,note,cancel,save};
+    view.edit=ui;
+    launch.onclick=()=>{
+      const row=view.row;
+      if(!row.can_edit||leaving)return;
+      edits.set(row.id,{revision:row.answer_revision||0,base:row.answer,value:row.answer});
+      field.value=row.answer;
+      show(view);field.focus({preventScroll:true});
+    };
+    cancel.onclick=()=>{
+      const s=edits.get(view.row.id);
+      if(!s||s.busy)return;
+      if(s.value!==s.base&&!window.confirm('Discard your unsent changes?'))return;
+      edits.delete(view.row.id);show(view);
+      if(!launch.hidden)launch.focus({preventScroll:true});
+    };
+    field.oninput=()=>{
+      const s=edits.get(view.row.id);
+      if(!s||s.busy)return;
+      s.value=field.value;s.error='';s.request=null;
+      show(view);
+    };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const id=view.row.id,s=edits.get(id);
+      if(!s||s.busy||save.disabled||leaving)return;
+      s.busy=true;s.error='';
+      s.request??={attempt_id:id,revision:s.revision,answer:s.value,request_id:crypto.randomUUID()};
+      show(view);
+      try{
+        const reply=await api('/v1/homework-edit','PUT',s.request);
+        if(leaving||edits.get(id)!==s)return;
+        if(reply.attempt_id!==id||reply.answer_revision!==s.revision+1)throw new Error();
+        edits.delete(id);
+        const live=studentCards.get(id);
+        if(live){
+          if((live.row.answer_revision||0)<reply.answer_revision){
+            live.row={...live.row,answer:s.value,answer_revision:reply.answer_revision};
+          }
+          show(live);
+        }
+        syncRows();
+      }catch(e){
+        if(leaving||edits.get(id)!==s)return;
+        if([409,404].includes(e.status)){
+          s.stale=true;syncRows();
+        }else if(e.status===422){
+          s.error='Check your answer and try again.';
+        }else{
+          s.unknown=true;
+          s.error='No confirmation yet. Retry to check this update.';
+        }
+      }finally{
+        s.busy=false;
+        const live=studentCards.get(id);
+        if(live&&!leaving)show(live);
+      }
+    };
+    return ui;
+  }
+  function show(view){
+    const row=view.row,revision=row.answer_revision||0;
+    const s=edits.get(row.id);
+    const shown=view.card.querySelector('.attempt-answer pre');
+    if(shown.textContent!==row.answer)shown.textContent=row.answer;
+    const include=view.card.querySelector('.tutor .answer-sharing');
+    if(include&&revision){include.querySelector('input').checked=false;include.hidden=true;}
+    const revise=view.card.querySelector('.load-answer');
+    revise.hidden=!!row.can_edit||!!s;
+    if(!view.edit&&!s&&!row.can_edit&&!revision)return;
+    const {box,launch,form,field,details,message,note,cancel,save}=view.edit||build(view);
+    const stale=s&&(s.stale||revision!==s.revision||!row.can_edit);
+    const liveRetry=!!s?.unknown&&!s.stale;
+    box.hidden=!s&&!row.can_edit&&!revision;
+    launch.hidden=!!s||!row.can_edit;
+    form.hidden=!s;
+    note.textContent=s?'':revision?'Updated · Version '+(revision+1):'';
+    details.hidden=!!s&&!stale;
+    if(!s){field.value='';return;}
+    if(field.value!==s.value)field.value=s.value;
+    field.readOnly=!!(s.busy||liveRetry);
+    cancel.disabled=!!s.busy;
+    save.disabled=!!(s.busy||(stale&&!liveRetry)||!s.value.trim()||s.value===s.base);
+    save.textContent=s.busy?'Updating…':liveRetry?'Retry':'Update submission';
+    message.textContent=s.busy?'Sending your changes…':liveRetry?s.error:stale?
+      'The submission has changed or closed. Your text is still here to copy. Cancel to see the latest version.':
+      s.error||'Your teacher will see the new version when you update.';
+  }
+  const pending=()=>[...edits.values()].some(s=>s.busy||s.value!==s.base);
+  window.addEventListener('beforeunload',event=>{
+    if(!leaving&&pending()){event.preventDefault();event.returnValue=true;}
+  });
+  return {show,reset:()=>edits.clear(),pending};
 })();

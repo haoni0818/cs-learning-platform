@@ -109,6 +109,8 @@ def build_messages(context, evidence, history, text, model, *, include_answer=Fa
 
 async def current_context(conn, tenant, learner, attempt, include_answer):
     row = await conn.fetchrow("""SELECT a.question_id,a.practice_only,a.request_id, CASE WHEN $4 THEN a.answer END AS answer,
+        EXISTS(SELECT FROM school_homework_edits e
+               WHERE e.tenant_id=a.tenant_id AND e.learner_id=a.learner_id AND e.attempt_id=a.id) AS edited,
         q.prompt,q.max_marks,rev.score,rev.revision,perm.grant_version::text AS permission_epoch
         FROM school_attempts a JOIN school_questions q ON q.id=a.question_id
         LEFT JOIN school_ai_permissions perm ON perm.tenant_id=a.tenant_id
@@ -120,6 +122,9 @@ async def current_context(conn, tenant, learner, attempt, include_answer):
         raise HTTPException(404,"Unknown attempt")
     if not row["permission_epoch"]:
         raise HTTPException(403,"OpenAI access is disabled for this account.")
+    if include_answer and row["edited"]:
+        # Edits are teacher-only. The immutable first submission is now stale.
+        raise HTTPException(409,"Ask without attaching this edited homework answer.")
     evidence = await scoped_evidence(conn,tenant,learner,row["question_id"],exclude_attempt=attempt)
     # Salt old loopback turns out of the dialogue. An authorization deletion/regrant
     # changes the random permission version even for the same scope.

@@ -183,7 +183,7 @@ window.Daily=(()=>{
       for(const [n,option] of step.options.entries()){
         const row=node(enter,'label','dy-option');
         const radio=node(row,'input');radio.type='radio';radio.name='answer';radio.value=String(n+1);
-        radio.required=true;radio.onchange=()=>{input.value=radio.value;};
+        radio.required=true;radio.onchange=()=>{input.value=radio.value;submit.disabled=false;};
         node(row,'b','',n+1);node(row,'span','',option).lang='en';
       }
     }else{
@@ -205,10 +205,16 @@ window.Daily=(()=>{
     if(step.hint&&!window.MistakeGuide?.show(note,step.guide,step.hint)&&!message)node(note,'p','dy-hint',step.hint);
     const error=node(form,'p','dy-error');error.setAttribute('role','alert');
     const submit=btn(form,'Check answer',null,'dy-go');submit.type='submit';
+    submit.disabled=choices;
     let pending;
     const close=modal.querySelector('.dy-close');
     function completed(reply){
       input.disabled=true;submit.remove();note.replaceChildren();
+      if(choices){
+        enter.dataset.result=reply.correct?'correct':'missed';
+        const chosen=enter.querySelector('.dy-option:has(:checked)');
+        if(chosen)icon(chosen,reply.correct?'check':'x');
+      }
       const changed=!reply.correct&&reply.explanation;
       const recovered=reply.correct&&!step.tries&&guide?.previous?.first_correct===false;
       if(reply.correct||changed||!window.MistakeGuide?.show(note,reply.guide,reply.hint)){
@@ -230,7 +236,7 @@ window.Daily=(()=>{
       e.preventDefault();
       if(busy||input.disabled||!modal.open||id!==cursor)return;
       const answer=input.value.trim();if(!answer){error.textContent='Enter an answer first.';return;}
-      if(!pending||pending.answer!==answer)pending={day:path.day,index,topic:step.topic,tries:step.tries,answer,...(path.quick?{quick:true}:{}),request_id:crypto.randomUUID()};
+      if(!pending||pending.answer!==answer)pending={day:path.day,index,topic:step.topic,tries:step.tries,answer,...(path.quick?{quick:true}:{}),...(step.start_variant?{start_variant:step.start_variant}:{}),request_id:crypto.randomUUID()};
       error.textContent='';busy=true;input.readOnly=submit.disabled=close.disabled=true;
       if(choices)for(const radio of enter.querySelectorAll('[type=radio]'))radio.disabled=true;
       try{
