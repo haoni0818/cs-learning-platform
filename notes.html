@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Chapter 1 revision · CS Learning</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f7faf7;color:#183f33;font:16px/1.55 system-ui,sans-serif;margin:0;padding:0 22px}
+header,main,footer{max-width:850px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid #dce6df;font-size:15px;font-weight:700}
+a{color:#136e53}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.12;letter-spacing:-.035em;margin:8px 0 30px}
+.kicker{font-weight:700;color:#116e58;font-size:14px;margin:34px 0 0}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{background:#fff;padding:22px 24px;border:1px solid #dce6df;border-radius:18px}
+h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
+span{margin-right:10px;color:#237860;font-size:14px;font-variant-numeric:tabular-nums}
+p{margin:0;color:#425d55}
+b{display:block;font-size:15px;font-weight:660;margin-top:12px;font-variant-numeric:tabular-nums;color:#125944}
+footer{font-size:13px;padding:24px 0;color:#526e63}
+@media(max-width:650px){section{grid-template-columns:1fr}article{padding:18px}body{padding:0 16px}}
+@media print{body{background:white;padding:0;font-size:12pt}header a{display:none}article{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <a href="./">← Practice</a>
+  <a href="./park-sample.html?example=1">Class park ↗</a>
+</header>
+<main>
+<p class="kicker">Cambridge 9618 · Chapter 1 revision</p>
+<h1>Information representation</h1>
+<section aria-label="Six quick reminders">
+  <article><h2><span>01</span>Storage units</h2><p>One kB holds 1,000 bytes. One KiB holds 1,024. A 1,010-byte file fits in only one of them.</p><b>1 KiB leaves 14 bytes free.</b></article>
+  <article><h2><span>02</span>Signed numbers</h2><p>In eight-bit two’s complement the first bit has weight −128. The other seven keep their usual positive weights.</p><b>10000101₂ = −128 + 4 + 1 = −123</b></article>
+  <article><h2><span>03</span>Character encoding</h2><p>UTF-8 uses different numbers of bytes for different characters. Each letter in AB uses one byte. € uses three.</p><b>AB€ takes 1 + 1 + 3 = 5 bytes.</b></article>
+  <article><h2><span>04</span>Bitmap images</h2><p>A 4 × 4 bitmap has 16 pixels. At two bits per pixel, the pixel data takes 32 bits before any header.</p><b>32 bits ÷ 8 = 4 bytes</b></article>
+  <article><h2><span>05</span>Digital sound</h2><p>A sample rate of 2 kHz means 2,000 samples per second for each channel. Two milliseconds is 0.002 seconds.</p><b>2,000 × 0.002 = 4 samples per channel</b></article>
+  <article><h2><span>06</span>Run-length encoding</h2><p>Count consecutive symbols. A new run starts each time the symbol changes, even if it appeared earlier.</p><b>GGGPPGG → 3G 2P 2G</b></article>
+</section>
+</main>
+<footer>Offline study sheet · No accounts or saved progress</footer>
+</body>
+</html>
