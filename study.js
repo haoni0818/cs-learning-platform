@@ -51,7 +51,7 @@ window.CleanProfile = (() => {
     if (!Array.isArray(values)) return result;
     for (const m of values.slice(0,size(id))) {
       if (!map(m) || !int(m.index,size(id)) || !bool(m.corrected) || result.some(r=>r.index===m.index)) continue;
-      if (practice && (!int(m.via,8) || !m.via)) continue;
+      if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
       result.push(row);
@@ -64,7 +64,9 @@ window.CleanProfile = (() => {
     const rows = [];
     for (const r of values) {
       if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
-      rows.push({id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true});
+      const row = {id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true};
+      if (r.hintUsed === true) row.hintUsed = true;
+      rows.push(row);
     }
     return rows;
   }
@@ -90,6 +92,8 @@ window.CleanProfile = (() => {
     if (cards) return clean;
     const current = ids[raw.pos];
     if (current !== undefined && int(raw.item,size(current))) clean.item = raw.item;
+    if (clean.item !== undefined && bool(raw.hintUsed)) clean.hintUsed = raw.hintUsed;
+    if (results.length > raw.pos && scheduled.includes(current) && raw.reviewed === true) clean.reviewed = true;
     // A saved result without its question would show feedback for a different item.
     if (results.length > raw.pos && clean.item === undefined) return;
     for (const id of ids) {
@@ -103,6 +107,11 @@ window.CleanProfile = (() => {
       }
     }
     return clean;
+  }
+
+  function evidence(target,source) {
+    if (source.assisted === true && target.stage < 3) target.assisted = true;
+    if (int(source.independent,target.stage+1)) target.independent = source.independent;
   }
 
   function copy(state) {
@@ -125,9 +134,17 @@ window.CleanProfile = (() => {
           int(progress.index,size(id))) {
         (clean.followUps ??= {})[id] = {start:progress.start,day:progress.day,stage:progress.stage,
           index:progress.index,misses:misses(progress.misses,id,false)};
+        evidence(clean.followUps[id],progress);
       }
     }
     const validId = id => skill(id) || fields.has(id);
+    // One in-progress hinted prompt per skill. Never retain hint text.
+    for (const id of [...Array(24).keys(),...fields]) {
+      const marked = own(state.reviewHints,id);
+      if (map(marked) && day(marked.day) && int(marked.index,size(id))) {
+        (clean.reviewHints ??= {})[id] = {day:marked.day,index:marked.index};
+      }
+    }
     if (Array.isArray(state.days)) {
       clean.days = [...new Set(state.days.slice(-90).filter(day))];
       for (const d of clean.days.slice(-7)) {
@@ -141,8 +158,9 @@ window.CleanProfile = (() => {
       if (int(recent,size(id))) clean.recent[id] = recent;
       if (int(tries,10000000)) clean.tries[id] = tries;
       if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
-          r.due === (r.stage === 3 ? null : r.day + [1,3,7][r.stage])) {
+          r.due === (r.stage === 3 ? null : r.day + (r.assisted === true ? 1 : [1,3,7][r.stage]))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        evidence(clean.reviews[id],r);
       }
       const previous = misses(own(state.skillMisses,id),id,true);
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;
@@ -841,7 +859,37 @@ window.CloudProgress=(()=>{
       if(save())return true;
       state[field]=original;return false;
     }
-    window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record});
+    window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge});
+  }
+  function offerChallenge(host,id,index,label){
+    // Homework follow-up keys are deliberately never converted to practice
+    // IDs. Only an alternate question from the public practice bank can leave.
+    if(!Number.isInteger(id)||!window.PeerQuestion.options(topics,id,index).length)return;
+    window.ReviewProgress.challenge(host,()=>window.ChallengePicker.open({
+      topics,skill:id,exclude:index,terms,
+    }),label);
+  }
+  function leaveChallenge(){
+    try{history.replaceState(history.state,'','#today');}catch{}
+    mode='skills';home();
+  }
+  function openChallenge(){
+    homeworkOpen=false;
+    const row=window.PeerQuestion.parse(topics,location.hash);
+    if(!row){
+      clear();session=null;reset.hidden=true;
+      const notice=add(app,'section','lesson challenge-unavailable');
+      add(notice,'h2','','This challenge is unavailable');
+      add(notice,'p','','Check that you have the full link or ask for another question.');
+      button(notice,'primary','Go to Today',leaveChallenge);
+      return;
+    }
+    // This view is disposable. Opening a link cannot replace a paused
+    // activity, grade a task, or consume the first account import.
+    slot='challenge';
+    session={day:day(),title:'Friend challenge',ids:[row.skill],pos:0,results:[],
+      item:row.index,optional:true,peerHint:row.hint};
+    show();
   }
   // These small illustrations are local and selectable by topic, never by user input.
   const sketches=[
@@ -1181,8 +1229,7 @@ window.CloudProgress=(()=>{
         add(copy,'span','book-date',correct?'Corrected in V'+last.version:
           practised?'Correct in practice · V'+last.version+' unchanged':'Missed in V'+last.version);
         const due=follow.status==='due';
-        add(copy,'span',due?'book-date ready':'book-date',follow.due===null?'3 reviews passed':
-          'Review · '+when(follow.due)+' · '+follow.stage+' / 3 passed');
+        window.ReviewProgress.steps(copy,follow,when);
         const retry=()=>retryHomework(item,last.version);
         if(due)button(line,'small-btn','Review',()=>rebuildSession('single',[item.id],'Homework review',[item.id]));
         else button(line,'small-btn','Retry',retry);
@@ -1352,7 +1399,13 @@ window.CloudProgress=(()=>{
     }
     if(mode==='mistakes'){
       const work=homeworkIssues(),cards=missedCards();
-      const book=window.GuestRecall.book(state,today);
+      const book=window.GuestRecall.book(state,today).map(row=>{
+        const retry=state.skillMisses?.[row.id]?.find(m=>(m.via&8)&&!m.corrected);
+        if(!retry||row.status==='due')return row;
+        // A new challenge can need a retry even after three successful checks.
+        // Keep the earned review progress and leave its schedule untouched.
+        return {...row,retry:retry.index,status:row.status==='kept'?'extra':row.status};
+      });
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+cards.filter(id=>!state.cards[id]).length;
       add(head,'span','total',n+' to revisit');
       showMistakes(book,work,cards);return;
@@ -1420,6 +1473,9 @@ window.CloudProgress=(()=>{
     return {ids,due};
   }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants){
+    const paused=state.sessions[key];
+    if(key==='single'&&scheduled.length&&paused?.day===day()&&!paused.results.length&&
+        paused.scheduled?.includes(ids[0])&&paused.ids[0]===ids[0])return start(key);
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
     if(variants)session.variants=variants;
@@ -1455,6 +1511,14 @@ window.CloudProgress=(()=>{
   function showMistakes(rows,work,cards){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
+    const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
+    if(paused||batch.length>1){
+      const top=add(wrap,'div','review-batch');
+      const text=add(top,'div');
+      add(text,'strong','',paused?'Continue your review':'Ready to review');
+      add(text,'small','','Fresh questions · Try from memory');
+      button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
+    }
     personalIssues(wrap,work,cards);
     if(!rows.length){
       if(work.length||cards.length)return;
@@ -1466,7 +1530,7 @@ window.CloudProgress=(()=>{
     }
     const header=add(wrap,'div','book-intro');
     add(header,'h2','','Daily three & practice');
-    add(header,'p','','Scheduled reviews use fresh questions after 1, 3 and 7 days. Retrying an original question keeps the schedule unchanged.');
+    add(header,'p','','Pass fresh questions after 1, 3 and 7 days. A hint keeps your progress and brings the skill back tomorrow.');
     const groups={due:'Ready now',waiting:'Coming up',extra:'Extra practice',kept:'Reviewed three times'};
     for(const [status,title] of Object.entries(groups)){
       const items=rows.filter(r=>r.status===status);
@@ -1484,13 +1548,12 @@ window.CloudProgress=(()=>{
         const copy=add(line,'div');
         add(copy,'strong','',skill.name);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
-        const labels=['Daily three','Practice','Extra practice'].filter((_,i)=>origin&(1<<i));
+        const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>origin&(1<<i));
         if(labels.length)add(copy,'span','book-origin',labels.join(' · '));
-        const timing=status==='extra'?(r.corrected?'Corrected':'Unscheduled'):
-          when(r.due)+(r.due===null?'':' · '+r.stage+' / 3 passed');
-        const next=add(copy,'span','book-date',timing);
-        if(status==='due')next.classList.add('ready');
-        const b=button(line,'small-btn',status==='due'?'Review':'Practise',()=>{
+        if(status==='extra'&&r.stage!==3)add(copy,'span','book-date',r.corrected?'Corrected':r.retry!==undefined?'Try this one again':'Not scheduled');
+        else window.ReviewProgress.steps(copy,r,when);
+        const b=button(line,'small-btn',status==='due'?'Review':r.retry!==undefined?'Retry':'Practise',()=>{
+          if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
           rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
@@ -1559,7 +1622,9 @@ window.CloudProgress=(()=>{
     const top=add(panel,'div','session');
     const fromBook=slot==='cardMistake'||slot==='single';
     const fromDeck=(session.cards&&slot!=='cardGoal')||slot==='apply';
-    button(top,'exit',fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',fromBook?backToMistakes:fromDeck?backToDeck:home);
+    const peer=slot==='challenge';
+    button(top,'exit',fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',
+      peer?leaveChallenge:fromBook?backToMistakes:fromDeck?backToDeck:home);
     add(top,'strong','',session.cards?(slot==='cardReview'?'Card review':'Recall') :session.title);
     const {ids,pos,cards,results}=session;
     add(top,'span','',(pos+Number(pos<ids.length))+' / '+ids.length);
@@ -1575,8 +1640,11 @@ window.CloudProgress=(()=>{
     if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
       delete state.sessions[slot];save();returnToBook(id);return;
     }
-    const question=add(panel,'article','question');
+    const question=add(panel,'article',peer?'question challenge-question':'question');
     add(question,'div','eyebrow',skill.name);
+    // An unanswered item from an older client has unknown hint history.
+    // Start tracking explicitly only for a newly assigned prompt.
+    if(session.item===undefined&&(scheduled||slot==='daily'))session.hintUsed=false;
     if(session.item===undefined&&session.variants?.[id]!==undefined)session.item=session.variants[id];
     if(follow&&session.item===undefined){
       session.item=current.index;
@@ -1598,22 +1666,48 @@ window.CloudProgress=(()=>{
     }
     const index=session.item;
     const item=skill.items[index];
+    const pendingHint=state.reviewHints?.[id];
+    if(scheduled&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
     terms(add(question,'h2'),item.prompt);
     function feedback(){
+      question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
-      add(block,'strong','',right?'Correct':'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
+      add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
       terms(add(block,'p'),item.explanation);
       const existing=reviewFor(id);
-      if(existing){
+      if(peer){
+        if(!right)add(block,'small','review-note',persistent?'Added to Mistakes · Your score stays private.':'Practice only · No profile saved');
+        if(right){
+          const reply=button(question,'primary','Challenge them back',()=>window.ChallengePicker.open({topics,skill:id,exclude:index,terms}));
+          reply.setAttribute('aria-haspopup','dialog');
+          button(question,'exit challenge-home','Back to today',leaveChallenge);
+          reply.focus();
+        }else{
+          button(question,'primary','Try another question',()=>{
+            const choices=window.PeerQuestion.options(topics,id,index);
+            const next=window.PeerQuestion.get(topics,id,choices[Math.floor(Math.random()*choices.length)],0);
+            if(!next)return leaveChallenge();
+            try{history.replaceState(history.state,'',new URL(window.PeerQuestion.url(next)).hash);}catch{return leaveChallenge();}
+            openChallenge();
+          }).focus();
+          button(question,'exit challenge-home','Back to today',leaveChallenge);
+        }
+        return;
+      }
+      if(existing&&session.reviewed){
+        window.ReviewProgress.result(block,existing,{right,when,follow,used:session.hintUsed});
+      }else if(existing){
         const note=session.optional?'Extra practice · Schedule unchanged':existing.due===null?'3 reviews passed':
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
       const b=button(question,'primary',slot==='single'?'Back to mistakes':slot==='apply'?'Back to flashcards':pos===ids.length-1?'See results':'Continue',advance);
+      if(right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
       b.focus();
     }
     if(results.length>pos){feedback();return;}
-    if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
+    if(peer)add(question,'span','review-context','One question · No result is sent back.');
+    else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
@@ -1626,7 +1720,19 @@ window.CloudProgress=(()=>{
     if(item.format==='binary')a.inputMode='numeric';
     if(item.unit)add(field,'span','',item.unit);
     const msg=add(form,'p','error');msg.setAttribute('role','alert');
-    const hint=add(form,'details');add(hint,'summary','','Hint');terms(add(hint,'p'),item.hint);
+    const hint=add(form,'details');
+    const hintLabel=add(hint,'summary','',peer?'Your friend’s hint':session.hintUsed?'Hint used':'Hint');
+    terms(add(hint,'p'),peer?session.peerHint:item.hint);
+    const markHint=()=>{
+      if(!form.isConnected||session.hintUsed)return;
+      session.hintUsed=true;
+      // The same pending review may be reopened from Daily three or the
+      // book, even if another skill has since occupied the single slot.
+      if(scheduled)(state.reviewHints??={})[id]={day:day(),index};
+      if(!peer){hintLabel.textContent='Hint used';save();}
+    };
+    hintLabel.addEventListener('click',()=>{if(!hint.open)markHint();});
+    hint.addEventListener('toggle',()=>{if(hint.open)markHint();});
     add(form,'button','primary','Check answer').type='submit';
     form.onsubmit=e=>{
       e.preventDefault();
@@ -1640,26 +1746,33 @@ window.CloudProgress=(()=>{
         button(msg,'exit','Start today’s three',()=>{delete state.sessions.daily;save();start('daily');});
         return;
       }
+      if(hint.open)markHint();
       const prior=sceneProgress();
       if(follow){
-        if(!window.GuestFollowUp.record(state,id,index,today,correct,!!scheduled)){
+        if(!window.GuestFollowUp.record(state,id,index,today,correct,!!scheduled,session.hintUsed)){
           msg.textContent='This review has changed. Return home to see the current plan.';return;
         }
       }else{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
-        window.GuestRecall.remember(state,id,index,correct,slot==='daily'?1:session.optional?4:2);
+        window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2);
         if(!session.optional){
-          window.GuestRecall.record(state,id,index,today,correct,!!scheduled);
+          window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
           if(correct)state.passed[id]=true;
         }
+      }
+      if(scheduled){
+        session.reviewed=true;
+        if(state.reviewHints)delete state.reviewHints[id];
       }
       if(slot==='daily'){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
+        if(session.hintUsed)session.history[pos].hintUsed=true;
       }
       results.push(correct);
+      progress.value=results.length;
       if(results.length===ids.length){
         if(slot==='daily'&&!state.days.includes(today)){
           state.days=[...state.days,today].slice(-90);
@@ -1680,7 +1793,7 @@ window.CloudProgress=(()=>{
     if(slot==='single'){
       const id=session.ids[0];delete state.sessions.single;save();returnToBook(id);return;
     }
-    session.pos++;delete session.item;save();show();
+    session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;save();show();
   }
   function finish(panel){
     const {ids,results,cards}=session;
@@ -1776,7 +1889,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=85653772b85d',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=1b82bfd1a6ba',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -1817,6 +1930,7 @@ window.CloudProgress=(()=>{
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer'));
   function route(){
     if(!topics)return;
+    if(location.hash.startsWith('#challenge')){openChallenge();return;}
     if(location.hash==='#homework'){openHomework();return;}
     if(location.hash==='#notes'){
       if(!app.querySelector('.loading'))return;

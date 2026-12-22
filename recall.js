@@ -7,6 +7,7 @@
   const natural = n => Number.isSafeInteger(n) && n >= 0;
   const skill = id => natural(id) && id < 24;
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
 
   function entry(state, id) {
     const rows = state?.reviews;
@@ -14,13 +15,16 @@
     const row = rows[id];
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
         !natural(row.lastItem) || !natural(row.sourceItem) || !natural(row.day)) return null;
-    const due = row.stage === intervals.length ? null : row.day + intervals[row.stage];
+    const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due ? row : null;
   }
 
-  function record(state, id, itemIndex, day, correct, scheduled = false) {
+  // An omitted hint flag is unknown on older clients. Only explicit false
+  // gives evidence of an independent pass. Never infer it from the stage.
+  function record(state, id, itemIndex, day, correct, scheduled = false, assisted) {
     if (!map(state) || !skill(id) || !natural(itemIndex) || !natural(day) ||
-        typeof correct !== 'boolean' || typeof scheduled !== 'boolean') return false;
+        typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
+        (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const prior = entry(state, id);
     if (prior && prior.day > day) return false;
     if (scheduled) {
@@ -30,14 +34,23 @@
       return false;
     }
 
-    const stage = correct ? prior.stage + 1 : 0;
-    const due = stage === intervals.length ? null : day + intervals[stage];
+    // A correct answer with help keeps earlier passes. Move to a fresh
+    // variant tomorrow, even if the current interval is three or seven days.
+    const helped = correct && assisted === true;
+    const stage = correct ? prior.stage + Number(!helped) : 0;
+    const due = stage === intervals.length ? null : day + (helped ? 1 : intervals[stage]);
     if (due !== null && !natural(due)) return false;
     if (!map(state.reviews)) state.reviews = {};
-    state.reviews[id] = {
+    const next = {
       day, stage, due, lastItem: itemIndex,
       sourceItem: scheduled ? prior.sourceItem : itemIndex,
     };
+    if (helped) next.assisted = true;
+    const passed = verified(prior);
+    if (assisted !== undefined || passed !== undefined) {
+      next.independent = correct ? (passed ?? 0) + Number(assisted === false) : 0;
+    }
+    state.reviews[id] = next;
     return true;
   }
 
@@ -49,7 +62,10 @@
       if (!row) continue;
       const {due, stage, lastItem} = row;
       const status = due === null ? 'kept' : due <= day ? 'due' : 'waiting';
-      rows.push({id, due, stage, lastItem, status});
+      const item = {id, due, stage, lastItem, status};
+      if (row.assisted === true && due !== null) item.assisted = true;
+      if (verified(row) !== undefined) item.independent = row.independent;
+      rows.push(item);
     }
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
@@ -76,7 +92,7 @@
   // This also covers extra practice. No free text goes into the book.
   function remember(state, id, index, correct, origin) {
     if (!map(state) || !skill(id) || !natural(index) ||
-        typeof correct !== 'boolean' || ![1, 2, 4].includes(origin)) return;
+        typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
     const previous = Array.isArray(saved) ? saved : [];
     const before = previous.find(m => m?.index === index);
@@ -1091,7 +1107,8 @@ window.GuestHomework = (() => {
       natural(prior.stage) && prior.stage <= gaps.length;
     const day = active ? prior.day : source.day;
     const stage = active ? prior.stage : 0;
-    const due = stage === gaps.length ? null : day + gaps[stage];
+    const helped = active && prior.assisted === true && stage < gaps.length;
+    const due = stage === gaps.length ? null : day + (helped ? 1 : gaps[stage]);
     const status = due === null ? 'kept' : due <= today ? 'due' : 'waiting';
     const valid = i => natural(i) && i < count;
     const index = valid(prior?.index) ? prior.index : 0;
@@ -1104,7 +1121,10 @@ window.GuestHomework = (() => {
         }
       }
     }
-    return {day, row:{id, number, skill, stage, due, status, index, corrected, misses}};
+    const row = {id, number, skill, stage, due, status, index, corrected, misses};
+    if (helped) row.assisted = true;
+    if (active && natural(prior.independent) && prior.independent <= stage) row.independent = prior.independent;
+    return {day, row};
   }
 
   function rows(state, today) {
@@ -1114,9 +1134,10 @@ window.GuestHomework = (() => {
         Number(a.corrected) - Number(b.corrected) || a.number - b.number);
   }
 
-  function record(state, id, index, today, correct, scheduled = false) {
+  function record(state, id, index, today, correct, scheduled = false, assisted) {
     if (!map(state) || !natural(today) || !natural(index) ||
-        typeof correct !== 'boolean' || typeof scheduled !== 'boolean') return false;
+        typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
+        (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const source = sources(state).find(f => f.id === id);
     if (!source) return false;
     const count = root.GuestTransfer.items[id].length;
@@ -1130,9 +1151,20 @@ window.GuestHomework = (() => {
     const next = {start:source.start, day, stage:row.stage, index:row.index, misses};
     if (scheduled) {
       next.day = today;
-      next.stage = correct ? row.stage + 1 : 0;
-      if (next.stage < gaps.length && !natural(today + gaps[next.stage])) return false;
+      const helped = correct && assisted === true;
+      if (helped) next.assisted = true;
+      next.stage = correct ? row.stage + Number(!helped) : 0;
+      if (next.stage < gaps.length && !natural(today + (helped ? 1 : gaps[next.stage]))) return false;
+      // Old passes still count towards the schedule. Only a recorded
+      // unassisted answer is evidence of an independent check.
+      if (assisted !== undefined || row.independent !== undefined) {
+        next.independent = correct ? (row.independent ?? 0) + Number(assisted === false) : 0;
+      }
       next.index = (index + 1) % count;
+    } else {
+      // An optional retry updates the exact miss only.
+      if (row.assisted) next.assisted = true;
+      if (row.independent !== undefined) next.independent = row.independent;
     }
     if (!map(state.followUps)) state.followUps = {};
     state.followUps[id] = next;
@@ -1551,7 +1583,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome leaves this form. First attempts and the review
   // calendar remain independent of these optional corrections.
-  function retry(detail,row,status,{check,record}) {
+  function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const field = add(form,'label','field');
@@ -1580,6 +1612,7 @@ window.GoalRecap = (() => {
         form.remove();
         note.textContent = 'Correct. Your score and review dates stay the same.';
         note.classList.add('is-fixed');
+        offer?.(detail,row.id,row.index);
         note.tabIndex = -1;
         note.focus({preventScroll:true});
         return;
@@ -1616,7 +1649,7 @@ window.GoalRecap = (() => {
       add(summary,'span','',skill.name);
       const fixed = !correct && corrected(row);
       const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
-        correct?'Correct':fixed?'Corrected':'Missed');
+        correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
       if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
       else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
       terms(add(detail,'p','recap-prompt'),item.prompt);
@@ -1628,6 +1661,7 @@ window.GoalRecap = (() => {
       add(box,'strong','',item.answer+unit);
       terms(add(box,'p'),item.explanation);
       solution.open = correct || fixed;
+      if(correct||fixed)options.offer?.(detail,row.id,row.index);
     });
   }
 
@@ -1934,4 +1968,291 @@ window.StudyScenes = (() => {
   }
 
   return Object.freeze({progress,label,open,titles:Object.freeze(titles)});
+})();
+
+;
+'use strict';
+
+// Version 1 addresses the original six topics in build_vercel.bank(). Keep
+// the item order stable. A link carries three choices and no sender state.
+window.PeerQuestion = (() => {
+  const site = 'https://haoni0818.github.io/cs-learning-platform/';
+  const prefix = '#challenge/1/';
+  const approach = [
+    // Number systems
+    'A kB holds 1,000 bytes. A KiB holds 1,024. How many extra bytes does each block contribute?',
+    'Divide by two repeatedly. Read the remainders backwards and pad on the left to eight bits.',
+    'Read each half of the byte using the weights 8, 4, 2, 1. After 9, the hex digits continue with A.',
+    'Write 8, 4, 2, 1 above each half of the byte. Fit one decimal digit in each half.',
+    // Signed integers
+    'Ignore the minus sign and subtract the positive number from 255. Write the result in eight bits.',
+    'Start with the positive byte. From the right, copy up to and including the first 1. Flip all bits to its left.',
+    'Read the byte as unsigned first. A leading 1 here means you then subtract 256.',
+    'Add the two values. How far short of 256 is the sum? Give that distance a minus sign.',
+    // Character encoding
+    'Capital A has code 65. Add the number of steps from A to the target letter, then convert to seven bits.',
+    'Subtract 96 from the code to find the position in the alphabet. Count the first letter as 1.',
+    'Allow one byte per character first. Add two more bytes for each Chinese character in this label.',
+    'Multiply the number of codes by seven bits. Divide by eight and round up to a whole byte.',
+    // Images
+    'Find the smallest power of two that covers all the colours. Its exponent gives the bit depth.',
+    'Each circle needs three numbers and one RGB fill. Multiply their combined size by the circle count, then add the header.',
+    'Find width × height × bits per pixel. Divide by eight before adding the header bytes.',
+    'Subtract the header in bytes. Multiply the remaining bytes by eight, then divide by the number of pixels.',
+    // Sound sampling
+    'Each binary pattern represents one level. Count all possible patterns, including all zeros.',
+    'Use just the left channel. Multiply the rate in kHz by the time in ms. The factors of 1,000 cancel.',
+    'Multiply the rate in kHz by the time in ms, two channels and the bits per sample. Convert the total bits to bytes.',
+    'Multiply the size in kB by eight. Divide by the bits per sample and then by the rate in kHz.',
+    // Data compression
+    'Count colour changes and add one for the opening run. Allow two bytes per run.',
+    'Divide the number of pixels by the maximum count per byte and round up to a whole byte.',
+    'Each occurrence saves the word length minus one byte. Subtract the cost of storing the word and code once.',
+    'Find the percentage left after compression, then subtract it from 100%.',
+  ];
+
+  const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
+  const size = skill => skill===0 || skill===16 ? 9 : 16;
+  const allowed = (skill,index,style) =>
+    valid(skill,approach.length) && valid(index,size(skill)) && valid(style,2);
+
+  function get(topics,skill,index,style) {
+    if (!allowed(skill,index,style)) return null;
+    const unit = topics?.[Math.floor(skill/4)]?.skills?.[skill%4];
+    const item = unit?.items?.[index];
+    if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(
+      text => typeof text==='string' && text.length)) return null;
+    return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : approach[skill]};
+  }
+
+  function options(topics,skill,exclude) {
+    const source = get(topics,skill,exclude,0);
+    if (!source) return [];
+    const choices = [];
+    for (let i=0; i<size(skill); i++) {
+      const next = get(topics,skill,i,0);
+      if (next && next.item.prompt!==source.item.prompt) choices.push(i);
+    }
+    return choices;
+  }
+
+  function url(challenge) {
+    if (!challenge) return null;
+    const {skill,index,style} = challenge;
+    return allowed(skill,index,style) ? site+prefix+skill+'/'+index+'/'+style : null;
+  }
+
+  function parse(topics,hash) {
+    if (typeof hash!=='string' || !hash.startsWith(prefix)) return null;
+    const parts = /^([0-9]{1,2})\/([0-9]{1,2})\/([01])$/.exec(hash.slice(prefix.length));
+    if (!parts) return null;
+    const question = get(topics,Number(parts[1]),Number(parts[2]),Number(parts[3]));
+    return question && site+hash===url(question) ? question : null;
+  }
+
+  return Object.freeze({options,get,url,parse});
+})();
+
+;
+'use strict';
+
+// The picker only knows the public practice bank and the item to exclude.
+// It never receives a profile, a result or the sender's answer.
+window.ChallengePicker = (() => {
+  function add(host,tag,cls,text) {
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(text!==undefined)node.textContent=text;
+    host.append(node);
+    return node;
+  }
+
+  function action(host,cls,caption) {
+    const button=add(host,'button',cls,caption);
+    button.type='button';
+    return button;
+  }
+
+  function icon(host,shape) {
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    const path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',shape);
+    svg.append(path);
+    host.prepend(svg);
+  }
+
+  function open({topics,skill,exclude,terms}) {
+    const api=window.PeerQuestion;
+    const choices=api.options(topics,skill,exclude);
+    if(!choices.length)return null;
+    const from=document.activeElement;
+    const dialog=add(document.body,'dialog','challenge-picker');
+    const top=add(dialog,'div','pick-heading');
+    add(top,'h2','','Challenge a friend').id='pick-title';
+    dialog.setAttribute('aria-labelledby','pick-title');
+    const done=action(top,'small-btn','Done');
+    done.autofocus=true;
+    done.onclick=()=>dialog.close();
+
+    const body=add(dialog,'div','pick-body');
+    const card=add(body,'div','pick-preview');
+    const line=add(card,'div','pick-line');
+    const title=add(line,'strong');
+    const swap=action(line,'pick-swap','Swap');
+    swap.setAttribute('aria-label','Swap question');
+    swap.hidden=choices.length===1;
+    icon(swap,'M4 10a8 8 0 0 1 13-4l3 3M20 4v5h-5M20 14a8 8 0 0 1-13 4l-3-3M4 20v-5h5');
+    const prompt=add(card,'p');
+    prompt.setAttribute('aria-live','polite');
+    const hints=add(body,'fieldset','pick-hints');
+    add(hints,'legend','','Choose a hint');
+    let pos=Math.floor(Math.random()*choices.length),style=0,revision=0;
+    const texts=[0,1].map(n=>{
+      const label=add(hints,'label');
+      const radio=add(label,'input');
+      radio.type='radio';
+      radio.name='challenge-hint';
+      radio.value=String(n);
+      radio.checked=n===style;
+      radio.onchange=()=>{
+        if(!radio.checked)return;
+        style=n;
+        resetCopy();
+      };
+      return add(label,'span');
+    });
+
+    const bottom=add(dialog,'div','pick-bottom');
+    const copy=action(bottom,'primary pick-copy');
+    const caption=add(copy,'span','','Copy challenge link');
+    icon(copy,'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19');
+    const status=add(bottom,'div','pick-status');
+    status.setAttribute('role','status');
+    const link=add(bottom,'input','pick-link');
+    link.type='text';
+    link.readOnly=true;
+    link.hidden=true;
+    link.setAttribute('aria-label','Challenge link');
+    link.onclick=()=>link.select();
+    add(bottom,'p','pick-privacy','Anyone with the link can open it. No names or scores are included.');
+
+    function resetCopy() {
+      revision++;
+      copy.hidden=false;
+      copy.removeAttribute('aria-disabled');
+      caption.textContent='Copy challenge link';
+      status.textContent='';
+      link.hidden=true;
+      link.value='';
+    }
+    function question(n) {
+      return api.get(topics,skill,choices[pos],n);
+    }
+    function preview() {
+      const row=question(0);
+      title.textContent=row.name;
+      terms(prompt,row.item.prompt);
+      texts.forEach((node,n)=>{node.textContent=question(n).hint;});
+      resetCopy();
+    }
+    swap.onclick=()=>{
+      pos=(pos+1)%choices.length;
+      preview();
+    };
+    copy.onclick=async()=>{
+      if(copy.hasAttribute('aria-disabled'))return;
+      const current=revision;
+      const url=api.url(question(style));
+      copy.setAttribute('aria-disabled','true');
+      try{
+        await navigator.clipboard.writeText(url);
+        if(current!==revision||!dialog.open)return;
+        caption.textContent='Link copied';
+        status.textContent='Challenge link copied.';
+      }catch{
+        if(current!==revision||!dialog.open)return;
+        copy.hidden=true;
+        status.textContent='Copy the selected link to share it.';
+        link.value=url;
+        link.hidden=false;
+        link.focus({preventScroll:true});
+        link.select();
+      }finally{
+        if(current===revision)copy.removeAttribute('aria-disabled');
+      }
+    };
+    dialog.onclose=()=>{
+      dialog.remove();
+      if(from?.isConnected)from.focus({preventScroll:true});
+    };
+    preview();
+    dialog.showModal();
+    return dialog;
+  }
+
+  return Object.freeze({open});
+})();
+
+;
+'use strict';
+
+// Scheduling evidence belongs to the skill, not to a particular version of
+// a student's homework. Only recorded, later checks can light these steps.
+window.ReviewProgress = (() => {
+  function node(parent,tag,cls,text) {
+    const el=document.createElement(tag);
+    el.className=cls;
+    if(text!==undefined)el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+
+  function steps(host,entry,when) {
+    const bar=node(host,'div','review-steps');
+    const count=entry.stage;
+    const kept=count===3;
+    const verified=entry.independent===3;
+    const date=kept?'':when(entry.due);
+    const label=kept ? verified?'3 checks without hints':'3 reviews passed' : count+' / 3 · '+(/^\d/.test(date)?'Next ':'')+date;
+    const dots=node(bar,'span','review-dots');
+    dots.setAttribute('aria-hidden','true');
+    for(let i=0;i<3;i++)node(dots,'i',i<count?'is-lit':'');
+    node(bar,'span',entry.status==='due'?'ready':'',label);
+    if(kept)bar.classList.add('complete');
+    return bar;
+  }
+
+  function result(host,entry,{right,when,follow,used}) {
+    const note=node(host,'div','review-evidence');
+    if(right&&entry.independent===3) {
+      note.classList.add('achieved');
+      node(note,'strong','','Remembered on three different days');
+    } else if(right&&entry.assisted) {
+      node(note,'span','','Your answer counts. Try a new question without a hint next time.');
+    } else if(right&&entry.stage<3) {
+      node(note,'span','',used===false?'You recalled it without a hint.':'Review passed.');
+    }
+    steps(note,entry,when);
+    if(follow)node(note,'small','','Homework unchanged');
+  }
+
+  // The button never sends anything. The student previews a new item
+  // before choosing whether to copy a public link.
+  function challenge(host,open,label='Challenge a friend') {
+    const b=node(host,'button','peer-offer');
+    b.type='button';
+    b.setAttribute('aria-haspopup','dialog');
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d','M14 4h6v6M20 4 10 14M10 5H6q-2 0-2 2v11q0 2 2 2h11q2 0 2-2v-4');
+    svg.append(path);b.append(svg);
+    node(b,'span','',label);
+    b.onclick=open;
+  }
+  return Object.freeze({steps,result,challenge});
 })();
