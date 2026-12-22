@@ -50,7 +50,7 @@ def _render(bundle):
              + sheet[0] + '</section>')
 
     style = read("study.css") + NOTES_STYLE
-    art = {name: icon(name) for name in ("meadow", "sprout", "summit")}
+    art = {name: icon(name) for name in ("meadow", "sprout", "summit", "bit-stack", "cards")}
     script = ("window.GuestArt=" + json.dumps(art) + ";\n"
               + read("recall.js") + "\n" + read("study.js"))
     if "</style" in style.lower() or "</script" in script.lower() or "offline-bank" not in script:

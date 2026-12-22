@@ -461,23 +461,83 @@
       }
     }
   }
+  function lineIcon(owner,shape){
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('class','line-icon');
+    path.setAttribute('d',shape==='check'?'M4 12L9.4 17.5 20 6.5':'M4 12H20M13 5L20 12 13 19');
+    svg.append(path);owner.append(svg);
+  }
+  // A memory check counts for honest effort, including Again. Merely
+  // flipping a card never satisfies a goal or changes an exercise mark.
+  function todayCard(today){
+    const queue=window.GuestCards.queue(state,today);
+    const rated=queue.find(row=>row.day===today);
+    if(rated)return {id:rated.id,done:true};
+    const paused=state.sessions.cardGoal;
+    if(paused?.day===today&&concept(paused.ids[0]))return {id:paused.ids[0],done:false};
+    const ready=cardPlan(today).ready[0];
+    if(ready!==undefined)return {id:ready,done:false};
+    const unseen=topics.flatMap((t,i)=>t.cards.map((_,j)=>10*i+j)).find(id=>!(id in state.cards));
+    return {id:unseen??queue[0]?.id??0,done:false};
+  }
+  function startGoalCard(){
+    rebuildSession('cardGoal',[todayCard(day()).id],'One flashcard',[],true);
+  }
+  function goals(today,done,plan){
+    const [,tip,label,action]=plan,card=todayCard(today);
+    const count=Number(done)+Number(card.done);
+    const banner=add(app,'section','banner day-goals');
+    banner.setAttribute('aria-label','Today’s goals');
+    art(banner,'meadow');
+    const copy=add(banner,'div','goal-copy');
+    const top=add(copy,'div','goal-head');
+    add(top,'h2','',count===2?'Both goals complete!':'Today’s goals');
+    const total=add(top,'strong','goal-count',count+' / 2');
+    total.setAttribute('aria-label',count+' of 2 goals complete');
+    const task=(key,name,detail,complete,next,go)=>{
+      const row=button(copy,'goal-row'+(complete?' is-done':next?' is-next':''),'',()=>
+        today===day()?go():home());
+      row.dataset.goal=key;
+      const mark=add(row,'span','goal-icon');
+      mark.setAttribute('aria-hidden','true');
+      if(complete)lineIcon(mark,'check');
+      else art(mark,key==='daily'?'bit-stack':'cards');
+      const words=add(row,'span','goal-words');
+      add(words,'strong','',name);
+      add(words,'small','',detail);
+      lineIcon(add(row,'span','goal-arrow'),'next');
+      row.setAttribute('aria-label',name+(complete?', complete. ':'. ')+detail);
+    };
+    const dailyText=done?(recapRows(today)?'Complete · View answers':'Complete · Extra practice'):state.sessions.daily?
+      'Continue · '+state.sessions.daily.results.length+' of 3 answered':
+      tip.startsWith('Revisit')?tip:'Answer 3 short questions';
+    task('daily','Daily three',dailyText,done,!done,()=>{
+      if(state.sessions.daily)return start('daily');
+      if(done){
+        const rows=recapRows(today);
+        if(rows)return recap(rows,'Today');
+        return start('extra');
+      }
+      start('daily');
+    });
+    task('card','One flashcard',card.done?'Complete · Revisit card':'Recall · '+cardTopic(card.id).name,
+      card.done,done&&!card.done,startGoalCard);
+    if(count===2)button(copy,'goal-extra',label+' →',()=>today===day()?start(action):home());
+  }
   function home(){
     clear();session=null;homeworkOpen=false;
     const today=day(),done=state.days.includes(today);
     renderedDay=today;
     const rows=reviewRows(),due=dueNow();
-    const [headline,tip,label,action]=bannerAction(today,done,due);
+    const planToday=bannerAction(today,done,due);
     reset.hidden=!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry;
     const heading=add(app,'div','intro');
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','','Information representation');
-    const banner=add(app,'section','banner');
-    art(banner,'meadow');
-    const copy=add(banner,'div','copy');
-    add(copy,'h2','',headline);
-    add(copy,'p','',tip);
-    button(copy,'primary',label,()=>today===day()?start(action):home());
+    goals(today,done,planToday);
     homeworkEntry();
     const week=add(app,'section','week');
     const text=add(week,'div');
@@ -500,7 +560,8 @@
       if(checked)cell.classList.add('checked');
       if(d===today){cell.classList.add('today');cell.setAttribute('aria-current','date');}
       add(cell,'span','',label);
-      add(cell,'strong','',checked?'✓':date.getUTCDate());
+      const dateMark=add(cell,'strong','',checked?'':date.getUTCDate());
+      if(checked)lineIcon(dateMark,'check');
       cell.setAttribute('aria-label',full+(d===today?', today':'')+(checked?', complete':'')+(rows?', see solutions':''));
     }
     const plan=cardPlan(today);
@@ -539,8 +600,8 @@
       const b=button(grid,'unit','',()=>start(k,i));
       const score=count('passed',i);
       const size=topic.skills.length;
-      const num=add(b,'span','number',score===size?'✓':String(i+1).padStart(2,'0'));
-      if(score===size)num.classList.add('done');
+      const num=add(b,'span','number',score===size?'':String(i+1).padStart(2,'0'));
+      if(score===size){num.classList.add('done');lineIcon(num,'check');}
       const detail=add(b,'span','detail');
       add(detail,'strong','',topic.name);
       const row=add(detail,'span','sub');
@@ -722,7 +783,7 @@
     const panel=add(app,'section','lesson');
     const top=add(panel,'div','session');
     const fromBook=slot==='cardMistake'||slot==='single';
-    const fromDeck=session.cards||slot==='apply';
+    const fromDeck=(session.cards&&slot!=='cardGoal')||slot==='apply';
     button(top,'exit',fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',fromBook?backToMistakes:fromDeck?backToDeck:home);
     add(top,'strong','',session.cards?(slot==='cardReview'?'Card review':'Recall') :session.title);
     const {ids,pos,cards,results}=session;
@@ -848,8 +909,16 @@
     const missed=ids.filter((_,i)=>!results[i]);
     delete state.sessions[slot];save();
     const end=add(panel,'article','end');art(end,missed.length?'sprout':'summit');
+    if(slot==='cardGoal'){
+      const done=state.days.includes(day());
+      add(end,'h2','',done?'Both goals complete!':'Flashcard complete');
+      add(end,'p','',(done?'2 / 2':'1 / 2')+' goals · '+(missed.length?'Try this card again tomorrow.':'You recalled the idea.'));
+      if(!done)button(end,'primary',state.sessions.daily?'Resume daily three':'Start daily three',()=>start('daily'));
+      button(end,done?'primary':'exit','Back to today',home);
+      return;
+    }
     if(cards)return cardFinish(end,ids,missed);
-    add(end,'h2','',missed.length?'Round complete':'All correct');
+    add(end,'h2','',slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' · Checked in today':session.optional?' · Schedule unchanged':''));
     const activity=slot==='daily'?'daily':'practice';
@@ -873,6 +942,11 @@
         add(row,'strong','',skillFor(id).name);
         add(row,'span','',when(item.due));
       }
+    }
+    if(slot==='daily'&&!todayCard(day()).done){
+      button(end,'primary','Next · One flashcard',startGoalCard);
+      button(end,'exit','Back to today',home);
+      return;
     }
     if(missed.length)button(end,'primary','Practise '+missed.length+' now',()=>{
       const k=slot==='daily'||slot==='scheduled'||slot==='extra'?'review':slot;
@@ -948,7 +1022,7 @@
   window.addEventListener('hashchange',e=>{
     // The single-file handout toggles Notes with a CSS fragment. Keep its
     // unfinished question when returning from that overlay.
-    if(new URL(e.oldURL).hash==='#notes'&&!location.hash)return;
+    if(e.oldURL&&new URL(e.oldURL).hash==='#notes'&&!location.hash)return;
     route();
   });
   window.addEventListener('pageshow',e=>{

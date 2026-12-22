@@ -64,6 +64,7 @@ window.Community=(()=>{
     if(!root.hidden&&Object.values(sections).includes(location.hash))address('');
     window.WriterImpact.stop();
     clearInterval(poll);epoch++;root.hidden=true;
+    if(root.parentElement===el('sp-flashcards'))el('application').append(root);
     quest?.remove();quest=null;window.ClassQuest?.mount(null);thanked=null;
     link.removeAttribute('aria-current');pane.replaceChildren();last='';scope=null;
     if(dialog.open)dialog.close();
@@ -182,7 +183,8 @@ window.Community=(()=>{
     if(!staff&&row?.question_id)return discuss(row.question_id);
     window.Insights?.hide();
     window.Materials?.hide();
-    for(const id of ['study','staff','revision'])el(id).hidden=true;
+    el('study').hidden=el('staff').hidden=true;
+    el('revision').hidden=section!=='cards'||staff||!el('sp-flashcards');
     document.querySelectorAll('.top-links button').forEach(n=>n.removeAttribute('aria-current'));
     root.hidden=false;
     scope=topic?{topic,from:section}:null;
@@ -196,6 +198,17 @@ window.Community=(()=>{
     poll=setInterval(watch,view==='topic'?4000:12000);
     tabs.replaceChildren();quest?.remove();quest=null;window.ClassQuest?.mount(null);
     root.dataset.section=view;
+    // Flashcards reuse the learner's actual navigation and homework badge.
+    // Keep all feed and moderation views in their own workspace.
+    const cards=el('sp-flashcards');
+    if(!staff&&cards&&view==='cards'){
+      cards.append(root);
+      el('revision').hidden=false;
+      window.StudyPlan.tab('flashcards');
+    }else if(cards&&root.parentElement===cards){
+      el('application').append(root);
+      el('revision').hidden=true;
+    }
     address(sections[view]||'#community');
     const personal=!staff&&['cards','badges','checkpoint'].includes(view);
     tabs.hidden=personal;
@@ -1059,7 +1072,7 @@ window.Community=(()=>{
     // Keep the original prompts in class activities and assignment hand-offs.
     const personal=(!session||['learn','resume','review','topic'].includes(session.kind))&&
       !follow?.isTask&&(root.hidden||view!=='relay');
-    modal(session?.kind==='lesson'?window.RelayLesson.source(session.set)+' · Recall before you flip':'Flashcards','co-study');
+    modal(session?.daily?'Daily flashcard':session?.kind==='lesson'?window.RelayLesson.source(session.set)+' · Recall before you flip':'Flashcards','co-study');
     if(view==='topic'&&!root.hidden&&!session)topicDeck=cards.map(c=>c.id);
     else{
       const ids=cards.filter(c=>!c.starter).map(c=>c.id);
@@ -1092,6 +1105,14 @@ window.Community=(()=>{
       node(meta,'span','',wrong?wrong+' due again today':nextReview?'Next review · '+reviewDate(nextReview):'Round saved');
       if(xp)node(meta,'b','','+'+xp+' XP');
       else node(meta,'span','','No new XP this round');
+      if(session?.daily){
+        heading.textContent='Daily goal complete';
+        result.textContent=wrong?'Saved for another try':'You remembered it!';
+        // Closing the study dialog refreshes Today and its check-in from
+        // server receipts. Both self-ratings count as a review.
+        button(done,'Back to Today',()=>dialog.close(),'co-main').focus({preventScroll:true});
+        return;
+      }
       function extras(title){
         const tools=node(done,'details','co-after');
         node(tools,'summary','',title);
@@ -1238,7 +1259,12 @@ window.Community=(()=>{
         const buttons=[...actions.children];buttons.forEach(b=>b.disabled=true);
         try{
           const value=await api('/v1/study-growth/cards/'+card.id,'POST',pending);
-          if(!alive())return;
+          if(!alive()){
+            // If the student closed the card while the save was in flight,
+            // the earlier close refresh may predate the receipt.
+            if(session?.daily&&!leaving)window.StudyPlan?.refresh(false,false);
+            return;
+          }
           xp+=value.xp_awarded;index++;
           if(!known){misses.push(card);wrong++;}else remembered++;
           if(known&&(!nextReview||value.due_at<nextReview))nextReview=value.due_at;
@@ -1300,21 +1326,48 @@ window.Community=(()=>{
     if(staff&&!dialog.open&&question(id))return reference({question_id:id,title,body:''});
   }
   let opening=false;
-  async function openCards(mode='next',topic,follow=null,active=null,chapter=1){
-    if(staff||opening||dialog.open||leaving)return;
+  async function openCards(mode='next',topic,follow=null,active=null,chapter=1,daily=false){
+    if(staff||opening||dialog.open||leaving)return false;
     const here=[root.hidden,view,location.hash,el('revision').hidden,scope];
+    const current=()=>!leaving&&!dialog.open&&(!active||active())&&
+      [root.hidden,view,location.hash,el('revision').hidden,scope].every((v,i)=>v===here[i]);
     opening=true;
     try{
       const q=new URLSearchParams({mode});if(topic)q.set('topic',topic);if(mode==='next')q.set('chapter',chapter);
-      const [data]=await Promise.all([api('/v1/card-session?'+q),window.CardStudio.catalog().catch(()=>null)]);
-      if(leaving||dialog.open||(active&&!active())||[root.hidden,view,location.hash,el('revision').hidden,scope].some((v,i)=>v!==here[i]))return;
+      let [data]=await Promise.all([api('/v1/card-session?'+q),window.CardStudio.catalog().catch(()=>null)]);
+      if(!current())return false;
+      if(daily){
+        // A chapter with no due or new cards still permits an early review.
+        // Request a topic in that same chapter rather than a global queue.
+        if(!data.cards.length){
+          const choices=window.CardStudio.all().filter(row=>row.chapter===chapter);
+          if(choices.length){
+            const day=Math.floor((Date.now()+8*3600000)/86400000);
+            const topic=choices[day%choices.length].topic;
+            data=await api('/v1/card-session?'+new URLSearchParams({mode:'topic',topic}));
+            if(!current())return false;
+          }
+        }
+        const card=data.cards.find(c=>c.starter&&c.concept)||data.cards.find(c=>c.starter);
+        if(!card){message('No flashcard available for this chapter. Please try again later.');return false;}
+        practice([card],{kind:data.kind,chapter,daily:true});
+        return true;
+      }
       if(data.cards.length){
         const section=topic?window.CardStudio.get(topic)?.chapter:null;
         practice(data.cards,{...data,chapter:section||chapter},follow);
+        return true;
       }
       else {cardsHome();message(en(data.reason));}
     }catch(e){if(!leaving&&(!active||active())){message(errorText(e));if(mode==='peers')window.StudyPlan?.clubChanged();if(mode==='relay')changed();}}
     finally{opening=false;}
+    return false;
+  }
+  function dailyCard(chapter=1){
+    const onToday=()=>!el('revision').hidden&&el('sp-today')&&!el('sp-today').hidden;
+    if(!onToday())return Promise.resolve(false);
+    const course=Number.isInteger(chapter)&&chapter>=1&&chapter<=12?chapter:1;
+    return openCards('next',null,null,onToday,course,true);
   }
   const practiceTopic=(t,follow,active)=>openCards('topic',t,follow,active);
   const practicePeers=(t,follow,active)=>openCards('peers',t,follow,active);
@@ -1329,5 +1382,5 @@ window.Community=(()=>{
     window.ExamBadges.choose(topic);
     open(null,null,'badges');
   }
-  return {mount,hide,open,cardsHome,creator,impact,relay,checkpoint,changed,gradeChanged,openTopic,topicCount,attach,improved,home,shareCard,teacherPaper,reviewDue,practiceTopic,practicePeers,achievements,refresh:()=>load(true)};
+  return {mount,hide,open,cardsHome,creator,impact,relay,checkpoint,changed,gradeChanged,openTopic,topicCount,attach,improved,home,shareCard,teacherPaper,reviewDue,dailyCard,practiceTopic,practicePeers,achievements,refresh:()=>load(true)};
 })();

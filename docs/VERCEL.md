@@ -10,6 +10,8 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
+Use the [Today page](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) for the daily questions and a one-card memory check. Completing either goal updates the counter. The weekly homework and session ratings are separate.
+
 The [eight adapted homework fields](WEEK-01.md) and practice keys are public. Keep original exam files, student identities, code-to-name mappings and private keys out of both GitHub and the trial database. Never commit exports, passwords or administrator credentials.
 
 For the account-enabled site, pass only the public Firebase Web configuration to the class builder.

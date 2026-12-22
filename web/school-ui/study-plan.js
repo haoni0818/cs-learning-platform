@@ -40,17 +40,26 @@ window.StudyPlan=(()=>{
     const quick=key==='quick-review';
     if(quick){key='recall';unit={warmup:true};}
     if(!panes[key])key='today';
+    const cardsHere=panes.flashcards?.contains(el('community'));
+    if(key==='flashcards'&&!cardsHere)return window.Community.cardsHome();
+    const moveFocus=panel.contains(document.activeElement);
+    if(cardsHere&&key!=='flashcards')window.Community.hide();
     const route=quick?'quick-review':key==='map'&&location.hash==='#parts'?'parts':key;
     // Keep the preview identity private and retain a deep link on first mount.
     if(!initial&&!location.hash.startsWith('#view=')&&location.hash!=='#'+route){
       history.replaceState({...history.state,csLesson:null,csHomework:null,csAssigned:null,csAttempt:null,csPaper:null,csAnswers:null},'', '#'+route);
     }
     active=key;
-    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'Study history',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',progress:'My progress',library:'Paper index',recall:'Mistake book'})[key]||greeting;
+    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'Study history',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',flashcards:'Flashcards',progress:'My progress',library:'Paper index',recall:'Mistake book'})[key]||greeting;
     for(const [name,pane] of Object.entries(panes)){
       pane.hidden=name!==key;
-      if(buttons[name])buttons[name].setAttribute('aria-pressed',String(name===key));
+      if(buttons[name]){
+        buttons[name].setAttribute('aria-pressed',String(name===key));
+        if(name===key)buttons[name].setAttribute('aria-current','page');
+        else buttons[name].removeAttribute('aria-current');
+      }
     }
+    if(moveFocus)buttons[key]?.focus({preventScroll:true});
     el('revision').scrollTop=0;
     if(key==='recall')window.Recall.open(panes.recall,unit||false);
     else window.Recall.leave();
@@ -78,6 +87,20 @@ window.StudyPlan=(()=>{
     redirect=key;
     el('home-link').click();
     redirect=null;
+  }
+  // Only explicit navigation adds an entry. Restoring a route from Back or
+  // Forward must never push a second entry or expose a preview identity.
+  function navigate(key){
+    if(!panel||!panes[key]||leaving||role!=='student'||el('navigator').inert)return;
+    if(!panel.hidden&&key===active)return;
+    const dest='#'+key;
+    if(!location.hash.startsWith('#view=')&&location.hash!==dest){
+      if(!location.hash&&!panel.hidden)history.replaceState(history.state,'','#'+active);
+      history.pushState({...history.state,csLesson:null,csHomework:null,csAssigned:null,csAttempt:null,
+        csPaper:null,csAnswers:null,csWorkReturn:null},'',dest);
+    }
+    if(key==='flashcards')window.Community.cardsHome();
+    else go(key);
   }
   function restoreWork(){
     const spot=history.state?.csWorkReturn;
@@ -173,7 +196,9 @@ window.StudyPlan=(()=>{
     try{
       const d=await api('/v1/study-growth?view=checkin');
       if(leaving||id!==stampSeq||!d.week?.length)return;
-      attendanceDay=d;updateDailyCaption();
+      const rollover=attendanceDay&&d.day!==attendanceDay.day;
+      attendanceDay=d;
+      if(rollover)changed();
       if(attendance.dataset.key===JSON.stringify(d)){attendance.hidden=false;return;}
       attendance.dataset.key=JSON.stringify(d);
       attendance.replaceChildren();attendance.hidden=false;
@@ -222,15 +247,15 @@ window.StudyPlan=(()=>{
     greeting=dashboardTitle?.textContent;
     rich=enabled;panel=el('revision');panel.classList.add('sp-dashboard');
     const nav=add(panel,'nav','sp-tabs');nav.setAttribute('aria-label','My learning');
-    const sections=rich?{today:'Today',tasks:'Homework',map:'Topic map',progress:'Progress',library:'Paper index',records:'History'}:{today:'Today',map:'Topic map',progress:'Progress'};
+    const sections=rich?{today:'Today',tasks:'Homework',map:'Topic map',flashcards:'Flashcards',progress:'Progress',library:'Paper index',records:'History'}:{today:'Today',map:'Topic map',flashcards:'Flashcards',progress:'Progress'};
     for(const [key,label] of Object.entries(sections)){
-      const b=buttons[key]=button(nav,label,'sp-tab',()=>tab(key));b.dataset.tab=key;b.setAttribute('aria-controls','sp-'+key);
-      if(key==='map')button(nav,'Flashcards','sp-tab',()=>window.Community.cardsHome());
+      const b=buttons[key]=button(nav,label,'sp-tab',()=>navigate(key));b.dataset.tab=key;b.setAttribute('aria-controls','sp-'+key);
       if(key==='library'||key==='records'){
         b.setAttribute('aria-label',label);
         b.textContent=key==='library'?'Paper index':'History';
       }
     }
+    panes.flashcards=div(panel,'sp-flashcards');panes.flashcards.id='sp-flashcards';
     panes.map=div(panel,'sm');panes.map.id='sp-map';
     panes.chapter1=div(panel,'cr-shell nr-shell');panes.chapter1.id='sp-chapter1';
     if(window.NetworkRun){
@@ -244,9 +269,9 @@ window.StudyPlan=(()=>{
     window.SkillProgress.mount(panes.progress);
     view=panes.today=div(panel,'sp-today');view.id='sp-today';
     const main=div(view,'sp-main');
+    queue=div(main,'sp-queue');
     attendance=add(main,'section','sp-attendance');attendance.hidden=true;
     attendance.setAttribute('aria-label','Weekly check-ins');
-    queue=div(main,'sp-queue');
     side=add(view,'aside','sp-side');
     const result={};
     if(rich){
@@ -327,9 +352,6 @@ window.StudyPlan=(()=>{
     const fresh=next.firstChild;
     box.replaceWith(next);
     view.querySelector('.sp-priorities').dataset.work=String(!!count);
-    const dailyButton=view.querySelector('.sp-daily-body button');
-    dailyButton?.classList.toggle('sp-quiet-action',!!count||!!today?.finished);
-    dailyButton?.classList.toggle('sp-primary',!count&&!today?.finished);
     if(focused){
       const same=[...fresh.querySelectorAll('button')].find(b=>b.className===focused.className&&
         b.textContent===focused.textContent&&b.dataset.question===focused.dataset.question);
@@ -554,49 +576,57 @@ window.StudyPlan=(()=>{
   }
   const lessonKey=()=>path?.lesson_chapter===2?'chapter2':'chapter1';
   const currentJourney=()=>path?.lesson_chapter===2?path.networks:path?.journey;
-  function skillGoal(day){
-    // One short practice action. A valid paper mark remains eligible even
-    // when the score is zero. Unmarked submissions never count as marked.
-    const round=path?.warmup?.day===day.day?path.warmup:null;
-    const completed=!!(day.recall||round?.done);
-    if(completed||(round?.goal&&!day.chapter&&!day.paper&&!day.questions)){
-      const recap=round?.done>0&&round.done>=round.goal;
-      const open=()=>tab('recall',round?.goal?{warmup:true,day:round.day}:false);
-      return ['review','history',recap?'Today’s review':'Review one mistake',completed?(recap?'Recap':'Done'):'Start',completed,open];
-    }
-    if(day.paper)return ['paper','book-2','Pass a paper drill','Done',true,()=>window.PaperDrill.open(0,document.activeElement,false,day.paper_chapter||1)];
-    if(day.questions)return ['exam','book-2','Get a paper marked','Done',true,()=>el('history-link').click()];
-    const j=currentJourney();
-    if(day.chapter||(j&&!j.finished)){
-      return ['chapter','flag','Pass one lesson question',day.chapter?'Done':'Chapter '+(path?.lesson_chapter||1),!!day.chapter,
-        ()=>tab(lessonKey(),day.chapter||!j?null:j.unit)];
-    }
-    return ['exam','book-2','Get a paper marked','Practise',false,()=>{
-      start(choices().find(q=>q.question_id)||{kind:'bank'});
-    }];
-  }
   function goals(host){
-    const day=week.days.at(-1);
-    if(!today||day.day!==today.day)return;
-    const tasks=[
-      skillGoal(day),
-      ['challenge','bolt','Complete Daily three',today.finished?'Review':today.completed+' / 3',today.finished,()=>window.Daily.open()],
-      ['card','stack-2','Review one flashcard',day.cards?'Done':'Chapter '+(path?.lesson_chapter||1),day.cards>0,()=>start({kind:'cards',chapter:path?.lesson_chapter})]
-    ];
-    const n=tasks.filter(t=>t[4]).length;
+    // Use the school's local date. The daily round and the week refresh
+    // independently, so never carry yesterday's self-ratings past midnight.
+    const latest=week?.days?.at(-1);
+    const date=[latest?.day,today?.day,attendanceDay?.day].filter(Boolean).sort().at(-1);
+    const day=latest?.day===date?latest:null;
+    const round=today?.day===date?today:null;
+    const chapter=path?.lesson_chapter===2?2:1;
+    const passed=Math.max(round?.completed||0,day?.daily||0);
+    const solved=!!round?.finished||passed===3;
+    const started=!!(passed||round?.tries||day?.daily_attempted);
+    // A recorded self-rating counts, including Again and zero-XP reviews.
+    // Opening a card, a check-in or an assignment cannot complete this goal.
+    const rated=day?.cards>0;
+    const n=Number(solved)+Number(rated);
     const panel=add(host,'section','sp-box sp-goals');
-    const head=heading(panel,n===3?'All goals met!':'Daily goals');
-    const tally=add(head,'span','sp-goal-count',n+' / 3');
-    icon(tally,n===3?'confetti':'flag');
     panel.dataset.done=String(n);
-    for(const [id,glyph,caption,detail,done,go] of tasks){
-      const b=button(panel,'','sp-mission',go);
-      b.dataset.goal=id;b.dataset.done=String(done);
-      icon(div(b,'sp-burst'),glyph);
-      add(b,'strong','',caption);add(b,'span','',detail);
-      icon(b,done?'circle-check':'chevron-right');
-    }
-    if(n===3)add(panel,'p','sp-celebrate','All three done! Try a fresh set tomorrow.');
+    panel.setAttribute('aria-label','Daily goals');
+    const head=heading(panel,n===2?'Both goals complete!':n===1?'One goal left':'Daily goals');
+    const tally=add(head,'span','sp-goal-count',day?n+' / 2':'– / 2');
+    tally.setAttribute('role','status');
+    tally.setAttribute('aria-label',day?n+' of 2 daily goals complete':'Daily progress unavailable');
+    icon(tally,n===2?'confetti':'flag');
+    const track=div(panel,'sp-goal-track');
+    track.setAttribute('aria-hidden','true');
+    for(let i=0;i<2;i++)add(track,'span',i<n?'earned':'');
+    const mission=(id,art,name,hint,action,done,run)=>{
+      const b=button(panel,'','sp-mission',async()=>{
+        if(b.hasAttribute('aria-busy')||!visible())return;
+        // Keep the trigger focusable so closing the dialog returns here.
+        b.setAttribute('aria-busy','true');
+        try{await run();}
+        catch{inform('Could not open this activity. Please try again.');}
+        finally{b.removeAttribute('aria-busy');}
+      });
+      b.dataset.goal=id;
+      b.dataset.done=String(done);
+      b.setAttribute('aria-haspopup','dialog');
+      const img=add(b,'img','sp-goal-art');img.src='/ui/'+art+'.svg';img.alt='';
+      const copy=add(b,'span','sp-goal-copy');
+      add(copy,'strong','',name);
+      add(copy,'small','',hint);
+      const cta=add(b,'span','sp-goal-action',action);
+      icon(cta,done?'circle-check':'chevron-right');
+    };
+    mission('challenge','bit-stack','Daily three',
+      solved?'3 of 3 solved':round||day?passed+' of 3 solved':'Three short questions',
+      solved?'Review':started?'Continue':'Start',solved,()=>window.Daily.open());
+    mission('card','cards','One flashcard',
+      rated?'Self-rating saved':'Flip and rate yourself',
+      rated?'Another':'Start',rated,()=>window.Community.dailyCard(chapter));
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
@@ -746,10 +776,6 @@ window.StudyPlan=(()=>{
         icon(jump,'chevron-right');
       }
     }
-    if(today?.finished&&(!path?.journey||path.journey.finished)){
-      const b=button(side,'','sp-passed',()=>window.Daily.open());
-      icon(b,'check');add(b,'strong','','Daily three complete');add(b,'span','','Review');icon(b,'chevron-right');
-    }
     if(path?.evidence.length){
       const box=div(side,'sp-box sp-evidence');
       heading(box,'Recent progress');
@@ -769,27 +795,6 @@ window.StudyPlan=(()=>{
     add(s,'strong','','Community');
     add(s,'span','','See what your classmates have shared.');
     icon(b,'chevron-right');
-  }
-  function updateDailyCaption(){
-    const caption=queue?.querySelector('.sp-daily-caption');
-    if(!caption)return;
-    const done=today?.finished||today?.completed>0||attendanceDay?.done&&(!today||today.day===attendanceDay.day);
-    caption.textContent=today?.finished?'All three solved. Come back tomorrow.':today?.completed?
-      today.completed+' of 3 solved · Checked in':done?'Checked in · 3 questions to try':'Pass one question to check in.';
-    caption.parentElement.parentElement.dataset.done=String(!!done);
-  }
-  function dailyCard(host,work){
-    const card=add(host,'article','sp-ritual');
-    const art=add(card,'img','');art.alt='';art.src='/ui/'+(today?.finished?'trail':'signal-hill')+'.svg';
-    const copy=div(card,'sp-daily-body');
-    const tag=div(copy,'sp-tag');icon(tag,today?.finished?'circle-check':'bolt');
-    add(tag,'span','','Daily check-in');
-    add(copy,'h2','',today?.finished?'Nicely done!':'Daily three');
-    add(copy,'p','sp-daily-caption');
-    updateDailyCaption();
-    const caption=today?.finished?'Review answers':today?.completed||today?.tries?'Continue':'Start now';
-    const go=button(copy,caption,work||today?.finished?'sp-quiet-action':'sp-primary',()=>window.Daily.open(),'arrow-right');
-    go.setAttribute('aria-haspopup','dialog');
   }
   function homeworkCard(host,assigned,pending){
     const box=add(host,'section','sp-homework');
@@ -859,6 +864,7 @@ window.StudyPlan=(()=>{
     const focused=view.contains(document.activeElement)?document.activeElement:null;
 
     queue.replaceChildren();side.replaceChildren();
+    view.querySelector('.sp-main > .sp-self')?.remove();
     if(status){
       const bar=div(queue,'sp-issue');bar.setAttribute('role','status');
       add(bar,'span','',status+' unavailable');
@@ -880,13 +886,14 @@ window.StudyPlan=(()=>{
     const {assigned,pending}=homeworkItems();
     const hasWork=!!quickTask||!!assigned.length;
     primary.dataset.work=String(hasWork);
-    dailyCard(primary,hasWork);
+    goals(primary);
     homeworkCard(primary,assigned,pending);
     const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind)&&
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.
-    const more=add(queue,'details','sp-more sp-self');
+    // The check-in strip stays mounted when the plan or homework changes.
+    const more=add(attendance.parentElement,'details','sp-more sp-self');
     const summary=add(more,'summary','');
     icon(summary,'book-2');
     const titleBox=add(summary,'span','sp-self-title');
@@ -928,7 +935,7 @@ window.StudyPlan=(()=>{
       if(backToFocus&&path.focus.topic===focusTopic&&visible()){
         backToFocus=false;
         requestAnimationFrame(()=>{
-          const box=queue.querySelector('.tf-panel');
+          const box=more.querySelector('.tf-panel');
           if(box&&visible()&&active==='today')box.scrollIntoView({block:'nearest'});
         });
       }
@@ -949,7 +956,7 @@ window.StudyPlan=(()=>{
       const head=heading(box,'Up next');
       if(others.length>3){
         const b=button(head,showMore?'Show less':'Show all '+others.length+'','sp-link',()=>{
-          showMore=!showMore;draw();queue.querySelector('.sp-next .sp-link')?.focus({preventScroll:true});
+          showMore=!showMore;draw();view.querySelector('.sp-next .sp-link')?.focus({preventScroll:true});
         },'chevron-down');
         b.setAttribute('aria-expanded',String(showMore));
       }
@@ -963,7 +970,6 @@ window.StudyPlan=(()=>{
     const previousSide=side;
     side=div(records,'sp-expanded');
     if(week)progress();
-    if(week)goals(side);
     if(path?.focus)window.ClassRelay.entry(side);
     extra();
     side=previousSide;
@@ -979,6 +985,6 @@ window.StudyPlan=(()=>{
       same?.focus({preventScroll:true});
     }
   }
-  return {mount,activate,tab,go,restoreWork,remember,homework,homeworkUnavailable,workContext,lessonKey,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
+  return {mount,activate,tab,go,navigate,restoreWork,remember,homework,homeworkUnavailable,workContext,lessonKey,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
     topicName:topic=>window.CSEnglish.text(topics[topic]||topic)};
 })();

@@ -77,18 +77,20 @@
 .sp-stampbar button.sp-stamp:hover b,.sp-stampbar button.sp-stamp[aria-expanded=true] b{color:white;background:#124e43}
 .sp-footprint:not([hidden]){display:grid;gap:4px;border-top:1px solid #e1ece6;padding:12px 2px 0;margin-top:13px;color:#47685c;font-size:13px;line-height:1.6}
 .sp-footprint strong{color:#0a5c43}
-.sp-today .sp-main .sp-quick button.pd-entry{grid-column:auto;border:1px solid #dae6df;box-shadow:0 2px #e7efe9;border-radius:18px;margin:0;display:flex;align-items:center;gap:10px;padding:16px 14px;color:#153c31;text-align:left;background:#fff;font-weight:400}
+.sp-today .sp-main .sp-quick button.pd-entry{grid-column:auto;border:1px solid #dae6df;box-shadow:0 2px #e7efe9;border-radius:18px;margin:0;display:flex;align-items:center;gap:10px;padding:16px 14px;color:#153c31;text-align:left;background:#fff;font:710 16px/1.4 var(--tblr-body-font-family)}
 .sp-today .sp-main .sp-quick button.pd-entry:hover{border-color:#77b9a4;background:#f7fcfa}
-.sp-paper-art{width:60px;height:52px;background:url('/ui/study-tools.svg') right center/200% auto no-repeat;flex:none}
+.sp-quick .pd-entry>.ti-file-search::before{content:none}
+.sp-paper-art,.sp-quick .pd-entry>.ti-file-search{width:60px;height:52px;background:url('/ui/study-tools.svg') right center/200% auto no-repeat;flex:none}
 .sp-paper-copy{display:grid;flex:1;gap:3px;min-width:0;line-height:1.4}
-@media(max-width:1180px) and (min-width:951px){.sp-paper-art{width:40px}}
+@media(max-width:1180px) and (min-width:951px){.sp-paper-art,.sp-quick .pd-entry>.ti-file-search{width:40px}}
 @media(max-width:650px){
  .sp-stampbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
  .sp-stampbar .sp-stamps{max-width:none;margin:0 -5px}
  .sp-stampbar .sp-run{display:flex;gap:6px}
  .sp-stampbar .sp-run small{margin-left:auto;font-size:12px}
- .sp-today .sp-main .sp-quick button.pd-entry{flex-direction:column;align-items:flex-start;padding:12px;gap:4px}
- .sp-today .sp-main .sp-quick button.pd-entry>.ti{display:none}
+ .sp-today .sp-main .sp-quick button.pd-entry{flex-direction:column;align-items:flex-start;padding:12px;gap:4px;font-size:14px}
+ .sp-today .sp-main .sp-quick button.pd-entry>.ti-chevron-right{display:none}
+ .sp-today .sp-main .sp-quick button.pd-entry>.ti-file-search{display:block;width:44px;height:36px}
  .sp-paper-art{width:41px;height:36px}
 }
 @media(max-width:360px){.sp-stampbar .sp-run small{font-size:11px}.sp-stampbar .sp-run strong{font-size:14px}}

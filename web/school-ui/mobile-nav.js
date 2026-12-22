@@ -66,7 +66,7 @@
       if(header.inert||$('navigator').inert||links.hidden||leaving)return;
       if(key==='more'){sheet.showModal();sheet.scrollTop=0;return;}
       sheet.close();
-      if(key==='cards'){window.Community.cardsHome();return;}
+      if(key==='cards'){window.StudyPlan.navigate('flashcards');return;}
       if(key==='timed'){window.TimedPaper.open();return;}
       const control={practice:'practice-link',history:'history-link',
         materials:'materials-link',logout:'out',login:'student-login-link',switch:'switch-view'}[key];
@@ -76,7 +76,7 @@
       }else if(key==='feed'||key==='creator'){
         window.Community.open(null,null,key);
       }else if($('sp-'+key)){
-        window.StudyPlan.go(key==='chapter1'?window.StudyPlan.lessonKey():key);
+        window.StudyPlan.navigate(key==='chapter1'?window.StudyPlan.lessonKey():key);
       }
     }
     for(const [key,label,paths] of tabs){
@@ -112,7 +112,7 @@
     }
     group('Study tools',[
       ['cards','stack-2'],['timed','clock'],['history','history','history-link'],
-      ['recall','book-2'],['progress','chart-bar'],['records','list-details','sp-records'],
+      ['recall','book-2'],['progress','report-analytics'],['records','list-details','sp-records'],
       ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link']
     ]);
     group('',[['login','user','student-login-link'],['switch','school','switch-view'],['logout','logout','out']]);
@@ -123,6 +123,7 @@
     });
     function current(){
       if(!revision.hidden){
+        if($('sp-flashcards')&&!$('sp-flashcards').hidden)return 'cards';
         for(const key of ['today','progress','tasks','map','chapter1','chapter2','library','records','recall'])
           if($('sp-'+key)&&!$('sp-'+key).hidden)return key;
       }

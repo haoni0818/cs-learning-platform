@@ -153,7 +153,7 @@ window.CleanProfile = (() => {
       }
     }
     const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',
-      single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard'};
+      single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard',cardGoal:'One flashcard'};
     topics.forEach((title,i) => { titles['skills-'+i] = titles['cards-'+i] = title; });
     for (const [key,title] of Object.entries(titles)) {
       set(clean.sessions,key,session(own(state.sessions,key),key,title,validId));

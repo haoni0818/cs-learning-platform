@@ -1,6 +1,6 @@
 # CS Learning Platform · v0.66 public trial
 
-[**Week 1 homework**](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=66#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=66#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
+[**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=66.1#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=66#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=66) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=66#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=66#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=66#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
 
 **Week 1 is due 28 December 2026 at 23:59 Shanghai time.** Answer eight short Chapter 1 questions. Sign in with your assigned code and password, then wait for **Submitted to your teacher** after submitting. Guests must give their teacher the latest JSON file privately. [How to submit, revise and review](docs/WEEK-01.md)
 

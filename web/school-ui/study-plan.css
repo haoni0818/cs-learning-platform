@@ -10,7 +10,12 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-tabs{display:flex;gap:30px;border-bottom:1px solid #dee6e1;margin-bottom:24px}
 .sp-tab,.sp-today button,.sp-empty button{margin:0;cursor:pointer;font:inherit;border:0;background:none;color:inherit;padding:0;transition:background-color .16s,box-shadow .16s,transform .16s}
 .sp-tab{display:flex;align-items:center;gap:6px;color:#5c6d6a;font-size:15px;padding:11px 2px 13px;margin-bottom:-1px;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
-.sp-tab[aria-pressed=true],.sp-tab:hover{color:#066750;border-color:#148368}
+.sp-tab:not([aria-pressed=true]):hover{color:#263f38}
+.sp-tab[aria-pressed=true]{color:#066750;border-color:#148368}
+#sp-flashcards{max-width:1240px;margin-inline:auto}
+#sp-flashcards>#community{height:auto;overflow:visible;background:transparent}
+#sp-flashcards .co-shell{padding:0;max-width:none}
+#sp-flashcards .co-head{display:none}
 .sp-count{background:#d7f4e8;color:#0a694e;border-radius:30px;padding:0 6px;font-size:12px}
 .sp-tasks{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .sp-tasks .sp-work-summary{margin:0;color:#395f54;font-size:15px;line-height:1.5;font-weight:620;font-variant-numeric:tabular-nums}
@@ -152,25 +157,50 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-route li>div{min-width:0;overflow-wrap:anywhere}
 .sp-route small,.sp-route strong{display:block;line-height:1.45;font-size:13px}
 .sp-route small{font-size:11px;margin-bottom:2px}
-.sp-goals .sp-head{margin:0 0 7px}
-.sp-goal-count{display:flex;align-items:center;gap:5px;border-radius:25px;padding:4px 10px;background:#fff1bf;color:#704815;font-weight:680;font-size:13px}
-.sp-goals[data-done="3"] .sp-goal-count{background:#c6f9e3;color:#075942}
-.sp-today .sp-mission{display:flex;align-items:center;width:100%;gap:11px;min-height:55px;padding:6px 0;text-align:left;font-size:14px;border-bottom:1px solid #eff3f1}
-.sp-today .sp-mission:last-of-type{border:0}
-.sp-today .sp-mission:hover strong{text-decoration:underline;text-underline-offset:3px}
-.sp-mission>span{margin-left:auto;color:#546b61;font-size:12px;white-space:nowrap}
-.sp-mission>.ti{color:#687f78;font-size:17px}
-.sp-mission[data-done=true]>.ti{color:#087f59}
-.sp-burst{width:35px;height:35px;display:grid;place-items:center;background:#fff0c4;color:#915805;border-radius:11px;font-size:20px;flex:none}
-[data-goal=review] .sp-burst{color:#0a674e;background:#dcf6e7}
-[data-goal=challenge] .sp-burst,[data-goal=paper] .sp-burst,[data-goal=exam] .sp-burst{color:#29589b;background:#e3eeff}
-[data-goal=card] .sp-burst{color:#6246a4;background:#ede8fc}
-.sp-celebrate{font-size:13px;line-height:1.6;margin:6px 0 0;background:#e1f6eb;padding:10px 12px;color:#105e4b;border-radius:12px}
+.sp-goals.sp-box{background:linear-gradient(118deg,#e8f7ed,#daf2f1);border:1px solid #c6e7da;padding:20px}
+.sp-goals .sp-head{margin:0 2px 10px}
+.sp-goals .sp-head h2{font-size:22px;letter-spacing:-.025em;color:#133f37;line-height:1.25}
+.sp-goal-count{display:flex;align-items:center;gap:6px;flex:none;color:#125d50;font-variant-numeric:tabular-nums;font-weight:740;font-size:16px}
+.sp-goal-count .ti{font-size:20px}
+.sp-goals[data-done="2"] .sp-goal-count .ti{color:#9d5c07}
+.sp-goal-track{display:flex;gap:5px;margin:0 2px 16px}
+.sp-goal-track span{flex:1;height:7px;border-radius:8px;background:#bfded3}
+.sp-goal-track .earned{background:#159e74}
+.sp-today button.sp-mission{display:flex;align-items:center;width:100%;gap:12px;padding:10px 14px;text-align:left;background:white;min-height:66px;border-radius:16px;box-shadow:0 3px 0 #baded1}
+.sp-mission+.sp-mission{margin-top:12px}
+.sp-today button.sp-mission:not(:disabled):hover{background:#f8fffc;box-shadow:0 3px 0 #90cab5}
+.sp-today button.sp-mission:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #90cab5}
+.sp-mission:focus-visible{outline:3px solid #156c9a;outline-offset:2px}
+.sp-mission[aria-busy=true]{cursor:wait}
+.sp-goal-art{flex:none;width:53px;height:44px;object-fit:contain}
+.sp-goal-copy{display:grid;gap:3px;min-width:0;line-height:1.3;overflow-wrap:anywhere}
+.sp-goal-copy strong{font-size:16px;font-weight:730;color:#193c36}
+.sp-goal-copy small{font-size:13px;color:#536e65}
+.sp-goal-action{display:flex;align-items:center;gap:4px;margin-left:auto;color:#08674f;font-size:14px;font-weight:680}
+.sp-goal-action .ti{font-size:19px}
+.sp-mission[data-done=true] .sp-goal-action .ti{font-size:21px;color:#098658}
+.sp-mission[data-done=true] .sp-goal-copy small{color:#126c4b}
+@media(max-width:650px){
+ .sp-goals.sp-box{padding:16px 15px 18px}
+ .sp-goals .sp-head h2{font-size:20px}
+ .sp-goal-count{font-size:15px}
+ .sp-goal-track{margin-bottom:12px}
+ .sp-today button.sp-mission{gap:10px;padding:10px;min-height:60px}
+ .sp-goal-copy strong{font-size:15px}
+ .sp-goal-art{width:43px;height:38px}
+ .sp-goal-action{gap:3px;font-size:13px}
+}
+@media(max-width:395px){
+ .sp-goals.sp-box{padding-inline:12px}
+ .sp-today button.sp-mission{gap:7px;padding-inline:9px}
+ .sp-goal-art{width:34px}
+ .sp-goal-copy small{font-size:12px}
+ .sp-goals .sp-head h2{font-size:18px}
+}
 @media(max-width:1150px){
  .sp-route{padding:17px 16px;gap:10px}
  .sp-route li{gap:8px}
  .sp-route li:not(:last-child)::after{display:none}
- .sp-today .sp-mission{gap:6px}
 }
 @media(max-width:650px){
  .sp-route{gap:9px;padding:17px 10px 12px}
@@ -179,11 +209,6 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
  .sp-route strong{font-size:12px}
  .sp-route b{width:35px;height:32px}
  .sp-route small{font-size:11px}
- .sp-today .sp-mission{gap:9px}
-}
-@media(max-width:360px){
- .sp-today .sp-mission{gap:6px;font-size:13px}
- .sp-mission>span{font-size:11px}
 }
 
 .sp-today button.sp-resume-timed{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:15px;padding:13px 16px;text-align:left;font-size:14px;color:#674423;background:#fff1d5}
@@ -228,15 +253,6 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 }
 @media(max-width:900px){
   .sp-log-days{grid-template-columns:1fr}
-  .sp-queue .sp-goals{padding:11px 15px 7px}
-  .sp-queue .sp-goals .sp-head{margin:0 0 3px}
-  .sp-queue .sp-goals .sp-head h2{font-size:16px}
-  .sp-queue .sp-goals .sp-mission{min-height:48px;gap:9px}
-  .sp-queue .sp-goals .sp-burst{height:30px;width:30px;border-radius:10px;font-size:18px}
-  .sp-queue .sp-goals .sp-mission>strong{flex:1}
-  .sp-queue .sp-goals .sp-mission[data-done=true]>.sp-burst{color:#0b674d;background:#daf5e5}
-  .sp-queue .sp-goals .sp-mission[data-done=true] strong{color:#44635b}
-  .sp-queue .sp-goals .sp-mission:focus-visible{outline:2px solid #0b7898;outline-offset:2px}
   .sp-daily-log .sp-log-day{padding:10px 2px}
   .sp-log-day+.sp-log-day{border-top:1px solid #e9f0ec}
 }
