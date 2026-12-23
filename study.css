@@ -272,7 +272,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .week-ok{background:var(--pale);color:#17624a}
 .week-entry h2{margin:7px 0 3px;font-size:21px;letter-spacing:-.022em}
 .week-info p{font-size:14px;color:var(--muted)}
-.week-entry button{flex:none;padding:11px 19px;font-size:15px}
+.week-entry button{flex:none;padding:11px 14px;font-size:15px;min-width:11.8em}
 .book-group{padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .book-group>summary{padding:12px 0 16px;font-size:17px}
 .book-group .book-tip,.lesson .unchanged{margin:0 0 18px;color:var(--muted);font-size:14px}
@@ -342,7 +342,10 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 @media(max-width:620px){
  .goal-copy{width:100%;padding:17px}
  .day-goals>img{width:300px;height:99px;object-fit:contain;top:0;right:-43px;bottom:auto}
- .goal-head{flex-direction:column;align-items:flex-start;gap:6px;padding-right:86px;min-height:63px;justify-content:center;margin-bottom:8px}
+ .goal-head{flex-direction:column;align-items:flex-start;gap:6px;padding-right:100px;min-height:63px;justify-content:center;margin-bottom:8px}
+ .goal-head h2{font-size:clamp(17px,5.3vw,21px)}
+ .intro:not(.first-intro){margin:12px 0 14px}
+ .intro:not(.first-intro) h1{font-size:clamp(19px,6.45vw,26px);margin-top:3px}
  .goal-count{font-size:12px;padding:2px 10px}
  .goal-row{padding:10px 12px;gap:10px}
  .goal-words strong{font-size:16px}
@@ -652,6 +655,18 @@ button.term-help-word:focus-visible{outline:2px solid #167760;outline-offset:2px
 .recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}
 .recap .worked p{color:inherit;margin:3px 0 0}
 .recap-card+.recap-caption{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
+.recap-fix .recap-body{scrollbar-width:thin;scrollbar-color:#adc9bf transparent}
+.recap-fix .recap-caption{margin-bottom:8px}
+.recap-fix-progress{display:flex;align-items:center;gap:14px;color:var(--leaf);font-size:14px;font-weight:650;margin-bottom:16px}
+.recap-fix-progress progress{flex:1;min-width:0;margin:0;height:7px}
+.recap-fix-skill{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:16px 0 10px;font-weight:640;font-size:14px}
+.recap-fix-skill small{font-size:13px;white-space:nowrap}
+.recap-fix .recap-prompt{font-size:clamp(17px,4vw,20px);font-weight:650;line-height:1.4;outline:none}
+.recap-fix .recap-next-fix{display:block;width:100%;font-size:16px;padding-inline:12px;margin:14px 0 10px}
+.recap-fix .recap-retry .primary{font-size:16px;min-height:46px}
+.recap-fix .recap-result:not(:empty){margin-bottom:6px}
+.recap-fix .recap-result:not(.is-fixed){outline:none}
+.recap-fix .recap-row{border-top:0}
 @media(max-width:380px){
   .recap-header{padding-block:9px}
   .recap-caption strong,.recap .recap-prompt{font-size:15px}
@@ -2031,4 +2046,55 @@ body:has(.student-password-panel[open]) :is(#profiles,.student-account)[open]{vi
  .import-target,.import-stats{font-size:13px}
  .import-code strong{font-size:15px}
  .import-actions{font-size:15px}
+}
+
+.library{max-width:1000px;margin:12px auto 42px}
+.library-bar,.library-actions,.library-row,.library-nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.library-bar,.library-row,.library-nav{justify-content:space-between}
+.library-bar{padding:0 4px 8px;font-size:14px;color:var(--muted)}
+.library-error{color:#a33b24}
+.library-panel{border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,42px);background:#fff}
+.library-overline{font-size:14px;font-weight:650;color:var(--leaf);margin:0 0 6px}
+.library-panel h1{font-size:clamp(25px,4vw,35px);line-height:1.14;letter-spacing:-.03em;margin:0 0 10px}
+.library-panel h1[tabindex="-1"]{outline:none}
+.library-panel h2{font-size:17px;margin:26px 0 6px}
+.library-panel .library-note{font-size:14px;color:var(--muted);margin:5px 0}
+.library-actions{margin:15px 0 10px;color:var(--muted);font-size:14px}
+.library-row{width:100%;border-top:1px solid var(--line);text-align:left;padding:12px 4px;color:var(--ink);font-weight:550;line-height:1.45;flex-wrap:nowrap}
+.library-row small{white-space:nowrap;color:var(--muted);font-size:13px}
+.library-row.answered small{color:#066b55}
+.library-row:hover{background:#f0f8f3}
+.library-received{background:#e2f6eb;color:#105c49;padding:14px 17px;border-radius:15px;margin:16px 0;font-size:15px}
+.library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px);margin-top:22px}
+.library-prompt,.library-result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.library-prompt{font-size:16px}
+.library-received p{margin:6px 0}
+.library pre,.library textarea{display:block;width:100%;font:14px/1.55 Consolas,ui-monospace,monospace;tab-size:4;padding:14px;border-radius:12px;margin:10px 0;color:var(--ink);background:#f3f7f5}
+.library pre{overflow:auto;white-space:pre}
+.library textarea{border:1px solid #93b9ab;resize:vertical;background:white;min-height:155px}
+.library label{font-weight:650}
+.library-result{font-size:14px;color:#175341}
+.library-nav{border-top:1px solid var(--line);margin-top:24px;padding-top:17px}
+.library-copy{border-top:1px solid var(--line);padding:10px 0}
+.library-copy summary{cursor:pointer;color:var(--leaf);font-weight:600;padding:6px 0}
+.library-copy strong{display:block;margin-top:20px}
+.library .hw-link{min-height:42px}
+@media(max-width:800px){
+  .library-grid{grid-template-columns:minmax(0,1fr)}
+  .library textarea{font-size:16px}
+  .library pre{font-size:13px}
+}
+@media(max-width:560px){
+  .library-panel{padding:17px 14px;border-radius:17px}
+  .library-bar{font-size:12px;gap:6px}
+  .library .hw-link{padding:4px 0;font-size:13px}
+  .library-grid{gap:14px;margin-top:14px}
+  .library-nav{gap:6px}
+  .library-nav .primary{padding:9px 12px;font-size:14px}
+  .library-nav .primary:last-child:nth-child(3){margin-left:auto}
+  .library pre{font-size:clamp(11px,3.2vw,13px);padding:10px}
+  .library-prompt{font-size:15px}
+  .library-row{font-size:14px}
+  .library-row small{font-size:12px}
+  .library-overline{font-size:13px}
 }

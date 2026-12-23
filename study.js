@@ -751,7 +751,8 @@ window.CloudProgress=(()=>{
       return true;
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
-  function leave(){
+  async function leave(){
+    if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave())return;
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
     api.logout();location.reload();
@@ -778,7 +779,7 @@ window.CloudProgress=(()=>{
   async function refreshVisible(){
     // Recheck a clean tab once when the student returns. Never replace an
     // edit begun during the request, or a lesson still open on this device.
-    if(!refresh||checking||blocked||busy||dirty()||!api.code||document.hidden)return;
+    if(!refresh||checking||blocked||busy||dirty()||!api.code||document.hidden||window.G12Homework?.active)return;
     const prior=head;
     checking=true;
     try{
@@ -788,7 +789,7 @@ window.CloudProgress=(()=>{
         if(!next||next.revision<=(prior?.revision||0)||next.version<(prior?.version||0))return;
         next={...next,payload:encode(JSON.parse(next.payload))};
       }catch{return;} // A failed background read must never interrupt practice.
-      if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior)return;
+      if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior||window.G12Homework?.active)return;
       const previous=current;
       head=next;current=next.payload;
       try{if(current===previous||refresh())return;}
@@ -811,7 +812,8 @@ window.CloudProgress=(()=>{
           password=null;
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
           if(!existing&&!sessionStorage.getItem(pendingKey())){
-            const options=local.candidates();
+            // A legacy G11 submission cannot become a G12 hand-in.
+            const options=local.candidates().filter(o=>!api.g12||!o.state.homework);
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
@@ -830,7 +832,10 @@ window.CloudProgress=(()=>{
             // device wins the first write, the transaction refuses to replace it.
             // Visiting from a new browser alone must not close the import
             // opportunity on the device where the student actually practised.
-            if(candidates.length)pending(encode(chosen?chosen.state:fresh()));
+            if(candidates.length){
+              const start=chosen?chosen.state:fresh();
+              pending(encode(api.g12?{...start,chapter:3}:start));
+            }
           }
           api.persist();
           location.reload();
@@ -877,6 +882,451 @@ window.CloudProgress=(()=>{
       alert:local.alert,received:latest,flush:drain,onRefresh:fn=>{refresh=fn;}};
   }
   return {open};
+})();
+;
+'use strict';
+
+// Share the exact task specifications used by the in-browser Python checker.
+window.G12Week = window.OOPTasks && (() => {
+  const limit = 6000;
+  function python(id, task) {
+    const spec = window.OOPTasks.find(t => t.id === task);
+    return {
+      id, task, topic:'Python OOP', marks:5, title:spec.title,
+      prompt:spec.brief + '\n\n' + spec.requirements.map(s => '• ' + s).join('\n') +
+        '\n\nSubmit the complete Python class. Example calls are shown below.',
+      code:spec.example, starter:spec.starter,
+    };
+  }
+  const logic = 'Declarative programming', asm = 'Assembly language';
+  const items = [
+    python('book', 'constructor'),
+    python('log', 'setter'),
+    {
+      id:'clauses', topic:logic, marks:5, title:'Read the shelf catalogue',
+      prompt:[
+        'on(Book, Bay) records the bay holding a book. open(Bay) means readers can enter that bay. Uppercase initials indicate variables. Lowercase initials indicate constants or predicate names.',
+        '(a) How many clauses are there? Give the line numbers of the facts and of the rule. [2]',
+        '(b) Name the predicate on line 1 and state its number of arguments. [1]',
+        '(c) Write two new facts. The book dunes is in bay gold, and bay gold is open. [2]',
+      ].join('\n\n'),
+      code:[
+        '1  on(atlas, blue).',
+        '2  on(tides, blue).',
+        '3  on(orbits, green).',
+        '4  open(blue).',
+        '5  browse(B) IF on(B, S) AND open(S).',
+      ].join('\n'),
+      placeholder:'(a) Clause count and line numbers\n(b) Predicate and argument count\n(c) Two facts',
+    },
+    {
+      id:'rules', topic:logic, marks:5, title:'Match books to a reader',
+      prompt:[
+        'Use only the facts below. wants(M, T) gives member M’s preferred topic. about(B, T) links book B to its topic. free(B) means B is available.',
+        '(a) Write one general rule for offer(M, B). A book must match the member’s topic and be available. Use IF and AND. [2]',
+        '(b) Write a goal using offer to find all books for member m1. [1]',
+        '(c) Try the facts from top to bottom. List every book returned in order and explain why tides fails. [2]',
+      ].join('\n\n'),
+      code:[
+        'wants(m1, sea).',
+        'about(tides, sea).',
+        'about(reefs, sea).',
+        'about(moon, space).',
+        'about(waves, sea).',
+        'free(reefs).',
+        'free(moon).',
+        'free(waves).',
+      ].join('\n'),
+      placeholder:'(a) Rule\n(b) Goal\n(c) Matches and reason',
+    },
+    {
+      id:'trace', topic:asm, marks:5, title:'Trace the returns counter',
+      prompt:[
+        'A counter totals returned books. All numbers are denary. M[a] means the value at address a. IX is the index register and ACC is the accumulator.',
+        '(a) Each time LDX runs, record IX, the address read and ACC immediately after the load. Include the final load. [3]',
+        '(b) Give the final value of M[210]. Explain why the counter skips the value at address 203. [2]',
+      ].join('\n\n'),
+      code:[
+        'Address      200  201  202  203  210',
+        'Start value    4    7    0    9    0',
+        '',
+        '      LDR #0',
+        'NEXT: LDX 200',
+        '      CMP #0',
+        '      JPE DONE',
+        '      ADD 210',
+        '      STO 210',
+        '      INC IX',
+        '      JMP NEXT',
+        'DONE: END',
+        '',
+        'LDR #n   IX ← n',
+        'LDX a    ACC ← M[a + IX]',
+        'CMP #n   Test ACC = n, keep ACC',
+        'JPE L    Jump to L if equal',
+        'ADD a    ACC ← ACC + M[a]',
+        'STO a    M[a] ← ACC',
+        'INC IX   IX ← IX + 1',
+        'JMP L    Always jump to L',
+        'END      Stop',
+      ].join('\n'),
+      placeholder:'(a) IX | Address | ACC\n(b) Total and reason',
+    },
+    {
+      id:'program', topic:asm, marks:5, title:'Issue the last copy',
+      prompt:[
+        'A loan terminal keeps the number of available copies at address 220 (0 to 99). Address 221 holds the result of the previous request, either 0 or 1.',
+        'Write an assembly program for one new request. If a copy is available, reduce the stock by one and store 1 at 221. Otherwise leave stock at zero and store 0 at 221. Stop in both cases. [5]',
+        'Use the instructions below. M[a] means the value at address a. ACC is the accumulator. Write a label as a name followed by a colon.',
+      ].join('\n\n'),
+      code:[
+        'LDD a    ACC ← M[a]',
+        'LDM #n   ACC ← n',
+        'CMP #n   Test ACC = n, keep ACC',
+        'JPE L    Jump to L if equal',
+        'JMP L    Always jump to L',
+        'SUB #n   ACC ← ACC − n',
+        'STO a    M[a] ← ACC',
+        'END      Stop',
+      ].join('\n'),
+      placeholder:'One instruction per line',
+    },
+  ].map(Object.freeze);
+  const byId = new Map(items.map(q => [q.id, q]));
+  const safeDraft = (id, raw) => byId.has(id) && typeof raw === 'string' &&
+    raw.length <= limit && !raw.includes('\0');
+  // Editing only the template comments or reindenting the skeleton is not an attempt.
+  const skeleton = raw => raw.replace(/#.*/g, '').replace(/\s+/g, '');
+  function validate(id, raw) {
+    if (!byId.has(id)) return 'Choose a question from this set.';
+    if (!safeDraft(id, raw)) return 'Enter up to ' + limit + ' characters of plain text.';
+    if (!raw.trim()) return 'Enter an answer first.';
+    const {starter} = byId.get(id);
+    if (starter && (!skeleton(raw) || skeleton(raw) === skeleton(starter))) {
+      return 'Complete the Python starter before submitting.';
+    }
+    return '';
+  }
+  return Object.freeze({
+    id:'g12-week-1', title:'Library systems', minutes:40, limit,
+    total:items.reduce((n, q) => n + q.marks, 0),
+    items:Object.freeze(items), safeDraft, validate,
+  });
+})();
+;
+'use strict';
+window.G12Homework=(()=>{
+  const week=window.G12Week,items=week.items;
+  const deadline=Date.parse('2026-12-28T00:00:00+08:00');
+  const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const due='Due 27 Dec · 23:59 Shanghai';
+  const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
+  const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
+  const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
+  const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
+  let dispose=null,guard=null;
+  function stop(){dispose?.();dispose=guard=null;}
+  async function tile(app,{add,button,open}){
+    const card=add(app,'section','week-entry library-tile'),info=add(card,'div','week-info');
+    const line=add(info,'div','week-label');
+    add(line,'strong','','G12 homework · Week 1');
+    const status=add(line,'span','week-ok','30 marks');
+    add(info,'h2','',week.title);
+    const description=add(info,'p','',due);
+    const go=button(card,'small-btn','Open homework →',open);
+    try{
+      const {versions,draft}=await window.ClassCloud.g12Work().load();
+      if(!card.isConnected)return;
+      const v=versions.at(-1);
+      if(draft){
+        status.textContent=count(draft.answers)+' / '+items.length+' answered';
+        go.textContent='Continue →';
+        if(v)description.textContent='Editing V'+draft.version+' · V'+v.version+' submitted';
+      }else if(v){
+        status.textContent=v.feedback?score(v.feedback):'Submitted';
+        description.textContent=received(v);
+        go.textContent=v.feedback?'View feedback →':'View submission →';
+      }
+    }catch{description.textContent='Open homework to check your latest version.';}
+  }
+  function mount(app,{add,button,back}){
+    const root=add(app,'section','library');
+    const top=add(root,'div','library-bar');
+    const leave=button(top,'hw-link','← Today',async()=>{
+      if(await guard()&&live())back();
+    });
+    const status=add(top,'span','','G12 · Week 1');
+    status.setAttribute('role','status');
+    const panel=add(root,'section','library-panel');
+    const live=()=>root.isConnected;
+    const title=t=>{
+      const h=add(panel,'h1','',t);
+      h.tabIndex=-1;h.focus({preventScroll:true});window.scrollTo(0,0);
+    };
+    const head=t=>add(panel,'div','library-overline',t);
+    const desc=t=>add(panel,'p','library-note',t);
+    const action=(p,t,fn)=>button(p,'primary',t,fn);
+    let api,versions=[],answers,stamp,dirty=false,busy=false,writing=null,timer,controller,conflict=false;
+    const latest=()=>versions.at(-1);
+    const same=()=>latest()&&items.every(q=>latest().answers[q.id]===answers[q.id]);
+    const warn=e=>{if(dirty||busy){e.preventDefault();e.returnValue=true;}};
+    function cancel(){controller?.abort();controller=null;}
+    function onHide(){if(document.hidden&&dirty)flush();}
+    window.addEventListener('beforeunload',warn);
+    document.addEventListener('visibilitychange',onHide);
+    guard=async()=>!busy&&(!dirty||await flush());
+    dispose=()=>{
+      clearTimeout(timer);cancel();
+      if(dirty&&!conflict)flush();
+      window.removeEventListener('beforeunload',warn);
+      document.removeEventListener('visibilitychange',onHide);
+    };
+    const notify=(message,error=false)=>{
+      status.textContent=message;status.classList.toggle('library-error',error);
+      if(error&&!conflict)button(status,'hw-link','Retry',flush);
+    };
+    function failed(e){
+      conflict=e?.code==='conflict';
+      notify(conflict?'Another copy is newer. Copy your edits, then reload.':
+        'Draft not confirmed. Keep this tab open. ',true);
+    }
+    async function flush(){
+      clearTimeout(timer);
+      if(conflict)return false;
+      if(writing)return writing;
+      if(!dirty)return true;
+      writing=(async()=>{
+        try{
+          while(dirty){
+            const copy={...answers};
+            notify('Saving draft…');
+            stamp=await api.save(versions.length+1,copy,stamp);
+            dirty=items.some(q=>answers[q.id]!==copy[q.id]);
+          }
+          notify('Draft saved to your account');
+          return true;
+        }catch(e){failed(e);return false;}
+        finally{writing=null;}
+      })();
+      return writing;
+    }
+    function page(){
+      panel.replaceChildren();cancel();
+    }
+    function copyOf(v){
+      const details=add(panel,'details','library-copy');
+      add(details,'summary','',received(v)+(v.feedback?' · '+score(v.feedback):''));
+      if(v.feedback)add(details,'p','library-prompt',v.feedback.comment);
+      for(const [i,q] of items.entries()){
+        add(details,'strong','',(i+1)+'. '+q.title+(v.feedback?' · '+v.feedback.marks[q.id]+' / '+q.marks:''));
+        add(details,'pre','',v.answers[q.id]);
+      }
+    }
+    function summary(editing=false){
+      page();
+      const v=latest(),draft=editing||stamp||dirty;
+      const locked=!!v&&!draft;
+      head('G12  /  Week 1   ·   '+week.total+' marks');
+      title(week.title);
+      desc(week.minutes+' min · '+due);
+      if(v){
+        const receipt=add(panel,'div','library-received');
+        add(receipt,'strong','',received(v));
+        if(v.feedback){
+          add(receipt,'p','library-prompt','Teacher feedback · '+score(v.feedback)+'\n'+v.feedback.comment);
+        }else add(receipt,'div','','Waiting for teacher feedback');
+        if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
+      }else desc('Use your account only. Leave names and contact details out of your answers.');
+      const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
+      const bar=add(panel,'div','library-actions');
+      if(locked){
+        if(v.version<10)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
+        else desc('All ten versions have been submitted.');
+      }else if(first>=0){
+        action(bar,draft?'Continue →':'Start homework →',()=>question(first));
+        add(bar,'span','',ready+' / '+items.length+' answered');
+      }else if(!same()){
+        action(bar,v?'Submit V'+(v.version+1):'Submit homework',submit);
+        add(bar,'span','','6 / 6 answered · Review below');
+      }else add(bar,'span','','Change an answer before submitting another version.');
+      let topic;
+      for(const [i,q] of items.entries()){
+        if(topic!==q.topic)add(panel,'h2','',topic=q.topic);
+        const done=!week.validate(q.id,answers[q.id]);
+        const row=button(panel,'library-row','',()=>question(i,locked));
+        add(row,'span','',(i+1)+'. '+q.title);
+        add(row,'small','',locked&&v.feedback?v.feedback.marks[q.id]+' / '+q.marks:
+          (done?'Answered':'5 marks')+'  ›');
+        if(done)row.classList.add('answered');
+      }
+      if(v){
+        add(panel,'h2','','Submission history');
+        for(const saved of versions.slice().reverse())copyOf(saved);
+      }
+      if(!locked&&ready===items.length&&!same())desc('Only your teacher receives your submitted work. You can edit it and submit a new version.');
+    }
+    async function submit(){
+      if(busy||conflict||same()||count(answers)!==items.length)return;
+      busy=true;panel.inert=true;leave.disabled=true;
+      try{
+        if(!await flush()||!live())return;
+        notify('Submitting…');
+        const saved=await api.submit(versions.length+1,{...answers},stamp);
+        versions.push(saved);stamp=null;
+        notify('Submitted');
+        if(live())summary();
+      }catch(e){
+        if(e.code==='conflict')failed(e);
+        else notify('No receipt yet. Try Submit again to check your version.');
+      }finally{busy=false;panel.inert=false;leave.disabled=false;}
+    }
+    function question(i,locked=false){
+      page();
+      const q=items[i],v=latest();
+      head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
+      title(q.title);
+      const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
+      add(left,'p','library-prompt',q.prompt);
+      if(q.code)add(left,'pre','',q.code);
+      const label=add(right,'label','',locked?'Submitted answer · V'+v.version:q.task?'Your Python class':'Your answer');
+      if(locked){
+        add(right,'pre','',answers[q.id]);
+        if(v.feedback)add(right,'strong','',v.feedback.marks[q.id]+' / '+q.marks);
+      }else{
+        const input=add(right,'textarea');
+        input.id='library-answer';label.htmlFor=input.id;
+        input.autocapitalize='off';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');
+        input.rows=q.task?18:10;input.maxLength=week.limit;
+        input.placeholder=q.placeholder||'';input.value=answers[q.id];
+        if(q.task)input.wrap='off';
+        const controls=add(right,'div','library-actions');
+        const result=add(right,'div','library-result');
+        result.setAttribute('role','status');
+        function update(){
+          answers[q.id]=input.value;dirty=true;
+          result.replaceChildren();clearTimeout(timer);
+          if(!conflict){notify('Saving…');timer=setTimeout(flush,700);}
+        }
+        input.oninput=update;
+        if(q.task){
+          const insert=text=>{
+            if(input.value.length+text.length-(input.selectionEnd-input.selectionStart)>week.limit)return;
+            input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');input.focus();update();
+          };
+          input.onkeydown=e=>{
+            if(e.key==='Enter'&&!e.isComposing){
+              const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);
+              const indent=line.match(/^ */)[0]+(line.trimEnd().endsWith(':')?'    ':'');
+              if(indent){e.preventDefault();insert('\n'+indent);}
+            }
+          };
+          const task=window.OOPTasks.find(t=>t.id===q.task);
+          const run=button(controls,'small-btn','Check code',async()=>{
+            if(controller){controller.abort();return;}
+            const control=controller=new AbortController();
+            input.readOnly=true;indent.disabled=true;run.textContent='Stop';
+            const show=text=>{result.textContent=text;};
+            try{
+              const r=await window.PythonPractice.run(input.value,task.tests.map(t=>t.code),control.signal,show);
+              if(controller!==control||!live())return;
+              if(r.message)show((r.line?'Line '+r.line+' · ':'')+r.message);
+              else if(r.rows?.length===task.tests.length){
+                const fail=r.rows.findIndex(t=>!t.ok);
+                show(r.rows.filter(t=>t.ok).length+' / '+r.rows.length+' checks passed'+
+                  (fail<0?' · Your teacher awards the marks.':'\n'+task.tests[fail].name+' · '+task.tests[fail].hint));
+              }else show('Checks incomplete. Try again.');
+            }catch(e){show(control.signal.aborted?'Stopped':e.message);}
+            finally{
+              if(controller===control)controller=null;
+              input.readOnly=false;run.textContent='Check code';indent.disabled=false;
+            }
+          });
+          const indent=button(controls,'hw-link','Indent',()=>insert('    '));
+        }
+      }
+      const nav=add(panel,'div','library-nav');
+      button(nav,'hw-link','All questions',()=>{flush();summary(!locked);});
+      if(i)button(nav,'hw-link','Previous',()=>{flush();question(i-1,locked);});
+      action(nav,i===items.length-1?(locked?'Done':'Review answers'):'Next →',()=>{
+        flush();if(i===items.length-1)summary(!locked);else question(i+1,locked);
+      });
+    }
+    if(!window.ClassCloud.g12){
+      head('G12   /   Week 1');
+      title(week.title);
+      desc('Python OOP · Declarative programming · Assembly language');
+      desc(week.minutes+' min · '+week.total+' marks · '+due);
+      if(window.ClassCloud.code)desc('This homework is for G12. Sign out and use the G12 code from your teacher.');
+      else action(panel,'Sign in to start',()=>document.getElementById('profile').click());
+      return;
+    }
+    async function load(){
+      page();desc('Opening homework…');
+      try{
+        api=window.ClassCloud.g12Work();
+        const data=await api.load();
+        if(!live())return;
+        versions=data.versions;
+        answers={...(data.draft?.answers||latest()?.answers||blank())};
+        stamp=data.draft?.stamp||null;
+        if(stamp)notify('Draft saved to your account');
+        summary();
+      }catch{
+        page();desc('Could not check your latest work. Check your connection or sign in again.');
+        button(panel,'small-btn','Try again',load);
+      }
+    }
+    load();
+  }
+  return {mount,tile,stop,get active(){return !!guard;},prepareLeave:()=>guard?.()??true};
+})();
+;
+// Keep class acknowledgements separate from private accounts. Link only verified PRs.
+(() => {
+  'use strict';
+  const credits = [
+    {alias:'ZJC', contribution:'Flashcard drafts'},
+  ];
+  if (!credits.length || typeof document === 'undefined') return;
+  const footer = document.querySelector('body > footer');
+  if (!footer) return;
+
+  function add(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  }
+
+  const button = add(footer, 'button', 'Contributors');
+  footer.style.columnGap = '1rem';
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.onclick = () => {
+    const dialog = add(document.body, 'dialog');
+    dialog.setAttribute('aria-labelledby', 'contributors-title');
+    const head = add(dialog, 'div', '', 'profile-title');
+    add(head, 'h2', 'Contributors').id = 'contributors-title';
+    const close = add(head, 'button', '', 'close-profiles');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close contributors');
+    close.onclick = () => dialog.close();
+    for (const {alias, handle, contribution, pr} of credits) {
+      const item = add(dialog, 'section', '', 'worked');
+      add(item, 'strong', handle ? '@' + handle : alias);
+      add(item, 'p', contribution);
+      if (!Number.isSafeInteger(pr) || pr < 1) continue;
+      const link = add(item, 'a', 'View on GitHub #' + pr + ' ↗', 'exit');
+      link.style.display = 'inline-block';
+      link.style.paddingBlock = '12px';
+      link.href = 'https://github.com/haoni0818/cs-learning-platform/pull/' + pr;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+  };
 })();
 ;
 'use strict';
@@ -997,6 +1447,7 @@ window.CloudProgress=(()=>{
     });
   }
   function clear(){
+    window.G12Homework?.stop();
     refreshPapers=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
@@ -1057,16 +1508,18 @@ window.CloudProgress=(()=>{
     return rows.every(Boolean)?rows:null;
   }
   const cardDays=()=>Object.keys(state.goalCards||{}).map(Number);
+  function corrected({id,index}){
+    const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
+    return !!entries?.find(m=>m.index===index)?.corrected;
+  }
   function openDay(d,focus='week'){
     const date=d===day()?'Today':new Date(d*86400000).toLocaleDateString('en-GB',{
       weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
     const id=state.goalCards?.[d];
     const card=concept(id)?{...concept(id),topic:cardTopic(id).name,id}:null;
     const rows=recapRows(d),daily=state.days.includes(d);
-    function corrected({id,index}){
-      const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
-      return !!entries?.find(m=>m.index===index)?.corrected;
-    }
+    let retried=false;
+    const origin=[...app.querySelectorAll('.goal-day')].indexOf(document.activeElement);
     function record({id,index},correct,code){
       // Retry the exact question, leaving the original score, scheduled
       // review, and homework versions alone. Never persist the typed answer.
@@ -1079,22 +1532,24 @@ window.CloudProgress=(()=>{
       }else if(!window.GuestFollowUp.record(state,id,index,day(),correct,false)){
         state[field]=original;return false;
       }
-      if(save())return true;
+      if(save()){retried=true;return true;}
       state[field]=original;return false;
     }
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
       marks:marks(),closed:()=>{
-        if(before===state.marks||!app.querySelector('.tabs'))return;
+        if((!retried&&before===state.marks)||!app.querySelector('.tabs'))return;
         const y=window.scrollY;
         home();window.scrollTo(0,y);
-        app.querySelector('.goal-day[aria-current]')?.focus({preventScroll:true});
+        const opener=focus==='week'?app.querySelectorAll('.goal-day')[origin]:
+          app.querySelector(focus==='card'?'.goal-row[data-goal=card]':'.goal-row[data-goal=daily]');
+        opener?.focus({preventScroll:true});
       }});
   }
   function openWeek(){
     const today=day();
     const upcoming=followRows().concat(reviewRows())
-      .filter(row=>row.status!=='kept')
+      .filter(row=>currentSkill(row.id)&&row.status!=='kept')
       .map(row=>({name:skillFor(row.id).name,due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,
@@ -1276,7 +1731,7 @@ window.CloudProgress=(()=>{
     const drafts=window.StudioDrafts.drafts((profiles.cloud?'account:':'guest:')+profiles.id);
     const open=(next,from,view)=>openStudio(next,from,view,returnRound);
     studio.mount(app,{target,source,restore,remember,open,exit,drafts,add,button,sketch,returnRound,
-      marks:marks(),state,day,persistent,topics,terms,check,cloud:profiles.cloud?window.ClassCloud:null,
+      marks:marks(),state,day,persistent,topics,terms,check,cloud:profiles.cloud&&!window.ClassCloud?.g12?window.ClassCloud:null,
       save:()=>!persistent||save()});
   }
   function openLab(id,source='skills',view,initial){
@@ -1538,6 +1993,7 @@ window.CloudProgress=(()=>{
     }
   }
   function openHomework(target){
+    if(window.ClassCloud?.g12)return openG12();
     const openItem=typeof target==='string'&&assignment.items.some(item=>item.id===target)?target:undefined;
     const fromGuide=guideStep();
     clear();reset.hidden=true;homeworkOpen=true;session=null;
@@ -1587,6 +2043,7 @@ window.CloudProgress=(()=>{
     return draft;
   }
   function openPapers(local=false,focus=null,resume=null){
+    if(!local&&window.ClassCloud?.g12)return openG12();
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     const target=local?'#paper-file':'#homework';
     if(location.hash!==target)try{history.pushState(null,'',target);}catch{}
@@ -1626,7 +2083,17 @@ window.CloudProgress=(()=>{
     }
   }
   let refreshPapers=null,homePaper=null;
+  function openG12(){
+    clear();reset.hidden=true;homeworkOpen=true;session=null;
+    if(location.hash!=='#g12-homework')history.pushState(null,'','#g12-homework');
+    document.title='G12 homework · Library systems';
+    window.G12Homework.mount(app,{add,button,back:()=>{
+      state.chapter=3;mode='skills';
+      history.replaceState(null,'','#g12');home();
+    }});
+  }
   function homeworkEntry(){
+    if(window.ClassCloud?.g12)return window.G12Homework.tile(app,{add,button,open:openG12});
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
@@ -1693,7 +2160,7 @@ window.CloudProgress=(()=>{
     add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||window.ClassCloud.g12||state.chapter===3)return;
     const group=add(wrap,'details','book-group paper-misses');
     group.hidden=true;
     const updateEntry=refreshPapers;
@@ -1879,7 +2346,7 @@ window.CloudProgress=(()=>{
     art(banner,banner.dataset.scene);
     const copy=add(banner,'div','goal-copy');
     const top=add(copy,'div','goal-head');
-    add(top,'h2','',count===2?'Both goals complete!':'Today’s goals');
+    add(top,'h2','',count===2?'Day complete!':'Today’s goals');
     const total=add(top,'strong','goal-count',count+' / 2');
     total.setAttribute('aria-label',count+' of 2 goals complete');
     const task=(key,name,detail,complete,next,go)=>{
@@ -1897,7 +2364,14 @@ window.CloudProgress=(()=>{
       row.setAttribute('aria-label',name+(complete?', complete. ':'. ')+detail);
     };
     const paused=state.sessions.daily;
-    const dailyText=done?(paused?'Complete · See results':'Complete · View answers'):paused?
+    const rows=done&&recapRows(today);
+    const missed=rows?rows.filter(row=>!row.correct):[];
+    const other=rows&&rows.find(row=>!currentSkill(row.id));
+    const left=other||paused?0:missed.filter(row=>!corrected(row)).length;
+    const result=paused?'Complete · See results':other?trackName(other.id)+' · View answers':
+      left?'Retry '+left+' missed question'+(left===1?'':'s'):
+      (missed.length?missed.length+' corrected':rows?'3 / 3':'Complete')+' · View answers';
+    const dailyText=done?result:paused?
       (currentSkill(paused.ids[0])?'Continue':'Resume '+trackName(paused.ids[0]))+' · '+paused.results.length+' of 3 answered':
       tip.startsWith('Revisit')?tip:'Answer 3 short questions';
     task('daily','Daily three',dailyText,done,!done,()=>{
@@ -1906,14 +2380,15 @@ window.CloudProgress=(()=>{
           state.sessions.daily.pos=3;
           return start('daily');
         }
-        return openDay(today,'daily');
+        return openDay(today,left?'fix':'daily');
       }
       start('daily');
     });
-    task('card','One flashcard',card.done?'Complete · View card':card.reason+' · '+cardTopic(card.id).name,
+    task('card','One flashcard',card.done?(currentCard(card.id)?'Complete':trackName(Math.floor(card.id/10)*4))+' · View card':
+      (card.reason==='From a missed question'?'Review':card.reason)+' · '+cardTopic(card.id).name,
       card.done,done&&!card.done,()=>card.done?openDay(today,'card'):startGoalCard());
-    if(count===2&&action!=='extra'&&action!=='daily'){
-      button(copy,'goal-extra',label+' →',()=>today===day()?start(action):home());
+    if(count===2&&!left&&action!=='extra'&&action!=='daily'){
+      button(copy,'goal-extra',label+' →',()=>today===day()?start(action,undefined,true):home());
     }
   }
   function guideStep(){
@@ -1960,9 +2435,15 @@ window.CloudProgress=(()=>{
   function chooseChapter(number){
     if(number===2||number===3)state.chapter=number;else delete state.chapter;
     if(state.guide==='daily')delete state.guide;
-    if(persistent)save();
+    // The first cloud write ends the offer to import work from another
+    // browser. Keep a new account's choice in browser history until activity.
+    const browsing=profiles.cloud&&profiles.peek?.()==null;
+    if(persistent&&!browsing)save();
     mode=mode==='cards'?'cards':'skills';
-    try{history.replaceState(null,'',mode==='cards'?'#flashcards':'#today');}catch{}
+    const chapter=number===3?'#g12':number===2?'#chapter-2':'#chapter-1';
+    const hash=mode==='cards'?'#flashcards':browsing?chapter:'#today';
+    const entry=browsing&&mode==='cards'?{flashcardChapter:number}:null;
+    try{history.replaceState(entry,'',hash);}catch{}
     home();
     app.querySelector('.chapter-select')?.focus({preventScroll:true});
   }
@@ -1971,7 +2452,7 @@ window.CloudProgress=(()=>{
     earnedNow=null;
     const today=day(),done=state.days.includes(today);
     renderedDay=today;
-    const rows=reviewRows(),due=dueNow();
+    const rows=reviewRows(),due=dueNow().filter(r=>currentSkill(r.id));
     const planToday=bannerAction(today,done,due);
     if(state.guide==='daily'&&!state.sessions.daily&&!window.FirstSteps.phase(state,'#today'))delete state.guide;
     const step=guideStep();
@@ -1988,8 +2469,8 @@ window.CloudProgress=(()=>{
       return;
     }
     goals(today,done,planToday);
+    if(state.chapter!==3||window.ClassCloud?.g12)homeworkEntry();
     if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),open:openPython});
-    else homeworkEntry();
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
     const plan=cardPlan(today);
     const head=add(app,'div','head');
@@ -2202,7 +2683,7 @@ window.CloudProgress=(()=>{
     const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,pick);
   }
-  function start(key,i){
+  function start(key,i,fromToday=false){
     const today=day();
     if(state.sessions[key]){
       session=state.sessions[key];slot=key;
@@ -2220,7 +2701,7 @@ window.CloudProgress=(()=>{
       rebuildSession(key,ids,'Extra practice',due,false,true);return;
     }
     if(key==='scheduled'){
-      const {due:ids}=dueSet(dueNow(),3);
+      const {due:ids}=dueSet(dueNow().filter(r=>!fromToday||currentSkill(r.id)),3);
       if(ids.length)rebuildSession(key,ids,'Mistake review',ids);
       else home();
       return;
@@ -2343,6 +2824,7 @@ window.CloudProgress=(()=>{
     const paused=s.daily?'daily':!done?null:s.scheduled?'scheduled':s.review?'review':s.extra?'extra':null;
     if(paused){
       const p=s[paused];
+      if(paused!=='daily'&&p.ids.some(id=>!currentSkill(id)))return ['','','','extra'];
       return ['Continue '+p.title.toLowerCase(),p.results.length+' of '+p.ids.length+' answered','Resume',paused];
     }
     if(!done){
@@ -2353,7 +2835,7 @@ window.CloudProgress=(()=>{
       return ['Daily three',note,'Start daily three','daily'];
     }
     if(due.length)return ['Daily three complete',due.length+(due.length===1?' review is':' reviews are')+' ready when you are.','Review mistakes','scheduled'];
-    const upcoming=followRows().concat(reviewRows()).filter(r=>r.status==='waiting').sort((a,b)=>a.due-b.due)[0];
+    const upcoming=followRows().concat(reviewRows()).filter(r=>currentSkill(r.id)&&r.status==='waiting').sort((a,b)=>a.due-b.due)[0];
     return ['Daily three complete',upcoming?'Next review · '+when(upcoming.due)+' · '+skillFor(upcoming.id).name:'Try a topic or come back tomorrow.','Extra practice','extra'];
   }
   function show(){
@@ -2657,7 +3139,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=7eaec40db167',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=771451b156fb',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -2687,6 +3169,7 @@ window.CloudProgress=(()=>{
       }
       if(!persistent)storage.textContent='Practice only · No local storage';
       read();
+      if(window.ClassCloud?.g12&&profiles.peek?.()==null)state.chapter=3;
       profiles.onRefresh?.(()=>{
         if(inActivity()||document.querySelector('dialog[open]'))return false;
         const y=window.scrollY;
@@ -2707,6 +3190,7 @@ window.CloudProgress=(()=>{
     if(previewOnly&&!skillPath()){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
+    if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
     if(window.OOPPractice&&(location.hash==='#paper-4'||location.hash.startsWith('#paper-4/'))){
       openPython(window.OOPTasks.find(t=>location.hash==='#paper-4/'+t.id)?.id);return;
     }
@@ -2750,14 +3234,24 @@ window.CloudProgress=(()=>{
       home();return;
     }
     mode=location.hash==='#flashcards'?'cards':location.hash==='#mistakes'?'mistakes':location.hash==='#saved'?'saved':'skills';
+    if(mode==='cards'&&profiles.cloud&&profiles.peek?.()==null){
+      const chapter=history.state?.flashcardChapter;
+      if(chapter===2||chapter===3)state.chapter=chapter;
+      else if(chapter===1)delete state.chapter;
+    }
     home();
     if(mode==='mistakes'||mode==='saved')revealBook();
     if(mode==='cards'||location.hash==='#practice')app.querySelector('.head')?.scrollIntoView({block:'start'});
   }
-  window.addEventListener('hashchange',e=>{
+  window.addEventListener('hashchange',async e=>{
     // The single-file handout toggles Notes with a CSS fragment. Keep its
     // unfinished question when returning from that overlay.
     if(e.oldURL&&new URL(e.oldURL).hash==='#notes'&&!location.hash)return;
+    if(window.G12Homework?.active){
+      const ready=await window.G12Homework.prepareLeave();
+      if(location.href!==e.newURL)return;
+      if(!ready){history.replaceState(null,'','#g12-homework');return;}
+    }
     route();
   });
   window.addEventListener('pageshow',e=>{

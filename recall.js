@@ -1842,7 +1842,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome and an optional closed hint code leave this form.
   // Keep the first attempt and the review calendar unchanged.
-  function retry(detail,row,status,{check,record,offer}) {
+  function retry(detail,row,status,{check,record,offer},onFixed) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const choice=row.item.format==='choice';
@@ -1882,13 +1882,17 @@ window.GoalRecap = (() => {
       const code = !choice && !right && coach && Number.isInteger(row.id)
         ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
       const saved = record(row,right,code);
-      if (right && saved) {
+      if (right && saved===true) {
         status.className = 'was-fixed';
         status.textContent = 'Corrected';
         form.remove();
         note.textContent = 'Correct. Your score and review dates stay the same.';
         note.classList.add('is-fixed');
         offer?.(detail,row.id,row.index);
+        if (onFixed) {
+          onFixed(note);
+          return;
+        }
         note.tabIndex = -1;
         note.focus({preventScroll:true});
         return;
@@ -1913,8 +1917,79 @@ window.GoalRecap = (() => {
     };
   }
 
-  function questions(body,options) {
-    const {rows,terms,corrected,focus} = options;
+  function question(body,row,options,{fixed,expanded,onFixed}) {
+    const {item,skill,correct} = row;
+    const {terms} = options;
+    const detail = add(body,onFixed?'article':'details','recap-row');
+    if (!onFixed) detail.open = expanded;
+    const summary = add(detail,onFixed?'div':'summary',onFixed?'recap-fix-skill':'');
+    add(summary,'span','',skill.name);
+    const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
+      correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
+    if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
+    else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
+    const prompt=add(detail,'div','recap-question');
+    terms(add(prompt,'p','recap-prompt'),item.prompt);
+    options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
+    if (!correct && !fixed) retry(detail,row,status,options,onFixed);
+    const solution = add(detail,'details','recap-solution');
+    add(solution,'summary','','Solution');
+    const box = add(solution,'div','worked');
+    const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
+    add(box,'strong','',item.answer+unit);
+    terms(add(box,'p'),item.explanation);
+    solution.open = correct || fixed;
+    if(correct||fixed)options.offer?.(detail,row.id,row.index);
+    return prompt.querySelector('.recap-prompt');
+  }
+
+  // Keep the original score immutable. Only successful, saved retries move
+  // the counter, and only the learner's button changes the visible question.
+  function corrections(body,options,missed,fixed,close) {
+    const progress=add(body,'div','recap-fix-progress');
+    const count=add(progress,'span');
+    count.setAttribute('role','status');
+    const meter=add(progress,'progress');
+    meter.setAttribute('aria-hidden','true');
+    meter.max=missed.length||1;
+    meter.hidden=!missed.length;
+    function update(){
+      count.textContent=missed.length?fixed.size+' of '+missed.length+' corrected':'No questions to correct.';
+      meter.value=fixed.size;
+    }
+    update();
+    const panel=add(body,'div');
+    const first=()=>missed.find(row=>!fixed.has(row));
+    function action(next){
+      const button=add(panel,'button','primary recap-next-fix',next?'Next missed question':'Back to Today');
+      button.type='button';
+      button.onclick=()=>{
+        if (!button.isConnected) return;
+        if (next) show(next).focus({preventScroll:true});
+        else close();
+      };
+      return button;
+    }
+    function show(row){
+      panel.replaceChildren();
+      if (!row) return action();
+      const prompt=question(panel,row,options,{onFixed(note){
+        fixed.add(row);
+        update();
+        const button=action(first());
+        note.after(button);
+        button.focus({preventScroll:true});
+        button.scrollIntoView({block:'nearest'});
+      }});
+      prompt.tabIndex=-1;
+      body.scrollTop=0;
+      return prompt;
+    }
+    return show(first());
+  }
+
+  function questions(body,options,close) {
+    const {rows,corrected,focus} = options;
     const caption = add(body,'div','recap-caption');
     add(caption,'strong','','Daily three');
     if (!rows?.length) {
@@ -1924,31 +1999,11 @@ window.GoalRecap = (() => {
     }
     const score = rows.filter(row=>row.correct).length;
     add(caption,'span','','Original score · '+score+' / '+rows.length);
-    const firstMiss = rows.findIndex(row=>!row.correct);
-    rows.forEach((row,i) => {
-      const {item,skill,correct} = row;
-      const detail = add(body,'details','recap-row');
-      detail.open = focus!=='card' && i===Math.max(0,firstMiss);
-      const summary = add(detail,'summary');
-      add(summary,'span','',skill.name);
-      const fixed = !correct && corrected(row);
-      const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
-        correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
-      if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
-      else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
-      const prompt=add(detail,'div','recap-question');
-      terms(add(prompt,'p','recap-prompt'),item.prompt);
-      options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
-      if (!correct && !fixed) retry(detail,row,status,options);
-      const solution = add(detail,'details','recap-solution');
-      add(solution,'summary','','Solution');
-      const box = add(solution,'div','worked');
-      const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
-      add(box,'strong','',item.answer+unit);
-      terms(add(box,'p'),item.explanation);
-      solution.open = correct || fixed;
-      if(correct||fixed)options.offer?.(detail,row.id,row.index);
-    });
+    const missed=rows.filter(row=>!row.correct);
+    const fixed=new Set(missed.filter(row=>corrected(row)));
+    if(focus==='fix')return corrections(body,options,missed,fixed,close);
+    const first=missed.find(row=>!fixed.has(row))??missed[0]??rows[0];
+    for(const row of rows)question(body,row,options,{fixed:fixed.has(row),expanded:focus!=='card'&&row===first});
   }
 
   function flashcard(body,{card,terms,focus,daily,marks}) {
@@ -1966,18 +2021,19 @@ window.GoalRecap = (() => {
   function open(options) {
     const {date,card,daily,focus} = options;
     const from = document.activeElement;
-    const dlg = add(document.body,'dialog','recap');
+    const fixing=focus==='fix'&&daily;
+    const dlg = add(document.body,'dialog',fixing?'recap recap-fix':'recap');
     const header = add(dlg,'div','recap-header');
     add(header,'h2','',date).id = 'recap-title';
     dlg.setAttribute('aria-labelledby','recap-title');
-    const done = add(header,'button','small-btn','Done');
+    const done = add(header,'button','small-btn',fixing?'Close':'Done');
     done.type = 'button';
     done.autofocus = true;
     done.onclick = () => dlg.close();
     const body = add(dlg,'div','recap-body');
     if (card && focus==='card') flashcard(body,options);
-    if (daily) questions(body,options);
-    if (card && focus!=='card') flashcard(body,options);
+    const initial=daily?questions(body,options,done.onclick):null;
+    if (card && focus!=='card' && !fixing) flashcard(body,options);
     if (!daily && !card) add(body,'p','recap-note','No details were saved for this day.');
     dlg.onclose = () => {
       dlg.remove();
@@ -1985,6 +2041,7 @@ window.GoalRecap = (() => {
       if (from?.isConnected) from.focus({preventScroll:true});
     };
     dlg.showModal();
+    initial?.focus({preventScroll:true});
   }
   return Object.freeze({open});
 })();
@@ -6436,7 +6493,7 @@ window.StudioClass=(()=>{
   }
   async function suggest(host,state,open,skills=[]){
     const cloud=window.ClassCloud;
-    if(!cloud?.code)return;
+    if(!cloud?.code||cloud.g12)return;
     const slot=document.createElement('div');slot.className='studio-recommend';host.append(slot);
     try{
       const [posts,mine]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);

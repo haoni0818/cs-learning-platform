@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VBEvhgs2w6y70WA2mAWHkmwNcwO6JqmGMtLCIAi7d2s='; style-src 'sha256-4/8+ecf1kfRhAHKZNlObqebp9foP/vYAC5Pytmc25NI='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EyA6QRGejKsPEwHd7TNkuqaf696SG/+dfj6X2x3mzCw='; style-src 'sha256-TDuAy47QOOKAQunWmcx/f93JdrkqMF5Ac/iSDfnACI4='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -222,6 +222,52 @@ button.qr-approved:hover{background:#084e40}
  #review-total,.qr-state{font-size:.76rem;padding:4px 6px}
  .qr-controls button{flex:1 1 auto}
  .qr-options{gap:6px 16px}
+}
+#g12-teacher{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
+#g12-teacher summary{cursor:pointer;font-weight:650;color:#145744;min-height:44px}
+#g12-teacher>details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;
+  align-items:center;gap:4px 14px;padding:15px 0;list-style:none}
+#g12-teacher>details>summary::-webkit-details-marker{display:none}
+#g12-teacher>details>summary strong{font-size:1.08rem;color:#183b32}
+#g12-teacher>details>summary::after{content:"";width:8px;height:8px;border:solid #4f665c;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#g12-teacher>details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#g12-teacher>details[open]{padding-bottom:16px}
+#g12-teacher>p{color:#aa3719;margin:0 0 12px}
+#g12-teacher p:empty{display:none}
+.g12-roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
+.g12-roster button{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;text-align:left}
+.g12-roster button[aria-pressed=true]{border-color:#096854}
+.g12-roster button:disabled{opacity:1;color:#4f665c;background:#f7faf8}
+.g12-roster button span{margin-left:auto}
+.g12-roster button small{width:100%;font-weight:500;font-size:.85rem;line-height:1.5}
+.g12-roster button .g12-unsaved{color:#89421d;font-weight:600}
+.g12-preview>summary{font-size:.93rem;padding:12px 0}
+.g12-preview .g12-item{padding:0}
+.g12-receipt{margin:18px 0 10px}
+.g12-receipt h3{margin:0}
+#g12-teacher select{max-width:100%;min-width:0;min-height:44px}
+.g12-item{border-top:1px solid #d9e5dc;padding:12px 0 16px}
+.g12-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-bottom:6px}
+.g12-item summary{padding:10px 0}
+.g12-item p,.g12-item pre{tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}
+.g12-item pre{font: .93rem/1.55 ui-monospace,Consolas,monospace;margin:0 0 8px}
+.g12-item .g12-answer{background:#eef6f0;border-radius:10px;padding:12px 14px;margin:0;
+  max-height:56vh;overflow:auto}
+#g12-teacher label{font-size:.94rem;font-weight:600}
+#g12-teacher textarea{display:block;resize:vertical;width:100%;padding:10px 12px;
+  margin:6px 0 12px;border-radius:10px;border:1px solid #bed3c6;font:inherit;font-size:1rem;font-weight:400;color:#183b32}
+#g12-teacher .bar button{background:#096854;color:white;border-color:#096854;min-height:44px}
+#g12-teacher .bar button:enabled:hover{background:#075744}
+#g12-teacher .g12-note{font-size:.9rem;margin:8px 0 0}
+@media(max-width:620px){
+  #g12-teacher>details>summary{grid-template-columns:minmax(0,1fr) 10px}
+  #g12-teacher>details>summary::after{grid-column:2;grid-row:1/3}
+  #g12-teacher>details>summary span{grid-column:1;justify-self:start}
+  .g12-line select{padding:8px}
+  #g12-teacher .g12-receipt select{width:100%}
+  .g12-item details[open]{grid-column:1/-1}
+  .g12-item details[open]+select{justify-self:start}
 }
 #teacher-papers{overflow-wrap:anywhere}
 #teacher-papers h2{margin:0}
@@ -464,10 +510,11 @@ button.qr-approved:hover{background:#084e40}
 </form>
 <section id="dashboard" hidden aria-labelledby="class-heading">
   <div class="bar">
-    <h1 id="class-heading" tabindex="-1">Chapter 1 · Week 1</h1>
+    <h1 id="class-heading" tabindex="-1">Class homework</h1>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
       <h2 id="paper-heading">Original exam questions</h2>
@@ -535,7 +582,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=7eaec40db167"></script>
+<script src="./cloud.js?v=771451b156fb"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2049,7 +2096,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=82#skill/'+id;
+        link.href='./?v=83#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -3181,6 +3228,664 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
   return {refresh};
 }
 
+window.OOPTasks = [
+  {
+    "id": "constructor",
+    "title": "Build a library book",
+    "skill": "Constructor and getters",
+    "brief": "Your school library needs one Book object for each edition of a title. Complete the class so a catalogue can read the details.",
+    "requirements": [
+      "Book(title, year) stores a string in self.__title and an integer in self.__year. Use these exact private names.",
+      "Return those values from get_title() and get_year(). Keep each book’s data separate.",
+      "Return the title, a space and the year in parentheses from label()."
+    ],
+    "starter": "class Book:\n    def __init__(self, title, year):\n        # Two leading underscores mark a private field in this exercise.\n        # TODO Store title and year on this book.\n        pass\n\n    def get_title(self):\n        # TODO Return this book's title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year as an integer.\n        pass\n\n    def label(self):\n        # TODO Return a single string for the catalogue.\n        pass\n",
+    "hint": "In the constructor, self refers to the new book. Assign each parameter to a field on self so other methods can use it.",
+    "example": "book = Book(\"Moon Atlas\", 2024)\nbook.get_title()  # \"Moon Atlas\"\nbook.get_year()   # 2024\nbook.label()      # \"Moon Atlas (2024)\"",
+    "tests": [
+      {
+        "name": "Private fields",
+        "code": "book = Book(\"Shore Birds\", 2017)\nassert getattr(book, \"_Book__title\", None) == \"Shore Birds\", \"Store the title in self.__title.\"\nassert getattr(book, \"_Book__year\", None) == 2017, \"Store the year in self.__year.\"",
+        "hint": "Use exactly two leading underscores on each field. Python changes these names internally when it builds the class."
+      },
+      {
+        "name": "Title getter",
+        "code": "book = Book(\"An Ocean of Stars\", 2019)\nassert book.get_title() == \"An Ocean of Stars\", \"get_title() should return the original title, including spaces.\"",
+        "hint": "Return the value you stored on self. Printing it does not give the caller a value."
+      },
+      {
+        "name": "Year getter",
+        "code": "book = Book(\"Street Trees\", 1984)\nyear = book.get_year()\nassert isinstance(year, int) and year == 1984, \"get_year() should return the integer 1984.\"",
+        "hint": "Keep the year as an integer. Convert it to text only when you build the label."
+      },
+      {
+        "name": "Independent books",
+        "code": "first = Book(\"Tides\", 2008)\nsecond = Book(\"Orbits\", 2020)\nassert (first.get_title(), first.get_year()) == (\"Tides\", 2008), \"The first book lost its data after another book was created.\"\nassert (second.get_title(), second.get_year()) == (\"Orbits\", 2020), \"The second book should keep its own details.\"",
+        "hint": "Store the two fields on self inside __init__. A shared class variable can be overwritten when you create another book."
+      },
+      {
+        "name": "Catalogue label",
+        "code": "assert Book(\"World Maps\", 2018).label() == \"World Maps (2018)\", \"Expected World Maps (2018) with one space before the opening parenthesis.\"\nassert Book(\"Glaciers\", 2025).label() == \"Glaciers (2025)\", \"The label should use this book’s own values.\"",
+        "hint": "Combine the title and year into one string. Check the space and both parentheses against the example."
+      }
+    ]
+  },
+  {
+    "id": "setter",
+    "title": "Track reading progress",
+    "skill": "Validated setters and state",
+    "brief": "A reading app saves a page number when the reader stops. Reject impossible page numbers without losing the previous bookmark.",
+    "requirements": [
+      "ReadingLog(pages) receives a positive integer. Start at page 0 and return the saved page from get_page().",
+      "set_page(page) receives an integer. Save any value from 0 through pages inclusive and return True. Moving backwards is allowed.",
+      "For any other integer, return False and keep the saved page unchanged.",
+      "pages_left() returns the total pages minus the saved page."
+    ],
+    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Save the length of the book and set the starting page.\n        pass\n\n    def get_page(self):\n        # TODO Return the saved page.\n        pass\n\n    def set_page(self, page):\n        # TODO Validate before changing the bookmark.\n        pass\n\n    def pages_left(self):\n        # TODO Calculate the pages still to read.\n        pass\n",
+    "hint": "Check both limits before assigning a new value. A rejected update should leave the current state untouched.",
+    "example": "log = ReadingLog(80)\nlog.set_page(30)  # True\nlog.set_page(81)  # False\nlog.get_page()    # 30\nlog.pages_left()  # 50",
+    "tests": [
+      {
+        "name": "Starting page",
+        "code": "assert ReadingLog(75).get_page() == 0, \"A new reading log should start on page 0.\"",
+        "hint": "Initialise a separate bookmark in the constructor. The book length and starting page have different roles."
+      },
+      {
+        "name": "Moving the bookmark",
+        "code": "log = ReadingLog(120)\nassert log.set_page(42) is True and log.get_page() == 42, \"Saving page 42 should return True and store 42.\"\nassert log.set_page(9) is True and log.get_page() == 9, \"The reader should be able to move back to page 9.\"",
+        "hint": "Accept a page anywhere inside the book, including earlier pages. Return a Boolean after the update."
+      },
+      {
+        "name": "Both endpoints",
+        "code": "log = ReadingLog(16)\nassert log.set_page(16) is True and log.get_page() == 16, \"The last page must be allowed.\"\nassert log.set_page(0) is True and log.get_page() == 0, \"Saving page 0 should reset the bookmark.\"",
+        "hint": "Both limits are inclusive. Check what your comparisons do when the new value equals either limit."
+      },
+      {
+        "name": "Rejected changes",
+        "code": "log = ReadingLog(22)\nlog.set_page(8)\nassert log.set_page(-1) is False, \"A negative page must return False.\"\nassert log.get_page() == 8, \"A negative page must leave page 8 saved.\"\nassert log.set_page(23) is False, \"A page beyond the end must return False.\"\nassert log.get_page() == 8, \"A page beyond the end must leave page 8 saved.\"",
+        "hint": "Move the assignment into the valid branch. On rejection, return False without resetting the bookmark."
+      },
+      {
+        "name": "Remaining pages",
+        "code": "log = ReadingLog(45)\nassert log.pages_left() == 45, \"All 45 pages should remain at the start.\"\nlog.set_page(11)\nassert log.pages_left() == 34, \"After page 11, 34 of 45 pages remain.\"\nlog.set_page(45)\nassert log.pages_left() == 0, \"No pages remain after the final page.\"",
+        "hint": "Use the current page each time pages_left() runs so updates are reflected immediately."
+      }
+    ]
+  },
+  {
+    "id": "collection",
+    "title": "Search magazine issues",
+    "skill": "Lists of objects",
+    "brief": "The magazine archive keeps Issue objects in arrival order. Use the supplied class to search the list without rearranging it.",
+    "requirements": [
+      "count_since(issues, year) returns the number of issues published in that year or later.",
+      "newest(issues) returns the original Issue with the highest year. For a tie, return the first one in the list.",
+      "For an empty list, return 0 from count_since() and None from newest().",
+      "Keep the original list and all its objects in their existing order."
+    ],
+    "starter": "class Issue:\n    def __init__(self, year):\n        self.__year = year\n\n    def get_year(self):\n        return self.__year\n\n\ndef count_since(issues, year):\n    # TODO Count all qualifying objects.\n    pass\n\n\ndef newest(issues):\n    # TODO Return an object from the list, or None.\n    pass\n",
+    "hint": "Keep a reference to the best issue seen so far. Replace it only when a strictly newer year appears.",
+    "example": "a = Issue(2018)\nb = Issue(2022)\nc = Issue(2022)\ncount_since([a, b, c], 2022)  # 2\nnewest([a, b, c]) is b         # True",
+    "tests": [
+      {
+        "name": "Count from a year",
+        "code": "issues = [Issue(2021), Issue(2019), Issue(2021), Issue(2024)]\nassert count_since(issues, 2021) == 3, \"Both 2021 issues and the 2024 issue should count.\"\nassert count_since(issues, 2025) == 0, \"No issue reaches 2025.\"",
+        "hint": "Call get_year() on each issue and include every year equal to the threshold. Count repeated years separately."
+      },
+      {
+        "name": "Newest object",
+        "code": "latest = Issue(2023)\nissues = [Issue(2019), latest, Issue(2008)]\nassert newest(issues) is latest, \"Return the 2023 Issue object from the middle of the list.\"",
+        "hint": "Compare years, but return the original object. A year or a newly created Issue cannot identify the original copy."
+      },
+      {
+        "name": "First in a tie",
+        "code": "first = Issue(2020)\nother = Issue(2020)\nassert newest([Issue(2013), first, other]) is first, \"Two issues share 2020. Keep the first of the two.\"",
+        "hint": "An equal year should leave the current winner unchanged."
+      },
+      {
+        "name": "Empty archive",
+        "code": "assert count_since([], 2020) == 0, \"An empty archive should have a count of 0.\"\nassert newest([]) is None, \"An empty archive has no newest issue. Return None.\"",
+        "hint": "Handle the empty list before reading its first element. A counter can start at zero."
+      },
+      {
+        "name": "Arrival order",
+        "code": "original = [Issue(2015), Issue(2023), Issue(1999)]\nitems = original[:]\nassert count_since(items, 2010) == 2, \"The two later issues should count.\"\nassert items == original, \"Counting changed the arrival order.\"\nassert newest(items) is original[1], \"The second issue should be returned.\"\nassert items == original, \"Searching changed the arrival order.\"",
+        "hint": "Use a loop or search a separate copy. Sorting the supplied list in place loses the archive order."
+      }
+    ]
+  },
+  {
+    "id": "aggregation",
+    "title": "Share articles between lists",
+    "skill": "Aggregation",
+    "brief": "Two reading groups can recommend the same Article. When an editor revises its reading time, every list containing it should reflect the change.",
+    "requirements": [
+      "Create an empty ReadingList() with its own collection of articles.",
+      "add(article) appends the supplied object. The same article may appear more than once.",
+      "at(index) returns the original Article at that position. Indices start at 0 and are always valid.",
+      "total_minutes() sums the current reading times of all entries. Return 0 for an empty list."
+    ],
+    "starter": "class Article:\n    def __init__(self, minutes):\n        self.__minutes = minutes\n\n    def get_minutes(self):\n        return self.__minutes\n\n    def set_minutes(self, minutes):\n        self.__minutes = minutes\n\n\nclass ReadingList:\n    def __init__(self):\n        # TODO Give this group its own empty list.\n        pass\n\n    def add(self, article):\n        # TODO Keep the supplied object.\n        pass\n\n    def at(self, index):\n        # TODO Return the object at this position.\n        pass\n\n    def total_minutes(self):\n        # TODO Use each article's current reading time.\n        pass\n",
+    "hint": "An Article can exist outside the ReadingList. Store a reference to it and read its minutes when someone requests the total.",
+    "example": "story = Article(8)\ngroup = ReadingList()\ngroup.add(story)\ngroup.at(0) is story    # True\nstory.set_minutes(10)\ngroup.total_minutes()   # 10",
+    "tests": [
+      {
+        "name": "Empty list",
+        "code": "assert ReadingList().total_minutes() == 0, \"A new reading list should total 0 minutes.\"",
+        "hint": "Start the running total at zero so it works even when the loop visits no articles."
+      },
+      {
+        "name": "Original objects",
+        "code": "short = Article(4)\nlong = Article(11)\ngroup = ReadingList()\ngroup.add(long)\ngroup.add(short)\nassert group.at(0) is long, \"Position 0 must refer to the first Article supplied.\"\nassert group.at(1) is short, \"Position 1 must refer to the second Article supplied.\"",
+        "hint": "Append the supplied Article and return that same object when asked for its index."
+      },
+      {
+        "name": "Repeated entries",
+        "code": "story = Article(5)\ngroup = ReadingList()\ngroup.add(story)\ngroup.add(Article(7))\ngroup.add(story)\nassert group.total_minutes() == 17, \"Count all three entries, including both copies of the 5-minute entry.\"",
+        "hint": "Visit each list position in turn. A set or a duplicate check would discard a valid second entry."
+      },
+      {
+        "name": "Revised times",
+        "code": "story = Article(9)\ngroup = ReadingList()\ngroup.add(story)\ngroup.add(Article(6))\nstory.set_minutes(3)\nassert group.total_minutes() == 9, \"The revised article takes 3 minutes. With the other 6, the total should be 9.\"",
+        "hint": "Read get_minutes() inside total_minutes(). A number copied when the item was added can go out of date."
+      },
+      {
+        "name": "Shared article, separate lists",
+        "code": "shared = Article(5)\na = ReadingList()\nb = ReadingList()\na.add(shared)\na.add(Article(2))\nb.add(shared)\nshared.set_minutes(7)\nassert a.total_minutes() == 9, \"Group A has the revised article plus a 2-minute article.\"\nassert b.total_minutes() == 7, \"Group B should see the edit but no extra article.\"",
+        "hint": "Create a fresh collection in each constructor. Two lists can still hold a reference to the same Article."
+      }
+    ]
+  },
+  {
+    "id": "inheritance",
+    "title": "Add digital editions",
+    "skill": "Inheritance and super",
+    "brief": "Every LibraryItem has a catalogue code. An EBook also needs its download size. Reuse the supplied parent class for the code.",
+    "requirements": [
+      "Make EBook inherit from LibraryItem. Its constructor receives a string code and a positive integer size_kb.",
+      "Call super().__init__(code) once to initialise the parent. Keep get_code() working for each edition.",
+      "Store the size on the object and return it from get_size_kb().",
+      "fits(free_kb) returns True when the entire download fits, including an exact fit. Otherwise return False."
+    ],
+    "starter": "class LibraryItem:\n    def __init__(self, code):\n        self.__code = code\n\n    def get_code(self):\n        return self.__code\n\n\n# TODO Change the next line to inherit from LibraryItem.\nclass EBook:\n    def __init__(self, code, size_kb):\n        # TODO Set up the parent and store the download size.\n        pass\n\n    def get_size_kb(self):\n        # TODO Return the size in kilobytes.\n        pass\n\n    def fits(self, free_kb):\n        # TODO Compare the size with the available space.\n        pass\n",
+    "hint": "Let the parent constructor handle its own private code. Your subclass only needs to store the extra field.",
+    "example": "guide = EBook(\"A17\", 240)\nguide.get_code()     # \"A17\"\nguide.get_size_kb()  # 240\nguide.fits(240)      # True\nguide.fits(239)      # False",
+    "tests": [
+      {
+        "name": "Class relationship",
+        "code": "assert issubclass(EBook, LibraryItem), \"An EBook should be a subclass of LibraryItem.\"\nassert EBook is not LibraryItem, \"EBook should extend the existing class.\"",
+        "hint": "Put the parent class name in parentheses in the EBook class header."
+      },
+      {
+        "name": "Parent constructor",
+        "code": "assert issubclass(EBook, LibraryItem), \"Set up inheritance before using super().\"\ncalls = []\nclass InitRecorder(LibraryItem):\n    def __init__(self, code):\n        calls.append(code)\n        super().__init__(code)\n\nclass CheckedBook(EBook, InitRecorder):\n    pass\n\nCheckedBook(\"D04\", 72)\nassert calls == [\"D04\"], \"Use super().__init__(code) once with the supplied code.\"",
+        "hint": "Inside EBook.__init__, call the next constructor with super(). Pass just the code. Python supplies self."
+      },
+      {
+        "name": "Inherited code",
+        "code": "a = EBook(\"M06\", 72)\nb = EBook(\"K53\", 48)\nassert a.get_code() == \"M06\" and b.get_code() == \"K53\", \"The inherited getter should return each edition’s own code.\"",
+        "hint": "Let LibraryItem create its private field. A private __code created inside EBook belongs to a different class."
+      },
+      {
+        "name": "Download size",
+        "code": "a = EBook(\"R05\", 31)\nb = EBook(\"R06\", 64)\nassert a.get_size_kb() == 31 and b.get_size_kb() == 64, \"Return the size stored on the requested edition.\"",
+        "hint": "Save the size on self in the child constructor, then read the same field in get_size_kb()."
+      },
+      {
+        "name": "Space available",
+        "code": "book = EBook(\"P28\", 128)\nassert book.fits(128) is True, \"An exact fit should be accepted.\"\nassert book.fits(192) is True, \"A 128 kB file fits into 192 kB.\"\nassert book.fits(127) is False, \"A 128 kB file cannot fit into 127 kB.\"",
+        "hint": "Compare available space with the stored size and return the Boolean result. Test the equality case."
+      }
+    ]
+  },
+  {
+    "id": "polymorphism",
+    "title": "Calculate late fees",
+    "skill": "Overriding and polymorphism",
+    "brief": "The library charges 4 cents per late day on a standard Loan. Different loans offer different discounts. Calculate one bill for a mixed list.",
+    "requirements": [
+      "Keep the supplied Loan class. Each days argument is a non-negative integer and fees are in cents.",
+      "Override fee(days) in StudentLoan. Its first 2 late days are free, then charge 4 cents for each extra day.",
+      "Override fee(days) in StaffLoan. Charge 4 cents per day up to a maximum of 30 cents per loan.",
+      "total_fees(loans, days) calls each object’s fee(days) and returns their sum. Support new subclasses and return 0 for an empty list."
+    ],
+    "starter": "class Loan:\n    def fee(self, days):\n        return 4 * days\n\n\nclass StudentLoan(Loan):\n    def fee(self, days):\n        # TODO Allow two free days.\n        pass\n\n\nclass StaffLoan(Loan):\n    def fee(self, days):\n        # TODO Cap the fee at 30 cents.\n        pass\n\n\ndef total_fees(loans, days):\n    # TODO Ask each object for its fee.\n    pass\n",
+    "hint": "Call the same method name on every object in the loop. Python selects the method for the current loan.",
+    "example": "loans = [Loan(), StudentLoan(), StaffLoan()]\nloans[1].fee(3)       # 4\nloans[2].fee(10)      # 30\ntotal_fees(loans, 3)  # 28",
+    "tests": [
+      {
+        "name": "Student grace period",
+        "code": "assert issubclass(StudentLoan, Loan), \"StudentLoan should inherit from Loan.\"\nloan = StudentLoan()\nassert loan.fee(0) == 0, \"A student loan returned on time has no fee.\"\nassert loan.fee(1) == 0 and loan.fee(2) == 0, \"Both of the first two late days should be free.\"\nassert loan.fee(5) == 12, \"Only three of five late days are chargeable.\"",
+        "hint": "Remove the free days before multiplying by the rate. Never charge a negative amount."
+      },
+      {
+        "name": "Staff fee cap",
+        "code": "assert issubclass(StaffLoan, Loan), \"StaffLoan should inherit from Loan.\"\nloan = StaffLoan()\nassert loan.fee(0) == 0 and loan.fee(7) == 28, \"Use the normal rate while the fee remains below the cap.\"\nassert loan.fee(8) == 30 and loan.fee(20) == 30, \"The staff fee cannot exceed 30 cents.\"",
+        "hint": "Calculate the usual fee first, then compare that amount in cents with the cap."
+      },
+      {
+        "name": "Mixed bill",
+        "code": "assert Loan().fee(9) == 36, \"Keep the standard rate at 4 cents per day.\"\nloans = [StaffLoan(), Loan(), StudentLoan()]\nassert total_fees(loans, 9) == 94, \"At nine days the three fees are 30, 36 and 28 cents.\"\nassert total_fees([StudentLoan(), Loan()], 1) == 4, \"At one day a student and a standard loan cost 4 cents together.\"",
+        "hint": "Add one fee for every loan using the same number of days. Each object applies its own discount."
+      },
+      {
+        "name": "Empty bill",
+        "code": "assert total_fees([], 6) == 0, \"No loans should give a total of 0 cents.\"",
+        "hint": "An empty list should skip the loop and leave the starting total unchanged."
+      },
+      {
+        "name": "New loan type",
+        "code": "class GuestLoan(Loan):\n    def fee(self, days):\n        return days * 3\n\nloans = [GuestLoan(), Loan(), GuestLoan()]\nassert total_fees(loans, 4) == 40, \"Two new loans at 3 cents per day and one standard loan should total 40 cents.\"",
+        "hint": "Call fee(days) on each loan instead of selecting rates with a list of known class names."
+      }
+    ]
+  }
+];
+
+'use strict';
+
+// Share the exact task specifications used by the in-browser Python checker.
+window.G12Week = window.OOPTasks && (() => {
+  const limit = 6000;
+  function python(id, task) {
+    const spec = window.OOPTasks.find(t => t.id === task);
+    return {
+      id, task, topic:'Python OOP', marks:5, title:spec.title,
+      prompt:spec.brief + '\n\n' + spec.requirements.map(s => '• ' + s).join('\n') +
+        '\n\nSubmit the complete Python class. Example calls are shown below.',
+      code:spec.example, starter:spec.starter,
+    };
+  }
+  const logic = 'Declarative programming', asm = 'Assembly language';
+  const items = [
+    python('book', 'constructor'),
+    python('log', 'setter'),
+    {
+      id:'clauses', topic:logic, marks:5, title:'Read the shelf catalogue',
+      prompt:[
+        'on(Book, Bay) records the bay holding a book. open(Bay) means readers can enter that bay. Uppercase initials indicate variables. Lowercase initials indicate constants or predicate names.',
+        '(a) How many clauses are there? Give the line numbers of the facts and of the rule. [2]',
+        '(b) Name the predicate on line 1 and state its number of arguments. [1]',
+        '(c) Write two new facts. The book dunes is in bay gold, and bay gold is open. [2]',
+      ].join('\n\n'),
+      code:[
+        '1  on(atlas, blue).',
+        '2  on(tides, blue).',
+        '3  on(orbits, green).',
+        '4  open(blue).',
+        '5  browse(B) IF on(B, S) AND open(S).',
+      ].join('\n'),
+      placeholder:'(a) Clause count and line numbers\n(b) Predicate and argument count\n(c) Two facts',
+    },
+    {
+      id:'rules', topic:logic, marks:5, title:'Match books to a reader',
+      prompt:[
+        'Use only the facts below. wants(M, T) gives member M’s preferred topic. about(B, T) links book B to its topic. free(B) means B is available.',
+        '(a) Write one general rule for offer(M, B). A book must match the member’s topic and be available. Use IF and AND. [2]',
+        '(b) Write a goal using offer to find all books for member m1. [1]',
+        '(c) Try the facts from top to bottom. List every book returned in order and explain why tides fails. [2]',
+      ].join('\n\n'),
+      code:[
+        'wants(m1, sea).',
+        'about(tides, sea).',
+        'about(reefs, sea).',
+        'about(moon, space).',
+        'about(waves, sea).',
+        'free(reefs).',
+        'free(moon).',
+        'free(waves).',
+      ].join('\n'),
+      placeholder:'(a) Rule\n(b) Goal\n(c) Matches and reason',
+    },
+    {
+      id:'trace', topic:asm, marks:5, title:'Trace the returns counter',
+      prompt:[
+        'A counter totals returned books. All numbers are denary. M[a] means the value at address a. IX is the index register and ACC is the accumulator.',
+        '(a) Each time LDX runs, record IX, the address read and ACC immediately after the load. Include the final load. [3]',
+        '(b) Give the final value of M[210]. Explain why the counter skips the value at address 203. [2]',
+      ].join('\n\n'),
+      code:[
+        'Address      200  201  202  203  210',
+        'Start value    4    7    0    9    0',
+        '',
+        '      LDR #0',
+        'NEXT: LDX 200',
+        '      CMP #0',
+        '      JPE DONE',
+        '      ADD 210',
+        '      STO 210',
+        '      INC IX',
+        '      JMP NEXT',
+        'DONE: END',
+        '',
+        'LDR #n   IX ← n',
+        'LDX a    ACC ← M[a + IX]',
+        'CMP #n   Test ACC = n, keep ACC',
+        'JPE L    Jump to L if equal',
+        'ADD a    ACC ← ACC + M[a]',
+        'STO a    M[a] ← ACC',
+        'INC IX   IX ← IX + 1',
+        'JMP L    Always jump to L',
+        'END      Stop',
+      ].join('\n'),
+      placeholder:'(a) IX | Address | ACC\n(b) Total and reason',
+    },
+    {
+      id:'program', topic:asm, marks:5, title:'Issue the last copy',
+      prompt:[
+        'A loan terminal keeps the number of available copies at address 220 (0 to 99). Address 221 holds the result of the previous request, either 0 or 1.',
+        'Write an assembly program for one new request. If a copy is available, reduce the stock by one and store 1 at 221. Otherwise leave stock at zero and store 0 at 221. Stop in both cases. [5]',
+        'Use the instructions below. M[a] means the value at address a. ACC is the accumulator. Write a label as a name followed by a colon.',
+      ].join('\n\n'),
+      code:[
+        'LDD a    ACC ← M[a]',
+        'LDM #n   ACC ← n',
+        'CMP #n   Test ACC = n, keep ACC',
+        'JPE L    Jump to L if equal',
+        'JMP L    Always jump to L',
+        'SUB #n   ACC ← ACC − n',
+        'STO a    M[a] ← ACC',
+        'END      Stop',
+      ].join('\n'),
+      placeholder:'One instruction per line',
+    },
+  ].map(Object.freeze);
+  const byId = new Map(items.map(q => [q.id, q]));
+  const safeDraft = (id, raw) => byId.has(id) && typeof raw === 'string' &&
+    raw.length <= limit && !raw.includes('\0');
+  // Editing only the template comments or reindenting the skeleton is not an attempt.
+  const skeleton = raw => raw.replace(/#.*/g, '').replace(/\s+/g, '');
+  function validate(id, raw) {
+    if (!byId.has(id)) return 'Choose a question from this set.';
+    if (!safeDraft(id, raw)) return 'Enter up to ' + limit + ' characters of plain text.';
+    if (!raw.trim()) return 'Enter an answer first.';
+    const {starter} = byId.get(id);
+    if (starter && (!skeleton(raw) || skeleton(raw) === skeleton(starter))) {
+      return 'Complete the Python starter before submitting.';
+    }
+    return '';
+  }
+  return Object.freeze({
+    id:'g12-week-1', title:'Library systems', minutes:40, limit,
+    total:items.reduce((n, q) => n + q.marks, 0),
+    items:Object.freeze(items), safeDraft, validate,
+  });
+})();
+
+'use strict';
+
+// Keep G12 work out of the Chapter 1 roster and the shared practice reports.
+// An edit belongs to one immutable receipt for the life of this sign-in.
+window.G12Teacher = (() => {
+  const panel = document.getElementById('g12-teacher');
+  const week = window.G12Week, cloud = window.ClassCloud;
+  const edits = new Map();
+  let rows = [], current = null, epoch = 0, saving = false, ready = false;
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Asia/Shanghai', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit',
+  });
+  const time = stamp => date.format(new Date(stamp));
+  const key = (code, v) => code + '/' + v.version;
+  const score = marks => week.items.reduce((n, q) => n + marks[q.id], 0) + ' / ' + week.total;
+  const same = (a, b) => a.comment === (b?.comment || '') &&
+    week.items.every(q => a.marks[q.id] === b?.marks[q.id]);
+  const valid = f => typeof f?.stamp === 'string' && !!f.stamp &&
+    typeof f.comment === 'string' && f.comment.length <= 1000 &&
+    week.items.every(q => Number.isInteger(f.marks?.[q.id]) &&
+      f.marks[q.id] >= 0 && f.marks[q.id] <= q.marks);
+
+  function add(parent, tag, text, style) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (style) node.className = style;
+    parent.append(node);
+    return node;
+  }
+  function button(parent, text, click) {
+    const action = add(parent, 'button', text);
+    action.type = 'button';
+    action.onclick = click;
+    return action;
+  }
+  function reset() {
+    epoch++;
+    rows = [];
+    current = null;
+    edits.clear();
+    saving = ready = false;
+    preview.open = false;
+    preview.querySelectorAll('details').forEach(item => { item.open = false; });
+    roster.replaceChildren();
+    view.replaceChildren();
+    status.textContent = count.textContent = '';
+    panel.hidden = true;
+    panel.replaceChildren();
+  }
+  function checked(roster) {
+    if (!Array.isArray(roster) || new Set(roster.map(r => r.code)).size !== roster.length ||
+        !roster.every(row => /^CS-[A-Z0-9]{8}$/.test(row.code) && Array.isArray(row.versions) &&
+          row.versions.every((v, i) => v?.version === i + 1 && Number.isFinite(Date.parse(v.received)) &&
+            week.items.every(q => typeof v.answers?.[q.id] === 'string') &&
+            (v.feedback === null || valid(v.feedback))))) throw Error();
+    return roster;
+  }
+  function expired(error) {
+    if (error?.status === 401 || ['Signed out','Please sign in again.','Sign in as a teacher.'].includes(error?.message)) {
+      document.getElementById('sign-out').click();
+      return true;
+    }
+    return false;
+  }
+
+  const box = document.createElement('details');
+  const heading = add(box, 'summary');
+  add(heading, 'strong', 'G12 · Week 1 · ' + week.title);
+  const count = add(heading, 'span', '', 'badge');
+  const roster = add(box, 'div', undefined, 'g12-roster');
+  function prompt(parent, q, i) {
+    const question = add(parent, 'details');
+    add(question, 'summary', 'Q' + (i + 1) + ' · ' + q.title);
+    add(question, 'p', q.prompt);
+    if (q.code) add(question, 'pre', q.code);
+  }
+  const preview = add(box, 'details', undefined, 'g12-preview');
+  add(preview, 'summary', 'Preview questions · ' + week.total + ' marks');
+  week.items.forEach((q, i) => prompt(add(preview, 'div', undefined, 'g12-item'), q, i));
+  const view = add(box, 'div');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+
+  function drawRoster() {
+    roster.replaceChildren();
+    const submitted = rows.filter(r => r.versions.length);
+    const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;
+    count.textContent = submitted.length + ' of ' + rows.length + ' submitted' +
+      (pending ? ' · ' + pending + ' to mark' : '');
+    for (const {code, versions} of rows) {
+      const v = versions.at(-1);
+      const open = button(roster, '', () => {
+        current = {code, version:v.version};
+        preview.open = false;
+        drawRoster();
+        drawReview();
+        roster.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      });
+      open.disabled = !v || saving;
+      open.setAttribute('aria-pressed', String(current?.code === code));
+      add(open, 'strong', code);
+      const result = !v ? 'Not submitted' : v.feedback ? 'Returned · ' + score(v.feedback.marks) : 'To mark';
+      add(open, 'span', result);
+      if (v) add(open, 'small', 'Version ' + v.version + ' · Received ' + time(v.received) + ' Shanghai');
+      add(open, 'small', 'Unsaved marks', 'g12-unsaved').hidden =
+        !versions.some(item => edits.has(key(code, item)));
+    }
+  }
+
+  function drawReview() {
+    view.replaceChildren();
+    const row = rows.find(r => r.code === current?.code);
+    const v = row?.versions[current.version - 1];
+    if (!v) { current = null; return; }
+    const code = row.code, id = key(code, v);
+    const old = v !== row.versions.at(-1);
+    const stamp = v.feedback?.stamp ?? null;
+    const draft = edits.get(id) || {stamp, marks:{...v.feedback?.marks}, comment:v.feedback?.comment || ''};
+    const conflict = edits.has(id) && (old || draft.stamp !== stamp);
+    const top = add(view, 'div', undefined, 'bar g12-receipt');
+    add(top, 'h3', code);
+    const history = add(top, 'select');
+    history.setAttribute('aria-label', 'Submission history for ' + code);
+    for (const entry of [...row.versions].reverse()) {
+      const title = (entry === row.versions.at(-1) ? 'Latest · ' : '') +
+        'Version ' + entry.version + ' · ' + time(entry.received) + ' Shanghai';
+      add(history, 'option', title).value = entry.version;
+    }
+    history.value = v.version;
+    history.onchange = () => {
+      current.version = Number(history.value);
+      drawReview();
+      view.querySelector('select').focus({preventScroll:true});
+    };
+    if (conflict) {
+      add(view, 'p', 'A newer submission or feedback is available. Your unsaved marks are shown below. ' +
+        'They cannot overwrite a newer record.', 'wrong');
+      button(view, 'Discard edits and open latest', () => {
+        if (!window.confirm('Discard your unsaved marks for ' + code + ' · Version ' + v.version + '?')) return;
+        edits.delete(id);
+        current.version = row.versions.length;
+        drawRoster();
+        drawReview();
+      });
+    } else if (old) {
+      add(view, 'p', 'Earlier submission · Read only. Choose the latest version to return feedback.');
+    } else if (v.feedback) {
+      add(view, 'p', 'Feedback returned · ' + score(v.feedback.marks) + '. Send an update to replace it.');
+    }
+
+    for (const [i, q] of week.items.entries()) {
+      const section = add(view, 'section', undefined, 'g12-item');
+      const line = add(section, 'div', undefined, 'g12-line');
+      prompt(line, q, i);
+      const mark = add(line, 'select');
+      mark.setAttribute('aria-label', 'Mark for Q' + (i + 1) + ' · ' + q.title);
+      add(mark, 'option', '– / ' + q.marks).value = '';
+      for (let n = 0; n <= q.marks; n++) add(mark, 'option', n + ' / ' + q.marks).value = n;
+      mark.value = draft.marks[q.id] ?? '';
+      mark.disabled = old || conflict;
+      mark.onchange = () => {
+        if (mark.value === '') delete draft.marks[q.id];
+        else draft.marks[q.id] = Number(mark.value);
+        update();
+      };
+      // Code and prose are always inert, even for a complete Python program.
+      add(section, 'pre', v.answers[q.id], 'g12-answer');
+    }
+
+    const label = add(view, 'label', 'Overall feedback (optional)');
+    const comment = add(label, 'textarea');
+    comment.rows = 3;
+    comment.maxLength = 1000;
+    comment.value = draft.comment;
+    comment.autocomplete = 'off';
+    comment.readOnly = old || conflict;
+    comment.oninput = () => { draft.comment = comment.value; update(); };
+    const footer = add(view, 'div', undefined, 'bar');
+    const total = add(footer, 'strong');
+    const send = button(footer, v.feedback ? 'Update feedback' : 'Return feedback', save);
+    send.hidden = old || conflict;
+    const note = add(view, 'p', '', 'g12-note');
+    note.setAttribute('role', 'status');
+
+    function update() {
+      if (same(draft, v.feedback)) edits.delete(id);
+      else edits.set(id, draft);
+      const changed = edits.has(id);
+      roster.querySelector('[aria-pressed=true] .g12-unsaved').hidden =
+        !row.versions.some(item => edits.has(key(code, item)));
+      const n = week.items.filter(q => Number.isInteger(draft.marks[q.id])).length;
+      const complete = n === week.items.length;
+      total.textContent = code + ' · ' + (complete ? score(draft.marks) : n + ' of ' + week.items.length + ' marked');
+      send.disabled = saving || !ready || !changed || !complete || conflict || old;
+      note.textContent = changed ? 'Unsaved · Edits stay in this tab until you return feedback or sign out.' : '';
+    }
+    update();
+    async function save() {
+      if (send.disabled || saving || !ready || !view.contains(send)) return;
+      const ticket = ++epoch;
+      saving = true;
+      drawRoster();
+      for (const node of view.querySelectorAll('select,textarea,button')) node.disabled = true;
+      note.textContent = 'Returning feedback…';
+      try {
+        const result = await cloud.g12Mark(code, v.version, {...draft.marks}, draft.comment, stamp);
+        if (ticket !== epoch) return;
+        if (!valid(result) || !same(draft, result)) throw Error();
+        v.feedback = result;
+        edits.delete(id);
+        saving = false;
+        drawRoster();
+        drawReview();
+        view.querySelector('.g12-note').textContent = 'Feedback returned to ' + code + ' · Version ' + v.version + '.';
+      } catch (error) {
+        if (ticket !== epoch || expired(error)) return;
+        saving = ready = false;
+        drawRoster();
+        drawReview();
+        status.textContent = 'Could not confirm the return. Refresh class to check the latest record. Your edits are still here.';
+      }
+    }
+  }
+
+  async function refresh() {
+    if (saving) return;
+    const ticket = ++epoch;
+    if (!panel.contains(box)) {
+      box.open = false;
+      count.textContent = 'Checking submissions…';
+      panel.replaceChildren(box, status);
+      panel.hidden = false;
+    }
+    try {
+      const result = await cloud.g12Roster();
+      if (ticket !== epoch) return;
+      rows = checked(result);
+      for (const {code, versions} of rows) {
+        for (const v of versions) {
+          const draft = edits.get(key(code, v));
+          if (draft && same(draft, v.feedback)) edits.delete(key(code, v));
+        }
+      }
+      ready = true;
+      status.textContent = '';
+    } catch (error) {
+      if (ticket !== epoch || expired(error)) return;
+      if (error?.status === 403) {
+        reset();
+        panel.replaceChildren(status);
+        panel.hidden = false;
+        status.textContent = 'Access to G12 submissions is unavailable.';
+        return;
+      }
+      ready = false;
+      status.textContent = 'Could not check G12 submissions. Refresh class to try again.';
+    }
+    drawRoster();
+    if (!ready) count.textContent = 'Check unavailable';
+    drawReview();
+  }
+
+  document.getElementById('sign-out').addEventListener('click', e => {
+    if (e.isTrusted && edits.size && !window.confirm('Sign out and discard unsaved G12 marks?')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener('beforeunload', e => {
+    if (edits.size) { e.preventDefault(); e.returnValue = true; }
+  });
+  return Object.freeze({refresh, reset});
+})();
+
 'use strict';
 
 // Private receipts are kept apart from the adapted practice reader. The class
@@ -3603,6 +4308,7 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
   function resetScreen() {
     dashboard.hidden = true;
     window.StudioTeacher?.reset();
+    window.G12Teacher?.reset();
     el('lesson-focus').hidden = true;
     el('lesson-focus').replaceChildren();
     Review.reset();
@@ -3750,6 +4456,7 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.
       if (!automatic) window.StudioTeacher?.refresh();
+      if (!automatic) window.G12Teacher?.refresh();
     } catch {
       if (ticket === epoch) sessionEnd('Could not verify the class data. Sign in to try again.', true);
     } finally {
