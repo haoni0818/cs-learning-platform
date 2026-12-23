@@ -25,10 +25,20 @@
     ['IPv4','Internet Protocol version 4. A version of IP with its own address format.'],
     ['IPv6','Internet Protocol version 6. A version of IP with its own address format.'],
     ['DNS','Domain Name System. A naming service used on the Internet.'],
+    ['URL','Uniform Resource Locator. The address of a resource.'],
+    ['HTTP','Hypertext Transfer Protocol. A set of rules for web requests and responses.'],
+    ['HTTPS','HTTP over a secure connection.'],
+    ['FTP','File Transfer Protocol. A set of rules for transferring files.'],
+    ['WLAN','Wireless local area network.'],
+    ['WAP','Wireless access point.'],
+    ['WNIC','Wireless network interface card.'],
+    ['NIC','Network interface card.'],
+    ['NAT','Network address translation. A network device rewrites addresses as traffic passes through it.'],
+    ['TTL','Time to live. In DNS this limits how long a stored record may be reused.'],
     ['IMAP','Internet Message Access Protocol. A way for a mail app to access messages on a server.']
   ]);
   const units=new Set(['kHz','Hz','ms','KiB','MiB','kB','MB']);
-  const tokens=/CSMA\/CD|UTF[-‑]8|LANs?|WANs?|IPv[46]|IMAP|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
+  const tokens=/CSMA\/CD|UTF[-‑]8|WLAN|LANs?|WANs?|IPv[46]|HTTPS?|IMAP|FTP|URL|WAP|WNIC|NIC|NAT|TTL|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
   const word=/[\p{L}\p{M}\p{N}_]/u;
   const panels=new WeakMap();
   let serial=0;

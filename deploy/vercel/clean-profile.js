@@ -10,11 +10,12 @@ window.CleanProfile = (() => {
   const day = d => int(d,3000000);
   const stamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)
     && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
-  const topics = ['Number systems','Signed integers','Character encoding','Images','Sound sampling','Data compression'];
+  const firstTopics = ['Number systems','Signed integers','Character encoding','Images','Sound sampling','Data compression'];
   const cardSizes = [4,4,3,5,4,4];
-  const card = id => int(id,54) && id%10 < cardSizes[Math.floor(id/10)];
-  const skill = id => int(id,24);
-  const size = id => skill(id) ? (id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
+  const firstCards = cardSizes.flatMap((n,i)=>Array.from({length:n},(_,j)=>10*i+j));
+  const card = id => firstCards.includes(id) || window.GuestRecall?.networks?.cards.includes(id);
+  const skill = id => int(id,24) || window.GuestRecall?.networks?.skills.includes(id);
+  const size = id => skill(id) ? (id>=24 ? 4 : id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
   const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
 
   function homework(source,week) {
@@ -54,7 +55,7 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
-        if (practice && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
+      if (practice && id<24 && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }
     return result;
@@ -72,18 +73,25 @@ window.CleanProfile = (() => {
     return rows;
   }
 
-  function session(raw,key,title,validId) {
+  function session(raw,key,title,validId,topics) {
     if (!map(raw) || !day(raw.day) || !Array.isArray(raw.ids) || !raw.ids.length || raw.ids.length > 5 ||
         !Array.isArray(raw.results) || raw.results.length > raw.ids.length ||
         !int(raw.pos,raw.ids.length+1) || ![raw.pos,raw.pos+1].includes(raw.results.length)) return;
     const ids = [...raw.ids], results = [...raw.results];
-    const cards = key.startsWith('card');
+    const saved = key==='saved';
+    const cards = key.startsWith('card') || (saved && raw.cards===true);
     if (!results.every(bool) || new Set(ids).size !== ids.length || !ids.every(cards ? card : validId)) return;
+    if (raw.cards!==undefined && raw.cards!==cards) return;
+    // Topic slots must not resume a different topic's (or chapter's) work.
+    // Daily and scheduled sets can legitimately span more than one chapter.
+    if (key.startsWith('skills-') && !ids.every(id=>skill(id) && key==='skills-'+Math.floor(id/4))) return;
+    if (key.startsWith('cards-') && !ids.every(id=>key==='cards-'+Math.floor(id/10))) return;
+    if (saved && ids.length!==1) return;
     if (key === 'daily' && ids.length !== 3) return;
-    const scheduled = ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
-    if (raw.title === 'Review') title = 'Review';
+    const scheduled = saved ? [] : ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
+    if (!saved && raw.title === 'Review') title = 'Review';
     else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
-    const optional = raw.optional === true || key === 'extra' || (!cards && title === 'Review');
+    const optional = saved || raw.optional === true || key === 'extra' || (!cards && title === 'Review');
     if (key === 'focus') {
       const topic = Math.floor(ids[0]/4);
       if (raw.cards || optional || raw.scheduled?.length || !ids.every(id=>skill(id) && Math.floor(id/4)===topic)) return;
@@ -119,6 +127,10 @@ window.CleanProfile = (() => {
     if (!map(state)) throw new Error('Invalid local profile.');
     const week = window.WeekOne;
     const clean = {days:[],passed:{},cards:{},cardReviews:{},tries:{},sessions:{},reviews:{},recent:{},logs:{}};
+    const networks = window.GuestRecall?.networks;
+    const topics = networks ? firstTopics.concat(window.GuestNetworks.topics.map(t=>t.name)) : firstTopics;
+    const skills = [...Array(24).keys(),...(networks?.skills || [])];
+    if (networks && own(state,'chapter')===2) clean.chapter = 2;
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
@@ -164,7 +176,7 @@ window.CleanProfile = (() => {
     }
     const validId = id => skill(id) || fields.has(id);
     // One in-progress hinted prompt per skill. Never retain hint text.
-    for (const id of [...Array(24).keys(),...fields]) {
+    for (const id of [...skills,...fields]) {
       const marked = own(state.reviewHints,id);
       if (map(marked) && day(marked.day) && int(marked.index,size(id))) {
         (clean.reviewHints ??= {})[id] = {day:marked.day,index:marked.index};
@@ -177,7 +189,7 @@ window.CleanProfile = (() => {
         if (rows?.length === 3) clean.logs[d] = rows;
       }
     }
-    for (let id=0; id<24; id++) {
+    for (const id of skills) {
       const recent = own(state.recent,id), tries = own(state.tries,id), r = own(state.reviews,id);
       if (own(state.passed,id) === true) clean.passed[id] = true;
       if (int(recent,size(id))) clean.recent[id] = recent;
@@ -191,8 +203,7 @@ window.CleanProfile = (() => {
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;
     }
     if (int(own(state.tries,'bonus'),10000000)) clean.tries.bonus = state.tries.bonus;
-    for (let id=0; id<54; id++) {
-      if (!card(id)) continue;
+    for (const id of [...firstCards,...(networks?.cards || [])]) {
       const known = own(state.cards,id), r = own(state.cardReviews,id);
       if (bool(known)) clean.cards[id] = known;
       if (own(state.cardMisses,id) === true) (clean.cardMisses ??= {})[id] = true;
@@ -215,18 +226,19 @@ window.CleanProfile = (() => {
       const scenes = state.scenes;
       const run = [3,7].includes(scenes.run) ? scenes.run : 0;
       const available = ['meadow'];
-      if (topics.some((_,i)=>[0,1,2,3].every(j=>clean.passed[4*i+j]))) available.push('coast');
+      if (firstTopics.some((_,i)=>[0,1,2,3].every(j=>clean.passed[4*i+j])) ||
+          networks?.complete(clean.passed)) available.push('coast');
       if (run>=3) available.push('grove');
       if (run>=7) available.push('starlight');
       const choice = available.includes(scenes.choice) ? scenes.choice : 'meadow';
       const seen = available.filter(id=>id!=='meadow' && Array.isArray(scenes.seen) && scenes.seen.includes(id));
       if (available.length>1) clean.scenes = {choice,run,seen};
     }
-    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',focus:'Practice',
+    const titles = {daily:'Daily three',extra:'Extra practice',scheduled:'Mistake review',review:'Review',focus:'Practice',saved:'Saved',
       single:'Mistake review',apply:'Apply it',cardReview:'Card review',cardMistake:'Flashcard',cardGoal:'One flashcard'};
     topics.forEach((title,i) => { titles['skills-'+i] = titles['cards-'+i] = title; });
     for (const [key,title] of Object.entries(titles)) {
-      set(clean.sessions,key,session(own(state.sessions,key),key,title,validId));
+      set(clean.sessions,key,session(own(state.sessions,key),key,title,validId,topics));
     }
     return clean;
   }

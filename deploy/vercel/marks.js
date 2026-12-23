@@ -12,10 +12,13 @@ window.StudyMarks = (() => {
     if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
     const {kind,id} = value;
     const index = Object.hasOwn(value,'index') ? value.index : undefined;
-    if (kind === 'card' && valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) {
+    const networks = window.GuestRecall?.networks;
+    if (kind === 'card' && ((valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) ||
+        networks?.cards.includes(id))) {
       return {kind,id};
     }
-    if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
+    if (kind === 'practice' && ((valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) ||
+        (networks?.skills.includes(id) && valid(index,4)))) {
       return {kind,id,index};
     }
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};

@@ -5,7 +5,21 @@
 ((root) => {
   const intervals = [1, 3, 7];
   const natural = n => Number.isSafeInteger(n) && n >= 0;
-  const skill = id => natural(id) && id < 24;
+  // Keep the old strides, even though each Networks topic only has three
+  // skills. Slot 4*i+3 is reserved and must never acquire a review.
+  const firstSkills = Array.from({length:24},(_,i)=>i);
+  const networkTopics = Array.from({length:9},(_,i)=>i+6);
+  const extension = Object.freeze({
+    skills:Object.freeze(networkTopics.flatMap(i=>[4*i,4*i+1,4*i+2])),
+    cards:Object.freeze(networkTopics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
+    complete:passed=>networkTopics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
+  });
+  // The bank can load after this module. Chapter 1 also runs on its own.
+  const networks = () => root.GuestNetworks?.topics?.length===9 ? extension : null;
+  const skillIds = () => networks() ? firstSkills.concat(extension.skills) : firstSkills;
+  const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
+  const size = id => id>=24 ? 4 : id===0 || id===16 ? 9 : 16;
+  const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
 
@@ -14,7 +28,7 @@
     if (!map(rows) || !Object.hasOwn(rows, id)) return null;
     const row = rows[id];
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
-        !natural(row.lastItem) || !natural(row.sourceItem) || !natural(row.day)) return null;
+        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
     const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due ? row : null;
   }
@@ -22,7 +36,7 @@
   // An omitted hint flag is unknown on older clients. Only explicit false
   // gives evidence of an independent pass. Never infer it from the stage.
   function record(state, id, itemIndex, day, correct, scheduled = false, assisted) {
-    if (!map(state) || !skill(id) || !natural(itemIndex) || !natural(day) ||
+    if (!map(state) || !skill(id) || !variant(id,itemIndex) || !natural(day) ||
         typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
         (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const prior = entry(state, id);
@@ -57,7 +71,7 @@
   function queue(state, day) {
     const rows = [];
     if (!natural(day)) return rows;
-    for (let id = 0; id < 24; id++) {
+    for (const id of skillIds()) {
       const row = entry(state, id);
       if (!row) continue;
       const {due, stage, lastItem} = row;
@@ -71,7 +85,7 @@
   }
 
   function pick(state, id, day, count) {
-    if (!skill(id) || !natural(day) || !natural(count) || !count) return null;
+    if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     const skip = [];
@@ -91,7 +105,7 @@
   // Keep one reference per missed question, independent of the schedule.
   // This also covers extra practice. No free text goes into the book.
   function remember(state, id, index, correct, origin, repair) {
-    if (!map(state) || !skill(id) || !natural(index) ||
+    if (!map(state) || !skill(id) || !variant(id,index) ||
         typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
     const previous = Array.isArray(saved) ? saved : [];
@@ -103,23 +117,24 @@
     // Keep only a closed coaching code for the latest actual miss. An
     // unrecognised new miss clears the previous advice for this variant.
     const code = correct ? before?.repair : repair;
-    if (root.RepairCoach?.valid(id,index,code)) row.repair = code;
+    if (id<24 && root.RepairCoach?.valid(id,index,code)) row.repair = code;
     const others = previous.filter(m => m?.index !== index);
     state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
   }
 
   function book(state, day) {
     const rows = queue(state, day);
-    for (let id = 0; id < 24; id++) {
+    for (const id of skillIds()) {
       const history = state.skillMisses?.[id];
       if (!Array.isArray(history) || !history.length) continue;
       if (rows.some(r => r.id === id)) continue;
-      rows.push({id, status:'extra', corrected:history.every(m => m?.corrected)});
+      const misses = history.filter(m=>variant(id,m?.index));
+      if (misses.length) rows.push({id, status:'extra', corrected:misses.every(m => m.corrected===true)});
     }
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book});
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.
@@ -127,11 +142,13 @@
     0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22,
     30, 31, 32, 33, 34, 40, 41, 42, 43, 50, 51, 52, 53,
   ]);
+  const allCards = new Set([...cardIds,...extension.cards]);
+  const deck = () => networks() ? allCards : cardIds;
   const cardIntervals = [1, 1, 3, 7, 14]; // Again, then four levels of Got it.
 
   function cardEntry(state, id) {
     const rows = state?.cardReviews, ratings = state?.cards;
-    if (!cardIds.has(id) || !map(rows) || !Object.hasOwn(rows, id) ||
+    if (!deck().has(id) || !map(rows) || !Object.hasOwn(rows, id) ||
         !map(ratings) || !Object.hasOwn(ratings, id) || !map(rows[id])) return null;
     const {stage, day, due} = rows[id], known = ratings[id];
     // Early practice can leave less than a full interval until the due date.
@@ -141,7 +158,7 @@
   }
 
   function rateCard(state, id, day, known) {
-    if (!map(state) || !cardIds.has(id) || !natural(day) || typeof known !== 'boolean') return false;
+    if (!map(state) || !deck().has(id) || !natural(day) || typeof known !== 'boolean') return false;
     const prior = cardEntry(state, id);
     if (prior && day < prior.day) return false;
     let stage = 0;
@@ -162,7 +179,7 @@
   function cardQueue(state, day) {
     const rows = [];
     if (!natural(day)) return rows;
-    for (const id of cardIds) {
+    for (const id of deck()) {
       const row = cardEntry(state, id);
       if (row) rows.push({...row, status: row.due <= day ? 'due' : 'waiting'});
     }
@@ -183,7 +200,7 @@
         if (last && last.day >= +key) days[key] = id;
       }
     }
-    for (const id of cardIds) {
+    for (const id of deck()) {
       const row = cardEntry(state, id);
       if (row && valid(row.day)) days[row.day] ??= id;
     }

@@ -5,7 +5,7 @@
 window.FirstSteps = (() => {
   const cardId = 2;
   function phase(state, hash) {
-    if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
+    if (state.chapter===2 || !['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
     if (state.reasoning||state.reasoningPending||state.labs||state.studio) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {

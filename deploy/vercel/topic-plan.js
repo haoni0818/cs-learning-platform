@@ -1,17 +1,17 @@
 'use strict';
 
-// Practice uses four consecutive skill IDs per topic. Card IDs overlap those
+// Practice reserves four consecutive skill IDs per topic. Card IDs overlap those
 // numbers and homework follow-ups have their own marks and review schedules.
 window.TopicPlan = (() => {
   const natural = n => Number.isSafeInteger(n) && n >= 0;
 
   function plan(state, topics, topic) {
     const unit = topics?.[topic];
-    if (!natural(topic) || topic >= 6 || !Array.isArray(unit?.skills) || unit.skills.length !== 4) return null;
-    const ids = [0,1,2,3].map(i => 4*topic+i);
+    if (!natural(topic) || topic >= 15 || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
+    const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
     const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
-    return {topic,name:unit.name,passed:4-remaining.length,total:4,remaining,resume:false,key:'focus'};
+    return {topic,name:unit.name,passed:ids.length-remaining.length,total:ids.length,remaining,resume:false,key:'focus'};
   }
 
   function resumable(session, topics, topic, today, focus) {
@@ -20,12 +20,12 @@ window.TopicPlan = (() => {
     if (focus && session.scheduled?.length) return false;
     const {ids,results,pos,item} = session;
     if (!Array.isArray(ids) || !ids.length || ids.length > 4 || new Set(ids).size !== ids.length ||
-        !ids.every(id => natural(id) && Math.floor(id/4) === topic) ||
+        !ids.every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
         !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
-    // A standard unit always starts with all four skills. Older optional
+    // A standard unit always starts with all its skills. Older optional
     // retries used the same slot with just the missed questions.
-    if (!focus && (ids.length !== 4 || ids.some((id,i) => id !== 4*topic+i))) return false;
+    if (!focus && (ids.length !== topics[topic].skills.length || ids.some((id,i) => id !== 4*topic+i))) return false;
     // A feedback screen must retain the exact prompt it was marked against.
     if (results.length > pos) {
       const items = topics[topic].skills[ids[pos]%4]?.items;
@@ -55,7 +55,8 @@ window.TopicPlan = (() => {
     if (focus && unanswered(state.sessions.focus,focus.remaining)) return focus;
     const due = new Set(window.GuestRecall.queue(state,today).filter(r => r.status === 'due').map(r => r.id));
     const candidates = [];
-    for (let topic=0; topic<6; topic++) {
+    for (let topic=0; topic<topics.length; topic++) {
+      if ((state?.chapter===2)!==(topic>=6)) continue;
       const entry = plan(state,topics,topic);
       if (!entry?.remaining.length) continue;
       const key = 'skills-'+topic;

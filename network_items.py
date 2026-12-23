@@ -606,8 +606,8 @@ _PAIRS = {
     # 9 · The web and the Internet
     (9, 0): (
         _q(
-            "A pupil opens webmail in a browser. Later a mail app fetches messages directly "
-            "using IMAP. Which comparison is accurate?",
+            "A pupil reads email over the Internet using webmail in a browser, then a mail app "
+            "using IMAP, a mail retrieval protocol. Which comparison is correct?",
             "Both use the Internet, but only the browser uses the Web here.",
             "Both use the Web because both can retrieve the same messages.",
             "Only the browser uses the Internet because the app uses IMAP.",

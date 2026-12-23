@@ -51,6 +51,9 @@ window.ChallengePicker = (() => {
     icon(swap,'M4 10a8 8 0 0 1 13-4l3 3M20 4v5h-5M20 14a8 8 0 0 1-13 4l-3-3M4 20v-5h5');
     const prompt=add(card,'p');
     prompt.setAttribute('aria-live','polite');
+    const answers=add(card,'ol','pick-options');
+    answers.type='A';
+    answers.setAttribute('aria-label','Answer choices');
     const hints=add(body,'fieldset','pick-hints');
     add(hints,'legend','','Choose a hint');
     let pos=Math.floor(Math.random()*choices.length),style=0,revision=0;
@@ -97,8 +100,12 @@ window.ChallengePicker = (() => {
     }
     function preview() {
       const row=question(0);
-      title.textContent=row.name;
+      answers.hidden=row.item.format!=='choice';
+      // A skill name can give away the concept the recipient must identify.
+      title.textContent=answers.hidden?row.name:topics[Math.floor(skill/4)].name;
       terms(prompt,row.item.prompt);
+      answers.replaceChildren();
+      if(!answers.hidden)for(const option of row.item.options)add(answers,'li','',option);
       texts.forEach((node,n)=>{node.textContent=question(n).hint;});
       resetCopy();
     }

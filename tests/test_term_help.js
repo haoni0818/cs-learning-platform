@@ -62,3 +62,10 @@ test('avoid nested controls and prompts asking for an expansion',()=>{
     assert.deepEqual(question().render(text),[]);
   }
 });
+
+test('network glossary keeps longer abbreviations intact and skips definitions',()=>{
+  const {render}=question();
+  const labels=['URL','HTTP','HTTPS','WLAN','LAN','WAP','NIC','WNIC','NAT','TTL','FTP'];
+  assert.deepEqual(render(labels.join(' ')).map(b=>b.textContent),labels);
+  assert.deepEqual(render('What does WNIC stand for?'),[]);
+});

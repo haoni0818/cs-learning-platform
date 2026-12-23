@@ -1,4 +1,4 @@
-"""Build only the public, self-marked Chapter 1 exercises into a fresh directory.
+"""Build the public, self-marked exercises for Chapters 1 and 2 in a fresh directory.
 
 The answers are intentionally public. Never use this bundle as evidence for marks.
 No school API, student files, environment secrets or past-paper bank are needed.
@@ -16,6 +16,7 @@ if not __package__:
 import daily_quick
 from scripts import build_study_preview as preview
 from scripts.guest_coaching import coaching
+from scripts.guest_networks import network_topics
 from starter_cards import CONCEPT_CARDS
 
 
@@ -123,7 +124,14 @@ def build(out, student_origin=None):
     if coach.count(marker) != 1:
         raise ValueError("Missing or duplicate Chapter 1 coaching slot")
     payload = json.dumps(coaching(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules),
+    # Keep the original bank and its share links byte-compatible. Only
+    # original English case studies and recall prompts enter this module.
+    network = _file("deploy/vercel/networks.js")
+    slot = b"/*NETWORK_TOPICS*/[]"
+    if network.count(slot) != 1:
+        raise ValueError("Expected one network topic slot")
+    content = json.dumps(network_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    files["recall.js"] = b"\n;\n".join([network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
@@ -140,7 +148,8 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/lab.css"),
                                     _file("deploy/vercel/studio.css"),
                                     _file("deploy/vercel/studio-remix-view.css"),
-                                    _file("deploy/vercel/repair.css")))
+                                    _file("deploy/vercel/repair.css"),
+                                    _file("deploy/vercel/networks.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

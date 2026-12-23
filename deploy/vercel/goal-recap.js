@@ -14,27 +14,38 @@ window.GoalRecap = (() => {
   function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
-    const field = add(form,'label','field');
-    const input = add(field,'input');
-    input.placeholder = 'Try again';
-    input.setAttribute('aria-label','Retry '+row.skill.name);
-    input.maxLength = 32;
-    input.spellcheck = false;
-    input.autocapitalize = 'off';
-    input.setAttribute('autocorrect','off');
-    if (row.item.format==='binary') input.inputMode = 'numeric';
-    if (row.item.unit) add(field,'span','',row.item.unit);
-    add(form,'button','primary','Check').type = 'submit';
+    const choice=row.item.format==='choice';
+    let input;
+    if(choice){
+      input=window.GuestNetworks.choices(form,row.item,add).querySelector('input');
+    }else{
+      const field = add(form,'label','field');
+      input = add(field,'input');
+      input.placeholder = 'Try again';
+      input.setAttribute('aria-label','Retry '+row.skill.name);
+      input.maxLength = 32;
+      input.spellcheck = false;
+      input.autocapitalize = 'off';
+      input.setAttribute('autocorrect','off');
+      if (row.item.format==='binary') input.inputMode = 'numeric';
+      if (row.item.unit) add(field,'span','',row.item.unit);
+    }
+    const submit=add(form,'button','primary','Check');
+    submit.type='submit';
+    if(choice){
+      submit.disabled=true;
+      form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');note.textContent='';};
+    }
     const note = add(detail,'p','recap-result');
     note.setAttribute('role','status');
     form.onsubmit = e => {
       e.preventDefault();
       if (!form.isConnected) return;
       let right;
-      try { right = check(row.item,input.value); }
+      try { right = check(row.item,choice?window.GuestNetworks.read(form,row.item):input.value); }
       catch (error) { note.textContent = error.message; input.focus(); return; }
       const coach = window.RepairCoach;
-      const code = !right && coach && Number.isInteger(row.id)
+      const code = !choice && !right && coach && Number.isInteger(row.id)
         ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
       const saved = record(row,right,code);
       if (right && saved) {
@@ -56,8 +67,14 @@ window.GoalRecap = (() => {
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
       }
-      input.focus();
-      input.select();
+      if(choice){
+        note.tabIndex=-1;
+        note.focus({preventScroll:true});
+        note.scrollIntoView({block:'nearest'});
+      }else{
+        input.focus();
+        input.select();
+      }
     };
   }
 

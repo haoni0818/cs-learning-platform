@@ -19,7 +19,8 @@ window.StudyScenes = (() => {
     if ([3,7].includes(previous?.run)) best = Math.max(best,previous.run);
     const run = best>=7 ? 7 : best>=3 ? 3 : 0;
     const complete = Array.from({length:6},(_,i)=>i).some(i=>
-      [0,1,2,3].every(j=>state.passed?.[4*i+j]===true));
+      [0,1,2,3].every(j=>state.passed?.[4*i+j]===true)) ||
+      window.GuestRecall?.networks?.complete(state.passed);
     const earned = ids.filter(id=>id==='meadow'||(id==='coast' ? complete : run>=steps[id]));
     const choice = earned.includes(previous?.choice) ? previous.choice : 'meadow';
     const seen = earned.filter(id=>id!=='meadow' &&
@@ -104,7 +105,7 @@ window.StudyScenes = (() => {
       button(area,'small-btn',action,()=>{dlg.close();start();});
       if (!view.earned.includes('coast')) {
         const hint=plan.targets?.length?'Pass '+plan.targets.join(' and ')+' to unlock Paper boat.':
-          'Pass all four skills in one topic to unlock Paper boat. You can do this over several days.';
+          'Pass every skill in one topic to unlock Paper boat. You can do this over several days.';
         add(dlg,'p','scene-note',hint);
       }
     }

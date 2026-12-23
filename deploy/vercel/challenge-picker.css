@@ -12,11 +12,15 @@
 .pick-heading,.pick-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pick-heading{padding:14px var(--edge);flex:none}
 .pick-heading h2{font-size:clamp(20px,5.6vw,24px)}
-.pick-body{padding:0 var(--edge) 6px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.pick-body{padding:0 var(--edge) 6px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;scrollbar-width:thin}
 .pick-preview{background:var(--pale);padding:4px 16px 15px;border-radius:16px}
 .pick-line{color:var(--leaf);font-size:14px}
 .pick-preview p{margin:1px 0 0;font-weight:580;line-height:1.45;white-space:pre-line;color:var(--ink)}
 .pick-preview .term-help-note{margin:8px 0 0;background:#fff}
+.pick-options{padding-inline-start:1.6em;font-size:15px;line-height:1.4;margin:10px 0 0}
+.pick-options li{padding-inline-start:.25em}
+.pick-options li+li{margin-top:5px}
+.pick-options li::marker{font-weight:700;color:var(--leaf)}
 .pick-swap:not([hidden]),.pick-copy:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px}
 .pick-swap{border-radius:10px;font-weight:640;margin-right:-6px;padding-inline:6px}
 .pick-swap:hover{background:#d0ebdd}

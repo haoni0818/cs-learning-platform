@@ -36,6 +36,10 @@
   const labs=window.CSLab;
   const studio=window.QuestionStudio;
   const coach=window.RepairCoach;
+  const networks=window.GuestNetworks;
+  const currentTopic=i=>networks.inChapter(state,i);
+  const currentSkill=id=>currentTopic(Number.isInteger(id)?Math.floor(id/4):0);
+  const currentCard=id=>currentTopic(Math.floor(id/10));
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -304,7 +308,7 @@
     tile.dataset.colour=i%3;tile.setAttribute('aria-hidden','true');
     const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 32 32');
-    path.setAttribute('d',sketches[i]);svg.append(path);tile.append(svg);
+    path.setAttribute('d',sketches[i]||networks.sketches[i-6]);svg.append(path);tile.append(svg);
   }
   const cardTopic=id=>topics[Math.floor(id/10)];
   const concept=id=>cardTopic(id)?.cards[id%10];
@@ -313,11 +317,11 @@
   // Previous releases stored only ratings. Offer an unresolved "Again"
   // for revision without inventing a date for it or for old successes.
   function cardPlan(today){
-    const rows=window.GuestCards.queue(state,today);
+    const rows=window.GuestCards.queue(state,today).filter(r=>currentCard(r.id));
     const due=rows.filter(r=>r.status==='due').map(r=>r.id);
     const earlier=Object.keys(state.cards).map(Number).filter(id=>Number.isInteger(id)&&id>=0&&concept(id)&&
       state.cards[id]===false&&!window.GuestCards.entry(state,id));
-    const ready=due.concat(earlier);
+    const ready=due.concat(earlier.filter(currentCard));
     return {ready,next:rows.find(r=>r.status==='waiting')?.due};
   }
   function openTab(id){
@@ -443,6 +447,7 @@
     const grid=add(app,'section','decks');
     grid.setAttribute('aria-label','Flashcard decks');
     topics.forEach((topic,i)=>{
+      if(!currentTopic(i))return;
       const k='cards-'+i;
       const total=topic.cards.length,known=count('cards',i);
       const ready=plan.ready.filter(id=>Math.floor(id/10)===i).length;
@@ -518,6 +523,7 @@
     [30,12],[31,14],[33,13],                   // Depth, bitmap header, vectors
     [40,16],[41,17],[42,16],[43,18],           // Samples and channels
     [50,22],[51,21],[52,20],                   // Dictionary and RLE
+    ...networks.links
   ]);
   function cardFinish(end,ids,missed){
     const recalled=ids.length-missed.length;
@@ -815,8 +821,9 @@
       lineIcon(add(row,'span','goal-arrow'),'next');
       row.setAttribute('aria-label',name+(complete?', complete. ':'. ')+detail);
     };
-    const dailyText=done?(state.sessions.daily?'Complete · See results':'Complete · View answers'):state.sessions.daily?
-      'Continue · '+state.sessions.daily.results.length+' of 3 answered':
+    const paused=state.sessions.daily;
+    const dailyText=done?(paused?'Complete · See results':'Complete · View answers'):paused?
+      (currentSkill(paused.ids[0])?'Continue':'Resume Ch. '+(paused.ids[0]>=24?2:1))+' · '+paused.results.length+' of 3 answered':
       tip.startsWith('Revisit')?tip:'Answer 3 short questions';
     task('daily','Daily three',dailyText,done,!done,()=>{
       if(done){
@@ -860,6 +867,15 @@
     if(focus){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
   const guideKey=()=>key+':guide:'+profiles.id;
+  function chooseChapter(number){
+    if(number===2)state.chapter=2;else delete state.chapter;
+    if(state.guide==='daily')delete state.guide;
+    if(persistent)save();
+    mode=mode==='cards'?'cards':'skills';
+    try{history.replaceState(null,'',mode==='cards'?'#flashcards':'#today');}catch{}
+    home();
+    app.querySelector('.chapter-select')?.focus({preventScroll:true});
+  }
   function home(focus=false){
     clear();session=null;homeworkOpen=false;
     earnedNow=null;
@@ -873,8 +889,9 @@
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
       !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio?.plays?.length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
-    add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
-    add(heading,'h1','',step?'Your first lesson':'Information representation');
+    networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
+    if(step)heading.querySelector('h1').textContent='Your first lesson';
+    document.title='Chapter '+(state.chapter===2?'2':'1')+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
       homeworkEntry();
@@ -936,21 +953,25 @@
       add(head,'span','total',n+' to revisit');
       showMistakes(book,work,cards,warmups,decisions,experiments,authored);return;
     }
-    const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
-    add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
+    const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
+    const total=state.chapter===2?(mode==='cards'?36:27):24;
+    add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
-    const activities=cases.options(app,state,today,openCase);
-    labs.tile(activities,state,openLab,{add,button});
-    studio.tile(activities,state,openStudio,{add,button});
+    if(state.chapter!==2){
+      const activities=cases.options(app,state,today,openCase);
+      labs.tile(activities,state,openLab,{add,button});
+      studio.tile(activities,state,openStudio,{add,button});
+    }
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
     topics.forEach((topic,i)=>{
+      if(!currentTopic(i))return;
       const k='skills-'+i;
       const key=pausedFocus?.topic===i&&!state.sessions[k]?'focus':k;
       const b=button(grid,'unit','',()=>start(key,i));
       const score=count('passed',i);
       const size=topic.skills.length;
-      const num=add(b,'span','number',score===size?'':String(i+1).padStart(2,'0'));
+      const num=add(b,'span','number',score===size?'':String(i<6?i+1:i-5).padStart(2,'0'));
       if(score===size){num.classList.add('done');lineIcon(num,'check');}
       const detail=add(b,'span','detail');
       add(detail,'strong','',topic.name);
@@ -961,7 +982,7 @@
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
     if(done)button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
-    if(profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
+    if(state.chapter!==2&&profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
@@ -1030,11 +1051,13 @@
   function skillPlan(today,extra,ready=dueNow()){
     // Retain one rotating slot for breadth, even with a backlog. Prefer the
     // oldest reviews and do not repeat a skill inside a three-question round.
+    ready=ready.filter(r=>currentSkill(r.id));
     const rows=reviewRows();
     const {work,regular,due}=dueSet(extra?ready.filter(r=>Number.isInteger(r.id)):ready,extra?0:2);
     const offset=extra?1+(state.tries.bonus||0):0;
     const ids=due.slice();
-    const cycle=Array.from({length:24},(_,n)=>((today+offset)*3+n)*7%24);
+    const cycle=state.chapter===2?networks.cycle(state,today+offset,extra):
+      Array.from({length:24},(_,n)=>((today+offset)*3+n)*7%24);
     const active=new Set(rows.filter(r=>r.status!=='kept').map(r=>r.id));
     // If every skill is already in the book, use waiting skills first.
     const pool=[...cycle.filter(id=>!active.has(id)),...cycle.filter(id=>!regular.includes(id)),...regular];
@@ -1200,7 +1223,7 @@
     if(!done){
       const plan=skillPlan(today,false,due),count=plan.due.length;
       if(followSkills.has(plan.ids[0]))return ['Daily three','Revisit homework Q'+skillFor(plan.ids[0]).number+' with new numbers.','Start daily three','daily'];
-      const note=count?['','One review','Two reviews','Three reviews'][count]+' in this set. First up · '+skillFor(due[0].id).name:
+      const note=count?['','One review','Two reviews','Three reviews'][count]+' in this set. First up · '+skillFor(plan.ids[0]).name:
         'Three short questions to refresh your memory.';
       return ['Daily three',note,'Start daily three','daily'];
     }
@@ -1235,7 +1258,8 @@
     }
     const question=add(panel,'article',peer?'question challenge-question':'question');
     const kicker=add(question,'div','question-kicker');
-    add(kicker,'div','eyebrow',skill.name);
+    const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
+    add(kicker,'div','eyebrow',session.title===subject?'Choose one answer':subject);
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
     if(session.item===undefined&&(scheduled||slot==='daily'))session.hintUsed=false;
@@ -1260,6 +1284,7 @@
     }
     const index=session.item;
     const item=skill.items[index];
+    const choice=item.format==='choice';
     marks().mount(kicker,savedRef(id,index));
     const pendingHint=state.reviewHints?.[id];
     if(scheduled&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
@@ -1267,7 +1292,8 @@
     function feedback(answer,code){
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
-      if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
+      if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,terms});
+      else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
         add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
         terms(add(block,'p'),item.explanation);
       }
@@ -1320,13 +1346,18 @@
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
-    const field=add(form,'label','field');
-    const a=add(field,'input');a.name='answer';a.maxLength=32;
-    a.autocomplete='off';a.setAttribute('autocorrect','off');a.autocapitalize='off';a.spellcheck=false;
-    a.setAttribute('aria-label','Your answer');
-    a.placeholder='Your answer';
-    if(item.format==='binary')a.inputMode='numeric';
-    if(item.unit)add(field,'span','',item.unit);
+    let a;
+    if(choice){
+      a=networks.choices(form,item,add).querySelector('input');
+    }else{
+      const field=add(form,'label','field');
+      a=add(field,'input');a.name='answer';a.maxLength=32;
+      a.autocomplete='off';a.setAttribute('autocorrect','off');a.autocapitalize='off';a.spellcheck=false;
+      a.setAttribute('aria-label','Your answer');
+      a.placeholder='Your answer';
+      if(item.format==='binary')a.inputMode='numeric';
+      if(item.unit)add(field,'span','',item.unit);
+    }
     const msg=add(form,'p','error');msg.setAttribute('role','alert');
     const hint=add(form,'details');
     const hintLabel=add(hint,'summary','',peer?'Your friend’s hint':session.hintUsed?'Hint used':'Hint');
@@ -1341,12 +1372,17 @@
     };
     hintLabel.addEventListener('click',()=>{if(!hint.open)markHint();});
     hint.addEventListener('toggle',()=>{if(hint.open)markHint();});
-    add(form,'button','primary','Check answer').type='submit';
+    const submit=add(form,'button','primary','Check answer');
+    submit.type='submit';
+    if(choice){
+      submit.disabled=true;
+      form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');msg.textContent='';};
+    }
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
       let correct,answer;
-      try{answer=coach.normalise(item,a.value);correct=matches(item,answer);}
+      try{answer=choice?networks.read(form,item):coach.normalise(item,a.value);correct=matches(item,answer);}
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
@@ -1394,7 +1430,7 @@
       rememberScenes(prior);
       save();form.remove();feedback(answer,code);
     };
-    if(matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
+    if(!choice&&matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
   }
   function advance(){
     if(slot==='apply'){
@@ -1444,12 +1480,14 @@
       state.ratings=[...original,{id:ratingId,activity,day:date,stars,comment}].slice(-60);
       if(!save()){state.ratings=original;throw Error();}
     }});
-    const completed=window.StudioRound.items(topics,{...session,slot});
-    window.StudioRound.mount(end,completed,{
-      edit:r=>studioFromRound('#studio/improve/'+r.skill+'/'+r.index),
-      create:r=>studioFromRound(r?'#studio/build/'+Math.floor(r.skill/4):'#studio')
-    });
-    if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
+    if(!ids.some(id=>Number.isInteger(id)&&id>=24)){
+      const completed=window.StudioRound.items(topics,{...session,slot});
+      window.StudioRound.mount(end,completed,{
+        edit:r=>studioFromRound('#studio/improve/'+r.skill+'/'+r.index),
+        create:r=>studioFromRound(r?'#studio/build/'+Math.floor(r.skill/4):'#studio')
+      });
+      if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
+    }
     if(unlock)return;
     if(session.optional&&!cards){
       button(end,'primary','Back to practice',home);return;
@@ -1484,10 +1522,10 @@
     button(end,missed.length?'exit':'primary','Back to practice',home);
   }
   function matches(q,answer){
-    return ['binary','hex','letter'].includes(q.format)?answer===q.answer:Number(answer)===Number(q.answer);
+    return ['binary','hex','letter','choice'].includes(q.format)?answer===q.answer:Number(answer)===Number(q.answer);
   }
   function check(q,raw){
-    return matches(q,coach.normalise(q,raw));
+    return matches(q,q.format==='choice'?raw:coach.normalise(q,raw));
   }
   async function init(){
     try{
@@ -1499,6 +1537,7 @@
         topics=(await res.json()).topics;
       }
       window.StudioCodes.useBank(topics);
+      topics=topics.concat(networks.topics);
       const local=window.LocalProfiles;
       persistent=local.open(key);
       if(window.ClassCloud){
@@ -1537,6 +1576,11 @@
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(location.hash==='#chapter-2'||location.hash==='#chapter-1'){
+      // Viewing a chapter link alone must never consume an account import.
+      if(location.hash==='#chapter-2')state.chapter=2;else delete state.chapter;
+      mode='skills';home();return;
+    }
     if(location.hash.startsWith('#studio')){
       const old=history.state?.studioPage===location.hash?history.state:null;
       openStudio(location.hash,old?.studioSource,old?.studioResult);return;

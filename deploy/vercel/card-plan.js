@@ -14,6 +14,7 @@
     [42,40], [41], [43], [41],       // audio
     [51,52], [51], [50], [],         // compression
   ];
+  for(const [card,id] of root.GuestNetworks?.links||[])(concepts[id]??=[]).push(card);
 
   function pick(state, today, topics, pendingIds) {
     const homework = root.GuestFollowUp.rows(state, today);
@@ -53,7 +54,8 @@
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
-    const ids = topics.flatMap((topic, i) => topic.cards.map((_, j) => 10 * i + j));
+    const ids = topics.flatMap((topic, i) => (state.chapter===2)===(i>=6) ?
+      topic.cards.map((_, j) => 10 * i + j) : []);
     const seen = id => typeof state.cards?.[id] === 'boolean';
     const calendar = root.GuestCards.calendar(state, today);
     const history = Object.keys(calendar).map(Number).filter(day => day < today)
