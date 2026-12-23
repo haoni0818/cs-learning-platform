@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-334L9gFHySWV/AKnZeedNeUrgYRmuGZPDuYmhxCMG78='; style-src 'sha256-Dx2egt/oCShJAHHe/n1viFE2zXzUDwpMTcpSyzRfArg='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZHQHGGMPfmbZ+2FIk3NX5ooXvz8JgweTcIkH8xvvOe0='; style-src 'sha256-VAze4Uz8RFm0Boa8D55IQo99vi8fmxozHFjvRiKbMgM='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -270,6 +270,14 @@ button.qr-approved:hover{background:#084e40}
   margin:6px 0 12px;border-radius:10px;border:1px solid #bed3c6;font:inherit;font-size:1rem;font-weight:400;color:#183b32}
 #g12-teacher .bar button{background:#096854;color:white;border-color:#096854;min-height:44px}
 #g12-teacher .bar button:enabled:hover{background:#075744}
+.g12-private,.g12-compare{padding:10px 14px;background:#eef6f0;border-radius:10px;font-size:.92rem}
+.g12-compare{margin-bottom:12px}
+.g12-compare summary{padding:10px 0}
+.g12-compare strong{display:block}
+.g12-compare p{margin:4px 0 10px;white-space:pre-wrap}
+.g12-actions strong{margin-right:auto}
+#g12-teacher .bar .g12-save-draft{background:white;color:#096854;border-color:#9bbfae}
+#g12-teacher .bar .g12-save-draft:enabled:hover{background:#e1f4ea}
 #g12-teacher .g12-note{font-size:.9rem;margin:8px 0 0}
 @media(max-width:620px){
   #g12-teacher>details>summary{grid-template-columns:minmax(0,1fr) 10px}
@@ -277,6 +285,9 @@ button.qr-approved:hover{background:#084e40}
   #g12-teacher>details>summary span{grid-column:1;justify-self:start}
   .g12-line select{padding:8px}
   #g12-teacher .g12-receipt select{width:100%}
+  #g12-teacher .g12-actions{gap:8px}
+  .g12-actions strong{flex-basis:100%}
+  .g12-actions button{flex:auto;padding-inline:10px}
   .g12-item details[open]{grid-column:1/-1}
   .g12-item details[open]+select{justify-self:start}
 }
@@ -645,7 +656,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=4dafbc14c2f7"></script>
+<script src="./cloud.js?v=1523df22210a"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2162,7 +2173,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=88#skill/'+id;
+        link.href='./?v=89#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -3681,7 +3692,8 @@ window.G12Week = window.OOPTasks && (() => {
 'use strict';
 
 // Keep G12 work out of the Chapter 1 roster and the shared practice reports.
-// An edit belongs to one immutable receipt for the life of this sign-in.
+// An edit belongs to one immutable receipt. Only an explicit save or return
+// leaves this tab. A saved marking draft never counts as returned feedback.
 window.G12Teacher = (() => {
   const panel = document.getElementById('g12-teacher');
   const week = window.G12Week, cloud = window.ClassCloud;
@@ -3701,10 +3713,15 @@ window.G12Teacher = (() => {
         typeof text === 'string' && text.length <= noteLimit));
   const same = (a, b) => a.comment === (b?.comment || '') &&
     week.items.every(q => a.marks[q.id] === b?.marks[q.id] && noteFor(a, q) === noteFor(b, q));
-  const valid = f => typeof f?.stamp === 'string' && !!f.stamp &&
+  const marked = f => week.items.filter(q => Number.isInteger(f.marks[q.id])).length;
+  const progress = f => marked(f) + ' of ' + week.items.length + ' marked';
+  const baseline = v => v.feedback || v.markingDraft;
+  const valid = (f, partial = false) => typeof f?.stamp === 'string' && !!f.stamp &&
     typeof f.comment === 'string' && f.comment.length <= 1000 && validNotes(f.notes) &&
-    week.items.every(q => Number.isInteger(f.marks?.[q.id]) &&
-      f.marks[q.id] >= 0 && f.marks[q.id] <= q.marks);
+    f.marks && typeof f.marks === 'object' && !Array.isArray(f.marks) &&
+    Object.keys(f.marks).every(id => week.items.some(q => q.id === id)) &&
+    week.items.every(q => (partial && !Object.hasOwn(f.marks, q.id)) ||
+      (Number.isInteger(f.marks[q.id]) && f.marks[q.id] >= 0 && f.marks[q.id] <= q.marks));
 
   function add(parent, tag, text, style) {
     const node = document.createElement(tag);
@@ -3738,7 +3755,8 @@ window.G12Teacher = (() => {
         !roster.every(row => /^CS-[A-Z0-9]{8}$/.test(row.code) && Array.isArray(row.versions) &&
           row.versions.every((v, i) => v?.version === i + 1 && Number.isFinite(Date.parse(v.received)) &&
             week.items.every(q => typeof v.answers?.[q.id] === 'string') &&
-            (v.feedback === null || valid(v.feedback))))) throw Error();
+            (v.feedback === null || valid(v.feedback)) &&
+            (v.markingDraft == null || (!v.feedback && valid(v.markingDraft, true)))))) throw Error();
     return roster;
   }
   function expired(error) {
@@ -3785,7 +3803,8 @@ window.G12Teacher = (() => {
       open.disabled = !v || saving;
       open.setAttribute('aria-pressed', String(current?.code === code));
       add(open, 'strong', code);
-      const result = !v ? 'Not submitted' : v.feedback ? 'Returned · ' + score(v.feedback.marks) : 'To mark';
+      const result = !v ? 'Not submitted' : v.feedback ? 'Returned · ' + score(v.feedback.marks) :
+        v.markingDraft ? 'Private draft · ' + progress(v.markingDraft) : 'To mark';
       add(open, 'span', result);
       if (v) add(open, 'small', 'Version ' + v.version + ' · Received ' + time(v.received) + ' Shanghai');
       add(open, 'small', 'Unsaved feedback', 'g12-unsaved').hidden =
@@ -3922,16 +3941,19 @@ window.G12Teacher = (() => {
     const old = v !== row.versions.at(-1);
     const previous = row.versions[v.version - 2];
     const stamp = v.feedback?.stamp ?? null;
-    const draft = edits.get(id) || {stamp, marks:{...v.feedback?.marks}, comment:v.feedback?.comment || '',
-      notes:{...v.feedback?.notes}, reused:new Set()};
-    const conflict = edits.has(id) && (old || draft.stamp !== stamp);
+    const draftStamp = v.markingDraft?.stamp ?? null;
+    const saved = baseline(v);
+    const draft = edits.get(id) || {stamp, draftStamp, marks:{...saved?.marks}, comment:saved?.comment || '',
+      notes:{...saved?.notes}, reused:new Set()};
+    const conflict = edits.has(id) && (old || draft.stamp !== stamp || draft.draftStamp !== draftStamp);
     const top = add(view, 'div', undefined, 'bar g12-receipt');
     add(top, 'h3', code);
     const history = add(top, 'select');
     history.setAttribute('aria-label', 'Submission history for ' + code);
     for (const entry of [...row.versions].reverse()) {
       const title = (entry === row.versions.at(-1) ? 'Latest · ' : '') +
-        'Version ' + entry.version + ' · ' + time(entry.received) + ' Shanghai';
+        'Version ' + entry.version + ' · ' + time(entry.received) + ' Shanghai' +
+        (entry.markingDraft ? ' · Private draft' : '');
       add(history, 'option', title).value = entry.version;
     }
     history.value = v.version;
@@ -3941,8 +3963,18 @@ window.G12Teacher = (() => {
       view.querySelector('select').focus({preventScroll:true});
     };
     if (conflict) {
-      add(view, 'p', 'A newer submission or feedback is available. Your unsaved edits are shown below. ' +
+      add(view, 'p', 'This submission or its marking has changed. Your unsaved edits are shown below. ' +
         'They cannot overwrite a newer record.', 'wrong');
+      if (saved) {
+        const compare = add(view, 'details', undefined, 'g12-compare');
+        add(compare, 'summary', v.feedback ? 'View returned feedback' : 'View saved private draft');
+        week.items.forEach((q, i) => {
+          const n = saved.marks[q.id];
+          add(compare, 'strong', 'Q' + (i + 1) + ' · ' + (n === undefined ? 'Unmarked' : n + ' / ' + q.marks));
+          if (noteFor(saved, q)) add(compare, 'p', noteFor(saved, q));
+        });
+        if (saved.comment) add(compare, 'p', 'Overall · ' + saved.comment);
+      }
       button(view, 'Discard edits and open latest', () => {
         if (!window.confirm('Discard your unsaved feedback for ' + code + ' · Version ' + v.version + '?')) return;
         edits.delete(id);
@@ -3950,6 +3982,9 @@ window.G12Teacher = (() => {
         drawRoster();
         drawReview();
       });
+    } else if (v.markingDraft) {
+      add(view, 'p', 'Private draft · ' + progress(v.markingDraft) + ' · Only teachers can see this draft.' +
+        (old ? ' Earlier submission · Read only.' : ''), 'g12-private');
     } else if (old) {
       add(view, 'p', 'Earlier submission · Read only. Choose the latest version to return feedback.');
     } else if (v.feedback) {
@@ -3997,50 +4032,63 @@ window.G12Teacher = (() => {
       draft.comment = comment.value;
       update();
     };
-    const footer = add(view, 'div', undefined, 'bar');
+    const footer = add(view, 'div', undefined, 'bar g12-actions');
     const total = add(footer, 'strong');
-    const send = button(footer, v.feedback ? 'Update feedback' : 'Return feedback', save);
+    const keep = button(footer, 'Save draft', () => save(true));
+    keep.className = 'g12-save-draft';
+    keep.hidden = old || conflict || !!v.feedback;
+    const send = button(footer, v.feedback ? 'Update feedback' : 'Return feedback', () => save(false));
     send.hidden = old || conflict;
     const note = add(view, 'p', '', 'g12-note');
     note.setAttribute('role', 'status');
 
     function update() {
       refreshReuse?.();
-      if (same(draft, v.feedback)) edits.delete(id);
+      if (same(draft, saved)) edits.delete(id);
       else edits.set(id, draft);
       const changed = edits.has(id);
       roster.querySelector('[aria-pressed=true] .g12-unsaved').hidden =
         !row.versions.some(item => edits.has(key(code, item)));
-      const n = week.items.filter(q => Number.isInteger(draft.marks[q.id])).length;
-      const complete = n === week.items.length;
-      total.textContent = code + ' · ' + (complete ? score(draft.marks) : n + ' of ' + week.items.length + ' marked');
-      send.disabled = saving || !ready || !changed || !complete || conflict || old;
-      note.textContent = changed ? 'Unsaved · Edits stay in this tab until you return feedback or sign out.' : '';
+      const complete = marked(draft) === week.items.length;
+      total.textContent = code + ' · ' + (complete ? score(draft.marks) : progress(draft));
+      keep.disabled = saving || !ready || !changed || keep.hidden;
+      send.disabled = saving || !ready || (!changed && !v.markingDraft) || !complete || send.hidden;
+      note.textContent = changed ? (keep.hidden ? 'Unsaved · Edits stay in this tab.' :
+        'Unsaved · Save a private draft to continue later.') :
+        v.markingDraft ? 'Private draft saved. Students see marks only after you return feedback.' : '';
     }
     update();
-    async function save() {
-      if (send.disabled || saving || !ready || !view.contains(send)) return;
+    async function save(privateCopy) {
+      const action = privateCopy ? keep : send;
+      if (action.disabled || saving || !ready || !view.contains(action)) return;
       const ticket = ++epoch;
       saving = true;
       drawRoster();
       for (const node of view.querySelectorAll('select,textarea,button')) node.disabled = true;
-      note.textContent = 'Returning feedback…';
+      note.textContent = privateCopy ? 'Saving private draft…' : 'Returning feedback…';
       try {
-        const result = await cloud.g12Mark(code, v.version, {...draft.marks}, draft.comment, stamp, {...draft.notes});
+        const result = privateCopy
+          ? await cloud.g12SaveMarkingDraft(code, v.version, {...draft.marks}, draft.comment, draftStamp, {...draft.notes})
+          : await cloud.g12Mark(code, v.version, {...draft.marks}, draft.comment, stamp, {...draft.notes},
+              ...(draftStamp ? [draftStamp] : []));
         if (ticket !== epoch) return;
-        if (!valid(result) || !same(draft, result)) throw Error();
-        v.feedback = result;
+        if (!valid(result, privateCopy) || !same(draft, result)) throw Error();
+        if (privateCopy) v.markingDraft = result;
+        else { v.feedback = result; v.markingDraft = null; }
         edits.delete(id);
         saving = false;
         drawRoster();
         drawReview();
-        view.querySelector('.g12-note').textContent = 'Feedback returned to ' + code + ' · Version ' + v.version + '.';
+        if (!privateCopy) view.querySelector('.g12-note').textContent = 'Feedback returned to ' + code + ' · Version ' + v.version + '.';
       } catch (error) {
         if (ticket !== epoch || expired(error)) return;
         saving = ready = false;
         drawRoster();
         drawReview();
-        status.textContent = 'Could not confirm the return. Refresh class to check the latest record. Your edits are still here.';
+        status.textContent = (error?.code === 'conflict' ? 'The submission or marking changed.' :
+          privateCopy ? 'Could not confirm the draft save.' : 'Could not confirm the return.') +
+          ' Refresh class to check the latest record. Your edits are still here.';
+        view.querySelector('.g12-note').textContent = status.textContent;
       }
     }
   }
@@ -4062,7 +4110,7 @@ window.G12Teacher = (() => {
       for (const {code, versions} of rows) {
         for (const v of versions) {
           const draft = edits.get(key(code, v));
-          if (draft && same(draft, v.feedback)) edits.delete(key(code, v));
+          if (draft && same(draft, baseline(v))) edits.delete(key(code, v));
         }
       }
       ready = true;

@@ -826,9 +826,13 @@ window.CloudProgress=(()=>{
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
   async function leave(){
-    if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave())return;
+    if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave(true))return;
+    if(window.G12Homework?.hasPending?.(api.code)&&
+        !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
+    window.G12Homework?.stop?.();
+    window.G12Homework?.clearPending?.(api.code);
     api.logout();location.reload();
   }
   function retry(){
@@ -1665,7 +1669,7 @@ window.G12Checks=(()=>{
     const content=add(box,'div');
     draw(report);
   }
-  function mount(q,{input,controls,result,add,button}){
+  function mount(q,{input,controls,result,add,button,onCheck}){
     if(!Object.hasOwn(scope,q.id))return;
     const run=()=>{
       const raw=input.value;
@@ -1674,8 +1678,9 @@ window.G12Checks=(()=>{
       let report;
       try{report=check(q,raw);}
       catch{
-        report={status:'limited',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
+        report={status:'unavailable',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
       }
+      onCheck?.(report.status);
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);
@@ -1698,6 +1703,62 @@ window.G12Checks=(()=>{
 })();
 ;
 'use strict';
+
+// Only edits not yet acknowledged by the account. A pending answer never
+// becomes a submission, and is never part of a guest profile or import.
+window.G12Pending=(()=>{
+  const week=window.G12Week;
+  const key=code=>'cs-pending-draft:'+new URL('./',location.href).pathname+':'+week.id+':'+code;
+  const owner=code=>!!code&&window.ClassCloud?.g12&&window.ClassCloud.code===code;
+  function clear(code){
+    if(!code)return;
+    try{sessionStorage.removeItem(key(code));}catch{}
+  }
+  function checked(data){
+    if(!Number.isInteger(data?.version)||data.version<1||data.version>10||
+      !(data.stamp===null||typeof data.stamp==='string'&&data.stamp.length>0&&data.stamp.length<=64)||
+      !data.edits||typeof data.edits!=='object'||Array.isArray(data.edits))return null;
+    const edits={};
+    for(const q of week.items){
+      if(!Object.hasOwn(data.edits,q.id))continue;
+      if(!week.safeDraft(q.id,data.edits[q.id]))return null;
+      edits[q.id]=data.edits[q.id];
+    }
+    if(!Object.hasOwn(edits,data.last)||typeof data.last!=='string')return null;
+    return {version:data.version,stamp:data.stamp,edits,last:data.last};
+  }
+  function read(code){
+    if(!owner(code))return null;
+    try{
+      const raw=sessionStorage.getItem(key(code));
+      if(!raw)return null;
+      const copy=raw.length<=240000&&checked(JSON.parse(raw));
+      if(copy)return copy;
+    }catch{}
+    clear(code);
+    return null;
+  }
+  function save(code,data){
+    if(!owner(code))return false;
+    try{
+      const copy=checked(data);
+      if(!copy)return false;
+      sessionStorage.setItem(key(code),JSON.stringify(copy));
+      return true;
+    }catch{return false;}
+  }
+  // Check immutable receipts as well as the current draft. A lost response
+  // must never turn an acknowledged submission into a new edit.
+  function compare(copy,versions,stamp,answers){
+    const submitted=versions[copy.version-1]?.answers;
+    const changed=week.items.filter(({id})=>Object.hasOwn(copy.edits,id)&&
+      copy.edits[id]!==answers[id]&&copy.edits[id]!==submitted?.[id]);
+    return {changed,stale:copy.version!==versions.length+1||copy.stamp!==stamp};
+  }
+  return Object.freeze({read,save,clear,compare});
+})();
+;
+'use strict';
 window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
   const deadline=Date.parse('2026-12-28T00:00:00+08:00');
@@ -1707,7 +1768,23 @@ window.G12Homework=(()=>{
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
   const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
+  const checkLabels={review:'Check again',pass:'Checked',limited:'Limited check',
+    unavailable:'Unavailable',stopped:'Stopped',unchecked:'Not checked'};
+  function pythonStatus(result,task){
+    // The worker returns named Python errors for source problems and plain
+    // messages for unsupported operations. Missing results are inconclusive.
+    if(result.message)return /^[A-Za-z]+Error(?:$|:)/.test(result.message)?'review':'limited';
+    const rows=result.rows;
+    if(!Array.isArray(rows)||rows.length!==task.tests.length||
+        rows.some(row=>typeof row?.ok!=='boolean'))return 'unavailable';
+    return rows.some(row=>!row.ok)?'review':'pass';
+  }
+  const pending=window.G12Pending;
+  const hasPending=code=>!!pending.read(code);
   let dispose=null,guard=null;
+  function warnOutsideHomework(event){
+    if(!guard&&hasPending(window.ClassCloud.code)){event.preventDefault();event.returnValue=true;}
+  }
   function stop(){dispose?.();dispose=guard=null;}
   const gaps=marks=>marks?items.filter(q=>marks[q.id]<q.marks):[];
   const questionNumber=q=>'Q'+(items.indexOf(q)+1);
@@ -1721,6 +1798,13 @@ window.G12Homework=(()=>{
     let target=null;
     const go=button(card,'small-btn','Open homework →',()=>open(target));
     async function refresh(){
+      if(hasPending(window.ClassCloud.code)){
+        target=null;
+        status.textContent='Unsynced';
+        go.textContent='Review draft →';
+        description.textContent='Check your edits in this tab before closing it.';
+        return;
+      }
       try{
         const result=await window.ClassCloud.g12Work().overview();
         if(!card.isConnected)return;
@@ -1750,7 +1834,7 @@ window.G12Homework=(()=>{
     refresh();
     return refresh;
   }
-  function mistakes(host,{add,button,open,total,other,practice}){
+  function mistakes(host,{add,button,open,total,other,practice,report}){
     const group=add(host,'details','book-group library-misses');
     group.open=true;
     add(group,'summary','','Checking G12 feedback…');
@@ -1762,8 +1846,11 @@ window.G12Homework=(()=>{
         last=JSON.stringify(data);
         const {version,graded,marks}=data,missed=gaps(marks),pending=graded!==version;
         const empty=host.querySelector('.empty-book');
-        if(empty)empty.hidden=!!missed.length;
-        total.textContent=(other+(pending?0:missed.length))+' to revisit';
+        if(report)report(missed.length>0,pending?0:missed.length);
+        else{
+          if(empty)empty.hidden=!!missed.length;
+          total.textContent=(other+(pending?0:missed.length))+' to revisit';
+        }
         group.replaceChildren();group.hidden=!missed.length;
         if(!missed.length)return;
         add(group,'summary','','G12 homework · '+(pending?'V'+version+' awaiting marks':missed.length+' to review'));
@@ -1778,9 +1865,13 @@ window.G12Homework=(()=>{
         }
       }catch{
         if(!group.isConnected)return;
-        last='';group.hidden=false;group.replaceChildren();total.textContent=other+' to revisit';
+        last='';group.hidden=false;group.replaceChildren();
         const empty=host.querySelector('.empty-book');
-        if(empty)empty.hidden=true;
+        if(report)report(true,0);
+        else{
+          if(empty)empty.hidden=true;
+          total.textContent=other+' to revisit';
+        }
         add(group,'summary','','G12 feedback unavailable');
         button(group,'small-btn','Try again',refresh);
       }
@@ -1789,6 +1880,7 @@ window.G12Homework=(()=>{
     return refresh;
   }
   function mount(app,{add,button,back,focus}){
+    const code=window.ClassCloud.code;
     const root=add(app,'section','library');
     const top=add(root,'div','library-bar');
     const leave=button(top,'hw-link',focus?.book?'← Mistakes':'← Today',async()=>{
@@ -1797,7 +1889,7 @@ window.G12Homework=(()=>{
     const status=add(top,'span','','G12 · Week 1');
     status.setAttribute('role','status');
     const panel=add(root,'section','library-panel');
-    const live=()=>root.isConnected;
+    const live=()=>root.isConnected&&window.ClassCloud.code===code;
     const title=(t,announce=true)=>{
       const h=add(panel,'h1','',t);
       h.tabIndex=-1;
@@ -1807,6 +1899,19 @@ window.G12Homework=(()=>{
     const desc=t=>add(panel,'p','library-note',t);
     const action=(p,t,fn)=>button(p,'primary',t,fn);
     let api,versions=[],answers,stamp,dirty=false,busy=false,writing=null,timer,controller,conflict=false;
+    let edits={},lastEdit,backupOK=true,recovering=false;
+    // Only small status codes for the current editable copy. No results or
+    // answer text enter recovery, account sync, submissions or history here.
+    const checks=new Map();
+    const backup=()=>{
+      const data={version:versions.length+1,stamp,edits,last:lastEdit};
+      backupOK=pending.save(code,data);
+      return data;
+    };
+    function synced(){
+      edits={};lastEdit=undefined;dirty=false;backupOK=true;
+      pending.clear(code);
+    }
     const latest=()=>versions.at(-1);
     const comparable=(q,text)=>q.task?text.trimEnd():text.trim();
     const changed=q=>!!latest()&&comparable(q,latest().answers[q.id])!==comparable(q,answers[q.id]);
@@ -1817,7 +1922,9 @@ window.G12Homework=(()=>{
     function guide(q){
       question(items.indexOf(q),latest().version>=10);
     }
-    const warn=e=>{if(dirty||busy){e.preventDefault();e.returnValue=true;}};
+    const warn=e=>{
+      if(live()&&(dirty||busy||hasPending(code))){e.preventDefault();e.returnValue=true;}
+    };
     function cancel(){controller?.abort();controller=null;}
     // Poll only the outstanding return, never answers or drafts. Don't
     // replace a question, a history comparison or a keyboard interaction.
@@ -1852,36 +1959,60 @@ window.G12Homework=(()=>{
       if(document.hidden)clearTimeout(watch?.timer);
       else if(watch){watch.until=Date.now()+15*60000;watch.check();}
     }
+    window.removeEventListener('beforeunload',warnOutsideHomework);
     window.addEventListener('beforeunload',warn);
     document.addEventListener('visibilitychange',onHide);
-    guard=async()=>!busy&&(!dirty||await flush());
+    guard=async signingOut=>{
+      if(busy)return false;
+      if(dirty&&!recovering)await flush();
+      if(!dirty&&!hasPending(code))return true;
+      if(!backupOK)return window.confirm('This tab could not keep a backup. Leave and lose unsaved answers?');
+      if(signingOut)return true; // The account menu confirms disposal separately.
+      return window.confirm('These edits are only in this tab. Leave homework and keep them here for later?');
+    };
     dispose=()=>{
-      clearTimeout(timer);stopWatching();cancel();
-      if(dirty&&!conflict)flush();
+      clearTimeout(timer);stopWatching();cancel();checks.clear();
       window.removeEventListener('beforeunload',warn);
+      if(hasPending(code))window.addEventListener('beforeunload',warnOutsideHomework);
       document.removeEventListener('visibilitychange',onHide);
     };
     const notify=(message,error=false)=>{
       status.textContent=message;status.classList.toggle('library-error',error);
-      if(error&&!conflict)button(status,'hw-link','Retry',flush);
     };
     function failed(e){
       conflict=e?.code==='conflict';
-      notify(conflict?'Another copy is newer. Copy your edits, then reload.':
-        'Draft not confirmed. Keep this tab open. ',true);
+      if(conflict){
+        notify('Another device saved a different copy. ',true);
+        button(status,'hw-link','Compare answers',()=>load(backup()));
+      }else if(e?.message==='Please sign in again.'&&backupOK){
+        notify('Session ended. Sign in again in this tab to recover your edits. ',true);
+        button(status,'hw-link','Sign in again',()=>{
+          window.ClassCloud.logout();location.reload();
+        });
+      }else{
+        notify(backupOK?'Unsynced · Keep this tab open. ':'No backup · Keep this page open. ',true);
+        button(status,'hw-link','Retry',flush);
+      }
     }
     async function flush(){
       clearTimeout(timer);
-      if(conflict)return false;
+      if(conflict||recovering)return false;
       if(writing)return writing;
       if(!dirty)return true;
       writing=(async()=>{
         try{
           while(dirty){
             const copy={...answers};
-            notify('Saving draft…');
+            notify(backupOK?'Saving draft…':'Saving · Keep this page open.',!backupOK);
             stamp=await api.save(versions.length+1,copy,stamp);
-            dirty=items.some(q=>answers[q.id]!==copy[q.id]);
+            if(!live())return false;
+            // A second keystroke may have arrived while this save was in flight.
+            for(const {id} of items)if(copy[id]===answers[id])delete edits[id];
+            dirty=Object.keys(edits).length>0;
+            if(dirty){
+              if(!Object.hasOwn(edits,lastEdit))lastEdit=Object.keys(edits)[0];
+              backup();
+            }else synced();
           }
           notify('Draft saved to your account');
           return true;
@@ -1949,6 +2080,22 @@ window.G12Homework=(()=>{
         action(bar,v?'Submit V'+(v.version+1):'Submit homework',submit);
         add(bar,'span','',v?items.filter(changed).length+' changed · Review below':'6 / 6 answered · Review below');
       }else add(bar,'span','','Change an answer before submitting another version.');
+      // New submissions can check all answered rows. On a revision, keep
+      // teacher marks on unchanged answers unless explicitly checked again.
+      const visibleChecks=new Map();
+      if(!locked)for(const q of items){
+        if(week.validate(q.id,answers[q.id])||(v&&!changed(q)&&!checks.has(q.id)))continue;
+        visibleChecks.set(q.id,checks.get(q.id)||'unchecked');
+      }
+      if(visibleChecks.size){
+        const states=[...visibleChecks.values()];
+        const review=states.filter(s=>s==='review').length;
+        const unchecked=states.filter(s=>s==='unchecked').length;
+        const box=add(panel,'div','library-check-summary');
+        add(box,'strong','','Optional checks'+(review?' · '+review+' to review':'')+
+          (unchecked?' · '+unchecked+' not run':''));
+        add(box,'div','','Checks cover selected parts during this visit. You can submit without them.');
+      }
       let topic;
       for(const [i,q] of items.entries()){
         if(topic!==q.topic)add(panel,'h2','',topic=q.topic);
@@ -1958,7 +2105,12 @@ window.G12Homework=(()=>{
         add(row,'span','',(i+1)+'. '+q.title);
         const progress=!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
           done?'Answered':q.marks+' marks';
-        add(row,'small','',progress+'  ›');
+        const check=visibleChecks.get(q.id);
+        if(check){
+          const side=add(row,'span','library-check-state');
+          if(v)add(side,'small','',progress);
+          add(side,'span','check-'+check,checkLabels[check]+'  ›');
+        }else add(row,'small','',progress+'  ›');
         if(done)row.classList.add('answered');
       }
       if(locked&&canRevise&&v.feedback)button(panel,'hw-link',next?'Edit any answer':'Edit and resubmit',()=>summary(true));
@@ -1975,11 +2127,18 @@ window.G12Homework=(()=>{
         if(!await flush()||!live())return;
         notify('Submitting…');
         const saved=await api.submit(versions.length+1,{...answers},stamp);
-        versions.push(saved);stamp=null;
+        versions.push(saved);stamp=null;synced();checks.clear();
         notify('Submitted');
         if(live())summary();
       }catch(e){
-        if(e.code==='conflict')failed(e);
+        if(e.code==='conflict'){
+          const prior=latest()?.answers||blank();
+          for(const {id} of items){
+            if(answers[id]!==prior[id]){edits[id]=answers[id];lastEdit=id;}
+          }
+          if(lastEdit){dirty=true;backup();}
+          failed(e);
+        }
         else notify('No receipt yet. Try Submit again to check your version.');
       }finally{busy=false;panel.inert=false;leave.disabled=false;}
     }
@@ -2039,9 +2198,14 @@ window.G12Homework=(()=>{
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
         function update(){
+          checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
+          edits[q.id]=input.value;lastEdit=q.id;backup();
           result.replaceChildren();clearTimeout(timer);
-          if(!conflict){notify('Saving…');timer=setTimeout(flush,700);}
+          if(!conflict){
+            notify(backupOK?'Saving…':'No backup · Keep this page open.',!backupOK);
+            timer=setTimeout(flush,700);
+          }
         }
         input.oninput=update;
         if(numbered){
@@ -2062,21 +2226,30 @@ window.G12Homework=(()=>{
           const run=button(controls,'small-btn','Check code',async()=>{
             if(controller){controller.abort();return;}
             const control=controller=new AbortController();
+            checks.delete(q.id);
+            control.signal.addEventListener('abort',()=>checks.set(q.id,'stopped'),{once:true});
             input.readOnly=true;indent.disabled=true;run.textContent='Stop';
             const show=text=>{result.textContent=text;};
             try{
               const r=await window.PythonPractice.run(input.value,task.tests.map(t=>t.code),control.signal,show);
               if(controller!==control||!live())return;
+              if(control.signal.aborted){show('Stopped');return;}
+              checks.set(q.id,pythonStatus(r,task));
               coach.display(r);
               result.scrollIntoView({block:'nearest'});
-            }catch(e){show(control.signal.aborted?'Stopped':e.message);}
+            }catch(e){
+              if(controller!==control||!live())return;
+              if(!control.signal.aborted)checks.set(q.id,'unavailable');
+              show(control.signal.aborted?'Stopped':e.message);
+            }
             finally{
               if(controller===control)controller=null;
               input.readOnly=false;run.textContent='Check code';indent.disabled=false;
             }
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
-        }else window.G12Checks.mount(q,{input,controls,result,add,button});
+        }else window.G12Checks.mount(q,{input,controls,result,add,button,
+          onCheck:status=>checks.set(q.id,status)});
       }
       const nav=add(panel,'div','library-nav');
       if(prior){
@@ -2105,8 +2278,65 @@ window.G12Homework=(()=>{
       else action(panel,'Sign in to start',()=>document.getElementById('profile').click());
       return;
     }
-    async function load(){
-      page();desc('Opening homework…');
+    function review(copy,changes){
+      const {changed,stale}=changes;
+      const canSave=versions.length<10;
+      recovering=true;
+      page();notify('Unsynced · This tab only',true);
+      head(week.title+'   /   Week 1');
+      title(stale?'Compare your answers':'Recover your draft');
+      desc(!canSave?'All ten versions have been submitted. Copy any text you need before discarding these edits.':
+        stale?'Your account changed. Choose which edits to keep from this tab. Other answers will stay as they are in your account.':
+        'This tab has unsaved work. Restore it to your private draft and continue where you left off.');
+      const selected=new Set(stale?[]:changed);
+      const label=()=>changed.length===1?'Restore answer':'Restore draft';
+      let restore;
+      for(const q of changed){
+        const row=add(panel,'details','library-copy library-compare');
+        row.open=stale&&q===changed[0];
+        add(row,'summary','',questionNumber(q)+' · '+q.title);
+        const grid=add(row,'div','library-grid');
+        for(const [from,text] of [['Account',answers[q.id]],['This tab',copy.edits[q.id]]]){
+          const col=add(grid,'div');
+          add(col,'strong','',from);
+          add(col,'pre','',text||'(Empty answer)');
+        }
+        if(stale&&canSave){
+          const choice=add(row,'label');
+          const check=add(choice,'input');
+          check.type='checkbox';
+          add(choice,'span','','Keep '+questionNumber(q)+' from this tab');
+          check.onchange=()=>{
+            if(check.checked)selected.add(q);else selected.delete(q);
+            restore.disabled=!selected.size;
+          };
+        }
+      }
+      const bar=add(panel,'div','library-actions');
+      if(canSave){
+        restore=action(bar,stale?'Save selected edits':label(),()=>{
+          if(!selected.size||!live())return;
+          if(stale&&!window.confirm('Save '+[...selected].map(questionNumber).join(', ')+
+            ' to your private draft? Unselected edits from this tab will be discarded.'))return;
+          edits={};
+          for(const {id} of selected)answers[id]=edits[id]=copy.edits[id];
+          lastEdit=Object.hasOwn(edits,copy.last)?copy.last:[...selected][0].id;
+          dirty=true;recovering=conflict=false;backup();
+          question(items.findIndex(q=>q.id===lastEdit));
+          flush();
+        });
+        restore.disabled=!selected.size;
+      }
+      button(bar,'hw-link','Discard tab edits',()=>{
+        if(!window.confirm('Discard the unsynced answers in this tab? Your account will stay unchanged.'))return;
+        synced();recovering=conflict=false;notify(stamp?'Draft saved to your account':'G12 · Week 1');
+        summary();
+      });
+      if(canSave)desc('Restoring a draft will not submit it to your teacher.');
+    }
+    async function load(copy=pending.read(code)){
+      page();checks.clear();desc('Opening homework…');notify('G12 · Week 1');
+      recovering=!!copy;
       try{
         api=window.ClassCloud.g12Work();
         const data=await api.load();
@@ -2114,6 +2344,11 @@ window.G12Homework=(()=>{
         versions=data.versions;
         answers={...(data.draft?.answers||latest()?.answers||blank())};
         stamp=data.draft?.stamp||null;
+        if(copy){
+          const changes=pending.compare(copy,versions,stamp,answers);
+          if(changes.changed.length)return review(copy,changes);
+          synced();recovering=conflict=false;
+        }
         if(stamp)notify('Draft saved to your account');
         if(focus?.version){
           const record=versions.find(v=>v.version===focus.version);
@@ -2124,14 +2359,18 @@ window.G12Homework=(()=>{
           }
         }
         summary();
-      }catch{
+      }catch(e){
+        if(!live())return;
         page();desc('Could not check your latest work. Check your connection or sign in again.');
-        button(panel,'small-btn','Try again',load);
+        if(copy)desc('Your unsynced edits are in this tab. Keep it open.');
+        if(e?.message==='Please sign in again.'&&backupOK)failed(e);
+        else button(panel,'small-btn','Try again',()=>load(copy));
       }
     }
     load();
   }
-  return {mount,tile,mistakes,stop,get active(){return !!guard;},prepareLeave:()=>guard?.()??true};
+  return {mount,tile,mistakes,stop,hasPending,clearPending:pending.clear,
+    get active(){return !!guard;},prepareLeave:signingOut=>guard?.(signingOut)??true};
 })();
 ;
 'use strict';
@@ -2209,15 +2448,24 @@ window.PaperCardShelf=(()=>{
       }else add(host,'p','',text);
     }
   }
-  function mount(host,{add,button,state,save,today}){
+  function mount(host,{add,button,state,save,today,report,when,returnFocus}){
     stop();
     const cloud=window.ClassCloud,owner=cloud?.code;
-    if(!owner||!cloud.g12||state.chapter!==3||typeof cloud.paperCards!=='function')return;
-    const wrap=add(host,'div','paper-shelf');
+    // Mistakes is account-wide, including when the learner browses Chapter 1.
+    // Only look up a publication when an Again rating could appear here.
+    const book=typeof report==='function';
+    const needsRetry=id=>prior(state,id)?.stage===0;
+    const relevant=()=>book||state.chapter===3;
+    if(!owner||!cloud.g12||!relevant()||typeof cloud.paperCards!=='function'||
+        (book&&!Object.keys(state.paperCards||{}).some(needsRetry))){
+      if(book)report(false,0);
+      return;
+    }
+    const wrap=add(host,'div',book?'paper-shelf-book':'paper-shelf');
     wrap.hidden=true;
     let active=true,dialog,open,observer,paused,chapter='all';
     let busy=false,stamp=0,refresh=false,requested=false;
-    const live=()=>active&&wrap.isConnected&&state.chapter===3&&cloud===window.ClassCloud&&
+    const live=()=>active&&wrap.isConnected&&relevant()&&cloud===window.ClassCloud&&
       cloud.g12&&owner===cloud.code&&!wrap.closest('[inert],#app[hidden]');
     function close(){
       observer?.disconnect();
@@ -2251,11 +2499,46 @@ window.PaperCardShelf=(()=>{
       add(name,'small','','Paper 3 · '+count(cards.length)+' · '+label);
       add(open,'span','paper-shelf-arrow','›').setAttribute('aria-hidden','true');
     }
-    function study(cards){
+    // Derive rows from the current teacher selection, never from an ID or
+    // card text held by the profile. Recheck before reopening a specific card.
+    let group,lastRows;
+    function mistakes(cards,focusId){
+      const rows=cards.filter(c=>needsRetry(c.id))
+        .sort((a,b)=>prior(state,a.id).due-prior(state,b.id).due);
+      // Stable IDs refer to immutable cards. Keep focus and the open state
+      // across refreshes that leave the same prompts and dates in place.
+      const key=today()+'|'+rows.map(c=>c.id+'-'+prior(state,c.id).due).join('|');
+      if(lastRows===key)return;
+      lastRows=key;
+      const expanded=group?.open??true;
+      wrap.replaceChildren();
+      wrap.hidden=!rows.length;
+      report(!!rows.length,rows.length);
+      if(!rows.length){
+        if(focusId)returnFocus?.();
+        return;
+      }
+      group=add(wrap,'details','book-group paper-card-misses');
+      group.open=expanded;
+      const heading=add(group,'summary','','Class flashcards · '+rows.length+' to recall');
+      let target;
+      for(const card of rows){
+        const row=add(group,'article','mistake memory-miss');
+        const line=add(row,'div','book-line'),copy=add(line,'div');
+        add(copy,'strong','',card.front);
+        add(copy,'span','book-date','Ch. '+chapterOf(card)+' · '+when(prior(state,card.id).due));
+        const retry=button(line,'small-btn','Recall',()=>load(card.id));
+        retry.setAttribute('aria-label','Recall · '+card.front);
+        retry.setAttribute('aria-haspopup','dialog');
+        if(card.id===focusId)target=retry;
+      }
+      if(focusId)(target||heading).focus({preventScroll:true});
+    }
+    function study(cards,selected){
       if(!guard()||dialog)return;
       const chapters=[...new Set(cards.map(chapterOf))].sort();
       if(!chapters.includes(chapter))chapter='all';
-      if(paused?.day!==today())paused=null;
+      if(paused?.day!==today()||selected)paused=null;
       const panel=dialog=add(wrap,'dialog','paper-shelf-dialog');
       panel.setAttribute('aria-labelledby','paper-shelf-title');
       const header=add(panel,'div','profile-title');
@@ -2263,11 +2546,18 @@ window.PaperCardShelf=(()=>{
       const dismiss=button(header,'close-profiles','',()=>panel.close());
       dismiss.setAttribute('aria-label','Close class flashcards');
       const bar=add(panel,'div','paper-shelf-bar');
-      const filter=add(bar,'select','paper-shelf-filter');
-      filter.setAttribute('aria-label','Choose a chapter');
-      add(filter,'option','','All chapters').value='all';
-      for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
-      filter.value=chapter;
+      if(selected)add(bar,'span','','From Mistakes');
+      else{
+        const filter=add(bar,'select','paper-shelf-filter');
+        filter.setAttribute('aria-label','Choose a chapter');
+        add(filter,'option','','All chapters').value='all';
+        for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
+        filter.value=chapter;
+        filter.onchange=()=>{
+          if(!guard()||dialog!==panel)return;
+          chapter=filter.value;paused=null;show();
+        };
+      }
       const tracker=add(bar,'span');
       const body=add(panel,'div','paper-shelf-body');
       const tools=add(panel,'div','paper-shelf-tools');
@@ -2276,7 +2566,7 @@ window.PaperCardShelf=(()=>{
       function show(batch){
         if(!guard()||dialog!==panel)return;
         const day=today();
-        const next=plan(cards,state,day,chapter);
+        const next=plan(selected?[selected]:cards,state,day,chapter);
         if(batch||!paused)paused={batch:batch||next.batch,day,pos:0,again:[],early:!batch&&!next.remaining};
         const current=paused;
         body.replaceChildren();tools.replaceChildren();status.textContent='';
@@ -2286,6 +2576,13 @@ window.PaperCardShelf=(()=>{
           paused=null;
           const n=current.batch.length,missed=current.again;
           tracker.textContent=n+' / '+n;
+          if(selected){
+            const title=add(body,'h3','',missed.length?'Try again tomorrow':'Card recalled');
+            add(body,'p','',missed.length?'This card stays in Mistakes.':'Removed from Mistakes. Your next review is tomorrow.');
+            button(tools,'primary','Back to mistakes',()=>panel.close());
+            focus(title);
+            return;
+          }
           const title=add(body,'h3','','Round complete');
           add(body,'p','','Got it · '+(n-missed.length)+'   /   Again · '+missed.length);
           if(missed.length){
@@ -2330,17 +2627,18 @@ window.PaperCardShelf=(()=>{
         });
         focus(front);
       }
-      filter.onchange=()=>{
-        if(!guard()||dialog!==panel)return;
-        chapter=filter.value;paused=null;show();
-      };
       panel.onclose=()=>{
         if(dialog!==panel)return;
         close();
         if(!guard())return;
-        if(!paused)chapter='all';
-        summary(cards);
-        open.focus({preventScroll:true});
+        if(selected){
+          paused=null;
+          mistakes(cards,selected.id);
+        }else{
+          if(!paused)chapter='all';
+          summary(cards);
+          open.focus({preventScroll:true});
+        }
         if(refresh&&!document.hidden)load();
       };
       observer=new MutationObserver(guard);
@@ -2359,6 +2657,12 @@ window.PaperCardShelf=(()=>{
       try{
         const {cards}=await cloud.paperCards();
         if(!guard())return;
+        if(book){
+          const target=requested&&cards.find(c=>c.id===requested&&needsRetry(c.id));
+          mistakes(cards,requested);
+          if(target&&!document.hidden&&!document.querySelector('dialog[open]'))study(cards,target);
+          return;
+        }
         stamp=Date.now();
         const ids=new Set(cards.map(c=>c.id));
         if(paused&&(paused.day!==today()||paused.batch.some(c=>!ids.has(c.id)))){
@@ -2381,7 +2685,12 @@ window.PaperCardShelf=(()=>{
       }catch{
         if(!guard())return;
         wrap.hidden=false;wrap.replaceChildren();
-        button(wrap,'paper-shelf-retry','Class flashcards unavailable · Retry',()=>load());
+        const retry=button(wrap,'paper-shelf-retry','Class flashcards unavailable · Retry',()=>load());
+        if(book){
+          lastRows=null;
+          report(true,0);
+          if(requested)retry.focus({preventScroll:true});
+        }
       }finally{
         requested=false;busy=false;wrap.removeAttribute('aria-busy');
         if(refresh&&active&&!document.hidden&&!dialog)load();
@@ -3313,12 +3622,27 @@ window.PaperCardShelf=(()=>{
   }
   function paperMistakes(wrap,total,other){
     if(profiles.cloud&&window.ClassCloud?.g12){
+      // Both groups arrive independently. Keep one count and show the empty
+      // state only once both reads have completed and neither has content.
+      const reports=new Map();
+      total.setAttribute('role','status');
+      const report=key=>(visible,count)=>{
+        reports.set(key,{visible,count});
+        const groups=[...reports.values()];
+        total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
+        const empty=wrap.querySelector('.empty-book');
+        if(empty)empty.hidden=groups.length<2||groups.some(r=>r.visible);
+      };
       const entry=refreshPapers;
-      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,
+      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,report:report('work'),
         practice:(row,data,q)=>{
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
+      const reportCards=report('cards');
+      if(window.PaperCardShelf)window.PaperCardShelf.mount(wrap,{add,button,state,save,today:day,
+        when,report:reportCards,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
+      else reportCards(false,0);
       refreshPapers=()=>{entry?.();refresh();};
       return;
     }
@@ -4327,7 +4651,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=4dafbc14c2f7',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=1523df22210a',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -4368,7 +4692,13 @@ window.PaperCardShelf=(()=>{
     }catch{
       topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
       button(app,'primary','Retry',()=>location.reload());
-      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{window.ClassCloud.logout();location.reload();});
+      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{
+        const code=window.ClassCloud.code;
+        if(window.G12Homework?.hasPending?.(code)&&
+          !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
+        window.G12Homework?.clearPending?.(code);
+        window.ClassCloud.logout();location.reload();
+      });
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
