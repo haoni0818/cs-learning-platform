@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cm7RVqk7L/sAV1rf2kBl5nnrVvObgWqvBUXkQ0Kw34w='; style-src 'sha256-tl3UqFXhZuLWSOvePGonAiuctmHJH41CIQywFlxnumw='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-T8/8FtIULO/tRnboeGdVmbfVUWVRxwbml2jhTHShXUQ='; style-src 'sha256-MJc/sc8Hn8XsnU2sYVgsIKz0T4TUbzRYyL0zhtpqKlM='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -266,6 +266,14 @@ button.qr-approved:hover{background:#084e40}
 #paper-marking>div:last-child{display:grid;gap:8px}
 #paper-marking>div:last-child:empty{display:none}
 #paper-ai:empty{display:none}
+#paper-revision{display:grid;gap:6px;min-width:0;padding:12px;background:#fff;border:1px solid #d4e2d8;border-radius:10px}
+#paper-revision strong{font-size:.95rem;line-height:1.4}
+#paper-previous summary{cursor:pointer;min-height:40px;padding:9px 0;color:#096854;font-size:.91rem;font-weight:650}
+#paper-previous[open]{padding-bottom:4px}
+#paper-previous p+p{margin-top:6px}
+#paper-marking #paper-previous-answer{max-height:24vh;overflow:auto;color:#183b32;font-size:.95rem}
+#paper-copy-marks,#paper-remove-copies{justify-self:start;max-width:100%}
+#paper-marking #paper-copy-note{font-size:.82rem;line-height:1.45}
 #paper-insights{margin-top:14px;border-radius:12px;background:#f1f7f3}
 #paper-insights summary{display:flex;align-items:center;gap:4px 16px;padding:13px 16px;min-height:48px;cursor:pointer;color:#145744;list-style:none}
 #paper-insights summary::-webkit-details-marker{display:none}
@@ -435,7 +443,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=ff252e69082b"></script>
+<script src="./cloud.js?v=84e87ee83c31"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -1739,19 +1747,73 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The synced log retains seven dates. There is no time of day on an
-  // attempt, so a correct answer on the return date might predate marking.
+  // The whole three-answer round must be usable, including any other
+  // chapter or homework transfer in the same round. Partial sessions,
+  // retries and flashcards cannot establish an independent daily answer.
+  const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
+  function validRow(row){
+    if(!row||!Number.isInteger(row.index)||row.index<0||typeof row.correct!=='boolean'||
+        (row.hintUsed!==undefined&&typeof row.hintUsed!=='boolean')||
+        (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
+    const id=row.id;
+    if(skill(id))return row.index<(id===0||id===16?9:16);
+    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
+    const extra=window.GuestTransfer?.items;
+    return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
+  }
+  function complete(rows){
+    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===3;
+  }
+
+  // A check-in has a Shanghai date, not a time. A round on the day marks
+  // were returned might precede the feedback. Only later dates qualify.
+  function recall(state,id,returnedDay,today){
+    if(!skill(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
+        !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
+    const seen=new Set(),independent=new Set();
+    let count=0,result={status:'none',day:null,count,fresh:false};
+    for(let day=Math.max(today-6,returnedDay+1);day<=today;day++){
+      if(!state.days.includes(day))continue;
+      const rows=state.logs[day];
+      if(!complete(rows)){
+        // An older client may have synced attendance alone. Do not infer
+        // either a failure or an unbroken sequence of correct answers.
+        result=null;count=0;independent.clear();seen.clear();
+        continue;
+      }
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      const fresh=seen.size>0&&!seen.has(row.index);
+      seen.add(row.index);
+      let status;
+      if(row.correct&&row.hintUsed===false){
+        count++;
+        independent.add(row.index);
+        status=independent.size>=2?'retained':'independent';
+      }else{
+        count=0;independent.clear();
+        status=!row.correct?'miss':row.hintUsed===true?'helped':'unknown';
+      }
+      result={status,day,count,fresh};
+    }
+    return result;
+  }
+
+  // Keep a one-day cooldown even for a round on the return date.
   function lastAttempt(state,id,today,returnedDay){
     for(let d=today-1;d>=returnedDay;d--){
       const rows=state.logs?.[d];
-      if(!state.days?.includes(d)||!Array.isArray(rows)||rows.length!==3||
-          new Set(rows.map(r=>r?.id)).size!==3)continue;
-      const row=rows.find(r=>r?.id===id);
-      if(!row||typeof row.correct!=='boolean'||!Number.isInteger(row.index)||
-          row.index<0||row.index>=(id===0||id===16?9:16))continue;
-      // An independent answer on a later day retires this recommendation.
-      // A hint or unknown hint history gets a day off before another try.
-      if(d===today-1||(d>returnedDay&&row.correct&&row.hintUsed===false))return null;
+      if(!state.days?.includes(d)||!complete(rows))continue;
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      if(d===today-1)return null;
+      if(d>returnedDay&&row.correct&&row.hintUsed===false){
+        // Leave two full days before a second independent check. Retire it
+        // once the learner succeeds on different examples on separate days.
+        const report=recall(state,id,returnedDay,today);
+        if(today-d<3||report?.status!=='independent')return null;
+      }
       return d;
     }
     return -1;
@@ -1784,7 +1846,21 @@ window.PaperFocus=(()=>{
     }
     return next;
   }
-  return Object.freeze({groups,name,choose,slot});
+  function example(state,id,today,count){
+    const first=window.GuestRecall.pick(state,id,today,count);
+    if(!skill(id)||!Number.isInteger(first))return first;
+    const seen=new Set([state.recent?.[id]]);
+    for(let d=today-6;d<today;d++){
+      const rows=state.logs?.[d];
+      if(complete(rows))seen.add(rows.find(r=>r.id===id)?.index);
+    }
+    for(let step=0;step<count;step++){
+      const index=(first+step)%count;
+      if(!seen.has(index))return index;
+    }
+    return first;
+  }
+  return Object.freeze({groups,name,choose,slot,recall,example});
 })();
 
 'use strict';
@@ -1792,7 +1868,7 @@ window.PaperFocus=(()=>{
 // Count the latest submission per learner. Pending revisions replace their
 // earlier score in the current cohort, without erasing the marking history.
 function paperClassReview(rows,maxima){
-  const questions=Object.entries(maxima).map(([id,max],i)=>({id,max,n:i+1,marks:0,below:0,blank:0}));
+  const questions=Object.entries(maxima).map(([id,max],i)=>({id,max,n:i+1,marks:0,below:0,blank:0,revised:0,gained:0}));
   const counts=new Map();
   let returned=0,pending=0,invalid=0,compared=0,improved=0;
   function complete(v){
@@ -1818,7 +1894,14 @@ function paperClassReview(rows,maxima){
       if(mark<q.max)q.below++;
       if(!current.answers[q.id].trim())q.blank++;
       if(skill!==undefined)seen.add(skill);
-      if(previous)change+=mark-previous.feedback.items[q.id].mark;
+      if(previous){
+        const delta=mark-previous.feedback.items[q.id].mark;
+        change+=delta;
+        if(current.answers[q.id]!==previous.answers[q.id]){
+          q.revised++;
+          if(delta>0)q.gained++;
+        }
+      }
     }
     for(const id of seen)counts.set(id,(counts.get(id)||0)+1);
     if(previous){compared++;if(change>0)improved++;}
@@ -1874,7 +1957,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=79#skill/'+id;
+        link.href='./?v=80#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -1893,6 +1976,7 @@ function createPaperInsights({host,cloud,add,preview}){
       add(ref,'small',series.toUpperCase()+'/'+paper+' · '+no.toUpperCase());
       const count=add(row,'span',q.below?q.below+' of '+returned+' below full marks':'All full marks');
       if(q.blank)add(count,'small',q.blank+' blank');
+      if(q.revised)add(count,'small',q.gained+' of '+q.revised+' revised answers gained marks');
       const score=add(row,'span');
       const average=q.marks/returned;
       add(score,'span','Mean '+average.toFixed(1)+' / '+q.max);
@@ -1968,7 +2052,10 @@ window.PaperAssist=(()=>{
     return value;
   }
 
-  function mount(host,{version,id,questions,answers,items,active,apply}){
+  // A marking sheet belongs to exactly one sign-in, learner and version.
+  // Never persist previews, tickets or examiner evidence to a class record.
+  const sessions=new WeakMap();
+  function mount(host,{version,id,questions,answers,items,active,apply,changedIds,comparedVersion,ownsSheet=active}){
     const entry=add(host,'details',undefined,'ai-entry');
     add(entry,'summary','AI marking');
     const cloud=window.ClassCloud;
@@ -1984,19 +2071,41 @@ window.PaperAssist=(()=>{
         typeof answers[q.id]==='string'&&answers[q.id].trim().length>0;
     };
     const current=questions.find(q=>q.id===id);
+    const comparison=Array.isArray(changedIds)&&Number.isInteger(comparedVersion)&&comparedVersion>0&&comparedVersion<version;
+    const changed=question=>!comparison||changedIds.includes(question.id);
+    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
+    const session=sessions.get(items),{seen}=session;
+    // The panel can be replaced while a paid request is still in flight.
+    // Only the original signed-in marking sheet may keep its result.
+    const ownsRequest=()=>sessions.get(items)===session&&!dashboard?.hidden&&window.ClassCloud===cloud&&ownsSheet();
+    const unseen=()=>questions.filter(q=>empty(q)&&changed(q)&&!seen.has(q.id));
     const how=add(entry,'p');
     const actions=add(entry,'div',undefined,'mark-row');
+    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>{
+      const prior=questions.filter(q=>seen.has(q.id));
+      if(prior.length)open(prior,true);
+    });
     const one=button(actions,'paper-ai-one','This question',()=>open([current]));
-    const all=button(actions,'paper-ai-all','All unmarked',()=>open(questions));
-    let showing=false,requesting=false;
+    const all=button(actions,'paper-ai-all','All unmarked',()=>open(unseen()));
+    let showing=false;
+    if(session.requesting)session.onFinish=refresh;
     function refresh(){
-      const n=questions.filter(empty).length;
-      const ready=available()&&!showing&&!requesting;
+      const pending=unseen(),n=pending.length;
+      const ready=available()&&!showing&&!session.requesting;
+      recall.hidden=!seen.size;
+      recall.disabled=!ready;
+      recall.textContent='Review suggestions ('+seen.size+')';
       one.disabled=!ready||!empty(current);
+      one.hidden=!empty(current);
+      one.textContent=seen.has(id)?'Recheck this question':!changed(current)?'Recheck unchanged answer':'This question';
+      all.hidden=!n||n===1&&pending[0]===current&&!comparison;
+      if(comparison&&n===1&&pending[0]===current)one.hidden=true;
       all.disabled=!ready||!n;
-      all.textContent='All unmarked ('+n+')';
+      all.textContent=(comparison?'Changed only':'All unmarked')+' ('+n+')';
       how.textContent=!available()?'Finish saving or resolve changes before opening AI marking.':
-        requesting?'Finishing a previous request.':
+        session.requesting?'Finishing a previous request.':
+        seen.size?'Review saved suggestions without a new request. They last for this sign-in only.':
+        comparison?'Compared with version '+comparedVersion+'. The batch skips unchanged answers, blanks and work you have marked.':
         n?'Preview on this computer first. Blank answers and existing marks or notes are skipped.':
         'No answers with empty marking fields.';
     }
@@ -2004,9 +2113,9 @@ window.PaperAssist=(()=>{
     // The marking panel is rebuilt when the reviewer changes question.
     const parent=host.parentElement;
     parent.oninput=parent.onchange=refresh;
-    function open(batch){
-      const chosen=batch.filter(empty);
-      if(showing||requesting||!available()||!chosen.length)return;
+    function open(batch,restoring=false){
+      const chosen=restoring?batch:batch.filter(empty);
+      if(showing||session.requesting||!available()||!chosen.length)return;
       const opener=document.activeElement;
       showing=true;refresh();
       const modal=add(document.body,'dialog',undefined,'ai-review');
@@ -2024,7 +2133,7 @@ window.PaperAssist=(()=>{
       const status=add(foot,'p',undefined,'ai-status');
       status.setAttribute('role','status');
       const controls=add(foot,'div',undefined,'ai-controls');
-      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true}));
+      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true,...(restoring?seen.get(q.id):{})}));
       let closed=false,busy=false,stop=false,consent,submit,review;
       function dismiss(){
         if(closed)return;
@@ -2154,7 +2263,7 @@ window.PaperAssist=(()=>{
         r.applied=apply(r.q.id,r.result.mark,r.result.comment)===true;
       }
       async function grade(){
-        if(busy||!live()||!consent.checked||consent.disabled||submit.disabled)return;
+        if(busy||!live()||!consent?.checked||consent.disabled||submit.disabled)return;
         const batch=rows.filter(r=>r.selected);
         if(!batch.length||batch.some(r=>!empty(r.q)||!r.preview?.ticket||r.text.value!==r.preview.answer)||
             new Set(batch.map(r=>r.preview.ticket)).size!==batch.length){
@@ -2162,12 +2271,18 @@ window.PaperAssist=(()=>{
           submit.disabled=consent.disabled=true;
           return;
         }
-        busy=requesting=true;consent.checked=false;
+        consent.checked=false;
+        await suggestions(batch);
+      }
+      async function suggestions(batch){
+        busy=session.requesting=!restoring;
         heading.textContent='Review suggestions';
         body.replaceChildren();controls.replaceChildren();
-        add(body,'p','Check the mark and explanation against the original. Applying a suggestion fills your draft only. Save or return it separately.','ai-info');
+        const message=restoring?'From this sign-in · No new request. Existing marks stay unchanged.':
+          'Check the mark and explanation against the original. Applying a suggestion fills your draft only. Save or return it separately.';
+        add(body,'p',message,'ai-info');
         body.scrollTop=0;
-        close.textContent='Close and stop';
+        close.textContent=restoring?'Done':'Close and stop';
         const cancel=button(controls,'paper-ai-stop','Stop after this answer',()=>{
           stop=true;cancel.disabled=true;status.textContent='Finishing the current answer…';
         });
@@ -2182,13 +2297,22 @@ window.PaperAssist=(()=>{
           const results=batch.filter(r=>r.result);
           for(const r of results){
             r.use.disabled=r.applied||!empty(r.q);
-            r.use.textContent=r.applied?'Applied':r.use.disabled?'Skipped':'Use suggestion';
+            r.use.textContent=r.applied?'Applied':r.use.disabled?'Already marked':'Use suggestion';
           }
           if(busy)return;
           const used=results.filter(r=>r.applied).length;
           status.textContent=(stop?'Stopped · ':'')+results.length+' of '+batch.length+' suggested · '+used+' applied';
           bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
         };
+        if(restoring){
+          cancel.hidden=true;
+          for(const r of batch){
+            const marked=items[r.q.id];
+            r.applied=marked.mark===r.result.mark&&marked.comment===r.result.comment;
+            resultCard(r,draw);
+          }
+          draw();return;
+        }
         try{
           for(const [i,r] of batch.entries()){
             if(stop||!live()||!empty(r.q))break;
@@ -2196,8 +2320,11 @@ window.PaperAssist=(()=>{
             status.textContent='Marking '+r.label+' · '+(i+1)+' of '+batch.length;
             try{
               const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true});
-              if(!live())return;
+              if(!ownsRequest())return;
               r.result=verifyGrade(r.q,r.preview,value);
+              const {answer,model}=r.preview;
+              seen.set(r.q.id,{result:r.result,preview:{answer,model}});
+              if(!live())return;
               resultCard(r,draw);draw();
             }catch(err){
               if(!live())return;
@@ -2208,15 +2335,20 @@ window.PaperAssist=(()=>{
             }
           }
         }finally{
-          requesting=busy=false;
+          session.requesting=busy=false;
+          const notify=session.onFinish;
+          session.onFinish=null;
+          if(notify&&ownsRequest())notify();
           if(live()){
             close.textContent='Done';cancel.hidden=true;draw();
           }else if(host.isConnected)refresh();
         }
       }
-      preview(true);
+      if(restoring)suggestions(rows);
+      else preview(true);
     }
     refresh();
+    return refresh;
   }
   return Object.freeze({mount});
 })();
@@ -2225,7 +2357,7 @@ window.PaperAssist=(()=>{
 
 // The teacher build encloses this factory and the receipt viewer in one scope.
 // Keep each private copy tied to an immutable submission, never to a menu index.
-function createPaperMarking({cloud,add,load,expired,changed,committed}){
+function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFor}){
   const sheets=new Map();
   const key=(code,v)=>code+'/'+v.version;
   const latest=v=>v.draft || v.feedback;
@@ -2258,7 +2390,31 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       return [id,skill===undefined?{mark,comment}:{mark,comment,skill}];
     }));
   }
-  function copy(s,v){
+  function compareVersion(code,v,questions){
+    const versions=versionsFor(code);
+    for(let i=v.version-2;i>=0;i--){
+      const earlier=versions?.[i],doc=earlier?.feedback;
+      if(!doc || earlier.version!==i+1 || !valid({version:i+1,feedback:doc},questions))continue;
+      // Use only returned feedback, even if the teacher has since started
+      // correcting it in a newer, private draft of the same version.
+      const changedIds=questions.filter(({id})=>earlier.answers[id]!==v.answers[id]).map(q=>q.id);
+      return {answers:earlier.answers,doc,changedIds};
+    }
+    return null;
+  }
+  function firstChange(code,v,pack){
+    if(v.feedback || !valid(v,pack))return;
+    const delta=compareVersion(code,v,pack);
+    const marked=sheets.get(key(code,v))?.items || v.draft?.items;
+    return delta?.changedIds.find(id=>marked?.[id]?.mark==null);
+  }
+  function staleCopy(s,delta){
+    return s.copied && (s.copied.version!==delta?.doc.version || s.copied.stamp!==delta?.doc.stamp);
+  }
+  function copy(s,v,retain=false){
+    // Provenance is session-only. A pre-existing draft might have been
+    // marked manually, even when all its contents match an earlier return.
+    if(!retain)s.copied=null;
     s.base=v;
     s.items=Object.assign(s.items||{},itemsFor(s.questions,latest(v)?.items));
     s.dirty=s.busy=s.conflict=s.error=false;
@@ -2276,8 +2432,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
         s.invalid=true;
       }else{
         s.invalid=false;
-        if((!s.dirty && !s.conflict) || !differs(s,latest(v)))copy(s,v);
-        else if(s.conflict || stamp(v.draft)!==stamp(s.base.draft) || stamp(v.feedback)!==stamp(s.base.feedback)){
+        const current=stamp(v.draft)===stamp(s.base.draft) && stamp(v.feedback)===stamp(s.base.feedback);
+        if((!s.dirty && !s.conflict) || !differs(s,latest(v)))copy(s,v,current);
+        else if(current && staleCopy(s,compareVersion(s.code,v,s.questions))){
+          s.conflict=false;s.incoming=null;
+        }else if(s.conflict || !current){
           s.incoming=v;
           s.conflict=true;
         }
@@ -2310,23 +2469,28 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
   async function save(s,publish){
     const {score,count}=total(s);
     const k=key(s.code,s);
+    const v=versionsFor(s.code)?.[s.version-1];
     if(sheets.get(k)!==s || s.busy || s.invalid || s.conflict ||
+       !v || staleCopy(s,compareVersion(s.code,v,s.questions)) ||
        (publish?count!==8 || !canReturn(s):!s.dirty))return;
     const suggested=new Set(Object.values(s.items).map(row=>row.skill).filter(known)).size;
     if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
         s.code+' · Version '+s.version+' · '+score+'/52?'+
+        (s.copied?'\nCopied from version '+s.copied.version+' for '+s.copied.ids.size+
+          ' unchanged '+(s.copied.ids.size===1?'answer.':'answers.')+' Check the marks and comments.':'')+
         (suggested?'\nIncludes '+suggested+' practice '+(suggested===1?'skill.':'skills.'):'')))return;
     s.busy=publish?'Returning marks…':'Saving private draft…';
     update(s);
     try{
       const result=await cloud.savePaperMarks(s.code,s.version,itemsFor(s.questions,s.items),{
-        publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback)
+        publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback),
+        ...(s.copied?{previous:{version:s.copied.version,stamp:s.copied.stamp}}:{})
       });
       if(sheets.get(k)!==s)return;
       const saved={version:s.version,draft:result.draft,feedback:result.feedback};
       if(!valid(saved,s.questions) || !(publish?saved.feedback && !saved.draft:saved.draft) ||
          differs(s,latest(saved)))throw Error();
-      copy(s,saved);
+      copy(s,saved,!publish);
       committed(s.code,saved);
     }catch(err){
       if(sheets.get(k)!==s || expired(err))return;
@@ -2352,11 +2516,53 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       sheets.set(k,sheet);
     }
     const s=sheets.get(k);
+    const delta=compareVersion(code,v,questions);
+    const changedIds=delta?.changedIds ?? null;
+    const comparedVersion=delta?.doc.version ?? null;
     const button=(parent,text,fn)=>{
       const b=add(parent,'button',text);
       b.type='button';b.onclick=fn;
       return b;
     };
+    const revision=add(host,'div');revision.id='paper-revision';
+    const summary=add(revision,'strong');summary.id='paper-change-summary';
+    const previous=add(revision,'details');previous.id='paper-previous';
+    if(delta){
+      const earlier=delta.doc.items[id];
+      summary.textContent=changedIds.length+' of '+questions.length+' answers changed since v'+comparedVersion;
+      add(previous,'summary',(changedIds.includes(id)?'Changed':'Unchanged')+
+        ' · View v'+comparedVersion+' ('+earlier.mark+'/'+q.marks+')');
+      const prior=delta.answers[id];
+      add(previous,'p',prior.trim()?prior:'No answer submitted.').id='paper-previous-answer';
+      if(earlier.comment)add(previous,'p','Comment · '+earlier.comment);
+      if(known(earlier.skill))add(previous,'p','Practice · '+skills[earlier.skill]);
+    }
+    const available=()=>!delta || s.base.feedback?[]:questions.map(q=>q.id)
+      .filter(qid=>!changedIds.includes(qid) && same(s.items[qid],blank));
+    const reuse=button(revision,'',()=>{
+      if(!editable() || staleCopy(s,delta))return;
+      const ids=available();
+      if(!ids.length)return;
+      s.copied??={version:comparedVersion,stamp:delta.doc.stamp,ids:new Set()};
+      for(const qid of ids){
+        s.items[qid]={...delta.doc.items[qid]};
+        s.copied.ids.add(qid);
+      }
+      s.dirty=differs(s,latest(s.base));s.error=false;
+      update(s);
+      const target=changedIds.find(qid=>s.items[qid].mark===null);
+      if(target && target!==id)next(target);
+      else select.focus({preventScroll:true});
+    });
+    reuse.id='paper-copy-marks';
+    const hint=add(revision,'p');hint.id='paper-copy-note';hint.setAttribute('role','status');
+    const remove=button(revision,'Remove old copies',()=>{
+      if(active?.draw!==draw || s.busy || s.conflict || !staleCopy(s,delta))return;
+      for(const qid of s.copied.ids)s.items[qid]={...blank};
+      s.copied=null;s.error=false;s.dirty=differs(s,latest(s.base));
+      update(s);select.focus({preventScroll:true});
+    });
+    remove.id='paper-remove-copies';
     const bar=add(host,'div');bar.className='mark-row';
     const select=add(add(bar,'label','Mark out of '+q.marks),'select');select.id='paper-mark';
     add(select,'option','Unmarked').value='';
@@ -2387,15 +2593,21 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     const status=add(host,'p');status.id='paper-mark-status';status.setAttribute('role','status');
     const assist=add(host,'div');assist.id='paper-ai';
     const compare=add(host,'div');
+    let refreshAI;
 
     function edit(){
       if(active?.draw!==draw || s.busy || s.invalid)return;
       const mark=select.value===''?null:Number(select.value);
       if(mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks))return;
       const dirty=s.dirty;
+      const prior=s.items[id];
       s.items[id]={mark,comment:clean(note.value)};
       if(partial(mark,q.marks) && skill.value!=='' && known(Number(skill.value)))
         s.items[id].skill=Number(skill.value);
+      if(s.copied && !same(prior,s.items[id])){
+        s.copied.ids.delete(id);
+        if(!s.copied.ids.size)s.copied=null;
+      }
       s.dirty=differs(s,latest(s.base));
       s.error=false;
       draw();
@@ -2403,6 +2615,29 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     }
     select.onchange=note.oninput=skill.onchange=edit;
     function draw(){
+      const live=versionsFor(code)?.[v.version-1];
+      if(!live)return;
+      const current=compareVersion(code,live,questions);
+      if(stamp(current?.doc)!==stamp(delta?.doc) || (current?.doc.version??null)!==comparedVersion){
+        // A refresh or a correction in another open version invalidates
+        // this comparison and any assistant tied to the previous view.
+        open(host,code,live,pack,id,next);
+        return;
+      }
+      const stale=staleCopy(s,delta);
+      revision.hidden=!delta && !stale;
+      summary.hidden=previous.hidden=!delta;
+      const n=available().length;
+      reuse.hidden=!n || !!stale;
+      reuse.disabled=!!(s.busy || s.invalid || s.conflict);
+      reuse.textContent='Use '+n+' unchanged '+(n===1?'mark':'marks');
+      remove.hidden=!stale;
+      remove.disabled=reuse.disabled;
+      hint.className=stale?'wrong':'';
+      hint.textContent=stale?'Earlier feedback changed. Remove the old copies before saving. Your edits will stay.':
+        s.copied?'Copied '+s.copied.ids.size+' from v'+s.copied.version+'. Check the comments and practice choices.':
+        n?'Includes comments and practice choices. Fills empty fields only.':'';
+      hint.hidden=!hint.textContent;
       const {count,score:points}=total(s);
       const row=s.items[id];
       select.value=String(row.mark ?? '');
@@ -2414,10 +2649,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       jump.hidden=count===8 || count===7 && row.mark===null;
       select.disabled=note.disabled=Boolean(s.invalid || s.busy);
       skill.disabled=select.disabled || suggestion.hidden;
-      draft.disabled=select.disabled || s.conflict || !s.dirty;
+      draft.disabled=select.disabled || s.conflict || !!stale || !s.dirty;
       publish.hidden=count<8;
-      publish.disabled=select.disabled || s.conflict || !canReturn(s);
+      publish.disabled=select.disabled || s.conflict || !!stale || !canReturn(s);
       publish.textContent=s.base.feedback?'Update marks':'Return marks';
+      refreshAI?.();
       status.className=s.invalid || s.error || s.conflict?'wrong':'';
       status.textContent=s.invalid?'Could not verify marks. Refresh class to retry.':
         s.busy || (s.conflict?'Marks changed elsewhere. Your edits are still here.':
@@ -2465,9 +2701,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     }
     active={sheet:s,host,draw};
     draw();
-    const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict;
-    window.PaperAssist?.mount(assist,{
+    const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict && !staleCopy(s,delta);
+    refreshAI=window.PaperAssist?.mount(assist,{
       version:s.version,id,answers:v.answers,questions:s.questions,items:s.items,active:editable,
+      ownsSheet:()=>sheets.get(k)===s,
+      changedIds,comparedVersion,
       apply(qid,mark,comment){
         const question=s.questions.find(x=>x.id===qid);
         if(!editable() || !question || !Number.isInteger(mark) || mark<0 || mark>question.marks ||
@@ -2490,7 +2728,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       e.preventDefault();e.returnValue=true;
     }
   });
-  return {open,sync,detach,pending,unsaved,label,reset(){detach();sheets.clear();}};
+  return {open,sync,detach,pending,unsaved,label,firstChange,reset(){detach();sheets.clear();}};
 }
 
 'use strict';
@@ -2509,13 +2747,14 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
   const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
-    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed}) : null;
+    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
 
   function committed(code,saved){
     markRevision++;
     const v=rows.get(code)?.[saved.version-1];
     if(v){
       Object.assign(v,saved);
+      if(selected?.code===code && selected.index>=saved.version)marking.sync(rows);
       insights?.render(rows);
     }
   }
@@ -2734,6 +2973,13 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
         const [,series,paper,no]=id.split('_');
         const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
         add(menu,'option',label+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
+      }
+      // Only choose a starting question when opening a revision from the
+      // class list. A manual selection or return from preview takes priority.
+      if(selected.code && !selected.question && marking){
+        const v=rows.get(selected.code)[selected.index];
+        const maxima=pack?.length?pack:Object.entries(cloud.paperMaxima||{}).map(([id,marks])=>({id,marks}));
+        if(maxima.length===8)selected.question=marking.firstChange(selected.code,v,maxima);
       }
       if(items.some(q=>q.id===selected.question))menu.value=selected.question;
       show();

@@ -7357,19 +7357,73 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The synced log retains seven dates. There is no time of day on an
-  // attempt, so a correct answer on the return date might predate marking.
+  // The whole three-answer round must be usable, including any other
+  // chapter or homework transfer in the same round. Partial sessions,
+  // retries and flashcards cannot establish an independent daily answer.
+  const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
+  function validRow(row){
+    if(!row||!Number.isInteger(row.index)||row.index<0||typeof row.correct!=='boolean'||
+        (row.hintUsed!==undefined&&typeof row.hintUsed!=='boolean')||
+        (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
+    const id=row.id;
+    if(skill(id))return row.index<(id===0||id===16?9:16);
+    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
+    const extra=window.GuestTransfer?.items;
+    return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
+  }
+  function complete(rows){
+    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===3;
+  }
+
+  // A check-in has a Shanghai date, not a time. A round on the day marks
+  // were returned might precede the feedback. Only later dates qualify.
+  function recall(state,id,returnedDay,today){
+    if(!skill(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
+        !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
+    const seen=new Set(),independent=new Set();
+    let count=0,result={status:'none',day:null,count,fresh:false};
+    for(let day=Math.max(today-6,returnedDay+1);day<=today;day++){
+      if(!state.days.includes(day))continue;
+      const rows=state.logs[day];
+      if(!complete(rows)){
+        // An older client may have synced attendance alone. Do not infer
+        // either a failure or an unbroken sequence of correct answers.
+        result=null;count=0;independent.clear();seen.clear();
+        continue;
+      }
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      const fresh=seen.size>0&&!seen.has(row.index);
+      seen.add(row.index);
+      let status;
+      if(row.correct&&row.hintUsed===false){
+        count++;
+        independent.add(row.index);
+        status=independent.size>=2?'retained':'independent';
+      }else{
+        count=0;independent.clear();
+        status=!row.correct?'miss':row.hintUsed===true?'helped':'unknown';
+      }
+      result={status,day,count,fresh};
+    }
+    return result;
+  }
+
+  // Keep a one-day cooldown even for a round on the return date.
   function lastAttempt(state,id,today,returnedDay){
     for(let d=today-1;d>=returnedDay;d--){
       const rows=state.logs?.[d];
-      if(!state.days?.includes(d)||!Array.isArray(rows)||rows.length!==3||
-          new Set(rows.map(r=>r?.id)).size!==3)continue;
-      const row=rows.find(r=>r?.id===id);
-      if(!row||typeof row.correct!=='boolean'||!Number.isInteger(row.index)||
-          row.index<0||row.index>=(id===0||id===16?9:16))continue;
-      // An independent answer on a later day retires this recommendation.
-      // A hint or unknown hint history gets a day off before another try.
-      if(d===today-1||(d>returnedDay&&row.correct&&row.hintUsed===false))return null;
+      if(!state.days?.includes(d)||!complete(rows))continue;
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      if(d===today-1)return null;
+      if(d>returnedDay&&row.correct&&row.hintUsed===false){
+        // Leave two full days before a second independent check. Retire it
+        // once the learner succeeds on different examples on separate days.
+        const report=recall(state,id,returnedDay,today);
+        if(today-d<3||report?.status!=='independent')return null;
+      }
       return d;
     }
     return -1;
@@ -7402,7 +7456,21 @@ window.PaperFocus=(()=>{
     }
     return next;
   }
-  return Object.freeze({groups,name,choose,slot});
+  function example(state,id,today,count){
+    const first=window.GuestRecall.pick(state,id,today,count);
+    if(!skill(id)||!Number.isInteger(first))return first;
+    const seen=new Set([state.recent?.[id]]);
+    for(let d=today-6;d<today;d++){
+      const rows=state.logs?.[d];
+      if(complete(rows))seen.add(rows.find(r=>r.id===id)?.index);
+    }
+    for(let step=0;step<count;step++){
+      const index=(first+step)%count;
+      if(!seen.has(index))return index;
+    }
+    return first;
+  }
+  return Object.freeze({groups,name,choose,slot,recall,example});
 })();
 
 ;
@@ -7521,6 +7589,7 @@ window.PaperPack=(()=>{
         inspect({versions,draft:null});work.versions=versions;
         if(work.draft?.base<versions.length && same(work.draft.answers,latest()?.answers))work.draft=null;
       }
+      valid(!work.draft||work.draft.base<=work.versions.length);
     }catch{throw Error('Cannot open saved answers safely. Check access and browser storage before continuing.');}
     function unchanged(){
       valid(localStorage.getItem(key)===previous,'Another tab changed this paper. Copy any unsaved text and reopen it.');
@@ -7531,14 +7600,46 @@ window.PaperPack=(()=>{
       localStorage.setItem(key,text);
       previous=text;work=state;
     }
+    // A draft can predate multiple confirmed revisions. Compare each answer
+    // with the exact version it started from. A first draft starts blank.
+    const stale=()=>work.draft?.base<work.versions.length;
+    function merge(){
+      if(!stale())return null;
+      const d=work.draft,base=work.versions[d.base-1]?.answers;
+      const answers={...latest().answers},conflicts=[];
+      for(const id of ids){
+        const before=base?.[id]??'',mine=d.answers[id];
+        if(mine===before||mine===answers[id])continue;
+        if(answers[id]===before)answers[id]=mine;
+        else conflicts.push(id);
+      }
+      return {answers,conflicts};
+    }
+    function writeDraft(current,answers){
+      const draft=same(answers,latest()?.answers)?null:
+        {base:work.versions.length,current,updated:new Date().toISOString(),answers:{...answers}};
+      save({versions:work.versions,draft});
+    }
+    function rebase(choices={}){
+      const plan=merge();
+      if(!plan)return;
+      valid(keys(choices,plan.conflicts),'Choose an answer for every conflict first.');
+      for(const id of plan.conflicts){
+        valid(['draft','latest'].includes(choices[id]),'Choose which answer to keep.');
+        if(choices[id]==='draft')plan.answers[id]=work.draft.answers[id];
+      }
+      writeDraft(work.draft.current,plan.answers);
+    }
     function draft(current,answers){
-      valid(ids.every(id=>field(answers[id])),'Use plain text, up to 4,000 characters per answer.');
-      save({versions:work.versions,draft:{base:work.draft?.base ?? work.versions.length,current,
-        updated:new Date().toISOString(),answers:{...answers}}});
+      valid(!stale(),'Compare your draft with the latest version before editing.');
+      valid(check(answers),'Use plain text, up to 4,000 characters per answer.');
+      writeDraft(current,answers);
     }
     let pending=false;
     async function submit(){
+      valid(!stale(),'Compare your draft with the latest version before submitting.');
       const answers=work.draft?.answers;
+      valid(answers||!latest(),'Change an answer to submit a new version.');
       valid(!pending && answers && ids.some(id=>answers[id].trim()),'Answer at least one question first.');
       valid(!same(answers,latest()?.answers),'Change an answer to submit a new version.');
       valid(work.versions.length<maxVersions,'The limit of 10 versions has been reached.');
@@ -7564,11 +7665,12 @@ window.PaperPack=(()=>{
       return {format:'cs-paper-submission-v1',profile,title:pack.title,versions};
     }
     return {
-      draft,submit,exportFile,latest,
+      draft,submit,exportFile,latest,rebase,
       get current(){return work.draft?.current ?? ids[0];},
       get answers(){return {...((work.draft || latest())?.answers ?? Object.fromEntries(ids.map(id=>[id,''])))};},
       get editing(){return !!work.draft || !latest();},
-      get stale(){return work.draft?.base<work.versions.length;},
+      get stale(){return stale();},
+      get conflicts(){return merge()?.conflicts??[];},
     };
   }
 
@@ -7606,7 +7708,7 @@ window.PaperPack=(()=>{
     return result;
   }
 
-  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus}){
+  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall}){
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
     const leave=button(head,'pp-link','‹ Back',close);
@@ -7614,7 +7716,7 @@ window.PaperPack=(()=>{
     const error=add(root,'p','pp-error');
     error.setAttribute('role','alert');
     const page=add(root,'div','pp-sheet');
-    let pack,book,answers,current,loading=false,dirty=false,sending=false;
+    let pack,book,answers,current,loading=false,dirty=false,sending=false,rebased=false;
     let feedback=new Map(),feedbackUnavailable=false,returnTimer=null;
     const available=()=>root.isConnected;
     function showError(e){
@@ -7630,7 +7732,7 @@ window.PaperPack=(()=>{
     }
     function release(){
       clear();feedback.clear();feedbackUnavailable=false;pack=book=answers=null;
-      dirty=loading=false;
+      dirty=loading=rebased=false;
     }
     function close(){
       if(sending || (dirty&&!save(current)))return;
@@ -7657,8 +7759,7 @@ window.PaperPack=(()=>{
         if(feedback.has(book.latest()?.version))return receipt();
       }
       if(!book.editing || book.latest()?.version===maxVersions)return receipt();
-      answers=book.answers;
-      question(pack.items.findIndex(q=>q.id===book.current));
+      edit(pack.items.findIndex(q=>q.id===book.current));
     }
     async function start(){
       release();
@@ -7797,6 +7898,64 @@ window.PaperPack=(()=>{
         if(!dirty||save(current))return start();
       });
     }
+    function previousAnswer(host,v,id,marked){
+      const detail=add(host,'details','pp-previous-answer');
+      const score=marked?' · '+marked.mark+' / '+pack.items.find(q=>q.id===id).marks:'';
+      add(detail,'summary','','Submitted answer · Version '+v.version+score);
+      const answer=v.answers[id];
+      add(detail,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      if(marked)teacherNote(detail,{id},v.version);
+    }
+    function edit(index,revision=false){
+      const begin=()=>{
+        answers=book.answers;
+        question(index,revision);
+      };
+      if(!book.stale)return begin();
+      const latest=book.latest(),draft=book.answers,conflicts=book.conflicts;
+      const choices={};
+      function resolve(){
+        try{book.rebase(choices);}
+        catch(e){showError(e);return;}
+        rebased=true;
+        begin();
+      }
+      if(!conflicts.length){
+        try{book.rebase();}
+        catch(e){
+          heading('Your draft is still on this device');
+          button(page,'primary','Try again',resolve);
+          button(page,'pp-link','View submissions',receipt);
+          showError(e);return;
+        }
+        rebased=true;
+        return begin();
+      }
+      heading('Choose which answers to keep');
+      add(page,'p','pp-intro','Your draft and version '+latest.version+
+        ' both changed '+(conflicts.length===1?'this answer.':'these answers.')+' Other edits will be kept.');
+      for(const id of conflicts){
+        const n=pack.items.findIndex(q=>q.id===id)+1;
+        const group=add(page,'fieldset','pp-conflict');
+        add(group,'legend','','Question '+n);
+        for(const [source,text,title] of [['latest',latest.answers[id],'Version '+latest.version],
+          ['draft',draft[id],'Draft on this device']]){
+          const label=add(group,'label');
+          const choice=add(label,'input');
+          choice.type='radio';choice.name='keep-'+n;choice.value=source;
+          add(label,'strong','',title);
+          add(label,'span','pp-submitted-answer',text.trim()?text:'No answer');
+          choice.onchange=()=>{
+            choices[id]=source;
+            keep.disabled=Object.keys(choices).length!==conflicts.length;
+          };
+        }
+      }
+      add(page,'p','pp-note','You can edit your draft again before submitting.');
+      const keep=button(page,'primary pp-keep','Update draft',resolve);
+      keep.disabled=true;
+      button(page,'pp-link','Decide later',receipt);
+    }
     function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
@@ -7806,9 +7965,13 @@ window.PaperPack=(()=>{
       const line=add(response,'div','pp-bar pp-answer-line');
       const label=add(line,'label','','Your answer');
       const status=add(line,'small','pp-note','Draft on this device');
-      if(book.stale)add(response,'p','pp-note','A newer submission exists. Compare the saved versions before revising.');
       feedbackRetry(response);
-      if(revision)teacherNote(response,item,book.latest().version,true);
+      const previous=book.latest();
+      if(previous){
+        if(rebased)add(response,'p','pp-note','Draft updated with version '+previous.version+'. Check your changes before submitting.');
+        teacherNote(response,item,previous.version,true);
+        previousAnswer(response,previous,item.id);
+      }
       const area=add(response,'textarea','pp-answer');
       label.htmlFor=area.id='pp-answer';
       area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
@@ -7824,17 +7987,21 @@ window.PaperPack=(()=>{
       };
       const nav=add(response,'div','pp-bar pp-actions');
       if(revision){
-        button(nav,'pp-link','‹ Feedback',()=>{
-          if(!dirty||save(index))markedQuestion(book.latest().version,index);
+        if(revision==='review'){
+          button(nav,'pp-link','‹ Versions',()=>{if(!dirty||save(index))receipt();});
+        }else button(nav,'pp-link','‹ Feedback',()=>{
+          if(!dirty||save(index))markedQuestion(previous.version,index);
         });
         button(nav,'primary','Review answers',review);
       }else{
         const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
         prev.disabled=index===0;
         button(nav,'primary',last?'Review answers':'Next',()=>last?review():move(index+1));
-        if(book.latest())button(response,'pp-link','View saved submissions',()=>{
-          if(!dirty||save(index))receipt();
-        });
+        if(previous){
+          const tools=add(response,'div','pp-bar');
+          button(tools,'pp-link','View submissions',()=>{if(!dirty||save(index))receipt();});
+          if(!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
+        }
       }
       function move(next){if(save(next))question(next);}
     }
@@ -7842,18 +8009,27 @@ window.PaperPack=(()=>{
       if(!save(current))return;
       heading('Review answers');
       const answered=pack.items.filter(q=>answers[q.id].trim()).length;
+      const previous=book.latest();
+      const changed=previous?pack.items.filter(q=>answers[q.id]!==previous.answers[q.id]).length:0;
+      if(previous){
+        add(page,'p','pp-change-count',changed+(changed===1?' answer':' answers')+' changed · '+
+          (pack.items.length-changed)+' unchanged from version '+previous.version);
+      }
       add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
-      if(book.stale)add(page,'p','pp-warning','This draft predates the latest submission. Compare versions before submitting.');
       const list=add(page,'div','pp-list');
       pack.items.forEach((q,i)=>{
         const text=answers[q.id];
-        const row=button(list,'pp-row','',()=>{if(save(i))question(i);});
+        const revised=previous&&text!==previous.answers[q.id];
+        const type=previous?(revised?' pp-changed':' pp-unchanged'):'';
+        const row=button(list,'pp-row'+type,'',()=>{
+          if(save(i))question(i,previous?'review':false);
+        });
         add(row,'strong','','Q'+(i+1));
         add(row,'span',text.trim()?'':'pp-blank',text.trim()||'No answer');
-        add(row,'span','pp-note','Edit');
+        add(row,'span','pp-note',previous?(revised?'Changed':'Unchanged'):'Edit');
       });
       const version=(book.latest()?.version||0)+1;
-      add(page,'p','pp-intro',cloud?
+      add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
         'This saves a version on this device. Download it and send it privately to your teacher.');
       const submit=button(page,'primary','Submit version '+version,async()=>{
@@ -7864,6 +8040,7 @@ window.PaperPack=(()=>{
         submit.textContent=cloud?'Submitting…':'Saving…';
         try{
           await book.submit();
+          rebased=false;
           if(submit.isConnected)receipt();
         }catch(e){
           if(!submit.isConnected)return;
@@ -7872,7 +8049,7 @@ window.PaperPack=(()=>{
           showError(e);
         }finally{sending=leave.disabled=false;}
       });
-      submit.disabled=!answered;
+      submit.disabled=!answered||!!previous&&!changed;
       if(book.latest())button(page,'pp-link','View saved submissions',receipt);
     }
     function download(){
@@ -7887,11 +8064,21 @@ window.PaperPack=(()=>{
         setTimeout(()=>URL.revokeObjectURL(url),60000);
       }catch(e){showError(e);}
     }
+    function earlierReturn(version){
+      for(let v=version-1;v>=1;v--)if(feedback.has(v))return feedback.get(v);
+      return null;
+    }
+    function changeNote(host,delta,version){
+      const amount=Math.abs(delta),unit=amount===1?' mark':' marks';
+      const comment=delta>0?'+'+amount+unit+' since ':delta<0?amount+unit+' below ':'Same mark as ';
+      add(host,'p','pp-mark-change'+(delta>0?' pp-improved':''),comment+'version '+version);
+    }
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
       const item=pack.items[index],{mark,skill}=result.items[item.id];
-      const answer=book.exportFile().versions[version-1].answers[item.id];
+      const history=book.exportFile().versions;
+      const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
       const partial=mark<item.marks;
       heading('Teacher feedback · Version '+version);
@@ -7912,17 +8099,20 @@ window.PaperPack=(()=>{
       const line=add(panel,'div','pp-bar pp-result'+(partial?' pp-partial':''));
       add(line,'strong','','Q'+(index+1)+' · '+mark+' / '+item.marks);
       add(line,'span','',partial?'To review':'Full marks');
+      const earlier=earlierReturn(version);
+      if(earlier)changeNote(panel,mark-earlier.items[item.id].mark,earlier.version);
       teacherNote(panel,item,version);
       add(panel,'strong','pp-submitted-label','Your submitted answer');
       add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      if(earlier)previousAnswer(panel,history[earlier.version-1],item.id,earlier.items[item.id]);
+      if(version===latest&&partial&&skill!==undefined){
+        recall?.(panel,{skill,stamp:result.stamp,version,id:item.id});
+      }
       if(version!==latest){
         add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
       }else if(latest<maxVersions){
         button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
-          book.editing?'Continue draft here':'Edit this answer',()=>{
-            answers=book.answers;
-            question(index,true);
-          });
+          book.editing?'Continue draft here':'Edit this answer',()=>edit(index,true));
       }
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
@@ -7948,6 +8138,8 @@ window.PaperPack=(()=>{
       const box=add(page,'div','pp-bar pp-returned');
       const info=add(box,'div');
       add(info,'strong','pp-score',marked.score+' / '+marked.maximum+' marks');
+      const earlier=earlierReturn(marked.version);
+      if(earlier)changeNote(info,marked.score-earlier.score,earlier.version);
       add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
       button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
         ()=>markedQuestion(marked.version,marked.review[0]??0));
@@ -7994,11 +8186,18 @@ window.PaperPack=(()=>{
       feedbackRetry(page);
       const actions=add(page,'div','pp-bar pp-actions');
       button(actions,cloud?'pp-link':'primary',cloud?'Download a copy':'Download submission',download);
-      if(last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',()=>{
-        answers=book.answers;
-        question(pack.items.findIndex(q=>q.id===book.current));
-      });
+      if(last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',
+        ()=>edit(pack.items.findIndex(q=>q.id===book.current)));
       const history=add(page,'div','pp-history');
+      if(last.version===maxVersions&&book.editing){
+        const draft=add(history,'details'),saved=book.answers;
+        add(draft,'summary','','Unsubmitted draft on this device');
+        add(draft,'p','pp-note','The 10-version limit has been reached. You can still copy your draft.');
+        pack.items.forEach((q,i)=>{
+          add(draft,'small','pp-note','Q'+(i+1));
+          add(draft,'pre','',saved[q.id].trim()?saved[q.id]:'No answer');
+        });
+      }
       add(history,'h2','','Version history');
       for(const row of book.exportFile().versions.slice().reverse()){
         const returned=feedback.get(row.version);

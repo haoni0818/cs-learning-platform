@@ -1553,6 +1553,7 @@ window.CloudProgress=(()=>{
       // A quick check should not reveal a paused prompt or the variant
       // that the daily rotation would give this learner next.
       const reserved=new Set([state.recent[target],window.GuestRecall.pick(state,target,day(),skill.items.length)]);
+      reserved.add(window.PaperFocus.example(state,target,day(),skill.items.length));
       for(const round of Object.values(state.sessions)){
         if(!round||round.cards)continue;
         if(round.ids?.[round.pos]===target)reserved.add(round.item);
@@ -1592,7 +1593,8 @@ window.CloudProgress=(()=>{
       button(box,'exit','Open a paper file from your teacher',()=>openPapers(true));
     }else{
       window.PaperPack.render(app,{add,button,back,profile:profiles.id,storageKey:profileKey(),
-        cloud:local?null:window.ClassCloud.paperWork(),focus,practise:relatedPaperPractice});
+        cloud:local?null:window.ClassCloud.paperWork(),focus,practise:relatedPaperPractice,
+        recall:(panel,{skill,stamp})=>paperCheck(panel,skill,Math.floor((Date.parse(stamp)+28800000)/86400000),'paper')});
     }
     if(!local){
       const old=add(app,'details','paper-legacy');
@@ -1633,6 +1635,32 @@ window.CloudProgress=(()=>{
     };
     update();
   }
+  // Keep lesson evidence separate from the grade. A dated attempt can only
+  // describe this skill, never the student's performance on a whole paper.
+  function paperCheck(host,skill,returnedDay,place){
+    if(!profiles.cloud||!window.PaperFocus.name(skill))return;
+    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today);
+    if(!report||(!report.day&&place!=='paper')||place==='finish'&&report.day!==today)return;
+    const {status}=report;
+    const date=report.day===today?'Today':report.day===today-1?'Yesterday':
+      new Date(report.day*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+    const label={
+      none:today===returnedDay?'Daily checks count from tomorrow.':'No later check in the past week.',
+      miss:'Try again from memory',helped:'Correct with a hint',
+      unknown:'Correct · Hint use unknown',independent:'Correct without a hint',
+      retained:'You solved two examples on different days without hints.'
+    }[status];
+    const name=window.PaperFocus.name(skill);
+    const good=status==='independent'||status==='retained';
+    const box=add(host,'div','paper-check check-'+place+(good?' checked':''));
+    if(place==='book'){
+      add(box,'span','',name+' · '+label);
+      return;
+    }
+    const title=place==='finish'?name:'Daily three · '+name;
+    add(box,'strong','',title);
+    add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
+  }
   function paperMistakes(wrap,total,other){
     if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
     const group=add(wrap,'details','book-group paper-misses');
@@ -1643,9 +1671,9 @@ window.CloudProgress=(()=>{
       updateEntry?.();
       if(!group.isConnected)return;
       try{
-        const {version,gaps=[]}=await window.ClassCloud.paperStatus();
+        const {version,gaps=[],returnedDay}=await window.ClassCloud.paperStatus();
         if(!group.isConnected||refreshPapers!==update)return;
-        const key=JSON.stringify([version,gaps]);
+        const key=JSON.stringify([version,gaps,returnedDay]);
         if(last===key)return;
         last=key;
         const empty=wrap.querySelector('.empty-book');
@@ -1655,7 +1683,7 @@ window.CloudProgress=(()=>{
         if(!gaps.length)return;
         group.open=true;
         add(group,'summary','','Original papers · '+gaps.length+' to review');
-        for(const {id,mark,max} of gaps){
+        for(const {id,mark,max,skill} of gaps){
           const q=paperIndex(id);
           const row=add(group,'article','mistake');
           const line=add(row,'div','book-line'),copy=add(line,'div');
@@ -1664,6 +1692,7 @@ window.CloudProgress=(()=>{
           add(copy,'span','book-date',(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · Paper '+paper+' · V'+version);
           const go=button(line,'small-btn','Review',()=>openPapers(false,{version,id}));
           go.setAttribute('aria-label','Review feedback for question '+(q+1)+', version '+version);
+          paperCheck(row,skill,returnedDay,'book');
         }
       }catch{
         if(group.isConnected&&!last){
@@ -2113,7 +2142,7 @@ window.CloudProgress=(()=>{
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
     // Keep the reason in this view only. Session sync keeps ordinary IDs.
-    if(pick!==null)teacherPicks.set(session,pick);
+    if(pick!==null)teacherPicks.set(session,{id:pick,returnedDay:homePaper?.summary?.returnedDay});
     if(variants)session.variants=variants;
     save();show();
   }
@@ -2137,7 +2166,8 @@ window.CloudProgress=(()=>{
       if(homePaper!==page||state.sessions.daily||today!==day()||document.querySelector('dialog[open]'))return;
     }
     const {ids,due,pick}=skillPlan(today,false);
-    rebuildSession('daily',ids,'Daily three',due,false,false,undefined,pick);
+    const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
+    rebuildSession('daily',ids,'Daily three',due,false,false,variants,pick);
   }
   function start(key,i){
     const today=day();
@@ -2398,7 +2428,7 @@ window.CloudProgress=(()=>{
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
-    else if(slot==='daily'&&teacherPicks.get(session)===id)add(question,'span','review-context','Your teacher recommended this skill after Week 1.');
+    else if(slot==='daily'&&teacherPicks.get(session)?.id===id)add(question,'span','review-context','Your teacher recommended this skill after Week 1.');
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
@@ -2520,6 +2550,8 @@ window.CloudProgress=(()=>{
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' · '+runLabel:session.optional?' · Schedule unchanged':''));
+    const pick=teacherPicks.get(session);
+    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(unlock){
       const d=session.day;
       add(end,'p','','You can now tap a date on your home page to review your answers.');
@@ -2527,6 +2559,9 @@ window.CloudProgress=(()=>{
         home();openDay(d);
       });
     }
+    // Put the next lesson before the optional rating and authoring tools
+    // in both visual order and keyboard navigation.
+    if(!unlock)roundActions(end,missed);
     const activity=slot==='daily'?'daily':'practice';
     const ratingId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
     window.RoundRating.mount(end,{activity,cloud:!!window.ClassCloud,submit:async(stars,comment)=>{
@@ -2544,11 +2579,12 @@ window.CloudProgress=(()=>{
       });
       if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
     }
-    if(unlock)return;
-    if(session.optional&&!cards){
+  }
+  function roundActions(end,missed){
+    if(session.optional){
       button(end,'primary','Back to practice',home);return;
     }
-    if(!cards&&!session.optional&&missed.length){
+    if(missed.length){
       const follow=add(end,'div','end-reviews');
       for(const id of missed){
         const item=reviewFor(id);
@@ -2588,7 +2624,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=ff252e69082b',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=84e87ee83c31',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
