@@ -7011,7 +7011,7 @@ window.PythonPractice=(()=>{
         else end('Python could not start. Reload the page or try another browser.');
       };
       timer=setTimeout(()=>end('Python took too long to start. Please try again.'),20000);
-      host.src='./python-runner.html?v=77';
+      host.src='./python-runner.html?v=e333818bf233';
       document.body.append(host);
     });
   }
@@ -7036,7 +7036,7 @@ window.OOPTasks = [
     "tests": [
       {
         "name": "Private fields",
-        "code": "book = Book(\"Shore Birds\", 2017)\nassert getattr(book, \"_Book__title\", None) == \"Shore Birds\", \"Store the title in self.__title.\"\nassert getattr(book, \"_Book__year\", None) == 2017, \"Store the year in self.__year.\"",
+        "code": "book = Book(\"Shore Birds\", 2017)\nother = Book(\"Field Notes\", 2022)\nassert getattr(book, \"_Book__title\", None) == \"Shore Birds\", \"Store the title in self.__title on each book.\"\nyear = getattr(book, \"_Book__year\", None)\nassert isinstance(year, int) and year == 2017, \"Store the year as an integer in self.__year.\"",
         "hint": "Use exactly two leading underscores on each field. Python changes these names internally when it builds the class."
       },
       {
@@ -7056,7 +7056,7 @@ window.OOPTasks = [
       },
       {
         "name": "Catalogue label",
-        "code": "assert Book(\"World Maps\", 2018).label() == \"World Maps (2018)\", \"Expected World Maps (2018) with one space before the opening parenthesis.\"\nassert Book(\"Glaciers\", 2025).label() == \"Glaciers (2025)\", \"The label should use this book’s own values.\"",
+        "code": "atlas = Book(\"World Maps\", 2018)\nguide = Book(\"Glaciers\", 2025)\nassert atlas.label() == \"World Maps (2018)\", \"The first label should still use World Maps and 2018.\"\nassert guide.label() == \"Glaciers (2025)\", \"Use one space before the opening parenthesis and keep this book’s own values.\"",
         "hint": "Combine the title and year into one string. Check the space and both parentheses against the example."
       }
     ]
@@ -7083,22 +7083,22 @@ window.OOPTasks = [
       },
       {
         "name": "Moving the bookmark",
-        "code": "log = ReadingLog(120)\nassert log.set_page(42) is True and log.get_page() == 42, \"Saving page 42 should return True and store 42.\"\nassert log.set_page(9) is True and log.get_page() == 9, \"The reader should be able to move back to page 9.\"",
-        "hint": "Accept a page anywhere inside the book, including earlier pages. Return a Boolean after the update."
+        "code": "log = ReadingLog(120)\nassert log.set_page(42) is True, \"Saving page 42 should return True.\"\nassert log.get_page() == 42, \"Save the new page on this reading log.\"\nanother = ReadingLog(12)\nassert log.get_page() == 42, \"Opening a second book should leave the first bookmark on page 42.\"\nassert log.set_page(9) is True, \"Moving back from page 42 to page 9 should return True.\"\nassert log.get_page() == 9, \"After moving back, the saved page should be 9.\"",
+        "hint": "Keep a separate bookmark on each log. A reader can move backwards as well as forwards."
       },
       {
         "name": "Both endpoints",
-        "code": "log = ReadingLog(16)\nassert log.set_page(16) is True and log.get_page() == 16, \"The last page must be allowed.\"\nassert log.set_page(0) is True and log.get_page() == 0, \"Saving page 0 should reset the bookmark.\"",
+        "code": "log = ReadingLog(16)\nassert log.set_page(16) is True, \"The last page must be allowed.\"\nassert log.get_page() == 16, \"Save the final page when the reader reaches it.\"\nassert log.set_page(0) is True, \"Page 0 is a valid bookmark.\"\nassert log.get_page() == 0, \"Saving page 0 should reset the bookmark.\"",
         "hint": "Both limits are inclusive. Check what your comparisons do when the new value equals either limit."
       },
       {
         "name": "Rejected changes",
-        "code": "log = ReadingLog(22)\nlog.set_page(8)\nassert log.set_page(-1) is False, \"A negative page must return False.\"\nassert log.get_page() == 8, \"A negative page must leave page 8 saved.\"\nassert log.set_page(23) is False, \"A page beyond the end must return False.\"\nassert log.get_page() == 8, \"A page beyond the end must leave page 8 saved.\"",
+        "code": "log = ReadingLog(22)\nlog.set_page(8)\nassert log.set_page(-1) is False, \"A negative page must return False.\"\nassert log.get_page() == 8, \"A negative page must leave page 8 saved.\"\nassert log.set_page(23) is False, \"A page beyond the end must return False.\"\nassert log.get_page() == 8, \"A page beyond the end must leave page 8 saved.\"\nassert log.set_page(2) is True, \"Rejecting a page should still allow later valid changes.\"\nassert log.get_page() == 2, \"Save the next valid page after an invalid attempt.\"",
         "hint": "Move the assignment into the valid branch. On rejection, return False without resetting the bookmark."
       },
       {
         "name": "Remaining pages",
-        "code": "log = ReadingLog(45)\nassert log.pages_left() == 45, \"All 45 pages should remain at the start.\"\nlog.set_page(11)\nassert log.pages_left() == 34, \"After page 11, 34 of 45 pages remain.\"\nlog.set_page(45)\nassert log.pages_left() == 0, \"No pages remain after the final page.\"",
+        "code": "log = ReadingLog(45)\nassert log.pages_left() == 45, \"All 45 pages should remain at the start.\"\nlog.set_page(11)\nassert log.pages_left() == 34, \"After page 11, 34 of 45 pages remain.\"\nlog.set_page(45)\nassert log.pages_left() == 0, \"No pages remain after the final page.\"\nlog.set_page(7)\nassert log.pages_left() == 38, \"Moving back to page 7 leaves 38 pages, even after finishing the book.\"",
         "hint": "Use the current page each time pages_left() runs so updates are reflected immediately."
       }
     ]
@@ -7120,13 +7120,13 @@ window.OOPTasks = [
     "tests": [
       {
         "name": "Count from a year",
-        "code": "issues = [Issue(2021), Issue(2019), Issue(2021), Issue(2024)]\nassert count_since(issues, 2021) == 3, \"Both 2021 issues and the 2024 issue should count.\"\nassert count_since(issues, 2025) == 0, \"No issue reaches 2025.\"",
+        "code": "issues = [Issue(2021), Issue(2019), Issue(2021), Issue(2024)]\nassert count_since(issues, 2021) == 3, \"Both 2021 issues and the 2024 issue should count.\"\nassert count_since(issues, 2025) == 0, \"No issue reaches 2025.\"\nassert count_since([Issue(2020)], 2018) == 1, \"An issue published after the threshold counts even when no issue matches it exactly.\"",
         "hint": "Call get_year() on each issue and include every year equal to the threshold. Count repeated years separately."
       },
       {
         "name": "Newest object",
-        "code": "latest = Issue(2023)\nissues = [Issue(2019), latest, Issue(2008)]\nassert newest(issues) is latest, \"Return the 2023 Issue object from the middle of the list.\"",
-        "hint": "Compare years, but return the original object. A year or a newly created Issue cannot identify the original copy."
+        "code": "latest = Issue(2023)\nissues = [Issue(2019), latest, Issue(2008)]\nassert newest(issues) is latest, \"Return the 2023 Issue object from the middle of the list.\"\nassert newest([latest, Issue(2008)]) is latest, \"A newer issue can already be at the start.\"\nassert newest([Issue(2008), latest]) is latest, \"Include the final element in the search.\"\nassert newest([latest]) is latest, \"An archive with one issue should return that issue.\"",
+        "hint": "Use the first issue as a candidate, compare every remaining year and return the original object."
       },
       {
         "name": "First in a tie",
@@ -7167,7 +7167,7 @@ window.OOPTasks = [
       },
       {
         "name": "Original objects",
-        "code": "short = Article(4)\nlong = Article(11)\ngroup = ReadingList()\ngroup.add(long)\ngroup.add(short)\nassert group.at(0) is long, \"Position 0 must refer to the first Article supplied.\"\nassert group.at(1) is short, \"Position 1 must refer to the second Article supplied.\"",
+        "code": "short = Article(4)\nlong = Article(11)\ngroup = ReadingList()\ngroup.add(long)\ngroup.add(short)\nassert group.at(0) is long, \"Position 0 must refer to the first Article supplied.\"\nassert group.at(1) is short, \"Position 1 must refer to the second Article supplied.\"\ngroup.add(long)\nassert group.at(2) is long, \"The repeated article should also be at position 2.\"",
         "hint": "Append the supplied Article and return that same object when asked for its index."
       },
       {
@@ -7177,8 +7177,8 @@ window.OOPTasks = [
       },
       {
         "name": "Revised times",
-        "code": "story = Article(9)\ngroup = ReadingList()\ngroup.add(story)\ngroup.add(Article(6))\nstory.set_minutes(3)\nassert group.total_minutes() == 9, \"The revised article takes 3 minutes. With the other 6, the total should be 9.\"",
-        "hint": "Read get_minutes() inside total_minutes(). A number copied when the item was added can go out of date."
+        "code": "story = Article(9)\ngroup = ReadingList()\ngroup.add(story)\ngroup.add(Article(6))\nassert group.total_minutes() == 15, \"Before the edit the two articles take 9 and 6 minutes.\"\nstory.set_minutes(3)\nassert group.total_minutes() == 9, \"The revised article takes 3 minutes. With the other 6, the total should be 9.\"",
+        "hint": "Read each article’s current minutes whenever a total is requested. An earlier total can become stale."
       },
       {
         "name": "Shared article, separate lists",
@@ -7214,17 +7214,17 @@ window.OOPTasks = [
       },
       {
         "name": "Inherited code",
-        "code": "a = EBook(\"M06\", 72)\nb = EBook(\"K53\", 48)\nassert a.get_code() == \"M06\" and b.get_code() == \"K53\", \"The inherited getter should return each edition’s own code.\"",
+        "code": "a = EBook(\"M06\", 72)\nb = EBook(\"K53\", 48)\nassert a.get_code() == \"M06\", \"The first edition should keep its own code.\"\nassert b.get_code() == \"K53\", \"The second edition should have its own code.\"",
         "hint": "Let LibraryItem create its private field. A private __code created inside EBook belongs to a different class."
       },
       {
         "name": "Download size",
-        "code": "a = EBook(\"R05\", 31)\nb = EBook(\"R06\", 64)\nassert a.get_size_kb() == 31 and b.get_size_kb() == 64, \"Return the size stored on the requested edition.\"",
+        "code": "a = EBook(\"R05\", 31)\nb = EBook(\"R06\", 64)\nassert a.get_size_kb() == 31, \"The first edition should keep its 31 kB size.\"\nassert b.get_size_kb() == 64, \"The second edition should store 64 kB.\"",
         "hint": "Save the size on self in the child constructor, then read the same field in get_size_kb()."
       },
       {
         "name": "Space available",
-        "code": "book = EBook(\"P28\", 128)\nassert book.fits(128) is True, \"An exact fit should be accepted.\"\nassert book.fits(192) is True, \"A 128 kB file fits into 192 kB.\"\nassert book.fits(127) is False, \"A 128 kB file cannot fit into 127 kB.\"",
+        "code": "book = EBook(\"P28\", 128)\nassert book.fits(128) is True, \"An exact fit should be accepted.\"\nassert book.fits(192) is True, \"A 128 kB file fits into 192 kB.\"\nassert book.fits(127) is False, \"A 128 kB file cannot fit into 127 kB.\"\nsmall = EBook(\"C11\", 20)\nassert small.fits(25) is True, \"A 20 kB file fits into 25 kB.\"\nassert book.fits(25) is False, \"The original 128 kB file still needs more than 25 kB.\"",
         "hint": "Compare available space with the stored size and return the Boolean result. Test the equality case."
       }
     ]
@@ -7246,12 +7246,12 @@ window.OOPTasks = [
     "tests": [
       {
         "name": "Student grace period",
-        "code": "assert issubclass(StudentLoan, Loan), \"StudentLoan should inherit from Loan.\"\nloan = StudentLoan()\nassert loan.fee(0) == 0, \"A student loan returned on time has no fee.\"\nassert loan.fee(1) == 0 and loan.fee(2) == 0, \"Both of the first two late days should be free.\"\nassert loan.fee(5) == 12, \"Only three of five late days are chargeable.\"",
+        "code": "assert issubclass(StudentLoan, Loan), \"StudentLoan should inherit from Loan.\"\nloan = StudentLoan()\nassert loan.fee(0) == 0, \"A student loan returned on time has no fee.\"\nassert loan.fee(1) == 0, \"The first late day is free.\"\nassert loan.fee(2) == 0, \"The second late day is also free.\"\nassert loan.fee(3) == 4, \"The third late day is the first chargeable day.\"\nassert loan.fee(5) == 12, \"Only three of five late days are chargeable.\"\nassert loan.fee(12) == 40, \"A student loan has two free days. Only staff loans have a cap.\"",
         "hint": "Remove the free days before multiplying by the rate. Never charge a negative amount."
       },
       {
         "name": "Staff fee cap",
-        "code": "assert issubclass(StaffLoan, Loan), \"StaffLoan should inherit from Loan.\"\nloan = StaffLoan()\nassert loan.fee(0) == 0 and loan.fee(7) == 28, \"Use the normal rate while the fee remains below the cap.\"\nassert loan.fee(8) == 30 and loan.fee(20) == 30, \"The staff fee cannot exceed 30 cents.\"",
+        "code": "assert issubclass(StaffLoan, Loan), \"StaffLoan should inherit from Loan.\"\nloan = StaffLoan()\nassert loan.fee(0) == 0, \"An on-time return is free.\"\nassert loan.fee(1) == 4, \"Staff pay the normal rate from the first late day.\"\nassert loan.fee(7) == 28, \"Seven days at 4 cents per day is below the cap.\"\nassert loan.fee(8) == 30, \"The fee first reaches the 30-cent cap on day 8.\"\nassert loan.fee(20) == 30, \"The fee should stay at the cap for longer delays.\"",
         "hint": "Calculate the usual fee first, then compare that amount in cents with the cap."
       },
       {
@@ -7266,12 +7266,184 @@ window.OOPTasks = [
       },
       {
         "name": "New loan type",
-        "code": "class GuestLoan(Loan):\n    def fee(self, days):\n        return days * 3\n\nloans = [GuestLoan(), Loan(), GuestLoan()]\nassert total_fees(loans, 4) == 40, \"Two new loans at 3 cents per day and one standard loan should total 40 cents.\"",
+        "code": "class GuestLoan(Loan):\n    def fee(self, days):\n        return days * 3\n\nloans = [GuestLoan(), Loan(), GuestLoan()]\nassert total_fees(loans, 4) == 40, \"Two new loans at 3 cents per day and one standard loan should total 40 cents.\"\n\nclass FlatLoan(Loan):\n    def fee(self, days):\n        return 5 if days else 0\n\nassert total_fees([FlatLoan(), GuestLoan()], 3) == 14, \"A flat 5-cent fee plus a 9-cent guest fee should total 14 cents.\"",
         "hint": "Call fee(days) on each loan instead of selecting rates with a list of known class names."
       }
     ]
   }
 ];
+
+;
+'use strict';
+// Shared between Paper 4 practice and the weekly Python questions. Keep
+// comparisons inside this editor. Only pass/fail flags survive a recheck.
+window.CodeCoach=(()=>{
+  function advice(message){
+    if(/^TabError/.test(message))return 'Use spaces throughout the block. Use four spaces per level.';
+    if(/^IndentationError/.test(message))return 'Check the block above this line. Align statements at the same level and indent the body of each class or method.';
+    if(/^SyntaxError/.test(message)){
+      if(message.includes("expected ':'"))return 'Finish the class, method or condition header with a colon.';
+      if(/never closed|unmatched|closing parenthesis/.test(message))return 'Pair each opening bracket with its closing bracket. Start with the line above the error.';
+      if(message.includes('unterminated string'))return 'Check the opening and closing quotes around each string.';
+      return 'Check the punctuation on this line and the end of the line above it.';
+    }
+    if(/^NameError: name 'self'/.test(message))return 'Inside an instance method, put self first in the parameter list. Check that the statement is indented inside the method.';
+    if(/^AttributeError/.test(message))return 'Compare the spelling and underscores with the constructor. Has this object received the attribute before the method uses it?';
+    if(/^TypeError: .*positional argument/.test(message))return 'Compare the call with the method header. Python supplies the first argument when you call a method on an instance.';
+    return '';
+  }
+  function compare(rows,previous){
+    const passed=rows.filter(r=>r.ok).length;
+    const fixed=previous?rows.filter((r,i)=>r.ok&&!previous[i]).length:0;
+    const lost=previous?rows.filter((r,i)=>!r.ok&&previous[i]).length:0;
+    return {passed,fixed,lost,first:rows.findIndex(r=>!r.ok)};
+  }
+  // In both editors, indent a selection as a block. In particular, pressing
+  // Tab after following a line link must never replace the selected method.
+  function bindEditor(input,check){
+    let leave=false;
+    function replace(text,start,end,select=false){
+      if(input.value.length+text.length-(end-start)>input.maxLength)return;
+      input.setRangeText(text,start,end,select?'select':'end');
+      input.focus({preventScroll:true});
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      const step=parseFloat(getComputedStyle(input).lineHeight);
+      const y=(input.value.slice(0,input.selectionStart).split('\n').length+1)*step;
+      if(y>input.scrollTop+input.clientHeight)input.scrollTop=y-input.clientHeight+12;
+    }
+    function indent(out=false){
+      if(input.readOnly)return;
+      const start=input.selectionStart,end=input.selectionEnd;
+      if(start===end&&!out){replace('    ',start,end);return;}
+      const first=start?input.value.lastIndexOf('\n',start-1)+1:0;
+      if(start===end){
+        const prefix=input.value.slice(first,start).match(/^(?: {1,4}|\t)/);
+        if(prefix)replace(input.value.slice(first+prefix[0].length,start),first,start);
+        return;
+      }
+      const last=input.value.indexOf('\n',end-1);
+      const stop=last===-1?input.value.length:last;
+      const block=input.value.slice(first,stop);
+      const text=out?block.replace(/^(?: {1,4}|\t)/gm,''):block.replace(/^/gm,'    ');
+      if(text!==block)replace(text,first,stop,true);
+    }
+    input.onkeydown=e=>{
+      if(e.isComposing||input.readOnly)return;
+      const exiting=leave;leave=e.key==='Escape';
+      if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();check();return;}
+      if(e.altKey||e.ctrlKey||e.metaKey)return;
+      if(e.key==='Tab'&&!exiting){
+        if(e.shiftKey&&input.selectionStart===input.selectionEnd&&
+            !/^[ \t]/.test(input.value.slice(0,input.selectionStart).split('\n').at(-1)))return;
+        e.preventDefault();indent(e.shiftKey);return;
+      }
+      if(e.key!=='Enter'||e.shiftKey)return;
+      const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);
+      const padding=line.match(/^[ \t]*/)[0]+(line.trimEnd().endsWith(':')?'    ':'');
+      if(padding){
+        e.preventDefault();
+        replace('\n'+padding,input.selectionStart,input.selectionEnd);
+      }
+    };
+    input.title='Tab to indent · Shift+Tab to unindent · Esc then Tab to leave · Ctrl/⌘+Enter to check';
+    input.setAttribute('aria-description',input.title);
+    return ()=>indent();
+  }
+  function create({input,report,task,add,button,homework=false,onPassed}){
+    let previous=null;
+    function line(host,n){
+      if(!Number.isInteger(n)||n<1||n>input.value.split('\n').length)return;
+      const jump=button(host,'coach-line','Line '+n,()=>{
+        const text=input.value.split('\n');
+        const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
+        input.focus({preventScroll:true});
+        input.setSelectionRange(start,start+text[n-1].length);
+        const step=parseFloat(getComputedStyle(input).lineHeight);
+        input.scrollTop=Math.max(0,(n-4)*step);
+        input.scrollLeft=0;
+        input.dispatchEvent(new Event('scroll'));
+        input.scrollIntoView({block:'nearest'});
+      });
+      jump.setAttribute('aria-label','Go to line '+n+' in your code');
+    }
+    function detail(host,row,test){
+      const intro=add(host,'div','coach-title');
+      add(intro,'strong','',test.name);
+      line(intro,row.line);
+      const evidence=row.evidence;
+      const msg=(row.message||'').replace(/^AssertionError: /,'');
+      if(evidence&&['call','expected','actual'].every(k=>typeof evidence[k]==='string')){
+        const box=add(host,'div','coach-evidence');
+        const setup=typeof evidence.setup==='string'?evidence.setup:'';
+        const short=setup&&setup.length<=64&&!setup.includes('\n');
+        if(setup&&!short){
+          const example=add(box,'details','coach-setup');
+          add(example,'summary','','Test setup');
+          add(example,'code','',setup);
+        }
+        add(box,'code','coach-call',short?setup+'\n'+evidence.call:evidence.call);
+        const values=add(box,'dl','coach-values');
+        for(const [key,label] of [['expected','Expected'],['actual','Your result']]){
+          const pair=add(values,'div','coach-'+key);
+          add(pair,'dt','',label);
+          add(add(pair,'dd'),'code','',evidence[key]);
+        }
+        if(!setup&&msg&&msg!=='AssertionError')add(host,'p','coach-context',msg);
+      }else if(msg&&msg!=='AssertionError')add(host,'p','coach-message',msg);
+      add(host,'p','coach-hint',advice(msg)||test.hint);
+    }
+    function display(result,mark=true){
+      report.replaceChildren();
+      const root=add(report,'div','code-coach');
+      if(result.message){
+        const title=add(root,'div','coach-title');
+        add(title,'strong','','Check your code');
+        line(title,result.line);
+        add(root,'p','coach-message',result.message);
+        const tip=advice(result.message);
+        if(tip)add(root,'p','coach-hint',tip);
+      }else if(mark){
+        const rows=result.rows;
+        if(!Array.isArray(rows)||rows.length!==task.tests.length||rows.some(row=>typeof row?.ok!=='boolean')){
+          report.textContent='Checks incomplete. Try again.';return;
+        }
+        const {passed,fixed,lost,first}=compare(rows,previous);
+        previous=rows.map(row=>row.ok);
+        const summary=add(root,'div','coach-summary');
+        add(summary,'strong','',passed+' / '+rows.length+' checks passed');
+        if(fixed)add(summary,'span','coach-fixed',fixed+' fixed');
+        if(lost)add(summary,'span','coach-regression',lost+(lost===1?' new issue':' new issues'));
+        const track=add(root,'div','coach-meter');
+        track.setAttribute('aria-hidden','true');
+        for(const row of rows)add(track,'span',row.ok?'passed':'');
+        if(first>=0)detail(add(root,'div','coach-focus'),rows[first],task.tests[first]);
+        else if(homework)add(root,'p','coach-hint','All checks passed. Your teacher awards the marks.');
+        const list=add(root,'details','coach-list');
+        add(list,'summary','',first<0?'Review checks':'Other checks ('+(rows.length-1)+')');
+        rows.forEach((row,i)=>{
+          if(i===first)return;
+          const test=task.tests[i];
+          if(row.ok)add(list,'div','coach-pass','✓  '+test.name);
+          else{
+            const item=add(list,'details','coach-more');
+            add(item,'summary','',test.name+' · Review');
+            detail(item,row,test);
+          }
+        });
+        if(!homework)onPassed?.(passed,summary);
+      }else add(root,'strong','','Run complete');
+      if(result.output){
+        if(mark){
+          const output=add(root,'details','coach-list');
+          add(output,'summary','','Printed output');
+          add(output,'pre','oop-output',result.output);
+        }else add(root,'pre','oop-output',result.output);
+      }else if(!mark&&!result.message)add(root,'p','','No output. Use print() to inspect values or Check code to run the tests.');
+    }
+    return {display,reset(){previous=null;report.replaceChildren();}};
+  }
+  return Object.freeze({create,bindEditor});
+})();
 
 ;
 'use strict';
@@ -7384,7 +7556,7 @@ window.OOPPractice=(()=>{
     const tools=add(editor,'div','oop-tools');
     const reset=button(tools,'','Reset',()=>{
       if(input.value===task.starter||!window.confirm('Replace your code with the starter? Your best score will stay.'))return;
-      input.value=task.starter;changed();input.focus();
+      coach.reset();input.value=task.starter;changed();input.focus();
     });
     button(tools,'','Download .py',()=>{
       const a=add(tools,'a');
@@ -7417,29 +7589,14 @@ window.OOPPractice=(()=>{
     lines();input.oninput=changed;input.onscroll=align;
     const observer=new ResizeObserver(()=>{if(!input.isConnected)observer.disconnect();else align();});
     observer.observe(input);
-    input.onkeydown=e=>{
-      if(e.isComposing)return;
-      if(input.readOnly)return;
-      if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();checkButton.click();return;}
-      if(e.key!=='Enter'&&e.key!=='Tab'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
-      e.preventDefault();
-      const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);
-      const text=e.key==='Tab'?'    ':'\n'+line.match(/^\s*/)[0]+(line.trimEnd().endsWith(':')?'    ':'');
-      if(input.value.length+text.length-(input.selectionEnd-input.selectionStart)>input.maxLength)return;
-      input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
-      changed();
-      const y=(input.value.slice(0,input.selectionStart).split('\n').length+1)*22;
-      if(y>input.scrollTop+input.clientHeight)input.scrollTop=y-input.clientHeight+12;
-    };
-    const lineLink=(host,n)=>{
-      if(!Number.isInteger(n)||n<1)return;
-      button(host,'oop-line','Line '+n,()=>{
-        const text=input.value.split('\n');
-        const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
-        input.focus();input.setSelectionRange(start,start+(text[n-1]||'').length);
-        input.scrollTop=Math.max(0,(n-4)*22);
-      });
-    };
+    window.CodeCoach.bindEditor(input,()=>checkButton.click());
+    const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
+      current.best=Math.max(current.best,passed);update();
+      if(passed===task.tests.length){
+        const next=tasks[pos+1];
+        button(summary,'small-btn',next?'Next task':'All tasks',()=>open(next?.id));
+      }
+    }});
     async function run(mark){
       if(running){stop();return;}
       const control=new AbortController();running=control;
@@ -7449,32 +7606,7 @@ window.OOPPractice=(()=>{
         const r=await window.PythonPractice.run(input.value,mark?task.tests.map(t=>t.code):[],
           control.signal,text=>{report.textContent=text;});
         if(control.signal.aborted||!report.isConnected)return;
-        report.replaceChildren();
-        if(r.message){
-          lineLink(report,r.line);add(report,'strong','oop-error',r.message);
-        }else if(mark){
-          if(r.rows.length!==task.tests.length)throw Error('Check incomplete. Try again.');
-          const passed=r.rows.filter(x=>x.ok).length;
-          current.best=Math.max(current.best,passed);update();
-          const summary=add(report,'div','oop-summary');
-          add(summary,'strong','',passed+' / '+task.tests.length+' checks passed');
-          if(passed===task.tests.length){
-            const next=tasks[pos+1];
-            button(summary,'small-btn',next?'Next task':'All tasks',()=>open(next?.id));
-          }
-          let first=true;
-          r.rows.forEach((v,i)=>{
-            const test=task.tests[i];
-            if(v.ok){add(report,'div','oop-ok','✓  '+test.name);return;}
-            const fail=add(report,'details','oop-fail');fail.open=first;first=false;
-            add(fail,'summary','',test.name+' · Review');
-            lineLink(fail,v.line);
-            add(fail,'p','',v.message.replace(/^AssertionError: /,''));
-            add(fail,'small','',test.hint);
-          });
-        }else add(report,'strong','','Run complete');
-        if(r.output)add(report,'pre','oop-output',r.output);
-        else if(!mark&&!r.message)add(report,'p','','No output. Use print() to inspect values or Check code to run the tests.');
+        coach.display(r,mark);
       }catch(error){
         report.textContent=control.signal.aborted?'Stopped. Your draft is safe.':error.message;
       }finally{

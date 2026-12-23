@@ -1417,7 +1417,8 @@ window.G12Homework=(()=>{
       if(locked){
         add(right,'pre','',v.answers[q.id]);
       }else{
-        const input=add(right,'textarea');
+        const editor=q.task?add(right,'div','library-python'):right;
+        const input=add(editor,'textarea');
         input.id='library-answer';label.htmlFor=input.id;
         input.autocapitalize='off';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');
         input.rows=q.task?18:10;input.maxLength=week.limit;
@@ -1433,18 +1434,18 @@ window.G12Homework=(()=>{
         }
         input.oninput=update;
         if(q.task){
-          const insert=text=>{
-            if(input.value.length+text.length-(input.selectionEnd-input.selectionStart)>week.limit)return;
-            input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');input.focus();update();
+          const numbers=add(editor,'div','library-lines');
+          numbers.setAttribute('aria-hidden','true');
+          const sync=()=>{numbers.scrollTop=input.scrollTop;};
+          const lines=()=>{
+            numbers.textContent=input.value.split('\n').map((_,index)=>index+1).join('\n');
+            sync();
           };
-          input.onkeydown=e=>{
-            if(e.key==='Enter'&&!e.isComposing){
-              const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);
-              const indent=line.match(/^ */)[0]+(line.trimEnd().endsWith(':')?'    ':'');
-              if(indent){e.preventDefault();insert('\n'+indent);}
-            }
-          };
+          input.addEventListener('scroll',sync);
+          input.addEventListener('input',lines);
+          lines();
           const task=window.OOPTasks.find(t=>t.id===q.task);
+          const coach=window.CodeCoach.create({input,report:result,task,add,button,homework:true});
           const run=button(controls,'small-btn','Check code',async()=>{
             if(controller){controller.abort();return;}
             const control=controller=new AbortController();
@@ -1453,19 +1454,15 @@ window.G12Homework=(()=>{
             try{
               const r=await window.PythonPractice.run(input.value,task.tests.map(t=>t.code),control.signal,show);
               if(controller!==control||!live())return;
-              if(r.message)show((r.line?'Line '+r.line+' · ':'')+r.message);
-              else if(r.rows?.length===task.tests.length){
-                const fail=r.rows.findIndex(t=>!t.ok);
-                show(r.rows.filter(t=>t.ok).length+' / '+r.rows.length+' checks passed'+
-                  (fail<0?' · Your teacher awards the marks.':'\n'+task.tests[fail].name+' · '+task.tests[fail].hint));
-              }else show('Checks incomplete. Try again.');
+              coach.display(r);
+              result.scrollIntoView({block:'nearest'});
             }catch(e){show(control.signal.aborted?'Stopped':e.message);}
             finally{
               if(controller===control)controller=null;
               input.readOnly=false;run.textContent='Check code';indent.disabled=false;
             }
           });
-          const indent=button(controls,'hw-link','Indent',()=>insert('    '));
+          const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
         }
       }
       const nav=add(panel,'div','library-nav');
@@ -3455,7 +3452,7 @@ window.G12Homework=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=85c616c130ef',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=8a4f083624aa',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

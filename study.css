@@ -1740,7 +1740,7 @@ main:has(.oop-space){width:min(95%,1170px)}
 .oop-hint{margin:9px 0 0}
 .oop-hint summary{color:var(--leaf)}
 .oop-editor{background:#132e35;border-radius:19px;overflow:hidden;color:#eef6ed}
-.oop-title,.oop-tools,.oop-summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.oop-title,.oop-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .oop-title{padding:14px 18px;color:#f9d28a;border-bottom:1px solid #365157;font-size:14px}
 .oop-title small{color:#bad3cc;font-size:13px}
 .oop-source{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;height:clamp(300px,49vh,530px)}
@@ -1763,12 +1763,47 @@ main:has(.oop-space){width:min(95%,1170px)}
 .oop-note a{text-decoration:underline}
 .oop-report:not(:empty){margin-top:12px;border:1px solid var(--line);background:#fff;padding:18px;border-radius:16px;overflow-wrap:anywhere}
 .oop-report p{margin:5px 0}
-.oop-summary{margin:1px 0 9px}
-.oop-line{min-height:32px;font-size:14px;text-decoration:underline;margin-right:10px}
-.oop-ok{padding:7px 0;font-size:15px;color:var(--leaf)}
-.oop-fail{margin:0;border-top:1px solid var(--line);font-size:15px}
-.oop-fail small{display:block;color:var(--muted);font-size:14px;padding-bottom:12px}
-.oop-error,.oop-fail summary,.oop-line{color:#984516}
+.code-coach{min-width:0;font-size:15px;line-height:1.48;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.coach-summary,.coach-title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.coach-summary .small-btn,.coach-line{margin-left:auto}
+.coach-summary strong,.coach-title strong{font-size:16px;letter-spacing:-.02em}
+.coach-fixed{font-size:13px;font-weight:650;background:#e1f6e8;color:#12604d;padding:3px 9px;border-radius:12px}
+.coach-regression{font-size:13px;font-weight:650;color:#93451c}
+.coach-meter{display:flex;gap:4px;margin:10px 0 14px}
+.coach-meter span{height:6px;border-radius:6px;background:#f8cc91;flex:1}
+.coach-meter .passed{background:#178568}
+.coach-line{display:inline-flex;align-items:center;min-height:36px;color:var(--leaf);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.coach-title{margin-bottom:8px}
+.coach-evidence{background:#f5f8f6;border:1px solid var(--line);border-radius:12px}
+.coach-evidence code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.45 Consolas,"SFMono-Regular",monospace;unicode-bidi:isolate}
+.coach-call{padding:10px 13px;color:#2e554c}
+.coach-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;border-top:1px solid var(--line);background:white;border-radius:0 0 12px 12px}
+.coach-values>div{padding:10px 13px}
+.coach-values dt{font-weight:650;font-size:13px;margin:0 0 4px}
+.coach-values dd{margin:0}
+.coach-expected dt,.coach-pass{color:var(--leaf)}
+.coach-actual{border-left:1px solid var(--line)}
+.coach-actual dt,.coach-more>summary{color:#93451c}
+.code-coach .coach-message{white-space:pre-wrap;color:#874318}
+.code-coach .coach-hint{color:#425e56;margin:9px 0}
+.code-coach details{margin:0;font-size:14px}
+.code-coach summary{padding:9px 0}
+.coach-list,.coach-more{border-top:1px solid var(--line)}
+.coach-list>summary,.coach-setup>summary{color:var(--leaf)}
+.coach-setup{padding:0 13px 9px}
+.coach-setup>summary{font-size:13px;padding:9px 0 2px}
+.coach-setup+.coach-call{padding-top:0}
+.code-coach .coach-context{color:var(--muted);margin:8px 0;font-size:14px}
+.coach-pass{padding:7px 0}
+.coach-more .coach-title strong{display:none}
+.code-coach .oop-output{max-height:180px;overflow:auto}
+@media(max-width:440px){
+ .coach-values{grid-template-columns:1fr}
+ .coach-values>div,.coach-call{padding:8px 11px}
+ .coach-actual{border-left:0;border-top:1px solid var(--line)}
+ .oop-report:not(:empty){padding:14px}
+ .coach-title strong{font-size:15px}
+}
 @media(max-width:780px){
  .oop-grid{grid-template-columns:minmax(0,1fr);gap:12px}
  .oop-brief{padding:17px;font-size:15px}
@@ -2097,6 +2132,11 @@ body:has(.student-password-panel[open]) :is(#profiles,.student-account)[open]{vi
 .library pre,.library textarea{display:block;width:100%;font:14px/1.55 Consolas,ui-monospace,monospace;tab-size:4;padding:14px;border-radius:12px;margin:10px 0;color:var(--ink);background:#f3f7f5}
 .library pre{overflow:auto;white-space:pre}
 .library textarea{border:1px solid #93b9ab;resize:vertical;background:white;min-height:155px}
+.library-python{position:relative;margin:10px 0}
+.library-python textarea{margin:0;padding-left:3.25em;line-height:23px;scrollbar-width:thin;scrollbar-color:#9dbbb0 transparent}
+.library-lines{position:absolute;inset:1px auto 1px 1px;width:2.65em;padding:14px .55em 34px 0;border-radius:11px 0 0 11px;background:#eff5f2;color:#506d65;white-space:pre;text-align:right;pointer-events:none;user-select:none;overflow:hidden;font:14px/23px Consolas,ui-monospace,monospace}
+.library-result:not(:empty){border:1px solid var(--line);padding:14px 16px;border-radius:15px}
+.library .code-coach .oop-output{white-space:pre-wrap;overflow-wrap:anywhere}
 .library label{font-weight:650}
 .library-result{font-size:14px;color:#175341}
 .library-nav{border-top:1px solid var(--line);margin-top:24px;padding-top:17px}
@@ -2107,6 +2147,7 @@ body:has(.student-password-panel[open]) :is(#profiles,.student-account)[open]{vi
 @media(max-width:800px){
   .library-grid{grid-template-columns:minmax(0,1fr)}
   .library textarea{font-size:16px}
+  .library-lines{font-size:16px}
   .library pre{font-size:13px}
 }
 @media(max-width:560px){
