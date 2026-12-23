@@ -7,7 +7,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
   const key=(code,v)=>code+'/'+v.version;
   const latest=v=>v.draft || v.feedback;
   const stamp=doc=>doc?.stamp ?? null;
-  const same=(a,b)=>a.mark===b.mark && a.comment===b.comment;
+  const groups=window.PaperFocus?.groups || [];
+  const skills=groups.flatMap(group=>group.skills);
+  const same=(a,b)=>a.mark===b.mark && a.comment===b.comment && a.skill===b.skill;
+  const partial=(score,max)=>Number.isInteger(score) && score>=0 && score<max;
+  const known=i=>Number.isInteger(i) && i>=0 && i<24 && !!skills[i];
   const blank={mark:null,comment:''};
   const clean=value=>value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,'').slice(0,400);
   let active=null;
@@ -20,19 +24,20 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
         && doc.items && Object.keys(doc.items).length===questions.length && questions.every(({id,marks})=>{
           const row=doc.items[id];
           return row && typeof row.comment==='string' && clean(row.comment)===row.comment &&
+            (!Object.hasOwn(row,'skill') || partial(row.mark,marks) && known(row.skill)) &&
             (kind==='draft' && row.mark===null || Number.isInteger(row.mark) && row.mark>=0 && row.mark<=marks);
         });
     });
   }
   function itemsFor(questions,source){
     return Object.fromEntries(questions.map(({id})=>{
-      const {mark,comment}=source?.[id] || blank;
-      return [id,{mark,comment}];
+      const {mark,comment,skill}=source?.[id] || blank;
+      return [id,skill===undefined?{mark,comment}:{mark,comment,skill}];
     }));
   }
   function copy(s,v){
     s.base=v;
-    s.items=itemsFor(s.questions,latest(v)?.items);
+    s.items=Object.assign(s.items||{},itemsFor(s.questions,latest(v)?.items));
     s.dirty=s.busy=s.conflict=s.error=false;
     s.incoming=null;
   }
@@ -84,8 +89,10 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     const k=key(s.code,s);
     if(sheets.get(k)!==s || s.busy || s.invalid || s.conflict ||
        (publish?count!==8 || !canReturn(s):!s.dirty))return;
+    const suggested=new Set(Object.values(s.items).map(row=>row.skill).filter(known)).size;
     if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
-        s.code+' · Version '+s.version+' · '+score+'/52?'))return;
+        s.code+' · Version '+s.version+' · '+score+'/52?'+
+        (suggested?'\nIncludes '+suggested+' practice '+(suggested===1?'skill.':'skills.'):'')))return;
     s.busy=publish?'Returning marks…':'Saving private draft…';
     update(s);
     try{
@@ -97,7 +104,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       if(!valid(saved,s.questions) || !(publish?saved.feedback && !saved.draft:saved.draft) ||
          differs(s,latest(saved)))throw Error();
       copy(s,saved);
-      committed();
+      committed(s.code,saved);
     }catch(err){
       if(sheets.get(k)!==s || expired(err))return;
       s.busy=false;
@@ -140,12 +147,22 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     const note=add(add(host,'label','Comment for student (optional)'),'textarea');
     note.id='paper-comment';note.maxLength=400;note.rows=2;note.autocomplete='off';note.spellcheck=false;
     note.placeholder='Give one next step. Leave out names.';
+    const suggestion=add(host,'label','Daily practice (optional)');
+    const skill=add(suggestion,'select');
+    skill.id='paper-skill';
+    add(skill,'option','No recommendation').value='';
+    for(const [i,group] of groups.entries()){
+      const list=add(skill,'optgroup');
+      list.label=group.name;
+      group.skills.forEach((label,j)=>{add(list,'option',label).value=String(i*4+j);});
+    }
     const stats=add(host,'div');stats.className='mark-stats';
     const progress=add(stats,'span'),score=add(stats,'strong');
     const actions=add(host,'div');actions.className='mark-row';
     const draft=button(actions,'Save draft',()=>save(s,false));draft.id='paper-save-marks';
     const publish=button(actions,'',()=>save(s,true));publish.id='paper-return-marks';
     const status=add(host,'p');status.id='paper-mark-status';status.setAttribute('role','status');
+    const assist=add(host,'div');assist.id='paper-ai';
     const compare=add(host,'div');
 
     function edit(){
@@ -154,21 +171,26 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       if(mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks))return;
       const dirty=s.dirty;
       s.items[id]={mark,comment:clean(note.value)};
+      if(partial(mark,q.marks) && skill.value!=='' && known(Number(skill.value)))
+        s.items[id].skill=Number(skill.value);
       s.dirty=differs(s,latest(s.base));
       s.error=false;
       draw();
       if(dirty!==s.dirty)changed();
     }
-    select.onchange=note.oninput=edit;
+    select.onchange=note.oninput=skill.onchange=edit;
     function draw(){
       const {count,score:points}=total(s);
       const row=s.items[id];
       select.value=String(row.mark ?? '');
       if(note.value!==row.comment)note.value=row.comment;
+      suggestion.hidden=!partial(row.mark,q.marks) || !groups.length;
+      skill.value=String(row.skill ?? '');
       progress.textContent=count+' of 8 marked';
       score.textContent=points+' / 52';
       jump.hidden=count===8 || count===7 && row.mark===null;
       select.disabled=note.disabled=Boolean(s.invalid || s.busy);
+      skill.disabled=select.disabled || suggestion.hidden;
       draft.disabled=select.disabled || s.conflict || !s.dirty;
       publish.hidden=count<8;
       publish.disabled=select.disabled || s.conflict || !canReturn(s);
@@ -192,19 +214,21 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
         const remote=saved?.items[id] || blank;
         if(!same(remote,s.items[id])){
           const [,series,paper,no]=id.split('_');
+          const practice=remote.skill!==undefined?skills[remote.skill]:s.items[id].skill!==undefined?'No recommendation':'';
           add(compare,'p',series.toUpperCase()+'/'+paper+' · '+no.toUpperCase()+' · '+(remote.mark===null?'Unmarked':remote.mark+'/'+marks)+
-            (remote.comment?' · '+remote.comment:''));
+            (remote.comment?' · '+remote.comment:'')+(practice?' · '+practice:''));
         }
       }
       const choices=add(compare,'div');choices.className='mark-row';
       button(choices,s.dirty?'Apply my edits':'Keep my copy',()=>{
         // Preserve newer scores or notes on fields the teacher never edited.
         if(s.dirty){
-          for(const {id} of questions){
+          for(const {id,marks} of questions){
             const before=latest(s.base)?.items[id] || blank,remote=saved?.items[id] || blank;
-            for(const field of ['mark','comment']){
+            for(const field of ['mark','comment','skill']){
               if(s.items[id][field]===before[field])s.items[id][field]=remote[field];
             }
+            if(s.items[id].skill===undefined || !partial(s.items[id].mark,marks))delete s.items[id].skill;
           }
         }
         s.base=s.incoming;s.incoming=null;s.conflict=s.error=false;
@@ -218,6 +242,20 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     }
     active={sheet:s,host,draw};
     draw();
+    const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict;
+    window.PaperAssist?.mount(assist,{
+      version:s.version,id,answers:v.answers,questions:s.questions,items:s.items,active:editable,
+      apply(qid,mark,comment){
+        const question=s.questions.find(x=>x.id===qid);
+        if(!editable() || !question || !Number.isInteger(mark) || mark<0 || mark>question.marks ||
+            typeof comment!=='string' || clean(comment)!==comment || !same(s.items[qid],blank))return false;
+        s.items[qid]={mark,comment};
+        s.dirty=true;
+        s.error=false;
+        update(s);
+        return true;
+      }
+    });
   }
   function detach(){
     active?.host.replaceChildren();

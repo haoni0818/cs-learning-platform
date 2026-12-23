@@ -183,10 +183,12 @@ window.PaperPack=(()=>{
       const review=[];
       if(!pack.items.every((q,i)=>{
         const value=items[q.id];
-        if(!keys(value,['mark','comment']))return false;
+        if(!keys(value,['mark','comment'])&&!keys(value,['mark','comment','skill']))return false;
         const {mark,comment}=value;
         if(!Number.isInteger(mark)||mark<0||mark>q.marks||
           !field(comment)||comment.length>400||/[\x80-\x9f]/.test(comment))return false;
+        if(Object.hasOwn(value,'skill')&&(mark===q.marks||!Number.isInteger(value.skill)||
+          value.skill<0||value.skill>=24))return false;
         score+=mark;
         if(mark<q.marks)review.push(i);
         return true;
@@ -480,7 +482,7 @@ window.PaperPack=(()=>{
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
-      const item=pack.items[index],{mark}=result.items[item.id];
+      const item=pack.items[index],{mark,skill}=result.items[item.id];
       const answer=book.exportFile().versions[version-1].answers[item.id];
       const latest=book.latest().version;
       const partial=mark<item.marks;
@@ -517,11 +519,14 @@ window.PaperPack=(()=>{
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
         let pending=false;
-        const related=button(panel,'pp-link pp-practise','Try a related question',async()=>{
+        const label=window.PaperFocus?.name(skill);
+        const related=button(panel,'pp-link pp-practise',label?'Practise · '+label:'Try a related question',async()=>{
           if(pending||!related.isConnected||(dirty&&!save(current)))return;
           pending=true;error.textContent='';
           try{
-            if(await practise(item.id,version)===false)throw Error();
+            related.focus({preventScroll:true});
+            const launched=label?practise(item.id,version,skill):practise(item.id,version);
+            if(await launched===false)throw Error();
           }catch{
             if(related.isConnected)showError(Error('Related practice is unavailable right now. Try again later.'));
           }finally{pending=false;}

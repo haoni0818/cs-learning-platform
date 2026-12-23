@@ -99,6 +99,7 @@ PAGE = """<!doctype html>
     </div>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
+    <details id="paper-insights" hidden></details>
     <div id="paper-accounts"></div>
     <details id="paper-review" hidden>
       <summary id="paper-caption"></summary>
@@ -159,13 +160,17 @@ def render():
         reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
         *((assets / (module + ".js")).read_text("utf-8") for module in studio),
         "window.StudioTeacher.init(" + public_questions + ");",
+        (assets / "paper-focus.js").read_text("utf-8"),
+        (assets / "teacher-insights.js").read_text("utf-8"),
+        (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "teacher-marking.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
              + (assets / "studio-teacher.css").read_text("utf-8")
-             + (assets / "teacher-papers.css").read_text("utf-8"))
+             + (assets / "teacher-papers.css").read_text("utf-8")
+             + (assets / "teacher-assist.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")
     return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))

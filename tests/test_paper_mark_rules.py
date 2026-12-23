@@ -14,9 +14,13 @@ def rule_cases():
     owner, peer, staff = "sample-A", "sample-B", "sample-T"
     roles = {owner: "student", peer: "student", staff: "teacher"}
     items = {qid: {"mark": maximum, "comment": ""} for qid, maximum in QUESTIONS.items()}
-    first = next(iter(items))
+    first, second = list(items)[:2]
     complete = {"uid": owner, "version": 1, "received": timestamp, "items": items}
     draft = dict(complete, items={**items, first: {"mark": None, "comment": "Check this step."}})
+    assigned = dict(complete, items={
+        qid: {"mark": maximum - 1 if i else 0, "comment": "", "skill": 23 if i == 7 else i}
+        for i, (qid, maximum) in enumerate(QUESTIONS.items())
+    })
     suites = []
 
     def mock(method, key, value):
@@ -87,6 +91,29 @@ def rule_cases():
         for qid, maximum in QUESTIONS.items():
             too_high = {**items, qid: {"mark": maximum + 1, "comment": ""}}
             check("above maximum " + qid, False, "create", group, staff, new=dict(value, items=too_high))
+        check("all eight skills assigned", True, "create", group, staff, new=assigned)
+        check("remove assigned skills", True, "update", group, staff, assigned, complete)
+        check("student assigns skills", False, "update", group, owner, value, assigned)
+        check("student reads skills", published, "get", group, owner, assigned)
+        check("peer reads skills", False, "get", group, peer, assigned)
+        for label, extra in [
+            ("unmarked", {"mark": None}),
+            ("full marks", {"mark": QUESTIONS[first]}),
+            ("negative", {"skill": -1}),
+            ("out of range", {"skill": 24}),
+            ("fractional", {"skill": 1.5}),
+            ("null", {"skill": None}),
+            ("text", {"skill": "0"}),
+            ("boolean", {"skill": False}),
+            ("extra key", {"name": "other"}),
+        ]:
+            changed = {**assigned["items"], first: {**assigned["items"][first], **extra}}
+            check("skill " + label, False, "update", group, staff, value, dict(value, items=changed))
+
+    mixed = {**items, first: assigned["items"][first]}
+    check("add one skill", True, "update", "feedback", staff, complete, dict(complete, items=mixed))
+    mixed_draft = {**draft["items"], second: assigned["items"][second]}
+    check("skill alongside unmarked", True, "update", "markDrafts", staff, draft, dict(draft, items=mixed_draft))
 
     check("unmarked create", False, "create", "feedback", staff, new=draft)
     check("unmarked edit", False, "update", "feedback", staff, complete, draft)

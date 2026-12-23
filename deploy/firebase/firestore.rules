@@ -159,16 +159,22 @@ service cloud.firestore {
     }
 
     function paperMark(item, maximum, draft) {
-      return item is map && item.keys().hasOnly(['mark', 'comment'])
-        && item.keys().hasAll(['mark', 'comment'])
-        && ((draft && item.mark == null)
-          || (item.mark is int && item.mark >= 0 && item.mark <= maximum))
-        && item.comment is string && item.comment.size() <= 400
-        && !item.comment.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x{009f}].*');
+      // Read each field once to keep all eight checks within the rules budget.
+      // Missing marks and comments must fail. Skill 0 is a valid assignment,
+      // so only the presence of the key distinguishes an assigned skill.
+      let mark = item.get('mark', -1);
+      let skill = item.get('skill', 0);
+      let comment = item.get('comment', false);
+      return item is map && item.keys().hasOnly(['mark', 'comment', 'skill'])
+        && ((mark is int && mark >= 0 && mark < ('skill' in item ? maximum : maximum + 1))
+          || (draft && mark == null && !('skill' in item)))
+        && skill is int && skill >= 0 && skill < 24
+        && comment is string && comment.size() <= 400
+        && !comment.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x{009f}].*');
     }
 
     function paperMarkItems(items, draft) {
-      return items is map && items.keys().hasOnly(paperIds()) && items.keys().hasAll(paperIds())
+      return items is map && items.size() == 8 && items.keys().hasOnly(paperIds())
         && paperMark(items['9618_s24_13_q1'], 9, draft)
         && paperMark(items['9618_w22_13_q9'], 4, draft)
         && paperMark(items['9618_w23_12_q3'], 6, draft)

@@ -6,6 +6,7 @@ const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const source=readFileSync(path.join(__dirname,'../deploy/vercel/paper-pack.js'),'utf8');
+const focusSource=readFileSync(path.join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ids=['9618_s24_13_q1','9618_w22_32_q2'];
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -34,6 +35,7 @@ async function mount(data,options={}){
   const button=(host,cls,text,f)=>{const e=add(host,'button',cls,text);e.onclick=f;return e;};
   const host=new Element('main');
   const createImageBitmap=async()=>({width:1,height:1,close(){}});
+  vm.runInNewContext(focusSource,{window});
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
@@ -71,6 +73,21 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(get('.pp-teacher-note'),undefined);
 });
 
+test('a teacher pick launches its exact skill, including zero, without changing the receipt',async()=>{
+  for(const [skill,name] of [[0,'Storage units'],[23,'Space saved']]){
+    const row=returned(),data={pack,versions:[version(1)],feedback:[row]};
+    row.items[ids[1]].skill=skill;
+    let chosen;
+    const {get,click,store}=await mount(data,{practise:(...args)=>{chosen=args;}});
+    click('.pp-review-feedback');
+    assert.equal(get('.pp-practise').textContent,'Practise · '+name);
+    await click('.pp-practise');
+    assert.deepEqual(chosen,[ids[1],1,skill]);
+    assert.equal(get('.pp-submitted-answer').textContent,'second v1');
+    assert.equal(store.size,0);
+  }
+});
+
 test('focus selects the exact version and full marks offer no related practice',async()=>{
   const data={pack,versions:[version(1),version(2)],feedback:[returned()]};
   const {get}=await mount(data,{focus:{version:1,id:ids[0]},practise:async()=>{}});
@@ -86,6 +103,9 @@ test('invalid or unavailable feedback never blocks submissions, and a manual ret
   for(const invalidate of [
     f=>f.items[ids[0]].mark=5,f=>f.items[ids[1]].mark=null,f=>delete f.items[ids[0]],
     f=>f.items[ids[0]].comment='x'.repeat(401),f=>f.version=2,f=>f.stamp='invalid',
+    f=>f.items[ids[0]].skill=0,f=>f.items[ids[1]].skill='0',f=>f.items[ids[1]].skill=null,
+    f=>f.items[ids[1]].skill=-1,f=>f.items[ids[1]].skill=24,f=>f.items[ids[1]].skill=3.5,
+    f=>f.items[ids[1]].unexpected=0,
   ]){
     const row=returned();invalidate(row);
     const {get}=await mount({pack,versions:[version(1)],feedback:[row]});

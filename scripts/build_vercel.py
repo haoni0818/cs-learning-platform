@@ -120,7 +120,7 @@ def build(out, student_origin=None):
                "deploy/vercel/studio-round.js", "deploy/vercel/studio-remix.js",
                "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js",
                "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js", "deploy/vercel/oop.js",
-               "deploy/vercel/paper-pack.js")
+               "deploy/vercel/paper-focus.js", "deploy/vercel/paper-pack.js")
     # Compile feedback from the same stable example order as the bank.
     # Raw responses are never needed to build, train or fetch a diagnosis.
     coach = _file("deploy/vercel/repair.js")

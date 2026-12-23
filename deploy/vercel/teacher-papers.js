@@ -11,8 +11,19 @@
   const preview=el('paper-preview');
   const status=el('paper-status'),waiting=el('paper-waiting'),count=el('paper-count');
   let epoch=0,request=0,markRevision=0,pack=null,selected=null,rows=new Map();
+  const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
+    createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
-    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed:()=>{markRevision++;}}) : null;
+    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed}) : null;
+
+  function committed(code,saved){
+    markRevision++;
+    const v=rows.get(code)?.[saved.version-1];
+    if(v){
+      Object.assign(v,saved);
+      insights?.render(rows);
+    }
+  }
 
   function add(parent,tag,text){
     const n=document.createElement(tag);
@@ -30,6 +41,7 @@
   }
   function reset(){
     marking?.reset();
+    insights?.reset();
     epoch++;close();rows.clear();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
@@ -73,6 +85,7 @@
   function present({ready,missing,invalid,total}){
     rows=ready;
     marking?.sync(rows);
+    insights?.render(rows);
     count.textContent=ready.size+' of '+total+' submitted';
     waiting.textContent=missing.length?'Waiting · '+missing.join(' · '):'';
     waiting.hidden=!missing.length;
@@ -138,6 +151,10 @@
     }
   }
   preview.onclick=()=>{if(selected && !selected.code)review.open=false;else open(null,preview);};
+  function previewResult(question,trigger){
+    const receipt=selected?.code?selected:selected?.receipt;
+    open(null,preview,{code:null,receipt,question,trigger});
+  }
   function open(code,button,prior){
     const receipt=selected?.code?selected:null;
     close();
@@ -251,7 +268,8 @@
         const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
         if(button)return open(prior.code,button,prior);
       }
-      const active=selected.code?accounts.querySelector('[aria-pressed=true]'):preview;
+      const active=selected.code?accounts.querySelector('[aria-pressed=true]'):
+        selected.trigger?.isConnected?selected.trigger:preview;
       close();active?.focus();
     }
   };

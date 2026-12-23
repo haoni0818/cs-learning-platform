@@ -78,11 +78,11 @@ test('only the student can read their latest status, without fetching answers, d
   for(const v of [1,2])enqueue({fields:{uid:str(uid),version:num(v)}});
   enqueue({},404);
   enqueue(marks(false,2));
-  const summary={version:2,total:50,gaps:[{id:first,mark:7,max:9}]};
+  const summary={version:2,total:50,returnedDay:Math.floor((Date.parse(stamp)+28800000)/86400000),gaps:[{id:first,mark:7,max:9}]};
   for(const row of await Promise.all([cloud.paperStatus(),cloud.paperStatus()]))assert.deepEqual(plain(row),summary);
   assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version'),
     key('feedback',2)+'?mask.fieldPaths=uid&mask.fieldPaths=version'+
-      Object.keys(items).map(k=>'&mask.fieldPaths=items.%60'+k+'%60.mark').join('')]);
+      Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join('')]);
   assert.ok(calls.every(c=>c.method==='GET'));
   cloud.logout();
   await login('student');

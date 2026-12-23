@@ -4,7 +4,7 @@
 // same private, inline scripts as the teacher build.
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),{readFileSync}=require('node:fs'),path=require('node:path');
-const source=['teacher-marking','teacher-papers'].map(name=>
+const source=['paper-focus','teacher-insights','teacher-marking','teacher-papers'].map(name=>
   readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8')).join('\n');
 const tick=()=>new Promise(r=>setImmediate(r));
 const roster=['CS-AAAAAAAA','CS-BBBBBBBB'];
@@ -19,6 +19,7 @@ async function mount(){
   const events={},nodes=new Map(),calls=[],confirmations=[];
   const data={roster,homework:roster.map(profile=>({profile,versions:[version(1),version(2)]}))};
   const cloud={
+    paperMaxima:Object.fromEntries(items.map(q=>[q.id,q.marks])),
     readPapers:async()=>structuredClone(data),
     paperQuestions:async()=>pack,
     async savePaperMarks(code,n,items,options){
@@ -49,6 +50,7 @@ async function mount(){
     return nodes.get(id);
   };
   const window={ClassCloud:cloud,confirm:msg=>{confirmations.push(msg);return window.approve;},
+    PaperAssist:{mount(host,context){window.assist=context;}},
     addEventListener:(key,fn)=>events[key]=fn};
   class MutationObserver{constructor(fn){events.refresh=fn;}observe(){}}
   vm.runInNewContext(source,{MutationObserver,Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
@@ -133,18 +135,21 @@ test('a conflict never retries automatically or discards local edits when the cl
   assert.equal(get('paper-save-marks').disabled,true);
   const remote=data.homework[0].versions[1].draft;
   remote.stamp=iso(7);remote.items[items[0].id].mark=3;
+  remote.items[items[0].id].skill=0;
   remote.items[items[1].id].comment='Another teacher edit';
   events.refresh();await tick();
   assert.equal(get('paper-comment').value,'Keep this edit');
   assert.equal(get('paper-mark').value,'2');
   const compare=get('paper-marking').children.at(-1);
   assert.match(compare.children[1].textContent,/3\/9/);
+  assert.match(compare.children[1].textContent,/Storage units/);
   compare.children.at(-1).children[0].onclick();
   assert.equal(calls.length,1);
   cloud.savePaperMarks=save;
   await click('save-marks');
   assert.equal(calls[1].options.draftStamp,iso(7));
   assert.equal(calls[1].items[items[0].id].mark,2);
+  assert.equal(calls[1].items[items[0].id].skill,0);
   assert.equal(calls[1].items[items[1].id].comment,'Another teacher edit');
 });
 
@@ -184,4 +189,77 @@ test('sign-out and role loss wipe edits and ignore a delayed write',async()=>{
   change('mark','0');await click('save-marks');
   assert.equal(warned(),false);
   assert.equal(get('paper-view').children.length,0);
+});
+
+test('recommendations require a lost mark and contribute to class review only after an explicit return',async()=>{
+  const {window,get,click,change,calls,events}=await mount();
+  const label=()=>get('paper-insights').firstChild.children;
+  const links=()=>get('paper-insights').children[1].children.find(node=>node.className==='paper-skills');
+  assert.equal(get('paper-skill').disabled,true);
+  assert.equal(get('paper-skill').children.length,7);
+  change('mark','0');change('skill','0');await click('save-marks');
+  assert.equal(calls[0].items[items[0].id].skill,0);
+  events.refresh();await tick();
+  assert.equal(get('paper-skill').value,'0');
+  assert.equal(links(),undefined);
+  change('mark','9');
+  assert.equal(get('paper-skill').disabled,true);
+  for(const [i,q] of items.entries()){
+    change('question',q.id);
+    change('mark',String(i===2?0:i===3?q.marks-1:q.marks));
+    if(i===2 || i===3)change('skill','0');
+  }
+  window.approve=true;
+  await click('return-marks');
+  assert.equal(Object.hasOwn(calls[1].items[items[0].id],'skill'),false);
+  assert.equal(links().children.length,1);
+  assert.equal(links().firstChild.href,'./?v=79#skill/0');
+  assert.match(label()[1].textContent,/Storage units · 1 learner$/);
+  const row=get('paper-insights').children[1].children.find(node=>node.className==='paper-result');
+  row.onclick();await tick();
+  assert.equal(get('paper-question').value,items[2].id);
+  assert.equal(get('paper-view').className,'preview');
+  get('sign-out').click();
+  assert.equal(get('paper-insights').children.length,0);
+});
+
+test('only the newest submission counts and comparisons require two actual returns',async()=>{
+  const {get,events,data}=await mount();
+  function publish(v,mark){
+    v.feedback={version:v.version,stamp:iso(1),items:Object.fromEntries(items.map((q,i)=>[q.id,
+      i===0?{mark,comment:'Private note',skill:23}:{mark:q.marks,comment:''}]))};
+  }
+  for(const row of data.homework)publish(row.versions[0],1);
+  publish(data.homework[0].versions[1],5);
+  events.refresh();await tick();
+  const [summary,body]=get('paper-insights').children;
+  assert.match(summary.firstChild.textContent,/1 of 2 returned/);
+  assert.match(summary.children[1].textContent,/Space saved · 1 learner$/);
+  assert.match(body.firstChild.textContent,/1 awaiting marks · 1 of 1 scored higher/);
+  const scores=body.children.filter(node=>node.className==='paper-result');
+  assert.equal(scores.length,8);
+  assert.equal(scores[0].children[2].firstChild.textContent,'Mean 5.0 / 9');
+  assert.doesNotMatch(JSON.stringify([summary,body]),/Private note|CS-AAAAAAAA|CS-BBBBBBBB|Answer/);
+});
+
+test('assistance can only populate empty answers in the active sheet without saving or returning',async()=>{
+  const {window,change,click,calls,get,open}=await mount();
+  const {apply,items:live,active}=window.assist;
+  const [first,second,third]=items.map(q=>q.id);
+  assert.equal(apply('other',1,''),false);
+  assert.equal(apply(first,10,''),false);
+  assert.equal(apply(first,2,'x'.repeat(401)),false);
+  change('comment','Teacher wrote this');
+  assert.equal(apply(first,2,'Other'),false);
+  assert.equal(apply(second,0,'Try again'),true);
+  assert.equal(apply(second,2,'Try again'),false);
+  assert.equal(calls.length,0);
+  await click('save-marks');
+  assert.equal(apply(third,3,''),true);
+  assert.equal(live[third].mark,3);
+  assert.equal(get('paper-save-marks').disabled,false);
+  await open(1);
+  assert.equal(active(),false);
+  assert.equal(apply(items[3].id,2,''),false);
+  assert.equal(calls.length,1);
 });
