@@ -90,7 +90,7 @@
 
   // Keep one reference per missed question, independent of the schedule.
   // This also covers extra practice. No free text goes into the book.
-  function remember(state, id, index, correct, origin) {
+  function remember(state, id, index, correct, origin, repair) {
     if (!map(state) || !skill(id) || !natural(index) ||
         typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
@@ -100,6 +100,10 @@
     if (!map(state.skillMisses)) state.skillMisses = {};
     const via = (before?.via || 0) | (correct ? 0 : origin);
     const row = {index, via, corrected: correct};
+    // Keep only a closed coaching code for the latest actual miss. An
+    // unrecognised new miss clears the previous advice for this variant.
+    const code = correct ? before?.repair : repair;
+    if (root.RepairCoach?.valid(id,index,code)) row.repair = code;
     const others = previous.filter(m => m?.index !== index);
     state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
   }
@@ -1649,8 +1653,8 @@ window.GoalRecap = (() => {
     return node;
   }
 
-  // Only the outcome leaves this form. First attempts and the review
-  // calendar remain independent of these optional corrections.
+  // Only the outcome and an optional closed hint code leave this form.
+  // Keep the first attempt and the review calendar unchanged.
   function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
@@ -1673,7 +1677,10 @@ window.GoalRecap = (() => {
       let right;
       try { right = check(row.item,input.value); }
       catch (error) { note.textContent = error.message; input.focus(); return; }
-      const saved = record(row,right);
+      const coach = window.RepairCoach;
+      const code = !right && coach && Number.isInteger(row.id)
+        ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
+      const saved = record(row,right,code);
       if (right && saved) {
         status.className = 'was-fixed';
         status.textContent = 'Corrected';
@@ -1688,7 +1695,8 @@ window.GoalRecap = (() => {
       if (saved) {
         status.className = 'was-missed';
         status.textContent = 'Missed';
-        note.textContent = 'Not quite. '+(row.item.hint || 'Try again or check the solution.');
+        const tip = code && coach.exercise(row.id,row.index,code)?.tip;
+        note.textContent = 'Not quite. '+(tip || row.item.hint || 'Try again or check the solution.');
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
       }
@@ -5950,9 +5958,15 @@ window.StudioRemixView=(()=>{
       form.remove();
       const block=add(panel,'div','feedback '+(correct?'yes':'no'));
       block.setAttribute('role','status');
-      const suffix=item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:'';
-      add(block,'strong','',correct?'Correct':'The answer is '+item.answer+suffix);
-      terms(add(block,'p','remix-copy'),item.explanation);
+      if(correct){
+        add(block,'strong','','Correct');
+        terms(add(block,'p','remix-copy'),item.explanation);
+      }else{
+        const coach=window.RepairCoach;
+        const answer=coach.normalise(original,raw);
+        const code=coach.match(skill,index,answer);
+        coach.feedback(block,{id:skill,index,item,answer,code},api);
+      }
       finish(correct,item,raw,add(panel,'div','remix-finish'));
     };
   }
@@ -6384,3 +6398,273 @@ window.QuestionStudio=(()=>{
   }
   return Object.freeze({tile,misses,mistakes,describe,mount,suggest:group.suggest});
 })();
+
+;
+'use strict';
+
+// One quick transfer per skill in the public Chapter 1 bank, positions 0–11.
+window.RepairBits=Object.freeze([
+  {
+    prompt:'A file uses 1,010 bytes. One kB holds 1,000 bytes and one KiB holds 1,024 bytes. Which size limit allows this file?',
+    options:['1 kB','1 KiB'],key:1,
+    why:'The file exceeds 1 kB by 10 bytes. A limit of 1 KiB leaves 14 bytes free.'
+  },
+  {
+    prompt:'Which unsigned 8-bit pattern represents denary 9?',
+    options:['00001001','10010000'],key:0,
+    why:'9 is 8 + 1. Set those two bits and fill the unused places on the left with zeros.'
+  },
+  {
+    prompt:'Write the binary byte 0011 1010 as two hexadecimal digits. The hex digit A means 10.',
+    options:['A3','3A'],key:1,
+    why:'Read the groups from left to right. The first group gives 3 and the second gives 10, written A.'
+  },
+  {
+    prompt:'A display stores 24 in 8421 BCD, using four bits per decimal digit. Which pattern does it store?',
+    options:['0001 1000','0010 0100'],key:1,
+    why:'Encode the digits separately. The 2 gives 0010 and the 4 gives 0100. Ordinary binary uses 0001 1000 for 24.'
+  },
+  {
+    prompt:'In four bits, +6 is 0110. Which pattern represents −6 in one’s complement?',
+    options:['1001','1010'],key:0,
+    why:'One’s complement flips every bit of 0110 to give 1001. Adding one more would give two’s complement.'
+  },
+  {
+    prompt:'To write −3 in four-bit two’s complement, you flip 0011 to get 1100. What do you store?',
+    options:['1101','1100'],key:0,
+    why:'Two’s complement needs one more step after flipping the bits. Add 1 to 1100 to get 1101.'
+  },
+  {
+    prompt:'A four-bit two’s complement register holds 1001. What signed denary value does it store?',
+    options:['−1','−7'],key:1,
+    why:'The leading 1 has a weight of −8. The last bit adds 1, giving −8 + 1 = −7.'
+  },
+  {
+    prompt:'A four-bit two’s complement adder can store −8 to +7. Does adding +5 and +4 cause signed overflow?',
+    options:['Yes','No'],key:0,
+    why:'The exact sum is +9. It exceeds the largest signed value, +7, so overflow occurs.'
+  },
+  {
+    prompt:'Capital letters have consecutive ASCII codes in alphabetical order. If A is 1000001, which 7-bit code represents B?',
+    options:['1000010','1000011'],key:0,
+    why:'B is one place after A. Adding 1 to 1000001 carries into the next bit and gives 1000010.'
+  },
+  {
+    prompt:'Lowercase ASCII codes increase by one in alphabetical order. If p has code 112, which letter has code 111?',
+    options:['q','o'],key:1,
+    why:'The target code is one lower. Move back one letter from p to o.'
+  },
+  {
+    prompt:'A UTF-8 label reads B£B. Each B uses 1 byte and £ uses 2 bytes. How many data bytes does it need?',
+    options:['3 bytes','4 bytes'],key:1,
+    why:'The three characters use different amounts of space. Count the bytes for each one to get 1 + 2 + 1 = 4.'
+  },
+  {
+    prompt:'Three packed 7-bit ASCII codes occupy 21 bits. Each byte holds 8 bits. How many whole bytes do you need?',
+    options:['3 bytes','2 bytes'],key:0,
+    why:'Two bytes hold only 16 bits. The remaining 5 bits need a third byte, with 3 bits left for padding.'
+  }
+].map(item=>Object.freeze({...item,options:Object.freeze(item.options)})));
+
+;
+'use strict';
+
+// Chapter 1 skills 12–23, in the same order as the practice menu.
+window.RepairMedia = Object.freeze([
+  {
+    prompt: 'A badge uses 4 colours plus a separate code for transparent pixels. What is the minimum fixed number of bits per pixel?',
+    options: ['2 bits', '3 bits'],
+    key: 1,
+    why: 'Each pixel needs one of 5 codes. Two bits give only 4 codes. Three bits give 8.'
+  },
+  {
+    prompt: 'A vector file contains only a 4-byte header and two stars stored at 3 bytes each. How large is the file?',
+    options: ['10 bytes', '14 bytes'],
+    key: 0,
+    why: 'Both stars share one file header. The total is 4 + 2 × 3 = 10 bytes.'
+  },
+  {
+    prompt: 'A bitmap file contains a 1-byte header and 4 uncompressed pixels at 4 bits each, with no padding. How large is the file?',
+    options: ['3 bytes', '17 bytes'],
+    key: 0,
+    why: 'The pixels use 4 × 4 = 16 bits, or 2 bytes. The header adds 1 byte for a total of 3 bytes.'
+  },
+  {
+    prompt: 'A 6-byte bitmap file has a 2-byte header. The rest holds 16 uncompressed pixels with no padding. What is the fixed colour depth?',
+    options: ['3 bits per pixel', '2 bits per pixel'],
+    key: 1,
+    why: 'Removing the header leaves 4 bytes, or 32 bits. Dividing 32 bits by 16 pixels gives 2 bits per pixel.'
+  },
+  {
+    prompt: 'A recorder with 1 channel uses all 3-bit codes from 000 to 111 for sample amplitudes. How many levels can it represent?',
+    options: ['8 levels', '7 levels'],
+    key: 0,
+    why: 'Each bit has two choices, giving 2 × 2 × 2 = 8 levels. The code 000 counts as a level too.'
+  },
+  {
+    prompt: 'A recorder has 2 channels, left and right. Each records 3 samples per ms. How many samples are on the right channel after 2 ms?',
+    options: ['12 samples', '6 samples'],
+    key: 1,
+    why: 'The right channel alone takes 3 × 2 = 6 samples. Counting both channels would give 12.'
+  },
+  {
+    prompt: 'A clip has 2 channels. Each holds 3 samples at 16 bits per sample. How many bytes do all the uncompressed samples use?',
+    options: ['6 bytes', '12 bytes'],
+    key: 1,
+    why: 'Each 16-bit sample uses 2 bytes. There are 2 × 3 = 6 samples across both channels, so they use 12 bytes.'
+  },
+  {
+    prompt: 'A clip with 1 channel contains 8,000 bytes of uncompressed audio at 4,000 samples per second and 16 bits per sample. How long is it?',
+    options: ['1 second', '2 seconds'],
+    key: 0,
+    why: 'Each sample uses 2 bytes. One second takes 4,000 × 2 = 8,000 bytes, exactly the size of the clip.'
+  },
+  {
+    prompt: 'Run-length encoding stores each run as a pair (count, symbol). How many pairs are needed for AABBBA?',
+    options: ['2 pairs', '3 pairs'],
+    key: 1,
+    why: 'Only adjacent copies share a run. The runs are AA, BBB and A, so the final A needs a third pair.'
+  },
+  {
+    prompt: 'One run-length code takes 1 byte and can store up to 4 identical pixels. What is the minimum size for a row of 9 identical pixels?',
+    options: ['3 bytes', '2 bytes'],
+    key: 0,
+    why: 'Two codes cover at most 8 pixels. Splitting the row into runs of 4, 4 and 1 uses 3 bytes.'
+  },
+  {
+    prompt: 'A compressed file contains only four 1-byte codes and one 3-byte dictionary. How large is the complete file?',
+    options: ['7 bytes', '4 bytes'],
+    key: 0,
+    why: 'The codes take 4 bytes. The file also stores the dictionary once, bringing the total to 7 bytes.'
+  },
+  {
+    prompt: 'Compression reduces a file from 12 bytes to 3 bytes. What percentage of the original size is saved?',
+    options: ['25%', '75%'],
+    key: 1,
+    why: 'Compression saves 9 of the original 12 bytes. That is 75% saved, leaving 25% of the original size.'
+  }
+].map(row => Object.freeze({...row, options: Object.freeze(row.options)})));
+
+;
+'use strict';
+
+// Only the bank key and the validated response are used for the comparison.
+// Match a pattern, never infer what a student was thinking from one number.
+window.RepairCoach=((data)=>{
+  const checks=[...window.RepairBits,...window.RepairMedia];
+  function normalise(q,raw){
+    let v=raw.normalize('NFKC').replaceAll('−','-').trim();
+    if(q.format==='letter'){
+      if(!/^[a-zA-Z]$/.test(v))throw Error('Enter one letter using the correct case.');
+      return v;
+    }
+    if(['binary','hex'].includes(q.format)){
+      const bin=q.format==='binary';
+      const valid=bin?/^(?:0b)?[01](?: *[01])*$/i:/^(?:0x)?[0-9a-f]+$/i;
+      const digits=v.replace(bin?/^0b/i:/^0x/i,'').replaceAll(' ','');
+      if(!valid.test(v)||digits.length!==q.answer.length)throw Error('Enter '+q.answer.length+' '+(bin?'binary':'hexadecimal')+' digits, including any leading zeros.');
+      return digits.toUpperCase();
+    }
+    if(q.unit==='%')v=v.replace(/ *%$/,'');
+    if(!/^[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)(?:\.0+)?$/.test(v))throw Error('Enter a whole number without units.');
+    const digits=v.replace(/[ ,]/g,'').replace(/\.0+$/,'');
+    const n=Number(digits);
+    return Number.isSafeInteger(n)?String(n):digits;
+  }
+  function row(id,index){
+    if(!Number.isInteger(id)||!Number.isInteger(index))return;
+    return data?.matches[id]?.[index];
+  }
+  function valid(id,index,code){
+    const candidates=row(id,index);
+    return !!candidates&&typeof code==='string'&&Object.hasOwn(data.guides,code)&&
+      Object.values(candidates).includes(code);
+  }
+  function match(id,index,answer){
+    const candidates=row(id,index);
+    if(!candidates||typeof answer!=='string'||!Object.hasOwn(candidates,answer))return;
+    const code=candidates[answer];
+    if(valid(id,index,code))return code;
+  }
+  function exercise(id,index,code){
+    if(!row(id,index))return;
+    return valid(id,index,code)?data.guides[code]:checks[id];
+  }
+  function display(item,value){
+    if(item.format==='binary'&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
+    if(item.format!=='denary'||!item.unit||item.unit==='denary')return value;
+    return value+(item.unit==='%'?'':' ')+item.unit;
+  }
+
+  // This is an optional, separate question. It never calls the grading,
+  // saving or navigation handlers for the original attempt.
+  function step(host,q,{add,button},label){
+    const wrap=add(host,'details','repair-step');
+    const caption=add(wrap,'summary','',label||'Try one quick check');
+    const body=add(wrap,'div','repair-inner');
+    const prompt=add(body,'p','repair-prompt',q.prompt);
+    const choices=add(body,'div','repair-choices');
+    choices.setAttribute('role','group');
+    choices.setAttribute('aria-label',prompt.textContent);
+    const note=add(body,'div','repair-note');
+    note.setAttribute('role','status');
+    const controls=q.options.map((option,i)=>button(choices,'repair-option',option,()=>{
+      if(controls[i].disabled)return;
+      const right=i===q.key;
+      for(const [j,el] of controls.entries()){
+        el.disabled=true;
+        if(j===q.key)el.classList.add('is-answer');
+        else if(!right)el.classList.add('is-miss');
+      }
+      caption.textContent='Quick check complete';
+      add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      add(note,'p','',q.why);
+      note.tabIndex=-1;
+      note.focus({preventScroll:true});
+      note.scrollIntoView({block:'nearest'});
+    }));
+  }
+
+  function compare(block,item,answer,helpers){
+    const {add}=helpers;
+    const strip=add(block,'div','repair-compare');
+    const digits=['binary','hex'].includes(item.format)&&answer.length===item.answer.length;
+    if(digits){
+      const positions=Array.from(answer,(_,i)=>i).filter(i=>answer[i]!==item.answer[i]);
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label','Different digits from the left · '+positions.map(i=>i+1).join(', '));
+    }
+    for(const [label,value] of [['Your answer',answer],['Correct answer',item.answer]]){
+      const cell=add(strip,'div','repair-value');
+      add(cell,'span','',label);
+      if(!digits){
+        add(cell,'strong','',display(item,value));continue;
+      }
+      const word=add(cell,'strong','repair-word');
+      for(const [i,digit] of Array.from(value).entries()){
+        if(i&&i%4===0&&value.length%4===0)word.append(' ');
+        if(answer[i]===item.answer[i])word.append(digit);
+        else add(word,'mark','',digit);
+      }
+    }
+  }
+
+  function feedback(block,{id,index,item,answer,code},helpers){
+    const {add,terms}=helpers;
+    const q=exercise(id,index,code);
+    if(!q)return false;
+    block.classList.add('repair-feedback');
+    if(answer!==undefined)compare(block,item,answer,helpers);
+    else add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+    if(q.tip&&answer!==undefined)add(block,'p','repair-tip',q.tip);
+    terms(add(block,'p','repair-working'),item.explanation);
+    step(block,q,helpers,answer===undefined&&q.title?'Quick check · '+q.title:'');
+    return true;
+  }
+  function revisit(host,id,index,code,helpers){
+    const q=exercise(id,index,code);
+    if(!q)return;
+    step(host,q,helpers,q.title?'Quick check · '+q.title:'');
+  }
+  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit});
+})({"matches":[[{"0":"same_prefix","24":"one_block","4096":"binary_total","4000":"decimal_total"},{"0":"same_prefix","24":"one_block","8192":"binary_total","8000":"decimal_total"},{"0":"same_prefix","24":"one_block","10240":"binary_total","10000":"decimal_total"},{"0":"same_prefix","24":"one_block","2048":"binary_total","2000":"decimal_total"},{"0":"same_prefix","24":"one_block","3072":"binary_total","3000":"decimal_total"},{"0":"same_prefix","1024":"binary_total","1000":"decimal_total"},{"0":"same_prefix","24":"one_block","20480":"binary_total","20000":"decimal_total"},{"0":"same_prefix","24":"one_block","5120":"binary_total","5000":"decimal_total"},{"0":"same_prefix","24":"one_block","6144":"binary_total","6000":"decimal_total"}],[{"00010100":"reverse_byte","01000000":"bcd_for_binary"},{"00011110":"reverse_byte"},{"11011000":"reverse_byte","00100111":"bcd_for_binary"},{"11101010":"reverse_byte","10000111":"bcd_for_binary"},{"01010110":"reverse_byte"},{"10001001":"reverse_byte"},{"11110000":"reverse_byte","00010101":"bcd_for_binary"},{"10110111":"reverse_byte"},{"00100001":"reverse_byte"},{"01010000":"reverse_byte","00010000":"bcd_for_binary"},{"00111101":"reverse_byte"},{"00110000":"reverse_byte","00010010":"bcd_for_binary"},{"11111101":"reverse_byte"},{"11001010":"reverse_byte","10000011":"bcd_for_binary"},{"11100101":"reverse_byte"},{"00010101":"reverse_byte"}],[{"C6":"swapped_nibbles","36":"reversed_hex"},{"A2":"swapped_nibbles","54":"reversed_hex"},{"E5":"swapped_nibbles","7A":"reversed_hex"},{"AE":"swapped_nibbles","57":"reversed_hex"},{"EB":"swapped_nibbles","7D":"reversed_hex"},{"D0":"swapped_nibbles","B0":"reversed_hex"},{"BC":"swapped_nibbles","D3":"reversed_hex"},{"F8":"swapped_nibbles","F1":"reversed_hex"},{"C0":"swapped_nibbles","30":"reversed_hex"},{"C1":"swapped_nibbles","38":"reversed_hex"},{"C8":"swapped_nibbles","31":"reversed_hex"},{"55":"reversed_hex"},{"B0":"swapped_nibbles","D0":"reversed_hex"},{"B6":"swapped_nibbles","D6":"reversed_hex"},{"DF":"swapped_nibbles","BF":"reversed_hex"},{"BD":"swapped_nibbles"}],[{"00010000":"whole_bcd","01100001":"swapped_bcd"},{"01010010":"whole_bcd","00101000":"swapped_bcd"},{"00111011":"whole_bcd","10010101":"swapped_bcd"},{"00010101":"whole_bcd","00010010":"swapped_bcd"},{"01010101":"whole_bcd","01011000":"swapped_bcd"},{"01011011":"whole_bcd","00011001":"swapped_bcd"},{"01011000":"whole_bcd"},{"00010111":"whole_bcd","00110010":"swapped_bcd"},{"00111000":"whole_bcd","01100101":"swapped_bcd"},{"01001110":"whole_bcd","10000111":"swapped_bcd"},{"01001001":"whole_bcd","00110111":"swapped_bcd"},{"00011001":"whole_bcd","01010010":"swapped_bcd"},{"00101000":"whole_bcd","00000100":"swapped_bcd"},{"00010100":"whole_bcd","00000010":"swapped_bcd"},{"00111100":"whole_bcd","00000110":"swapped_bcd"},{}],[{"10011111":"extra_one","11100001":"ones_sign","01100001":"ones_positive"},{"10000100":"extra_one","11111100":"ones_sign","01111100":"ones_positive"},{"10100110":"extra_one","11011010":"ones_sign","01011010":"ones_positive"},{"10111101":"extra_one","11000011":"ones_sign","01000011":"ones_positive"},{"10001000":"extra_one","11111000":"ones_sign","01111000":"ones_positive"},{"11100010":"extra_one","10011110":"ones_sign","00011110":"ones_positive"},{"11011010":"extra_one","10100110":"ones_sign","00100110":"ones_positive"},{"10101111":"extra_one","11010001":"ones_sign","01010001":"ones_positive"},{"11100110":"extra_one","10011010":"ones_sign","00011010":"ones_positive"},{"11111101":"extra_one","10000011":"ones_sign","00000011":"ones_positive"},{"11010111":"extra_one","10101001":"ones_sign","00101001":"ones_positive"},{"11011100":"extra_one","10100100":"ones_sign","00100100":"ones_positive"},{"11110110":"extra_one","10001010":"ones_sign","00001010":"ones_positive"},{"11111100":"extra_one","10000100":"ones_sign","00000100":"ones_positive"},{"11101110":"extra_one","10010010":"ones_sign","00010010":"ones_positive"},{"11111110":"extra_one","10000010":"ones_sign","00000010":"ones_positive"}],[{"11000011":"missing_one","10111100":"sign_magnitude","00111100":"positive_bits"},{"11100111":"missing_one","10011000":"sign_magnitude","00011000":"positive_bits"},{"10110011":"missing_one","11001100":"sign_magnitude","01001100":"positive_bits"},{"11111011":"missing_one","10000100":"sign_magnitude","00000100":"positive_bits"},{"11000101":"missing_one","10111010":"sign_magnitude","00111010":"positive_bits"},{"11101010":"missing_one","10010101":"sign_magnitude","00010101":"positive_bits"},{"11010001":"missing_one","10101110":"sign_magnitude","00101110":"positive_bits"},{"10001110":"missing_one","11110001":"sign_magnitude","01110001":"positive_bits"},{"11110110":"missing_one","10001001":"sign_magnitude","00001001":"positive_bits"},{"11000001":"missing_one","10111110":"sign_magnitude","00111110":"positive_bits"},{"11110011":"missing_one","10001100":"sign_magnitude","00001100":"positive_bits"},{"10000110":"missing_one","11111001":"sign_magnitude","01111001":"positive_bits"},{"10001000":"missing_one","11110111":"sign_magnitude","01110111":"positive_bits"},{"11001010":"missing_one","10110101":"sign_magnitude","00110101":"positive_bits"},{"10010110":"missing_one","11101001":"sign_magnitude","01101001":"positive_bits"},{"10000001":"missing_one","11111110":"sign_magnitude","01111110":"positive_bits"}],[{"216":"unsigned_register","-88":"sign_only","88":"drop_sign"},{"193":"unsigned_register","-65":"sign_only","65":"drop_sign"},{"218":"unsigned_register","-90":"sign_only","90":"drop_sign"},{"153":"unsigned_register","-25":"sign_only","25":"drop_sign"},{"219":"unsigned_register","-91":"sign_only","91":"drop_sign"},{"173":"unsigned_register","-45":"sign_only","45":"drop_sign"},{"162":"unsigned_register","-34":"sign_only","34":"drop_sign"},{"224":"unsigned_register","-96":"sign_only","96":"drop_sign"},{"155":"unsigned_register","-27":"sign_only","27":"drop_sign"},{"183":"unsigned_register","-55":"sign_only","55":"drop_sign"},{"191":"unsigned_register","-63":"sign_only","63":"drop_sign"},{"243":"unsigned_register","-115":"sign_only","115":"drop_sign"},{"130":"unsigned_register","-2":"sign_only","2":"drop_sign"},{"215":"unsigned_register","-87":"sign_only","87":"drop_sign"},{"221":"unsigned_register","-93":"sign_only","93":"drop_sign"},{"190":"unsigned_register","-62":"sign_only","62":"drop_sign"}],[{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"144":"unsigned_sum","-16":"sign_only","127":"saturate_sum"},{"224":"unsigned_sum","-96":"sign_only","127":"saturate_sum"},{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"184":"unsigned_sum","-56":"sign_only","127":"saturate_sum"},{"200":"unsigned_sum","-72":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"160":"unsigned_sum","-32":"sign_only","127":"saturate_sum"},{"216":"unsigned_sum","-88":"sign_only","127":"saturate_sum"},{"216":"unsigned_sum","-88":"sign_only","127":"saturate_sum"},{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"176":"unsigned_sum","-48":"sign_only","127":"saturate_sum"},{"200":"unsigned_sum","-72":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"136":"unsigned_sum","-8":"sign_only","127":"saturate_sum"}],[{"1001111":"ascii_start","0001010":"ascii_offset","1111001":"ascii_lower"},{"1001001":"ascii_start","0001000":"ascii_offset","1110001":"ascii_lower"},{"1010000":"ascii_start","0001000":"ascii_offset","1111000":"ascii_lower"},{"1000100":"ascii_start","0010110":"ascii_offset","1111010":"ascii_lower"},{"1010011":"ascii_start","0000001":"ascii_offset","1110100":"ascii_lower"},{"1001101":"ascii_start","0000101":"ascii_offset","1110010":"ascii_lower"},{"1010010":"ascii_start","0001000":"ascii_offset","1111010":"ascii_lower"},{"1000100":"ascii_start","0001011":"ascii_offset","1101111":"ascii_lower"},{"1000110":"ascii_start","0000101":"ascii_offset","1101011":"ascii_lower"},{"1000111":"ascii_start","0001010":"ascii_offset","1110001":"ascii_lower"},{"1010001":"ascii_start","0000111":"ascii_offset","1111000":"ascii_lower"},{"1001100":"ascii_start","0001001":"ascii_offset","1110101":"ascii_lower"},{"1000001":"ascii_start","0000010":"ascii_offset","1100011":"ascii_lower"},{"1010011":"ascii_start","0000110":"ascii_offset","1111001":"ascii_lower"},{"1001001":"ascii_start","0001010":"ascii_offset","1110011":"ascii_lower"},{"1001111":"ascii_start","0001001":"ascii_offset","1111000":"ascii_lower"}],[{"D":"ascii_upper","c":"ascii_before"},{"S":"ascii_upper","r":"ascii_before"},{"Q":"ascii_upper","p":"ascii_before"},{"X":"ascii_upper","w":"ascii_before"},{"L":"ascii_upper","k":"ascii_before"},{"H":"ascii_upper","g":"ascii_before"},{"W":"ascii_upper","v":"ascii_before"},{"B":"ascii_upper","a":"ascii_before"},{"G":"ascii_upper","f":"ascii_before"},{"T":"ascii_upper","s":"ascii_before"},{"Y":"ascii_upper","x":"ascii_before"},{"K":"ascii_upper","j":"ascii_before"},{"M":"ascii_upper","l":"ascii_before"},{"Z":"ascii_upper","y":"ascii_before"},{"N":"ascii_upper","m":"ascii_before"},{"C":"ascii_upper","b":"ascii_before"}],[{"7":"count_chars","14":"double_chars","21":"all_triple","9":"only_han","4":"only_ascii"},{"17":"count_chars","34":"double_chars","51":"all_triple","18":"only_han","11":"only_ascii"},{"8":"count_chars","24":"all_triple","12":"only_han","4":"only_ascii"},{"18":"double_chars","27":"all_triple","6":"only_ascii"},{"12":"count_chars","24":"double_chars","36":"all_triple","6":"only_han","10":"only_ascii"},{"10":"count_chars","30":"all_triple","15":"only_han","5":"only_ascii"},{"24":"double_chars","36":"all_triple","8":"only_ascii"},{"13":"count_chars","26":"double_chars","39":"all_triple","3":"only_han","12":"only_ascii"},{"10":"count_chars","20":"double_chars","30":"all_triple","9":"only_han","7":"only_ascii"},{"7":"count_chars","14":"double_chars","21":"all_triple","6":"only_han","5":"only_ascii"},{"17":"count_chars","34":"double_chars","51":"all_triple","15":"only_han","12":"only_ascii"},{"5":"count_chars","10":"double_chars","15":"all_triple","3":"only_han","4":"only_ascii"},{"11":"count_chars","22":"double_chars","33":"all_triple","9":"only_han","8":"only_ascii"},{"9":"count_chars","18":"double_chars","27":"all_triple","3":"only_han","8":"only_ascii"},{"8":"count_chars","16":"double_chars","24":"all_triple","3":"only_han","7":"only_ascii"},{"14":"count_chars","28":"double_chars","42":"all_triple","18":"only_han","8":"only_ascii"}],[{"20":"pack_floor","161":"pack_bits","23":"byte_each"},{"22":"pack_floor","182":"pack_bits","26":"byte_each"},{"26":"pack_floor","210":"pack_bits","30":"byte_each"},{"27":"pack_floor","217":"pack_bits","31":"byte_each"},{"13":"pack_floor","105":"pack_bits","15":"byte_each"},{"16":"pack_floor","133":"pack_bits","19":"byte_each"},{"12":"pack_floor","98":"pack_bits","14":"byte_each"},{"18":"pack_floor","147":"pack_bits","21":"byte_each"},{"24":"pack_floor","196":"pack_bits","28":"byte_each"},{"11":"pack_floor","91":"pack_bits","13":"byte_each"},{"19":"pack_floor","154":"pack_bits","22":"byte_each"},{"8":"pack_floor","70":"pack_bits","10":"byte_each"},{"14":"pack_floor","119":"pack_bits","17":"byte_each"},{"23":"pack_floor","189":"pack_bits","27":"byte_each"},{"7":"pack_floor","63":"pack_bits","9":"byte_each"},{"21":"pack_floor","175":"pack_bits","25":"byte_each"}],[{"17":"colour_count","4":"depth_floor"},{"32":"colour_count","6":"depth_extra"},{"34":"colour_count","5":"depth_floor"},{"93":"colour_count","6":"depth_floor"},{"33":"colour_count","5":"depth_floor"},{"5":"colour_count","2":"depth_floor"},{"128":"colour_count","8":"depth_extra"},{"55":"colour_count","5":"depth_floor"},{"65":"colour_count","6":"depth_floor"},{"64":"colour_count","7":"depth_extra"},{"4":"colour_count","3":"depth_extra"},{"8":"colour_count","4":"depth_extra"},{"13":"colour_count","3":"depth_floor"},{"10":"colour_count","3":"depth_floor"},{"129":"colour_count","7":"depth_floor"},{"23":"colour_count","4":"depth_floor"}],[{"18":"omit_header","33":"omit_fill","90":"repeat_header","6":"one_record"},{"54":"omit_header","52":"omit_fill","150":"repeat_header","9":"one_record"},{"60":"omit_header","72":"omit_fill","156":"repeat_header","15":"one_record"},{"45":"omit_header","54":"omit_fill","165":"repeat_header","9":"one_record"},{"18":"omit_header","17":"omit_fill","42":"repeat_header","6":"one_record"},{"75":"omit_header","84":"omit_fill","195":"repeat_header","15":"one_record"},{"45":"omit_header","68":"omit_fill","141":"repeat_header","15":"one_record"},{"30":"omit_header","23":"omit_fill","70":"repeat_header","6":"one_record"},{"18":"omit_header","20":"omit_fill","34":"repeat_header","9":"one_record"},{"24":"omit_header","44":"omit_fill","152":"repeat_header","6":"one_record"},{"45":"omit_header","62":"omit_fill","205":"repeat_header","9":"one_record"},{"36":"omit_header","50":"omit_fill","228":"repeat_header","6":"one_record"},{"24":"omit_header","36":"omit_fill","120":"repeat_header","6":"one_record"},{"18":"omit_header","41":"omit_fill","114":"repeat_header","6":"one_record"},{"45":"omit_header","60":"omit_fill","117":"repeat_header","15":"one_record"},{"12":"omit_header","38":"omit_fill","76":"repeat_header","6":"one_record"}],[{"6":"omit_header","64":"pixels_bits","48":"bitmap_bits","8":"header_as_bits"},{"14":"omit_header","144":"pixels_bits","112":"bitmap_bits","18":"header_as_bits"},{"14":"omit_header","120":"pixels_bits","112":"bitmap_bits","15":"header_as_bits"},{"2":"omit_header","24":"pixels_bits","16":"bitmap_bits","3":"header_as_bits"},{"8":"omit_header","88":"pixels_bits","64":"bitmap_bits","11":"header_as_bits"},{"32":"omit_header","264":"pixels_bits","256":"bitmap_bits","33":"header_as_bits"},{"5":"omit_header","64":"pixels_bits","40":"bitmap_bits","8":"header_as_bits"},{"6":"omit_header","72":"pixels_bits","48":"bitmap_bits","9":"header_as_bits"},{"56":"omit_header","480":"pixels_bits","448":"bitmap_bits","60":"header_as_bits"},{"20":"omit_header","192":"pixels_bits","160":"bitmap_bits","24":"header_as_bits"},{"40":"omit_header","328":"pixels_bits","320":"bitmap_bits","41":"header_as_bits"},{"64":"omit_header","528":"pixels_bits","512":"bitmap_bits","66":"header_as_bits"},{"4":"omit_header","64":"pixels_bits","32":"bitmap_bits","8":"header_as_bits"},{"16":"omit_header","152":"pixels_bits","128":"bitmap_bits","19":"header_as_bits"},{"64":"omit_header","544":"pixels_bits","512":"bitmap_bits","68":"header_as_bits"},{"64":"omit_header","536":"pixels_bits","512":"bitmap_bits","67":"header_as_bits"}],[{"112":"depth_total","14":"depth_size"},{"1":"depth_bytes","512":"depth_total","64":"depth_size"},{"128":"depth_total","16":"depth_size"},{"3":"depth_bytes","576":"depth_total","72":"depth_size"},{"1":"depth_bytes","192":"depth_total","24":"depth_size"},{"16":"depth_total","2":"depth_size"},{"2":"depth_bytes","256":"depth_total","32":"depth_size"},{"3":"depth_bytes","768":"depth_total","96":"depth_size"},{"112":"depth_total","14":"depth_size"},{"56":"depth_total","7":"depth_size"},{"160":"depth_total","20":"depth_size"},{"112":"depth_total","14":"depth_size"},{"56":"depth_total","7":"depth_size"},{"1":"depth_bytes","320":"depth_total","40":"depth_size"},{"3":"depth_bytes","384":"depth_total","48":"depth_size"},{"128":"depth_total","16":"depth_size"}],[{"15":"highest_code","4":"bits_for_levels"},{"511":"highest_code","9":"bits_for_levels"},{"255":"highest_code","8":"bits_for_levels"},{"1023":"highest_code","10":"bits_for_levels"},{"7":"highest_code","3":"bits_for_levels"},{"31":"highest_code","5":"bits_for_levels"},{"3":"highest_code","2":"bits_for_levels"},{"63":"highest_code","6":"bits_for_levels"},{"127":"highest_code","7":"bits_for_levels"}],[{"240":"both_channels","120000":"sample_scale"},{"144":"both_channels","72000":"sample_scale"},{"128":"both_channels","64000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"},{"96":"both_channels","48000":"sample_scale"},{"100":"both_channels","50000":"sample_scale"},{"72":"both_channels","36000":"sample_scale"},{"40":"both_channels","20000":"sample_scale"},{"200":"both_channels","100000":"sample_scale"},{"400":"both_channels","200000":"sample_scale"},{"120":"both_channels","60000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"},{"96":"both_channels","48000":"sample_scale"},{"320":"both_channels","160000":"sample_scale"},{"48":"both_channels","24000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"}],[{"16":"mono_only","256":"audio_bits"},{"480":"mono_only","7680":"audio_bits","60":"no_depth","120":"divide_twice"},{"80":"mono_only","1280":"audio_bits","10":"no_depth","20":"divide_twice"},{"200":"mono_only","3200":"audio_bits"},{"120":"mono_only","1920":"audio_bits"},{"200":"mono_only","3200":"audio_bits","25":"no_depth","50":"divide_twice"},{"240":"mono_only","3840":"audio_bits"},{"64":"mono_only","1024":"audio_bits","8":"no_depth","16":"divide_twice"},{"40":"mono_only","640":"audio_bits"},{"160":"mono_only","2560":"audio_bits","20":"no_depth","40":"divide_twice"},{"80":"mono_only","1280":"audio_bits"},{"60":"mono_only","960":"audio_bits"},{"24":"mono_only","384":"audio_bits"},{"100":"mono_only","1600":"audio_bits"},{"120":"mono_only","1920":"audio_bits"},{"240":"mono_only","3840":"audio_bits","30":"no_depth","60":"divide_twice"}],[{"56":"duration_bits","7000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"24":"duration_bits","3000":"duration_khz"},{"1":"duration_stereo","16":"duration_bits","2000":"duration_khz"},{"40":"duration_bits","5000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"56":"duration_bits","7000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"1":"duration_stereo","16":"duration_bits","2000":"duration_khz"},{"3":"duration_stereo","48":"duration_bits","6000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"24":"duration_bits","3000":"duration_khz"},{"40":"duration_bits","5000":"duration_khz"}],[{"8":"run_count","22":"raw_pixels","44":"separate_pixels","4":"colours_only"},{"7":"run_count","17":"raw_pixels","34":"separate_pixels","4":"colours_only"},{"3":"run_count","8":"raw_pixels","16":"separate_pixels","4":"colours_only"},{"10":"raw_pixels","20":"separate_pixels"},{"3":"run_count","7":"raw_pixels","14":"separate_pixels","4":"colours_only"},{"3":"run_count","10":"raw_pixels","20":"separate_pixels","4":"colours_only"},{"5":"run_count","20":"separate_pixels","4":"colours_only"},{"6":"raw_pixels","12":"separate_pixels"},{"6":"run_count","15":"raw_pixels","30":"separate_pixels","4":"colours_only"},{"3":"run_count","12":"separate_pixels","4":"colours_only"},{"10":"raw_pixels","20":"separate_pixels"},{"3":"run_count","5":"raw_pixels","10":"separate_pixels","4":"colours_only"},{"8":"run_count","21":"raw_pixels","42":"separate_pixels","4":"colours_only"},{"7":"run_count","19":"raw_pixels","38":"separate_pixels","4":"colours_only"},{"6":"run_count","15":"raw_pixels","30":"separate_pixels","4":"colours_only"},{"8":"run_count","17":"raw_pixels","34":"separate_pixels","4":"colours_only"}],[{"4":"run_remainder","74":"run_pixel"},{"3":"run_remainder","59":"run_pixel"},{"6":"run_extra","75":"run_pixel"},{"4":"run_remainder","70":"run_pixel"},{"5":"run_remainder","80":"run_pixel"},{"6":"run_remainder","92":"run_pixel"},{"5":"run_remainder","85":"run_pixel"},{"5":"run_extra","60":"run_pixel"},{"3":"run_remainder","55":"run_pixel"},{"6":"run_remainder","95":"run_pixel"},{"3":"run_remainder","47":"run_pixel"},{"3":"run_remainder","50":"run_pixel"},{"7":"run_extra","90":"run_pixel"},{"6":"run_remainder","104":"run_pixel"},{"1":"run_remainder","16":"run_pixel"},{"5":"run_remainder","77":"run_pixel"}],[{"49":"dict_omitted","41":"dict_no_code","16":"compressed_total","56":"word_total"},{"9":"dict_omitted","5":"dict_no_code","8":"compressed_total","12":"word_total"},{"20":"dict_omitted","14":"dict_no_code","11":"compressed_total","24":"word_total"},{"28":"dict_omitted","20":"dict_no_code","13":"compressed_total","32":"word_total"},{"64":"dict_omitted","55":"dict_no_code","18":"compressed_total","72":"word_total"},{"24":"dict_omitted","19":"dict_no_code","12":"compressed_total","30":"word_total"},{"48":"dict_omitted","39":"dict_no_code","16":"compressed_total","54":"word_total"},{"40":"dict_omitted","34":"dict_no_code","15":"compressed_total","48":"word_total"},{"12":"dict_omitted","7":"dict_no_code","9":"compressed_total","15":"word_total"},{"42":"dict_omitted","34":"dict_no_code","15":"compressed_total","48":"word_total"},{"56":"dict_omitted","47":"dict_no_code","17":"compressed_total","63":"word_total"},{"30":"dict_omitted","24":"dict_no_code","13":"compressed_total","36":"word_total"},{"24":"dict_omitted","15":"dict_no_code","13":"compressed_total","27":"word_total"},{"15":"dict_omitted","11":"dict_no_code","20":"word_total"},{"28":"dict_omitted","23":"dict_no_code","13":"compressed_total","35":"word_total"},{"20":"dict_omitted","15":"dict_no_code","11":"compressed_total","25":"word_total"}],[{"20":"remaining_percent","48":"saved_bytes","400":"changed_base"},{"10":"remaining_percent","72":"saved_bytes","900":"changed_base"},{"75":"remaining_percent","10":"saved_bytes"},{"20":"remaining_percent","160":"saved_bytes","400":"changed_base"},{"90":"remaining_percent","8":"saved_bytes"},{"25":"remaining_percent","15":"saved_bytes","300":"changed_base"},{"40":"remaining_percent","48":"saved_bytes","150":"changed_base"},{"60":"remaining_percent","16":"saved_bytes"},{"40":"remaining_percent","24":"saved_bytes","150":"changed_base"},{"10":"remaining_percent","18":"saved_bytes","900":"changed_base"},{"30":"remaining_percent","56":"saved_bytes"},{"20":"remaining_percent","64":"saved_bytes","400":"changed_base"},{"30":"remaining_percent","28":"saved_bytes"},{"70":"remaining_percent","18":"saved_bytes"},{"40":"remaining_percent","36":"saved_bytes","150":"changed_base"},{"80":"remaining_percent","4":"saved_bytes","25":"changed_base"}]],"guides":{"all_triple":{"title":"Length of ASCII characters","tip":"This total matches three bytes per character. Check the stated length of each ASCII letter.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"ascii_before":{"title":"Count from zero","tip":"Label the offsets from the starting letter. Its own offset is zero.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"ascii_lower":{"title":"Check the target letter","tip":"This code represents a lowercase letter. Check the case of the target letter.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"ascii_offset":{"title":"Offset and character code","tip":"This matches the offset alone. Include the starting character's code.","prompt":"Uppercase ASCII codes increase by one in alphabetical order. How many steps take D to F?","options":["Three","Two"],"key":1,"why":"D to E takes one step and E to F takes another. Add the steps to the starting code before converting to binary."},"ascii_start":{"title":"Count to the target letter","tip":"This represents the given letter. Count the steps to the target.","prompt":"Uppercase ASCII codes increase by one in alphabetical order. How many steps take D to F?","options":["Three","Two"],"key":1,"why":"D to E takes one step and E to F takes another. Add the steps to the starting code before converting to binary."},"ascii_upper":{"title":"Check letter case","tip":"Check the word “lowercase”. Uppercase and lowercase letters have different ASCII codes.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"audio_bits":{"title":"Total bits and bytes","tip":"This matches the total bits for the recording. Check the final unit.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"bcd_for_binary":{"title":"Whole number or individual digits?","tip":"This matches encoding each denary digit separately. Check which representation the question requires.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"binary_total":{"title":"Include the smaller amount","tip":"This matches the larger byte total. Compare it with the smaller total.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"bitmap_bits":{"title":"Pixel data and header","tip":"This matches the total pixel bits. Check the units, then include the header.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"bits_for_levels":{"title":"Bits and levels","tip":"This matches the bits per sample. Count the codes those bits can represent.","prompt":"How many two-bit binary patterns are there from 00 to 11?","options":["Four","Three"],"key":0,"why":"Include zero. Each extra bit doubles the number of possible values."},"both_channels":{"title":"How many channels?","tip":"This matches the sample count for both channels together. Check which channel the question asks for.","prompt":"A recording has 2 channels, left and right. For the left channel's sample count, do you include the right channel?","options":["Yes","No"],"key":1,"why":"The given rate applies to each channel separately. Multiply one channel's rate by the duration."},"byte_each":{"title":"Where does padding go?","tip":"This total matches one byte per character. Pack the codes without gaps and pad only the last byte.","prompt":"When packing 17 data bits into whole bytes, how can you keep all 17 bits?","options":["Pad the final byte","Discard the remaining bit"],"key":0,"why":"Each byte holds eight bits. Keep the leftover bits in another byte and fill the unused positions at the end."},"changed_base":{"title":"Check the denominator","tip":"Express the bytes saved as a fraction of the original file size, then multiply by 100.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"colour_count":{"title":"Colour count and bit depth","tip":"Check whether you need the number of colours or the bits needed for each colour.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"colours_only":{"title":"Colours and runs","tip":"When a colour occurs again, check for a different colour in between.","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"compressed_total":{"title":"Compressed size and saving","tip":"This matches the total compressed size. Check which quantity the question asks for.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"count_chars":{"title":"Characters and bytes","tip":"This matches the character count. Check how many bytes each character type uses.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"decimal_total":{"title":"Compare both quantities","tip":"This matches the decimal byte total. Write both totals before subtracting.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"depth_bytes":{"title":"Units per pixel","tip":"This matches bytes per pixel. Check the requested unit.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"depth_extra":{"title":"Minimum colour depth","tip":"Try one fewer bit and count the available codes. An exact fit covers every colour.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"depth_floor":{"title":"Check the number of codes","tip":"How many colours does your bit depth allow? Check whether this covers them all.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"depth_size":{"title":"File size and colour depth","tip":"This matches the total bytes of pixel data. Find the bits for one pixel.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"depth_total":{"title":"From the image to one pixel","tip":"This matches the total pixel bits. Use the image width and height to find the pixel count.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"dict_no_code":{"title":"Check the dictionary entry","tip":"Check that the dictionary stores both the original word and its code.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"dict_omitted":{"title":"Include dictionary storage","tip":"This matches the saving before storing the dictionary. Subtract the size of one dictionary entry from that saving.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"divide_twice":{"title":"Count your conversions","tip":"Label each step. Once a quantity is in bytes, there is no need to divide by eight again.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"double_chars":{"title":"Variable-length codes","tip":"This total matches two bytes per character. Use the different lengths given for the two groups.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"drop_sign":{"title":"Include the first bit","tip":"This matches the sum of the low seven bits. Check the weight of the first bit.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"duration_bits":{"title":"Convert before dividing","tip":"Label the total size and rate to avoid converting between bits and bytes twice.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"duration_bytes":{"title":"Match the units","tip":"Check whether the size is in bytes or bits. Use the same unit for the amount recorded each second.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"duration_khz":{"title":"Convert the rate","tip":"Check the time unit. Dividing the sample count by the rate in kHz gives milliseconds.","prompt":"How do you convert 3 kHz to Hz?","options":["Multiply by 1000","Divide by 1000"],"key":0,"why":"The k means one thousand. Express the rate in samples per second before multiplying by seconds."},"duration_stereo":{"title":"Channels and duration","tip":"This matches the duration for two channels at the given rate. Use the stated channel count to find bytes per second.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"extra_one":{"title":"When to stop in one's complement","tip":"This pattern matches two's complement. Check which representation is requested.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"header_as_bits":{"title":"Units of the header","tip":"The header size is already in bytes. Divide only the pixel bit count by eight.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"highest_code":{"title":"Include zero","tip":"This matches the highest unsigned code. Count all the possible quantisation levels.","prompt":"How many two-bit binary patterns are there from 00 to 11?","options":["Four","Three"],"key":0,"why":"Include zero. Each extra bit doubles the number of possible values."},"missing_one":{"title":"After inverting","tip":"This pattern matches one's complement. Check whether there is one more step.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"mono_only":{"title":"Count the channels","tip":"This matches the data for 1 channel. Check how many channels the recording stores.","prompt":"A recording has 2 channels. How do you find the total amount of raw audio data?","options":["Use only the left channel","Add both channels"],"key":1,"why":"The rate is per channel. Each channel stores its own samples, so include both sets."},"no_depth":{"title":"Bits per sample","tip":"Multiply the total samples by the bits per sample before converting the bits to bytes.","prompt":"What do you multiply the total sample count by to obtain the total bits?","options":["Sample rate again","Bits per sample"],"key":1,"why":"Multiply the sample count by the bits per sample. Divide by eight if the answer must be in bytes."},"omit_fill":{"title":"Include every property","tip":"Check the fill colour storage in each circle record.","prompt":"Each circle stores its centre, radius and fill colour. What must you count for each circle?","options":["Coordinates only","All properties"],"key":1,"why":"List the bytes for coordinates, radius and fill colour for one circle. Multiply the total by the number of circles."},"omit_header":{"title":"Include the file header","tip":"This matches the data size alone. Check whether the question gives a header.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"one_block":{"title":"Check the quantity","tip":"This matches the difference for one unit. Check how many units are given on each side.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"one_record":{"title":"From one circle to the file","tip":"This matches the properties of one circle. Include the object count and the header.","prompt":"Each circle stores its centre, radius and fill colour. What must you count for each circle?","options":["Coordinates only","All properties"],"key":1,"why":"List the bytes for coordinates, radius and fill colour for one circle. Multiply the total by the number of circles."},"ones_positive":{"title":"Check the sign","tip":"These bits represent the positive value. Check the minus sign in the question.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"ones_sign":{"title":"Which bits change?","tip":"This pattern differs from the positive value only in the leading bit. Check the one's complement rule.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"only_ascii":{"title":"Include both groups","tip":"This matches the bytes for the ASCII letters alone. Include the Chinese characters too.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"only_han":{"title":"Include both groups","tip":"This matches the bytes for the Chinese characters alone. Include the ASCII letters too.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"pack_bits":{"title":"From bits to whole bytes","tip":"This matches the total bits before packing. Check the units and any partial final byte.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"pack_floor":{"title":"Count leftover bits","tip":"This matches the number of completely filled bytes. Check whether any bits remain at the end.","prompt":"When packing 17 data bits into whole bytes, how can you keep all 17 bits?","options":["Pad the final byte","Discard the remaining bit"],"key":0,"why":"Each byte holds eight bits. Keep the leftover bits in another byte and fill the unused positions at the end."},"pixels_bits":{"title":"Use matching units","tip":"Check whether your pixel data is still in bits. The header is already in bytes.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"positive_bits":{"title":"Check the sign","tip":"These bits match the positive value. Check the number you need to represent.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"raw_pixels":{"title":"Original and encoded length","tip":"This matches the original pixel count. Which consecutive pixels can you combine?","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"remaining_percent":{"title":"Remaining and saved percentages","tip":"This matches the percentage remaining. Check what “saved” means here.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"repeat_header":{"title":"Count the header once","tip":"The header belongs to the file. Multiply only the size of one circle record by the number of circles.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"reverse_byte":{"title":"Check bit order","tip":"The units bit belongs on the right. If you divide repeatedly by two, write each new remainder to the left.","prompt":"When converting denary to binary by repeated division by two, where does the first remainder go?","options":["Left end","Right end"],"key":1,"why":"The first remainder gives the units bit. Write subsequent remainders to its left."},"reversed_hex":{"title":"Read the bits in order","tip":"Group every four bits from left to right, keeping the original order.","prompt":"Split a byte into two groups of four bits. Where does the left group go in the hex answer?","options":["Left","Right"],"key":0,"why":"Each four-bit group gives one hexadecimal digit. Keep the groups in order and use weights 8, 4, 2 and 1 in each."},"run_count":{"title":"Runs and bytes","tip":"This matches the number of runs. What information must each run store?","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"run_extra":{"title":"Check an exact fit","tip":"Group by the maximum run length. Check whether any pixels remain.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"run_pixel":{"title":"Pixels and runs","tip":"Group adjacent matching pixels into runs up to the stated maximum length.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"run_remainder":{"title":"Is there a partial run?","tip":"Check whether pixels left after integer division still need storage.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"same_prefix":{"title":"Binary and decimal prefixes","tip":"The i marks a binary prefix. Compare the byte counts for one unit of each kind.","prompt":"Which unit contains 1,024 bytes?","options":["kB","KiB"],"key":1,"why":"One KiB is 1,024 bytes and one kB is 1,000 bytes. For MiB and MB, apply the corresponding factor twice."},"sample_scale":{"title":"Milliseconds and seconds","tip":"A rate in samples per second needs a duration in seconds. Divide milliseconds by 1,000 to get seconds.","prompt":"To multiply a rate in samples per second by a duration directly, which unit should the duration use?","options":["Seconds","Milliseconds"],"key":0,"why":"Use seconds with samples per second. A rate of 1 kHz also means one sample per millisecond, so kHz works directly with ms."},"saturate_sum":{"title":"Outside the range","tip":"This value is the largest positive result that fits. The adder keeps the rightmost 8 bits of the actual sum.","prompt":"A four-bit two's complement adder stores 1000 after adding +7 and +1. What did it keep?","options":["Low-order bits","Maximum possible value"],"key":0,"why":"Read the rightmost bits at the stated width. For example, in four-bit two's complement, 1000 represents −8 and 0111 is the maximum, +7."},"saved_bytes":{"title":"Bytes and percentages","tip":"This matches the bytes saved. Check the required unit.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"separate_pixels":{"title":"Find adjacent matches","tip":"This size matches one run per pixel. Combine adjacent pixels of the same colour.","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"sign_magnitude":{"title":"What does the sign bit mean?","tip":"This matches sign and magnitude. Check the required representation.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"sign_only":{"title":"Reading a negative number","tip":"This value matches a sign-and-magnitude reading. In two's complement, the leading bit has a negative weight.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"swapped_bcd":{"title":"Align tens and units","tip":"Find the four bits for the tens digit. Give the units digit a full group too.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"swapped_nibbles":{"title":"Keep the groups in order","tip":"The first four bits give the left hex digit. Keep that digit even when it is zero.","prompt":"Split a byte into two groups of four bits. Where does the left group go in the hex answer?","options":["Left","Right"],"key":0,"why":"Each four-bit group gives one hexadecimal digit. Keep the groups in order and use weights 8, 4, 2 and 1 in each."},"unsigned_register":{"title":"Weight of the leading bit","tip":"This matches the unsigned value. Label each bit with its two's complement weight.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"unsigned_sum":{"title":"Sum and stored value","tip":"This matches the mathematical sum. Read the stored bits at the stated width.","prompt":"A four-bit two's complement adder stores 1000 after adding +7 and +1. What did it keep?","options":["Low-order bits","Maximum possible value"],"key":0,"why":"Read the rightmost bits at the stated width. For example, in four-bit two's complement, 1000 represents −8 and 0111 is the maximum, +7."},"whole_bcd":{"title":"One BCD group per digit","tip":"This matches the whole number in ordinary binary. Check the BCD requirement.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"word_total":{"title":"Find the net saving","tip":"This matches the original size. Include the space used after compression.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."}}});

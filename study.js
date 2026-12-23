@@ -54,6 +54,7 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
+        if (practice && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }
     return result;
@@ -898,6 +899,7 @@ window.CloudProgress=(()=>{
   const cases=window.CasePractice;
   const labs=window.CSLab;
   const studio=window.QuestionStudio;
+  const coach=window.RepairCoach;
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -1037,7 +1039,7 @@ window.CloudProgress=(()=>{
       const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
       return !!entries?.find(m=>m.index===index)?.corrected;
     }
-    function record({id,index},correct){
+    function record({id,index},correct,code){
       // Retry the exact question, leaving the original score, scheduled
       // review, and homework versions alone. Never persist the typed answer.
       const field=Number.isInteger(id)?'skillMisses':'followUps';
@@ -1045,7 +1047,7 @@ window.CloudProgress=(()=>{
       state[field]={...original};
       if(Number.isInteger(id)){
         if(!state.skillMisses[id]?.some(m=>m.index===index))window.GuestRecall.remember(state,id,index,false,1);
-        window.GuestRecall.remember(state,id,index,correct,1);
+        window.GuestRecall.remember(state,id,index,correct,1,code);
       }else if(!window.GuestFollowUp.record(state,id,index,day(),correct,false)){
         state[field]=original;return false;
       }
@@ -2029,8 +2031,9 @@ window.CloudProgress=(()=>{
       });
       const solution=add(example,'details');
       add(solution,'summary','','Show solution');
-      add(solution,'strong','',old.answer);
+      add(solution,'strong','',coach.display(old,old.answer));
       terms(add(solution,'p','solution'),old.explanation);
+      if(Number.isInteger(id))coach.revisit(solution,id,m.index,m.repair,{add,button});
     }
   }
   function returnToBook(id){
@@ -2125,11 +2128,13 @@ window.CloudProgress=(()=>{
     const pendingHint=state.reviewHints?.[id];
     if(scheduled&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
     terms(add(question,'h2'),item.prompt);
-    function feedback(){
+    function feedback(answer,code){
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
-      add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
-      terms(add(block,'p'),item.explanation);
+      if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
+        add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
+        terms(add(block,'p'),item.explanation);
+      }
       const existing=reviewFor(id);
       if(peer){
         if(!right)add(block,'small','review-note',persistent?'Added to Mistakes · Your score stays private.':'Practice only · No profile saved');
@@ -2159,9 +2164,20 @@ window.CloudProgress=(()=>{
       }
       const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?'Back to flashcards':pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
       if(right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
-      b.focus();
+      if(right||follow)b.focus();
+      else{
+        // Keep the comparison in view. Focusing Continue could scroll the
+        // answer and the optional check off the top of a small screen.
+        block.tabIndex=-1;block.focus({preventScroll:true});
+        block.scrollIntoView({block:'nearest'});
+      }
     }
-    if(results.length>pos){feedback();return;}
+    if(results.length>pos){
+      // An old session may have no coaching record. Never reconstruct or
+      // imply a previous answer from a stored category.
+      const savedMiss=state.skillMisses?.[id]?.find(m=>m?.index===index&&!m.corrected);
+      feedback(undefined,savedMiss?.repair);return;
+    }
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
@@ -2193,9 +2209,10 @@ window.CloudProgress=(()=>{
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
-      let correct;
-      try{correct=check(item,a.value);}
+      let correct,answer;
+      try{answer=coach.normalise(item,a.value);correct=matches(item,answer);}
       catch(e){msg.textContent=e.message;a.focus();return;}
+      const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
       if(slot==='daily'&&session.day!==today){
         msg.textContent='A new day has started. Open today’s three to check in.';
@@ -2212,7 +2229,7 @@ window.CloudProgress=(()=>{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
-        window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2);
+        window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2,code);
         if(!session.optional){
           window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
           if(correct)state.passed[id]=true;
@@ -2239,7 +2256,7 @@ window.CloudProgress=(()=>{
         if(slot==='extra')state.tries.bonus=(state.tries.bonus||0)+1;
       }
       rememberScenes(prior);
-      save();form.remove();feedback();
+      save();form.remove();feedback(answer,code);
     };
     if(matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
   }
@@ -2330,29 +2347,18 @@ window.CloudProgress=(()=>{
     });
     button(end,missed.length?'exit':'primary','Back to practice',home);
   }
+  function matches(q,answer){
+    return ['binary','hex','letter'].includes(q.format)?answer===q.answer:Number(answer)===Number(q.answer);
+  }
   function check(q,raw){
-    let v=raw.normalize('NFKC').replaceAll('−','-').trim();
-    if(q.format==='letter'){
-      if(!/^[a-zA-Z]$/.test(v))throw Error('Enter one letter using the correct case.');
-      return v===q.answer;
-    }
-    if(['binary','hex'].includes(q.format)){
-      const bin=q.format==='binary';
-      const valid=bin?/^(?:0b)?[01](?: *[01])*$/i:/^(?:0x)?[0-9a-f]+$/i;
-      const digits=v.replace(bin?/^0b/i:/^0x/i,'').replaceAll(' ','');
-      if(!valid.test(v)||digits.length!==q.answer.length)throw Error('Enter '+q.answer.length+' '+(bin?'binary':'hexadecimal')+' digits, including any leading zeros.');
-      return digits.toUpperCase()===q.answer;
-    }
-    if(q.unit==='%')v=v.replace(/ *%$/,'');
-    if(!/^[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)(?:\.0+)?$/.test(v))throw Error('Enter a whole number without units.');
-    return Number(v.replace(/[ ,]/g,''))===Number(q.answer);
+    return matches(q,coach.normalise(q,raw));
   }
   async function init(){
     try{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=385888ccaa23',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=e8b4af5a7947',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
