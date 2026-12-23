@@ -172,6 +172,8 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .review-context{margin:-15px 0 15px;color:var(--leaf)}
 .review-note{margin-top:12px;font-weight:680}
 .end-reviews{margin:0 0 23px;text-align:left}
+.end-fix-note{font-size:14px;color:var(--muted);margin-bottom:10px}
+.end-fix .exit[hidden]{display:none}
 .end-reviews>div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .end-reviews span{white-space:nowrap;color:var(--muted);font-size:14px}
 .error .exit{display:block}
@@ -677,6 +679,11 @@ button.term-help-word:focus-visible{outline:2px solid #167760;outline-offset:2px
 .recap-solution>summary{width:fit-content;padding:10px 0;font-size:14px}
 .recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}
 .recap .worked p{color:inherit;margin:3px 0 0}
+.recap .worked .repair-step{margin-top:10px}
+.recap .worked .repair-step>summary{padding:9px 0 1px}
+.recap .worked .repair-step>summary::before{display:none}
+.recap .worked .repair-inner{margin:10px 0 0}
+.recap .worked .repair-prompt{margin:0 0 10px}
 .recap-card+.recap-caption{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
 .recap-fix .recap-body{scrollbar-width:thin;scrollbar-color:#adc9bf transparent}
 .recap-fix .recap-caption{margin-bottom:8px}
@@ -1646,6 +1653,8 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
 }
 .repair-step[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
 .repair-inner{text-align:left;margin-bottom:16px}
+.repair-inner .review-code{font-size:14px;background:#fff;border:1px solid var(--line);padding:10px 12px;margin-top:9px}
+.repair-inner .review-code>span{overflow-wrap:anywhere}
 .repair-inner .repair-prompt,.mistake .repair-inner .repair-prompt{
   margin:0 0 12px;padding:0;color:var(--ink);font-weight:620;font-size:16px;line-height:1.45
 }
