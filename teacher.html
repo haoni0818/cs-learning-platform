@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-c/dNp+pSPkHjrsszciHrvk974L8FaCGXcAEkbvSqLWw='; style-src 'sha256-lNldxnX06Fn1ivWRlx/iQtgtkUaGoCNUeCW3pxDi6hg='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-TIb1bqOJ8XqxOYhF46o6oBc5H33vFnImngGbzIcYM8E='; style-src 'sha256-0WLvX4KswCT8RaeWlsbflLkMbKmW7+2lwgESGSadfSo='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -368,6 +368,49 @@ button.qr-withdrawn:hover{background:#fff2e8}
   #teacher-goals td,#teacher-goals th,#teacher-goals tbody th{font-size:.79rem}
   #teacher-goals .goal-synced{padding-inline:5px}
 }
+#teacher-topics{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#teacher-topics[open]{padding-bottom:16px}
+#teacher-topics>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;min-height:48px;padding:14px 0;font-weight:650;color:#145744}
+#teacher-topics>summary::-webkit-details-marker{display:none}
+#teacher-topics>summary::after{content:"";width:8px;height:8px;flex:none;border:solid #4f665c;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#teacher-topics[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#teacher-topics>summary:focus-visible{outline-offset:0;border-radius:10px}
+#teacher-topics .topics-bar{display:flex;align-items:center;justify-content:space-between;
+  gap:6px 12px;margin:0 0 8px;font-size:.9rem}
+#teacher-topics .topics-bar button{font-size:.86rem;min-height:44px;padding-inline:12px}
+#teacher-topics p{font-size:.89rem;margin-bottom:5px}
+#teacher-topics .topics-grid{display:grid;gap:18px 28px;align-items:start;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))}
+#teacher-topics table{table-layout:fixed;white-space:normal;margin-top:12px}
+#teacher-topics caption{text-align:left;padding-bottom:7px;font-size:.9rem;color:#4f665c}
+#teacher-topics caption strong{font-size:1.04rem;color:#183b32;margin-right:12px}
+#teacher-topics th,#teacher-topics td{font-size:.86rem;color:#4f665c;text-align:center;
+  vertical-align:middle;padding:4px 2px}
+#teacher-topics thead th{vertical-align:bottom}
+#teacher-topics th:first-child{text-align:left;width:39%;padding-left:0}
+#teacher-topics tr th:nth-child(3){width:23%}
+#teacher-topics tbody tr:last-child>*{border-bottom:0}
+#teacher-topics tbody th{padding-block:0}
+#teacher-topics a{display:flex;align-items:center;justify-content:space-between;min-height:44px;
+  gap:7px;padding:6px 4px 6px 0;text-decoration:none;color:#096854;font-weight:620}
+#teacher-topics a::after{content:"↗";font-size:1rem;line-height:1}
+#teacher-topics a:hover{text-decoration:underline;text-underline-offset:3px}
+#teacher-topics td small{display:none}
+#teacher-topics td span{display:inline-block;min-width:2em;padding:3px 6px;border-radius:8px}
+#teacher-topics .topics-retry{background:#fff0dc;color:#823e10;font-weight:700}
+#teacher-topics .topics-corrected{color:#183b32;font-weight:650}
+@media(max-width:450px){
+  #teacher-topics .topics-bar{font-size:.82rem}
+  #teacher-topics table,#teacher-topics tbody,#teacher-topics caption{display:block}
+  #teacher-topics thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #teacher-topics tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:6px;border-top:1px solid #d9e5dc}
+  #teacher-topics tbody th:first-child{grid-column:1/-1;width:auto;border:0;padding:0}
+  #teacher-topics tbody td{padding:0 1px;border:0}
+  #teacher-topics td small{display:block;font-size:.75rem;margin-bottom:2px}
+}
+#teacher-topics .all-topic-boards{display:inline-block;color:#096b57;font-weight:650;padding:6px 0 10px}
 #paper-card-teacher{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
 #paper-card-teacher>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;color:#183b32;font-weight:680;font-size:1.08rem;padding:15px 0;cursor:pointer}
 #paper-card-teacher>summary::-webkit-details-marker{display:none}
@@ -665,6 +708,10 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </div>
   <p id="class-status"></p>
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
+  <details id="teacher-topics" class="panel">
+    <summary>Topic review</summary>
+    <a class="all-topic-boards" href="./?v=98#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
+  </details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
@@ -738,7 +785,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=8c27539fe2a7"></script>
+<script src="./cloud.js?v=485bf70e5940"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2307,7 +2354,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=97#skill/'+id;
+        link.href='./?v=98#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -3967,7 +4014,7 @@ function createG12Insights(host, items, add) {
       const skill = window.G12Focus.related(first.id)[0];
       if (Number.isInteger(skill)) {
         const link = add(suggestion, 'a', 'Open practice example ↗');
-        link.href = './?v=97#skill/' + skill;
+        link.href = './?v=98#skill/' + skill;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.setAttribute('aria-label', 'Open a practice example for Q' + first.number + ' in a new tab');
@@ -5345,6 +5392,172 @@ window.TeacherGoals = (() => {
 
 'use strict';
 
+// The teacher report needs the public names, without the student app or
+// individual questions. Keep this list aligned with the two practice banks.
+window.TopicCatalog=Object.freeze({
+  g11:[{id:'array',name:'Array indices'},{id:'stack',name:'Stacks'},
+    {id:'queue',name:'Queues'},{id:'linked',name:'Linked lists'},
+    {id:'records',name:'Records'},{id:'trace',name:'Tracing algorithms'},
+    {id:'parameters',name:'Parameters'},{id:'testing',name:'Testing'}],
+  g12:[{id:'gates',name:'Logic gates and K-maps'},{id:'processor',name:'Processors and interrupts'},
+    {id:'scheduling',name:'CPU scheduling'},{id:'paging',name:'Virtual memory and paging'},
+    {id:'translation',name:'Translation and RPN'},{id:'pathfinding',name:'Pathfinding'},
+    {id:'learning',name:'Machine learning'},{id:'floating',name:'Floating-point numbers'}]
+});
+
+'use strict';
+
+// A share is optional. The service returns one row per student, with the
+// latest shared result for each topic. Keep only the totals in the view.
+window.TeacherTopics = (() => {
+  const panel = document.getElementById('teacher-topics');
+  function add(parent, tag, text = '', cls = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = cls;
+    parent.append(node);
+    return node;
+  }
+  const bar = add(panel, 'div', '', 'topics-bar');
+  const stamp = add(bar, 'strong');
+  const reload = add(bar, 'button', 'Refresh');
+  reload.type = 'button';
+  reload.setAttribute('aria-label', 'Refresh topic review');
+  add(panel, 'p', 'Students choose whether to share new practice results. Only their latest share per topic counts. Do not use these counts as grades.');
+  const note = add(panel, 'p');
+  note.setAttribute('role', 'status');
+  const grid = add(panel, 'div', '', 'topics-grid');
+  const day = 86400000, offset = 8 * 3600000;
+  const today = () => Math.floor((Date.now() + offset) / day);
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Asia/Shanghai', day:'numeric', month:'short', year:'numeric',
+  });
+  const outcomes = [['retry','Still missed'], ['corrected','Corrected'], ['first','1st try']];
+  let active = false, generation = 0, pending, shownDay, expiry;
+  const visible = () => active && panel.open && !document.hidden;
+
+  function group(course, rows, end) {
+    const catalog = window.TopicCatalog?.[course];
+    if (!Array.isArray(catalog)) throw Error();
+    const topics = new Map();
+    for (const item of catalog) {
+      if (typeof item?.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(item.id) ||
+          typeof item.name !== 'string' || !item.name.trim()) continue;
+      topics.set(item.id, {id:item.id, name:item.name, first:0, corrected:0, retry:0});
+    }
+    let students = 0;
+    for (const row of rows) {
+      if (row?.course !== course || !row.topics || typeof row.topics !== 'object' || Array.isArray(row.topics)) continue;
+      let shared = false;
+      for (const [id, result] of Object.entries(row.topics)) {
+        const topic = topics.get(id);
+        if (!topic || !Number.isInteger(result?.day) || result.day < end - 6 || result.day > end ||
+            !outcomes.some(([key]) => key === result.result)) continue;
+        topic[result.result]++;
+        shared = true;
+      }
+      if (shared) students++;
+    }
+    if (!students) return;
+    const ranked = [...topics.values()].filter(t => t.first || t.corrected || t.retry)
+      .sort((a,b) => b.retry - a.retry || b.corrected - a.corrected);
+    const table = document.createElement('table');
+    const title = add(table, 'caption');
+    add(title, 'strong', course.toUpperCase());
+    add(title, 'span', students + (students === 1 ? ' student shared' : ' students shared'));
+    const head = add(add(table, 'thead'), 'tr');
+    add(head, 'th', 'Open topic').scope = 'col';
+    for (const [,label] of outcomes) add(head, 'th', label).scope = 'col';
+    const body = add(table, 'tbody');
+    for (const topic of ranked) {
+      const tr = add(body, 'tr');
+      const th = add(tr, 'th');
+      th.scope = 'row';
+      const link = add(th, 'a', topic.name);
+      link.href = './?v=98#topic/' + topic.id;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', topic.name + ' · Open a class question in a new tab');
+      for (const [key,label] of outcomes) {
+        const cell = add(tr, 'td');
+        add(cell, 'small', label).setAttribute('aria-hidden', 'true');
+        add(cell, 'span', String(topic[key]), topic[key] ? 'topics-' + key : '');
+      }
+    }
+    return table;
+  }
+
+  function clear() {
+    generation++;
+    clearTimeout(expiry);
+    shownDay = pending = undefined;
+    grid.replaceChildren();
+    stamp.textContent = note.textContent = '';
+    reload.disabled = false;
+  }
+  function expire() {
+    if (shownDay === undefined || shownDay === today()) return;
+    clear();
+    if (active && panel.open) note.textContent = 'A new day has started in Shanghai. Refresh to see the past seven days.';
+  }
+  async function read(ticket, end) {
+    try {
+      const rows = await window.ClassCloud.readTopicShares();
+      if (ticket !== generation || !visible()) return;
+      if (today() !== end) return expire();
+      if (!Array.isArray(rows)) throw Error();
+      const tables = ['g11','g12'].map(course => group(course, rows, end)).filter(Boolean);
+      grid.replaceChildren(...tables);
+      note.textContent = tables.length ? 'Open a topic to project a practice question in a new tab.' :
+        'No results shared in the past seven days.';
+    } catch (error) {
+      if (ticket !== generation || !visible()) return;
+      if (today() !== end) return expire();
+      grid.replaceChildren();
+      const denied = [400,401,403].includes(error?.status) ||
+        ['Signed out','Please sign in again.','Sign in with the right class account.'].includes(error?.message);
+      note.textContent = denied ? 'Sign in again to view topic review.' : 'Could not load shared results. Try Refresh.';
+    }
+  }
+  function refresh() {
+    if (!visible()) return;
+    expire();
+    if (pending) return pending;
+    const ticket = generation, end = today();
+    shownDay = end;
+    stamp.textContent = date.formatRange((end - 6) * day, end * day) + ' · Shanghai';
+    note.textContent = 'Checking shared results…';
+    reload.disabled = true;
+    // Expire the date range at midnight without requesting another report.
+    clearTimeout(expiry);
+    expiry = setTimeout(expire, Math.max(0, (end + 1) * day - offset - Date.now()));
+    pending = read(ticket, end).finally(() => {
+      if (ticket !== generation) return;
+      pending = undefined;
+      reload.disabled = false;
+    });
+    return pending;
+  }
+  reload.onclick = refresh;
+  panel.addEventListener('toggle', () => {
+    if (panel.open) refresh();
+    else clear();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && pending) {
+      clear();
+      if (active && panel.open) note.textContent = 'Refresh to check shared results.';
+    } else expire();
+  });
+  return Object.freeze({
+    start() { active = true; return refresh(); },
+    refresh,
+    reset() { active = false; clear(); panel.open = false; },
+  });
+})();
+
+'use strict';
+
 // Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
 // and transport. No credential or class snapshot is written to browser storage.
 (() => {
@@ -5414,6 +5627,7 @@ window.TeacherGoals = (() => {
   function resetScreen() {
     dashboard.hidden = true;
     window.TeacherGoals?.reset();
+    window.TeacherTopics?.reset();
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
@@ -5563,6 +5777,7 @@ window.TeacherGoals = (() => {
         form.hidden = true;
         dashboard.hidden = false;
         window.TeacherGoals?.start();
+        window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();
         if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
       }
@@ -5620,6 +5835,7 @@ window.TeacherGoals = (() => {
   refresh.onclick = () => {
     if (!signedIn || refresh.disabled) return;
     window.TeacherGoals?.refresh();
+    window.TeacherTopics?.refresh();
     loadClass(epoch);
   };
   logout.onclick = () => {

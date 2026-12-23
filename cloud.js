@@ -208,6 +208,50 @@ window.ClassCloud=(()=>{
     }
     return roster.sort((a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code));
   }
+  // Only a manual share sends public topic IDs, latest outcomes and the
+  // Shanghai day. Never read a student's progress to populate a class view.
+  const topicResults=['first','corrected','retry'];
+  async function shareTopics(day,rows){
+    const a=classMember('student');
+    const bank=window.TopicCatalog[a.course==='g12'?'g12':'g11'];
+    if(day!==shanghaiDay()||!Array.isArray(rows)||rows.length<1||rows.length>3)throw Error('Invalid round.');
+    const fields={};
+    for(const row of rows){
+      if(!row||!bank.some(t=>t.id===row.id)||Object.hasOwn(fields,row.id)||!topicResults.includes(row.result))
+        throw Error('Invalid topic result.');
+      fields[row.id]={mapValue:{fields:{day:num(day),result:str(row.result)}}};
+    }
+    const write={update:{name:documents+'/topicShares/'+a.uid,fields},
+      updateMask:{fieldPaths:Object.keys(fields)}};
+    const result=await classRequest(a,':commit','POST',{writes:[write]});
+    if(!result.writeResults?.[0]?.updateTime)throw Error('Sharing was not confirmed.');
+  }
+  async function readTopicShares(){
+    const a=classMember('teacher'),catalog=window.TopicCatalog;
+    const [members,reports]=await Promise.all([list(a,'members',['role','course']),
+      list(a,'topicShares',[...catalog.g11,...catalog.g12].map(t=>t.id))]);
+    if(account!==a)throw Error('Signed out');
+    const courses=new Map();
+    for(const m of members){
+      const course=m.fields?.course?.stringValue??'g11';
+      if(m.fields?.role?.stringValue==='student'&&['g11','g12'].includes(course))courses.set(id(m),course);
+    }
+    const today=shanghaiDay(),rows=[];
+    for(const doc of reports){
+      const uid=id(doc),course=courses.get(uid);
+      if(!course)continue;
+      courses.delete(uid);
+      const topics={};
+      for(const t of catalog[course]){
+        const f=doc.fields?.[t.id]?.mapValue?.fields;
+        const day=Number(f?.day?.integerValue),result=f?.result?.stringValue;
+        if(Number.isSafeInteger(day)&&day<=today&&day>=today-6&&topicResults.includes(result))
+          topics[t.id]={day,result};
+      }
+      if(Object.keys(topics).length)rows.push({course,topics});
+    }
+    return rows;
+  }
   async function readClass(){
     const a=account;
     if(a?.role!=='teacher')throw Error('Sign in as a teacher.');
@@ -1016,5 +1060,6 @@ window.ClassCloud=(()=>{
     paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
-    resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,rate,get code(){return account?.code;}});
+    resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
+    rate,get code(){return account?.code;}});
 })();

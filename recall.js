@@ -3333,7 +3333,7 @@ window.NextReview=(()=>{
     return rows.sort(byDay);
   }
 
-  function pick({state,today,current,skills,deck,skillName,cardName}){
+  function pick({state,today,current,skills,deck,skillName,cardName,course}){
     const sessions=state.sessions||{};
     // One shared slot per activity. Never displace a scheduled set containing
     // another course. It can still be completed from the account-wide book.
@@ -3357,6 +3357,8 @@ window.NextReview=(()=>{
       return {type:'apply',label:'Finish one question',name:skillName(apply.ids[0])};
     }
     const options=choices(state,today);
+    const review=window.ReviewSets?.ready(state,today,course);
+    if(review)options.push(review);
     if(ready.length){
       const id=ready[0];
       // Legacy Again ratings have no date. Keep them available without
@@ -7446,9 +7448,9 @@ window.RecapG11=[
   {id:'stack',name:'Stacks',chapter:10,items:[
     {
       prompt:'An empty stack receives these operations in order. Which item does the final POP return?',
-      code:'PUSH A\nPUSH B\nPOP\nPUSH C\nPOP\nPOP',
-      choices:['B','C','A'],answer:2,
-      why:'The first POP removes B. The next removes C, leaving A for the final POP.',
+      code:'PUSH 10\nPUSH 20\nPOP\nPUSH 30\nPOP\nPOP',
+      choices:['20','30','10'],answer:2,
+      why:'The first POP removes 20. The next removes 30, leaving 10 for the final POP.',
       tip:'Add and remove items at the same end of your sketch.'
     },
     {
@@ -7928,6 +7930,153 @@ window.RecapG12=[
 ;
 'use strict';
 
+// The teacher report needs the public names, without the student app or
+// individual questions. Keep this list aligned with the two practice banks.
+window.TopicCatalog=Object.freeze({
+  g11:[{id:'array',name:'Array indices'},{id:'stack',name:'Stacks'},
+    {id:'queue',name:'Queues'},{id:'linked',name:'Linked lists'},
+    {id:'records',name:'Records'},{id:'trace',name:'Tracing algorithms'},
+    {id:'parameters',name:'Parameters'},{id:'testing',name:'Testing'}],
+  g12:[{id:'gates',name:'Logic gates and K-maps'},{id:'processor',name:'Processors and interrupts'},
+    {id:'scheduling',name:'CPU scheduling'},{id:'paging',name:'Virtual memory and paging'},
+    {id:'translation',name:'Translation and RPN'},{id:'pathfinding',name:'Pathfinding'},
+    {id:'learning',name:'Machine learning'},{id:'floating',name:'Floating-point numbers'}]
+});
+
+;
+'use strict';
+
+// A teacher can mark one show-of-hands choice on the shared screen.
+// Nothing survives a change of question, including the optional vote.
+window.TopicBoard=(()=>{
+  const letters='ABC';
+  function menu(root,add){
+    const shelf=add(root,'div','topic-board-menu');
+    add(shelf,'small','','CAMBRIDGE 9618');
+    const heading=add(shelf,'h1','','Topic warm-ups');
+    heading.tabIndex=-1;
+    add(shelf,'p','','Choose a topic to project. This screen keeps no scores or names.');
+    const groups=add(shelf,'div','topic-board-lists');
+    for(const [title,bank] of [['G11 · Paper 2',window.RecapG11],['G12 · Paper 3',window.RecapG12]]){
+      const list=add(groups,'section','');
+      add(list,'h2','',title);
+      for(const t of bank.slice().sort((a,b)=>a.chapter-b.chapter)){
+        const link=add(list,'a','');
+        link.href='#topic/'+t.id;
+        add(link,'span','','Ch. '+t.chapter);
+        add(link,'strong','',t.name);
+        add(link,'i','lab-chevron').setAttribute('aria-hidden','true');
+      }
+    }
+    add(shelf,'p','topic-board-keys','Press A, B or C to mark a class vote. Use the right arrow to reveal the answer or move on.');
+    heading.focus({preventScroll:true});
+    root.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  function mount(host,{id,add,button,showList=false}){
+    host.replaceChildren();
+    const root=add(host,'section','topic-board');
+    if(showList)return menu(root,add);
+    const junior=window.RecapG11?.find(topic=>topic.id===id);
+    const topic=junior||window.RecapG12?.find(topic=>topic.id===id);
+    if(!topic?.items?.length){
+      const note=add(root,'div','topic-board-empty');
+      const heading=add(note,'h1','','Topic unavailable');
+      add(note,'p','','Check the topic link and try again.');
+      add(note,'a','topic-board-back','Choose a topic').href='#topic';
+      heading.tabIndex=-1;
+      heading.focus();
+      return;
+    }
+    const {items}=topic;
+    function show(index){
+      root.replaceChildren();
+      const item=items[index];
+      const top=add(root,'div','topic-board-top');
+      const title=add(top,'div','topic-board-topic');
+      add(title,'a','topic-board-back','‹ Topics').href='#topic';
+      add(title,'span','',(junior?'G11':'G12')+' · Ch. '+topic.chapter);
+      add(title,'strong','',topic.name);
+      add(top,'span','topic-board-count',(index+1)+' of '+items.length);
+      const track=add(top,'div','topic-board-track');
+      track.setAttribute('aria-hidden','true');
+      items.forEach((_,i)=>add(track,'i',i<=index?'lit':''));
+
+      const stage=add(root,'div','topic-board-stage');
+      const task=add(stage,'div','topic-board-task');
+      const question=add(task,'h1','topic-board-prompt',item.prompt);
+      question.tabIndex=-1;
+      if(item.code)add(task,'pre','topic-board-code',item.code);
+      const choices=add(stage,'div','topic-board-choices');
+      choices.setAttribute('role','group');
+      choices.setAttribute('aria-label','Optional class vote');
+      const controls=add(root,'div','topic-board-controls');
+      const details=add(controls,'div','topic-board-details');
+      details.setAttribute('role','status');
+      details.setAttribute('aria-atomic','true');
+      const label=add(details,'strong','','Class vote · Optional');
+      const prompt='Select A, B or C to vote.';
+      const note=add(details,'p','',prompt);
+      let vote=-1,revealed=false;
+      const active=()=>root.isConnected&&host.contains(root)&&root.contains(stage);
+      const options=item.choices.map((value,i)=>{
+        const option=button(choices,'topic-board-option','',()=>select(i));
+        option.setAttribute('aria-pressed','false');
+        option.setAttribute('aria-keyshortcuts',letters[i]);
+        add(option,'span','topic-board-letter',letters[i]);
+        add(option,'span','topic-board-value',value);
+        return option;
+      });
+      function select(i){
+        if(!active()||revealed)return;
+        vote=vote===i?-1:i;
+        options.forEach((option,n)=>option.setAttribute('aria-pressed',String(n===vote)));
+        label.textContent=vote<0?'Class vote · Optional':'Class vote · '+letters[vote];
+        note.textContent=vote<0?prompt:'Select again to clear.';
+      }
+      const reveal=button(controls,'topic-board-action','Reveal answer',()=>{
+        if(!active()||revealed)return;
+        revealed=true;
+        for(const option of options)option.disabled=true;
+        const letter=letters[item.answer];
+        options[item.answer].className+=' topic-board-key';
+        controls.className+=' topic-board-solved';
+        label.textContent='Answer '+letter+(vote<0?'':' · Class vote '+letters[vote]);
+        note.textContent=item.why;
+        reveal.remove();
+        const next=index+1<items.length?index+1:0;
+        action=button(controls,'topic-board-action',next?'Next question':'Start again',()=>{
+          if(active())show(next);
+        });
+        action.setAttribute('aria-keyshortcuts','ArrowRight PageDown');
+        action.focus({preventScroll:true});
+        controls.scrollIntoView({block:'nearest',behavior:'instant'});
+      });
+      let action=reveal;
+      action.setAttribute('aria-keyshortcuts','ArrowRight PageDown');
+      // Keep presenter keys local to the board. Preserve normal page scrolling
+      // on a short display when the content extends below the viewport.
+      root.onkeydown=event=>{
+        if(!active()||event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
+        const letter=letters.indexOf(event.key.toUpperCase());
+        if(letter>=0&&!revealed){
+          event.preventDefault();
+          if(!event.repeat)select(letter);
+        }else if(event.key==='ArrowRight'||(event.key==='PageDown'&&root.offsetHeight<=window.innerHeight)){
+          event.preventDefault();
+          if(!event.repeat)action.click();
+        }
+      };
+      question.focus({preventScroll:true});
+      root.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    show(0);
+  }
+  return Object.freeze({mount});
+})();
+
+;
+'use strict';
+
 // Only the results of new questions belong in a learning profile. A teacher's
 // suggestions are kept separately for the current signed-in tab.
 window.ReviewSets=(()=>{
@@ -7975,6 +8124,7 @@ window.ReviewSets=(()=>{
   function status(row,day){
     if(!row)return 'New';
     if(row.result==='retry')return 'Retry';
+    if(row.step===2&&row.day+7<=day)return 'Week check';
     if(row.step===2)return 'Recalled twice';
     if(row.day<day)return 'Ready';
     return row.result==='corrected'?'Corrected':'Check tomorrow';
@@ -7983,13 +8133,41 @@ window.ReviewSets=(()=>{
     // A fresh miss comes first. Move checks already passed today out of the
     // way, giving new topics a chance before extra practice.
     function priority(r){
-      if(!r)return 2;
+      if(!r)return 3;
       if(r.result==='retry')return 0;
       if(r.day<day&&r.step<2)return 1;
-      return r.step===2?4:3;
+      if(r.step===2&&r.day+7<=day)return 2;
+      return r.step===2?5:4;
     }
     return bank.slice().sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
       (rows[a.id]?.day??0)-(rows[b.id]?.day??0)).slice(0,3);
+  }
+  function ready(state,day,course){
+    const bank=course==='g12'?window.RecapG12:window.RecapG11;
+    const rows=clean(state);
+    const due=bank.filter(t=>{
+      const row=rows[t.id];
+      return row&&row.day+(row.step===2?7:1)<=day;
+    });
+    if(!due.length)return null;
+    const batch=select(due,rows,day);
+    const first=batch[0];
+    const dates=batch.map(t=>rows[t.id].day+(rows[t.id].step===2?7:1));
+    const signature=batch.map(t=>t.id+'.'+rows[t.id].day+'.'+rows[t.id].index).join('/');
+    return {type:'topic',due:Math.min(...dates),item:{id:signature,topics:batch.map(t=>t.id)},
+      name:(course==='g12'?'Paper 3':'Paper 2')+(batch.every(t=>rows[t.id].step===2)?' · Week check':' · Topic review'),
+      label:batch.length===1?'Revisit '+first.name:'Revisit '+batch.length+' topics'};
+  }
+  function outcome(before,after,items,day){
+    const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
+    const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
+    if(kept.length)return kept.length===1?'Remembered a week later · '+kept[0].topic:
+      'Remembered '+kept.length+' topics a week later.';
+    if(twice.length)return twice.length===1?'Recalled twice · '+twice[0].topic:
+      'Recalled twice · '+twice.length+' topics on different days.';
+    if(items.some(t=>after[t.id]?.result==='retry'))return 'Find the explanation and a new question in Mistakes.';
+    if(items.some(t=>after[t.id]?.step<2))return 'Try a different question tomorrow to check what stuck.';
+    return 'Next check in a week.';
   }
   function questions(topics,rows){
     return topics.map(({id,name,items,start})=>{
@@ -8004,14 +8182,14 @@ window.ReviewSets=(()=>{
         question:t.items[rows[t.id].lastMiss]}))
       .sort((a,b)=>a.correct-b.correct);
   }
-  return Object.freeze({all,clean,record,questions,status,select,misses});
+  return Object.freeze({all,clean,record,questions,status,select,ready,outcome,misses});
 })();
 
 ;
 'use strict';
 
 window.RecapRound=(()=>{
-  function mount(panel,{add,button,items,exit,finish,title}){
+  function mount(panel,{add,button,items,exit,finish,title,share,outcome,backLabel='Back to review'}){
     panel.replaceChildren();
     const root=add(panel,'div','recap-round');
     let closed=false,completed=false;
@@ -8022,24 +8200,53 @@ window.RecapRound=(()=>{
       exit();
     }
     const bar=add(root,'div','case-bar');
-    const back=button(bar,'exit','‹ Review',leave);
+    const back=button(bar,'exit',backLabel==='Back to review'?'‹ Review':'‹ '+backLabel.replace(/^Back to /,''),leave);
     add(bar,'strong','',title);
     if(!items.length){
       add(root,'p','case-stats','No questions available for this round.');
       return;
     }
     const results=items.map(({id,index})=>({id,index,first:false,correct:false}));
+    const copyResults=()=>results.map(r=>({...r}));
     const missed=[];
     const progress=add(root,'div','case-progress');
     progress.setAttribute('aria-hidden','true');
     const segments=items.map(()=>add(progress,'i',''));
     const stage=add(root,'div','case-stage');
 
+    function offerShare(){
+      const area=add(stage,'div','recap-round-share');
+      const status=add(area,'p','recap-share-status','Optional · Share today’s date, topics and results (first try, corrected or retry). No answers or history.');
+      status.setAttribute('role','status');
+      const send=button(area,'recap-share-button','Share with teacher',async()=>{
+        if(!active()||send.disabled)return;
+        send.disabled=true;
+        send.textContent='Sharing…';
+        try{
+          await share(copyResults());
+        }catch(error){
+          if(!active())return;
+          if(error?.code==='round-closed'){
+            send.remove();
+            status.textContent='Sharing closed at midnight in Shanghai. Your practice result is saved.';
+            return;
+          }
+          status.textContent='Could not confirm delivery. You can leave or resend just this round’s topics and results.';
+          send.textContent='Try sharing again';
+          send.disabled=false;
+          return;
+        }
+        if(!active())return;
+        send.remove();
+        status.textContent='Shared with your teacher.';
+      });
+    }
+
     function summary(){
       completed=true;
       back.hidden=true;
       let saved=false;
-      try{saved=finish(results.map(r=>({...r})))===true;}catch{}
+      try{saved=finish(copyResults())===true;}catch{}
       if(!active())return;
       const block=add(stage,'section','recap-round-summary');
       add(block,'h3','','Round complete');
@@ -8054,8 +8261,13 @@ window.RecapRound=(()=>{
       if(!saved){
         const warning=add(block,'p','error','Could not save this round on this device.');
         warning.setAttribute('role','status');
+      }else if(typeof outcome==='function'){
+        let message;
+        try{message=outcome();}catch{}
+        if(typeof message==='string'&&message.trim())add(block,'p','recap-round-outcome',message.trim());
       }
-      button(stage,'primary','Back to review',leave);
+      button(stage,'primary',backLabel,leave);
+      if(saved&&typeof share==='function')offerShare();
     }
 
     function show(position,retry=false){
@@ -8145,7 +8357,7 @@ window.TopicReview=(()=>{
   const engine=window.ReviewSets;
   const chooseBank=(state,cloud)=> (cloud?cloud.g12:state.chapter===3)?window.RecapG12:window.RecapG11;
   function mount(host,api){
-    const {state,add,button,cloud,save,exit,day,fromBook,topic}=api;
+    const {state,add,button,cloud,save,exit,day,fromBook,topic,fromToday,followUp}=api;
     const root=add(host,'section','lesson case-panel recap-panel');
     const bank=chooseBank(state,cloud);
     const school=bank===window.RecapG12?'G12 · Paper 3':'G11 · Paper 2';
@@ -8162,12 +8374,24 @@ window.TopicReview=(()=>{
       const rows=engine.clean(state),items=engine.questions(selection,rows);
       clear();
       const round=current;
-      let finished=false;
-      window.RecapRound.mount(root,{add,button,items,title:'Topic review',exit:()=>{if(round===current)show();},
+      let finished=false,stamp,outcome;
+      const share=cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async results=>{
+        if(!alive()||round!==current)throw Error('This round is no longer open.');
+        if(stamp!==day())throw Object.assign(Error('Day changed.'),{code:'round-closed'});
+        const report=results.map(r=>({id:r.id,result:r.first?'first':r.correct?'corrected':'retry'}));
+        await cloud.shareTopics(stamp,report);
+      }:undefined;
+      window.RecapRound.mount(root,{add,button,items,title:'Topic review',share,
+        backLabel:fromToday?'Back to Today':undefined,
+        outcome:()=>outcome,
+        exit:()=>{if(round===current){if(fromToday)exit();else show();}},
         finish:results=>{
           if(finished||!alive()||round!==current)return false;
           finished=true;
-          return engine.record(state,items,results,day(),save);
+          stamp=day();
+          if(!engine.record(state,items,results,stamp,save))return false;
+          outcome=engine.outcome(rows,engine.clean(state),items,stamp);
+          return true;
         }
       });
     }
@@ -8176,7 +8400,7 @@ window.TopicReview=(()=>{
       clear();
       const view=add(root,'div','topic-plan');
       const top=add(view,'div','case-bar');
-      button(top,'exit',fromBook?'‹ Mistakes':'‹ Practice',exit);
+      button(top,'exit',fromToday?'‹ Today':fromBook?'‹ Mistakes':'‹ Practice',exit);
       add(top,'small','',school);
       const title=add(view,'h1','','Topic review');
       title.tabIndex=-1;title.focus({preventScroll:true});
@@ -8198,7 +8422,7 @@ window.TopicReview=(()=>{
         if(['Retry','Ready','Corrected','Recalled twice'].includes(status))label.dataset.stage=status;
       }
       button(card,'primary topic-start','Start review',()=>launch(selection));
-      add(view,'p','topic-note','Questions rotate after each round. Answer correctly on the first try on two different days to earn “Recalled twice”.');
+      add(view,'p','topic-note','Answer correctly on the first try on two different days to earn “Recalled twice”. Try a new question a week later.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
@@ -8271,6 +8495,10 @@ window.TopicReview=(()=>{
     }
     const retry=topic&&engine.all().find(t=>t.id===topic);
     const load=async()=>{
+      if(fromToday&&followUp?.length){
+        const list=followUp.map(id=>bank.find(t=>t.id===id));
+        if(list.every(Boolean)&&list.length<=3)return launch(list);
+      }
       if(cloud)try{
         const ids=await cloud.reviewCode();
         if(ids)assigned=teacherSet(ids);

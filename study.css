@@ -1682,12 +1682,142 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
 .recap-round-counts>div+div{border-left:1px solid var(--line)}
 .recap-round-counts strong{display:block;font-size:25px;color:var(--leaf);line-height:1.2}
 .recap-round-counts span{font-size:14px;color:var(--muted)}
+.recap-round-outcome{margin:13px 0 0;color:#22584e;font-size:15px;line-height:1.4;font-weight:550}
+.recap-round-share{margin:18px auto 0;max-width:47ch;text-align:center;color:var(--muted);
+  font-size:14px;line-height:1.4;text-wrap:pretty}
+.recap-share-status:only-child{color:var(--leaf);font-weight:620}
+.recap-share-button{min-height:44px;padding:6px 12px;color:var(--leaf);font-size:15px}
+.recap-share-button:enabled:hover{text-decoration:underline}
+.recap-share-button:disabled{cursor:default;color:var(--muted)}
 @media(max-width:530px){
+  .recap-share-status:not(:only-child){min-height:4.2em}
   .recap-round-code{font-size:14px;padding:11px 12px}
   .recap-round .case-prompt{font-size:clamp(18px,5.4vw,20px)}
   .recap-round-tip,.recap-round .feedback{padding:11px 12px}
   .recap-round .primary{padding-inline:12px}
   .recap-round-counts span{font-size:13px}
+}
+
+main:has(> .topic-board){width:min(92%,1840px)}
+.topic-board-back{color:var(--leaf);font-weight:640;text-decoration:none;font-size:.94em}
+.topic-board-back:hover{text-decoration:underline}
+.topic-board-menu{margin:auto;width:min(100%,1150px);padding:14px 0}
+.topic-board-menu>small{font-size:14px;font-weight:760;color:var(--leaf);letter-spacing:.14em}
+.topic-board-menu h1{margin:5px 0 0;font-size:clamp(32px,4vw,52px);line-height:1.14;outline:none}
+.topic-board-menu p{margin:10px 0;color:var(--muted);line-height:1.5}
+.topic-board-lists{display:grid;gap:clamp(16px,4vw,48px);grid-template-columns:1fr 1fr;margin:24px 0}
+.topic-board-lists h2{margin:0 0 12px;font-size:clamp(19px,2vw,24px)}
+.topic-board-lists section{min-width:0}
+.topic-board-lists a{background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;
+  display:grid;grid-template-columns:3.6em 1fr auto;line-height:1.35;align-items:center;
+  gap:8px;padding:11px 17px 11px 13px;margin-top:6px;border-radius:12px;font-size:clamp(16px,1.45vw,20px)}
+.topic-board-lists a:hover{border-color:var(--leaf);background:#e8f8ee}
+.topic-board-lists span{color:var(--leaf);font-size:.84em;font-weight:640}
+.topic-board-lists .lab-chevron{color:var(--leaf)}
+.topic-board-keys{font-size:15px}
+@media(max-width:760px){.topic-board-lists{grid-template-columns:1fr;gap:18px}}
+@media(min-width:761px) and (max-height:780px){
+  .topic-board-lists{margin:15px 0}.topic-board-menu{padding:0}.topic-board-menu h1{font-size:32px}
+  .topic-board-lists a{padding-block:8px;margin-top:4px}.topic-board-lists h2{font-size:19px}
+}
+.topic-board{
+  display:flex;flex-direction:column;min-height:100vh;min-height:100svh;
+  padding-block:clamp(12px,2.6vh,42px);gap:clamp(14px,2.8vh,48px);
+  overflow-wrap:anywhere;color:var(--ink)
+}
+.topic-board-top{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.7em 1em;
+  font-size:clamp(17px,min(1.8vw,3.1vh),32px)
+}
+.topic-board-topic{display:flex;align-items:center;flex-wrap:wrap;gap:.25em .7em;line-height:1.24}
+.topic-board-topic span{padding:.36em .7em;border-radius:.55em;font-size:.8em;
+  font-weight:690;background:#dcf2e9;color:#095b47;white-space:nowrap}
+.topic-board-topic strong{font-weight:720;letter-spacing:-.02em}
+.topic-board-count{color:var(--leaf);font-weight:670;white-space:nowrap;font-variant-numeric:tabular-nums}
+.topic-board-track{grid-column:1/-1;display:flex;gap:clamp(4px,.6vw,12px)}
+.topic-board-track i{height:clamp(5px,.6vh,10px);background:#dce8e2;border-radius:1em;flex:1}
+.topic-board-track .lit{background:#168466}
+.topic-board-stage{
+  display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);align-items:center;
+  flex:1 0 auto;gap:clamp(22px,5vw,98px)
+}
+.topic-board-prompt,.topic-board-value,.topic-board-details p{white-space:pre-wrap}
+.topic-board-prompt{font-size:clamp(23px,min(3.3vw,5.2vh),68px);
+  line-height:1.24;letter-spacing:-.028em;margin:0;text-wrap:pretty;outline:none}
+.topic-board-code{
+  margin:1em 0 0;white-space:pre-wrap;tab-size:4;
+  font:550 clamp(15px,min(1.95vw,3.05vh),38px)/1.38 "Cascadia Mono",Consolas,monospace;
+  font-variant-ligatures:none;
+  background:#eaf0ee;color:#143934;border-radius:.7em;padding:.72em .9em
+}
+.topic-board-choices{display:grid;gap:clamp(10px,1.7vh,26px);grid-template-columns:minmax(0,1fr)}
+.topic-board-option{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.75em;
+  padding:.7em .84em;min-height:52px;border:2px solid var(--line);border-radius:.75em;
+  color:var(--ink);background:white;box-shadow:0 3px #e2ece7;text-align:left;
+  font-size:clamp(18px,min(2.15vw,3.75vh),45px);line-height:1.3;font-weight:620
+}
+.topic-board-letter{display:grid;place-items:center;width:2.05em;height:2.05em;line-height:1;
+  font-size:.9em;font-weight:730;color:#36554e;background:#edf3f1;border-radius:.56em}
+.topic-board-option[aria-pressed=true]{background:#fff5db;border-color:#b87b16;box-shadow:0 3px #dbba76}
+.topic-board-option[aria-pressed=true] .topic-board-letter{color:#613807;background:#ffd575}
+.topic-board-option:disabled{opacity:1;cursor:default;-webkit-text-fill-color:currentColor}
+.topic-board-option.topic-board-key{background:#d9f5e8;border-color:#067050;box-shadow:0 3px #88c9b1}
+.topic-board-option.topic-board-key .topic-board-letter{background:#096a55;color:white}
+.topic-board-controls{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1.25em;
+  font-size:clamp(17px,min(1.85vw,3.3vh),38px);line-height:1.35;
+  padding:.9em 1.1em;background:#eaf0ee;border-radius:.85em
+}
+.topic-board-details{min-height:5.6em;display:flex;flex-direction:column;justify-content:center;gap:.24em}
+.topic-board-details strong{font-weight:730;color:var(--leaf)}
+.topic-board-details p{margin:0}
+.topic-board-solved{background:#def4e9}
+.topic-board-action{color:white;background:var(--leaf);box-shadow:0 3px #044e3e;
+  padding:.6em 1em;min-height:48px;min-width:9.6em;border-radius:.65em}
+.topic-board-empty{margin:auto;text-align:center}
+.topic-board-empty p{margin-top:.6em;font-size:clamp(17px,2vw,28px);color:var(--muted)}
+@media(hover:hover){
+  .topic-board-option:enabled[aria-pressed=false]:hover{border-color:#74ad98}
+  .topic-board-action:hover{background:#087960}
+}
+@media(max-width:740px),(max-aspect-ratio:4/5){
+  .topic-board{padding-block:16px;gap:18px}
+  .topic-board-top{font-size:clamp(16px,3.1vw,25px)}
+  .topic-board-stage{grid-template-columns:minmax(0,1fr);align-content:center;gap:18px}
+  .topic-board-prompt{font-size:clamp(21px,4.25vw,36px)}
+  .topic-board-code{font-size:clamp(12px,min(4vw,2.5vh),22px);margin-top:.75em}
+  .topic-board-option{font-size:clamp(17px,3.1vw,23px);padding:.54em .68em;gap:.6em}
+  .topic-board-controls{font-size:clamp(16px,3vw,21px);gap:.8em;padding:.8em 1em}
+}
+@media(max-width:580px){
+  .topic-board-controls{grid-template-columns:minmax(0,1fr)}
+  .topic-board-details{min-height:0}
+  .topic-board-action{min-width:0;width:100%}
+}
+@media(max-height:620px){
+  .topic-board{padding-block:10px;gap:12px}
+  .topic-board-top{font-size:16px;row-gap:.4em}
+  .topic-board-prompt{font-size:clamp(18px,min(3vw,4.7vh),27px)}
+  .topic-board-code{margin-top:.55em;padding:.58em .76em;line-height:1.26}
+  .topic-board-stage{gap:14px}
+  .topic-board-choices{gap:8px}
+  .topic-board-option{min-height:44px;font-size:17px;padding:.4em .65em}
+  .topic-board-details{min-height:0}
+  .topic-board-controls{font-size:16px;padding:.7em .9em}
+  .topic-board-action{min-height:44px}
+}
+@media(max-height:620px) and (min-width:620px){
+  .topic-board-stage{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
+  .topic-board-code{font-size:clamp(13px,1.95vw,15px)}
+}
+@media(max-height:420px),(max-width:580px) and (max-height:680px){
+  .topic-board{padding-block:7px;gap:8px}
+  .topic-board-stage{gap:8px}
+  .topic-board-top{font-size:15px}
+  .topic-board-prompt{font-size:17px;line-height:1.2}
+  .topic-board-option{font-size:16px;line-height:1.2;padding:.35em .55em}
+  .topic-board-controls{font-size:15px;line-height:1.24;padding:.65em .75em;gap:.65em}
 }
 
 .topic-entry{width:100%;max-width:100%;display:flex;align-items:center;justify-content:space-between;
