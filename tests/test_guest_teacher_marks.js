@@ -4,8 +4,8 @@
 // same private, inline scripts as the teacher build.
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),{readFileSync}=require('node:fs'),path=require('node:path');
-const source=['paper-focus','teacher-insights','teacher-marking','teacher-papers'].map(name=>
-  readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8')).join('\n');
+const source=['paper-focus','teacher-insights','teacher-marking','teacher-group','teacher-papers'].map(name=>
+  readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'));
 const tick=()=>new Promise(r=>setImmediate(r));
 const roster=['CS-AAAAAAAA','CS-BBBBBBBB'];
 const iso=n=>'2027-01-01T00:00:0'+n+'.123456Z';
@@ -33,7 +33,7 @@ async function mount(){
   };
   function createElement(tag){
     return {
-      tag,textContent:'',children:[],
+      tag,textContent:'',children:[],classList:{toggle(){}},
       get firstChild(){return this.children[0];},
       set id(key){nodes.set(key,this);},
       get value(){return this.current ?? this.firstChild?.value ?? '';},
@@ -50,17 +50,83 @@ async function mount(){
     return nodes.get(id);
   };
   const window={ClassCloud:cloud,confirm:msg=>{confirmations.push(msg);return window.approve;},
-    PaperAssist:{mount(host,context){window.assist=context;}},
+    matchMedia:()=>({matches:true}),
+    PaperAssist:{mount(host,context){window.assist=context;},mountGroup(host,group){window.group=group;}},
     addEventListener:(key,fn)=>events[key]=fn};
   class MutationObserver{constructor(fn){events.refresh=fn;}observe(){}}
-  vm.runInNewContext(source,{MutationObserver,Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
+  const context=vm.createContext({MutationObserver,Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
+  vm.runInContext(source.slice(0,-1).join('\n'),context);
+  // Obtain the very same backing sheets as the individual receipt viewer.
+  let marking,versionsFor;
+  const create=context.createPaperMarking;
+  context.createPaperMarking=options=>{
+    versionsFor=options.versionsFor;
+    marking=create(options);
+    return marking;
+  };
+  vm.runInContext(source.at(-1),context);
   const change=(id,value)=>{const e=get('paper-'+id);e.value=value;(e.onchange||e.oninput)();};
   const click=id=>get('paper-'+id).onclick();
   const open=async index=>{get('paper-accounts').children[index].onclick();await tick();};
   const warned=()=>{let yes=false;events.beforeunload({preventDefault:()=>{yes=true;}});return yes;};
   events.refresh();await tick();await open(0);
-  return {cloud,get,open,change,click,events,data,calls,window,warned,confirmations};
+  const entry=(q=0,i=0)=>marking.groupEntry(roster[i],versionsFor(roster[i]).at(-1),items,items[q].id);
+  return {cloud,get,open,change,click,events,data,calls,window,warned,confirmations,marking,versionsFor,entry};
 }
+
+test('question view keeps draft identities, flags exact disagreements and retries only failed saves',async()=>{
+  const {get,click,cloud,window,calls,change,events,entry}=await mount();
+  click('by-question');await tick();
+  assert.equal(get('paper-accounts').hidden,true);
+  const {entries,active}=window.group;
+  assert.equal(entries.length,2);
+  assert.equal(entries[0].edit(4,'Show working.',0),true);
+  assert.equal(entries[1].edit(5,'Second.'),true);
+  assert.match(get('paper-group-consistency').textContent,/A and B/);
+  entries[1].edit(4,'Second.');
+  assert.equal(get('paper-group-consistency').textContent,'');
+  await click('group-save');assert.equal(calls.length,0);
+  const save=cloud.savePaperMarks;
+  let fail=true;
+  cloud.savePaperMarks=async(...args)=>{
+    if(fail){fail=false;throw Error();}
+    return save(...args);
+  };
+  window.approve=true;
+  await click('group-save');
+  assert.equal(calls.length,1);
+  assert.match(get('paper-group-notice').textContent,/Saved 1 of 2/);
+  assert.equal(get('paper-group-save').textContent,'Save 1 draft');
+  await click('group-save');
+  assert.equal(calls.length,2);
+  assert.equal(new Set(calls.map(x=>x.code)).size,2);
+  for(const call of calls){
+    const target=entry(0,roster.indexOf(call.code));
+    assert.equal(call.options.publish,false);
+    assert.equal(call.items[items[0].id].comment,target.items[items[0].id].comment);
+  }
+  change('question',items[1].id);
+  assert.equal(active(),false);
+  assert.equal(window.group.entries[0].items,entries[0].items);
+  click('by-student');
+  assert.equal(get('paper-accounts').hidden,false);
+  events.pagehide();
+  assert.equal(entries[0].ownsSheet(),false);
+});
+
+test('question view masks account references on screen and keeps returned papers out of the batch',async()=>{
+  const {get,click,events,data,window}=await mount();
+  const answer='3 KiB · '+roster[0]+' · example@example.invalid';
+  data.homework[0].versions[1].answers[items[0].id]=answer;
+  const last=data.homework[1].versions[1];last.feedback=returned(last,1);
+  events.refresh();await tick();
+  click('by-question');await tick();
+  assert.equal(window.group.entries.length,1);
+  assert.equal(window.group.entries[0].answer,answer);
+  const displayed=get('paper-group-list').firstChild.children.find(n=>n.className==='pg-answer');
+  assert.equal(displayed.textContent,'3 KiB · [code hidden] · [email hidden]');
+  assert.equal(get('paper-group-save').hidden,true);
+});
 
 test('drafts stay separate across questions, versions and accounts, including preview and refresh',async()=>{
   const {get,open,change,click,events,calls,warned}=await mount();
@@ -109,9 +175,13 @@ test('only eight valid marks and explicit confirmation return a version, includi
     if(i<7)click('next-mark');
   }
   assert.equal(get('paper-return-marks').hidden,false);
+  assert.equal(get('paper-grade-check').hidden,false);
+  assert.equal(get('paper-grade-check').children.length,9);
+  assert.equal(get('paper-accounts').firstChild.children[3].textContent,'Ready for review · 52/52');
   await click('return-marks');
   assert.equal(calls.length,1);
   assert.match(confirmations[0],/CS-AAAAAAAA.*Version 2.*52\/52/);
+  assert.match(confirmations[0],/Q1 9\/9.*Q8 7\/7/);
   window.approve=true;
   await click('return-marks');
   assert.equal(calls[1].options.publish,true);
@@ -269,6 +339,124 @@ function returned(v,n){
     {mark:0,skill:0,comment:'Check the units.'}:{mark:q.marks,comment:''}]));
   return {version:v.version,stamp:iso(n),items:rows};
 }
+
+test('question review shares the exact individual draft and saves no other learner or publication',async()=>{
+  const {window,change,entry,calls,open,get,confirmations,warned}=await mount();
+  const first=entry(),second=entry(1),other=entry(0,1);
+  assert.equal(first.items,window.assist.items);
+  assert.equal(first.items,second.items);
+  assert.notEqual(first.items,other.items);
+  assert.equal(first.changed,true);
+  assert.equal(first.previousMark,null);
+  assert.equal(first.status(),'');
+  assert.equal(await first.save(),false);
+  change('comment','Keep my note');
+  assert.equal(first.apply(1,'Replace this'),false);
+  assert.equal(first.edit(0,'Keep my note',0),true);
+  assert.equal(get('paper-mark').value,'0');
+  assert.equal(get('paper-skill').value,'0');
+  assert.equal(second.apply(3,'Add a step.'),true);
+  assert.equal(second.apply(4,'Overwrite'),false);
+  assert.equal(other.edit(8,'Separate'),true);
+  assert.equal(second.status(),'Unsaved');
+  assert.equal(calls.length,0);
+  assert.equal(await second.save(),true);
+  assert.equal(second.status(),'Draft saved');
+  assert.equal(first.dirty(),false);
+  assert.equal(other.dirty(),true);
+  assert.equal(warned(),true);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].code,roster[0]);
+  assert.equal(calls[0].options.publish,false);
+  assert.deepEqual({...calls[0].items[items[0].id]},{mark:0,comment:'Keep my note',skill:0});
+  assert.equal(calls[0].items[items[1].id].mark,3);
+  await open(1);
+  assert.equal(get('paper-comment').value,'Separate');
+  assert.equal(window.assist.items,other.items);
+  assert.deepEqual(confirmations,[]);
+});
+
+test('single-answer reuse checks provenance, leaves other rows untouched and respects teacher edits',async()=>{
+  const {entry,data,events,calls,click}=await mount();
+  const [prior,last]=data.homework[0].versions;
+  prior.feedback=returned(prior,1);
+  last.answers[items[2].id]='Revised answer';
+  events.refresh();await tick();
+  const row=entry(),another=entry(1),revised=entry(2);
+  assert.equal(row.changed,false);
+  assert.equal(row.previousMark,0);
+  assert.equal(row.reuse(),true);
+  assert.equal(row.reuse(),false);
+  assert.deepEqual({...row.items[items[0].id]},prior.feedback.items[items[0].id]);
+  assert.equal(another.items[items[1].id].mark,null);
+  assert.equal(revised.changed,true);
+  assert.equal(revised.previousMark,null);
+  assert.equal(revised.reuse(),false);
+  assert.equal(another.reuse(),true);
+  assert.equal(another.edit(2,'My edit'),true);
+  assert.equal(await row.save(),true);
+  assert.deepEqual({...calls[0].options.previous},{version:1,stamp:iso(1)});
+  revised.edit(1,'Not yet saved');
+  prior.feedback=returned(prior,6);
+  events.refresh();await tick();
+  assert.equal(entry().status(),'Check marks');
+  assert.equal(row.editable(),false);
+  assert.equal(await revised.save(),false);
+  click('remove-copies');
+  assert.equal(entry().items[items[0].id].mark,null);
+  assert.equal(entry(1).items[items[1].id].comment,'My edit');
+  assert.equal(await entry().save(),true);
+  assert.equal(calls[1].options.previous,undefined);
+});
+
+test('question controls reject invalid, superseded or returned submissions and stop at sign-out',async()=>{
+  const {marking,versionsFor,entry,events,data,get,calls}=await mount();
+  const [old,last]=versionsFor(roster[0]),id=items[0].id;
+  assert.equal(marking.groupEntry(roster[0],old,items,id),null);
+  assert.equal(marking.groupEntry(roster[1],last,items,id),null);
+  assert.equal(marking.groupEntry(roster[0],last,items,'unrelated'),null);
+  assert.equal(marking.groupEntry(roster[0],last,[...items.slice(1),items[1]],id),null);
+  const row=entry();
+  for(const fields of [[10,''],[-1,''],[1.1,''],[null,'',0],[9,'',0],[1,'',24],[1,'a'.repeat(401)],[1,'\x01']])
+    assert.equal(row.edit(...fields),false);
+  assert.equal(row.dirty(),false);
+  data.homework[0].versions.push(version(3));
+  data.homework[1].versions[1].feedback=returned(version(2),4);
+  events.refresh();await tick();
+  assert.equal(row.ownsSheet(),false);
+  assert.equal(row.apply(1,''),false);
+  const published=entry(0,1);
+  assert.equal(published.status(),'Returned');
+  assert.equal(published.edit(1,'Change'),false);
+  assert.equal(await published.save(),false);
+  const latest=entry();
+  assert.equal(latest.edit(null,'Comment only'),true);
+  get('sign-out').click();
+  assert.equal(latest.ownsSheet(),false);
+  assert.equal(await latest.save(),false);
+  assert.equal(calls.length,0);
+});
+
+test('question draft save rejects overlapping writes and preserves uncertain or conflicting work',async()=>{
+  const {entry,cloud}=await mount();
+  const row=entry();
+  row.edit(4,'Keep');
+  let reject;
+  cloud.savePaperMarks=()=>new Promise((_,fail)=>{reject=fail;});
+  const pending=row.save();
+  assert.equal(row.status(),'Saving…');
+  assert.equal(row.edit(2,'Changed'),false);
+  assert.equal(await row.save(),false);
+  reject(Error());
+  assert.equal(await pending,false);
+  assert.equal(row.status(),'Save failed');
+  assert.equal(row.dirty(),true);
+  cloud.savePaperMarks=async()=>{throw Object.assign(Error(),{code:'conflict'});};
+  assert.equal(await row.save(),false);
+  assert.equal(row.status(),'Check marks');
+  assert.equal(row.editable(),false);
+  assert.equal(row.items[items[0].id].comment,'Keep');
+});
 
 test('only identical answers can carry returned marks, comments and skill zero into empty draft fields',async()=>{
   const {data,get,change,open,events,click,calls,confirmations,window}=await mount();

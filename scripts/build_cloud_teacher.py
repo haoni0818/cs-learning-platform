@@ -100,6 +100,10 @@ PAGE = """<!doctype html>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
     <details id="paper-insights" hidden></details>
+    <div id="paper-modes" role="group" aria-label="Mark papers" hidden>
+      <button type="button" id="paper-by-student" aria-pressed="true" aria-controls="paper-accounts">By student</button>
+      <button type="button" id="paper-by-question" aria-pressed="false" aria-controls="paper-review">By question</button>
+    </div>
     <div id="paper-accounts"></div>
     <details id="paper-review" hidden>
       <summary id="paper-caption"></summary>
@@ -164,12 +168,14 @@ def render():
         (assets / "teacher-insights.js").read_text("utf-8"),
         (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "teacher-marking.js").read_text("utf-8"),
+        (assets / "teacher-group.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
              + (assets / "studio-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
+             + (assets / "teacher-group.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")

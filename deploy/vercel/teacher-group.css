@@ -1,0 +1,88 @@
+#paper-modes{display:flex;gap:4px;background:#edf3ef;border-radius:13px;padding:4px;width:fit-content;margin-top:16px;scroll-margin-top:12px}
+#paper-modes button{min-height:42px;line-height:1.2;border-color:transparent;color:#486056;background:transparent}
+#paper-modes button[aria-pressed=true]{background:white;border-color:#d3e3db;color:#096854;box-shadow:0 1px 3px #21423112}
+#teacher-papers.by-question :is(#paper-waiting,#paper-insights,#paper-preview,#paper-caption,#paper-status){display:none}
+#teacher-papers.by-question ~ *{display:none}
+#paper-accounts .paper-ready{color:#096854;font-weight:640}
+#paper-grade-check{background:white;border:1px solid #d3e3db;border-radius:10px;padding:0 12px}
+#paper-grade-check summary{cursor:pointer;min-height:44px;padding:12px 0;color:#096854;font-size:.9rem;font-weight:640}
+#paper-grade-check button{display:grid;gap:4px;text-align:left;font-weight:400;width:100%;border:0;border-radius:0;border-top:1px solid #e1eae6;overflow-wrap:anywhere}
+#paper-grade-check span{white-space:pre-wrap;color:#183b32}
+#paper-grade-check small:empty{display:none}
+#teacher-papers.by-question #paper-review{margin-top:14px;border-top:0}
+#teacher-papers.by-question #paper-review:not([open]){display:none}
+.paper-group .paper-tools{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:end;gap:24px}
+.paper-group .paper-compare{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:24px}
+#paper-group-progress{display:grid;gap:7px;font-size:.97rem;padding-bottom:5px}
+#paper-group-progress progress{width:100%;height:8px;border:0;appearance:none;border-radius:8px;overflow:hidden;background:#e3eee7;accent-color:#127a62}
+#paper-group-progress progress::-webkit-progress-bar{background:#e3eee7}
+#paper-group-progress progress::-webkit-progress-value{background:#127a62;border-radius:8px}
+#paper-group-progress progress::-moz-progress-bar{background:#127a62}
+#paper-group-actions{display:grid;gap:5px;font-size:.88rem;background:#fff;padding:10px 0;border-bottom:1px solid #dce9e2}
+#paper-group-actions p{margin:0}
+.pg-controls,.pg-ai{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pg-controls:not(:has(button:not([hidden]),.pg-help)),.pg-ai:not(:has(button:not([hidden]))){display:none}
+.pg-help{color:#096854}
+.pg-help summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:650}
+.pg-help[open]{flex:1 1 100%}
+.pg-help[open] p{max-width:42rem}
+.pg-controls button,.pg-card select,.pg-card button{min-height:44px}
+.pg-controls #paper-group-save,.pg-ai:not(:has(#paper-ai-group-recall:not([hidden]))) #paper-ai-group-check{background:#096854;border-color:#096854;color:white}
+.pg-controls:has(#paper-group-save:not([hidden])) #paper-ai-group-check{background:#fff;border-color:#ccded3;color:#145744}
+.pg-controls #paper-group-save{margin-left:auto}
+.pg-controls button:not(:disabled):hover{filter:brightness(.95)}
+#paper-group-consistency:empty{display:none}
+#paper-group-consistency{color:#7a4100;background:#fff3d8;border-radius:10px;padding:10px 14px}
+#paper-group-original{min-width:0;position:sticky;top:12px;max-height:calc(100dvh - 30px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b4cbc1 transparent}
+@media(min-height:610px){
+  #paper-group-actions:not(:has(.pg-help[open])){position:sticky;top:0;z-index:2}
+  #paper-group-original{top:110px;max-height:calc(100dvh - 122px)}
+  .paper-group .pg-card,.paper-group :is(button,select,textarea,summary){scroll-margin-top:146px}
+}
+@media(min-height:610px) and (min-width:801px){
+  #paper-view:has(#paper-group-consistency:not(:empty)) #paper-group-original{top:156px;max-height:calc(100dvh - 168px)}
+}
+#paper-group-original summary,.pg-feedback summary{font-weight:650;color:#096854;cursor:pointer;min-height:44px;padding:11px 0}
+#paper-group-original #paper-image{position:relative}
+#paper-group-original #paper-image>button{font-size:.87rem;position:absolute;right:2px;bottom:100%;padding:8px 10px;min-height:42px;border-color:transparent;background:transparent}
+#paper-group-original #paper-image>button:hover{background:#edf5f2}
+#paper-group-list{display:grid;gap:14px;min-width:0}
+.pg-card{border:1px solid #ccded3;background:white;border-radius:16px;padding:16px 18px 6px;min-width:0}
+.pg-card.pg-graded{background:#f6fbf8;border-color:#c2ded0}
+.pg-head,.pg-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.pg-head h3{display:flex;gap:8px;align-items:baseline;font-size:1.05rem;margin:0;line-height:1.4}
+.pg-head h3 span{color:#60766e;font-size:.83rem;font-weight:500}
+.pg-head small{display:block;font-size:.81rem}
+.pg-head label{display:flex;align-items:center;gap:7px;color:#51675e;font-size:.9rem;white-space:nowrap}
+.pg-mark{min-width:68px;font-size:1rem;padding:7px 10px}
+.pg-answer{margin:14px 0;white-space:pre-wrap;tab-size:4;overflow-y:auto;max-height:45vh;scrollbar-width:thin;scrollbar-color:#b4cbc1 transparent;color:#17332c;line-height:1.58}
+.pg-blank{color:#617269;font-style:italic}
+.pg-card .pg-reuse{margin-bottom:12px}
+.pg-foot{border-top:1px solid #dbe9df;font-size:.88rem}
+.pg-feedback{min-width:0}
+.pg-feedback[open]{width:100%}
+.pg-feedback label{font-size:.86rem;display:grid;gap:5px;margin-bottom:8px;font-weight:600}
+.pg-comment,.pg-skill{font:inherit;font-weight:400;font-size:1rem;min-width:0;width:100%;background:#fff;color:#183b32;border:1px solid #b7d1c4;border-radius:10px;padding:10px;resize:vertical}
+.pg-foot button{color:#51675e;background:transparent;padding:8px 2px;border:0;font:inherit;font-weight:550}
+.pg-foot button:hover,.pg-feedback summary:hover{text-decoration:underline}
+@media(max-width:800px){
+  .paper-group .paper-compare,.paper-group .paper-tools{grid-template-columns:minmax(0,1fr);gap:10px}
+  #paper-group-original{position:static;max-height:none;overflow-y:visible}
+  #paper-group-original #paper-image>button{position:static;border-color:#ccded3}
+  #paper-group-progress{display:flex;align-items:center;gap:12px;font-size:.88rem;padding:0}
+  #paper-group-progress strong{flex:none}
+  #paper-group-progress progress{flex:1;min-width:0}
+  #paper-group-actions{font-size:.83rem}
+  #paper-group-list{gap:12px}
+  .pg-card{padding:12px 13px 4px}
+}
+@media(max-width:460px){
+  #paper-modes{width:100%}
+  #paper-modes button{padding:6px;flex:1 1 0}
+  .pg-controls button,.pg-controls .pg-ai{flex:1 1 auto}
+  .pg-controls button{padding:8px;font-size:.87rem}
+  .paper-group .paper-tools select{font-size:.9rem;padding:10px 8px;min-height:44px}
+  #paper-group-notice{line-height:1.4}
+  .pg-head h3{font-size:1rem}
+  .pg-foot{gap:0;font-size:.835rem}
+}

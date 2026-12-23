@@ -63,6 +63,22 @@ window.PaperAssist=(()=>{
   // A marking sheet belongs to exactly one sign-in, learner and version.
   // Never persist previews, tickets or examiner evidence to a class record.
   const sessions=new WeakMap();
+  function sessionFor(items,version){
+    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
+    return sessions.get(items);
+  }
+  const owned=r=>sessions.get(r.items)===r.session&&r.ownsSheet();
+  const editable=r=>owned(r)&&(!r.editable||r.editable());
+  const saved=r=>r.session.seen.get(r.q.id);
+  function empty(r){
+    const item=r.items[r.q.id];
+    return item?.mark===null&&item.comment===''&&item.skill===undefined&&
+      typeof r.answer==='string'&&r.answer.trim().length>0;
+  }
+  const eligible=r=>r.changed&&!r.session.requesting&&!saved(r)&&empty(r)&&editable(r);
+
+  // One paper, several questions. Deliberate individual rechecks are allowed
+  // here even if the original answer or a previous suggestion is unchanged.
   function mount(host,{version,id,questions,answers,items,active,apply,changedIds,comparedVersion,ownsSheet=active}){
     const entry=add(host,'details',undefined,'ai-entry');
     add(entry,'summary','AI marking');
@@ -71,46 +87,34 @@ window.PaperAssist=(()=>{
       add(entry,'p','On the teacher computer, open CS Teacher AI.cmd and sign in there. AI marking is available only in that window.');
       return;
     }
-    const dashboard=document.getElementById('dashboard');
-    const available=()=>host.isConnected&&!dashboard?.hidden&&window.ClassCloud===cloud&&active();
-    const empty=q=>{
-      const row=items[q.id];
-      return row?.mark===null&&row.comment===''&&row.skill===undefined&&
-        typeof answers[q.id]==='string'&&answers[q.id].trim().length>0;
-    };
-    const current=questions.find(q=>q.id===id);
     const comparison=Array.isArray(changedIds)&&Number.isInteger(comparedVersion)&&comparedVersion>0&&comparedVersion<version;
-    const changed=question=>!comparison||changedIds.includes(question.id);
-    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
-    const session=sessions.get(items),{seen}=session;
-    // The panel can be replaced while a paid request is still in flight.
-    // Only the original signed-in marking sheet may keep its result.
-    const ownsRequest=()=>sessions.get(items)===session&&!dashboard?.hidden&&window.ClassCloud===cloud&&ownsSheet();
-    const unseen=()=>questions.filter(q=>empty(q)&&changed(q)&&!seen.has(q.id));
+    const session=sessionFor(items,version),{seen}=session;
+    const choices=questions.map((q,i)=>({
+      q,items,session,ownsSheet,label:'Q'+(i+1),answer:answers[q.id],
+      changed:!comparison||changedIds.includes(q.id),apply:(mark,comment)=>apply(q.id,mark,comment)
+    }));
+    const current=choices.find(r=>r.q.id===id);
+    const dialog=reviewDialog(host,{cloud,active,refresh,title:'Version '+version});
     const how=add(entry,'p');
     const actions=add(entry,'div',undefined,'mark-row');
-    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>{
-      const prior=questions.filter(q=>seen.has(q.id));
-      if(prior.length)open(prior,true);
-    });
-    const one=button(actions,'paper-ai-one','This question',()=>open([current]));
-    const all=button(actions,'paper-ai-all','All unmarked',()=>open(unseen()));
-    let showing=false;
+    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>dialog.open(choices.filter(saved),true));
+    const one=button(actions,'paper-ai-one','This question',()=>dialog.open([current]));
+    const all=button(actions,'paper-ai-all','All unmarked',()=>dialog.open(choices.filter(eligible)));
     if(session.requesting)session.onFinish=refresh;
     function refresh(){
-      const pending=unseen(),n=pending.length;
-      const ready=available()&&!showing&&!session.requesting;
+      const pending=choices.filter(eligible),n=pending.length;
+      const ready=dialog.ready()&&!session.requesting;
       recall.hidden=!seen.size;
       recall.disabled=!ready;
       recall.textContent='Review suggestions ('+seen.size+')';
       one.disabled=!ready||!empty(current);
       one.hidden=!empty(current);
-      one.textContent=seen.has(id)?'Recheck this question':!changed(current)?'Recheck unchanged answer':'This question';
+      one.textContent=seen.has(id)?'Recheck this question':!current.changed?'Recheck unchanged answer':'This question';
       all.hidden=!n||n===1&&pending[0]===current&&!comparison;
       if(comparison&&n===1&&pending[0]===current)one.hidden=true;
       all.disabled=!ready||!n;
       all.textContent=(comparison?'Changed only':'All unmarked')+' ('+n+')';
-      how.textContent=!available()?'Finish saving or resolve changes before opening AI marking.':
+      how.textContent=!dialog.available()?'Finish saving or resolve changes before opening AI marking.':
         session.requesting?'Finishing a previous request.':
         seen.size?'Review saved suggestions without a new request. They last for this sign-in only.':
         comparison?'Compared with version '+comparedVersion+'. The batch skips unchanged answers, blanks and work you have marked.':
@@ -121,9 +125,52 @@ window.PaperAssist=(()=>{
     // The marking panel is rebuilt when the reviewer changes question.
     const parent=host.parentElement;
     parent.oninput=parent.onchange=refresh;
+    refresh();
+    return refresh;
+  }
+
+  // One question, several independent sheets. Slots have meaning only for
+  // this local preview. All cached results and edits stay keyed by sheet.
+  function mountGroup(host,{question,number,entries,active,refresh:onApplied}){
+    const cloud=window.ClassCloud;
+    if(typeof cloud?.assist!=='function'||!Number.isInteger(number)||number<1||number>8||
+       !Array.isArray(entries)||!entries.length||entries.length>7||
+       entries.some(e=>!Number.isInteger(e.slot)||e.slot<1||e.slot>7)||
+       new Set(entries.map(e=>e.slot)).size!==entries.length||
+       new Set(entries.map(e=>e.items)).size!==entries.length)return ()=>{};
+    const choices=entries.map(({slot,label,version,items,answer,changed,ownsSheet,editable,apply})=>({
+      q:question,slot,label:label+' · v'+version,items,answer,changed:changed!==false,
+      ownsSheet,editable,apply,session:sessionFor(items,version)
+    }));
+    const dialog=reviewDialog(host,{cloud,active,refresh,title:'Question '+number,group:true,onApplied});
+    const check=button(host,'paper-ai-group-check','',()=>dialog.open(choices.filter(eligible)));
+    const recall=button(host,'paper-ai-group-recall','',()=>dialog.open(prior(),true));
+    const prior=()=>choices.filter(r=>editable(r)&&saved(r)&&!r.session.requesting);
+    for(const {session} of choices)if(session.requesting)session.onFinish=refresh;
+    function refresh(){
+      const n=choices.filter(eligible).length,k=prior().length;
+      const ready=dialog.ready();
+      check.hidden=!n;
+      check.disabled=!n||!ready;
+      check.textContent='Check '+count(n,'answer')+' with AI';
+      recall.hidden=!k;
+      recall.disabled=!k||!ready;
+      recall.textContent='Review suggestions ('+k+')';
+    }
+    refresh();
+    return refresh;
+  }
+
+  function reviewDialog(host,{cloud,active,refresh,title:caption,group=false,onApplied}){
+    const dashboard=document.getElementById('dashboard');
+    const signedIn=()=>!dashboard?.hidden&&window.ClassCloud===cloud;
+    const available=()=>host.isConnected&&signedIn()&&active();
+    let showing=false;
+    const ready=()=>!showing&&available();
     function open(batch,restoring=false){
-      const chosen=restoring?batch:batch.filter(empty);
-      if(showing||session.requesting||!available()||!chosen.length)return;
+      if(!ready())return;
+      const chosen=batch.filter(r=>editable(r)&&!r.session.requesting&&(restoring?saved(r):empty(r)));
+      if(!chosen.length)return;
       const opener=document.activeElement;
       showing=true;refresh();
       const modal=add(document.body,'dialog',undefined,'ai-review');
@@ -132,7 +179,7 @@ window.PaperAssist=(()=>{
       modal.setAttribute('aria-labelledby','paper-ai-heading');
       const top=add(modal,'div',undefined,'ai-top');
       const title=add(top,'div');
-      add(title,'small','Version '+version+' · '+count(chosen.length,'answer'));
+      add(title,'small',caption+' · '+count(chosen.length,'answer'));
       const heading=add(title,'h2','Check answers');
       heading.id='paper-ai-heading';heading.tabIndex=-1;
       const close=button(top,'','Close',dismiss);
@@ -141,7 +188,7 @@ window.PaperAssist=(()=>{
       const status=add(foot,'p',undefined,'ai-status');
       status.setAttribute('role','status');
       const controls=add(foot,'div',undefined,'ai-controls');
-      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true,...(restoring?seen.get(q.id):{})}));
+      const rows=chosen.map(r=>({...r,selected:true,...(restoring?saved(r):{})}));
       let closed=false,busy=false,stop=false,consent,submit,review;
       function dismiss(){
         if(closed)return;
@@ -157,7 +204,7 @@ window.PaperAssist=(()=>{
         }
       }
       function live(){
-        if(!closed&&modal.open&&available())return true;
+        if(!closed&&modal.open&&available()&&rows.every(editable))return true;
         dismiss();return false;
       }
       const watch=new MutationObserver(live);
@@ -226,15 +273,20 @@ window.PaperAssist=(()=>{
         if(busy||!live())return;
         // The local service issues a fresh set of tickets on every check.
         const targets=rows.filter(r=>first||r.selected);
-        if(!targets.length||targets.some(r=>!empty(r.q)))return dismiss();
+        if(!targets.length||targets.some(r=>!empty(r)||r.session.requesting))return dismiss();
         busy=true;status.textContent='Checking answers on this computer…';
         for(const node of modal.querySelectorAll('textarea,input,.ai-controls button'))node.disabled=true;
         try{
-          const payload=targets.map(r=>({id:r.q.id,answer:first?answers[r.q.id]:r.text.value}));
+          const payload=targets.map(r=>({id:r.q.id,answer:first?r.answer:r.text.value,...(group?{slot:r.slot}:{})}));
           const result=await cloud.assist('preview',{rows:payload});
           if(!live())return;
           if(!Array.isArray(result?.rows)||result.rows.length!==targets.length)invalid();
-          const checked=targets.map(r=>verifyPreview(r.q,result.rows.find(v=>v?.id===r.q.id)));
+          // Match a checked answer by both question and local slot. Never
+          // attribute by array position, even when the text is identical.
+          const checked=targets.map(r=>verifyPreview(r.q,result.rows.find(v=>
+            v?.id===r.q.id&&v.slot===r.slot)));
+          const tickets=checked.filter(v=>v.ticket).map(v=>v.ticket);
+          if(new Set(tickets).size!==tickets.length)invalid();
           for(const r of rows)if(!r.selected)r.preview={...r.preview,ticket:null};
           targets.forEach((r,i)=>{r.preview=checked[i];r.selected=!r.preview.blocked;});
           busy=false;previews();
@@ -251,6 +303,7 @@ window.PaperAssist=(()=>{
         const title=add(card,'div',undefined,'ai-line');
         add(title,'strong',r.label+' · '+r.result.mark+' / '+r.q.marks);
         const use=button(title,'','Use suggestion',()=>{adopt(r);draw();},'ai-use');
+        if(group)use.setAttribute('aria-label','Use suggestion for '+r.label);
         r.use=use;
         add(card,'small','Comment for student');
         add(card,'p',r.result.comment||'No comment.','ai-comment');
@@ -267,13 +320,15 @@ window.PaperAssist=(()=>{
           add(evidence,'small',r.preview.model+' · '+usage.input+' input and '+usage.output+' output tokens');
       }
       function adopt(r){
-        if(!live()||r.applied||!r.result||!empty(r.q))return;
-        r.applied=apply(r.q.id,r.result.mark,r.result.comment)===true;
+        if(!live()||r.applied||!r.result||!empty(r))return;
+        r.applied=r.apply(r.result.mark,r.result.comment)===true;
+        if(r.applied)onApplied?.();
       }
       async function grade(){
         if(busy||!live()||!consent?.checked||consent.disabled||submit.disabled)return;
         const batch=rows.filter(r=>r.selected);
-        if(!batch.length||batch.some(r=>!empty(r.q)||!r.preview?.ticket||r.text.value!==r.preview.answer)||
+        if(!batch.length||batch.some(r=>!empty(r)||r.session.requesting||group&&saved(r)||
+            !r.preview?.ticket||r.text.value!==r.preview.answer)||
             new Set(batch.map(r=>r.preview.ticket)).size!==batch.length){
           status.textContent='The preview has changed. Close this window and check the answers again.';
           submit.disabled=consent.disabled=true;
@@ -283,7 +338,9 @@ window.PaperAssist=(()=>{
         await suggestions(batch);
       }
       async function suggestions(batch){
-        busy=session.requesting=!restoring;
+        busy=!restoring;
+        const pending=new Set(batch.map(r=>r.session));
+        if(busy)for(const session of pending)session.requesting=true;
         heading.textContent='Review suggestions';
         body.replaceChildren();controls.replaceChildren();
         const message=restoring?'From this sign-in · No new request. Existing marks stay unchanged.':
@@ -294,28 +351,28 @@ window.PaperAssist=(()=>{
         const cancel=button(controls,'paper-ai-stop','Stop after this answer',()=>{
           stop=true;cancel.disabled=true;status.textContent='Finishing the current answer…';
         });
-        const bulk=button(controls,'paper-ai-apply','Apply to empty fields',()=>{
+        const bulk=group?null:button(controls,'paper-ai-apply','Apply to empty fields',()=>{
           if(busy||!live())return;
           for(const r of batch)adopt(r);
           draw();
         },'ai-primary');
-        bulk.hidden=true;
+        if(bulk)bulk.hidden=true;
         const draw=()=>{
           if(!live())return;
           const results=batch.filter(r=>r.result);
           for(const r of results){
-            r.use.disabled=r.applied||!empty(r.q);
+            r.use.disabled=r.applied||!empty(r);
             r.use.textContent=r.applied?'Applied':r.use.disabled?'Already marked':'Use suggestion';
           }
           if(busy)return;
           const used=results.filter(r=>r.applied).length;
           status.textContent=(stop?'Stopped · ':'')+results.length+' of '+batch.length+' suggested · '+used+' applied';
-          bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
+          if(bulk)bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
         };
         if(restoring){
           cancel.hidden=true;
           for(const r of batch){
-            const marked=items[r.q.id];
+            const marked=r.items[r.q.id];
             r.applied=marked.mark===r.result.mark&&marked.comment===r.result.comment;
             resultCard(r,draw);
           }
@@ -323,15 +380,17 @@ window.PaperAssist=(()=>{
         }
         try{
           for(const [i,r] of batch.entries()){
-            if(stop||!live()||!empty(r.q))break;
+            if(stop||!live()||!empty(r))break;
             cancel.hidden=i===batch.length-1;
             status.textContent='Marking '+r.label+' · '+(i+1)+' of '+batch.length;
             try{
               const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true});
-              if(!ownsRequest())return;
+              // Closing a panel can stop the batch while one paid response
+              // is in flight. Only its original sheet may keep that result.
+              if(!signedIn()||!owned(r))return;
               r.result=verifyGrade(r.q,r.preview,value);
               const {answer,model}=r.preview;
-              seen.set(r.q.id,{result:r.result,preview:{answer,model}});
+              r.session.seen.set(r.q.id,{result:r.result,preview:{answer,model}});
               if(!live())return;
               resultCard(r,draw);draw();
             }catch(err){
@@ -343,10 +402,14 @@ window.PaperAssist=(()=>{
             }
           }
         }finally{
-          session.requesting=busy=false;
-          const notify=session.onFinish;
-          session.onFinish=null;
-          if(notify&&ownsRequest())notify();
+          busy=false;
+          const updates=new Set();
+          for(const session of pending){
+            session.requesting=false;
+            if(session.onFinish)updates.add(session.onFinish);
+            session.onFinish=null;
+          }
+          if(signedIn())for(const notify of updates)notify();
           if(live()){
             close.textContent='Done';cancel.hidden=true;draw();
           }else if(host.isConnected)refresh();
@@ -355,8 +418,7 @@ window.PaperAssist=(()=>{
       if(restoring)suggestions(rows);
       else preview(true);
     }
-    refresh();
-    return refresh;
+    return {open,ready,available};
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,mountGroup});
 })();

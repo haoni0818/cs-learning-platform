@@ -48,6 +48,46 @@ class LocalApprovalTests(unittest.TestCase):
         self.assertNotIn('ticket', masked['rows'][0])
         self.send.assert_not_called()
 
+    def test_one_question_keeps_slots_local_and_grades_only_the_approved_answer(self):
+        self.pre.side_effect = lambda q, text, names: dict(
+            self.pre.return_value, answer='' if text == 'blocked' else text.removeprefix('raw-'),
+            blocked=text == 'blocked')
+        rows = [{'id': 'q', 'answer': 'raw-' + letter, 'slot': slot}
+                for slot, letter in zip([7, 2, 6, 3, 1, 4, 5], 'ABCDEFG')]
+        rows[1]['answer'] = 'blocked'
+        checked = self.desk.process('t', 'preview', {'rows': rows})['rows']
+        self.assertEqual([r['slot'] for r in checked], [r['slot'] for r in rows])
+        self.assertNotIn('ticket', checked[1])
+        self.assertEqual(len({r['ticket'] for r in checked if not r['blocked']}), 6)
+        self.send.assert_not_called()
+        approval = {'ticket': checked[4]['ticket'], 'confirmed': True}
+        with self.assertRaisesRegex(helper.AssistError, 'invalid'):
+            self.desk.process('t', 'grade', dict(approval, slot=1))
+        self.desk.process('t', 'grade', approval)
+        with self.assertRaisesRegex(helper.AssistError, 'expired'):
+            self.desk.process('t', 'grade', approval)
+        self.send.assert_called_once_with('q', 'E', ('Fictional Learner',))
+        self.prepare()
+        with self.assertRaisesRegex(helper.AssistError, 'expired'):
+            self.desk.process('t', 'grade', dict(approval, ticket=checked[0]['ticket']))
+
+    def test_preview_modes_reject_ambiguous_or_identified_rows_before_screening(self):
+        single = {'id': 'q', 'answer': 'example'}
+        one = dict(single, slot=1)
+        cases = [[single, single], [single, one], [one, single], [one, one],
+                 [one, dict(one, id='other', slot=2)], [dict(one, profile='unused')],
+                 [dict(one, slot=slot) for slot in range(1, 9)]]
+        cases.extend([[dict(one, slot=slot)] for slot in (0, -1, 8, None, '1', True, 1.0, [], {})])
+        for rows in cases:
+            with self.subTest(rows=rows), self.assertRaisesRegex(helper.AssistError, 'invalid'):
+                self.desk.process('t', 'preview', {'rows': rows})
+        self.pre.assert_not_called()
+        self.send.assert_not_called()
+        paper = [dict(single, id=str(i)) for i in range(8)]
+        result = self.desk.process('t', 'preview', {'rows': paper})['rows']
+        self.assertEqual(len(result), 8)
+        self.assertFalse(any('slot' in row for row in result))
+
     def test_http_fails_closed_before_any_teacher_data_is_sent(self):
         with helper.Server(self.desk, {}) as server, patch.object(helper, 'check_teacher') as check:
             thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.02})

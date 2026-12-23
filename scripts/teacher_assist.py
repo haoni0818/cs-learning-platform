@@ -33,6 +33,7 @@ MEMBERS = f'https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(de
 PAGES = 'https://haoni0818.github.io/cs-learning-platform/'
 MAX_BODY = 256 * 1024
 MAX_PREVIEWS = 8
+MAX_SLOTS = 7
 TICKET_SECONDS = 600
 USER = re.compile(r'[\w-]{1,128}', re.ASCII)
 TOKEN = re.compile(r'Bearer [A-Za-z0-9._-]{20,4096}')
@@ -64,6 +65,29 @@ class Ticket:
     model: str
 
 
+def _preview_rows(body):
+    """Accept one paper or one question. Slots are local display positions only."""
+    rows = body.get('rows')
+    if set(body) != {'rows'} or not isinstance(rows, list) or not 1 <= len(rows) <= MAX_PREVIEWS:
+        raise AssistError('invalid')
+    by_question = isinstance(rows[0], dict) and 'slot' in rows[0]
+    fields = {'id', 'answer', 'slot'} if by_question else {'id', 'answer'}
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != fields or not isinstance(row['id'], str):
+            raise AssistError('invalid')
+        if by_question:
+            key = row['slot']
+            if type(key) is not int or not 1 <= key <= MAX_SLOTS or row['id'] != rows[0]['id']:
+                raise AssistError('invalid')
+        else:
+            key = row['id']
+        if key in seen:
+            raise AssistError('invalid')
+        seen.add(key)
+    return rows
+
+
 class Desk:
     """One teacher workstation. Keep only screened text, briefly, in memory."""
     def __init__(self, names, *, now=time.monotonic):
@@ -82,26 +106,20 @@ class Desk:
             raise AssistError('invalid')
         self.expire()
         if action == 'preview':
-            rows = body.get('rows')
-            if set(body) != {'rows'} or not isinstance(rows, list) or not 1 <= len(rows) <= MAX_PREVIEWS:
-                raise AssistError('invalid')
-            seen, answers, pending = set(), [], {}
-            for r in rows:
-                if (not isinstance(r, dict) or set(r) != {'id', 'answer'} or
-                        not isinstance(r['id'], str) or r['id'] in seen):
-                    raise AssistError('invalid')
+            answers, pending = [], {}
+            for r in _preview_rows(body):
                 qid = r['id']
-                seen.add(qid)
                 checked = preview(qid, r['answer'], self.names)
                 result = dict(checked, id=qid)
+                if 'slot' in r:
+                    result['slot'] = r['slot']
                 if not checked['blocked']:
                     key = secrets.token_urlsafe(32)
                     pending[key] = Ticket(uid, qid, checked['answer'], self.now()+TICKET_SECONDS, checked['model'])
                     result['ticket'] = key
                 answers.append(result)
             with self.lock:
-                # Editing a preview replaces its approval capability. Keep no
-                # other student's previous text in the workstation cache.
+                # Editing any preview revokes all tickets from the previous batch.
                 self.tickets = pending
             return {'rows': answers}
         if (action != 'grade' or set(body) != {'ticket', 'confirmed'} or body['confirmed'] is not True or

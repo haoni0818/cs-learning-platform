@@ -15,6 +15,32 @@
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
     ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
+  const modes=marking&&typeof createPaperGroup==='function'?el('paper-modes'):null;
+  let group=null;
+
+  function setMode(byQuestion){
+    if(!modes)return;
+    modes.hidden=!rows.size;
+    accounts.hidden=byQuestion;
+    panel.classList.toggle('by-question',byQuestion);
+    el('paper-by-question').setAttribute('aria-pressed',String(byQuestion));
+    el('paper-by-student').setAttribute('aria-pressed',String(!byQuestion));
+  }
+  if(modes){
+    el('paper-by-student').onclick=()=>{
+      if(selected?.group){close();el('paper-by-student').focus();}
+    };
+    el('paper-by-question').onclick=()=>{
+      if(!rows.size||selected?.group)return;
+      const order=[...rows].filter(([,history])=>!history.at(-1).feedback).map(([code])=>code);
+      // Labels are temporary and do not follow the order of the account list.
+      for(let i=order.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      open(null,el('paper-by-question'),{group:true,order,question:selected?.question});
+    };
+  }
 
   function committed(code,saved){
     markRevision++;
@@ -33,6 +59,8 @@
     return n;
   }
   function close(){
+    group=null;
+    setMode(false);
     marking?.detach();
     request++;pack=selected=null;
     view.replaceChildren();caption.textContent='';
@@ -43,7 +71,7 @@
   function reset(){
     marking?.reset();
     insights?.reset();
-    epoch++;close();rows.clear();accounts.replaceChildren();
+    epoch++;rows.clear();close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
   }
@@ -92,7 +120,7 @@
     waiting.hidden=!missing.length;
     status.className=invalid.length?'wrong':'';
     status.textContent=invalid.length?'Check submission history · '+invalid.join(' · '):
-      ready.size?'Select an account to review. Receipts use Shanghai time.':'No submissions yet.';
+      ready.size?'Latest submissions · Shanghai time':'No submissions yet.';
     accounts.replaceChildren();
     for(const [code,versions] of [...rows].sort((a,b)=>Date.parse(b[1].at(-1).received)-Date.parse(a[1].at(-1).received))){
       const latest=versions.at(-1);
@@ -101,12 +129,22 @@
       b.setAttribute('aria-pressed',String(selected?.code===code));
       add(b,'strong',code);add(b,'span','v'+latest.version);
       add(b,'small','Received '+Reader.time(latest.received));
+      if(marking)add(b,'small').className='paper-ready';
       b.onclick=()=>open(code,b);
     }
     if(selected?.code){
       if(!rows.get(selected.code)?.[selected.index])close();
       else versionsMenu();
     }
+    if(selected?.group){
+      if(!rows.size)close();
+      else{
+        // Do not renumber existing labels on a manual class refresh.
+        for(const [code,history] of rows)if(!history.at(-1).feedback&&!selected.order.includes(code))selected.order.push(code);
+        if(pack?.length)show();
+      }
+    }
+    setMode(!!selected?.group);
     markLabels();
   }
   async function load(){
@@ -138,9 +176,13 @@
   }
   function markLabels(){
     if(!marking)return;
+    group?.refresh();
     for(const b of accounts.children){
       const code=b.firstChild.textContent,versions=rows.get(code),latest=versions.at(-1);
       b.children[1].textContent='v'+latest.version+marking.label(code,latest);
+      const work=marking.completion(code,latest);
+      b.children[3].textContent=!work?'':work.count===8?'Ready for review · '+work.total+'/52':work.count+' of 8 marked';
+      b.children[3].hidden=!work;
       const pending=versions.slice(0,-1).filter(v=>marking.pending(code,v)).map(v=>'v'+v.version);
       b.children[2].textContent=pending.length?'Unsaved · '+pending.join(', '):'Received '+Reader.time(latest.received);
     }
@@ -160,10 +202,11 @@
     const receipt=selected?.code?selected:null;
     close();
     selected=prior || (code?{code,index:rows.get(code).length-1}:{code:null,receipt,question:receipt?.question});
+    setMode(!!selected.group);
     button.setAttribute('aria-pressed','true');
     review.hidden=false;review.open=true;
-    caption.textContent=code?code+' · Close review':'Original questions · Close preview';
-    view.className=code?'':'preview';
+    caption.textContent=selected.group?'Latest answers · Close review':code?code+' · Close review':'Original questions · Close preview';
+    view.className=selected.group?'paper-group':code?'':'preview';
     const tools=add(view,'div');tools.className='paper-tools';
     if(code){
       const version=add(add(tools,'label','Submission'),'select');version.id='paper-version';
@@ -173,8 +216,16 @@
       version.onchange=()=>{selected.index=Number(version.value);versionsMenu();show();};
     }
     const question=add(add(tools,'label','Question'),'select');question.id='paper-question';
+    if(selected.group)add(tools,'div').id='paper-group-progress';
+    if(selected.group)add(view,'div').id='paper-group-actions';
     const compare=add(view,'div');compare.className='paper-compare';
-    add(compare,'div').id='paper-image';
+    if(selected.group){
+      const original=add(compare,'details');original.id='paper-group-original';
+      original.open=window.matchMedia('(min-width: 801px)').matches;
+      add(original,'summary','Original question');
+      add(original,'div').id='paper-image';
+      add(compare,'div').id='paper-group-list';
+    }else add(compare,'div').id='paper-image';
     if(code){
       const response=add(compare,'div');response.className='paper-response';
       add(response,'h3','Student answer');
@@ -184,10 +235,14 @@
     question.onchange=()=>{selected.question=question.value;show();};
     questions();
     caption.focus({preventScroll:true});
-    review.scrollIntoView({block:'start'});
+    if(!selected.group)review.scrollIntoView({block:'start'});
   }
   function show(){
     const id=el('paper-question').value;
+    group=null;
+    if(selected.group){
+      for(const key of ['paper-group-progress','paper-group-actions','paper-group-list'])el(key).replaceChildren();
+    }
     marking?.detach();
     if(selected.code){
       const v=rows.get(selected.code)[selected.index];
@@ -209,6 +264,7 @@
     const question=pack?.find(q=>q.id===id);
     if(!question){
       host.textContent=pack?'Original question unavailable.':'Loading original question…';
+      if(selected.group)el('paper-group-original').open=true;
       if(pack){
         const again=add(host,'button','Retry images');again.type='button';again.onclick=questions;
       }
@@ -229,6 +285,17 @@
       image.onerror=()=>{image.replaceWith(document.createTextNode('This page could not be displayed.'));};
       image.src=src;
     });
+    if(selected.group){
+      const session=selected;
+      const current=rows;
+      const token=++request;
+      group=createPaperGroup({add,marking,pack,id,rows,order:session.order,maxima:cloud.paperMaxima,
+        active:()=>selected===session&&current===rows&&token===request&&!dashboard.hidden&&review.open,
+        goToPaper:code=>{
+          const button=[...accounts.children].find(b=>b.firstChild.textContent===code);
+          if(button)open(code,button,{code,index:rows.get(code).length-1,question:id});
+        }});
+    }
   }
   async function questions(){
     const ticket=++request;
@@ -239,7 +306,9 @@
       for(const {id,marks} of items){
         const [,series,paper,no]=id.split('_');
         const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
-        add(menu,'option',label+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
+        const title=selected.group?(menu.children.length+1)+' / '+items.length+' · '+series.toUpperCase()+
+          '/'+paper+' '+no.toUpperCase():label;
+        add(menu,'option',title+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
       }
       // Only choose a starting question when opening a revision from the
       // class list. A manual selection or return from preview takes priority.
@@ -249,10 +318,14 @@
         if(maxima.length===8)selected.question=marking.firstChange(selected.code,v,maxima);
       }
       if(items.some(q=>q.id===selected.question))menu.value=selected.question;
+      if(selected.group&&pack?.length)selected.question=menu.value;
       show();
     }
     pack=null;
-    options(ids.map(id=>({id})));
+    if(selected.group){
+      menu.disabled=true;
+      el('paper-group-list').textContent='Loading original questions…';
+    }else options(ids.map(id=>({id})));
     try{
       const data=await cloud.paperQuestions();
       if(ticket!==request||dashboard.hidden)return;
@@ -276,7 +349,7 @@
         const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
         if(button)return open(prior.code,button,prior);
       }
-      const active=selected.code?accounts.querySelector('[aria-pressed=true]'):
+      const active=selected.group?el('paper-by-question'):selected.code?accounts.querySelector('[aria-pressed=true]'):
         selected.trigger?.isConnected?selected.trigger:preview;
       close();active?.focus();
     }
