@@ -188,3 +188,12 @@ def _extend(module):
 
 for _module in (links_systems,links_software,links_programming):
     _extend(_module)
+
+# Paper 3 topics carry no linked exam questions, so they only add chapter rows.
+from cards_paper3 import CHAPTERS as _A2_TOPICS
+
+for _chapter,_topics in _A2_TOPICS.items():
+    for _topic in _topics:
+        if _topic in CHAPTERS and CHAPTERS[_topic]!=_chapter:
+            raise ValueError("Ambiguous Paper 3 topic")
+        CHAPTERS[_topic]=_chapter
