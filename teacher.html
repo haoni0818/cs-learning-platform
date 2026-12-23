@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-T8/8FtIULO/tRnboeGdVmbfVUWVRxwbml2jhTHShXUQ='; style-src 'sha256-MJc/sc8Hn8XsnU2sYVgsIKz0T4TUbzRYyL0zhtpqKlM='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SRTXQsdKntv9emdGU0tnB9TqohwneXAGJ5XWV6gjC/U='; style-src 'sha256-4/8+ecf1kfRhAHKZNlObqebp9foP/vYAC5Pytmc25NI='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -309,6 +309,94 @@ button.qr-approved:hover{background:#084e40}
   .paper-result>span:nth-child(2){grid-row:2;grid-column:1/3;display:flex;gap:4px 12px;flex-wrap:wrap}
   .paper-result::after{grid-column:3;grid-row:1}
 }
+#paper-modes{display:flex;gap:4px;background:#edf3ef;border-radius:13px;padding:4px;width:fit-content;margin-top:16px;scroll-margin-top:12px}
+#paper-modes button{min-height:42px;line-height:1.2;border-color:transparent;color:#486056;background:transparent}
+#paper-modes button[aria-pressed=true]{background:white;border-color:#d3e3db;color:#096854;box-shadow:0 1px 3px #21423112}
+#teacher-papers.by-question :is(#paper-waiting,#paper-insights,#paper-preview,#paper-caption,#paper-status){display:none}
+#teacher-papers.by-question ~ *{display:none}
+#paper-accounts .paper-ready{color:#096854;font-weight:640}
+#paper-grade-check{background:white;border:1px solid #d3e3db;border-radius:10px;padding:0 12px}
+#paper-grade-check summary{cursor:pointer;min-height:44px;padding:12px 0;color:#096854;font-size:.9rem;font-weight:640}
+#paper-grade-check button{display:grid;gap:4px;text-align:left;font-weight:400;width:100%;border:0;border-radius:0;border-top:1px solid #e1eae6;overflow-wrap:anywhere}
+#paper-grade-check span{white-space:pre-wrap;color:#183b32}
+#paper-grade-check small:empty{display:none}
+#teacher-papers.by-question #paper-review{margin-top:14px;border-top:0}
+#teacher-papers.by-question #paper-review:not([open]){display:none}
+.paper-group .paper-tools{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:end;gap:24px}
+.paper-group .paper-compare{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:24px}
+#paper-group-progress{display:grid;gap:7px;font-size:.97rem;padding-bottom:5px}
+#paper-group-progress progress{width:100%;height:8px;border:0;appearance:none;border-radius:8px;overflow:hidden;background:#e3eee7;accent-color:#127a62}
+#paper-group-progress progress::-webkit-progress-bar{background:#e3eee7}
+#paper-group-progress progress::-webkit-progress-value{background:#127a62;border-radius:8px}
+#paper-group-progress progress::-moz-progress-bar{background:#127a62}
+#paper-group-actions{display:grid;gap:5px;font-size:.88rem;background:#fff;padding:10px 0;border-bottom:1px solid #dce9e2}
+#paper-group-actions p{margin:0}
+.pg-controls,.pg-ai{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pg-controls:not(:has(button:not([hidden]),.pg-help)),.pg-ai:not(:has(button:not([hidden]))){display:none}
+.pg-help{color:#096854}
+.pg-help summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:650}
+.pg-help[open]{flex:1 1 100%}
+.pg-help[open] p{max-width:42rem}
+.pg-controls button,.pg-card select,.pg-card button{min-height:44px}
+.pg-controls #paper-group-save,.pg-ai:not(:has(#paper-ai-group-recall:not([hidden]))) #paper-ai-group-check{background:#096854;border-color:#096854;color:white}
+.pg-controls:has(#paper-group-save:not([hidden])) #paper-ai-group-check{background:#fff;border-color:#ccded3;color:#145744}
+.pg-controls #paper-group-save{margin-left:auto}
+.pg-controls button:not(:disabled):hover{filter:brightness(.95)}
+#paper-group-consistency:empty{display:none}
+#paper-group-consistency{color:#7a4100;background:#fff3d8;border-radius:10px;padding:10px 14px}
+#paper-group-original{min-width:0;position:sticky;top:12px;max-height:calc(100dvh - 30px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b4cbc1 transparent}
+@media(min-height:610px){
+  #paper-group-actions:not(:has(.pg-help[open])){position:sticky;top:0;z-index:2}
+  #paper-group-original{top:110px;max-height:calc(100dvh - 122px)}
+  .paper-group .pg-card,.paper-group :is(button,select,textarea,summary){scroll-margin-top:146px}
+}
+@media(min-height:610px) and (min-width:801px){
+  #paper-view:has(#paper-group-consistency:not(:empty)) #paper-group-original{top:156px;max-height:calc(100dvh - 168px)}
+}
+#paper-group-original summary,.pg-feedback summary{font-weight:650;color:#096854;cursor:pointer;min-height:44px;padding:11px 0}
+#paper-group-original #paper-image{position:relative}
+#paper-group-original #paper-image>button{font-size:.87rem;position:absolute;right:2px;bottom:100%;padding:8px 10px;min-height:42px;border-color:transparent;background:transparent}
+#paper-group-original #paper-image>button:hover{background:#edf5f2}
+#paper-group-list{display:grid;gap:14px;min-width:0}
+.pg-card{border:1px solid #ccded3;background:white;border-radius:16px;padding:16px 18px 6px;min-width:0}
+.pg-card.pg-graded{background:#f6fbf8;border-color:#c2ded0}
+.pg-head,.pg-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.pg-head h3{display:flex;gap:8px;align-items:baseline;font-size:1.05rem;margin:0;line-height:1.4}
+.pg-head h3 span{color:#60766e;font-size:.83rem;font-weight:500}
+.pg-head small{display:block;font-size:.81rem}
+.pg-head label{display:flex;align-items:center;gap:7px;color:#51675e;font-size:.9rem;white-space:nowrap}
+.pg-mark{min-width:68px;font-size:1rem;padding:7px 10px}
+.pg-answer{margin:14px 0;white-space:pre-wrap;tab-size:4;overflow-y:auto;max-height:45vh;scrollbar-width:thin;scrollbar-color:#b4cbc1 transparent;color:#17332c;line-height:1.58}
+.pg-blank{color:#617269;font-style:italic}
+.pg-card .pg-reuse{margin-bottom:12px}
+.pg-foot{border-top:1px solid #dbe9df;font-size:.88rem}
+.pg-feedback{min-width:0}
+.pg-feedback[open]{width:100%}
+.pg-feedback label{font-size:.86rem;display:grid;gap:5px;margin-bottom:8px;font-weight:600}
+.pg-comment,.pg-skill{font:inherit;font-weight:400;font-size:1rem;min-width:0;width:100%;background:#fff;color:#183b32;border:1px solid #b7d1c4;border-radius:10px;padding:10px;resize:vertical}
+.pg-foot button{color:#51675e;background:transparent;padding:8px 2px;border:0;font:inherit;font-weight:550}
+.pg-foot button:hover,.pg-feedback summary:hover{text-decoration:underline}
+@media(max-width:800px){
+  .paper-group .paper-compare,.paper-group .paper-tools{grid-template-columns:minmax(0,1fr);gap:10px}
+  #paper-group-original{position:static;max-height:none;overflow-y:visible}
+  #paper-group-original #paper-image>button{position:static;border-color:#ccded3}
+  #paper-group-progress{display:flex;align-items:center;gap:12px;font-size:.88rem;padding:0}
+  #paper-group-progress strong{flex:none}
+  #paper-group-progress progress{flex:1;min-width:0}
+  #paper-group-actions{font-size:.83rem}
+  #paper-group-list{gap:12px}
+  .pg-card{padding:12px 13px 4px}
+}
+@media(max-width:460px){
+  #paper-modes{width:100%}
+  #paper-modes button{padding:6px;flex:1 1 0}
+  .pg-controls button,.pg-controls .pg-ai{flex:1 1 auto}
+  .pg-controls button{padding:8px;font-size:.87rem}
+  .paper-group .paper-tools select{font-size:.9rem;padding:10px 8px;min-height:44px}
+  #paper-group-notice{line-height:1.4}
+  .pg-head h3{font-size:1rem}
+  .pg-foot{gap:0;font-size:.835rem}
+}
 .ai-entry{border-top:1px solid #cddfd5}
 .ai-entry summary,.ai-evidence summary{color:#096854;font-weight:650;font-size:.94rem;cursor:pointer;min-height:44px;padding:11px 0}
 .ai-entry .mark-row{margin-top:10px}
@@ -389,6 +477,10 @@ button.qr-approved:hover{background:#084e40}
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
     <details id="paper-insights" hidden></details>
+    <div id="paper-modes" role="group" aria-label="Mark papers" hidden>
+      <button type="button" id="paper-by-student" aria-pressed="true" aria-controls="paper-accounts">By student</button>
+      <button type="button" id="paper-by-question" aria-pressed="false" aria-controls="paper-review">By question</button>
+    </div>
     <div id="paper-accounts"></div>
     <details id="paper-review" hidden>
       <summary id="paper-caption"></summary>
@@ -443,7 +535,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=84e87ee83c31"></script>
+<script src="./cloud.js?v=9fcacd345d8f"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -1957,7 +2049,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=80#skill/'+id;
+        link.href='./?v=81#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -2055,6 +2147,22 @@ window.PaperAssist=(()=>{
   // A marking sheet belongs to exactly one sign-in, learner and version.
   // Never persist previews, tickets or examiner evidence to a class record.
   const sessions=new WeakMap();
+  function sessionFor(items,version){
+    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
+    return sessions.get(items);
+  }
+  const owned=r=>sessions.get(r.items)===r.session&&r.ownsSheet();
+  const editable=r=>owned(r)&&(!r.editable||r.editable());
+  const saved=r=>r.session.seen.get(r.q.id);
+  function empty(r){
+    const item=r.items[r.q.id];
+    return item?.mark===null&&item.comment===''&&item.skill===undefined&&
+      typeof r.answer==='string'&&r.answer.trim().length>0;
+  }
+  const eligible=r=>r.changed&&!r.session.requesting&&!saved(r)&&empty(r)&&editable(r);
+
+  // One paper, several questions. Deliberate individual rechecks are allowed
+  // here even if the original answer or a previous suggestion is unchanged.
   function mount(host,{version,id,questions,answers,items,active,apply,changedIds,comparedVersion,ownsSheet=active}){
     const entry=add(host,'details',undefined,'ai-entry');
     add(entry,'summary','AI marking');
@@ -2063,46 +2171,34 @@ window.PaperAssist=(()=>{
       add(entry,'p','On the teacher computer, open CS Teacher AI.cmd and sign in there. AI marking is available only in that window.');
       return;
     }
-    const dashboard=document.getElementById('dashboard');
-    const available=()=>host.isConnected&&!dashboard?.hidden&&window.ClassCloud===cloud&&active();
-    const empty=q=>{
-      const row=items[q.id];
-      return row?.mark===null&&row.comment===''&&row.skill===undefined&&
-        typeof answers[q.id]==='string'&&answers[q.id].trim().length>0;
-    };
-    const current=questions.find(q=>q.id===id);
     const comparison=Array.isArray(changedIds)&&Number.isInteger(comparedVersion)&&comparedVersion>0&&comparedVersion<version;
-    const changed=question=>!comparison||changedIds.includes(question.id);
-    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
-    const session=sessions.get(items),{seen}=session;
-    // The panel can be replaced while a paid request is still in flight.
-    // Only the original signed-in marking sheet may keep its result.
-    const ownsRequest=()=>sessions.get(items)===session&&!dashboard?.hidden&&window.ClassCloud===cloud&&ownsSheet();
-    const unseen=()=>questions.filter(q=>empty(q)&&changed(q)&&!seen.has(q.id));
+    const session=sessionFor(items,version),{seen}=session;
+    const choices=questions.map((q,i)=>({
+      q,items,session,ownsSheet,label:'Q'+(i+1),answer:answers[q.id],
+      changed:!comparison||changedIds.includes(q.id),apply:(mark,comment)=>apply(q.id,mark,comment)
+    }));
+    const current=choices.find(r=>r.q.id===id);
+    const dialog=reviewDialog(host,{cloud,active,refresh,title:'Version '+version});
     const how=add(entry,'p');
     const actions=add(entry,'div',undefined,'mark-row');
-    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>{
-      const prior=questions.filter(q=>seen.has(q.id));
-      if(prior.length)open(prior,true);
-    });
-    const one=button(actions,'paper-ai-one','This question',()=>open([current]));
-    const all=button(actions,'paper-ai-all','All unmarked',()=>open(unseen()));
-    let showing=false;
+    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>dialog.open(choices.filter(saved),true));
+    const one=button(actions,'paper-ai-one','This question',()=>dialog.open([current]));
+    const all=button(actions,'paper-ai-all','All unmarked',()=>dialog.open(choices.filter(eligible)));
     if(session.requesting)session.onFinish=refresh;
     function refresh(){
-      const pending=unseen(),n=pending.length;
-      const ready=available()&&!showing&&!session.requesting;
+      const pending=choices.filter(eligible),n=pending.length;
+      const ready=dialog.ready()&&!session.requesting;
       recall.hidden=!seen.size;
       recall.disabled=!ready;
       recall.textContent='Review suggestions ('+seen.size+')';
       one.disabled=!ready||!empty(current);
       one.hidden=!empty(current);
-      one.textContent=seen.has(id)?'Recheck this question':!changed(current)?'Recheck unchanged answer':'This question';
+      one.textContent=seen.has(id)?'Recheck this question':!current.changed?'Recheck unchanged answer':'This question';
       all.hidden=!n||n===1&&pending[0]===current&&!comparison;
       if(comparison&&n===1&&pending[0]===current)one.hidden=true;
       all.disabled=!ready||!n;
       all.textContent=(comparison?'Changed only':'All unmarked')+' ('+n+')';
-      how.textContent=!available()?'Finish saving or resolve changes before opening AI marking.':
+      how.textContent=!dialog.available()?'Finish saving or resolve changes before opening AI marking.':
         session.requesting?'Finishing a previous request.':
         seen.size?'Review saved suggestions without a new request. They last for this sign-in only.':
         comparison?'Compared with version '+comparedVersion+'. The batch skips unchanged answers, blanks and work you have marked.':
@@ -2113,9 +2209,52 @@ window.PaperAssist=(()=>{
     // The marking panel is rebuilt when the reviewer changes question.
     const parent=host.parentElement;
     parent.oninput=parent.onchange=refresh;
+    refresh();
+    return refresh;
+  }
+
+  // One question, several independent sheets. Slots have meaning only for
+  // this local preview. All cached results and edits stay keyed by sheet.
+  function mountGroup(host,{question,number,entries,active,refresh:onApplied}){
+    const cloud=window.ClassCloud;
+    if(typeof cloud?.assist!=='function'||!Number.isInteger(number)||number<1||number>8||
+       !Array.isArray(entries)||!entries.length||entries.length>7||
+       entries.some(e=>!Number.isInteger(e.slot)||e.slot<1||e.slot>7)||
+       new Set(entries.map(e=>e.slot)).size!==entries.length||
+       new Set(entries.map(e=>e.items)).size!==entries.length)return ()=>{};
+    const choices=entries.map(({slot,label,version,items,answer,changed,ownsSheet,editable,apply})=>({
+      q:question,slot,label:label+' · v'+version,items,answer,changed:changed!==false,
+      ownsSheet,editable,apply,session:sessionFor(items,version)
+    }));
+    const dialog=reviewDialog(host,{cloud,active,refresh,title:'Question '+number,group:true,onApplied});
+    const check=button(host,'paper-ai-group-check','',()=>dialog.open(choices.filter(eligible)));
+    const recall=button(host,'paper-ai-group-recall','',()=>dialog.open(prior(),true));
+    const prior=()=>choices.filter(r=>editable(r)&&saved(r)&&!r.session.requesting);
+    for(const {session} of choices)if(session.requesting)session.onFinish=refresh;
+    function refresh(){
+      const n=choices.filter(eligible).length,k=prior().length;
+      const ready=dialog.ready();
+      check.hidden=!n;
+      check.disabled=!n||!ready;
+      check.textContent='Check '+count(n,'answer')+' with AI';
+      recall.hidden=!k;
+      recall.disabled=!k||!ready;
+      recall.textContent='Review suggestions ('+k+')';
+    }
+    refresh();
+    return refresh;
+  }
+
+  function reviewDialog(host,{cloud,active,refresh,title:caption,group=false,onApplied}){
+    const dashboard=document.getElementById('dashboard');
+    const signedIn=()=>!dashboard?.hidden&&window.ClassCloud===cloud;
+    const available=()=>host.isConnected&&signedIn()&&active();
+    let showing=false;
+    const ready=()=>!showing&&available();
     function open(batch,restoring=false){
-      const chosen=restoring?batch:batch.filter(empty);
-      if(showing||session.requesting||!available()||!chosen.length)return;
+      if(!ready())return;
+      const chosen=batch.filter(r=>editable(r)&&!r.session.requesting&&(restoring?saved(r):empty(r)));
+      if(!chosen.length)return;
       const opener=document.activeElement;
       showing=true;refresh();
       const modal=add(document.body,'dialog',undefined,'ai-review');
@@ -2124,7 +2263,7 @@ window.PaperAssist=(()=>{
       modal.setAttribute('aria-labelledby','paper-ai-heading');
       const top=add(modal,'div',undefined,'ai-top');
       const title=add(top,'div');
-      add(title,'small','Version '+version+' · '+count(chosen.length,'answer'));
+      add(title,'small',caption+' · '+count(chosen.length,'answer'));
       const heading=add(title,'h2','Check answers');
       heading.id='paper-ai-heading';heading.tabIndex=-1;
       const close=button(top,'','Close',dismiss);
@@ -2133,7 +2272,7 @@ window.PaperAssist=(()=>{
       const status=add(foot,'p',undefined,'ai-status');
       status.setAttribute('role','status');
       const controls=add(foot,'div',undefined,'ai-controls');
-      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true,...(restoring?seen.get(q.id):{})}));
+      const rows=chosen.map(r=>({...r,selected:true,...(restoring?saved(r):{})}));
       let closed=false,busy=false,stop=false,consent,submit,review;
       function dismiss(){
         if(closed)return;
@@ -2149,7 +2288,7 @@ window.PaperAssist=(()=>{
         }
       }
       function live(){
-        if(!closed&&modal.open&&available())return true;
+        if(!closed&&modal.open&&available()&&rows.every(editable))return true;
         dismiss();return false;
       }
       const watch=new MutationObserver(live);
@@ -2218,15 +2357,20 @@ window.PaperAssist=(()=>{
         if(busy||!live())return;
         // The local service issues a fresh set of tickets on every check.
         const targets=rows.filter(r=>first||r.selected);
-        if(!targets.length||targets.some(r=>!empty(r.q)))return dismiss();
+        if(!targets.length||targets.some(r=>!empty(r)||r.session.requesting))return dismiss();
         busy=true;status.textContent='Checking answers on this computer…';
         for(const node of modal.querySelectorAll('textarea,input,.ai-controls button'))node.disabled=true;
         try{
-          const payload=targets.map(r=>({id:r.q.id,answer:first?answers[r.q.id]:r.text.value}));
+          const payload=targets.map(r=>({id:r.q.id,answer:first?r.answer:r.text.value,...(group?{slot:r.slot}:{})}));
           const result=await cloud.assist('preview',{rows:payload});
           if(!live())return;
           if(!Array.isArray(result?.rows)||result.rows.length!==targets.length)invalid();
-          const checked=targets.map(r=>verifyPreview(r.q,result.rows.find(v=>v?.id===r.q.id)));
+          // Match a checked answer by both question and local slot. Never
+          // attribute by array position, even when the text is identical.
+          const checked=targets.map(r=>verifyPreview(r.q,result.rows.find(v=>
+            v?.id===r.q.id&&v.slot===r.slot)));
+          const tickets=checked.filter(v=>v.ticket).map(v=>v.ticket);
+          if(new Set(tickets).size!==tickets.length)invalid();
           for(const r of rows)if(!r.selected)r.preview={...r.preview,ticket:null};
           targets.forEach((r,i)=>{r.preview=checked[i];r.selected=!r.preview.blocked;});
           busy=false;previews();
@@ -2243,6 +2387,7 @@ window.PaperAssist=(()=>{
         const title=add(card,'div',undefined,'ai-line');
         add(title,'strong',r.label+' · '+r.result.mark+' / '+r.q.marks);
         const use=button(title,'','Use suggestion',()=>{adopt(r);draw();},'ai-use');
+        if(group)use.setAttribute('aria-label','Use suggestion for '+r.label);
         r.use=use;
         add(card,'small','Comment for student');
         add(card,'p',r.result.comment||'No comment.','ai-comment');
@@ -2259,13 +2404,15 @@ window.PaperAssist=(()=>{
           add(evidence,'small',r.preview.model+' · '+usage.input+' input and '+usage.output+' output tokens');
       }
       function adopt(r){
-        if(!live()||r.applied||!r.result||!empty(r.q))return;
-        r.applied=apply(r.q.id,r.result.mark,r.result.comment)===true;
+        if(!live()||r.applied||!r.result||!empty(r))return;
+        r.applied=r.apply(r.result.mark,r.result.comment)===true;
+        if(r.applied)onApplied?.();
       }
       async function grade(){
         if(busy||!live()||!consent?.checked||consent.disabled||submit.disabled)return;
         const batch=rows.filter(r=>r.selected);
-        if(!batch.length||batch.some(r=>!empty(r.q)||!r.preview?.ticket||r.text.value!==r.preview.answer)||
+        if(!batch.length||batch.some(r=>!empty(r)||r.session.requesting||group&&saved(r)||
+            !r.preview?.ticket||r.text.value!==r.preview.answer)||
             new Set(batch.map(r=>r.preview.ticket)).size!==batch.length){
           status.textContent='The preview has changed. Close this window and check the answers again.';
           submit.disabled=consent.disabled=true;
@@ -2275,7 +2422,9 @@ window.PaperAssist=(()=>{
         await suggestions(batch);
       }
       async function suggestions(batch){
-        busy=session.requesting=!restoring;
+        busy=!restoring;
+        const pending=new Set(batch.map(r=>r.session));
+        if(busy)for(const session of pending)session.requesting=true;
         heading.textContent='Review suggestions';
         body.replaceChildren();controls.replaceChildren();
         const message=restoring?'From this sign-in · No new request. Existing marks stay unchanged.':
@@ -2286,28 +2435,28 @@ window.PaperAssist=(()=>{
         const cancel=button(controls,'paper-ai-stop','Stop after this answer',()=>{
           stop=true;cancel.disabled=true;status.textContent='Finishing the current answer…';
         });
-        const bulk=button(controls,'paper-ai-apply','Apply to empty fields',()=>{
+        const bulk=group?null:button(controls,'paper-ai-apply','Apply to empty fields',()=>{
           if(busy||!live())return;
           for(const r of batch)adopt(r);
           draw();
         },'ai-primary');
-        bulk.hidden=true;
+        if(bulk)bulk.hidden=true;
         const draw=()=>{
           if(!live())return;
           const results=batch.filter(r=>r.result);
           for(const r of results){
-            r.use.disabled=r.applied||!empty(r.q);
+            r.use.disabled=r.applied||!empty(r);
             r.use.textContent=r.applied?'Applied':r.use.disabled?'Already marked':'Use suggestion';
           }
           if(busy)return;
           const used=results.filter(r=>r.applied).length;
           status.textContent=(stop?'Stopped · ':'')+results.length+' of '+batch.length+' suggested · '+used+' applied';
-          bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
+          if(bulk)bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
         };
         if(restoring){
           cancel.hidden=true;
           for(const r of batch){
-            const marked=items[r.q.id];
+            const marked=r.items[r.q.id];
             r.applied=marked.mark===r.result.mark&&marked.comment===r.result.comment;
             resultCard(r,draw);
           }
@@ -2315,15 +2464,17 @@ window.PaperAssist=(()=>{
         }
         try{
           for(const [i,r] of batch.entries()){
-            if(stop||!live()||!empty(r.q))break;
+            if(stop||!live()||!empty(r))break;
             cancel.hidden=i===batch.length-1;
             status.textContent='Marking '+r.label+' · '+(i+1)+' of '+batch.length;
             try{
               const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true});
-              if(!ownsRequest())return;
+              // Closing a panel can stop the batch while one paid response
+              // is in flight. Only its original sheet may keep that result.
+              if(!signedIn()||!owned(r))return;
               r.result=verifyGrade(r.q,r.preview,value);
               const {answer,model}=r.preview;
-              seen.set(r.q.id,{result:r.result,preview:{answer,model}});
+              r.session.seen.set(r.q.id,{result:r.result,preview:{answer,model}});
               if(!live())return;
               resultCard(r,draw);draw();
             }catch(err){
@@ -2335,10 +2486,14 @@ window.PaperAssist=(()=>{
             }
           }
         }finally{
-          session.requesting=busy=false;
-          const notify=session.onFinish;
-          session.onFinish=null;
-          if(notify&&ownsRequest())notify();
+          busy=false;
+          const updates=new Set();
+          for(const session of pending){
+            session.requesting=false;
+            if(session.onFinish)updates.add(session.onFinish);
+            session.onFinish=null;
+          }
+          if(signedIn())for(const notify of updates)notify();
           if(live()){
             close.textContent='Done';cancel.hidden=true;draw();
           }else if(host.isConnected)refresh();
@@ -2347,10 +2502,9 @@ window.PaperAssist=(()=>{
       if(restoring)suggestions(rows);
       else preview(true);
     }
-    refresh();
-    return refresh;
+    return {open,ready,available};
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,mountGroup});
 })();
 
 'use strict';
@@ -2423,6 +2577,26 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   function differs(s,doc){
     return s.questions.some(({id})=>!same(s.items[id],doc?.items[id] || blank));
   }
+  function replaceRow(s,id,row){
+    if(s.copied && !same(s.items[id],row)){
+      s.copied.ids.delete(id);
+      if(!s.copied.ids.size)s.copied=null;
+    }
+    s.items[id]=row;
+    s.dirty=differs(s,latest(s.base));s.error=false;
+  }
+  function reuseRows(s,delta,ids){
+    if(!delta || !ids.length || s.base.feedback || staleCopy(s,delta) ||
+        ids.some(id=>delta.changedIds.includes(id) || !same(s.items[id],blank)))return false;
+    s.copied??={version:delta.doc.version,stamp:delta.doc.stamp,ids:new Set()};
+    for(const id of ids){
+      s.items[id]={...delta.doc.items[id]};
+      s.copied.ids.add(id);
+    }
+    s.dirty=differs(s,latest(s.base));s.error=false;
+    update(s);
+    return true;
+  }
   function sync(rows){
     for(const [k,s] of sheets){
       const v=rows.get(s.code)?.[s.version-1];
@@ -2447,6 +2621,17 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   function pending(code,v){
     const s=sheets.get(key(code,v));
     return Boolean(s && (s.busy || s.dirty || s.conflict));
+  }
+  function completion(code,v){
+    const s=sheets.get(key(code,v));
+    if(v.feedback||s?.invalid||s?.busy||s?.conflict||s?.error)return null;
+    if(s&&staleCopy(s,compareVersion(code,v,s.questions)))return null;
+    const values=s?.items||v.draft?.items;
+    const maxima=Object.entries(cloud.paperMaxima||{});
+    if(!values||maxima.length!==8||!maxima.every(([id,max])=>values[id]&&
+       (values[id].mark===null||Number.isInteger(values[id].mark)&&values[id].mark>=0&&values[id].mark<=max)))return null;
+    const marks=maxima.map(([id])=>values[id].mark).filter(n=>n!==null);
+    return {count:marks.length,total:marks.reduce((a,b)=>a+b,0)};
   }
   function label(code,v){
     const s=sheets.get(key(code,v)),saved=s?.base || v;
@@ -2476,6 +2661,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     const suggested=new Set(Object.values(s.items).map(row=>row.skill).filter(known)).size;
     if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
         s.code+' · Version '+s.version+' · '+score+'/52?'+
+        '\n'+s.questions.map((q,i)=>'Q'+(i+1)+' '+s.items[q.id].mark+'/'+q.marks).join(' · ')+
         (s.copied?'\nCopied from version '+s.copied.version+' for '+s.copied.ids.size+
           ' unchanged '+(s.copied.ids.size===1?'answer.':'answers.')+' Check the marks and comments.':'')+
         (suggested?'\nIncludes '+suggested+' practice '+(suggested===1?'skill.':'skills.'):'')))return;
@@ -2499,23 +2685,86 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       else s.error=true;
     }
     update(s);
+    return !s.error && !s.conflict;
   }
-  function open(host,code,v,pack,id,next){
-    host.replaceChildren();
+  // Both views must operate on the same private draft, including pending
+  // edits, assistant results and the provenance of copied marks.
+  function sheetFor(code,v,pack,id){
+    if(!v || !Number.isInteger(v.version) || v.version<1 || v.version>10 ||
+        !Array.isArray(pack) || pack.length!==8 || ![...pack].every(q=>q &&
+          typeof q.id==='string' && typeof v.answers?.[q.id]==='string' &&
+          Number.isInteger(q.marks) && q.marks>0 &&
+          (!cloud.paperMaxima || cloud.paperMaxima[q.id]===q.marks)))return null;
     const questions=pack.map(({id,marks})=>({id,marks}));
     const q=questions.find(x=>x.id===id);
-    if(!q || questions.length!==8 || questions.reduce((sum,x)=>sum+x.marks,0)!==52 ||
-        !valid(v,questions)){
-      add(host,'p','Could not verify marks. Refresh class to retry.').className='wrong';
-      return;
-    }
+    if(!q || new Set(questions.map(x=>x.id)).size!==8 || questions.reduce((sum,x)=>sum+x.marks,0)!==52 ||
+        !valid(v,questions))return null;
     const k=key(code,v);
     if(!sheets.has(k)){
       const sheet={code,version:v.version,questions};
       copy(sheet,v);
       sheets.set(k,sheet);
     }
-    const s=sheets.get(k);
+    return {s:sheets.get(k),k,q,questions};
+  }
+  function groupEntry(code,v,pack,id){
+    const versions=versionsFor(code);
+    if(!v || !Array.isArray(versions) || v!==versions.at(-1) || v.version!==versions.length)return null;
+    const sheet=sheetFor(code,v,pack,id);
+    if(!sheet)return null;
+    const {s,k,q,questions}=sheet;
+    const {version,received}=v,answer=v.answers[id];
+    const delta=compareVersion(code,v,questions);
+    const priorStamp=stamp(delta?.doc),changed=delta?.changedIds.includes(id)??true;
+    const current=()=>versionsFor(code)?.at(-1);
+    function ownsSheet(){
+      const live=current();
+      return sheets.get(k)===s && live?.version===version && live.received===received && live.answers?.[id]===answer;
+    }
+    function checkRequired(){
+      if(!ownsSheet() || s.invalid || s.conflict)return true;
+      const prior=compareVersion(code,current(),questions);
+      return stamp(prior?.doc)!==priorStamp || prior?.doc.version!==delta?.doc.version ||
+        !!staleCopy(s,prior);
+    }
+    // Corrections to returned grades and conflict resolution belong in
+    // the individual review, where the teacher can see the full paper.
+    const editable=()=>!checkRequired() && !s.busy && !s.base.feedback && !current().feedback;
+    function edit(mark,comment,skill){
+      if(!editable() || (mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks)) ||
+          typeof comment!=='string' || clean(comment)!==comment ||
+          (skill!==undefined && (!partial(mark,q.marks) || !known(skill))))return false;
+      replaceRow(s,id,skill===undefined?{mark,comment}:{mark,comment,skill});
+      update(s);
+      return true;
+    }
+    return {
+      items:s.items,answer,version,changed,ownsSheet,editable,edit,
+      previousMark:changed?null:delta.doc.items[id].mark,
+      reuse:()=>editable() && !changed && reuseRows(s,delta,[id]),
+      apply:(mark,comment)=>!!answer.trim() && Number.isInteger(mark) && same(s.items[id],blank) && edit(mark,comment),
+      dirty:()=>ownsSheet() && s.dirty,
+      async save(){
+        if(!editable() || !s.dirty)return false;
+        return await save(s,false)===true && ownsSheet();
+      },
+      status(){
+        if(checkRequired())return 'Check marks';
+        if(s.busy)return 'Saving…';
+        if(s.base.feedback || current().feedback)return 'Returned';
+        if(s.error)return 'Save failed';
+        return s.dirty?'Unsaved':s.base.draft?'Draft saved':'';
+      }
+    };
+  }
+  function open(host,code,v,pack,id,next){
+    host.replaceChildren();
+    const sheet=sheetFor(code,v,pack,id);
+    if(!sheet){
+      add(host,'p','Could not verify marks. Refresh class to retry.').className='wrong';
+      return;
+    }
+    const {s,k,q,questions}=sheet;
     const delta=compareVersion(code,v,questions);
     const changedIds=delta?.changedIds ?? null;
     const comparedVersion=delta?.doc.version ?? null;
@@ -2540,16 +2789,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     const available=()=>!delta || s.base.feedback?[]:questions.map(q=>q.id)
       .filter(qid=>!changedIds.includes(qid) && same(s.items[qid],blank));
     const reuse=button(revision,'',()=>{
-      if(!editable() || staleCopy(s,delta))return;
-      const ids=available();
-      if(!ids.length)return;
-      s.copied??={version:comparedVersion,stamp:delta.doc.stamp,ids:new Set()};
-      for(const qid of ids){
-        s.items[qid]={...delta.doc.items[qid]};
-        s.copied.ids.add(qid);
-      }
-      s.dirty=differs(s,latest(s.base));s.error=false;
-      update(s);
+      if(!editable() || !reuseRows(s,delta,available()))return;
       const target=changedIds.find(qid=>s.items[qid].mark===null);
       if(target && target!==id)next(target);
       else select.focus({preventScroll:true});
@@ -2587,6 +2827,19 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     }
     const stats=add(host,'div');stats.className='mark-stats';
     const progress=add(stats,'span'),score=add(stats,'strong');
+    const checklist=add(host,'details');checklist.id='paper-grade-check';
+    add(checklist,'summary','Review all 8 marks and comments');
+    const checklistRows=questions.map((item,i)=>{
+      const line=add(checklist,'button');line.type='button';
+      const title=add(line,'strong'),feedback=add(line,'span'),focus=add(line,'small');
+      line.onclick=()=>{if(active?.draw===draw&&!s.busy)next(item.id);};
+      return ()=>{
+        const value=s.items[item.id];
+        title.textContent='Q'+(i+1)+' · '+value.mark+'/'+item.marks;
+        feedback.textContent=value.comment||'No comment';
+        focus.textContent=known(value.skill)?'Practice · '+skills[value.skill]:'';
+      };
+    });
     const actions=add(host,'div');actions.className='mark-row';
     const draft=button(actions,'Save draft',()=>save(s,false));draft.id='paper-save-marks';
     const publish=button(actions,'',()=>save(s,true));publish.id='paper-return-marks';
@@ -2599,19 +2852,13 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       if(active?.draw!==draw || s.busy || s.invalid)return;
       const mark=select.value===''?null:Number(select.value);
       if(mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks))return;
-      const dirty=s.dirty;
-      const prior=s.items[id];
-      s.items[id]={mark,comment:clean(note.value)};
+      const dirty=s.dirty,priorMark=s.items[id].mark;
+      const row={mark,comment:clean(note.value)};
       if(partial(mark,q.marks) && skill.value!=='' && known(Number(skill.value)))
-        s.items[id].skill=Number(skill.value);
-      if(s.copied && !same(prior,s.items[id])){
-        s.copied.ids.delete(id);
-        if(!s.copied.ids.size)s.copied=null;
-      }
-      s.dirty=differs(s,latest(s.base));
-      s.error=false;
+        row.skill=Number(skill.value);
+      replaceRow(s,id,row);
       draw();
-      if(dirty!==s.dirty)changed();
+      if(dirty!==s.dirty||priorMark!==mark)changed();
     }
     select.onchange=note.oninput=skill.onchange=edit;
     function draw(){
@@ -2646,6 +2893,8 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       skill.value=String(row.skill ?? '');
       progress.textContent=count+' of 8 marked';
       score.textContent=points+' / 52';
+      checklist.hidden=count!==8;
+      if(!checklist.hidden)for(const drawRow of checklistRows)drawRow();
       jump.hidden=count===8 || count===7 && row.mark===null;
       select.disabled=note.disabled=Boolean(s.invalid || s.busy);
       skill.disabled=select.disabled || suggestion.hidden;
@@ -2710,9 +2959,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
         const question=s.questions.find(x=>x.id===qid);
         if(!editable() || !question || !Number.isInteger(mark) || mark<0 || mark>question.marks ||
             typeof comment!=='string' || clean(comment)!==comment || !same(s.items[qid],blank))return false;
-        s.items[qid]={mark,comment};
-        s.dirty=true;
-        s.error=false;
+        replaceRow(s,qid,{mark,comment});
         update(s);
         return true;
       }
@@ -2728,7 +2975,210 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       e.preventDefault();e.returnValue=true;
     }
   });
-  return {open,sync,detach,pending,unsaved,label,firstChange,reset(){detach();sheets.clear();}};
+  return {open,groupEntry,sync,detach,pending,unsaved,label,firstChange,completion,reset(){detach();sheets.clear();}};
+}
+
+'use strict';
+
+// One class question at a time. The sheet controller owns all grade data.
+// Aliases are local to this view. Never use a display position to save a mark.
+function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPaper}){
+  const el=id=>document.getElementById(id);
+  const list=el('paper-group-list'),actions=el('paper-group-actions');
+  const menu=el('paper-question'),progress=el('paper-group-progress');
+  const q=pack.find(q=>q.id===id),number=pack.indexOf(q)+1;
+  const message=text=>add(list,'p',text);
+  if(!q||!maxima||pack.length!==8||Object.keys(maxima).length!==8||
+      pack.some(item=>maxima[item.id]!==item.marks)||order.length>7){
+    message('Check the question list and class size before marking. Use By student to review a paper.');
+    return;
+  }
+  const entries=[];
+  let invalid=0;
+  const returned=[...rows.values()].filter(history=>history.at(-1).feedback).length;
+  for(const [i,code] of order.entries()){
+    const v=rows.get(code)?.at(-1);
+    if(!v)continue;
+    if(v.feedback)continue;
+    if(Object.keys(v.answers).length!==pack.length||pack.some(x=>typeof v.answers[x.id]!=='string')){
+      invalid++;continue;
+    }
+    const entry=marking.groupEntry(code,v,pack,id);
+    if(!entry){invalid++;continue;}
+    entries.push({...entry,label:'Answer '+String.fromCharCode(65+i),slot:i+1,
+      open:()=>{if(active())goToPaper(code);}});
+  }
+  if(invalid)message('Some answers could not be verified. Check those papers in By student.').className='wrong';
+  if(!entries.length){
+    if(returned)message('Marks already returned. Use By student to review or correct a returned mark.');
+    return;
+  }
+  function button(host,text,action){
+    const b=add(host,'button',text);b.type='button';b.onclick=action;return b;
+  }
+  const summary=add(progress,'strong');
+  const meter=add(progress,'progress');
+  meter.max=entries.length;meter.setAttribute('aria-label','Answers marked on this question');
+  const controls=add(actions,'div');controls.className='pg-controls';
+  const ai=add(controls,'div');ai.className='pg-ai';
+  if(!window.ClassCloud?.assist){
+    const help=add(controls,'details');help.className='pg-help';
+    add(help,'summary','AI marking');
+    add(help,'p','On the teacher computer, open CS Teacher AI.cmd, sign in and choose By question. You can check each answer before sending it to OpenAI.');
+  }
+  const save=button(controls,'Save drafts',saveDrafts);save.id='paper-group-save';
+  const next=button(controls,'Next question',advance);next.id='paper-group-next';
+  const review=button(controls,'Review papers',()=>{
+    if(!active()||saving)return;
+    const button=el('paper-by-student');
+    button.click();button.scrollIntoView({block:'start'});
+  });
+  review.id='paper-group-review';
+  const notice=add(actions,'p');notice.id='paper-group-notice';notice.setAttribute('role','status');
+  const compare=add(actions,'p');compare.id='paper-group-consistency';compare.setAttribute('role','status');
+  const names=window.PaperFocus?.groups||[];
+  const clearRow=row=>row.mark===null&&!row.comment&&row.skill===undefined;
+  let saving=false,report='',refreshAI;
+  const editors=entries.map(entry=>{
+    const card=add(list,'article');card.className='pg-card';
+    const head=add(card,'div');head.className='pg-head';
+    const label=add(head,'div');
+    const title=add(label,'h3',entry.label);
+    add(title,'span','v'+entry.version);
+    const status=add(label,'small');
+    const field=add(head,'label');
+    const mark=add(field,'select');mark.className='pg-mark';
+    mark.setAttribute('aria-label',entry.label+' · Mark out of '+q.marks);
+    add(mark,'option','—').value='';
+    for(let n=0;n<=q.marks;n++)add(mark,'option',String(n)).value=String(n);
+    add(field,'span','/ '+q.marks);
+    // Reduce incidental exposure during marking. The independent workstation
+    // screen and manual check are still mandatory before any model request.
+    const display=entry.answer.replace(/\bCS-[A-Z0-9]{8}\b/gi,'[code hidden]')
+      .replace(/[^\s@]{1,80}@[^\s@]{1,180}\.[a-z]{2,24}\b/gi,'[email hidden]');
+    const answer=add(card,'p',entry.answer.trim()?display:'No answer submitted.');
+    answer.className='pg-answer'+(entry.answer.trim()?'':' pg-blank');
+    if(entry.answer.length>500||entry.answer.split('\n').length>9)answer.tabIndex=0;
+    const reuse=button(card,entry.changed?'':'Use previous mark · '+entry.previousMark+'/'+q.marks,()=>{
+      if(!active()||saving||!entry.editable())return;
+      report='';
+      if(entry.reuse())mark.focus({preventScroll:true});
+      refresh();
+    });
+    reuse.className='pg-reuse';
+    const foot=add(card,'div');foot.className='pg-foot';
+    const extra=add(foot,'details');extra.className='pg-feedback';
+    const toggle=add(extra,'summary');
+    const comment=add(add(extra,'label','Comment for student'),'textarea');
+    comment.className='pg-comment';comment.rows=2;comment.maxLength=400;
+    comment.placeholder='Give one next step. Leave out names.';
+    comment.spellcheck=false;comment.autocomplete='off';
+    const suggest=add(extra,'label','Daily practice');
+    const skill=add(suggest,'select');skill.className='pg-skill';
+    add(skill,'option','No recommendation').value='';
+    for(const [i,group] of names.entries()){
+      const section=add(skill,'optgroup');section.label=group.name;
+      group.skills.forEach((name,j)=>{add(section,'option',name).value=String(i*4+j);});
+    }
+    const paper=button(foot,'Open paper',entry.open);
+    paper.setAttribute('aria-label','Open paper for '+entry.label+' and show student code');
+    const read=()=>{
+      if(!active()||saving)return;
+      const value=mark.value===''?null:Number(mark.value);
+      const tagged=value!==null&&value<q.marks&&skill.value!=='';
+      report='';
+      entry.edit(value,comment.value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,'').slice(0,400),
+        tagged?Number(skill.value):undefined);
+      refresh();
+    };
+    mark.onchange=skill.onchange=comment.oninput=read;
+    return ()=>{
+      const row=entry.items[id],editable=entry.editable();
+      const pending=entry.status();
+      const same=!entry.changed?'Unchanged':'';
+      status.textContent=[same,pending].filter(Boolean).join(' · ');
+      status.hidden=!status.textContent;
+      status.className=(!editable||pending==='Save failed')&&!saving?'wrong':'';
+      if(comment.value!==row.comment)comment.value=row.comment;
+      mark.value=row.mark===null?'':String(row.mark);
+      skill.value=row.skill===undefined?'':String(row.skill);
+      suggest.hidden=row.mark===null||row.mark===q.marks;
+      mark.disabled=comment.disabled=skill.disabled=saving||!editable;
+      reuse.hidden=entry.changed||!editable||!clearRow(row);
+      paper.disabled=reuse.disabled=saving;
+      toggle.textContent=row.skill!==undefined?'Feedback · '+window.PaperFocus.name(row.skill):
+        row.comment?'View feedback':'Add feedback';
+      card.classList.toggle('pg-graded',row.mark!==null);
+    };
+  });
+
+  function nextId(){
+    const after=pack.slice(number).concat(pack.slice(0,number-1));
+    return after.find(q=>entries.some(e=>e.editable()&&e.items[q.id].mark===null))?.id;
+  }
+  function advance(){
+    const target=nextId();
+    if(!active()||saving||!target)return;
+    menu.value=target;menu.onchange();
+    menu.focus({preventScroll:true});el('paper-modes').scrollIntoView({block:'start'});
+  }
+  const pending=()=>entries.filter(e=>e.editable()&&e.dirty());
+  async function saveDrafts(){
+    if(!active()||saving)return;
+    const batch=pending();
+    if(!batch.length||!window.confirm('Save '+batch.length+' private '+(batch.length===1?'draft':'drafts')+
+      '? This includes edits on other questions in these papers. No marks will be returned.'))return;
+    saving=true;
+    let saved=0;
+    try{
+      for(const [i,entry] of batch.entries()){
+        if(!active())return;
+        report='Saving draft '+(i+1)+' of '+batch.length+'…';refresh();
+        try{if(await entry.save())saved++;}catch{ /* Leave the draft available for review. */ }
+      }
+    }finally{
+      saving=false;
+      if(active()){
+        report=saved===batch.length?'Saved '+saved+' private '+(saved===1?'draft.':'drafts.')+' No marks returned.':
+          'Saved '+saved+' of '+batch.length+'. Check unsaved papers before trying again.';
+        refresh();
+      }
+    }
+  }
+  function refresh(){
+    if(!active())return;
+    menu.disabled=saving;
+    const marked=entries.filter(e=>e.items[id].mark!==null).length;
+    summary.textContent=marked+' of '+entries.length+' marked';
+    meter.value=marked;
+    const pendingCount=pending().length;
+    save.hidden=!saving&&!pendingCount;
+    save.disabled=saving||!pendingCount;
+    save.textContent=saving?'Saving…':'Save '+pendingCount+' '+(pendingCount===1?'draft':'drafts');
+    next.hidden=saving||marked!==entries.length||!nextId();
+    const ready=marked===entries.length&&!nextId()&&entries.every(e=>e.editable());
+    review.hidden=saving||!ready;
+    const hint=ready?'Review each paper before returning marks.':
+      'Q'+number+' · Latest unreturned work. Answers may contain names.';
+    notice.textContent=report||hint;
+    // A discrepancy is a prompt for human review, never an automatic score.
+    const scores=new Map();
+    for(const entry of entries){
+      const mark=entry.items[id].mark;
+      if(!entry.answer.trim()||mark===null)continue;
+      if(!scores.has(entry.answer))scores.set(entry.answer,new Map());
+      scores.get(entry.answer).set(entry.label.slice(-1),mark);
+    }
+    const gaps=[...scores.values()].filter(m=>new Set(m.values()).size>1);
+    compare.textContent=gaps.length?'Identical answers have different marks. Check '+
+      gaps.map(m=>[...m.keys()].join(' and ')).join(', ')+'.':'';
+    for(const draw of editors)draw();
+    refreshAI?.();
+  }
+  refreshAI=window.PaperAssist?.mountGroup?.(ai,{question:{id,marks:q.marks},number,
+    entries,active:()=>active()&&!saving,refresh});
+  refresh();
+  return {refresh};
 }
 
 'use strict';
@@ -2748,6 +3198,32 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
     ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
+  const modes=marking&&typeof createPaperGroup==='function'?el('paper-modes'):null;
+  let group=null;
+
+  function setMode(byQuestion){
+    if(!modes)return;
+    modes.hidden=!rows.size;
+    accounts.hidden=byQuestion;
+    panel.classList.toggle('by-question',byQuestion);
+    el('paper-by-question').setAttribute('aria-pressed',String(byQuestion));
+    el('paper-by-student').setAttribute('aria-pressed',String(!byQuestion));
+  }
+  if(modes){
+    el('paper-by-student').onclick=()=>{
+      if(selected?.group){close();el('paper-by-student').focus();}
+    };
+    el('paper-by-question').onclick=()=>{
+      if(!rows.size||selected?.group)return;
+      const order=[...rows].filter(([,history])=>!history.at(-1).feedback).map(([code])=>code);
+      // Labels are temporary and do not follow the order of the account list.
+      for(let i=order.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      open(null,el('paper-by-question'),{group:true,order,question:selected?.question});
+    };
+  }
 
   function committed(code,saved){
     markRevision++;
@@ -2766,6 +3242,8 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     return n;
   }
   function close(){
+    group=null;
+    setMode(false);
     marking?.detach();
     request++;pack=selected=null;
     view.replaceChildren();caption.textContent='';
@@ -2776,7 +3254,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   function reset(){
     marking?.reset();
     insights?.reset();
-    epoch++;close();rows.clear();accounts.replaceChildren();
+    epoch++;rows.clear();close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
   }
@@ -2825,7 +3303,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     waiting.hidden=!missing.length;
     status.className=invalid.length?'wrong':'';
     status.textContent=invalid.length?'Check submission history · '+invalid.join(' · '):
-      ready.size?'Select an account to review. Receipts use Shanghai time.':'No submissions yet.';
+      ready.size?'Latest submissions · Shanghai time':'No submissions yet.';
     accounts.replaceChildren();
     for(const [code,versions] of [...rows].sort((a,b)=>Date.parse(b[1].at(-1).received)-Date.parse(a[1].at(-1).received))){
       const latest=versions.at(-1);
@@ -2834,12 +3312,22 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       b.setAttribute('aria-pressed',String(selected?.code===code));
       add(b,'strong',code);add(b,'span','v'+latest.version);
       add(b,'small','Received '+Reader.time(latest.received));
+      if(marking)add(b,'small').className='paper-ready';
       b.onclick=()=>open(code,b);
     }
     if(selected?.code){
       if(!rows.get(selected.code)?.[selected.index])close();
       else versionsMenu();
     }
+    if(selected?.group){
+      if(!rows.size)close();
+      else{
+        // Do not renumber existing labels on a manual class refresh.
+        for(const [code,history] of rows)if(!history.at(-1).feedback&&!selected.order.includes(code))selected.order.push(code);
+        if(pack?.length)show();
+      }
+    }
+    setMode(!!selected?.group);
     markLabels();
   }
   async function load(){
@@ -2871,9 +3359,13 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   }
   function markLabels(){
     if(!marking)return;
+    group?.refresh();
     for(const b of accounts.children){
       const code=b.firstChild.textContent,versions=rows.get(code),latest=versions.at(-1);
       b.children[1].textContent='v'+latest.version+marking.label(code,latest);
+      const work=marking.completion(code,latest);
+      b.children[3].textContent=!work?'':work.count===8?'Ready for review · '+work.total+'/52':work.count+' of 8 marked';
+      b.children[3].hidden=!work;
       const pending=versions.slice(0,-1).filter(v=>marking.pending(code,v)).map(v=>'v'+v.version);
       b.children[2].textContent=pending.length?'Unsaved · '+pending.join(', '):'Received '+Reader.time(latest.received);
     }
@@ -2893,10 +3385,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     const receipt=selected?.code?selected:null;
     close();
     selected=prior || (code?{code,index:rows.get(code).length-1}:{code:null,receipt,question:receipt?.question});
+    setMode(!!selected.group);
     button.setAttribute('aria-pressed','true');
     review.hidden=false;review.open=true;
-    caption.textContent=code?code+' · Close review':'Original questions · Close preview';
-    view.className=code?'':'preview';
+    caption.textContent=selected.group?'Latest answers · Close review':code?code+' · Close review':'Original questions · Close preview';
+    view.className=selected.group?'paper-group':code?'':'preview';
     const tools=add(view,'div');tools.className='paper-tools';
     if(code){
       const version=add(add(tools,'label','Submission'),'select');version.id='paper-version';
@@ -2906,8 +3399,16 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       version.onchange=()=>{selected.index=Number(version.value);versionsMenu();show();};
     }
     const question=add(add(tools,'label','Question'),'select');question.id='paper-question';
+    if(selected.group)add(tools,'div').id='paper-group-progress';
+    if(selected.group)add(view,'div').id='paper-group-actions';
     const compare=add(view,'div');compare.className='paper-compare';
-    add(compare,'div').id='paper-image';
+    if(selected.group){
+      const original=add(compare,'details');original.id='paper-group-original';
+      original.open=window.matchMedia('(min-width: 801px)').matches;
+      add(original,'summary','Original question');
+      add(original,'div').id='paper-image';
+      add(compare,'div').id='paper-group-list';
+    }else add(compare,'div').id='paper-image';
     if(code){
       const response=add(compare,'div');response.className='paper-response';
       add(response,'h3','Student answer');
@@ -2917,10 +3418,14 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     question.onchange=()=>{selected.question=question.value;show();};
     questions();
     caption.focus({preventScroll:true});
-    review.scrollIntoView({block:'start'});
+    if(!selected.group)review.scrollIntoView({block:'start'});
   }
   function show(){
     const id=el('paper-question').value;
+    group=null;
+    if(selected.group){
+      for(const key of ['paper-group-progress','paper-group-actions','paper-group-list'])el(key).replaceChildren();
+    }
     marking?.detach();
     if(selected.code){
       const v=rows.get(selected.code)[selected.index];
@@ -2942,6 +3447,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     const question=pack?.find(q=>q.id===id);
     if(!question){
       host.textContent=pack?'Original question unavailable.':'Loading original question…';
+      if(selected.group)el('paper-group-original').open=true;
       if(pack){
         const again=add(host,'button','Retry images');again.type='button';again.onclick=questions;
       }
@@ -2962,6 +3468,17 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       image.onerror=()=>{image.replaceWith(document.createTextNode('This page could not be displayed.'));};
       image.src=src;
     });
+    if(selected.group){
+      const session=selected;
+      const current=rows;
+      const token=++request;
+      group=createPaperGroup({add,marking,pack,id,rows,order:session.order,maxima:cloud.paperMaxima,
+        active:()=>selected===session&&current===rows&&token===request&&!dashboard.hidden&&review.open,
+        goToPaper:code=>{
+          const button=[...accounts.children].find(b=>b.firstChild.textContent===code);
+          if(button)open(code,button,{code,index:rows.get(code).length-1,question:id});
+        }});
+    }
   }
   async function questions(){
     const ticket=++request;
@@ -2972,7 +3489,9 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       for(const {id,marks} of items){
         const [,series,paper,no]=id.split('_');
         const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
-        add(menu,'option',label+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
+        const title=selected.group?(menu.children.length+1)+' / '+items.length+' · '+series.toUpperCase()+
+          '/'+paper+' '+no.toUpperCase():label;
+        add(menu,'option',title+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
       }
       // Only choose a starting question when opening a revision from the
       // class list. A manual selection or return from preview takes priority.
@@ -2982,10 +3501,14 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
         if(maxima.length===8)selected.question=marking.firstChange(selected.code,v,maxima);
       }
       if(items.some(q=>q.id===selected.question))menu.value=selected.question;
+      if(selected.group&&pack?.length)selected.question=menu.value;
       show();
     }
     pack=null;
-    options(ids.map(id=>({id})));
+    if(selected.group){
+      menu.disabled=true;
+      el('paper-group-list').textContent='Loading original questions…';
+    }else options(ids.map(id=>({id})));
     try{
       const data=await cloud.paperQuestions();
       if(ticket!==request||dashboard.hidden)return;
@@ -3009,7 +3532,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
         const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
         if(button)return open(prior.code,button,prior);
       }
-      const active=selected.code?accounts.querySelector('[aria-pressed=true]'):
+      const active=selected.group?el('paper-by-question'):selected.code?accounts.querySelector('[aria-pressed=true]'):
         selected.trigger?.isConnected?selected.trigger:preview;
       close();active?.focus();
     }

@@ -2624,7 +2624,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=84e87ee83c31',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=9fcacd345d8f',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
