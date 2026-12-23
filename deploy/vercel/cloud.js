@@ -665,7 +665,8 @@ window.ClassCloud=(()=>{
         const doc=await snapshot('feedback/'+a.uid+'_'+n+'?mask.fieldPaths=version&mask.fieldPaths=marks');
         if(!doc)continue;
         if(Number(doc.fields.version.integerValue)!==n)throw Error('Invalid return');
-        return {version,received,editing,graded:n,marks:values(doc.fields.marks.mapValue.fields,v=>Number(v.integerValue))};
+        const returnedDay=Math.floor((Date.parse(doc.updateTime)+28800000)/86400000);
+        return {version,received,editing,graded:n,returnedDay,marks:values(doc.fields.marks.mapValue.fields,v=>Number(v.integerValue))};
       }
       return {version,received,editing};
     }

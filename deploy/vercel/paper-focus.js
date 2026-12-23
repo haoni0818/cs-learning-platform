@@ -11,6 +11,9 @@ window.PaperFocus=(()=>{
     ['Data compression','Run-length encoding','Maximum run length','Dictionary coding','Space saved']
   ].map(([name,...skills])=>Object.freeze({name,skills:Object.freeze(skills)})));
   const skill=id=>Number.isInteger(id)&&id>=0&&id<24;
+  // G12 uses the same seven-day evidence rules and example rotation.
+  // Keep G11 teacher choices limited to the original Chapter 1 skills.
+  const reviewable=id=>skill(id)||(id>=84&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;
@@ -49,7 +52,7 @@ window.PaperFocus=(()=>{
   // A check-in has a Shanghai date, not a time. A round on the day marks
   // were returned might precede the feedback. Only later dates qualify.
   function recall(state,id,returnedDay,today){
-    if(!skill(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
+    if(!reviewable(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
         !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
     const seen=new Set(),independent=new Set();
     let count=0,result={status:'none',day:null,count,fresh:false};
@@ -128,7 +131,7 @@ window.PaperFocus=(()=>{
   }
   function example(state,id,today,count){
     const first=window.GuestRecall.pick(state,id,today,count);
-    if(!skill(id)||!Number.isInteger(first))return first;
+    if(!reviewable(id)||!Number.isInteger(first))return first;
     const seen=new Set([state.recent?.[id]]);
     for(let d=today-6;d<today;d++){
       const rows=state.logs?.[d];

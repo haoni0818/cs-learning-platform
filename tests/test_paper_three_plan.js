@@ -23,7 +23,7 @@ const fresh=()=>({chapter:3,days:[],cards:{},passed:{},sessions:{}});
 const session=ids=>({ids,day:20,results:[],pos:0});
 
 test('a new Paper 3 learner gets a card outside the pending questions, never the Chapter 1 guide',()=>{
-  assert.equal(topics.length,21);
+  assert.equal(topics.length,24);
   const state=fresh();
   assert.equal(FirstSteps.phase(state,'#today'),null);
   assert.equal(pick(state).id,150);
@@ -37,6 +37,19 @@ test('a new Paper 3 learner gets a card outside the pending questions, never the
   assert.equal(pick(state).id,60);
   delete state.chapter;
   assert.equal(pick(state).id,0);
+});
+
+test('fresh cards alternate the new topics with theory while protecting pending answers',()=>{
+  const s=fresh();
+  s.cardReviews={};
+  for(const [n,id] of [150,210,160,170,220,180,190,230,200].entries()){
+    assert.equal(pick(s,20+n).id,id);
+    s.cards[id]=true;
+    s.cardReviews[id]={day:20+n,stage:4,due:34+n};
+  }
+  const early=fresh();
+  early.cardReviews={150:{day:19,stage:2,due:22}};early.cards[150]=true;
+  assert.equal(GoalCard.pick(early,20,topics,[84]).id,211);
 });
 
 test('due cards and recent misses follow the selected track and avoid an early repeat',()=>{
@@ -75,13 +88,15 @@ test('Paper 3 practice uses absolute topic IDs and keeps paused work through a t
   state.chapter=3;
   assert.equal(TopicPlan.pending(state,topics,20).topic,19);
   for(let i=15;i<21;i++)for(let j=0;j<3;j++)state.passed[4*i+j]=true;
+  assert.equal(practice(),21);
+  for(let i=21;i<24;i++)for(let j=0;j<3;j++)state.passed[4*i+j]=true;
   assert.equal(practice(),15);
   assert.equal(closest(),null);
 });
 
-test('all Paper 3 choices share both hint styles with no sender fields and retain valid bookmarks',()=>{
+test('all G12 choices share both hint styles with no sender fields and retain valid bookmarks',()=>{
   const state=fresh(), hints=new Set();
-  for(let i=15;i<=20;i++){
+  for(let i=15;i<24;i++){
     for(let j=0;j<4;j++){
       assert.ok(StudyMarks.toggle(state,{kind:'card',id:10*i+j}));
       const skill=4*i+j;
@@ -110,10 +125,36 @@ test('all Paper 3 choices share both hint styles with no sender fields and retai
       }
     }
   }
-  assert.equal(hints.size,72);
-  assert.equal(StudyMarks.list(state).length,42);
-  for(const suffix of ['1/60/0/0','3/60/0/0','2/84/0/0','2/82/4/1','2/82/0/2']){
+  assert.equal(hints.size,108);
+  assert.equal(StudyMarks.list(state).length,63);
+  for(const suffix of ['1/60/0/0','3/60/0/0','2/96/0/0','2/82/4/1','2/82/0/2']){
     assert.equal(PeerQuestion.parse(topics,'#challenge/'+suffix),null);
   }
   for(const suffix of ['1/23/15/0','2/24/0/1','2/58/3/1'])assert.ok(PeerQuestion.parse(topics,'#challenge/'+suffix));
+});
+
+test('daily G12 rotation mixes programming and Paper 3 without exhausting either strand',()=>{
+  const {GuestNetworks:bank}=window;
+  const state={...fresh(),tries:{}},tracked=new Set();
+  const all=bank.skills.filter(id=>id>=60);
+  for(let day=0;day<9;day++){
+    for(const extra of [true,false]){
+      const pool=bank.cycle(state,day,extra);
+      assert.deepEqual([...pool].sort((a,b)=>a-b),[...all]);
+      assert.ok(pool[0]<84&&pool[1]>=84&&pool[2]<84);
+      if(!extra)for(const id of pool.slice(0,3)){
+        tracked.add(id);state.tries[id]=(state.tries[id]||0)+1;
+      }
+    }
+  }
+  assert.equal(tracked.size,27);
+  for(const id of all)state.tries[id]=id>=84?5:0;
+  assert.ok(bank.cycle(state,55,false)[1]>=84);
+  const links=[[84,85,86,84],[88,89,90,89],[92,93,94,92]];
+  for(const [i,row] of links.entries()){
+    for(const [j,id] of row.entries())assert.equal(bank.links.get(210+i*10+j),id);
+    assert.ok(bank.sketches[i+15]?.startsWith('M'));
+  }
+  state.chapter=2;
+  assert.ok(bank.cycle(state,55,false).every(id=>id>=24&&id<60));
 });

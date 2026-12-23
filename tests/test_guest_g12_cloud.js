@@ -64,11 +64,12 @@ const returned={fields:{version:{integerValue:'1'},comment:str('Check the constr
 test('Today and Mistakes share a masked lookup and separate pending versions from previous marks',async()=>{
   const {api,calls,replies}=await fixture();
   const receipt=n=>({fields:{version:{integerValue:String(n)},received:fields.received}});
-  replies.push(404,receipt(1),receipt(2),404,404,returned);
+  replies.push(404,receipt(1),receipt(2),404,404,{...returned,updateTime:'2026-12-23T16:01:00Z'});
   const [today,book]=await Promise.all([api.g12Work().overview(),api.g12Work().overview()]);
   assert.equal(today,book);
   assert.equal(today.version,2);
   assert.equal(today.graded,1);
+  assert.equal(today.returnedDay,Date.UTC(2026,11,24)/86400000);
   assert.equal(today.marks.book,2);
   assert.equal(calls.length,6);
   assert.equal(JSON.stringify(today).includes('constructor'),false);

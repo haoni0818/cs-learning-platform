@@ -9,14 +9,14 @@ from network_feedback_c import FEEDBACK as WEB
 from scripts.guest_networks import network_topics
 
 
-def paper_three():
+def _choice_topics(source, seed, start):
     result = []
     seen = set()
-    for n, topic in enumerate(FIRST + LAST, 13):
+    for n, topic in enumerate(source, start):
         cards = [dict(front=f, back=b) for f, b in topic["cards"]]
         skills = []
         for s, skill in enumerate(topic["skills"]):
-            rng = Random(f"paper-3-v1:{n}:{s}")
+            rng = Random(f"{seed}:{n}:{s}")
             positions = [0, 1, 2, rng.randrange(3)]
             rng.shuffle(positions)
             items = []
@@ -26,16 +26,31 @@ def paper_three():
                 rng.shuffle(options)
                 options.insert(key, answer)
                 if len(set(options)) != 3 or prompt in seen or not all(v.strip() for v in entry):
-                    raise ValueError(f"Invalid Paper 3 prompt for {n} / {s}")
+                    raise ValueError(f"Invalid choice prompt for {topic['name']} / {s}")
                 seen.add(prompt)
                 items.append(dict(prompt=prompt, format="choice", options=options, key=key,
                                   answer=answer, unit="", hint=hint, explanation=why))
             skills.append(dict(name=skill["name"], items=items))
-        if len(skills) != 3 or len(cards) != 4:
-            raise ValueError(f"Unexpected Paper 3 dimensions at {n}")
+        if (len(skills) != 3 or len(cards) != 4
+                or any(not c["front"].strip() or not c["back"].strip() for c in cards)):
+            raise ValueError(f"Unexpected choice topic dimensions for {topic['name']}")
         result.append(dict(name=topic["name"], skills=skills, cards=cards))
+    return result
+
+
+def paper_three():
+    result = _choice_topics(FIRST + LAST, "paper-3-v1", 13)
     if len(result) != 6:
         raise ValueError("Expected chapters 13 to 18")
+    return result
+
+
+def programming():
+    from g12_review_topics import TOPICS
+
+    result = _choice_topics(TOPICS, "g12-programming-v1", 0)
+    if [t["name"] for t in result] != ["Python OOP", "Declarative programming", "Assembly language"]:
+        raise ValueError("Programming topic order must match the homework skill IDs")
     return result
 
 
@@ -59,4 +74,4 @@ def public_topics():
                 item["check"] = dict(prompt=prompt, options=options, key=keys[i], why=why)
     if feedback:
         raise ValueError("Unexpected option advice")
-    return topics + paper_three()
+    return topics + paper_three() + programming()

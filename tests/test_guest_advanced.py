@@ -1,6 +1,7 @@
 """Publication checks for choice feedback, G12 activities and Python isolation."""
 from base64 import b64encode
 from hashlib import sha256
+import json
 import re
 import unittest
 
@@ -11,7 +12,7 @@ from scripts.guest_python import runtime
 class PublicAdvanced(unittest.TestCase):
     def test_feedback_and_alternative_scenarios(self):
         topics = public_topics()
-        self.assertEqual(len(topics), 15)
+        self.assertEqual(len(topics), 18)
         self.assertEqual(topics, public_topics())
         checks = set()
         for i, topic in enumerate(topics):
@@ -34,6 +35,17 @@ class PublicAdvanced(unittest.TestCase):
                     self.assertEqual(len(set(check["options"])), 2)
                     self.assertIn(check["key"], (0, 1))
         self.assertEqual(len(checks), 108)
+
+    def test_programming_appends_without_moving_the_published_questions_or_answers(self):
+        topics = public_topics()
+        # Older profiles and shared links refer to these exact answer positions.
+        self.assertEqual(sha256(json.dumps(topics[:15]).encode()).hexdigest(),
+                         "aeaf03d5b640d073f126bd56c73be5bbb628ba23f69cf31683bedfdbde6028eb")
+        self.assertEqual([t["name"] for t in topics[15:]],
+                         ["Python OOP", "Declarative programming", "Assembly language"])
+        questions = [q["prompt"] for t in topics for s in t["skills"] for q in s["items"]]
+        self.assertEqual(len(set(questions)), 18 * 3 * 4)
+        self.assertEqual(len({c["front"] for t in topics[15:] for c in t["cards"]}), 12)
 
     def test_worker_script_is_pinned_and_separate_from_the_account_client(self):
         frame = runtime()["python-runner.html"].decode()

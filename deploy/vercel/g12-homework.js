@@ -51,7 +51,7 @@ window.G12Homework=(()=>{
     refresh();
     return refresh;
   }
-  function mistakes(host,{add,button,open,total,other}){
+  function mistakes(host,{add,button,open,total,other,practice}){
     const group=add(host,'details','book-group library-misses');
     group.open=true;
     add(group,'summary','','Checking G12 feedback…');
@@ -69,11 +69,13 @@ window.G12Homework=(()=>{
         if(!missed.length)return;
         add(group,'summary','','G12 homework · '+(pending?'V'+version+' awaiting marks':missed.length+' to review'));
         for(const q of missed){
-          const line=add(add(group,'article','mistake'),'div','book-line'),copy=add(line,'div');
+          const row=add(group,'article','mistake');
+          const line=add(row,'div','book-line'),copy=add(line,'div');
           add(copy,'strong','',questionNumber(q)+' · '+q.title);
-          add(copy,'span','book-date',q.topic+' · V'+graded+' · '+marks[q.id]+' / '+q.marks);
+          add(copy,'span','book-date',q.topic+' · V'+graded+' · '+marks[q.id]+'\u00a0/\u00a0'+q.marks);
           const btn=button(line,'small-btn',pending?'View V'+graded:'Review',()=>open({id:q.id,version:graded,book:true}));
           btn.setAttribute('aria-label',btn.textContent+' · '+questionNumber(q)+' · '+q.title);
+          if(!pending)practice?.(row,data,q);
         }
       }catch{
         if(!group.isConnected)return;

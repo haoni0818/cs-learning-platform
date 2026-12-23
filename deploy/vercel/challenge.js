@@ -39,7 +39,7 @@ window.PeerQuestion = (() => {
   ];
 
   // One alternative strategy for all four scenarios in each network skill.
-  // Chapter 2 and Paper 3 share the same link format and reserve a fourth ID.
+  // All choice banks share the same link format and reserve a fourth ID.
   const choiceHints = [
     [
       'Draw the area served by the network in question. Where are its outer limits?',
@@ -88,7 +88,7 @@ window.PeerQuestion = (() => {
     ],
   ];
 
-  // Paper 3 skills mix notation, calculations and short case studies.
+  // G12 skills mix notation, code, calculations and short case studies.
   // Keep an alternative hint for each item in the published variant order.
   const paperHints = {
     60: [
@@ -199,13 +199,67 @@ window.PeerQuestion = (() => {
       'Which values can the training process change to reduce the difference between prediction and target?',
       'Imagine using the camera far from its training data. What can the learned weights already do?',
     ],
+    84: [
+      'Place the supplied colour and size under their parameter names. Which position is already occupied by the new object?',
+      'Which side of an assignment would still exist on this object after the method has finished?',
+      'Sketch a separate box for each lamp and record its own level in that box.',
+      'Draw an arrow from each variable to its object. Does the assignment create another robot?',
+    ],
+    85: [
+      'Imagine adding a number to the result of calling the getter. What must cross the method boundary?',
+      'Read the expression from left to right. At what point should the function object become a number?',
+      'Consider a subclass that defines a private field with the same spelling. How could the two fields coexist?',
+      'Imagine removing the print call. Would the method supply a different value to its caller?',
+    ],
+    86: [
+      'Trace a value far above the upper limit. Could the lower comparison alone let it through?',
+      'Keep separate columns for the requested seat, the success flag and the seat that survives each step.',
+      'Assume the validity check fails. Which options already changed the stored speed before that point?',
+      'Underline each comparison symbol. Which boundary is missing its equality case?',
+    ],
+    88: [
+      'Imagine swapping both arguments for another person and instrument. Which part of the fact stays fixed?',
+      'Cover the relation name and give each comma-separated term a box of its own.',
+      'Substitute the specific starting point and destination into the pattern without leaving any unknowns.',
+      'Keep the requested colour fixed. Which position in the parentheses would change for another person?',
+    ],
+    89: [
+      'A fact can stand alone. Which statement needs the knowledge base to establish something else first?',
+      'Try marking the end of each statement. Does the conjunction create a new statement of its own?',
+      'Split the rule at IF. Which side names the relationship being defined?',
+      'Suppose the venue is free on Monday and the musicians on Tuesday. Which condition would reject that pairing?',
+    ],
+    90: [
+      'Start with a completed fact for a particular person. Which term would you replace to search for other people?',
+      'Scan once in the given order. Skip a fact only if its direction does not match.',
+      'Make two lists, one for each predicate in the body. Which names appear in both?',
+      'Try writing the first argument of each fact into both gaps in the goal. Does the resulting pair match?',
+    ],
+    92: [
+      'Look at the instruction itself. Would changing the contents of memory affect a literal load?',
+      'Follow the instruction to the cell it names. Does it tell you to treat the result as another address?',
+      'Separate the base address and the offset. Which two values form the effective address?',
+      'Imagine the loop moving to another row without rewriting the instruction. Which operation can follow that movement?',
+    ],
+    93: [
+      'Number the table positions from zero and move your finger as each index instruction executes.',
+      'Make two columns for the register and the equality result. Which column changes during the test?',
+      'Draw a box for the accumulator and a separate box for memory. A later arithmetic operation changes which box?',
+      'Before the last addition, read the memory cell again. Is its content still the starting value?',
+    ],
+    94: [
+      'Trace the next instruction after the conditional jump, then stop as soon as execution reaches an END.',
+      'Test the same instruction with a nonzero accumulator. Would it still transfer control to the label?',
+      'If you reload the original memory location later, it must contain the new value. Which action makes that happen?',
+      'Make a tally whenever execution enters the loop body. Include the pass that triggers the exit.',
+    ],
   };
 
   const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
   const text = value => typeof value==='string' && value.trim().length>0;
   const size = skill => skill>=24 ? 4 : skill===0 || skill===16 ? 9 : 16;
   const allowed = (skill,index,style) =>
-    valid(skill,84) && valid(index,size(skill)) && valid(style,2) &&
+    valid(skill,96) && valid(index,size(skill)) && valid(style,2) &&
     (skill<24 || (skill%4<3 && window.GuestNetworks?.skills?.includes(skill)));
 
   function choice(item) {
@@ -221,7 +275,8 @@ window.PeerQuestion = (() => {
     if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
     if (skill>=24 ? !choice(item) : item.format==='choice') return null;
     const alternative = skill<24 ? approach[skill] : skill<60 ?
-      choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill][index];
+      choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill]?.[index];
+    if(style===1&&!text(alternative))return null;
     return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};
   }
 

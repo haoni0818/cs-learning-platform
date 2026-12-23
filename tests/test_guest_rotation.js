@@ -59,6 +59,43 @@ test('Paper 3 chapter, topics, exact variants and flashcards survive a clean pro
   assert.equal(client(14).GuestRecall.networks,null);
 });
 
+test('G12 programming progress persists without admitting reserved slots or private fields',()=>{
+  const {GuestRecall:r,GuestCards:c,StudyMarks:m,CleanProfile:clean}=client(18);
+  const round=ids=>({day:10,ids,pos:0,results:[],item:3});
+  const s={chapter:3,passed:{},sessions:{daily:round([68,86,72]),focus:round([92,93]),
+    'skills-21':round([84,85,86]),'cards-22':{...round([220,221,222,223]),cards:true}},
+    goalCards:{10:233},days:[9],logs:{9:[60,90,82].map(id=>({id,correct:true,index:2,answer:'private'}))}};
+  for(let topic=21;topic<24;topic++){
+    for(let j=0;j<4;j++){
+      const id=4*topic+j;
+      s.passed[id]=true;
+      assert.equal(r.record(s,id,3,10,false),j<3);
+      assert.equal(m.toggle(s,{kind:'practice',id,index:3}),j<3);
+      assert.ok(c.record(s,10*topic+j,10,false));
+      assert.ok(m.toggle(s,{kind:'card',id:10*topic+j}));
+    }
+    assert.equal(c.record(s,10*topic+4,10,true),false);
+  }
+  const out=plain(clean.copy(s));
+  assert.deepEqual(plain(clean.copy(out)),out);
+  assert.equal(out.chapter,3);
+  assert.equal(out.sessions['skills-21'].title,'Unit 21');
+  assert.equal(out.sessions.focus.title,'Unit 23');
+  assert.equal(out.sessions['cards-22'].title,'Unit 22');
+  assert.deepEqual(out.sessions.daily.ids,[68,86,72]);
+  assert.equal(out.goalCards[10],233);
+  assert.equal(out.logs[9][1].id,90);
+  assert.ok(!JSON.stringify(out).includes('private'));
+  assert.equal(Object.keys(out.passed).length,9);
+  assert.equal(out.marks.length,21);
+  assert.equal(r.queue(out,11).length,9);
+  assert.equal(c.queue(out,11).length,12);
+  const old=plain(client(15).CleanProfile.copy(out));
+  assert.equal(old.chapter,3);
+  assert.deepEqual(old.sessions,{});
+  assert.equal(old.marks,undefined);
+});
+
 test('review cycles cover every non-source variant before repeating even with misses and hints',()=>{
   const {GuestRecall:r,CleanProfile:clean}=client();
   for (const [id,count] of [[0,9],[2,16],[24,4],[60,4],[82,4]]) {

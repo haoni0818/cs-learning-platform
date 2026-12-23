@@ -7,7 +7,7 @@ window.TopicPlan = (() => {
 
   function plan(state, topics, topic) {
     const unit = topics?.[topic];
-    if (!natural(topic) || topic >= 21 || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
+    if (!natural(topic) || topic >= topics?.length || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
     const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
     const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);

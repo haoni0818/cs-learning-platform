@@ -481,12 +481,25 @@
       button(strip,'small-btn','Resume',()=>start('apply'));
     }
   }
+  // Display programming as a separate strand without changing chapter
+  // numbers, saved topic indices or the order of existing Paper 3 skills.
+  function topicList(container,render){
+    const indices=topics.map((_,i)=>i).filter(currentTopic);
+    if(state.chapter!==3||!indices.some(i=>i>=21)){
+      indices.forEach(i=>render(topics[i],i));
+      return;
+    }
+    container.classList.add('g12-units');
+    for(const [name,programming] of [['Programming',true],['Paper 3',false]]){
+      add(container,'h2','strand',name);
+      for(const i of indices)if((i>=21)===programming)render(topics[i],i);
+    }
+  }
   function decks(plan){
     cardToolbar(plan);
     const grid=add(app,'section','decks');
     grid.setAttribute('aria-label','Flashcard decks');
-    topics.forEach((topic,i)=>{
-      if(!currentTopic(i))return;
+    topicList(grid,(topic,i)=>{
       const k='cards-'+i;
       const total=topic.cards.length,known=count('cards',i);
       const ready=plan.ready.filter(id=>Math.floor(id/10)===i).length;
@@ -607,7 +620,16 @@
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
+  const codePrompts=new Set(networks.topics.slice(15).flatMap(topic=>
+    topic.skills.flatMap(s=>s.items.map(q=>q.prompt))));
   function terms(owner,txt){
+    if(codePrompts.has(txt)&&txt.includes('\n')){
+      const first=txt.indexOf('\n');
+      window.TermHelp.render(owner,txt.slice(0,first));
+      const block=add(owner,'code','review-code');
+      for(const line of txt.slice(first+1).split('\n'))add(block,'span','',line);
+      return;
+    }
     window.TermHelp.render(owner,txt);
     // A glossary button must stay with its value, even on a narrow screen.
     for(const unit of owner.querySelectorAll('.term-help-word')){
@@ -819,7 +841,9 @@
   // Keep lesson evidence separate from the grade. A dated attempt can only
   // describe this skill, never the student's performance on a whole paper.
   function paperCheck(host,skill,returnedDay,place){
-    if(!profiles.cloud||!window.PaperFocus.name(skill))return;
+    const programming=window.ClassCloud?.g12&&skill>=84;
+    const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
+    if(!profiles.cloud||!name)return;
     const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
@@ -831,11 +855,10 @@
       unknown:'Correct · Hint use unknown',independent:'Correct without a hint',
       retained:'You solved two examples on different days without hints.'
     }[status];
-    const name=window.PaperFocus.name(skill);
     const good=status==='independent'||status==='retained';
     const box=add(host,'div','paper-check check-'+place+(good?' checked':''));
     if(place==='book'){
-      add(box,'span','',name+' · '+label);
+      add(box,'span','',(programming?'Daily three · ':'')+name+' · '+label);
       return;
     }
     const title=place==='finish'?name:'Daily three · '+name;
@@ -845,7 +868,11 @@
   function paperMistakes(wrap,total,other){
     if(profiles.cloud&&window.ClassCloud?.g12){
       const entry=refreshPapers;
-      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other});
+      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,
+        practice:(row,data,q)=>{
+          const skill=window.G12Focus.recent(data,q,state,day());
+          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
+        }});
       refreshPapers=()=>{entry?.();refresh();};
       return;
     }
@@ -1106,7 +1133,7 @@
     if(focus){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
   const guideKey=()=>key+':guide:'+profiles.id;
-  const trackName=id=>id>=60?'Paper 3':id>=24?'Ch. 2':'Ch. 1';
+  const trackName=id=>id>=60?'G12':id>=24?'Ch. 2':'Ch. 1';
   const profileKey=()=>key+':'+(profiles.cloud?'account':'guest')+':'+profiles.id;
   function openPython(id){
     const dest='#paper-4'+(id?'/'+id:'');
@@ -1215,7 +1242,7 @@
       showMistakes(book,work,cards,warmups,decisions,experiments,authored,total,n);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
-    const total=state.chapter===3?(mode==='cards'?24:18):state.chapter===2?(mode==='cards'?36:27):24;
+    const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
     add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
     if(!state.chapter){
@@ -1225,15 +1252,15 @@
     }
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
-    topics.forEach((topic,i)=>{
-      if(!currentTopic(i))return;
+    topicList(grid,(topic,i)=>{
       const k='skills-'+i;
       const key=pausedFocus?.topic===i&&!state.sessions[k]?'focus':k;
       const b=button(grid,'unit','',()=>start(key,i));
       const score=count('passed',i);
       const size=topic.skills.length;
-      const num=add(b,'span','number',score===size?'':String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
-      if(score===size){num.classList.add('done');lineIcon(num,'check');}
+      if(score===size)lineIcon(add(b,'span','number done'),'check');
+      else if(i>=21)sketch(b,i);
+      else add(b,'span','number',String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
       const detail=add(b,'span','detail');
       add(detail,'strong','',i>=15?topic.name.split(' · ').at(-1):topic.name);
       const row=add(detail,'span','sub');
@@ -1345,16 +1372,21 @@
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
     // Keep the reason in this view only. Session sync keeps ordinary IDs.
-    if(pick!==null)teacherPicks.set(session,{id:pick,returnedDay:homePaper?.summary?.returnedDay});
+    if(pick!==null)teacherPicks.set(session,{id:pick,number:homePaper?.related,returnedDay:homePaper?.summary?.returnedDay});
     if(variants)session.variants=variants;
     save();show();
   }
-  async function startDaily(today){
-    const page=homePaper;
+  async function startDaily(today,paused){
+    const programming=state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12;
+    const page=programming?(homePaper??={}):homePaper;
     if(page?.starting)return;
+    if(programming){
+      page.summary=null;
+      page.pending=window.ClassCloud.g12Work().overview().then(summary=>{page.summary=summary;});
+    }
     // Reuse the masked summary already requested for Today. A slow or
     // unavailable school connection must not hold up the daily lesson.
-    if(page?.pending&&!state.chapter&&!guideStep()){
+    if(page?.pending&&(programming||!state.chapter&&!guideStep())){
       page.starting=true;
       const launch=app.querySelector('[data-goal="daily"]');
       launch?.setAttribute('aria-busy','true');
@@ -1366,15 +1398,31 @@
         clearTimeout(timer);page.starting=false;
         launch?.removeAttribute('aria-busy');
       }
-      if(homePaper!==page||state.sessions.daily||today!==day()||document.querySelector('dialog[open]'))return;
+      if(homePaper!==page||(paused?state.sessions.daily!==paused:state.sessions.daily)||today!==day()||document.querySelector('dialog[open]'))return;
     }
-    const {ids,due,pick}=skillPlan(today,false);
+    if(paused){
+      const match=window.G12Focus.resume(page.summary,paused,today);
+      if(match)teacherPicks.set(paused,match);
+      else teacherPicks.delete(paused);
+      session=paused;slot='daily';show();return;
+    }
+    const plan=skillPlan(today,false);
+    const {ids,due}=plan;
+    const follow=programming?window.G12Focus.pick(page.summary,state,today,ids,due):null;
+    if(follow){
+      ids[follow.slot]=follow.id;
+      page.related=follow.number;
+    }
+    const pick=follow?.id??plan.pick;
     const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,pick);
   }
   function start(key,i,fromToday=false){
     const today=day();
     if(state.sessions[key]){
+      const paused=state.sessions[key];
+      if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
+          paused.ids.some(id=>id>=84&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
       session=state.sessions[key];slot=key;
       if(key!=='daily'||session.day===today){show();return;}
       delete state.sessions.daily;
@@ -1556,7 +1604,10 @@
     const question=add(panel,'article',peer?'question challenge-question':'question');
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
-    add(kicker,'div','eyebrow',session.title===subject?'Choose one answer':subject);
+    const origin=slot==='daily'&&teacherPicks.get(session);
+    const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
+    add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
+    if(id>=84)question.classList.add('program-question');
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
     if(session.item===undefined&&(scheduled||slot==='daily'))session.hintUsed=false;
@@ -1633,7 +1684,8 @@
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
-    else if(slot==='daily'&&teacherPicks.get(session)?.id===id)add(question,'span','review-context','Your teacher recommended this skill after Week 1.');
+    else if(origin?.id===id)add(question,'span','review-context',origin.number?
+      'A new example on the same topic. Your homework mark stays the same.':'Your teacher recommended this skill after Week 1.');
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');

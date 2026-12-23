@@ -3,7 +3,7 @@
 // Chapters share the old four-slot skill numbering. Each network topic
 // leaves its fourth position unused. Card IDs use a separate base of ten.
 window.GuestNetworks=((topics)=>{
-  const titles=['Information representation','Communication','Paper 3 review'];
+  const titles=['Information representation','Communication','G12 review'];
   const sketches=[
     'M12 4h8v7h-8zM4 21h8v7H4zM20 21h8v7h-8zM16 11v5M8 21v-5h16v5',
     'M4 5h24v8H4zM4 19h24v8H4zM8 9h1M8 23h1M20 9h4M20 23h4',
@@ -19,28 +19,40 @@ window.GuestNetworks=((topics)=>{
     'M7 7h18v18H7zM12 12h8v8h-8zM12 3v4M20 3v4M3 12h4M3 20h4M25 12h4M25 20h4M12 25v4M20 25v4',
     'M4 5h24v20H4zM4 11h24M9 16l3 3-3 3M16 22h6',
     'M6 13h20v14H6zM10 13V9a6 6 0 0 1 12 0v4M16 19v3',
-    'M4 5h6v6H4zM4 21h6v6H4zM22 13h6v6h-6zM10 8l12 8-12 8'
+    'M4 5h6v6H4zM4 21h6v6H4zM22 13h6v6h-6zM10 8l12 8-12 8',
+    'M16 3 4 9v14l12 6 12-6V9zM4 9l12 6 12-6M16 15v14M10 6l12 6',
+    'M11 4h10v7H11zM16 11v5M7 21v-5h18v5M3 21h8v7H3zM21 21h8v7h-8z',
+    'M5 4h22v24H5zM10 10h4M18 10h4M10 16h4M18 16h4M10 22h4M18 22h4'
   ];
   // Link cards to skills only when they practise the same distinction.
   const transfer=[
     [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
     [0,1,2,1],[0,1,2,2],[0,1,1,2],[0,1,1,1],
-    ...topics.slice(9).map(()=>[0,1,2,0])
-  ];
+    ...topics.slice(9,15).map(()=>[0,1,2,0]),
+    [0,1,2,0], [0,1,2,1], [0,1,2,0] // Python, declarative, assembly
+  ].slice(0,topics.length);
   const links=new Map();
   transfer.forEach((row,i)=>row.forEach((skill,j)=>links.set(60+10*i+j,24+4*i+skill)));
   const skills=topics.flatMap((t,i)=>t.skills.map((_,j)=>24+4*i+j));
-  const inChapter=(state,i)=>state.chapter===3?i>=15&&i<21:state.chapter===2?i>=6&&i<15:i<6;
+  const inChapter=(state,i)=>state.chapter===3?i>=15&&i<6+topics.length:state.chapter===2?i>=6&&i<15:i<6;
 
   function cycle(state,day,extra){
     const pool=skills.filter(id=>inChapter(state,Math.floor(id/4)));
-    if(extra)return pool.map((_,i)=>pool[(day*5+i*7)%pool.length]);
-    // New students encounter local networks before subnetting. Return to
-    // weak skills on the due dates assigned by the shared review queue.
     const tries=id=>state.tries?.[id]||0;
-    // Mix three chapters each day on Paper 3, with the least practised first.
-    const order=id=>state.chapter===3?(id%4)*6+((Math.floor(id/4)-15+day)%6):id;
-    return pool.sort((a,b)=>tries(a)-tries(b)||order(a)-order(b));
+    const shuffled=ids=>ids.map((_,i)=>ids[(day*5+i*7)%ids.length]);
+    if(state.chapter!==3)return extra?shuffled(pool):pool.sort((a,b)=>tries(a)-tries(b)||a-b);
+    // Rank the two strands independently so earlier Paper 3 attempts never
+    // crowd out programming (or vice versa). Scheduled reviews take priority
+    // over this rotation in the host's daily planner.
+    function rank(ids,first,units){
+      if(extra)return shuffled(ids);
+      const order=id=>(id%4)*units+((Math.floor(id/4)-first+day)%units);
+      return ids.sort((a,b)=>tries(a)-tries(b)||order(a)-order(b));
+    }
+    const paper=rank(pool.filter(id=>id<84),15,6);
+    const code=rank(pool.filter(id=>id>=84),21,3);
+    if(!code.length)return paper;
+    return code.flatMap((id,i)=>[paper[2*i],id,paper[2*i+1]]);
   }
   function heading(host,state,{add,button,count,choose,lineIcon}){
     const current=state.chapter||1;
@@ -69,8 +81,8 @@ window.GuestNetworks=((topics)=>{
         b.dataset.chapter=n;
         const copy=add(b,'span','');
         add(copy,'small','',n===3?'G12 · A Level':'G11 · Chapter '+n);
-        add(copy,'strong','',n===3&&window.OOPPractice?'Paper 3 & Python OOP':name);
-        add(copy,'span','chapter-score',completed[index]+' / '+[24,27,18][index]+' skills passed');
+        add(copy,'strong','',n===3?'Paper 3 & programming':name);
+        add(copy,'span','chapter-score',completed[index]+' / '+[24,27,skills.length-27][index]+' skills passed');
         if(n===current){
           b.setAttribute('aria-current','true');b.autofocus=true;
           lineIcon(add(b,'span','chapter-tick'),'check');

@@ -93,6 +93,17 @@
       // the same deck. Keep the original teaching order inside each deck.
       const firstVisits = [...new Set(history.reverse())];
       const previous = Math.floor((firstVisits.at(-1) ?? -1) / 10);
+      if (state.chapter === 3 && topics.length === 24 && firstVisits.length) {
+        // Introduce a programming concept between Paper 3 topics. Only
+        // change new-card order after all review and transfer priorities.
+        const order = [15,21,16,17,22,18,19,23,20];
+        const start = order.indexOf(previous) + 1;
+        for (let i=0; i<order.length; i++) {
+          const topic = order[(start+i)%order.length];
+          const id = fresh.find(n=>Math.floor(n/10)===topic);
+          if (id !== undefined) return {id, reason:'New card'};
+        }
+      }
       return {id:fresh.find(id => Math.floor(id / 10) > previous) ?? fresh[0], reason:'New card'};
     }
     // A fully rated bank may be between due dates. Pick the nearest review

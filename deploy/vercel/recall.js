@@ -11,14 +11,14 @@
   function extension(length) {
     const topics = Array.from({length},(_,i)=>i+6);
     return Object.freeze({
-      paper3:length===15,
+      paper3:length>=15,
       skills:Object.freeze(topics.flatMap(i=>[4*i,4*i+1,4*i+2])),
       cards:Object.freeze(topics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
       complete:passed=>topics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
     });
   }
   // The bank can load after this module. Only known releases have stable IDs.
-  const banks = new Map([[9,extension(9)], [15,extension(15)]]);
+  const banks = new Map([9,15,18].map(n=>[n,extension(n)]));
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
