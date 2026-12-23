@@ -14,6 +14,12 @@ window.PaperPack=(()=>{
   const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
   const timestamp=v=>typeof v==='string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
   const field=v=>typeof v==='string' && v.length<=maxAnswer && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
+  const shanghai=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const receivedAt=value=>timestamp(value)?shanghai.format(new Date(value))+' Shanghai':'';
+  let guard;
+  const prepareLeave=()=>!guard||guard.check();
+  const stop=()=>guard?.dispose();
 
   // Read the dimensions before handing any compressed bytes to the browser.
   // The teacher tool writes a single still PNG and no text or profile chunks.
@@ -84,6 +90,37 @@ window.PaperPack=(()=>{
     return image;
   }
 
+  function validDraft(d,ids){
+    return keys(d,['base','current','updated','answers'])&&ids.includes(d.current)&&timestamp(d.updated)&&
+      keys(d.answers,ids)&&ids.every(id=>field(d.answers[id]))&&Number.isInteger(d.base)&&d.base>=0&&d.base<=maxVersions;
+  }
+  // Read only the signed-in student's existing local class-paper archive.
+  // Never create a second draft, send the answers, or use a similarly named
+  // guest file as evidence of progress. Question order comes from the pack.
+  function draftInfo(profile,storageKey,expected){
+    if(!code.test(profile)||!storageKey||!expected?.length)return null;
+    const prefix=storageKey+':paper-v1:';
+    const start=prefix+JSON.stringify([profile,true]).slice(0,-1)+',';
+    try{
+      let result=null;
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(!key?.startsWith(start))continue;
+        const parts=JSON.parse(key.slice(prefix.length)),ids=parts?.[3];
+        if(!Array.isArray(parts)||parts.length!==4||parts[0]!==profile||parts[1]!==true||
+          !Array.isArray(ids)||ids.length!==expected.length||!expected.every(id=>ids.includes(id)))continue;
+        const stored=JSON.parse(localStorage.getItem(key));
+        if(!keys(stored,['versions','draft'])||!Array.isArray(stored.versions)||stored.versions.length)throw Error();
+        const d=stored.draft;
+        if(d===null)continue;
+        if(!validDraft(d,ids)||result)throw Error();
+        const answered=ids.filter(id=>d.answers[id].trim()).length;
+        if(answered||d.base)result={base:d.base,question:ids.indexOf(d.current)+1,answered};
+      }
+      return result;
+    }catch{return {unavailable:true};}
+  }
+
   function archive(pack,{profile,storageKey,cloud},versions=[]) {
     valid(typeof profile==='string' && code.test(profile) && typeof storageKey==='string' && storageKey.length,
       'Select a student or local profile before opening a paper.');
@@ -98,8 +135,7 @@ window.PaperPack=(()=>{
           check(v.answers) && ids.some(id=>v.answers[id].trim()));
       });
       const d=state.draft;
-      valid(d===null || (keys(d,['base','current','updated','answers']) && ids.includes(d.current) &&
-        timestamp(d.updated) && check(d.answers) && Number.isInteger(d.base) && d.base>=0 && d.base<=maxVersions));
+      valid(d===null || validDraft(d,ids));
       return state;
     };
     let previous,work;
@@ -111,7 +147,12 @@ window.PaperPack=(()=>{
         // Confirmed class versions come from the teacher service. Only the
         // current draft is retained locally, under a separate storage key.
         inspect({versions,draft:null});work.versions=versions;
-        if(work.draft?.base<versions.length && same(work.draft.answers,latest()?.answers))work.draft=null;
+        if(work.draft?.base<versions.length && same(work.draft.answers,latest()?.answers)){
+          work.draft=null;
+          // A response may have been lost after the server received this
+          // exact draft. Do not keep offering it as unsent on Today.
+          try{unchanged();localStorage.removeItem(key);previous=null;}catch{}
+        }
       }
       valid(!work.draft||work.draft.base<=work.versions.length);
     }catch{throw Error('Cannot open saved answers safely. Check access and browser storage before continuing.');}
@@ -171,8 +212,10 @@ window.PaperPack=(()=>{
       const next={versions:[...work.versions,row],draft:null};
       if(!cloud)return save(next);
       unchanged();pending=true;
+      let receipt;
       try{
-        if(await cloud.submit(row)===false)throw Error();
+        receipt=await cloud.submit(row);
+        if(receipt===false)throw Error();
       }catch{
         throw Error('Submission not confirmed. Your draft stays on this device. Check your connection and reopen this paper before trying again.');
       }finally{pending=false;}
@@ -181,6 +224,7 @@ window.PaperPack=(()=>{
       try{
         unchanged();localStorage.removeItem(key);previous=null;
       }catch{/* The server receipt still stands if local cleanup is unavailable. */}
+      return receipt;
     }
     function exportFile(){
       valid(latest());
@@ -262,6 +306,7 @@ window.PaperPack=(()=>{
   }
 
   function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall,progress,resume}){
+    stop();
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
     const leave=button(head,'pp-link','‹ Back',close);
@@ -271,6 +316,7 @@ window.PaperPack=(()=>{
     const page=add(root,'div','pp-sheet');
     let pack,book,answers,current,loading=false,dirty=false,sending=false,rebased=false;
     let feedback=new Map(),feedbackUnavailable=false,returnTimer=null,stopLayout=null;
+    const received=new Map();
     const available=()=>root.isConnected;
     function showError(e){
       error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
@@ -285,7 +331,7 @@ window.PaperPack=(()=>{
       page.replaceChildren();error.textContent='';
     }
     function release(){
-      clear();feedback.clear();feedbackUnavailable=false;pack=book=answers=null;
+      clear();feedback.clear();received.clear();feedbackUnavailable=false;pack=book=answers=null;
       dirty=loading=rebased=false;
     }
     function close(){
@@ -302,7 +348,7 @@ window.PaperPack=(()=>{
       progress(path?.edited.length?{version:v,resume:path.resume,
         ids:path.indices.map(i=>pack.items[i].id),edited:path.edited.map(i=>pack.items[i].id)}:null);
     }
-    async function open(data,versions,anchor,returns,unavailable){
+    async function open(data,versions,anchor,returns,unavailable,times){
       // Decode one at a time, releasing the full-size surface immediately.
       // A corrupt later question must not leave an unusable assignment.
       for(const item of data.items){
@@ -314,6 +360,7 @@ window.PaperPack=(()=>{
       pack=data;book=local;
       if(!cloud)leave.textContent='‹ Close paper';
       else{
+        for(const {version} of versions)if(timestamp(times?.[version]))received.set(version,times[version]);
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
         reportProgress();
@@ -321,6 +368,9 @@ window.PaperPack=(()=>{
         focus=null;
         if(feedback.has(version)&&index>=0)return markedQuestion(version,index);
         const marked=feedback.get(book.latest()?.version);
+        if(marked&&resume==='draft'&&book.editing&&marked.version<maxVersions){
+          return edit(pack.items.findIndex(q=>q.id===book.current));
+        }
         if(marked){
           const path=resume===marked.version?plan(pack,book,marked):null;
           resume=null;
@@ -342,7 +392,7 @@ window.PaperPack=(()=>{
           const result=await cloud.load();
           if(!status.isConnected)return;
           valid(Array.isArray(result?.versions));
-          await open(parsePack(result.pack),result.versions,status,result.feedback,result.feedbackUnavailable);
+          await open(parsePack(result.pack),result.versions,status,result.feedback,result.feedbackUnavailable,result.received);
         }catch{
           if(!status.isConnected)return;
           status.textContent='Could not open the class paper. Check your sign-in and connection, then try again.';
@@ -579,7 +629,7 @@ window.PaperPack=(()=>{
       area.oninput=()=>{
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
-        status.textContent=save(index)?'Draft saved':'Not saved';
+        status.textContent=save(index)?(book.editing?'Saved here · Not submitted':'Matches submission'):'Not saved';
         updateRoute?.();
       };
       const nav=add(response,'div','pp-bar pp-actions');
@@ -664,7 +714,8 @@ window.PaperPack=(()=>{
         actions.forEach(el=>el.disabled=true);
         submit.textContent=cloud?'Submitting…':'Saving…';
         try{
-          await book.submit();
+          const confirmation=await book.submit();
+          if(timestamp(confirmation?.received))received.set(version,confirmation.received);
           rebased=false;
           if(submit.isConnected){reportProgress();receipt();}
         }catch(e){
@@ -837,13 +888,18 @@ window.PaperPack=(()=>{
       note.setAttribute('role','status');
       returnTimer=setTimeout(check,60000);
     }
+    function receiptTime(row){
+      const at=receivedAt(received.get(row.version));
+      return !cloud?formatTime(row.submitted):at?'Received '+at:'Received · Server time unavailable';
+    }
     function receipt(){
       const last=book.latest();
       const marked=feedback.get(last.version);
       reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
       add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
-        formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
+        receiptTime(last)+' · '+last.version+' of '+maxVersions+' versions');
+      if(cloud&&book.editing)add(page,'p','pp-outstanding','Your local edits have not been submitted.');
       if(marked)returnedSummary(marked);
       else if(cloud){
         const note=add(page,'p','pp-intro','Your teacher can now see this submission.'+
@@ -875,7 +931,7 @@ window.PaperPack=(()=>{
       for(const row of book.exportFile().versions.slice().reverse()){
         const returned=feedback.get(row.version);
         const detail=add(history,'details');
-        const summary=add(detail,'summary','','Version '+row.version+' · '+formatTime(row.submitted));
+        const summary=add(detail,'summary','','Version '+row.version+' · '+receiptTime(row));
         if(returned){
           add(summary,'strong','pp-history-score','Returned · '+returned.score+' / '+returned.maximum);
           button(detail,'pp-link pp-history-feedback','View feedback for version '+row.version,
@@ -896,14 +952,29 @@ window.PaperPack=(()=>{
       release();
       if(available())button(page,'primary','Reopen paper',start);
     }
-    const observer=new MutationObserver(()=>{
-      if(!available()){
-        observer.disconnect();window.removeEventListener('pagehide',hide);release();
-      }
-    });
+    function warn(event){
+      if(!available()||(!dirty&&!sending))return;
+      event.preventDefault();event.returnValue=true;
+    }
+    function check(){
+      if(!available())return true;
+      if(sending)return false;
+      return !dirty||save(current)||window.confirm('This answer could not be saved. Discard the unsaved text and leave?');
+    }
+    function dispose(){
+      if(guard?.dispose!==dispose)return;
+      guard=null;
+      observer.disconnect();
+      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('beforeunload',warn);
+      release();
+    }
+    const observer=new MutationObserver(()=>{if(!available())dispose();});
+    guard={check,dispose};
     observer.observe(host,{childList:true});
     window.addEventListener('pagehide',hide);
+    window.addEventListener('beforeunload',warn);
     start();
   }
-  return Object.freeze({render,parse,parsePack,archive,plan});
+  return Object.freeze({render,parse,parsePack,archive,plan,draftInfo,receivedAt,prepareLeave,stop});
 })();

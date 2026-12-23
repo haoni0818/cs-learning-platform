@@ -93,7 +93,9 @@ window.CloudProgress=(()=>{
     if(window.G12Homework?.hasPending?.(api.code)&&
         !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
+    if(window.PaperPack?.prepareLeave?.()===false)return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
+    window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);
     api.logout();location.reload();

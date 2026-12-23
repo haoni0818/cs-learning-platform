@@ -24,6 +24,9 @@ header strong{font-size:1.07rem}
 #waiting,#check-records{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
 #delivery span{font-size:.86rem;color:#183b32;background:white;padding:4px 10px;border-radius:8px}
 #class-status{margin:7px 0 0;font-size:.88rem}
+#adapted-practice>summary{cursor:pointer;color:#145744;font-weight:650}
+#adapted-practice>summary:focus-visible{outline:2px solid #176653;outline-offset:5px}
+#adapted-practice[open]>summary{margin-bottom:14px}
 #results .bar{margin-bottom:6px}
 #results th,#results td{padding-inline:8px}
 #results th:first-child,#results td:first-child{padding-left:0}
@@ -56,6 +59,12 @@ header strong{font-size:1.07rem}
   .detail-head select{font-size:.83rem}
 }
 """
+
+# Keep ratings visible, while the old adapted class report, its export and
+# its roster stay together behind an explicit choice.
+_RATINGS, _HEADING, _ADAPTED = reader.CLASS_PANELS.partition('<section class="panel" id="class-review" hidden>')
+if not _HEADING:
+    raise ValueError("Adapted practice report not found")
 
 PAGE = """<!doctype html>
 <html lang="en-GB">
@@ -92,10 +101,9 @@ PAGE = """<!doctype html>
   </div>
   <p id="class-status"></p>
   <section id="g12-teacher" class="panel" hidden></section>
-  <details id="paper-card-teacher" class="panel"><summary>Paper 3 flashcards</summary></details>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
-      <h2 id="paper-heading">Original exam questions</h2>
+      <h2 id="paper-heading">G11 · Week 1 · Original papers</h2>
       <strong id="paper-count" class="badge"></strong>
       <button type="button" id="paper-preview" aria-controls="paper-review" aria-pressed="false">Preview questions</button>
     </div>
@@ -112,14 +120,7 @@ PAGE = """<!doctype html>
       <div id="paper-view"></div>
     </details>
   </section>
-  <section id="delivery">
-    <h3>Adapted practice</h3>
-    <h2 id="submitted-count"></h2>
-    <p id="waiting"></p>
-    <p id="check-records" class="wrong" hidden></p>
-    <p id="report-warning" class="wrong" hidden></p>
-  </section>
-  <section id="lesson-focus" hidden aria-label="Suggested class review"></section>
+  <details id="paper-card-teacher" class="panel"><summary>Paper 3 flashcards</summary></details>
   <details id="question-review" class="panel">
     <summary>Question review <span id="review-total"></span></summary>
     <div class="bar">
@@ -129,6 +130,17 @@ PAGE = """<!doctype html>
     <p id="review-status" role="status"></p>
     <div id="review-items"></div>
   </details>
+""" + _RATINGS + """
+  <details id="adapted-practice" class="panel">
+  <summary>G11 · Adapted practice archive</summary>
+  <p>These optional exercises are separate from the original paper submissions above.</p>
+  <section id="delivery">
+    <h2 id="submitted-count"></h2>
+    <p id="waiting"></p>
+    <p id="check-records" class="wrong" hidden></p>
+    <p id="report-warning" class="wrong" hidden></p>
+  </section>
+  <section id="lesson-focus" hidden aria-label="Suggested class review"></section>
   <section class="panel" id="conflict" hidden>
     <h2>Conflicting histories excluded</h2>
     <p>Check the submission history for these accounts.</p>
@@ -144,7 +156,8 @@ PAGE = """<!doctype html>
     <p class="hint">All times in Shanghai (UTC+8). Last received is the server receipt. On time and late use the student's device clock against the end of 28 December 2026. Scores are for practice.</p>
   </section>
   <section class="panel" id="details" hidden></section>
-""" + reader.CLASS_PANELS + """
+""" + _HEADING + _ADAPTED + """
+  </details>
 </section>
 </main>
 <script src="./cloud.js"></script>

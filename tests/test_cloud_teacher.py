@@ -14,6 +14,11 @@ class CloudTeacherTest(unittest.TestCase):
         page = build_cloud_teacher.render()
         self.assertIn('<section id="dashboard" hidden', page)
         self.assertIn('<script src="./cloud.js"></script>\n<script>', page)
+        self.assertIn('G11 · Week 1 · Original papers', page)
+        archive = page.split('<details id="adapted-practice" class="panel">')[1].split('</details>')[0]
+        for panel in ('delivery', 'waiting', 'results', 'class-review'):
+            self.assertIn('id="' + panel + '"', archive)
+        self.assertNotIn('id="feedback"', archive)
         self.assertNotRegex(page, r'\b(?:localStorage|sessionStorage|fetch|XMLHttpRequest)\b|type="file"|CS-[A-F0-9]{8}')
         [connect] = re.findall(r'connect-src ([^;]+);', page)
         self.assertEqual(set(connect.split()), {
@@ -97,4 +102,62 @@ async function login(pass) {
         script = "\n".join((fixture, (assets / "week-one.js").read_text("utf-8"),
                             build_week_reader.READER, (assets / "teacher.js").read_text("utf-8"), checks))
         proc = subprocess.run(["node", "-"], input=script.encode("utf-8"), capture_output=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))
+
+    @unittest.skipUnless(shutil.which("node"), "Requires Node for the local teacher controller")
+    def test_auto_refresh_watches_an_open_roster_but_pauses_during_a_review(self):
+        controller = Path(build_week_reader.ROOT, "deploy/vercel/teacher.js").read_text("utf-8")
+        fixture = r"""
+const assert = require('node:assert/strict');
+const fields = {}, events = {};
+const el = name => fields[name] ??= {
+  value:'', textContent:'', replaceChildren(){}, focus(){}, reset(){}
+};
+const document = { getElementById:el, addEventListener(name, fn){events[name]=fn;} };
+const window = {addEventListener(){},getSelection(){return {isCollapsed:!selecting};}};
+window.self=window.top=window;
+el('dashboard').hidden=true;
+el('dashboard').querySelectorAll=()=>[{parentElement:el('g12-teacher'),getClientRects:()=>[{}]}];
+const Reader={clear(){},records:new Map(),time:()=> '12:00'};
+const Review={draw(){},reset(){},exporting:()=>false};
+let timer, review=false, edits=false, selecting=false, reads=0, papers=0, roster=0;
+const setTimeout=(fn,ms)=>timer={fn,ms};
+const clearTimeout=()=>{timer=null;};
+window.ClassCloud={
+  teacherLogin:async()=>{},logout(){},
+  async readClass(){reads++;return {roster:[],homework:[],feedback:[],received:{}};}
+};
+window.PaperTeacher={reset(){},editing:()=>false,async refresh(allowed){assert(allowed());papers++;return true;}};
+window.G12Teacher={reset(){},editing:()=>edits,reviewing:()=>review,
+  async refresh(automatic,allowed){assert(allowed());roster++;return true;}};
+"""
+        assertions = r"""
+(async()=>{
+  el('teacher-code').value='example';
+  el('teacher-password').value='synthetic';
+  await el('signin-form').onsubmit({preventDefault(){}});
+  assert.deepEqual([reads,papers,roster],[1,1,1]);
+  assert.ok(timer.ms>89000 && timer.ms<=90000);
+  timer.fn();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([reads,papers,roster],[2,2,2]);
+  for (const state of ['review open','unsaved marks','text selected']) {
+    review=state==='review open';edits=state==='unsaved marks';selecting=state==='text selected';
+    events.selectionchange();
+    assert.ok(el('class-status').textContent.includes('Auto-refresh paused · '+state));
+    timer.fn();
+    assert.equal(timer.ms,10000);
+    assert.deepEqual([reads,papers,roster],[2,2,2]);
+  }
+  selecting=false;
+  timer.fn();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([reads,papers,roster],[3,3,3]);
+  assert.match(el('class-status').textContent,/90 seconds/);
+  el('sign-out').onclick();
+  assert.equal(timer,null);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        proc = subprocess.run(["node", "-"], input="\n".join((fixture, controller, assertions)).encode("utf-8"),
+                              capture_output=True, timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))

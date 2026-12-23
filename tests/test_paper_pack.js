@@ -16,7 +16,8 @@ const file=value=>{
 };
 function client(){
   const window={},store=new Map();
-  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],
+    getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   vm.runInNewContext(source,{window,localStorage,Blob,TextDecoder,atob,btoa});
   const api=window.PaperPack;
   return {api,store,localStorage,pack:api.parsePack(input())};
@@ -97,6 +98,44 @@ test('a failed local write, blank paper, unchanged revision or oversized field n
   await assert.rejects(book.submit(),/quota/);
   assert.equal(book.latest().version,1);
   assert.equal(api.archive(pack,context).answers[ids[1]],'new');
+});
+
+test('Today only summarises the current class draft and never includes answer text',()=>{
+  const {api,pack,store,localStorage}=client();
+  const status=()=>api.draftInfo(profile,context.storageKey,[...ids].reverse());
+  const options={...context,cloud:{}};
+  const a={[ids[0]]:'private text',[ids[1]]:'  '};
+  for(const opts of [context,{...options,profile:'CS-BBBBBBBB'},{...options,storageKey:'other'}]){
+    api.archive(pack,opts).draft(ids[1],a);
+  }
+  assert.equal(status(),null);
+  const book=api.archive(pack,options);
+  book.draft(ids[1],book.answers);
+  assert.equal(status(),null);
+  book.draft(ids[1],a);
+  assert.deepEqual({...status()},{base:0,question:2,answered:1});
+  assert.equal(api.draftInfo(profile,context.storageKey,[ids[0]]),null);
+  const before=new Map(store);
+  localStorage.getItem=()=>{throw Error('storage denied');};
+  assert.deepEqual({...status()},{unavailable:true});
+  assert.deepEqual(store,before);
+});
+
+test('a lost receipt clears only a draft matching the latest server version',()=>{
+  const {api,pack,store}=client();
+  const options={...context,cloud:{}},book=api.archive(pack,options);
+  const answers={[ids[0]]:'draft',[ids[1]]:''};
+  book.draft(ids[0],answers);
+  const first={version:1,submitted:'2026-12-17T10:05:00.000Z',answers};
+  const later={...first,version:2,answers:{...answers,[ids[1]]:'new'}};
+  const pending=api.archive(pack,options,[first,later]);
+  assert.equal(pending.stale,true);
+  assert.equal(store.size,1);
+  api.archive(pack,options,[first,later,{...first,version:3}]);
+  assert.equal(store.size,0);
+  assert.equal(api.draftInfo(profile,context.storageKey,ids),null);
+  assert.match(api.receivedAt('2026-12-17T22:05:00.000Z'),/18 Dec.*06:05 Shanghai/);
+  assert.equal(api.receivedAt(null),'');
 });
 
 test('class work waits for confirmation, keeps failed drafts private and sends only one version',async()=>{

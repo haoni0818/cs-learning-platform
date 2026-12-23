@@ -282,6 +282,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .week-label span{border-radius:10px;font-size:12px;font-weight:650;line-height:1.5;padding:3px 9px}
 .week-due{background:#fff0ce;color:#824b0b}
 .week-ok{background:var(--pale);color:#17624a}
+.week-draft .week-ok{color:#784609;background:#fff0cc}
 .week-entry h2{margin:7px 0 3px;font-size:21px;letter-spacing:-.022em}
 .week-info p{font-size:14px;color:var(--muted)}
 .week-entry button{flex:none;padding:11px 14px;font-size:15px;min-width:11.8em}

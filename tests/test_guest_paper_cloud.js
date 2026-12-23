@@ -33,7 +33,7 @@ function marks(isDraft=false,v=1){
   return {name:root+key(isDraft?'markDrafts':'feedback',v),updateTime:stamp,
     fields:{uid:str(uid),version:num(v),items:{mapValue:{fields:Object.fromEntries(rows)}}}};
 }
-function fixture(){
+function fixture(withPack=false){
   const window={},calls=[],queue=[];
   const enqueue=(data,status=200)=>queue.push({data,status});
   async function fetch(url,opts){
@@ -46,6 +46,12 @@ function fixture(){
     assert.equal(opts.cache,'no-store');
     assert.equal(opts.referrerPolicy,'no-referrer');
     calls.push({path:url.slice(base.length),method:opts.method,body:opts.body&&JSON.parse(opts.body)});
+    if(withPack&&url===base+pack)return reply({fields:{format:str('fixture'),title:str('Example'),
+      ids:{arrayValue:{values:Object.keys(items).map(str)}}}});
+    if(withPack&&url.startsWith(base+pack+'/items/')){
+      const id=url.split('/').at(-1);
+      return reply({fields:{id:str(id),marks:num(1),images:{arrayValue:{values:[str('fixture')]}}}});
+    }
     assert.ok(queue.length,'Unexpected Firestore request');
     const {data,status}=queue.shift();
     return reply(await data,status);
@@ -77,12 +83,12 @@ test('only the student can read their latest status, without fetching answers, d
   await login('student');
   await assert.rejects(cloud.readPapers(),/Sign in/);
   await assert.rejects(cloud.savePaperMarks(profile,1,items,options),/Sign in/);
-  for(const v of [1,2])enqueue({fields:{uid:str(uid),version:num(v)}});
+  for(const v of [1,2])enqueue({fields:{uid:str(uid),version:num(v),received:{timestampValue:v===2?stamp:'2026-12-21T08:30:00Z'}}});
   enqueue({},404);
   enqueue(marks(false,2));
-  const summary={version:2,total:50,returnedDay:Math.floor((Date.parse(stamp)+28800000)/86400000),gaps:[{id:first,mark:7,max:9}]};
+  const summary={version:2,received,total:50,returnedDay:Math.floor((Date.parse(stamp)+28800000)/86400000),gaps:[{id:first,mark:7,max:9}]};
   for(const row of await Promise.all([cloud.paperStatus(),cloud.paperStatus()]))assert.deepEqual(plain(row),summary);
-  assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version'),
+  assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received'),
     key('feedback',2)+'?mask.fieldPaths=uid&mask.fieldPaths=version'+
       Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join('')]);
   assert.ok(calls.every(c=>c.method==='GET'));
@@ -97,7 +103,7 @@ test('pending feedback, invalid receipt or mark references and sign-out are dist
   const {cloud,login,enqueue}=fixture();
   await login('student');
   enqueue(receipt(1));enqueue({},404);enqueue({},404);
-  assert.deepEqual(plain(await cloud.paperStatus()),{version:1});
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received});
   for(const bad of [receipt(2),receipt(1,'peer')]){
     await login('student');enqueue(bad);
     await assert.rejects(cloud.paperStatus(),/receipt/i);
@@ -112,6 +118,79 @@ test('pending feedback, invalid receipt or mark references and sign-out are dist
   await new Promise(resolve=>setImmediate(resolve));
   cloud.logout();finish({});
   await assert.rejects(pending);
+});
+
+test('explicit refresh can see another tab’s new receipt without downloading answers or using the local clock',async()=>{
+  const {cloud,login,enqueue,calls}=fixture();
+  await login('student');
+  enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:0});
+  assert.deepEqual(plain(await cloud.paperStatus({type:'focus'})),{version:0});
+  assert.equal(calls.length,1);
+  const one=receipt(1);
+  one.fields.submitted=num(0);
+  enqueue(one);enqueue({},404);enqueue({},404);
+  const [fresh,cached]=await Promise.all([cloud.paperStatus(true),cloud.paperStatus()]);
+  assert.deepEqual(plain(fresh),{version:1,received});
+  assert.equal(fresh,cached);
+  assert.equal(calls.length,4);
+  for(const call of calls.slice(0,3))assert.match(call.path,/\?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received$/);
+  for(const value of [undefined,{timestampValue:'invalid'},{timestampValue:'2026-02-31T00:00:00Z'}]){
+    one.fields.received=value;
+    enqueue(one);enqueue({},404);enqueue({},404);
+    assert.deepEqual(plain(await cloud.paperStatus(true)),{version:1});
+  }
+});
+
+test('server times stay separate from strict paper versions and survive missing feedback',async()=>{
+  const {cloud,login,enqueue,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  const local='2026-12-21T00:00:00.000Z';
+  const one=receipt(1),two=receipt(2);
+  one.fields.received={timestampValue:local};two.fields.submitted=num(Date.parse(local));
+  enqueue(one);enqueue(two);enqueue({},404);enqueue({},404);enqueue({},404);
+  const result=await work.load();
+  assert.deepEqual(plain(result.versions),[
+    {version:1,submitted:received,answers:{[first]:'Answer 1'}},
+    {version:2,submitted:local,answers:{[first]:'Answer 2'}}
+  ]);
+  assert.deepEqual(plain(result.received),{1:local,2:received});
+  const reads=calls.length;
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:2,received});
+  assert.equal(calls.length,reads);
+  delete one.fields.received;
+  enqueue(one);enqueue(two);enqueue({},404);enqueue({},503);enqueue({},404);
+  const incomplete=await work.load();
+  assert.equal(incomplete.feedbackUnavailable,true);
+  assert.deepEqual(plain(incomplete.received),{2:received});
+  assert.deepEqual(plain(incomplete.versions),plain(result.versions));
+});
+
+test('a new receipt uses the server transform and a lost one must match every answer and submission time',async()=>{
+  const {cloud,login,enqueue,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue({},404);
+  await work.load();
+  const answers=Object.fromEntries(Object.keys(items).map(k=>[k,'Example']));
+  const submitted='2026-12-20T15:59:59.999Z';
+  enqueue({writeResults:[{updateTime:submitted,transformResults:[{timestampValue:stamp}]}]});
+  assert.deepEqual(plain(await work.submit({version:1,answers,submitted})),{received});
+  const write=calls.at(-1).body.writes[0];
+  assert.deepEqual(write.updateTransforms,[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}]);
+  assert.deepEqual(write.currentDocument,{exists:false});
+  enqueue({writeResults:[{updateTime:submitted}]});
+  assert.deepEqual(plain(await work.submit({version:2,answers,submitted})),{received:null});
+  const actual=receipt(3);
+  actual.fields.answers.mapValue.fields=Object.fromEntries(Object.keys(items).map(k=>[k,str(answers[k])]));
+  const lost=()=>{enqueue({},503);enqueue(actual);return work.submit({version:3,answers,submitted});};
+  await assert.rejects(lost());
+  actual.fields.submitted=num(Date.parse(submitted));
+  actual.fields.answers.mapValue.fields[first]=str('Another version');
+  await assert.rejects(lost());
+  actual.fields.answers.mapValue.fields[first]=str(answers[first]);
+  assert.deepEqual(plain(await lost()),{received});
 });
 
 test('teacher joins drafts and feedback to the exact roster receipt and rejects ambiguous codes',async()=>{

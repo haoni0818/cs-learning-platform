@@ -33,13 +33,11 @@ function mount(cloud){
     if(!nodes.has(id))node('div').id=id;
     return nodes.get(id);
   };
-  class MutationObserver{
-    constructor(fn){controls.check=fn;}
-    observe(){}
-  }
   const window={ClassCloud:cloud,addEventListener:(key,fn)=>controls[key]=fn};
   const document={getElementById:get,createElement:node};
-  vm.runInNewContext(source,{window,document,MutationObserver,Reader:{time:value=>value}});
+  vm.runInNewContext(source,{window,document,Reader:{time:value=>value}});
+  controls.check=window.PaperTeacher.refresh;
+  get('sign-out').click=window.PaperTeacher.reset;
   const change=(id,value)=>{const e=get(id);e.value=value;e.onchange();};
   const inspect=()=>get('paper-accounts').children[0].onclick();
   return {get,inspect,change,...controls};
@@ -50,7 +48,7 @@ test('original receipts load separately from images and a fresh receipt leaves a
   let reads=0;
   const ui=mount({readPapers:async()=>snapshot,paperQuestions:async()=>{reads++;return pack;}});
   ui.check();await tick();
-  assert.equal(ui.get('paper-count').textContent,'1 of 3 submitted');
+  assert.equal(ui.get('paper-count').textContent,'1 of 3 submitted · 1 to mark');
   assert.match(ui.get('paper-waiting').textContent,/22222222/);
   assert.equal(reads,0);
   ui.inspect();await tick();
@@ -76,12 +74,28 @@ test('invalid histories do not count as waiting and a bad image source leaves an
   bad.items[0].images=['https://example.invalid/no-image'];
   const ui=mount({readPapers:async()=>data,paperQuestions:async()=>bad});
   ui.check();await tick();
-  assert.equal(ui.get('paper-count').textContent,'1 of 3 submitted');
+  assert.equal(ui.get('paper-count').textContent,'1 of 3 submitted · 1 to mark');
   assert.match(ui.get('paper-status').textContent,/22222222/);
   assert.equal(ui.get('paper-waiting').textContent,'Waiting · '+roster[2]);
   ui.inspect();await tick();
   assert.equal(ui.get('paper-image').children[0].textContent,'Retry images');
   assert.equal(ui.get('paper-answer').textContent,'<em>v2</em>');
+});
+
+test('latest versions drive the count and an interrupted refresh cannot repaint the roster',async()=>{
+  const snapshot=structuredClone(records);
+  const versions=snapshot.homework[0].versions;
+  versions[0].feedback={};
+  versions[1].draft={};
+  snapshot.homework.push({profile:roster[1],versions:[{...version(1),feedback:{}}]});
+  const ui=mount({readPapers:async()=>structuredClone(snapshot),paperQuestions:async()=>pack});
+  await ui.check();
+  assert.equal(ui.get('paper-count').textContent,'2 of 3 submitted · 1 to mark');
+  versions[1].feedback={};
+  await ui.check(()=>false);
+  assert.equal(ui.get('paper-count').textContent,'2 of 3 submitted · 1 to mark');
+  await ui.check();
+  assert.equal(ui.get('paper-count').textContent,'2 of 3 submitted · 0 to mark');
 });
 
 test('a sign-out clears private work and invalidates pending receipt and image reads',async()=>{

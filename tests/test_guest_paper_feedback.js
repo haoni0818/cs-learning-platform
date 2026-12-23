@@ -41,8 +41,26 @@ async function mount(data,options={},store=new Map()){
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
   window.PaperPack.render(host,{add,button,cloud,profile:'CS-AAAAAAAA',storageKey:'test',...options});
   await tick();
-  return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store};
+  return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage};
 }
+
+test('a failed draft save can cancel navigation and sign-out until storage recovers',async()=>{
+  const {get,window,localStorage,events}=await mount({pack,versions:[],feedback:[]});
+  const save=localStorage.setItem;
+  localStorage.setItem=()=>{throw Error('quota');};
+  const box=get('.pp-answer');
+  box.value='unfinished';box.oninput();
+  let asked=0;
+  window.confirm=()=>{asked++;return false;};
+  assert.equal(window.PaperPack.prepareLeave(),false);
+  assert.equal(asked,1);
+  assert.equal(box.value,'unfinished');
+  localStorage.setItem=save;
+  assert.equal(window.PaperPack.prepareLeave(),true);
+  assert.equal(asked,1);
+  window.PaperPack.stop();
+  assert.equal(events.beforeunload,undefined);
+});
 
 test('returned work opens at the first missed mark and a revision keeps the original feedback private and versioned',async()=>{
   const data={pack,versions:[version(1)],feedback:[returned()]};

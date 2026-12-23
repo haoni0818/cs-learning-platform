@@ -760,30 +760,52 @@
       gaps?.length!==draft.ids.length||gaps.some(g=>!draft.ids.includes(g.id)))return null;
     return draft;
   }
+  // The signed-in class owns the assignment. Choosing a study track only
+  // changes practice. Remember the return view without writing a profile.
+  function enterHomework(target,book){
+    if(location.hash===target)return;
+    const entry=profiles.cloud?{homeworkChapter:state.chapter||1,fromMistakes:!!book}:null;
+    try{history.pushState(entry,'',target);}catch{}
+  }
+  function leaveHomework(book){
+    const chapter=profiles.cloud&&history.state?.homeworkChapter;
+    if(chapter===2||chapter===3)state.chapter=chapter;
+    else if(chapter===1)delete state.chapter;
+    if(book||profiles.cloud&&history.state?.fromMistakes){
+      history.replaceState(null,'','#mistakes');return backToMistakes();
+    }
+    mode='skills';
+    const hash=state.chapter===3?'#g12':state.chapter===2?'#chapter-2':window.ClassCloud?.g12?'#chapter-1':'#today';
+    try{history.replaceState(null,'',hash);}catch{}
+    home();
+  }
   function openPapers(local=false,focus=null,resume=null){
     if(!local&&window.ClassCloud?.g12)return openG12();
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     const target=local?'#paper-file':'#homework';
-    if(location.hash!==target)try{history.pushState(null,'',target);}catch{}
+    enterHomework(target,focus);
     document.title='Week 1 · Original questions';
-    const back=()=>{
-      if(focus)return backToMistakes();
-      mode='skills';
-      try{history.replaceState(null,'','#today');}catch{}
-      home();
-    };
+    const back=()=>leaveHomework(focus);
+    const classGate=!local&&!profiles.cloud&&!!window.G12Homework&&!!window.ClassCloud;
     if(!local&&!profiles.cloud){
       const panel=add(app,'section','hw-week');
       button(panel,'exit','‹ Today',back);
       const box=add(panel,'div','hw-panel paper-gate');
-      add(box,'div','eyebrow','G11 · Week 1');
-      add(box,'h1','','Original past papers');
-      add(box,'p','','8 full questions · 52 marks');
+      if(classGate)document.title='Week 1 · Class homework';
+      add(box,'div','eyebrow',classGate?'Week 1':'G11 · Week 1');
+      add(box,'h1','',classGate?'Class homework':'Original past papers');
+      if(classGate){
+        const list=add(box,'ul','paper-classes');
+        for(const [grade,title,total] of [['G11','Original past papers',52],['G12','Library systems',30]]){
+          const row=add(list,'li','');
+          add(row,'strong','',grade);add(row,'span','',title);add(row,'span','paper-total',total+' marks');
+        }
+      }else add(box,'p','','8 full questions · 52 marks');
       if(window.ClassCloud){
-        add(box,'p','','Sign in with your class account to see the original questions, submit your work and make revisions.');
+        add(box,'p','','Your student code opens the right assignment for your class.');
         button(box,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
       }
-      button(box,'exit','Open a paper file from your teacher',()=>openPapers(true));
+      if(!classGate)button(box,'exit','Open a G11 paper file from your teacher',()=>openPapers(true));
     }else{
       const owner=profiles,profile=profiles.id;
       window.PaperPack.render(app,{add,button,back,profile,storageKey:profileKey(),resume,
@@ -795,9 +817,12 @@
     }
     if(!local){
       const old=add(app,'details','paper-legacy');
-      add(old,'summary','','Earlier short answers');
+      add(old,'summary','',classGate?'Paper files & earlier work':'Earlier short answers');
+      if(classGate)button(old,'exit','Open a G11 paper file from your teacher',()=>openPapers(true));
       add(old,'p','','The original eight short exercises have a separate history. They do not count towards the full papers.');
-      button(old,'exit','View short exercises and submissions',openHomework);
+      button(old,'exit','View short exercises and submissions',()=>{
+        if(window.PaperPack.prepareLeave())openHomework();
+      });
     }
   }
   let refreshPapers=null,homePaper=null;
@@ -807,61 +832,83 @@
   }
   function openG12(focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
-    if(location.hash!=='#g12-homework'){
-      history.pushState(focus?.book?{g12FromMistakes:true}:null,'','#g12-homework');
-    }else if(!focus&&history.state?.g12FromMistakes&&window.ClassCloud?.g12){
+    enterHomework('#g12-homework',focus?.book);
+    if(!focus&&(history.state?.fromMistakes||history.state?.g12FromMistakes)&&window.ClassCloud?.g12){
       focus={book:true};
     }
     document.title='G12 homework · Library systems';
-    window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>{
-      if(focus?.book){
-        history.replaceState(null,'','#mistakes');return backToMistakes();
-      }
-      state.chapter=3;mode='skills';
-      history.replaceState(null,'','#g12');home();
-    }});
+    window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>leaveHomework(focus?.book)});
   }
   function homeworkEntry(){
-    if(window.ClassCloud?.g12){
+    if(window.G12Homework&&(window.ClassCloud?.g12||!profiles.cloud&&state.chapter===3)){
       refreshPapers=window.G12Homework.tile(app,{add,button,open:openG12});
       return;
     }
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
-    add(title,'strong','','Homework · Week 1');
+    add(title,'strong','','G11 homework · Week 1');
     const badge=add(title,'span','week-ok','52 marks');
     add(info,'h2','','Original past papers');
     const line=add(info,'p','','8 full questions · 9618 Paper 1');
-    let resume=null;
+    let resume='draft';
     const action=button(row,'small-btn','Open homework →',()=>openPapers(false,null,resume));
     if(!profiles.cloud||!window.ClassCloud?.paperStatus)return;
     const page=homePaper={};
-    const update=refreshPapers=async()=>{
-      if(!row.isConnected||page.pending)return;
-      try{
-        page.pending=window.ClassCloud.paperStatus();
-        const summary=await page.pending;
-        if(!row.isConnected||homePaper!==page)return;
-        page.summary=summary;
-        const {version,total,gaps}=summary;
-        const draft=paperDraftFor(summary);
-        resume=draft?version:null;
-        if(!version||!row.isConnected)return;
-        badge.textContent=gaps?total+' / 52':'Submitted';
-        if(draft){
-          line.textContent='Draft · '+draft.edited.length+' of '+gaps.length+' revised';
-          action.textContent=draft.resume==null?'Review draft →':'Continue · Q'+(draft.resume+1)+' →';
+    const labels=(status,message,cta,attention=false)=>{
+      badge.textContent=status;line.textContent=message;action.textContent=cta+' →';
+      row.classList.toggle('week-draft',attention);
+    };
+    function present(summary){
+      const local=window.PaperPack.draftInfo(profiles.id,profileKey(),Object.keys(window.ClassCloud.paperMaxima));
+      resume=null;
+      if(!summary){
+        labels('Check status',local?.question?'Draft on this device · Receipt unavailable':'Could not verify your submission.','Check homework',true);
+        return;
+      }
+      const {version,total,gaps,received}=summary;
+      if(local?.unavailable){
+        labels('Check draft',(version?'V'+version+' received · ':'')+'Local draft unavailable','Open homework',true);
+        return;
+      }
+      if(local){
+        if(version>=10){
+          labels('Limit reached','V10 received · Local edits not submitted','View versions',true);
           return;
         }
-        const result=!gaps?'Awaiting feedback':gaps.length?gaps.length+' to review':'Full marks';
-        line.textContent='Version '+version+' · '+result;
-        action.textContent=gaps?'View feedback →':'View submission →';
+        resume='draft';
+        if(local.base!==version){
+          labels('Check draft',(version?'V'+version+' received · ':'')+'Compare with this device','Review draft',true);
+          return;
+        }
+        const draft=paperDraftFor(summary);
+        if(draft)resume=version;
+        const next=draft?draft.resume==null?'Review draft':'Continue · Q'+(draft.resume+1):'Continue · Q'+local.question;
+        const progress=draft?draft.edited.length+' of '+gaps.length+' revised':'Draft on this device';
+        labels(version?'V'+(version+1)+' not submitted':'Not submitted',version?'V'+version+' received · '+progress:
+          'Draft on this device · '+local.answered+' of 8 answered',next,true);
+        return;
+      }
+      if(!version){
+        labels('52 marks','8 full questions · 9618 Paper 1','Open homework');return;
+      }
+      const time=window.PaperPack.receivedAt(received);
+      const result=!gaps?time||'Awaiting feedback':gaps.length?gaps.length+' to review':'Full marks';
+      labels(gaps?total+' / 52':'Submitted','V'+version+' received · '+result,gaps?'View feedback':'View submission');
+    }
+    const update=refreshPapers=async(fresh=false)=>{
+      if(!row.isConnected)return;
+      if(page.pending&&!fresh)return;
+      const pending=page.pending=window.ClassCloud.paperStatus(fresh===true);
+      try{
+        const summary=await pending;
+        if(!row.isConnected||homePaper!==page||pending!==page.pending)return;
+        page.summary=summary;
+        present(summary);
       }catch{
-        page.summary=null;resume=null;
-        action.textContent='Open homework →';
-        if(row.isConnected)line.textContent='Open homework to check your submission.';
-      }finally{page.pending=null;}
+        if(!row.isConnected||homePaper!==page||pending!==page.pending)return;
+        page.summary=null;present(null);
+      }finally{if(page.pending===pending)page.pending=null;}
     };
     update();
   }
@@ -929,7 +976,7 @@
     }
     report('cards')(false,0);
     const reportWork=report('work');
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3){
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus){
       reportWork(false,0);
       return;
     }
@@ -937,8 +984,8 @@
     group.hidden=true;
     const updateEntry=refreshPapers;
     let last='';
-    const update=refreshPapers=async()=>{
-      updateEntry?.();
+    const update=refreshPapers=async(fresh=false)=>{
+      updateEntry?.(fresh);
       if(!group.isConnected)return;
       try{
         const {version,gaps=[],returnedDay}=await window.ClassCloud.paperStatus();
@@ -1303,7 +1350,7 @@
       return;
     }
     goals(today,done,planToday);
-    if(state.chapter!==3||window.ClassCloud?.g12)homeworkEntry();
+    if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry();
     if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),open:openPython});
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
     const plan=cardPlan(today);
@@ -2063,7 +2110,16 @@
     if(previewOnly&&!skillPath()){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
-    if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
+    if(['#homework','#papers','#g12-homework'].includes(location.hash)||
+        location.hash==='#short-answers'&&window.ClassCloud?.g12){
+      const g12=window.G12Homework&&(profiles.cloud?window.ClassCloud.g12:location.hash==='#g12-homework');
+      const target=g12?'#g12-homework':'#homework';
+      // Replace aliases and wrong-grade links in place. Pushing here makes
+      // browser Back redirect to the very assignment the student just left.
+      if(location.hash!==target)history.replaceState(null,'',target);
+      if(g12)openG12();else openPapers();
+      return;
+    }
     if(location.hash==='#g12-examples'&&window.G12Recall){
       state.chapter=3;mode='skills';home();
       const shelf=app.querySelector('.recall-list');
@@ -2111,9 +2167,7 @@
     if(location.hash.startsWith('#warmup')){openWarmup();return;}
     if(location.hash.startsWith('#challenge')){openChallenge();return;}
     if(location.hash==='#short-answers'){openHomework();return;}
-    if(['#homework','#papers','#paper-file'].includes(location.hash)){
-      openPapers(location.hash==='#paper-file');return;
-    }
+    if(location.hash==='#paper-file'){openPapers(true);return;}
     if(location.hash==='#week'){
       mode='skills';
       try{history.replaceState(history.state,'','#today');}catch{}
@@ -2136,6 +2190,10 @@
     if(mode==='cards'||location.hash==='#practice')app.querySelector('.head')?.scrollIntoView({block:'start'});
   }
   window.addEventListener('hashchange',async e=>{
+    if(!window.PaperPack.prepareLeave()){
+      if(location.href===e.newURL)history.replaceState(null,'',e.oldURL);
+      return;
+    }
     // The single-file handout toggles Notes with a CSS fragment. Keep its
     // unfinished question when returning from that overlay.
     if(e.oldURL&&new URL(e.oldURL).hash==='#notes'&&!location.hash)return;
@@ -2150,9 +2208,9 @@
     if(e.persisted&&topics&&persistent)location.reload();
   });
   window.addEventListener('storage',e=>{
-    if(paperDraft&&(!e.key||e.key.startsWith(profileKey()+':paper-v1:'))){
+    if(topics&&profiles.cloud&&!window.ClassCloud?.g12&&(!e.key||e.key.startsWith(profileKey()+':paper-v1:'))){
       paperDraft=null;
-      if(!inActivity())refreshPapers?.();
+      if(!inActivity())refreshPapers?.(e.newValue===null);
     }
     if(!topics||!persistent||previewOnly||!profiles.stale(e))return;
     if(inActivity()||document.querySelector('dialog[open]')){profiles.conflict();return;}

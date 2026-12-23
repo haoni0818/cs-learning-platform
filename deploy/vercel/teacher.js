@@ -10,13 +10,34 @@
   const refresh = el('refresh-class'), logout = el('sign-out'), checked = el('class-status');
   const interval = 90000;
   let epoch = 0, signedIn = false, reading = false, timer = null, dueAt = 0;
-  let previous = null, lastCheck = '', idleAfter = 0, interaction = 0;
+  let previous = null, lastCheck = '', idleAfter = 0, interaction = 0, report = '';
   const canPoll = () => signedIn && !dashboard.hidden && !document.hidden &&
     globalThis.navigator?.onLine !== false;
-  function inspecting() {
-    return Date.now() < idleAfter || Review.exporting() || !el('details').hidden ||
-      dashboard.querySelector('details[open]') || window.getSelection()?.isCollapsed === false ||
-      document.activeElement?.matches('input,textarea,select,[contenteditable],button:focus-visible,summary:focus-visible');
+  function pauseReason() {
+    if (window.getSelection?.()?.isCollapsed === false) return 'text selected';
+    if (window.G12Teacher?.editing() || window.PaperTeacher?.editing()) return 'unsaved marks';
+    // An open roster is a watch list. A student answer, preview, archive or
+    // other expanded review must stay still while the teacher is reading.
+    if (window.G12Teacher?.reviewing() || Review.exporting?.() ||
+        [...(dashboard.querySelectorAll?.('details[open]') || [])].some(node =>
+          node.parentElement !== el('g12-teacher') && node.getClientRects().length)) return 'review open';
+    if (document.activeElement?.matches('input,textarea,select,[contenteditable],.g12-roster button:focus-visible,#paper-accounts button:focus-visible'))
+      return 'control in use';
+    return '';
+  }
+  function showStatus() {
+    if (!signedIn || dashboard.hidden || !report) return;
+    const reason = pauseReason();
+    const suffix = reason ? 'Auto-refresh paused · ' + reason + '. Use Refresh class to check now.' :
+      'Checks every 90 seconds while idle';
+    const text = report + ' · ' + suffix;
+    if (checked.textContent !== text) checked.textContent = text;
+  }
+  const inspecting = () => Date.now() < idleAfter || !!pauseReason();
+  // The roster and marking controls are rebuilt as submissions arrive.
+  // Read the resulting state after the event handler has finished.
+  for (const type of ['toggle','click','input','change','selectionchange','focusin','focusout']) {
+    document.addEventListener?.(type, showStatus, type === 'toggle');
   }
   function pauseTimer() {
     clearTimeout(timer);
@@ -29,6 +50,7 @@
   function poll() {
     if (reading || !canPoll()) return;
     // While a review is open, only check local UI state. No server calls.
+    showStatus();
     if (inspecting()) timer = setTimeout(poll, 10000);
     else loadClass(epoch, true);
   }
@@ -47,7 +69,9 @@
     dashboard.hidden = true;
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
+    window.PaperTeacher?.reset();
     window.PaperCardTeacher?.stop();
+    el('adapted-practice').open = false;
     el('lesson-focus').hidden = true;
     el('lesson-focus').replaceChildren();
     Review.reset();
@@ -62,7 +86,7 @@
     pauseTimer();
     reading = false;
     previous = null;
-    lastCheck = '';
+    report = lastCheck = '';
     resetScreen();
     logout.hidden = true;
     form.reset();
@@ -137,7 +161,7 @@
     if (skipped) warnings.push('Invalid ratings excluded · ' + skipped);
     if (affected.size) warnings.push('Homework records with invalid or conflicting histories · ' + affected.size);
     el('submitted-count').textContent = Reader.records.size + ' of ' + members.size + ' submitted';
-    showCodes('waiting', 'Not submitted', missing);
+    showCodes('waiting', 'No adapted practice received', missing);
     showCodes('check-records', 'Check record', check);
     el('report-warning').textContent = warnings.join(' · ');
     el('report-warning').hidden = !warnings.length;
@@ -158,7 +182,10 @@
     reading = true;
     pauseTimer();
     const started = interaction;
+    const applicable = () => ticket === epoch && signedIn &&
+      (!automatic || (canPoll() && started === interaction && !inspecting()));
     if (!automatic) {
+      report = '';
       refresh.disabled = true;
       checked.textContent = 'Loading class…';
     }
@@ -173,20 +200,18 @@
           sessionEnd(lostAccess ? 'Please sign in again.' :
             'Could not load the class. Check your connection and sign in again.', true);
         } else {
-          checked.textContent = 'Refresh unavailable. Showing the class as of ' + lastCheck + ' Shanghai.';
+          report = 'Refresh unavailable.' + (lastCheck ? ' Showing the class as of ' + lastCheck + ' Shanghai.' : '');
         }
         return;
       }
       if (ticket !== epoch || !signedIn) return;
       // A submission may have been opened while a slow request was in flight.
-      if (automatic && (!canPoll() || started !== interaction || inspecting())) return;
+      if (!applicable()) return;
       const current = signature(snapshot);
       if (current !== previous) {
         present(snapshot);
         previous = current;
       }
-      lastCheck = Reader.time(new Date().toISOString());
-      checked.textContent = 'Last checked · ' + lastCheck + ' Shanghai · Checks every 90 seconds while idle';
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
@@ -196,13 +221,26 @@
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.
       if (!automatic) window.StudioTeacher?.refresh();
-      void window.G12Teacher?.refresh(automatic);
+      // Each list has a separate server receipt. A refresh of the archive
+      // alone must never claim both class rosters have just been checked.
+      const results = await Promise.all([
+        window.PaperTeacher?.refresh(applicable),
+        window.G12Teacher?.refresh(automatic, applicable),
+      ]);
+      if (!applicable()) return;
+      if (results.includes(false)) {
+        report = 'Class check incomplete. Use Refresh class to try again.';
+      } else {
+        lastCheck = Reader.time(new Date().toISOString());
+        report = 'Last checked · ' + lastCheck + ' Shanghai';
+      }
     } catch {
       if (ticket === epoch) sessionEnd('Could not verify the class data. Sign in to try again.', true);
     } finally {
       if (ticket === epoch) {
         reading = false;
         refresh.disabled = false;
+        showStatus();
         dueAt = Date.now() + interval;
         schedule();
       }

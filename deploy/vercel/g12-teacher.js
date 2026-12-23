@@ -98,8 +98,9 @@ window.G12Teacher = (() => {
     roster.replaceChildren();
     const submitted = rows.filter(r => r.versions.length);
     const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;
+    count.className = pending ? 'badge needs' : 'badge';
     count.textContent = submitted.length + ' of ' + rows.length + ' submitted' +
-      (pending ? ' · ' + pending + ' to mark' : '');
+      (submitted.length ? ' · ' + pending + ' to mark' : '');
     for (const {code, versions} of rows) {
       const v = versions.at(-1);
       const open = button(roster, '', () => {
@@ -271,6 +272,15 @@ window.G12Teacher = (() => {
       drawReview();
       view.querySelector('select').focus({preventScroll:true});
     };
+    const back = button(top, 'Back to roster', () => {
+      if (saving || !view.contains(back)) return;
+      current = null;
+      drawRoster();
+      drawReview();
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView?.({block:'nearest'});
+    });
+    back.disabled = saving;
     if (conflict) {
       add(view, 'p', 'This submission or its marking has changed. Your unsaved edits are shown below. ' +
         'They cannot overwrite a newer record.', 'wrong');
@@ -402,9 +412,11 @@ window.G12Teacher = (() => {
     }
   }
 
-  async function refresh(automatic = false) {
-    const paused=()=>automatic&&(box.open||edits.size||document.hidden);
-    if (saving||paused()) return;
+  const editing = () => saving || edits.size > 0;
+  const reviewing = () => !!(box.open && (current || preview.open));
+  async function refresh(automatic = false, applicable = () => true) {
+    const paused = () => automatic && (reviewing() || editing() || document.hidden || !applicable());
+    if (saving || paused()) return false;
     const ticket = ++epoch;
     if (!panel.contains(box)) {
       box.open = false;
@@ -414,7 +426,7 @@ window.G12Teacher = (() => {
     }
     try {
       const result = await cloud.g12Roster();
-      if (ticket !== epoch||paused()) return;
+      if (ticket !== epoch || paused()) return false;
       rows = checked(result);
       for (const {code, versions} of rows) {
         for (const v of versions) {
@@ -425,20 +437,22 @@ window.G12Teacher = (() => {
       ready = true;
       status.textContent = '';
     } catch (error) {
-      if (ticket !== epoch || expired(error) || paused()) return;
+      if (ticket !== epoch || expired(error) || paused()) return false;
       if (error?.status === 403) {
         reset();
         panel.replaceChildren(status);
         panel.hidden = false;
         status.textContent = 'Access to G12 submissions is unavailable.';
-        return;
+        return false;
       }
       ready = false;
-      status.textContent = 'Could not check G12 submissions. Refresh class to try again.';
+      status.textContent = (rows.length ? 'Showing previous G12 records. ' : '') +
+        'Could not check G12 submissions. Refresh class to try again.';
     }
     drawRoster();
     if (!ready) count.textContent = 'Check unavailable';
     drawReview();
+    return ready;
   }
 
   document.getElementById('sign-out').addEventListener('click', e => {
@@ -450,5 +464,5 @@ window.G12Teacher = (() => {
   window.addEventListener('beforeunload', e => {
     if (edits.size) { e.preventDefault(); e.returnValue = true; }
   });
-  return Object.freeze({refresh, reset});
+  return Object.freeze({refresh, reset, editing, reviewing});
 })();

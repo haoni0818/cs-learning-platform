@@ -57,6 +57,31 @@ function fixture() {
     keep, mark, cloud, panel, all};
 }
 
+test('watch an open roster, pausing on a selected receipt or an unsaved edit', async () => {
+  const {get,api,cloud,write,latest,all,panel}=fixture();
+  const read=cloud.g12Roster;
+  let reads=0;
+  cloud.g12Roster=async()=>{reads++;return read();};
+  await api.refresh();
+  get('details').open=true;
+  latest.feedback=null;
+  await api.refresh(true);
+  assert.match(get('.badge').textContent,/1 to mark/);
+  assert.equal(reads,2);
+  get('.g12-roster').querySelector('button').onclick();
+  assert(api.reviewing());
+  await api.refresh(true);
+  assert.equal(reads,2);
+  write('Private draft');
+  all(panel).find(n=>n.textContent==='Back to roster').onclick();
+  assert(!api.reviewing());
+  assert(api.editing());
+  await api.refresh(true);
+  assert.equal(reads,2);
+  get('.g12-roster').querySelector('button').onclick();
+  assert.equal(get('.g12-question-note').value,'Private draft');
+});
+
 test('a note-only edit on a legacy return preserves scores and clears as a sparse map', async () => {
   const {get, open, send, write, calls} = fixture();
   await open();

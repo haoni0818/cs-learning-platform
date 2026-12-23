@@ -37,9 +37,13 @@ window.G12Homework=(()=>{
     const description=add(info,'p','',due);
     let target=null;
     const go=button(card,'small-btn','Open homework →',()=>open(target));
+    // Guests can find the assignment while browsing G12. Its details stay
+    // behind the same class sign-in prompt as the direct homework link.
+    if(!window.ClassCloud?.g12)return;
     async function refresh(){
       if(hasPending(window.ClassCloud.code)){
         target=null;
+        card.classList.add('week-draft');
         status.textContent='Unsynced';
         go.textContent='Review draft →';
         description.textContent='Check your edits in this tab before closing it.';
@@ -50,14 +54,15 @@ window.G12Homework=(()=>{
         if(!card.isConnected)return;
         const {version,editing,graded,marks}=result,missed=gaps(marks);
         target=null;
+        card.classList.toggle('week-draft',!!editing);
         if(version&&version===graded&&missed.length){
-          status.textContent=score(result);
-          description.textContent='V'+version+' · '+missed.length+' to review'+(editing?' · Draft saved':'');
+          status.textContent=editing?'V'+(version+1)+' not submitted':score(result);
+          description.textContent='V'+version+(editing?' received · '+score(result):'')+' · '+missed.length+' to review';
           go.textContent=editing?'Continue →':'Review feedback →';
           target={version,resume:true};
         }else if(editing){
-          status.textContent='Draft saved';
-          description.textContent=version?'Editing V'+(version+1)+' · V'+version+' submitted':due;
+          status.textContent=version?'V'+(version+1)+' not submitted':'Not submitted';
+          description.textContent=version?'V'+version+' received · Draft saved to account':'Draft saved · '+due;
           go.textContent='Continue →';
         }else if(version){
           status.textContent=graded===version?score(result):'Submitted';
@@ -67,7 +72,9 @@ window.G12Homework=(()=>{
           status.textContent='30 marks';description.textContent=due;go.textContent='Open homework →';
         }
       }catch{
-        target=null;status.textContent='30 marks';go.textContent='Open homework →';
+        if(!card.isConnected)return;
+        card.classList.add('week-draft');
+        target=null;status.textContent='Check status';go.textContent='Open homework →';
         description.textContent='Open homework to check your latest version.';
       }
     }

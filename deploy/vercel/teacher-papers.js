@@ -14,9 +14,9 @@
   const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
-    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
+    ? createPaperMarking({cloud,add,expired,load:()=>load(),changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
   const modes=marking&&typeof createPaperGroup==='function'?el('paper-modes'):null;
-  let group=null;
+  let group=null,rosterSize=0;
 
   function setMode(byQuestion){
     if(!modes)return;
@@ -47,6 +47,7 @@
     const v=rows.get(code)?.[saved.version-1];
     if(v){
       Object.assign(v,saved);
+      totals();
       if(selected?.code===code && selected.index>=saved.version)marking.sync(rows);
       insights?.render(rows);
     }
@@ -71,7 +72,7 @@
   function reset(){
     marking?.reset();
     insights?.reset();
-    epoch++;rows.clear();close();accounts.replaceChildren();
+    epoch++;rows.clear();rosterSize=0;close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
   }
@@ -111,11 +112,17 @@
     const invalid=roster.filter(code=>groups.get(code)===null);
     return {ready,missing,invalid,total:roster.length};
   }
+  function totals(){
+    const pending=[...rows.values()].filter(history=>!history.at(-1).feedback).length;
+    count.className=pending?'badge needs':'badge';
+    count.textContent=rows.size+' of '+rosterSize+' submitted'+(rows.size?' · '+pending+' to mark':'');
+  }
   function present({ready,missing,invalid,total}){
     rows=ready;
+    rosterSize=total;
     marking?.sync(rows);
     insights?.render(rows);
-    count.textContent=ready.size+' of '+total+' submitted';
+    totals();
     waiting.textContent=missing.length?'Waiting · '+missing.join(' · '):'';
     waiting.hidden=!missing.length;
     status.className=invalid.length?'wrong':'';
@@ -147,20 +154,22 @@
     setMode(!!selected?.group);
     markLabels();
   }
-  async function load(){
+  async function load(applicable=()=>true){
     const ticket=++epoch,started=markRevision;
     panel.hidden=false;
     if(!count.textContent)status.textContent='Checking submissions…';
     try{
       const data=await cloud.readPapers();
-      if(ticket!==epoch||dashboard.hidden)return;
+      if(ticket!==epoch||dashboard.hidden||!applicable())return false;
       // A read started before a successful write can still return old marks.
-      if(started!==markRevision)return load();
+      if(started!==markRevision)return load(applicable);
       present(snapshot(data));
+      return true;
     }catch(err){
-      if(ticket!==epoch||dashboard.hidden||expired(err))return;
+      if(ticket!==epoch||dashboard.hidden||expired(err)||!applicable())return false;
       status.className='wrong';
       status.textContent=(count.textContent?'Showing the previous receipts. ':'')+'Could not check original papers. Use Refresh class to retry.';
+      return false;
     }
   }
 
@@ -179,7 +188,7 @@
     group?.refresh();
     for(const b of accounts.children){
       const code=b.firstChild.textContent,versions=rows.get(code),latest=versions.at(-1);
-      b.children[1].textContent='v'+latest.version+marking.label(code,latest);
+      b.children[1].textContent='v'+latest.version+(marking.label(code,latest)||' · To mark');
       const work=marking.completion(code,latest);
       b.children[3].textContent=!work?'':work.count===8?'Ready for review · '+work.total+'/52':work.count+' of 8 marked';
       b.children[3].hidden=!work;
@@ -355,19 +364,13 @@
     }
   };
 
-  // Follow the existing controller's successful class check, including an
-  // explicit refresh. Loading states have the class button disabled.
-  const watch=new MutationObserver(()=>{
-    if(dashboard.hidden){reset();return;}
-    if(!el('refresh-class').disabled)load();
-  });
-  watch.observe(dashboard,{attributes:true,attributeFilter:['hidden']});
-  watch.observe(el('class-status'),{childList:true});
+  // Status text also changes on focus and selection. Fetch only from an
+  // explicit class read so a pause message cannot itself trigger a read.
+  window.PaperTeacher=Object.freeze({refresh:load,reset,editing:()=>!!marking?.unsaved()});
   el('sign-out').addEventListener('click',e=>{
     if(e?.isTrusted && marking?.unsaved() && !window.confirm('Sign out and discard unsaved marks?')){
       e.preventDefault();e.stopImmediatePropagation();return;
     }
-    reset();
   },true);
   window.addEventListener('pagehide',reset);
 })();
