@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../deploy/vercel/g12-teacher.js'), 'utf8');
+const source = ['g12-focus', 'g12-insights', 'g12-teacher']
+  .map(name => fs.readFileSync(path.join(__dirname, '../deploy/vercel/' + name + '.js'), 'utf8')).join('\n');
 
 function fixture() {
   const all = node => node.children.flatMap(child => [child, ...all(child)]);
@@ -56,6 +57,89 @@ function fixture() {
   return {get, open, send, write, previous, latest, calls, marks, reuse, api:window.G12Teacher,
     keep, mark, cloud, panel, all};
 }
+
+test('class review skips pending revisions and drafts, comparing the latest two returns only', async () => {
+  const {get, api, cloud, previous, latest} = fixture();
+  const pending = {...latest, feedback:null, markingDraft:latest.feedback};
+  const revision = {...latest, version:3, feedback:{...latest.feedback, marks:{book:2, log:2}}};
+  const first = {...previous, feedback:{...previous.feedback, marks:{book:5, log:4}}};
+  cloud.g12Roster = async () => [
+    {code:'CS-AAAAAAAA', versions:[previous, pending, revision]},
+    {code:'CS-BBBBBBBB', versions:[first]},
+    {code:'CS-CCCCCCCC', versions:[previous, pending]},
+    {code:'CS-DDDDDDDD', versions:[]},
+  ];
+  await api.refresh();
+  const review = get('.g12-insights');
+  assert.equal(review.open, false);
+  assert.equal(review.querySelector('strong').textContent, 'Class review · 2 of 3 returned');
+  assert.match(review.querySelector('p').textContent, /1 awaiting marks/);
+  assert.deepEqual(review.querySelector('tbody').children.map(row => row.children.map(n => n.textContent)), [
+    ['Q2', '2 of 2', '3.0 / 5', '0 of 1'],
+    ['Q1', '1 of 2', '3.5 / 5', '1 of 1'],
+  ]);
+  assert.match(review.querySelectorAll('p').at(-1).textContent, /1 of 1 scored higher overall/);
+  const link = review.querySelector('a');
+  assert.equal(link.href, './?v=95#skill/86');
+  assert.equal(link.target, '_blank');
+  assert.equal(link.rel, 'noopener noreferrer');
+  assert.doesNotMatch(JSON.stringify(review), /CS-|Overall|First return|private fields|pass|2026-/);
+  api.reset();
+  assert.equal(review.hidden, true);
+  assert.equal(review.children.length, 0);
+});
+
+test('class review pauses roster refresh while visible and drops obsolete examples', async () => {
+  const {get, api, latest, cloud} = fixture();
+  let reads = 0;
+  const read = cloud.g12Roster;
+  cloud.g12Roster = () => { reads++; return read(); };
+  await api.refresh();
+  get('details').open = true;
+  const review = get('.g12-insights');
+  review.open = true;
+  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  assert(api.reviewing());
+  await api.refresh(true);
+  assert.equal(reads, 1);
+  review.open = false;
+  latest.feedback.marks = {book:5, log:5};
+  await api.refresh(true);
+  assert.equal(reads, 2);
+  assert.equal(review.querySelector('a'), undefined);
+  assert.equal(review.querySelector('span').textContent, 'Full marks throughout');
+  latest.feedback = null;
+  await api.refresh(true);
+  assert.equal(review.querySelector('table'), undefined);
+  assert.equal(review.querySelector('strong').textContent, 'Class review · 0 of 1 returned');
+  cloud.g12Roster = async () => [{code:'CS-AAAAAAAA', versions:[]}];
+  await api.refresh(true);
+  assert.equal(review.hidden, true);
+});
+
+test('only a confirmed return updates the class review, without another roster request', async () => {
+  const {get, open, latest, mark, send, keep, cloud, calls} = fixture();
+  let reads = 0;
+  const read = cloud.g12Roster;
+  cloud.g12Roster = () => { reads++; return read(); };
+  latest.feedback = null;
+  cloud.g12SaveMarkingDraft = async (code, version, marks, comment) => ({stamp:'draft', marks, comment});
+  await open();
+  const review = get('.g12-insights');
+  mark(0, 0);
+  mark(1, 5);
+  await keep().onclick();
+  assert.equal(review.querySelector('table'), undefined);
+  await send().onclick();
+  assert.equal(calls.length, 1);
+  assert.equal(review.querySelector('strong').textContent, 'Class review · 1 of 1 returned');
+  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  mark(0, 5);
+  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  await send().onclick();
+  assert.equal(review.querySelector('a'), undefined);
+  assert.equal(reads, 1);
+});
 
 test('watch an open roster, pausing on a selected receipt or an unsaved edit', async () => {
   const {get,api,cloud,write,latest,all,panel}=fixture();

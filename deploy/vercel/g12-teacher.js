@@ -53,6 +53,7 @@ window.G12Teacher = (() => {
     saving = ready = false;
     preview.open = false;
     preview.querySelectorAll('details').forEach(item => { item.open = false; });
+    insights.reset();
     roster.replaceChildren();
     view.replaceChildren();
     status.textContent = count.textContent = '';
@@ -81,6 +82,8 @@ window.G12Teacher = (() => {
   add(heading, 'strong', 'G12 · Week 1 · ' + week.title);
   const count = add(heading, 'span', '', 'badge');
   const roster = add(box, 'div', undefined, 'g12-roster');
+  const review = add(box, 'details', undefined, 'g12-insights');
+  const insights = createG12Insights(review, week.items, add);
   function prompt(parent, q, i) {
     const question = add(parent, 'details');
     add(question, 'summary', 'Q' + (i + 1) + ' · ' + q.title);
@@ -96,6 +99,7 @@ window.G12Teacher = (() => {
 
   function drawRoster() {
     roster.replaceChildren();
+    insights.render(rows);
     const submitted = rows.filter(r => r.versions.length);
     const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;
     count.className = pending ? 'badge needs' : 'badge';
@@ -106,6 +110,7 @@ window.G12Teacher = (() => {
       const open = button(roster, '', () => {
         current = {code, version:v.version};
         preview.open = false;
+        review.open = false;
         drawRoster();
         drawReview();
         roster.querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -413,7 +418,7 @@ window.G12Teacher = (() => {
   }
 
   const editing = () => saving || edits.size > 0;
-  const reviewing = () => !!(box.open && (current || preview.open));
+  const reviewing = () => !!(box.open && (current || preview.open || review.open));
   async function refresh(automatic = false, applicable = () => true) {
     const paused = () => automatic && (reviewing() || editing() || document.hidden || !applicable());
     if (saving || paused()) return false;

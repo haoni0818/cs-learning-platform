@@ -6,7 +6,7 @@ window.CloudProgress=(()=>{
   const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
-  let sending=null,checking=false,refresh,expired=false;
+  let sending=null,checking=false,refresh,expired=false,goals;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
@@ -57,6 +57,7 @@ window.CloudProgress=(()=>{
         }
         sending=null;
         if(current===null)return;
+        goals?.flush();
         if(dirty())pending(current);
         else sessionStorage.removeItem(pendingKey());
       }
@@ -81,7 +82,9 @@ window.CloudProgress=(()=>{
     try{
       const value=encode(state);
       if(current===value)return true;
+      const previous=current;
       pending(value);
+      if(goals)goals.capture(previous?JSON.parse(previous):null,JSON.parse(value));
       display('Syncing…');clearTimeout(timer);
       const immediate=(state.homework?.versions?.length||0)>latest();
       timer=setTimeout(()=>drain().catch(()=>{}),immediate?0:500);
@@ -95,6 +98,7 @@ window.CloudProgress=(()=>{
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
     if(window.PaperPack?.prepareLeave?.()===false)return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
+    goals?.stop();
     window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);
@@ -110,6 +114,7 @@ window.CloudProgress=(()=>{
     }
     if(blocked){
       if(!dirty()||window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
+        goals?.stop();
         sessionStorage.removeItem(pendingKey());current=null;location.reload();
       }
       return;
@@ -211,13 +216,17 @@ window.CloudProgress=(()=>{
       current=safe;
     }
     mount(code);
-    if(!dirty())display('Synced with your account');
+    goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null);
+    if(!dirty()){
+      display('Synced with your account');
+      goals?.flush();
+    }
     else if(blocked){
       document.querySelector('#app').inert=true;
       display('Another device has newer progress. Reload the cloud copy before editing.',true);
     }
     else drain().catch(()=>{});
-    window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});});
+    window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});else goals?.flush();});
     window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true;}});
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&dirty())drain().catch(()=>{});

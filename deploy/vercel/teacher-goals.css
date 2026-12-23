@@ -1,0 +1,31 @@
+#teacher-goals{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
+#teacher-goals[open]{padding-bottom:18px}
+#teacher-goals>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;min-height:48px;padding:14px 0;font-weight:650;color:#145744}
+#teacher-goals>summary::-webkit-details-marker{display:none}
+#teacher-goals>summary::after{content:"";width:8px;height:8px;flex:none;border:solid #4f665c;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#teacher-goals[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#teacher-goals>summary:focus-visible{outline-offset:0;border-radius:10px}
+#teacher-goals p{font-size:.89rem;margin-bottom:5px}
+#teacher-goals p:empty{display:none}
+#teacher-goals .goals-date{color:#183b32;font-weight:600;font-variant-numeric:tabular-nums}
+#teacher-goals [role=status]{margin-top:10px}
+#teacher-goals .goals-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));
+  align-items:start;gap:20px 32px}
+#teacher-goals table{table-layout:fixed;white-space:normal;margin-top:14px}
+#teacher-goals caption{text-align:left;padding-bottom:8px;font-size:.91rem;color:#4f665c}
+#teacher-goals caption strong{font-size:1.04rem;color:#183b32;margin-right:12px}
+#teacher-goals th,#teacher-goals td{text-align:center;font-size:.86rem;padding:8px 2px;color:#4f665c}
+#teacher-goals th:first-child{text-align:left;width:38%;padding-left:0}
+#teacher-goals thead th{vertical-align:bottom}
+#teacher-goals thead span{display:block;font-weight:600;color:#096854}
+#teacher-goals tbody th{font:600 .86rem/1.45 ui-monospace,Consolas,monospace;color:#183b32}
+#teacher-goals tbody tr:last-child>*{border-bottom:0}
+#teacher-goals td span{display:inline-block;padding:3px 0}
+#teacher-goals .goal-synced{border-radius:8px;font-weight:600;
+  padding-inline:8px;background:#e4f4e8;color:#08654a}
+@media(max-width:395px){
+  #teacher-goals td,#teacher-goals th,#teacher-goals tbody th{font-size:.79rem}
+  #teacher-goals .goal-synced{padding-inline:5px}
+}

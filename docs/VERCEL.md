@@ -1,6 +1,6 @@
-# Public trial v0.94 and guest builds
+# Public trial v0.95 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=94#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=94) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=94#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=94#mistakes)
+[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=95#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=95) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=95#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=95#mistakes)
 
 ## GitHub Pages trial
 
@@ -10,7 +10,7 @@ GitHub Pages serves static files. The trial uses Firebase Authentication and Clo
 - Guests keep local profiles in the same browser and give their teacher the latest homework JSON privately. Anyone using that browser can switch local profiles. **Clear practice** preserves homework. Clearing site data can erase it.
 - Online guests and signed-in students may send a 1–5 star rating after a Daily three or Practice quiz. Ratings below five allow an optional comment. Feedback records omit student codes, scores and answers. The teacher can review ratings separately. The teacher page checks for changes every 90 seconds while visible and idle.
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=94#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=95#today) offers a two-step first lesson for empty profiles. Any real card rating counts towards the flashcard goal. A complete Daily three counts towards the question goal regardless of the score. Either goal keeps a study streak active. Weekly homework is always accessible. **Skip guide** and direct links to practice, cards, mistakes and homework bypass the introduction.
 
 On returning to a signed-in tab, an idle dashboard can pick up newer work from another device. A newer revision during an open lesson or dialogue requires a deliberate reload to avoid overwriting progress. If a save fails after sign-in expires, choose **Retry** and sign in again with the same code in the same tab. Unsent work is held only in that tab. Closing it or discarding pending changes can lose unsynced work.
 
@@ -78,12 +78,12 @@ Review `deploy/firebase/firestore.rules` before provisioning. `scripts/provision
 
 ## G12
 
-[Library systems](https://haoni0818.github.io/cs-learning-platform/?v=94#g12-homework) is due Sunday 27 December 2026 at 23:59 Shanghai time. Late versions are accepted and labelled. The six original tasks take about 40 minutes and carry 30 marks. The Python questions reuse two practice exercises. The other four cover clauses, facts, rules, goals, indexed addressing, tracing and writing a short program.
+[Library systems](https://haoni0818.github.io/cs-learning-platform/?v=95#g12-homework) is due Sunday 27 December 2026 at 23:59 Shanghai time. Late versions are accepted and labelled. The six original tasks take about 40 minutes and carry 30 marks. The Python questions reuse two practice exercises. The other four cover clauses, facts, rules, goals, indexed addressing, tracing and writing a short program.
 
 1. Sign in using the G12 code, change your initial password and choose **Start homework**. Keep names and contact details out of your work.
 2. Complete both classes. **Check code** runs five checks locally per class. The teacher awards the marks. Use **All questions** to switch between questions. Wait for **Draft saved to your account** before switching devices.
 3. After question six, select **Review answers**. Open any answer you want to check again. The optional checks run on your device during this editing session. You can choose **Submit homework** without running them. Wait for the version number and server receipt time. **Edit and resubmit** creates a new version. Up to ten versions are kept.
-4. Teachers open [the dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=94), expand **G12** and choose **Preview questions** or a submitted version. Each grade counts students with a submission and those whose latest version still needs marking. The dashboard checks for submissions every 90 seconds while the roster is open and idle. It pauses during review, selection and editing. The separate **Adapted practice** section covers the earlier short exercises. Select **Refresh class** for an immediate check. Use **Save draft** to keep partial marks, a zero, or just a comment in your teaching account. Only the latest submission is editable. Select a mark from 0 to 5 for each of the six answers before choosing **Return feedback**. Once returned, changes need **Update feedback**. Private drafts are available only before the first return for each version.
+4. Teachers open [the dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=95), expand **G12** and choose **Preview questions** or a submitted version. Each grade counts students with a submission and those whose latest version still needs marking. The dashboard checks for submissions every 90 seconds while the roster is open and idle. It pauses during review, selection and editing. The separate **Adapted practice** section covers the earlier short exercises. Select **Refresh class** for an immediate check. Use **Save draft** to keep partial marks, a zero, or just a comment in your teaching account. Only the latest submission is editable. Select a mark from 0 to 5 for each of the six answers before choosing **Return feedback**. Once returned, changes need **Update feedback**. Private drafts are available only before the first return for each version.
 
 #### Recovering work
 
@@ -93,20 +93,20 @@ If another teacher session saves a newer draft or a student resubmits, refresh t
 
 ### Short answer practice
 
-Open [Short answer practice](https://haoni0818.github.io/cs-learning-platform/?v=94#g12-examples) or expand the section under **Programming** in G12 Practice. Pick one of six skills. Each has four examples with new situations and values. Type a short answer and choose **Check**. The checks recognise the formats requested in the prompts and common alternatives. They do not execute your input.
+Open [Short answer practice](https://haoni0818.github.io/cs-learning-platform/?v=95#g12-examples) or expand the section under **Programming** in G12 Practice. Pick one of six skills. Each has four examples with new situations and values. Type a short answer and choose **Check**. The checks recognise the formats requested in the prompts and common alternatives. They do not execute your input.
 
 When a G12 homework check finds a problem, **Try a similar question** opens an example alongside the task. A specific diagnostic can guide the first selection. For example, a mismatch between topic variables leads to a question about connecting two journeys. A teacher mark alone identifies only the question. Close the example to continue editing the original answer. Choosing **Review Q1** from an example opened in the mistake book takes you to that homework question.
 
-A missed example or a revealed solution joins **Quick practice** in [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=94#mistakes). Retry up to three at a time. A correct response clears only that practice entry. Homework remains unchanged until you edit and submit it. These optional examples do not earn a daily check-in or change a scheduled review.
+A missed example or a revealed solution joins **Quick practice** in [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=95#mistakes). Retry up to three at a time. A correct response clears only that practice entry. Homework remains unchanged until you edit and submit it. These optional examples do not earn a daily check-in or change a scheduled review.
 
 Practice keeps the latest outcome and study day for each example. The answer itself stays in the open form. Guest profiles stay in the browser. Signed-in progress uses the same private account as other practice. On first sign-in the local copy is imported only if you choose it.
 
 ### Paper 3 class flashcards
 
-1. Sign in on [Paper 3 flashcards](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=94#paper-card-teacher). Choose **Open card pack** and select the private copy of `Paper-3-PR-1.json`. Use **Restore review** for a previously exported review from this revision.
+1. Sign in on [Paper 3 flashcards](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=95#paper-card-teacher). Choose **Open card pack** and select the private copy of `Paper-3-PR-1.json`. Use **Restore review** for a previously exported review from this revision.
 2. Search by ID, title or text. Filter by chapter, length or decision. Choose **Accept**, **Needs edits** or **Skip**. The batch button accepts only pending cards in the current selection. **Export review** saves your decisions and notes on this device. Export before closing the tab or signing out.
 3. Choose **Publish to G12**. Check the number of additions, withdrawals and unchanged cards before confirming. Students see only approved original cards. Notes stay in the review file. To take a live card down, choose **Withdraw card** and confirm the publication. Withdrawing all cards hides the class deck. A stale tab must reload the published list and check the changes again.
-4. Signed-in G12 students can open [Class flashcards](https://haoni0818.github.io/cs-learning-platform/?v=94#g12-flashcards), select a chapter and practise up to four cards. Each card has its own review dates. Choose **Again** to add a card to [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=94#mistakes). **Recall** opens the same card. **Got it** clears that entry and keeps the next review date. Withdrawing a card hides it from Mistakes and leaves its previous dates intact for a future release. The deck is optional and separate from the daily streak, assigned work and marks.
+4. Signed-in G12 students can open [Class flashcards](https://haoni0818.github.io/cs-learning-platform/?v=95#g12-flashcards), select a chapter and practise up to four cards. Each card has its own review dates. Choose **Again** to add a card to [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=95#mistakes). **Recall** opens the same card. **Got it** clears that entry and keeps the next review date. Withdrawing a card hides it from Mistakes and leaves its previous dates intact for a future release. The deck is optional and separate from the daily streak, assigned work and marks.
 
 The source is [PR #1](https://github.com/haoni0818/cs-learning-platform/pull/1) at revision abf8e9c. To recreate the teacher file from a clone, run the commands below with a new destination outside the repository. The packer reads the card literals from git without running contributed Python. It checks all 380 entries against the pinned fingerprints. The Pages build includes the fingerprints only and works without a local PR checkout.
 
@@ -117,7 +117,7 @@ python -B scripts/paper_card_pack.py --out ../Paper-3-PR-1.json
 
 ### Checking Python
 
-Select **Check code** in homework questions 1 and 2 or any [Paper 4 task](https://haoni0818.github.io/cs-learning-platform/?v=94#paper-4). The first issue opens automatically. For supported comparisons, look at the example call, the expected value and your actual result. Expand **Test setup** for longer examples. Printing a value can leave a caller with `None`. Check the return value as well as the printed text.
+Select **Check code** in homework questions 1 and 2 or any [Paper 4 task](https://haoni0818.github.io/cs-learning-platform/?v=95#paper-4). The first issue opens automatically. For supported comparisons, look at the example call, the expected value and your actual result. Expand **Test setup** for longer examples. Printing a value can leave a caller with `None`. Check the return value as well as the printed text.
 
 When a line number appears, use it to select the relevant method or error line. A method link is a starting point for investigation. Select **Other checks** for more details. Rechecking compares completed checks with the preceding complete run in this editor. Fixes and new issues are shown separately. Leaving the question clears this comparison. Passing all five checks does not guarantee full marks.
 
@@ -138,7 +138,7 @@ The simulator uses the instruction list printed in the question, denary integers
 
 ### G12 daily review
 
-Open [G12 review](https://haoni0818.github.io/cs-learning-platform/?v=94#g12) to find Python OOP, declarative programming and assembly language in Practice and Flashcards. Daily three normally includes two questions from chapters 13–18 and one programming question. Due reviews have priority. Practice, flashcards and homework keep separate marks.
+Open [G12 review](https://haoni0818.github.io/cs-learning-platform/?v=95#g12) to find Python OOP, declarative programming and assembly language in Practice and Flashcards. Daily three normally includes two questions from chapters 13–18 and one programming question. Due reviews have priority. Practice, flashcards and homework keep separate marks.
 
 During the seven Shanghai calendar days after feedback, one programming example can revisit a topic from a question below full marks. A question can assess several skills. The label identifies a related topic and makes no claim about the step that lost a mark. A new submission suspends these recommendations until marked. A started lesson keeps its questions on resume. With a slow or unavailable connection, a new lesson can use the ordinary rotation.
 
@@ -157,13 +157,13 @@ Use **Add note** for up to 300 characters on a question. On a resubmission, expa
 The class service assigns the course on the protected member record. Changing a chapter never changes membership. G12 draft writes use update-time preconditions. A submission atomically transfers a matching draft to an immutable version in `g12Weeks/library`. Teachers can read submitted versions and return marks. They cannot read private G12 drafts. The original G11 roster, paper access map and shared Studio posts stay separate. The G12 reference solutions are private.
 
 
-Use [Paper 3](https://haoni0818.github.io/cs-learning-platform/?v=94#paper-3) for chapters 13–18 and [Paper 4](https://haoni0818.github.io/cs-learning-platform/?v=94#paper-4) for OOP. These are authored exercises following the [9618 syllabus](https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf). Guests keep local profiles. The browser runs only the selected Python exercise in a fresh worker in a sandboxed frame. The 5.5 MB Pyodide 0.29.5 runtime loads from this site only on first use. No Python installation, model calls or cloud code execution are needed. Practice checks are public and unsuitable for exam grades. The learning environment supports built-ins and classes. Imports, interactive input and files are unavailable.
+Use [Paper 3](https://haoni0818.github.io/cs-learning-platform/?v=95#paper-3) for chapters 13–18 and [Paper 4](https://haoni0818.github.io/cs-learning-platform/?v=95#paper-4) for OOP. These are authored exercises following the [9618 syllabus](https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf). Guests keep local profiles. The browser runs only the selected Python exercise in a fresh worker in a sandboxed frame. The 5.5 MB Pyodide 0.29.5 runtime loads from this site only on first use. No Python installation, model calls or cloud code execution are needed. Practice checks are public and unsuitable for exam grades. The learning environment supports built-ins and classes. Imports, interactive input and files are unavailable.
 
 The runtime bundle can be reproduced with `python -B scripts/pack_python.py PATH_TO_PYODIDE_0.29.5_TGZ` using the pinned npm archive. Include the accompanying notices. The whole homework and coding flow requires the hosted site.
 
 ## Chapter selection
 
-Today defaults to Chapter 1 for guests and G11 accounts and to Paper 3 for new G12 accounts. Browsing a chapter alone leaves the first profile import available. The selector saves a preference per profile. Links to [Chapter 1](https://haoni0818.github.io/cs-learning-platform/?v=94#chapter-1) or [Chapter 2](https://haoni0818.github.io/cs-learning-platform/?v=94#chapter-2) open the chosen chapter without an immediate write. Daily goals and streaks are shared across chapters. A paused Daily three keeps its original chapter. G11 Week 1 homework, Question Studio, CS Lab, Beat the AI and Be the Examiner remain Chapter 1 activities.
+Today defaults to Chapter 1 for guests and G11 accounts and to Paper 3 for new G12 accounts. Browsing a chapter alone leaves the first profile import available. The selector saves a preference per profile. Links to [Chapter 1](https://haoni0818.github.io/cs-learning-platform/?v=95#chapter-1) or [Chapter 2](https://haoni0818.github.io/cs-learning-platform/?v=95#chapter-2) open the chosen chapter without an immediate write. Daily goals and streaks are shared across chapters. A paused Daily three keeps its original chapter. G11 Week 1 homework, Question Studio, CS Lab, Beat the AI and Be the Examiner remain Chapter 1 activities.
 
 The public build bundles nine network topics from `scripts/guest_networks.py` in `recall.js`. Each topic has three skills with four original multiple-choice questions per skill and four flashcards. The selection follows [Cambridge 9618 section 2.1](https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf#page=16). Keep the order of questions and cards stable for saved work. For topic indices 6 through 14, reserve four skill slots per topic and use only the first three. Card IDs start at ten times the topic index. Chapter 1 IDs are unchanged.
 
@@ -171,7 +171,7 @@ A `#challenge/2/skill/variant/style` link refers to one public question and a hi
 
 ### Optional review
 
-[Today](https://haoni0818.github.io/cs-learning-platform/?v=94#today) and [Your week](https://haoni0818.github.io/cs-learning-platform/?v=94#week) share one suggestion after Daily three and one flashcard. The two goals and streak stay complete if the learner stops there. A remaining daily correction uses the existing Daily three row. A paused question review or scheduled check takes precedence over other practice. The ordinary review rules still apply when a learner chooses to practise.
+[Today](https://haoni0818.github.io/cs-learning-platform/?v=95#today) and [Your week](https://haoni0818.github.io/cs-learning-platform/?v=95#week) share one suggestion after Daily three and one flashcard. The two goals and streak stay complete if the learner stops there. A remaining daily correction uses the existing Daily three row. A paused question review or scheduled check takes precedence over other practice. The ordinary review rules still apply when a learner chooses to practise.
 
 The active course determines which examples can return. Chapter 1 uses dated reasoning cases and CS Lab checks. Chapter 2 uses Explain it and G12 uses short answers. These retries can appear from the next Shanghai day. Older due flashcards can come first. Opening a suggestion uses the original activity and its normal progress tracking. A retry never submits homework. The planner reads existing profile fields and makes no new remote requests. Teacher-selected G12 class flashcards remain in their separate publication-checked collection.
 
@@ -179,13 +179,21 @@ A paused built-in card review can resume on the same day within the selected cou
 
 ### Explain it
 
-Open [Explain it](https://haoni0818.github.io/cs-learning-platform/?v=94#explain-it) or switch from **Multiple choice** in Chapter 2. Each of the nine topics offers two original scenarios for each of three skills. A perfect topic round also links to the related short answers. The two ideas are an example answer for self-assessment. Other wordings can express the same ideas.
+Open [Explain it](https://haoni0818.github.io/cs-learning-platform/?v=95#explain-it) or switch from **Multiple choice** in Chapter 2. Each of the nine topics offers two original scenarios for each of three skills. A perfect topic round also links to the related short answers. The two ideas are an example answer for self-assessment. Other wordings can express the same ideas.
 
 Opening the comparison or choosing **I’m stuck** marks the example for another attempt. Tick the ideas present in the answer and select **Save self-check**. Both ticks complete that example. A partial answer can lead to a second scenario for the same skill. Only a full self-check on the original removes it from **Mistakes**. A topic round stops after at most six different examples. On a later day, unfinished examples take priority over new ones.
 
 The answer exists only in the open form. The private progress field `networkChecks` uses the stable key `2 * skill ID + scenario index`. Each entry stores the latest Shanghai day and a self-reported score from 0 to 2, or -1 for a revealed example without a completed check. A guest can opt into copying these outcomes during first sign-in. Self-checks leave marks, scheduled reviews, skill passes and daily goals unchanged.
 
 For multiple choice and Chapter 1 exercises, **Practise now** selects a different question on the same skill. Expand a missed question for an exact retry. Practice linked to a teacher-selected G11 homework skill uses the original bank index, even after reserving upcoming questions. A miss appears under **Extra practice** when there is no scheduled review. The public skill preview remains unsaved.
+
+## Daily goals for teachers
+
+Sign in on the [teacher dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=95) and expand **Daily goals**. It checks the two goals independently for each student, using Shanghai dates. With the panel open and the tab visible, the list refreshes every 90 seconds. Closing the panel clears the displayed roster. **No report** includes offline practice, local or imported work, older clients, and check-ins still waiting to sync. These self-reports should never determine grades or attendance.
+
+For signed-in students, a new goal queues a separate update after the corresponding account save succeeds. The client retries a failed report in the same tab, subject to login and the Shanghai date. A failed check-in cannot block homework submission. Guests, imported activity, existing snapshots and public projections do not generate check-ins.
+
+Each account has at most one document in `dailyStatus`. It stores up to two integers, the most recent Shanghai day number reported for each goal. The dashboard shows only today's flags. Current membership supplies the class and code. Neither answers, activity history nor personal details are added to this document. Only teachers can read the collection. Students may update their own fields to the current server day and cannot remove fields. The teacher cannot read `progress`. Deploy the matching rules before the client. [Synthetic cases](../tests/daily_goal_cases.js) exercise the rule boundary, including the day change and preservation of the other goal.
 
 ## Practice feedback
 
@@ -213,7 +221,7 @@ The first interactive sign-in after this update offers a password change before 
 
 ## CS Lab
 
-The [four guided labs](https://haoni0818.github.io/cs-learning-platform/?v=94#lab) use IDs 0 to 3 for image resolution, colour depth, sampling rate and sampling resolution. Each saves one pending prediction and a comparison flag until a quick check records the first and most recent outcomes, the study day and any previous miss. Free play changes only the URL fragment. **Copy link** builds the URL from the page path and two validated settings. It excludes the query string and learning records.
+The [four guided labs](https://haoni0818.github.io/cs-learning-platform/?v=95#lab) use IDs 0 to 3 for image resolution, colour depth, sampling rate and sampling resolution. Each saves one pending prediction and a comparison flag until a quick check records the first and most recent outcomes, the study day and any previous miss. Free play changes only the URL fragment. **Copy link** builds the URL from the page path and two validated settings. It excludes the query string and learning records.
 
 The image is an original 320 × 200 canvas scene. Smaller versions average the source pixels before conversion to a fixed palette or 24-bit RGB. The melody is a synthetic two-second mono signal. Upper harmonics are limited before sampling. The audio is quantised at the selected resolution and resampled for device playback. The whole-wave display summarises amplitude. The 2 ms detail shows individual samples starting 50 ms into the first note. Audio starts on a tap and stops on navigation. There are no audio or image uploads.
 
@@ -221,11 +229,15 @@ Sizes show the uncompressed pixel or sample payload, excluding headers and palet
 
 ## Reasoning practice
 
-The public build includes 18 authored examples each for **Beat the AI** and **Be the Examiner**. The simulated solutions require no model calls. Practice rubrics are original and independent of Cambridge grading. Use stable one-based links such as [case 1](https://haoni0818.github.io/cs-learning-platform/?v=94#beat-the-ai/1) or [sample answer 1](https://haoni0818.github.io/cs-learning-platform/?v=94#examiner/1).
+The public build includes 18 authored examples each for **Beat the AI** and **Be the Examiner**. The simulated solutions require no model calls. Practice rubrics are original and independent of Cambridge grading. Use stable one-based links such as [case 1](https://haoni0818.github.io/cs-learning-platform/?v=95#beat-the-ai/1) or [sample answer 1](https://haoni0818.github.io/cs-learning-platform/?v=95#examiner/1).
 
 An unfinished case stores its confirmed first choice in the active profile. Finishing replaces this choice with a first and latest score out of two, the latest study day and a flag for any past miss. The activity prioritises unfinished work, earlier mistakes and then new cases. Students can retry immediately from **Mistakes**. Homework, check-ins and scheduled reviews stay separate.
 
 ## Classroom projection
+
+**G12 class review** uses each student's latest submission only. Pending work and private grading drafts are excluded from averages. A previous returned version is used only for the improvement comparison. The first suggestion ranks questions by how many students lost marks, then by the lowest mean relative to full marks. A score suggests a topic but does not diagnose the exact error.
+
+Choose **Open practice example** for a separate, public tab. The [Chapter 2](https://haoni0818.github.io/cs-learning-platform/?v=95#skill/24) and [G12](https://haoni0818.github.io/cs-learning-platform/?v=95#skill/89) examples support answer checking and changing examples. Opening a direct skill link skips sign-in and profile loading. Share only the practice tab with the class.
 
 The [public class board](https://haoni0818.github.io/cs-learning-platform/board.html) runs in a separate tab with a self-contained script and stylesheet. Its content security policy disallows network connections. It does not load the Firebase client or the teacher dashboard. Only the public topic and example numbers appear in links. Keep version 1 topic and example positions stable.
 

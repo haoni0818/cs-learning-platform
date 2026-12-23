@@ -261,7 +261,7 @@
     if(standalone){clear();session=null;reset.hidden=true;homeworkOpen=false;}
     const panel=add(parent,standalone?'section':'dialog','lesson warmup-panel');
     const view=window.WarmupView;
-    const before=[state.marks,state.warmupMisses];
+    const before=standalone?null:[state.marks,state.warmupMisses];
     const current=state,from=document.activeElement;
     let editing=false;
     const handoff=source==='feedback'&&revision?{
@@ -309,10 +309,11 @@
   }
   function openWarmup(preview=false){
     if(preview){
-      const match=/^#skill\/(0|[1-9]|1\d|2[0-3])$/.exec(location.hash);
+      const match=/^#skill\/(0|[1-9]\d?)$/.exec(location.hash);
       document.title='Quick practice · CS Learning';
       if(match){
-        const id=Number(match[1]),skill=skillFor(id);
+        const id=Number(match[1]);
+        const skill=id<24||networks.skills.includes(id)?skillFor(id):null;
         if(skill?.items.length)return warmup(id,0,'link',skill);
       }
     }

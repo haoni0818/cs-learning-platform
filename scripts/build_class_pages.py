@@ -24,7 +24,7 @@ def build(out, config):
     source = build_pages.ROOT / 'deploy/vercel'
     public = (source / 'cloud.js').read_text('utf-8')
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
-    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'cloud-progress',
+    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'cloud-progress',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
                'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'contributors']

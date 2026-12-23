@@ -44,29 +44,41 @@ window.WarmupView=(()=>{
   function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
+    const choice=preview&&skill&&item.format==='choice';
+    const networks=choice&&window.GuestNetworks;
     const originalIndex=preview?undefined:skill?.indices?.[variant];
     const mapped=Number.isSafeInteger(originalIndex)&&originalIndex>=0;
     const revising=!preview&&Number.isInteger(revision?.number)&&revision.number>0&&typeof revision.onEdit==='function';
     host.replaceChildren();
+    if(choice)host.classList.add('choice-preview');
     const top=add(host,'div','warmup-head');
     add(top,'strong','',revising?'Practice · Q'+revision.number:skill?'Quick practice':'Class warm-up');
     button(top,'small-btn',back,close);
     const question=add(host,'article','question');
+    if(choice&&q>=84)question.classList.add('program-question');
     const header=add(question,'div','question-kicker');
-    add(header,'span','eyebrow',(skill?.name??title(q))+' · Ex. '+(variant+1));
+    // Some skill names contain the answer to an identification question.
+    add(header,'span','eyebrow',choice?'Choose one answer · Ex. '+(variant+1)+' of '+items.length:
+      (skill?.name??title(q))+' · Ex. '+(variant+1));
     if(!skill)marks.mount(header,{kind:'warmup',id:q,index:variant});
     const prompt=add(question,'h2');
     prompt.id='warmup-title';
     prompt.tabIndex=-1;
     terms(prompt,item.prompt);
     const form=add(question,'form');
-    const field=add(form,'label','field');
-    const input=add(field,'input');
-    input.name='answer';input.autocomplete='off';input.spellcheck=false;
-    input.autocapitalize='off';input.placeholder='Your answer';input.maxLength=32;
-    input.setAttribute('aria-label','Your answer');
-    if(item.format==='binary')input.inputMode='numeric';
-    if(item.unit)add(field,'span','',item.unit);
+    let input;
+    if(choice){
+      form.autocomplete='off';
+      input=networks.choices(form,item,add).querySelector('input');
+    }else{
+      const field=add(form,'label','field');
+      input=add(field,'input');
+      input.name='answer';input.autocomplete='off';input.spellcheck=false;
+      input.autocapitalize='off';input.placeholder='Your answer';input.maxLength=32;
+      input.setAttribute('aria-label','Your answer');
+      if(item.format==='binary')input.inputMode='numeric';
+      if(item.unit)add(field,'span','',item.unit);
+    }
     const error=add(form,'p','error');
     error.setAttribute('role','alert');
     const hint=add(form,'details');
@@ -76,30 +88,42 @@ window.WarmupView=(()=>{
     const useHint=()=>{helped=true;tip.textContent='Hint used';};
     tip.onclick=()=>{if(!hint.open)useHint();};
     hint.ontoggle=()=>{if(hint.open)useHint();};
-    add(form,'button','primary','Check answer').type='submit';
+    const submit=add(form,'button','primary','Check answer');
+    submit.type='submit';
+    if(choice){
+      submit.disabled=true;
+      form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');error.textContent='';};
+    }
     const note=add(question,'p','warmup-note',mapped?'Missed questions go to Mistakes. Your homework stays unchanged.':
       skill?'Practice only · Your answer is not saved.':
       'Practice only · No score sent to your teacher.');
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
-      let right;
-      try{right=check(item,input.value);}
+      let raw,right;
+      try{raw=choice?networks.read(form,item):input.value;right=check(item,raw);}
       catch(err){error.textContent=err.message;input.focus();return;}
+      if(hint.open)useHint();
       const coach=window.RepairCoach;
-      const answer=!right&&(mapped||revising)?coach.normalise(item,input.value):undefined;
+      const answer=!right&&(mapped||revising)?coach.normalise(item,raw):undefined;
       const code=mapped&&!right?coach.match(q,originalIndex,answer):undefined;
       const result=mapped?recordSkill(state,q,originalIndex,right,code,save):
         skill?null:record(state,q,variant,right,save);
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
-      if(answer!==undefined){
-        coach.compare(feedback,item,answer,{add});
-        const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
-        if(tip)add(feedback,'p','repair-tip',tip);
-      }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
-      terms(add(feedback,'p'),item.explanation);
+      if(choice){
+        networks.explain(feedback,item,raw,right,helped,{add,button,terms});
+        // The options have gone away, so keep the answer on the board.
+        if(right)feedback.querySelector('strong').append(' · '+raw);
+      }else{
+        if(answer!==undefined){
+          coach.compare(feedback,item,answer,{add});
+          const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
+          if(tip)add(feedback,'p','repair-tip',tip);
+        }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
+        terms(add(feedback,'p'),item.explanation);
+      }
       if(result!==null)add(feedback,'small','review-note',
         result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
       if(revising){
@@ -124,7 +148,9 @@ window.WarmupView=(()=>{
       }
       const done=preview?null:button(question,'primary','Done',close);
       const more=button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
-      const next=done??more;
+      // Start at the explanation, before any optional quick check.
+      if(choice)feedback.tabIndex=-1;
+      const next=choice?feedback:done??more;
       next.focus({preventScroll:true});
       next.scrollIntoView({block:'nearest'});
     };

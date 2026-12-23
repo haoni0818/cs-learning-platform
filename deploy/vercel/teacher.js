@@ -16,11 +16,12 @@
   function pauseReason() {
     if (window.getSelection?.()?.isCollapsed === false) return 'text selected';
     if (window.G12Teacher?.editing() || window.PaperTeacher?.editing()) return 'unsaved marks';
-    // An open roster is a watch list. A student answer, preview, archive or
+    // Rosters and goal summaries can stay open. An answer, preview, archive or
     // other expanded review must stay still while the teacher is reading.
     if (window.G12Teacher?.reviewing() || Review.exporting?.() ||
         [...(dashboard.querySelectorAll?.('details[open]') || [])].some(node =>
-          node.parentElement !== el('g12-teacher') && node.getClientRects().length)) return 'review open';
+          node !== el('teacher-goals') && node.parentElement !== el('g12-teacher') &&
+          node.getClientRects().length)) return 'review open';
     if (document.activeElement?.matches('input,textarea,select,[contenteditable],.g12-roster button:focus-visible,#paper-accounts button:focus-visible'))
       return 'control in use';
     return '';
@@ -67,6 +68,7 @@
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.TeacherGoals?.reset();
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
@@ -215,6 +217,7 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        window.TeacherGoals?.start();
         window.PaperCardTeacher?.start();
         if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
       }
@@ -269,7 +272,11 @@
       if (ticket === epoch) sessionEnd('Sign-in failed. Check your teacher code and password.', true);
     }
   };
-  refresh.onclick = () => { if (signedIn && !refresh.disabled) loadClass(epoch); };
+  refresh.onclick = () => {
+    if (!signedIn || refresh.disabled) return;
+    window.TeacherGoals?.refresh();
+    loadClass(epoch);
+  };
   logout.onclick = () => {
     sessionEnd('Signed out.');
     code.focus();

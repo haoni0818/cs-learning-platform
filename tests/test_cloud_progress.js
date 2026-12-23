@@ -7,7 +7,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const modules = ['week-one','recall','clean-profile','cloud-progress'].map(name =>
+const modules = ['week-one','recall','clean-profile','goal-sync','cloud-progress'].map(name =>
   readFileSync(path.join(__dirname, '../deploy/vercel/'+name+'.js'), 'utf8'));
 const stalled = () => new Promise(() => {});
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -23,6 +23,11 @@ async function open(server, storage=new Map(), code='student') {
   };
   const api = {
     code, resume:() => code, logout(){ this.code=null; },
+    async writeGoals(...values){
+      if(!server.head)throw Error('Missing progress');
+      (server.reports??=[]).push(values);
+      if(server.reportOffline)throw Error('Unavailable');
+    },
     snapshot:async () => server.head ? {...server.head} : null,
     async commit(previous,payload,receipt) {
       if (server.pause==='before') return stalled();
@@ -42,6 +47,43 @@ async function open(server, storage=new Map(), code='student') {
   const account = await window.CloudProgress.open({});
   return {account,app,api,window,storage,visible:events.visibilitychange};
 }
+
+test('report only new signed-in goals after confirmed progress, never an imported goal or a raw answer',async()=>{
+  const server={},storage=new Map(),today=Math.floor((Date.now()+28800000)/86400000);
+  const initial={days:[today],cards:{},passed:{},tries:{},sessions:{}};
+  storage.set('cs-pending:/:student',JSON.stringify({revision:0,payload:JSON.stringify(initial)}));
+  const {account}=await open(server,storage);
+  await account.flush();
+  assert.equal(server.reports,undefined);
+  const state=JSON.parse(account.read());
+  state.cards={0:false};state.cardReviews={0:{day:today,due:today+1,stage:0}};
+  state.goalCards={[today]:0};
+  account.save(state);
+  assert.equal(server.reports,undefined);
+  await account.flush();await settle();
+  assert.deepEqual(server.reports,[[today,false,true]]);
+  state.tries={0:1};
+  account.save(state);await account.flush();await settle();
+  assert.equal(server.reports.length,1);
+  assert.equal(storage.size,0);
+});
+
+test('a failed check-in can retry after a tab reload without rewriting the lesson',async()=>{
+  const server={reportOffline:true},storage=new Map(),today=Math.floor((Date.now()+28800000)/86400000);
+  const {account}=await open(server,storage);
+  account.save({days:[today],cards:{},tries:{},sessions:{},passed:{}});
+  await account.flush();await settle();
+  const copy={...server.head};
+  assert.deepEqual(server.reports,[[today,true,false]]);
+  assert.equal(storage.size,1);
+  assert.deepEqual(JSON.parse([...storage.values()][0]),{day:today,flags:1});
+  server.reportOffline=false;
+  await open(server,storage);
+  await settle();
+  assert.deepEqual(server.reports,[[today,true,false],[today,true,false]]);
+  assert.deepEqual(server.head,copy);
+  assert.equal(storage.size,0);
+});
 
 test('explicit sign-out confirms pending G12 answers and cleans only the active account', async () => {
   const tab=await open({},new Map(),'student-a');

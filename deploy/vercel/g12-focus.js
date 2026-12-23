@@ -68,5 +68,7 @@ window.G12Focus=(()=>{
     return (related.get(q.id)||[]).map(id=>({id,report:window.PaperFocus.recall(state,id,record.returnedDay,today)}))
       .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
   }
-  return Object.freeze({pick,resume,recent});
+  // Both the public example link and private practice use these stable IDs.
+  // The teacher bundle needs only the mapping, never a learner profile.
+  return Object.freeze({pick,resume,recent,related:id=>[...(related.get(id)||[])]});
 })();

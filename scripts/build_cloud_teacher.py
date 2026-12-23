@@ -100,6 +100,7 @@ PAGE = """<!doctype html>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
@@ -186,15 +187,20 @@ def render():
         (assets / "teacher-group.js").read_text("utf-8"),
         (assets / "oop-tasks.js").read_text("utf-8"),
         (assets / "g12-week.js").read_text("utf-8"),
+        (assets / "g12-focus.js").read_text("utf-8"),
+        (assets / "g12-insights.js").read_text("utf-8"),
         (assets / "g12-teacher.js").read_text("utf-8"),
         paper_card_pack.client(),
         (assets / "paper-card-teacher.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
+        (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
              + (assets / "studio-teacher.css").read_text("utf-8")
              + (assets / "g12-teacher.css").read_text("utf-8")
+             + (assets / "g12-insights.css").read_text("utf-8")
+             + (assets / "teacher-goals.css").read_text("utf-8")
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")

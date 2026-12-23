@@ -86,7 +86,7 @@ window.StudentLogin = (() => {
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(main, 'p', 'student-note', 'You choose whether to copy local progress.');
+    add(main, 'p', 'student-note', 'Your teacher sees goals completed after sign-in. Copying local progress is optional.');
     const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
     icon(openLocal, 'M9 5 16 12 9 19');
 
@@ -171,7 +171,7 @@ window.StudentLogin = (() => {
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
-    add(body, 'p', 'student-note', 'Sign out before leaving a shared device.');
+    add(body, 'p', 'student-note', 'Your teacher can see which daily goals you complete while signed in. Sign out before leaving a shared device.');
     button(body, 'secondary student-change-password', 'Change password', () => {
       panel.close();
       window.StudentPassword.change();

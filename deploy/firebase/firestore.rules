@@ -24,6 +24,31 @@ service cloud.firestore {
       allow list: if roleIs('teacher');
     }
 
+    // Two independent completion days, no answers or activity history.
+    // Partial writes preserve the other goal even across devices. Validate
+    // each change against the Shanghai calendar on the server.
+    match /dailyStatus/{uid} {
+      function today(number) {
+        let now = request.time.toMillis() + 28800000;
+        return number is int && number > 0 && number < 3000000
+          && number * 86400000 <= now && now < (number + 1) * 86400000;
+      }
+      function valid(old) {
+        let data = request.resource.data;
+        let daily = data.get('daily', 0);
+        let card = data.get('card', 0);
+        return data.keys().hasOnly(['daily', 'card'])
+          && (today(daily) || today(card))
+          && (today(daily) || daily == old.get('daily', 0))
+          && (today(card) || card == old.get('card', 0))
+          && (!('daily' in data) || daily is int && daily > 0)
+          && (!('card' in data) || card is int && card > 0);
+      }
+      allow get, list: if roleIs('teacher');
+      allow create: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid({});
+      allow update: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid(resource.data);
+    }
+
     // Separate from progress so a first visit cannot claim a guest import.
     // The only preference is a one-time server timestamp. Credentials stay
     // in Firebase Authentication and never belong in these documents.
