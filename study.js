@@ -1026,57 +1026,152 @@ window.G12Homework=(()=>{
   const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
   let dispose=null,guard=null;
   function stop(){dispose?.();dispose=guard=null;}
-  async function tile(app,{add,button,open}){
+  const gaps=marks=>marks?items.filter(q=>marks[q.id]<q.marks):[];
+  const questionNumber=q=>'Q'+(items.indexOf(q)+1);
+  function tile(app,{add,button,open}){
     const card=add(app,'section','week-entry library-tile'),info=add(card,'div','week-info');
     const line=add(info,'div','week-label');
     add(line,'strong','','G12 homework · Week 1');
     const status=add(line,'span','week-ok','30 marks');
     add(info,'h2','',week.title);
     const description=add(info,'p','',due);
-    const go=button(card,'small-btn','Open homework →',open);
-    try{
-      const {versions,draft}=await window.ClassCloud.g12Work().load();
-      if(!card.isConnected)return;
-      const v=versions.at(-1);
-      if(draft){
-        status.textContent=count(draft.answers)+' / '+items.length+' answered';
-        go.textContent='Continue →';
-        if(v)description.textContent='Editing V'+draft.version+' · V'+v.version+' submitted';
-      }else if(v){
-        status.textContent=v.feedback?score(v.feedback):'Submitted';
-        description.textContent=received(v);
-        go.textContent=v.feedback?'View feedback →':'View submission →';
+    let target=null;
+    const go=button(card,'small-btn','Open homework →',()=>open(target));
+    async function refresh(){
+      try{
+        const result=await window.ClassCloud.g12Work().overview();
+        if(!card.isConnected)return;
+        const {version,editing,graded,marks}=result,missed=gaps(marks);
+        target=null;
+        if(version&&version===graded&&missed.length){
+          status.textContent=score(result);
+          description.textContent='V'+version+' · '+missed.length+' to review'+(editing?' · Draft saved':'');
+          go.textContent=editing?'Continue →':'Review feedback →';
+          target={version,resume:true};
+        }else if(editing){
+          status.textContent='Draft saved';
+          description.textContent=version?'Editing V'+(version+1)+' · V'+version+' submitted':due;
+          go.textContent='Continue →';
+        }else if(version){
+          status.textContent=graded===version?score(result):'Submitted';
+          description.textContent=received(result);
+          go.textContent=graded===version?'View feedback →':'View submission →';
+        }else{
+          status.textContent='30 marks';description.textContent=due;go.textContent='Open homework →';
+        }
+      }catch{
+        target=null;status.textContent='30 marks';go.textContent='Open homework →';
+        description.textContent='Open homework to check your latest version.';
       }
-    }catch{description.textContent='Open homework to check your latest version.';}
+    }
+    refresh();
+    return refresh;
   }
-  function mount(app,{add,button,back}){
+  function mistakes(host,{add,button,open,total,other}){
+    const group=add(host,'details','book-group library-misses');
+    group.open=true;
+    add(group,'summary','','Checking G12 feedback…');
+    let last='';
+    async function refresh(){
+      try{
+        const data=await window.ClassCloud.g12Work().overview();
+        if(!group.isConnected||last===JSON.stringify(data))return;
+        last=JSON.stringify(data);
+        const {version,graded,marks}=data,missed=gaps(marks),pending=graded!==version;
+        const empty=host.querySelector('.empty-book');
+        if(empty)empty.hidden=!!missed.length;
+        total.textContent=(other+(pending?0:missed.length))+' to revisit';
+        group.replaceChildren();group.hidden=!missed.length;
+        if(!missed.length)return;
+        add(group,'summary','','G12 homework · '+(pending?'V'+version+' awaiting marks':missed.length+' to review'));
+        for(const q of missed){
+          const line=add(add(group,'article','mistake'),'div','book-line'),copy=add(line,'div');
+          add(copy,'strong','',questionNumber(q)+' · '+q.title);
+          add(copy,'span','book-date',q.topic+' · V'+graded+' · '+marks[q.id]+' / '+q.marks);
+          const btn=button(line,'small-btn',pending?'View V'+graded:'Review',()=>open({id:q.id,version:graded,book:true}));
+          btn.setAttribute('aria-label',btn.textContent+' · '+questionNumber(q)+' · '+q.title);
+        }
+      }catch{
+        if(!group.isConnected)return;
+        last='';group.hidden=false;group.replaceChildren();total.textContent=other+' to revisit';
+        const empty=host.querySelector('.empty-book');
+        if(empty)empty.hidden=true;
+        add(group,'summary','','G12 feedback unavailable');
+        button(group,'small-btn','Try again',refresh);
+      }
+    }
+    refresh();
+    return refresh;
+  }
+  function mount(app,{add,button,back,focus}){
     const root=add(app,'section','library');
     const top=add(root,'div','library-bar');
-    const leave=button(top,'hw-link','← Today',async()=>{
+    const leave=button(top,'hw-link',focus?.book?'← Mistakes':'← Today',async()=>{
       if(await guard()&&live())back();
     });
     const status=add(top,'span','','G12 · Week 1');
     status.setAttribute('role','status');
     const panel=add(root,'section','library-panel');
     const live=()=>root.isConnected;
-    const title=t=>{
+    const title=(t,announce=true)=>{
       const h=add(panel,'h1','',t);
-      h.tabIndex=-1;h.focus({preventScroll:true});window.scrollTo(0,0);
+      h.tabIndex=-1;
+      if(announce){h.focus({preventScroll:true});window.scrollTo(0,0);}
     };
     const head=t=>add(panel,'div','library-overline',t);
     const desc=t=>add(panel,'p','library-note',t);
     const action=(p,t,fn)=>button(p,'primary',t,fn);
     let api,versions=[],answers,stamp,dirty=false,busy=false,writing=null,timer,controller,conflict=false;
     const latest=()=>versions.at(-1);
-    const same=()=>latest()&&items.every(q=>latest().answers[q.id]===answers[q.id]);
+    const comparable=(q,text)=>q.task?text.trimEnd():text.trim();
+    const changed=q=>!!latest()&&comparable(q,latest().answers[q.id])!==comparable(q,answers[q.id]);
+    const same=()=>latest()&&!items.some(changed);
+    const missed=()=>gaps(latest()?.feedback?.marks);
+    const remaining=()=>missed().filter(q=>!changed(q)||week.validate(q.id,answers[q.id]));
+    const previousReturn=v=>versions.slice(0,v.version-1).reverse().find(r=>r.feedback);
+    function guide(q){
+      question(items.indexOf(q),latest().version>=10);
+    }
     const warn=e=>{if(dirty||busy){e.preventDefault();e.returnValue=true;}};
     function cancel(){controller?.abort();controller=null;}
-    function onHide(){if(document.hidden&&dirty)flush();}
+    // Poll only the outstanding return, never answers or drafts. Don't
+    // replace a question, a history comparison or a keyboard interaction.
+    let watch=null;
+    function stopWatching(){clearTimeout(watch?.timer);watch=null;}
+    function watchReceipt(v){
+      const job=watch={timer:null,checking:false,until:Date.now()+15*60000};
+      const idle=()=>!document.hidden&&navigator.onLine!==false&&!dirty&&!busy&&
+        !panel.querySelector('details[open]')&&!panel.contains(document.activeElement?.closest('button,summary'))&&
+        !document.querySelector('dialog[open]')&&window.getSelection()?.isCollapsed!==false;
+      job.check=async()=>{
+        if(watch!==job||job.checking)return;
+        clearTimeout(job.timer);
+        job.checking=true;
+        try{
+          if(!idle()||!live())return;
+          const feedback=await api.feedback(v.version);
+          if(!feedback||watch!==job||!idle()||!live())return;
+          v.feedback=feedback;
+          summary(false,true);
+          notify('Teacher feedback received');
+        }catch{/* A missed check never invalidates an existing receipt. */}
+        finally{
+          job.checking=false;
+          if(watch===job&&!document.hidden&&Date.now()<job.until)job.timer=setTimeout(job.check,60000);
+        }
+      };
+      job.timer=setTimeout(job.check,60000);
+    }
+    function onHide(){
+      if(document.hidden&&dirty)flush();
+      if(document.hidden)clearTimeout(watch?.timer);
+      else if(watch){watch.until=Date.now()+15*60000;watch.check();}
+    }
     window.addEventListener('beforeunload',warn);
     document.addEventListener('visibilitychange',onHide);
     guard=async()=>!busy&&(!dirty||await flush());
     dispose=()=>{
-      clearTimeout(timer);cancel();
+      clearTimeout(timer);stopWatching();cancel();
       if(dirty&&!conflict)flush();
       window.removeEventListener('beforeunload',warn);
       document.removeEventListener('visibilitychange',onHide);
@@ -1111,7 +1206,7 @@ window.G12Homework=(()=>{
       return writing;
     }
     function page(){
-      panel.replaceChildren();cancel();
+      stopWatching();panel.replaceChildren();cancel();
     }
     function copyOf(v){
       const details=add(panel,'details','library-copy');
@@ -1119,46 +1214,69 @@ window.G12Homework=(()=>{
       if(v.feedback)add(details,'p','library-prompt',v.feedback.comment);
       for(const [i,q] of items.entries()){
         add(details,'strong','',(i+1)+'. '+q.title+(v.feedback?' · '+v.feedback.marks[q.id]+' / '+q.marks:''));
+        if(v.feedback?.notes?.[q.id])add(details,'p','library-prompt',v.feedback.notes[q.id]);
         add(details,'pre','',v.answers[q.id]);
       }
     }
-    function summary(editing=false){
+    function summary(editing=false,background=false){
       page();
       const v=latest(),draft=editing||stamp||dirty;
       const locked=!!v&&!draft;
       head('G12  /  Week 1   ·   '+week.total+' marks');
-      title(week.title);
+      title(week.title,!background);
       desc(week.minutes+' min · '+due);
       if(v){
         const receipt=add(panel,'div','library-received');
         add(receipt,'strong','',received(v));
         if(v.feedback){
           add(receipt,'p','library-prompt','Teacher feedback · '+score(v.feedback)+'\n'+v.feedback.comment);
-        }else add(receipt,'div','','Waiting for teacher feedback');
+          const previous=previousReturn(v);
+          if(previous){
+            const gains=gaps(previous.feedback.marks).filter(q=>v.feedback.marks[q.id]===q.marks);
+            if(gains.length)add(receipt,'strong','library-gain','Now at full marks · '+gains.map(questionNumber).join(', '));
+          }
+        }else{
+          add(receipt,'div','','Waiting for teacher feedback');
+          if(locked)watchReceipt(v);
+        }
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
       }else desc('Use your account only. Leave names and contact details out of your answers.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
+      const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&v.version<10;
       const bar=add(panel,'div','library-actions');
       if(locked){
-        if(v.version<10)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
+        if(canRevise&&next){
+          action(bar,'Revise '+questionNumber(next)+' →',()=>guide(next));
+          add(bar,'span','',left.length+' to review');
+        }else if(canRevise&&v.feedback)bar.remove();
+        else if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
         else desc('All ten versions have been submitted.');
       }else if(first>=0){
-        action(bar,draft?'Continue →':'Start homework →',()=>question(first));
+        const message=week.validate(items[first].id,answers[items[first].id]);
+        action(bar,draft?(v?'Continue · Q'+(first+1):'Continue →'):'Start homework →',()=>question(first));
         add(bar,'span','',ready+' / '+items.length+' answered');
+        if(draft&&items[first].starter&&answers[items[first].id].trim())desc('Q'+(first+1)+' · '+message);
+      }else if(canRevise&&next){
+        action(bar,'Continue · '+questionNumber(next),()=>guide(next));
+        add(bar,'span','',(fixes.length-left.length)+' / '+fixes.length+' revised');
+        if(!same())button(bar,'small-btn','Submit V'+(v.version+1),submit);
       }else if(!same()){
         action(bar,v?'Submit V'+(v.version+1):'Submit homework',submit);
-        add(bar,'span','','6 / 6 answered · Review below');
+        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':'6 / 6 answered · Review below');
       }else add(bar,'span','','Change an answer before submitting another version.');
       let topic;
       for(const [i,q] of items.entries()){
         if(topic!==q.topic)add(panel,'h2','',topic=q.topic);
         const done=!week.validate(q.id,answers[q.id]);
-        const row=button(panel,'library-row','',()=>question(i,locked));
+        const gap=fixes.includes(q);
+        const row=button(panel,'library-row'+(gap?' library-gap':''),'',()=>question(i,locked&&(!canRevise||!gap)));
         add(row,'span','',(i+1)+'. '+q.title);
-        add(row,'small','',locked&&v.feedback?v.feedback.marks[q.id]+' / '+q.marks:
-          (done?'Answered':'5 marks')+'  ›');
+        const progress=!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
+          done?'Answered':q.marks+' marks';
+        add(row,'small','',progress+'  ›');
         if(done)row.classList.add('answered');
       }
+      if(locked&&canRevise&&v.feedback)button(panel,'hw-link',next?'Edit any answer':'Edit and resubmit',()=>summary(true));
       if(v){
         add(panel,'h2','','Submission history');
         for(const saved of versions.slice().reverse())copyOf(saved);
@@ -1180,18 +1298,49 @@ window.G12Homework=(()=>{
         else notify('No receipt yet. Try Submit again to check your version.');
       }finally{busy=false;panel.inert=false;leave.disabled=false;}
     }
-    function question(i,locked=false){
+    function guidance(q,v,locked,historical){
+      const box=add(panel,'div','library-guidance');
+      const mark=v.feedback.marks[q.id],note=v.feedback.notes?.[q.id];
+      const line=add(box,'div','library-guide-line');
+      add(line,'strong','','V'+v.version+' feedback · '+mark+' / '+q.marks);
+      if(historical)add(line,'span','','Earlier submission · Read only');
+      else if(!locked)add(line,'span','','Editing V'+(v.version+1));
+      if(note)add(box,'p','library-prompt',note);
+      if(!note&&mark<q.marks){
+        const cue={
+          book:'Do two Book objects keep their own values? Run Check code after changing the constructor.',
+          log:'Check the first page, the final page and a rejected update after a successful one.',
+          clauses:'Count whole clauses first. Separate the predicate name from its arguments.',
+          rules:'Trace one possible match through every condition in your rule.',
+          trace:'For each load, write the index and the address before updating the accumulator.',
+          program:'Trace both zero and positive stock. Try both possible values of the previous result.'
+        };
+        add(box,'p','library-prompt','Self-check · '+cue[q.id]);
+      }
+      if(v.feedback.comment){
+        const target=add(box,'details');
+        add(target,'summary','','Overall feedback');
+        if(!note)target.open=true;
+        add(target,'p','library-prompt',v.feedback.comment);
+      }
+      if(!locked){
+        const details=add(box,'details');
+        add(details,'summary','','View V'+v.version+' answer');
+        add(details,'pre','',v.answers[q.id]);
+      }
+    }
+    function question(i,locked=false,prior=null){
       page();
-      const q=items[i],v=latest();
+      const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
+      if(v?.feedback)guidance(q,v,locked,!!prior);
       const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
       add(left,'p','library-prompt',q.prompt);
       if(q.code)add(left,'pre','',q.code);
-      const label=add(right,'label','',locked?'Submitted answer · V'+v.version:q.task?'Your Python class':'Your answer');
+      const label=add(right,'label','',locked?'Submitted answer · V'+v.version:v?'Your revised answer':q.task?'Your Python class':'Your answer');
       if(locked){
-        add(right,'pre','',answers[q.id]);
-        if(v.feedback)add(right,'strong','',v.feedback.marks[q.id]+' / '+q.marks);
+        add(right,'pre','',v.answers[q.id]);
       }else{
         const input=add(right,'textarea');
         input.id='library-answer';label.htmlFor=input.id;
@@ -1245,7 +1394,18 @@ window.G12Homework=(()=>{
         }
       }
       const nav=add(panel,'div','library-nav');
+      if(prior){
+        action(nav,'View latest submission',()=>summary());
+        return;
+      }
       button(nav,'hw-link','All questions',()=>{flush();summary(!locked);});
+      if(guided){
+        const next=remaining().find(t=>items.indexOf(t)>i);
+        action(nav,next?'Next · '+questionNumber(next)+' →':'Review changes',()=>{
+          flush();if(next)guide(next);else summary(true);
+        });
+        return;
+      }
       if(i)button(nav,'hw-link','Previous',()=>{flush();question(i-1,locked);});
       action(nav,i===items.length-1?(locked?'Done':'Review answers'):'Next →',()=>{
         flush();if(i===items.length-1)summary(!locked);else question(i+1,locked);
@@ -1270,6 +1430,14 @@ window.G12Homework=(()=>{
         answers={...(data.draft?.answers||latest()?.answers||blank())};
         stamp=data.draft?.stamp||null;
         if(stamp)notify('Draft saved to your account');
+        if(focus?.version){
+          const record=versions.find(v=>v.version===focus.version);
+          const q=focus.resume?remaining()[0]:items.find(t=>t.id===focus.id);
+          if(record&&q&&gaps(record.feedback?.marks).includes(q)){
+            if(record!==latest())return question(items.indexOf(q),true,record);
+            return guide(q);
+          }
+        }
         summary();
       }catch{
         page();desc('Could not check your latest work. Check your connection or sign in again.');
@@ -1278,7 +1446,7 @@ window.G12Homework=(()=>{
     }
     load();
   }
-  return {mount,tile,stop,get active(){return !!guard;},prepareLeave:()=>guard?.()??true};
+  return {mount,tile,mistakes,stop,get active(){return !!guard;},prepareLeave:()=>guard?.()??true};
 })();
 ;
 // Keep class acknowledgements separate from private accounts. Link only verified PRs.
@@ -1406,12 +1574,16 @@ window.G12Homework=(()=>{
     if(link)window.StudyScenes.label(link,sceneProgress());
     return true;
   }
-  const pendingTopic=()=>window.TopicPlan.pending(state,topics,day());
+  const pendingTopic=()=>{
+    const p=window.TopicPlan.pending(state,topics,day());
+    return p&&currentTopic(p.topic)?p:null;
+  };
   const nextTopic=()=>pendingTopic()||window.TopicPlan.closest(state,topics,day());
   function practiseTopic(){
     const plan=nextTopic();
     if(!plan)return home();
     if(plan.resume)return start(plan.key,plan.topic);
+    if(state.sessions.focus&&!pendingTopic())return start('skills-'+plan.topic,plan.topic);
     rebuildSession('focus',plan.remaining,plan.name);
   }
   function openScenes(){
@@ -2083,17 +2255,27 @@ window.G12Homework=(()=>{
     }
   }
   let refreshPapers=null,homePaper=null;
-  function openG12(){
+  function openG12(focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
-    if(location.hash!=='#g12-homework')history.pushState(null,'','#g12-homework');
+    if(location.hash!=='#g12-homework'){
+      history.pushState(focus?.book?{g12FromMistakes:true}:null,'','#g12-homework');
+    }else if(!focus&&history.state?.g12FromMistakes&&window.ClassCloud?.g12){
+      focus={book:true};
+    }
     document.title='G12 homework · Library systems';
-    window.G12Homework.mount(app,{add,button,back:()=>{
+    window.G12Homework.mount(app,{add,button,focus,back:()=>{
+      if(focus?.book){
+        history.replaceState(null,'','#mistakes');return backToMistakes();
+      }
       state.chapter=3;mode='skills';
       history.replaceState(null,'','#g12');home();
     }});
   }
   function homeworkEntry(){
-    if(window.ClassCloud?.g12)return window.G12Homework.tile(app,{add,button,open:openG12});
+    if(window.ClassCloud?.g12){
+      refreshPapers=window.G12Homework.tile(app,{add,button,open:openG12});
+      return;
+    }
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
@@ -2160,7 +2342,13 @@ window.G12Homework=(()=>{
     add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||window.ClassCloud.g12||state.chapter===3)return;
+    if(profiles.cloud&&window.ClassCloud?.g12){
+      const entry=refreshPapers;
+      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other});
+      refreshPapers=()=>{entry?.();refresh();};
+      return;
+    }
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
     const group=add(wrap,'details','book-group paper-misses');
     group.hidden=true;
     const updateEntry=refreshPapers;
@@ -2742,6 +2930,7 @@ window.G12Homework=(()=>{
     if(!rows.length){
       if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
+      if(window.ClassCloud?.g12)empty.hidden=true;
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
       add(empty,'p','','Missed homework, daily and practice questions appear here, along with cards you rate Again.');
@@ -3139,7 +3328,7 @@ window.G12Homework=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=771451b156fb',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=9a8a465b36f5',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

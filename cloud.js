@@ -613,13 +613,13 @@ window.ClassCloud=(()=>{
       throw e;
     }
   }
-  // Only the local teacher launcher supplies this per-run capability. Never
-  // use a caller-supplied host or send session tokens from the public site.
   const library='g12Weeks/library/',gradeRoster=new WeakMap();
+  const libraryOverview=new WeakMap(),receiptHint=new WeakMap();
   const values=(row,mapper)=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,mapper(v)]));
   function readReturn(doc){
     if(!doc)return null;
     return {marks:values(doc.fields.marks.mapValue.fields,v=>Number(v.integerValue)),
+      notes:values(doc.fields.notes?.mapValue?.fields||{},v=>v.stringValue),
       comment:doc.fields.comment.stringValue,stamp:doc.updateTime};
   }
   function readCopy(doc){
@@ -646,20 +646,68 @@ window.ClassCloud=(()=>{
     const name=path=>documents+'/'+library+path;
     const same=(row,n,answers)=>row?.version===n&&window.G12Week.items.every(q=>answers[q.id]===row.answers[q.id]);
     const fields=(n,answers)=>({uid:str(a.uid),version:num(n),answers:{mapValue:{fields:values(answers,str)}}});
+    // A signed-in dashboard needs scores, never a copy of code, comments or
+    // private drafts. Previously seen receipt numbers are immutable.
+    async function header(){
+      const [copy,first]=await Promise.all([snapshot(draft+'?mask.fieldPaths=version'),
+        snapshot(versionKey(receiptHint.get(a)||1)+'?mask.fieldPaths=version&mask.fieldPaths=received')]);
+      let version=0,received;
+      for(let row=first;row;){
+        const n=Number(row.fields.version.integerValue);
+        if(!Number.isInteger(n)||n<=version||n>10)throw Error('Invalid receipt');
+        version=n;received=time(row.fields.received.timestampValue);
+        if(n===10||Number(copy?.fields.version.integerValue)===n+1)break;
+        row=await snapshot(versionKey(n+1)+'?mask.fieldPaths=version&mask.fieldPaths=received');
+      }
+      const editing=Number(copy?.fields.version.integerValue)===version+1;
+      if(version)receiptHint.set(a,version);
+      for(let n=version;n>0;n--){
+        const doc=await snapshot('feedback/'+a.uid+'_'+n+'?mask.fieldPaths=version&mask.fieldPaths=marks');
+        if(!doc)continue;
+        if(Number(doc.fields.version.integerValue)!==n)throw Error('Invalid return');
+        return {version,received,editing,graded:n,marks:values(doc.fields.marks.mapValue.fields,v=>Number(v.integerValue))};
+      }
+      return {version,received,editing};
+    }
+    async function overview(){
+      let cached=libraryOverview.get(a);
+      if(!cached||cached.until<=Date.now()){
+        cached={until:Date.now()+20000,value:header()};
+        libraryOverview.set(a,cached);
+      }
+      try{
+        const result=await cached.value;
+        if(account!==a)throw Error('Signed out');
+        return result;
+      }catch(e){
+        if(libraryOverview.get(a)===cached)libraryOverview.delete(a);
+        throw e;
+      }
+    }
     const conflict=()=>Object.assign(Error('A different copy was saved. Reopen the assignment before making further changes.'),{code:'conflict'});
     async function load(){
-      const versions=[];
-      for(let n=1;n<=10;n++){
+      const seen=receiptHint.get(a)||0;
+      const versions=await Promise.all(Array.from({length:seen},(_,i)=>past(i+1)));
+      if(versions.some((v,i)=>v?.version!==i+1))throw conflict();
+      for(let n=seen+1;n<=10;n++){
         const row=await past(n);
         if(!row)break;
+        if(row.version!==n)throw conflict();
         versions.push(row);
       }
       const copy=await current();
       if(copy&&copy.version!==versions.length+1)throw conflict();
-      await Promise.all(versions.map(async v=>{
-        v.feedback=readReturn(await snapshot('feedback/'+a.uid+'_'+v.version));
-      }));
+      await Promise.all(versions.map(async v=>{v.feedback=await feedback(v.version);}));
+      libraryOverview.delete(a);
+      if(versions.length)receiptHint.set(a,versions.length);
       return {versions,draft:copy};
+    }
+    async function feedback(n){
+      const doc=await snapshot('feedback/'+a.uid+'_'+n);
+      if(!doc)return null;
+      if(Number(doc.fields.version.integerValue)!==n)throw Error('Invalid feedback version.');
+      libraryOverview.delete(a);
+      return readReturn(doc);
     }
     async function save(n,answers,stamp){
       const write={update:{name:name(draft),fields:fields(n,answers)},
@@ -672,7 +720,7 @@ window.ClassCloud=(()=>{
         if(same(actual,n,answers))return actual.stamp;
         if((actual?.stamp||null)!==(stamp||null)||await past(n))throw conflict();
         throw e;
-      }
+      }finally{libraryOverview.delete(a);}
     }
     async function submit(n,answers,stamp){
       const writes=[{update:{name:name(versionKey(n)),fields:fields(n,answers)},
@@ -687,9 +735,9 @@ window.ClassCloud=(()=>{
         if(same(actual,n,answers))return actual;
         if(actual||(await current())?.stamp!==stamp)throw conflict();
         throw e;
-      }
+      }finally{libraryOverview.delete(a);}
     }
-    return {load,save,submit};
+    return {load,save,submit,overview,feedback};
   }
   async function g12Roster(){
     const a=classMember('teacher');
@@ -707,20 +755,23 @@ window.ClassCloud=(()=>{
     for(const m of roster.values())m.versions.sort((x,y)=>x.version-y.version);
     return [...roster.values()].sort((x,y)=>x.code.localeCompare(y.code));
   }
-  async function g12Mark(code,version,marks,comment,stamp){
+  async function g12Mark(code,version,marks,comment,stamp,notes={}){
     const a=classMember('teacher'),uid=gradeRoster.get(a)?.get(code);
     if(!uid)throw Error('Reload class.');
     const name=documents+'/'+library+'feedback/'+uid+'_'+version;
     const fields={uid:str(uid),version:num(version),marks:{mapValue:{fields:values(marks,num)}},comment:str(comment)};
+    if(Object.keys(notes).length)fields.notes={mapValue:{fields:values(notes,str)}};
     const write={update:{name,fields},currentDocument:stamp?{updateTime:stamp}:{exists:false},updateTransforms:transform};
     try{
       const r=await classRequest(a,':commit','POST',{writes:[write]});
-      return {marks,comment,stamp:r.writeResults[0].updateTime};
+      return {marks,comment,notes,stamp:r.writeResults[0].updateTime};
     }catch(e){
       if([400,403,409,412].includes(e.status))throw Object.assign(Error('Refresh to compare versions.'),{code:'conflict'});
       throw e;
     }
   }
+  // Only the local teacher launcher supplies this per-run capability. Never
+  // use a caller-supplied host or send session tokens from the public site.
   function localAssistant(){
     if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'||location.pathname!=='/teacher.html'||
        !/^#assist=[\w-]{43}$/.test(location.hash))return;
