@@ -553,7 +553,7 @@ window.ClassCloud=(()=>{
   async function questions(a){
     const meta=(await classRequest(a,paperPath,'GET')).fields;
     const ids=meta.ids.arrayValue.values.map(x=>x.stringValue);
-    if(ids.length!==8||new Set(ids).size!==8||ids.some(k=>!/^9618_[msw]\d\d_1[123]_q\d{1,2}$/.test(k)))
+    if(ids.length!==paperIds.length||new Set(ids).size!==paperIds.length||ids.some(k=>!paperIds.includes(k)))
       throw Error('Unexpected paper reference.');
     const items=await Promise.all(ids.map(async k=>{
       const f=(await classRequest(a,paperPath+'/items/'+k,'GET')).fields;
@@ -598,15 +598,46 @@ window.ClassCloud=(()=>{
     const returnedDay=Math.floor((Date.parse(feedback.stamp)+8*3600000)/86400000);
     return {...receipt,gaps,returnedDay,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
   }
-  // Today and Mistakes need only the latest receipt and a score summary.
+  const studentDraftPath=a=>paperPath+'/studentDrafts/'+a.uid;
+  const draftChanged=()=>Object.assign(Error('Reopen homework to compare the latest drafts.'),{code:'conflict'});
+  function checkPaperAnswers(answers){
+    if(!answers||Object.keys(answers).length!==paperIds.length||!paperIds.every(k=>
+      Object.hasOwn(answers,k)&&typeof answers[k]==='string'&&answers[k].length<=4000&&
+      !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(answers[k]))||!paperIds.some(k=>answers[k].trim()))
+      throw Error('Check your answers and try again.');
+  }
+  const paperFields=answers=>({mapValue:{fields:Object.fromEntries(paperIds.map(k=>[k,str(answers[k])]))}});
+  async function studentDraft(a,base,header=false){
+    const path=studentDraftPath(a);
+    let doc;
+    try{doc=await classRequest(a,path+(header?'?mask.fieldPaths=version':''),'GET');}
+    catch(e){if(e.status===404&&a===account)return null;throw e;}
+    const f=doc.fields,version=Number(f.version.integerValue);
+    if(doc.name!==documents+path||version!==base+1||version>10)throw draftChanged();
+    if(header)return version;
+    const current=f.current.stringValue;
+    if(Object.keys(f).length!==4||!paperIds.includes(current)||!paperTime(f.updated)||
+       !paperTime({timestampValue:doc.updateTime}))throw draftChanged();
+    const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
+    checkPaperAnswers(answers);
+    // Preserve Firestore's microseconds for the next compare-and-set.
+    return {base,current,answers,stamp:doc.updateTime};
+  }
+  // Today and Mistakes need only the latest receipt, draft number and score summary.
   // Never fetch paper images, comments or the student's answers here.
   async function paperStatus(fresh=false){
     const a=classMember('student');
+    if(a.course==='g12')throw Error('Use your G11 account.');
     let cached=paperOverview.get(a);
     if(fresh===true||!cached||Date.now()>=cached.until){
       const value=receipts(a,true).then(async rows=>{
         const v=rows.length;
-        return overview(v,v?await returnedMarks(a,v,true):null,rows.at(-1)?.received);
+        const [feedback,draftVersion]=await Promise.all([
+          v?returnedMarks(a,v,true):null,v<10?studentDraft(a,v,true).catch(()=>null):null
+        ]);
+        const summary=overview(v,feedback,rows.at(-1)?.received);
+        if(draftVersion)summary.draftVersion=draftVersion;
+        return summary;
       });
       cached={value,until:Date.now()+60000};
       paperOverview.set(a,cached);
@@ -622,8 +653,13 @@ window.ClassCloud=(()=>{
   }
   function paperWork(){
     const a=classMember('student');
-    let ids=null,latest=0;
+    if(a.course==='g12')throw Error('Use your G11 account.');
+    const draftName=documents+studentDraftPath(a);
+    // undefined means no verified read. Only a confirmed missing document
+    // sets the stamp to null and permits creation.
+    let stamp,latest=0;
     const load=async()=>{
+      stamp=undefined;
       const [pack,rows]=await Promise.all([questions(a),receipts(a)]);
       // Preserve the strict version schema used by the local archive and exports.
       const received={};
@@ -631,43 +667,93 @@ window.ClassCloud=(()=>{
         if(stamp)received[version]=stamp;
         return {version,submitted,answers};
       });
-      ids=pack.items.map(x=>x.id);
-      latest=versions.length;
-      let feedback=[],feedbackUnavailable=false;
-      try{
-        feedback=(await Promise.all(versions.map(v=>returnedMarks(a,v.version)))).filter(Boolean);
-      }catch{
-        if(account!==a)throw Error('Signed out');
-        feedbackUnavailable=true;
-      }
-      if(!feedbackUnavailable){
-        const n=versions.length;
+      const n=versions.length;
+      const [marks,copy]=await Promise.allSettled([
+        Promise.all(versions.map(v=>returnedMarks(a,v.version))),studentDraft(a,n)
+      ]);
+      if(account!==a)throw Error('Signed out');
+      const feedbackUnavailable=marks.status==='rejected',draftUnavailable=copy.status==='rejected';
+      const feedback=feedbackUnavailable?[]:marks.value.filter(Boolean);
+      const accountDraft=draftUnavailable?null:copy.value;
+      latest=n;
+      stamp=draftUnavailable?undefined:accountDraft?.stamp??null;
+      if(!feedbackUnavailable&&!draftUnavailable){
         const summary=overview(n,feedback.find(f=>f.version===n),received[n]);
+        if(accountDraft)summary.draftVersion=n+1;
         paperOverview.set(a,{value:Promise.resolve(summary),until:Date.now()+60000});
       }else paperOverview.delete(a);
-      return {pack,versions,feedback,feedbackUnavailable,received};
+      return {pack,versions,feedback,feedbackUnavailable,received,accountDraft,draftUnavailable};
     };
-    async function submit({version,submitted,answers}){
-      if(!ids||!Number.isInteger(version)||version<1||version>10||
-          ids.some(k=>typeof answers[k]!=='string'||answers[k].length>4000)||!ids.some(k=>answers[k].trim()))
-        throw Error('Check your answers and try again.');
-      const fields={uid:str(a.uid),version:num(version),submitted:num(Date.parse(submitted)),
-        answers:{mapValue:{fields:Object.fromEntries(ids.map(k=>[k,str(answers[k])]))}}};
-      const write={update:{name:documents+paperPath+'/handins/'+a.uid+'_'+version,fields},
-        currentDocument:{exists:false},updateTransforms:transform};
-      let received;
+    function requireStamp(expected){
+      if(account!==a)throw Error('Signed out');
+      if(stamp===undefined||stamp!==expected||latest>=10)throw draftChanged();
+    }
+    const discard=expected=>({delete:draftName,currentDocument:{updateTime:expected}});
+    async function saveDraft({base,current,answers},expectedStamp){
+      requireStamp(expectedStamp);
+      if(base!==latest||!paperIds.includes(current))throw draftChanged();
+      checkPaperAnswers(answers);
+      answers={...answers};
+      const fields={version:num(base+1),current:str(current),answers:paperFields(answers)};
+      const write={update:{name:draftName,fields},
+        currentDocument:expectedStamp===null?{exists:false}:{updateTime:expectedStamp},
+        updateTransforms:[{fieldPath:'updated',setToServerValue:'REQUEST_TIME'}]};
       try{
         const result=await classRequest(a,':commit','POST',{writes:[write]});
+        const updated=result.writeResults?.[0]?.updateTime;
+        if(!paperTime({timestampValue:updated}))throw Error('Missing save confirmation.');
+        stamp=updated;
+        return {base,current,answers,stamp};
+      }catch(error){
+        const actual=await studentDraft(a,base);
+        if(actual?.current===current&&paperIds.every(k=>actual.answers[k]===answers[k])){
+          stamp=actual.stamp;
+          return actual;
+        }
+        if((actual?.stamp??null)!==expectedStamp)throw draftChanged();
+        throw error;
+      }finally{paperOverview.delete(a);}
+    }
+    async function removeDraft(expectedStamp){
+      requireStamp(expectedStamp);
+      if(!expectedStamp)throw draftChanged();
+      try{
+        const result=await classRequest(a,':commit','POST',{writes:[discard(expectedStamp)]});
+        if(!result.writeResults?.length)throw Error('Missing removal confirmation.');
+      }catch(error){
+        const actual=await studentDraft(a,latest);
+        if(actual&&actual.stamp!==expectedStamp)throw draftChanged();
+        if(actual)throw error;
+      }finally{paperOverview.delete(a);}
+      stamp=null;
+      return null;
+    }
+    async function submit({version,submitted,answers},expectedStamp=null){
+      requireStamp(expectedStamp);
+      if(version!==latest+1)throw draftChanged();
+      checkPaperAnswers(answers);
+      answers={...answers};
+      const fields={uid:str(a.uid),version:num(version),submitted:num(Date.parse(submitted)),answers:paperFields(answers)};
+      const write={update:{name:documents+paperPath+'/handins/'+a.uid+'_'+version,fields},
+        currentDocument:{exists:false},updateTransforms:transform};
+      const writes=[write];
+      if(expectedStamp)writes.push(discard(expectedStamp));
+      let received;
+      try{
+        const result=await classRequest(a,':commit','POST',{writes});
         if(!result.writeResults?.[0]?.updateTime)throw Error('Missing receipt.');
         received=paperTime(result.writeResults[0].transformResults?.[0]);
       }catch(error){
         // A connection can drop after commit. Accept only this exact receipt,
         // never overwrite or acknowledge a newer version from another tab.
         const found=await studentPaper(a,version);
-        if(!found||found.submitted!==submitted||!ids.every(k=>found.answers[k]===answers[k]))throw error;
+        if(!found||found.submitted!==submitted||!paperIds.every(k=>found.answers[k]===answers[k])){
+          if(found||[403,409,412].includes(error.status)||error.reason==='FAILED_PRECONDITION')throw draftChanged();
+          throw error;
+        }
         received=found.received;
       }finally{paperOverview.delete(a);}
-      latest=version;
+      latest=version;stamp=null;
       return {received};
     }
     async function checkReturn(version){
@@ -676,7 +762,7 @@ window.ClassCloud=(()=>{
       if(result)paperOverview.delete(a);
       return result;
     }
-    return {load,submit,checkReturn};
+    return {load,submit,checkReturn,saveDraft,removeDraft};
   }
   async function readPapers(){
     const a=classMember('teacher');

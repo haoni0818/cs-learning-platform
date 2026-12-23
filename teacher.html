@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-TIb1bqOJ8XqxOYhF46o6oBc5H33vFnImngGbzIcYM8E='; style-src 'sha256-0WLvX4KswCT8RaeWlsbflLkMbKmW7+2lwgESGSadfSo='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sM9TF/s53lboTMjNUQKuGajIT4zzwDwfHXLYUX5VF8k='; style-src 'sha256-0WLvX4KswCT8RaeWlsbflLkMbKmW7+2lwgESGSadfSo='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -710,7 +710,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <details id="teacher-topics" class="panel">
     <summary>Topic review</summary>
-    <a class="all-topic-boards" href="./?v=98#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
+    <a class="all-topic-boards" href="./?v=99#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
   </details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
@@ -785,7 +785,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=485bf70e5940"></script>
+<script src="./cloud.js?v=e7eb281c2ebf"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2354,7 +2354,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=98#skill/'+id;
+        link.href='./?v=99#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -4014,7 +4014,7 @@ function createG12Insights(host, items, add) {
       const skill = window.G12Focus.related(first.id)[0];
       if (Number.isInteger(skill)) {
         const link = add(suggestion, 'a', 'Open practice example ↗');
-        link.href = './?v=98#skill/' + skill;
+        link.href = './?v=99#skill/' + skill;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.setAttribute('aria-label', 'Open a practice example for Q' + first.number + ' in a new tab');
@@ -5474,7 +5474,7 @@ window.TeacherTopics = (() => {
       const th = add(tr, 'th');
       th.scope = 'row';
       const link = add(th, 'a', topic.name);
-      link.href = './?v=98#topic/' + topic.id;
+      link.href = './?v=99#topic/' + topic.id;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.setAttribute('aria-label', topic.name + ' · Open a class question in a new tab');

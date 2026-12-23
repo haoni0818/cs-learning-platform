@@ -4579,6 +4579,12 @@ window.PaperCardShelf=(()=>{
           'Draft on this device · '+local.answered+' of 8 answered',next,true);
         return;
       }
+      if(summary.draftVersion===version+1&&version<10){
+        resume='draft';
+        labels(version?'V'+(version+1)+' not submitted':'Not submitted',
+          (version?'V'+version+' received · ':'')+'Private account draft','Continue draft',true);
+        return;
+      }
       if(!version){
         labels('52 marks','8 full questions · 9618 Paper 1','Open homework');return;
       }
@@ -5784,7 +5790,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=485bf70e5940',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=e7eb281c2ebf',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

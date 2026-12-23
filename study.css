@@ -2160,6 +2160,12 @@ main:has(.oop-space){width:min(95%,1170px)}
 .pp-bar{display:flex;align-items:center;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
 .pp-link{font-size:14px;color:var(--leaf)}
 .pp-link:enabled:hover{text-decoration:underline}
+.paper-pack .pp-all-questions[hidden]{display:none}
+.pp-all-questions{font-variant-numeric:tabular-nums;min-height:44px}
+.pp-confirm-blanks{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px;line-height:1.4;font-weight:570}
+.pp-confirm-blanks input{flex:none;width:19px;height:19px;margin:0;accent-color:var(--leaf)}
+.pp-missing .pp-link{min-height:44px}
+.pp-missing+.pp-outstanding{margin-top:6px}
 .paper-pack :disabled{cursor:default;opacity:.55;box-shadow:none}
 .pp-error:not(:empty),.paper-pack .pp-warning{margin:10px 0;padding:10px 14px;border-radius:10px;background:#fff1dd;color:#8b3d11;font-size:15px}
 .pp-sheet{background:white;border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3.7vw,30px);box-shadow:0 3px #11362e06}
@@ -2184,6 +2190,22 @@ main:has(.oop-space){width:min(95%,1170px)}
 .pp-answer,.pp-history pre,.pp-submitted-answer{white-space:pre-wrap;tab-size:4;font:16px/1.5 Consolas,ui-monospace,monospace;color:var(--ink);overflow-wrap:anywhere}
 .pp-answer{display:block;resize:vertical;min-height:110px;width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid #a8c8bc;background:#fcfefc}
 .pp-count{text-align:right;margin-top:4px;font-size:13px}
+.pp-answer-footer{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:44px}
+.pp-answer-footer .pp-count{margin:0 0 0 auto;font-variant-numeric:tabular-nums}
+.pp-transfer{margin:0;font-size:14px;max-width:100%;min-width:0}
+.pp-transfer[open],.pp-answer-footer .pp-reload{flex-basis:100%}
+.pp-transfer summary{display:flex;align-items:center;gap:7px;min-height:44px;font-size:14px;font-weight:650;color:var(--leaf);list-style:none;cursor:pointer}
+.pp-transfer summary::-webkit-details-marker{display:none}
+.pp-transfer summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+.pp-transfer[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.pp-copy-body{background:#f3f8f5;border-radius:14px;padding:12px 14px 4px;max-width:55ch}
+.pp-copy-body .pp-link,.pp-reload .pp-link{min-height:44px;margin-right:14px;padding:0}
+.pp-copy-body .pp-send-copy{font-weight:700}
+.pp-copy-body :is(.pp-discard-copy,.pp-remove button:first-of-type){color:#933e21}
+.pp-reload{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 10px}
+.pp-reload span{flex:1 1 12rem}
+.pp-transfer-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pp-transfer[hidden],.pp-transfer [hidden]{display:none}
 .pp-actions{margin-top:12px}
 .pp-list{margin:16px 0}
 .pp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;text-align:left;align-items:center;width:100%;padding:13px 4px;border-top:1px solid var(--line)}
@@ -2291,6 +2313,21 @@ main:has(.oop-space){width:min(95%,1170px)}
   .pp-conflict{grid-template-columns:1fr}
   .pp-sheet>.pp-keep{padding-inline:12px;width:100%}
   .pp-row{gap:9px}
+}
+
+.pp-compare{margin-top:8px}
+.pp-compare .pp-compare-count{font-weight:660;margin:14px 0 6px}
+.pp-compare .pp-conflict{margin:14px 0 20px}
+.pp-compare .pp-conflict label:has(:focus-visible){outline:3px solid #2580b1;outline-offset:2px}
+.pp-compare .pp-conflict input:focus-visible{outline:none}
+.pp-compare .pp-conflict .pp-submitted-answer{scrollbar-color:#87a99f transparent;max-height:clamp(9rem,26dvh,16rem)}
+.pp-compare-defaults{border-block:1px solid var(--line);margin:10px 0 16px}
+.pp-compare-defaults summary{cursor:pointer;color:var(--leaf);min-height:44px;padding:12px 0;font-size:15px;font-weight:650}
+.pp-compare .pp-compare-apply{margin:14px 0 4px}
+@media(max-width:480px){
+  .pp-compare .pp-compare-apply{padding-inline:10px;width:100%}
+  .pp-compare .pp-conflict{gap:8px}
+  .pp-compare .pp-conflict label{padding:10px}
 }
 
 .explain-tools{display:flex;align-items:center;gap:16px;margin:0 0 16px}
