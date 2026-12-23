@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sM9TF/s53lboTMjNUQKuGajIT4zzwDwfHXLYUX5VF8k='; style-src 'sha256-0WLvX4KswCT8RaeWlsbflLkMbKmW7+2lwgESGSadfSo='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/0+jlUCal4LfDnjF/rdpORjGiTFc50Ki7xpSn8gq+qk='; style-src 'sha256-DPlTNJtHdWbjOeqaMDmJPWj+HUiFTjaiQTbXfyg2XY8='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -636,6 +636,191 @@ button.qr-withdrawn:hover{background:#fff2e8}
   .pg-head h3{font-size:1rem}
   .pg-foot{gap:0;font-size:.835rem}
 }
+.wk-panel>summary,.wk summary{cursor:pointer;font-weight:650;color:#145744;line-height:1.45;padding:8px 0}
+.wk{min-width:0;max-width:100%;color:#173a31;overflow-wrap:anywhere;line-height:1.5;font-size:1rem}
+.wk *{box-sizing:border-box}
+.wk-student{width:min(100%,760px);margin:auto;padding-block:8px 40px}
+.wk-entry,.wk-bar,.wk-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.wk-entry,.wk-bar{justify-content:space-between}
+.wk-entry{margin-top:16px;border-radius:16px;padding:14px 18px;border:1px solid #c9dfd4;background:white}
+.wk h1{font-size:clamp(1.55rem,3vw,2rem);line-height:1.18;margin:16px 0 8px}
+.wk h2,.wk h3{line-height:1.32;margin:12px 0 8px;color:#153e32}
+.wk h2{font-size:1.24rem}.wk h3{font-size:1.04rem}
+.wk p{margin:7px 0 11px;line-height:1.5}
+.wk .wk-sub,.wk .wk-status{color:#435f54;font-size:.92rem}.wk .wk-error{color:#92320a}
+.wk .wk-status:empty{display:none}
+.wk .wk-kicker{font-size:.78rem;font-weight:750;color:#176451;letter-spacing:.06em}
+.wk-box,.wk-notice{padding:clamp(14px,3vw,21px);margin:16px 0;border-radius:16px}
+.wk-box{background:white;border:1px solid #c8dbd1}
+.wk-notice{background:#e5f4ec;color:#183e34;font-size:.95rem;border-left:4px solid #167357}
+.wk-box>:first-child,.wk-notice>:first-child{margin-top:0}
+.wk-box>:last-child,.wk-notice>:last-child{margin-bottom:0}
+.wk-buttons{margin:12px 0}.wk-bar>.wk-buttons{margin:0}
+.wk .wk-text,.wk .wk-answer{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.wk .wk-answer{background:#eff4f2;border-radius:9px;padding:14px;color:#132f28;font: .93rem/1.55 monospace}
+.wk .wk-field{display:block;margin:12px 0;font-size:.92rem;font-weight:650;min-width:0}
+.wk input,.wk select,.wk textarea{display:block;max-width:100%;min-width:0;width:100%;min-height:44px;margin:5px 0 0;
+  font-family:inherit;font-weight:400;font-size:16px;line-height:1.45;background:white;
+  padding:10px;border:1px solid #9bb5a7;color:#15382e;border-radius:10px}
+.wk textarea{resize:vertical;tab-size:4}.wk-student textarea{font-family:monospace}
+.wk button{max-width:100%;white-space:normal;min-height:44px;background:white;border:1px solid #aac7b7;
+  border-radius:11px;padding:10px 14px;color:#135744;font:inherit;font-size:.91rem;font-weight:650;cursor:pointer}
+.wk button:not(:disabled):hover{background:#edf8f0;border-color:#176451}
+.wk button.wk-primary,.wk button[aria-pressed=true]{color:white;background:#08624e;border-color:#08624e}
+.wk button.wk-primary:not(:disabled):hover,.wk button[aria-pressed=true]:hover{background:#084936;color:white}
+.wk button:disabled{opacity:.65;cursor:default}
+.wk :is(input,textarea,button,select,summary):focus-visible,.wk-panel>summary:focus-visible{outline:3px solid #be6d08;outline-offset:3px}
+.wk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.wk-check{padding:5px 0;border-top:1px solid #d9e8e0}
+@media(max-width:540px){
+  .wk-grid{grid-template-columns:minmax(0,1fr)}
+  .wk-grid .wk-field{margin:6px 0}
+  .wk-buttons>button,.wk-entry>button{flex:1 1 auto}
+  .wk-box{border-radius:13px}
+}
+.wk .wk-prompt{font-size:1.06rem;line-height:1.58;margin:8px 0 14px}
+.wk .wk-guide,.wk .wk-target{padding:10px 14px;margin:12px 0;background:#f0f6f3;border-radius:12px}
+.wk .wk-target .wk-buttons{margin-bottom:4px;gap:6px}
+.wk .wk-target button{font-size:.85rem;padding:8px 11px}
+.wk .wk-notice button{margin:4px 6px 0 0}
+.wk dialog.wk-project[open]{position:fixed;inset:0;margin:0;height:100%;width:100%;max-height:none;max-width:none;
+  display:grid;align-items:center;overflow:auto;background:#f5faf7;color:#122e28;padding:clamp(20px,5vw,80px);border:0}
+.wk dialog.wk-project::backdrop{background:#f5faf7}
+.wk-project section{width:min(100%,1040px);margin:auto;min-width:0}
+.wk .wk-project-prompt{white-space:pre-wrap;font-weight:570;font-size:clamp(1.35rem,3.4vw,2.6rem);line-height:1.35;margin:24px 0}
+.wk .wk-project .wk-sub{display:block;margin:12px 0}
+.wk .wk-project button{margin-top:22px}
+@media print{
+  body:has(dialog.wk-project[open]) *{visibility:hidden!important}
+  body:has(dialog.wk-project[open]) .wk-project-prompt,body:has(dialog.wk-project[open]) .wk-project-prompt *{visibility:visible!important}
+}
+.wk .wk-inbox .wk-bar,.wk .wk-box>.wk-bar{margin-top:12px;gap:8px}
+.wk .wk-inbox .wk-bar span,.wk .wk-box>.wk-bar span{flex:1 1 230px;min-width:0}
+.wk .wk-stuck{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;font-weight:650}
+.wk .wk-stuck input{width:20px;height:20px;min-height:20px;accent-color:#08624e;margin:0}
+.wk .wk-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-block:12px}
+.wk .wk-compare section{min-width:0}
+.wk .wk-compare pre{margin:5px 0 10px}
+.wk .wk-compare section:last-child pre{background:#e6f4ef}
+.wk .wk-compare .wk-kicker{display:block}
+.wk .wk-delivery{padding:12px 0 0;border-top:1px solid #d9e8e0;margin:14px 0}
+@media(max-width:650px){.wk .wk-compare{grid-template-columns:minmax(0,1fr);gap:2px}}
+.wk .wk-coaching{padding:15px 17px;background:#fff5df;border-left:4px solid #af6a1c;border-radius:12px;margin:12px 0 18px}
+.wk .wk-coaching .wk-kicker{color:#74420d}
+.wk .wk-coaching p:last-child,.wk .wk-history p:last-child{margin-bottom:0}
+.wk .wk-tutor{max-width:720px;margin:0 auto;scroll-margin-top:106px}
+.wk .wk-tutor .wk-box{padding:clamp(16px,4vw,30px)}
+.wk .wk-track{display:flex;gap:6px;margin:10px 0 18px}
+.wk .wk-track span{flex:1;min-width:0;height:6px;background:#e1eae5;border-radius:4px}
+.wk .wk-track .done{background:#11785c}
+.wk .wk-track .current{background:#d49639}
+.wk .wk-tutor .wk-stem{font-size:1.09rem;line-height:1.6}
+.wk .wk-tutor .wk-field{font-size:1.02rem;margin:18px 0 12px}
+.wk .wk-tutor input{margin-top:10px;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.wk .wk-history{background:#f0f5f3;border-radius:10px;padding:10px 14px}
+.wk .wk-history p{margin:2px 0;font-variant-numeric:tabular-nums}
+.wk .wk-tutor .wk-status{font-weight:650;margin:10px 0}
+.wk .wk-tutor .wk-notice p:first-child{margin-top:0}
+.wk .wk-room,.wk .wk-viewer{scroll-margin-top:110px}
+.wk .wk-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#396252;
+  border-radius:15px;overflow:hidden;margin:16px 0}
+.wk .wk-totals>div{background:#123e34;display:grid;align-content:start;gap:4px;padding:clamp(12px,2.6vw,22px)}
+.wk .wk-totals strong{font-weight:710;color:#f5fff9;font-size:clamp(1.25rem,4vw,1.9rem);line-height:1.1;font-variant-numeric:tabular-nums}
+.wk .wk-totals span{color:#d5f3e9;font-size:.88rem}
+.wk .wk-totals>div:last-child strong{color:#e5f4a7}
+.wk .wk-room .wk-box h3{font-size:1.14rem}
+.wk .wk-plan{padding:clamp(16px,3vw,22px);background:#eef6ef;border-radius:14px;margin:14px 0 4px}
+.wk .wk-plan .wk-ask{font-size:clamp(1.05rem,2.7vw,1.25rem);font-weight:590;line-height:1.43;margin:9px 0 16px}
+.wk .wk-plan p:last-child,.wk .wk-window p:last-child{margin-bottom:0}
+.wk .wk-window{margin-top:6px;padding:14px;background:#f2f6f5;border-radius:12px}
+.wk .wk-window strong{display:block;margin:5px 0}
+.wk .wk-window progress{display:block;width:100%;margin:10px 0;accent-color:#13745a;height:10px}
+.wk .wk-lesson .wk-project-prompt{margin:12px 0 18px;font-size:clamp(1.24rem,2.5vw,2rem);line-height:1.4}
+.wk .wk-lesson .wk-project-prompt p{line-height:1.35;font-weight:480}
+.wk .wk-lesson .wk-project-prompt strong{display:block;color:#0d5742;font-weight:680}
+.wk .wk-board-work,.wk .wk-board-hint{padding:12px 18px;background:#e2efdf;border-radius:13px;font-size:clamp(1rem,2vw,1.5rem)}
+.wk .wk-board-work p{margin:4px 0;font-variant-numeric:tabular-nums}
+.wk .wk-board-hint{background:#fff1ce}
+.wk .wk-lesson .wk-buttons button{margin:2px 0}
+.wk .wk-lesson .wk-bar span{margin:0}
+@media(max-width:540px){
+  .wk .wk-room .wk-totals span{font-size:.78rem}
+  .wk .wk-room .wk-totals>div{padding:14px 9px}
+  .wk .wk-lesson .wk-buttons{gap:6px}
+  .wk dialog.wk-project[open]{align-items:start}
+}
+.wk .wk-bank{display:grid;grid-template-columns:minmax(160px,32%) minmax(0,1fr);gap:16px;align-items:start;margin:18px 0 4px}
+.wk .wk-choices{display:grid;gap:7px}
+.wk .wk-choices button{text-align:left;line-height:1.3;font-size:.92rem}
+.wk .wk-bank-preview{min-width:0;border:1px solid #bfd5c9;border-radius:16px;padding:clamp(15px,2.3vw,21px);background:#fff}
+.wk .wk-bank-preview h3{font-size:1.28rem;margin-top:6px}
+.wk .wk-bank-preview .wk-prompt{margin-bottom:14px;font-variant-numeric:tabular-nums}
+.wk .wk-bank-preview .wk-ask{font-size:1.04rem;margin:5px 0 0}
+.wk .wk-bank-preview .wk-sub:last-child{margin-bottom:0}
+.wk .wk-picker{padding:4px 15px 8px;border-radius:14px;background:#edf5ef}
+.wk .wk-picker .wk-field{flex:1 1 180px;margin:6px 0}
+.wk .wk-picker button{align-self:end;margin:0 0 6px}
+@media(max-width:640px){
+  .wk .wk-bank{grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0}
+  .wk .wk-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .wk .wk-choices button{font-size:.84rem;padding:8px 9px}
+}
+.wk .wk-source{white-space:pre;overflow:auto;tab-size:4;line-height:1.55;font:15px/1.55 Consolas,"SFMono-Regular",monospace;
+  background:#f8fbfa;color:#122f27;padding:14px;letter-spacing:normal;min-height:11rem;resize:vertical}
+.wk .wk-code{--leaf:#08624e;--line:#c7dad1;--muted:#435f54}
+.wk .wk-code .wk-buttons{gap:7px;margin:10px 0}
+.wk .wk-code button[hidden],.wk .wk-code [hidden]{display:none!important}
+.wk .wk-code .wk-help button,.wk .wk-code-info summary{font-size:.87rem}
+.wk .wk-code .wk-help button{background:#eef6ef;border-color:transparent;color:#17543f}
+.wk .wk-code .wk-report:not(:empty){margin:12px 0;border:1px solid #cadbd2;border-radius:12px;padding:14px}
+.wk .wk-code .wk-report{scroll-margin-top:110px}
+.wk .wk-code .coach-summary,.wk .wk-code .coach-title{justify-content:space-between}
+.wk .wk-code .coach-line{min-height:36px;padding:5px 10px}
+.wk .wk-code-info{border-block:1px solid #e1ebe5;margin:8px 0}
+.wk .wk-code-info .wk-answer{font-size:.88rem}
+@media(max-width:600px){.wk .wk-source{font-size:16px}.wk .wk-code .wk-buttons button{padding:8px 10px}}
+
+.wk .wk-reflect{gap:6px;margin:6px 0 14px}
+.wk .wk-reflect button{font-size:.88rem;padding:7px 11px}
+.wk .wk-learning{margin:18px auto 32px;max-width:950px;font-variant-numeric:tabular-nums}
+.wk .wk-learning .wk-kicker{letter-spacing:.08em;line-height:1.65}
+.wk .wk-learning .wk-bar>.wk-kicker{flex:1 1 200px}
+.wk .wk-learning h3{font-size:1.12rem;letter-spacing:-.018em;line-height:1.4}
+.wk .wk-learning .wk-box{padding:clamp(16px,3vw,26px)}
+.wk .wk-learning .wk-bar .wk-buttons,.wk .wk-learning .wk-bar h3{margin:0}
+.wk .wk-brief{margin-top:12px;padding:clamp(18px,4vw,32px);border-radius:19px;background:#103e34;color:#f2fff4}
+.wk .wk-brief .wk-kicker{color:#c5eea3}
+.wk .wk-brief h2{color:#fff;margin:5px 0 23px;letter-spacing:.015em;font-size:clamp(1.4rem,3.1vw,1.85rem)}
+.wk .wk-brief p{color:#c6dfd7;margin:19px 0 0;font-size:.83rem}
+.wk .wk-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.wk .wk-milestones>div{display:flex;flex-direction:column;border-top:1px solid #537a6f;padding-top:14px}
+.wk .wk-milestones span{font-size:.95rem}
+.wk .wk-milestones strong{font-size:clamp(1.7rem,4.8vw,2.6rem);font-weight:630;line-height:1.25;margin:5px 0}
+.wk .wk-milestones div:last-child strong{color:#ceef92}
+.wk .wk-milestones small{color:#c8e1db;line-height:1.5}
+.wk .wk-narrative{font-size:1rem;line-height:1.86;margin:14px 0 0;user-select:text}
+.wk .wk-teach{border-left:4px solid #b47723;background:#fff6e0;border-radius:10px;color:#623e13;padding:13px 15px;margin:14px 0}
+.wk .wk-teach p{margin-bottom:0}
+.wk .wk-measure{display:grid;grid-template-columns:minmax(135px,1fr) minmax(70px,1fr) minmax(110px,auto);
+  gap:14px;align-items:center;line-height:1.5;margin:13px 0;font-size:.94rem}
+.wk .wk-measure progress{display:block;width:100%;height:9px;accent-color:#148269;border:0;border-radius:6px;background:#e1ede8}
+.wk .wk-measure progress::-webkit-progress-bar{background:#e1ede8;border-radius:6px}
+.wk .wk-measure progress::-webkit-progress-value{background:#148269;border-radius:6px}
+.wk .wk-measure strong{text-align:right;white-space:nowrap}
+.wk .wk-ledger{max-width:100%;overflow-x:auto;margin:10px 0 13px}
+.wk .wk-ledger table{border-collapse:collapse;font-size:.89rem;width:100%;color:#224638;line-height:1.5}
+.wk .wk-ledger thead{background:#eef4ef}
+.wk .wk-ledger th,.wk .wk-ledger td{text-align:right;white-space:nowrap;padding:10px 11px;border-bottom:1px solid #dae7e1}
+.wk .wk-ledger th:first-child{white-space:normal;text-align:left;min-width:125px;font-weight:620}
+@media(max-width:570px){
+  .wk .wk-measure{grid-template-columns:1fr auto;gap:5px}
+  .wk .wk-measure progress{grid-column:1/-1;grid-row:2}
+  .wk .wk-milestones{grid-template-columns:1fr;gap:11px}
+  .wk .wk-milestones>div{display:grid;grid-template-columns:1fr auto;padding-top:10px}
+  .wk .wk-milestones strong{grid-row:1/3;grid-column:2;font-size:1.65rem;padding-left:6px}
+  .wk .wk-milestones small{font-size:.77rem}
+  .wk .wk-learning .wk-bar .wk-buttons{margin-top:6px}
+}
 .ai-entry{border-top:1px solid #cddfd5}
 .ai-entry summary,.ai-evidence summary{color:#096854;font-weight:650;font-size:.94rem;cursor:pointer;min-height:44px;padding:11px 0}
 .ai-entry .mark-row{margin-top:10px}
@@ -707,6 +892,10 @@ button.qr-withdrawn:hover{background:#fff2e8}
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details class="panel wk-panel" id="weekly-teacher">
+    <summary>Weekly assignments · Week 2 onwards</summary>
+    <div id="weekly-tools" class="wk"></div>
+  </details>
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <details id="teacher-topics" class="panel">
     <summary>Topic review</summary>
@@ -785,7 +974,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=e7eb281c2ebf"></script>
+<script src="./cloud.js?v=4852a2bfd76f"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -5558,6 +5747,2584 @@ window.TeacherTopics = (() => {
 
 'use strict';
 
+// The weekly text assignments share one schema. The two Week 1 assessments
+// retain their original clients, grading rules, access lists and receipts.
+window.Weekly=(()=>{
+  const policies=Object.freeze({
+    independent:'Work independently. Do not use AI.',
+    hints:'AI may explain a concept or help debug. Write the answer yourself.',
+    disclose:'AI help is allowed. Report how you used it for each answer.'
+  });
+  const uses=Object.freeze({none:'No AI used',hint:'Explanation or hints',debug:'Debugging',
+    generated:'AI wrote part or all of the answer',other:'Other AI help'});
+  const outcomes=Object.freeze({unchecked:'Not checked',shown:'Demonstrated',support:'Needs practice'});
+  const focuses=Object.freeze({
+    g11:Object.freeze({kib1:'Bytes to KiB',bits1:'Bits to bytes',pixels1:'Pixels and colour depth',fifo1:'FIFO operations',
+      signed1:'Two’s complement',transfer1:'Transmission time',loop1:'FOR loop trace',stack1:'Stack operations'}),
+    g12:Object.freeze({keep1:'Keep state on rejection',limits1:'Inclusive limits',objects1:'Separate object state',add1:'Accumulate updates',
+      override1:'Method overriding',recur1:'Recursive calls',search1:'Binary search',links1:'Linked list traversal'})
+  });
+  const focusOK=(course,key)=>typeof key==='string'&&Object.hasOwn(focuses,course)&&Object.hasOwn(focuses[course],key);
+  const stages=Object.freeze({now:0,day2:2,day7:7});
+  const titleOf=s=>'Week '+s.week+' · '+s.title;
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',
+    year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const date=t=>clock.format(new Date(t));
+  const day=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,10);
+  const receipt=(s,v)=>'V'+v.version+' received · '+date(v.received)+' Shanghai'+
+    (s.due&&day(v.received)>s.due?' · Late':'');
+  const key=s=>s.year+'-w'+s.week;
+  const validDate=s=>s===''||typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&
+    Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  const text=(s,n,blank=false)=>typeof s==='string'&&s.length<=n&&(blank||!!s.trim())&&
+    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s);
+  const each=(s,rows,test)=>Array.isArray(rows)&&rows.length===s.questions.length&&Array.from(rows).every(test);
+  const valid=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
+    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean'&&
+    typeof s.policy==='string'&&Object.hasOwn(policies,s.policy)&&Array.isArray(s.questions)&&
+    s.questions.length>=1&&s.questions.length<=8&&Array.from(s.questions).every(q=>text(q,1800))&&
+    each(s,s.maxima,m=>Number.isInteger(m)&&m>=1&&m<=100);
+  const validPrompts=(s,p)=>each(s,p,card=>card===''||text(card,1800)&&
+    card.split('\n').length===3&&card.split('\n').every(t=>t.split('|')[0].trim()))&&p.some(Boolean);
+  const answers=(s,a,blank=false)=>each(s,a,x=>text(x,4000,blank));
+  const help=(s,h)=>each(s,h,x=>typeof x==='string'&&Object.hasOwn(uses,x));
+  const feedback=(s,f)=>f&&each(s,f.marks,(n,i)=>Number.isInteger(n)&&n>=0&&n<=s.maxima[i])&&text(f.comment,900,true);
+  const check=(s,c)=>c&&typeof c.stage==='string'&&Object.hasOwn(stages,c.stage)&&
+    typeof c.outcome==='string'&&Object.hasOwn(outcomes,c.outcome)&&
+    Number.isInteger(c.question)&&c.question>=0&&c.question<s.questions.length&&
+    (!Object.hasOwn(c,'variant')||c.stage!=='now'&&focusOK(s.course,c.variant))&&
+    (!Object.hasOwn(c,'focus')||c.outcome==='support'&&c.stage!=='day7'&&focusOK(s.course,c.focus));
+  const delayed=stage=>stage==='day2'||stage==='day7';
+  const validTask=t=>t&&typeof t.sheet==='string'&&/^20\d\d-w(?:[2-9]|[1-4]\d|5[0-3])$/.test(t.sheet)&&
+    Number.isInteger(t.version)&&t.version>=1&&t.version<=10&&delayed(t.stage)&&
+    Number.isInteger(t.question)&&t.question>=0&&t.question<8&&text(t.prompt,1800)&&!t.prompt.includes('|');
+  const validReply=r=>r&&typeof r.stuck==='boolean'&&text(r.answer,600,r.stuck)&&text(r.working,1200)&&
+    typeof r.help==='string'&&Object.hasOwn(uses,r.help);
+  const validSolution=x=>text(x,1800);
+  const taskTitle=t=>'Day '+stages[t.stage]+' · V'+t.version+' · Q'+(t.question+1);
+  const dueAt=(v,stage)=>Date.parse(v.received)+stages[stage]*86400000;
+  const total=s=>s.maxima.reduce((a,b)=>a+b,0);
+  const score=(s,f)=>f.marks.reduce((a,b)=>a+b,0)+' / '+total(s);
+  const byWeek=(a,b)=>b.year-a.year||b.week-a.week;
+
+  function add(host,tag,cls='',label=''){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(label!=='')node.textContent=String(label);
+    host.append(node);return node;
+  }
+  function action(host,label,run,primary=false){
+    const b=add(host,'button',primary?'wk-primary':'',label);
+    b.type='button';b.onclick=run;return b;
+  }
+  function field(host,label,tag,value='',max=0){
+    const wrap=add(host,'label','wk-field');
+    add(wrap,'span','',label);
+    const node=add(wrap,tag);
+    node.value=value;
+    if(max)node.maxLength=max;
+    return node;
+  }
+  function select(host,label,options,value){
+    const box=field(host,label,'select');
+    for(const [k,v] of Object.entries(options))add(box,'option','',v).value=k;
+    box.value=value;return box;
+  }
+  function status(host){
+    const p=add(host,'p','wk-status');
+    p.setAttribute('role','status');
+    return (message,error=false)=>{p.className=error?'wk-status wk-error':'wk-status';p.textContent=message;};
+  }
+  function report(e){
+    if(e?.code==='conflict')return 'Another copy was saved or collection closed. Keep your text and reopen to compare.';
+    if(e?.status===403)return 'Access unavailable. Check the class and whether submissions are open.';
+    if(e?.code==='invalid')return 'Check all fields and try again.';
+    return 'Update unconfirmed. Check your connection and reopen to verify.';
+  }
+  return Object.freeze({policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+    answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
+})();
+
+'use strict';
+
+// A task is identified by the entire published question and the class.
+// Keep these prompts stable. Code and tests come only from local assets,
+// never from text entered by a teacher or from a previous submission.
+window.WeeklyPython=(()=>{
+  const tasks=[],byText=new Map();
+  const test=(name,code,hint)=>Object.freeze({name,code,hint});
+  function register(task){
+    if(byText.has(task.prompt)||tasks.some(t=>t.id===task.id))throw Error('Duplicate Python task');
+    const entry=Object.freeze(task);
+    tasks.push(entry);byText.set(entry.prompt,entry);
+  }
+  function match(course,text){return course==='g12'?byText.get(text):undefined;}
+  function unfinished(task,text){
+    const body=s=>s.replace(/#.*/g,'').replace(/\s+/g,'');
+    return !body(text)||body(text)===body(task.starter);
+  }
+
+  // These two questions already exist in Week 2. Accommodate a standalone
+  // method as well as a complete class, without changing the saved source.
+  const log='A ReadingLog stores the total pages in self.pages and the current bookmark in self.page. Write set_page(self, page). For an integer from 0 to self.pages inclusive, save it and return True. Otherwise return False and keep the old bookmark.';
+  const counters='A Counter starts at 0. Its add(self, n) method adds n to this object only. Write the Python class. Then create two counters, call add(3) on the first and print both values.';
+  register({
+    id:'bookmark',title:'Update a bookmark',prompt:log,
+    starter:'def set_page(self, page):\n    # Check the page before changing self.page.\n    pass\n',
+    example:'log = ReadingLog(20)\nlog.set_page(8)   # True\nlog.set_page(21)  # False\nprint(log.page)   # 8',
+    note:'Write the method alone, or submit the class with ReadingLog(pages). Checks provide an object for a standalone method.',
+    zh:'先看页码在不在允许范围内。拒绝时，书签应该停在哪一页？',
+    tests:[
+      test('Save a valid page','log = ReadingLog(25)\nassert log.set_page(12) is True\nassert log.page == 12','Store the new page on this object and return a Boolean.'),
+      test('Accept the last page','log = ReadingLog(19)\nassert log.set_page(19) is True\nassert log.page == 19','The last page is valid.'),
+      test('Move back to zero','log = ReadingLog(30)\nlog.set_page(13)\nassert log.set_page(0) is True\nassert log.page == 0','Include the lower endpoint.'),
+      test('Reject a negative page','log = ReadingLog(15)\nlog.set_page(7)\nassert log.set_page(-1) is False\nassert log.page == 7','Compare the saved page before and after the rejected call.'),
+      test('Keep the last valid page','log = ReadingLog(28)\nlog.set_page(4)\nlog.set_page(9)\nassert log.set_page(29) is False\nassert log.page == 9','Return False without changing the previous bookmark.')
+    ]
+  });
+  register({
+    id:'counter',title:'Keep two counters separate',prompt:counters,
+    starter:'class Counter:\n    def __init__(self):\n        pass\n\n    def add(self, n):\n        pass\n\n# Create two objects, update the first and print both values.\n',
+    example:'a = Counter()\nb = Counter()\na.add(3)\nprint(a.value, b.value)  # 3 0',
+    note:'The optional class checks read self.value. If you used another field, use Run code and compare the printed values yourself. Check the printout separately.',
+    zh:'分别画出两个对象的值。看调用时点号左边是哪一个对象，另一个对象要不要改？',
+    tests:[
+      test('Initial value','a = Counter()\nassert a.value == 0','Initialise self.value for every new counter.'),
+      test('One update','a = Counter()\na.add(6)\nassert a.value == 6','Store the result on the object.'),
+      test('Several updates','a = Counter()\na.add(2)\na.add(5)\nassert a.value == 7','Include the old value in the calculation.'),
+      test('Independent counters','a = Counter()\nb = Counter()\na.add(3)\nassert (a.value, b.value) == (3, 0)','Only the first object received the call.'),
+      test('A new counter','a = Counter()\na.add(9)\nb = Counter()\nb.add(4)\nassert (a.value, b.value) == (9, 4)','Creating another counter must preserve the first one.')
+    ]
+  });
+  function checks(task,source){
+    const prefix=task.id==='bookmark'&&/^def\s+set_page\s*\(/m.test(source)?
+      'class ReadingLog:\n    def __init__(self, pages):\n        self.pages = pages\n        self.page = 0\n    set_page = set_page\n':'';
+    return task.tests.map(t=>prefix+t.code);
+  }
+
+  const zh={
+    constructor:'每本书都要保留自己的书名和年份。检查构造方法里是否把参数保存到了这个对象上。',
+    setter:'先判断两个边界。无效请求不能改变上一次成功保存的页码。',
+    collection:'遇到年份相同的两期杂志，题目要你保留先到的还是后到的？',
+    aggregation:'两份清单可能引用同一篇文章。文章阅读时间变了，旧的总数还能直接用吗？',
+    inheritance:'新对象同时需要父类的编号和自己的大小。先看父类构造方法接收哪些参数。',
+    polymorphism:'对列表里每个对象调用同名方法。每个对象按自己的规则算费用。'
+  };
+  // Use the same six Paper 4 tasks and tests as the existing practice area.
+  for(const task of window.OOPTasks||[]){
+    register({...task,zh:zh[task.id],prompt:'Python · '+task.title+'\n'+task.brief+'\n'+
+      task.requirements.map(s=>'• '+s).join('\n')+'\nSubmit the complete program, including any supplied classes.'});
+  }
+
+  register({
+    id:'queue',title:'Circular queue',
+    prompt:'Python · Circular queue\nA print queue has a fixed capacity of at least 1. Complete PrintQueue(size). Use the supplied list without resizing it. front is the index of the next job to remove. count is the number of jobs.\n'+
+      '• put(job) adds an integer at the rear and returns True. If full, return False and leave the queue unchanged.\n'+
+      '• take() removes and returns the oldest job. If empty, return None and leave the queue unchanged.\n'+
+      '• Move front to the next index after each removal. Wrap around at the end of the list.',
+    starter:'class PrintQueue:\n    def __init__(self, size):\n        self.jobs = [None] * size\n        self.front = 0\n        self.count = 0\n\n    def put(self, job):\n        pass\n\n    def take(self):\n        pass\n',
+    example:'q = PrintQueue(2)\nq.put(12)\nq.put(25)\nq.take()    # 12\nq.put(39)   # True\nq.take()    # 25',
+    zh:'画两个格子。队首向后移动后，空出的是哪一格？下标走到列表末尾后应该回到哪里？',
+    tests:[
+      test('Empty queue','q = PrintQueue(3)\nassert q.take() is None\nassert (q.front, q.count) == (0, 0)','Check count before reading or moving front.'),
+      test('First in, first out','q = PrintQueue(4)\nassert q.put(10) is True\nassert q.put(20) is True\nassert q.take() == 10\nassert (q.front, q.count) == (1, 1)\nassert q.take() == 20','Read the old front before advancing it.'),
+      test('Full queue','q = PrintQueue(2)\nq.put(30)\nq.put(40)\nassert q.put(50) is False\nassert (q.front, q.count, len(q.jobs)) == (0, 2, 2)\nassert q.take() == 30\nassert q.take() == 40','Test for a full queue before writing to any slot.'),
+      test('Reuse the first slot','q = PrintQueue(3)\nq.put(5)\nq.put(8)\nq.put(11)\nq.take()\nassert q.put(14) is True\nassert q.jobs == [14, 8, 11]\nassert (q.take(), q.take(), q.take()) == (8, 11, 14)','Track front and count. Reduce the next free index modulo the capacity.'),
+      test('Capacity of one','q = PrintQueue(1)\nq.put(0)\nassert q.take() == 0\nassert q.front == 0\nassert q.take() is None\nassert q.put(7) is True\nassert q.take() == 7','A valid job can be zero. A queue of size one always uses index 0.')
+    ]
+  });
+  register({
+    id:'stack',title:'Bounded stack',
+    prompt:'Python · Bounded stack\nComplete the Stack class. Stack(size) creates an empty stack with a fixed capacity of at least 1. Items are integers.\n'+
+      '• push(item) adds an item and returns True. If full, return False without changing the stack.\n'+
+      '• pop() removes and returns the last item pushed. peek() returns the same item without removing it.\n'+
+      '• Both pop() and peek() return None on an empty stack.',
+    starter:'class Stack:\n    def __init__(self, size):\n        self.size = size\n        self.items = []\n\n    def push(self, item):\n        pass\n\n    def pop(self):\n        pass\n\n    def peek(self):\n        pass\n',
+    example:'s = Stack(2)\ns.push(5)\ns.push(8)\ns.peek()  # 8\ns.pop()   # 8\ns.pop()   # 5',
+    zh:'先区分读取栈顶和移除栈顶。栈满时，原来的元素是否还在？',
+    tests:[
+      test('Empty stack','s = Stack(2)\nassert s.peek() is None\nassert s.pop() is None','Check for an empty stack before indexing.'),
+      test('Peek twice','s = Stack(2)\nassert s.push(0) is True\nassert s.peek() == 0\nassert s.peek() == 0\nassert s.pop() == 0','A peek leaves the item in place. Zero is a valid item.'),
+      test('Last in, first out','s = Stack(3)\ns.push(4)\ns.push(6)\ns.push(8)\nassert (s.pop(), s.pop(), s.pop()) == (8, 6, 4)','Remove the most recently pushed item first.'),
+      test('Full stack','s = Stack(1)\ns.push(11)\nassert s.push(12) is False\nassert s.pop() == 11\nassert s.push(13) is True\nassert s.pop() == 13','Reject an extra push without replacing an existing item.'),
+      test('Two independent stacks','a = Stack(2)\nb = Stack(2)\na.push(9)\nb.push(1)\nassert (a.peek(), b.peek()) == (9, 1)','Each object needs its own list.')
+    ]
+  });
+  register({
+    id:'walk',title:'Linked list traversal',
+    prompt:'Python · Linked list traversal\nWrite traverse(data, link, head). The two lists use indices starting at 0. data[i] is an integer. link[i] is the index of the next node, or -1 at the end.\n'+
+      '• Start at index head. Return a new list of the data values you visit, in order. Ignore unused nodes.\n'+
+      '• If head is -1, return an empty list. Leave both input lists unchanged. All links are valid and there are no cycles.',
+    starter:'def traverse(data, link, head):\n    result = []\n    current = head\n    # Follow links until the end of the list.\n    pass\n',
+    example:'traverse([14, 25, 39], [1, -1, 0], 2)  # [39, 14, 25]',
+    zh:'先把当前下标写下来。Data 中的数是要读的值，Link 决定下一个下标。遇到 -1 就停止。',
+    tests:[
+      test('Empty list','assert traverse([], [], -1) == []\nassert traverse([9], [-1], -1) == []','Check head before using it as an index.'),
+      test('Index zero','assert traverse([17], [-1], 0) == [17]','Zero is a valid index.'),
+      test('Follow the links','assert traverse([7, 4, 9, 2], [2, -1, 1, 0], 3) == [2, 7, 9, 4]','The next index comes from link[current].'),
+      test('Unused nodes and repeated data','assert traverse([8, 1, 8, 3], [-1, -1, 0, 2], 3) == [3, 8, 8]','The same data can occur at two different nodes. Ignore any unreachable node.'),
+      test('Keep the input lists','data = [0, 2, 3]\nlink = [2, 0, -1]\nassert traverse(data, link, 1) == [2, 0, 3]\nassert data == [0, 2, 3]\nassert link == [2, 0, -1]','Use a separate variable for the current index.')
+    ]
+  });
+  register({
+    id:'binary',title:'Binary search with a trace',
+    prompt:'Python · Binary search with a trace\nWrite search(values, target). The list contains distinct integers in ascending order. Indices start at 0. Leave the list unchanged.\n'+
+      '• Start with low = 0 and high = len(values) - 1. While low <= high, use mid = (low + high) // 2. Exclude mid from the next search after a miss.\n'+
+      '• Return a tuple (index, visited). Use -1 for a missing target. visited is a list of all indices tested, including the match.',
+    starter:'def search(values, target):\n    low = 0\n    high = len(values) - 1\n    visited = []\n    # Search the interval and record each index.\n    pass\n',
+    example:'search([2, 6, 7, 9], 9)  # (3, [1, 2, 3])',
+    zh:'先写出 low、high、mid。比较失败时，下一轮还会包括刚试过的 mid 吗？注意返回的是下标。',
+    tests:[
+      test('Empty input','assert search([], 4) == (-1, [])','An empty interval has no middle index.'),
+      test('Match at the midpoint','assert search([4, 7, 10, 18, 24], 10) == (2, [2])','Record the matching index as well.'),
+      test('Last element of an even list','assert search([2, 3, 6, 8, 9, 10], 10) == (5, [2, 4, 5])','Use integer division and move low beyond the previous midpoint.'),
+      test('First element and final interval','assert search([-5, 0, 8, 17, 19, 25, 34], -5) == (0, [3, 1, 0])\nassert search([9], 9) == (0, [0])','One candidate remains when low equals high.'),
+      test('Missing values','a = [1, 3, 7, 11]\nassert search(a, 4) == (-1, [1, 2])\nassert search(a, 15) == (-1, [1, 2, 3])\nassert a == [1, 3, 7, 11]','Stop when the interval becomes empty. Keep the trace even on a miss.')
+    ]
+  });
+  register({
+    id:'recursive',title:'Recursive total',
+    prompt:'Python · Recursive total\nWrite a recursive function total(n, start). n is an integer from 0 to 50. start is an integer.\n'+
+      '• If n is 0, return start. Otherwise return n plus the result of total(n - 1, start).\n'+
+      '• Use a recursive call. Do not use a loop or a formula. Be ready to explain the calls in return order.',
+    starter:'def total(n, start):\n    # Write the base case and the recursive case.\n    pass\n',
+    example:'total(3, 5)  # 11, from 5 + 1 + 2 + 3',
+    note:'The checks compare return values. Your teacher will look for the recursive call.',
+    zh:'从 n 等于 0 的调用开始往回推。每返回一层，加的是哪一个数？',
+    tests:[
+      test('Base case','assert total(0, 7) == 7\nassert total(0, -2) == -2','Use the supplied start value in the base case.'),
+      test('One call','assert total(1, 6) == 7','Add the current n after the smaller call returns.'),
+      test('Several returns','assert total(4, 0) == 10\nassert total(5, 3) == 18','Trace the return values from n = 0 upwards.'),
+      test('Negative start','assert total(3, -8) == -2','Include start exactly once.'),
+      test('Separate calls','assert total(50, 1) == 1276\nassert total(2, 5) == 8','A new call starts with its own arguments.')
+    ]
+  });
+  return Object.freeze({tasks:Object.freeze(tasks),match,unfinished,checks});
+})();
+
+'use strict';
+
+// A receipt may carry one fixed-format summary per answer. Counters live
+// only in the current editor. No event list, text or timestamps cross this
+// boundary. A missing or unfamiliar summary leaves the homework readable.
+window.WeeklyProcess=(()=>{
+  const flow=['','I can explain it','Not sure yet','I need help'];
+  const difficulty=['','Reading the question','Choosing a method','Following the steps','Checking my result','No difficulty'];
+  const trace=['','First try correct','Correct after retry','Explanation shown','Tried, not solved'];
+  const shape=/^1:[0-9]{1,3}:[0-3]:[0-5]:[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}:(-|[01]{5}):(-|[01]{5}):[01]:[01]:[0-4]:[0-2]$/;
+  const full='11111';
+  const passed=mask=>mask.split('1').length-1;
+  function encode(r){
+    return [1,r.time,r.ready,r.hard,r.runs,r.errors,r.checks,r.first,r.last,r.retry,r.hint,r.trace,r.review].join(':');
+  }
+  function decode(code){
+    if(typeof code!=='string'||!shape.test(code))return null;
+    const a=code.split(':');
+    const r={time:+a[1],ready:+a[2],hard:+a[3],runs:+a[4],errors:+a[5],checks:+a[6],
+      first:a[7],last:a[8],retry:+a[9],hint:+a[10],trace:+a[11],review:+a[12]};
+    if(encode(r)!==code||r.time>240||r.errors>r.runs||r.checks>r.runs||
+      (r.runs<99&&r.errors+r.checks>r.runs)||!!r.checks!==(r.first!=='-')||
+      (r.last!=='-'&&(!r.checks||(r.checks===1&&r.last!==r.first)))||
+      (r.retry&&r.checks<2))return null;
+    return r;
+  }
+  function valid(s,codes){
+    return Array.isArray(codes)&&s.questions.length===codes.length&&s.questions.every((q,i)=>{
+      const r=decode(codes[i]);
+      if(!r)return false;
+      const task=window.WeeklyPython?.match(s.course,q);
+      if(!task&&(r.checks||r.hint||r.trace))return false;
+      return !r.runs||!!task||s.course==='g12'&&q.startsWith('Python · ');
+    });
+  }
+  function collector(n,clock=()=>Date.now()){
+    let prior=-1,at=0;
+    const rows=Array.from({length:n},()=>({time:0,ready:0,hard:0,runs:0,errors:0,checks:0,
+      first:'-',last:'-',retry:0,hint:0,trace:0,review:0}));
+    const changed=new Set(),elapsed=rows.map(()=>0);
+    const count=(r,key)=>{r[key]=Math.min(99,r[key]+1);};
+    function touch(i){
+      const now=clock(),gap=now-at;
+      if(prior===i&&gap>0&&gap<=60000){
+        elapsed[i]+=gap;
+        rows[i].time=Math.min(240,Math.floor(elapsed[i]/15000));
+      }
+      at=now;prior=i;
+    }
+    function event(i,type,value){
+      const r=rows[i];
+      if(type!=='result')touch(i);
+      switch(type){
+        case 'edit':
+          if(r.review)r.review=2;
+          if(r.checks){r.last='-';changed.add(i);}
+          break;
+        case 'review':if(!r.review)r.review=1;break;
+        case 'ready':if(flow[value])r.ready=r.ready===value?0:value;break;
+        case 'hard':if(difficulty[value])r.hard=r.hard===value?0:value;break;
+        case 'hint':r.hint=1;break;
+        case 'trace':
+          if(!r.trace||r.trace===4)r.trace=value==='reveal'?3:value==='correct'?(r.trace?2:1):4;
+          break;
+        case 'result':{
+          // Only the five Boolean outcomes of a completed, non-starter
+          // check enter the comparison. Failed loads and stops never do.
+          if(value==='error'){count(r,'runs');count(r,'errors');break;}
+          if(value==='run'){count(r,'runs');break;}
+          if(typeof value!=='string'||!/^[01]{5}$/.test(value))break;
+          count(r,'runs');count(r,'checks');
+          if(!r.retry&&changed.has(i))r.retry=1;
+          if(r.first==='-')r.first=value;
+          r.last=value;changed.delete(i);
+          break;
+        }
+      }
+    }
+    return {event,touch,snapshot:()=>rows.map(encode)};
+  }
+  const duration=t=>t===240?'60+ min':(t/4)+' min';
+  function describe(r,task){
+    const parts=[];
+    if(r.time)parts.push('Active estimate '+duration(r.time));
+    if(r.runs)parts.push('Runs '+r.runs+' · Errors '+r.errors);
+    if(r.checks){
+      parts.push('Checks '+r.checks+' · First '+passed(r.first)+'/5 · Submitted code '+
+        (r.last==='-'?'not rechecked':passed(r.last)+'/5')+(r.retry?' · Rechecked after editing':''));
+      if(task)for(const [mask,title] of [[r.first,'First misses'],[r.last,'Final misses']]){
+        if(mask!=='-'&&mask!==full)parts.push(title+' · '+task.tests.filter((_,j)=>mask[j]==='0').map(t=>t.name).join(', '));
+      }
+    }
+    if(r.hint)parts.push('Chinese hint opened');
+    if(r.trace)parts.push('Trace · '+trace[r.trace]);
+    if(r.review)parts.push(r.review===2?'Edited after opening review':'Opened review');
+    if(r.hard)parts.push(difficulty[r.hard]);
+    if(r.ready)parts.push(flow[r.ready]);
+    return parts.join('  /  ')||'No activity to summarise on this visit.';
+  }
+  return Object.freeze({collector,valid,encode,decode,describe,full,passed,flow,difficulty,duration});
+})();
+
+'use strict';
+
+// Teacher bundle only. Each new ID owns its wording, numbers and marking
+// guide. Reserve 0–3 for the starter and its three editable written checks.
+// Retests use separate parameters from those and from the practice lessons.
+window.WeeklyBank=(()=>{
+  const W=window.Weekly;
+  const card=(prompt,answer,why,...patterns)=>({prompt,answer:String(answer),why,patterns});
+  const pattern=(value,skill,observation,ask)=>({value,skill,observation,ask});
+  const list=a=>a.join(', ');
+  function signed(n,late){
+    const low=[109,35,113,9][n]??((late?87:14)+n%18);
+    const bits=(128+low).toString(2),answer=low-128;
+    const parts=Array.from(bits).flatMap((b,i)=>i&&b==='1'?[2**(7-i)]:[]);
+    return card('Convert the 8-bit two’s complement number '+bits+' to denary. Show your working.',
+      answer,'The leftmost bit has weight −128. −128 + '+parts.join(' + ')+' = '+answer+'.',
+      pattern(128+low,'signed1','This is the unsigned value.','What is the weight of the leftmost bit?'),
+      pattern(-low,'signed1','This matches a sign-and-magnitude reading.','How do the weights differ in two’s complement?'));
+  }
+  function transfer(n,late){
+    const size=100*(n%13+4),time=n<4?n+4:8+Math.floor(n/13)%11;
+    const count=late?3:1,rate=8*size,bytes=time*size,bits=count*bytes*8;
+    return card('A device sends '+(count===1?'one file of '+bytes+' bytes.':'three files of '+bytes+' bytes each.')+
+      ' The rate is '+rate+' bits per second. Ignore overheads. Calculate the total time in seconds. Show your working.',
+      count*time+' seconds',count+' × '+bytes+' × 8 = '+bits+' bits. '+bits+' ÷ '+rate+' = '+count*time+' seconds.',
+      pattern(count*time/8,'transfer1','This matches dividing bytes by the bit rate.','What unit must the file size be in?'),
+      ...(late?[pattern(time,'transfer1','This is the time for one file.','How many files are sent?')]:[]));
+  }
+  function loop(n,late){
+    const start=late?2:1,initial=n<4?n+1:6+n%12;
+    const a=Array.from({length:6},(_,i)=>2+(n*5+i*3)%13);
+    const idx=[start,start+2,start+4],terms=idx.map(i=>a[i-1]);
+    const total=terms.reduce((x,y)=>x+y,initial);
+    return card('A[1] to A[6] contain '+list(a)+' in order.\nTotal ← '+initial+
+      '\nFOR i ← '+start+' TO '+idx[2]+' STEP 2\n    Total ← Total + A[i]\nNEXT i\nGive the final value of Total. Show the indices used.',
+      total,'The indices are '+list(idx)+'. '+[initial,...terms].join(' + ')+' = '+total+'.',
+      pattern(total-terms[2],'loop1','This matches stopping before the last index.','Does the loop visit index '+idx[2]+'?'),
+      pattern(total-initial,'loop1','This is the sum of the selected elements.','What was Total before the loop?'));
+  }
+  function stack(n,late){
+    const a=10+(n<4?n:5+n%23),b=a+2,c=a+4,d=a+6,e=a+8;
+    const operations=late?'POP, PUSH('+d+'), PUSH('+e+'), POP, POP':'PUSH('+d+'), POP, POP, PUSH('+e+'), POP';
+    const removed=late?[c,e,d]:[d,c,e];
+    return card('A stack contains '+list([a,b,c])+' from bottom to top. Perform '+operations+
+      '. List the three values returned by POP in order. Show the top after each operation.',
+      list(removed),'POP removes the top item. The successive tops are '+list(late?[b,d,e,d,b]:[d,c,b,e,b])+'.',
+      pattern(list([a,b,c]),'stack1','These are the first three items added.','Which end does POP remove from?'));
+  }
+  function override(n,late){
+    const x=n<4?3+n:8+n%17,k=2+n%4,m=6+Math.floor(n/4)%3;
+    const base=x+k,result=late?base*m:base+m,op=late?'×':'+';
+    // The three written checks each occupy one editable line. The
+    // assignment and generated checks show the Python indentation.
+    const prompt=n>0&&n<4?'Base.score(x) returns x + '+k+'. Bonus inherits from Base and overrides score(x). '+
+      'It returns super().score(x) '+op+' '+m+'. b is a Bonus object. What does b.score('+x+') return? Show both method results.':
+      'What does this Python code print? Show the value returned by each method.\n'+
+      'class Base:\n    def score(self, x):\n        return x + '+k+'\n\n'+
+      'class Bonus(Base):\n    def score(self, x):\n        return super().score(x) '+(late?'*':'+')+' '+m+'\n\n'+
+      'b = Bonus()\nprint(b.score('+x+'))';
+    return card(prompt,
+      result,'Base.score returns '+x+' + '+k+' = '+base+'. Bonus.score returns '+base+' '+op+' '+m+' = '+result+'.',
+      pattern(base,'override1','This is the result from the base method.','What happens after super().score returns?'),
+      pattern(late?x*m:x+m,'override1','This matches using the input directly in the override.','Which value comes back from the base method?'));
+  }
+  function recur(n,late){
+    const base=n<4?2+n:7+n%13,top=3+Math.floor(n/13)%3,factor=late?2:1;
+    const terms=Array.from({length:top},(_,i)=>(i+1)*factor);
+    let answer=base;
+    const trace=terms.map((x,i)=>'F('+(i+1)+') = '+(answer+=x));
+    return card('F(0) returns '+base+'. For positive integers n, F(n) returns '+(late?'2 × n':'n')+
+      ' + F(n − 1). What does F('+top+') return? Show how the calls return.',
+      answer,'Start with F(0) = '+base+'. Then '+trace.join(', ')+'.',
+      pattern(answer-base,'recur1','This is the sum of the additions alone.','What does the base case return?'),
+      pattern(base+terms.at(-1),'recur1','This includes the first call and the base case only.','What happens to the calls between them?'));
+  }
+  function search(n,late){
+    const first=late?1:0,base=n<4?11+n:21+n%25;
+    const values=Array.from({length:late?8:7},(_,i)=>base+i*(2+n%5));
+    const target=(late?[4,7,0,2]:[0,2,4,6])[n%4];
+    const path=[],read=[];
+    let low=0,high=values.length-1;
+    while(low<=high){
+      const mid=Math.floor((low+high)/2);
+      path.push(first+mid);read.push(values[mid]);
+      if(mid===target)break;
+      if(mid<target)low=mid+1;else high=mid-1;
+    }
+    return card('A['+first+'] to A['+(first+values.length-1)+'] contain '+list(values)+' in order. Use binary search for '+values[target]+
+      '. Start with the whole array. Use mid = (low + high) DIV 2. List the indices tested in order, including the match. Show the values compared.',
+      list(path),'Read '+list(read)+'. After each miss, exclude mid and keep only the half that can contain the target.',
+      pattern(list(read),'search1','These are the values compared.','At which index is each value stored?'));
+  }
+  function links(n,late){
+    const base=n<4?16+n:25+n%22,len=late?4:3;
+    const path=late?(n%2?[2,0,3,1]:[1,3,0,2]):(n%2?[1,0,2]:[2,0,1]);
+    const values=Array.from({length:len},(_,i)=>base+(len-i)*3);
+    const next=values.map((_,i)=>path[path.indexOf(i)+1]??-1);
+    return card('Node indices are 0 to '+(len-1)+'. In index order, Data = ['+list(values)+'] and Next = ['+list(next)+
+      ']. Start at index '+path[0]+'. Stop at −1. List the data values visited in order. Show the index path.',
+      list(path.map(i=>values[i])),'Follow Next. The indices are '+list(path)+'. The last link is −1, so stop before reading another node.',
+      pattern(list(values),'links1','These values are in array order.','Which index does the first Next field give?'),
+      pattern(list(path),'links1','These are the visited indices.','What does Data store at each of these indices?'));
+  }
+  const recipes={signed1:signed,transfer1:transfer,loop1:loop,stack1:stack,override1:override,
+    recur1:recur,search1:search,links1:links};
+  function generate(skill,n,late){
+    if(!Object.hasOwn(recipes,skill))throw Error('Unknown recipe.');
+    return recipes[skill](n+4,late);
+  }
+
+  const examples=Object.freeze({
+    units:'A file contains 7168 bytes. Give its size in KiB. Show your calculation.',
+    image:'A bitmap is 80 pixels wide and 40 pixels high. Each pixel uses 4 bits. Calculate the size of the pixel data in bytes. Show your working. Ignore metadata and compression.',
+    log:'A ReadingLog stores the total pages in self.pages and the current bookmark in self.page. Write set_page(self, page). For an integer from 0 to self.pages inclusive, save it and return True. Otherwise return False and keep the old bookmark.',
+    counters:'A Counter starts at 0. Its add(self, n) method adds n to this object only. Write the Python class. Then create two counters, call add(3) on the first and print both values.',
+    queue:'A queue contains A, B and C from front to rear. Add D, remove one item, add E, then remove one item. List the items removed in order. Give the final queue from front to rear.'
+  });
+
+  // The original five starters retain their exact wording. The other
+  // three let the teacher practise just one part of a compound question.
+  const entries={};
+  function add(key,prompt,marks,why,lines){
+    entries[key]=Object.freeze({prompt,marks,why,answer:'',cards:lines.join('\n')});
+  }
+  add('kib1',examples.units,2,'Use 1024 bytes per KiB. 7168 ÷ 1024 = 7 KiB.',
+    [12,17,22].map(n=>'Convert '+n*1024+' bytes to KiB. Explain the divisor. | '+n+' KiB. Divide by 1024.'));
+  add('bits1',examples.image,3,'80 × 40 = 3200 pixels. 3200 × 4 = 12,800 bits. Divide by 8 to get 1600 bytes.',
+    [24,56,88].map(w=>'An image is '+w+' by 16 pixels at 4 bits per pixel. Give the pixel data size in bytes. | '+
+      w+' × 16 × 4 ÷ 8 = '+w*8+' bytes.'));
+  add('pixels1','A 30 by 20 pixel image uses 6 bits per pixel. Give the size of its pixel data in bits. Show your working.',
+    2,'30 × 20 = 600 pixels. 600 × 6 = 3600 bits.',
+    [12,18,22].map(w=>'An image is '+w+' by 10 pixels at 4 bits per pixel. Give the pixel data size in bits. | '+
+      w+' × 10 × 4 = '+w*40+' bits.'));
+  add('fifo1',examples.queue,3,'Remove A, then B. The final queue is C, D, E from front to rear.',[
+    'A printer queue holds J, K, L from front to rear. Add M and remove one job. Which job leaves? Give the final queue. | J leaves. K, L, M remain.',
+    'A queue holds F, G, H from front to rear. Remove one item, add J and remove one item. Give both removed items and the final queue. | F then G leave. H, J remain.',
+    'A queue holds R, S from front to rear. Add T, remove one item, add U and remove one item. Which item is now at the front? | T. R and S left first.'
+  ]);
+  add('keep1',examples.log,5,'Use self and page. Check 0 <= page <= self.pages. Assign self.page only inside that branch. Return True there. Return False otherwise.',
+    [42,62,82].map((limit,i)=>{
+      const next=[limit+1,0,limit][i];
+      return 'A bookmark is at 9. set_page accepts 0 to '+limit+' inclusive. If valid it saves the page and returns True. Otherwise it returns False and keeps the page. Trace set_page('+next+'). | '+
+        (i?'True, '+next+'. The endpoint is valid.':'False, 9. No assignment runs.');
+    }));
+  add('limits1','A reading log accepts pages from 0 to 50 inclusive. Give the smallest and largest valid values and the integer just outside each end.',
+    2,'Lower boundary −1 and 0. Upper boundary 50 and 51. Only 0 and 50 are valid.',
+    [24,49,73].map(n=>'A page must be from 0 to '+n+' inclusive. Which of −1, 0, '+n+' and '+(n+1)+
+      ' are valid? | 0 and '+n+'. Both endpoints count.'));
+  add('objects1',examples.counters,4,'Initialise self.value to 0. Use self.value += n. Create two separate instances. Call add only on the first and print 3 and 0.',
+    [2,5,8].map(n=>'A and B are separate counters at 0. add(n) increases that object by n. Trace A.add('+n+
+      '), B.add(3), A.add(1). | A = '+(n+1)+', B = 3. Each instance has its own value.'));
+  add('add1','A counter starts at 0. add(n) increases its value by n. Give the value after each call to add(4), add(3) and add(6).',
+    3,'4, 7, 13. Each call adds to the previous value.',
+    [3,7,10].map(n=>'A counter starts at 0. add(n) increases the value by n. Trace add('+n+'), add(4), add(2). | '+
+      list([n,n+4,n+6])+'. Carry the total forward.'));
+
+  for(const [key,make] of Object.entries(recipes)){
+    const item=make(0,false);
+    const cards=[1,2,3].map(i=>{
+      const task=make(i,i===3);
+      return task.prompt.replace(/\n\s*/g,' · ')+' | '+task.answer+'. '+task.why;
+    }).join('\n');
+    const marks=['signed1','override1','transfer1'].includes(key)?2:3;
+    entries[key]=Object.freeze({...item,cards,marks});
+  }
+  function get(course,key){
+    if(!W.focusOK(course,key))throw Error('Unknown topic for this course.');
+    return entries[key];
+  }
+  function match(s,q){
+    return Object.keys(W.focuses[s.course]||{}).find(k=>entries[k].prompt===s.questions[q]);
+  }
+  function topics(course){
+    const all=Object.keys(W.focuses[course]);
+    return [...all.filter(k=>Object.hasOwn(recipes,k)),...all.filter(k=>!Object.hasOwn(recipes,k))];
+  }
+  return Object.freeze({examples,generate,get,match,topics});
+})();
+
+'use strict';
+
+// The teacher gets the public task specifications plus separate oral checks.
+// Keep these private notes out of the student bundle and the class sheet.
+window.WeeklyCodeBank=(()=>{
+  const B=window.WeeklyBank,P=window.WeeklyPython;
+  const entries=new Map(),byText=new Map();
+  function add(id,why,questions,focus=''){
+    const task=P.tasks.find(t=>t.id===id);
+    const base=id==='bookmark'?'keep1':id==='counter'?'objects1':'';
+    const item=Object.freeze({key:'py-'+id,task,focus:base||focus,title:task.title,legacy:!!base,
+      ...(base?B.get('g12',base):{prompt:task.prompt,marks:5,cards:questions.join('\n'),why})});
+    entries.set(item.key,item);byText.set(task.prompt,item);
+  }
+  add('bookmark');
+  add('counter');
+  add('constructor','Check both private instance fields, both getters and the exact label format.',[
+    'Make Book("Sky", 2021). Which two attributes are created on the object? | self.__title and self.__year.',
+    'a = Book("Sun", 2017). b = Book("Sea", 2019). What should a.get_year() return? | 2017. The two objects have separate values.',
+    'A book is called North and its year is 2020. Give its label and explain the type of each part. | North (2020). The year is stored as an integer and formatted as text.'
+  ]);
+  add('setter','Check initial state, moves in both directions, both endpoints, rejection without mutation and remaining pages.',[
+    'A 50-page reading log is at 12. Set page 51. What is returned and which page is saved? | False, 12.',
+    'A 38-page log is at 9. Set page 0. Give the return value and remaining pages. | True, 38.',
+    'A 20-page log accepts page 20 and then receives −1. How many pages are left? | 0. The failed request leaves the bookmark at 20.'
+  ],'keep1');
+  add('collection','Look for an inclusive threshold, correct count, first object on a tie, empty input and unchanged order.',[
+    'Issues have years 2020, 2021, 2021. How many are from 2021 onwards? | 2. Count both copies.',
+    'Two issues have the same latest year. Which object does newest return? | The first one. Replace the best only on a strictly later year.',
+    'Trace both functions on an empty list. | The count is 0. There is no newest issue, so return None.'
+  ]);
+  add('aggregation','Check independent lists, object identity, access by index, repeated entries and a recomputed total.',[
+    'An article takes 8 minutes. It appears twice in a list. What is the total? | 16 minutes.',
+    'Two lists include the same article. It changes from 9 minutes to 6. Which totals change? | Both. Each list refers to the same object.',
+    'A list has articles of 5 and 8 minutes. The first changes to 7. Explain why a stored total could be wrong. | New total 15. Recompute from the objects.'
+  ]);
+  add('inheritance','Check the inheritance relationship, parent initialisation, object state, getter and exact fit.',[
+    'An EBook has code B4 and size 70. Which constructor stores the code? | LibraryItem.__init__ receives B4 through super().',
+    'An EBook needs 16 KiB. Exactly 16 KiB is free. What should fits return? | True. The limit is inclusive.',
+    'Two EBook objects have different codes. Why can they share a method and still return different codes? | The method reads the instance passed as self.'
+  ]);
+  add('polymorphism','Check the two overrides, free days, fee cap and a total that calls the method on each object.',[
+    'A student loan is 5 days late. The first 2 days are free, then each day costs 4 cents. What is the fee? | 12 cents.',
+    'A staff loan is 9 days late at 4 cents per day with a 30-cent cap. Give the fee. | 30 cents.',
+    'A new loan subclass overrides fee. What code changes are needed in a loop that already calls loan.fee(days)? | None. The object supplies the method.'
+  ],'override1');
+  add('queue','Check full and empty guards, FIFO order, count, fixed storage and index wrap-around. Ask for a trace through a reused slot.',[
+    'A circular queue has three slots numbered 0 to 2. front = 1 and count = 2. At which index will the next item be stored? | 0. (1 + 2) MOD 3 = 0.',
+    'A queue of capacity 2 holds 4 then 8. A put of 12 fails. What do the next two removals return? | 4 then 8. A failed insertion changes nothing.',
+    'A circular queue of capacity 4 has front = 3 and count = 2. Give front and count after a removal. | front = 0 and count = 1.'
+  ]);
+  add('stack','Check both empty operations, a non-destructive peek, LIFO order, overflow and reuse after a pop.',[
+    'An empty stack receives 6, then 9. What do peek() and then pop() return? | Both return 9. The peek leaves it in place.',
+    'A stack of capacity 1 holds 7. A push of 8 fails. What does pop() return? | 7. A rejected push leaves the stack unchanged.',
+    'An empty stack receives 0. What do two calls to pop() return? | 0, then None. Zero is valid data.'
+  ]);
+  add('walk','Check the starting pointer, data access, next link, sentinel before indexing and a new result list with no unused nodes.',[
+    'Data = [7, 6, 4], link = [-1, 0, 1], head = 2. List the indices visited. | 2, 1, 0. Then the link is −1.',
+    'Data = [8, 2, 5], link = [-1, 0, -1], head = 1. Which data values are visited? | 2, 8. The last array element is unused.',
+    'Why check for −1 before reading the array in Python? | It marks the end. Using it as an index reads the last element.'
+  ],'links1');
+  add('binary','Check the initial interval, lower midpoint, update after each miss, final candidate and the full index trace on success or failure.',[
+    'Search [3, 8, 11, 16] for 16 using indices from 0 and the lower midpoint. Give the indices tested. | 1, 2, 3.',
+    'After a miss at index 4 the target is smaller. What is the new high index? | 3. Exclude the tested index.',
+    'Search [1, 5, 8] for 6. Give the result and visited indices. | −1 and [1, 2]. The interval becomes empty.'
+  ],'search1');
+  add('recursive','Read the submitted source. Check the base case, decreasing argument, unchanged start, addition on return and actual recursion.',[
+    'For total(2, 7), which call stops the recursion? | total(0, 7) returns 7.',
+    'Trace total(3, 1). List the values in return order. | 1, 2, 4, 7.',
+    'Why does total(n - 1, start) reach the base case for non-negative n? | Each call decreases n by one until n is zero.'
+  ],'recur1');
+  function match(s,i){return s.course==='g12'?byText.get(s.questions[i]):undefined;}
+  function get(course,key){return course==='g12'&&entries.get(key)||B.get(course,key);}
+  function list(course){return course==='g12'?[...entries.values()]:[];}
+  return Object.freeze({match,get,list});
+})();
+
+'use strict';
+
+// Teacher-only question generators. A saved v1 ID always denotes the same
+// recipe. New wording or arithmetic needs a new ID to preserve past checks.
+window.WeeklyVariants=(()=>{
+  const W=window.Weekly;
+  const bank=window.WeeklyBank,examples=bank.examples;
+  // These are possible interpretations of an entire final answer. Keep
+  // them on the teacher side. Free prose and partial traces stay unlabelled.
+  const card=(prompt,answer,why,patterns=[])=>({prompt,answer,why,patterns});
+  const pattern=(value,skill,observation,ask)=>({value,skill,observation,ask});
+  function clue(item,answer){
+    if(!item?.variant||!item.answer||typeof answer!=='string'||!answer.trim())return null;
+    const clean=s=>s.trim().replace(/\.$/,'').replace(/->/g,'→')
+      .replace(/\s*([,()→])\s*/g,'$1').replace(/\s+/g,' ').toLowerCase();
+    let input=clean(answer).replace(/^−/,'-');
+    const number=item.answer.match(/^\d+ (bits|bytes|KiB|seconds)$/);
+    if(number){
+      const parts=input.match(/^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d+))? *(bits?|bytes?|kib|seconds?|s)?$/);
+      if(!parts||parts[3]&&(parts[3]==='s'?'second':parts[3].replace(/s$/,''))!==number[1].toLowerCase().replace(/s$/,''))return null;
+      const decimal=(parts[2]||'').replace(/0+$/,'');
+      input=parts[1].replaceAll(',','').replace(/^0+(?=\d)/,'')+(decimal?'.'+decimal:'');
+      if(input===item.answer.split(' ')[0])return null;
+    }else if(input===clean(item.answer))return null;
+    const matches=item.patterns.filter(p=>clean(String(p.value))===input);
+    if(matches.length!==1)return null;
+    const {skill,observation,ask}=matches[0];
+    return {skill,observation,ask};
+  }
+  const range=(seed,min,count)=>min+seed%count;
+  // Variation comes from the immutable receipt, never the learner's writing,
+  // identity, language, AI declaration, score, or mutable roster position.
+  function seed(s,v,q){
+    let n=0;
+    for(const ch of [s.course,W.key(s),v.version,q,v.received].join('/')){
+      n=(n*131+ch.charCodeAt(0))%1000000007;
+    }
+    return n;
+  }
+  const width=(n,late)=>8*range(n,late?13:4,8);
+  function bitmap(n,late,convert){
+    const w=width(n,late),h=range(Math.floor(n/8),17,18),d=[2,4,6][Math.floor(n/144)%3];
+    const count=late?2:1,pixels=count*w*h,bits=pixels*d;
+    const start=late?'A game stores two icons. Each icon is '+w+' pixels wide and '+h+' pixels high.':
+      'A camera stores one image, '+w+' pixels wide and '+h+' pixels high.';
+    const unit=convert?'bytes':'bits';
+    const prompt=start+' The colour depth is '+d+' bits per pixel. Calculate the total size of the pixel data in '+
+      unit+'. Show your working. Ignore metadata, padding and compression.';
+    const answer=(convert?bits/8:bits)+' '+unit;
+    const why=(late?'2 × ':'')+w+' × '+h+' = '+pixels+' pixels. '+pixels+' × '+d+' = '+bits+' bits.'+
+      (convert?' Divide by 8 because each byte contains 8 bits.':' Apply the colour depth to every pixel.');
+    const patterns=[
+      pattern(pixels,'pixels1','This is the number of pixels.','How many bits does each pixel need?')
+    ];
+    if(convert)patterns.push(
+      pattern(bits,'bits1','This is the size in bits.','How many bits are there in one byte?'),
+      pattern(pixels/8,'pixels1','This matches the pixel count divided by 8.','Where did you use the colour depth?'));
+    else patterns.push(pattern(bits/8,'bits1','This is the size in bytes.','Which unit does the question ask for?'));
+    if(late)patterns.push(pattern(convert?bits/16:bits/2,'pixels1','This is the size of one icon.','How many icons are stored?'));
+    return card(prompt,answer,why,patterns);
+  }
+  function fifo(n,late){
+    const letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const start=n%letters.length;
+    const [a,b,c,d,e,f]=(letters+letters).slice(start,start+6);
+    const initial=late?[a,b,c,d]:[a,b,c];
+    const events=late?[null,e,null,null,f]:[d,null,e,null];
+    const waiting=initial.slice(),removed=[];
+    for(const x of events)if(x===null)removed.push(waiting.shift());else waiting.push(x);
+    const prompt=(late?'Packets arrive at a router.':'Print jobs enter a printer queue.')+
+      ' The queue is '+initial.join(', ')+' from front to rear.\n'+
+      events.map(x=>x===null?'Remove one item':'Add '+x).join('\n')+
+      '\nList the items removed in order. Give the final queue from front to rear.';
+    const stack=initial.slice(),popped=[];
+    for(const x of events)if(x===null)popped.push(stack.pop());else stack.push(x);
+    const trace=(out,left)=>'Removed '+out.join(', ')+'. Final queue '+left.join(', ')+'.';
+    return card(prompt,trace(removed,waiting),'Add at the rear. Each removal takes the item at the front.',[
+      pattern(trace(popped,stack),'fifo1','This order matches removing from the rear.','Which job or packet entered first?')]);
+  }
+  function log(n,late,boundary){
+    const pages=range(n,late?75:30,35),old=range(Math.floor(n/35),5,20);
+    const inputs=boundary?(late?[0,pages+1]:[pages,-1]):(late?[old-2,-1]:[pages+1]);
+    const prompt='A reading log has '+pages+' pages. Its bookmark is at page '+old+
+      '. set_page(p) accepts integers from 0 to '+pages+' inclusive. It returns True and saves an accepted page.'+
+      ' Otherwise it returns False and keeps the bookmark.\n'+
+      inputs.map(x=>'set_page('+x+')').join('\n')+
+      '\nGive the return value and the bookmark after '+(inputs.length===1?'the call.':'each call, in order.');
+    let saved=old;
+    const result=inputs.map(x=>{
+      const ok=x>=0&&x<=pages;
+      if(ok)saved=x;
+      return (ok?'True':'False')+', '+saved;
+    });
+    const wrong=result.slice();
+    wrong[wrong.length-1]='False, '+inputs.at(-1);
+    const patterns=[pattern(wrong.join(' → '),'keep1','The return value is False, but the bookmark moved to the rejected page.',
+      'Which assignment runs when the page is outside the range?')];
+    if(boundary)patterns.push(pattern('False, '+old+' → False, '+old,'limits1',
+      'Both requests were rejected, including the endpoint.','Does the allowed range include '+inputs[0]+'?'));
+    if(late)patterns.push(pattern(result[0]+' → False, '+old,'keep1',
+      'The last value is the original bookmark.','What was the bookmark just before the failed call?'));
+    return card(prompt,result.join(' → '),boundary?
+      'Both endpoints are valid. Check the bounds before assigning the new page.':
+      'A rejected update leaves the last valid bookmark unchanged.',patterns);
+  }
+  function counter(n,late,separate){
+    const a=range(n,late?11:2,8),b=range(Math.floor(n/8),3,6),c=range(Math.floor(n/48),2,7);
+    const calls=separate?(late?[['B',b],['A',a],['B',c]]:[['A',a],['B',b],['A',c]]):
+      (late?[['A',a],['A',b],['A',c]]:[['A',a],['A',b]]);
+    const state={A:0,B:0};
+    const trace=calls.map(([o,x])=>{state[o]+=x;return separate?'('+state.A+', '+state.B+')':state.A;});
+    const last={A:0,B:0};let total=0;
+    const replace=calls.map(([o,x])=>{last[o]=x;return separate?'('+last.A+', '+last.B+')':x;});
+    const patterns=[pattern(replace.join(' → '),'add1','The latest input replaced the previous value.',
+      'What value was in the object before its last call?')];
+    if(separate)patterns.push(pattern(calls.map(([,x])=>{total+=x;return '('+total+', '+total+')';}).join(' → '),
+      'objects1','Both objects changed after every call.','Which object is on the left of the dot?'));
+    return card((separate?'A and B are separate Counter objects. Both start at 0.':'Counter A starts at 0.')+
+      ' The method add(n) increases the value of the object by n.\n'+calls.map(([o,x])=>o+'.add('+x+')').join('\n')+
+      (separate?'\nGive (A, B) after each call.':'\nGive the value of A after each call.'),
+      trace.join(' → '),separate?'Only the object on the left of the dot changes.':'Add n to the previous value each time.',patterns);
+  }
+  function generate(focus,s,v,q,stage){
+    if(!W.focusOK(s.course,focus)||!['day2','day7'].includes(stage))throw Error('Invalid follow-up.');
+    const late=stage==='day7',n=seed(s,v,q);
+    switch(focus){
+      case 'kib1':{
+        const size=range(n,late?5:26,late?15:17),count=late?3:1;
+        const prompt=(late?'A recorder saves three files of '+size*1024+' bytes each.':'A text file contains '+size*1024+' bytes.')+
+          ' Calculate the total size in KiB. Show your working.';
+        const patterns=[pattern(count*size*1024/1000,'kib1','This matches division by 1000.','How many bytes are in one KiB?')];
+        if(late)patterns.push(pattern(size,'kib1','This is the size of one file.','How many copies must be included?'));
+        return card(prompt,count*size+' KiB',(late?'3 × ':'')+size*1024+' ÷ 1024 = '+count*size+' KiB. One KiB is 1024 bytes.',patterns);
+      }
+      case 'bits1':return bitmap(n,late,true);
+      case 'pixels1':return bitmap(n,late,false);
+      case 'fifo1':return fifo(n,late);
+      case 'keep1':return log(n,late,false);
+      case 'limits1':return log(n,late,true);
+      case 'objects1':return counter(n,late,true);
+      case 'add1':return counter(n,late,false);
+      default:return bank.generate(focus,n,late);
+    }
+  }
+
+  // A topic suggestion requires the entire original prompt to match.
+  // A possible explanation helps choose a question. It never alters a mark.
+  function suggest(s,v,q){
+    const focus=bank.match(s,q),answer=v.answers[q].trim();
+    if(!focus)return {focus:window.WeeklyCodeBank?.match(s,q)?.focus||'',reason:''};
+    if(focus==='kib1'&&/^7\.1680*(?:\s*KiB)?$/.test(answer))
+      return {focus:'kib1',reason:'7.168 matches division by 1000. Ask how many bytes make one KiB.'};
+    if(focus==='bits1'&&/^(?:12800|12,800)(?:\s*bytes?)?$/.test(answer))
+      return {focus:'bits1',reason:'12,800 matches the bit count. Ask how to express it in bytes.'};
+    if(focus==='bits1'&&/^(?:3200|3,200|400)(?:\s*bytes?)?$/.test(answer))
+      return {focus:'pixels1',reason:'Check whether the learner included the colour depth of each pixel.'};
+    const item=bank.get(s.course,focus);
+    if(item.patterns){
+      const found=clue({...item,variant:focus},answer);
+      if(found)return {focus,reason:found.observation+' '+found.ask};
+    }
+    return {focus,reason:''};
+  }
+  function options(s,q){
+    const key=bank.match(s,q),labels=W.focuses[s.course];
+    if(!key)return labels;
+    const related={bits1:['bits1','pixels1'],keep1:['keep1','limits1'],objects1:['objects1','add1']};
+    return Object.fromEntries((related[key]||[key]).map(id=>[id,labels[id]]));
+  }
+  function choose(s,v,cards){
+    const old=Object.values(v.checks)[0];
+    if(old)return old.question;
+    const pool=cards.flatMap((c,i)=>c?[i]:[]);
+    if(v.feedback){
+      const ratio=i=>v.feedback.marks[i]/s.maxima[i];
+      const low=Math.min(...pool.map(ratio));
+      if(low<1)return pool.find(i=>ratio(i)===low);
+    }
+    return pool.find(i=>suggest(s,v,i).reason)??pool[seed(s,v,0)%pool.length];
+  }
+  // A saved check owns its prompt. Later changes to the teacher's next
+  // focus must never rewrite the question that was actually administered.
+  function planned(v,q,stage){
+    const checked=v.checks[stage];
+    if(checked)return checked.variant||'';
+    const prior=stage==='day7'?['day2','now']:stage==='day2'?['now']:[];
+    for(const key of prior){
+      const c=v.checks[key];
+      if(!c||c.question!==q||c.outcome==='unchecked')continue;
+      return c.outcome==='support'?c.focus||'':c.variant||'';
+    }
+    return '';
+  }
+  function prompt(s,v,q,stage,cards){
+    const variant=planned(v,q,stage);
+    if(variant)return {...generate(variant,s,v,q,stage),variant};
+    const i=Object.keys(W.stages).indexOf(stage);
+    const [text,...guide]=cards[q].split('\n')[i].split('|');
+    return {prompt:text.trim(),answer:'',why:guide.join('|').trim(),variant:''};
+  }
+  // Eligibility starts at submission. A matched result also needs the
+  // full interval since the classroom observation, even if it happened late.
+  function matched(v,stage){
+    const {now}=v.checks,later=v.checks[stage];
+    return ['day2','day7'].includes(stage)&&['shown','support'].includes(now?.outcome)&&
+      !!later&&later.outcome!=='unchecked'&&now.question===later.question&&
+      (now.focus||'')===(later.variant||'')&&
+      Date.parse(later.first||later.received)-Date.parse(now.received)>=W.stages[stage]*86400000;
+  }
+  const comparable=(v,stage)=>v.checks.now?.outcome==='support'&&matched(v,stage);
+  return Object.freeze({examples,generate,clue,suggest,options,choose,planned,prompt,matched,comparable});
+})();
+
+'use strict';
+
+// Worked examples for private practice and the classroom. No student or
+// assignment data is used. Keep the delayed assessment recipes separate.
+window.WeeklyExamples=(()=>{
+  function step(question,value,unit,method,hint,zh,traps=[]){
+    return {question,value,unit,method,hint,zh,traps};
+  }
+  function fileSize(n,solo,board){
+    const count=board?(solo?5:4):(solo?3:2),each=1024*((solo?7:2)+n%5),total=count*each;
+    return {prompt:'A folder contains '+count+' files. Each file contains '+each+' bytes.',steps:[
+      step('How many bytes are in the folder?',total,'bytes',count+' × '+each+' = '+total+' bytes.',
+        'Count every file before changing the unit.','每个文件大小相同，先求所有文件的总字节数。'),
+      step('What is the total size of the files in KiB?',total/1024,'KiB',total+' ÷ 1024 = '+total/1024+' KiB.',
+        'One KiB contains 1024 bytes. How many groups of 1024 are there?','1 KiB 等于 1024 字节。总共能分成几组？',
+        [[each/1024,'That is one file. Include all '+count+' files.'],[total/1000,'Check the divisor. One KiB is 1024 bytes.']])
+    ]};
+  }
+  function bitmap(n,solo,convert,board){
+    const count=solo?2:1,w=8*((board?(solo?8:6):(solo?4:2))+n%2),h=5+n%10,d=[2,4,6][n%3];
+    const pixels=count*w*h,bits=pixels*d,unit=convert?'bytes':'bits';
+    const prompt=(solo?'Two identical icons are stored. Each icon is ':'A bitmap is ')+w+' pixels wide and '+h+
+      ' pixels high. Each pixel uses '+d+' bits. Ignore metadata, padding and compression.';
+    const steps=[
+      step('How many pixels are there in total?',pixels,'pixels',(solo?'2 × ':'')+w+' × '+h+' = '+pixels+' pixels.',
+        'Count the pixels in one row, then the rows in each image.','先求一张图的像素数，再看一共有几张图。'),
+      step('How many bits are needed for all the pixels?',bits,'bits',pixels+' × '+d+' = '+bits+' bits.',
+        'The colour depth tells you how many bits each pixel needs.','每个像素所需的位数就是色深。像素数要乘以色深。',
+        [[pixels,'That is the pixel count. How many bits does each pixel need?'],[bits/8,'You gave a byte count. This step asks for bits.']])
+    ];
+    if(convert)steps.push(step('How many bytes are needed for all the pixels?',bits/8,'bytes',
+      bits+' ÷ 8 = '+bits/8+' bytes.','Group the bits into bytes. Each byte holds 8 bits.','8 位组成 1 字节。先求总位数，再换成字节。',
+      [[bits,'That is the number of bits. How many groups of 8 bits are there?'],
+        [pixels/8,'Check the colour depth before dividing by 8.']]));
+    if(solo){
+      const last=steps.at(-1);
+      last.question='Calculate the total size of the pixel data for both icons in '+unit+'.';
+      last.traps.push([last.value/2,'Check that you counted both icons and used the colour depth.']);
+    }
+    return {prompt,steps};
+  }
+  function queue(n,solo,board){
+    const names='ABCDEFGHJKLMNPQRSTUVWXYZ'.split('');
+    const [a,b,c,d,e]=names.concat(names).slice(n%names.length,n%names.length+5);
+    const initial=[a,b,c],waiting=[...initial];
+    const events=board?(solo?[null,d,e,null]:[null,d,e]):(solo?[null,d,null,e]:[d,null,e]);
+    const steps=events.map((x,i)=>{
+      if(x)waiting.push(x);else waiting.shift();
+      const list=waiting.join(', ');
+      return step('Give the queue from front to rear after operation '+(i+1)+'.',list,'',
+        (x?'Add '+x+' at the rear.':'Remove the front item.')+' Queue now '+list+'.',
+        'Keep the order of the remaining items. Add at the rear and remove from the front.',
+        '从队首取出，在队尾加入。剩下的元素保持原顺序。');
+    });
+    if(solo)steps.at(-1).question='Give the final queue from front to rear.';
+    return {prompt:'The queue is '+initial.join(', ')+' from front to rear.\n'+
+      events.map((x,i)=>(i+1)+'. '+(x?'Add '+x:'Remove one item')).join('\n'),steps};
+  }
+  function log(n,solo,limits,board){
+    const max=(board?(solo?52:42):(solo?21:12))+n%8,start=(board?10:3)+n%5;
+    const inside=limits?(n%2?0:max):start+2,invalid=n%2?max+1:-1;
+    const calls=solo?(limits?[invalid,inside]:[inside,invalid]):[limits?inside:invalid];
+    const steps=[];
+    let saved=start;
+    for(const x of calls){
+      const ok=x>=0&&x<=max,word=ok?'True':'False';
+      const reason=ok?x+' is in the allowed range.':x+' is outside the allowed range.';
+      const previous=saved;
+      if(ok)saved=x;
+      steps.push(step('What does set_page('+x+') return?',word,'',reason+' Return '+word+'.',
+        'The limits 0 and '+max+' are both included.','判断输入是否在允许范围内。两个端点都算有效。'));
+      steps.push(step('Where is the bookmark after this call?',saved,'',ok?'Save page '+x+'.':
+        'The request failed. The bookmark stays at '+previous+'.','Only a valid request changes the bookmark.',
+        '只有输入有效时才更新书签。输入无效时，保留上一次有效的页码。',
+        ok?[]:[[x,'The page was rejected. Which page was saved before the call?']]));
+    }
+    const prompt='The bookmark is at page '+start+'. set_page(p) accepts integers from 0 to '+max+
+      ' inclusive. It saves a valid page and returns True. Otherwise it returns False and keeps the bookmark.\n'+
+      calls.map(x=>'set_page('+x+')').join('\n');
+    if(solo){
+      const last=steps.at(-1),word=steps.at(-2).value;
+      last.value=word+', '+saved;
+      last.question='Give the return value of the last call and the final bookmark, separated by a comma.';
+      last.traps=limits?[]:[['False, '+invalid,'False means the new page was rejected. Trace the previous call.'],
+        ['False, '+start,'Did the first call change the bookmark?']];
+    }
+    return {prompt,steps};
+  }
+  function counters(n,solo,separate,board){
+    const a=(board?(solo?18:13):(solo?8:2))+n%4,b=3+n%6,c=2+n%5;
+    const calls=separate?(solo?[['B',a],['A',b],['B',c]]:[['A',a],['B',b],['A',c]]):
+      [['A',a],['A',b],...(solo?[['A',c]]:[])];
+    const values={A:0,B:0};
+    const steps=calls.map(([obj,k],index)=>{
+      const old=values[obj];values[obj]+=k;
+      const result=separate?values.A+', '+values.B:values.A;
+      const question=separate?'Give A and B in that order, separated by a comma':'Give the value of A';
+      return step(question+' after '+(solo?'all calls':'call '+(index+1))+'.',result,'',
+        obj+' becomes '+old+' + '+k+' = '+values[obj]+'.'+(separate?' The other object stays the same.':''),
+        separate?'Only the object before the dot changes.':'Add the input to the previous value.',
+        separate?'只更新点号左边的对象，另一个对象保持原值。':'把传入的数加到原值上。',
+        !separate&&old?[[k,'That is the last input. Include the old value.']]:[]);
+    });
+    return {prompt:(separate?'A and B are separate counters. Both start at 0.':'Counter A starts at 0.')+
+      ' The method add(n) increases the value of that counter by n.\n'+calls.map(([obj,k])=>obj+'.add('+k+')').join('\n'),steps};
+  }
+  // A room, a private practice session and the two independent attempts
+  // use different inputs. These worked examples need no teacher records.
+  function signed(n,solo,board){
+    const low=(board?(solo?75:65):(solo?50:40))+n%10;
+    const bits=(128+low).toString(2);
+    const parts=Array.from(bits.slice(1)).flatMap((bit,i)=>bit==='1'?[2**(6-i)]:[]);
+    return {prompt:'The 8-bit two’s complement number is '+bits+'.',steps:[
+      step('What is the weight of the leftmost bit?',-128,'','The leftmost bit has weight −128.',
+        'Use a negative weight for the first bit.','最高位的权值是负数。8 位补码的最高位对应负的 2 的 7 次方。'),
+      step('What is the sum of the other seven bit values?',low,'',parts.join(' + ')+' = '+low+'.',
+        'Work from right to left. Start with 1, 2, 4, 8.','从最右边开始，权值依次是 1、2、4、8……只把值为 1 的位算进去。'),
+      step('Give the denary value of the whole number.',low-128,'','−128 + '+low+' = '+(low-128)+'.',
+        'Add the signed weight of the first bit to the other seven values.','将最高位的负权值与后七位的值相加。',
+        [[128+low,'That is the unsigned value. Check the sign of the first weight.'],[-low,'The first bit has its own negative weight.']])
+    ]};
+  }
+  function transfer(n,solo,board){
+    const count=board?(solo?5:4):(solo?2:1),rate=80*(2+n%6),bytes=(3+n%7)*rate/8;
+    const bits=count*bytes*8,time=bits/rate;
+    return {prompt:(count===1?'Send one file of '+bytes+' bytes.':'Send '+count+' files of '+bytes+' bytes each.')+
+      ' The rate is '+rate+' bits per second. Ignore overheads.',steps:[
+      step('How many bits are sent in total?',bits,'bits',count+' × '+bytes+' × 8 = '+bits+' bits.',
+        'Count all the bytes. Each byte has 8 bits.','先求总字节数，再乘 8 换成位数。'),
+      step('How long does the whole transfer take in seconds?',time,'seconds',bits+' ÷ '+rate+' = '+time+' seconds.',
+        'Divide the total bits by the number of bits sent each second.','用总位数除以每秒能传输的位数。',
+        [[bits/8/rate,'The rate uses bits per second. Convert the file size to bits first.']])
+    ]};
+  }
+  function loop(n,solo,board){
+    const first=solo?2:1,initial=(board?6:1)+n%5;
+    const a=Array.from({length:6},(_,i)=>1+(n+i*5)%12);
+    const indices=[first,first+2,first+4],values=indices.map(i=>a[i-1]);
+    const result=values.reduce((x,y)=>x+y,initial);
+    const prompt='A[1] to A[6] contain '+a.join(', ')+' in order.\nTotal ← '+initial+
+      '\nFOR i ← '+first+' TO '+indices[2]+' STEP 2\n    Total ← Total + A[i]\nNEXT i';
+    return {prompt,steps:[
+      step('List the indices visited, in order.',indices.join(', '),'','Start at '+first+' and add 2 each time. Visit '+indices.join(', ')+'.',
+        'Include the end index if the step lands on it.','步长是 2。若正好到达终点，终点也要执行。'),
+      step('List the array values used, in order.',values.join(', '),'',indices.map((i,j)=>'A['+i+'] = '+values[j]).join(', ')+'.',
+        'The first value is at index 1.','数组从下标 1 开始。用每个下标找对应的值。'),
+      step('Give the final value of Total.',result,'',[initial,...values].join(' + ')+' = '+result+'.',
+        'Start with the initial Total and add the selected elements.','保留循环开始前的 Total，再依次加上选中的数组元素。',
+        [[result-initial,'Check the initial value of Total.'],[result-values.at(-1),'Check the last iteration.']])
+    ]};
+  }
+  function stack(n,solo,board){
+    const letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const [a,b,c,d,e]=(letters+letters).slice(n%letters.length,n%letters.length+5);
+    const ops=board?(solo?[null,d,null,e,null]:[d,null,null]):(solo?[d,null,null,e,null]:[null,d,null]);
+    const contents=[a,b,c],removed=[];
+    const steps=[];
+    ops.forEach((x,i)=>{
+      if(x){contents.push(x);return;}
+      const value=contents.pop();removed.push(value);
+      steps.push(step('What does POP return at operation '+(i+1)+'?',value,'',
+        'POP returns '+value+'. The new top is '+contents.at(-1)+'.',
+        'Remove the item at the top. PUSH puts a new item there.','PUSH 把新元素放到栈顶，POP 取出当前栈顶。'));
+    });
+    steps.push(step('List all values returned by POP, in order.',removed.join(', '),'',
+      'The removed values are '+removed.join(', ')+'.','Read only the POP results in time order.','按发生顺序记录每次 POP 的返回值。'));
+    return {prompt:'The stack contains '+[a,b,c].join(', ')+' from bottom to top.\n'+
+      ops.map((x,i)=>(i+1)+'. '+(x?'PUSH('+x+')':'POP')).join('\n'),steps};
+  }
+  function override(n,solo,board){
+    const x=(board?11:2)+n%8,k=2+n%3,m=2+n%4;
+    const base=x*k,result=solo?base*m:base+m,op=solo?'×':'+';
+    return {prompt:'Player.points(n) returns n × '+k+'. Star inherits from Player and overrides points(n). '+
+      'It returns super().points(n) '+op+' '+m+'. p is a Star object. The call is p.points('+x+').',steps:[
+      step('Which class supplies the method called first?', 'Star','','p is a Star, so its override runs first.',
+        'Find the class used to create p.','先看 p 属于哪个类。子类重写了这个方法。'),
+      step('What value does super().points('+x+') return?',base,'','Player.points returns '+x+' × '+k+' = '+base+'.',
+        'Use the calculation in Player.','super() 调用父类的方法。先算父类的返回值。'),
+      step('What does p.points('+x+') return?',result,'','Star.points returns '+base+' '+op+' '+m+' = '+result+'.',
+        'Finish the calculation in Star after the parent method returns.','父类方法返回后，子类还要继续计算。',
+        [[base,'That is the value from Player. Complete the calculation in Star.']])
+    ]};
+  }
+  function recursive(n,solo,board){
+    const base=(board?11:2)+n%8,top=solo?4:3,k=1+n%2;
+    let total=base;
+    const steps=[step('What does R(0) return?',base,'','The base case returns '+base+'.',
+      'Find the call that makes no further calls.','先找不再调用自身的那一项。')];
+    for(let i=1;i<=top;i++){
+      const previous=total;total+=i*k;
+      steps.push(step('What does R('+i+') return?',total,'','R('+i+') = '+i*k+' + '+previous+' = '+total+'.',
+        'Use the returned value of R('+(i-1)+') in this call.','先得到上一层的返回值，再加上本层的数值。',
+        [[total-base,'Include the value returned by the base case.']]));
+    }
+    return {prompt:'R(0) returns '+base+'. For positive integers n, R(n) returns '+(k===1?'n':'2 × n')+' + R(n − 1). Trace R('+top+').',steps};
+  }
+  function search(n,solo,board){
+    const start=solo?1:0,base=(board?61:11)+n%9;
+    const a=Array.from({length:solo?8:7},(_,i)=>base+i*(2+n%4));
+    const target=a[(solo?[0,2,4,7]:[0,2,4,6])[n%4]],path=[],read=[],steps=[];
+    let low=start,high=start+a.length-1;
+    while(low<=high){
+      const mid=Math.floor((low+high)/2),value=a[mid-start];
+      path.push(mid);read.push(value);
+      const update=value===target?'Match.':value<target?'Set low to '+(mid+1)+'.':'Set high to '+(mid-1)+'.';
+      steps.push(step('Which index is tested on comparison '+path.length+'?',mid,'',
+        '('+low+' + '+high+') DIV 2 = '+mid+'. A['+mid+'] = '+value+'. '+update,
+        'Use the current low and high indices. Discard the previous mid after a miss.','用当前区间的两个下标求中点。若没有命中，下一轮排除刚检查的中点。'));
+      if(value===target)break;
+      if(value<target)low=mid+1;else high=mid-1;
+    }
+    steps.push(step('List all indices tested in order, including the match.',path.join(', '),'',
+      'Test indices '+path.join(', ')+'.','Write the index of each comparison.','每次比较都写下对应的下标，包括命中的那次。',
+      [[read.join(', '),'These are the values. Give their indices instead.']]));
+    return {prompt:'A['+start+'] to A['+(start+a.length-1)+'] contain '+a.join(', ')+' in order.\nSearch the whole array for '+target+
+      ' using binary search. Use mid = (low + high) DIV 2.',steps};
+  }
+  function links(n,solo,board){
+    const letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const path=board?(solo?[3,0,2,1]:[1,2,0]):(solo?[2,0,3,1]:[2,1,0]);
+    const data=(letters+letters).slice(n%letters.length,n%letters.length+path.length).split('');
+    const next=data.map((_,i)=>path[path.indexOf(i)+1]??-1);
+    const result=path.map(i=>data[i]).join(', ');
+    const steps=path.map((i,j)=>step('Which index is visited on step '+(j+1)+'?',i,'',
+      'Data['+i+'] = '+data[i]+'. Next['+i+'] = '+next[i]+'.'+(next[i]===-1?' Stop.':''),
+      j?'Read Next at the previous index.':'Start at the given index.',
+      j?'读上一个结点的 Next 字段，找到下一个下标。':'从题目给出的起始下标开始。'));
+    steps.push(step('List the data values visited in order.',result,'','The values are '+result+'.',
+      'Read Data at each visited index. Stop before using −1 as an index.','按访问顺序读取 Data。遇到 −1 就停止。',
+      [[data.join(', '),'That is array order. Follow the links.'],[path.join(', '),'Those are indices. Look up Data for each one.']]));
+    return {prompt:'Indices run from 0 to '+(data.length-1)+'. In index order, Data = ['+data.join(', ')+'] and Next = ['+
+      next.join(', ')+']. Start at index '+path[0]+'. Stop at −1.',steps};
+  }
+  const extra={signed1:signed,transfer1:transfer,loop1:loop,stack1:stack,override1:override,recur1:recursive,
+    search1:search,links1:links};
+
+  function lesson(key,n,solo=false,board=false){
+    if(Object.hasOwn(extra,key))return extra[key](n,solo,board);
+    switch(key){
+      case 'kib1':return fileSize(n,solo,board);
+      case 'pixels1':case 'bits1':return bitmap(n,solo,key==='bits1',board);
+      case 'fifo1':return queue(n,solo,board);
+      case 'keep1':case 'limits1':return log(n,solo,key==='limits1',board);
+      case 'objects1':case 'add1':return counters(n,solo,key==='objects1',board);
+      default:throw Error('Unknown practice topic');
+    }
+  }
+
+  return Object.freeze({lesson});
+})();
+
+'use strict';
+
+// Teacher-only view of the current sheet. Use the same saved observations as
+// the individual view. No grades, written replies or AI choices enter totals.
+window.WeeklyReview=(()=>{
+  const W=window.Weekly,V=window.WeeklyVariants,{action,add,status}=W;
+  const stages=['day7','day2','now'];
+  const labels={now:'In class',day2:'Day 2',day7:'Day 7'};
+  const reasons={
+    help:'Asked for help',review:'Review reply',first:'First check',due:'Ready to check',
+    waiting:'Waiting for reply'
+  };
+  const observed=c=>c&&(c.outcome==='support'||c.outcome==='shown');
+  const due=(v,stage)=>Math.max(W.dueAt(v,stage),W.dueAt(v.checks.now,stage));
+  function nextAction(v,clock){
+    const outstanding=stages.filter(k=>v.tasks[k]&&!observed(v.checks[k]));
+    const help=outstanding.find(k=>v.tasks[k].reply?.stuck);
+    if(help)return {type:'help',stage:help};
+    const reply=outstanding.find(k=>v.tasks[k].reply);
+    if(reply)return {type:'review',stage:reply};
+    const waiting=outstanding.find(k=>v.tasks[k].state==='sent');
+    if(waiting)return {type:'waiting',stage:waiting};
+    if(!observed(v.checks.now))return {type:'first',stage:'now'};
+    // A late first visit can go straight to day 7. Do not backfill a
+    // missed day 2 after the later observation was already recorded.
+    if(observed(v.checks.day7))return null;
+    for(const stage of ['day7','day2']){
+      if(!observed(v.checks[stage])&&clock>=due(v,stage))return {type:'due',stage};
+    }
+    return null;
+  }
+  function interval(versions,stage,clock){
+    const out={base:0,shown:0,support:0,pending:0,later:0,excluded:0};
+    for(const v of versions){
+      if(v.checks.now?.outcome!=='support')continue;
+      out.base++;
+      const check=v.checks[stage];
+      if(V.comparable(v,stage))out[check.outcome]++;
+      else if(observed(check))out.excluded++;
+      else if(clock>=due(v,stage))out.pending++;
+      else out.later++;
+    }
+    return out;
+  }
+  function analyse(course,students,clock=Date.now()){
+    const groups=new Map(),versions=[],queue=[],missing=[];
+    let checked=0,practice=0;
+    students.forEach((row,index)=>{
+      const v=row.versions.at(-1);
+      if(!v){missing.push(index);return;}
+      versions.push(v);
+      const next=nextAction(v,clock);
+      if(next)queue.push({index,...next});
+      const stage=stages.find(k=>observed(v.checks[k]));
+      if(!stage)return;
+      checked++;
+      const last=v.checks[stage];
+      if(last.outcome!=='support')return;
+      practice++;
+      // Day 2 can change what to teach next. The final check has no next
+      // focus, so its recorded recipe is the topic that still needs work.
+      const selected=stage==='day7'?last.variant:last.focus;
+      const skill=W.focusOK(course,selected)?selected:'';
+      const key=skill||'written-'+last.question;
+      if(!groups.has(key))groups.set(key,{key,skill,title:skill?W.focuses[course][skill]:
+        'Written prompts · Q'+(last.question+1),members:[]});
+      groups.get(key).members.push({index,stage,question:last.question});
+    });
+    const order=Object.keys(reasons);
+    queue.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||a.index-b.index);
+    const ranked=[...groups.values()].sort((a,b)=>b.members.length-a.members.length||a.key.localeCompare(b.key));
+    return {submitted:versions.length,checked,practice,missing,queue,groups:ranked,
+      day2:interval(versions,'day2',clock),day7:interval(versions,'day7',clock)};
+  }
+
+  // A modal stays inside the teacher session so that signing out removes
+  // the projected content. Escape never exposes the private dashboard.
+  function project(host,note,title,draw){
+    const dialog=add(host,'dialog','wk-project');
+    if(typeof dialog.showModal!=='function'){
+      dialog.remove();note('This browser cannot isolate the question. Keep screen sharing off.',true);return;
+    }
+    dialog.setAttribute('aria-label',title);
+    const body=add(dialog,'section');
+    const content=add(body,'div');
+    const back=action(body,'Back to teacher',()=>dialog.close());
+    add(body,'small','wk-sub','Stop sharing your screen before returning.');
+    dialog.oncancel=e=>{e.preventDefault();back.focus();};
+    dialog.onclose=()=>dialog.remove();
+    dialog.showModal();draw(content);
+  }
+
+  // Only an allow-listed skill and a fresh example number reach the board.
+  // In particular the board never needs a sheet, roster or teacher note.
+  function board(host,course,skill,note,n){
+    if(!W.focusOK(course,skill))return;
+    project(host,note,'Class practice',content=>{
+      content.className='wk-lesson';
+      function show(solo,i,revealed){
+        content.replaceChildren();
+        const {prompt,steps}=window.WeeklyExamples.lesson(skill,n,solo,true);
+        const step=steps[solo?steps.length-1:i];
+        const title=add(content,'div','wk-bar');
+        add(title,'strong','wk-kicker',solo?'TRY IT ON YOUR OWN':'WORK TOGETHER · '+(i+1)+' / '+steps.length);
+        add(title,'span','wk-sub','9618   /   '+course.toUpperCase());
+        const question=add(content,'div','wk-project-prompt');
+        add(question,'p','wk-text',prompt);
+        add(question,'strong','',step.question);
+        if(i||revealed){
+          const working=add(content,'div','wk-board-work');
+          for(const part of steps.slice(0,solo?steps.length:i+Number(revealed)))add(working,'p','',part.method);
+          if(solo)add(working,'strong','','Answer · '+step.value+(step.unit?' '+step.unit:''));
+        }
+        const buttons=add(content,'div','wk-buttons');
+        if(!revealed){
+          action(buttons,solo?'Show working':'Show step',()=>show(solo,i,true),true).focus();
+          if(!solo){
+            const tip=action(buttons,'Give a hint',()=>{
+              const hint=add(content,'p','wk-board-hint',step.hint);
+              hint.setAttribute('role','status');tip.remove();
+            });
+          }
+        }else if(solo){
+          action(buttons,'New question',()=>{n++;show(true,0,false);},true).focus();
+          action(buttons,'Work together again',()=>{n++;show(false,0,false);});
+        }else if(i+1<steps.length){
+          action(buttons,'Next step',()=>show(false,i+1,false),true).focus();
+        }else{
+          action(buttons,'Try it on your own',()=>{n++;show(true,0,false);},true).focus();
+        }
+        if(!solo&&(!revealed||i+1<steps.length))
+          action(buttons,'Skip to a fresh question',()=>{n++;show(true,0,false);});
+      }
+      show(false,0,false);
+    });
+  }
+
+  const questions={
+    kib1:'How many bytes make one KiB? Show how the number of files changes the calculation.',
+    bits1:'What unit do you have after multiplying by the colour depth? How do you convert it to bytes?',
+    pixels1:'How many pixels are there? How many bits does each pixel use?',
+    fifo1:'Which item entered first? Show the front of the queue after each removal.',
+    keep1:'What was the last valid bookmark? Which call can change it?',
+    limits1:'Test the two endpoints. Which values lie just outside the range?',
+    objects1:'Point to the object before the dot. Which value must stay the same?',
+    add1:'What value was stored before this call? Add the new value to it.',
+    signed1:'What is the weight of each bit? Start with the leftmost one.',
+    transfer1:'What unit does the rate use? How many bits are sent altogether?',
+    loop1:'Which indices are visited? What is in Total before the first iteration?',
+    stack1:'Which item is on top just before each POP?',
+    override1:'Which method runs first? What value comes back from the parent method?',
+    recur1:'Where does the recursion stop? Which call returns next?',
+    search1:'Which two indices bound the search now? How will they change after a miss?',
+    links1:'Which field tells you where to go next? When do you stop?'
+  };
+
+  function retention(host,summary){
+    const section=add(host,'section','wk-box');
+    add(section,'h3','','Can they do it again?');
+    if(!summary.day7.base){
+      add(section,'p','wk-sub','No initial Needs practice observations to compare on the latest submissions.');
+      return;
+    }
+    add(section,'p','wk-sub','Start with the '+summary.day7.base+' who needed practice in class. Compare the same question and skill after the full interval.');
+    const grid=add(section,'div','wk-grid');
+    for(const stage of ['day2','day7']){
+      const r=summary[stage],matched=r.shown+r.support,cell=add(grid,'div','wk-window');
+      add(cell,'span','wk-kicker',labels[stage].toUpperCase());
+      add(cell,'strong','',matched?r.shown+' of '+matched+' demonstrated':'No matched checks yet');
+      if(matched){
+        const meter=add(cell,'progress');
+        meter.max=matched;meter.value=r.shown;
+        meter.setAttribute('aria-label',labels[stage]+' demonstrated among matched checks');
+      }
+      add(cell,'p','wk-sub',r.support+' still need'+(r.support===1?'s':'')+' practice · '+r.pending+' not checked · '+
+        r.later+' not due · '+r.excluded+' different or early');
+    }
+  }
+
+  function render(host,course,students,state,inspect){
+    host.replaceChildren();
+    const summary=analyse(course,students),groups=summary.groups;
+    const meta=add(host,'div','wk-totals');
+    for(const [name,value] of [['Submitted',summary.submitted+' / '+students.length],
+      ['Checked',summary.checked+' / '+summary.submitted],['Need practice',summary.practice]]){
+      const block=add(meta,'div');add(block,'strong','',value);add(block,'span','',name);
+    }
+    const lesson=add(host,'section','wk-box wk-review-plan');
+    add(lesson,'h3','','What to teach next');
+    if(groups.length){
+      add(lesson,'p','wk-sub','One group per learner. These are the latest teacher choices for practice, ordered by group size.');
+      const options=add(lesson,'div','wk-buttons'),content=add(lesson,'div');
+      const buttons=new Map();
+      function pick(group){
+        state.key=group.key;content.replaceChildren();
+        for(const [item,b] of buttons)b.setAttribute('aria-pressed',String(item===group));
+        const card=add(content,'div','wk-plan');
+        add(card,'span','wk-kicker',group.members.length+(group.members.length===1?' LEARNER':' LEARNERS')+' · '+group.title);
+        if(group.skill){
+          add(card,'p','wk-ask',questions[group.skill]);
+          const note=status(card);
+          action(card,'Project lesson',()=>{
+            if(!card.isConnected)return;
+            state.seed=(state.seed??Math.floor(Math.random()*120))+1;
+            board(card,course,group.skill,note,state.seed);
+          },true);
+          add(card,'p','wk-sub','One example together, then a fresh question. Open the board before sharing your screen.');
+        }else add(card,'p','','Open an individual check to use your own prompts. Written teacher notes stay private.');
+        const pupils=add(content,'details');
+        add(pupils,'summary','','View group · '+group.members.length);
+        const list=add(pupils,'div','wk-buttons');
+        for(const item of group.members){
+          const row=students[item.index];
+          action(list,row.code+' · Q'+(item.question+1)+' · '+labels[item.stage],()=>inspect(item.index,item.stage));
+        }
+      }
+      for(const group of groups){
+        const button=action(options,group.title+' · '+group.members.length,()=>pick(group));
+        buttons.set(group,button);
+      }
+      pick(groups.find(g=>g.key===state.key)||groups[0]);
+    }else add(lesson,'p','wk-sub',summary.submitted?
+      'No current Needs practice observations. Check any pending work before drawing a conclusion.':
+      'Waiting for submissions. A group appears after you record Needs practice.');
+    const todo=add(host,'section','wk-box');
+    add(todo,'h3','','Who needs a check?');
+    const ready=summary.queue.filter(item=>item.type!=='waiting');
+    const waiting=summary.queue.filter(item=>item.type==='waiting');
+    add(todo,'p','wk-sub',ready.length+' ready · '+waiting.length+' waiting for a reply · '+summary.missing.length+' not submitted');
+    function link(container,item){
+      const title=reasons[item.type]+' · '+students[item.index].code+' · '+labels[item.stage];
+      action(container,title,()=>inspect(item.index,item.stage));
+    }
+    const live=add(todo,'div','wk-buttons');
+    for(const item of ready)link(live,item);
+    if(waiting.length||summary.missing.length){
+      const more=add(todo,'details');
+      add(more,'summary','','Waiting for students · '+(waiting.length+summary.missing.length));
+      const buttons=add(more,'div','wk-buttons');
+      for(const item of waiting)link(buttons,item);
+      for(const index of summary.missing)add(more,'p','wk-sub',students[index].code+' · No submission');
+    }
+    add(todo,'small','wk-sub','Latest submissions only. For earlier versions, use Submissions & checks.');
+    retention(host,summary);
+  }
+  return Object.freeze({analyse,render,project,board,questions:Object.freeze(questions)});
+})();
+
+'use strict';
+
+// Teacher-only, derived from already submitted versions. Aggregates contain
+// counts and public task IDs only, never a roster, prompt or student text.
+window.WeeklyReport=(()=>{
+  const W=window.Weekly,P=window.WeeklyProcess,V=window.WeeklyVariants,{add,action}=W;
+  const difficulty=['','读懂题意','选择方法','跟踪步骤','检查结果','没有困难'];
+  const help=['未使用 AI','解释或提示','协助调试','生成部分或全部答案','其他 AI 帮助'];
+  const ratio=(n,d)=>d?n+'/'+d:'—';
+  const rate=(n,d)=>d?Math.round(100*n/d)+'%':'—';
+  const counters=('places submitted shared revised paired improved lower answers observed shown aidedObserved aidedShown marked full fullObserved fullGap '+
+    'reflected ready readyObserved readyGap asked review changed code sharedCode checked firstPass failed stale '+
+    'retry fixed pass passObserved passGap trace traceFirst traceRetry reveal hints errorRuns runs '+
+    'base2 match2 gain2 base7 match7 gain7 keepBase keptMatch kept').split(' ');
+  function empty(){
+    return {...Object.fromEntries(counters.map(k=>[k,0])),help:[0,0,0,0,0],hard:[0,0,0,0,0,0],
+      times:Array(241).fill(0),tests:{}};
+  }
+  // Private review actions are deliberately separate from export totals.
+  // Prompt on one eligible question per learner before the first check.
+  function followUps(rows,cards){
+    const found=[];
+    rows.forEach(({versions},index)=>{
+      const v=versions.at(-1);
+      if(!v?.process||Object.keys(v.checks).length)return;
+      const items=v.process.map(P.decode);
+      for(const [why,match] of [
+        ['Asked for help',r=>r.ready===3],
+        ['Passed · revisit trace',r=>r.last===P.full&&[3,4].includes(r.trace)],
+        ['Still missing checks',r=>r.retry&&r.last!=='-'&&r.last!==P.full],
+        ['Edited after checking',r=>r.first!=='-'&&r.last==='-'],
+        ['Unsure of method',r=>r.ready===2]
+      ]){
+        const q=items.findIndex((r,q)=>cards[q]&&r&&match(r));
+        if(q>=0){found.push({index,q,why});return;}
+      }
+    });
+    return found;
+  }
+  function checks(out,v){
+    const c=v.checks.now;
+    if(!c||c.outcome==='unchecked')return;
+    out.observed++;
+    if(c.outcome==='shown'){
+      out.shown++;out.keepBase++;
+      if(V.matched(v,'day7')){
+        out.keptMatch++;
+        if(v.checks.day7.outcome==='shown')out.kept++;
+      }
+    }else for(const d of [2,7]){
+      out['base'+d]++;
+      if(!V.comparable(v,'day'+d))continue;
+      out['match'+d]++;
+      if(v.checks['day'+d].outcome==='shown')out['gain'+d]++;
+    }
+  }
+  function programming(out,r,task,observed,needs){
+    out.sharedCode++;
+    if(r.hint)out.hints++;
+    if(r.trace){
+      out.trace++;
+      if(r.trace===1)out.traceFirst++;
+      if(r.trace===2)out.traceRetry++;
+      if(r.trace===3)out.reveal++;
+    }
+    if(!r.checks)return;
+    out.checked++;
+    if(r.last==='-')out.stale++;
+    if(r.last===P.full){
+      out.pass++;
+      if(observed){out.passObserved++;if(needs)out.passGap++;}
+    }
+    if(r.first===P.full){out.firstPass++;return;}
+    out.failed++;
+    const paired=r.retry&&r.last!=='-';
+    if(paired){out.retry++;if(r.last===P.full)out.fixed++;}
+    for(let j=0;j<5;j++)if(r.first[j]==='0'){
+      const k=task.id+'/'+j;
+      const test=out.tests[k]??={miss:0,paired:0,fixed:0};
+      test.miss++;
+      if(paired){test.paired++;if(r.last[j]==='1')test.fixed++;}
+    }
+  }
+  function summarise(s,students){
+    const out=empty(),tasks=s.questions.map(q=>window.WeeklyPython.match(s.course,q));
+    out.places=students.length;
+    for(const {versions} of students){
+      const v=versions.at(-1);
+      if(!v)continue;
+      out.submitted++;
+      checks(out,v);
+      if(versions.length>1){
+        out.revised++;
+        const initial=versions[0];
+        if(initial.version===1&&initial.feedback&&v.feedback){
+          const total=f=>f.marks.reduce((a,b)=>a+b,0);
+          const diff=total(v.feedback)-total(initial.feedback);
+          out.paired++;if(diff>0)out.improved++;if(diff<0)out.lower++;
+        }
+      }
+      const shared=P.valid(s,v.process);
+      if(shared)out.shared++;
+      const c=v.checks.now;
+      for(const [i,task] of tasks.entries()){
+        const observed=c?.question===i&&c.outcome!=='unchecked',needs=c?.outcome==='support';
+        out.answers++;
+        out.help[Object.keys(W.uses).indexOf(v.help[i])]++;
+        if(observed&&v.help[i]!=='none'){
+          out.aidedObserved++;if(c.outcome==='shown')out.aidedShown++;
+        }
+        if(task)out.code++;
+        if(v.feedback){
+          out.marked++;
+          if(v.feedback.marks[i]===s.maxima[i]){
+            out.full++;
+            if(observed){out.fullObserved++;if(needs)out.fullGap++;}
+          }
+        }
+        if(!shared)continue;
+        const r=P.decode(v.process[i]);
+        out.times[r.time]++;
+        if(r.hard){out.hard[r.hard]++;out.reflected++;}
+        if(r.ready===3)out.asked++;
+        if(r.ready===1){
+          out.ready++;
+          if(observed){out.readyObserved++;if(needs)out.readyGap++;}
+        }
+        if(r.review)out.review++;
+        if(r.review===2)out.changed++;
+        out.runs+=r.runs;out.errorRuns+=r.errors;
+        if(task)programming(out,r,task,observed,needs);
+      }
+    }
+    return {course:s.course,week:W.key(s),out};
+  }
+  function combine(reports){
+    const out=empty(),seen=new Set();
+    for(const r of reports){
+      if(r.course!==reports[0].course||seen.has(r.week))throw Error('Choose distinct weeks of one grade.');
+      seen.add(r.week);
+      for(const k of counters)out[k]+=r.out[k];
+      for(const k of ['times','help','hard'])r.out[k].forEach((n,i)=>{out[k][i]+=n;});
+      for(const [key,d] of Object.entries(r.out.tests)){
+        const t=out.tests[key]??={miss:0,paired:0,fixed:0};
+        t.miss+=d.miss;t.paired+=d.paired;t.fixed+=d.fixed;
+      }
+    }
+    return out;
+  }
+  function median(out){
+    const n=out.times.slice(1).reduce((a,b)=>a+b,0);
+    let total=0,mid=0;
+    for(let i=1;i<=240;i++){
+      total+=out.times[i];
+      if(n&&total*2>=n&&!mid)mid=i;
+      if(n&&total*2>n)return {n,value:(mid+i)/2};
+    }
+    return {n:0,value:0};
+  }
+  function hotspots(o){
+    return Object.entries(o.tests).map(([k,t])=>{
+      const [id,i]=k.split('/'),task=window.WeeklyPython.tasks.find(t=>t.id===id);
+      return {...t,name:task.title+' · '+task.tests[+i].name};
+    }).sort((a,b)=>b.miss-a.miss||a.name.localeCompare(b.name));
+  }
+  // Only fixed labels, registry test names, validated year/week keys and
+  // numbers reach CSV. Empty denominators must not turn into zero percent.
+  function metrics(o){
+    const m=median(o);
+    return [
+      ['提交人次',o.submitted,o.places,'当前名册人次'],
+      ['分享过程摘要',o.shared,o.submitted,'已提交人次'],
+      ['修订后再次提交',o.revised,o.submitted,'已提交人次'],
+      ['首版和最新版都有教师评分',o.paired,o.revised,'修订人次'],
+      ['修订后总分提高',o.improved,o.paired,'两版已评人次'],
+      ['修订后总分降低',o.lower,o.paired,'两版已评人次'],
+      ['教师当堂复核',o.observed,o.submitted,'已提交人次'],
+      ['当堂独立讲清',o.shown,o.observed,'已复核人次'],
+      ['自报使用 AI 的答案已复核',o.aidedObserved,o.answers-o.help[0],'自报使用 AI 的答案'],
+      ['自报使用 AI 后当堂讲清',o.aidedShown,o.aidedObserved,'自报使用 AI 且同题已复核的答案'],
+      ['已复核的满分答案',o.fullObserved,o.full,'满分答案'],
+      ['满分但当堂仍需练习',o.fullGap,o.fullObserved,'同题已复核的满分答案'],
+      ['第 2 天可配对',o.match2,o.base2,'当堂需练习人次'],
+      ['第 2 天转为能讲清',o.gain2,o.match2,'第 2 天同技能配对人次'],
+      ['第 7 天可配对',o.match7,o.base7,'当堂需练习人次'],
+      ['第 7 天转为能讲清',o.gain7,o.match7,'第 7 天同技能配对人次'],
+      ['当堂已讲清且第 7 天可配对',o.keptMatch,o.keepBase,'当堂已讲清人次'],
+      ['第 7 天仍能讲清',o.kept,o.keptMatch,'当堂已讲清且第 7 天同技能配对人次'],
+      ['申请帮助',o.asked,o.times.reduce((a,b)=>a+b,0),'有摘要的答案'],
+      ['打开复查后编辑',o.changed,o.review,'打开过复查的答案'],
+      ['自评能解释但当堂仍需练习',o.readyGap,o.readyObserved,'自评能解释且同题已复核的答案'],
+      ['估计活动时间中位数',m.n?m.value/4:'',null,'分钟，样本 '+m.n+' 题'],
+      ...o.hard.slice(1).map((n,i)=>[difficulty[i+1],n,o.reflected,'填写难点的答案']),
+      ...o.help.map((n,i)=>['自报 · '+help[i],n,o.answers,'全部答案']),
+      ['分享摘要的预设编程题',o.sharedCode,o.code,'已交预设编程题'],
+      ['有有效检查',o.checked,o.sharedCode,'分享摘要的预设编程题'],
+      ['首次全部通过',o.firstPass,o.checked,'有有效检查的编程题'],
+      ['编辑后未重查',o.stale,o.checked,'有有效检查的编程题'],
+      ['初次未全过且修改后复查',o.retry,o.failed,'初次未全过的编程题'],
+      ['修改复查后全部通过',o.fixed,o.retry,'初次未全过且有有效复查的编程题'],
+      ['已当堂复核的全通过代码',o.passObserved,o.pass,'提交代码全通过的编程题'],
+      ['全通过但当堂仍需练习',o.passGap,o.passObserved,'同题已复核的全通过代码'],
+      ['打开中文提示',o.hints,o.sharedCode,'分享摘要的预设编程题'],
+      ['尝试预测',o.trace,o.sharedCode,'分享摘要的预设编程题'],
+      ['预测首次正确',o.traceFirst,o.trace,'有预测的编程题'],
+      ['预测重试后正确',o.traceRetry,o.trace,'有预测的编程题'],
+      ['预测后查看讲解',o.reveal,o.trace,'有预测的编程题'],
+      ['运行返回错误',o.errorRuns,o.runs,'已返回结果的运行次数'],
+      ...hotspots(o).flatMap(t=>[['首次未过 · '+t.name,t.miss,null,'题次'],
+        ['复查已修好 · '+t.name,t.fixed,t.paired,'该项首次未过且有修改复查的题次']])
+    ];
+  }
+  function csv(reports,demo){
+    const rows=[['数据来源','年级','周次','指标','数值','分母','比例','口径']];
+    const groups=reports.length>1?[...reports,{week:'全部所选周',out:combine(reports)}]:reports;
+    for(const {week,out} of groups)for(const [name,n,d,unit] of metrics(out))
+      rows.push([demo?'模拟 DEMO':'班级记录',reports[0].course.toUpperCase(),week,name,n,d??'',d?rate(n,d):'',unit]);
+    return '\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
+  }
+  function narrative(o,en,demo){
+    const lines=[];
+    if(demo)lines.push(en?'SIMULATED DATA ONLY.':'【模拟数据，仅作演示】');
+    lines.push(en?o.submitted+' of '+o.places+' expected submissions were received. '+o.shared+' included an optional process summary.':
+      '按当前名册应交 '+o.places+' 人次，实交 '+o.submitted+' 人次，其中 '+o.shared+' 人次自愿分享过程摘要。');
+    if(o.failed)lines.push(en?
+      'Of '+o.failed+' programming answers that missed at least one initial check, '+o.retry+' were edited and rechecked. '+o.fixed+' of these passed all five checks on submission.':
+      '首轮检查未全过的 '+o.failed+' 份编程答案中，'+o.retry+' 份修改后复查了提交代码，其中 '+o.fixed+' 份通过全部五项测试。');
+    if(o.passObserved)lines.push(en?
+      'Of '+o.pass+' answers passing all checks, '+o.passObserved+' had a same-question classroom check. '+o.passGap+' still needed practice.':
+      '提交代码全通过的 '+o.pass+' 份答案中，教师当堂复核了同题的 '+o.passObserved+' 份，其中 '+o.passGap+' 份仍需练习。');
+    else if(o.fullObserved)lines.push(en?
+      'Of '+o.fullObserved+' full-mark answers checked in class on the same question, '+o.fullGap+' still needed practice.':
+      '满分且当堂复核过同题的 '+o.fullObserved+' 份答案中，'+o.fullGap+' 份仍需练习。');
+    if(o.reflected){
+      const top=o.hard.slice(1,5).map((n,i)=>({n,k:i+1})).sort((a,b)=>b.n-a.n)[0];
+      if(top.n)lines.push(en?top.n+' of '+o.reflected+' reflections identified “'+P.difficulty[top.k]+'” as the hardest part.':
+        '在 '+o.reflected+' 份难点反馈中，有 '+top.n+' 份选择了“'+difficulty[top.k]+'”。');
+    }
+    if(o.aidedObserved)lines.push(en?
+      'Students reported AI help on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of these in class and saw '+o.aidedShown+' successful explanations.':
+      '自报使用 AI 的 '+(o.answers-o.help[0])+' 份答案中，教师复核了同题的 '+o.aidedObserved+' 份，其中 '+o.aidedShown+' 份能独立讲清。');
+    if(o.base7){
+      lines.push(en?
+        'Of '+o.base7+' initial checks indicating a need for practice, '+o.match7+' had a matched follow-up after at least seven days.'+
+          (o.match7?' '+o.gain7+' of these demonstrated the skill.':''):
+        '当堂需要练习的 '+o.base7+' 人次中，'+o.match7+' 人次在至少七天后完成了同技能配对复测'+(o.match7?'，其中 '+o.gain7+' 人次能独立讲清。':'。'));
+    }
+    if(o.keptMatch)lines.push(en?
+      'Among '+o.keptMatch+' matched follow-ups for initially successful learners, '+o.kept+' still demonstrated the skill after seven days.':
+      '当堂已讲清且一周后有可比复测的 '+o.keptMatch+' 人次中，'+o.kept+' 人次仍能讲清。');
+    lines.push(en?'Counts refer to submissions or answers, not unique students. Optional records and missing follow-ups limit interpretation. These observations cannot establish causality.':
+      '跨周按人次或题次统计，同一学生可重复计入。自愿分享和复测缺失会影响代表性，数据不能证明教学效果的因果关系。');
+    return lines.join(' ');
+  }
+
+  function download(host,reports,demo,pdf=false){
+    const blob=pdf?new Blob([window.WeeklyBrief.pdf(reports,demo)],{type:'application/pdf'}):
+      new Blob([csv(reports,demo)],{type:'text/csv;charset=utf-8'});
+    const link=add(host,'a'),url=URL.createObjectURL(blob);
+    link.href=url;
+    link.download=(demo?'DEMO-':'')+'9618-'+reports[0].course+'-'+reports[0].week+
+      (reports.length>1?'-to-'+reports.at(-1).week:'')+(pdf?'.pdf':'.csv');
+    link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  function table(host,head,rows){
+    const wrap=add(host,'div','wk-ledger');
+    const t=add(wrap,'table'),tr=add(add(t,'thead'),'tr');
+    head.forEach(text=>{add(tr,'th','',text).scope='col';});
+    const body=add(t,'tbody');
+    for(const row of rows){
+      const line=add(body,'tr');
+      row.forEach((value,i)=>add(line,i?'td':'th','',value));
+    }
+  }
+  function meter(host,label,n,d){
+    const row=add(host,'div','wk-measure');
+    add(row,'span','',label);
+    if(d){
+      const p=add(row,'progress');p.max=d;p.value=n;p.setAttribute('aria-label',label);
+    }else add(row,'span');
+    add(row,'strong','',d?ratio(n,d)+' · '+rate(n,d):'暂无');
+  }
+  function render(host,reports){
+    const demo=!!window.ClassCloud.demo,o=combine(reports);
+    const weeks=reports.map(x=>x.week.replace('-w',' W')).join(' · ');
+    const scope=reports[0].course.toUpperCase()+'  /  '+weeks;
+    host.replaceChildren();
+    const page=add(host,'div','wk-learning');page.lang='zh-CN';
+    const head=add(page,'div','wk-bar');
+    add(head,'span','wk-kicker',(demo?'模拟数据  /  DEMO    ·    ':'')+scope);
+    const exportBar=add(head,'div','wk-buttons');
+    action(exportBar,'导出英文单页 PDF',()=>download(page,reports,demo,true),true);
+    action(exportBar,'导出汇总 CSV',()=>download(page,reports,demo));
+    const lead=add(page,'section','wk-brief');
+    add(lead,'strong','wk-kicker',demo?'模拟班级 · 以下均为虚构记录':'9618  /  课堂观察');
+    add(lead,'h2','','学习过程与独立复核');
+    const cards=add(lead,'div','wk-milestones');
+    function tile(label,n,d,note){
+      const card=add(cards,'div');
+      add(card,'span','',label);add(card,'strong','',ratio(n,d));
+      add(card,'small','',note);
+    }
+    tile('自愿分享过程',o.shared,o.submitted,'实交 '+o.submitted+' / 应交 '+o.places+' 人次');
+    if(o.retry)tile('修改复查后全过',o.fixed,o.retry,'初次未全过且修改复查的题次');
+    else tile('当堂能讲清',o.shown,o.observed,'教师已复核的人次');
+    tile('一周后能讲清',o.gain7,o.match7,'当堂需练习且有配对复测的人次');
+    add(lead,'p','','每周每人只取最新版。跨周累计人次，空白项没有可比样本。');
+    const summary=add(page,'section','wk-box');
+    const top=add(summary,'div','wk-bar');
+    add(top,'h3','','汇报摘要');
+    const bar=add(top,'div','wk-buttons');
+    let english=false;
+    const lang=action(bar,'English',()=>{english=!english;show();});
+    const copy=action(bar,'复制摘要',async()=>{
+      try{
+        await navigator.clipboard.writeText(text.textContent);
+        if(text.isConnected)note('已复制当前摘要');
+      }catch{
+        const range=document.createRange();range.selectNodeContents(text);
+        const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+        note('已选中摘要，请按 Ctrl+C 或 ⌘C 复制。');
+      }
+    },true);
+    const text=add(summary,'p','wk-narrative'),note=W.status(summary);
+    function show(){
+      lang.textContent=english?'中文':'English';copy.textContent=english?'Copy briefing':'复制摘要';
+      text.lang=english?'en':'zh-CN';text.textContent=scope+' · '+narrative(o,english,demo);note('');
+    }
+    show();
+    if(!o.submitted){
+      add(page,'p','wk-notice','目前没有已交作业。私人草稿和未提交的操作不会进入统计。');return;
+    }
+    if(reports.length>1){
+      const trend=add(page,'section','wk-box');
+      add(trend,'h3','','各周对照');
+      table(trend,['周次','实交 / 应交','分享 / 实交','当堂讲清 / 复核','一周后讲清 / 配对'],
+        reports.map(({week,out:r})=>[week,ratio(r.submitted,r.places),ratio(r.shared,r.submitted),
+          ratio(r.shown,r.observed),ratio(r.gain7,r.match7)]));
+      add(trend,'p','wk-sub','周次之间题目难度和参与者可能不同。最后一列只看当堂需练习者。');
+    }
+    if(o.code&&o.sharedCode){
+      const section=add(page,'section','wk-box');
+      add(section,'span','wk-kicker','01    /    PYTHON');
+      add(section,'h3','','第一次没通过，后来改好了吗？');
+      add(section,'p','wk-sub','共交 '+o.code+' 份预设编程答案，'+o.sharedCode+' 份带摘要，'+o.checked+' 份有有效检查。只看本次打开作业后完成的检查，跳过原样起始代码。');
+      meter(section,'第一次全部通过',o.firstPass,o.checked);
+      meter(section,'首次未全过，修改后复查',o.retry,o.failed);
+      meter(section,'上述复查中全部通过',o.fixed,o.retry);
+      add(section,'p','wk-sub','首次未全过中有 '+(o.failed-o.retry)+' 份没有修改后复查提交代码。所有已检查答案中有 '+o.stale+' 份改动后未重查，旧结果不代表提交代码。');
+      const list=hotspots(o);
+      if(list.length){
+        const item=list[0],box=add(section,'div','wk-teach');
+        add(box,'strong','','下一课可演示 · '+item.name);
+        add(box,'p','','首次有 '+item.miss+' 份未通过这一项，'+item.paired+' 份修改后重查，其中 '+item.fixed+' 份通过了这一项。请学生换一组输入，手写关键变量的变化。');
+        const more=add(section,'details');
+        add(more,'summary','','查看首次未过的测试项');
+        table(more,['测试项','首次未过','修改复查','该项已通过'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
+      }
+      add(section,'h3','','换一组输入，能预测结果吗？');
+      meter(section,'尝试预测',o.trace,o.sharedCode);
+      meter(section,'第一次预测正确',o.traceFirst,o.trace);
+      add(section,'p','wk-sub',o.traceRetry+' 份重试后答对，'+o.reveal+' 份查看讲解，'+(o.trace-o.traceFirst-o.traceRetry-o.reveal)+' 份尚未解决。预测属练习，不计为独立复核。');
+    }
+    const oral=add(page,'section','wk-box');
+    add(oral,'span','wk-kicker','CLASSROOM    /    教师当堂记录');
+    add(oral,'h3','','交上来的答案，学生能讲清吗？');
+    meter(oral,'教师已复核',o.observed,o.submitted);
+    meter(oral,'当堂能独立讲清',o.shown,o.observed);
+    if(o.code&&o.sharedCode){
+      meter(oral,'全通过，仍需练习',o.passGap,o.passObserved);
+      add(oral,'p','wk-sub','提交代码全过 '+o.pass+' 份，其中 '+o.passObserved+' 份复核了同一题。');
+    }
+    if(o.full)meter(oral,'作业满分，仍需练习',o.fullGap,o.fullObserved);
+    if(o.ready)meter(oral,'自评能解释，仍需练习',o.readyGap,o.readyObserved);
+    add(oral,'p','wk-sub','“仍需练习”只在同题有当堂记录的答案中统计。建议让学生不用设备，现场解释一步或画出过程。');
+    if(o.answers>o.help[0]){
+      add(oral,'h3','','自报用过 AI，能独立解释吗？');
+      meter(oral,'自报使用 AI 且已同题复核',o.aidedObserved,o.answers-o.help[0]);
+      meter(oral,'上述复核中能讲清',o.aidedShown,o.aidedObserved);
+      add(oral,'p','wk-sub','仅按被复核的那道题匹配。自报包括提示、调试等帮助。不能据此判定代写，或推断使用 AI 的效果。');
+    }
+    add(oral,'h3','','隔几天再问，能讲清吗？');
+    table(oral,['当堂表现','起始','有效配对','能讲清 / 配对','未配对'],[
+      ['需练习 → 2 天',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
+      ['需练习 → 7 天',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
+      ['已讲清 → 7 天',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
+    ]);
+    add(oral,'p','wk-sub','从当堂记录起满 48 或 168 小时，同人、同版本、同题、同技能配对。教师自拟题需保持技能一致。未到期、缺测、提前或换题均列作未配对。');
+    const extra=add(page,'section','wk-box');
+    add(extra,'span','wk-kicker','REFLECTION    /    自愿反馈');
+    add(extra,'h3','','学生觉得哪一步最难？');
+    if(o.reflected)for(let i=1;i<=5;i++)meter(extra,difficulty[i],o.hard[i],o.reflected);
+    else add(extra,'p','wk-sub','尚无学生分享难点。');
+    const m=median(o);
+    if(o.shared)add(extra,'p','wk-sub',(o.review?'打开复查后有 '+o.changed+' / '+o.review+' 份继续编辑。':'')+o.asked+' 份自评需要帮助。'+
+      (m.n?'有时间估计的 '+m.n+' 份答案中，每题活动时间中位数为 '+P.duration(m.value)+'。':''));
+    const detail=add(extra,'details');
+    add(detail,'summary','','查看 AI 使用自报、版本变化和统计口径');
+    for(const [i,n] of o.help.entries())meter(detail,help[i],n,o.answers);
+    add(detail,'p','wk-sub','AI 选项由学生逐题填写。自报和过程信号都不能判断作者身份。');
+    add(detail,'p','wk-sub',o.revised+' 人次重新提交，'+o.paired+' 人次首版和最新版都有教师评分。总分提高 '+o.improved+'，持平 '+(o.paired-o.improved-o.lower)+'，下降 '+o.lower+'。');
+    if(o.sharedCode||o.runs)add(detail,'p','wk-sub','预设编程题中 '+o.hints+' 份打开中文提示。所有 Python 运行返回结果 '+o.runs+' 次，其中 '+o.errorRuns+' 次返回程序错误。测试未全过另计。');
+    add(detail,'p','wk-sub','活动时间仅估计本次访问内同题操作间不超过 60 秒的间隔，以 15 秒为一档，每题上限 60 分钟。不足一档或无数据不计入中位数。次数每题最高计 99 次。');
+    add(detail,'p','wk-sub','应交按当前名册计算。导出仅含班级汇总。小班或小样本可能被间接识别，请按校内范围使用。');
+  }
+  return Object.freeze({summarise,combine,median,hotspots,metrics,csv,narrative,render,followUps});
+})();
+
+'use strict';
+
+// Fixed one-page staff handout. Use the two PDF base fonts and ASCII so it
+// also works offline with no font downloads, print dialog or third party.
+// Inputs are numeric aggregates, grade/week keys and public task labels.
+window.WeeklyBrief=(()=>{
+  const R=window.WeeklyReport;
+  const ink='0.045 0.208 0.180',leaf='0.018 0.410 0.319',light='0.914 0.957 0.935';
+  const grey='0.25 0.35 0.33',line='0.835 0.893 0.865',white='1 1 1',accent='0.83 0.96 0.59';
+  const count=(n,d)=>d?n+' / '+d:'--';
+  function pdf(reports,demo){
+    const o=R.combine(reports),course=reports[0].course.toUpperCase();
+    const code=o.checked>0,peak=R.hotspots(o)[0];
+    const page=[];
+    function text(x,y,str,size=11,bold=false,color=ink){
+      const t=String(str).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
+      page.push('BT '+color+' rg /'+(bold?'B':'R')+' '+size+' Tf '+x+' '+(842-y)+' Td ('+t+') Tj ET');
+    }
+    function rect(x,y,w,h,color){
+      page.push(color+' rg '+x+' '+(842-y-h)+' '+w+' '+h+' re f');
+    }
+    function section(y,n,title){
+      text(40,y,n,11,true,leaf);
+      text(70,y,title,16,true);
+    }
+    function metric(y,label,n,d){
+      text(70,y,label,10.8);
+      rect(325,y-8,121,7,line);
+      if(n&&d)rect(325,y-8,(121*n/d).toFixed(2),7,leaf);
+      text(462,y,count(n,d),11,true,d?ink:grey);
+    }
+    text(40,37,'9618    /    COMPUTER SCIENCE                                     '+course,10,true,leaf);
+    rect(429,22,126,21,demo?'1 0.91 0.74':light);
+    text(440,36,demo?'SIMULATED DATA':'CLASS RECORDS',10,true,demo?'0.50 0.24 0.02':leaf);
+    text(39,79,'Can students explain their work?',26,true);
+    const keys=reports.map(r=>r.week.replace('-w',' W'));
+    const range=keys.length<=4?keys.join('   /   '):keys.length+' selected weeks from '+keys[0]+' to '+keys.at(-1);
+    text(40,99,range+'     |     Latest submission per student per week',10,false,grey);
+    rect(40,116,515,71,ink);
+    const tiles=[['Submissions received',o.submitted,o.places],['Summaries shared',o.shared,o.submitted],
+      ['Checked in class',o.observed,o.submitted]];
+    tiles.forEach(([label,n,d],i)=>{
+      const x=56+i*170;
+      if(i)rect(x-15,130,0.6,42,'0.37 0.54 0.48');
+      text(x,149,count(n,d),20,true,i===2?accent:white);
+      text(x,170,label,10.4,false,white);
+    });
+    if(code){
+      section(220,'01','From debugging to a working solution');
+      metric(247,'Missed at least one initial test',o.failed,o.checked);
+      metric(270,'Of these, edited and rechecked',o.retry,o.failed);
+      metric(293,'Of these, passed all five tests',o.fixed,o.retry);
+      if(peak){
+        text(70,316,'Most frequent first miss ('+peak.miss+')',10,true,leaf);
+        text(70,331,peak.name.replace(' · ',' / '),10.5,false,grey);
+      }else text(70,316,'All recorded first checks passed. Try a different input before drawing conclusions.',10,false,grey);
+    }else{
+      section(220,'01','Revision and feedback');
+      metric(247,'Submitted a revised version',o.revised,o.submitted);
+      metric(270,'Of these, both versions marked',o.paired,o.revised);
+      metric(293,'Of these, a higher final mark',o.improved,o.paired);
+      text(70,316,'Marks compare the first and latest submissions on the same assignment.',10,false,grey);
+      text(70,331,'Unmarked pairs are excluded. A change in marks alone cannot establish independence.',10,false,grey);
+    }
+    rect(40,349,515,1,line);
+    section(378,'02','An independent explanation');
+    metric(405,'Demonstrated the method in class',o.shown,o.observed);
+    if(code&&o.pass){
+      metric(428,'All tests passed and checked in class',o.passObserved,o.pass);
+      metric(451,'Of these, still needed practice',o.passGap,o.passObserved);
+    }else{
+      metric(428,'Full-mark answers checked in class',o.fullObserved,o.full);
+      metric(451,'Of these, still needed practice',o.fullGap,o.fullObserved);
+    }
+    if(o.aidedObserved){
+      text(70,470,'AI help was reported on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of those same questions in class.',9.8,false,grey);
+      text(70,483,'Students explained '+o.aidedShown+' of the '+o.aidedObserved+' checked answers independently.',9.8,true,leaf);
+    }else text(70,474,'Only a teacher observation on the same question counts towards this comparison.',10,false,grey);
+    rect(40,491,515,1,line);
+    section(521,'03','What happened on a fresh question?');
+    rect(40,537,515,24,light);
+    const columns=[51,185,257,320,392,472];
+    ['In class','Delay','Initial','Matched','Missing*','Explained'].forEach((t,i)=>text(columns[i],553,t,9.5,true,leaf));
+    const groups=[['Needed practice','2 days',o.base2,o.match2,o.gain2],
+      ['Needed practice','7 days',o.base7,o.match7,o.gain7],
+      ['Demonstrated','7 days',o.keepBase,o.keptMatch,o.kept]];
+    groups.forEach(([group,delay,base,pairs,shown],i)=>{
+      const y=578+i*24;
+      [group,delay,base,pairs,base-pairs,count(shown,pairs)].forEach((v,j)=>text(columns[j],y,v,10.5,j===5));
+      rect(40,y+8,515,0.7,line);
+    });
+    text(40,651,'* Missing includes early, pending and different-skill checks. Explained uses matched observations only.',9.5,false,grey);
+    text(40,665,'Pairs require the same learner, version, question and skill after at least 48 or 168 hours.',9.5,false,grey);
+    rect(40,683,515,68,light);rect(40,683,3,68,leaf);
+    text(55,702,'NEXT LESSON',9,true,leaf);
+    let suggestion;
+    if(!o.submitted)suggestion=['Start with one short assignment. Choose one question to check in class.',
+      'Ask each student to explain one step, then repeat the check with fresh data.'];
+    else if(peak?.name==='Circular queue · Reuse the first slot')suggestion=[
+      'Draw a full queue. Remove one item. Ask which index accepts the next item and why.',
+      'Change the capacity and ask for another trace before anyone runs the code.'];
+    else if(code)suggestion=['Change one boundary value. Ask for a prediction and a short trace before running code.',
+      'Return to the same skill after seven days with a different input.'];
+    else suggestion=['Ask students to identify the command word, then explain one step without notes.',
+      'Change the data and revisit the same skill after seven days.'];
+    suggestion.forEach((s,i)=>text(55,721+15*i,s,10.6));
+    text(40,775,'Expected submissions use the current roster. A learner can contribute once each week.',9.5,false,grey);
+    text(40,789,'Process summaries are voluntary and cover the final visit only. Dashes mean no eligible sample.',9.5,false,grey);
+    text(40,803,'These observations cannot establish authorship or causation. Keep small groups private.',9.5,false,grey);
+    return pack(page.join('\n')+'\n');
+  }
+
+  function pack(content){
+    const objects=[
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 4 0 R /B 5 0 R >> >> /Contents 6 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+      '<< /Length '+content.length+' >>\nstream\n'+content+'endstream'
+    ];
+    let file='%PDF-1.4\n',offsets='0000000000 65535 f \n';
+    objects.forEach((obj,i)=>{
+      offsets+=String(file.length).padStart(10,'0')+' 00000 n \n';
+      file+=(i+1)+' 0 obj\n'+obj+'\nendobj\n';
+    });
+    const start=file.length;
+    return file+'xref\n0 7\n'+offsets+'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n';
+  }
+  return Object.freeze({pdf});
+})();
+
+'use strict';
+
+window.WeeklyTeacher=(()=>{
+  const B=window.WeeklyBank,C=window.WeeklyCodeBank,R=window.WeeklyReview,V=window.WeeklyVariants,W=window.Weekly,{add,action,field,select,status}=W;
+  const report=window.WeeklyReport;
+  const panel=document.getElementById('weekly-teacher'),host=document.getElementById('weekly-tools');
+  let api,course,live=false,page=0,busy=false,dirty=false;
+  const active=token=>live&&token===page&&host.isConnected;
+  const editing=()=>busy||dirty;
+  const leave=()=>!busy&&(!dirty||window.confirm('Discard your unsaved changes?'));
+  const label={now:'In class',day2:'After 2 days',day7:'After 7 days'};
+  const policy={independent:'Independent work',hints:'Hints and debugging only',disclose:'AI allowed with disclosure'};
+  function start(grade='g11',entry){
+    if(!window.ClassCloud?.weekly||!host||live)return;
+    live=true;
+    panel.ontoggle=()=>{if(panel.open&&!course)list(grade);};
+    if(panel.open)list(grade,entry);
+  }
+  function reset(){
+    live=dirty=busy=false;page++;api=course=null;
+    if(panel){panel.ontoggle=null;panel.open=false;}
+    host?.replaceChildren();
+  }
+  window.addEventListener('beforeunload',e=>{if(editing()){e.preventDefault();e.returnValue='';}});
+  document.getElementById('sign-out')?.addEventListener?.('click',e=>{
+    if(e.isTrusted&&!leave()){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  function screen(browsing=false){
+    page++;host.replaceChildren();dirty=busy=false;
+    const bar=add(host,'div','wk-bar'),tabs=add(bar,'div','wk-buttons');
+    for(const grade of ['g11','g12']){
+      const btn=action(tabs,grade.toUpperCase(),()=>{if(leave())list(grade,browsing?{bank:true}:null);});
+      btn.setAttribute('aria-pressed',String(grade===course));
+    }
+    if(!browsing)action(tabs,'Question bank',()=>{if(leave())list(course,{bank:true});});
+    action(bar,'All weeks',()=>{if(leave())list(course);});
+    return page;
+  }
+  function lock(value){
+    busy=value;
+    for(const el of host.querySelectorAll('button,textarea,input,select')){
+      if(value&&!el.disabled){el.dataset.wkBusy='yes';el.disabled=true;}
+      else if(!value&&el.dataset.wkBusy){delete el.dataset.wkBusy;el.disabled=false;}
+    }
+  }
+  async function run(token,note,task,done){
+    if(!active(token)||busy)return;
+    lock(true);note('Saving…');
+    try{
+      const result=await task();
+      if(active(token)){lock(false);done(result);}
+    }catch(e){
+      if(!active(token))return;
+      lock(false);note(W.report(e),true);
+    }
+  }
+  async function list(grade,entry){
+    course=grade;api=window.ClassCloud.weekly(grade);
+    const token=screen(entry?.bank);
+    const bar=add(host,'div','wk-bar');
+    add(bar,'h2','',course.toUpperCase()+' · Weekly assignments');
+    const note=status(host);note('Loading weeks…');
+    try{
+      const all=await api.sheets();
+      if(!active(token))return;
+      if(entry?.python&&course==='g12')return pythonTasks(all);
+      if(entry?.bank)return browse(all);
+      const selected=entry&&all.find(s=>W.key(s)===entry.key);
+      if(selected)return open(selected,entry.code,entry.review);
+      note(all.length?'Choose a week to view submissions or change collection.':'No weekly sheets yet. Start with an editable Week 2 example.');
+      action(bar,'New assignment',()=>compose(all),true);
+      if(course==='g12')action(bar,'Python tasks',()=>pythonTasks(all));
+      if(all.length)action(bar,'Period report',()=>period(all));
+      for(const s of all){
+        const card=add(host,'section','wk-box');
+        add(card,'span','wk-kicker',s.year+' · '+(s.open?'OPEN':'CLOSED'));
+        add(card,'h3','',W.titleOf(s));
+        add(card,'p','wk-sub',s.questions.length+' Q · '+W.total(s)+' marks · '+policy[s.policy]+
+          (s.due?' · Due '+s.due+' at 23:59 Shanghai':''));
+        const bar=add(card,'div','wk-buttons');
+        action(bar,'Submissions & checks',()=>open(s),true);
+        action(bar,'Class review',()=>open(s,null,true));
+        action(bar,'Learning report',()=>open(s,null,'report'));
+        action(bar,s.open?'Close collection':'Reopen collection',()=>{
+          if(!window.confirm((s.open?'Stop new drafts and submissions for ':'Accept drafts and submissions again for ')+
+            W.titleOf(s)+'? Existing work stays available.'))return;
+          run(token,report,()=>api.collect(s,!s.open),()=>list(course));
+        });
+        const report=status(card);
+      }
+    }catch{
+      if(active(token)){
+        note('Weekly assignments are unavailable. Check access or reload. Week 1 is separate.',true);
+        action(host,'Retry',()=>list(course));
+      }
+    }
+  }
+
+  // Load only the weeks the teacher requests. Reduce each roster before
+  // reading the next. On failure never present a partial period as complete.
+  function period(all){
+    const token=screen(),client=api;
+    add(host,'h2','',course.toUpperCase()+' · Period report');
+    add(host,'p','wk-sub','选择需要汇总的周次。每周每名学生只计最新一次提交，跨周累计人次。');
+    const list=add(host,'div','wk-buttons');
+    const chosen=new Set();
+    let generation=0;
+    for(const s of all){
+      const b=action(list,s.year+' · W'+s.week,()=>{
+        if(!active(token))return;
+        if(chosen.has(s))chosen.delete(s);else chosen.add(s);
+        b.setAttribute('aria-pressed',String(chosen.has(s)));
+        generation++;slot.replaceChildren();note('');runReport.disabled=!chosen.size;
+      });
+      b.setAttribute('aria-pressed','false');
+    }
+    const runReport=action(host,'生成所选周汇报',async()=>{
+      const id=++generation,alive=()=>active(token)&&id===generation;
+      const weeks=all.filter(s=>chosen.has(s)).reverse(),results=[];
+      if(!weeks.length||!alive())return;
+      slot.replaceChildren();runReport.disabled=true;
+      try{
+        for(const s of weeks){
+          note('正在核对第 '+(results.length+1)+' / '+weeks.length+' 周记录…');
+          const totals=await client.report(s);
+          if(!alive())return;
+          results.push(totals);
+        }
+        note('');report.render(slot,results);
+      }catch{
+        if(alive()){slot.replaceChildren();note('部分周次未能核对，已取消本次汇总。请重新生成。',true);}
+      }finally{if(alive())runReport.disabled=false;}
+    },true);
+    runReport.disabled=true;
+    const note=status(host),slot=add(host,'div');
+  }
+
+  // Each example is editable. Generate fresh numbers for the private
+  // follow-ups before publishing, so another class can use the same skill.
+  function sample(grade){
+    const roll=(min,count)=>min+Math.floor(Math.random()*count);
+    const cards=fn=>[0,1,2].map(i=>fn(i)).join('\n');
+    if(grade==='g11')return {title:'Storage units and bitmap images',questions:[
+      V.examples.units,V.examples.image
+    ],cards:[
+      cards(i=>{const size=roll(10+i*5,5);return 'Convert '+size*1024+' bytes to KiB. Explain the divisor. | '+size+' KiB, divide by 1024.';}),
+      cards(i=>{const w=roll(3+i*4,4)*8,h=16,depth=[4,2,8][i];return 'A '+w+' by '+h+' bitmap uses '+depth+
+        ' bits per pixel. How many bytes of pixel data? | '+w*h*depth/8+' bytes. Divide total bits by 8.';})
+    ]};
+    return {title:'Python methods and object state',questions:[
+      V.examples.log,V.examples.counters
+    ],cards:[
+      cards(i=>{const n=roll(40+20*i,19),old=roll(6,14),target=[n+1,0,n][i];
+        return 'A '+n+'-page log is at page '+old+'. Call set_page('+target+'). Give the return value and new bookmark. Explain why. | '+
+          (i?'True, '+target:'False, '+old)+'. Explain when the assignment runs.';}),
+      cards(i=>{const x=roll(2,6),y=roll(3,6);return 'A and B start at 0. A.add('+x+'), B.add('+y+'), A.add('+(i+1)+'). Trace both objects. | A = '+(x+i+1)+', B = '+y+'. Each instance has its own value.';})
+    ]};
+  }
+  function guide(container,item){
+    const help=add(container,'details','wk-guide');
+    add(help,'summary','','Teacher guide');
+    if(item.answer)add(help,'strong','wk-text',item.answer);
+    add(help,'p','wk-text',item.why);
+  }
+  function pythonTasks(all){
+    const token=screen(),tasks=C.list(course);
+    add(host,'h2','','G12 · Python tasks');
+    add(host,'p','wk-sub','Students run code locally. You receive the submitted answer, AI use disclosure and any summary they choose to share. Output and prediction text stay private.');
+    const choice=select(host,'Task',Object.fromEntries(tasks.map(x=>[x.key,x.title])),'py-queue');
+    const preview=add(host,'section','wk-box');
+    function draw(){
+      const item=C.get(course,choice.value),task=item.task;
+      preview.replaceChildren();
+      add(preview,'span','wk-kicker',item.marks+' MARKS · '+task.tests.length+' LOCAL CHECKS');
+      add(preview,'p','wk-text wk-prompt',item.prompt);
+      if(task.note)add(preview,'p','wk-sub',task.note);
+      const code=add(preview,'details','wk-check');
+      add(code,'summary','','Starter and example');
+      add(code,'pre','wk-answer',task.starter);
+      add(code,'pre','wk-answer',task.example);
+      guide(preview,item);
+      const oral=add(preview,'details','wk-check');
+      add(oral,'summary','','Three private follow-ups');
+      item.cards.split('\n').forEach((line,i)=>{
+        const [question,note]=line.split('|');
+        add(oral,'strong','wk-kicker',Object.values(label)[i]);
+        add(oral,'p','',question.trim());add(oral,'p','wk-sub',note.trim());
+      });
+      const bar=add(preview,'div','wk-buttons');
+      action(bar,'Start assignment',()=>{if(active(token))compose(all,item.key);},true);
+      action(bar,'Show question only',()=>showQuestion(preview,item.prompt,note));
+      const note=status(preview);
+    }
+    choice.onchange=draw;draw();
+  }
+  function browse(all,selected){
+    const token=screen(true),topics=W.focuses[course],buttons=new Map();
+    let n=Math.floor(Math.random()*120);
+    add(host,'h2','',course.toUpperCase()+' · Question bank');
+    if(course==='g12')action(host,'Python tasks',()=>pythonTasks(all));
+    add(host,'p','wk-sub','Choose a topic to prepare a lesson or start an editable assignment.');
+    const panel=add(host,'div','wk-bank'),choices=add(panel,'div','wk-choices'),preview=add(panel,'section','wk-bank-preview');
+    const keys=B.topics(course);
+    function pick(key){
+      preview.replaceChildren();
+      for(const [k,btn] of buttons)btn.setAttribute('aria-pressed',String(key===k));
+      const item=B.get(course,key);
+      add(preview,'span','wk-kicker','ASSIGNMENT PREVIEW · '+item.marks+' MARKS');
+      add(preview,'h3','',topics[key]);
+      add(preview,'p','wk-text wk-prompt',item.prompt);
+      guide(preview,item);
+      const checks=add(preview,'details','wk-check');
+      add(checks,'summary','','Three private follow-ups');
+      item.cards.split('\n').forEach((line,i)=>{
+        const [prompt,guide]=line.split('|');
+        add(checks,'strong','wk-kicker',Object.values(label)[i]);
+        add(checks,'p','',prompt.trim());
+        add(checks,'p','wk-sub',guide.trim());
+      });
+      const plan=add(preview,'div','wk-plan');
+      add(plan,'span','wk-kicker','ASK IN CLASS');
+      add(plan,'p','wk-ask',R.questions[key]);
+      const note=status(preview),bar=add(preview,'div','wk-buttons');
+      action(bar,'Project lesson',()=>{
+        if(active(token))R.board(preview,course,key,note,++n);
+      },true);
+      action(bar,'Start assignment',()=>{if(active(token))compose(all,key);});
+      // Only the offline adapter can preview the student interaction.
+      const tryLesson=window.ClassCloud.previewPractice;
+      if(tryLesson)action(bar,'Try student practice',()=>{
+        if(!active(token))return;
+        const lessonPage=screen(true);
+        tryLesson(host,course,key,()=>{if(active(lessonPage))browse(all,key);});
+      });
+      add(preview,'p','wk-sub','Projection opens a separate example. Start sharing only after it opens.');
+    }
+    for(const key of keys){
+      const btn=action(choices,topics[key],()=>pick(key));
+      buttons.set(key,btn);
+    }
+    pick(selected||keys[0]);
+  }
+  function compose(all,first=''){
+    const token=screen(),example=first?null:sample(course);
+    add(host,'h2','','New '+course.toUpperCase()+' assignment');
+    add(host,'p','wk-sub','Edit each question and set its marks. If you change a question, check its private follow-ups too.');
+    if(course==='g12')add(host,'p','wk-sub','For a custom coding question, start the text with “Python · ” to enable Run code.');
+    const grid=add(host,'div','wk-grid');
+    const now=new Date(Date.now()+28800000);
+    const year=field(grid,'School year starts in','input',String(now.getUTCFullYear()-(now.getUTCMonth()<7?1:0)));
+    const weeks=all.filter(s=>s.year===Number(year.value));
+    const week=field(grid,'Week number','input',String(1+Math.max(1,...weeks.map(s=>s.week))));
+    year.type=week.type='number';year.min=2025;year.max=2099;week.min=2;week.max=53;
+    const title=field(host,'Title','input',first?W.focuses[course][first]||C.get(course,first).title:example.title,90);
+    const options=add(host,'div','wk-grid');
+    const due=field(options,'Due date · 23:59 Shanghai (optional)','input');due.type='date';
+    const rules=select(options,'AI use',policy,'hints');
+    const explanation=add(host,'p','wk-sub',W.policies[rules.value]);
+    rules.onchange=()=>{explanation.textContent=W.policies[rules.value];dirty=true;};
+    add(host,'p','wk-notice','Choose at least one question to check. Leave other follow-ups blank. For each chosen question enter three lines, in order for class, day 2 and day 7. Use | before a private note. A learner sees a question only when you send it.');
+    const area=add(host,'div'),rows=[];
+    function item(question='',card='',maximum=2){
+      const box=add(area,'section','wk-box');
+      const q=field(box,'Q'+(rows.length+1)+' · Student question','textarea',question,1800);
+      const marks=field(box,'Maximum mark','input',String(maximum));
+      marks.type='number';marks.min=1;marks.max=100;
+      const prompts=field(box,'Private follow-ups · Three lines','textarea',card,1800);
+      q.rows=Math.max(3,Math.min(12,question.split('\n').length));prompts.rows=5;
+      const tag=course==='g12'&&add(box,'p','wk-sub');
+      function label(){
+        if(!tag)return;
+        const task=window.WeeklyPython.match(course,q.value.trim());
+        tag.textContent=task?'Python · '+task.tests.length+' local checks. Keep the wording to retain the checks.':
+          q.value.trim().startsWith('Python · ')?'Custom Python · Run code only. No preset checks.':
+          'Written answer · No preset checks. Review the follow-ups if you edited this question.';
+      }
+      rows.push({box,q,marks,prompts});
+      label();q.oninput=()=>{dirty=true;label();update();};
+    }
+    function fromBank(key){
+      if(rows.length>=8)return;
+      const preset=C.get(course,key);
+      item(preset.prompt,preset.cards,preset.marks);
+    }
+    if(first)fromBank(first);
+    else example.questions.forEach((q,i)=>item(q,example.cards[i],course==='g12'?[5,4][i]:[2,3][i]));
+    const picker=add(host,'div','wk-bar wk-picker');
+    const labels=Object.fromEntries(B.topics(course).map(k=>[k,W.focuses[course][k]]));
+    for(const item of C.list(course)){
+      const value=item.legacy?item.focus:item.key;
+      labels[value]='Python · '+item.title;
+    }
+    const keys=Object.keys(labels);
+    const choice=select(picker,'More questions from this bank',labels,keys[0]);
+    const insert=action(picker,'Add from bank',()=>{
+      if(rows.length>=8)return;
+      fromBank(choice.value);dirty=true;update();
+      rows.at(-1).q.focus();
+    });
+    const buttons=add(host,'div','wk-buttons');
+    const plus=action(buttons,'Add question',()=>{if(rows.length<8){item();dirty=true;update();}});
+    const fifo=course==='g11'&&action(buttons,'Add FIFO example',()=>{
+      if(rows.length===8)return;
+      fromBank('fifo1');dirty=true;update();
+    });
+    const minus=action(buttons,'Remove last',()=>{
+      if(rows.length>1&&window.confirm('Remove the last question and its follow-ups?')){
+        const removed=rows.pop();
+        removed.box.remove();dirty=true;
+        const key=keys.find(k=>C.get(course,k).prompt===removed.q.value.trim());
+        if(key)choice.value=key;
+        update();
+      }
+    });
+    function update(){
+      const present=key=>!!key&&rows.some(r=>r.q.value.trim()===C.get(course,key).prompt);
+      const next=keys.find(key=>!present(key));
+      for(const option of choice.querySelectorAll('option'))option.disabled=present(option.value);
+      if(next&&(!choice.value||present(choice.value)))choice.value=next;
+      plus.disabled=rows.length===8;
+      choice.disabled=insert.disabled=plus.disabled||!next;
+      if(fifo)fifo.disabled=plus.disabled||present('fifo1');
+      minus.disabled=rows.length===1;
+    }
+    update();
+    add(host,'p','wk-sub','The date labels late work. Use Close collection to stop submissions. Published questions cannot be edited.');
+    const note=status(host);
+    for(const el of [grid,title,options,area])el.oninput=()=>{dirty=true;};
+    action(host,'Publish to '+course.toUpperCase(),()=>{
+      const s={course,year:Number(year.value),week:Number(week.value),title:title.value.trim(),due:due.value,
+        open:true,policy:rules.value,maxima:rows.map(r=>Number(r.marks.value)),questions:rows.map(r=>r.q.value.trim())};
+      const cards=rows.map(r=>r.prompts.value.trim());
+      if(!W.valid(s))return note('Enter a school year, week 2–53, title, valid date, questions and whole marks from 1 to 100.',true);
+      if(!W.validPrompts(s,cards))return note('Choose at least one question. Give three follow-up lines for each chosen question.',true);
+      if(all.some(a=>W.key(a)===W.key(s)))return note('This week already exists. Choose another week.',true);
+      if(!window.confirm('Publish '+W.titleOf(s)+' to '+course.toUpperCase()+' for '+s.year+'?'))return;
+      run(token,note,()=>api.publish(s,cards),()=>list(course));
+    },true);
+  }
+
+  async function open(s,initialCode,review=false,state={}){
+    const token=screen();
+    const bar=add(host,'div','wk-bar');
+    add(bar,'h2','',W.titleOf(s));
+    action(bar,'Refresh submissions',()=>{if(leave())open(s,null,review,state);});
+    add(host,'p','wk-sub',s.year+' · '+(s.open?'Open':'Closed')+' · '+W.policies[s.policy]);
+    const note=status(host);note('Checking submitted versions…');
+    try{
+      const data=await api.roster(s);
+      if(!active(token))return;
+      const {students,cards}=data;
+      const submissions=students.filter(row=>row.versions.length);
+      const tabs=add(host,'div','wk-buttons');
+      const showRecords=action(tabs,'Submissions & checks',()=>switchView(false));
+      const showReview=action(tabs,'Class review',()=>switchView(true));
+      const showReport=action(tabs,'Learning report',()=>switchView('report'));
+      const room=add(host,'div','wk-room'),records=add(host,'div');
+      const overview=add(records,'div','wk-notice');
+      const list=add(records,'div','wk-buttons'),viewer=add(records,'section','wk-viewer');
+      function switchView(next){
+        if(!active(token)||busy)return;
+        review=next;
+        room.hidden=!review;records.hidden=!!review;
+        showReview.setAttribute('aria-pressed',String(review===true));
+        showReport.setAttribute('aria-pressed',String(review==='report'));
+        showRecords.setAttribute('aria-pressed',String(!review));
+        if(review==='report')report.render(room,[report.summarise(s,students)]);
+        else if(review)R.render(room,course,students,state,(index,stage)=>{
+          const row=students[index];
+          choose(row,row.versions.at(-1),stage,true);
+        });
+        else room.replaceChildren();
+      }
+      const names=new Map();
+      function summary(){
+        note(submissions.length+' of '+students.length+' submitted · '+
+          submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark');
+        for(const row of students){
+          const v=row.versions.at(-1);
+          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting');
+        }
+        const latest=submissions.map(r=>r.versions.at(-1));
+        overview.replaceChildren();
+        add(overview,'strong','','Independent checks · Latest versions');
+        for(const stage of Object.keys(W.stages)){
+          const eligible=latest.filter(v=>stage==='now'||Date.now()>=W.dueAt(v,stage));
+          const seen=eligible.filter(v=>v.checks[stage]&&v.checks[stage].outcome!=='unchecked');
+          const shown=seen.filter(v=>v.checks[stage].outcome==='shown').length;
+          const line=seen.length?shown+' of '+seen.length+' demonstrated':'No checks yet';
+          add(overview,'p','',label[stage]+' · '+line+' · '+(eligible.length-seen.length)+' not checked'+
+            (latest.length>eligible.length?' · '+(latest.length-eligible.length)+' not due':''));
+
+          if(stage==='now')continue;
+          const prior=seen.filter(v=>V.comparable(v,stage));
+          const initial=latest.filter(v=>v.checks.now?.outcome==='support');
+          if(initial.length){
+            const missing=initial.filter(v=>!seen.includes(v)).length;
+            const skipped=initial.length-prior.length-missing;
+            const matched=prior.length?prior.filter(v=>v.checks[stage].outcome==='shown').length+
+              ' of '+prior.length+' now demonstrated the same skill.':'No matched results yet.';
+            add(overview,'p','wk-sub',initial.length+' initially needed practice · '+matched+
+              (missing?' Awaiting check · '+missing+'.':'')+(skipped?' Different focus or too early · '+skipped+'.':''));
+          }
+        }
+        add(overview,'small','wk-sub','Progress counts only matching checks at least 2 or 7 days after the in-class observation.');
+        const suggestions=report.followUps(submissions,cards);
+        if(suggestions.length){
+          const box=add(overview,'section','wk-teach');
+          add(box,'strong','','Ask next · Shared summaries');
+          add(box,'p','','Ask for a short explanation. These suggestions do not affect marks.');
+          const buttons=add(box,'div','wk-buttons');
+          for(const {index,q,why} of suggestions){
+            const row=submissions[index];
+            action(buttons,why+' · '+row.code+' · Q'+(q+1),()=>choose(row,row.versions.at(-1),'now',false,q));
+          }
+        }
+        const pending=[],waiting=[];
+        for(const row of submissions)for(const v of row.versions){
+          for(const task of Object.values(v.tasks)){
+            if(v.checks[task.stage].outcome!=='unchecked')continue;
+            if(task.reply)pending.push({row,v,task});
+            else if(task.state==='sent')waiting.push({row,v,task});
+          }
+        }
+        if(pending.length||waiting.length){
+          add(overview,'h3','','Sent checks · All versions');
+          add(overview,'p','wk-sub',pending.length+' to review · '+waiting.length+' waiting for reply');
+          for(const {row,v,task} of [...pending,...waiting]){
+            const state=task.reply?(task.reply.stuck?'Help requested':'Review reply'):'Waiting';
+            action(overview,state+' · '+row.code+' · '+W.taskTitle(task),()=>choose(row,v,task.stage));
+          }
+        }
+        const inProgress=new Set([...pending,...waiting].map(item=>item.v));
+        for(const row of submissions){
+          const v=row.versions.at(-1);
+          if(inProgress.has(v))continue;
+          const last=['day7','day2','now'].map(stage=>v.checks[stage]).find(c=>c&&c.outcome!=='unchecked');
+          if(last?.outcome!=='support')continue;
+          const q=last.question;
+          const mark=v.feedback?' · Q'+(q+1)+' mark '+v.feedback.marks[q]+' / '+s.maxima[q]:'';
+          const focus=last.stage==='day7'?last.variant:last.focus;
+          const skill=focus?' · '+W.focuses[s.course][focus]:'';
+          action(overview,'Revisit Q'+(q+1)+' · '+row.code+mark+skill,()=>choose(row,v));
+        }
+      }
+      function choose(row,v,stage,fromReview=false,question){
+        if(!active(token)||!v||!leave())return;
+        if(review)switchView(false);
+        dirty=false;
+        viewer.replaceChildren();
+        for(const [member,btn] of names)btn.setAttribute('aria-pressed',String(member===row));
+        const nav=add(viewer,'div','wk-bar');
+        add(nav,'h3','',row.code+' · '+W.receipt(s,v));
+        if(fromReview)action(nav,'Back to class review',()=>{
+          switchView(true);room.scrollIntoView({block:'start'});
+        });
+        if(row.versions.length>1){
+          const choices=add(nav,'div','wk-buttons');
+          for(const other of row.versions){
+            const button=action(choices,'V'+other.version,()=>choose(row,other));
+            button.setAttribute('aria-pressed',String(other===v));
+          }
+        }
+        followUp(viewer,s,row.code,v,cards,token,summary,stage,question);
+        marking(viewer,s,row.code,v,token,summary);
+        if(stage)viewer.scrollIntoView({block:'start'});
+      }
+      for(const row of students){
+        const b=action(list,row.code,()=>choose(row,row.versions.at(-1)));
+        b.disabled=!row.versions.length;names.set(row,b);
+      }
+      summary();
+      const selected=initialCode&&submissions.find(r=>r.code===initialCode);
+      if(selected){
+        choose(selected,selected.versions.at(-1));
+        viewer.scrollIntoView({block:'start'});
+      }
+      switchView(review);
+      const preview=add(records,'details','wk-box');
+      add(preview,'summary','','Review assigned questions');
+      s.questions.forEach((q,i)=>add(preview,'p','wk-text','Q'+(i+1)+' · '+q));
+    }catch{
+      if(active(token))note('Could not load this class. Refresh to verify the submissions.',true);
+    }
+  }
+  function showQuestion(host,prompt,note){
+    R.project(host,note,'Independent question',body=>{
+      add(body,'strong','wk-kicker','9618    /    INDEPENDENT CHECK');
+      add(body,'p','wk-project-prompt',prompt);
+      add(body,'p','wk-sub','You can use words, a trace or a diagram.');
+    });
+  }
+  function followUp(viewer,s,code,v,cards,token,summary,preferred,question){
+    const box=add(viewer,'section','wk-box');
+    add(box,'h3','','Independent check · Teacher only');
+    add(box,'p','wk-sub','Ask for one step without help. Allow about 90 seconds. Accept a diagram or a short explanation in English or Chinese.');
+    const area=add(box,'div');
+    let index=question??V.choose(s,v,cards);
+    const pool=cards.flatMap((card,i)=>card?[i]:[]);
+    function delivery(current,stage,item,old,note){
+      if(stage==='now')return false;
+      const task=v.tasks[stage],base=v.checks.now;
+      const box=add(current,'div','wk-delivery');
+      const done=message=>{summary();draw(message,stage);};
+      if(!task){
+        if(old){box.remove();return false;}
+        if(!base||base.outcome==='unchecked'){
+          add(box,'p','wk-sub','Record the in-class check before sending this question to the learner.');
+        }else if(Date.now()>=W.dueAt(base,stage)){
+          action(box,'Send to student',()=>{
+            if(!current.isConnected||!window.confirm('Send only this question to '+code+' for V'+v.version+
+              '? The learner can submit once.\n\n'+item.prompt))return;
+            run(token,note,()=>api.issue(s,code,v,stage,item),saved=>{
+              v.tasks[stage]=saved.task;v.checks[stage]=saved.check;
+              done('Question sent. Refresh submissions to check for a reply.');
+            });
+          },true);
+          add(box,'p','wk-sub','Optional. The learner gets the question in Weekly assignments. No answer or teacher notes are sent.');
+        }else add(box,'p','wk-sub','Sending opens '+W.date(Math.ceil(W.dueAt(base,stage)/60000)*60000)+' Shanghai.');
+        return false;
+      }
+      if(task.state==='closed'){
+        add(box,'p','wk-sub','The unanswered check is closed. You can check the learner in person.');
+        return false;
+      }
+      if(task.state==='sent'){
+        add(box,'strong','','Waiting for a reply');
+        add(box,'p','wk-sub','Refresh submissions when the learner has answered. To switch to an oral check, close this request first.');
+        action(box,'Close unanswered check',()=>{
+          if(!current.isConnected||!window.confirm('Stop accepting a reply for this question? You can still record an oral check.'))return;
+          run(token,note,()=>api.closeTask(s,code,task),saved=>{
+            v.tasks[stage]=saved;done('Request closed. Check the learner in person.');
+          });
+        });
+        return true;
+      }
+      const {reply,question:q}=task;
+      add(box,'strong','',reply.stuck?'Learner asked for help':'Reply received · '+W.date(task.received));
+      const compare=add(box,'div','wk-compare');
+      const original=add(compare,'section'),fresh=add(compare,'section');
+      add(original,'span','wk-kicker','HOMEWORK · Q'+(q+1));
+      add(original,'pre','wk-answer',v.answers[q]);
+      add(original,'p','wk-sub','Student reported · '+W.uses[v.help[q]]);
+      add(fresh,'span','wk-kicker','DAY '+W.stages[stage]+' · REPLY');
+      if(reply.answer)add(fresh,'pre','wk-answer',reply.answer);
+      add(fresh,'strong','',reply.stuck?'Where I got stuck':'Working');
+      add(fresh,'pre','wk-answer',reply.working);
+      add(fresh,'p','wk-sub','Student reported · '+W.uses[reply.help]);
+      const clue=V.clue(item,reply.answer);
+      if(clue){
+        const coaching=add(box,'section','wk-coaching');
+        add(coaching,'strong','wk-kicker','POSSIBLE PATTERN · TEACHER ONLY');
+        add(coaching,'p','',clue.observation);
+        add(coaching,'strong','','Ask the learner');
+        add(coaching,'p','',clue.ask);
+      }
+      if(task.solution)add(box,'p','wk-sub','Worked answer shared with this learner.'+
+        (task.practice?' Practice · '+W.focuses[s.course][task.practice]:''));
+      else if(item.variant&&item.answer&&old.outcome!=='unchecked'){
+        const solution=item.answer+'\n'+item.why;
+        const titles=W.focuses[s.course];
+        const initial=old.outcome==='support'?clue?.skill||old.focus||item.variant:'';
+        const practice=select(box,'Practice to include',{'':'Worked answer only',...titles},initial);
+        add(box,'p','wk-sub','Practice is optional. The learner can try a new example privately. The teacher note stays here.');
+        action(box,'Share worked answer',()=>{
+          const key=practice.value;
+          const extra=key?'\n\nPractice · '+titles[key]:'';
+          if(!current.isConnected||!window.confirm('Share this worked answer with '+code+'? You cannot take it back.\n\n'+solution+extra))return;
+          run(token,note,()=>api.shareSolution(s,code,task,solution,key),saved=>{
+            v.tasks[stage]=saved;done('Worked answer shared. Homework marks unchanged.');
+          });
+        });
+      }
+      add(box,'p','wk-sub','Ask the learner to explain one step without help. Record what they can explain. The reply alone does not count as a demonstration.');
+      return false;
+    }
+    function draw(message='',selected=preferred){
+      area.replaceChildren();
+      if(pool.length>1&&!Object.keys(v.checks).length){
+        const choose=add(area,'div','wk-buttons');
+        add(choose,'strong','','Check');
+        for(const i of pool){
+          const b=action(choose,'Q'+(i+1),()=>{index=i;draw();});
+          b.setAttribute('aria-pressed',String(index===i));
+        }
+      }
+      const note=status(area);
+      if(message)note(message);
+      const due=Object.keys(W.stages).filter(k=>k==='now'||Date.now()>=W.dueAt(v,k));
+      const outstanding=due.find(k=>v.tasks[k]?.reply&&v.checks[k].outcome==='unchecked');
+      const expand=selected||outstanding||(!v.checks.now||v.checks.now.outcome==='unchecked'?'now':due.at(-1));
+      for(const stage of Object.keys(W.stages)){
+        const current=add(area,'details','wk-check');
+        const old=v.checks[stage];
+        const q=old?.question??index;
+        add(current,'summary','',label[stage]+' · '+W.outcomes[old?.outcome||'unchecked']+
+          (old?' · '+W.date(old.received):''));
+        const when=W.dueAt(v,stage);
+        if(stage!=='now'&&Date.now()<when){
+          const planned=V.planned(v,q,stage);
+          if(planned)add(current,'p','wk-kicker','Next focus · '+W.focuses[s.course][planned]);
+          add(current,'p','wk-sub','Available '+W.date(when)+' Shanghai. Refresh submissions when due.');continue;
+        }
+        current.open=stage===expand;
+        const baseline=v.checks.now;
+        if(stage!=='now'&&!old&&baseline?.outcome==='support'&&Date.now()<W.dueAt(baseline,stage)){
+          const nextMinute=Math.ceil(W.dueAt(baseline,stage)/60000)*60000;
+          add(current,'p','wk-sub','For a matching interval, wait until '+W.date(nextMinute)+
+            ' Shanghai. An earlier check counts only as a separate observation.');
+        }
+        const item=V.prompt(s,v,q,stage,cards),sent=v.tasks[stage];
+        if(sent&&sent.prompt!==item.prompt){
+          item.prompt=sent.prompt;item.why=item.answer='';
+          add(current,'p','wk-sub','Showing the exact question sent. The generated guide no longer matches.');
+        }
+        if(item.variant)add(current,'p','wk-kicker','Individual check · '+W.focuses[s.course][item.variant]);
+        add(current,'p','wk-text wk-prompt','Q'+(q+1)+' · '+item.prompt);
+        action(current,'Show question only',()=>showQuestion(current,item.prompt,note));
+        if(item.answer||item.why){
+          const detail=add(current,'details','wk-guide');
+          add(detail,'summary','','Teacher note');
+          if(item.answer)add(detail,'strong','wk-text',item.answer);
+          add(detail,'p','wk-text',item.why);
+        }
+
+        if(delivery(current,stage,item,old,note))continue;
+        const suggestion=V.suggest(s,v,q);
+        let focus=old?.outcome==='support'?old.focus||'':item.variant||suggestion.focus;
+        if(stage!=='day7'){
+          const target=add(current,'div','wk-target');
+          add(target,'strong','','If the learner needs practice');
+          if(suggestion.reason&&stage==='now')add(target,'p','wk-sub','Possible pattern · '+suggestion.reason);
+          add(target,'p','wk-sub','Choose what to ask next. Save with Needs practice. Previously recorded questions stay the same.');
+          const options=add(target,'div','wk-buttons');
+          const labels={'':'Written prompts',...V.options(s,q)};
+          const buttons=[];
+          function selectFocus(value){
+            focus=value;
+            for(const [button,key] of buttons)button.setAttribute('aria-pressed',String(focus===key));
+          }
+          for(const [value,name] of Object.entries(labels)){
+            buttons.push([action(options,name,()=>selectFocus(value)),value]);
+          }
+          selectFocus(focus);
+          if(old?.outcome==='support')add(target,'small','wk-sub','Saved focus · '+labels[old.focus||'']);
+        }
+        const options=add(current,'div','wk-buttons');
+        for(const [outcome,name] of Object.entries(W.outcomes)){
+          const b=action(options,name,()=>{
+            if(!current.isConnected)return;
+            const next={question:q,stage,outcome};
+            if(item.variant)next.variant=item.variant;
+            if(outcome==='support'&&stage!=='day7'&&focus)next.focus=focus;
+            if((old?.outcome??'unchecked')===outcome&&old?.focus===next.focus)return;
+            if(sent?.reply&&outcome==='shown'&&
+              !window.confirm('Did the learner explain the method independently in class?'))return;
+            run(token,note,()=>api.assess(s,code,v.version,next,old?.stamp),saved=>{
+              v.checks[stage]={...next,...saved,first:old?.first||saved.received};summary();
+              draw('Check saved. Marks unchanged.'+(next.focus?' Next focus · '+W.focuses[s.course][focus]:''),sent?stage:undefined);
+            });
+          });
+          b.setAttribute('aria-pressed',String((old?.outcome||'unchecked')===outcome));
+        }
+      }
+    }
+    draw();
+  }
+
+  function marking(viewer,s,code,v,token,summary){
+    add(viewer,'h3','','Teacher feedback');
+    add(viewer,'p','wk-sub','AI use is self-reported for each answer. Score the work separately.');
+    const inputs=s.questions.map((question,i)=>{
+      const box=add(viewer,'section','wk-box');
+      add(box,'strong','','Q'+(i+1)+' · '+s.maxima[i]+(s.maxima[i]===1?' mark':' marks'));
+      add(box,'p','wk-text',question);
+      const key=B.match(s,i);
+      const rubric=C.match(s,i)||(key&&B.get(s.course,key));
+      if(rubric)guide(box,rubric);
+      add(box,'pre','wk-answer',v.answers[i]);
+      add(box,'p','wk-sub','Student reported · '+W.uses[v.help[i]]);
+      if(v.process){
+        const r=window.WeeklyProcess.decode(v.process[i]);
+        const task=window.WeeklyPython.match(s.course,question);
+        const detail=add(box,'details','wk-guide');
+        add(detail,'summary','','Shared process · This visit only'+(r.ready===3?' · Help requested':''));
+        add(detail,'p','wk-sub',window.WeeklyProcess.describe(r,task));
+        add(detail,'p','wk-sub','Client-reported practice only. Ask for an explanation before judging the method.');
+      }
+      const options={'':'Choose a mark'};
+      for(let n=0;n<=s.maxima[i];n++)options[n]=n+' / '+s.maxima[i];
+      const mark=select(box,'Q'+(i+1)+' mark',options,String(v.feedback?.marks[i]??''));
+      mark.onchange=()=>{dirty=true;};
+      return mark;
+    });
+    const feedback=field(viewer,'Comment for the student','textarea',v.feedback?.comment||'',900);
+    feedback.rows=3;feedback.oninput=()=>{dirty=true;};
+    const note=status(viewer);
+    const send=action(viewer,v.feedback?'Update feedback':'Return feedback',()=>{
+      const marks=inputs.map(box=>box.value===''?null:Number(box.value));
+      const data={marks,comment:feedback.value.trim()};
+      if(!W.feedback(s,data))return note('Choose a mark for every answer.',true);
+      if(!window.confirm('Return '+W.score(s,data)+' and your comment to '+code+' for V'+v.version+'?'))return;
+      run(token,note,()=>api.returnWork(s,code,v.version,data,v.feedback?.stamp),result=>{
+        v.feedback={...data,...result};dirty=false;summary();
+        note('Feedback returned · '+W.score(s,data));send.textContent='Update feedback';
+      });
+    },true);
+  }
+  return Object.freeze({start,reset,editing,sample,get grade(){return course;}});
+})();
+
+'use strict';
+
 // Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
 // and transport. No credential or class snapshot is written to browser storage.
 (() => {
@@ -5573,7 +8340,7 @@ window.TeacherTopics = (() => {
     globalThis.navigator?.onLine !== false;
   function pauseReason() {
     if (window.getSelection?.()?.isCollapsed === false) return 'text selected';
-    if (window.G12Teacher?.editing() || window.PaperTeacher?.editing()) return 'unsaved marks';
+    if (window.G12Teacher?.editing() || window.PaperTeacher?.editing() || window.WeeklyTeacher?.editing()) return 'unsaved marks';
     // Rosters and goal summaries can stay open. An answer, preview, archive or
     // other expanded review must stay still while the teacher is reading.
     if (window.G12Teacher?.reviewing() || Review.exporting?.() ||
@@ -5626,6 +8393,7 @@ window.TeacherTopics = (() => {
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.WeeklyTeacher?.reset();
     window.TeacherGoals?.reset();
     window.TeacherTopics?.reset();
     window.StudioTeacher?.reset();
@@ -5776,6 +8544,7 @@ window.TeacherTopics = (() => {
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();
