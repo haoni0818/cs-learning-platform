@@ -396,7 +396,9 @@ window.ClassCloud=(()=>{
   function checkMarkItems(items,draft){
     if(!items||Object.keys(items).length!==paperIds.length||!paperIds.every(k=>{
       const r=items[k];
-      return r&&Object.keys(r).length===2&&typeof r.comment==='string'&&r.comment.length<=400&&
+      const tagged=r&&Object.hasOwn(r,'skill');
+      return r&&Object.keys(r).length===(tagged?3:2)&&typeof r.comment==='string'&&r.comment.length<=400&&
+        (!tagged||Number.isInteger(r.skill)&&r.skill>=0&&r.skill<24&&Number.isInteger(r.mark)&&r.mark<paperMaxima[k])&&
         !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(r.comment)&&
         ((draft&&r.mark===null)||(Number.isInteger(r.mark)&&r.mark>=0&&r.mark<=paperMaxima[k]));
     }))throw Error('Check the marks and comments.');
@@ -409,7 +411,7 @@ window.ClassCloud=(()=>{
     const items=Object.fromEntries(Object.entries(f.items.mapValue.fields).map(([k,v])=>{
       const row=v.mapValue.fields;
       return [k,{mark:row.mark.nullValue===null?null:Number(row.mark.integerValue),
-        comment:summary?'':row.comment.stringValue}];
+        comment:summary?'':row.comment.stringValue,...(row.skill?{skill:Number(row.skill.integerValue)}:{})}];
     }));
     checkMarkItems(items,draft);
     // Firestore update times can include microseconds. Keep them intact for preconditions.
@@ -450,7 +452,7 @@ window.ClassCloud=(()=>{
     }
     return rows;
   }
-  const scoreMask='?'+['uid','version',...paperIds.map(k=>'items.`'+k+'`.mark')]
+  const scoreMask='?'+['uid','version',...paperIds.flatMap(k=>['mark','skill'].map(f=>'items.`'+k+'`.'+f))]
     .map(field=>'mask.fieldPaths='+encodeURIComponent(field)).join('&');
   async function returnedMarks(a,version,summary=false){
     try{
@@ -461,8 +463,10 @@ window.ClassCloud=(()=>{
   function overview(version,feedback){
     if(!feedback)return {version};
     const gaps=paperIds.filter(k=>feedback.items[k].mark<paperMaxima[k])
-      .map(id=>({id,mark:feedback.items[id].mark,max:paperMaxima[id]}));
-    return {version,gaps,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
+      .map(id=>({id,mark:feedback.items[id].mark,max:paperMaxima[id],
+        ...(feedback.items[id].skill!=null?{skill:feedback.items[id].skill}:{})}));
+    const returnedDay=Math.floor((Date.parse(feedback.stamp)+8*3600000)/86400000);
+    return {version,gaps,returnedDay,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
   }
   // Today and Mistakes need only the latest receipt and a score summary.
   // Never fetch paper images, comments or the student's answers here.
@@ -565,8 +569,9 @@ window.ClassCloud=(()=>{
       throw Error('Select a submitted version.');
     checkMarkItems(items,!publish);
     const fields={uid:str(uid),version:num(version),items:{mapValue:{fields:Object.fromEntries(paperIds.map(k=>{
-      const {mark,comment}=items[k];
-      return [k,{mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment)}}}];
+      const {mark,comment,skill}=items[k];
+      return [k,{mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment),
+        ...(skill!=null?{skill:num(skill)}:{})}}}];
     }))}}};
     const name=kind=>documents+paperPath+'/'+kind+'/'+uid+'_'+version;
     const draft=name('markDrafts'),feedback=name('feedback');
@@ -599,8 +604,36 @@ window.ClassCloud=(()=>{
       throw e;
     }
   }
+  // Only the local teacher launcher supplies this per-run capability. Never
+  // use a caller-supplied host or send session tokens from the public site.
+  function localAssistant(){
+    if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'||location.pathname!=='/teacher.html'||
+       !/^#assist=[\w-]{43}$/.test(location.hash))return;
+    const capability=location.hash.slice(8);
+    history.replaceState(null,'',location.pathname);
+    return async (action,body)=>{
+      const a=classMember('teacher');
+      if(action!=='preview'&&action!=='grade')throw Error('Unknown action.');
+      const auth=await token(a);
+      if(account!==a)throw Error('Signed out');
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),50000);
+      try{
+        const r=await fetch('/assist/'+action,{method:'POST',cache:'no-store',credentials:'omit',
+          redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth,
+            'X-Teacher-Session':capability,'X-Teacher-User':a.uid},body:JSON.stringify(body)});
+        const result=await r.json();
+        if(account!==a)throw Error('Signed out');
+        if(!r.ok)throw Object.assign(Error('Marking assistance unavailable.'),{code:result.code});
+        return result;
+      }finally{clearTimeout(timer);}
+    };
+  }
   return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
-    paperWork,paperStatus,readPapers,savePaperMarks,paperQuestions:()=>questions(classMember('teacher')),
+    assist:localAssistant(),
+    paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
+    paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     resume,persist,logout,snapshot,commit,readClass,rate,get code(){return account?.code;}});

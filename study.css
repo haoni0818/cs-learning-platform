@@ -1090,6 +1090,7 @@ body:has(.first-steps,main>.loading) nav .brand{font-size:18px;gap:8px}
   .insight-plant svg{forced-color-adjust:none}
 }
 
+.skill-preview header,.skill-preview footer,.skill-preview #save-warning:not([hidden]){display:none}
 .warmup-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .warmup-head strong{font-size:17px;letter-spacing:-.02em}
 dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-behavior:contain;width:min(94%,600px);padding:18px clamp(16px,5vw,30px) 24px}

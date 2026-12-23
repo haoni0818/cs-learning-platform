@@ -3397,16 +3397,18 @@ window.WarmupView=(()=>{
     return false;
   }
 
-  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back}){
-    const item=window.Warmup.items[q][variant];
+  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview}){
+    // Standalone skill examples have no homework ID, score or saved state.
+    const items=skill?.items??window.Warmup.items[q];
+    const item=items[variant];
     host.replaceChildren();
     const top=add(host,'div','warmup-head');
-    add(top,'strong','','Class warm-up');
+    add(top,'strong','',skill?'Quick practice':'Class warm-up');
     button(top,'small-btn',back,close);
     const question=add(host,'article','question');
     const header=add(question,'div','question-kicker');
-    add(header,'span','eyebrow',title(q)+' · Ex. '+(variant+1));
-    marks.mount(header,{kind:'warmup',id:q,index:variant});
+    add(header,'span','eyebrow',(skill?.name??title(q))+' · Ex. '+(variant+1));
+    if(!skill)marks.mount(header,{kind:'warmup',id:q,index:variant});
     const prompt=add(question,'h2');
     prompt.id='warmup-title';
     prompt.tabIndex=-1;
@@ -3429,16 +3431,16 @@ window.WarmupView=(()=>{
     tip.onclick=()=>{if(!hint.open)useHint();};
     hint.ontoggle=()=>{if(hint.open)useHint();};
     add(form,'button','primary','Check answer').type='submit';
-    const note=add(question,'p','warmup-note','Practice only · No score sent to your teacher.');
+    const note=add(question,'p','warmup-note',skill?'Practice only · Your answer is not saved.':
+      'Practice only · No score sent to your teacher.');
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
       let right;
       try{right=check(item,input.value);}
       catch(err){error.textContent=err.message;input.focus();return;}
-      const result=record(state,q,variant,right,save);
-      const answer=item.format==='binary'?item.answer.match(/..../g).join(' '):
-        item.answer+(item.unit==='bytes'?' bytes':'');
+      const result=skill?null:record(state,q,variant,right,save);
+      const answer=window.RepairCoach.display(item,item.answer);
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
@@ -3446,10 +3448,11 @@ window.WarmupView=(()=>{
       terms(add(feedback,'p'),item.explanation);
       if(result!==null)add(feedback,'small','review-note',
         result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
-      const done=button(question,'primary','Done',close);
-      button(question,'exit','Try another example',()=>change((variant+1)%4));
-      done.focus({preventScroll:true});
-      done.scrollIntoView({block:'nearest'});
+      const done=preview?null:button(question,'primary','Done',close);
+      const more=button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
+      const next=done??more;
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest'});
     };
     prompt.focus({preventScroll:true});
     host.scrollTop=0;
@@ -7327,6 +7330,84 @@ window.OOPPractice=(()=>{
 ;
 'use strict';
 
+// Stable Chapter 1 IDs shared by the marking form and Daily three.
+window.PaperFocus=(()=>{
+  const groups=Object.freeze([
+    ['Number systems','Storage units','Denary to binary','Binary to hex','BCD'],
+    ['Signed integers','Ones’ complement','Two’s complement','Read signed values','Overflow'],
+    ['Character encoding','Uppercase codes','Decode a character','UTF-8 storage','Padding'],
+    ['Images','Minimum colour depth','Vector file size','Bitmap file size','Calculate colour depth'],
+    ['Sound sampling','Quantisation levels','Samples per channel','Two-channel file size','Recording length'],
+    ['Data compression','Run-length encoding','Maximum run length','Dictionary coding','Space saved']
+  ].map(([name,...skills])=>Object.freeze({name,skills:Object.freeze(skills)})));
+  const skill=id=>Number.isInteger(id)&&id>=0&&id<24;
+  const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
+  const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
+    state.reviews?.[id]?.due==null;
+
+  // Leave at least one ordinary question in the rotation. Follow-ups use
+  // string IDs, and waiting or due skills stay with the existing schedule.
+  function slot(state,ids,due=[],blocked=new Set()){
+    let first=-1,last=-1;
+    ids.forEach((id,i)=>{
+      if(!free(id,state,due,blocked))return;
+      if(first<0)first=i;
+      else last=i;
+    });
+    return last;
+  }
+
+  // The synced log retains seven dates. There is no time of day on an
+  // attempt, so a correct answer on the return date might predate marking.
+  function lastAttempt(state,id,today,returnedDay){
+    for(let d=today-1;d>=returnedDay;d--){
+      const rows=state.logs?.[d];
+      if(!state.days?.includes(d)||!Array.isArray(rows)||rows.length!==3||
+          new Set(rows.map(r=>r?.id)).size!==3)continue;
+      const row=rows.find(r=>r?.id===id);
+      if(!row||typeof row.correct!=='boolean'||!Number.isInteger(row.index)||
+          row.index<0||row.index>=(id===0||id===16?9:16))continue;
+      // An independent answer on a later day retires this recommendation.
+      // A hint or unknown hint history gets a day off before another try.
+      if(d===today-1||(d>returnedDay&&row.correct&&row.hintUsed===false))return null;
+      return d;
+    }
+    return -1;
+  }
+
+  function choose(status,state,today,ids,due=[],blocked=new Set()){
+    const {version,returnedDay,gaps}=status||{};
+    if(!Number.isInteger(version)||version<1||version>10||!Number.isSafeInteger(returnedDay)||returnedDay<0||
+        !Number.isSafeInteger(today)||today<returnedDay||today-returnedDay>6||
+        !Array.isArray(gaps)||!gaps.length||gaps.length>8||!state||(state.chapter||1)!==1||
+        state.days?.includes(today)||state.sessions?.daily?.day===today||
+        !Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3)return null;
+    // Only an explicit teacher choice on a partial mark carries meaning.
+    // A multi-part question's total alone cannot identify the missed skill.
+    const assigned=new Set();
+    for(const gap of gaps){
+      if(skill(gap?.skill)&&Number.isInteger(gap.mark)&&Number.isInteger(gap.max)&&
+          gap.mark>=0&&gap.mark<gap.max)assigned.add(gap.skill);
+    }
+    const order=[...assigned],canInsert=slot(state,ids,due,blocked)>=0;
+    let next=null,oldest=today;
+    for(let i=0;i<order.length;i++){
+      const id=order[(today-returnedDay+i)%order.length];
+      if(!free(id,state,due,blocked))continue;
+      const last=lastAttempt(state,id,today,returnedDay);
+      if(last===null)continue;
+      // A natural match needs no substitution, even with two scheduled reviews.
+      if(ids.includes(id))return id;
+      if(canInsert&&last<oldest){next=id;oldest=last;}
+    }
+    return next;
+  }
+  return Object.freeze({groups,name,choose,slot});
+})();
+
+;
+'use strict';
+
 // Private question images live in this view only. Neither the class profile
 // synchroniser nor the Week 1 submission code receives any part of a pack.
 window.PaperPack=(()=>{
@@ -7510,10 +7591,12 @@ window.PaperPack=(()=>{
       const review=[];
       if(!pack.items.every((q,i)=>{
         const value=items[q.id];
-        if(!keys(value,['mark','comment']))return false;
+        if(!keys(value,['mark','comment'])&&!keys(value,['mark','comment','skill']))return false;
         const {mark,comment}=value;
         if(!Number.isInteger(mark)||mark<0||mark>q.marks||
           !field(comment)||comment.length>400||/[\x80-\x9f]/.test(comment))return false;
+        if(Object.hasOwn(value,'skill')&&(mark===q.marks||!Number.isInteger(value.skill)||
+          value.skill<0||value.skill>=24))return false;
         score+=mark;
         if(mark<q.marks)review.push(i);
         return true;
@@ -7807,7 +7890,7 @@ window.PaperPack=(()=>{
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
-      const item=pack.items[index],{mark}=result.items[item.id];
+      const item=pack.items[index],{mark,skill}=result.items[item.id];
       const answer=book.exportFile().versions[version-1].answers[item.id];
       const latest=book.latest().version;
       const partial=mark<item.marks;
@@ -7844,11 +7927,14 @@ window.PaperPack=(()=>{
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
         let pending=false;
-        const related=button(panel,'pp-link pp-practise','Try a related question',async()=>{
+        const label=window.PaperFocus?.name(skill);
+        const related=button(panel,'pp-link pp-practise',label?'Practise · '+label:'Try a related question',async()=>{
           if(pending||!related.isConnected||(dirty&&!save(current)))return;
           pending=true;error.textContent='';
           try{
-            if(await practise(item.id,version)===false)throw Error();
+            related.focus({preventScroll:true});
+            const launched=label?practise(item.id,version,skill):practise(item.id,version);
+            if(await launched===false)throw Error();
           }catch{
             if(related.isConnected)showError(Error('Related practice is unavailable right now. Try again later.'));
           }finally{pending=false;}
