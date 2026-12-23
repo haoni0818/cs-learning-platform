@@ -1,12 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),{readFileSync}=require('node:fs');
-const window={GuestNetworks:{topics:Array.from({length:9},(_,i)=>({name:'Topic '+i}))}};
+const window={GuestNetworks:{topics:Array.from({length:9},(_,i)=>({
+  name:'Topic '+i,skills:Array.from({length:3},(_,s)=>({name:'Skill '+(24+4*i+s)}))
+}))}};
 for(const name of ['explain-networks-a','explain-networks-b','explain-networks-c','network-explain',
                     'week-one','transfer','recall','follow-up','clean-profile']){
   vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'),{window});
 }
-const {choose,record,clean,pending}=window.NetworkExplain;
+const {choose,record,clean,pending,ready,retry}=window.NetworkExplain;
 const json=a=>JSON.parse(JSON.stringify(a));
 
 test('All 27 skills have two original short prompts with two separate points each',()=>{
@@ -41,6 +43,26 @@ test('A partial self-check offers a different example. Only the original can clo
   assert.deepEqual(state.days,[1]);
   assert.deepEqual(state.reviews,{});
   assert.deepEqual(state.passed,{});
+});
+
+test('Today offers the oldest unfinished explanation from a previous day, never stale answers',()=>{
+  const state={networkChecks:{48:{day:9,score:2},49:{day:10,score:1},56:{day:12,score:0},
+    117:{day:8,score:-1,words:'private'}}};
+  const env={state,today:()=>12};
+  const launch={get isConnected(){assert.fail('A stale retry reached the dialog');}};
+  assert.equal(ready(state,8),null);
+  assert.equal(ready(state,NaN),null);
+  const first=ready(state,12);
+  assert.deepEqual(json(first),{id:58,index:1,day:8,name:'Skill 58'});
+  assert.equal(retry(launch,{...first,index:0},env),false);
+  assert.equal(record(state,first,12,1,()=>true),true);
+  assert.equal(retry(launch,first,env),false);
+  const second=ready(state,12);
+  assert.deepEqual(json(second),{id:24,index:1,day:10,name:'Skill 24'});
+  record(state,second,12,2,()=>true);
+  assert.equal(ready(state,12),null);
+  assert.equal(pending(state).length,2);
+  assert.equal(ready(state,13).day,12);
 });
 
 test('A round ends after six distinct examples even if every example was revealed',()=>{

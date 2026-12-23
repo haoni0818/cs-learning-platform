@@ -41,6 +41,20 @@ window.NetworkExplain=(()=>{
     return slots.filter(item=>rows[key(item)]?.score<2)
       .sort((a,b)=>rows[key(a)].day-rows[key(b)].day);
   }
+  // Mistakes offers immediate retries. The optional Today prompt gives the
+  // learner a night away from the answer before asking for another attempt.
+  function ready(state,today){
+    if(!validDay(today))return null;
+    const first=pending(state)[0];
+    if(!first)return null;
+    const day=state.networkChecks[key(first)].day;
+    return day<today?{...first,day,name:skill(first.id)}:null;
+  }
+  function retry(launch,item,env){
+    const current=ready(env.state,env.today());
+    if(!current||current.id!==item?.id||current.index!==item.index||current.day!==item.day)return false;
+    return open(launch,env,current,env.refresh,'today');
+  }
   // Give yesterday's missed ideas priority. After a miss offer the other
   // scenario for that skill, without clearing the original retry.
   function choose(state,unit,day,previous,seen=new Set()){
@@ -93,7 +107,9 @@ window.NetworkExplain=(()=>{
       if(!active){total.textContent=original;return;}
       if(!counters.length)topics.slice(0,9).forEach((t,i)=>{
         const unit=i+6;
-        const launch=button(grid,'unit','',()=>open(launch,env,choose(state,unit,today()),summary));
+        const launch=button(grid,'unit','',()=>open(launch,env,choose(state,unit,today()),()=>{
+          summary();env.changed?.();
+        }));
         launch.setAttribute('aria-haspopup','dialog');
         add(launch,'span','number',String(i+1).padStart(2,'0'));
         const detail=add(launch,'span','detail');
@@ -106,6 +122,7 @@ window.NetworkExplain=(()=>{
       summary();
     }
     select(location.hash==='#explain-it',true);
+    return ()=>{if(!grid.hidden)summary();};
   }
   function mistakes(host,env){
     const {add,button,state,report,returnFocus}=env;
@@ -128,7 +145,7 @@ window.NetworkExplain=(()=>{
         const label=add(line,'div');
         add(label,'strong','',skill(item.id));
         add(label,'small','book-date','Example '+(item.index+1)+' · '+(score===-1?'Answer viewed':score+' / 2 ideas'));
-        const retry=button(line,'small-btn','Retry',()=>open(retry,env,item,()=>refresh(item),true));
+        const retry=button(line,'small-btn','Retry',()=>open(retry,env,item,()=>refresh(item),'book'));
         retry.setAttribute('aria-haspopup','dialog');
         retry.setAttribute('aria-label','Retry '+skill(item.id)+' example '+(item.index+1));
       }
@@ -146,12 +163,12 @@ window.NetworkExplain=(()=>{
     });
     launch.setAttribute('aria-haspopup','dialog');
   }
-  function open(launch,env,first,refresh,fromBook=false){
+  function open(launch,env,first,refresh,source='topic'){
     const {add,button,state,save,today}=env;
     const cloud=window.ClassCloud,owner=cloud?.code;
-    const live=()=>launch.isConnected&&cloud===window.ClassCloud&&owner===cloud?.code&&
+    const live=()=>launch?.isConnected&&cloud===window.ClassCloud&&owner===cloud?.code&&
       !launch.closest('[inert],#app[hidden]');
-    if(!first||!live()||dismiss||document.querySelector('dialog[open]'))return;
+    if(!first||!live()||dismiss||document.querySelector('dialog[open]'))return false;
     const panel=add(document.body,'dialog','explain-panel');
     panel.setAttribute('aria-labelledby','explain-title');
     const bar=add(panel,'div','explain-bar');
@@ -169,7 +186,7 @@ window.NetworkExplain=(()=>{
       panel.remove();
       if(focus&&live()){
         launch.focus({preventScroll:true});
-        if(dirty)refresh();
+        if(dirty||source==='today')refresh();
       }
     }
     dismiss=finish;
@@ -248,18 +265,18 @@ window.NetworkExplain=(()=>{
         const message=score===2?'Both ideas covered':count+(stored?' · Saved to Mistakes':'');
         add(banner,'strong','',message);
         actions.replaceChildren();
-        const next=fromBook?null:choose(state,topic(id),today(),item,seen);
+        const next=source==='topic'?choose(state,topic(id),today(),item,seen):null;
         if(next){
           const other=score<2&&next.id===id;
           button(actions,'exit','Done',()=>finish(true));
           button(actions,'primary',other?'Try a similar one':'Next question',()=>{if(live())show(next);});
         }else{
-          if(!fromBook){
+          if(source==='topic'){
             const rows=clean(state.networkChecks);
             const count=slots.filter(entry=>topic(entry.id)===topic(id)&&rows[key(entry)]?.score===2).length;
             add(banner,'span','',count===6?'Topic complete · 6 / 6':count+' / 6 explanations complete');
           }
-          button(actions,'primary',fromBook?'Back to mistakes':'Done',()=>finish(true));
+          button(actions,'primary',source==='book'?'Back to mistakes':'Done',()=>finish(true));
         }
         actions.querySelector('.primary').focus({preventScroll:true});
         actions.scrollIntoView({block:'nearest'});
@@ -269,6 +286,7 @@ window.NetworkExplain=(()=>{
     }
     panel.showModal();
     show(first);
+    return true;
   }
-  return Object.freeze({picker,clean,pending,record,choose,mistakes,offer,stop:()=>dismiss?.(false)});
+  return Object.freeze({picker,clean,pending,ready,retry,record,choose,mistakes,offer,stop:()=>dismiss?.(false)});
 })();

@@ -79,3 +79,13 @@ test('an unfinished daily goal, next review and topic practice are offered one a
   next(opts).go();
   assert.deepEqual(clicks,['daily','review',1]);
 });
+
+test('one optional suggestion follows both goals and takes precedence over tomorrow',()=>{
+  const suggestion={label:'Explain it again',note:'Optional · Network reach',go:()=>true};
+  const options={state:{days:[]},today,topics,daily:()=>{},card:()=>{},suggestion,
+    upcoming:[{due:today+1,name:'Another skill'}],review:()=>{}};
+  assert.equal(next(options).label,'Start daily three');
+  options.state.days.push(today);
+  assert.equal(next(options).label,'Review one flashcard');
+  assert.equal(next({...options,card:null}),suggestion);
+});

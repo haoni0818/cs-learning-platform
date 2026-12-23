@@ -111,6 +111,7 @@ def build(out, student_origin=None):
                "deploy/vercel/scenes.js", "deploy/vercel/challenge.js",
                "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js",
                "deploy/vercel/marks.js", "deploy/vercel/saved-shelf.js", "deploy/vercel/week-insight.js",
+               "deploy/vercel/next-review.js",
                "deploy/vercel/answer-patterns.js", "deploy/vercel/warmup.js", "deploy/vercel/warmup-view.js",
                "deploy/vercel/beat-cases.js", "deploy/vercel/exam-cases.js",
                "deploy/vercel/reasoning-log.js", "deploy/vercel/case-practice.js",

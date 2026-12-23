@@ -74,6 +74,18 @@ window.G12Recall=(()=>{
       rows.filter(r=>!solved(r)).map(({index,day})=>({id,index,day})))
       .sort((a,b)=>a.day-b.day);
   }
+  // Today offers one earlier miss. Same-day attempts remain available in
+  // Mistakes without taking over the next suggestion.
+  function ready(state,today){
+    if(!validDay(today))return null;
+    const item=pending(state).find(row=>row.day<today);
+    return item?{...item,name:bank[item.id][item.index].title}:null;
+  }
+  function retry(launch,item,{state,save,today,add,button,refresh}){
+    const current=ready(state,today());
+    if(!current||current.id!==item?.id||current.index!==item.index||current.day!==item.day)return false;
+    return practice(launch,{state,save,today,add,button,refresh,queue:[current],standalone:true});
+  }
   function progress(state,id){
     const tried=clean(state.g12Recall)[id]||[];
     return tried.length?tried.filter(solved).length+' / '+bank[id].length+' solved':'';
@@ -84,7 +96,7 @@ window.G12Recall=(()=>{
   }
   // Authored examples are also available before a first homework attempt.
   // Opening this section doesn't load a submission or look up a roster.
-  function shelf(host,{state,save,today,add,button}){
+  function shelf(host,{state,save,today,add,button,changed}){
     const names={
       book:'Constructors and getters', log:'Validated setters',
       clauses:'Facts and clauses', rules:'Rules and goals',
@@ -108,7 +120,8 @@ window.G12Recall=(()=>{
       total.textContent=count?count+' / 24 solved':'24 examples';
     }
     for(const [id,name] of Object.entries(names)){
-      const launch=button(menu,'','',()=>practice(launch,{state,save,today,add,button,id,refresh,standalone:true}));
+      const launch=button(menu,'','',()=>practice(launch,{state,save,today,add,button,id,standalone:true,
+        refresh:()=>{refresh();changed?.();}}));
       launch.setAttribute('aria-haspopup','dialog');
       add(launch,'span','',name);
       const meter=add(launch,'progress');
@@ -117,6 +130,7 @@ window.G12Recall=(()=>{
       badges.set(id,{meter,badge:add(launch,'small')});
     }
     refresh();
+    return refresh;
   }
   // A retry remains available even before teacher feedback or after the
   // homework has been corrected. Keep one short queue, separate from marks.
@@ -166,7 +180,7 @@ window.G12Recall=(()=>{
     const cloud=window.ClassCloud,owner=cloud?.code;
     const live=()=>launch.isConnected&&owner===cloud?.code&&cloud===window.ClassCloud&&
       !launch.closest('[inert],#app[hidden]');
-    if(!live()||dismiss||document.querySelector('dialog[open]'))return;
+    if(!live()||dismiss||document.querySelector('dialog[open]'))return false;
     const panel=add(document.body,'dialog','recall-panel');
     panel.setAttribute('aria-labelledby','recall-title');
     const head=add(panel,'div','profile-title');
@@ -175,12 +189,12 @@ window.G12Recall=(()=>{
     close.setAttribute('aria-label','Close practice');
     const sheet=add(panel,'div','recall-sheet');
     const watcher=new MutationObserver(()=>{if(!live())finish(false);});
-    function finish(focus){
+    function finish(focus,update=focus){
       if(dismiss!==finish)return;
       dismiss=null;watcher.disconnect();
       if(panel.open)panel.close();
       panel.remove();
-      if(!live())return;
+      if(!update||!live())return;
       if(focus)launch.focus({preventScroll:true});
       refresh();
     }
@@ -194,7 +208,7 @@ window.G12Recall=(()=>{
       const set=bank[key];
       const rows=()=>clean(state.g12Recall)[key]||[];
       const index=queue?queue[pos].index:choose(set.length,rows(),today(),previous===undefined?preferred:undefined,previous);
-      label.textContent=queue?'Retry '+(pos+1)+' of '+queue.length:
+      label.textContent=standalone&&queue?'Short answer retry':queue?'Retry '+(pos+1)+' of '+queue.length:
         standalone?'Short answer practice':'Q'+number+' · Practice only';
       const item=set[index];
       const title=add(sheet,'h2','',item.title);
@@ -265,12 +279,12 @@ window.G12Recall=(()=>{
         actions.replaceChildren();
         const more=queue&&pos+1<queue.length;
         if(!queue)button(actions,'recall-help','Another example',()=>show(index));
-        const text=queue?(more?'Next example':'Back to mistakes'):
-          standalone?'Done':(review?'Review Q':'Back to Q')+number;
+        const text=standalone?'Done':queue?(more?'Next example':'Back to mistakes'):
+          (review?'Review Q':'Back to Q')+number;
         const back=button(actions,'primary',text,()=>{
           if(more)return show(undefined,pos+1);
           const go=review&&live();
-          finish(!go);
+          finish(!go,true);
           if(go)review();
         });
         back.focus({preventScroll:true});
@@ -303,6 +317,7 @@ window.G12Recall=(()=>{
       title.focus({preventScroll:true});
     }
     panel.showModal();show();
+    return true;
   }
-  return Object.freeze({offer,shelf,stop,clean,target,choose,record,mistakes,pending});
+  return Object.freeze({offer,shelf,stop,clean,target,choose,record,mistakes,pending,ready,retry});
 })();

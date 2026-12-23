@@ -307,7 +307,7 @@ window.CasePractice=(()=>{
     }else if(count===size(mode)&&source==='skills'){
       button(host,'primary','Review next case',()=>launch(mode,(id+1)%size(mode)));
     }else{
-      button(host,'primary',source==='mistakes'?'Back to Mistakes':source==='saved'?'Back to Saved':'Back to practice',exit);
+      button(host,'primary',source==='today'?'Back to today':source==='mistakes'?'Back to Mistakes':source==='saved'?'Back to Saved':'Back to practice',exit);
     }
   }
 
@@ -316,7 +316,7 @@ window.CasePractice=(()=>{
     const item=get(mode,id),beat=mode==='beat';
     const panel=add(host,'section','lesson case-panel '+mode);
     const top=add(panel,'div','case-bar');
-    const back=source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    const back=source==='today'?'Today':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
     button(top,'exit','‹ '+back,exit);
     add(top,'strong','',names[mode]);
     marks.mount(top,{kind:mode,id},{compact:true,label:item.skill});

@@ -192,7 +192,7 @@ window.CSLab=(()=>{
     const {id,source,state,add,button,open,exit,day,save,marks,view,remember,persistent}=api;
     const item=topics[id];
     const hub=id===null;
-    const parent=source==='mistakes'?'Mistakes':source==='saved'?'Saved':hub?'Practice':'CS Lab';
+    const parent=source==='today'?'Today':source==='mistakes'?'Mistakes':source==='saved'?'Saved':hub?'Practice':'CS Lab';
     const back=source==='skills'&&!hub?()=>open(null):exit;
     const panel=add(host,'section','lesson case-panel lab-panel'+(hub?' lab-hub':''));
     const bar=add(panel,'div','case-bar');

@@ -16,6 +16,47 @@
   ];
   for(const [card,id] of root.GuestNetworks?.links||[])(concepts[id]??=[]).push(card);
 
+  const inTrack = (state,i) => root.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
+
+  // The same prompt can be rated from Today, Saved or Mistakes while a
+  // scheduled round is paused. Retain the answered prefix for the summary.
+  function resume(state, today, topics, ready) {
+    const round = state.sessions?.cardReview;
+    if (!round || round.day !== today || round.cards !== true) return null;
+    const {ids,pos,results} = round;
+    if (!Array.isArray(ids) || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
+        !Array.isArray(results) || results.length !== pos || !results.every(r => typeof r === 'boolean') ||
+        new Set(ids).size !== ids.length || !ids.every(id => {
+          if (!Number.isInteger(id) || id < 0) return false;
+          const i = Math.floor(id / 10);
+          return inTrack(state,i) && topics[i]?.cards?.[id % 10];
+        })) return null;
+    // An explicitly requested second pass on Again cards is allowed today,
+    // even though those cards have already been scheduled for tomorrow.
+    const pending = ids.slice(pos).filter(id => round.title === 'Review' ?
+      state.cards?.[id] === false : ready.includes(id));
+    if (!pending.length) return null;
+    if (pos + pending.length === ids.length) return round;
+    return {...round, ids:ids.slice(0,pos).concat(pending), results:results.slice()};
+  }
+
+  function application(state, topics) {
+    const round = state.sessions?.apply;
+    if (!round || round.cards || round.pos !== 0 || !Array.isArray(round.ids) || round.ids.length !== 1 ||
+        !Array.isArray(round.results) || round.results.length > 1 ||
+        !round.results.every(r => typeof r === 'boolean')) return null;
+    const id = round.ids[0];
+    if (!Number.isInteger(id) || id < 0) return null;
+    const i = Math.floor(id / 4);
+    const items = topics[i]?.skills?.[id % 4]?.items;
+    if (!inTrack(state,i) || !items?.length) return null;
+    // A completed response can resume its feedback only on the same prompt.
+    if (round.results.length || round.item !== undefined) {
+      if (!Number.isInteger(round.item) || !items[round.item]) return null;
+    }
+    return round;
+  }
+
   function pick(state, today, topics, pendingIds) {
     const homework = root.GuestFollowUp.rows(state, today);
     const planned = state.sessions?.daily;
@@ -54,13 +95,12 @@
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
-    const inTrack = i => root.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
-    const ids = topics.flatMap((topic, i) => inTrack(i) ?
+    const ids = topics.flatMap((topic, i) => inTrack(state,i) ?
       topic.cards.map((_, j) => 10 * i + j) : []);
     const seen = id => typeof state.cards?.[id] === 'boolean';
     const calendar = root.GuestCards.calendar(state, today);
     const history = Object.keys(calendar).map(Number).filter(day => day < today)
-      .sort((a,b) => b-a).map(day => calendar[day]).filter(id=>inTrack(Math.floor(id/10)));
+      .sort((a,b) => b-a).map(day => calendar[day]).filter(id=>inTrack(state,Math.floor(id/10)));
     const available = ids.filter(id => id !== calendar[today] &&
       (!entries.has(id) || entries.get(id).day < today));
     const safe = available.filter(id => !avoid.has(id));
@@ -112,5 +152,5 @@
     return {id:id ?? ids[0], reason:'Recall practice'};
   }
 
-  root.GoalCard = Object.freeze({pick});
+  root.GoalCard = Object.freeze({pick,resume,application});
 })(window);

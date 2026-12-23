@@ -86,3 +86,62 @@ test('Storage failure and a clock rollback preserve the previous record',()=>{
   assert.equal(record(state,'trace',1,91,'first',()=>{throw Error();}),false);
   assert.equal(state.g12Recall,saved);
 });
+
+test('Today selects only older unfinished examples, resolving their public titles from the bank',()=>{
+  const {ready,retry}=window.G12Recall;
+  const state={},save=()=>true;
+  record(state,'trace',2,70,'assisted',save);
+  record(state,'rules',1,73,'solution',save);
+  record(state,'book',0,74,'tried',save);
+  record(state,'log',3,75,'tried',save);
+  state.g12Recall.rules[0].name='private';
+  assert.equal(ready(state,73),null);
+  assert.equal(ready(state,NaN),null);
+  const item=ready(state,75);
+  assert.deepEqual(json(item),{id:'rules',index:1,day:73,name:'Write a race rule'});
+  assert.equal(retry(null,{...item,day:71},{state,today:()=>75}),false);
+  record(state,'rules',1,75,'first',save);
+  assert.equal(retry(null,item,{state,today:()=>75}),false);
+  assert.equal(ready(state,75).name,'Set the starting gear');
+  record(state,'book',0,75,'first',save);
+  assert.equal(ready(state,75),null);
+  assert.equal(ready(state,76).name,'Count free seats');
+});
+
+test('Today opens one exact example, returns to its launcher, and skips a refresh on forced teardown',()=>{
+  const app={...window,ClassCloud:{code:'mock'}};
+  const nodes=[];
+  const add=(_,tag,cls,textContent)=>{
+    const node={tag,cls,textContent,dataset:{},setAttribute(){},replaceChildren(){},focus(){},
+      scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;this.onclose();},remove(){}};
+    nodes.push(node);
+    return node;
+  };
+  const button=(host,cls,text,onclick)=>Object.assign(add(host,'button',cls,text),{onclick});
+  const document={body:{},querySelector:()=>null};
+  vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/g12-recall.js','utf8'),
+    {window:app,document,MutationObserver:class{observe(){} disconnect(){}}});
+  const {ready,retry,stop}=app.G12Recall;
+  let refreshes=0,focused=0;
+  const state={},save=()=>true,launch={isConnected:true,closest:()=>null,focus(){focused++;}};
+  record(state,'trace',2,7,'tried',save);
+  const item=ready(state,8);
+  const open=()=>retry(launch,item,{state,save,today:()=>8,add,button,refresh:()=>refreshes++});
+  assert.equal(open(),true);
+  stop();
+  assert.equal(refreshes,0);
+  assert.equal(open(),true);
+  nodes.findLast(n=>n.tag==='dialog').close();
+  assert.equal(refreshes,1);
+  assert.equal(open(),true);
+  assert.equal(nodes.findLast(n=>n.tag==='h2').textContent,item.name);
+  nodes.findLast(n=>n.tag==='input').value=app.G12RecallAssembly.trace[2].answer;
+  nodes.findLast(n=>n.tag==='form').onsubmit({preventDefault(){}});
+  const done=nodes.findLast(n=>n.tag==='button');
+  assert.equal(done.textContent,'Done');
+  done.onclick();
+  assert.equal(focused,2);
+  assert.equal(refreshes,2);
+  assert.equal(ready(state,8),null);
+  assert.deepEqual(json(state),{g12Recall:{trace:[{index:2,day:8,result:'first'}]}});
+});
