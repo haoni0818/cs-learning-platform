@@ -1,0 +1,42 @@
+.case-bar.remix-bar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.remix-bar strong{line-height:1.25;text-align:center}
+.remix-topic{margin:14px 0 9px}
+.remix-copy{overflow-wrap:anywhere;white-space:pre-line}
+.remix-source,.remix-revised{border-radius:15px;padding:15px 18px;line-height:1.55}
+.remix-source{background:#f3f6f4;color:#3d5751}
+.remix-revised{background:#edf8f4;color:#133e35;margin-bottom:18px}
+.remix-source strong,.remix-revised strong{display:block;font-size:13px;margin-bottom:5px;font-weight:660}
+.remix-revised strong{color:var(--leaf)}
+.remix-source p,.remix-revised p{margin:0}
+.remix-revised p{font-size:17px;font-weight:570}
+.remix-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:#edf3f0;border-radius:14px;margin:16px 0 10px;padding:4px}
+.remix-picker button{min-height:44px;line-height:1.25;border-radius:11px;color:#35574d;padding:6px 8px;font-size:15px}
+.remix-picker button[aria-pressed=true]{color:white;background:var(--leaf)}
+.remix-note,.remix-status,.remix-range{font-size:14px;color:var(--muted);line-height:1.45}
+.remix-note{margin:14px 0 0}
+.remix-suggestion{margin:12px 0 0;border-top:1px solid var(--line);padding-top:4px}
+.remix-suggestion summary,.remix-hint summary{min-height:44px}
+.remix-label{display:grid;gap:6px;margin:8px 0 4px;font-weight:630}
+.remix-label textarea{width:100%;min-width:0;resize:vertical;font:inherit;font-weight:400;color:var(--ink);border:1.5px solid #afc8bc;border-radius:12px;padding:11px}
+.remix-label textarea:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
+.remix-range{display:block;text-align:right}
+.remix-suggestion .remix-note{margin:4px 0 12px}
+.remix-status:not(:empty){color:#71461c;margin:6px 0 10px}
+.remix-status.sent{color:var(--leaf)}
+.remix-suggestion button[hidden]{display:none}
+.remix-suggestion button:disabled,.remix-revised + button:disabled{opacity:.65;cursor:default}
+.remix-answer{margin-top:20px}
+.remix-answer .error:empty{display:none}
+.remix-hint{margin:8px 0 10px}
+.remix-hint p{margin-bottom:16px}
+@media(max-width:530px){
+  .remix-topic{margin-top:10px}
+  .remix-source,.remix-revised{padding:12px 14px}
+  .remix-source p{font-size:15px}
+  .remix-revised p,.remix-label textarea{font-size:16px}
+  .remix-picker{margin-top:12px}
+  .remix-picker button{font-size:14px}
+}
+@media(forced-colors:active){
+  .remix-picker button[aria-pressed=true]{outline:2px solid Highlight}
+}

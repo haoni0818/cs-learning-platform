@@ -101,21 +101,21 @@ _CHAPTER = {
     ),
     "声音采样": (
         _Starter(
-            "A 3-bit audio converter labels its levels 0 to 7. Switch to 2 bits. How many distinct levels are lost?",
+            "A recorder stores 1 channel at 3 bits per sample, with levels 0 to 7. Switch to 2 bits. How many distinct levels are lost?",
             "4 levels. There are eight labels including zero. Two bits allow four labels, so four levels are lost.",
             "levels"),
         _Starter(
-            "A mono clip lasts 5 ms and was sampled at 2 kHz. It plays through two speakers. "
+            "A clip has 1 channel sampled at 2 kHz for 5 ms. It plays through two speakers. "
             "How many samples does the file store?",
             "10 samples. At 2 kHz there are two samples per millisecond. Both speakers play the same stored channel.",
             "samples"),
         _Starter(
-            "A stereo recorder takes four samples per channel at 16 bits per sample. "
+            "A recorder takes four samples on each of 2 channels at 16 bits per sample. "
             "How many bytes of raw audio reach the buffer?",
             "16 bytes. Two channels give eight samples in total. Each 16-bit sample uses two bytes, so 8 × 2 = 16.",
             "bytes"),
         _Starter(
-            "A raw audio file lasts 6 seconds at a playback rate of 2 kB/s. "
+            "A raw audio file has 1 channel and lasts 6 seconds at a playback rate of 2 kB/s. "
             "How long does it last at a playback rate of 4 kB/s?",
             "3 seconds. The file holds 2 × 6 = 12 kB. Doubling the playback rate halves the duration.",
             "seconds"),

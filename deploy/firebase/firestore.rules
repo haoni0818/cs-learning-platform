@@ -17,6 +17,16 @@ service cloud.firestore {
       allow list: if roleIs('teacher');
     }
 
+    // Separate from progress so a first visit cannot claim a guest import.
+    // The only preference is a one-time server timestamp. Credentials stay
+    // in Firebase Authentication and never belong in these documents.
+    match /studentPreferences/{uid} {
+      allow get: if self(uid) && roleIs('student');
+      allow create: if self(uid) && roleIs('student')
+        && request.resource.data.keys().hasOnly(['offered'])
+        && request.resource.data.offered == request.time;
+    }
+
     function validProgress(data) {
       return data.keys().hasOnly(['payload', 'revision', 'version'])
         && data.payload is string && data.payload.size() <= 300000
@@ -103,6 +113,86 @@ service cloud.firestore {
       allow create: if request.auth != null
         && (request.auth.token.firebase.sign_in_provider == 'anonymous' || roleIs('student'))
         && id.matches('^[0-9a-f]{32}$') && validRating(request.resource.data);
+    }
+
+    // The Studio submission is private. Only an approved copy is readable
+    // by the class. A recipe names bounded public inputs, never an account.
+    function studioId(id) {
+      return id is string && id.matches('^[0-9a-f]{32}$');
+    }
+
+    function studioRecipe(value) {
+      return value is string && value.size() <= 20 && (
+        value.matches('^2/([0-9]|1[0-9]|2[0-3])/([0-9]|1[0-5])/[01]$') ||
+        (value.matches('^1/[0-5]/([0-9]|[12][0-9]|3[01])/([0-9]|[12][0-9]|3[01])/(0|[1-9][0-9]{0,7})$')
+          && int(value.split('/')[4]) <= 67108863));
+    }
+
+    // This is a first filter for common contact details. The teacher checks
+    // both the text and the subject material before making a class copy.
+    function studioText(value, recipe) {
+      return value is string && (value == '' ||
+        (recipe.matches('^2/.*') && value.size() >= 12 && value.size() <= 360
+          && value.matches('^[^\\s].*[^\\s]$') && value.matches('.*[A-Za-z].*')
+          && !value.matches('.*[\\x00-\\x1f\\x7f\\x{200B}-\\x{200F}\\x{2028}-\\x{202E}\\x{2060}-\\x{206F}@＠].*')
+          && !value.matches('(?i).*(://|www[.]|[a-z0-9][.][a-z]{2,}|cs[ _-]*[a-z0-9]{8}|wechat|whatsapp|telegram|discord|instagram|[<][a-z!/][^>]*[>]).*')
+          && !value.matches('.*([2-9]|[01][ .()+-]*[2-9])([ .()+-]*[0-9]){8,}.*')));
+    }
+
+    function newStudioSubmission(id, data) {
+      return studioId(id) && data.keys().hasOnly(['owner','recipe','wording','state','received'])
+        && self(data.owner) && data.state == 'pending' && data.received == request.time
+        && studioRecipe(data.recipe) && studioText(data.wording, data.recipe);
+    }
+
+    function studioTransition(id, previous, next) {
+      let published = /databases/$(database)/documents/studioPublished/$(id);
+      return next.diff(previous).affectedKeys().hasOnly(['state']) && (
+        (previous.state == 'pending' && !exists(published) &&
+          ((next.state == 'approved' && existsAfter(published)) ||
+           (next.state == 'declined' && !existsAfter(published)))) ||
+        (previous.state == 'approved' && next.state == 'withdrawn'
+          && exists(published) && !existsAfter(published)));
+    }
+
+    match /studioSubmissions/{id} {
+      // A student query must constrain owner to the caller's account.
+      allow get, list: if roleIs('teacher') || (roleIs('student') && self(resource.data.owner));
+      allow create: if roleIs('student') && newStudioSubmission(id, request.resource.data);
+      allow update: if roleIs('teacher') && studioTransition(id, resource.data, request.resource.data);
+    }
+
+    function publishStudio(id, data) {
+      let ref = /databases/$(database)/documents/studioSubmissions/$(id);
+      let original = get(ref).data;
+      return data.keys().hasOnly(['recipe','wording','published'])
+        && data.published == request.time && original.state == 'pending'
+        && getAfter(ref).data.state == 'approved'
+        && data.recipe == original.recipe && data.wording == original.wording;
+    }
+
+    function withdrawStudio(id) {
+      let ref = /databases/$(database)/documents/studioSubmissions/$(id);
+      return get(ref).data.state == 'approved' && getAfter(ref).data.state == 'withdrawn';
+    }
+
+    match /studioPublished/{id} {
+      allow get, list: if roleIs('student') || roleIs('teacher');
+      allow create: if roleIs('teacher') && studioId(id) && publishStudio(id, request.resource.data);
+      allow delete: if roleIs('teacher') && studioId(id) && withdrawStudio(id);
+    }
+
+    function validStudioVote(doc, data) {
+      return data.keys().hasOnly(['question','stars','received'])
+        && studioId(data.question) && doc == request.auth.uid + '_' + data.question
+        && data.stars is int && data.stars >= 1 && data.stars <= 5 && data.received == request.time
+        && exists(/databases/$(database)/documents/studioPublished/$(data.question))
+        && get(/databases/$(database)/documents/studioSubmissions/$(data.question)).data.owner != request.auth.uid;
+    }
+
+    match /studioVotes/{doc} {
+      allow get, list: if roleIs('teacher');
+      allow create, update: if roleIs('student') && validStudioVote(doc, request.resource.data);
     }
 
     // All other methods, collections and subcollections are closed.

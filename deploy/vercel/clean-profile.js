@@ -123,6 +123,8 @@ window.CleanProfile = (() => {
     if (marks?.length) clean.marks = marks;
     set(clean,'reasoning',window.ReasoningLog?.copy(state));
     set(clean,'labs',window.LabLog?.copy(state));
+    const studio = window.StudioLog?.list(state);
+    if (studio && (studio.mine.length || studio.plays.length)) clean.studio = studio;
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');

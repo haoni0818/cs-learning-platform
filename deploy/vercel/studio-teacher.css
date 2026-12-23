@@ -1,0 +1,36 @@
+#question-review{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#question-review summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;min-height:50px;font-weight:680;padding:12px 0}
+#question-review summary::-webkit-details-marker{display:none}
+#question-review summary::after{content:"";flex:none;width:8px;height:8px;border:solid #426358;border-width:0 2px 2px 0;transform:translate(-3px,-2px) rotate(45deg)}
+#question-review details[open]>summary::after,#question-review[open]>summary::after{transform:translate(-3px,2px) rotate(225deg)}
+#review-total,.qr-state{margin-left:auto;flex:none;white-space:nowrap;background:#eff3f1;border-radius:10px;padding:4px 9px;font-size:.83rem;font-weight:620;line-height:1.35}
+#review-total,.qr-state.pending{background:#f0edff;color:#554191}
+.qr-state.approved{color:#116e56;background:#e1f5e8}
+#question-review .bar{padding:10px 0 13px;border-top:1px solid #e2ebe6}
+#question-review .bar p{flex:1 1 340px;font-size:.92rem;margin:0}
+#review-status:empty,.qr-decision:empty{display:none}
+#review-status,.qr-decision,.qr-empty{font-size:.9rem;margin:0 0 13px}
+.qr-decision{color:#943818}
+.qr-item,.qr-archive{border-top:1px solid #e2ebe6}
+.qr-archive>summary{justify-content:space-between;color:#0b604c}
+.qr-info{display:grid;gap:3px;min-width:0}
+.qr-info small{font-weight:440}
+.qr-body{padding:2px 0 16px}
+.qr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qr-field{border-radius:13px;padding:12px 15px;background:#f3f6f4;margin-bottom:8px}
+.qr-proposal{background:#f5f3ff}
+.qr-answer{background:#eaf6ef}
+.qr-field strong{font-size:.85rem;color:#3b5d53}
+.qr-field p{white-space:pre-wrap;color:#183b32;margin:3px 0 0}
+.qr-options{display:flex;flex-wrap:wrap;gap:10px 32px;list-style-position:inside;padding:0;margin:14px 3px}
+.qr-controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.qr-controls button{min-height:44px}
+button.qr-approved{background:#096854;color:#fff;border-color:#096854}
+button.qr-approved:hover{background:#084e40}
+@media(max-width:640px){
+ #question-review summary{gap:10px;font-size:.94rem}
+ .qr-pair{grid-template-columns:minmax(0,1fr);gap:0}
+ #review-total,.qr-state{font-size:.76rem;padding:4px 6px}
+ .qr-controls button{flex:1 1 auto}
+ .qr-options{gap:6px 16px}
+}

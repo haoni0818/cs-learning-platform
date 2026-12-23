@@ -20,7 +20,7 @@ SKILLS = (
     ("Ones’ complement","Two’s complement","Read signed values","Overflow"),
     ("Uppercase codes","Decode a character","UTF-8 storage","Padding"),
     ("Minimum colour depth","Vector file size","Bitmap file size","Calculate colour depth"),
-    ("Quantisation levels","Mono sample count","Stereo file size","Recording length"),
+    ("Quantisation levels","Samples per channel","Two-channel file size","Recording length"),
     ("Run-length encoding","Maximum run length","Dictionary coding","Space saved"),
 )
 ALL = range(1,8)

@@ -1,6 +1,8 @@
 """Render the teacher-only sign-in page. No accounts or classroom data enter the build."""
 
-from scripts import build_week_reader as reader
+import json
+
+from scripts import build_vercel, build_week_reader as reader
 
 
 CSS = """
@@ -96,6 +98,15 @@ PAGE = """<!doctype html>
     <p id="report-warning" class="wrong" hidden></p>
   </section>
   <section id="lesson-focus" hidden aria-label="Suggested class review"></section>
+  <details id="question-review" class="panel">
+    <summary>Question review <span id="review-total"></span></summary>
+    <div class="bar">
+      <p>Can students solve it without the hint? Check the facts and answer. Decline anything with personal information.</p>
+      <button type="button" id="review-refresh">Refresh questions</button>
+    </div>
+    <p id="review-status" role="status"></p>
+    <div id="review-items"></div>
+  </details>
   <section class="panel" id="conflict" hidden>
     <h2>Conflicting histories excluded</h2>
     <p>Check the submission history for these accounts.</p>
@@ -123,14 +134,20 @@ PAGE = """<!doctype html>
 
 def render():
     assets = reader.ROOT / "deploy/vercel"
+    topics = [{"name": t["name"], "skills": t["skills"]} for t in build_vercel.bank()["topics"]]
+    public_questions = json.dumps(topics, ensure_ascii=False, separators=(",", ":"))
+    studio = ("studio-bits", "studio-media", "studio-remix", "studio-codes", "studio-teacher")
     script = "\n".join((
         "(() => { 'use strict';", (assets / "week-one.js").read_text("utf-8"),
         (assets / "answer-patterns.js").read_text("utf-8"),
         (assets / "class-focus.js").read_text("utf-8"),
         reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
+        *((assets / (module + ".js")).read_text("utf-8") for module in studio),
+        "window.StudioTeacher.init(" + public_questions + ");",
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
-    style = reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
+    style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
+             + (assets / "studio-teacher.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")
     return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))

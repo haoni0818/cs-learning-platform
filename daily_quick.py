@@ -66,7 +66,7 @@ def _characters(rng, variant):
     # Eight 7-bit codes fit in seven bytes. The last 1..7 codes need one byte each.
     size = 7 * groups + tail
     return _item(
-        f"Pack {count} 7-bit ASCII codes together. Pad only at the end. How many whole bytes are needed?",
+        f"Pack {count} 7-bit ASCII codes together. Only the last byte may have unused bits. How many whole bytes are needed?",
         "bytes", "Each group of eight codes fits in seven bytes. Round up only the final partial byte.",
         f"The first {8*groups} codes use {7*groups} bytes. Pack the remaining {tail} × 7 = {7*tail} bits "
         f"into {tail} B. Total = {7*groups} + {tail} = {size} bytes.",
@@ -128,7 +128,7 @@ def _audio(rng, variant):
         bits = rng.randint(2, 10)
         levels = 1 << bits
         return _item(
-            f"Each PCM sample uses {bits} bits. How many amplitude levels are possible?", "levels",
+            f"Each sound sample uses {bits} bits. How many amplitude levels are possible?", "levels",
             "Start with two levels for one bit. Double the number for each extra bit.",
             f"Each bit has two possible values. {bits} bits give 2^{bits} = {levels} levels, including zero.",
             levels, highest_code=levels-1, bits_for_levels=bits)
@@ -137,7 +137,7 @@ def _audio(rng, variant):
         ms = rng.choice((2, 3, 4, 5, 10))
         samples = rate * ms
         return _item(
-            f"A stereo recorder samples each channel at {rate} kHz for {ms} ms. "
+            f"A recorder has two channels, left and right. It samples each at {rate} kHz for {ms} ms. "
             "How many samples are on the left channel?", "samples",
             "A rate of 1 kHz means one sample per millisecond on each channel.",
             f"{rate} kHz gives {rate} samples per ms. The left channel has {rate} × {ms} = {samples} samples.",
@@ -147,9 +147,10 @@ def _audio(rng, variant):
         channel = rate * ms * (bits // 8)
         size = 2 * channel
         return _item(
-            f"A stereo PCM clip lasts {ms} ms. Each channel uses {rate} kHz and {bits} bits per sample. "
-            "How many bytes of raw audio are there?", "bytes",
-            "Use samples per millisecond and bytes per sample. Stereo has two channels.",
+            f"A sound clip lasts {ms} ms and has two channels. Each channel is sampled at {rate} kHz "
+            f"({rate} samples per ms) using {bits} bits per sample. "
+            "How many bytes of uncompressed audio are needed for both channels in total?", "bytes",
+            "Find the number of samples in one channel first. Convert bits per sample to bytes.",
             f"{rate} kHz gives {rate} samples per ms. One channel uses {rate} × {ms} × {bits//8} = "
             f"{channel} B. Both channels use {channel} × 2 = {size} bytes.",
             size, mono_only=channel, audio_bits=size*8, no_depth=original._exact(size, bits),
@@ -159,7 +160,7 @@ def _audio(rng, variant):
     per_second = rate * (bits // 8)
     total = seconds * per_second
     return _item(
-        f"A mono PCM clip contains {total} kB of raw audio at {rate} kHz and {bits} bits per sample. "
+        f"A recording has one channel and contains {total} kB of uncompressed audio at {rate} kHz and {bits} bits per sample. "
         "How long is it in seconds? Use 1 kB = 1000 bytes.", "seconds",
         "Convert bits per sample to bytes. The kilo prefixes in kHz and kB cancel.",
         f"The recorder stores {rate} × {bits//8} = {per_second} kB each second. "

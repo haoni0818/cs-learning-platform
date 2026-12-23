@@ -34,6 +34,7 @@
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
   const cases=window.CasePractice;
   const labs=window.CSLab;
+  const studio=window.QuestionStudio;
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -136,6 +137,8 @@
       state=fresh();
       if(original.homework)state.homework=original.homework;
       if(original.ratings)state.ratings=original.ratings;
+      const {mine}=window.StudioLog.list(original);
+      if(mine.length)state.studio={mine};
       if(original.marks)state.marks=original.marks;
       if(persistent&&!save())state=original;
       home();
@@ -321,6 +324,44 @@
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  // Leaving the round to propose a change must not finish the round twice.
+  // Keep the existing DOM, including the rating receipt and question picker.
+  function studioFromRound(target){
+    const page={nodes:[...app.childNodes],session,slot,hash:location.hash,history:history.state,
+      focus:document.activeElement,y:window.scrollY};
+    openStudio(target,'skills',false,()=>{
+      session=page.session;slot=page.slot;
+      app.replaceChildren(...page.nodes);
+      try{history.replaceState(page.history,'',page.hash||location.pathname+location.search);}catch{}
+      page.focus?.focus({preventScroll:true});window.scrollTo(0,page.y);
+    });
+  }
+  function openStudio(target='#studio',source='skills',restore=false,returnRound){
+    if(!['mistakes','saved'].includes(source)||!target.startsWith('#studio/try/'))source='skills';
+    const remember=result=>{
+      try{history.replaceState({studioPage:target,studioSource:source,studioResult:result},'',target);}catch{}
+    };
+    const exit=()=>{
+      if(returnRound)return returnRound();
+      try{history.replaceState(null,'');}catch{}
+      openTab(source);home();
+      const item=source==='mistakes'?[...app.querySelectorAll('[data-retry-studio]')].find(
+        row=>target==='#studio/try/'+row.dataset.retryStudio):null;
+      if(item){
+        item.closest('details').open=true;
+        item.scrollIntoView({block:'center'});
+      }else revealBook();
+      const tile=source==='skills'?app.querySelector('[data-studio]'):null;
+      (item||tile||app.querySelector('.tabs [aria-pressed=true]'))?.focus({preventScroll:true});
+    };
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    remember(false);
+    const drafts=window.StudioDrafts.drafts((profiles.cloud?'account:':'guest:')+profiles.id);
+    const open=(next,from,view)=>openStudio(next,from,view,returnRound);
+    studio.mount(app,{target,source,restore,remember,open,exit,drafts,add,button,sketch,returnRound,
+      marks:marks(),state,day,persistent,topics,terms,check,cloud:profiles.cloud?window.ClassCloud:null,
+      save:()=>!persistent||save()});
   }
   function openLab(id,source='skills',view,initial){
     if(!['saved','mistakes'].includes(source)||!Number.isInteger(id))source='skills';
@@ -522,6 +563,18 @@
   const latestVersion=()=>homeworkVersions().at(-1);
   function terms(owner,txt){
     window.TermHelp.render(owner,txt);
+    // A glossary button must stay with its value, even on a narrow screen.
+    for(const unit of owner.querySelectorAll('.term-help-word')){
+      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
+      const before=unit.previousSibling;
+      if(before?.nodeType!==Node.TEXT_NODE)continue;
+      const value=before.data.match(/\b\d{1,6}(?:\.\d+)?[ \t]*$/);
+      if(!value)continue;
+      const text=before.splitText(value.index);
+      const quantity=document.createElement('span');
+      quantity.className='question-quantity';
+      text.replaceWith(quantity);quantity.append(text,unit);
+    }
     if(owner.tagName!=='H2')return;
     // Keep grouped operands together on phones, preserving the original
     // spaces for a copied question and any glossary buttons around them.
@@ -817,7 +870,7 @@
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio?.plays?.length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','',step?'Your first lesson':'Information representation');
@@ -874,17 +927,20 @@
       const warmups=window.WarmupView.misses(state);
       const decisions=cases.misses(state);
       const experiments=labs.misses(state);
+      const authored=studio.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
-        decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length;
+        decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
+        authored.filter(r=>!r.correct).length;
       add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions,experiments);return;
+      showMistakes(book,work,cards,warmups,decisions,experiments,authored);return;
     }
     const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
     add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
     const activities=cases.options(app,state,today,openCase);
     labs.tile(activities,state,openLab,{add,button});
+    studio.tile(activities,state,openStudio,{add,button});
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
     topics.forEach((topic,i)=>{
@@ -904,6 +960,7 @@
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
     if(done)button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
+    if(profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
@@ -915,6 +972,7 @@
   }
   function describeSaved(ref){
     const {kind,id,index}=ref;
+    if(kind==='studio')return studio.describe(ref);
     if(kind==='lab')return labs.describe(ref);
     if(kind==='beat'||kind==='exam')return cases.describe(ref);
     if(kind==='warmup')return {ref,kind,type:'Class warm-up',topic:window.WarmupView.title(id),
@@ -940,6 +998,7 @@
     });
   }
   function openSaved(ref){
+    if(ref.kind==='studio')return openStudio('#studio/try/'+ref.id,'saved');
     if(ref.kind==='lab')return openLab(ref.id,'saved');
     if(ref.kind==='beat'||ref.kind==='exam')return openCase(ref.kind,ref.id,'saved');
     if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
@@ -1023,7 +1082,7 @@
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions,experiments){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -1037,6 +1096,7 @@
     personalIssues(wrap,work,cards);
     cases.mistakes(wrap,decisions,openCase);
     labs.mistakes(wrap,experiments,openLab,{add,button});
+    studio.mistakes(wrap,authored,openStudio,{add,button});
     if(warmups.length){
       const group=add(wrap,'details','book-group warmup-misses');
       const pending=warmups.filter(row=>!row.corrected).length;
@@ -1051,7 +1111,7 @@
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
@@ -1304,6 +1364,7 @@
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
         if(typeof session.hintUsed==='boolean')session.history[pos].hintUsed=session.hintUsed;
       }
+      if(slot!=='daily'&&!follow&&!peer&&Number.isInteger(id))(session.variants??={})[id]=index;
       results.push(correct);
       progress.value=results.length;
       if(results.length===ids.length){
@@ -1367,6 +1428,12 @@
       state.ratings=[...original,{id:ratingId,activity,day:date,stars,comment}].slice(-60);
       if(!save()){state.ratings=original;throw Error();}
     }});
+    const completed=window.StudioRound.items(topics,{...session,slot});
+    window.StudioRound.mount(end,completed,{
+      edit:r=>studioFromRound('#studio/improve/'+r.skill+'/'+r.index),
+      create:r=>studioFromRound(r?'#studio/build/'+Math.floor(r.skill/4):'#studio')
+    });
+    if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
     if(unlock)return;
     if(session.optional&&!cards){
       button(end,'primary','Back to practice',home);return;
@@ -1426,6 +1493,7 @@
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
+      window.StudioCodes.useBank(topics);
       const local=window.LocalProfiles;
       persistent=local.open(key);
       if(window.ClassCloud){
@@ -1464,6 +1532,10 @@
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(location.hash.startsWith('#studio')){
+      const old=history.state?.studioPage===location.hash?history.state:null;
+      openStudio(location.hash,old?.studioSource,old?.studioResult);return;
+    }
     if(location.hash.startsWith('#lab')){
       const id=labs.parse(location.hash);
       const previous=history.state?.labTarget===location.hash?history.state:null;

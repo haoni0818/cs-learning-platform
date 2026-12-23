@@ -45,7 +45,7 @@
     const digits = [...String(value)];
     const groups = digits.map(d => bits(Number(d), 4));
     return {
-      prompt: `A counter stores ${groups.join(' ')} in BCD. What denary number does it show?`,
+      prompt: `A counter stores ${groups.join(' ')} in 8421 BCD. What denary number does it show?`,
       answer: String(value), format: 'denary', unit: 'denary',
       hint: 'Use the weights 8, 4, 2 and 1 separately for each group of four bits.',
       explanation: `Each group is one digit. Read ${digits.join(', ')} from left to right to get ${value}.`,

@@ -58,8 +58,8 @@ window.BeatCases = (() => {
       why:'Runs group consecutive equal letters. Here each letter stands alone, so storing six counts alongside six letters takes 12 bytes instead of 6.'
     },
     {
-      topic:4, skill:'Stereo sound',
-      prompt:'A two-second stereo clip stores 8,000 samples per second per channel at one byte per sample. How many data bytes are needed?',
+      topic:4, skill:'Sound channels',
+      prompt:'A 2-second clip has 2 channels. Each channel stores 8,000 samples per second at one byte per sample. How many data bytes are needed?',
       steps:[
         'Share the 8,000 samples per second equally between the two channels.',
         'Each channel then stores 4,000 × 2 = 8,000 samples.',
@@ -150,7 +150,7 @@ window.BeatCases = (() => {
     },
     {
       topic:4, skill:'Sample resolution',
-      prompt:'A recorder changes from 4 bits to 5 bits per sample. What happens to the number of possible amplitude levels?',
+      prompt:'A recorder stores 1 channel. It changes from 4 to 5 bits per sample. What happens to the number of possible amplitude levels?',
       steps:[
         'Four bits allow 16 levels.',
         'Five bits allow 32 levels.',
@@ -189,7 +189,7 @@ window.BeatCases = (() => {
     },
     {
       topic:4, skill:'Sampling rate',
-      prompt:'An uncompressed mono clip is recorded at 16 kHz instead of 8 kHz. Duration and bits per sample stay fixed. How does the audio data size change?',
+      prompt:'A clip with 1 channel is recorded at 16 kHz instead of 8 kHz. Duration and bits per sample stay fixed. How does the raw audio data size change?',
       steps:[
         'The number of samples per second doubles.',
         'Each sample must now use twice as many bits.',

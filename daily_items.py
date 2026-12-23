@@ -122,8 +122,8 @@ def _characters(r: Random, variant: int) -> Item:
         target = r.randint(start+1, 90)
         answer = f"{target:07b}"
         return Item(
-            f"Capital {chr(start)} has ASCII code {start} in denary. Write the 7-bit ASCII code for capital {chr(target)}.",
-            "7 bits", "Uppercase ASCII letters have consecutive codes. Count the steps between letters, then write the code in seven bits.",
+            f"Capital {chr(start)} has ASCII code {start} in denary. Capital letters have consecutive codes in alphabetical order. Write the 7-bit ASCII code for capital {chr(target)}.",
+            "7 bits", "Count the steps between letters, then write the code in seven bits.",
             f"{chr(start)} to {chr(target)} takes {target-start} steps. {start} + {target-start} = {target}. "
             f"In seven bits this is {answer}. No extra bit is needed.", answer, "binary",
             _mistakes=_choices(ascii_start=f"{start:07b}",ascii_offset=f"{target-start:07b}",
@@ -132,7 +132,7 @@ def _characters(r: Random, variant: int) -> Item:
         code = r.randint(98, 122)
         answer = chr(code)
         return Item(
-            f"Lowercase a has ASCII code 97 in denary. Which lowercase letter has denary ASCII code {code}?",
+            f"Lowercase a has ASCII code 97 in denary. Lowercase letters have consecutive codes in alphabetical order. Which lowercase letter has denary ASCII code {code}?",
             "1 letter", "Subtract the code for lowercase a. Count forward from a, starting at zero.",
             f"{code} − 97 = {code-97}. Moving {code-97} places from a gives {answer}. Uppercase {answer.upper()} has code {code-32}.",
             answer, "letter",_mistakes=_choices(ascii_upper=answer.upper(),ascii_before=chr(code-1)))
@@ -209,7 +209,7 @@ def _audio(r: Random, variant: int) -> Item:
         bits = r.randint(4, 16)
         answer = str(2**bits)
         return Item(
-            f"Each PCM sample uses {bits} bits. How many distinct amplitude levels can be encoded?", "levels",
+            f"Each sound sample uses {bits} bits. How many distinct amplitude levels can be encoded?", "levels",
             "Each extra bit doubles the number of possible codes. Use the resolution in bits per sample.",
             f"Each bit has two possible values, giving 2^{bits} = {answer} levels. The highest unsigned code is one less.",
             answer,_mistakes=_choices(highest_code=2**bits-1,bits_for_levels=bits))
@@ -218,7 +218,7 @@ def _audio(r: Random, variant: int) -> Item:
         ms = r.randint(12, 350)
         answer = str(rate * ms)
         return Item(
-            f"A stereo recorder samples each channel at {rate} kHz for {ms} ms. "
+            f"A recorder has two channels, left and right. It samples each channel at {rate} kHz for {ms} ms. "
             "How many samples are taken on the left channel?", "samples",
             "Convert the rate to samples per second and the duration to seconds. Count only the left channel.",
             f"{rate} kHz = {rate*1000} Hz. The left channel has {rate*1000} × {ms} ÷ 1000 = {answer} samples.",
@@ -229,9 +229,9 @@ def _audio(r: Random, variant: int) -> Item:
     if variant == 2:
         answer = str(per_second * seconds * 2)
         return Item(
-            f"Stereo PCM audio lasts {seconds} seconds. Each channel is sampled at {rate} kHz, using {bits} bits "
+            f"A recording has two channels and lasts {seconds} seconds. Each channel is sampled at {rate} kHz, using {bits} bits "
             "per sample. Calculate the uncompressed audio size in bytes, excluding the header.", "bytes",
-            "Convert kHz to Hz. Multiply by the duration, channel count and bits per sample. Stereo has two channels.",
+            "Convert kHz to Hz. Multiply by the duration, channel count and bits per sample, then convert to bytes.",
             f"Each channel needs {rate*1000} × {bits} ÷ 8 = {per_second} bytes per second. "
             f"Both channels use {per_second} × 2 × {seconds} = {answer} bytes.", answer,
             _mistakes=_choices(audio_bits=int(answer)*8,mono_only=int(answer)//2,
@@ -239,9 +239,9 @@ def _audio(r: Random, variant: int) -> Item:
                                divide_twice=int(answer)//8))
     total = per_second * seconds
     return Item(
-        f"A mono recording contains {total} bytes of raw PCM data sampled at {rate} kHz with {bits} bits "
+        f"A recording has one channel and contains {total} bytes of uncompressed audio sampled at {rate} kHz with {bits} bits "
         "per sample. Calculate its duration in seconds.", "seconds",
-        "Divide the total bytes by the bytes per second. Mono has one channel.",
+        "Divide the total bytes by the bytes per second.",
         f"The recording uses {rate*1000} × {bits} ÷ 8 = {per_second} bytes per second. Duration is {total} ÷ {per_second} = {seconds} seconds.",
         str(seconds),_mistakes=_choices(duration_khz=seconds*1000,duration_stereo=_exact(seconds,2),
                                         duration_bytes=_exact(seconds,8),duration_bits=seconds*8))

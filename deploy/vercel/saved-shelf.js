@@ -25,7 +25,7 @@ window.SavedShelf = (() => {
     const has=ref=>model.has(state,ref);
     function change(ref){
       const before=state.marks;
-      if(!model.toggle(state,ref))return false;
+      if(!model.toggle(state,ref,limit=>alert('You have saved '+limit+' Studio questions. Remove one from Saved to add another.')))return false;
       try{if(save())return true;}catch{}
       if(before===undefined)delete state.marks;
       else state.marks=before;
@@ -63,7 +63,7 @@ window.SavedShelf = (() => {
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
     const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework',lab:'Labs'};
-    const group=r=>['practice','follow','warmup','beat','exam'].includes(r.kind)?'questions':r.kind;
+    const group=r=>['practice','follow','warmup','beat','exam','studio'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
     const picker=add(lead,'select','shelf-filter');

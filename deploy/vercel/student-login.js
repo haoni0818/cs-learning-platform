@@ -17,6 +17,19 @@ window.StudentLogin = (() => {
     b.onclick = click;
     return b;
   }
+  function icon(host, path) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', 'student-icon');
+    const line = document.createElementNS(ns, 'path');
+    line.setAttribute('d', path);
+    svg.append(line);
+    host.append(svg);
+    return line;
+  }
   function input(form, id, title, type, autocomplete) {
     const label = add(form, 'label', 'student-label', title);
     const field = add(form, 'input', 'student-input');
@@ -35,47 +48,77 @@ window.StudentLogin = (() => {
     launch.textContent = 'Sign in';
     launch.setAttribute('aria-label', 'Sign in or switch local profile');
     launch.setAttribute('aria-controls', panel.id);
-    panel.querySelector('#profile-heading').textContent = 'Student sign in';
-    add(panel, 'p', 'student-intro', 'Use the code and password from your teacher.');
-    const form = add(panel, 'form', 'student-login');
+    panel.classList.add('student-dialog');
+    const heading = panel.querySelector('#profile-heading');
+    heading.textContent = 'Student sign in';
+    heading.tabIndex = -1;
+    heading.autofocus = true;
+    const bar = panel.querySelector('.profile-title');
+    const back = button(bar, 'student-back', '', () => switchView(false));
+    back.hidden = true;
+    back.setAttribute('aria-label', 'Back to sign in');
+    icon(back, 'M15 5 8 12 15 19');
+    bar.prepend(back);
+    const main = add(panel, 'section', 'student-body student-main');
+    const form = add(main, 'form', 'student-login');
     form.method = 'dialog';
     form.noValidate = true;
     const code = input(form, 'student-code', 'Student code', 'text', 'username');
     code.placeholder = 'CS-XXXXXXXX';
     const password = input(form, 'student-password', 'Password', 'password', 'current-password');
-    const toggle = add(form, 'label', 'student-show');
-    const show = add(toggle, 'input');
-    show.type = 'checkbox';
-    toggle.append('Show password');
-    show.onchange = () => { password.type = show.checked ? 'text' : 'password'; };
+    const field = add(form, 'div', 'student-password-field');
+    field.append(password);
+    const show = button(field, 'student-eye', '', () => reveal(password.type === 'password'));
+    show.setAttribute('aria-controls', password.id);
+    icon(show, 'M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
+    const slash = document.createElementNS('http://www.w3.org/2000/svg','path');
+    slash.setAttribute('d', 'M4 4 20 20');
+    show.firstElementChild.append(slash);
+    function reveal(visible) {
+      password.type = visible ? 'text' : 'password';
+      slash.setAttribute('visibility', visible ? 'visible' : 'hidden');
+      const label = visible ? 'Hide password' : 'Show password';
+      show.setAttribute('aria-label', label);
+      show.title = label;
+    }
+    reveal(false);
     const warning = add(form, 'div', 'student-login-error');
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(panel, 'p', 'student-note', 'On your first sign-in, we’ll ask before copying any local progress to your account.');
+    add(main, 'p', 'student-note', 'You choose whether to copy local progress.');
+    const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
+    icon(openLocal, 'M9 5 16 12 9 19');
 
     // Keep the existing switcher, active code, create button and click handlers.
-    const local = add(panel, 'details', 'student-local');
-    add(local, 'summary', '', 'Local profiles');
+    const local = add(panel, 'section', 'student-body student-local');
+    local.hidden = true;
     local.append(...existing);
+    function switchView(profiles) {
+      hidePassword();
+      warning.textContent = '';
+      heading.textContent = profiles ? 'Local profiles' : 'Student sign in';
+      main.hidden = profiles;
+      local.hidden = back.hidden = !profiles;
+      const current = profiles ? local : main;
+      current.scrollTop = 0;
+      if (panel.open) (profiles ? back : heading).focus({preventScroll:true});
+    }
     function hidePassword() {
       password.value = '';
-      password.type = 'password';
-      show.checked = false;
+      reveal(false);
     }
     function busy(pending) {
-      local.inert = pending;
+      openLocal.disabled = pending;
       code.disabled = password.disabled = show.disabled = submit.disabled = pending;
       submit.textContent = pending ? 'Signing in…' : 'Sign in';
       form.setAttribute('aria-busy', String(pending));
     }
     panel.addEventListener('close', () => {
       form.reset();
-      hidePassword();
-      warning.textContent = '';
-      local.open = false;
-      panel.scrollTop = 0;
+      switchView(false);
     });
+    form.oninput = () => { warning.textContent = ''; };
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;
@@ -122,13 +165,18 @@ window.StudentLogin = (() => {
     add(title, 'h2', '', 'Student account').id = 'student-account-heading';
     panel.setAttribute('aria-labelledby', 'student-account-heading');
     button(title, 'student-close', '', () => panel.close()).setAttribute('aria-label', 'Close');
-    const profile = add(panel, 'section', 'student-sync');
+    const body = add(panel, 'div', 'student-body');
+    const profile = add(body, 'section', 'student-sync');
     add(profile, 'strong', '', ctx.code);
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
-    add(panel, 'p', 'student-note', 'On a shared device, sign out before you leave.');
-    button(panel, 'secondary student-signout', 'Sign out', () => ctx.logout());
+    add(body, 'p', 'student-note', 'Sign out before leaving a shared device.');
+    button(body, 'secondary student-change-password', 'Change password', () => {
+      panel.close();
+      window.StudentPassword.change();
+    });
+    button(body, 'student-signout', 'Sign out', () => ctx.logout());
     launch.textContent = ctx.code;
     launch.setAttribute('aria-label', 'Student account ' + ctx.code);
     launch.setAttribute('aria-controls', panel.id);

@@ -30,7 +30,7 @@ TOPICS = (
     ("补码运算", "Signed integers", ("Ones’ complement", "Two’s complement", "Read signed values", "Overflow")),
     ("字符编码", "Character encoding", ("Uppercase codes", "Decode a character", "UTF-8 storage", "Padding")),
     ("图像表示", "Images", ("Minimum colour depth", "Vector file size", "Bitmap file size", "Calculate colour depth")),
-    ("声音采样", "Sound sampling", ("Quantisation levels", "Samples per channel", "Stereo file size", "Recording length")),
+    ("声音采样", "Sound sampling", ("Quantisation levels", "Samples per channel", "Two-channel file size", "Recording length")),
     ("数据压缩", "Data compression", ("Run-length encoding", "Maximum run length", "Dictionary coding", "Space saved")),
 )
 
@@ -106,7 +106,11 @@ def build(out, student_origin=None):
                "deploy/vercel/beat-cases.js", "deploy/vercel/exam-cases.js",
                "deploy/vercel/reasoning-log.js", "deploy/vercel/case-practice.js",
                "deploy/vercel/lab-log.js", "deploy/vercel/lab-lessons.js", "deploy/vercel/lab-image.js",
-               "deploy/vercel/lab-sound.js", "deploy/vercel/lab-media.js", "deploy/vercel/lab.js")
+               "deploy/vercel/lab-sound.js", "deploy/vercel/lab-media.js", "deploy/vercel/lab.js",
+               "deploy/vercel/studio-bits.js", "deploy/vercel/studio-media.js", "deploy/vercel/studio-codes.js",
+               "deploy/vercel/studio-log.js", "deploy/vercel/studio-drafts.js", "deploy/vercel/studio-editor.js",
+               "deploy/vercel/studio-round.js", "deploy/vercel/studio-remix.js",
+               "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js")
     files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
@@ -118,7 +122,9 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/week-insight.css"),
                                     _file("deploy/vercel/warmup-view.css"),
                                     _file("deploy/vercel/case-practice.css"),
-                                    _file("deploy/vercel/lab.css")))
+                                    _file("deploy/vercel/lab.css"),
+                                    _file("deploy/vercel/studio.css"),
+                                    _file("deploy/vercel/studio-remix-view.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

@@ -6,6 +6,7 @@ window.StudyMarks = (() => {
   const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const valid = (n,size) => Number.isInteger(n) && n >= 0 && n < size;
   const cardSizes = [4,4,3,5,4,4];
+  const studioLimit = 64;
 
   function reference(value) {
     if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
@@ -20,6 +21,7 @@ window.StudyMarks = (() => {
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
     if ((kind === 'beat' || kind === 'exam') && valid(id,18)) return {kind,id};
     if (kind === 'lab' && valid(id,4)) return {kind,id};
+    if (kind === 'studio' && window.StudioLog?.valid(id)) return {kind,id};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
@@ -31,15 +33,17 @@ window.StudyMarks = (() => {
   const saved = state => map(state) && Object.hasOwn(state,'marks') && Array.isArray(state.marks)
     ? state.marks : [];
   function list(state) {
-    // The finite bank bounds the list. Never evict an older valid mark to
-    // make room for a duplicate or an invalid reference during import.
+    // Studio has its own cap. It cannot displace a bank item or homework.
+    let studio = 0;
     const seen = new Set(), rows = [];
     for (const raw of saved(state)) {
+      if (studio === studioLimit && raw?.kind === 'studio') continue;
       const item = reference(raw);
       if (!item) continue;
       const key = item.kind+'/'+item.id+'/'+(item.index ?? '');
       if (seen.has(key)) continue;
       seen.add(key);
+      if (item.kind === 'studio') studio++;
       rows.push(item);
     }
     return rows;
@@ -48,18 +52,33 @@ window.StudyMarks = (() => {
   function has(state,ref) {
     const item = reference(ref);
     // Called for each visible row. Do not rebuild the entire list per button.
-    return !!item && saved(state).some(raw => {
+    const rows = saved(state);
+    return !!item && rows.some((raw,i) => {
       if (raw?.kind !== item.kind || raw.id !== item.id) return false;
       const row = reference(raw);
-      return row && same(row,item);
+      if (!row || !same(row,item)) return false;
+      if (i < studioLimit || item.kind !== 'studio') return true;
+      // A malformed local profile may contain more references than will
+      // survive import. Do not show an overflow entry as already saved.
+      let count = 0;
+      for (let j=0; j<i; j++) {
+        if (rows[j]?.kind === 'studio' && ++count === studioLimit) {
+          return list(state).some(clean=>same(clean,item));
+        }
+      }
+      return true;
     });
   }
 
-  function toggle(state,ref) {
+  function toggle(state,ref,full) {
     const item = reference(ref);
     if (!map(state) || !item) return false;
     const rows = list(state);
     const pos = rows.findIndex(row => same(row,item));
+    if (pos < 0 && item.kind === 'studio' && rows.filter(r=>r.kind==='studio').length === studioLimit) {
+      full?.(studioLimit);
+      return false;
+    }
     if (pos < 0) rows.unshift(item);
     else rows.splice(pos,1);
     if (rows.length) state.marks = rows;

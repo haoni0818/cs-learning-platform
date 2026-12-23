@@ -293,6 +293,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
 @media(max-width:420px){.original-miss .book-line{float:none;margin:0 0 4px}}
 .bit-word{display:inline-block;width:max-content;max-width:100%;font-variant-numeric:tabular-nums}
+.question-quantity{display:inline-block;white-space:nowrap}
 
 /* Two selectable goals share one scene and a single primary colour. */
 .day-goals{isolation:isolate}

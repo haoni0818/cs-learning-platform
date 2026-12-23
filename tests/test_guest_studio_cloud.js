@@ -1,0 +1,180 @@
+'use strict';
+
+// Exercise the browser REST contract against scripted responses. No SDK,
+// project configuration, real network, customer data or saved session.
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const test=require('node:test');
+const vm=require('node:vm');
+const client=readFileSync(path.join(__dirname,'../deploy/vercel/cloud.js'),'utf8');
+const root='projects/__PUBLIC_PROJECT__/databases/(default)/documents';
+const first='a'.repeat(32),second='b'.repeat(32);
+const recipe='2/2/3/0',wording='Convert the byte to a denary number.';
+const stamp='2026-12-22T08:30:00.123456Z';
+const received='2026-12-22T08:30:00.123Z';
+const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
+const serverTime=fieldPath=>[{fieldPath,setToServerValue:'REQUEST_TIME'}];
+const draft={id:first,recipe,wording,state:'pending',received,stamp,ratings:[]};
+function submitted(id=first,when=received){
+  return {name:root+'/studioSubmissions/'+id,updateTime:stamp,fields:{
+    owner:str('hidden-author'),recipe:str(recipe),wording:str(wording),state:str('pending'),received:{timestampValue:when}
+  }};
+}
+function fixture(){
+  const window={},calls=[],queue=[];
+  const uid='fixture-user',code='CS-'+'A'.repeat(8);
+  async function fetch(url,options){
+    const {method,headers,body}=options;
+    const input=body&&JSON.parse(body);
+    const reply=(value,status=200)=>({ok:status===200,status,json:async()=>value});
+    if(url.includes('accounts:signInWithPassword?')){
+      return reply({localId:uid,idToken:'session',refreshToken:'refresh'});
+    }
+    assert.equal(headers.Authorization,'Bearer session');
+    assert.equal(options.referrerPolicy,'no-referrer');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.cache,'no-store');
+    const endpoint='https://firestore.googleapis.com/v1/'+root;
+    assert(url.startsWith(endpoint));
+    calls.push({path:url.slice(endpoint.length),method,body:input});
+    assert(queue.length,'unexpected network request');
+    const {response,status}=queue.shift();
+    return reply(await response,status);
+  }
+  const context={window,fetch,location:{href:'https://example.invalid/'},URL,AbortController,setTimeout,clearTimeout,
+    sessionStorage:{removeItem(){}},crypto:{getRandomValues:bytes=>bytes.fill(170)}};
+  vm.runInNewContext(client,context);
+  const cloud=window.ClassCloud;
+  function enqueue(response,status=200){queue.push({response,status});}
+  async function login(role){
+    enqueue({fields:{role:str(role),code:str(code)}});
+    await cloud[role+'Login'](code,'mock');
+    calls.length=0;
+  }
+  return {cloud,login,calls,enqueue,uid};
+}
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+test('Studio requests require the correct role and reject malformed identifiers before any request',async()=>{
+  const {cloud,login,calls}=fixture();
+  const student=[()=>cloud.propose(recipe),()=>cloud.myProposals(),()=>cloud.proposalStatus(first),()=>cloud.vote(first,3)];
+  const teacher=[()=>cloud.reviewQueue(),()=>cloud.decide(draft,'approved')];
+  for(const fn of [...student,...teacher,()=>cloud.classQuestions()])await assert.rejects(fn,/Sign in/);
+  assert.equal(calls.length,0);
+  await login('student');
+  for(const fn of teacher)await assert.rejects(fn,/Sign in/);
+  for(const bad of [first+'/x',first.toUpperCase(),'1','',null]){
+    await assert.rejects(cloud.proposalStatus(bad));
+    await assert.rejects(cloud.vote(bad,1));
+  }
+  for(const stars of [0,6,3.5,'4',null])await assert.rejects(cloud.vote(first,stars));
+  assert.equal(calls.length,0);
+  await login('teacher');
+  for(const fn of student)await assert.rejects(fn,/Sign in/);
+  for(const [state,action] of [['pending','withdrawn'],['approved','declined'],['declined','approved'],['withdrawn','approved']]){
+    await assert.rejects(cloud.decide({...draft,state},action));
+  }
+  assert.equal(calls.length,0);
+});
+
+test('the two bounded recipe versions allow a rewritten question only for a remix',async()=>{
+  const {cloud,login,calls}=fixture();
+  await login('student');
+  for(const id of ['1/0/0/0/0','1/5/31/31/67108863','2/0/0/0','2/23/15/1'])assert(cloud.validProposal(id));
+  for(const id of ['1/6/0/0/0','1/0/32/0/0','1/0/0/32/0','1/0/0/0/67108864','2/0/0/2','2/24/15/1',
+    '2/12/16/0','2/0/00/0',recipe+'/0',recipe+'\n',null,{}])await assert.rejects(cloud.propose(id));
+  await assert.rejects(cloud.propose('1/0/0/0/1',wording));
+  const code='CS-'+'A'.repeat(8);
+  for(const text of ['Too short',wording+'\n',wording+' '+code,wording+' https://example.invalid',
+    wording+' x@example.invalid',wording+' +86 138 0000 0000',wording+' <script>',wording+' @handle','x'.repeat(361)]){
+    await assert.rejects(cloud.propose(recipe,text));
+  }
+  assert(cloud.validProposal(recipe,'Write the denary equivalent of 11000001.'));
+  assert.equal(calls.length,0);
+});
+
+test('student creates one private submission, reads its status and lists only their own submissions',async()=>{
+  const {cloud,login,enqueue,calls,uid}=fixture();
+  await login('student');
+  enqueue({});
+  assert.equal(await cloud.propose(recipe,wording),first);
+  assert.deepEqual(calls[0],{path:':commit',method:'POST',body:{writes:[{
+    update:{name:root+'/studioSubmissions/'+first,fields:{owner:str(uid),recipe:str(recipe),wording:str(wording),state:str('pending')}},
+    updateTransforms:serverTime('received'),currentDocument:{exists:false}
+  }]}});
+  enqueue(submitted());
+  assert.equal(await cloud.proposalStatus(first),'pending');
+  assert.equal(calls[1].path,'/studioSubmissions/'+first+'?mask.fieldPaths=state');
+  const later=submitted(second,'2026-12-23T08:30:00Z');
+  later.fields.wording=str('');
+  enqueue([{document:submitted()},{document:later},{readTime:stamp}]);
+  assert.deepEqual(plain(await cloud.myProposals()),[
+    {id:second,recipe,state:'pending',received:'2026-12-23T08:30:00.000Z',custom:false},
+    {id:first,recipe,state:'pending',received,custom:true}
+  ]);
+  const query=calls[2];
+  assert.equal(query.path,':runQuery');
+  assert.deepEqual(query.body.structuredQuery.from,[{collectionId:'studioSubmissions'}]);
+  assert.deepEqual(query.body.structuredQuery.where,{fieldFilter:{field:{fieldPath:'owner'},op:'EQUAL',value:str(uid)}});
+  enqueue([{readTime:stamp}]);
+  assert.deepEqual(plain(await cloud.myProposals()),[]);
+  enqueue({},403);
+  await assert.rejects(cloud.proposalStatus(second),e=>e.status===403);
+});
+
+test('the teacher sees no identities, votes are aggregated and state transitions are single CAS commits',async()=>{
+  const {cloud,login,enqueue,calls}=fixture();
+  await login('teacher');
+  const review=(id,stars)=>({name:root+'/studioVotes/'+id+'_'+first,fields:{question:str(first),stars:num(stars)}});
+  enqueue({documents:[submitted()],nextPageToken:'next page'});
+  enqueue({documents:[review('x',5),review('y',2),review('z',9)]});
+  enqueue({documents:[submitted(second,'2026-12-23T12:00:00Z')]});
+  const rows=await cloud.reviewQueue();
+  assert.equal(rows[0].id,second);
+  assert.deepEqual(plain(rows[1]),{...draft,ratings:[2,5]});
+  assert.equal(calls[0].path.includes('owner'),false);
+  assert(calls[2].path.endsWith('pageToken=next%20page'));
+  const status=action=>({update:{name:root+'/studioSubmissions/'+first,fields:{state:str(action)}},
+    updateMask:{fieldPaths:['state']},currentDocument:{updateTime:stamp}});
+  const name=root+'/studioPublished/'+first;
+  enqueue({});
+  await cloud.decide(rows[1],'approved');
+  assert.deepEqual(calls[3],{path:':commit',method:'POST',body:{writes:[status('approved'),{
+    update:{name,fields:{recipe:str(recipe),wording:str(wording)}},
+    currentDocument:{exists:false},updateTransforms:serverTime('published')
+  }]}});
+  enqueue({error:{status:'FAILED_PRECONDITION'}},400);
+  await assert.rejects(cloud.decide(draft,'declined'),e=>e.reason==='FAILED_PRECONDITION');
+  assert.deepEqual(calls[4].body.writes,[status('declined')]);
+  enqueue({});
+  await cloud.decide({...draft,state:'approved'},'withdrawn');
+  assert.deepEqual(calls[5].body.writes,[status('withdrawn'),{delete:name,currentDocument:{exists:true}}]);
+});
+
+test('class copies contain no private metadata and a score change writes the same document',async()=>{
+  const {cloud,login,calls,enqueue,uid}=fixture();
+  await login('student');
+  const doc=submitted();
+  doc.fields.published={timestampValue:received};
+  doc.fields.stars=num(4);
+  enqueue({documents:[doc]});
+  assert.deepEqual(plain(await cloud.classQuestions()),[{id:first,recipe,wording,published:received}]);
+  assert(calls[0].path.startsWith('/studioPublished?'));
+  for(const stars of [1,5]){
+    enqueue({});
+    await cloud.vote(first,stars);
+    assert.deepEqual(calls.at(-1).body.writes,[{
+      update:{name:root+'/studioVotes/'+uid+'_'+first,fields:{question:str(first),stars:num(stars)}},
+      updateTransforms:serverTime('received')
+    }]);
+  }
+  enqueue({},403);
+  await assert.rejects(cloud.vote(second,2),e=>e.status===403);
+  let complete;
+  enqueue(new Promise(resolve=>{complete=resolve;}));
+  const reading=cloud.classQuestions();
+  await new Promise(resolve=>setImmediate(resolve));
+  cloud.logout();complete({documents:[doc]});
+  await assert.rejects(reading,/Signed out/);
+});

@@ -198,5 +198,5 @@ window.RoundRating = (() => {
     }
     return root;
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,stars});
 })();

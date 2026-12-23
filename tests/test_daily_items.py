@@ -43,11 +43,11 @@ CASES = (
      lambda h,w,t,d: int(h)+(int(w)*int(d)//8)*int(t)),
     (r"A (\d+)-byte file contains only a (\d+)-byte header and (\d+) × (\d+) uncompressed",
      lambda size,h,w,t: (int(size)-int(h))*8//int(w)//int(t)),
-    (r"Each PCM sample uses (\d+) bits", lambda n: 1 << int(n)),
+    (r"Each sound sample uses (\d+) bits", lambda n: 1 << int(n)),
     (r"each channel at (\d+) kHz for (\d+) ms", lambda rate,ms: int(rate)*1000*int(ms)//1000),
-    (r"Stereo PCM audio lasts (\d+) seconds.*?at (\d+) kHz, using (\d+) bits",
+    (r"A recording has two channels and lasts (\d+) seconds.*?at (\d+) kHz, using (\d+) bits",
      lambda t,f,d: int(t)*int(f)*int(d)*250),
-    (r"mono recording contains (\d+) bytes.*?at (\d+) kHz with (\d+) bits",
+    (r"one channel and contains (\d+) bytes.*?at (\d+) kHz with (\d+) bits",
      lambda n,f,d: int(n)*8//(int(f)*1000*int(d))),
     (r"Encode the row ([BW]+)", lambda row: 2*len(list(groupby(row)))),
     (r"row has (\d+) identical pixels", lambda n: math.ceil(int(n)/15)),
@@ -131,7 +131,7 @@ class DailyItemsTest(unittest.TestCase):
         self.assertFalse(check(letter, letter.answer.upper()))
         with self.assertRaises(ValueError):
             check(letter, "ab")
-        stereo = self.example("Stereo PCM", TOPICS[4])
+        stereo = self.example("A recording has two channels", TOPICS[4])
         self.assertFalse(check(stereo, str(int(stereo.answer)//2)))  # only one channel
         self.assertFalse(check(stereo, str(int(stereo.answer)*8)))   # bits instead of bytes
         self.assertTrue(check(stereo, f"+0{stereo.answer}.00"))

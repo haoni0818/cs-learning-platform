@@ -100,26 +100,26 @@ CARDS = [
     {
         "id": "ch1-17",
         "topic": "声音采样",
-        "front": "How does an analogue sound signal become a sequence of binary samples?",
+        "front": "How does a recorder turn 1 channel of analogue sound into a sequence of binary samples?",
         "back": "Sample the amplitude at regular intervals. Quantise each sample and encode its level in binary.",
     },
     {
         "id": "ch1-18",
         "topic": "声音采样",
-        "front": "Only the sampling rate rises from 8 kHz to 16 kHz. What changes?",
+        "front": "A recording has 1 channel. Only its sampling rate rises from 8 kHz to 16 kHz. What changes?",
         "back": "Samples per second rise from 8,000 to 16,000. Raw size doubles. Amplitude levels stay the same.",
     },
     {
         "id": "ch1-19",
         "topic": "声音采样",
-        "front": "Only the sample resolution rises from 8 to 16 bits. What happens to levels and raw size?",
+        "front": "A clip has 1 channel. Only sample resolution rises from 8 to 16 bits. Compare levels and raw size.",
         "back": "Levels rise from 256 to 65,536 (×256). Each sample takes two bytes instead of one. Raw size doubles.",
     },
     {
         "id": "ch1-20",
         "topic": "声音采样",
-        "front": "Find the raw size in bytes of 4 seconds of stereo PCM at 24 kHz, 16 bits per sample. Ignore headers.",
-        "back": "24,000 × 4 × 2 channels × 16 bits ÷ 8 = 384,000 bytes. Divide by 8 to convert bits to bytes.",
+        "front": "A 4-second clip has 2 channels at 24 kHz each and 16 bits per sample. How many bytes of raw audio?",
+        "back": "24,000 × 4 × 2 channels × 16 bits ÷ 8 = 384,000 bytes. A recording with 2 channels is stereo.",
     },
     {
         "id": "ch1-21",
@@ -216,20 +216,20 @@ _CONCEPTS = {
         "A vector logo stays sharp when enlarged. A bitmap captures fine colour detail in a photograph.",
     ),
     "ch1-17": (
-        "How does an analogue sound signal become a sequence of binary samples?",
+        "How does a recorder turn 1 channel of analogue sound into a sequence of binary samples?",
         "Sample the amplitude at regular intervals. Quantise each sample and encode its level in binary.",
     ),
     "ch1-18": (
-        "What changes when you increase only the sampling rate of a recording?",
+        "A recording has 1 channel. What changes when you increase only the sampling rate?",
         "The recorder takes more samples per second. The number of amplitude levels stays the same.",
     ),
     "ch1-19": (
-        "How does increasing sample resolution improve a sound recording?",
+        "A recording has 1 channel. How can increasing sample resolution improve it?",
         "More bits per sample give more amplitude levels, so the recorder can round to a closer level.",
     ),
     "ch1-20": (
-        "At the same sample rate, bit depth and duration, why is raw stereo twice the size of mono?",
-        "At each sampling instant, stereo stores two samples, one per channel. Mono stores one.",
+        "Why do 2 channels need twice the raw data of 1 channel at the same rate, bit depth and duration?",
+        "Each channel stores a sample at each instant. Stereo has 2 channels and mono has 1.",
     ),
     "ch1-21": (
         "How does dictionary compression avoid storing a long word many times?",
