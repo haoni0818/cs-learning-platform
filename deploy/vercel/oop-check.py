@@ -23,8 +23,179 @@ def error(exc):
         if tb.tb_frame.f_code.co_filename == "solution.py":
             line = tb.tb_lineno
         tb = tb.tb_next
-    message = exc.msg if isinstance(exc, SyntaxError) else str(exc)
+    try:
+        message = exc.msg if isinstance(exc, SyntaxError) else str(exc)
+    except BaseException:
+        message = ""
+    if type(line) is not int or line < 1:
+        line = None
     return dict(line=line, message=(type(exc).__name__ + (": " + message if message else ""))[:320])
+
+
+def bounded(text):
+    return text if len(text) <= 96 else text[:95] + "…"
+
+
+def display(value, names, depth=0):
+    """Format plain values only. Never invoke a learner's repr or iterator."""
+    kind = type(value)
+    if value is None or kind is bool or kind is float:
+        return repr(value)
+    if kind is int:
+        return repr(value) if value.bit_length() <= 300 else "An integer over 90 digits"
+    if kind is str:
+        return bounded(repr(value[:96]))
+    if kind is list or kind is tuple:
+        if depth >= 2:
+            return "…"
+        entries = [display(v, names, depth + 1) for v in value[:5]]
+        if len(value) > 5:
+            entries.append("…")
+        body = ", ".join(entries)
+        if kind is tuple:
+            return bounded("(" + body + ("," if len(value) == 1 else "") + ")")
+        return bounded("[" + body + "]")
+    # Identity checks refer to objects named by the published example.
+    for name, obj in names.items():
+        if obj is value:
+            return name
+        if type(obj) is list:
+            for i, item in enumerate(obj[:8]):
+                if item is value:
+                    return f"{name}[{i}]"
+    return "A different object"
+
+
+def definition(body, kind, name):
+    matches = [item for item in body if isinstance(item, kind) and item.name == name]
+    if len(matches) == 1 and not matches[0].decorator_list:
+        return matches[0]
+
+
+def call_site(expr, bindings, source):
+    """Link a direct call to its declaration, without inferring a faulty line."""
+    def resolve(node):
+        return bindings.get(node.id, node) if isinstance(node, ast.Name) else node
+
+    call = resolve(expr)
+    if not isinstance(call, ast.Call):
+        return ast.unparse(expr), None
+    label = ast.unparse(call)
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        obj, method = resolve(func.value), func.attr
+    elif (isinstance(func, ast.Name) and func.id == "issubclass" and call.args
+          and isinstance(call.args[0], ast.Name)):
+        cls = definition(source.body, ast.ClassDef, call.args[0].id)
+        return label, cls and cls.lineno
+    elif isinstance(func, ast.Name) and func.id == "getattr" and len(call.args) >= 2:
+        obj, method = resolve(call.args[0]), "__init__"
+        private = call.args[1]
+        if isinstance(private, ast.Constant) and isinstance(private.value, str) and "__" in private.value:
+            owner, field = private.value.split("__", 1)
+            label = owner.lstrip("_") + " · self.__" + field
+    else:
+        fn = definition(source.body, ast.FunctionDef, func.id) if isinstance(func, ast.Name) else None
+        return label, fn and fn.lineno
+    if isinstance(obj, ast.Call) and isinstance(obj.func, ast.Name):
+        cls = definition(source.body, ast.ClassDef, obj.func.id)
+        fn = cls and definition(cls.body, ast.FunctionDef, method)
+        return label, fn and fn.lineno
+    return label, None
+
+
+def instrument(test):
+    """Save the compared operand as it is evaluated, only in the check scope.
+
+    For example, assert log.set_page(0) is True becomes
+    assert (_checked_0 := log.set_page(0)) is True. Short-circuiting and the
+    original comparison are preserved, even for methods that change state.
+    """
+    tree = ast.parse(test, "checks.py")
+    bindings, probes = {}, []
+    for step in tree.body:
+        if isinstance(step, ast.Assign) and len(step.targets) == 1 and isinstance(step.targets[0], ast.Name):
+            bindings[step.targets[0].id] = step.value
+        if not isinstance(step, ast.Assert):
+            continue
+        expr = step.test
+        parts = expr.values if isinstance(expr, ast.BoolOp) and isinstance(expr.op, ast.And) else [expr]
+        checks = []
+        for i, term in enumerate(parts):
+            if isinstance(term, ast.Compare) and len(term.ops) == 1 and isinstance(term.ops[0], (ast.Eq, ast.Is)):
+                checks.append((term, "left", term.left, term.comparators[0]))
+            elif (isinstance(term, ast.Call) and isinstance(term.func, ast.Name)
+                  and term.func.id == "isinstance" and len(term.args) == 2):
+                # A guard can short-circuit before year == 1984. The operand
+                # and the literal goal are already present in this assertion.
+                following = parts[i + 1] if i + 1 < len(parts) else None
+                if not (isinstance(following, ast.Compare) and isinstance(following.ops[0], ast.Eq)
+                        and isinstance(term.args[0], ast.Name) and isinstance(following.left, ast.Name)
+                        and term.args[0].id == following.left.id and isinstance(following.comparators[0], ast.Constant)):
+                    break
+                checks.append((term.args, 0, term.args[0], following.comparators[0]))
+            elif (term is expr and isinstance(term, ast.Call) and isinstance(term.func, ast.Name)
+                  and term.func.id == "issubclass"):
+                checks.append((step, "test", term, ast.Constant(True)))
+            else:
+                break
+        else:
+            # Leave unsupported assertions alone. A successful first operand
+            # must never be shown as evidence for a later failing condition.
+            for parent, key, operand, expected in checks:
+                name = "_checked_" + str(len(probes))
+                probes.append((step.lineno, name, operand, ast.unparse(expected), bindings.copy()))
+                watch = ast.copy_location(ast.NamedExpr(ast.Name(name, ast.Store()), operand), operand)
+                if isinstance(parent, list):
+                    parent[key] = watch
+                else:
+                    setattr(parent, key, watch)
+    return compile(ast.fix_missing_locations(tree), "checks.py", "exec", optimize=0), probes
+
+
+def setup_before(test, lineno, operand):
+    """Copy only published setup expressions. Never read runtime bindings."""
+    lines = []
+    for step in ast.parse(test).body:
+        if step.lineno >= lineno:
+            break
+        if isinstance(step, ast.Assign) and len(step.targets) == 1 and isinstance(step.targets[0], ast.Name):
+            # A temporary such as year = book.get_year() is already expanded
+            # to book.get_year() in the call label.
+            if (isinstance(operand, ast.Name) and operand.id == step.targets[0].id
+                    and isinstance(step.value, ast.Call)):
+                continue
+        elif isinstance(step, ast.Assert):
+            # Include earlier calls even if they look like getters. A first
+            # read may cache a value that a later update fails to invalidate.
+            if not isinstance(step.test, ast.Compare) or not isinstance(step.test.left, ast.Call):
+                continue
+            step = step.test.left
+        elif not (isinstance(step, ast.Expr) and isinstance(step.value, ast.Call)):
+            return None
+        lines.append(ast.unparse(step))
+    text = "\n".join(lines)
+    return text if text and len(lines) <= 8 and len(text) <= 320 else None
+
+
+def explain(row, exc, probes, scope, source, test):
+    if type(exc) is not AssertionError:
+        return
+    tb = exc.__traceback__
+    while tb.tb_next:
+        tb = tb.tb_next
+    if tb.tb_frame.f_code.co_filename != "checks.py":
+        return
+    for lineno, name, operand, expected, bindings in reversed(probes):
+        if lineno == tb.tb_lineno and name in scope:
+            call, row["line"] = call_site(operand, bindings, source)
+            names = {key: scope[key] for key in bindings if key in scope}
+            row["evidence"] = dict(call=bounded(call), expected=bounded(expected),
+                                   actual=display(scope[name], names))
+            setup = setup_before(test, lineno, operand)
+            if setup:
+                row["evidence"]["setup"] = setup
+            return
 
 
 def check(job):
@@ -59,12 +230,19 @@ def check(job):
         except BaseException as exc:
             return {**error(exc), "output": output}
         if test:
+            probes = []
+            scope = dict(env, getattr=getattr, hasattr=hasattr, type=type, vars=vars)
             try:
                 # Only the published checks need these inspection functions.
-                exec(compile(test, "checks.py", "exec"), dict(env, getattr=getattr, hasattr=hasattr, type=type, vars=vars))
+                checks, probes = instrument(test)
+                for _, name, *_ in probes:
+                    scope.pop(name, None)
+                exec(checks, scope)
                 rows.append(dict(ok=True))
             except BaseException as exc:
-                rows.append(dict(ok=False, **error(exc)))
+                row = dict(ok=False, **error(exc))
+                explain(row, exc, probes, scope, tree, test)
+                rows.append(row)
     return dict(output=output, rows=rows)
 
 

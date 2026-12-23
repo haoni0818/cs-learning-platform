@@ -45,7 +45,7 @@ window.PythonPractice=(()=>{
         else end('Python could not start. Reload the page or try another browser.');
       };
       timer=setTimeout(()=>end('Python took too long to start. Please try again.'),20000);
-      host.src='./python-runner.html?v=77';
+      host.src='./python-runner.html';
       document.body.append(host);
     });
   }

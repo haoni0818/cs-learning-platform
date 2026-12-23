@@ -4,6 +4,7 @@ The answers are intentionally public. Never use this bundle as evidence for mark
 No school API, student files, environment secrets or past-paper bank are needed.
 """
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 from random import Random
@@ -119,7 +120,8 @@ def build(out, student_origin=None):
                "deploy/vercel/studio-log.js", "deploy/vercel/studio-drafts.js", "deploy/vercel/studio-editor.js",
                "deploy/vercel/studio-round.js", "deploy/vercel/studio-remix.js",
                "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js",
-               "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js", "deploy/vercel/oop.js",
+               "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js",
+               "deploy/vercel/code-coach.js", "deploy/vercel/oop.js",
                "deploy/vercel/paper-focus.js", "deploy/vercel/paper-pack.js")
     # Compile feedback from the same stable example order as the bank.
     # Raw responses are never needed to build, train or fetch a diagnosis.
@@ -139,6 +141,13 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
+    # The interpreter binary stays cached. Refresh the small check runner
+    # whenever its assertion reporting or isolated worker changes.
+    runner = b"./python-runner.html"
+    if files["recall.js"].count(runner) != 1:
+        raise ValueError("Expected one Python runner URL")
+    revision = sha256(files["python-runner.html"]).hexdigest()[:12].encode()
+    files["recall.js"] = files["recall.js"].replace(runner, runner + b"?v=" + revision)
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),

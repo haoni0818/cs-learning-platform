@@ -1,5 +1,6 @@
 """Exercise the exact deployment boundary with a dummy web configuration."""
 from pathlib import Path
+from hashlib import sha256
 from tempfile import TemporaryDirectory
 import re
 import unittest
@@ -31,6 +32,8 @@ class ClassPages(unittest.TestCase):
             version, = re.findall(r'src="\./cloud.js\?v=([a-f0-9]{12})"',html)
             self.assertIn(f'src="./cloud.js?v={version}"', teacher)
             self.assertIn(f'bank.json?v={version}',(target/'study.js').read_text('utf8'))
+            runner = sha256((target/'python-runner.html').read_bytes()).hexdigest()[:12]
+            self.assertIn(f'python-runner.html?v={runner}',(target/'recall.js').read_text('utf8'))
             for page in (html, teacher):
                 self.assertIn(release.CONNECT, page)
                 self.assertNotIn('unsafe-inline', page)

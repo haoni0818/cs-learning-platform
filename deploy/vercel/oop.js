@@ -108,7 +108,7 @@ window.OOPPractice=(()=>{
     const tools=add(editor,'div','oop-tools');
     const reset=button(tools,'','Reset',()=>{
       if(input.value===task.starter||!window.confirm('Replace your code with the starter? Your best score will stay.'))return;
-      input.value=task.starter;changed();input.focus();
+      coach.reset();input.value=task.starter;changed();input.focus();
     });
     button(tools,'','Download .py',()=>{
       const a=add(tools,'a');
@@ -141,29 +141,14 @@ window.OOPPractice=(()=>{
     lines();input.oninput=changed;input.onscroll=align;
     const observer=new ResizeObserver(()=>{if(!input.isConnected)observer.disconnect();else align();});
     observer.observe(input);
-    input.onkeydown=e=>{
-      if(e.isComposing)return;
-      if(input.readOnly)return;
-      if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();checkButton.click();return;}
-      if(e.key!=='Enter'&&e.key!=='Tab'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return;
-      e.preventDefault();
-      const line=input.value.slice(0,input.selectionStart).split('\n').at(-1);
-      const text=e.key==='Tab'?'    ':'\n'+line.match(/^\s*/)[0]+(line.trimEnd().endsWith(':')?'    ':'');
-      if(input.value.length+text.length-(input.selectionEnd-input.selectionStart)>input.maxLength)return;
-      input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
-      changed();
-      const y=(input.value.slice(0,input.selectionStart).split('\n').length+1)*22;
-      if(y>input.scrollTop+input.clientHeight)input.scrollTop=y-input.clientHeight+12;
-    };
-    const lineLink=(host,n)=>{
-      if(!Number.isInteger(n)||n<1)return;
-      button(host,'oop-line','Line '+n,()=>{
-        const text=input.value.split('\n');
-        const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
-        input.focus();input.setSelectionRange(start,start+(text[n-1]||'').length);
-        input.scrollTop=Math.max(0,(n-4)*22);
-      });
-    };
+    window.CodeCoach.bindEditor(input,()=>checkButton.click());
+    const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
+      current.best=Math.max(current.best,passed);update();
+      if(passed===task.tests.length){
+        const next=tasks[pos+1];
+        button(summary,'small-btn',next?'Next task':'All tasks',()=>open(next?.id));
+      }
+    }});
     async function run(mark){
       if(running){stop();return;}
       const control=new AbortController();running=control;
@@ -173,32 +158,7 @@ window.OOPPractice=(()=>{
         const r=await window.PythonPractice.run(input.value,mark?task.tests.map(t=>t.code):[],
           control.signal,text=>{report.textContent=text;});
         if(control.signal.aborted||!report.isConnected)return;
-        report.replaceChildren();
-        if(r.message){
-          lineLink(report,r.line);add(report,'strong','oop-error',r.message);
-        }else if(mark){
-          if(r.rows.length!==task.tests.length)throw Error('Check incomplete. Try again.');
-          const passed=r.rows.filter(x=>x.ok).length;
-          current.best=Math.max(current.best,passed);update();
-          const summary=add(report,'div','oop-summary');
-          add(summary,'strong','',passed+' / '+task.tests.length+' checks passed');
-          if(passed===task.tests.length){
-            const next=tasks[pos+1];
-            button(summary,'small-btn',next?'Next task':'All tasks',()=>open(next?.id));
-          }
-          let first=true;
-          r.rows.forEach((v,i)=>{
-            const test=task.tests[i];
-            if(v.ok){add(report,'div','oop-ok','✓  '+test.name);return;}
-            const fail=add(report,'details','oop-fail');fail.open=first;first=false;
-            add(fail,'summary','',test.name+' · Review');
-            lineLink(fail,v.line);
-            add(fail,'p','',v.message.replace(/^AssertionError: /,''));
-            add(fail,'small','',test.hint);
-          });
-        }else add(report,'strong','','Run complete');
-        if(r.output)add(report,'pre','oop-output',r.output);
-        else if(!mark&&!r.message)add(report,'p','','No output. Use print() to inspect values or Check code to run the tests.');
+        coach.display(r,mark);
       }catch(error){
         report.textContent=control.signal.aborted?'Stopped. Your draft is safe.':error.message;
       }finally{

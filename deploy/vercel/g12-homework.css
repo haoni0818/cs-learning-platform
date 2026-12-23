@@ -35,6 +35,11 @@
 .library pre,.library textarea{display:block;width:100%;font:14px/1.55 Consolas,ui-monospace,monospace;tab-size:4;padding:14px;border-radius:12px;margin:10px 0;color:var(--ink);background:#f3f7f5}
 .library pre{overflow:auto;white-space:pre}
 .library textarea{border:1px solid #93b9ab;resize:vertical;background:white;min-height:155px}
+.library-python{position:relative;margin:10px 0}
+.library-python textarea{margin:0;padding-left:3.25em;line-height:23px;scrollbar-width:thin;scrollbar-color:#9dbbb0 transparent}
+.library-lines{position:absolute;inset:1px auto 1px 1px;width:2.65em;padding:14px .55em 34px 0;border-radius:11px 0 0 11px;background:#eff5f2;color:#506d65;white-space:pre;text-align:right;pointer-events:none;user-select:none;overflow:hidden;font:14px/23px Consolas,ui-monospace,monospace}
+.library-result:not(:empty){border:1px solid var(--line);padding:14px 16px;border-radius:15px}
+.library .code-coach .oop-output{white-space:pre-wrap;overflow-wrap:anywhere}
 .library label{font-weight:650}
 .library-result{font-size:14px;color:#175341}
 .library-nav{border-top:1px solid var(--line);margin-top:24px;padding-top:17px}
@@ -45,6 +50,7 @@
 @media(max-width:800px){
   .library-grid{grid-template-columns:minmax(0,1fr)}
   .library textarea{font-size:16px}
+  .library-lines{font-size:16px}
   .library pre{font-size:13px}
 }
 @media(max-width:560px){

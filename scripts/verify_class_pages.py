@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from hashlib import sha256
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 import re
@@ -47,12 +48,17 @@ def verify(build):
     if not match or any(f'"./{name}{match[1]}"' not in home for name in ASSETS):
         raise ValueError('index.html: missing or inconsistent asset versions')
     version = match[1]
+    runner = '?v=' + sha256((build / 'python-runner.html').read_bytes()).hexdigest()[:12]
 
     def check(name):
         query = version if name in ASSETS | {'bank.json'} else ''
         if name == 'park-sample.html':
             query = '?example=1'
+        if name == 'python-runner.html':
+            query = runner
         body = compare(build, name, query)
+        if name == 'recall.js' and f'./python-runner.html{runner}'.encode() not in body:
+            raise ValueError('recall.js: inconsistent Python checker version')
         if name == 'teacher.html' and f'src="./cloud.js{version}"'.encode() not in body:
             raise ValueError('teacher.html: inconsistent cloud.js version')
         if name == 'study.js' and f"fetch('./bank.json{version}'".encode() not in body:
