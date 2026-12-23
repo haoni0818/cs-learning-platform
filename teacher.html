@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4zu4rTxLv7lcIMzwquPfd8hxSh/gyzoE/JgfX8LnKGE='; style-src 'sha256-F3SRHs3x2Fk8GhWLrUT1q3iJ3qyNz8lTHNcgeCCO1X4='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1TRzxcpwj6hdfhRMGWPGTo2ErKlsuybqHCtaj7qL/yk='; style-src 'sha256-F3SRHs3x2Fk8GhWLrUT1q3iJ3qyNz8lTHNcgeCCO1X4='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -593,7 +593,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=8a4f083624aa"></script>
+<script src="./cloud.js?v=8f0185b59cf0"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2110,7 +2110,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=86#skill/'+id;
+        link.href='./?v=87#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');

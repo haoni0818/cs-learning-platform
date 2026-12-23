@@ -1088,6 +1088,542 @@ window.G12Focus=(()=>{
 })();
 ;
 'use strict';
+
+// The Week 1 editor holds both prose and code. Check only Q3(c) or Q4(a,b).
+// All diagnostics are fixed text. No student expression is evaluated.
+window.G12Logic=(()=>{
+  const limited=(title,hint)=>({status:'limited',title,hint});
+  const review=(line,title,hint)=>({status:'review',title,hint,line});
+  const pass=(title,hint)=>({status:'pass',title,hint});
+  const variable=name=>/^[A-Z]/.test(name);
+  const identifier=word=>typeof word==='string'&&/^[a-zA-Z]\w*$/.test(word);
+  const scope=facts=>facts?
+    limited('Check part (c)','Put the two new facts under (c), one per line. Keep your explanations in (a) and (b).'):
+    limited('Check the rule and goal','Label the rule (a) and the goal (b). Put your matches and explanation under (c).');
+
+  function tokens(raw,facts){
+    const lines=[];
+    let part='';
+    for(const [i,line] of raw.split(/\r\n?|\n/).entries()){
+      if(!line.trim()||/^\s*\x60{3}/.test(line))continue;
+      // Split inline labels only at clear boundaries. A unary argument
+      // such as the B in free(B) must never start a new part.
+      const text=line.replace(/\/\/.*|[%#].*$/,'').replace(/\x60/g,'');
+      for(let piece of text.split(/(?<=[.)])\s+(?=\([A-Ca-c]\)|[A-Ca-c][.):])| (?=\([abc]\) [a-z]\w*\s*\()/)){
+        piece=piece.trim().replace(/^[-*•]\s*/,'').replace(/^(?:\(\d+\)|(?:Q\s*)?\d+[.):\-]?)\s*/i,'');
+        const tag=/^(?:part\s*)?(?:\(([abc])\)|([abc])[.):])\s*[-:]?\s*/i.exec(piece);
+        if(tag){
+          part=(tag[1]||tag[2]).toLowerCase();
+          piece=piece.slice(tag[0].length).replace(/^(?:\(\d+\)|\d+[.):])\s*/,'');
+        }
+        piece=piece.replace(/^(?:facts?\s*\d*|goal|rule|query)\s*[:=\-]\s*/i,'').trim();
+        if(piece)lines.push({piece,part,line:i+1});
+      }
+    }
+    const tagged=lines.some(row=>row.part);
+    const result=[];
+    let depth=0;
+    for(const {piece,part,line} of lines){
+      if(facts?tagged&&part!=='c':part==='c')continue;
+      const explicit=facts?part==='c':part==='a'||part==='b';
+      if(!depth&&!/^(?:[a-z]\w*\s*\(|(?:if|and|or|on|open|offer|about|free|wants)\b|[?,:(.)])/i.test(piece)){
+        if(explicit)return [];
+        continue;
+      }
+      for(const value of piece.match(/[A-Za-z0-9_]+|\?-|\S/g)){
+        result.push({value,part,line});
+        if(value==='(')depth++;
+        if(value===')')depth--;
+      }
+    }
+    return result;
+  }
+
+  // Parse flat predicate applications. Stop at an ambiguous fragment so
+  // that a well-formed prefix alone cannot pass the check.
+  function read(stream,facts){
+    let i=0;
+    const at=()=>stream[i]?.value;
+    function take(word){
+      if(at()?.toUpperCase()!==word)return false;
+      i++;return true;
+    }
+    const syntax=line=>review(line,'Check the arguments','Use parentheses around the arguments and commas between them. Check for a missing closing parenthesis.');
+    function atom(){
+      const name=stream[i++];
+      if(!identifier(name?.value))return scope(facts);
+      if(!take('('))return syntax(name.line);
+      const args=[];
+      while(identifier(at())){
+        args.push(stream[i++]);
+        if(!take(','))break;
+        if(!identifier(at()))return syntax(name.line);
+      }
+      if(!take(')'))return syntax(name.line);
+      return {name:name.value,args,line:name.line,part:name.part};
+    }
+    const clauses=[];
+    while(i<stream.length){
+      const query=take('?-')||take('?');
+      const head=atom();
+      if(head.status)return head;
+      const body=[];
+      if(take('IF')){
+        if(facts||query)return review(head.line,'Check the clause type','Use a direct statement here. IF introduces a rule with conditions.');
+        do{
+          const condition=atom();
+          if(condition.status)return condition;
+          body.push(condition);
+        }while(take('AND'));
+      }
+      if(facts&&query)return review(head.line,'Write a fact','A fact states what holds. Remove the query marker.');
+      const end=take('.')||(!facts&&!body.length&&take('?'));
+      if(i<stream.length){
+        const next=stream[i];
+        if(/^(?:IF|AND|OR|,|:|;|wants|about|free)$/i.test(next.value))return facts?
+          review(next.line,'Separate the facts','Write each fact as its own clause ending in a full stop.'):
+          review(next.line,'Check the connectors','Use IF after the rule head and AND between required conditions.');
+        if(!end&&next.line===stream[i-1].line&&next.part===head.part)return scope(facts);
+      }
+      clauses.push({...head,body});
+      if(clauses.length>2)return scope(facts);
+    }
+    return clauses;
+  }
+
+  function checkFacts(clauses){
+    const seen=new Set();
+    for(const {line,name,args} of clauses){
+      if(!['on','open'].includes(name))return review(line,'Check the predicate','Use a predicate already in the catalogue. Check its spelling and lowercase initial.');
+      if(seen.has(name))return review(line,'Check the second fact','One fact places a book in a bay. The other states that readers can enter the bay.');
+      seen.add(name);
+      if(args.length!==(name==='on'?2:1))return review(line,'Count the arguments','Compare the number of arguments with the same predicate in the numbered facts.');
+      const upper=args.find(t=>variable(t.value));
+      if(upper)return review(upper.line,'Use constants in a fact','An uppercase initial marks a variable. These facts describe a particular book and bay.');
+      if(name==='on'&&args[0].value!=='dunes')return review(args[0].line,'Check the book','The first argument identifies the book. Use the name from part (c).');
+      if(args.at(-1).value!=='gold')return review(args.at(-1).line,'Check the bay','Both facts need the same bay named in part (c).');
+    }
+    if(clauses.length!==2)return scope(true);
+    return pass('Both facts match','This checks part (c) only. Remember the line numbers and predicate details in (a) and (b).');
+  }
+
+  function checkRule(clauses){
+    const [head,goal]=clauses;
+    if(!head||head.part==='b'||clauses.length===1&&!head.body.length&&!head.part)return scope(false);
+    if(head.name!=='offer'||head.args.length!==2)return review(head.line,'Check the rule head','Use the requested predicate with two arguments in member, book order.');
+    if(!head.body.length)return review(head.line,'Add the rule conditions','A rule needs IF after its head and a set of conditions.');
+    const [member,book]=head.args.map(arg=>arg.value);
+    if(member===book||!variable(member)||!variable(book))return review(head.line,'Keep the rule general','Use distinct variables for the member and book. Variables start with uppercase letters.');
+    const seen=new Set();
+    let topic;
+    for(const {line,name,args,part} of head.body){
+      if(part==='b')return scope(false);
+      if(!['wants','about','free'].includes(name))return review(line,'Check the condition','Use a predicate from the given facts. Keep its spelling and lowercase initial.');
+      if(seen.has(name))return limited('Repeated condition','The quick check supports one condition per predicate. Check whether the repetition is necessary.');
+      seen.add(name);
+      if(args.length!==(name==='free'?1:2))return review(line,'Count the arguments','Compare the arguments of this condition with the corresponding facts.');
+      if(args[0].value!==(name==='wants'?member:book))return review(args[0].line,'Follow the variable',name==='wants'?
+        'Use the member from the rule head when you look up the preferred topic.':
+        'Follow the book variable from the rule head through the topic and availability checks.');
+      if(name!=='free'){
+        const {value,line:where}=args[1];
+        if(!variable(value)||value===member||value===book)return review(where,'Keep the topic separate','Use a topic variable distinct from both the member and the book.');
+        if(topic&&value!==topic)return review(where,'Link the topics','The reader’s preference and the book’s topic must agree. Check that both conditions share one topic variable.');
+        topic=value;
+      }
+    }
+    if(seen.size!==3)return review(head.line,'Look for a missing condition',seen.has('free')?
+      'How does the rule connect the reader’s preference to the topic of a particular book?':
+      'A book can match the topic but be unavailable. Which fact tests availability?');
+    if(!goal)return limited('Add the goal','Include a separate query for part (b) after your rule.');
+    if(goal.body.length||goal.name!=='offer'||goal.args.length!==2)return review(goal.line,'Check the goal','Query the rule with two arguments. Keep the conditions in the rule itself.');
+    if(goal.args[0].value!=='m1'||!variable(goal.args[1].value))return review(goal.line,'Check the goal arguments','Fix the member named in part (b) and leave the book as a variable with an uppercase initial.');
+    return pass('Rule and goal match','This checks (a) and (b) only. Trace the matches in order and explain the excluded book in (c).');
+  }
+
+  function check(id,raw){
+    const facts=id==='clauses';
+    if((!facts&&id!=='rules')||typeof raw!=='string'||raw.length>6000||raw.includes('\0'))return limited('No check available','Use a plain text answer for this logic question.');
+    const clauses=read(tokens(raw,facts),facts);
+    if(clauses.status)return clauses;
+    return facts?checkFacts(clauses):checkRule(clauses);
+  }
+  return Object.freeze({check});
+})();
+;
+'use strict';
+// Q5 is a supplied program. Recreate its loads from the published table,
+// without a second copy of the correct rows or a mark scheme in the client.
+window.G12Trace=(()=>{
+  function counter(code){
+    const [table,body]=code.split('\n\n');
+    const lines=table?.split('\n');
+    if(!body||lines.length!==2||!lines[0].startsWith('Address ')||!lines[1].startsWith('Start value '))return null;
+    const addresses=lines[0].trim().split(/\s+/).slice(1).map(Number);
+    const values=lines[1].trim().split(/\s+/).slice(2).map(Number);
+    const memory=new Map(addresses.map((a,i)=>[a,values[i]]));
+    const match=body.trim().replace(/\s+/g,' ').match(
+      /^LDR #(\d+) NEXT: LDX (\d+) CMP #(\d+) JPE DONE ADD (\d+) STO \4 INC IX JMP NEXT DONE: END$/);
+    if(!match||!addresses.length||values.length!==addresses.length||memory.size!==addresses.length||
+      ![...addresses,...values].every(Number.isSafeInteger))return null;
+    const [first,base,stop,sum]=match.slice(1).map(Number),loads=[];
+    if(!memory.has(sum))return null;
+    for(let ix=first;loads.length<memory.size;ix++){
+      const address=base+ix;
+      if(!memory.has(address))break;
+      const acc=memory.get(address);
+      loads.push([ix,address,acc]);
+      if(acc===stop)return {loads,sum,total:memory.get(sum)};
+      memory.set(sum,memory.get(sum)+acc);
+    }
+    return null;
+  }
+
+  const limited=(hint,line)=>({status:'limited',title:'Check the trace format',hint,line});
+  const review=(title,hint,line)=>({status:'review',title,hint,line});
+  const columns=['IX','address','ACC'];
+  const hints=[
+    'Start with the value loaded by LDR. Count only INC instructions that ran before this load.',
+    'Add the current IX to the base address in LDX. Write the address here, then look up its value.',
+    'Read the value stored at this address. Record ACC immediately after LDX, before ADD.'
+  ];
+  function row(text){
+    const value=text.replace(/^(?:load\s*\d+[:.)]|\d+[.)])\s*/i,'')
+      .replace(/^\s*\|/,'').replace(/\|\s*$/,'').trim();
+    const parts=value.split(/\s*[|,;]\s*|\s+/);
+    if(parts.length===3&&parts.every(x=>/^[+-]?\d{1,9}$/.test(x)))return parts.map(Number);
+    const labelled=value.match(/^IX\s*[:=]\s*([+-]?\d{1,9})[\s,;|]+(?:address|addr)\s*[:=]\s*([+-]?\d{1,9})[\s,;|]+ACC\s*[:=]\s*([+-]?\d{1,9})$/i);
+    return labelled?labelled.slice(1).map(Number):null;
+  }
+  function check(raw,code){
+    if(typeof raw!=='string'||raw.length>6000||!raw.trim())return limited('Enter your trace first. Use one line per LDX in the order IX, address, ACC.');
+    const model=typeof code==='string'&&counter(code);
+    if(!model)return {status:'limited',title:'Trace check unavailable',hint:'You can still submit your work for teacher review.'};
+    const rows=[];
+    let inTotal=false,total=null,totalLine;
+    for(const [i,original] of raw.split(/\r?\n/).entries()){
+      const line=i+1;
+      let text=original.trim();
+      const label=text.match(/^(?:\(([ab])\)|([ab])[.)])\s*:?\s*/i);
+      if(label){
+        if((label[1]||label[2]).toLowerCase()==='b')inTotal=true;
+        text=text.slice(label[0].length);
+      }
+      if(!text)continue;
+      if(!inTotal&&/^(?:the\s+)?(?:final\s+|total\b|M\s*\[)/i.test(text))inTotal=true;
+      if(inTotal){
+        // A reason can contain addresses and other numbers. Recognise only
+        // a separate value or an explicit assignment at the start of a line.
+        const value=text.replace(/^(?:the\s+)?(?:final\s+)?value\s+(?:of|at)\s+(?=M\s*\[)/i,'');
+        const m=value.match(/^(?:(?:the\s+)?(?:final\s+)?(?:total|value|M\s*\[\s*(\d+)\s*\])\s*(?:is\b|=|:|←)?\s*)?([+-]?\d{1,9})(?:[.,;]?$|[.,;]?\s+[A-Za-z])/i);
+        if(!m)continue;
+        if(/\b(?:or|plus|minus|and)\s+[+-]?\d+\b/i.test(value))return limited('Put one final total on its own line, then add your explanation below it.',line);
+        if(m[1]!==undefined&&Number(m[1])!==model.sum)return review('Check the final address','Use the location written by STO for your total.',line);
+        if(total!==null)return limited('Give one final total on its own line, followed by your reason.',line);
+        total=Number(m[2]);totalLine=line;
+        continue;
+      }
+      if(/^\|?\s*IX[\s,|;]+(?:addr(?:ess)?(?:\s+read)?)[\s,|;]+ACC\s*\|?$/i.test(text)||/^[\s:|-]+$/.test(text))continue;
+      const values=row(text);
+      if(!values)return limited('Write three numbers on each load line in the order IX | Address | ACC. Start the total with (b).',line);
+      rows.push({values,line});
+    }
+    if(!rows.length)return limited('Write a separate row for each LDX, with three numbers in the order IX | Address | ACC.');
+    for(const [i,{line,values}] of rows.entries()){
+      const expected=model.loads[i];
+      if(!expected)return review('Check the extra load','Look at CMP and JPE after your previous row. Does execution reach LDX again?',line);
+      const j=expected.findIndex((v,k)=>v!==values[k]);
+      if(j!==-1)return review('Load '+(i+1)+' · Check '+columns[j],hints[j],line);
+    }
+    if(rows.length<model.loads.length)return review('Follow the next instruction','Trace CMP and JPE after your last row. Include the load that sends execution to DONE.',rows.at(-1).line);
+    if(total===null)return {status:'limited',title:'Load rows match',hint:'Add a line starting with (b) and the final total, then explain why the loop stops.'};
+    if(total!==model.total)return review('Recheck the running total','Your loads match. Follow ADD and STO only on passes that reach them. Keep the stored total separate from ACC.',totalLine);
+    return {status:'pass',title:'Load rows and total match',hint:'Finish part (b) by explaining how the comparison and jump affect the next address. Your teacher reviews the explanation.'};
+  }
+  return Object.freeze({check});
+})();
+;
+'use strict';
+
+// A small interpreter for the instruction table in Library systems Q6.
+// Only CMP sets the equality flag. No initial ACC, flag or scratch memory
+// is assumed. Use denary integers without inventing a machine word size.
+window.G12Assembly=(()=>{
+  const maxSteps=4096,visible=40;
+  const opcodes=new Set(['LDD','LDM','CMP','JPE','JMP','SUB','STO','END']);
+  const name=/^[A-Za-z_][A-Za-z_0-9]*$/;
+  const issue=(title,hint,line,status='review')=>({status,title,hint,...(line?{line}:{})});
+  const limited=(title,hint,line)=>issue(title,hint,line,'limited');
+  const tooLarge=line=>limited('Number outside the simulator range',
+    'Use smaller whole numbers so the simulator can calculate every step exactly.',line);
+
+  function parse(raw){
+    if(typeof raw!=='string'||raw.length>6000||raw.includes('\0')){
+      return limited('Cannot read this program','Use up to 6,000 characters of plain text.');
+    }
+    const code=[],labels=new Map();
+    const lines=raw.split(/\r\n?|\n/);
+    for(let i=0;i<lines.length;i++){
+      const line=i+1;
+      let text=lines[i].split(/;|\/\//,1)[0].trim();
+      if(!text)continue;
+      if(text.includes(':')){
+        const colon=text.indexOf(':'),label=text.slice(0,colon).trim().toUpperCase();
+        if(/^(JPE|JMP)\s/.test(label))return issue('Check the jump destination','Use a colon only where the label is defined. Remove it from the jump instruction.',line);
+        if(!name.test(label))return issue('Check the label','Start a label with a letter or underscore and put a colon after its name.',line);
+        if(labels.has(label))return issue('Repeated label','Give each destination a different name. The simulator ignores capitalisation.',line);
+        labels.set(label,{at:code.length,line});
+        text=text.slice(colon+1).trim();
+        if(!text)continue;
+      }
+      const op=text.split(/\s/,1)[0].toUpperCase();
+      const arg=text.slice(op.length).trim();
+      const row={op,line};
+      if(!opcodes.has(op)){
+        if(opcodes.has(arg.split(/\s/,1)[0].toUpperCase())){
+          return issue('Check the label','Put a colon after a label and before its instruction.',line);
+        }
+        return issue('Unknown instruction','Use one of the eight instructions in the table. Put one instruction on each line.',line);
+      }
+      if(op==='END'){
+        if(arg)return issue('Unexpected operand','END takes no operand. Put the next instruction on a new line.',line);
+      }else if(op==='JMP'||op==='JPE'){
+        if(!name.test(arg))return issue('Check the jump destination','Use a label name after '+op+'. Include the colon only where you define the label.',line);
+        row.label=arg.toUpperCase();
+      }else{
+        const direct=op==='LDD'||op==='STO';
+        if(direct&&!/^\d+$/.test(arg)){
+          return issue('Check the address',op+' needs a denary address. Use a plain number without # or brackets.',line);
+        }
+        if(!direct&&!/^#\s*[+-]?\d+$/.test(arg)){
+          return issue('Check the immediate value',op+' takes # followed by a whole number. This operand is a value, not a memory address.',line);
+        }
+        row.n=Number(direct?arg:arg.slice(1));
+        if(!Number.isSafeInteger(row.n))return tooLarge(line);
+      }
+      row.text=op+(row.label?' '+row.label:row.n===undefined?'':' '+(op==='LDD'||op==='STO'?'':'#')+row.n);
+      code.push(row);
+    }
+    if(!code.length)return limited('No instructions yet','Write one instruction per line, then run the check.');
+    for(const row of code){
+      if(!row.label)continue;
+      const target=labels.get(row.label);
+      if(!target)return issue('Unknown jump destination','Check the spelling of the target label and define it with a colon.',row.line);
+      if(target.at===code.length)return issue('Empty destination','Add an instruction at this destination. A label on its own cannot stop execution.',target.line);
+      row.to=target.at;
+    }
+    return {code};
+  }
+
+  function verdict(sample,lastStore,end){
+    const {stock,actualStock,expectedStock,actualResult,expectedResult}=sample;
+    if(actualStock!==expectedStock){
+      return issue('Check the saved stock',!lastStore[0]?
+        'The program reached END without writing the new stock. What value is still in memory?' :
+        stock===0?'Trace the path taken when the stock starts at zero. Which instruction changes the stock?' :
+        'Compare ACC before and after the stock update. Check the value stored at address 220.',lastStore[0]||end);
+    }
+    if(actualResult!==expectedResult){
+      return issue('Check the request result',!lastStore[1]?
+        'This path leaves the previous result at address 221. Check which instruction should update it.' :
+        'Check ACC when you write the result. It should describe this request even when the remaining stock is zero.',lastStore[1]||end);
+    }
+    return {status:'pass',title:'This case passed',hint:'Other starting values may take different paths.'};
+  }
+
+  function execute(code,stock,previous,trace){
+    const mem=new Map([[220,stock],[221,previous]]),lastStore=[];
+    let pc=0,acc=null,equal=null,count=0;
+    const history=[];
+    function finish(result){
+      if(!trace)return result;
+      if(!result.example)result.detail='Starting stock '+stock+' · Previous result '+previous;
+      if(count>visible){
+        result.detail=(result.detail?result.detail+'. ':'')+'Showing the last '+visible+' of '+count+' instructions.';
+        const split=count%visible;
+        result.steps=history.slice(split).concat(history.slice(0,split));
+      }else if(count)result.steps=history;
+      return result;
+    }
+    while(count<maxSteps){
+      const row=code[pc];
+      if(!row)return finish(issue('Missing stop','Execution ran off the end. Check how this path reaches END.',code.at(-1).line));
+      const {op,n,line}=row;
+      let next=pc+1;
+      if(acc===null&&(op==='CMP'||op==='STO'||op==='SUB')){
+        return finish(issue('ACC has no value yet','Check which instruction loads ACC before this '+op+'. Its starting value is unspecified.',line));
+      }
+      switch(op){
+        case 'LDD':
+          if(!mem.has(n))return finish(issue('Uninitialised address','Only 220 and 221 have starting values. Store a value before reading another address.',line));
+          acc=mem.get(n);
+          break;
+        case 'LDM': acc=n;break;
+        case 'CMP': equal=acc===n;break;
+        case 'JPE':
+          if(equal===null)return finish(issue('Missing comparison','JPE uses the result of a comparison. Trace this path back to a CMP.',line));
+          if(equal)next=row.to;
+          break;
+        case 'JMP': next=row.to;break;
+        case 'SUB':
+          acc-=n;
+          if(!Number.isSafeInteger(acc))return finish(tooLarge(line));
+          break;
+        case 'STO':
+          mem.set(n,acc);
+          if(n===220||n===221)lastStore[n-220]=line;
+          break;
+      }
+      if(trace){
+        const step={line,op:row.text,acc,stock:mem.get(220),result:mem.get(221)};
+        if(op==='CMP')step.comparison=equal;
+        if(op==='JMP'||op==='JPE')step.jump=op==='JMP'||equal?code[next].line:null;
+        history[count%visible]=step;
+      }
+      count++;
+      if(op==='END'){
+        const example={stock,previous,actualStock:mem.get(220),actualResult:mem.get(221),
+          expectedStock:Math.max(0,stock-1),expectedResult:Number(stock>0)};
+        return finish({...verdict(example,lastStore,line),example});
+      }
+      if(next===pc)return finish(issue('Jump to the same instruction','This jump repeats without changing any value. Check the destination label.',line));
+      pc=next;
+    }
+    return finish(limited('Instruction limit reached','No END was reached in '+maxSteps+' steps. Check whether the loop can exit.',code[pc]?.line));
+  }
+
+  function run(raw,stock,previous){
+    if(!Number.isInteger(stock)||stock<0||stock>99||![0,1].includes(previous)){
+      return limited('Check the starting values','Use a stock of 0 to 99 and a previous result of 0 or 1.');
+    }
+    const parsed=parse(raw);
+    return parsed.code?execute(parsed.code,stock,previous,true):parsed;
+  }
+
+  function check(raw){
+    const parsed=parse(raw);
+    if(!parsed.code)return parsed;
+    // Prioritise the last copy, a stale success and the upper boundary.
+    // Save one diagnostic trace only. All runs start with fresh memory.
+    const cases=[1,0,99];
+    for(let stock=2;stock<99;stock++)cases.push(stock);
+    let example;
+    for(const stock of cases){
+      for(const previous of stock===0?[1,0]:[0,1]){
+        const result=execute(parsed.code,stock,previous,!example);
+        if(result.status!=='pass')return !example?result:execute(parsed.code,stock,previous,true);
+        example??=result;
+      }
+    }
+    return {...example,title:'All 200 cases passed',
+      hint:'Both previous results were checked for every stock from 0 to 99. Your teacher awards the marks.'};
+  }
+  return Object.freeze({check,run});
+})();
+;
+'use strict';
+
+// Optional help for the editable copy only. Nothing in this view sets a
+// submission flag, awards a mark or becomes part of a synced draft.
+window.G12Checks=(()=>{
+  const scope={
+    clauses:'Part (c) · Two facts',
+    rules:'Parts (a) and (b) · Rule and goal',
+    trace:'Load rows and total',
+    program:'Stock and result'
+  };
+  function check(q,raw){
+    if(!raw.trim())return {status:'limited',title:'Try the question first',hint:'Write an answer above to get feedback.'};
+    switch(q.id){
+      case 'clauses':case 'rules':return window.G12Logic.check(q.id,raw);
+      case 'trace':return window.G12Trace.check(raw,q.code);
+      case 'program':return window.G12Assembly.check(raw);
+    }
+  }
+  function table(host,add,labels,cls){
+    const view=add(host,'table',cls);
+    const header=add(add(view,'thead'),'tr');
+    for(const label of labels)add(header,'th','',label).scope='col';
+    return add(view,'tbody');
+  }
+  function compare(host,add,ex){
+    add(host,'p','sim-start','Starting stock '+ex.stock+' · Previous result '+ex.previous);
+    const body=table(host,add,['At END','Expected','Yours'],'sim-compare');
+    for(const [label,value,expected] of [['Stock',ex.actualStock,ex.expectedStock],['Result',ex.actualResult,ex.expectedResult]]){
+      const row=add(body,'tr');
+      add(row,'th','',label).scope='row';
+      add(row,'td','',expected);
+      const cell=add(row,'td',value===expected?'':'sim-diff',value);
+      if(value!==expected)cell.setAttribute('aria-label',value+' differs from expected '+expected);
+    }
+  }
+  function trace(host,add,report,raw){
+    const box=add(host,'details','sim-trace');
+    add(box,'summary','','Instruction trace');
+    const draw=({steps,example,detail})=>{
+      content.replaceChildren();
+      add(content,'p','sim-key','After each instruction · 220 is stock, 221 is the result.');
+      if(report.status==='pass'&&detail)add(content,'p','sim-key',detail);
+      const body=table(content,add,['Line','Code','ACC','220','221'],'sim-steps');
+      let last=example?{stock:example.stock,result:example.previous}:null;
+      for(const step of steps){
+        const row=add(body,'tr');
+        add(row,'th','',step.line).scope='row';
+        const op=add(row,'td','',step.op);
+        if('comparison' in step)add(op,'small','',step.comparison?'Equal':'Not equal');
+        if('jump' in step)add(op,'small','',step.jump?'Jump to '+step.jump:'No jump');
+        for(const k of ['acc','stock','result']){
+          const changed=last&&last[k]!==undefined&&step[k]!==last[k];
+          add(row,'td',changed?'sim-changed':'',step[k]??'–');
+        }
+        last=step;
+      }
+    };
+    if(report.status==='pass'){
+      const choice=add(box,'select');
+      choice.setAttribute('aria-label','Trace starting stock and previous result');
+      const cases=[[1,0],[0,1],[99,1]];
+      for(const [n,[stock,prior]] of cases.entries()){
+        add(choice,'option','','Stock '+stock+' · Previous result '+prior).value=String(n);
+      }
+      choice.onchange=()=>draw(window.G12Assembly.run(raw,...cases[Number(choice.value)]));
+    }
+    const content=add(box,'div');
+    draw(report);
+  }
+  function mount(q,{input,controls,result,add,button}){
+    if(!Object.hasOwn(scope,q.id))return;
+    const run=()=>{
+      const raw=input.value;
+      result.replaceChildren();
+      const area=add(result,'div','library-check');
+      let report;
+      try{report=check(q,raw);}
+      catch{
+        report={status:'limited',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
+      }
+      area.dataset.status=report.status;
+      const head=add(area,'div','check-head');
+      add(head,'strong','',report.title);
+      window.CodeCoach.lineLink(input,button,head,report.line);
+      if(report.detail&&report.status!=='pass')add(area,'p','check-detail',report.detail);
+      if(report.example&&report.status!=='pass')compare(area,add,report.example);
+      add(area,'p','',report.hint);
+      if(report.steps?.length)trace(area,add,report,raw);
+      result.scrollIntoView({block:'nearest'});
+    };
+    const action=button(controls,'small-btn','Check answer',run);
+    const label=add(controls,'span','check-scope',scope[q.id]);
+    label.id='check-scope';
+    action.setAttribute('aria-describedby',label.id);
+    input.onkeydown=e=>{
+      if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();run();}
+    };
+  }
+  return Object.freeze({mount});
+})();
+;
+'use strict';
 window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
   const deadline=Date.parse('2026-12-28T00:00:00+08:00');
@@ -1417,13 +1953,14 @@ window.G12Homework=(()=>{
       if(locked){
         add(right,'pre','',v.answers[q.id]);
       }else{
-        const editor=q.task?add(right,'div','library-python'):right;
+        const numbered=q.task||q.id==='program';
+        const editor=numbered?add(right,'div','library-editor'):right;
         const input=add(editor,'textarea');
         input.id='library-answer';label.htmlFor=input.id;
         input.autocapitalize='off';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');
-        input.rows=q.task?18:10;input.maxLength=week.limit;
+        input.rows=q.task?18:q.id==='program'?14:10;input.maxLength=week.limit;
         input.placeholder=q.placeholder||'';input.value=answers[q.id];
-        if(q.task)input.wrap='off';
+        if(numbered)input.wrap='off';
         const controls=add(right,'div','library-actions');
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
@@ -1433,7 +1970,7 @@ window.G12Homework=(()=>{
           if(!conflict){notify('Saving…');timer=setTimeout(flush,700);}
         }
         input.oninput=update;
-        if(q.task){
+        if(numbered){
           const numbers=add(editor,'div','library-lines');
           numbers.setAttribute('aria-hidden','true');
           const sync=()=>{numbers.scrollTop=input.scrollTop;};
@@ -1444,6 +1981,8 @@ window.G12Homework=(()=>{
           input.addEventListener('scroll',sync);
           input.addEventListener('input',lines);
           lines();
+        }
+        if(q.task){
           const task=window.OOPTasks.find(t=>t.id===q.task);
           const coach=window.CodeCoach.create({input,report:result,task,add,button,homework:true});
           const run=button(controls,'small-btn','Check code',async()=>{
@@ -1463,7 +2002,7 @@ window.G12Homework=(()=>{
             }
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
-        }
+        }else window.G12Checks.mount(q,{input,controls,result,add,button});
       }
       const nav=add(panel,'div','library-nav');
       if(prior){
@@ -1525,7 +2064,7 @@ window.G12Homework=(()=>{
 (() => {
   'use strict';
   const credits = [
-    {alias:'ZJC', contribution:'Flashcard drafts'},
+    {handle:'ElizabethZHAO', contribution:'380 Paper 3 flashcard drafts · Chapters 13–17', pr:1},
   ];
   if (!credits.length || typeof document === 'undefined') return;
   const footer = document.querySelector('body > footer');
@@ -1557,7 +2096,7 @@ window.G12Homework=(()=>{
       add(item, 'strong', handle ? '@' + handle : alias);
       add(item, 'p', contribution);
       if (!Number.isSafeInteger(pr) || pr < 1) continue;
-      const link = add(item, 'a', 'View on GitHub #' + pr + ' ↗', 'exit');
+      const link = add(item, 'a', 'View pull request #' + pr + ' ↗', 'exit');
       link.style.display = 'inline-block';
       link.style.paddingBlock = '12px';
       link.href = 'https://github.com/haoni0818/cs-learning-platform/pull/' + pr;
@@ -3452,7 +3991,7 @@ window.G12Homework=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=8a4f083624aa',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=8f0185b59cf0',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
