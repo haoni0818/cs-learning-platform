@@ -203,6 +203,8 @@ window.CleanProfile = (() => {
     set(clean,'labs',window.LabLog?.copy(state));
     const studio = window.StudioLog?.list(state);
     if (studio && (studio.mine.length || studio.plays.length)) clean.studio = studio;
+    const rounds=window.ReviewSets?.clean(state);
+    if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
@@ -724,6 +726,7 @@ window.ProfileImport = (() => {
         if (item.examples) add(body,'span','import-stats',count(item.examples,'short example')+' tried');
         if (item.studioCreated) add(body,'span','import-stats',count(item.studioCreated,'Studio question')+' created');
         if (item.studioPlayed) add(body,'span','import-stats',count(item.studioPlayed,'Studio question')+' tried');
+        if (item.topics) add(body,'span','import-stats',count(item.topics,'review topic')+' practised');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};
@@ -978,6 +981,7 @@ window.CloudProgress=(()=>{
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
               labs:Object.keys(state.labs||{}).length,
+              topics:Object.keys(state.topicRounds||{}).length,
               examples:Object.values(state.g12Recall||{}).reduce((sum,rows)=>sum+rows.length,0)+
                 Object.keys(state.networkChecks||{}).length,
               studioCreated:state.studio?.mine?.length||0,studioPlayed:state.studio?.plays?.length||0,
@@ -3685,6 +3689,7 @@ window.PaperCardShelf=(()=>{
   const labs=window.CSLab;
   const studio=window.QuestionStudio;
   const studioViews=new WeakMap();
+  const review=window.TopicReview;
   const coach=window.RepairCoach;
   const networks=window.GuestNetworks;
   const currentTopic=i=>networks.inChapter(state,i);
@@ -4039,6 +4044,22 @@ window.PaperCardShelf=(()=>{
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  function openReview(topic){
+    const fromBook=!!topic||location.hash==='#review'&&history.state?.fromBook===true;
+    const exit=()=>{
+      try{history.replaceState(null,'',fromBook?'#mistakes':'#practice');}catch{}
+      openTab(fromBook?'mistakes':'skills');home();
+      const source=fromBook?app.querySelector('.topic-misses summary'):app.querySelector('.topic-entry');
+      if(source){
+        source.scrollIntoView({block:'center'});
+        source.focus({preventScroll:true});
+      }else revealBook();
+    };
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    try{history.replaceState({fromBook},'','#review');}catch{}
+    review.mount(app,{state,add,button,save,day,exit,fromBook,topic,
+      cloud:profiles.cloud?window.ClassCloud:null});
   }
   // Leaving the round to propose a change must not finish the round twice.
   // Keep the existing DOM, including the rating receipt and question picker.
@@ -5000,7 +5021,7 @@ window.PaperCardShelf=(()=>{
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
@@ -5060,12 +5081,13 @@ window.PaperCardShelf=(()=>{
       const decisions=cases.misses(state);
       const experiments=labs.misses(state);
       const authored=studio.misses(state);
+      const reviewed=window.ReviewSets.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
         decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
-        authored.filter(r=>!r.correct).length;
+        authored.filter(r=>!r.correct).length+reviewed.filter(r=>!r.correct).length;
       const total=add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions,experiments,authored,total,n);return;
+      showMistakes(book,work,cards,warmups,decisions,experiments,authored,reviewed,total,n);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
     const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
@@ -5103,6 +5125,7 @@ window.PaperCardShelf=(()=>{
       const extra=button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
       if(state.chapter===2)extra.classList.add('network-mixed');
     }
+    if(location.hash==='#practice')review.entry(app,{add,button,open:openReview});
     if(!state.chapter&&profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
@@ -5280,7 +5303,7 @@ window.PaperCardShelf=(()=>{
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,total,n){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -5293,6 +5316,7 @@ window.PaperCardShelf=(()=>{
     }
     paperMistakes(wrap,total,n);
     personalIssues(wrap,work,cards);
+    review.mistakes(wrap,reviewed,{add,button,open:openReview});
     cases.mistakes(wrap,decisions,openCase);
     labs.mistakes(wrap,experiments,openLab,{add,button});
     studio.mistakes(wrap,authored,openStudio,{add,button});
@@ -5310,7 +5334,7 @@ window.PaperCardShelf=(()=>{
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length)return;
       const empty=add(wrap,'div','empty-book');
       if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length||window.NetworkExplain.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
@@ -5748,7 +5772,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=0c545938e0a7',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=8c27539fe2a7',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -5845,6 +5869,7 @@ window.PaperCardShelf=(()=>{
       if(location.hash==='#chapter-2')state.chapter=2;else delete state.chapter;
       mode='skills';home();return;
     }
+    if(location.hash==='#review')return openReview();
     if(location.hash.startsWith('#studio')){
       const old=history.state?.studioPage===location.hash?history.state:null;
       openStudio(location.hash,old?.studioSource,old?.studioResult);return;

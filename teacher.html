@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1r0jt+mxNNEBzLdtaSxks/UbVW3n6xOmyu+Aqn7WgLQ='; style-src 'sha256-lNldxnX06Fn1ivWRlx/iQtgtkUaGoCNUeCW3pxDi6hg='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-c/dNp+pSPkHjrsszciHrvk974L8FaCGXcAEkbvSqLWw='; style-src 'sha256-lNldxnX06Fn1ivWRlx/iQtgtkUaGoCNUeCW3pxDi6hg='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -738,7 +738,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=0c545938e0a7"></script>
+<script src="./cloud.js?v=8c27539fe2a7"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2307,7 +2307,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=96#skill/'+id;
+        link.href='./?v=97#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -3967,7 +3967,7 @@ function createG12Insights(host, items, add) {
       const skill = window.G12Focus.related(first.id)[0];
       if (Number.isInteger(skill)) {
         const link = add(suggestion, 'a', 'Open practice example ↗');
-        link.href = './?v=96#skill/' + skill;
+        link.href = './?v=97#skill/' + skill;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.setAttribute('aria-label', 'Open a practice example for Q' + first.number + ' in a new tab');

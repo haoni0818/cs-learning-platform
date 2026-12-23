@@ -756,7 +756,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.topicRounds&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
@@ -7406,6 +7406,911 @@ window.QuestionStudio=(()=>{
     play(row);
   }
   return Object.freeze({tile,misses,mistakes,describe,mount,suggest:group.suggest});
+})();
+
+;
+'use strict';
+
+// Original short Paper 2 practice. Item order is stable within each topic.
+window.RecapG11=[
+  {id:'array',name:'Array indices',chapter:10,items:[
+    {
+      prompt:'Readings are stored in increasing index order. Which index holds the second reading?',
+      code:'DECLARE Reading :\n    ARRAY[3:7] OF INTEGER',
+      choices:['2','4','5'],answer:1,
+      why:'The first index is 3. Moving one position forward gives index 4.',
+      tip:'Place the first reading at the lower bound, then count on.'
+    },
+    {
+      prompt:'The first index selects a row and the second selects a column. Which expression reads the last column of row 2?',
+      code:'DECLARE Grid :\n    ARRAY[1:3, 0:4] OF INTEGER',
+      choices:['Grid[4, 2]','Grid[2, 5]','Grid[2, 4]'],answer:2,
+      why:'Row 2 supplies the first index. The five columns run from 0 to 4, so the final column has index 4.',
+      tip:'Check the upper bound of the column range separately from the row range.'
+    },
+    {
+      prompt:'After this attempted swap, what are Key[1] and Key[2], in that order?',
+      code:'Key[1] ← 8\nKey[2] ← 6\nKey[2] ← Key[1]\nKey[1] ← Key[2]',
+      choices:['8, 8','6, 8','6, 6'],answer:0,
+      why:'The third line replaces 6 with 8. The last line copies that 8 back. A swap needs to preserve the original 6.',
+      tip:'Cross out the old value as soon as each assignment runs.'
+    },
+    {
+      prompt:'Make room at index 2 by moving B, C and D one place right. No temporary storage is available. Which assignment must run first?',
+      code:'Index   1  2  3  4  5\nSlot    A  B  C  D  –\n– means empty',
+      choices:['Slot[3] ← Slot[2]','Slot[5] ← Slot[4]','Slot[4] ← Slot[3]'],answer:1,
+      why:'Moving D into the empty slot keeps every value available. Moving B or C first would overwrite a value still needed.',
+      tip:'Find a destination that holds nothing you need to keep.'
+    }
+  ]},
+  {id:'stack',name:'Stacks',chapter:10,items:[
+    {
+      prompt:'An empty stack receives these operations in order. Which item does the final POP return?',
+      code:'PUSH A\nPUSH B\nPOP\nPUSH C\nPOP\nPOP',
+      choices:['B','C','A'],answer:2,
+      why:'The first POP removes B. The next removes C, leaving A for the final POP.',
+      tip:'Add and remove items at the same end of your sketch.'
+    },
+    {
+      prompt:'A stack grows towards higher indices. Top is the index of the current top item. With Top = 2 and space available, how should 9 be pushed?',
+      choices:['Increase Top, then write 9 at Top','Write 9 at Top, then increase Top','Decrease Top, then write 9 at Top'],answer:0,
+      why:'Index 2 is occupied. Increasing Top by one first lets the new item go into index 3.',
+      tip:'Decide whether the pointer currently identifies a used slot or a spare one.'
+    },
+    {
+      prompt:'A stack uses slots 1 to 4. Free starts at 1 and increases by one after every push. There have been no pops. Which value of Free means the stack is full?',
+      choices:['4','1','5'],answer:2,
+      why:'After four pushes, all four slots are used. Free has advanced from 1 to 5, beyond the last slot.',
+      tip:'Follow the pointer after the fourth write as well as before it.'
+    },
+    {
+      prompt:'A drawing app pushes each edit onto an undo stack. Three different edits are stored. How can it show the next edit to undo without changing the stack?',
+      choices:['Pop the top item','Peek at the top item','Read the bottom item'],answer:1,
+      why:'Undo targets the most recent edit. Peek reads that item while leaving it available for a later undo.',
+      tip:'Separate reading an item from removing it.'
+    }
+  ]},
+  {id:'queue',name:'Queues',chapter:10,items:[
+    {
+      prompt:'Print jobs leave in arrival order. Which job is at the front after these events?',
+      code:'Front to rear: P, Q, R\nAdd S\nRemove one job\nAdd T\nRemove one job',
+      choices:['R','Q','T'],answer:0,
+      why:'P and then Q leave the queue. The remaining order is R, S, T.',
+      tip:'Add new jobs at the rear and cross out each departing job at the front.'
+    },
+    {
+      prompt:'A circular queue uses slots 1 to 5 in ascending order. Only slots 4 and 5 are occupied. Rear points to the last item at slot 5. Where will the next item be stored?',
+      choices:['Slot 0','Slot 1','Slot 5'],answer:1,
+      why:'After slot 5 the queue wraps to its first valid slot, 1. Slot 5 still holds an item.',
+      tip:'Check the lower bound before wrapping around.'
+    },
+    {
+      prompt:'All four slots of a circular queue can be used. Front is the next read index and Free is the next write index. Count is the number of items. Which operation can succeed now?',
+      code:'Front = 2\nFree  = 2\nCount = 4',
+      choices:['Both adding and removing','Adding only','Removing only'],answer:2,
+      why:'Count equals the capacity, so an item can leave but there is no room to add one. Equal indices alone cannot distinguish full from empty.',
+      tip:'Compare the item count with the number of usable slots.'
+    },
+    {
+      prompt:'Removing an item leaves its old value in the array. Count records the number of live items. How should the next removal request be handled?',
+      code:'Count = 0\nFront = 3\nJob[3] = "POSTER"',
+      choices:['Report an empty queue','Return POSTER','Advance Front and read the next slot'],answer:0,
+      why:'There are no live items. The old text in slot 3 belongs to a job that has already left.',
+      tip:'Which variable says how many jobs are still waiting?'
+    }
+  ]},
+  {id:'linked',name:'Linked lists',chapter:10,items:[
+    {
+      prompt:'Head points to the first node. Follow Link until the null pointer -1. Which data value is visited second?',
+      code:'Head = 3\nIndex   Data   Link\n  1      V      -1\n  2      S       1\n  3      M       2',
+      choices:['V','S','M'],answer:1,
+      why:'Head selects node 3, which stores M. Its Link field points to node 2, which stores S.',
+      tip:'Begin at Head and follow one link. The table is in storage order.'
+    },
+    {
+      prompt:'Link stores the index of the next node. Node 2 points to node 5. Insert node 7 between them. What should Link[2] and Link[7] be, in that order?',
+      choices:['7, 5','5, 7','7, 2'],answer:0,
+      why:'The new chain is 2 → 7 → 5. Node 7 must point to the old successor of node 2.',
+      tip:'Draw the three nodes in the required visiting order.'
+    },
+    {
+      prompt:'The active list starts at Head. Which single assignment removes its first node from the chain while keeping all later nodes? Ignore the free list.',
+      code:'Head = 4\nLink[4] = 2\nLink[2] = 5\nLink[5] = -1   // null',
+      choices:['Head ← Head + 1','Link[Head] ← -1','Head ← Link[Head]'],answer:2,
+      why:'The second node is at index 2. Moving Head to Link[4] makes that node the start and preserves the link to node 5.',
+      tip:'Identify the node that should become the new head.'
+    },
+    {
+      prompt:'Free points to the first unused node. The allocator takes one node from the front of this free list. Which node is taken and what is the new Free value?',
+      code:'Free = 6\nLink[6] = 3\nLink[3] = 9\nLink[9] = -1   // null',
+      choices:['Take 3, Free becomes 6','Take 6, Free becomes 3','Take 6, Free becomes 9'],answer:1,
+      why:'The allocator takes node 6. Its saved link leads to node 3, the next available node.',
+      tip:'Read the link from the current free node before reusing it.'
+    }
+  ]},
+  {id:'records',name:'Records',chapter:10,items:[
+    {
+      prompt:'A product record must store a five-digit code exactly as entered, including leading zeros such as 00291. Which field type preserves all five characters directly?',
+      choices:['STRING','INTEGER','CHAR'],answer:0,
+      why:'A string keeps the whole sequence. An integer loses the leading zeros and a CHAR stores just one character.',
+      tip:'Decide whether the code represents a quantity or a sequence of symbols.'
+    },
+    {
+      prompt:'Each TBook record has an integer field Copies. Which assignment sets the number of copies in the third record to 4?',
+      code:'DECLARE Shelf :\n    ARRAY[1:8] OF TBook',
+      choices:['Shelf.Copies[3] ← 4','Shelf[3] ← 4','Shelf[3].Copies ← 4'],answer:2,
+      why:'Shelf[3] selects one TBook record. The dot then selects its Copies field for the update.',
+      tip:'Select one element of the array before selecting its field.'
+    },
+    {
+      prompt:'Two records each contain Team and Score. A faulty sort swaps only their Score fields. What does the first record contain after the swap?',
+      code:'Index   Team   Score\n  1     Red      2\n  2     Blue     5',
+      choices:['Blue, 5','Red, 5','Red, 2'],answer:1,
+      why:'The first Team field stays Red but its Score becomes 5. Swapping whole records would keep each score with its team.',
+      tip:'Mark the fields that change and leave all other fields in place.'
+    },
+    {
+      prompt:'A route has 12 stops. Each needs a name, a distance and a flag showing whether it is open. Which design lets Stop[4] alone retrieve all three details with their own types?',
+      choices:['An array of 12 stop records','An array of 36 integers','Three separate arrays of 12 values'],answer:0,
+      why:'One record groups the three typed fields. Selecting one element retrieves that whole record. Separate arrays require three element accesses.',
+      tip:'Look for one array element that can contain different kinds of data.'
+    }
+  ]},
+  {id:'trace',name:'Tracing algorithms',chapter:9,items:[
+    {
+      prompt:'What value is output after this loop?',
+      code:'Sum ← 0\nFOR N ← 1 TO 3\n    IF N >= 2 THEN\n        Sum ← Sum + N\n    ENDIF\nNEXT N\nOUTPUT Sum',
+      choices:['3','5','6'],answer:1,
+      why:'The test fails for 1. The loop adds 2 and then 3, leaving Sum equal to 5.',
+      tip:'Record a running total and update it only when the condition is true.'
+    },
+    {
+      prompt:'What is output when this REPEAT loop finishes?',
+      code:'N ← 4\nREPEAT\n    N ← N + 2\nUNTIL N >= 4\nOUTPUT N',
+      choices:['4','8','6'],answer:2,
+      why:'The body runs once before the first test. N becomes 6 and the condition is then true, so the loop ends.',
+      tip:'Locate the first point where the loop tests its condition.'
+    },
+    {
+      prompt:'What are X and Y, in that order, after both IF statements?',
+      code:'X ← 2\nY ← 5\nIF X < Y THEN\n    X ← Y\nENDIF\nIF X = Y THEN\n    Y ← Y + 1\nENDIF',
+      choices:['5, 6','5, 5','2, 6'],answer:0,
+      why:'The first IF sets X to 5. The second IF now sees two equal values and increases Y to 6.',
+      tip:'Use the updated values when you reach the second test.'
+    },
+    {
+      prompt:'The input values are 3, 7, 0, 9 in that order. How many times is INPUT executed before the loop stops?',
+      code:'INPUT Value\nWHILE Value <> 0 DO\n    OUTPUT Value\n    INPUT Value\nENDWHILE',
+      choices:['2','3','4'],answer:1,
+      why:'The program reads 3, then 7, then the stop value 0. It never reads 9.',
+      tip:'Count the initial read and the read that supplies the stop value.'
+    }
+  ]},
+  {id:'parameters',name:'Parameters',chapter:11,items:[
+    {
+      prompt:'What is output after this procedure call?',
+      code:'PROCEDURE Raise(BYVAL N : INTEGER)\n    N ← N + 2\nENDPROCEDURE\nCount ← 4\nCALL Raise(Count)\nOUTPUT Count',
+      choices:['6','2','4'],answer:2,
+      why:'BYVAL gives N a copy of 4. The local copy becomes 6 while the caller’s Count stays 4.',
+      tip:'Track the caller’s variable separately from the local parameter.'
+    },
+    {
+      prompt:'After the call, what are A and B, in that order?',
+      code:'PROCEDURE Add(BYREF X : INTEGER,\n              BYVAL Y : INTEGER)\n    X ← X + Y\n    Y ← 0\nENDPROCEDURE\nA ← 3\nB ← 2\nCALL Add(A, B)',
+      choices:['5, 2','5, 0','3, 2'],answer:0,
+      why:'X refers to A, so A becomes 5. Y holds a copy of B, so setting Y to zero leaves B equal to 2.',
+      tip:'Match each argument to its parameter and mark which one shares storage.'
+    },
+    {
+      prompt:'Reset must change its caller’s integer variable through a BYREF parameter. Count is an integer variable. Which call passes a writable variable?',
+      code:'PROCEDURE Reset(BYREF N : INTEGER)\n    N ← 0\nENDPROCEDURE',
+      choices:['CALL Reset(7)','CALL Reset(Count)','CALL Reset(Count + 1)'],answer:1,
+      why:'Count identifies storage that Reset can update. A literal and a calculated value do not name writable variables.',
+      tip:'Ask which argument could also appear on the left of an assignment.'
+    },
+    {
+      prompt:'Bonus must supply an integer directly to this expression. Which design allows the assignment to work?',
+      code:'Total ← Base + Bonus(Points)',
+      choices:['A procedure that outputs a number','A procedure that changes Points by reference','A function that returns an integer'],answer:2,
+      why:'A function call provides a value for the addition. Printing a number or changing a parameter does not supply that expression value.',
+      tip:'Look for the construct that can be used as an operand of +.'
+    }
+  ]},
+  {id:'testing',name:'Testing',chapter:12,items:[
+    {
+      prompt:'The required valid range is 3 to 12 inclusive. Which single test value exposes the error in this condition?',
+      code:'Valid ← (N >= 3) AND (N < 12)',
+      choices:['3','12','13'],answer:1,
+      why:'The specification accepts 12. The strict upper comparison rejects it. Both 3 and 13 receive the intended result.',
+      tip:'Compare the required and actual results at each end of the range.'
+    },
+    {
+      prompt:'A checkout calls DeliveryFee(Zone), which is unfinished. To test the checkout total now, what should a test stub for DeliveryFee do?',
+      choices:['Accept Zone and return a known fee','Call the checkout with test orders','Remove the fee from the total'],answer:0,
+      why:'The stub stands in for the missing function and returns a predictable fee. The tester can then check the addition.',
+      tip:'Consider which module is missing and what the caller expects back.'
+    },
+    {
+      prompt:'A timing module outputs milliseconds. A results module expects seconds. Both pass their own unit tests. Which test checks that the actual modules exchange the time correctly?',
+      choices:['Test the timing module alone','Test the results module with typed input','Connect both modules and check a known duration'],answer:2,
+      why:'Integration testing exercises the interface between the real modules. A known duration reveals any missing unit conversion.',
+      tip:'The possible fault lies where one module hands data to the other.'
+    },
+    {
+      prompt:'A PIN must contain exactly four characters, all digits. Which input breaks only the length rule?',
+      choices:['"02A5"','"023"','"0215"'],answer:1,
+      why:'023 contains only digits but has three characters. 02A5 fails the digit check, and 0215 meets both rules.',
+      tip:'Keep the character type valid while varying the number of characters.'
+    }
+  ]}
+];
+
+;
+'use strict';
+
+// Optional code blocks hold a table, trace or expression. The tip guides a
+// second attempt, before the explanation is shown.
+window.RecapG12=[
+  {id:'gates',name:'Logic gates and K-maps',chapter:15,items:[
+    {
+      prompt:'Two sensors each output 0 or 1. A warning light must come on only when the sensors disagree. Which gate can drive the light?',
+      choices:['OR','XOR','AND'],answer:1,
+      why:'XOR gives 1 for 01 and 10, and 0 for both matching pairs.',
+      tip:'Check both the 01 and 11 input pairs.'
+    },
+    {
+      prompt:'A controller needs a signal that is 0 when both switches are 1 and is 1 in every other case. Which single gate gives this output?',
+      choices:['NAND','NOR','AND'],answer:0,
+      why:'AND gives 1 only for 11. NAND inverts that result.',
+      tip:'First find a gate that gives the opposite output.'
+    },
+    {
+      prompt:'A safety circuit uses one NAND gate followed by a NOR gate. With the input values below, what are the intermediate signal P and the output Q?',
+      code:'A = 1   B = 1   C = 0\nP = A NAND B\nQ = P NOR C',
+      choices:['P = 1, Q = 0','P = 0, Q = 0','P = 0, Q = 1'],answer:2,
+      why:'NAND inverts 1 AND 1 to give P = 0. NOR inverts 0 OR 0 to give Q = 1.',
+      tip:'Find P first. Each gate inverts the result of its underlying operation.'
+    },
+    {
+      prompt:'In this Karnaugh map, columns give AB and rows give C. Which product term covers exactly the two 1s?',
+      code:'C   00  01  11  10\n0    0   0   0   0\n1    1   0   0   1',
+      choices:['(NOT A) AND C','(NOT B) AND C','B AND C'],answer:1,
+      why:'The outer columns are adjacent. A changes, but B stays 0 and C stays 1.',
+      tip:'Compare column labels 00 and 10. Keep only the fixed variables.'
+    },
+    {
+      prompt:'Columns give AB and rows give C. How few rectangular groups can cover every 1 in this Karnaugh map without including a 0? Groups may overlap.',
+      code:'C   00  01  11  10\n0    1   1   1   0\n1    1   1   1   0',
+      choices:['Two groups','One group','Three groups'],answer:0,
+      why:'Six cells cannot form one group. Two blocks of four can overlap in column 01.',
+      tip:'A group must contain a power of two cells. Try to use both rows.'
+    }
+  ]},
+  {id:'processor',name:'Processors and interrupts',chapter:15,items:[
+    {
+      prompt:'An image processor sends one instruction to many lanes. Each lane applies it to a different pixel at the same time. Which processor class fits?',
+      choices:['MIMD','SISD','SIMD'],answer:2,
+      why:'There is a single instruction stream acting on multiple data streams.',
+      tip:'Count instruction streams separately from the pixels being processed.'
+    },
+    {
+      prompt:'A Harvard processor has separate instruction and data buses. Each bus handles one transfer per cycle. Which pair can use the two buses in one cycle?',
+      choices:['Fetch an instruction and read a data value','Fetch two instructions','Read two data values'],answer:0,
+      why:'An instruction fetch and a data read use different buses. The other pairs compete for one bus.',
+      tip:'Assign each transfer to the bus that carries that type of information.'
+    },
+    {
+      prompt:'A pipeline has fetched instructions after a branch. The branch is taken and those instructions are on the wrong path. What should the processor do?',
+      choices:['Finish the wrong-path instructions first','Discard them and fetch from the branch target','Restart the program at its first instruction'],answer:1,
+      why:'The wrong-path instructions must not change the program’s result. Fetching resumes at the target.',
+      tip:'Which instruction should have an effect immediately after the branch?'
+    },
+    {
+      prompt:'An interrupt is accepted between instructions. Which saved register value tells the processor where to fetch the next instruction of the interrupted program?',
+      choices:['Accumulator','Current instruction register','Program counter'],answer:2,
+      why:'The saved program counter holds the address at which the program should resume.',
+      tip:'Look for an address, rather than a calculation result or an instruction itself.'
+    },
+    {
+      prompt:'A handler can interrupt a running handler only if it has higher priority. All requests are enabled. Larger numbers mean higher priority. Which handler runs next?',
+      code:'Timer      3  running\nKeyboard   1  waiting\nDisk       5  waiting',
+      choices:['Timer continues','Disk starts','Keyboard starts'],answer:1,
+      why:'The disk request outranks the timer, so its handler starts while the timer handler is suspended.',
+      tip:'Compare each waiting priority with the priority of the running handler.'
+    }
+  ]},
+  {id:'scheduling',name:'CPU scheduling',chapter:16,items:[
+    {
+      prompt:'One CPU runs jobs first come, first served (FCFS) with no switching delay. How long does B wait before it starts?',
+      code:'Job  Arrival  CPU time\n A      0        4\n B      1        2',
+      choices:['4 units','3 units','1 unit'],answer:1,
+      why:'A finishes at time 4. B arrived at time 1, so it waits for 4 − 1 = 3 units.',
+      tip:'Waiting starts on arrival, even if the CPU was already busy.'
+    },
+    {
+      prompt:'At time 3 the CPU becomes free. It chooses the shortest job first (SJF) from jobs that have arrived. None of these jobs has run yet. Which starts now?',
+      code:'Job  Arrival  CPU time\n A      0        5\n B      2        3\n C      4        1',
+      choices:['Job C','Job A','Job B'],answer:2,
+      why:'C has not arrived. Of the two available jobs, B needs less CPU time than A.',
+      tip:'Cross out jobs that have yet to arrive before comparing their lengths.'
+    },
+    {
+      prompt:'A non-preemptive shortest job first scheduler starts P at time 0. P needs 5 CPU units. Q arrives at time 1 and needs just 1 unit. What happens at time 1?',
+      choices:['P keeps the CPU','Q replaces P immediately','P and Q start alternating'],answer:0,
+      why:'A non-preemptive scheduler lets P finish its CPU burst. It chooses again at time 5.',
+      tip:'Does the arrival of a new job end the current CPU burst?'
+    },
+    {
+      prompt:'A and B arrive together on one CPU. A needs 4 units and B needs 2. FCFS runs A first. SJF runs B first. With no switching delay, how much does SJF reduce the mean waiting time?',
+      choices:['2 units','3 units','1 unit'],answer:2,
+      why:'The waits are 0 and 4 under FCFS, then 0 and 2 under SJF. The mean falls from 2 to 1.',
+      tip:'Include the first job’s zero wait in each mean.'
+    },
+    {
+      prompt:'A long job is ready to run. Every time the CPU becomes free, a shorter job is also ready and is chosen instead. What risk does this show?',
+      choices:['Starvation','Deadlock','Thrashing'],answer:0,
+      why:'Short jobs keep making progress while the long job may be postponed indefinitely.',
+      tip:'Decide whether all jobs are stuck or just one job keeps losing its turn.'
+    }
+  ]},
+  {id:'paging',name:'Virtual memory and paging',chapter:16,items:[
+    {
+      prompt:'Pages and frames each hold 16 bytes. A program requests virtual page 2 at byte offset 5. Using this page table, where is the byte in RAM?',
+      code:'Page   Frame\n  0      2\n  1      5\n  2      3',
+      choices:['Frame 2, offset 5','Frame 3, offset 2','Frame 3, offset 5'],answer:2,
+      why:'Page 2 maps to frame 3. The position within the page stays at offset 5.',
+      tip:'Use the page number as the lookup key. Which part of the address stays fixed?'
+    },
+    {
+      prompt:'A program reads a valid virtual page. The page is on disk and its page table entry says it is absent from RAM. Which event asks the operating system to bring it in?',
+      choices:['Page fault','Cache hit','Stack overflow'],answer:0,
+      why:'The page is valid but absent, so the access triggers a page fault. The OS loads the page into a frame.',
+      tip:'Focus on the missing page in main memory.'
+    },
+    {
+      prompt:'The operating system needs to reuse a RAM frame. Its page has been modified and the copy on disk is out of date. How should the OS preserve the changes?',
+      choices:['Replace the page with its old disk copy','Write the changed page back before reusing the frame','Only mark the page as absent'],answer:1,
+      why:'The frame holds the latest data. Writing it back prevents changes being lost when the frame is reused.',
+      tip:'Which copy would survive if the frame were overwritten now?'
+    },
+    {
+      prompt:'A process needs 10 KiB of storage. The operating system assigns the minimum number of whole 4 KiB pages. How much space is unused in the last page?',
+      choices:['2 KiB','3 KiB','4 KiB'],answer:0,
+      why:'Three pages provide 12 KiB. The process uses 10 KiB, leaving 2 KiB unused.',
+      tip:'Round the required capacity up to a whole number of pages.'
+    },
+    {
+      prompt:'Active processes need more pages than fit in RAM. Most time is spent moving pages to and from disk. With the same hardware, what would most directly reduce this thrashing?',
+      choices:['Start more processes','Give each process fewer frames','Run fewer processes at once'],answer:2,
+      why:'Fewer active processes compete for frames, so more of their frequently used pages can stay in RAM.',
+      tip:'Think about how to reduce the combined demand for RAM.'
+    }
+  ]},
+  {id:'translation',name:'Translation and RPN',chapter:16,items:[
+    {
+      prompt:'A compiler recognises the characters in count2 as a single identifier. Which stage groups these characters into a token?',
+      choices:['Syntax analysis','Lexical analysis','Code generation'],answer:1,
+      why:'The lexical analyser groups characters into tokens, including identifiers and operators.',
+      tip:'The compiler has not started checking how tokens fit together yet.'
+    },
+    {
+      prompt:'Each token below is valid. The language requires every opening bracket to have a closing bracket. Which compiler stage should detect the problem?',
+      code:'total ← (price + tax',
+      choices:['Lexical analysis','Code optimisation','Syntax analysis'],answer:2,
+      why:'The token sequence breaks a grammar rule because the closing bracket is missing.',
+      tip:'Look at how the tokens are arranged, rather than how they are spelt.'
+    },
+    {
+      prompt:'This language does not convert strings to integers automatically. Which symbol table entry for seats lets the compiler reject the assignment?',
+      code:'DECLARE seats : INTEGER\nseats ← "full"',
+      choices:['Declared data type','Memory address','Source line of declaration'],answer:0,
+      why:'The compiler compares the declared type INTEGER with the string value being assigned.',
+      tip:'Which property of seats tells you what values it may hold?'
+    },
+    {
+      prompt:'Multiplication takes priority over addition. Which reverse Polish notation (RPN) expression is equivalent to the expression below?',
+      code:'x + y * z',
+      choices:['x y + z *','x y z * +','x y * z +'],answer:1,
+      why:'The first operation combines y and z. Its result is then added to x.',
+      tip:'In RPN each operator follows its operands. Locate the multiplication first.'
+    },
+    {
+      prompt:'A stack evaluates this reverse Polish notation (RPN) expression. The slash means division. Which value remains on the stack?',
+      code:'8 2 - 3 /',
+      choices:['−2','2','6'],answer:1,
+      why:'The subtraction gives 8 − 2 = 6. The division then gives 6 ÷ 3 = 2.',
+      tip:'For subtraction and division, the first value popped is the right operand.'
+    }
+  ]},
+  {id:'pathfinding',name:'Pathfinding',chapter:18,items:[
+    {
+      prompt:'A* selects the open node with the lowest g + h. Here g is the cost so far and h estimates the remaining cost. Which node is selected next?',
+      code:'Node   g   h\n A     1   6\n B     3   2\n C     6   1',
+      choices:['Node C','Node A','Node B'],answer:2,
+      why:'The totals for A, B and C are 7, 5 and 7. B has the smallest total.',
+      tip:'Look for the smallest row total across both columns.'
+    },
+    {
+      prompt:'In Dijkstra’s algorithm, the tentative distance to N is 8. The shortest distance to M is 3 and the edge from M to N costs 2. What distance should now be recorded for N?',
+      choices:['5','8','2'],answer:0,
+      why:'Reaching N via M costs 3 + 2 = 5. That improves on the old distance of 8.',
+      tip:'Include the cost of reaching M before comparing the two routes to N.'
+    },
+    {
+      prompt:'The true shortest remaining costs from P and Q are 4 and 2 respectively. Which pair of A* estimates avoids overestimating the remaining cost at either node?',
+      choices:['P = 5, Q = 1','P = 2, Q = 3','P = 3, Q = 2'],answer:2,
+      why:'3 is below 4 and 2 equals 2. The other pairs overestimate at P or Q.',
+      tip:'Check each estimate against its own true cost. Equality is allowed.'
+    },
+    {
+      prompt:'A search recorded each node’s predecessor on the best route from S. What is the route from S to G?',
+      code:'Node   Previous\n R        S\n T        S\n L        R\n G        L',
+      choices:['S → T → L → G','S → R → L → G','G → L → R → S'],answer:1,
+      why:'Following predecessors from G gives L, R and S. Reverse that sequence to travel from S.',
+      tip:'Start at the goal and work backwards, then check the requested direction.'
+    },
+    {
+      prompt:'All edge costs are non-negative. A* uses g + h, but its estimate h is set to 0 at every node. Which cost now determines priority?',
+      choices:['Lowest cost from the start so far','Fewest edges taken','Lowest cost of the last edge alone'],answer:0,
+      why:'With h = 0, priority depends only on the path cost g, as in Dijkstra’s algorithm.',
+      tip:'Substitute zero into the priority expression before comparing paths.'
+    }
+  ]},
+  {id:'learning',name:'Machine learning',chapter:18,items:[
+    {
+      prompt:'An inspector marks each training photo as “cracked” or “intact”. A model learns to predict that label for new photos. Which type of learning is used?',
+      choices:['Unsupervised learning','Reinforcement learning','Supervised learning'],answer:2,
+      why:'Each example has a target label supplied by the inspector. The model learns from these input and output pairs.',
+      tip:'Ask whether the correct output is supplied for each training example.'
+    },
+    {
+      prompt:'A library has borrowing patterns but no reader categories. It wants to discover groups of readers with similar habits. Which approach fits?',
+      choices:['Unsupervised clustering','Supervised classification','Supervised regression'],answer:0,
+      why:'Clustering finds groups in unlabelled data. No predefined reader category is needed.',
+      tip:'Are the groups known in advance, or must the model discover them?'
+    },
+    {
+      prompt:'A robot tries different moves in a maze. It gains points for reaching the exit and loses points for collisions. Which learning method uses this feedback to choose future moves?',
+      choices:['Supervised learning','Reinforcement learning','Unsupervised learning'],answer:1,
+      why:'The points act as rewards and penalties. The robot learns a strategy for maximising its total reward.',
+      tip:'Look at what happens after an action. Is the robot given the correct move or a score?'
+    },
+    {
+      prompt:'Training records pair each route with its measured journey time. A model predicts the time for a new route in minutes, including fractions of a minute. Which task is this?',
+      choices:['Regression','Classification','Clustering'],answer:0,
+      why:'The target is a continuous numerical measurement. Regression predicts such values.',
+      tip:'Decide whether the output is a category or a quantity.'
+    },
+    {
+      prompt:'A classifier scores 99% on its training examples and 61% on a large unseen test set from the same population. What problem does this gap most strongly suggest?',
+      choices:['Underfitting both sets','Consistently good generalisation','Overfitting the training examples'],answer:2,
+      why:'High training accuracy with much weaker results on new examples suggests the model learnt details that do not generalise.',
+      tip:'Compare how well the model handles familiar and unfamiliar examples.'
+    }
+  ]},
+  {id:'floating',name:'Floating-point numbers',chapter:13,items:[
+    {
+      prompt:'The value is a binary mantissa multiplied by 2 to the power of the exponent. Both fields use two’s complement. What is the denary value?',
+      code:'Mantissa   0.1010\nExponent   0010',
+      choices:['1.25','2.5','5'],answer:1,
+      why:'The exponent is +2. Moving the point two places right gives 010.10 in binary, which is 2.5.',
+      tip:'Decode the exponent first. Then move the point in the mantissa.'
+    },
+    {
+      prompt:'A non-zero mantissa uses two’s complement with the binary point after the sign bit. Which negative mantissa is normalised?',
+      choices:['1.010','1.110','1.100'],answer:0,
+      why:'A normalised negative mantissa starts with 10. The other two repeat the sign bit.',
+      tip:'Compare the sign bit with the first bit after the point.'
+    },
+    {
+      prompt:'A number equals its binary mantissa times 2 raised to the exponent. The exponent is shown in denary. What new exponent keeps the value unchanged after normalisation?',
+      code:'Before   0.0100 × 2^3\nAfter    0.1000 × 2^n',
+      choices:['+3','+4','+2'],answer:2,
+      why:'The mantissa doubles, so the power of two must halve. Reducing the exponent by one keeps the value unchanged.',
+      tip:'Consider how the mantissa changed and compensate in the opposite direction.'
+    },
+    {
+      prompt:'Each format uses 12 bits in total and can represent the required range. Which split gives the finest precision near 1?',
+      choices:['6 mantissa bits, 6 exponent bits','8 mantissa bits, 4 exponent bits','4 mantissa bits, 8 exponent bits'],answer:1,
+      why:'At the same scale, more mantissa bits allow smaller steps between nearby values.',
+      tip:'Which field stores the significant digits of the number?'
+    },
+    {
+      prompt:'Both fields use two’s complement. The binary point follows the sign bit. Multiply the mantissa by 2 raised to the exponent. What is the denary value?',
+      code:'Mantissa   1.000\nExponent   1111',
+      choices:['−0.5','−2','−1'],answer:0,
+      why:'The mantissa is −1 and the exponent is −1. Multiplying by 2⁻¹ halves the value to −0.5.',
+      tip:'Decode the sign of each field separately. The sign bit of this mantissa has weight −1.'
+    }
+  ]}
+];
+
+;
+'use strict';
+
+// Only the results of new questions belong in a learning profile. A teacher's
+// suggestions are kept separately for the current signed-in tab.
+window.ReviewSets=(()=>{
+  const all=()=>[...window.RecapG11,...window.RecapG12];
+  const validDay=n=>Number.isSafeInteger(n)&&n>=0&&n<3000000;
+  const own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:undefined;
+  function clean(state){
+    const rows={},source=own(state,'topicRounds');
+    if(!source||typeof source!=='object'||Array.isArray(source))return rows;
+    for(const {id,items} of all()){
+      const row=own(source,id);
+      if(!row||!validDay(row.day)||!Number.isSafeInteger(row.index)||row.index<0||row.index>=items.length||
+        !['first','corrected','retry'].includes(row.result)||![0,1,2].includes(row.step)||
+        (row.result==='first')!==(row.step>0)||typeof row.missed!=='boolean'||
+        (!row.missed&&row.result!=='first'))continue;
+      const {index,day,result,step,missed}=row;
+      rows[id]={index,day,result,step,missed};
+      if(missed&&Number.isInteger(row.lastMiss)&&row.lastMiss>=0&&row.lastMiss<items.length){
+        rows[id].lastMiss=row.lastMiss;
+      }
+    }
+    return rows;
+  }
+  function record(state,items,results,day,save){
+    if(!validDay(day)||!Array.isArray(results)||!results.length||results.length>3||
+       items.length!==results.length||new Set(items.map(q=>q.id)).size!==items.length)return false;
+    const next=clean(state);
+    for(const [pos,q] of items.entries()){
+      const r=results[pos],topic=all().find(t=>t.id===q.id);
+      if(!topic||!r||q.id!==r.id||q.index!==r.index||!Number.isInteger(r.index)||
+        !topic.items[r.index]||typeof r.first!=='boolean'||typeof r.correct!=='boolean'||(r.first&&!r.correct))return false;
+      const prev=next[r.id],result=r.first?'first':r.correct?'corrected':'retry';
+      const progress=prev&&prev.day<=day?prev.step:0;
+      const step=!r.first?0:progress&&prev.day<day&&prev.index!==r.index?2:Math.max(1,progress);
+      next[r.id]={index:r.index,day,result,step,missed:!r.first||!!prev?.missed};
+      if(!r.first)next[r.id].lastMiss=r.index;
+      else if(prev?.lastMiss!==undefined)next[r.id].lastMiss=prev.lastMiss;
+    }
+    const old=state.topicRounds;
+    state.topicRounds=next;
+    try{if(save())return true;}catch{}
+    if(old===undefined)delete state.topicRounds;else state.topicRounds=old;
+    return false;
+  }
+  function status(row,day){
+    if(!row)return 'New';
+    if(row.result==='retry')return 'Retry';
+    if(row.step===2)return 'Recalled twice';
+    if(row.day<day)return 'Ready';
+    return row.result==='corrected'?'Corrected':'Check tomorrow';
+  }
+  function select(bank,rows,day){
+    // A fresh miss comes first. Move checks already passed today out of the
+    // way, giving new topics a chance before extra practice.
+    function priority(r){
+      if(!r)return 2;
+      if(r.result==='retry')return 0;
+      if(r.day<day&&r.step<2)return 1;
+      return r.step===2?4:3;
+    }
+    return bank.slice().sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
+      (rows[a.id]?.day??0)-(rows[b.id]?.day??0)).slice(0,3);
+  }
+  function questions(topics,rows){
+    return topics.map(({id,name,items,start})=>{
+      const index=rows[id]?(rows[id].index+1)%items.length:start??0;
+      return {...items[index],choices:items[index].choices.slice(),topic:name,id,index};
+    });
+  }
+  function misses(state){
+    const rows=clean(state);
+    return all().filter(t=>rows[t.id]?.missed)
+      .map(t=>({id:t.id,name:t.name,correct:rows[t.id].result!=='retry',
+        question:t.items[rows[t.id].lastMiss]}))
+      .sort((a,b)=>a.correct-b.correct);
+  }
+  return Object.freeze({all,clean,record,questions,status,select,misses});
+})();
+
+;
+'use strict';
+
+window.RecapRound=(()=>{
+  function mount(panel,{add,button,items,exit,finish,title}){
+    panel.replaceChildren();
+    const root=add(panel,'div','recap-round');
+    let closed=false,completed=false;
+    const active=()=>!closed&&root.isConnected&&panel.contains(root);
+    function leave(){
+      if(!active())return;
+      closed=true;
+      exit();
+    }
+    const bar=add(root,'div','case-bar');
+    const back=button(bar,'exit','‹ Review',leave);
+    add(bar,'strong','',title);
+    if(!items.length){
+      add(root,'p','case-stats','No questions available for this round.');
+      return;
+    }
+    const results=items.map(({id,index})=>({id,index,first:false,correct:false}));
+    const missed=[];
+    const progress=add(root,'div','case-progress');
+    progress.setAttribute('aria-hidden','true');
+    const segments=items.map(()=>add(progress,'i',''));
+    const stage=add(root,'div','case-stage');
+
+    function summary(){
+      completed=true;
+      back.hidden=true;
+      let saved=false;
+      try{saved=finish(results.map(r=>({...r})))===true;}catch{}
+      if(!active())return;
+      const block=add(stage,'section','recap-round-summary');
+      add(block,'h3','','Round complete');
+      const counts=add(block,'div','recap-round-counts');
+      const first=results.filter(r=>r.first).length;
+      const retry=results.filter(r=>!r.correct).length;
+      for(const [label,n] of [['First try',first],['Corrected',items.length-first-retry],['Retry',retry]]){
+        const cell=add(counts,'div','');
+        add(cell,'strong','',String(n));
+        add(cell,'span','',label);
+      }
+      if(!saved){
+        const warning=add(block,'p','error','Could not save this round on this device.');
+        warning.setAttribute('role','status');
+      }
+      button(stage,'primary','Back to review',leave);
+    }
+
+    function show(position,retry=false){
+      if(!active()||completed)return;
+      stage.replaceChildren();
+      const slot=retry?missed[position]:position;
+      const item=items[slot];
+      const total=retry?missed.length:items.length;
+      const meta=add(stage,'div','case-meta');
+      add(meta,'span','eyebrow',item.topic);
+      add(meta,'span','',(retry?'Retry ':'')+(position+1)+' of '+total);
+      segments[slot].className='current';
+      const prompt=add(stage,'h2','case-prompt',item.prompt);
+      prompt.tabIndex=-1;
+      if(item.code)add(stage,'pre','recap-round-code',item.code);
+      const hint=retry?add(stage,'div','recap-round-tip'):null;
+      if(hint){
+        add(hint,'strong','','Tip');
+        add(hint,'span','',item.tip);
+      }
+      const form=add(stage,'form','case-form');
+      const group=add(form,'fieldset','case-choices');
+      add(group,'legend','case-read','Choose one answer');
+      const options=add(group,'div','case-options');
+      // Rotate every answer on the second attempt. Keep the original indices
+      // for scoring, even when several items cover the same topic.
+      const order=retry?(slot%2?[2,0,1]:[1,2,0]):[0,1,2];
+      const radios=order.map((choice,i)=>{
+        const label=add(options,'label','case-option');
+        const radio=add(label,'input','');
+        radio.type='radio';
+        radio.name='answer';
+        radio.value=String(i);
+        radio.required=true;
+        radio.onchange=()=>{if(radio.checked)check.disabled=false;};
+        add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
+        add(label,'span','case-choice-text',item.choices[choice]);
+        return radio;
+      });
+      const check=add(form,'button','primary','Check answer');
+      check.type='submit';
+      check.disabled=true;
+      form.onsubmit=event=>{
+        event.preventDefault();
+        if(!active()||completed||!form.isConnected||check.disabled)return;
+        const selected=order[radios.findIndex(r=>r.checked)];
+        if(selected===undefined)return;
+        check.disabled=true;
+        const correct=selected===item.answer;
+        const result=results[slot];
+        result.correct=correct;
+        if(!retry){
+          result.first=correct;
+          if(!correct)missed.push(slot);
+        }
+        segments[slot].className=correct?'lit':'missed';
+        hint?.remove();
+        form.remove();
+        const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
+        feedback.tabIndex=-1;
+        add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
+        if(!correct)add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
+        add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        add(feedback,'p','recap-round-why',item.why);
+        const next=position+1<total;
+        if(next||(!retry&&missed.length)){
+          const advance=button(stage,'primary',next?'Next question':'Retry missed questions',()=>{
+            if(!advance.isConnected||advance.disabled)return;
+            advance.disabled=true;
+            if(next)show(position+1,retry);
+            else show(0,true);
+          });
+        }else summary();
+        if(active())feedback.focus();
+      };
+      prompt.focus();
+    }
+    show(0);
+  }
+  return Object.freeze({mount});
+})();
+
+;
+'use strict';
+
+window.TopicReview=(()=>{
+  const engine=window.ReviewSets;
+  const chooseBank=(state,cloud)=> (cloud?cloud.g12:state.chapter===3)?window.RecapG12:window.RecapG11;
+  function mount(host,api){
+    const {state,add,button,cloud,save,exit,day,fromBook,topic}=api;
+    const root=add(host,'section','lesson case-panel recap-panel');
+    const bank=chooseBank(state,cloud);
+    const school=bank===window.RecapG12?'G12 · Paper 3':'G11 · Paper 2';
+    const code=cloud?.code;
+    const teacherSet=picks=>picks.map(({topic,start})=>({...bank[topic],start}));
+    const alive=()=>root.isConnected&&(!cloud||cloud.code===code);
+    let assigned,custom,current=0;
+    function clear(){
+      root.replaceChildren();current++;
+      window.scrollTo(0,0);
+    }
+    function launch(selection){
+      if(!alive()||!selection.length)return;
+      const rows=engine.clean(state),items=engine.questions(selection,rows);
+      clear();
+      const round=current;
+      let finished=false;
+      window.RecapRound.mount(root,{add,button,items,title:'Topic review',exit:()=>{if(round===current)show();},
+        finish:results=>{
+          if(finished||!alive()||round!==current)return false;
+          finished=true;
+          return engine.record(state,items,results,day(),save);
+        }
+      });
+    }
+    function show(){
+      if(!alive())return;
+      clear();
+      const view=add(root,'div','topic-plan');
+      const top=add(view,'div','case-bar');
+      button(top,'exit',fromBook?'‹ Mistakes':'‹ Practice',exit);
+      add(top,'small','',school);
+      const title=add(view,'h1','','Topic review');
+      title.tabIndex=-1;title.focus({preventScroll:true});
+      const rows=engine.clean(state),today=day();
+      const selection=custom||assigned||engine.select(bank,rows,today);
+      const mode=custom?'Your selection':assigned?'From your teacher':'Suggested for you';
+      const card=add(view,'section','topic-set');
+      const header=add(card,'div','topic-set-head');
+      add(header,'h2','',mode);
+      add(header,'span','',selection.length===1?'1 question':selection.length+' questions');
+      const list=add(card,'ol','topic-path');
+      for(const [pos,t] of selection.entries()){
+        const status=engine.status(rows[t.id],today);
+        const item=add(list,'li','');
+        const number=add(item,'span','topic-number',String(pos+1));
+        number.setAttribute('aria-hidden','true');
+        add(item,'strong','',t.name);
+        const label=add(item,'small','',status);
+        if(['Retry','Ready','Corrected','Recalled twice'].includes(status))label.dataset.stage=status;
+      }
+      button(card,'primary topic-start','Start review',()=>launch(selection));
+      add(view,'p','topic-note','Questions rotate after each round. Answer correctly on the first try on two different days to earn “Recalled twice”.');
+      const picker=add(view,'details','topic-switch');
+      add(picker,'summary','','Choose topics');
+      const form=add(picker,'form','topic-picker');
+      const select=add(form,'fieldset','');
+      const legend=add(select,'legend','','Choose up to three');
+      const choices=bank.map(t=>{
+        const item=add(select,'label','');
+        const box=add(item,'input','');
+        box.type='checkbox';box.checked=selection.some(item=>item.id===t.id);
+        add(item,'span','',t.name);add(item,'small','','Ch. '+t.chapter);
+        return {t,box};
+      });
+      const submit=add(form,'button','primary','Use these topics');
+      submit.type='submit';
+      const selected=()=>choices.filter(c=>c.box.checked).map(c=>c.t);
+      const update=()=>{
+        const n=selected().length;
+        legend.textContent=n===3?'3 selected · Untick one to change it':'Choose up to three · '+n+' selected';
+        submit.disabled=!n||n>3;
+        for(const {box} of choices)box.disabled=!box.checked&&n>=3;
+      };
+      form.onchange=update;
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(!alive()||!form.isConnected||submit.disabled)return;
+        const topics=selected();
+        if(!topics.length||topics.length>3)return;
+        custom=topics;show();
+      };
+      update();
+      if(custom)button(form,'lab-link',assigned?'Restore teacher set':'Restore suggestions',()=>{custom=null;show();});
+      if(!cloud){
+        if(window.ClassCloud)add(view,'p','topic-note','Have a review code? Sign in with your class account to use it.');
+        return;
+      }
+      const details=add(view,'details','topic-switch topic-invite');
+      add(details,'summary','',assigned?'Manage review code':'Use a review code');
+      picker.ontoggle=()=>{if(picker.open)details.open=false;};
+      details.ontoggle=()=>{if(details.open)picker.open=false;};
+      const accept=add(details,'form','topic-code');
+      accept.autocomplete='off';
+      const label=add(accept,'label','','Paste your teacher’s review code');
+      const input=add(label,'input','');
+      input.type='text';input.maxLength=40;input.placeholder='R1-…';input.spellcheck=false;
+      input.autocomplete='off';input.setAttribute('autocapitalize','characters');
+      const note=add(accept,'p','topic-note','This set stays in this tab until you sign out. Only your new practice results sync.');
+      note.id='topic-local';input.setAttribute('aria-describedby',note.id);
+      const message=add(accept,'p','error');
+      message.setAttribute('role','alert');
+      const apply=add(accept,'button','primary','Use review code');apply.type='submit';
+      if(assigned)button(accept,'lab-link','Forget this code',async()=>{
+        if(apply.disabled||!alive())return;
+        try{await cloud.reviewCode(null);assigned=null;custom=null;show();}
+        catch{message.textContent='Could not clear this code. Sign out to close the session.';}
+      });
+      input.oninput=()=>{message.textContent='';};
+      accept.onsubmit=async event=>{
+        event.preventDefault();
+        if(!alive()||!accept.isConnected||apply.disabled)return;
+        apply.disabled=input.disabled=true;
+        try{
+          const ids=await cloud.reviewCode(input.value);
+          if(!alive()||!accept.isConnected)return;
+          assigned=teacherSet(ids);custom=null;show();
+        }catch{
+          message.textContent='Check the review code and make sure you signed in with the right account.';
+          input.disabled=apply.disabled=false;input.focus();
+        }
+      };
+    }
+    const retry=topic&&engine.all().find(t=>t.id===topic);
+    const load=async()=>{
+      if(cloud)try{
+        const ids=await cloud.reviewCode();
+        if(ids)assigned=teacherSet(ids);
+      }catch{}
+      if(!alive())return;
+      if(retry)launch([retry]);else show();
+    };
+    load();
+  }
+  function entry(host,{add,button,open}){
+    const tile=button(host,'topic-entry','',()=>open());
+    const copy=add(tile,'span','');
+    add(copy,'strong','','Topic review');
+    add(copy,'small','',window.ClassCloud?'Choose a topic or use a review code':'Pick up to three topics');
+    add(tile,'i','lab-chevron').setAttribute('aria-hidden','true');
+  }
+  function mistakes(host,rows,{add,button,open}){
+    if(!rows.length)return;
+    const group=add(host,'details','book-group topic-misses');
+    const n=rows.filter(r=>!r.correct).length;
+    group.open=n>0;
+    add(group,'summary','',n?'Topic review · '+n+' to retry':'Topic review · All corrected');
+    for(const item of rows){
+      const row=add(group,'article','mistake');
+      const line=add(row,'div','book-line'),text=add(line,'div','');
+      add(text,'strong','',item.name);
+      add(text,'span','book-date',item.correct?'Corrected':'Try a different question');
+      button(line,'small-btn',item.correct?'Revisit':'Retry',()=>open(item.id)).dataset.retryTopic=item.id;
+      const q=item.question;
+      if(q){
+        const why=add(row,'details','topic-original');
+        add(why,'summary','','Last missed question');
+        add(why,'p','',q.prompt);
+        if(q.code)add(why,'pre','recap-round-code',q.code);
+        add(why,'strong','','Answer · '+q.choices[q.answer]);
+        add(why,'p','solution',q.why);
+      }
+    }
+  }
+  return Object.freeze({mount,entry,mistakes});
 })();
 
 ;
