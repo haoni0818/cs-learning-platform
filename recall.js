@@ -1,11 +1,133 @@
 'use strict';
 
+// Chapters share the old four-slot skill numbering. Each network topic
+// leaves its fourth position unused. Card IDs use a separate base of ten.
+window.GuestNetworks=((topics)=>{
+  const titles=['Information representation','Communication'];
+  const sketches=[
+    'M12 4h8v7h-8zM4 21h8v7H4zM20 21h8v7h-8zM16 11v5M8 21v-5h16v5',
+    'M4 5h24v8H4zM4 19h24v8H4zM8 9h1M8 23h1M20 9h4M20 23h4',
+    'M12 12h8v8h-8zM4 4h5v5H4zM23 4h5v5h-5zM4 23h5v5H4zM23 23h5v5h-5zM9 9l3 3M23 9l-3 3M23 23l-3-3M9 23l3-3',
+    'M5 15h22v11H5zM9 15V7M23 15V7M10 21h1M15 21h1M20 21h2',
+    'M4 12q12-11 24 0M8 17q8-8 16 0M12 22q4-4 8 0M15 26h2',
+    'M3 10h8l-3-3M11 10l-3 3M29 22h-8l3-3M21 22l3 3M18 5l-6 12h8l-6 10',
+    'M4 6h24v20H4zM4 12h24M8 9h1M13 9h1M8 19h3M15 19h3M22 19h2',
+    'M9 25a6 6 0 1 1 0-12 8 8 0 0 1 15 2 5 5 0 0 1 0 10z',
+    'M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26M16 3q-12 13 0 26M16 3q12 13 0 26M4 16h24'
+  ];
+  // Link cards to skills only when they practise the same distinction.
+  const transfer=[
+    [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
+    [0,1,2,1],[0,1,2,2],[0,1,1,2],[0,1,1,1]
+  ];
+  const links=new Map();
+  transfer.forEach((row,i)=>row.forEach((skill,j)=>links.set(60+10*i+j,24+4*i+skill)));
+  const skills=topics.flatMap((t,i)=>t.skills.map((_,j)=>24+4*i+j));
+  const inChapter=(state,i)=>(state.chapter===2)===(i>=6);
+
+  function cycle(state,day,extra){
+    if(extra)return skills.map((_,i)=>skills[(day*5+i*7)%skills.length]);
+    // New students encounter local networks before subnetting. Return to
+    // weak skills on the due dates assigned by the shared review queue.
+    const tries=id=>state.tries?.[id]||0;
+    return skills.slice().sort((a,b)=>tries(a)-tries(b)||a-b);
+  }
+  function heading(host,state,{add,button,count,choose,lineIcon}){
+    const current=state.chapter===2?2:1;
+    const line=add(host,'div','course-line');
+    add(line,'span','eyebrow','9618 Computer Science');
+    const change=button(line,'chapter-select','Chapter '+current,open);
+    change.setAttribute('aria-haspopup','dialog');
+    change.setAttribute('aria-label','Choose chapter, currently Chapter '+current);
+    add(host,'h1','',titles[current-1]);
+    function open(){
+      const dlg=add(document.body,'dialog','chapter-dialog');
+      const top=add(dlg,'div','chapter-header');
+      const title=add(top,'h2','','Choose chapter');
+      title.id='chapter-heading';
+      dlg.setAttribute('aria-labelledby',title.id);
+      button(top,'exit','Cancel',()=>dlg.close());
+      const completed=[0,0];
+      for(let i=0;i<15;i++)completed[Number(i>=6)]+=count('passed',i);
+      titles.forEach((name,index)=>{
+        const n=index+1;
+        const b=button(dlg,'chapter-row','',()=>{
+          dlg.close();
+          if(current!==n)choose(n);
+        });
+        b.dataset.chapter=n;
+        const copy=add(b,'span','');
+        add(copy,'small','','Chapter '+n);
+        add(copy,'strong','',name);
+        add(copy,'span','chapter-score',completed[index]+' / '+[24,27][index]+' skills passed');
+        if(n===current){
+          b.setAttribute('aria-current','true');b.autofocus=true;
+          lineIcon(add(b,'span','chapter-tick'),'check');
+        }
+      });
+      add(dlg,'p','','Daily goals are shared. A round you’ve started stays in its original chapter.');
+      dlg.onclose=()=>dlg.remove();
+      dlg.showModal();
+    }
+  }
+  function choices(form,item,add){
+    form.classList.add('network-form');
+    const set=add(form,'fieldset','network-options');
+    add(set,'legend','network-legend','Choose one answer');
+    item.options.forEach((text,i)=>{
+      const label=add(set,'label','network-choice');
+      const input=add(label,'input');
+      input.type='radio';input.name='network';input.value=String(i);
+      const tag=add(label,'span','network-letter','ABC'[i]);
+      tag.setAttribute('aria-hidden','true');
+      add(label,'span','network-text',text);
+    });
+    return set;
+  }
+  function read(form,item){
+    const selected=form.querySelector('input[name="network"]:checked');
+    if(!selected||!item.options[selected.value])throw Error('Choose one answer.');
+    return item.options[selected.value];
+  }
+  function explain(host,item,answer,right,used,{add,terms}){
+    host.classList.add('network-feedback');
+    if(right)add(host,'strong','',used?'Correct with a hint':'Correct');
+    else{
+      if(answer!==undefined){
+        add(host,'small','','Your answer');
+        add(host,'p','network-miss',answer);
+      }
+      add(host,'small','','Correct answer');
+      add(host,'strong','network-answer',item.answer);
+    }
+    terms(add(host,'p','network-why'),item.explanation);
+  }
+  return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain});
+})([{"name":"LANs and WANs","skills":[{"name":"Network reach","items":[{"prompt":"One arena runs its own Wi-Fi for 2,000 ticket scanners. Why can this still be a LAN?","format":"choice","options":["Each scanner has a wireless network card.","The scanners share a network within one site.","The scanners all use the same application."],"key":1,"answer":"The scanners share a network within one site.","unit":"","hint":"Imagine replacing every scanner with a desk PC. What stays the same?","explanation":"The network covers one arena under one operator. A wireless LAN can serve many devices. The application and the choice of radio do not determine its reach."},{"prompt":"A cinema chain links the LANs of two cinemas 500 km apart. Both belong to one company. How should the link be described?","format":"choice","options":["A LAN link because both ends have the same owner","A LAN link because only two sites are connected","A WAN link joining geographically distant sites"],"key":2,"answer":"A WAN link joining geographically distant sites","unit":"","hint":"Look at the distance between the sites, then consider what the link joins.","explanation":"Each cinema can run its own LAN. The connection across the region joins those LANs into a WAN, even when one company owns them both."},{"prompt":"The school has a LAN in each of two cities. Which file transfer needs a WAN?","format":"choice","options":["From a lab PC to the printer beside it on the same LAN","Between two library PCs on the same LAN","From one campus to the other"],"key":2,"answer":"From one campus to the other","unit":"","hint":"Trace where each journey starts and ends.","explanation":"The two campuses have separate local networks. A link across cities joins them over a wide area."},{"prompt":"A pupil on the school LAN opens a website hosted overseas. How does this affect the network inside the school?","format":"choice","options":["It remains a LAN.","It becomes part of the website’s local network.","It becomes a WAN until the browser closes."],"key":0,"answer":"It remains a LAN.","unit":"","hint":"Has anything changed about the area covered by the school’s own equipment?","explanation":"The school LAN covers the same site. Accessing a distant server uses other networks beyond it."}]},{"name":"Shared resources","items":[{"prompt":"A school loses its only Internet connection. Its LAN still works. Which task can a PC finish using just that LAN?","format":"choice","options":["Send a saved file to a pupil working from home","Upload a saved file to a public cloud drive","Print a saved file on the lab’s network printer"],"key":2,"answer":"Print a saved file on the lab’s network printer","unit":"","hint":"Trace the path to each destination. Which path stays inside the school?","explanation":"The print job travels from the PC to the printer over the working LAN. The cloud drive and the pupil at home both require a working external link."},{"prompt":"Three desks edit the same seating plan. Separate copies often disagree. Which use of their LAN tackles this problem directly?","format":"choice","options":["Send each desk a separate attachment after lunch","Open one shared plan on the local file server","Copy the plan to each desk at the start of the day"],"key":1,"answer":"Open one shared plan on the local file server","unit":"","hint":"What happens to the next edit a minute after the copies are distributed?","explanation":"A shared file gives each desk the same current version when it opens the plan. Independent copies can diverge as soon as one desk saves an edit."},{"prompt":"Six art PCs share one network printer. Two pupils send posters while it is busy. What can a shared print queue do?","format":"choice","options":["Hold the jobs until the printer is free","Give each PC a separate physical printer","Make the printer produce two posters at once"],"key":0,"answer":"Hold the jobs until the printer is free","unit":"","hint":"Think about what can be stored while the hardware is busy.","explanation":"The queue holds waiting jobs and sends them to the same printer in turn. Sharing does not add printing hardware."},{"prompt":"A club stores its magazine in a shared folder on the school LAN. Members should read it but only editors may change it. What helps?","format":"choice","options":["Give every member write access to the folder","Set different folder permissions for each group","Let only editors connect to the school LAN"],"key":1,"answer":"Set different folder permissions for each group","unit":"","hint":"Both groups need to open the same files.","explanation":"Read access lets members open the magazine. Editors also need write access to save changes."}]},{"name":"Internet access","items":[{"prompt":"A coach sends its position throughout a journey. There is mobile coverage along the route and Wi-Fi only at stops. Which connection fits?","format":"choice","options":["A cellular modem with a mobile data plan","A Wi-Fi adapter using access points at stops","A dedicated cable between the two terminals"],"key":0,"answer":"A cellular modem with a mobile data plan","unit":"","hint":"The coach must send updates while moving between stops.","explanation":"A cellular modem uses nearby base stations as the coach moves. The access points only cover stops, and a fixed line joins fixed locations."},{"prompt":"A cabin has a copper telephone line with a DSL service. Which part of the home gateway converts data to and from signals suitable for that line?","format":"choice","options":["The wireless access point","The Ethernet switch","The built-in DSL modem"],"key":2,"answer":"The built-in DSL modem","unit":"","hint":"Separate the link to the provider from the connections inside the cabin.","explanation":"The modem modulates and demodulates signals on the telephone line. The switch handles local Ethernet frames and the access point connects wireless devices."},{"prompt":"A school has working Wi-Fi and a router. It has no connection beyond its site. What must it arrange to reach public websites?","format":"choice","options":["A faster switch between the classrooms","A second wireless access point in the hall","An Internet connection from a service provider"],"key":2,"answer":"An Internet connection from a service provider","unit":"","hint":"Which change would carry traffic off the school site?","explanation":"An Internet service provider connects the school to the Internet. Extra local equipment alone cannot supply that service."},{"prompt":"On a field trip a phone shares its mobile data with a tablet over Wi-Fi. The phone loses mobile coverage. Why do new web pages stop loading?","format":"choice","options":["The tablet must now be outside Wi-Fi range.","The phone has lost its route to the Internet.","The tablet needs its own SIM to use the phone."],"key":1,"answer":"The phone has lost its route to the Internet.","unit":"","hint":"Trace the two links from the tablet to the web.","explanation":"The tablet can still reach the phone over Wi-Fi. The phone needs mobile coverage for the next part of the journey."}]}],"cards":[{"front":"Which two features typically distinguish a LAN from a WAN?","back":"A LAN covers a small area and one organisation usually manages the equipment. A WAN spans larger areas and often uses leased links to connect LANs."},{"front":"A shop links tills to its printer and sends totals to a branch in another city. Classify the two networks.","back":"The tills and printer share a LAN. The link between branches is part of a WAN because it connects networks in different cities."},{"front":"Three office LANs use two WAN links, A–B and B–C. If B–C fails, can C still use its own local printer and send files to A?","back":"C can still print locally. It cannot send files to A because the failed link breaks its only route, C → B → A."},{"front":"A single building has 600 wireless devices. Does the number of devices or the use of Wi-Fi make this a WAN?","back":"No. A network in one building under one organisation can be a wireless LAN (WLAN). Wi-Fi uses radio waves. Device count alone tells you little about coverage."}]},{"name":"Clients and servers","skills":[{"name":"Client and server roles","items":[{"prompt":"A kiosk asks a ticket server for the seats still available. The server sends a list. Which device acts as the client in this exchange?","format":"choice","options":["The ticket server, because it sends the list","The kiosk, because it requests a service","The switch, because it carries the request"],"key":1,"answer":"The kiosk, because it requests a service","unit":"","hint":"Sending data is part of both roles. Who asked for the service?","explanation":"The kiosk requests the seat list, so it is the client. The ticket server provides the requested service. The switch just forwards frames."},{"prompt":"A web server receives an order from a phone. It then asks a database server to check stock. What is the web server’s role in the stock check?","format":"choice","options":["A client requesting stock information","A router forwarding a stock request","A server supplying stock information"],"key":0,"answer":"A client requesting stock information","unit":"","hint":"Consider only the second exchange. Which machine asks for stock information?","explanation":"The web server makes a new request to the database, so it acts as a client in that exchange. It still provides the web service to the phone."},{"prompt":"A pupil uploads a video from a laptop to the school file server. The laptop asks the server to store it. Which is the client?","format":"choice","options":["The switch carrying the upload","The laptop","The file server"],"key":1,"answer":"The laptop","unit":"","hint":"Who requests the service, even when most data travels away from them?","explanation":"The laptop requests storage, so it is the client. Sending the video does not make it the server."},{"prompt":"A library PC runs a print service for the class. Other PCs ask it to queue worksheets. What role does the library PC play for these requests?","format":"choice","options":["Print client","Network switch","Print server"],"key":2,"answer":"Print server","unit":"","hint":"Identify the device that manages the jobs for others.","explanation":"The library PC provides a service to the requesting PCs. An ordinary PC can run server software."}]},{"name":"Peer-to-peer sharing","items":[{"prompt":"Two musicians share recordings directly between their laptops. Either can request or supply a track. What makes this peer-to-peer?","format":"choice","options":["Each laptop connects to the same wireless access point.","Each laptop can serve files as well as request them.","Each laptop has the same recording software installed."],"key":1,"answer":"Each laptop can serve files as well as request them.","unit":"","hint":"Think about where the recordings come from when a musician requests one.","explanation":"Both laptops can provide and request recordings without a dedicated file server. Sharing an access point or an application does not determine those roles."},{"prompt":"Each editor shares files on a peer-to-peer network. The PC holding the only copy of a poster goes offline. What changes for the other PCs?","format":"choice","options":["They can retrieve the poster from any remaining peer.","They lose access to the poster but can still share their own files.","They lose access to all shared files across the network."],"key":1,"answer":"They lose access to the poster but can still share their own files.","unit":"","hint":"Which computer actually holds the requested file?","explanation":"The poster is unavailable because its host is offline. Other peers can still provide their files. Peer-to-peer sharing does not automatically replicate every file."},{"prompt":"Three laptops share recordings directly as peers. A and B each hold a full copy of a song. A shuts down. How can C still get the song?","format":"choice","options":["Wait for A because it shared the song first","Ask the switch for its saved copy","Request the copy shared by B"],"key":2,"answer":"Request the copy shared by B","unit":"","hint":"Which device still holds the entire file and can serve it?","explanation":"B can supply its own copy directly to C. A peer that shared a file first need not stay online once others have copies."},{"prompt":"Each drama club PC shares its own folder directly with the others. There is no central account system. Where must access for a new member be set?","format":"choice","options":["On each PC sharing a folder with the member","Only on the new member’s PC","Only on the switch connecting the PCs"],"key":0,"answer":"On each PC sharing a folder with the member","unit":"","hint":"Which machines control the folders being opened?","explanation":"Each peer controls access to its own files. A change on one PC does not update the permissions on the others."}]},{"name":"Where processing happens","items":[{"prompt":"A library terminal runs a remote desktop. A reader sorts a large table in the remote spreadsheet. Where is the sort performed?","format":"choice","options":["On the switch carrying the display updates","On the server running the spreadsheet","On the terminal displaying the rows"],"key":1,"answer":"On the server running the spreadsheet","unit":"","hint":"Distinguish the device handling input from the machine running the application.","explanation":"The thin client sends the sort command to the server. The server performs the sort and sends back an updated display."},{"prompt":"A camera crew uses a thick client to edit footage kept on a server. Which observation best supports the description ‘thick client’?","format":"choice","options":["It can render a downloaded clip while disconnected.","It uses a network login to open the shared folder.","It has a large, high-resolution display."],"key":0,"answer":"It can render a downloaded clip while disconnected.","unit":"","hint":"Which observation tells you where the editing software actually runs?","explanation":"Rendering offline needs local processing. Both thin and thick clients can use a large display or log in to a server."},{"prompt":"A pupil switches off all network links on a tablet. A drawing app still applies filters to a saved photo. Where are the filters computed?","format":"choice","options":["On the school file server","On the tablet","On the wireless access point"],"key":1,"answer":"On the tablet","unit":"","hint":"Which device can still read the photo and run the app?","explanation":"The tablet can process the image while disconnected. A server might store a copy later, but it cannot run this offline edit."},{"prompt":"A lab runs a simulation on a server. Thin clients display results. The network is fast but the server CPU is overloaded. What helps most?","format":"choice","options":["Fit faster CPUs to the thin clients","Increase the speed of the network switch","Increase the server’s processing power"],"key":2,"answer":"Increase the server’s processing power","unit":"","hint":"Which part carries out the simulation for the whole class?","explanation":"The server runs all the calculations. Faster client CPUs or links cannot remove a shortage of processing power there."}]}],"cards":[{"front":"How do computers share files in a peer-to-peer network?","back":"Each peer can request files from another computer or supply its own shared files directly. No dedicated file server is needed."},{"front":"A lab needs one set of user permissions and one nightly backup for all project files. Which model fits and why?","back":"Client–server. Store the projects on a file server so an administrator can manage permissions and back up all files centrally."},{"front":"A thin client displays a spreadsheet running on a server. Trace what happens when the user edits a cell.","back":"The thin client sends the edit to the server. The server runs the spreadsheet, recalculates the values and sends the updated display back."},{"front":"A laptop downloads files from a server but edits them locally while offline. Must it be a thin client?","back":"No. Processing files locally is typical of a thick client. Using a server for storage alone does not make a device a thin client."}]},{"name":"Network topologies","skills":[{"name":"Bus transmission","items":[{"prompt":"A, B and C share a bus. A sends a unicast frame to C. What happens at B under normal operation?","format":"choice","options":["B sees no signal because the frame is addressed to C.","B must receive and retransmit the frame for C to get it.","B sees the frame but discards it after checking the destination."],"key":2,"answer":"B sees the frame but discards it after checking the destination.","unit":"","hint":"Distinguish a signal reaching a network card from that card accepting a frame.","explanation":"The signal travels along the common cable. B’s network card checks the destination MAC address and discards the frame because it is for C."},{"prompt":"A technician removes a terminator from one end of a coaxial Ethernet bus. Why might stations now receive damaged frames?","format":"choice","options":["Stations can transmit only towards the remaining terminator.","Frames lose their destination addresses at the end.","Signals can reflect from the cable end and interfere."],"key":2,"answer":"Signals can reflect from the cable end and interfere.","unit":"","hint":"Think about what happens to an electrical signal at the end of the backbone.","explanation":"A terminator absorbs the arriving signal. Without it, a reflected signal can overlap later transmissions on the shared cable and corrupt them."},{"prompt":"A lab PC is halfway along a classic coaxial bus. It sends a frame to the PC at the left end. Which way does the signal travel?","format":"choice","options":["To the left first, then back to the right","Towards both ends","Only to the left"],"key":1,"answer":"Towards both ends","unit":"","hint":"Does the cable itself read the address on the frame?","explanation":"The signal spreads in both directions from the sender. The destination address tells devices which one should accept it."},{"prompt":"On a bus, PCs are attached along one continuous cable. A PC in the middle powers off. The cable and both terminators stay intact. What happens?","format":"choice","options":["The other PCs can still exchange frames.","Frames stop at the PC that is off.","The bus splits into two separate networks."],"key":0,"answer":"The other PCs can still exchange frames.","unit":"","hint":"Does each PC have to pass the signal on to its neighbour?","explanation":"The signal travels along the shared cable. It does not need a powered PC at each connection to relay it."}]},{"name":"Star and hybrid faults","items":[{"prompt":"Four PCs each have their own cable to one switch in a star. Which single fault would stop every pair of PCs communicating?","format":"choice","options":["The central switch loses power.","One workstation’s cable breaks.","One workstation’s network card fails."],"key":0,"answer":"The central switch loses power.","unit":"","hint":"Trace a path between two PCs that are still powered on.","explanation":"All paths in this star pass through the switch. A broken spoke or a failed network card isolates one PC while the other three can still exchange frames."},{"prompt":"A hybrid network has three room switches joined in a line A–B–C. PCs form a star in each room. The A–B link breaks. Which exchange still works?","format":"choice","options":["A PC in A sends a file to a PC in C.","A PC in B sends a file to a PC in C.","A PC in B sends a file to a PC in A."],"key":1,"answer":"A PC in B sends a file to a PC in C.","unit":"","hint":"Remove one line from the diagram. Which room switches are still joined?","explanation":"B and C still have a direct link. Room A keeps its own star, but its only route to the rest of the network has failed."},{"prompt":"In a wired star each desk has one cable to a switch. Only desk 3 loses its link. All other desks still communicate. Which fault fits?","format":"choice","options":["The cable at desk 5 has been cut.","The central switch has lost all power.","The cable at desk 3 has come loose."],"key":2,"answer":"The cable at desk 3 has come loose.","unit":"","hint":"Match the number of affected desks to the part that failed.","explanation":"A loose cable isolates its own desk. If the switch lost all power, none of the desks could use it."},{"prompt":"Three labs each have a star around a switch. The switches form a triangle. Link A–C fails. With rerouting available, how can A still reach C?","format":"choice","options":["Directly over the failed A–C cable","It cannot reach C until A–C is repaired.","Through B using A–B and B–C"],"key":2,"answer":"Through B using A–B and B–C","unit":"","hint":"Sketch the three switches and cross out the broken link.","explanation":"The triangle leaves a second path through B. The individual stars can use that path to reach the other labs."}]},{"name":"Mesh links","items":[{"prompt":"Four weather stations form a full mesh. Each pair shares one two-way link. How many links are there?","format":"choice","options":["6 links","12 links","4 links"],"key":0,"answer":"6 links","unit":"","hint":"If you count the links at each station, how often do you count one cable?","explanation":"Each of four stations connects to three others. That gives 12 endpoints. Each link joins two endpoints, so there are 12 ÷ 2 = 6 links."},{"prompt":"A full mesh joins five routers. A sixth router must have a direct link to every other router. How many extra two-way links are needed?","format":"choice","options":["15 links","5 links","6 links"],"key":1,"answer":"5 links","unit":"","hint":"Keep all existing links in place. Count the neighbours of the new router.","explanation":"The new router needs one direct link to each of the five existing routers. The completed mesh has 15 links in total, but ten were already there."},{"prompt":"Four school buildings need a full mesh. They already have links AB, AC, AD, BC and CD. Which direct link is missing?","format":"choice","options":["BD","CD","AB"],"key":0,"answer":"BD","unit":"","hint":"List the neighbours of each building. Does each have a link to all three others?","explanation":"B has direct links to A and C but none to D. Adding BD completes the mesh."},{"prompt":"Six routers form a full mesh with one link per pair. One router and its links are removed. How many direct links does each remaining router have?","format":"choice","options":["10 links","5 links","4 links"],"key":2,"answer":"4 links","unit":"","hint":"Count the other routers that one remaining router can reach directly.","explanation":"Five routers remain. Each connects to the other four. Ten is the number of links across the whole remaining mesh."}]}],"cards":[{"front":"On a bus network, how does a workstation decide whether to accept a unicast frame?","back":"The signal travels along the shared backbone. Each network interface checks the destination MAC address. The matching interface accepts the frame and others normally discard it."},{"front":"A classroom needs one faulty workstation cable to affect only that station. Which topology fits, and what failure could affect everyone?","back":"Use a star. Each workstation has its own cable to the central switch. A broken cable affects one station, but a failed switch can disconnect them all."},{"front":"How many bidirectional links connect six nodes in a full mesh? How many more are needed for a seventh node?","back":"15 links. Six nodes each connect to five others, counting every link twice, so 6 × 5 ÷ 2 = 15. A seventh node needs six additional links."},{"front":"Two star networks have a single link between their switches. Does this hybrid design provide a backup route between rooms?","back":"No. All traffic between rooms uses the same link. If it fails, each star may still work locally but the rooms cannot communicate."}]},{"name":"Network hardware","skills":[{"name":"Forwarding frames","items":[{"prompt":"A switch receives a frame from PC X on port 1. Its table lists PC Y on port 3. The frame is addressed to Y. What does the switch do?","format":"choice","options":["Learn Y on port 1 and forward only to port 3","Learn X on port 1 and forward only to port 3","Learn X on port 1 and send to every other port"],"key":1,"answer":"Learn X on port 1 and forward only to port 3","unit":"","hint":"Separate the source address used for learning from the address used for forwarding.","explanation":"The source MAC tells the switch where X is. The destination MAC already has an entry for port 3, so the switch sends the frame down that port only."},{"prompt":"Two Ethernet segments share a link. Which device can learn MAC addresses and keep traffic between two known hosts on the same segment from crossing the link?","format":"choice","options":["A hub","A repeater","A bridge"],"key":2,"answer":"A bridge","unit":"","hint":"The device must decide whether to forward a frame by reading its destination.","explanation":"A bridge checks its MAC address table and filters local traffic. A repeater or hub regenerates signals without making a forwarding decision for each destination."},{"prompt":"The school moves a PC from switch port 2 to port 7. The PC sends a frame. How can the switch update its entry for that PC?","format":"choice","options":["Pair the destination MAC address with port 7","Keep the source MAC address on port 2","Pair the source MAC address with port 7"],"key":2,"answer":"Pair the source MAC address with port 7","unit":"","hint":"Which address belongs to the device that just sent the frame?","explanation":"The switch learns a sender’s location from the source MAC address and the port where the frame arrived."},{"prompt":"A switch has four active ports on one LAN. A frame arrives on port 1 for a single MAC address absent from its table. Which ports normally send it on?","format":"choice","options":["Ports 2, 3 and 4","No ports until the address is learned","Port 1 only"],"key":0,"answer":"Ports 2, 3 and 4","unit":"","hint":"Which ports could lead to a receiver whose location is unknown?","explanation":"The switch copies the frame to every other port on that LAN. The receiver may be behind any of them."}]},{"name":"Connecting a device","items":[{"prompt":"A café has a wired LAN. Tablets already have Wi-Fi adapters. What should the café connect to its switch to let the tablets join that LAN by radio?","format":"choice","options":["A second wired Ethernet switch","A wireless access point","A wired Ethernet repeater"],"key":1,"answer":"A wireless access point","unit":"","hint":"Which end of the link still needs to send and receive radio signals?","explanation":"The access point links wireless stations to the wired LAN. A second wired switch or repeater still leaves the tablets without a radio link."},{"prompt":"A desktop has only a wired network card. Laptops nearby use the office Wi-Fi. Which addition lets the desktop join the same network without a cable?","format":"choice","options":["A wireless network interface card","A modem for the office telephone line","A second wired network interface card"],"key":0,"answer":"A wireless network interface card","unit":"","hint":"The office already provides Wi-Fi. Which part is missing at the desktop?","explanation":"A wireless network interface card lets the desktop exchange radio signals with the existing access point. A telephone modem connects to a different medium."},{"prompt":"A thin laptop has Wi-Fi and USB ports but no Ethernet socket. The exam room allows only wired Ethernet. What lets it use the cable?","format":"choice","options":["A wireless access point","A USB Ethernet adapter","A USB Wi-Fi adapter"],"key":1,"answer":"A USB Ethernet adapter","unit":"","hint":"Match the laptop’s available port to the required network medium.","explanation":"A USB Ethernet adapter adds a wired network interface. The other devices provide wireless connections."},{"prompt":"A school PC is sending a frame over Ethernet. What does its wired network interface card do?","format":"choice","options":["Choose a route between distant networks","Look up a website’s IP address in DNS","Transmit the frame as signals on the cable"],"key":2,"answer":"Transmit the frame as signals on the cable","unit":"","hint":"Focus on the connection between the PC and its cable.","explanation":"The network interface sends the frame over the physical link. A router selects routes and DNS handles name lookups."}]},{"name":"Routing a packet","items":[{"prompt":"A laptop sends a packet to a server on another network via its default gateway. Whose MAC address is the destination in the first Ethernet frame?","format":"choice","options":["The interface of the remote server","The local interface of the gateway router","The management interface of the local switch"],"key":1,"answer":"The local interface of the gateway router","unit":"","hint":"An Ethernet frame carries the packet across just the first local link.","explanation":"The next hop is the local router, so the frame uses that interface’s MAC address. The packet inside still carries the remote server’s destination IP address."},{"prompt":"A router receives a packet bound for a different network. Which information does it normally compare with its routing table to choose the next hop?","format":"choice","options":["The packet’s destination IP address","The incoming frame’s source MAC address","The incoming frame’s destination MAC address"],"key":0,"answer":"The packet’s destination IP address","unit":"","hint":"The incoming frame has reached its local destination. What still identifies the remote host?","explanation":"The router matches the destination IP against network prefixes in its routing table. It can then put the packet into a new frame for the next link."},{"prompt":"A router forwards a lab PC’s packet to a remote server without translating addresses. Which destination IP does the packet carry on the next link?","format":"choice","options":["The router’s own IP address","The remote server’s IP address","The sending PC’s IP address"],"key":1,"answer":"The remote server’s IP address","unit":"","hint":"Separate the packet’s final destination from the next stop on its route.","explanation":"The destination IP stays with the packet across this router. The next link uses a new frame for delivery to the next device."},{"prompt":"A lab PC sends local traffic directly and all other traffic to its gateway. The gateway goes offline. Which device can the PC still reach?","format":"choice","options":["A public web server on the Internet","A server on a different school subnet","A working printer on its own subnet"],"key":2,"answer":"A working printer on its own subnet","unit":"","hint":"Which destination uses the direct route?","explanation":"The PC can send frames directly to the local printer. Both other destinations require the missing gateway."}]}],"cards":[{"front":"Which address does a switch use to forward a known unicast frame, and how does it learn its forwarding table?","back":"It looks up the destination MAC address to choose the output port. It learns entries by recording each incoming frame’s source MAC address and input port."},{"front":"A school wants tablets to join its existing wired LAN by radio. What hardware is needed at the tablet and on the LAN?","back":"A wireless network interface card (WNIC) on each tablet and a wireless access point (WAP) connected to the LAN. The WAP forwards frames between wireless and wired devices."},{"front":"A PC sends a packet off its subnet. Which device receives the first local frame, and how does that device choose the next hop?","back":"The PC sends the frame to its default gateway using the router’s MAC address. The router looks up the packet’s destination IP address in its routing table to choose the next hop or interface."},{"front":"A repeater is installed to stop local traffic crossing between two LAN segments. Why will it fail, and which device can filter the frames?","back":"A repeater regenerates signals without checking destinations. A bridge checks MAC addresses and filters out frames that can stay on their own segment."}]},{"name":"Wired and wireless media","skills":[{"name":"Copper and fibre","items":[{"prompt":"A cable must cross a factory floor near motors that cause strong electromagnetic interference. Which link is least affected?","format":"choice","options":["Twisted-pair copper carrying electrical signals","Coaxial copper carrying electrical signals","Optical fibre carrying pulses of light"],"key":2,"answer":"Optical fibre carrying pulses of light","unit":"","hint":"Which signal can travel along the cable without relying on an electrical current?","explanation":"Fibre carries light, so electrical noise from the motors does not interfere with the signal in the fibre. Twisting or shielding can reduce noise in copper links."},{"prompt":"A desk PC and a switch have spare copper Ethernet ports. The 5 m route is free of interference. Why choose twisted pair over fibre for this link?","format":"choice","options":["It plugs into both devices without optical converters.","It carries light and ignores all electrical interference.","It supports longer cable runs than fibre at the same speed."],"key":0,"answer":"It plugs into both devices without optical converters.","unit":"","hint":"Consider the existing ports and the hardware each option needs.","explanation":"A copper patch cable uses both existing ports. Fibre would need compatible optical interfaces or converters, adding equipment for a very short run."},{"prompt":"A school needs one 250 m cable run with no equipment in between. Its copper kit supports up to 100 m and its fibre kit up to 500 m. Which fits?","format":"choice","options":["One copper link","Two 125 m copper cables joined end to end","One fibre link"],"key":2,"answer":"One fibre link","unit":"","hint":"Compare the whole distance between powered devices with each limit.","explanation":"The 250 m run is within the fibre limit. Joining copper cables does not regenerate the signal or reset the 100 m limit."},{"prompt":"A school link changes from twisted pair to optical fibre. What changes in the way the cable carries bits?","format":"choice","options":["Light pulses are replaced by electrical signals.","Electrical signals are replaced by light pulses.","Radio waves replace the signals in copper."],"key":1,"answer":"Electrical signals are replaced by light pulses.","unit":"","hint":"Think about the material carrying the signal in each cable.","explanation":"Copper carries changing electrical signals. Optical fibre guides light along the cable."}]},{"name":"Wireless access","items":[{"prompt":"A museum moves its ticket desks to different rooms each week. All rooms have good Wi-Fi. Which benefit of Wi-Fi matters most here?","format":"choice","options":["The desks can keep working if all access points fail.","Each desk gets a dedicated share of the radio channel.","The desks can move without rerouting data cables."],"key":2,"answer":"The desks can move without rerouting data cables.","unit":"","hint":"What work would staff have to repeat after moving a wired desk?","explanation":"Wi-Fi uses radio waves, so moving a desk need not involve moving a cable. Nearby devices can share airtime, and the desks still need a working access point."},{"prompt":"A hall’s Wi-Fi works well when empty. During a show, 100 phones stream through one radio channel. The wired uplink has spare capacity. Why might each phone slow down?","format":"choice","options":["More phones must share the same amount of airtime.","The phones are each assigned a dedicated frequency.","The wired uplink must reduce its line speed for every phone."],"key":0,"answer":"More phones must share the same amount of airtime.","unit":"","hint":"Look for the part of the path where devices compete to transmit.","explanation":"Only so much data can cross a shared radio channel each second. More active users leave less airtime per phone even if the wired link can carry more traffic."},{"prompt":"A tablet has a strong Wi-Fi signal in the library but a weak one behind a thick concrete wall. Other devices are idle. What is the likely cause?","format":"choice","options":["Too many users share the channel.","The wall weakens the radio signal.","The Internet service is too slow."],"key":1,"answer":"The wall weakens the radio signal.","unit":"","hint":"What changes along the path from the access point to the tablet?","explanation":"A wall can absorb or reflect radio waves. A slow Internet service would not explain a drop in local signal strength."},{"prompt":"Two classrooms use the same Wi-Fi channel. Local transfers slow down when both rooms are busy. Other channels are clear. What could help?","format":"choice","options":["Increase the school’s Internet speed","Use separate, non-overlapping channels","Give both networks the same name"],"key":1,"answer":"Use separate, non-overlapping channels","unit":"","hint":"Think about which radio transmissions have to wait for one another.","explanation":"Nearby devices using one channel share airtime. Separate channels let the rooms transmit with less competition."}]},{"name":"Long-distance links","items":[{"prompt":"A new tower blocks the direct path between two rooftop microwave dishes. Which change most directly restores a clear signal path?","format":"choice","options":["Install a faster switch at each end of the link.","Fit a relay with a clear view of both dishes.","Increase the data rate on the blocked link."],"key":1,"answer":"Fit a relay with a clear view of both dishes.","unit":"","hint":"Identify the physical obstacle before considering how many bits can be sent.","explanation":"Directional microwave links usually need line of sight. A relay can create two clear paths around the tower. Faster switches leave the obstacle in place."},{"prompt":"A satellite link has a one-way signal delay of 240 ms. What is the shortest time for a request and its reply over the same path, ignoring all other delays?","format":"choice","options":["480 ms","240 ms","120 ms"],"key":0,"answer":"480 ms","unit":"","hint":"Trace the outward journey and the return journey separately.","explanation":"The request takes 240 ms to reach the far end. The reply takes another 240 ms, so the minimum round trip is 480 ms."},{"prompt":"Two schools can link by direct microwave over 5 km or by satellite over 72,000 km. At the same signal speed, which path has less travel delay?","format":"choice","options":["The satellite link","Both have the same delay.","The direct microwave link"],"key":2,"answer":"The direct microwave link","unit":"","hint":"Which quantity still differs when the signals travel at equal speed?","explanation":"Travel time is distance divided by signal speed. The trip up to a satellite and back covers a much longer distance."},{"prompt":"A field station has a satellite link with a high data rate but a long delay each way. Which school activity is least affected by the delay?","format":"choice","options":["Playing a live duet with the music room","Controlling a robot by live video","Uploading weather records overnight"],"key":2,"answer":"Uploading weather records overnight","unit":"","hint":"Which task can finish without a quick response from the other end?","explanation":"An overnight upload can tolerate a wait. Musicians and robot operators depend on rapid feedback to stay in time."}]}],"cards":[{"front":"What carries data through copper cable, optical fibre and Wi-Fi respectively?","back":"Copper carries electrical signals. Optical fibre carries light pulses. Wi-Fi uses radio waves."},{"front":"Two buildings need a high-capacity link near motors that cause electrical interference. Choose a cable and give one trade-off.","back":"Use optical fibre. It supports high bandwidth and electrical interference does not affect its light pulses. Specialist splicing equipment and skills can make installation costly."},{"front":"A signal takes 240 ms to reach a satellite ground station. A reply takes the same route. Ignoring processing time, what is the minimum round trip?","back":"480 ms. Count both the outward and return journeys, each taking 240 ms."},{"front":"Two rooftop microwave dishes face each other but a hill blocks the path. Why might buying a higher-bandwidth link alone fail?","back":"Directional microwave links usually need line of sight. Extra bandwidth cannot remove the obstruction. Raise the dishes or add a relay station to give each link a clear path."}]},{"name":"Ethernet and collisions","skills":[{"name":"Carrier sensing","items":[{"prompt":"A PC on a shared half-duplex Ethernet segment has a frame ready. It senses another transmission. What should it do?","format":"choice","options":["Start transmitting and check for a collision later","Send a jam signal to interrupt the transmission","Wait for an idle medium and the required gap"],"key":2,"answer":"Wait for an idle medium and the required gap","unit":"","hint":"Another station is already transmitting. Has there been a collision yet?","explanation":"Carrier sensing tells the PC that the medium is busy. It waits until the line is idle and the required gap has elapsed. There is no collision to signal."},{"prompt":"A recorder on shared half-duplex Ethernet senses an idle cable. The required gap has elapsed. What should it do as it sends the frame?","format":"choice","options":["Ignore other signals until the frame ends","Monitor the medium for signs of a collision","Ask the switch to reserve the cable"],"key":1,"answer":"Monitor the medium for signs of a collision","unit":"","hint":"Hearing silence before sending does not guarantee silence a moment later.","explanation":"The recorder can start sending, but must still detect collisions during transmission. Another station may have started before its signal reached the recorder."},{"prompt":"In a lab demo, a PC listens to a shared Ethernet cable before sending its first bit. Which part of CSMA/CD is this?","format":"choice","options":["Collision detection","Multiple access","Carrier sense"],"key":2,"answer":"Carrier sense","unit":"","hint":"Has the PC started transmitting yet?","explanation":"Carrier sense checks whether the cable is busy. Collision detection checks for overlapping signals while the PC is sending."},{"prompt":"Four lab PCs share a half-duplex Ethernet bus. A is sending to B. Why must C wait before sending to D?","format":"choice","options":["Both pairs use the same cable.","D must forward A's frame first.","B must approve every new sender."],"key":0,"answer":"Both pairs use the same cable.","unit":"","hint":"Trace how far A's signal travels on a bus.","explanation":"A's signal travels along the whole bus. Choosing a different destination does not give C a separate channel."}]},{"name":"Collision risk","items":[{"prompt":"Two PCs at opposite ends of a shared Ethernet bus both sense silence, then their frames collide. How is this possible?","format":"choice","options":["Each starts sending before the other’s signal arrives.","Both frames must have the same destination address.","Both PCs must have chosen the same source address."],"key":0,"answer":"Each starts sending before the other’s signal arrives.","unit":"","hint":"A signal takes time to travel from one end of the bus to the other.","explanation":"Both PCs can start during the propagation delay. Their signals then overlap on the same medium. The addresses in the frames do not cause that overlap."},{"prompt":"A PC now has a dedicated full-duplex Ethernet link to a switch. Why can it send while the switch sends back, without CSMA/CD?","format":"choice","options":["The PC waits for a token before receiving data.","The link carries traffic in both directions at once.","The switch gives the PC a longer backoff time."],"key":1,"answer":"The link carries traffic in both directions at once.","unit":"","hint":"Compare how the two directions use a full-duplex link and a shared bus.","explanation":"The two ends can transmit simultaneously without competing for one shared channel. This removes the collision condition that CSMA/CD deals with."},{"prompt":"In a shared Ethernet simulation, A sends from 0 to 10 µs. Its signal takes 4 µs to reach B. When could B still sense an idle bus and risk a collision?","format":"choice","options":["At 6 µs","At 8 µs","At 2 µs"],"key":2,"answer":"At 2 µs","unit":"","hint":"Work out when the first bit reaches B.","explanation":"At 2 µs, A is sending but its signal has yet to reach B. At 6 µs and 8 µs B can already sense A's transmission."},{"prompt":"Two lab PCs send frames to one printer at the same time. Each device has its own full-duplex link to a switch. What can the switch do?","format":"choice","options":["Queue one frame while sending the other.","Send both frames down the same link at once.","Ask both PCs to back off after a collision."],"key":0,"answer":"Queue one frame while sending the other.","unit":"","hint":"Where do the frames first need the same outgoing link?","explanation":"The frames arrive on separate links without colliding. The switch can hold one frame until the printer link is free."}]},{"name":"Collision recovery","items":[{"prompt":"A station detects a collision while sending a frame on shared half-duplex Ethernet. What should it do before waiting to retry?","format":"choice","options":["Finish the whole frame and request a receipt","Stop sending frame data and send a jam signal","Switch the destination and resend immediately"],"key":1,"answer":"Stop sending frame data and send a jam signal","unit":"","hint":"Other stations also need to recognise the failed transmission.","explanation":"A jam signal makes the collision detectable across the segment. The station abandons the damaged frame, backs off, then senses the medium again before retrying."},{"prompt":"After a collision, two stations always wait exactly the same time and collide again. What change reduces the chance of this repeating?","format":"choice","options":["Let each station choose a random backoff time.","Ask both stations to retry as soon as the jam ends.","Give both stations the same longer delay."],"key":0,"answer":"Let each station choose a random backoff time.","unit":"","hint":"The problem is the two retries starting together, even after a long wait.","explanation":"Independent random delays make it less likely that both retries start together. After backing off, each station checks that the medium is free before sending."},{"prompt":"Two lab PCs choose random delays after a collision on shared Ethernet. Could their next attempts collide too?","format":"choice","options":["Yes, both could pick the same delay.","No, their MAC addresses decide the order.","No, each PC gets a unique time slot."],"key":0,"answer":"Yes, both could pick the same delay.","unit":"","hint":"Think of two people rolling separate dice.","explanation":"The PCs choose independently, so their delays can match. Random backoff reduces the chance of another collision without ruling it out."},{"prompt":"A lab PC's backoff timer ends after an Ethernet collision. Another PC is now sending on the shared cable. What should the first PC do?","format":"choice","options":["Send a jam signal to claim its turn.","Retry immediately because its timer ended.","Wait for an idle cable and the required gap."],"key":2,"answer":"Wait for an idle cable and the required gap.","unit":"","hint":"Does a retry give the PC priority over a frame already in progress?","explanation":"The timer tells the PC when it can try again. It must still sense the cable and let the current transmission finish before the gap begins."}]}],"cards":[{"front":"In shared half-duplex Ethernet, what does the carrier-sense step of CSMA/CD do?","back":"A station listens for another transmission. If the medium is busy, it waits. It can transmit once the medium is idle and the required gap has elapsed."},{"front":"On a shared Ethernet cable, two stations both sense an idle line and transmit. Why can a collision still occur?","back":"Propagation takes time. One station may start before the other station’s signal reaches it, so the signals can overlap on the shared cable."},{"front":"In shared half-duplex Ethernet, trace the actions of a station from detecting a collision to retrying the frame.","back":"Stop sending the frame and send a jam signal. Wait for a random backoff period, sense the medium again and retry when idle. Random delays reduce repeated collisions."},{"front":"Two devices use a dedicated full-duplex Ethernet link. Should they still run CSMA/CD on this link?","back":"No. Full duplex lets both devices send and receive simultaneously, so they do not compete for one shared transmission channel."}]},{"name":"IP addresses and subnets","skills":[{"name":"IP address formats","items":[{"prompt":"A camera’s setup screen asks for an IPv4 address in dotted decimal. Which entry has the correct format?","format":"choice","options":["192.168.12.6","192.168.12.256","192.168.12.6.1"],"key":0,"answer":"192.168.12.6","unit":"","hint":"Check both the number of groups and the range of an eight-bit unsigned value.","explanation":"IPv4 has four eight-bit groups, each written as a decimal number from 0 to 255. 256 is too large, and five groups would exceed 32 bits."},{"prompt":"A sensor’s address is 2001:0db8:0000:0000:0000:0000:0000:00af. How many bits does this full IPv6 address represent?","format":"choice","options":["128 bits","32 bits","64 bits"],"key":0,"answer":"128 bits","unit":"","hint":"Each hexadecimal digit represents four bits. Ignore the separators.","explanation":"There are eight groups of four hexadecimal digits. Each group holds 16 bits, giving 8 × 16 = 128 bits. IPv4 uses 32 bits."},{"prompt":"A school router stores each IPv4 address as raw bits. How many bytes does one address occupy without any extra data?","format":"choice","options":["32 bytes","4 bytes","8 bytes"],"key":1,"answer":"4 bytes","unit":"","hint":"Count the bits in an IPv4 address, then convert to bytes.","explanation":"IPv4 uses 32 bits. Each byte holds 8 bits, so 32 ÷ 8 gives 4 bytes."},{"prompt":"A lab tool displays an IPv6 address in full, with all leading zeros. Which entry could be its final group?","format":"choice","options":["000af","00ag","00af"],"key":2,"answer":"00af","unit":"","hint":"Check the number of digits and the letters allowed in hexadecimal.","explanation":"Each full group has four hexadecimal digits. The letters run from a to f, so g is invalid. The five-digit entry is too long."}]},{"name":"Public and private IPs","items":[{"prompt":"Two unrelated homes each have a laptop at 192.168.1.8. Why can both laptops use that address at the same time?","format":"choice","options":["Network cards automatically give all laptops the same IP address.","Private IPv4 addresses can be reused on separate home networks.","Public IPv4 addresses need only be unique inside each home."],"key":1,"answer":"Private IPv4 addresses can be reused on separate home networks.","unit":"","hint":"Consider the boundary within which the address must identify one host.","explanation":"192.168.1.8 belongs to a private range. Each home can use it independently. For Internet access, each router can translate local addresses to a public address."},{"prompt":"A school manually fixes its printer at 10.0.0.15 and excludes it from the address pool. The printer keeps this address after every restart. How is it classified?","format":"choice","options":["Private and dynamic","Private and static","Public and static"],"key":1,"answer":"Private and static","unit":"","hint":"Judge where the address can be routed and how the school assigns it separately.","explanation":"10.0.0.15 is in a private IPv4 range. The fixed manual assignment makes it static. A dynamic address is allocated from a pool and may change."},{"prompt":"The school's Internet provider gives its router a globally routable IPv4 address from a pool. It can change on renewal. How is it classified?","format":"choice","options":["Public and dynamic","Private and dynamic","Public and static"],"key":0,"answer":"Public and dynamic","unit":"","hint":"Consider where the address works and how the provider assigns it.","explanation":"Global routing makes the address public. An address leased from a pool that can change on renewal is dynamic."},{"prompt":"The science club lists its weather server at 10.6.0.4. Why can't visitors reach the server directly at that address over the public Internet?","format":"choice","options":["The address must be assigned manually.","The address needs a matching domain name.","The address is in a private IPv4 range."],"key":2,"answer":"The address is in a private IPv4 range.","unit":"","hint":"Would changing the way the server gets its address change where it can be routed?","explanation":"10.6.0.4 is private. Public Internet routers have no route to the school's server using that address, even if a name points to it."}]},{"name":"Subnet boundaries","items":[{"prompt":"A PC uses 192.168.8.42 with mask 255.255.255.0. Which printer is on the same subnet?","format":"choice","options":["192.168.7.42","192.168.8.73","192.168.9.42"],"key":1,"answer":"192.168.8.73","unit":"","hint":"A mask byte of 255 keeps all eight bits of the corresponding address byte.","explanation":"The first three bytes form the network part. The PC and 192.168.8.73 both belong to 192.168.8.0. Matching the last byte alone does not put devices on one subnet."},{"prompt":"A classroom uses 10.0.3.0 with mask 255.255.255.128. Which address can a workstation use on that subnet?","format":"choice","options":["10.0.3.127","10.0.3.128","10.0.3.126"],"key":2,"answer":"10.0.3.126","unit":"","hint":"The last mask byte splits the range into two equal blocks. Check each block’s endpoints.","explanation":"The first block runs from 0 to 127. The network address ends in 0 and the broadcast address ends in 127. Hosts use 1 to 126. The next subnet starts at 128."},{"prompt":"A library PC uses 10.12.7.45 with mask 255.255.0.0. Which two groups form its host ID?","format":"choice","options":["10.12","12.7","7.45"],"key":2,"answer":"7.45","unit":"","hint":"Which positions does the mask leave free to vary between hosts?","explanation":"The first two groups give the network prefix. The two zero groups in the mask leave 7.45 as the host ID."},{"prompt":"Two lab printers have the same IPv4 address on one subnet. Which change fixes the clash and keeps both printers on that subnet?","format":"choice","options":["Give one printer an unused host ID.","Give one printer a different network ID.","Give both printers the same new host ID."],"key":0,"answer":"Give one printer an unused host ID.","unit":"","hint":"Which part of the address must the printers still have in common?","explanation":"The printers must share a network prefix. A different unused host ID gives each printer a unique address on that subnet."}]}],"cards":[{"front":"How many bits are in an IPv4 address and an IPv6 address? Why does this matter?","back":"IPv4 uses 32 bits and IPv6 uses 128 bits. Each extra bit doubles the number of combinations, so the theoretical address space grows from 2³² to 2¹²⁸."},{"front":"A home router gives a phone 192.168.4.23. Is this address public? What can the router do when the phone accesses an IPv4 website?","back":"No. It is a private address. Network address translation (NAT) can replace the outgoing source address with a public one and track the mapping to route replies back to the phone."},{"front":"A subnet contains 192.168.6.64 to 192.168.6.127. Which device shares it with 192.168.6.70, the one ending in .120 or .130?","back":"The device ending in .120. Both 70 and 120 are inside the block. The next block starts at 128."},{"front":"A subnet runs from 10.2.1.64 to 10.2.1.95. The first address identifies the network and the last is reserved for broadcast. Which addresses can hosts use?","back":"10.2.1.65 to 10.2.1.94. Leave the network and broadcast addresses out of the host range."}]},{"name":"Cloud computing","skills":[{"name":"Who shares the cloud","items":[{"prompt":"A hospital rents a cloud environment for its exclusive use. A supplier runs it off site. Which fact makes this a private cloud?","format":"choice","options":["A supplier maintains the physical servers.","Only this hospital can use the environment.","The servers are outside the hospital grounds."],"key":1,"answer":"Only this hospital can use the environment.","unit":"","hint":"Focus on who can use the cloud resources, independently of where they are housed.","explanation":"A private cloud is reserved for one organisation. A supplier can manage it at an external site while keeping those resources exclusive to the hospital."},{"prompt":"Anyone can subscribe to a shared cloud service. A student stores a film there and keeps it visible only to her account. Which statement is correct?","format":"choice","options":["It is a public cloud so anyone can view the film.","It is a public cloud with restricted access to the film.","It is a private cloud because the film needs a login."],"key":1,"answer":"It is a public cloud with restricted access to the film.","unit":"","hint":"Separate who can subscribe to the service from who can open a particular file.","explanation":"The service is offered to the public. File permissions can still restrict an individual film to its owner. A login alone does not create a private cloud."},{"prompt":"Anyone can read the school's open day website. Its cloud environment is reserved for the school alone. Which cloud model is this?","format":"choice","options":["Private cloud","Public cloud","Hybrid cloud"],"key":0,"answer":"Private cloud","unit":"","hint":"Who can use the cloud to host their own applications?","explanation":"The cloud is private because the school has exclusive use of it. Visitors can read pages without becoming customers of the cloud service."},{"prompt":"The yearbook team uses a public cloud drive. Everyone on the team should read a draft, but only the editor should change it. What should they adjust?","format":"choice","options":["The location of the cloud servers","The number of customers on the service","The draft's access permissions"],"key":2,"answer":"The draft's access permissions","unit":"","hint":"Think about whether the restriction applies to the service or to one document.","explanation":"The team can give the editor permission to edit and everyone else read-only access. The drive can still be a public cloud service."}]},{"name":"Scaling and costs","items":[{"prompt":"A ticket site needs ten times its usual capacity for a two-hour sale. How could cloud computing reduce the cost of handling that peak?","format":"choice","options":["Keep enough rented servers for the peak running all year.","Rent extra capacity for the sale and release it afterwards.","Copy the ticket database to more disks after the sale."],"key":1,"answer":"Rent extra capacity for the sale and release it afterwards.","unit":"","hint":"Compare the length of the peak with the time extra servers would sit idle.","explanation":"The site can add resources on demand, then stop paying for the extra compute time after the rush. Permanent peak capacity would be idle for much of the year."},{"prompt":"A design club rents four cloud machines for two hours at $1 per machine per hour. It pays one $3 download fee. What is the bill?","format":"choice","options":["$11","$20","$8"],"key":0,"answer":"$11","unit":"","hint":"Find the total machine-hours first. Check how many times the download fee applies.","explanation":"Four machines for two hours use eight machine-hours, costing $8. Add the single $3 fee once to get $11."},{"prompt":"The art club's cloud plan costs $4 a month for 10 GB, plus $1 per extra GB. It stores 13 GB all month. What is the bill?","format":"choice","options":["$3","$7","$17"],"key":1,"answer":"$7","unit":"","hint":"Which part of the storage is already covered by the monthly fee?","explanation":"Only 3 GB exceed the allowance. That adds $3 to the $4 monthly fee, giving $7."},{"prompt":"The animation club renders frames independently in the cloud. Its CPUs are all busy and disk space is plentiful. Which upgrade would help?","format":"choice","options":["More storage space","More user accounts","More processing cores"],"key":2,"answer":"More processing cores","unit":"","hint":"What would let the club work on more frames at the same time?","explanation":"Extra cores can render different frames in parallel. Extra disk space or accounts would leave the same processors doing all the work."}]},{"name":"Availability and recovery","items":[{"prompt":"A remote field team loses Internet access for hours each day. It must read its cloud maps throughout the day. Which change best meets this need?","format":"choice","options":["Download the current maps for offline use before leaving.","Pay for a larger storage allowance on the same cloud drive.","Keep a second copy on another Internet-only cloud drive."],"key":0,"answer":"Download the current maps for offline use before leaving.","unit":"","hint":"Trace the route to each copy while the team has no connection.","explanation":"An offline copy stays available on the team’s device. Extra remote capacity or a different remote provider still requires a working link."},{"prompt":"A student overwrites a project with a blank file. The cloud app syncs the new file to all devices. Which feature could restore yesterday’s work?","format":"choice","options":["More space for copies of the current file","More frequent syncing of the current file","Version history with earlier file contents"],"key":2,"answer":"Version history with earlier file contents","unit":"","hint":"What must have been saved before the overwrite took place?","explanation":"Version history keeps previous contents. Syncing or copying the latest version spreads the blank file unless an earlier version is retained separately."},{"prompt":"The school timetable runs on two cloud servers in one building. Which change could keep it online if the whole building loses power?","format":"choice","options":["Add a third server in the same building.","Serve a current copy from a second site.","Install larger disks in both servers."],"key":1,"answer":"Serve a current copy from a second site.","unit":"","hint":"Which resources would still have power during the outage?","explanation":"A second site can keep serving the timetable while the first is offline. Every server in the original building shares the same risk."},{"prompt":"The school backs up its cloud drive daily at 18:00. A poster is lost at noon on Tuesday. Which edit could the latest backup contain?","format":"choice","options":["Monday at 18:30","Monday at 17:30","Tuesday at 09:30"],"key":1,"answer":"Monday at 17:30","unit":"","hint":"Find the last backup completed before the loss.","explanation":"Monday at 18:00 was the last backup. It could include the 17:30 edit. The other edits came after it and before Tuesday's backup."}]}],"cards":[{"front":"What makes a cloud private? Must its servers be in the organisation's own building?","back":"A private cloud provides resources exclusively to one organisation. It can run on the organisation’s premises or be hosted off site by a third party."},{"front":"An animation studio needs 80 extra processors for two days each year. Why might a public cloud suit this workload?","back":"The studio can add processing power on demand, release it after rendering and pay only for use. Buying processors would leave them idle most of the year."},{"front":"A cloud job runs 2 instances for 3 hours at $1 per instance-hour. The transfer costs $2 in total. What is the total cost?","back":"$8. The 6 instance-hours cost $6. The single transfer charge adds $2."},{"front":"A file is synchronised to the cloud. Why can deleting the local copy still cause data loss? Suggest a recovery feature.","back":"Synchronisation can also copy the deletion to the cloud. Version history or a separate regular backup allows recovery of an earlier copy."}]},{"name":"The web and the Internet","skills":[{"name":"Internet services","items":[{"prompt":"A pupil reads email over the Internet using webmail in a browser, then a mail app using IMAP, a mail retrieval protocol. Which comparison is correct?","format":"choice","options":["Only the browser uses the Internet because the app uses IMAP.","Both use the Web because both can retrieve the same messages.","Both use the Internet, but only the browser uses the Web here."],"key":2,"answer":"Both use the Internet, but only the browser uses the Web here.","unit":"","hint":"Consider the service used to retrieve the messages, independently of their contents.","explanation":"The Internet carries both exchanges. The browser requests web resources over HTTP or HTTPS. The mail app uses the separate IMAP service directly."},{"prompt":"A school’s link to the public Internet fails. Pupils can still open a web page hosted on the school LAN. Why?","format":"choice","options":["A browser can request a local page over HTTP within the LAN.","The local web server replaces the school’s Internet provider.","Every web page is copied to each laptop when it joins a LAN."],"key":0,"answer":"A browser can request a local page over HTTP within the LAN.","unit":"","hint":"Where do the browser and the server sit relative to the failed link?","explanation":"HTTP works across a local network too. The browser can contact the school’s server without sending traffic through the failed external link."},{"prompt":"The school website is down. The music club still sends a recording to a remote server over the Internet using FTP. Why can this work?","format":"choice","options":["FTP sends the file through a hidden web page.","FTP needs the website only for downloads.","FTP is a separate Internet service."],"key":2,"answer":"FTP is a separate Internet service.","unit":"","hint":"Which service is the music club actually contacting?","explanation":"FTP transfers files directly between a client and a file server. A working Internet connection can carry this traffic even when the website is down."},{"prompt":"A browser in the sports hall shows a live scoreboard from an overseas web server. What role does the Internet play?","format":"choice","options":["It calculates the score shown on the page.","It carries packets between browser and server.","It chooses the page layout and text size."],"key":1,"answer":"It carries packets between browser and server.","unit":"","hint":"Separate the work of the network, browser and scoring application.","explanation":"The Internet provides a route for data. The scoring application supplies the scores and the browser displays them."}]},{"name":"URLs and DNS","items":[{"prompt":"A browser opens https://club.example.org/music/list.html with no cached address. Which part does it ask DNS to resolve?","format":"choice","options":["club.example.org/music","/music/list.html","club.example.org"],"key":2,"answer":"club.example.org","unit":"","hint":"Separate the server’s host name from the location of a resource on that server.","explanation":"DNS resolves the host name club.example.org to an IP address. The browser sends /music/list.html as the path in its HTTP request over the secure connection."},{"prompt":"A web server moves to a new IP address. Its DNS record is updated but some visitors still contact the old address. What can explain this?","format":"choice","options":["Their resolver still holds an unexpired copy of the old record.","The page’s file name fixes the server’s IP address.","A domain name must change whenever a server moves."],"key":0,"answer":"Their resolver still holds an unexpired copy of the old record.","unit":"","hint":"A resolver need not ask for a fresh address on every visit.","explanation":"A resolver can reuse a cached address until its time to live expires. Different resolvers may refresh at different times even though the domain name stays the same."},{"prompt":"A pupil follows a link from https://club.example/results to https://club.example/teams. Which part of the URL changes?","format":"choice","options":["The host name","The protocol","The path"],"key":2,"answer":"The path","unit":"","hint":"Compare the parts on either side of club.example.","explanation":"Both URLs use HTTPS and the same host. The paths /results and /teams request different resources on that host."},{"prompt":"DNS returns an IP address for the school library website. What does the browser use that address for?","format":"choice","options":["To find a book in the catalogue","To connect to the destination server","To check a reader's password"],"key":1,"answer":"To connect to the destination server","unit":"","hint":"What can a browser do before it has loaded the library page?","explanation":"The IP address gives the browser a network destination. The library application handles searches and sign-in."}]},{"name":"Bit streaming","items":[{"prompt":"A concert is streamed as it happens. The next day a pupil streams a recording of it at a chosen time. Which methods are used, in order?","format":"choice","options":["Real-time streaming for both viewings","On-demand streaming, then real-time streaming","Real-time streaming, then on-demand streaming"],"key":2,"answer":"Real-time streaming, then on-demand streaming","unit":"","hint":"Decide who controls the start time and whether the whole recording already exists.","explanation":"The first stream follows the live performance. The stored recording is available on demand, so the pupil can choose when to start watching it."},{"prompt":"A video plays at a fixed 6 Mbit/s. The connection delivers a steady 4 Mbit/s. What happens during a long stream that starts with a small buffer?","format":"choice","options":["The buffer grows by 2 Mbit each second.","Playback stays smooth once the first frame arrives.","The buffer empties and playback pauses."],"key":2,"answer":"The buffer empties and playback pauses.","unit":"","hint":"Compare how much data the player uses each second with how much arrives.","explanation":"The player uses 2 Mbit more than it receives each second. The buffer covers the shortfall only briefly. A lower bit rate could allow continuous playback."},{"prompt":"The school streams a match as it happens. Viewers see each goal a few seconds late. Why does this still count as real-time streaming?","format":"choice","options":["The stream follows the match as it unfolds.","The complete match is stored before it plays.","Every viewer starts at exactly the same time."],"key":0,"answer":"The stream follows the match as it unfolds.","unit":"","hint":"Think about the journey from the camera to a viewer's screen.","explanation":"A short delay can come from sending and buffering live video. The stream still follows the event even if some viewers join late."},{"prompt":"The drama club's video player has 6 Mbit buffered. Playback uses 2 Mbit/s. If the connection drops, how long can playback continue?","format":"choice","options":["4 seconds","3 seconds","12 seconds"],"key":1,"answer":"3 seconds","unit":"","hint":"How much data leaves the buffer each second when nothing arrives?","explanation":"The player uses 2 Mbit every second. The 6 Mbit already buffered lasts 6 ÷ 2 = 3 seconds."}]}],"cards":[{"front":"How is the World Wide Web related to the internet? Name a different internet service.","back":"The internet connects networks. The Web is a service that uses HTTP or HTTPS to access pages and other resources over it. Email is another internet service."},{"front":"A browser requests /notes/logic.html from learn.example.org over HTTPS. Which part goes to DNS and which goes in the HTTP request path?","back":"DNS resolves learn.example.org. The HTTP request carries the path /notes/logic.html so the server can locate the resource. HTTPS secures the connection."},{"front":"With no cached address or page, trace how a browser finds a web server and displays an HTTPS page.","back":"The browser uses DNS to find the IP address, establishes a secure connection and sends an HTTP request. It parses the returned HTML, fetches resources and renders the page."},{"front":"A web server changes IP address. Does the domain name have to change too? Explain why some visitors may still reach the old server.","back":"No. Update the DNS address record. Some resolvers may keep using a cached address until its time to live (TTL) expires."}]}]);
+
+;
+'use strict';
+
 // The caller owns the Shanghai calendar day, attempt counters and persistence.
 // Only an actual miss starts a schedule. Existing progress cannot imply a miss.
 ((root) => {
   const intervals = [1, 3, 7];
   const natural = n => Number.isSafeInteger(n) && n >= 0;
-  const skill = id => natural(id) && id < 24;
+  // Keep the old strides, even though each Networks topic only has three
+  // skills. Slot 4*i+3 is reserved and must never acquire a review.
+  const firstSkills = Array.from({length:24},(_,i)=>i);
+  const networkTopics = Array.from({length:9},(_,i)=>i+6);
+  const extension = Object.freeze({
+    skills:Object.freeze(networkTopics.flatMap(i=>[4*i,4*i+1,4*i+2])),
+    cards:Object.freeze(networkTopics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
+    complete:passed=>networkTopics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
+  });
+  // The bank can load after this module. Chapter 1 also runs on its own.
+  const networks = () => root.GuestNetworks?.topics?.length===9 ? extension : null;
+  const skillIds = () => networks() ? firstSkills.concat(extension.skills) : firstSkills;
+  const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
+  const size = id => id>=24 ? 4 : id===0 || id===16 ? 9 : 16;
+  const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
 
@@ -14,7 +136,7 @@
     if (!map(rows) || !Object.hasOwn(rows, id)) return null;
     const row = rows[id];
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
-        !natural(row.lastItem) || !natural(row.sourceItem) || !natural(row.day)) return null;
+        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
     const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due ? row : null;
   }
@@ -22,7 +144,7 @@
   // An omitted hint flag is unknown on older clients. Only explicit false
   // gives evidence of an independent pass. Never infer it from the stage.
   function record(state, id, itemIndex, day, correct, scheduled = false, assisted) {
-    if (!map(state) || !skill(id) || !natural(itemIndex) || !natural(day) ||
+    if (!map(state) || !skill(id) || !variant(id,itemIndex) || !natural(day) ||
         typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
         (assisted !== undefined && typeof assisted !== 'boolean')) return false;
     const prior = entry(state, id);
@@ -57,7 +179,7 @@
   function queue(state, day) {
     const rows = [];
     if (!natural(day)) return rows;
-    for (let id = 0; id < 24; id++) {
+    for (const id of skillIds()) {
       const row = entry(state, id);
       if (!row) continue;
       const {due, stage, lastItem} = row;
@@ -71,7 +193,7 @@
   }
 
   function pick(state, id, day, count) {
-    if (!skill(id) || !natural(day) || !natural(count) || !count) return null;
+    if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     const skip = [];
@@ -91,7 +213,7 @@
   // Keep one reference per missed question, independent of the schedule.
   // This also covers extra practice. No free text goes into the book.
   function remember(state, id, index, correct, origin, repair) {
-    if (!map(state) || !skill(id) || !natural(index) ||
+    if (!map(state) || !skill(id) || !variant(id,index) ||
         typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
     const previous = Array.isArray(saved) ? saved : [];
@@ -103,23 +225,24 @@
     // Keep only a closed coaching code for the latest actual miss. An
     // unrecognised new miss clears the previous advice for this variant.
     const code = correct ? before?.repair : repair;
-    if (root.RepairCoach?.valid(id,index,code)) row.repair = code;
+    if (id<24 && root.RepairCoach?.valid(id,index,code)) row.repair = code;
     const others = previous.filter(m => m?.index !== index);
     state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
   }
 
   function book(state, day) {
     const rows = queue(state, day);
-    for (let id = 0; id < 24; id++) {
+    for (const id of skillIds()) {
       const history = state.skillMisses?.[id];
       if (!Array.isArray(history) || !history.length) continue;
       if (rows.some(r => r.id === id)) continue;
-      rows.push({id, status:'extra', corrected:history.every(m => m?.corrected)});
+      const misses = history.filter(m=>variant(id,m?.index));
+      if (misses.length) rows.push({id, status:'extra', corrected:misses.every(m => m.corrected===true)});
     }
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book});
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.
@@ -127,11 +250,13 @@
     0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22,
     30, 31, 32, 33, 34, 40, 41, 42, 43, 50, 51, 52, 53,
   ]);
+  const allCards = new Set([...cardIds,...extension.cards]);
+  const deck = () => networks() ? allCards : cardIds;
   const cardIntervals = [1, 1, 3, 7, 14]; // Again, then four levels of Got it.
 
   function cardEntry(state, id) {
     const rows = state?.cardReviews, ratings = state?.cards;
-    if (!cardIds.has(id) || !map(rows) || !Object.hasOwn(rows, id) ||
+    if (!deck().has(id) || !map(rows) || !Object.hasOwn(rows, id) ||
         !map(ratings) || !Object.hasOwn(ratings, id) || !map(rows[id])) return null;
     const {stage, day, due} = rows[id], known = ratings[id];
     // Early practice can leave less than a full interval until the due date.
@@ -141,7 +266,7 @@
   }
 
   function rateCard(state, id, day, known) {
-    if (!map(state) || !cardIds.has(id) || !natural(day) || typeof known !== 'boolean') return false;
+    if (!map(state) || !deck().has(id) || !natural(day) || typeof known !== 'boolean') return false;
     const prior = cardEntry(state, id);
     if (prior && day < prior.day) return false;
     let stage = 0;
@@ -162,7 +287,7 @@
   function cardQueue(state, day) {
     const rows = [];
     if (!natural(day)) return rows;
-    for (const id of cardIds) {
+    for (const id of deck()) {
       const row = cardEntry(state, id);
       if (row) rows.push({...row, status: row.due <= day ? 'due' : 'waiting'});
     }
@@ -183,7 +308,7 @@
         if (last && last.day >= +key) days[key] = id;
       }
     }
-    for (const id of cardIds) {
+    for (const id of deck()) {
       const row = cardEntry(state, id);
       if (row && valid(row.day)) days[row.day] ??= id;
     }
@@ -221,10 +346,20 @@
     ['IPv4','Internet Protocol version 4. A version of IP with its own address format.'],
     ['IPv6','Internet Protocol version 6. A version of IP with its own address format.'],
     ['DNS','Domain Name System. A naming service used on the Internet.'],
+    ['URL','Uniform Resource Locator. The address of a resource.'],
+    ['HTTP','Hypertext Transfer Protocol. A set of rules for web requests and responses.'],
+    ['HTTPS','HTTP over a secure connection.'],
+    ['FTP','File Transfer Protocol. A set of rules for transferring files.'],
+    ['WLAN','Wireless local area network.'],
+    ['WAP','Wireless access point.'],
+    ['WNIC','Wireless network interface card.'],
+    ['NIC','Network interface card.'],
+    ['NAT','Network address translation. A network device rewrites addresses as traffic passes through it.'],
+    ['TTL','Time to live. In DNS this limits how long a stored record may be reused.'],
     ['IMAP','Internet Message Access Protocol. A way for a mail app to access messages on a server.']
   ]);
   const units=new Set(['kHz','Hz','ms','KiB','MiB','kB','MB']);
-  const tokens=/CSMA\/CD|UTF[-‑]8|LANs?|WANs?|IPv[46]|IMAP|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
+  const tokens=/CSMA\/CD|UTF[-‑]8|WLAN|LANs?|WANs?|IPv[46]|HTTPS?|IMAP|FTP|URL|WAP|WNIC|NIC|NAT|TTL|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
   const word=/[\p{L}\p{M}\p{N}_]/u;
   const panels=new WeakMap();
   let serial=0;
@@ -1460,6 +1595,7 @@ window.RoundRating = (() => {
     [42,40], [41], [43], [41],       // audio
     [51,52], [51], [50], [],         // compression
   ];
+  for(const [card,id] of root.GuestNetworks?.links||[])(concepts[id]??=[]).push(card);
 
   function pick(state, today, topics, pendingIds) {
     const homework = root.GuestFollowUp.rows(state, today);
@@ -1499,7 +1635,8 @@ window.RoundRating = (() => {
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
-    const ids = topics.flatMap((topic, i) => topic.cards.map((_, j) => 10 * i + j));
+    const ids = topics.flatMap((topic, i) => (state.chapter===2)===(i>=6) ?
+      topic.cards.map((_, j) => 10 * i + j) : []);
     const seen = id => typeof state.cards?.[id] === 'boolean';
     const calendar = root.GuestCards.calendar(state, today);
     const history = Object.keys(calendar).map(Number).filter(day => day < today)
@@ -1658,27 +1795,38 @@ window.GoalRecap = (() => {
   function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
-    const field = add(form,'label','field');
-    const input = add(field,'input');
-    input.placeholder = 'Try again';
-    input.setAttribute('aria-label','Retry '+row.skill.name);
-    input.maxLength = 32;
-    input.spellcheck = false;
-    input.autocapitalize = 'off';
-    input.setAttribute('autocorrect','off');
-    if (row.item.format==='binary') input.inputMode = 'numeric';
-    if (row.item.unit) add(field,'span','',row.item.unit);
-    add(form,'button','primary','Check').type = 'submit';
+    const choice=row.item.format==='choice';
+    let input;
+    if(choice){
+      input=window.GuestNetworks.choices(form,row.item,add).querySelector('input');
+    }else{
+      const field = add(form,'label','field');
+      input = add(field,'input');
+      input.placeholder = 'Try again';
+      input.setAttribute('aria-label','Retry '+row.skill.name);
+      input.maxLength = 32;
+      input.spellcheck = false;
+      input.autocapitalize = 'off';
+      input.setAttribute('autocorrect','off');
+      if (row.item.format==='binary') input.inputMode = 'numeric';
+      if (row.item.unit) add(field,'span','',row.item.unit);
+    }
+    const submit=add(form,'button','primary','Check');
+    submit.type='submit';
+    if(choice){
+      submit.disabled=true;
+      form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');note.textContent='';};
+    }
     const note = add(detail,'p','recap-result');
     note.setAttribute('role','status');
     form.onsubmit = e => {
       e.preventDefault();
       if (!form.isConnected) return;
       let right;
-      try { right = check(row.item,input.value); }
+      try { right = check(row.item,choice?window.GuestNetworks.read(form,row.item):input.value); }
       catch (error) { note.textContent = error.message; input.focus(); return; }
       const coach = window.RepairCoach;
-      const code = !right && coach && Number.isInteger(row.id)
+      const code = !choice && !right && coach && Number.isInteger(row.id)
         ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
       const saved = record(row,right,code);
       if (right && saved) {
@@ -1700,8 +1848,14 @@ window.GoalRecap = (() => {
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
       }
-      input.focus();
-      input.select();
+      if(choice){
+        note.tabIndex=-1;
+        note.focus({preventScroll:true});
+        note.scrollIntoView({block:'nearest'});
+      }else{
+        input.focus();
+        input.select();
+      }
     };
   }
 
@@ -1789,7 +1943,7 @@ window.GoalRecap = (() => {
 window.FirstSteps = (() => {
   const cardId = 2;
   function phase(state, hash) {
-    if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
+    if (state.chapter===2 || !['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
     if (state.reasoning||state.reasoningPending||state.labs||state.studio) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
@@ -1854,18 +2008,18 @@ window.FirstSteps = (() => {
 ;
 'use strict';
 
-// Practice uses four consecutive skill IDs per topic. Card IDs overlap those
+// Practice reserves four consecutive skill IDs per topic. Card IDs overlap those
 // numbers and homework follow-ups have their own marks and review schedules.
 window.TopicPlan = (() => {
   const natural = n => Number.isSafeInteger(n) && n >= 0;
 
   function plan(state, topics, topic) {
     const unit = topics?.[topic];
-    if (!natural(topic) || topic >= 6 || !Array.isArray(unit?.skills) || unit.skills.length !== 4) return null;
-    const ids = [0,1,2,3].map(i => 4*topic+i);
+    if (!natural(topic) || topic >= 15 || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
+    const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
     const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
-    return {topic,name:unit.name,passed:4-remaining.length,total:4,remaining,resume:false,key:'focus'};
+    return {topic,name:unit.name,passed:ids.length-remaining.length,total:ids.length,remaining,resume:false,key:'focus'};
   }
 
   function resumable(session, topics, topic, today, focus) {
@@ -1874,12 +2028,12 @@ window.TopicPlan = (() => {
     if (focus && session.scheduled?.length) return false;
     const {ids,results,pos,item} = session;
     if (!Array.isArray(ids) || !ids.length || ids.length > 4 || new Set(ids).size !== ids.length ||
-        !ids.every(id => natural(id) && Math.floor(id/4) === topic) ||
+        !ids.every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
         !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
-    // A standard unit always starts with all four skills. Older optional
+    // A standard unit always starts with all its skills. Older optional
     // retries used the same slot with just the missed questions.
-    if (!focus && (ids.length !== 4 || ids.some((id,i) => id !== 4*topic+i))) return false;
+    if (!focus && (ids.length !== topics[topic].skills.length || ids.some((id,i) => id !== 4*topic+i))) return false;
     // A feedback screen must retain the exact prompt it was marked against.
     if (results.length > pos) {
       const items = topics[topic].skills[ids[pos]%4]?.items;
@@ -1909,7 +2063,8 @@ window.TopicPlan = (() => {
     if (focus && unanswered(state.sessions.focus,focus.remaining)) return focus;
     const due = new Set(window.GuestRecall.queue(state,today).filter(r => r.status === 'due').map(r => r.id));
     const candidates = [];
-    for (let topic=0; topic<6; topic++) {
+    for (let topic=0; topic<topics.length; topic++) {
+      if ((state?.chapter===2)!==(topic>=6)) continue;
       const entry = plan(state,topics,topic);
       if (!entry?.remaining.length) continue;
       const key = 'skills-'+topic;
@@ -1950,7 +2105,8 @@ window.StudyScenes = (() => {
     if ([3,7].includes(previous?.run)) best = Math.max(best,previous.run);
     const run = best>=7 ? 7 : best>=3 ? 3 : 0;
     const complete = Array.from({length:6},(_,i)=>i).some(i=>
-      [0,1,2,3].every(j=>state.passed?.[4*i+j]===true));
+      [0,1,2,3].every(j=>state.passed?.[4*i+j]===true)) ||
+      window.GuestRecall?.networks?.complete(state.passed);
     const earned = ids.filter(id=>id==='meadow'||(id==='coast' ? complete : run>=steps[id]));
     const choice = earned.includes(previous?.choice) ? previous.choice : 'meadow';
     const seen = earned.filter(id=>id!=='meadow' &&
@@ -2035,7 +2191,7 @@ window.StudyScenes = (() => {
       button(area,'small-btn',action,()=>{dlg.close();start();});
       if (!view.earned.includes('coast')) {
         const hint=plan.targets?.length?'Pass '+plan.targets.join(' and ')+' to unlock Paper boat.':
-          'Pass all four skills in one topic to unlock Paper boat. You can do this over several days.';
+          'Pass every skill in one topic to unlock Paper boat. You can do this over several days.';
         add(dlg,'p','scene-note',hint);
       }
     }
@@ -2055,11 +2211,11 @@ window.StudyScenes = (() => {
 ;
 'use strict';
 
-// Version 1 addresses the original six topics in build_vercel.bank(). Keep
-// the item order stable. A link carries three choices and no sender state.
+// Keep both banks in their published order. A link carries a bank number,
+// skill, variant and hint choice. It never carries sender or answer data.
 window.PeerQuestion = (() => {
   const site = 'https://haoni0818.github.io/cs-learning-platform/';
-  const prefix = '#challenge/1/';
+  const prefix = '#challenge/';
   const approach = [
     // Number systems
     'A kB holds 1,000 bytes. A KiB holds 1,024. How many extra bytes does each block contribute?',
@@ -2093,18 +2249,77 @@ window.PeerQuestion = (() => {
     'Find the percentage left after compression, then subtract it from 100%.',
   ];
 
+  // One alternative strategy for all four scenarios in each network skill.
+  // Every topic reserves the fourth skill ID for future use.
+  const networkHints = [
+    [
+      'Draw the area served by the network in question. Where are its outer limits?',
+      'List what each person needs to do. Which shared resource could handle that job?',
+      'Follow the connection from the device to the provider. What has to work beyond the local network?',
+    ],
+    [
+      'Draw an arrow for the request. What role does each end play in this exchange?',
+      'Imagine unplugging one peer. Which files and permissions would still be available elsewhere?',
+      'Follow one calculation. Which processor does the work, and what crosses the network?',
+    ],
+    [
+      'Sketch the cable and both ends. What happens to the signal along the way?',
+      'Draw one line per cable. Trace a route between working devices after the fault.',
+      'List each pair of neighbours once. Does the question concern one device or the whole network?',
+    ],
+    [
+      'Follow a frame in and out. What can a device learn by reading its addresses?',
+      'Draw the first link. What needs to be present at each end?',
+      'Mark the final destination and the next stop. Which part of the journey matters here?',
+    ],
+    [
+      'Follow a signal from port to port. What conditions does the cable have to handle?',
+      'Picture the radio link. What changes as devices move or more users join?',
+      'Sketch the route taken by a signal. Consider the distance and time involved.',
+    ],
+    [
+      'Mark the moment a station starts sending. What matters just before and just after that moment?',
+      'Trace the signals as they travel. Could they meet on the same channel?',
+      'Draw a timeline for each sender from the failed transmission to the next attempt.',
+    ],
+    [
+      'Distinguish the digits used for display from the bits each group represents.',
+      'Where can the address be used? How is it assigned? Consider these separately.',
+      'Mark the bits shared by devices on the same subnet. Which bits are left?',
+    ],
+    [
+      'Who can use the infrastructure, and who can open or edit a file on it?',
+      'List the resources needed and how long each is used. Where is the limit?',
+      'Which copy would still be usable after the problem? Check where and when it was saved.',
+    ],
+    [
+      'Trace the request from application to server. What does the underlying network provide?',
+      'Put the steps in order from choosing a site to requesting one page on it.',
+      'Sketch two timelines for data arriving and playback. What has reached the player so far?',
+    ],
+  ];
+
   const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
-  const size = skill => skill===0 || skill===16 ? 9 : 16;
+  const text = value => typeof value==='string' && value.trim().length>0;
+  const size = skill => skill>=24 ? 4 : skill===0 || skill===16 ? 9 : 16;
   const allowed = (skill,index,style) =>
-    valid(skill,approach.length) && valid(index,size(skill)) && valid(style,2);
+    valid(skill,60) && valid(index,size(skill)) && valid(style,2) &&
+    (skill<24 || (skill%4<3 && window.GuestNetworks?.topics?.length===9));
+
+  function choice(item) {
+    const {options,key,answer}=item;
+    return item.format==='choice' && Array.isArray(options) && options.length===3 &&
+      [...options].every(text) && new Set(options).size===3 && valid(key,3) && options[key]===answer;
+  }
 
   function get(topics,skill,index,style) {
     if (!allowed(skill,index,style)) return null;
     const unit = topics?.[Math.floor(skill/4)]?.skills?.[skill%4];
     const item = unit?.items?.[index];
-    if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(
-      text => typeof text==='string' && text.length)) return null;
-    return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : approach[skill]};
+    if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
+    if (skill>=24 ? !choice(item) : item.format==='choice') return null;
+    const alternative = skill<24 ? approach[skill] : networkHints[Math.floor(skill/4)-6][skill%4];
+    return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};
   }
 
   function options(topics,skill,exclude) {
@@ -2121,14 +2336,16 @@ window.PeerQuestion = (() => {
   function url(challenge) {
     if (!challenge) return null;
     const {skill,index,style} = challenge;
-    return allowed(skill,index,style) ? site+prefix+skill+'/'+index+'/'+style : null;
+    if (!allowed(skill,index,style)) return null;
+    return site+prefix+(skill<24 ? '1/' : '2/')+skill+'/'+index+'/'+style;
   }
 
   function parse(topics,hash) {
     if (typeof hash!=='string' || !hash.startsWith(prefix)) return null;
-    const parts = /^([0-9]{1,2})\/([0-9]{1,2})\/([01])$/.exec(hash.slice(prefix.length));
+    const parts = /^[12]\/([0-9]{1,2})\/([0-9]{1,2})\/([01])$/.exec(hash.slice(prefix.length));
     if (!parts) return null;
     const question = get(topics,Number(parts[1]),Number(parts[2]),Number(parts[3]));
+    // The generated URL also pins each skill to its own bank prefix.
     return question && site+hash===url(question) ? question : null;
   }
 
@@ -2189,6 +2406,9 @@ window.ChallengePicker = (() => {
     icon(swap,'M4 10a8 8 0 0 1 13-4l3 3M20 4v5h-5M20 14a8 8 0 0 1-13 4l-3-3M4 20v-5h5');
     const prompt=add(card,'p');
     prompt.setAttribute('aria-live','polite');
+    const answers=add(card,'ol','pick-options');
+    answers.type='A';
+    answers.setAttribute('aria-label','Answer choices');
     const hints=add(body,'fieldset','pick-hints');
     add(hints,'legend','','Choose a hint');
     let pos=Math.floor(Math.random()*choices.length),style=0,revision=0;
@@ -2235,8 +2455,12 @@ window.ChallengePicker = (() => {
     }
     function preview() {
       const row=question(0);
-      title.textContent=row.name;
+      answers.hidden=row.item.format!=='choice';
+      // A skill name can give away the concept the recipient must identify.
+      title.textContent=answers.hidden?row.name:topics[Math.floor(skill/4)].name;
       terms(prompt,row.item.prompt);
+      answers.replaceChildren();
+      if(!answers.hidden)for(const option of row.item.options)add(answers,'li','',option);
       texts.forEach((node,n)=>{node.textContent=question(n).hint;});
       resetCopy();
     }
@@ -2354,10 +2578,13 @@ window.StudyMarks = (() => {
     if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
     const {kind,id} = value;
     const index = Object.hasOwn(value,'index') ? value.index : undefined;
-    if (kind === 'card' && valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) {
+    const networks = window.GuestRecall?.networks;
+    if (kind === 'card' && ((valid(id,54) && id%10 < cardSizes[Math.floor(id/10)]) ||
+        networks?.cards.includes(id))) {
       return {kind,id};
     }
-    if (kind === 'practice' && valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) {
+    if (kind === 'practice' && ((valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) ||
+        (networks?.skills.includes(id) && valid(index,4)))) {
       return {kind,id,index};
     }
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
@@ -2622,8 +2849,12 @@ window.WeekInsight = (() => {
       const when = first.due<=today?'Ready now':first.due===today+1?'Tomorrow':stamp(first.due);
       return {note:when+' · '+first.name,label:'Open Mistakes',go:review};
     }
-    const topic = topics.findIndex((t,i)=>t.skills.some((_,j)=>!state.passed?.[i*4+j]));
-    const index = topic<0 ? 0 : topic;
+    // The week includes both chapters. Only the optional practice suggestion
+    // follows the learner's current chapter. Keep absolute topic IDs here.
+    const start = state.chapter===2 && topics.length>=15 ? 6 : 0;
+    const end = start===6 ? 15 : 6;
+    const topic = topics.findIndex((t,i)=>i>=start && i<end && t.skills.some((_,j)=>!state.passed?.[i*4+j]));
+    const index = topic<0 ? start : topic;
     return {label:'Practise '+topics[index].name,go:()=>practice(index)};
   }
 
