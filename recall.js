@@ -3397,13 +3397,14 @@ window.WarmupView=(()=>{
     return false;
   }
 
-  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview}){
+  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
     // Standalone skill examples have no homework ID, score or saved state.
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
+    const revising=!preview&&Number.isInteger(revision?.number)&&revision.number>0&&typeof revision.onEdit==='function';
     host.replaceChildren();
     const top=add(host,'div','warmup-head');
-    add(top,'strong','',skill?'Quick practice':'Class warm-up');
+    add(top,'strong','',revising?'Practice · Q'+revision.number:skill?'Quick practice':'Class warm-up');
     button(top,'small-btn',back,close);
     const question=add(host,'article','question');
     const header=add(question,'div','question-kicker');
@@ -3440,14 +3441,38 @@ window.WarmupView=(()=>{
       try{right=check(item,input.value);}
       catch(err){error.textContent=err.message;input.focus();return;}
       const result=skill?null:record(state,q,variant,right,save);
-      const answer=window.RepairCoach.display(item,item.answer);
+      const coach=window.RepairCoach;
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
-      add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+answer);
+      if(revising&&!right){
+        // Filtered skill examples have different positions from the bank.
+        // Compare the displayed question directly instead of inferring a skill.
+        coach.compare(feedback,item,coach.normalise(item,input.value),{add});
+      }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
       terms(add(feedback,'p'),item.explanation);
       if(result!==null)add(feedback,'small','review-note',
         result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
+      if(revising){
+        let other;
+        for(let step=1;step<items.length;step++){
+          const i=(variant+step)%items.length;
+          if(items[i].prompt.trim()!==item.prompt.trim()){other=i;break;}
+        }
+        const edit=['warmup-edit','Edit Q'+revision.number,()=>revision.onEdit()];
+        const retry=['warmup-more','Try another example',()=>change(other)];
+        const actions=other===undefined?[edit]:right&&!helped?[edit,retry]:[retry,edit];
+        for(const [i,[cls,label,act]] of actions.entries()){
+          const action=button(question,(i?'exit ':'primary ')+cls,label,()=>{
+            if(question.isConnected)act();
+          });
+          if(!i){
+            action.focus({preventScroll:true});
+            action.scrollIntoView({block:'nearest'});
+          }
+        }
+        return;
+      }
       const done=preview?null:button(question,'primary','Done',close);
       const more=button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
       const next=done??more;
@@ -7674,6 +7699,35 @@ window.PaperPack=(()=>{
     };
   }
 
+  // This is a view of the current draft. Editing a response says nothing
+  // about its correctness, and neither grades nor text belong in the plan.
+  function plan(pack,book,marked){
+    if(!Array.isArray(pack?.items)||typeof book?.latest!=='function'||book.stale||
+       !Number.isInteger(marked?.version)||marked.version<1||marked.version>=maxVersions||
+       !Array.isArray(marked.review)||!marked.review.length)return null;
+    const latest=book.latest();
+    if(latest?.version!==marked.version)return null;
+    const answers=book.answers,review=new Set(marked.review);
+    const indices=[],edited=[],remaining=[];
+    const content=text=>text.trim().replace(/\r\n?/g,'\n');
+    for(const [i,q] of pack.items.entries()){
+      const id=q?.id,mark=marked.items?.[id]?.mark;
+      const before=latest.answers?.[id],draft=answers?.[id];
+      if(!id||!Number.isInteger(q.marks)||q.marks<1||!Number.isInteger(mark)||mark<0||mark>q.marks||
+         review.has(i)!==(mark<q.marks)||!field(before)||!field(draft))return null;
+      if(mark===q.marks)continue;
+      indices.push(i);
+      const value=content(draft);
+      if(value&&value!==content(before))edited.push(i);
+      else remaining.push(i);
+    }
+    if(indices.length!==marked.review.length)return null;
+    const current=book.editing?pack.items.findIndex(q=>q.id===book.current):0;
+    if(current<0)return null;
+    const resume=remaining.find(i=>i>=current)??remaining[0]??null;
+    return {indices,edited,remaining,resume};
+  }
+
   // A return is a complete set of marks for exactly one submitted version.
   // Keep it separate from the archive, including exports and local drafts.
   function returnedMarks(pack,versions,rows){
@@ -7708,7 +7762,7 @@ window.PaperPack=(()=>{
     return result;
   }
 
-  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall}){
+  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall,progress,resume}){
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
     const leave=button(head,'pp-link','‹ Back',close);
@@ -7717,13 +7771,14 @@ window.PaperPack=(()=>{
     error.setAttribute('role','alert');
     const page=add(root,'div','pp-sheet');
     let pack,book,answers,current,loading=false,dirty=false,sending=false,rebased=false;
-    let feedback=new Map(),feedbackUnavailable=false,returnTimer=null;
+    let feedback=new Map(),feedbackUnavailable=false,returnTimer=null,stopLayout=null;
     const available=()=>root.isConnected;
     function showError(e){
       error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
       error.scrollIntoView({block:'nearest'});
     }
     function clear(){
+      stopLayout?.();stopLayout=null;
       if(returnTimer!==null){clearTimeout(returnTimer);returnTimer=null;}
       root.querySelector('.pp-view')?.dispose?.();
       const canvas=page.querySelector('canvas');
@@ -7739,6 +7794,15 @@ window.PaperPack=(()=>{
       if(pack&&!cloud){start();return;}
       release();back();
     }
+    // Keep a small, in-memory hint for Today. Never send draft text, teacher
+    // feedback or a list of edits to the synced practice profile.
+    function reportProgress(){
+      if(!cloud||!progress||!available())return;
+      const v=book.latest()?.version;
+      const path=plan(pack,book,feedback.get(v));
+      progress(path?.edited.length?{version:v,resume:path.resume,
+        ids:path.indices.map(i=>pack.items[i].id),edited:path.edited.map(i=>pack.items[i].id)}:null);
+    }
     async function open(data,versions,anchor,returns,unavailable){
       // Decode one at a time, releasing the full-size surface immediately.
       // A corrupt later question must not leave an unusable assignment.
@@ -7753,10 +7817,17 @@ window.PaperPack=(()=>{
       else{
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+        reportProgress();
         const version=focus?.version,index=pack.items.findIndex(q=>q.id===focus?.id);
         focus=null;
         if(feedback.has(version)&&index>=0)return markedQuestion(version,index);
-        if(feedback.has(book.latest()?.version))return receipt();
+        const marked=feedback.get(book.latest()?.version);
+        if(marked){
+          const path=resume===marked.version?plan(pack,book,marked):null;
+          resume=null;
+          if(path?.edited.length)return path.resume==null?reviewDraft():markedQuestion(marked.version,path.resume);
+          return receipt();
+        }
       }
       if(!book.editing || book.latest()?.version===maxVersions)return receipt();
       edit(pack.items.findIndex(q=>q.id===book.current));
@@ -7802,6 +7873,7 @@ window.PaperPack=(()=>{
     function save(index){
       try{
         book.draft(pack.items[index].id,answers);
+        reportProgress();
         dirty=false;error.textContent='';return true;
       }catch(e){dirty=true;showError(e);return false;}
     }
@@ -7813,8 +7885,8 @@ window.PaperPack=(()=>{
       // Keep the site header still when the question is already in view.
       if(root.getBoundingClientRect().top<0)root.scrollIntoView({block:'start'});
     }
-    function showImage(item){
-      const tools=add(page,'div','pp-bar pp-tools');
+    function showImage(item,container=page){
+      const tools=add(container,'div','pp-bar pp-tools');
       const [,series,paper,no]=item.id.split('_');
       add(tools,'span','pp-note','9618/'+paper+' · '+(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · '+no.toUpperCase());
       const zoom=add(tools,'div','pp-zoom');
@@ -7827,7 +7899,7 @@ window.PaperPack=(()=>{
       more.setAttribute('aria-label','Zoom in');
       fit.setAttribute('aria-label','Fit to width');
       fit.title='Fit to width';
-      const frame=add(page,'div','pp-view');
+      const frame=add(container,'div','pp-view');
       frame.tabIndex=0;
       frame.setAttribute('role','region');
       frame.setAttribute('aria-label','Question image. Scroll or drag to pan.');
@@ -7883,6 +7955,19 @@ window.PaperPack=(()=>{
         paint();
       }).catch(e=>{if(canvas.isConnected)showError(e);});
     }
+    function feedbackImage(item){
+      const media=window.matchMedia?.('(max-width:939px)');
+      if(!media)return showImage(item);
+      const original=add(page,'details','pp-original');
+      const control=add(original,'summary','','Original question');
+      let smallOpen=false;
+      control.onclick=()=>{if(media.matches)smallOpen=!original.open;};
+      const adapt=()=>{original.open=!media.matches||smallOpen;};
+      adapt();
+      media.addEventListener?.('change',adapt);
+      stopLayout=()=>media.removeEventListener?.('change',adapt);
+      showImage(item,original);
+    }
     function teacherNote(host,item,version,editing=false){
       const comment=feedback.get(version)?.items[item.id].comment.trim();
       if(!comment)return;
@@ -7909,6 +7994,7 @@ window.PaperPack=(()=>{
     function edit(index,revision=false){
       const begin=()=>{
         answers=book.answers;
+        reportProgress();
         question(index,revision);
       };
       if(!book.stale)return begin();
@@ -7956,6 +8042,16 @@ window.PaperPack=(()=>{
       keep.disabled=true;
       button(page,'pp-link','Decide later',receipt);
     }
+    // Only the latest graded version can receive edits. Progress is derived
+    // from the private draft every time, including after a reload or undo.
+    function nextReview(path,index){
+      return path?.remaining.find(i=>i>index)??path?.remaining.find(i=>i<index);
+    }
+    function reviewDraft(){
+      answers=book.answers;
+      current=pack.items.findIndex(q=>q.id===book.current);
+      showReview();
+    }
     function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
@@ -7975,15 +8071,17 @@ window.PaperPack=(()=>{
       const area=add(response,'textarea','pp-answer');
       label.htmlFor=area.id='pp-answer';
       area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
-      area.setAttribute('autocorrect','off');area.rows=6;
+      area.setAttribute('autocorrect','off');area.rows=revision?4:6;
       area.placeholder='Label each part on a new line. Keep your code indentation.';
       area.value=answers[item.id];
       const count=add(response,'div','pp-count');
       count.textContent=area.value.length+' / 4,000';
+      let updateRoute=null;
       area.oninput=()=>{
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
         status.textContent=save(index)?'Draft saved':'Not saved';
+        updateRoute?.();
       };
       const nav=add(response,'div','pp-bar pp-actions');
       if(revision){
@@ -7992,7 +8090,25 @@ window.PaperPack=(()=>{
         }else button(nav,'pp-link','‹ Feedback',()=>{
           if(!dirty||save(index))markedQuestion(previous.version,index);
         });
-        button(nav,'primary','Review answers',review);
+        const returned=feedback.get(previous.version);
+        const route=revision===true&&plan(pack,book,returned);
+        if(route&&route.indices.includes(index)&&route.indices.length>1){
+          const go=button(nav,'primary pp-next-fix','',()=>{
+            if(!save(index))return;
+            const next=nextReview(plan(pack,book,returned),index);
+            if(next==null)return review();
+            markedQuestion(previous.version,next);
+          });
+          const skip=button(response,'pp-link pp-check-draft','Review answers',review);
+          updateRoute=()=>{
+            const path=plan(pack,book,returned),next=nextReview(path,index);
+            go.textContent=next==null?'Review answers':'Next · Q'+(next+1)+' →';
+            skip.hidden=next==null;
+            if(!dirty)status.textContent=path?.edited.includes(index)?'Edit saved on this device':
+              'Draft on this device';
+          };
+          updateRoute();
+        }else button(nav,'primary','Review answers',review);
       }else{
         const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
         prev.disabled=index===0;
@@ -8007,6 +8123,9 @@ window.PaperPack=(()=>{
     }
     function review(){
       if(!save(current))return;
+      showReview();
+    }
+    function showReview(){
       heading('Review answers');
       const answered=pack.items.filter(q=>answers[q.id].trim()).length;
       const previous=book.latest();
@@ -8016,6 +8135,13 @@ window.PaperPack=(()=>{
           (pack.items.length-changed)+' unchanged from version '+previous.version);
       }
       add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
+      const path=previous&&plan(pack,book,feedback.get(previous.version));
+      if(path?.remaining.length){
+        const info=add(page,'div','pp-bar pp-outstanding');
+        const pending=path.remaining.map(i=>'Q'+(i+1)).join(', ');
+        add(info,'span','pp-note','Still to revise · '+pending);
+        button(info,'pp-link','Review Q'+(path.resume+1),()=>markedQuestion(previous.version,path.resume));
+      }
       const list=add(page,'div','pp-list');
       pack.items.forEach((q,i)=>{
         const text=answers[q.id];
@@ -8041,7 +8167,7 @@ window.PaperPack=(()=>{
         try{
           await book.submit();
           rebased=false;
-          if(submit.isConnected)receipt();
+          if(submit.isConnected){reportProgress();receipt();}
         }catch(e){
           if(!submit.isConnected)return;
           actions.forEach(el=>el.disabled=false);
@@ -8081,6 +8207,8 @@ window.PaperPack=(()=>{
       const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
       const partial=mark<item.marks;
+      const path=plan(pack,book,result);
+      const revised=path?.edited.includes(index);
       heading('Teacher feedback · Version '+version);
       const nav=add(page,'div','pp-bar pp-feedback-nav');
       button(nav,'pp-link','‹ Versions',receipt);
@@ -8089,21 +8217,27 @@ window.PaperPack=(()=>{
       pack.items.forEach((q,i)=>{
         const points=result.items[q.id].mark;
         const option=add(select,'option','','Q'+(i+1)+' · '+points+'/'+q.marks+
-          (points<q.marks?' · Review':' · Full marks'));
+          (points===q.marks?' · Full marks':path?.edited.includes(i)?' · Draft edited':' · Review'));
         option.value=String(i);
       });
       select.value=String(index);
       select.onchange=()=>markedQuestion(version,Number(select.value));
-      showImage(item);
+      feedbackImage(item);
       const panel=add(page,'section','pp-response pp-feedback');
       const line=add(panel,'div','pp-bar pp-result'+(partial?' pp-partial':''));
       add(line,'strong','','Q'+(index+1)+' · '+mark+' / '+item.marks);
-      add(line,'span','',partial?'To review':'Full marks');
+      add(line,'span','',!partial?'Full marks':revised?'Draft edited':'To review');
       const earlier=earlierReturn(version);
       if(earlier)changeNote(panel,mark-earlier.items[item.id].mark,earlier.version);
       teacherNote(panel,item,version);
-      add(panel,'strong','pp-submitted-label','Your submitted answer');
-      add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      if(revised){
+        add(panel,'strong','pp-submitted-label','Your draft · Not submitted');
+        add(panel,'pre','pp-submitted-answer',book.answers[item.id]);
+        previousAnswer(panel,history[version-1],item.id);
+      }else{
+        add(panel,'strong','pp-submitted-label','Your submitted answer');
+        add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      }
       if(earlier)previousAnswer(panel,history[earlier.version-1],item.id,earlier.items[item.id]);
       if(version===latest&&partial&&skill!==undefined){
         recall?.(panel,{skill,stamp:result.stamp,version,id:item.id});
@@ -8111,8 +8245,9 @@ window.PaperPack=(()=>{
       if(version!==latest){
         add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
       }else if(latest<maxVersions){
+        const useDraft=book.editing&&book.answers[item.id]!==answer;
         button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
-          book.editing?'Continue draft here':'Edit this answer',()=>edit(index,true));
+          useDraft?'Continue draft here':'Edit this answer',()=>edit(index,true));
       }
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
@@ -8123,26 +8258,59 @@ window.PaperPack=(()=>{
           pending=true;error.textContent='';
           try{
             related.focus({preventScroll:true});
-            const launched=label?practise(item.id,version,skill):practise(item.id,version);
+            const revision=path?{number:index+1,onEdit:()=>{
+              if(!available()||!related.isConnected||page.querySelector('.pp-practise')!==related||
+                  sending||book?.latest()?.version!==version)return;
+              edit(index,true);
+              const area=page.querySelector('.pp-answer');
+              area?.focus({preventScroll:true});
+              area?.scrollIntoView({block:'nearest'});
+            }}:null;
+            const launched=revision?practise(item.id,version,skill,revision):
+              label?practise(item.id,version,skill):practise(item.id,version);
             if(await launched===false)throw Error();
           }catch{
             if(related.isConnected)showError(Error('Related practice is unavailable right now. Try again later.'));
           }finally{pending=false;}
         });
       }
-      const next=result.review.find(i=>i>index);
+      const next=path?nextReview(path,index):result.review.find(i=>i>index);
       if(next!=null)button(panel,'pp-link pp-next-review','Review Q'+(next+1)+' →',()=>markedQuestion(version,next));
+      else if(path?.edited.length)button(panel,'pp-link pp-next-review','Review draft',reviewDraft);
     }
     function returnedSummary(marked){
       const n=marked.review.length;
+      const path=plan(pack,book,marked);
       const box=add(page,'div','pp-bar pp-returned');
       const info=add(box,'div');
       add(info,'strong','pp-score',marked.score+' / '+marked.maximum+' marks');
       const earlier=earlierReturn(marked.version);
       if(earlier)changeNote(info,marked.score-earlier.score,earlier.version);
-      add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
-      button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
-        ()=>markedQuestion(marked.version,marked.review[0]??0));
+      if(!path){
+        add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
+        button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
+          ()=>markedQuestion(marked.version,marked.review[0]??0));
+        return;
+      }
+      const done=path.edited.length;
+      const progress=add(info,'p','pp-fix-summary',done+' of '+n+' '+(n===1?'answer':'answers')+' revised');
+      const strip=add(info,'div','pp-fix-track');
+      strip.setAttribute('aria-hidden','true');
+      for(const i of path.indices)add(strip,'span',path.edited.includes(i)?'pp-edited':'');
+      if(done)progress.textContent+=' · Draft only';
+      button(box,'primary pp-review-feedback',path.resume===null?'Review draft':
+        (done?'Continue · Q':'Review Q')+(path.resume+1),
+        ()=>path.resume===null?reviewDraft():markedQuestion(marked.version,path.resume));
+      const list=add(page,'details','pp-breakdown');
+      add(list,'summary','','All '+pack.items.length+' questions');
+      pack.items.forEach((q,i)=>{
+        const {skill,mark}=marked.items[q.id];
+        const row=button(list,'pp-breakdown-row','',()=>markedQuestion(marked.version,i));
+        add(row,'strong','','Q'+(i+1));
+        add(row,'span','',mark===q.marks?'Full marks':path.edited.includes(i)?'Draft edited':
+          (window.PaperFocus?.name(skill)||'To review'));
+        add(row,'strong','',mark+' / '+q.marks);
+      });
     }
     // Check just this receipt while it is visible. Never refresh the entire
     // sheet, move focus, or replace a revision the student has started.
@@ -8173,6 +8341,7 @@ window.PaperPack=(()=>{
     function receipt(){
       const last=book.latest();
       const marked=feedback.get(last.version);
+      reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
       add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
         formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
@@ -8180,6 +8349,11 @@ window.PaperPack=(()=>{
       else if(cloud){
         const note=add(page,'p','pp-intro','Your teacher can now see this submission.'+
           (feedbackUnavailable?'':' Awaiting feedback for version '+last.version+'.'));
+        if(last.version>1){
+          const before=book.exportFile().versions[last.version-2];
+          const changes=pack.items.flatMap(({id},i)=>last.answers[id]===before.answers[id]?[]:['Q'+(i+1)]);
+          if(changes.length)add(page,'p','pp-note pp-sent-changes','Changed since version '+before.version+' · '+changes.join(', '));
+        }
         watchReturn(note,last.version);
       }
       else add(page,'p','pp-intro','Send this file privately to your teacher. It contains your profile code and all submitted versions, without images or drafts.');
@@ -8232,7 +8406,7 @@ window.PaperPack=(()=>{
     window.addEventListener('pagehide',hide);
     start();
   }
-  return Object.freeze({render,parse,parsePack,archive});
+  return Object.freeze({render,parse,parsePack,archive,plan});
 })();
 
 ;
@@ -8503,5 +8677,5 @@ window.RepairCoach=((data)=>{
     if(!q)return;
     step(host,q,helpers,q.title?'Quick check · '+q.title:'');
   }
-  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit,step});
+  return Object.freeze({normalise,match,valid,exercise,display,compare,feedback,revisit,step});
 })({"matches":[[{"0":"same_prefix","24":"one_block","4096":"binary_total","4000":"decimal_total"},{"0":"same_prefix","24":"one_block","8192":"binary_total","8000":"decimal_total"},{"0":"same_prefix","24":"one_block","10240":"binary_total","10000":"decimal_total"},{"0":"same_prefix","24":"one_block","2048":"binary_total","2000":"decimal_total"},{"0":"same_prefix","24":"one_block","3072":"binary_total","3000":"decimal_total"},{"0":"same_prefix","1024":"binary_total","1000":"decimal_total"},{"0":"same_prefix","24":"one_block","20480":"binary_total","20000":"decimal_total"},{"0":"same_prefix","24":"one_block","5120":"binary_total","5000":"decimal_total"},{"0":"same_prefix","24":"one_block","6144":"binary_total","6000":"decimal_total"}],[{"00010100":"reverse_byte","01000000":"bcd_for_binary"},{"00011110":"reverse_byte"},{"11011000":"reverse_byte","00100111":"bcd_for_binary"},{"11101010":"reverse_byte","10000111":"bcd_for_binary"},{"01010110":"reverse_byte"},{"10001001":"reverse_byte"},{"11110000":"reverse_byte","00010101":"bcd_for_binary"},{"10110111":"reverse_byte"},{"00100001":"reverse_byte"},{"01010000":"reverse_byte","00010000":"bcd_for_binary"},{"00111101":"reverse_byte"},{"00110000":"reverse_byte","00010010":"bcd_for_binary"},{"11111101":"reverse_byte"},{"11001010":"reverse_byte","10000011":"bcd_for_binary"},{"11100101":"reverse_byte"},{"00010101":"reverse_byte"}],[{"C6":"swapped_nibbles","36":"reversed_hex"},{"A2":"swapped_nibbles","54":"reversed_hex"},{"E5":"swapped_nibbles","7A":"reversed_hex"},{"AE":"swapped_nibbles","57":"reversed_hex"},{"EB":"swapped_nibbles","7D":"reversed_hex"},{"D0":"swapped_nibbles","B0":"reversed_hex"},{"BC":"swapped_nibbles","D3":"reversed_hex"},{"F8":"swapped_nibbles","F1":"reversed_hex"},{"C0":"swapped_nibbles","30":"reversed_hex"},{"C1":"swapped_nibbles","38":"reversed_hex"},{"C8":"swapped_nibbles","31":"reversed_hex"},{"55":"reversed_hex"},{"B0":"swapped_nibbles","D0":"reversed_hex"},{"B6":"swapped_nibbles","D6":"reversed_hex"},{"DF":"swapped_nibbles","BF":"reversed_hex"},{"BD":"swapped_nibbles"}],[{"00010000":"whole_bcd","01100001":"swapped_bcd"},{"01010010":"whole_bcd","00101000":"swapped_bcd"},{"00111011":"whole_bcd","10010101":"swapped_bcd"},{"00010101":"whole_bcd","00010010":"swapped_bcd"},{"01010101":"whole_bcd","01011000":"swapped_bcd"},{"01011011":"whole_bcd","00011001":"swapped_bcd"},{"01011000":"whole_bcd"},{"00010111":"whole_bcd","00110010":"swapped_bcd"},{"00111000":"whole_bcd","01100101":"swapped_bcd"},{"01001110":"whole_bcd","10000111":"swapped_bcd"},{"01001001":"whole_bcd","00110111":"swapped_bcd"},{"00011001":"whole_bcd","01010010":"swapped_bcd"},{"00101000":"whole_bcd","00000100":"swapped_bcd"},{"00010100":"whole_bcd","00000010":"swapped_bcd"},{"00111100":"whole_bcd","00000110":"swapped_bcd"},{}],[{"10011111":"extra_one","11100001":"ones_sign","01100001":"ones_positive"},{"10000100":"extra_one","11111100":"ones_sign","01111100":"ones_positive"},{"10100110":"extra_one","11011010":"ones_sign","01011010":"ones_positive"},{"10111101":"extra_one","11000011":"ones_sign","01000011":"ones_positive"},{"10001000":"extra_one","11111000":"ones_sign","01111000":"ones_positive"},{"11100010":"extra_one","10011110":"ones_sign","00011110":"ones_positive"},{"11011010":"extra_one","10100110":"ones_sign","00100110":"ones_positive"},{"10101111":"extra_one","11010001":"ones_sign","01010001":"ones_positive"},{"11100110":"extra_one","10011010":"ones_sign","00011010":"ones_positive"},{"11111101":"extra_one","10000011":"ones_sign","00000011":"ones_positive"},{"11010111":"extra_one","10101001":"ones_sign","00101001":"ones_positive"},{"11011100":"extra_one","10100100":"ones_sign","00100100":"ones_positive"},{"11110110":"extra_one","10001010":"ones_sign","00001010":"ones_positive"},{"11111100":"extra_one","10000100":"ones_sign","00000100":"ones_positive"},{"11101110":"extra_one","10010010":"ones_sign","00010010":"ones_positive"},{"11111110":"extra_one","10000010":"ones_sign","00000010":"ones_positive"}],[{"11000011":"missing_one","10111100":"sign_magnitude","00111100":"positive_bits"},{"11100111":"missing_one","10011000":"sign_magnitude","00011000":"positive_bits"},{"10110011":"missing_one","11001100":"sign_magnitude","01001100":"positive_bits"},{"11111011":"missing_one","10000100":"sign_magnitude","00000100":"positive_bits"},{"11000101":"missing_one","10111010":"sign_magnitude","00111010":"positive_bits"},{"11101010":"missing_one","10010101":"sign_magnitude","00010101":"positive_bits"},{"11010001":"missing_one","10101110":"sign_magnitude","00101110":"positive_bits"},{"10001110":"missing_one","11110001":"sign_magnitude","01110001":"positive_bits"},{"11110110":"missing_one","10001001":"sign_magnitude","00001001":"positive_bits"},{"11000001":"missing_one","10111110":"sign_magnitude","00111110":"positive_bits"},{"11110011":"missing_one","10001100":"sign_magnitude","00001100":"positive_bits"},{"10000110":"missing_one","11111001":"sign_magnitude","01111001":"positive_bits"},{"10001000":"missing_one","11110111":"sign_magnitude","01110111":"positive_bits"},{"11001010":"missing_one","10110101":"sign_magnitude","00110101":"positive_bits"},{"10010110":"missing_one","11101001":"sign_magnitude","01101001":"positive_bits"},{"10000001":"missing_one","11111110":"sign_magnitude","01111110":"positive_bits"}],[{"216":"unsigned_register","-88":"sign_only","88":"drop_sign"},{"193":"unsigned_register","-65":"sign_only","65":"drop_sign"},{"218":"unsigned_register","-90":"sign_only","90":"drop_sign"},{"153":"unsigned_register","-25":"sign_only","25":"drop_sign"},{"219":"unsigned_register","-91":"sign_only","91":"drop_sign"},{"173":"unsigned_register","-45":"sign_only","45":"drop_sign"},{"162":"unsigned_register","-34":"sign_only","34":"drop_sign"},{"224":"unsigned_register","-96":"sign_only","96":"drop_sign"},{"155":"unsigned_register","-27":"sign_only","27":"drop_sign"},{"183":"unsigned_register","-55":"sign_only","55":"drop_sign"},{"191":"unsigned_register","-63":"sign_only","63":"drop_sign"},{"243":"unsigned_register","-115":"sign_only","115":"drop_sign"},{"130":"unsigned_register","-2":"sign_only","2":"drop_sign"},{"215":"unsigned_register","-87":"sign_only","87":"drop_sign"},{"221":"unsigned_register","-93":"sign_only","93":"drop_sign"},{"190":"unsigned_register","-62":"sign_only","62":"drop_sign"}],[{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"144":"unsigned_sum","-16":"sign_only","127":"saturate_sum"},{"224":"unsigned_sum","-96":"sign_only","127":"saturate_sum"},{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"184":"unsigned_sum","-56":"sign_only","127":"saturate_sum"},{"200":"unsigned_sum","-72":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"160":"unsigned_sum","-32":"sign_only","127":"saturate_sum"},{"216":"unsigned_sum","-88":"sign_only","127":"saturate_sum"},{"216":"unsigned_sum","-88":"sign_only","127":"saturate_sum"},{"208":"unsigned_sum","-80":"sign_only","127":"saturate_sum"},{"176":"unsigned_sum","-48":"sign_only","127":"saturate_sum"},{"200":"unsigned_sum","-72":"sign_only","127":"saturate_sum"},{"128":"unsigned_sum","0":"sign_only","127":"saturate_sum"},{"136":"unsigned_sum","-8":"sign_only","127":"saturate_sum"}],[{"1001111":"ascii_start","0001010":"ascii_offset","1111001":"ascii_lower"},{"1001001":"ascii_start","0001000":"ascii_offset","1110001":"ascii_lower"},{"1010000":"ascii_start","0001000":"ascii_offset","1111000":"ascii_lower"},{"1000100":"ascii_start","0010110":"ascii_offset","1111010":"ascii_lower"},{"1010011":"ascii_start","0000001":"ascii_offset","1110100":"ascii_lower"},{"1001101":"ascii_start","0000101":"ascii_offset","1110010":"ascii_lower"},{"1010010":"ascii_start","0001000":"ascii_offset","1111010":"ascii_lower"},{"1000100":"ascii_start","0001011":"ascii_offset","1101111":"ascii_lower"},{"1000110":"ascii_start","0000101":"ascii_offset","1101011":"ascii_lower"},{"1000111":"ascii_start","0001010":"ascii_offset","1110001":"ascii_lower"},{"1010001":"ascii_start","0000111":"ascii_offset","1111000":"ascii_lower"},{"1001100":"ascii_start","0001001":"ascii_offset","1110101":"ascii_lower"},{"1000001":"ascii_start","0000010":"ascii_offset","1100011":"ascii_lower"},{"1010011":"ascii_start","0000110":"ascii_offset","1111001":"ascii_lower"},{"1001001":"ascii_start","0001010":"ascii_offset","1110011":"ascii_lower"},{"1001111":"ascii_start","0001001":"ascii_offset","1111000":"ascii_lower"}],[{"D":"ascii_upper","c":"ascii_before"},{"S":"ascii_upper","r":"ascii_before"},{"Q":"ascii_upper","p":"ascii_before"},{"X":"ascii_upper","w":"ascii_before"},{"L":"ascii_upper","k":"ascii_before"},{"H":"ascii_upper","g":"ascii_before"},{"W":"ascii_upper","v":"ascii_before"},{"B":"ascii_upper","a":"ascii_before"},{"G":"ascii_upper","f":"ascii_before"},{"T":"ascii_upper","s":"ascii_before"},{"Y":"ascii_upper","x":"ascii_before"},{"K":"ascii_upper","j":"ascii_before"},{"M":"ascii_upper","l":"ascii_before"},{"Z":"ascii_upper","y":"ascii_before"},{"N":"ascii_upper","m":"ascii_before"},{"C":"ascii_upper","b":"ascii_before"}],[{"7":"count_chars","14":"double_chars","21":"all_triple","9":"only_han","4":"only_ascii"},{"17":"count_chars","34":"double_chars","51":"all_triple","18":"only_han","11":"only_ascii"},{"8":"count_chars","24":"all_triple","12":"only_han","4":"only_ascii"},{"18":"double_chars","27":"all_triple","6":"only_ascii"},{"12":"count_chars","24":"double_chars","36":"all_triple","6":"only_han","10":"only_ascii"},{"10":"count_chars","30":"all_triple","15":"only_han","5":"only_ascii"},{"24":"double_chars","36":"all_triple","8":"only_ascii"},{"13":"count_chars","26":"double_chars","39":"all_triple","3":"only_han","12":"only_ascii"},{"10":"count_chars","20":"double_chars","30":"all_triple","9":"only_han","7":"only_ascii"},{"7":"count_chars","14":"double_chars","21":"all_triple","6":"only_han","5":"only_ascii"},{"17":"count_chars","34":"double_chars","51":"all_triple","15":"only_han","12":"only_ascii"},{"5":"count_chars","10":"double_chars","15":"all_triple","3":"only_han","4":"only_ascii"},{"11":"count_chars","22":"double_chars","33":"all_triple","9":"only_han","8":"only_ascii"},{"9":"count_chars","18":"double_chars","27":"all_triple","3":"only_han","8":"only_ascii"},{"8":"count_chars","16":"double_chars","24":"all_triple","3":"only_han","7":"only_ascii"},{"14":"count_chars","28":"double_chars","42":"all_triple","18":"only_han","8":"only_ascii"}],[{"20":"pack_floor","161":"pack_bits","23":"byte_each"},{"22":"pack_floor","182":"pack_bits","26":"byte_each"},{"26":"pack_floor","210":"pack_bits","30":"byte_each"},{"27":"pack_floor","217":"pack_bits","31":"byte_each"},{"13":"pack_floor","105":"pack_bits","15":"byte_each"},{"16":"pack_floor","133":"pack_bits","19":"byte_each"},{"12":"pack_floor","98":"pack_bits","14":"byte_each"},{"18":"pack_floor","147":"pack_bits","21":"byte_each"},{"24":"pack_floor","196":"pack_bits","28":"byte_each"},{"11":"pack_floor","91":"pack_bits","13":"byte_each"},{"19":"pack_floor","154":"pack_bits","22":"byte_each"},{"8":"pack_floor","70":"pack_bits","10":"byte_each"},{"14":"pack_floor","119":"pack_bits","17":"byte_each"},{"23":"pack_floor","189":"pack_bits","27":"byte_each"},{"7":"pack_floor","63":"pack_bits","9":"byte_each"},{"21":"pack_floor","175":"pack_bits","25":"byte_each"}],[{"17":"colour_count","4":"depth_floor"},{"32":"colour_count","6":"depth_extra"},{"34":"colour_count","5":"depth_floor"},{"93":"colour_count","6":"depth_floor"},{"33":"colour_count","5":"depth_floor"},{"5":"colour_count","2":"depth_floor"},{"128":"colour_count","8":"depth_extra"},{"55":"colour_count","5":"depth_floor"},{"65":"colour_count","6":"depth_floor"},{"64":"colour_count","7":"depth_extra"},{"4":"colour_count","3":"depth_extra"},{"8":"colour_count","4":"depth_extra"},{"13":"colour_count","3":"depth_floor"},{"10":"colour_count","3":"depth_floor"},{"129":"colour_count","7":"depth_floor"},{"23":"colour_count","4":"depth_floor"}],[{"18":"omit_header","33":"omit_fill","90":"repeat_header","6":"one_record"},{"54":"omit_header","52":"omit_fill","150":"repeat_header","9":"one_record"},{"60":"omit_header","72":"omit_fill","156":"repeat_header","15":"one_record"},{"45":"omit_header","54":"omit_fill","165":"repeat_header","9":"one_record"},{"18":"omit_header","17":"omit_fill","42":"repeat_header","6":"one_record"},{"75":"omit_header","84":"omit_fill","195":"repeat_header","15":"one_record"},{"45":"omit_header","68":"omit_fill","141":"repeat_header","15":"one_record"},{"30":"omit_header","23":"omit_fill","70":"repeat_header","6":"one_record"},{"18":"omit_header","20":"omit_fill","34":"repeat_header","9":"one_record"},{"24":"omit_header","44":"omit_fill","152":"repeat_header","6":"one_record"},{"45":"omit_header","62":"omit_fill","205":"repeat_header","9":"one_record"},{"36":"omit_header","50":"omit_fill","228":"repeat_header","6":"one_record"},{"24":"omit_header","36":"omit_fill","120":"repeat_header","6":"one_record"},{"18":"omit_header","41":"omit_fill","114":"repeat_header","6":"one_record"},{"45":"omit_header","60":"omit_fill","117":"repeat_header","15":"one_record"},{"12":"omit_header","38":"omit_fill","76":"repeat_header","6":"one_record"}],[{"6":"omit_header","64":"pixels_bits","48":"bitmap_bits","8":"header_as_bits"},{"14":"omit_header","144":"pixels_bits","112":"bitmap_bits","18":"header_as_bits"},{"14":"omit_header","120":"pixels_bits","112":"bitmap_bits","15":"header_as_bits"},{"2":"omit_header","24":"pixels_bits","16":"bitmap_bits","3":"header_as_bits"},{"8":"omit_header","88":"pixels_bits","64":"bitmap_bits","11":"header_as_bits"},{"32":"omit_header","264":"pixels_bits","256":"bitmap_bits","33":"header_as_bits"},{"5":"omit_header","64":"pixels_bits","40":"bitmap_bits","8":"header_as_bits"},{"6":"omit_header","72":"pixels_bits","48":"bitmap_bits","9":"header_as_bits"},{"56":"omit_header","480":"pixels_bits","448":"bitmap_bits","60":"header_as_bits"},{"20":"omit_header","192":"pixels_bits","160":"bitmap_bits","24":"header_as_bits"},{"40":"omit_header","328":"pixels_bits","320":"bitmap_bits","41":"header_as_bits"},{"64":"omit_header","528":"pixels_bits","512":"bitmap_bits","66":"header_as_bits"},{"4":"omit_header","64":"pixels_bits","32":"bitmap_bits","8":"header_as_bits"},{"16":"omit_header","152":"pixels_bits","128":"bitmap_bits","19":"header_as_bits"},{"64":"omit_header","544":"pixels_bits","512":"bitmap_bits","68":"header_as_bits"},{"64":"omit_header","536":"pixels_bits","512":"bitmap_bits","67":"header_as_bits"}],[{"112":"depth_total","14":"depth_size"},{"1":"depth_bytes","512":"depth_total","64":"depth_size"},{"128":"depth_total","16":"depth_size"},{"3":"depth_bytes","576":"depth_total","72":"depth_size"},{"1":"depth_bytes","192":"depth_total","24":"depth_size"},{"16":"depth_total","2":"depth_size"},{"2":"depth_bytes","256":"depth_total","32":"depth_size"},{"3":"depth_bytes","768":"depth_total","96":"depth_size"},{"112":"depth_total","14":"depth_size"},{"56":"depth_total","7":"depth_size"},{"160":"depth_total","20":"depth_size"},{"112":"depth_total","14":"depth_size"},{"56":"depth_total","7":"depth_size"},{"1":"depth_bytes","320":"depth_total","40":"depth_size"},{"3":"depth_bytes","384":"depth_total","48":"depth_size"},{"128":"depth_total","16":"depth_size"}],[{"15":"highest_code","4":"bits_for_levels"},{"511":"highest_code","9":"bits_for_levels"},{"255":"highest_code","8":"bits_for_levels"},{"1023":"highest_code","10":"bits_for_levels"},{"7":"highest_code","3":"bits_for_levels"},{"31":"highest_code","5":"bits_for_levels"},{"3":"highest_code","2":"bits_for_levels"},{"63":"highest_code","6":"bits_for_levels"},{"127":"highest_code","7":"bits_for_levels"}],[{"240":"both_channels","120000":"sample_scale"},{"144":"both_channels","72000":"sample_scale"},{"128":"both_channels","64000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"},{"96":"both_channels","48000":"sample_scale"},{"100":"both_channels","50000":"sample_scale"},{"72":"both_channels","36000":"sample_scale"},{"40":"both_channels","20000":"sample_scale"},{"200":"both_channels","100000":"sample_scale"},{"400":"both_channels","200000":"sample_scale"},{"120":"both_channels","60000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"},{"96":"both_channels","48000":"sample_scale"},{"320":"both_channels","160000":"sample_scale"},{"48":"both_channels","24000":"sample_scale"},{"160":"both_channels","80000":"sample_scale"}],[{"16":"mono_only","256":"audio_bits"},{"480":"mono_only","7680":"audio_bits","60":"no_depth","120":"divide_twice"},{"80":"mono_only","1280":"audio_bits","10":"no_depth","20":"divide_twice"},{"200":"mono_only","3200":"audio_bits"},{"120":"mono_only","1920":"audio_bits"},{"200":"mono_only","3200":"audio_bits","25":"no_depth","50":"divide_twice"},{"240":"mono_only","3840":"audio_bits"},{"64":"mono_only","1024":"audio_bits","8":"no_depth","16":"divide_twice"},{"40":"mono_only","640":"audio_bits"},{"160":"mono_only","2560":"audio_bits","20":"no_depth","40":"divide_twice"},{"80":"mono_only","1280":"audio_bits"},{"60":"mono_only","960":"audio_bits"},{"24":"mono_only","384":"audio_bits"},{"100":"mono_only","1600":"audio_bits"},{"120":"mono_only","1920":"audio_bits"},{"240":"mono_only","3840":"audio_bits","30":"no_depth","60":"divide_twice"}],[{"56":"duration_bits","7000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"24":"duration_bits","3000":"duration_khz"},{"1":"duration_stereo","16":"duration_bits","2000":"duration_khz"},{"40":"duration_bits","5000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"56":"duration_bits","7000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"1":"duration_stereo","16":"duration_bits","2000":"duration_khz"},{"3":"duration_stereo","48":"duration_bits","6000":"duration_khz"},{"2":"duration_stereo","32":"duration_bits","4000":"duration_khz"},{"4":"duration_stereo","1":"duration_bytes","64":"duration_bits","8000":"duration_khz"},{"24":"duration_bits","3000":"duration_khz"},{"40":"duration_bits","5000":"duration_khz"}],[{"8":"run_count","22":"raw_pixels","44":"separate_pixels","4":"colours_only"},{"7":"run_count","17":"raw_pixels","34":"separate_pixels","4":"colours_only"},{"3":"run_count","8":"raw_pixels","16":"separate_pixels","4":"colours_only"},{"10":"raw_pixels","20":"separate_pixels"},{"3":"run_count","7":"raw_pixels","14":"separate_pixels","4":"colours_only"},{"3":"run_count","10":"raw_pixels","20":"separate_pixels","4":"colours_only"},{"5":"run_count","20":"separate_pixels","4":"colours_only"},{"6":"raw_pixels","12":"separate_pixels"},{"6":"run_count","15":"raw_pixels","30":"separate_pixels","4":"colours_only"},{"3":"run_count","12":"separate_pixels","4":"colours_only"},{"10":"raw_pixels","20":"separate_pixels"},{"3":"run_count","5":"raw_pixels","10":"separate_pixels","4":"colours_only"},{"8":"run_count","21":"raw_pixels","42":"separate_pixels","4":"colours_only"},{"7":"run_count","19":"raw_pixels","38":"separate_pixels","4":"colours_only"},{"6":"run_count","15":"raw_pixels","30":"separate_pixels","4":"colours_only"},{"8":"run_count","17":"raw_pixels","34":"separate_pixels","4":"colours_only"}],[{"4":"run_remainder","74":"run_pixel"},{"3":"run_remainder","59":"run_pixel"},{"6":"run_extra","75":"run_pixel"},{"4":"run_remainder","70":"run_pixel"},{"5":"run_remainder","80":"run_pixel"},{"6":"run_remainder","92":"run_pixel"},{"5":"run_remainder","85":"run_pixel"},{"5":"run_extra","60":"run_pixel"},{"3":"run_remainder","55":"run_pixel"},{"6":"run_remainder","95":"run_pixel"},{"3":"run_remainder","47":"run_pixel"},{"3":"run_remainder","50":"run_pixel"},{"7":"run_extra","90":"run_pixel"},{"6":"run_remainder","104":"run_pixel"},{"1":"run_remainder","16":"run_pixel"},{"5":"run_remainder","77":"run_pixel"}],[{"49":"dict_omitted","41":"dict_no_code","16":"compressed_total","56":"word_total"},{"9":"dict_omitted","5":"dict_no_code","8":"compressed_total","12":"word_total"},{"20":"dict_omitted","14":"dict_no_code","11":"compressed_total","24":"word_total"},{"28":"dict_omitted","20":"dict_no_code","13":"compressed_total","32":"word_total"},{"64":"dict_omitted","55":"dict_no_code","18":"compressed_total","72":"word_total"},{"24":"dict_omitted","19":"dict_no_code","12":"compressed_total","30":"word_total"},{"48":"dict_omitted","39":"dict_no_code","16":"compressed_total","54":"word_total"},{"40":"dict_omitted","34":"dict_no_code","15":"compressed_total","48":"word_total"},{"12":"dict_omitted","7":"dict_no_code","9":"compressed_total","15":"word_total"},{"42":"dict_omitted","34":"dict_no_code","15":"compressed_total","48":"word_total"},{"56":"dict_omitted","47":"dict_no_code","17":"compressed_total","63":"word_total"},{"30":"dict_omitted","24":"dict_no_code","13":"compressed_total","36":"word_total"},{"24":"dict_omitted","15":"dict_no_code","13":"compressed_total","27":"word_total"},{"15":"dict_omitted","11":"dict_no_code","20":"word_total"},{"28":"dict_omitted","23":"dict_no_code","13":"compressed_total","35":"word_total"},{"20":"dict_omitted","15":"dict_no_code","11":"compressed_total","25":"word_total"}],[{"20":"remaining_percent","48":"saved_bytes","400":"changed_base"},{"10":"remaining_percent","72":"saved_bytes","900":"changed_base"},{"75":"remaining_percent","10":"saved_bytes"},{"20":"remaining_percent","160":"saved_bytes","400":"changed_base"},{"90":"remaining_percent","8":"saved_bytes"},{"25":"remaining_percent","15":"saved_bytes","300":"changed_base"},{"40":"remaining_percent","48":"saved_bytes","150":"changed_base"},{"60":"remaining_percent","16":"saved_bytes"},{"40":"remaining_percent","24":"saved_bytes","150":"changed_base"},{"10":"remaining_percent","18":"saved_bytes","900":"changed_base"},{"30":"remaining_percent","56":"saved_bytes"},{"20":"remaining_percent","64":"saved_bytes","400":"changed_base"},{"30":"remaining_percent","28":"saved_bytes"},{"70":"remaining_percent","18":"saved_bytes"},{"40":"remaining_percent","36":"saved_bytes","150":"changed_base"},{"80":"remaining_percent","4":"saved_bytes","25":"changed_base"}]],"guides":{"all_triple":{"title":"Length of ASCII characters","tip":"This total matches three bytes per character. Check the stated length of each ASCII letter.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"ascii_before":{"title":"Count from zero","tip":"Label the offsets from the starting letter. Its own offset is zero.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"ascii_lower":{"title":"Check the target letter","tip":"This code represents a lowercase letter. Check the case of the target letter.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"ascii_offset":{"title":"Offset and character code","tip":"This matches the offset alone. Include the starting character's code.","prompt":"Uppercase ASCII codes increase by one in alphabetical order. How many steps take D to F?","options":["Three","Two"],"key":1,"why":"D to E takes one step and E to F takes another. Add the steps to the starting code before converting to binary."},"ascii_start":{"title":"Count to the target letter","tip":"This represents the given letter. Count the steps to the target.","prompt":"Uppercase ASCII codes increase by one in alphabetical order. How many steps take D to F?","options":["Three","Two"],"key":1,"why":"D to E takes one step and E to F takes another. Add the steps to the starting code before converting to binary."},"ascii_upper":{"title":"Check letter case","tip":"Check the word “lowercase”. Uppercase and lowercase letters have different ASCII codes.","prompt":"Do uppercase M and lowercase m have the same ASCII code?","options":["No","Yes"],"key":0,"why":"Each case has its own sequence of consecutive codes. The first letter has offset zero."},"audio_bits":{"title":"Total bits and bytes","tip":"This matches the total bits for the recording. Check the final unit.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"bcd_for_binary":{"title":"Whole number or individual digits?","tip":"This matches encoding each denary digit separately. Check which representation the question requires.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"binary_total":{"title":"Include the smaller amount","tip":"This matches the larger byte total. Compare it with the smaller total.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"bitmap_bits":{"title":"Pixel data and header","tip":"This matches the total pixel bits. Check the units, then include the header.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"bits_for_levels":{"title":"Bits and levels","tip":"This matches the bits per sample. Count the codes those bits can represent.","prompt":"How many two-bit binary patterns are there from 00 to 11?","options":["Four","Three"],"key":0,"why":"Include zero. Each extra bit doubles the number of possible values."},"both_channels":{"title":"How many channels?","tip":"This matches the sample count for both channels together. Check which channel the question asks for.","prompt":"A recording has 2 channels, left and right. For the left channel's sample count, do you include the right channel?","options":["Yes","No"],"key":1,"why":"The given rate applies to each channel separately. Multiply one channel's rate by the duration."},"byte_each":{"title":"Where does padding go?","tip":"This total matches one byte per character. Pack the codes without gaps and pad only the last byte.","prompt":"When packing 17 data bits into whole bytes, how can you keep all 17 bits?","options":["Pad the final byte","Discard the remaining bit"],"key":0,"why":"Each byte holds eight bits. Keep the leftover bits in another byte and fill the unused positions at the end."},"changed_base":{"title":"Check the denominator","tip":"Express the bytes saved as a fraction of the original file size, then multiply by 100.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"colour_count":{"title":"Colour count and bit depth","tip":"Check whether you need the number of colours or the bits needed for each colour.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"colours_only":{"title":"Colours and runs","tip":"When a colour occurs again, check for a different colour in between.","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"compressed_total":{"title":"Compressed size and saving","tip":"This matches the total compressed size. Check which quantity the question asks for.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"count_chars":{"title":"Characters and bytes","tip":"This matches the character count. Check how many bytes each character type uses.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"decimal_total":{"title":"Compare both quantities","tip":"This matches the decimal byte total. Write both totals before subtracting.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"depth_bytes":{"title":"Units per pixel","tip":"This matches bytes per pixel. Check the requested unit.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"depth_extra":{"title":"Minimum colour depth","tip":"Try one fewer bit and count the available codes. An exact fit covers every colour.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"depth_floor":{"title":"Check the number of codes","tip":"How many colours does your bit depth allow? Check whether this covers them all.","prompt":"Three bits per pixel allow eight colours. Does a fixed code for nine colours need another bit?","options":["No","Yes"],"key":1,"why":"Choose the smallest bit count that gives enough codes. An exact fit is sufficient."},"depth_size":{"title":"File size and colour depth","tip":"This matches the total bytes of pixel data. Find the bits for one pixel.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"depth_total":{"title":"From the image to one pixel","tip":"This matches the total pixel bits. Use the image width and height to find the pixel count.","prompt":"After removing the header, what does multiplying the pixel data size in bytes by 8 give?","options":["Total pixel count","Total bits of pixel data"],"key":1,"why":"Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."},"dict_no_code":{"title":"Check the dictionary entry","tip":"Check that the dictionary stores both the original word and its code.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"dict_omitted":{"title":"Include dictionary storage","tip":"This matches the saving before storing the dictionary. Subtract the size of one dictionary entry from that saving.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."},"divide_twice":{"title":"Count your conversions","tip":"Label each step. Once a quantity is in bytes, there is no need to divide by eight again.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"double_chars":{"title":"Variable-length codes","tip":"This total matches two bytes per character. Use the different lengths given for the two groups.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"drop_sign":{"title":"Include the first bit","tip":"This matches the sum of the low seven bits. Check the weight of the first bit.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"duration_bits":{"title":"Convert before dividing","tip":"Label the total size and rate to avoid converting between bits and bytes twice.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"duration_bytes":{"title":"Match the units","tip":"Check whether the size is in bytes or bits. Use the same unit for the amount recorded each second.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"duration_khz":{"title":"Convert the rate","tip":"Check the time unit. Dividing the sample count by the rate in kHz gives milliseconds.","prompt":"How do you convert 3 kHz to Hz?","options":["Multiply by 1000","Divide by 1000"],"key":0,"why":"The k means one thousand. Express the rate in samples per second before multiplying by seconds."},"duration_stereo":{"title":"Channels and duration","tip":"This matches the duration for two channels at the given rate. Use the stated channel count to find bytes per second.","prompt":"Which rate lets you divide a size in bytes directly to find the duration?","options":["Bytes per second","Bits per second"],"key":0,"why":"Dividing total bytes by bytes per second gives seconds. You can also convert both quantities to bits."},"extra_one":{"title":"When to stop in one's complement","tip":"This pattern matches two's complement. Check which representation is requested.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"header_as_bits":{"title":"Units of the header","tip":"The header size is already in bytes. Divide only the pixel bit count by eight.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"highest_code":{"title":"Include zero","tip":"This matches the highest unsigned code. Count all the possible quantisation levels.","prompt":"How many two-bit binary patterns are there from 00 to 11?","options":["Four","Three"],"key":0,"why":"Include zero. Each extra bit doubles the number of possible values."},"missing_one":{"title":"After inverting","tip":"This pattern matches one's complement. Check whether there is one more step.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"mono_only":{"title":"Count the channels","tip":"This matches the data for 1 channel. Check how many channels the recording stores.","prompt":"A recording has 2 channels. How do you find the total amount of raw audio data?","options":["Use only the left channel","Add both channels"],"key":1,"why":"The rate is per channel. Each channel stores its own samples, so include both sets."},"no_depth":{"title":"Bits per sample","tip":"Multiply the total samples by the bits per sample before converting the bits to bytes.","prompt":"What do you multiply the total sample count by to obtain the total bits?","options":["Sample rate again","Bits per sample"],"key":1,"why":"Multiply the sample count by the bits per sample. Divide by eight if the answer must be in bytes."},"omit_fill":{"title":"Include every property","tip":"Check the fill colour storage in each circle record.","prompt":"Each circle stores its centre, radius and fill colour. What must you count for each circle?","options":["Coordinates only","All properties"],"key":1,"why":"List the bytes for coordinates, radius and fill colour for one circle. Multiply the total by the number of circles."},"omit_header":{"title":"Include the file header","tip":"This matches the data size alone. Check whether the question gives a header.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"one_block":{"title":"Check the quantity","tip":"This matches the difference for one unit. Check how many units are given on each side.","prompt":"To find how many more bytes one file uses than another, which quantity do you need?","options":["The difference","The sum"],"key":0,"why":"Convert each full amount to bytes. Subtract the smaller byte total from the larger one."},"one_record":{"title":"From one circle to the file","tip":"This matches the properties of one circle. Include the object count and the header.","prompt":"Each circle stores its centre, radius and fill colour. What must you count for each circle?","options":["Coordinates only","All properties"],"key":1,"why":"List the bytes for coordinates, radius and fill colour for one circle. Multiply the total by the number of circles."},"ones_positive":{"title":"Check the sign","tip":"These bits represent the positive value. Check the minus sign in the question.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"ones_sign":{"title":"Which bits change?","tip":"This pattern differs from the positive value only in the leading bit. Check the one's complement rule.","prompt":"A byte stores +5 as 00000101. How do you change it to −5 in one's complement?","options":["Change only the first bit","Invert every bit"],"key":1,"why":"Invert every bit, including leading zeros. For two's complement, add 1 afterwards."},"only_ascii":{"title":"Include both groups","tip":"This matches the bytes for the ASCII letters alone. Include the Chinese characters too.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"only_han":{"title":"Include both groups","tip":"This matches the bytes for the Chinese characters alone. Include the ASCII letters too.","prompt":"How should you start when UTF-8 characters use different numbers of bytes?","options":["Use the character count as bytes","Group characters by byte length"],"key":1,"why":"Multiply each group size by its stated bytes per character, then add the results."},"pack_bits":{"title":"From bits to whole bytes","tip":"This matches the total bits before packing. Check the units and any partial final byte.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"pack_floor":{"title":"Count leftover bits","tip":"This matches the number of completely filled bytes. Check whether any bits remain at the end.","prompt":"When packing 17 data bits into whole bytes, how can you keep all 17 bits?","options":["Pad the final byte","Discard the remaining bit"],"key":0,"why":"Each byte holds eight bits. Keep the leftover bits in another byte and fill the unused positions at the end."},"pixels_bits":{"title":"Use matching units","tip":"Check whether your pixel data is still in bits. The header is already in bytes.","prompt":"How do you convert 24 bits to bytes?","options":["Divide by 8","Multiply by 8"],"key":0,"why":"Each byte contains eight bits. Label the starting and target units before choosing the operation."},"positive_bits":{"title":"Check the sign","tip":"These bits match the positive value. Check the number you need to represent.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"raw_pixels":{"title":"Original and encoded length","tip":"This matches the original pixel count. Which consecutive pixels can you combine?","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"remaining_percent":{"title":"Remaining and saved percentages","tip":"This matches the percentage remaining. Check what “saved” means here.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"repeat_header":{"title":"Count the header once","tip":"The header belongs to the file. Multiply only the size of one circle record by the number of circles.","prompt":"How often should you count the file header for several objects in one file?","options":["Once per file","Once per object"],"key":0,"why":"Find the total object or pixel data first. Convert to the same units and add the header once."},"reverse_byte":{"title":"Check bit order","tip":"The units bit belongs on the right. If you divide repeatedly by two, write each new remainder to the left.","prompt":"When converting denary to binary by repeated division by two, where does the first remainder go?","options":["Left end","Right end"],"key":1,"why":"The first remainder gives the units bit. Write subsequent remainders to its left."},"reversed_hex":{"title":"Read the bits in order","tip":"Group every four bits from left to right, keeping the original order.","prompt":"Split a byte into two groups of four bits. Where does the left group go in the hex answer?","options":["Left","Right"],"key":0,"why":"Each four-bit group gives one hexadecimal digit. Keep the groups in order and use weights 8, 4, 2 and 1 in each."},"run_count":{"title":"Runs and bytes","tip":"This matches the number of runs. What information must each run store?","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"run_extra":{"title":"Check an exact fit","tip":"Group by the maximum run length. Check whether any pixels remain.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"run_pixel":{"title":"Pixels and runs","tip":"Group adjacent matching pixels into runs up to the stated maximum length.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"run_remainder":{"title":"Is there a partial run?","tip":"Check whether pixels left after integer division still need storage.","prompt":"A run holds at most ten pixels. What is the minimum number of runs for twenty identical pixels?","options":["Two","Three"],"key":0,"why":"Use the longest possible runs. Add a run only if pixels remain."},"same_prefix":{"title":"Binary and decimal prefixes","tip":"The i marks a binary prefix. Compare the byte counts for one unit of each kind.","prompt":"Which unit contains 1,024 bytes?","options":["kB","KiB"],"key":1,"why":"One KiB is 1,024 bytes and one kB is 1,000 bytes. For MiB and MB, apply the corresponding factor twice."},"sample_scale":{"title":"Milliseconds and seconds","tip":"A rate in samples per second needs a duration in seconds. Divide milliseconds by 1,000 to get seconds.","prompt":"To multiply a rate in samples per second by a duration directly, which unit should the duration use?","options":["Seconds","Milliseconds"],"key":0,"why":"Use seconds with samples per second. A rate of 1 kHz also means one sample per millisecond, so kHz works directly with ms."},"saturate_sum":{"title":"Outside the range","tip":"This value is the largest positive result that fits. The adder keeps the rightmost 8 bits of the actual sum.","prompt":"A four-bit two's complement adder stores 1000 after adding +7 and +1. What did it keep?","options":["Low-order bits","Maximum possible value"],"key":0,"why":"Read the rightmost bits at the stated width. For example, in four-bit two's complement, 1000 represents −8 and 0111 is the maximum, +7."},"saved_bytes":{"title":"Bytes and percentages","tip":"This matches the bytes saved. Check the required unit.","prompt":"To find the percentage saved by compression, what do you divide the bytes saved by?","options":["Original size","Compressed size"],"key":0,"why":"Divide the difference between the original and new sizes by the original size. Multiply by 100."},"separate_pixels":{"title":"Find adjacent matches","tip":"This size matches one run per pixel. Combine adjacent pixels of the same colour.","prompt":"In run-length encoding, can the first and last B in BWWB share a run?","options":["Yes","No"],"key":1,"why":"Run-length encoding merges only consecutive identical symbols. Store the length and colour of each run."},"sign_magnitude":{"title":"What does the sign bit mean?","tip":"This matches sign and magnitude. Check the required representation.","prompt":"To encode −5 in two's complement, you invert all eight bits of +5. What comes next?","options":["Add 1","Stop"],"key":0,"why":"Inverting gives one's complement. Add 1 to get two's complement. Keep the specified bit width throughout."},"sign_only":{"title":"Reading a negative number","tip":"This value matches a sign-and-magnitude reading. In two's complement, the leading bit has a negative weight.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"swapped_bcd":{"title":"Align tens and units","tip":"Find the four bits for the tens digit. Give the units digit a full group too.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"swapped_nibbles":{"title":"Keep the groups in order","tip":"The first four bits give the left hex digit. Keep that digit even when it is zero.","prompt":"Split a byte into two groups of four bits. Where does the left group go in the hex answer?","options":["Left","Right"],"key":0,"why":"Each four-bit group gives one hexadecimal digit. Keep the groups in order and use weights 8, 4, 2 and 1 in each."},"unsigned_register":{"title":"Weight of the leading bit","tip":"This matches the unsigned value. Label each bit with its two's complement weight.","prompt":"What is the weight of the most significant bit in four-bit two's complement?","options":["+8","−8"],"key":1,"why":"The most significant bit has a negative weight. Add the positive contributions of the remaining bits."},"unsigned_sum":{"title":"Sum and stored value","tip":"This matches the mathematical sum. Read the stored bits at the stated width.","prompt":"A four-bit two's complement adder stores 1000 after adding +7 and +1. What did it keep?","options":["Low-order bits","Maximum possible value"],"key":0,"why":"Read the rightmost bits at the stated width. For example, in four-bit two's complement, 1000 represents −8 and 0111 is the maximum, +7."},"whole_bcd":{"title":"One BCD group per digit","tip":"This matches the whole number in ordinary binary. Check the BCD requirement.","prompt":"Which values get separate four-bit groups when encoding denary 37 in 8421 BCD?","options":["3 and 7","32 and 5"],"key":0,"why":"In 8421 BCD, each decimal digit gets four bits. Ordinary binary uses place values for the whole number."},"word_total":{"title":"Find the net saving","tip":"This matches the original size. Include the space used after compression.","prompt":"A compressed file stores its own dictionary and replaces each word with a code. What counts towards file size?","options":["Replacement codes only","Dictionary and all replacement codes"],"key":1,"why":"Store the word and its code in the dictionary, plus one code for each occurrence. Subtract all these bytes from the original size."}}});
