@@ -7491,7 +7491,39 @@ window.PaperPack=(()=>{
     };
   }
 
-  function render(host,{add,button,back,profile,storageKey,cloud}){
+  // A return is a complete set of marks for exactly one submitted version.
+  // Keep it separate from the archive, including exports and local drafts.
+  function returnedMarks(pack,versions,rows){
+    const result=new Map();
+    if(!Array.isArray(rows)||rows.length>maxVersions)return result;
+    const ids=pack.items.map(q=>q.id);
+    const maximum=pack.items.reduce((n,q)=>n+q.marks,0);
+    for(const row of rows){
+      if(!keys(row,['version','stamp','items']))continue;
+      const {version,items}=row;
+      // Firestore UTC update times can include microseconds or omit fractions.
+      const stamp=typeof row.stamp==='string'&&row.stamp.replace(/:(\d\d)(?:\.(\d{1,9}))?Z$/,
+        (_,seconds,fraction='')=>':'+seconds+'.'+fraction.padEnd(3,'0').slice(0,3)+'Z');
+      if(!Number.isInteger(version)||versions[version-1]?.version!==version||!timestamp(stamp)||
+        rows.filter(r=>r?.version===version).length!==1||!keys(items,ids))continue;
+      let score=0;
+      const review=[];
+      if(!pack.items.every((q,i)=>{
+        const value=items[q.id];
+        if(!keys(value,['mark','comment']))return false;
+        const {mark,comment}=value;
+        if(!Number.isInteger(mark)||mark<0||mark>q.marks||
+          !field(comment)||comment.length>400||/[\x80-\x9f]/.test(comment))return false;
+        score+=mark;
+        if(mark<q.marks)review.push(i);
+        return true;
+      }))continue;
+      result.set(version,{version,stamp,items,review,score,maximum});
+    }
+    return result;
+  }
+
+  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus}){
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
     const leave=button(head,'pp-link','‹ Back',close);
@@ -7500,19 +7532,21 @@ window.PaperPack=(()=>{
     error.setAttribute('role','alert');
     const page=add(root,'div','pp-sheet');
     let pack,book,answers,current,loading=false,dirty=false,sending=false;
+    let feedback=new Map(),feedbackUnavailable=false,returnTimer=null;
     const available=()=>root.isConnected;
     function showError(e){
       error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
       error.scrollIntoView({block:'nearest'});
     }
     function clear(){
+      if(returnTimer!==null){clearTimeout(returnTimer);returnTimer=null;}
       root.querySelector('.pp-view')?.dispose?.();
       const canvas=page.querySelector('canvas');
       if(canvas)canvas.width=0;
       page.replaceChildren();error.textContent='';
     }
     function release(){
-      clear();pack=book=answers=null;
+      clear();feedback.clear();feedbackUnavailable=false;pack=book=answers=null;
       dirty=loading=false;
     }
     function close(){
@@ -7520,7 +7554,7 @@ window.PaperPack=(()=>{
       if(pack&&!cloud){start();return;}
       release();back();
     }
-    async function open(data,versions,anchor){
+    async function open(data,versions,anchor,returns,unavailable){
       // Decode one at a time, releasing the full-size surface immediately.
       // A corrupt later question must not leave an unusable assignment.
       for(const item of data.items){
@@ -7531,6 +7565,14 @@ window.PaperPack=(()=>{
       const local=archive(data,{profile,storageKey,cloud},versions);
       pack=data;book=local;
       if(!cloud)leave.textContent='‹ Close paper';
+      else{
+        feedback=returnedMarks(data,versions,returns);
+        feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+        const version=focus?.version,index=pack.items.findIndex(q=>q.id===focus?.id);
+        focus=null;
+        if(feedback.has(version)&&index>=0)return markedQuestion(version,index);
+        if(feedback.has(book.latest()?.version))return receipt();
+      }
       if(!book.editing || book.latest()?.version===maxVersions)return receipt();
       answers=book.answers;
       question(pack.items.findIndex(q=>q.id===book.current));
@@ -7546,7 +7588,7 @@ window.PaperPack=(()=>{
           const result=await cloud.load();
           if(!status.isConnected)return;
           valid(Array.isArray(result?.versions));
-          await open(parsePack(result.pack),result.versions,status);
+          await open(parsePack(result.pack),result.versions,status,result.feedback,result.feedbackUnavailable);
         }catch{
           if(!status.isConnected)return;
           status.textContent='Could not open the class paper. Check your sign-in and connection, then try again.';
@@ -7584,7 +7626,8 @@ window.PaperPack=(()=>{
       add(page,'span','pp-tag',pack.title);
       const h=add(page,'h1','pp-heading',title);
       h.tabIndex=-1;h.focus({preventScroll:true});
-      root.scrollIntoView({block:'start'});
+      // Keep the site header still when the question is already in view.
+      if(root.getBoundingClientRect().top<0)root.scrollIntoView({block:'start'});
     }
     function showImage(item){
       const tools=add(page,'div','pp-bar pp-tools');
@@ -7656,7 +7699,22 @@ window.PaperPack=(()=>{
         paint();
       }).catch(e=>{if(canvas.isConnected)showError(e);});
     }
-    function question(index){
+    function teacherNote(host,item,version,editing=false){
+      const comment=feedback.get(version)?.items[item.id].comment.trim();
+      if(!comment)return;
+      const block=add(host,'div','pp-teacher-note');
+      add(block,'strong','',editing?'Teacher comment · Version '+version:'Teacher comment');
+      add(block,'p','',comment);
+    }
+    function feedbackRetry(host){
+      if(!feedbackUnavailable||!book.latest())return;
+      const note=add(host,'div','pp-bar pp-retry');
+      add(note,'span','pp-note','Some feedback could not be loaded.');
+      button(note,'pp-link','Retry',()=>{
+        if(!dirty||save(current))return start();
+      });
+    }
+    function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
@@ -7666,6 +7724,8 @@ window.PaperPack=(()=>{
       const label=add(line,'label','','Your answer');
       const status=add(line,'small','pp-note','Draft on this device');
       if(book.stale)add(response,'p','pp-note','A newer submission exists. Compare the saved versions before revising.');
+      feedbackRetry(response);
+      if(revision)teacherNote(response,item,book.latest().version,true);
       const area=add(response,'textarea','pp-answer');
       label.htmlFor=area.id='pp-answer';
       area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
@@ -7680,12 +7740,19 @@ window.PaperPack=(()=>{
         status.textContent=save(index)?'Draft saved':'Not saved';
       };
       const nav=add(response,'div','pp-bar pp-actions');
-      const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
-      prev.disabled=index===0;
-      button(nav,'primary',last?'Review answers':'Next',()=>last?review():move(index+1));
-      if(book.latest())button(response,'pp-link','View saved submissions',()=>{
-        if(!dirty||save(index))receipt();
-      });
+      if(revision){
+        button(nav,'pp-link','‹ Feedback',()=>{
+          if(!dirty||save(index))markedQuestion(book.latest().version,index);
+        });
+        button(nav,'primary','Review answers',review);
+      }else{
+        const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
+        prev.disabled=index===0;
+        button(nav,'primary',last?'Review answers':'Next',()=>last?review():move(index+1));
+        if(book.latest())button(response,'pp-link','View saved submissions',()=>{
+          if(!dirty||save(index))receipt();
+        });
+      }
       function move(next){if(save(next))question(next);}
     }
     function review(){
@@ -7737,25 +7804,129 @@ window.PaperPack=(()=>{
         setTimeout(()=>URL.revokeObjectURL(url),60000);
       }catch(e){showError(e);}
     }
+    function markedQuestion(version,index){
+      const result=feedback.get(version);
+      if(!result||!pack?.items[index]||!available())return;
+      const item=pack.items[index],{mark}=result.items[item.id];
+      const answer=book.exportFile().versions[version-1].answers[item.id];
+      const latest=book.latest().version;
+      const partial=mark<item.marks;
+      heading('Teacher feedback · Version '+version);
+      const nav=add(page,'div','pp-bar pp-feedback-nav');
+      button(nav,'pp-link','‹ Versions',receipt);
+      const select=add(nav,'select','pp-question-select');
+      select.setAttribute('aria-label','Review another question');
+      pack.items.forEach((q,i)=>{
+        const points=result.items[q.id].mark;
+        const option=add(select,'option','','Q'+(i+1)+' · '+points+'/'+q.marks+
+          (points<q.marks?' · Review':' · Full marks'));
+        option.value=String(i);
+      });
+      select.value=String(index);
+      select.onchange=()=>markedQuestion(version,Number(select.value));
+      showImage(item);
+      const panel=add(page,'section','pp-response pp-feedback');
+      const line=add(panel,'div','pp-bar pp-result'+(partial?' pp-partial':''));
+      add(line,'strong','','Q'+(index+1)+' · '+mark+' / '+item.marks);
+      add(line,'span','',partial?'To review':'Full marks');
+      teacherNote(panel,item,version);
+      add(panel,'strong','pp-submitted-label','Your submitted answer');
+      add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      if(version!==latest){
+        add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
+      }else if(latest<maxVersions){
+        button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
+          book.editing?'Continue draft here':'Edit this answer',()=>{
+            answers=book.answers;
+            question(index,true);
+          });
+      }
+      if(partial&&typeof practise==='function'){
+        // Keep focus on the trigger so the practice dialog can restore it.
+        let pending=false;
+        const related=button(panel,'pp-link pp-practise','Try a related question',async()=>{
+          if(pending||!related.isConnected||(dirty&&!save(current)))return;
+          pending=true;error.textContent='';
+          try{
+            if(await practise(item.id,version)===false)throw Error();
+          }catch{
+            if(related.isConnected)showError(Error('Related practice is unavailable right now. Try again later.'));
+          }finally{pending=false;}
+        });
+      }
+      const next=result.review.find(i=>i>index);
+      if(next!=null)button(panel,'pp-link pp-next-review','Review Q'+(next+1)+' →',()=>markedQuestion(version,next));
+    }
+    function returnedSummary(marked){
+      const n=marked.review.length;
+      const box=add(page,'div','pp-bar pp-returned');
+      const info=add(box,'div');
+      add(info,'strong','pp-score',marked.score+' / '+marked.maximum+' marks');
+      add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
+      button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
+        ()=>markedQuestion(marked.version,marked.review[0]??0));
+    }
+    // Check just this receipt while it is visible. Never refresh the entire
+    // sheet, move focus, or replace a revision the student has started.
+    function watchReturn(note,version){
+      if(!cloud.checkReturn||feedbackUnavailable)return;
+      let left=10;
+      const check=async()=>{
+        if(!note.isConnected)return;
+        if(!document.hidden){
+          try{
+            const reply=await cloud.checkReturn(version);
+            if(!note.isConnected)return;
+            if(reply){
+              const result=returnedMarks(pack,book.exportFile().versions,[reply]).get(version);
+              if(!result)return;
+              feedback.set(version,result);
+              note.textContent='Your teacher has returned version '+version+'. ';
+              button(note,'pp-link','View feedback',receipt);
+              return;
+            }
+          }catch{/* A transient error must not disturb the submission receipt. */}
+        }
+        if(note.isConnected&&--left>0)returnTimer=setTimeout(check,60000);
+      };
+      note.setAttribute('role','status');
+      returnTimer=setTimeout(check,60000);
+    }
     function receipt(){
       const last=book.latest();
-      heading((cloud?'Submitted':'Saved locally')+' · Version '+last.version);
-      add(page,'p','pp-note',formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
-      if(cloud)add(page,'p','pp-intro','Your teacher can now see this submission.');
+      const marked=feedback.get(last.version);
+      heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
+      add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
+        formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
+      if(marked)returnedSummary(marked);
+      else if(cloud){
+        const note=add(page,'p','pp-intro','Your teacher can now see this submission.'+
+          (feedbackUnavailable?'':' Awaiting feedback for version '+last.version+'.'));
+        watchReturn(note,last.version);
+      }
       else add(page,'p','pp-intro','Send this file privately to your teacher. It contains your profile code and all submitted versions, without images or drafts.');
+      feedbackRetry(page);
       const actions=add(page,'div','pp-bar pp-actions');
       button(actions,cloud?'pp-link':'primary',cloud?'Download a copy':'Download submission',download);
-      if(last.version<maxVersions)button(actions,cloud?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',()=>{
+      if(last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',()=>{
         answers=book.answers;
         question(pack.items.findIndex(q=>q.id===book.current));
       });
       const history=add(page,'div','pp-history');
       add(history,'h2','','Version history');
       for(const row of book.exportFile().versions.slice().reverse()){
+        const returned=feedback.get(row.version);
         const detail=add(history,'details');
-        add(detail,'summary','','Version '+row.version+' · '+formatTime(row.submitted));
+        const summary=add(detail,'summary','','Version '+row.version+' · '+formatTime(row.submitted));
+        if(returned){
+          add(summary,'strong','pp-history-score','Returned · '+returned.score+' / '+returned.maximum);
+          button(detail,'pp-link pp-history-feedback','View feedback for version '+row.version,
+            ()=>markedQuestion(row.version,returned.review[0]??0));
+        }else if(cloud&&!feedbackUnavailable&&row.version!==last.version)
+          add(summary,'span','pp-note','Awaiting feedback');
         pack.items.forEach((q,i)=>{
-          add(detail,'small','pp-note','Q'+(i+1)+' · '+q.id);
+          add(detail,'small','pp-note','Q'+(i+1)+' · '+q.id+
+            (returned?' · '+returned.items[q.id].mark+' / '+q.marks:''));
           add(detail,'pre','',row.answers[q.id].trim()?row.answers[q.id]:'No answer');
         });
       }

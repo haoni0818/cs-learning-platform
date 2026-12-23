@@ -994,6 +994,7 @@ window.CloudProgress=(()=>{
     });
   }
   function clear(){
+    refreshPapers=null;
     window.LabMedia.stop();
     window.OOPPractice?.stop();
     app.replaceChildren();app.focus({preventScroll:true});window.scrollTo(0,0);
@@ -1121,7 +1122,8 @@ window.CloudProgress=(()=>{
     const before=[state.marks,state.warmupMisses];
     const current=state,from=document.activeElement;
     const close=standalone?leaveChallenge:()=>panel.close();
-    const back=standalone?'Today':source==='saved'?'Back to Saved':source==='mistakes'?'Back to Mistakes':'Back to homework';
+    const back=standalone?'Today':source==='saved'?'Back to Saved':source==='mistakes'?'Back to Mistakes':
+      source==='feedback'?'Back to feedback':'Back to homework';
     const render=v=>{
       nextExamples.set(q,(v+1)%4);
       view.render(panel,{q,variant:v,add,button,marks:marks(),terms,state,save,check,close,back,
@@ -1139,7 +1141,7 @@ window.CloudProgress=(()=>{
       panel.onclose=()=>{
         panel.remove();
         if(state!==current||!from?.isConnected)return;
-        if(source==='homework'||(before[0]===state.marks&&before[1]===state.warmupMisses)){
+        if(source==='homework'||source==='feedback'||(before[0]===state.marks&&before[1]===state.warmupMisses)){
           from.focus({preventScroll:true});return;
         }
         const y=window.scrollY;
@@ -1528,12 +1530,20 @@ window.CloudProgress=(()=>{
       openMistakes:()=>{openTab('mistakes');home();revealBook();}
     });
   }
-  function openPapers(local=false){
+  const paperIndex=id=>assignment.items.findIndex(item=>('9618_'+item.id).startsWith(id+'_'));
+  function relatedPaperPractice(id){
+    const q=paperIndex(id);
+    if(q<0||!window.Warmup?.items[q])return false;
+    warmup(q,nextExamples.get(q)??1,'feedback');
+  }
+  function openPapers(local=false,focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     const target=local?'#paper-file':'#homework';
     if(location.hash!==target)try{history.pushState(null,'',target);}catch{}
     document.title='Week 1 · Original questions';
     const back=()=>{
+      if(focus)return backToMistakes();
+      mode='skills';
       try{history.replaceState(null,'','#today');}catch{}
       home();
     };
@@ -1551,7 +1561,7 @@ window.CloudProgress=(()=>{
       button(box,'exit','Open a paper file from your teacher',()=>openPapers(true));
     }else{
       window.PaperPack.render(app,{add,button,back,profile:profiles.id,storageKey:profileKey(),
-        cloud:local?null:window.ClassCloud.paperWork()});
+        cloud:local?null:window.ClassCloud.paperWork(),focus,practise:relatedPaperPractice});
     }
     if(!local){
       const old=add(app,'details','paper-legacy');
@@ -1560,15 +1570,76 @@ window.CloudProgress=(()=>{
       button(old,'exit','View short exercises and submissions',openHomework);
     }
   }
+  let refreshPapers=null;
   function homeworkEntry(){
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
     add(title,'strong','','Homework · Week 1');
-    add(title,'span','week-ok','52 marks');
+    const badge=add(title,'span','week-ok','52 marks');
     add(info,'h2','','Original past papers');
-    add(info,'p','','8 full questions · 9618 Paper 1');
-    button(row,'small-btn','Open homework →',()=>openPapers());
+    const line=add(info,'p','','8 full questions · 9618 Paper 1');
+    const action=button(row,'small-btn','Open homework →',()=>openPapers());
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus)return;
+    const update=refreshPapers=async()=>{
+      if(!row.isConnected)return;
+      try{
+        const {version,total,gaps}=await window.ClassCloud.paperStatus();
+        if(!version||!row.isConnected)return;
+        badge.textContent=gaps?total+' / 52':'Submitted';
+        const result=!gaps?'Awaiting feedback':gaps.length?gaps.length+' to review':'Full marks';
+        line.textContent='Version '+version+' · '+result;
+        action.textContent=gaps?'View feedback →':'View submission →';
+      }catch{
+        if(row.isConnected)line.textContent='Open homework to check your submission.';
+      }
+    };
+    update();
+  }
+  function paperMistakes(wrap,total,other){
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
+    const group=add(wrap,'details','book-group paper-misses');
+    group.hidden=true;
+    const updateEntry=refreshPapers;
+    let last='';
+    const update=refreshPapers=async()=>{
+      updateEntry?.();
+      if(!group.isConnected)return;
+      try{
+        const {version,gaps=[]}=await window.ClassCloud.paperStatus();
+        if(!group.isConnected||refreshPapers!==update)return;
+        const key=JSON.stringify([version,gaps]);
+        if(last===key)return;
+        last=key;
+        const empty=wrap.querySelector('.empty-book');
+        if(empty)empty.hidden=!!gaps.length;
+        total.textContent=(other+gaps.length)+' to revisit';
+        group.replaceChildren();group.hidden=!gaps.length;
+        if(!gaps.length)return;
+        group.open=true;
+        add(group,'summary','','Original papers · '+gaps.length+' to review');
+        for(const {id,mark,max} of gaps){
+          const q=paperIndex(id);
+          const row=add(group,'article','mistake');
+          const line=add(row,'div','book-line'),copy=add(line,'div');
+          const [,series,paper]=id.split('_');
+          add(copy,'strong','',(q<0?'Paper':'Question '+(q+1))+' · '+mark+' / '+max);
+          add(copy,'span','book-date',(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · Paper '+paper+' · V'+version);
+          const go=button(line,'small-btn','Review',()=>openPapers(false,{version,id}));
+          go.setAttribute('aria-label','Review feedback for question '+(q+1)+', version '+version);
+        }
+      }catch{
+        if(group.isConnected&&!last){
+          const empty=wrap.querySelector('.empty-book');
+          if(empty)empty.hidden=true;
+          group.hidden=false;
+          group.replaceChildren();
+          add(group,'summary','','Paper feedback unavailable');
+          button(group,'small-btn','Open homework',()=>openPapers());
+        }
+      }
+    };
+    update();
   }
   function homeworkIssues(){
     const versions=homeworkVersions(),last=latestVersion();
@@ -1871,8 +1942,8 @@ window.CloudProgress=(()=>{
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
         decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
         authored.filter(r=>!r.correct).length;
-      add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions,experiments,authored);return;
+      const total=add(head,'span','total',n+' to revisit');
+      showMistakes(book,work,cards,warmups,decisions,experiments,authored,total,n);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
     const total=state.chapter===3?(mode==='cards'?24:18):state.chapter===2?(mode==='cards'?36:27):24;
@@ -2027,7 +2098,7 @@ window.CloudProgress=(()=>{
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,total,n){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -2038,6 +2109,7 @@ window.CloudProgress=(()=>{
       add(text,'small','','Fresh questions · Try from memory');
       button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
     }
+    paperMistakes(wrap,total,n);
     personalIssues(wrap,work,cards);
     cases.mistakes(wrap,decisions,openCase);
     labs.mistakes(wrap,experiments,openLab,{add,button});
@@ -2447,7 +2519,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=842f603d5242',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=125fc81ff2af',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -2553,7 +2625,10 @@ window.CloudProgress=(()=>{
     state=fresh();read();home();
   });
   document.addEventListener('visibilitychange',()=>{
-    if(topics&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')&&renderedDay!==day())home();
+    if(topics&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
+      if(renderedDay!==day())home();
+      else refreshPapers?.();
+    }
   });
   init();
 })();
