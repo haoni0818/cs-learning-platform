@@ -158,6 +158,40 @@ service cloud.firestore {
         && paperAnswers(data.answers) && paperSequence(pack, data.version);
     }
 
+    function paperMark(item, maximum, draft) {
+      return item is map && item.keys().hasOnly(['mark', 'comment'])
+        && item.keys().hasAll(['mark', 'comment'])
+        && ((draft && item.mark == null)
+          || (item.mark is int && item.mark >= 0 && item.mark <= maximum))
+        && item.comment is string && item.comment.size() <= 400
+        && !item.comment.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x{009f}].*');
+    }
+
+    function paperMarkItems(items, draft) {
+      return items is map && items.keys().hasOnly(paperIds()) && items.keys().hasAll(paperIds())
+        && paperMark(items['9618_s24_13_q1'], 9, draft)
+        && paperMark(items['9618_w22_13_q9'], 4, draft)
+        && paperMark(items['9618_w23_12_q3'], 6, draft)
+        && paperMark(items['9618_s25_12_q2'], 7, draft)
+        && paperMark(items['9618_s22_11_q1'], 5, draft)
+        && paperMark(items['9618_s23_12_q4'], 6, draft)
+        && paperMark(items['9618_s26_13_q6'], 8, draft)
+        && paperMark(items['9618_w25_11_q1'], 7, draft);
+    }
+
+    // A later submission cannot receive an earlier version's feedback.
+    function paperMarks(pack, doc, data, draft) {
+      let handin = /databases/$(database)/documents/paperPacks/$(pack)/handins/$(doc);
+      let fields = ['uid', 'version', 'items', 'received'];
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields)
+        && data.uid is string && data.version is int && data.version >= 1 && data.version <= 10
+        && doc == data.uid + '_' + string(data.version) && data.received == request.time
+        && get(/databases/$(database)/documents/paperPacks/$(pack)/internal/access)
+           .data.roles.get(data.uid, '') == 'student'
+        && exists(handin) && get(handin).data.uid == data.uid && get(handin).data.version == data.version
+        && paperMarkItems(data.items, draft);
+    }
+
     match /paperPacks/{pack} {
       allow get: if paperReader(pack);
 
@@ -169,6 +203,19 @@ service cloud.firestore {
         allow get, list: if paperRole(pack, 'teacher');
         allow get: if paperRole(pack, 'student') && ownPaperPath(doc);
         allow create: if paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data);
+      }
+
+      match /markDrafts/{doc} {
+        allow get, list, delete: if paperRole(pack, 'teacher');
+        allow create, update: if paperRole(pack, 'teacher')
+          && paperMarks(pack, doc, request.resource.data, true);
+      }
+
+      match /feedback/{doc} {
+        allow get, list: if paperRole(pack, 'teacher');
+        allow get: if paperRole(pack, 'student') && ownPaperPath(doc);
+        allow create, update: if paperRole(pack, 'teacher')
+          && paperMarks(pack, doc, request.resource.data, false);
       }
     }
 

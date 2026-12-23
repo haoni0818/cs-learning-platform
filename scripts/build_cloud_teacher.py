@@ -159,6 +159,7 @@ def render():
         reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
         *((assets / (module + ".js")).read_text("utf-8") for module in studio),
         "window.StudioTeacher.init(" + public_questions + ");",
+        (assets / "teacher-marking.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))

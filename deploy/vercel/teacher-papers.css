@@ -24,6 +24,22 @@
 .paper-pages.large img{width:180%}
 .paper-response{position:sticky;top:12px;padding:16px;border-radius:12px;background:#f2f8f4}
 .paper-response p{white-space:pre-wrap;tab-size:4;color:#183b32;line-height:1.6;margin:0}
+.paper-response:has(#paper-marking:not(:empty)) #paper-answer{max-height:35vh;overflow:auto}
+#paper-marking:not(:empty){display:grid;gap:12px;border-top:1px solid #cddfd5;padding-top:14px;margin-top:16px}
+#paper-marking label{display:grid;gap:5px;min-width:0;flex:1 1 8.5rem;font-size:.88rem;font-weight:600}
+#paper-marking select,#paper-comment{min-width:0;width:100%;font:inherit;font-size:1rem;color:#183b32}
+#paper-comment{border:1px solid #bed3c6;border-radius:10px;padding:9px 12px;resize:vertical;font-weight:400}
+#paper-marking button,#paper-marking select{min-height:44px;padding:8px 12px}
+.mark-row,.mark-stats{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.mark-stats{font-size:.92rem;align-items:center;font-variant-numeric:tabular-nums}
+.mark-stats strong{font-size:1.1rem}
+.mark-row button{flex:1 1 auto}
+#paper-return-marks{color:white;background:#096854;border-color:#096854}
+#paper-return-marks:not(:disabled):hover{background:#075744}
+#paper-marking p{font-size:.87rem;color:#4f665c}
+#paper-marking p.wrong{color:#aa3719}
+#paper-marking>div:last-child{display:grid;gap:8px}
+#paper-marking>div:last-child:empty{display:none}
 @media(max-width:740px){
   .paper-tools,.paper-compare{grid-template-columns:minmax(0,1fr);gap:12px}
   .paper-response{position:static}

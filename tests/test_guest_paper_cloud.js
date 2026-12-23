@@ -1,0 +1,179 @@
+'use strict';
+
+// Load the production browser client with only a scripted fetch. All records
+// are synthetic, including the separate transaction row returned by batchGet.
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const vm=require('node:vm');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const client=readFileSync(path.join(__dirname,'../deploy/vercel/cloud.js'),'utf8');
+const root='projects/__PUBLIC_PROJECT__/databases/(default)/documents';
+const pack='/paperPacks/ch1-week-01-original',uid='fixture-student',profile='CS-AAAAAAAA';
+const key=(group,v=1,owner=uid)=>pack+'/'+group+'/'+owner+'_'+v;
+const draft=root+key('markDrafts'),feedback=root+key('feedback');
+const stamp='2026-12-22T08:30:00.123456Z',later='2026-12-22T08:30:00.123457Z';
+const received='2026-12-22T08:30:00.123Z',transaction='ERMAAAAAAAAA';
+const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
+const plain=x=>JSON.parse(JSON.stringify(x));
+const first='9618_s24_13_q1';
+const items=Object.fromEntries(Object.entries({
+  [first]:7,'9618_w22_13_q9':4,'9618_w23_12_q3':6,'9618_s25_12_q2':7,
+  '9618_s22_11_q1':5,'9618_s23_12_q4':6,'9618_s26_13_q6':8,'9618_w25_11_q1':7
+}).map(([k,mark])=>[k,{mark,comment:k===first?'Show your steps.':''}]));
+const partial={...items,[first]:{mark:null,comment:''}};
+const options={publish:true,draftStamp:null,feedbackStamp:null};
+function receipt(v,owner=uid){
+  return {name:root+key('handins',v,owner),fields:{uid:str(owner),version:num(v),submitted:num(Date.parse(received)),
+    received:{timestampValue:stamp},answers:{mapValue:{fields:{[first]:str('Answer '+v)}}}}};
+}
+function marks(isDraft=false,v=1){
+  const rows=Object.entries(isDraft?partial:items).map(([k,{mark,comment}])=>[k,
+    {mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment)}}}]);
+  return {name:root+key(isDraft?'markDrafts':'feedback',v),updateTime:stamp,
+    fields:{uid:str(uid),version:num(v),items:{mapValue:{fields:Object.fromEntries(rows)}}}};
+}
+function fixture(){
+  const window={},calls=[],queue=[];
+  const enqueue=(data,status=200)=>queue.push({data,status});
+  async function fetch(url,opts){
+    const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
+    if(url.includes('accounts:signInWithPassword?'))return reply({localId:uid,idToken:'session'});
+    const base='https://firestore.googleapis.com/v1/'+root;
+    assert.ok(url.startsWith(base));
+    assert.equal(opts.headers.Authorization,'Bearer session');
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.cache,'no-store');
+    assert.equal(opts.referrerPolicy,'no-referrer');
+    calls.push({path:url.slice(base.length),method:opts.method,body:opts.body&&JSON.parse(opts.body)});
+    assert.ok(queue.length,'Unexpected Firestore request');
+    const {data,status}=queue.shift();
+    return reply(await data,status);
+  }
+  vm.runInNewContext(client,{window,fetch,location:{href:'https://example.invalid/'},URL,AbortController,
+    setTimeout,clearTimeout,sessionStorage:{removeItem(){}}});
+  const cloud=window.ClassCloud;
+  async function login(role){
+    enqueue({fields:{role:str(role),code:str(profile)}});
+    await cloud[role+'Login'](profile,'fixture');
+    calls.length=0;
+  }
+  function roster(docs=[receipt(1)],drafts=[],published=[],peerCode='CS-BBBBBBBB'){
+    const member=(id,code,role='student')=>({name:root+'/members/'+id,fields:{role:str(role),code:str(code)}});
+    enqueue({documents:[member('peer',peerCode),member(uid,profile),member('staff','CS-CCCCCCCC','teacher')]});
+    for(const documents of [docs,drafts,published])enqueue({documents});
+    return cloud.readPapers();
+  }
+  return {cloud,login,enqueue,calls,roster};
+}
+
+test('only the student can read their latest status, without fetching answers, drafts or prior feedback',async()=>{
+  const {cloud,login,enqueue,calls}=fixture();
+  await assert.rejects(cloud.paperStatus(),/Sign in/);
+  await login('teacher');
+  await assert.rejects(cloud.paperStatus(),/Sign in/);
+  await login('student');
+  await assert.rejects(cloud.readPapers(),/Sign in/);
+  await assert.rejects(cloud.savePaperMarks(profile,1,items,options),/Sign in/);
+  for(const v of [1,2])enqueue({fields:{uid:str(uid),version:num(v)}});
+  enqueue({},404);
+  enqueue(marks(false,2));
+  const summary={version:2,total:50,gaps:[{id:first,mark:7,max:9}]};
+  for(const row of await Promise.all([cloud.paperStatus(),cloud.paperStatus()]))assert.deepEqual(plain(row),summary);
+  assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version'),
+    key('feedback',2)+'?mask.fieldPaths=uid&mask.fieldPaths=version'+
+      Object.keys(items).map(k=>'&mask.fieldPaths=items.%60'+k+'%60.mark').join('')]);
+  assert.ok(calls.every(c=>c.method==='GET'));
+  cloud.logout();
+  await login('student');
+  enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:0});
+  assert.equal(calls.length,1);
+});
+
+test('pending feedback, invalid receipt or mark references and sign-out are distinct states',async()=>{
+  const {cloud,login,enqueue}=fixture();
+  await login('student');
+  enqueue(receipt(1));enqueue({},404);enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1});
+  for(const bad of [receipt(2),receipt(1,'peer')]){
+    await login('student');enqueue(bad);
+    await assert.rejects(cloud.paperStatus(),/receipt/i);
+  }
+  await login('student');
+  enqueue(receipt(1));enqueue({},404);enqueue(marks(false,2));
+  await assert.rejects(cloud.paperStatus(),/verify returned marks/);
+  await login('student');
+  let finish;
+  enqueue(new Promise(resolve=>{finish=resolve;}),404);
+  const pending=cloud.paperStatus();
+  await new Promise(resolve=>setImmediate(resolve));
+  cloud.logout();finish({});
+  await assert.rejects(pending);
+});
+
+test('teacher joins drafts and feedback to the exact roster receipt and rejects ambiguous codes',async()=>{
+  const {login,roster,calls}=fixture();
+  await login('teacher');
+  const joined=await roster([receipt(2),receipt(1,'other'),receipt(1)],[marks(true,2)],[marks()]);
+  const row=version=>({version,submitted:received,received,answers:{[first]:'Answer '+version}});
+  assert.deepEqual(plain(joined),{roster:[profile,'CS-BBBBBBBB'],homework:[{profile,versions:[
+    {...row(1),feedback:{version:1,items,stamp}},{...row(2),draft:{version:2,items:partial,stamp}}
+  ]}]});
+  assert.match(calls[0].path,/^\/members\?.*mask.fieldPaths=role&mask.fieldPaths=code$/);
+  await assert.rejects(roster([],[],[],profile),/Duplicate/);
+  await assert.rejects(roster([{...receipt(1),name:root+key('handins',2)}]),/Invalid submission/);
+});
+
+test('a teacher must load the roster and provide a valid version, mode and marks before writing',async()=>{
+  const {cloud,login,roster,calls}=fixture();
+  await login('teacher');
+  const save=(v,rows=items,opts=options)=>cloud.savePaperMarks(profile,v,rows,opts);
+  await assert.rejects(save(1),/Select/);
+  await roster();calls.length=0;
+  for(const v of [0,11,1.5,'1'])await assert.rejects(save(v),/Select/);
+  await assert.rejects(save(1,items,{...options,publish:'false'}),/Select/);
+  await assert.rejects(cloud.savePaperMarks('other',1,items,options),/Select/);
+  for(const bad of [partial,{...items,extra:{}},...[-1,10,1.5,'0'].map(mark=>({...items,[first]:{mark,comment:''}})),
+    {...items,[first]:{mark:1,comment:'x'.repeat(401)}},{...items,[first]:{mark:1,comment:'\x00'}}]){
+    await assert.rejects(save(1,bad),/marks and comments/);
+  }
+  assert.equal(calls.length,0);
+});
+
+test('saving a partial draft and publishing it use read-write transactions and exact timestamps',async()=>{
+  const {cloud,login,roster,enqueue,calls}=fixture();
+  await login('teacher');await roster();calls.length=0;
+  const save=(rows,opts)=>cloud.savePaperMarks(profile,1,rows,opts);
+  const read={method:'POST',path:':batchGet',body:{documents:[draft,feedback],newTransaction:{readWrite:{}}}};
+  const write=(isDraft,pre)=>({update:{name:isDraft?draft:feedback,fields:marks(isDraft).fields},
+    currentDocument:pre,updateTransforms:[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}]});
+  const commit=writes=>({method:'POST',path:':commit',body:{transaction,writes}});
+  enqueue([{transaction},{missing:feedback},{missing:draft}]);
+  enqueue({writeResults:[{updateTime:stamp}]});
+  assert.deepEqual(plain(await save(partial,{...options,publish:false})),{draft:{version:1,items:partial,stamp},feedback:null});
+  assert.deepEqual(calls.splice(0),[read,commit([write(true,{exists:false})])]);
+  enqueue([{transaction},{found:marks(true)},{missing:feedback}]);
+  enqueue({writeResults:[{updateTime:later},{}]});
+  assert.deepEqual(plain(await save(items,{...options,draftStamp:stamp})),{draft:null,feedback:{version:1,items,stamp:later}});
+  assert.deepEqual(calls.splice(0),[read,commit([write(false,{exists:false}),{delete:draft,currentDocument:{updateTime:stamp}}])]);
+  enqueue([{transaction},{found:marks()},{missing:draft}]);
+  enqueue({writeResults:[{updateTime:later}]});
+  await save(items,{...options,feedbackStamp:stamp});
+  assert.deepEqual(calls,[read,commit([write(false,{updateTime:stamp})])]);
+});
+
+test('stale drafts, stale feedback and aborted commits roll back without overwriting another tab',async()=>{
+  const {cloud,login,roster,enqueue,calls}=fixture();
+  await login('teacher');await roster();calls.length=0;
+  for(const change of [{draftStamp:later},{feedbackStamp:later},{draftStamp:null},{}]){
+    const abort=!Object.keys(change).length;
+    enqueue([{transaction},{found:marks(true)},{found:marks()}]);
+    if(abort)enqueue({error:{status:'ABORTED'}},409);
+    enqueue({});
+    await assert.rejects(cloud.savePaperMarks(profile,1,items,{publish:true,draftStamp:stamp,feedbackStamp:stamp,...change}),
+      e=>e.code==='conflict');
+    assert.deepEqual(calls.pop(),{method:'POST',path:':rollback',body:{transaction}});
+    assert.deepEqual(calls.splice(0).map(c=>c.path),abort?[':batchGet',':commit']:[':batchGet']);
+  }
+});

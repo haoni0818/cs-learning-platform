@@ -387,6 +387,34 @@ window.ClassCloud=(()=>{
   // The original papers are a separate assignment. A legacy short answer
   // can never become a submission to a complete question.
   const paperPath='/paperPacks/ch1-week-01-original';
+  const paperMaxima={
+    '9618_s24_13_q1':9,'9618_w22_13_q9':4,'9618_w23_12_q3':6,'9618_s25_12_q2':7,
+    '9618_s22_11_q1':5,'9618_s23_12_q4':6,'9618_s26_13_q6':8,'9618_w25_11_q1':7
+  };
+  const paperIds=Object.keys(paperMaxima);
+  const paperOverview=new WeakMap(),paperRoster=new WeakMap();
+  function checkMarkItems(items,draft){
+    if(!items||Object.keys(items).length!==paperIds.length||!paperIds.every(k=>{
+      const r=items[k];
+      return r&&Object.keys(r).length===2&&typeof r.comment==='string'&&r.comment.length<=400&&
+        !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(r.comment)&&
+        ((draft&&r.mark===null)||(Number.isInteger(r.mark)&&r.mark>=0&&r.mark<=paperMaxima[k]));
+    }))throw Error('Check the marks and comments.');
+  }
+  function paperMarks(doc,uid,version,draft=false,summary=false){
+    if(!doc)return null;
+    const f=doc.fields;
+    if(id(doc)!==uid+'_'+version||f.uid.stringValue!==uid||Number(f.version.integerValue)!==version||
+       !Number.isFinite(Date.parse(doc.updateTime)))throw Error('Unable to verify returned marks.');
+    const items=Object.fromEntries(Object.entries(f.items.mapValue.fields).map(([k,v])=>{
+      const row=v.mapValue.fields;
+      return [k,{mark:row.mark.nullValue===null?null:Number(row.mark.integerValue),
+        comment:summary?'':row.comment.stringValue}];
+    }));
+    checkMarkItems(items,draft);
+    // Firestore update times can include microseconds. Keep them intact for preconditions.
+    return {version,items,stamp:doc.updateTime};
+  }
   function paperReceipt(doc){
     const f=doc.fields;
     const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
@@ -404,30 +432,80 @@ window.ClassCloud=(()=>{
     }));
     return {format:meta.format.stringValue,title:meta.title.stringValue,items};
   }
-  async function studentPaper(a,version){
+  async function studentPaper(a,version,header=false){
     try{
-      const doc=await classRequest(a,paperPath+'/handins/'+a.uid+'_'+version,'GET');
+      const mask=header?'?mask.fieldPaths=uid&mask.fieldPaths=version':'';
+      const doc=await classRequest(a,paperPath+'/handins/'+a.uid+'_'+version+mask,'GET');
       if(doc.fields.uid.stringValue!==a.uid||Number(doc.fields.version.integerValue)!==version)
         throw Error('Unable to verify receipt.');
-      return paperReceipt(doc);
+      return header?{version}:paperReceipt(doc);
     }catch(e){if(e.status===404&&a===account)return null;throw e;}
   }
-  async function receipts(a){
+  async function receipts(a,header=false){
     const rows=[];
     for(let v=1;v<=10;v++){
-      const row=await studentPaper(a,v);
+      const row=await studentPaper(a,v,header);
       if(!row)break;
-      rows.push({version:row.version,submitted:row.submitted,answers:row.answers});
+      rows.push(header?row:{version:row.version,submitted:row.submitted,answers:row.answers});
     }
     return rows;
   }
+  const scoreMask='?'+['uid','version',...paperIds.map(k=>'items.`'+k+'`.mark')]
+    .map(field=>'mask.fieldPaths='+encodeURIComponent(field)).join('&');
+  async function returnedMarks(a,version,summary=false){
+    try{
+      const doc=await classRequest(a,paperPath+'/feedback/'+a.uid+'_'+version+(summary?scoreMask:''),'GET');
+      return paperMarks(doc,a.uid,version,false,summary);
+    }catch(e){if(e.status===404&&a===account)return null;throw e;}
+  }
+  function overview(version,feedback){
+    if(!feedback)return {version};
+    const gaps=paperIds.filter(k=>feedback.items[k].mark<paperMaxima[k])
+      .map(id=>({id,mark:feedback.items[id].mark,max:paperMaxima[id]}));
+    return {version,gaps,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
+  }
+  // Today and Mistakes need only the latest receipt and a score summary.
+  // Never fetch paper images, comments or the student's answers here.
+  async function paperStatus(){
+    const a=classMember('student');
+    let cached=paperOverview.get(a);
+    if(!cached||Date.now()>=cached.until){
+      const value=receipts(a,true).then(async rows=>{
+        const v=rows.length;
+        return overview(v,v?await returnedMarks(a,v,true):null);
+      });
+      cached={value,until:Date.now()+60000};
+      paperOverview.set(a,cached);
+    }
+    let status;
+    try{status=await cached.value;}
+    catch(error){
+      if(paperOverview.get(a)===cached)paperOverview.delete(a);
+      throw error;
+    }
+    if(account!==a)throw Error('Signed out');
+    return status;
+  }
   function paperWork(){
     const a=classMember('student');
-    let ids=null;
+    let ids=null,latest=0;
     const load=async()=>{
       const [pack,versions]=await Promise.all([questions(a),receipts(a)]);
       ids=pack.items.map(x=>x.id);
-      return {pack,versions};
+      latest=versions.length;
+      let feedback=[],feedbackUnavailable=false;
+      try{
+        feedback=(await Promise.all(versions.map(v=>returnedMarks(a,v.version)))).filter(Boolean);
+      }catch{
+        if(account!==a)throw Error('Signed out');
+        feedbackUnavailable=true;
+      }
+      if(!feedbackUnavailable){
+        const n=versions.length;
+        const summary=overview(n,feedback.find(f=>f.version===n));
+        paperOverview.set(a,{value:Promise.resolve(summary),until:Date.now()+60000});
+      }else paperOverview.delete(a);
+      return {pack,versions,feedback,feedbackUnavailable};
     };
     async function submit({version,submitted,answers}){
       if(!ids||!Number.isInteger(version)||version<1||version>10||
@@ -445,28 +523,84 @@ window.ClassCloud=(()=>{
         // never overwrite or acknowledge a newer version from another tab.
         const found=await studentPaper(a,version);
         if(!found||found.submitted!==submitted||!ids.every(k=>found.answers[k]===answers[k]))throw error;
-      }
+      }finally{paperOverview.delete(a);}
+      latest=version;
     }
-    return {load,submit};
+    async function checkReturn(version){
+      if(!version||version!==latest)return null;
+      const result=await returnedMarks(a,version);
+      if(result)paperOverview.delete(a);
+      return result;
+    }
+    return {load,submit,checkReturn};
   }
   async function readPapers(){
     const a=classMember('teacher');
-    const [members,docs]=await Promise.all([list(a,'members'),list(a,paperPath.slice(1)+'/handins')]);
+    const path=paperPath.slice(1);
+    const [members,docs,privateRows,returned]=await Promise.all([list(a,'members',['role','code']),
+      list(a,path+'/handins'),list(a,path+'/markDrafts'),list(a,path+'/feedback')]);
     if(account!==a)throw Error('Signed out');
     const roster=new Map(members.filter(m=>m.fields.role.stringValue==='student').map(m=>[id(m),m.fields.code.stringValue]));
+    if(new Set(roster.values()).size!==roster.size)throw Error('Duplicate student code.');
+    const drafts=new Map(privateRows.map(d=>[id(d),d])),published=new Map(returned.map(d=>[id(d),d]));
     const byProfile=new Map();
     for(const doc of docs){
       const profile=roster.get(doc.fields.uid.stringValue);
       if(!profile)continue;
       if(!byProfile.has(profile))byProfile.set(profile,{profile,versions:[]});
-      byProfile.get(profile).versions.push(paperReceipt(doc));
+      const row=paperReceipt(doc),uid=doc.fields.uid.stringValue;
+      if(id(doc)!==uid+'_'+row.version)throw Error('Invalid submission reference.');
+      if(drafts.has(id(doc)))row.draft=paperMarks(drafts.get(id(doc)),uid,row.version,true);
+      if(published.has(id(doc)))row.feedback=paperMarks(published.get(id(doc)),uid,row.version);
+      byProfile.get(profile).versions.push(row);
     }
     const homework=[...byProfile.values()];
     for(const row of homework)row.versions.sort((x,y)=>x.version-y.version);
+    paperRoster.set(a,new Map([...roster].map(([uid,profile])=>[profile,uid])));
     return {roster:[...roster.values()].sort(),homework};
   }
+  async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp}){
+    const a=classMember('teacher'),uid=paperRoster.get(a)?.get(profile);
+    if(!uid||!Number.isInteger(version)||version<1||version>10||typeof publish!=='boolean')
+      throw Error('Select a submitted version.');
+    checkMarkItems(items,!publish);
+    const fields={uid:str(uid),version:num(version),items:{mapValue:{fields:Object.fromEntries(paperIds.map(k=>{
+      const {mark,comment}=items[k];
+      return [k,{mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment)}}}];
+    }))}}};
+    const name=kind=>documents+paperPath+'/'+kind+'/'+uid+'_'+version;
+    const draft=name('markDrafts'),feedback=name('feedback');
+    // Lock both records, even when one doesn't exist. A second teacher tab must
+    // not silently erase a new draft or republish stale grades over a correction.
+    const conflict=()=>Object.assign(Error('The marking has changed. Reload to compare.'),{code:'conflict'});
+    let transaction;
+    try{
+      const rows=await classRequest(a,':batchGet','POST',{
+        documents:[draft,feedback],newTransaction:{readWrite:{}}
+      });
+      transaction=rows.find(row=>row.transaction)?.transaction;
+      const records=new Map(rows.map(row=>[row.found?.name||row.missing,row.found]));
+      if(!transaction||!records.has(draft)||!records.has(feedback))throw Error('Cannot verify marks.');
+      const current=paperMarks(records.get(feedback),uid,version);
+      if((records.get(draft)?.updateTime??null)!==draftStamp||(current?.stamp??null)!==feedbackStamp)
+        throw conflict();
+      const stamp=publish?feedbackStamp:draftStamp;
+      const target=publish?feedback:draft;
+      const writes=[{update:{name:target,fields},currentDocument:stamp?{updateTime:stamp}:{exists:false},
+        updateTransforms:transform}];
+      if(publish&&draftStamp)writes.push({delete:draft,currentDocument:{updateTime:draftStamp}});
+      const result=await classRequest(a,':commit','POST',{transaction,writes});
+      transaction=null;
+      const saved=paperMarks({name:target,fields,updateTime:result.writeResults[0].updateTime},uid,version,!publish);
+      return publish?{draft:null,feedback:saved}:{draft:saved,feedback:current};
+    }catch(e){
+      if(transaction&&account===a)classRequest(a,':rollback','POST',{transaction}).catch(()=>{});
+      if(e.status===409||['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))throw conflict();
+      throw e;
+    }
+  }
   return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
-    paperWork,readPapers,paperQuestions:()=>questions(classMember('teacher')),
+    paperWork,paperStatus,readPapers,savePaperMarks,paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     resume,persist,logout,snapshot,commit,readClass,rate,get code(){return account?.code;}});

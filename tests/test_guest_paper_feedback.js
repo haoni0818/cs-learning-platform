@@ -1,0 +1,102 @@
+'use strict';
+
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=readFileSync(path.join(__dirname,'../deploy/vercel/paper-pack.js'),'utf8');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const ids=['9618_s24_13_q1','9618_w22_32_q2'];
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const pack={format:'cs-paper-pack-v1',title:'Week 1',items:ids.map(id=>({id,marks:4,images:[png]}))};
+const version=n=>({version:n,submitted:'2026-12-15T10:00:00.000Z',answers:{[ids[0]]:'first',[ids[1]]:'second v'+n}});
+const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
+  [ids[0]]:{mark:4,comment:''},[ids[1]]:{mark:2,comment:'<img> Check your units.'},
+}});
+
+async function mount(data,options={}){
+  const store=new Map(),events={};
+  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const window={addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
+  class Observer{observe(){}disconnect(){}}
+  class Element{
+    children=[];style={};clientWidth=0;isConnected=true;
+    constructor(tag,cls='',text=''){this.tag=tag;this.classes=cls.split(' ');this.textContent=text;}
+    focus(){} setAttribute(){} scrollIntoView(){} getBoundingClientRect(){return {top:0};}
+    replaceChildren(){this.children=[];}
+    querySelectorAll(s){
+      return this.children.flatMap(n=>[...(s===n.tag||n.classes.includes(s.slice(1))&&s.startsWith('.')?[n]:[]),...n.querySelectorAll(s)]);
+    }
+    querySelector(s){return this.querySelectorAll(s)[0];}
+  }
+  const add=(host,...args)=>{const el=new Element(...args);host.children.push(el);return el;};
+  const button=(host,cls,text,f)=>{const e=add(host,'button',cls,text);e.onclick=f;return e;};
+  const host=new Element('main');
+  const createImageBitmap=async()=>({width:1,height:1,close(){}});
+  vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
+    ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
+  const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
+  window.PaperPack.render(host,{add,button,cloud,profile:'CS-AAAAAAAA',storageKey:'test',...options});
+  await tick();
+  return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store};
+}
+
+test('returned work opens at the first missed mark and a revision keeps the original feedback private and versioned',async()=>{
+  const data={pack,versions:[version(1)],feedback:[returned()]};
+  let practice;
+  const {get,click,store,events}=await mount(data,{practise:async(...args)=>{practice=args;}});
+  assert.equal(get('.pp-score').textContent,'6 / 8 marks');
+  click('.pp-review-feedback');
+  assert.equal(get('.pp-question-select').value,'1');
+  assert.equal(get('.pp-submitted-answer').textContent,'second v1');
+  assert.equal(get('.pp-teacher-note').querySelector('p').textContent,'<img> Check your units.');
+  await click('.pp-practise');
+  assert.deepEqual(practice,[ids[1],1]);
+  click('.pp-revise-question');
+  const answer=get('.pp-answer');
+  assert.equal(answer.value,'second v1');
+  answer.value='revised';answer.oninput();
+  assert.doesNotMatch(JSON.stringify([...store]),/Check your units/);
+  click('.primary');
+  await click('.primary');
+  assert.equal(data.versions[1].answers[ids[1]],'revised');
+  assert.deepEqual(Object.keys(data.versions[1]).sort(),['answers','submitted','version']);
+  assert.match(get('.pp-heading').textContent,/Version 2/);
+  assert.equal(get('.pp-returned'),undefined);
+  click('.pp-history-feedback');
+  assert.equal(get('.pp-submitted-answer').textContent,'second v1');
+  assert.equal(get('.pp-revise-question'),undefined);
+  events.pagehide();
+  assert.equal(get('.pp-teacher-note'),undefined);
+});
+
+test('focus selects the exact version and full marks offer no related practice',async()=>{
+  const data={pack,versions:[version(1),version(2)],feedback:[returned()]};
+  const {get}=await mount(data,{focus:{version:1,id:ids[0]},practise:async()=>{}});
+  assert.match(get('.pp-heading').textContent,/Version 1/);
+  assert.equal(get('.pp-question-select').value,'0');
+  assert.equal(get('.pp-practise'),undefined);
+  assert.equal(get('.pp-partial'),undefined);
+  const missing=await mount(data,{focus:{version:2,id:ids[0]}});
+  assert.equal(missing.get('.pp-feedback'),undefined);
+});
+
+test('invalid or unavailable feedback never blocks submissions, and a manual retry reads fresh marks',async()=>{
+  for(const invalidate of [
+    f=>f.items[ids[0]].mark=5,f=>f.items[ids[1]].mark=null,f=>delete f.items[ids[0]],
+    f=>f.items[ids[0]].comment='x'.repeat(401),f=>f.version=2,f=>f.stamp='invalid',
+  ]){
+    const row=returned();invalidate(row);
+    const {get}=await mount({pack,versions:[version(1)],feedback:[row]});
+    assert.equal(get('.pp-returned'),undefined);
+    assert.equal(get('.primary').textContent,'Revise answers');
+  }
+  const data={pack,versions:[version(1)],feedback:[],feedbackUnavailable:true};
+  const {get,click}=await mount(data);
+  data.feedback=[returned()];data.feedbackUnavailable=false;
+  await get('.pp-retry').querySelector('button').onclick();
+  click('.pp-review-feedback');
+  assert.equal(get('.pp-practise'),undefined);
+  assert.ok(get('.pp-partial'));
+});
