@@ -78,6 +78,13 @@ details p{color:var(--muted)}
 .end img{width:min(240px,68%);margin-bottom:18px}
 .end p,dialog p{margin:10px 0 22px;color:var(--muted)}
 .end .exit{margin-top:12px}
+.end>.round-rating{margin-top:24px}
+@media(max-width:520px){
+  .end{padding-top:20px}
+  .end img{width:min(186px,58%);margin-bottom:10px}
+  .end>p{margin-bottom:16px}
+  .end .end-reviews>div{padding-block:7px}
+}
 .feedback,.worked{background:var(--pale);line-height:1.6;border-radius:16px;padding:18px;margin:0 0 22px;white-space:pre-line;overflow-wrap:anywhere}
 .feedback.no{background:#fff4dc;color:#744b17}
 .feedback p{margin-top:5px}
@@ -137,6 +144,13 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .book-date,.review-context,.review-note{display:block;font-size:14px;font-weight:540}
 .book-date{color:var(--muted);margin-top:3px}
 .book-date.ready{color:#8d5610}
+.paper-check{font-size:14px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.paper-check strong,.paper-check span{display:block}
+.paper-check.checked{color:#126149}
+.check-book{border-top:1px solid var(--line);padding:9px 0 7px;margin-top:10px}
+.check-paper,.check-finish{margin:14px 0;background:#f0f4f1;border-radius:12px;padding:12px 15px}
+.check-paper.checked,.check-finish.checked{background:var(--pale)}
+.check-finish{width:fit-content;max-width:100%;margin-inline:auto}
 .small-btn{background:var(--pale);color:var(--leaf);border-radius:12px;padding:9px 18px;font-size:14px}
 .small-btn:hover{background:#cfeade}
 .mistake details{margin:0}

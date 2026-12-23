@@ -41,6 +41,14 @@
 #paper-marking>div:last-child{display:grid;gap:8px}
 #paper-marking>div:last-child:empty{display:none}
 #paper-ai:empty{display:none}
+#paper-revision{display:grid;gap:6px;min-width:0;padding:12px;background:#fff;border:1px solid #d4e2d8;border-radius:10px}
+#paper-revision strong{font-size:.95rem;line-height:1.4}
+#paper-previous summary{cursor:pointer;min-height:40px;padding:9px 0;color:#096854;font-size:.91rem;font-weight:650}
+#paper-previous[open]{padding-bottom:4px}
+#paper-previous p+p{margin-top:6px}
+#paper-marking #paper-previous-answer{max-height:24vh;overflow:auto;color:#183b32;font-size:.95rem}
+#paper-copy-marks,#paper-remove-copies{justify-self:start;max-width:100%}
+#paper-marking #paper-copy-note{font-size:.82rem;line-height:1.45}
 #paper-insights{margin-top:14px;border-radius:12px;background:#f1f7f3}
 #paper-insights summary{display:flex;align-items:center;gap:4px 16px;padding:13px 16px;min-height:48px;cursor:pointer;color:#145744;list-style:none}
 #paper-insights summary::-webkit-details-marker{display:none}

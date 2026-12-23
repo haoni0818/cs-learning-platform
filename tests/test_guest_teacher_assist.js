@@ -9,7 +9,7 @@ const tick=()=>new Promise(done=>setImmediate(done));
 const valid={mark:1,comment:'Show the steps.',points:[
   {part:'a',awarded:1,max:1,feedback:'Correct.'},{part:'b',awarded:0,max:1,feedback:'Check this.'}
 ]};
-function fixture({hosted=false,grade=async()=>valid}={}){
+function fixture({hosted=false,grade=async()=>valid,changedIds}={}){
   function element(tag){
     return {tag,children:[],value:'',textContent:'',isConnected:true,
       append(n){n.parentElement=this;this.children.push(n);},
@@ -40,11 +40,17 @@ function fixture({hosted=false,grade=async()=>valid}={}){
   const questions=Object.keys(answers).map(id=>({id,marks:2}));
   const items=Object.fromEntries(questions.map(q=>[q.id,{mark:null,comment:''}]));
   items.five.mark=0;items.six.comment='Teacher note';items.seven.skill=0;
-  window.PaperAssist.mount(host,{version:1,id:'one',questions,answers,items,
-    active:()=>true,apply(...args){applied.push(args);return true;}});
+  let mounted=0;
+  const mount=(target,version=2)=>{
+    const panel=++mounted;
+    host.replaceChildren();
+    window.PaperAssist.mount(host,{version,id:'one',questions,answers,items:target,changedIds,comparedVersion:1,
+      ownsSheet:()=>!dashboard.hidden,active:()=>panel===mounted,apply(...args){applied.push(args);return true;}});
+  };
+  mount(items);
   const click=async id=>{get('paper-ai-'+id).onclick();await tick();};
   const confirm=()=>{const box=get('paper-ai-consent');box.checked=true;box.onchange();};
-  return {dashboard,window,nodes,get,select,actions,applied,click,confirm,items};
+  return {dashboard,window,nodes,get,select,actions,applied,click,confirm,items,mount};
 }
 
 test('hosted teachers get local launch instructions only',()=>{
@@ -79,6 +85,42 @@ test('mismatched evidence cannot be applied',async()=>{
   assert.equal(select('ai-use').length,0);
   assert.equal(select('ai-problem').length,1);
   assert.deepEqual(applied,[]);
+});
+test('revision batches exclude untouched answers and evidence can be reviewed again at no cost',async()=>{
+  const {click,get,confirm,actions,select,items,mount,applied}=fixture({changedIds:['two','four','five']});
+  assert.equal(get('paper-ai-all').textContent,'Changed only (1)');
+  await click('all');
+  assert.deepEqual(actions[0],['preview',{rows:[{id:'two',answer:'example'}]}]);
+  confirm();await click('submit');
+  get('paper-ai-dialog').onclose();
+  mount(items);
+  assert.equal(get('paper-ai-all').hidden,true);
+  await click('recall');
+  assert.equal(select('ai-use').length,1);
+  assert.equal(get('paper-ai-submit'),undefined);
+  select('ai-use')[0].onclick();
+  assert.deepEqual(applied,[['two',1,'Show the steps.']]);
+  assert.equal(actions.length,2);
+  get('paper-ai-dialog').onclose();
+  mount({...items});
+  assert.equal(get('paper-ai-recall').hidden,true);
+  mount(items,3);
+  assert.equal(get('paper-ai-recall').hidden,true);
+});
+test('changing question during a request keeps one result on the same sheet and stops the batch',async()=>{
+  let finish;
+  const {click,get,confirm,actions,items,mount,select}=fixture({grade:()=>new Promise(done=>{finish=done;})});
+  await click('all');confirm();await click('submit');
+  get('paper-ai-dialog').onclose();
+  mount(items);
+  assert.equal(get('paper-ai-all').disabled,true);
+  await click('all');
+  assert.equal(actions.length,2);
+  finish(valid);await tick();
+  assert.equal(get('paper-ai-recall').disabled,false);
+  await click('recall');
+  assert.equal(select('ai-use').length,1);
+  assert.equal(actions.length,2);
 });
 test('one uncertain answer stays empty while the remaining approved answer is marked',async()=>{
   let calls=0;

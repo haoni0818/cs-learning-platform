@@ -213,7 +213,7 @@ test('recommendations require a lost mark and contribute to class review only af
   await click('return-marks');
   assert.equal(Object.hasOwn(calls[1].items[items[0].id],'skill'),false);
   assert.equal(links().children.length,1);
-  assert.equal(links().firstChild.href,'./?v=79#skill/0');
+  assert.match(links().firstChild.href,/^\.\/\?v=\d+#skill\/0$/);
   assert.match(label()[1].textContent,/Storage units · 1 learner$/);
   const row=get('paper-insights').children[1].children.find(node=>node.className==='paper-result');
   row.onclick();await tick();
@@ -262,4 +262,111 @@ test('assistance can only populate empty answers in the active sheet without sav
   assert.equal(active(),false);
   assert.equal(apply(items[3].id,2,''),false);
   assert.equal(calls.length,1);
+});
+
+function returned(v,n){
+  const rows=Object.fromEntries(items.map((q,i)=>[q.id,i===0?
+    {mark:0,skill:0,comment:'Check the units.'}:{mark:q.marks,comment:''}]));
+  return {version:v.version,stamp:iso(n),items:rows};
+}
+
+test('only identical answers can carry returned marks, comments and skill zero into empty draft fields',async()=>{
+  const {data,get,change,open,events,click,calls,confirmations,window}=await mount();
+  const [a,b]=data.homework[0].versions;
+  a.feedback=returned(a,1);
+  a.draft=returned(a,2);
+  a.draft.items[items[0].id]={mark:5,comment:'Private draft'};
+  b.answers[items[4].id]+=' ';
+  b.answers[items[6].id]='Answer\nNew line';
+  events.refresh();await tick();await open(0);
+  assert.equal(get('paper-question').value,items[4].id);
+  assert.deepEqual([...window.assist.changedIds],[items[4].id,items[6].id]);
+  assert.equal(window.assist.comparedVersion,1);
+  assert.match(get('paper-change-summary').textContent,/2 of 8/);
+  assert.equal(get('paper-previous-answer').textContent,'Answer');
+  change('question',items[1].id);change('comment','Comment only');
+  change('question',items[2].id);change('mark','0');
+  assert.equal(get('paper-copy-marks').textContent,'Use 4 unchanged marks');
+  click('copy-marks');
+  assert.equal(get('paper-question').value,items[4].id);
+  assert.equal(get('paper-copy-marks').hidden,true);
+  assert.equal(calls.length,0);
+  const live=window.assist.items;
+  assert.deepEqual({...live[items[0].id]},a.feedback.items[items[0].id]);
+  assert.equal(live[items[1].id].mark,null);
+  assert.equal(live[items[1].id].comment,'Comment only');
+  assert.equal(live[items[2].id].mark,0);
+  assert.equal(live[items[4].id].mark,null);
+  assert.equal(live[items[6].id].mark,null);
+  await click('save-marks');
+  assert.deepEqual({...calls[0].options.previous},{version:1,stamp:iso(1)});
+  for(const i of [1,4,6]){change('question',items[i].id);change('mark','1');}
+  await click('return-marks');
+  assert.match(confirmations.at(-1),/Copied from version 1 for 4 unchanged answers/);
+  assert.equal(calls.length,1);
+  window.approve=true;await click('return-marks');
+  assert.deepEqual({...calls[1].options.previous},{version:1,stamp:iso(1)});
+  assert.equal(get('paper-copy-marks').hidden,true);
+  assert.equal(b.feedback.items[items[1].id].comment,'Comment only');
+});
+
+test('compare with the nearest valid earlier return of this learner only',async()=>{
+  const {data,get,change,open,events,window,calls}=await mount();
+  const versions=data.homework[0].versions;
+  versions.push(version(3),version(4));
+  const [a,b,c,d]=versions;
+  a.feedback=returned(a,1);
+  b.feedback=returned(b,2);
+  b.answers[items[1].id]='Earlier answer';
+  c.feedback=returned(c,3);
+  c.feedback.items[items[0].id].mark=99;
+  c.draft=returned(c,4);
+  events.refresh();await tick();await open(0);
+  assert.equal(window.assist.comparedVersion,2);
+  assert.deepEqual([...window.assist.changedIds],[items[1].id]);
+  assert.equal(get('paper-previous-answer').textContent,'Earlier answer');
+  const old=get('paper-copy-marks');
+  change('version','1');
+  assert.equal(window.assist.comparedVersion,1);
+  assert.equal(get('paper-copy-marks').hidden,true);
+  change('version','0');
+  assert.equal(window.assist.comparedVersion,null);
+  assert.equal(get('paper-revision').hidden,true);
+  await open(1);
+  assert.equal(window.assist.changedIds,null);
+  old.onclick();
+  assert.equal(get('paper-mark').value,'');
+  assert.equal(calls.length,0);
+  d.draft=returned(d,5);
+  events.refresh();await tick();await open(0);
+  change('mark','1');await get('paper-save-marks').onclick();
+  assert.equal(calls[0].options.previous,undefined);
+});
+
+test('stale copies require review after a correction while manually entered marks survive',async()=>{
+  const {data,get,change,click,events,cloud,calls}=await mount();
+  const prior=data.homework[0].versions[0];
+  prior.feedback=returned(prior,1);
+  events.refresh();await tick();
+  click('copy-marks');
+  change('mark','6');change('comment','My own assessment');
+  const save=cloud.savePaperMarks;
+  cloud.savePaperMarks=async()=>{throw Object.assign(Error(),{code:'conflict'});};
+  await click('save-marks');
+  prior.feedback=returned(prior,8);
+  prior.feedback.items[items[2].id].mark=4;
+  cloud.savePaperMarks=save;
+  events.refresh();await tick();
+  assert.match(get('paper-copy-note').textContent,/feedback changed/);
+  assert.equal(get('paper-return-marks').disabled,true);
+  assert.equal(get('paper-save-marks').disabled,true);
+  await click('save-marks');assert.equal(calls.length,0);
+  click('remove-copies');
+  assert.equal(get('paper-mark').value,'6');
+  assert.equal(get('paper-comment').value,'My own assessment');
+  assert.equal(get('paper-copy-marks').textContent,'Use 7 unchanged marks');
+  click('copy-marks');
+  await click('save-marks');
+  assert.equal(calls[0].items[items[2].id].mark,4);
+  assert.deepEqual({...calls[0].options.previous},{version:1,stamp:iso(8)});
 });

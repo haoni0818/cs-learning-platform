@@ -3,7 +3,7 @@
 // Count the latest submission per learner. Pending revisions replace their
 // earlier score in the current cohort, without erasing the marking history.
 function paperClassReview(rows,maxima){
-  const questions=Object.entries(maxima).map(([id,max],i)=>({id,max,n:i+1,marks:0,below:0,blank:0}));
+  const questions=Object.entries(maxima).map(([id,max],i)=>({id,max,n:i+1,marks:0,below:0,blank:0,revised:0,gained:0}));
   const counts=new Map();
   let returned=0,pending=0,invalid=0,compared=0,improved=0;
   function complete(v){
@@ -29,7 +29,14 @@ function paperClassReview(rows,maxima){
       if(mark<q.max)q.below++;
       if(!current.answers[q.id].trim())q.blank++;
       if(skill!==undefined)seen.add(skill);
-      if(previous)change+=mark-previous.feedback.items[q.id].mark;
+      if(previous){
+        const delta=mark-previous.feedback.items[q.id].mark;
+        change+=delta;
+        if(current.answers[q.id]!==previous.answers[q.id]){
+          q.revised++;
+          if(delta>0)q.gained++;
+        }
+      }
     }
     for(const id of seen)counts.set(id,(counts.get(id)||0)+1);
     if(previous){compared++;if(change>0)improved++;}
@@ -85,7 +92,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=79#skill/'+id;
+        link.href='./?v=80#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -104,6 +111,7 @@ function createPaperInsights({host,cloud,add,preview}){
       add(ref,'small',series.toUpperCase()+'/'+paper+' · '+no.toUpperCase());
       const count=add(row,'span',q.below?q.below+' of '+returned+' below full marks':'All full marks');
       if(q.blank)add(count,'small',q.blank+' blank');
+      if(q.revised)add(count,'small',q.gained+' of '+q.revised+' revised answers gained marks');
       const score=add(row,'span');
       const average=q.marks/returned;
       add(score,'span','Mean '+average.toFixed(1)+' / '+q.max);

@@ -60,7 +60,10 @@ window.PaperAssist=(()=>{
     return value;
   }
 
-  function mount(host,{version,id,questions,answers,items,active,apply}){
+  // A marking sheet belongs to exactly one sign-in, learner and version.
+  // Never persist previews, tickets or examiner evidence to a class record.
+  const sessions=new WeakMap();
+  function mount(host,{version,id,questions,answers,items,active,apply,changedIds,comparedVersion,ownsSheet=active}){
     const entry=add(host,'details',undefined,'ai-entry');
     add(entry,'summary','AI marking');
     const cloud=window.ClassCloud;
@@ -76,19 +79,41 @@ window.PaperAssist=(()=>{
         typeof answers[q.id]==='string'&&answers[q.id].trim().length>0;
     };
     const current=questions.find(q=>q.id===id);
+    const comparison=Array.isArray(changedIds)&&Number.isInteger(comparedVersion)&&comparedVersion>0&&comparedVersion<version;
+    const changed=question=>!comparison||changedIds.includes(question.id);
+    if(sessions.get(items)?.version!==version)sessions.set(items,{version,seen:new Map()});
+    const session=sessions.get(items),{seen}=session;
+    // The panel can be replaced while a paid request is still in flight.
+    // Only the original signed-in marking sheet may keep its result.
+    const ownsRequest=()=>sessions.get(items)===session&&!dashboard?.hidden&&window.ClassCloud===cloud&&ownsSheet();
+    const unseen=()=>questions.filter(q=>empty(q)&&changed(q)&&!seen.has(q.id));
     const how=add(entry,'p');
     const actions=add(entry,'div',undefined,'mark-row');
+    const recall=button(actions,'paper-ai-recall','Review suggestions',()=>{
+      const prior=questions.filter(q=>seen.has(q.id));
+      if(prior.length)open(prior,true);
+    });
     const one=button(actions,'paper-ai-one','This question',()=>open([current]));
-    const all=button(actions,'paper-ai-all','All unmarked',()=>open(questions));
-    let showing=false,requesting=false;
+    const all=button(actions,'paper-ai-all','All unmarked',()=>open(unseen()));
+    let showing=false;
+    if(session.requesting)session.onFinish=refresh;
     function refresh(){
-      const n=questions.filter(empty).length;
-      const ready=available()&&!showing&&!requesting;
+      const pending=unseen(),n=pending.length;
+      const ready=available()&&!showing&&!session.requesting;
+      recall.hidden=!seen.size;
+      recall.disabled=!ready;
+      recall.textContent='Review suggestions ('+seen.size+')';
       one.disabled=!ready||!empty(current);
+      one.hidden=!empty(current);
+      one.textContent=seen.has(id)?'Recheck this question':!changed(current)?'Recheck unchanged answer':'This question';
+      all.hidden=!n||n===1&&pending[0]===current&&!comparison;
+      if(comparison&&n===1&&pending[0]===current)one.hidden=true;
       all.disabled=!ready||!n;
-      all.textContent='All unmarked ('+n+')';
+      all.textContent=(comparison?'Changed only':'All unmarked')+' ('+n+')';
       how.textContent=!available()?'Finish saving or resolve changes before opening AI marking.':
-        requesting?'Finishing a previous request.':
+        session.requesting?'Finishing a previous request.':
+        seen.size?'Review saved suggestions without a new request. They last for this sign-in only.':
+        comparison?'Compared with version '+comparedVersion+'. The batch skips unchanged answers, blanks and work you have marked.':
         n?'Preview on this computer first. Blank answers and existing marks or notes are skipped.':
         'No answers with empty marking fields.';
     }
@@ -96,9 +121,9 @@ window.PaperAssist=(()=>{
     // The marking panel is rebuilt when the reviewer changes question.
     const parent=host.parentElement;
     parent.oninput=parent.onchange=refresh;
-    function open(batch){
-      const chosen=batch.filter(empty);
-      if(showing||requesting||!available()||!chosen.length)return;
+    function open(batch,restoring=false){
+      const chosen=restoring?batch:batch.filter(empty);
+      if(showing||session.requesting||!available()||!chosen.length)return;
       const opener=document.activeElement;
       showing=true;refresh();
       const modal=add(document.body,'dialog',undefined,'ai-review');
@@ -116,7 +141,7 @@ window.PaperAssist=(()=>{
       const status=add(foot,'p',undefined,'ai-status');
       status.setAttribute('role','status');
       const controls=add(foot,'div',undefined,'ai-controls');
-      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true}));
+      const rows=chosen.map(q=>({q,label:'Q'+(questions.indexOf(q)+1),selected:true,...(restoring?seen.get(q.id):{})}));
       let closed=false,busy=false,stop=false,consent,submit,review;
       function dismiss(){
         if(closed)return;
@@ -246,7 +271,7 @@ window.PaperAssist=(()=>{
         r.applied=apply(r.q.id,r.result.mark,r.result.comment)===true;
       }
       async function grade(){
-        if(busy||!live()||!consent.checked||consent.disabled||submit.disabled)return;
+        if(busy||!live()||!consent?.checked||consent.disabled||submit.disabled)return;
         const batch=rows.filter(r=>r.selected);
         if(!batch.length||batch.some(r=>!empty(r.q)||!r.preview?.ticket||r.text.value!==r.preview.answer)||
             new Set(batch.map(r=>r.preview.ticket)).size!==batch.length){
@@ -254,12 +279,18 @@ window.PaperAssist=(()=>{
           submit.disabled=consent.disabled=true;
           return;
         }
-        busy=requesting=true;consent.checked=false;
+        consent.checked=false;
+        await suggestions(batch);
+      }
+      async function suggestions(batch){
+        busy=session.requesting=!restoring;
         heading.textContent='Review suggestions';
         body.replaceChildren();controls.replaceChildren();
-        add(body,'p','Check the mark and explanation against the original. Applying a suggestion fills your draft only. Save or return it separately.','ai-info');
+        const message=restoring?'From this sign-in · No new request. Existing marks stay unchanged.':
+          'Check the mark and explanation against the original. Applying a suggestion fills your draft only. Save or return it separately.';
+        add(body,'p',message,'ai-info');
         body.scrollTop=0;
-        close.textContent='Close and stop';
+        close.textContent=restoring?'Done':'Close and stop';
         const cancel=button(controls,'paper-ai-stop','Stop after this answer',()=>{
           stop=true;cancel.disabled=true;status.textContent='Finishing the current answer…';
         });
@@ -274,13 +305,22 @@ window.PaperAssist=(()=>{
           const results=batch.filter(r=>r.result);
           for(const r of results){
             r.use.disabled=r.applied||!empty(r.q);
-            r.use.textContent=r.applied?'Applied':r.use.disabled?'Skipped':'Use suggestion';
+            r.use.textContent=r.applied?'Applied':r.use.disabled?'Already marked':'Use suggestion';
           }
           if(busy)return;
           const used=results.filter(r=>r.applied).length;
           status.textContent=(stop?'Stopped · ':'')+results.length+' of '+batch.length+' suggested · '+used+' applied';
           bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
         };
+        if(restoring){
+          cancel.hidden=true;
+          for(const r of batch){
+            const marked=items[r.q.id];
+            r.applied=marked.mark===r.result.mark&&marked.comment===r.result.comment;
+            resultCard(r,draw);
+          }
+          draw();return;
+        }
         try{
           for(const [i,r] of batch.entries()){
             if(stop||!live()||!empty(r.q))break;
@@ -288,8 +328,11 @@ window.PaperAssist=(()=>{
             status.textContent='Marking '+r.label+' · '+(i+1)+' of '+batch.length;
             try{
               const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true});
-              if(!live())return;
+              if(!ownsRequest())return;
               r.result=verifyGrade(r.q,r.preview,value);
+              const {answer,model}=r.preview;
+              seen.set(r.q.id,{result:r.result,preview:{answer,model}});
+              if(!live())return;
               resultCard(r,draw);draw();
             }catch(err){
               if(!live())return;
@@ -300,15 +343,20 @@ window.PaperAssist=(()=>{
             }
           }
         }finally{
-          requesting=busy=false;
+          session.requesting=busy=false;
+          const notify=session.onFinish;
+          session.onFinish=null;
+          if(notify&&ownsRequest())notify();
           if(live()){
             close.textContent='Done';cancel.hidden=true;draw();
           }else if(host.isConnected)refresh();
         }
       }
-      preview(true);
+      if(restoring)suggestions(rows);
+      else preview(true);
     }
     refresh();
+    return refresh;
   }
   return Object.freeze({mount});
 })();

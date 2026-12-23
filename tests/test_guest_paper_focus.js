@@ -7,7 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const window={WeekOne:{items:[]}};
 const source=file=>readFileSync(path.join(__dirname,'..',file),'utf8');
-for(const file of ['paper-focus','recall','clean-profile']){
+for(const file of ['paper-focus','recall','transfer','clean-profile']){
   vm.runInNewContext(source('deploy/vercel/'+file+'.js'),{window});
 }
 window.GuestNetworks={topics:[]};
@@ -71,4 +71,92 @@ test('rotation uses complete synced logs and never infers independent recall fro
     assert.equal(plan.choose(status,state,104,mix),12);
   }
   assert.equal(plan.choose(returned(0,4),{},100,mix),4);
+});
+
+const history=(...attempts)=>clean.copy({
+  days:attempts.map(([day])=>day),
+  logs:Object.fromEntries(attempts.map(([day,index,correct=true,hintUsed=false,id=0])=>[day,[
+    {id,index,correct,hintUsed},{id:6,index:7,correct:false},{id:2,index:1,correct:true}
+  ]]))
+});
+const result=(state,id=0,start=100,today=106)=>{
+  const before=JSON.stringify(state);
+  const report=plan.recall(state,id,start,today);
+  assert.equal(JSON.stringify(state),before);
+  return JSON.parse(JSON.stringify(report));
+};
+const none={status:'none',day:null,count:0,fresh:false};
+
+test('a second check waits two full days and uses another example even after other practice',()=>{
+  const first=window.GuestRecall.pick({},0,104,9);
+  const state=history([101,first]);
+  assert.equal(plan.choose(returned(0),state,103,mix),null);
+  assert.equal(plan.choose(returned(0),state,104,mix),0);
+  assert.equal(plan.choose(returned(0,12),state,104,mix),12);
+  const second=plan.example(state,0,104,9);
+  assert.notEqual(second,first);
+  assert.equal(plan.choose(returned(0),history([101,first],[104,second]),106,mix),null);
+  assert.equal(plan.choose(returned(0),state,107,mix),null);
+});
+
+test('a returned mark only uses completed later days inside the rolling week',()=>{
+  const state=history([99,1],[100,2],[101,3],[107,4]);
+  assert.deepEqual(result(state,0,100,100),none);
+  assert.deepEqual(result(state),{status:'independent',day:101,count:1,fresh:false});
+  assert.deepEqual(result(state,0,99,108),{status:'independent',day:107,count:1,fresh:false});
+  assert.deepEqual(result(state,0,100,114),none);
+  assert.deepEqual(result(state,23),none);
+  state.days=[];
+  assert.deepEqual(result(state),none);
+});
+
+test('independent days count once and retained needs different examples',()=>{
+  const state=history([101,0],[102,0],[103,8],[104,0]);
+  assert.deepEqual(result(state,0,100,102),{status:'independent',day:102,count:2,fresh:false});
+  assert.deepEqual(result(state,0,100,103),{status:'retained',day:103,count:3,fresh:true});
+  state.days.push(104);
+  assert.deepEqual(result(state),{status:'retained',day:104,count:4,fresh:false});
+  assert.equal(result(state,0,103,104).status,'independent');
+});
+
+test('a miss, a hint or absent hint history breaks the independent sequence',()=>{
+  for(const [status,correct,hint] of [['miss',false,false],['helped',true,true],['unknown',true,null]]){
+    const state=history([101,1],[102,2],[103,3,correct,hint],[104,3],[106,4]);
+    assert.deepEqual(result(state,0,100,103),{status,day:103,count:0,fresh:true});
+    assert.deepEqual(result(state,0,100,104),{status:'independent',day:104,count:1,fresh:false});
+    assert.deepEqual(result(state),{status:'retained',day:106,count:2,fresh:true});
+  }
+});
+
+test('a damaged or missing check-in cannot prove retention or retire a recommendation',()=>{
+  for(const damage of [
+    rows=>rows.pop(),rows=>{rows[2]=rows[1];},rows=>{delete rows[1];},
+    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=9;},
+    rows=>{rows[0].hintUsed='false';},rows=>{rows[0].scheduled=1;}
+  ]){
+    const state=history([102,1]);
+    damage(state.logs[102]);
+    assert.equal(result(state),null);
+    assert.equal(plan.choose(returned(0),state,105,mix),0);
+  }
+  const state=history([101,1],[102,2],[103,3]);
+  delete state.logs[102];
+  assert.equal(result(state,0,100,102),null);
+  assert.deepEqual(result(state),{status:'independent',day:103,count:1,fresh:false});
+  for(const id of [null,-1,'0',24,1.5])assert.equal(result(state,id),null);
+  for(const args of [[null],[{}],[state,0,101,100],[state,0,-1],[state,0,100,NaN]])
+    assert.equal(result(...args),null);
+});
+
+test('valid mixed rounds count only the selected Chapter 1 skill',()=>{
+  const state=history([101,15,true,false,23]);
+  state.logs[101][1]={id:'s24_13_q1_a',index:5,correct:true};
+  window.GuestNetworks.topics=Array(15);
+  try{
+    state.logs[101][2]={id:24,index:3,correct:true};
+    assert.equal(result(state,23).status,'independent');
+    assert.deepEqual(result(state,0),none);
+    state.logs[101][2].index=4;
+    assert.equal(result(state,23),null);
+  }finally{window.GuestNetworks.topics=[];}
 });

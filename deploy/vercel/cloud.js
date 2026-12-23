@@ -563,29 +563,36 @@ window.ClassCloud=(()=>{
     paperRoster.set(a,new Map([...roster].map(([uid,profile])=>[profile,uid])));
     return {roster:[...roster.values()].sort(),homework};
   }
-  async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp}){
+  async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp,previous=null}){
     const a=classMember('teacher'),uid=paperRoster.get(a)?.get(profile);
     if(!uid||!Number.isInteger(version)||version<1||version>10||typeof publish!=='boolean')
       throw Error('Select a submitted version.');
+    if(previous!==null&&(!Number.isInteger(previous?.version)||previous.version<1||previous.version>=version||
+       typeof previous.stamp!=='string'||!Number.isFinite(Date.parse(previous.stamp))))
+      throw Error('Select an earlier marked version.');
     checkMarkItems(items,!publish);
     const fields={uid:str(uid),version:num(version),items:{mapValue:{fields:Object.fromEntries(paperIds.map(k=>{
       const {mark,comment,skill}=items[k];
       return [k,{mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment),
         ...(skill!=null?{skill:num(skill)}:{})}}}];
     }))}}};
-    const name=kind=>documents+paperPath+'/'+kind+'/'+uid+'_'+version;
+    const name=(kind,v=version)=>documents+paperPath+'/'+kind+'/'+uid+'_'+v;
     const draft=name('markDrafts'),feedback=name('feedback');
+    const source=previous&&name('feedback',previous.version);
     // Lock both records, even when one doesn't exist. A second teacher tab must
     // not silently erase a new draft or republish stale grades over a correction.
     const conflict=()=>Object.assign(Error('The marking has changed. Reload to compare.'),{code:'conflict'});
     let transaction;
     try{
       const rows=await classRequest(a,':batchGet','POST',{
-        documents:[draft,feedback],newTransaction:{readWrite:{}}
+        documents:source?[draft,feedback,source]:[draft,feedback],newTransaction:{readWrite:{}}
       });
       transaction=rows.find(row=>row.transaction)?.transaction;
       const records=new Map(rows.map(row=>[row.found?.name||row.missing,row.found]));
       if(!transaction||!records.has(draft)||!records.has(feedback))throw Error('Cannot verify marks.');
+      // Carrying a mark is a teacher choice. Check the version it came
+      // from in the same transaction so a correction cannot race this save.
+      if(source&&records.get(source)?.updateTime!==previous.stamp)throw conflict();
       const current=paperMarks(records.get(feedback),uid,version);
       if((records.get(draft)?.updateTime??null)!==draftStamp||(current?.stamp??null)!==feedbackStamp)
         throw conflict();

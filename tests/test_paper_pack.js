@@ -151,3 +151,52 @@ test('a newer draft cannot be erased by a pending class receipt, and the version
   await assert.rejects(local.submit(),/10 versions/);
   assert.equal(local.latest().version,10);
 });
+
+test('a stale draft keeps a newer submission’s other answers without overwriting either revision',async()=>{
+  const {api,pack,store}=client();
+  const submitted=[],options={...context,cloud:{submit:async data=>submitted.push(data)}};
+  const v=(n,a,b)=>({version:n,submitted:'2026-12-01T00:00:00.000Z',answers:{[ids[0]]:a,[ids[1]]:b}});
+  const versions=[v(1,'initial','original'),v(2,'initial','edited'),v(3,'initial','newest')];
+  const book=api.archive(pack,options,versions.slice(0,1));
+  book.draft(ids[0],{...book.answers,[ids[0]]:'corrected'});
+  const next=api.archive(pack,options,versions);
+  assert.equal(next.conflicts.length,0);
+  assert.throws(()=>next.draft(ids[0],book.answers),/latest version/);
+  await assert.rejects(next.submit(),/latest version/);
+  next.rebase();
+  assert.equal(next.stale,false);
+  const stored=JSON.parse([...store.values()][0]);
+  assert.equal(stored.draft.base,3);
+  assert.equal(stored.versions.length,0);
+  const resumed=api.archive(pack,options,versions);
+  await resumed.submit();
+  assert.equal(submitted.length,1);
+  assert.equal(submitted[0].version,4);
+  assert.deepEqual({...submitted[0].answers},{[ids[0]]:'corrected',[ids[1]]:'newest'});
+  assert.equal(versions[2].answers[ids[0]],'initial');
+});
+
+test('conflicting first drafts require a choice for each answer and survive failed resolution',async()=>{
+  const {api,pack,store,localStorage}=client();
+  const options={...context,cloud:{}};
+  const versions=[{version:1,submitted:'2026-12-01T00:00:00.000Z',
+    answers:{[ids[0]]:'new A',[ids[1]]:'new B'}}];
+  api.archive(pack,options).draft(ids[1],{[ids[0]]:'my A',[ids[1]]:'my B'});
+  const first=api.archive(pack,options,versions),original=[...store.values()][0];
+  assert.deepEqual([...first.conflicts],ids);
+  for(const choices of [{},{[ids[0]]:'latest'},{[ids[0]]:'latest',[ids[1]]:'foreign'}]){
+    assert.throws(()=>first.rebase(choices));
+    assert.equal([...store.values()][0],original);
+  }
+  const resolve={[ids[0]]:'draft',[ids[1]]:'latest'};
+  const write=localStorage.setItem;
+  localStorage.setItem=()=>{throw Error('quota');};
+  assert.throws(()=>first.rebase(resolve),/quota/);
+  assert.equal(first.stale,true);
+  assert.equal([...store.values()][0],original);
+  localStorage.setItem=write;
+  const other=api.archive(pack,options,versions);
+  other.rebase(resolve);
+  assert.throws(()=>first.rebase(resolve),/Another tab/);
+  assert.deepEqual({...other.answers},{[ids[0]]:'my A',[ids[1]]:'new B'});
+});

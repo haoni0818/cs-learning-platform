@@ -2,7 +2,7 @@
 
 // The teacher build encloses this factory and the receipt viewer in one scope.
 // Keep each private copy tied to an immutable submission, never to a menu index.
-function createPaperMarking({cloud,add,load,expired,changed,committed}){
+function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFor}){
   const sheets=new Map();
   const key=(code,v)=>code+'/'+v.version;
   const latest=v=>v.draft || v.feedback;
@@ -35,7 +35,31 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       return [id,skill===undefined?{mark,comment}:{mark,comment,skill}];
     }));
   }
-  function copy(s,v){
+  function compareVersion(code,v,questions){
+    const versions=versionsFor(code);
+    for(let i=v.version-2;i>=0;i--){
+      const earlier=versions?.[i],doc=earlier?.feedback;
+      if(!doc || earlier.version!==i+1 || !valid({version:i+1,feedback:doc},questions))continue;
+      // Use only returned feedback, even if the teacher has since started
+      // correcting it in a newer, private draft of the same version.
+      const changedIds=questions.filter(({id})=>earlier.answers[id]!==v.answers[id]).map(q=>q.id);
+      return {answers:earlier.answers,doc,changedIds};
+    }
+    return null;
+  }
+  function firstChange(code,v,pack){
+    if(v.feedback || !valid(v,pack))return;
+    const delta=compareVersion(code,v,pack);
+    const marked=sheets.get(key(code,v))?.items || v.draft?.items;
+    return delta?.changedIds.find(id=>marked?.[id]?.mark==null);
+  }
+  function staleCopy(s,delta){
+    return s.copied && (s.copied.version!==delta?.doc.version || s.copied.stamp!==delta?.doc.stamp);
+  }
+  function copy(s,v,retain=false){
+    // Provenance is session-only. A pre-existing draft might have been
+    // marked manually, even when all its contents match an earlier return.
+    if(!retain)s.copied=null;
     s.base=v;
     s.items=Object.assign(s.items||{},itemsFor(s.questions,latest(v)?.items));
     s.dirty=s.busy=s.conflict=s.error=false;
@@ -53,8 +77,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
         s.invalid=true;
       }else{
         s.invalid=false;
-        if((!s.dirty && !s.conflict) || !differs(s,latest(v)))copy(s,v);
-        else if(s.conflict || stamp(v.draft)!==stamp(s.base.draft) || stamp(v.feedback)!==stamp(s.base.feedback)){
+        const current=stamp(v.draft)===stamp(s.base.draft) && stamp(v.feedback)===stamp(s.base.feedback);
+        if((!s.dirty && !s.conflict) || !differs(s,latest(v)))copy(s,v,current);
+        else if(current && staleCopy(s,compareVersion(s.code,v,s.questions))){
+          s.conflict=false;s.incoming=null;
+        }else if(s.conflict || !current){
           s.incoming=v;
           s.conflict=true;
         }
@@ -87,23 +114,28 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
   async function save(s,publish){
     const {score,count}=total(s);
     const k=key(s.code,s);
+    const v=versionsFor(s.code)?.[s.version-1];
     if(sheets.get(k)!==s || s.busy || s.invalid || s.conflict ||
+       !v || staleCopy(s,compareVersion(s.code,v,s.questions)) ||
        (publish?count!==8 || !canReturn(s):!s.dirty))return;
     const suggested=new Set(Object.values(s.items).map(row=>row.skill).filter(known)).size;
     if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
         s.code+' · Version '+s.version+' · '+score+'/52?'+
+        (s.copied?'\nCopied from version '+s.copied.version+' for '+s.copied.ids.size+
+          ' unchanged '+(s.copied.ids.size===1?'answer.':'answers.')+' Check the marks and comments.':'')+
         (suggested?'\nIncludes '+suggested+' practice '+(suggested===1?'skill.':'skills.'):'')))return;
     s.busy=publish?'Returning marks…':'Saving private draft…';
     update(s);
     try{
       const result=await cloud.savePaperMarks(s.code,s.version,itemsFor(s.questions,s.items),{
-        publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback)
+        publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback),
+        ...(s.copied?{previous:{version:s.copied.version,stamp:s.copied.stamp}}:{})
       });
       if(sheets.get(k)!==s)return;
       const saved={version:s.version,draft:result.draft,feedback:result.feedback};
       if(!valid(saved,s.questions) || !(publish?saved.feedback && !saved.draft:saved.draft) ||
          differs(s,latest(saved)))throw Error();
-      copy(s,saved);
+      copy(s,saved,!publish);
       committed(s.code,saved);
     }catch(err){
       if(sheets.get(k)!==s || expired(err))return;
@@ -129,11 +161,53 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       sheets.set(k,sheet);
     }
     const s=sheets.get(k);
+    const delta=compareVersion(code,v,questions);
+    const changedIds=delta?.changedIds ?? null;
+    const comparedVersion=delta?.doc.version ?? null;
     const button=(parent,text,fn)=>{
       const b=add(parent,'button',text);
       b.type='button';b.onclick=fn;
       return b;
     };
+    const revision=add(host,'div');revision.id='paper-revision';
+    const summary=add(revision,'strong');summary.id='paper-change-summary';
+    const previous=add(revision,'details');previous.id='paper-previous';
+    if(delta){
+      const earlier=delta.doc.items[id];
+      summary.textContent=changedIds.length+' of '+questions.length+' answers changed since v'+comparedVersion;
+      add(previous,'summary',(changedIds.includes(id)?'Changed':'Unchanged')+
+        ' · View v'+comparedVersion+' ('+earlier.mark+'/'+q.marks+')');
+      const prior=delta.answers[id];
+      add(previous,'p',prior.trim()?prior:'No answer submitted.').id='paper-previous-answer';
+      if(earlier.comment)add(previous,'p','Comment · '+earlier.comment);
+      if(known(earlier.skill))add(previous,'p','Practice · '+skills[earlier.skill]);
+    }
+    const available=()=>!delta || s.base.feedback?[]:questions.map(q=>q.id)
+      .filter(qid=>!changedIds.includes(qid) && same(s.items[qid],blank));
+    const reuse=button(revision,'',()=>{
+      if(!editable() || staleCopy(s,delta))return;
+      const ids=available();
+      if(!ids.length)return;
+      s.copied??={version:comparedVersion,stamp:delta.doc.stamp,ids:new Set()};
+      for(const qid of ids){
+        s.items[qid]={...delta.doc.items[qid]};
+        s.copied.ids.add(qid);
+      }
+      s.dirty=differs(s,latest(s.base));s.error=false;
+      update(s);
+      const target=changedIds.find(qid=>s.items[qid].mark===null);
+      if(target && target!==id)next(target);
+      else select.focus({preventScroll:true});
+    });
+    reuse.id='paper-copy-marks';
+    const hint=add(revision,'p');hint.id='paper-copy-note';hint.setAttribute('role','status');
+    const remove=button(revision,'Remove old copies',()=>{
+      if(active?.draw!==draw || s.busy || s.conflict || !staleCopy(s,delta))return;
+      for(const qid of s.copied.ids)s.items[qid]={...blank};
+      s.copied=null;s.error=false;s.dirty=differs(s,latest(s.base));
+      update(s);select.focus({preventScroll:true});
+    });
+    remove.id='paper-remove-copies';
     const bar=add(host,'div');bar.className='mark-row';
     const select=add(add(bar,'label','Mark out of '+q.marks),'select');select.id='paper-mark';
     add(select,'option','Unmarked').value='';
@@ -164,15 +238,21 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     const status=add(host,'p');status.id='paper-mark-status';status.setAttribute('role','status');
     const assist=add(host,'div');assist.id='paper-ai';
     const compare=add(host,'div');
+    let refreshAI;
 
     function edit(){
       if(active?.draw!==draw || s.busy || s.invalid)return;
       const mark=select.value===''?null:Number(select.value);
       if(mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks))return;
       const dirty=s.dirty;
+      const prior=s.items[id];
       s.items[id]={mark,comment:clean(note.value)};
       if(partial(mark,q.marks) && skill.value!=='' && known(Number(skill.value)))
         s.items[id].skill=Number(skill.value);
+      if(s.copied && !same(prior,s.items[id])){
+        s.copied.ids.delete(id);
+        if(!s.copied.ids.size)s.copied=null;
+      }
       s.dirty=differs(s,latest(s.base));
       s.error=false;
       draw();
@@ -180,6 +260,29 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     }
     select.onchange=note.oninput=skill.onchange=edit;
     function draw(){
+      const live=versionsFor(code)?.[v.version-1];
+      if(!live)return;
+      const current=compareVersion(code,live,questions);
+      if(stamp(current?.doc)!==stamp(delta?.doc) || (current?.doc.version??null)!==comparedVersion){
+        // A refresh or a correction in another open version invalidates
+        // this comparison and any assistant tied to the previous view.
+        open(host,code,live,pack,id,next);
+        return;
+      }
+      const stale=staleCopy(s,delta);
+      revision.hidden=!delta && !stale;
+      summary.hidden=previous.hidden=!delta;
+      const n=available().length;
+      reuse.hidden=!n || !!stale;
+      reuse.disabled=!!(s.busy || s.invalid || s.conflict);
+      reuse.textContent='Use '+n+' unchanged '+(n===1?'mark':'marks');
+      remove.hidden=!stale;
+      remove.disabled=reuse.disabled;
+      hint.className=stale?'wrong':'';
+      hint.textContent=stale?'Earlier feedback changed. Remove the old copies before saving. Your edits will stay.':
+        s.copied?'Copied '+s.copied.ids.size+' from v'+s.copied.version+'. Check the comments and practice choices.':
+        n?'Includes comments and practice choices. Fills empty fields only.':'';
+      hint.hidden=!hint.textContent;
       const {count,score:points}=total(s);
       const row=s.items[id];
       select.value=String(row.mark ?? '');
@@ -191,10 +294,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       jump.hidden=count===8 || count===7 && row.mark===null;
       select.disabled=note.disabled=Boolean(s.invalid || s.busy);
       skill.disabled=select.disabled || suggestion.hidden;
-      draft.disabled=select.disabled || s.conflict || !s.dirty;
+      draft.disabled=select.disabled || s.conflict || !!stale || !s.dirty;
       publish.hidden=count<8;
-      publish.disabled=select.disabled || s.conflict || !canReturn(s);
+      publish.disabled=select.disabled || s.conflict || !!stale || !canReturn(s);
       publish.textContent=s.base.feedback?'Update marks':'Return marks';
+      refreshAI?.();
       status.className=s.invalid || s.error || s.conflict?'wrong':'';
       status.textContent=s.invalid?'Could not verify marks. Refresh class to retry.':
         s.busy || (s.conflict?'Marks changed elsewhere. Your edits are still here.':
@@ -242,9 +346,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
     }
     active={sheet:s,host,draw};
     draw();
-    const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict;
-    window.PaperAssist?.mount(assist,{
+    const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict && !staleCopy(s,delta);
+    refreshAI=window.PaperAssist?.mount(assist,{
       version:s.version,id,answers:v.answers,questions:s.questions,items:s.items,active:editable,
+      ownsSheet:()=>sheets.get(k)===s,
+      changedIds,comparedVersion,
       apply(qid,mark,comment){
         const question=s.questions.find(x=>x.id===qid);
         if(!editable() || !question || !Number.isInteger(mark) || mark<0 || mark>question.marks ||
@@ -267,5 +373,5 @@ function createPaperMarking({cloud,add,load,expired,changed,committed}){
       e.preventDefault();e.returnValue=true;
     }
   });
-  return {open,sync,detach,pending,unsaved,label,reset(){detach();sheets.clear();}};
+  return {open,sync,detach,pending,unsaved,label,firstChange,reset(){detach();sheets.clear();}};
 }

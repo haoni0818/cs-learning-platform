@@ -2,7 +2,7 @@
 
 **Eight full questions · 52 marks**
 
-[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=79#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=79#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=79)
+[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=80#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=80#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=80)
 
 ## For students
 
@@ -11,33 +11,35 @@
 3. After question 8, choose **Review answers**. Check any blanks and select **Submit version 1**. Wait for **Submitted**. Only confirmed versions reach the teacher.
 4. After marking, choose **View feedback** on Today. **Review feedback** opens the first question below full marks. The original question, your submitted answer and the teacher's comment appear together. You can also go directly to a question from **Mistakes**.
 5. **Try a related question** opens a short practice example on one topic from the question. It leaves your submission and teacher mark unchanged.
-6. Choose **Edit this answer** or **Revise answers** to make changes, check the rest of the paper and submit again. Each new submission awaits its own marks. Use **Version history** to see earlier answers and returned feedback. You can submit up to 10 versions. Sign out when finished.
+6. Choose **Edit this answer** or **Revise answers** to make changes, check the rest of the paper and submit again. Choose **Review changes** to see which answers differ from the last submission. If another device submitted while you were editing the same question, compare the two answers and choose which one to keep. Each new submission awaits its own marks. Use **Version history** to see earlier answers and returned feedback. You can submit up to 10 versions. Sign out when finished.
+
+Once your teacher returns marks, compare the total and each question with the last marked version. A score change measures the revision. Daily three checks whether you can solve a different example later.
 
 **Earlier short answers** has a separate history. Those eight adapted fields are independent of the full questions.
 
 ## Daily practice
 
-On [Today](https://haoni0818.github.io/cs-learning-platform/?v=79#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
+On [Today](https://haoni0818.github.io/cs-learning-platform/?v=80#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
 
 After your first lesson, you can do the two goals in either order. Finishing either one keeps your streak going. A half ring means one goal is complete. A tick means both. Tap a date to revisit the card or retry a missed question. Corrections leave your original score, homework and future review dates unchanged. Daily goals refresh at midnight in Shanghai.
 
-Choose the bookmark beside a question or flashcard. [**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=79#saved) appears beside **Mistakes** once you have a bookmark. Remove the bookmark when you are done. If you remove it by accident, choose **Undo** in the list. In the earlier short exercises, to leave a field blank, bookmark the question and choose **Skip for now**. Use **Review answers** to find blanks and bookmarks. All eight answers are required. Bookmarks may stay after submission.
+Choose the bookmark beside a question or flashcard. [**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=80#saved) appears beside **Mistakes** once you have a bookmark. Remove the bookmark when you are done. If you remove it by accident, choose **Undo** in the list. In the earlier short exercises, to leave a field blank, bookmark the question and choose **Skip for now**. Use **Review answers** to find blanks and bookmarks. All eight answers are required. Bookmarks may stay after submission.
 
-Tap the streak for [**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=79#week). A sprout means one goal that day, a flower means both. Original Daily three answers count once. When you get a new question right without a hint on a later day, the summary can show which skill improved. Older results may have no hint history.
+Tap the streak for [**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=80#week). A sprout means one goal that day, a flower means both. Original Daily three answers count once. When you get a new question right without a hint on a later day, the summary can show which skill improved. Older results may have no hint history.
 
-**To change chapters**, tap the chapter name at the top of Today. Choose [Chapter 2 · Communication](https://haoni0818.github.io/cs-learning-platform/?v=79#chapter-2) to practise networks. Pick one of three answers, then check the explanation. An unfinished Daily three stays in the chapter where you started it. You only need one flashcard and one Daily three across both chapters each day. Week 1 homework stays on Chapter 1.
+**To change chapters**, tap the chapter name at the top of Today. Choose [Chapter 2 · Communication](https://haoni0818.github.io/cs-learning-platform/?v=80#chapter-2) to practise networks. Pick one of three answers, then check the explanation. An unfinished Daily three stays in the chapter where you started it. You only need one flashcard and one Daily three across both chapters each day. Week 1 homework stays on Chapter 1.
 
 **If you missed a Chapter 1 question**, compare your answer with the correct one. Underlined digits show which positions differ. You can open **Try one quick check** to practise a single step, or continue the round straight away. The quick check leaves your first score and your next review date unchanged. To try it later, open **Mistakes**, expand the missed question and select **Show solution**.
 
-**[Question Studio](https://haoni0818.github.io/cs-learning-platform/?v=79#studio)** is optional. After Daily three or Practice, open **Improve or create a question**. Choose a question from the round and select **Improve this question**. Try a shorter or more structured version, or suggest your own wording. Include every fact a classmate needs without opening the hint. Keep the original answer and leave out personal details. Choose **Create my own** to build a separate challenge.
+**[Question Studio](https://haoni0818.github.io/cs-learning-platform/?v=80#studio)** is optional. After Daily three or Practice, open **Improve or create a question**. Choose a question from the round and select **Improve this question**. Try a shorter or more structured version, or suggest your own wording. Include every fact a classmate needs without opening the hint. Keep the original answer and leave out personal details. Choose **Create my own** to build a separate challenge.
 
 Sign in to send a question for teacher review. If approved, classmates may see it as an extra question. After answering they can give it 1 to 5 stars for clarity. Your teacher can see the ratings. A Studio attempt does not change your homework or count as a daily goal.
 
-**[CS Lab](https://haoni0818.github.io/cs-learning-platform/?v=79#lab)** · Choose a guided experiment in Practice. Make a prediction, switch to the second setting and toggle back to compare. Tap **Play** to hear the same melody again. **Zoom to 2 ms** shows actual sample values. Open **How is this calculated?** for the uncompressed byte count. Predictions are ungraded. A missed **Quick check** goes to Mistakes, where a retry gives you another example. Labs leave daily goals and homework alone.
+**[CS Lab](https://haoni0818.github.io/cs-learning-platform/?v=80#lab)** · Choose a guided experiment in Practice. Make a prediction, switch to the second setting and toggle back to compare. Tap **Play** to hear the same melody again. **Zoom to 2 ms** shows actual sample values. Open **How is this calculated?** for the uncompressed byte count. Predictions are ungraded. A missed **Quick check** goes to Mistakes, where a retry gives you another example. Labs leave daily goals and homework alone.
 
-**For a class demonstration** · Open [this image](https://haoni0818.github.io/cs-learning-platform/?v=79#lab/images/320/24). Ask how much data remains when both dimensions halve. Select **160 × 100** and compare 48,000 bytes with 192,000. Next, open [this sound](https://haoni0818.github.io/cs-learning-platform/?v=79#lab/sound/4000/16), zoom in and change the rate to 16,000 Hz. Count 32 dots in the same interval that held eight. Use **Copy link** to give students the current settings without sending any progress.
+**For a class demonstration** · Open [this image](https://haoni0818.github.io/cs-learning-platform/?v=80#lab/images/320/24). Ask how much data remains when both dimensions halve. Select **160 × 100** and compare 48,000 bytes with 192,000. Next, open [this sound](https://haoni0818.github.io/cs-learning-platform/?v=80#lab/sound/4000/16), zoom in and change the rate to 16,000 Hz. Count 32 dots in the same interval that held eight. Use **Copy link** to give students the current settings without sending any progress.
 
-**Optional challenges** · In [Practice](https://haoni0818.github.io/cs-learning-platform/?v=79#practice), try **Beat the AI** to spot the first mistake in a simulated solution. Some solutions are correct. In **Be the Examiner**, open **Marking criteria** if you need a guide, then award a mark to a sample answer. In both activities, you can change your choice until you check it. Return to the same case to finish your explanation. Each correct decision earns one point out of two. The sample answer has its own separate mark.
+**Optional challenges** · In [Practice](https://haoni0818.github.io/cs-learning-platform/?v=80#practice), try **Beat the AI** to spot the first mistake in a simulated solution. Some solutions are correct. In **Be the Examiner**, open **Marking criteria** if you need a guide, then award a mark to a sample answer. In both activities, you can change your choice until you check it. Return to the same case to finish your explanation. Each correct decision earns one point out of two. The sample answer has its own separate mark.
 
 Revisit a missed case in **Mistakes**. A successful retry shows your first score and marks the case as corrected. These challenges leave your daily goals and homework grades unchanged.
 
@@ -66,21 +68,26 @@ Open **Original exam questions** in the teacher dashboard. Select a submitted pr
 2. **Save draft** saves a private copy for the teaching account. Save before reloading the page or signing out. Students see only the last returned marks.
 3. When all eight questions have marks, choose **Return marks**. Check the student code, version and total out of 52 in the confirmation. To correct a returned mark, edit that version and confirm **Update marks**. If another tab has changed the marking, compare the saved values before proceeding.
 
+When reviewing a revision, compare each answer with the last version you returned to that student. Expand the previous version to read the answer and comment. If only one of eight answers changed, **Use 7 unchanged marks** copies the other marks, comments and practice choices into empty fields. The button leaves existing work alone. Check the draft before saving. In **Class review**, each question shows how many revised answers gained marks.
+
 The teacher decides all marks. An unanswered question still needs an explicit mark. The older **Adapted practice** section below has separate checks and receipts.
 
 ### Optional OpenAI marking
 
 On the configured Windows teacher computer, double-click **CS Teacher AI.cmd** in the project folder. Leave its window open and sign in to the class in the browser it opens. This page reads the same submissions as the hosted teacher page. Only the teacher computer has the OpenAI connection and local marking materials.
 
-1. In **Original exam questions**, choose a submission and version. Open **AI marking** below the mark entry. Choose **This question** or **All unmarked**. Blank answers and fields with existing marks, comments or practice choices are skipped.
+1. In **Original exam questions**, choose a submission and version. Open **AI marking** below the mark entry. Choose **This question** or **All unmarked**. On a revision, **Changed only** skips answers identical to the last marked version. **Recheck unchanged answer** lets you include an individual answer deliberately. Blank answers and fields with existing marks, comments or practice choices are skipped.
 2. Check the local preview. Automatic removal can miss a name or remove a meaningful number. Remove remaining personal details, restore any missing working without identifiers and use **Check edits locally**. Edits affect the preview only. Untick any question that should stay on the computer.
 3. Use this only with permission for the answers and exam materials. Confirm and select **Send to OpenAI**. Each selected question uses one paid request containing the checked text, its question, the matching marking guidance and any required figures. The default model is GPT-4.1 mini. A stop takes effect after the current request.
 4. Expand **Answer and marks by part**. Check the evidence before choosing **Use suggestion** or **Apply to empty fields**. Correct any errors in the draft. Manually review blank and skipped answers. **Save draft** and **Return marks** remain separate teacher actions.
-5. Sign out and close the launcher window when done. If preview approval expires, check the text again. Launch the tool again for a fresh session after reloading the page.
+5. **Review suggestions** reopens the results for this version without another request. The batch skips suggestions already available in this session. Closing during a request stops the remaining batch after the current answer. Reloading or signing out clears these temporary results.
+6. Sign out and close the launcher window when done. If preview approval expires, check the text again. Launch the tool again for a fresh session after reloading the page.
 
 ### Choosing the next practice
 
-When a question earns less than full marks, select one relevant Chapter 1 skill or leave the selection empty. A total on a multi-part question cannot identify which skill needs work. Once returned, the learner can practise that skill beside the feedback. During the seven days starting on the return date, one matching example may appear in a new Chapter 1 Daily three. Scheduled reviews keep their place. A later independent success retires the recommendation from this rotation.
+When a question earns less than full marks, select one relevant Chapter 1 skill or leave the selection empty. A total on a multi-part question cannot identify which skill needs work. Once returned, the learner can practise that skill beside the feedback. During the seven days starting on the return date, one matching example may appear in a new Chapter 1 Daily three. Scheduled reviews keep their place. After a correct answer without hints on a later day, the recommendation waits two full days before trying another example if time allows.
+
+The learner sees a check beside feedback, in Mistakes or at the end of a recommended round. It uses completed Daily three rounds from the last seven days, strictly after the return date in Shanghai. Two correct answers must use different examples on different days without hints. A miss or a hint breaks the sequence. The recommendation stops once both checks succeed. Extra practice and flashcards do not count. The teacher sees changes to submitted work. The learner's daily answers stay private and never change paper marks.
 
 Open **Class review** for questions ranked by learners below full marks. A new unmarked submission is pending and replaces the previous one in the current statistics. Skills count distinct learners. Selecting a skill opens an anonymous practice example for projection. Selecting a question opens the original in the signed-in teacher view.
 
@@ -93,7 +100,7 @@ Open **Class review** for questions ranked by learners below full marks. A new u
 
 ### Review adapted practice submissions
 
-Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=79). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
+Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=80). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
 
 **Class review** puts the most missed questions first. Expand one to see who needs help. **Activity feedback** shows ratings and comments separately from grades. CSV exports exclude comments and raw answers. Sign out when finished.
 

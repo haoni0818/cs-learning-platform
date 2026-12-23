@@ -14,13 +14,14 @@
   const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
-    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed}) : null;
+    ? createPaperMarking({cloud,add,expired,load,changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
 
   function committed(code,saved){
     markRevision++;
     const v=rows.get(code)?.[saved.version-1];
     if(v){
       Object.assign(v,saved);
+      if(selected?.code===code && selected.index>=saved.version)marking.sync(rows);
       insights?.render(rows);
     }
   }
@@ -239,6 +240,13 @@
         const [,series,paper,no]=id.split('_');
         const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
         add(menu,'option',label+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
+      }
+      // Only choose a starting question when opening a revision from the
+      // class list. A manual selection or return from preview takes priority.
+      if(selected.code && !selected.question && marking){
+        const v=rows.get(selected.code)[selected.index];
+        const maxima=pack?.length?pack:Object.entries(cloud.paperMaxima||{}).map(([id,marks])=>({id,marks}));
+        if(maxima.length===8)selected.question=marking.firstChange(selected.code,v,maxima);
       }
       if(items.some(q=>q.id===selected.question))menu.value=selected.question;
       show();

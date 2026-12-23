@@ -177,3 +177,24 @@ test('stale drafts, stale feedback and aborted commits roll back without overwri
     assert.deepEqual(calls.splice(0).map(c=>c.path),abort?[':batchGet',':commit']:[':batchGet']);
   }
 });
+
+test('copied marks are bound to a specific earlier return for this learner',async()=>{
+  const {cloud,login,roster,enqueue,calls}=fixture();
+  await login('teacher');await roster([receipt(1),receipt(2)],[],[marks()]);calls.length=0;
+  const save=previous=>cloud.savePaperMarks(profile,2,items,{...options,previous});
+  for(const version of [0,2,3,'1'])await assert.rejects(save({version,stamp}),/earlier/);
+  assert.equal(calls.length,0);
+  const target=root+key('feedback',2),scratch=root+key('markDrafts',2);
+  const baseline=[{transaction},{missing:target},{missing:scratch}];
+  enqueue([...baseline,{found:marks()}]);
+  enqueue({});
+  await assert.rejects(save({version:1,stamp:later}),e=>e.code==='conflict');
+  assert.deepEqual(calls.map(c=>c.path),[':batchGet',':rollback']);
+  assert.deepEqual(calls[0].body.documents,[scratch,target,feedback]);
+  calls.length=0;
+  enqueue([{found:marks()},...baseline]);
+  enqueue({writeResults:[{updateTime:later}]});
+  const fresh=await save({version:1,stamp});
+  assert.equal(fresh.feedback.version,2);
+  assert.deepEqual(calls[1].body.writes.map(w=>w.update.name),[target]);
+});

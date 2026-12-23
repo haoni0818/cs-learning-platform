@@ -59,9 +59,14 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   const answer=get('.pp-answer');
   assert.equal(answer.value,'second v1');
   answer.value='revised';answer.oninput();
+  assert.equal(get('.pp-previous-answer').querySelector('pre').textContent,'second v1');
   assert.doesNotMatch(JSON.stringify([...store]),/Check your units/);
   click('.primary');
+  assert.equal(get('.pp-change-count').textContent,'1 answer changed · 1 unchanged from version 1');
+  assert.equal(get('.pp-changed').querySelector('strong').textContent,'Q2');
+  assert.equal(get('.pp-unchanged').querySelector('strong').textContent,'Q1');
   await click('.primary');
+  assert.equal(data.versions[1].answers[ids[0]],'first');
   assert.equal(data.versions[1].answers[ids[1]],'revised');
   assert.deepEqual(Object.keys(data.versions[1]).sort(),['answers','submitted','version']);
   assert.match(get('.pp-heading').textContent,/Version 2/);
@@ -71,6 +76,39 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(get('.pp-revise-question'),undefined);
   events.pagehide();
   assert.equal(get('.pp-teacher-note'),undefined);
+});
+
+test('score comparisons skip pending versions and recall stays with the latest assigned question',async()=>{
+  const old=returned(),last=returned();
+  last.version=3;
+  old.items[ids[1]].skill=0;
+  last.items[ids[1]]={mark:3,comment:'Check the final unit.',skill:0};
+  const data={pack,versions:[version(1),version(2),version(3)],feedback:[last,old]};
+  const calls=[];
+  const options={recall:(panel,meta)=>calls.push({...meta})};
+  const {get,click,store}=await mount(data,options);
+  assert.equal(get('.pp-mark-change').textContent,'+1 mark since version 1');
+  click('.pp-review-feedback');
+  assert.equal(get('.pp-improved').textContent,'+1 mark since version 1');
+  const previous=get('.pp-previous-answer');
+  assert.equal(previous.querySelector('pre').textContent,'second v1');
+  assert.equal(previous.querySelector('p').textContent,'<img> Check your units.');
+  assert.deepEqual(calls,[{version:3,id:ids[1],stamp:new Date(last.stamp).toISOString(),skill:0}]);
+  const historical=await mount(data,{...options,focus:{version:1,id:ids[1]}});
+  assert.equal(historical.get('.pp-mark-change'),undefined);
+  assert.equal(calls.length,1);
+  assert.equal(store.size,0);
+});
+
+test('unchanged revisions cannot be submitted and a score change never invents a reward',async()=>{
+  const previous=returned(),row=returned();
+  row.version=2;row.items[ids[1]].mark=0;
+  const {click,get}=await mount({pack,versions:[version(1),version(2)],feedback:[previous,row]});
+  assert.equal(get('.pp-mark-change').textContent,'2 marks below version 1');
+  assert.equal(get('.pp-improved'),undefined);
+  click('.pp-review-feedback');click('.pp-revise-question');click('.primary');
+  assert.match(get('.pp-change-count').textContent,/0 answers changed/);
+  assert.equal(get('.primary').disabled,true);
 });
 
 test('a teacher pick launches its exact skill, including zero, without changing the receipt',async()=>{

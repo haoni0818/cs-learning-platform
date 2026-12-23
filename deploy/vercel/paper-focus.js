@@ -27,19 +27,73 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The synced log retains seven dates. There is no time of day on an
-  // attempt, so a correct answer on the return date might predate marking.
+  // The whole three-answer round must be usable, including any other
+  // chapter or homework transfer in the same round. Partial sessions,
+  // retries and flashcards cannot establish an independent daily answer.
+  const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
+  function validRow(row){
+    if(!row||!Number.isInteger(row.index)||row.index<0||typeof row.correct!=='boolean'||
+        (row.hintUsed!==undefined&&typeof row.hintUsed!=='boolean')||
+        (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
+    const id=row.id;
+    if(skill(id))return row.index<(id===0||id===16?9:16);
+    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
+    const extra=window.GuestTransfer?.items;
+    return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
+  }
+  function complete(rows){
+    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===3;
+  }
+
+  // A check-in has a Shanghai date, not a time. A round on the day marks
+  // were returned might precede the feedback. Only later dates qualify.
+  function recall(state,id,returnedDay,today){
+    if(!skill(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
+        !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
+    const seen=new Set(),independent=new Set();
+    let count=0,result={status:'none',day:null,count,fresh:false};
+    for(let day=Math.max(today-6,returnedDay+1);day<=today;day++){
+      if(!state.days.includes(day))continue;
+      const rows=state.logs[day];
+      if(!complete(rows)){
+        // An older client may have synced attendance alone. Do not infer
+        // either a failure or an unbroken sequence of correct answers.
+        result=null;count=0;independent.clear();seen.clear();
+        continue;
+      }
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      const fresh=seen.size>0&&!seen.has(row.index);
+      seen.add(row.index);
+      let status;
+      if(row.correct&&row.hintUsed===false){
+        count++;
+        independent.add(row.index);
+        status=independent.size>=2?'retained':'independent';
+      }else{
+        count=0;independent.clear();
+        status=!row.correct?'miss':row.hintUsed===true?'helped':'unknown';
+      }
+      result={status,day,count,fresh};
+    }
+    return result;
+  }
+
+  // Keep a one-day cooldown even for a round on the return date.
   function lastAttempt(state,id,today,returnedDay){
     for(let d=today-1;d>=returnedDay;d--){
       const rows=state.logs?.[d];
-      if(!state.days?.includes(d)||!Array.isArray(rows)||rows.length!==3||
-          new Set(rows.map(r=>r?.id)).size!==3)continue;
-      const row=rows.find(r=>r?.id===id);
-      if(!row||typeof row.correct!=='boolean'||!Number.isInteger(row.index)||
-          row.index<0||row.index>=(id===0||id===16?9:16))continue;
-      // An independent answer on a later day retires this recommendation.
-      // A hint or unknown hint history gets a day off before another try.
-      if(d===today-1||(d>returnedDay&&row.correct&&row.hintUsed===false))return null;
+      if(!state.days?.includes(d)||!complete(rows))continue;
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      if(d===today-1)return null;
+      if(d>returnedDay&&row.correct&&row.hintUsed===false){
+        // Leave two full days before a second independent check. Retire it
+        // once the learner succeeds on different examples on separate days.
+        const report=recall(state,id,returnedDay,today);
+        if(today-d<3||report?.status!=='independent')return null;
+      }
       return d;
     }
     return -1;
@@ -72,5 +126,19 @@ window.PaperFocus=(()=>{
     }
     return next;
   }
-  return Object.freeze({groups,name,choose,slot});
+  function example(state,id,today,count){
+    const first=window.GuestRecall.pick(state,id,today,count);
+    if(!skill(id)||!Number.isInteger(first))return first;
+    const seen=new Set([state.recent?.[id]]);
+    for(let d=today-6;d<today;d++){
+      const rows=state.logs?.[d];
+      if(complete(rows))seen.add(rows.find(r=>r.id===id)?.index);
+    }
+    for(let step=0;step<count;step++){
+      const index=(first+step)%count;
+      if(!seen.has(index))return index;
+    }
+    return first;
+  }
+  return Object.freeze({groups,name,choose,slot,recall,example});
 })();
