@@ -103,7 +103,7 @@ PAGE = """<!doctype html>
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <details id="teacher-topics" class="panel">
     <summary>Topic review</summary>
-    <a class="all-topic-boards" href="./?v=98#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
+    <a class="all-topic-boards" href="./?v=99#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
   </details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">

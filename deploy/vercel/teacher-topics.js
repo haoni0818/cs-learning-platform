@@ -67,7 +67,7 @@ window.TeacherTopics = (() => {
       const th = add(tr, 'th');
       th.scope = 'row';
       const link = add(th, 'a', topic.name);
-      link.href = './?v=98#topic/' + topic.id;
+      link.href = './?v=99#topic/' + topic.id;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.setAttribute('aria-label', topic.name + ' · Open a class question in a new tab');

@@ -927,6 +927,12 @@
           'Draft on this device · '+local.answered+' of 8 answered',next,true);
         return;
       }
+      if(summary.draftVersion===version+1&&version<10){
+        resume='draft';
+        labels(version?'V'+(version+1)+' not submitted':'Not submitted',
+          (version?'V'+version+' received · ':'')+'Private account draft','Continue draft',true);
+        return;
+      }
       if(!version){
         labels('52 marks','8 full questions · 9618 Paper 1','Open homework');return;
       }

@@ -46,6 +46,8 @@ def rule_cases():
                    "auth": {"uid": user, "token": {}} if user else None}
         mocks = list(extra)
         if user:
+            if method == "create" and key.startswith(PACK + "/handins/"):
+                mocks.append(mock("existsAfter", PACK + "/studentDrafts/" + user, False))
             member = "members/" + user
             mocks.append(mock("exists", member, not revoked))
             if not revoked:

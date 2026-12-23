@@ -128,7 +128,7 @@ def build(out, student_origin=None):
                "deploy/vercel/review-view.js",
                "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js",
                "deploy/vercel/code-coach.js", "deploy/vercel/oop.js",
-               "deploy/vercel/paper-focus.js", "deploy/vercel/paper-pack.js",
+               "deploy/vercel/paper-focus.js", "deploy/vercel/paper-compare.js", "deploy/vercel/paper-pack.js",
                "deploy/vercel/explain-networks-a.js", "deploy/vercel/explain-networks-b.js",
                "deploy/vercel/explain-networks-c.js", "deploy/vercel/network-explain.js")
     # Compile feedback from the same stable example order as the bank.
@@ -176,6 +176,7 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/repair.css"),
                                     _file("deploy/vercel/networks.css"), _file("deploy/vercel/oop.css"),
                                     _file("deploy/vercel/paper-pack.css"),
+                                    _file("deploy/vercel/paper-compare.css"),
                                     _file("deploy/vercel/network-explain.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:

@@ -70,7 +70,7 @@ test('reads on demand and projects only a catalog topic, with the most missed fi
   assert.deepEqual(g11.find('tbody')[0].find('span').map(node=>node.textContent),
     ['1','0','1','0','2','0','0','0','2']);
   const links=panel.find('a');
-  assert.deepEqual(links.map(node=>node.href),['queue','stack','array','processor','gates'].map(id=>'./?v=98#topic/'+id));
+  assert.deepEqual(links.map(node=>node.href),['queue','stack','array','processor','gates'].map(id=>'./?v=99#topic/'+id));
   assert.ok(links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
   hide(true);hide(false);
   assert.equal(cloud.calls,1);
@@ -95,7 +95,7 @@ test('unknown, old, future and cross-grade results do not enter counts, links or
   assert.equal(panel.find('table').length,1);
   assert.match(panel.textContent,/G12 1 student shared/);
   assert.doesNotMatch(panel.textContent,/G11|fixture-only/);
-  assert.deepEqual(panel.find('a').map(link=>link.href),['./?v=98#topic/gates']);
+  assert.deepEqual(panel.find('a').map(link=>link.href),['./?v=99#topic/gates']);
   cloud.next=()=>[];
   await api.refresh();
   assert.equal(panel.find('table').length,0);

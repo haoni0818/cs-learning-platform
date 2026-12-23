@@ -67,7 +67,7 @@ function createG12Insights(host, items, add) {
       const skill = window.G12Focus.related(first.id)[0];
       if (Number.isInteger(skill)) {
         const link = add(suggestion, 'a', 'Open practice example ↗');
-        link.href = './?v=98#skill/' + skill;
+        link.href = './?v=99#skill/' + skill;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.setAttribute('aria-label', 'Open a practice example for Q' + first.number + ' in a new tab');

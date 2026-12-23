@@ -272,10 +272,36 @@ service cloud.firestore {
         allow get: if qid in paperIds() && paperReader(pack);
       }
 
+      // Saving a private copy is optional. Only its owner can retrieve it.
+      // A draft belongs to exactly the next unsubmitted version of the pack.
+      match /studentDrafts/{uid} {
+        function owner() {
+          return self(uid) && paperRole(pack, 'student') && studentIn('g11');
+        }
+        function pending(version) {
+          let key = uid + '_' + string(version);
+          let receipt = /databases/$(database)/documents/paperPacks/$(pack)/handins/$(key);
+          return paperSequence(pack, version) && !exists(receipt) && !existsAfter(receipt);
+        }
+        function validDraft(data) {
+          let fields = ['version', 'current', 'answers', 'updated'];
+          return data.keys().hasOnly(fields) && data.keys().hasAll(fields)
+            && data.updated == request.time && data.current in paperIds()
+            && data.version is int && data.version >= 1 && data.version <= 10
+            && pending(data.version) && paperAnswers(data.answers);
+        }
+        allow get, delete: if owner();
+        allow create: if owner() && validDraft(request.resource.data);
+        allow update: if owner() && validDraft(request.resource.data)
+          && request.resource.data.version == resource.data.version;
+      }
+
       match /handins/{doc} {
         allow get, list: if paperRole(pack, 'teacher');
         allow get: if paperRole(pack, 'student') && ownPaperPath(doc);
-        allow create: if paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data);
+        // When there is a draft, the same commit must consume it.
+        allow create: if paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data)
+          && !existsAfter(/databases/$(database)/documents/paperPacks/$(pack)/studentDrafts/$(request.auth.uid));
       }
 
       match /markDrafts/{doc} {

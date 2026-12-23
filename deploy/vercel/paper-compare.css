@@ -1,0 +1,14 @@
+.pp-compare{margin-top:8px}
+.pp-compare .pp-compare-count{font-weight:660;margin:14px 0 6px}
+.pp-compare .pp-conflict{margin:14px 0 20px}
+.pp-compare .pp-conflict label:has(:focus-visible){outline:3px solid #2580b1;outline-offset:2px}
+.pp-compare .pp-conflict input:focus-visible{outline:none}
+.pp-compare .pp-conflict .pp-submitted-answer{scrollbar-color:#87a99f transparent;max-height:clamp(9rem,26dvh,16rem)}
+.pp-compare-defaults{border-block:1px solid var(--line);margin:10px 0 16px}
+.pp-compare-defaults summary{cursor:pointer;color:var(--leaf);min-height:44px;padding:12px 0;font-size:15px;font-weight:650}
+.pp-compare .pp-compare-apply{margin:14px 0 4px}
+@media(max-width:480px){
+  .pp-compare .pp-compare-apply{padding-inline:10px;width:100%}
+  .pp-compare .pp-conflict{gap:8px}
+  .pp-compare .pp-conflict label{padding:10px}
+}

@@ -299,3 +299,77 @@ test('revision planning is unavailable for stale, incomplete, capped or unrelate
   assert.equal(stale.stale,true);
   assert.equal(api.plan(pack,stale,{...marked,version:3}),null);
 });
+
+test('a private copy is manual, survives an interrupted hand-in and follows the next version',async()=>{
+  const {api,pack,store}=client();
+  const copies=[],submissions=[];
+  const cloud={
+    async saveDraft(d,stamp){
+      assert.equal(stamp,null);
+      const saved={...d,stamp:'2026-12-21T12:00:00.12345'+d.base+'Z'};
+      copies.push(saved);
+      return saved;
+    },
+    async submit(row,stamp){
+      assert.equal(stamp,copies.at(-1).stamp);
+      submissions.push(row);
+      return submissions.length>1;
+    },
+    async removeDraft(stamp){assert.equal(stamp,copies.at(-1).stamp);}
+  };
+  const options={...context,cloud},first=api.archive(pack,options);
+  first.draft(ids[1],{...first.answers,[ids[0]]:'school'});
+  assert.equal(copies.length,0);
+  await first.syncCopy();
+  const {api:other,store:otherStore}=client();
+  const next=other.archive(pack,options,[],copies[0]);
+  assert.equal(next.current,ids[1]);
+  assert.equal(next.answers[ids[0]],'school');
+  assert.equal(otherStore.size,0);
+  next.draft(ids[1],{...next.answers,[ids[1]]:'home'});
+  assert.equal(next.copy.matches,false);
+  assert.equal(copies.length,1);
+  const resumed=other.archive(pack,options,[],copies[0]);
+  assert.equal(resumed.comparison,null);
+  await assert.rejects(resumed.submit(),/not confirmed/);
+  assert.equal(resumed.copy.saved,true);
+  await resumed.submit();
+  assert.equal(resumed.copy.saved,false);
+  assert.equal(otherStore.size,0);
+  resumed.draft(ids[0],{...resumed.answers,[ids[0]]:'revision'});
+  await resumed.syncCopy();
+  assert.equal(copies[1].base,1);
+  assert.equal(resumed.exportFile().versions[0].answers[ids[0]],'school');
+  await resumed.syncCopy(true);
+  assert.equal(resumed.copy.saved,false);
+  assert.equal(other.archive(pack,options,[resumed.latest()]).answers[ids[0]],'revision');
+  assert.ok(store.size>0);
+});
+
+test('a different server revision needs comparison before editing, submitting or replacing a copy',async()=>{
+  const {api,pack}=client();
+  let calls=0;
+  const options={...context,cloud:{
+    async submit(){calls++;},
+    async saveDraft(d,stamp){calls++;return {...d,stamp:'2026-12-21T12:01:00.000123Z'};}
+  }};
+  const one=api.archive(pack,options);
+  one.draft(ids[0],{...one.answers,[ids[0]]:'school'});
+  await one.syncCopy();
+  one.draft(ids[0],{...one.answers,[ids[1]]:'another edit'});
+  const remote={base:0,current:ids[1],answers:{[ids[0]]:'home',[ids[1]]:''},stamp:'2026-12-21T12:01:00.000124Z'};
+  const next=api.archive(pack,options,[],remote);
+  const {local}=next.comparison;
+  assert.equal(local.answers[ids[0]],'school');
+  await assert.rejects(next.submit(),/Compare/);
+  await assert.rejects(next.syncCopy(),/Compare/);
+  await assert.rejects(next.syncCopy(true),/Compare/);
+  assert.throws(()=>next.draft(ids[0],remote.answers),/Compare/);
+  next.applyCopy({...local,answers:{...local.answers,[ids[0]]:'home'}});
+  assert.equal(calls,1);
+  const chosen=api.archive(pack,options,[],remote);
+  assert.equal(chosen.comparison,null);
+  assert.equal(chosen.answers[ids[1]],'another edit');
+  assert.equal(chosen.answers[ids[0]],'home');
+  assert.throws(()=>api.archive(pack,options,[],{...remote,base:1}));
+});

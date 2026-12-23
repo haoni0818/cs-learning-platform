@@ -12,6 +12,7 @@ const root='projects/__PUBLIC_PROJECT__/databases/(default)/documents';
 const pack='/paperPacks/ch1-week-01-original',uid='fixture-student',profile='CS-AAAAAAAA';
 const key=(group,v=1,owner=uid)=>pack+'/'+group+'/'+owner+'_'+v;
 const draft=root+key('markDrafts'),feedback=root+key('feedback');
+const accountPath=pack+'/studentDrafts/'+uid,draftHeader=accountPath+'?mask.fieldPaths=version';
 const stamp='2026-12-22T08:30:00.123456Z',later='2026-12-22T08:30:00.123457Z';
 const received='2026-12-22T08:30:00.123Z',transaction='ERMAAAAAAAAA';
 const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
@@ -34,8 +35,9 @@ function marks(isDraft=false,v=1){
     fields:{uid:str(uid),version:num(v),items:{mapValue:{fields:Object.fromEntries(rows)}}}};
 }
 function fixture(withPack=false){
-  const window={},calls=[],queue=[];
+  const window={},calls=[],queue=[],draftReads=[];
   const enqueue=(data,status=200)=>queue.push({data,status});
+  const enqueueDraft=(data,status=200)=>draftReads.push({data,status});
   async function fetch(url,opts){
     const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
     if(url.includes('accounts:signInWithPassword?'))return reply({localId:uid,idToken:'session'});
@@ -46,6 +48,10 @@ function fixture(withPack=false){
     assert.equal(opts.cache,'no-store');
     assert.equal(opts.referrerPolicy,'no-referrer');
     calls.push({path:url.slice(base.length),method:opts.method,body:opts.body&&JSON.parse(opts.body)});
+    if(url===base+accountPath||url===base+draftHeader){
+      const {data,status}=draftReads.shift()||{data:{},status:404};
+      return reply(await data,status);
+    }
     if(withPack&&url===base+pack)return reply({fields:{format:str('fixture'),title:str('Example'),
       ids:{arrayValue:{values:Object.keys(items).map(str)}}}});
     if(withPack&&url.startsWith(base+pack+'/items/')){
@@ -59,8 +65,8 @@ function fixture(withPack=false){
   vm.runInNewContext(client,{window,fetch,location:{href:'https://example.invalid/'},URL,AbortController,
     setTimeout,clearTimeout,sessionStorage:{removeItem(){}}});
   const cloud=window.ClassCloud;
-  async function login(role){
-    enqueue({fields:{role:str(role),code:str(profile)}});
+  async function login(role,course='g11'){
+    enqueue({fields:{role:str(role),code:str(profile),course:str(course)}});
     await cloud[role+'Login'](profile,'fixture');
     calls.length=0;
   }
@@ -72,10 +78,10 @@ function fixture(withPack=false){
     for(const documents of [docs,drafts,published])enqueue({documents});
     return cloud.readPapers();
   }
-  return {cloud,login,enqueue,calls,roster};
+  return {cloud,login,enqueue,enqueueDraft,calls,roster};
 }
 
-test('only the student can read their latest status, without fetching answers, drafts or prior feedback',async()=>{
+test('only the student can read their latest status, without fetching answers, draft text or prior feedback',async()=>{
   const {cloud,login,enqueue,calls}=fixture();
   await assert.rejects(cloud.paperStatus(),/Sign in/);
   await login('teacher');
@@ -90,13 +96,13 @@ test('only the student can read their latest status, without fetching answers, d
   for(const row of await Promise.all([cloud.paperStatus(),cloud.paperStatus()]))assert.deepEqual(plain(row),summary);
   assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received'),
     key('feedback',2)+'?mask.fieldPaths=uid&mask.fieldPaths=version'+
-      Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join('')]);
+      Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join(''),draftHeader]);
   assert.ok(calls.every(c=>c.method==='GET'));
   cloud.logout();
   await login('student');
   enqueue({},404);
   assert.deepEqual(plain(await cloud.paperStatus()),{version:0});
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
 });
 
 test('pending feedback, invalid receipt or mark references and sign-out are distinct states',async()=>{
@@ -126,15 +132,16 @@ test('explicit refresh can see another tab’s new receipt without downloading a
   enqueue({},404);
   assert.deepEqual(plain(await cloud.paperStatus()),{version:0});
   assert.deepEqual(plain(await cloud.paperStatus({type:'focus'})),{version:0});
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
   const one=receipt(1);
   one.fields.submitted=num(0);
   enqueue(one);enqueue({},404);enqueue({},404);
   const [fresh,cached]=await Promise.all([cloud.paperStatus(true),cloud.paperStatus()]);
   assert.deepEqual(plain(fresh),{version:1,received});
   assert.equal(fresh,cached);
-  assert.equal(calls.length,4);
-  for(const call of calls.slice(0,3))assert.match(call.path,/\?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received$/);
+  assert.equal(calls.length,6);
+  for(const call of calls.filter(c=>c.path.includes('/handins/')))
+    assert.match(call.path,/\?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received$/);
   for(const value of [undefined,{timestampValue:'invalid'},{timestampValue:'2026-02-31T00:00:00Z'}]){
     one.fields.received=value;
     enqueue(one);enqueue({},404);enqueue({},404);
@@ -191,6 +198,118 @@ test('a new receipt uses the server transform and a lost one must match every an
   await assert.rejects(lost());
   actual.fields.answers.mapValue.fields[first]=str(answers[first]);
   assert.deepEqual(plain(await lost()),{received});
+});
+
+const responses=Object.fromEntries(Object.keys(items).map(k=>[k,k===first?'A first line':'']));
+const pending={base:0,current:first,answers:responses};
+const upload={version:1,submitted:received,answers:responses};
+function accountCopy(version=1,updateTime=stamp){
+  const fields=Object.fromEntries(Object.entries(responses).map(([k,v])=>[k,str(v)]));
+  return {name:root+accountPath,updateTime,fields:{version:num(version),current:str(first),
+    updated:{timestampValue:received},answers:{mapValue:{fields}}}};
+}
+
+test('an explicit account save writes only answers and position then clears on the same hand-in',async()=>{
+  const {cloud,login,enqueue,enqueueDraft,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  await assert.rejects(work.saveDraft(pending,null),{code:'conflict'});
+  enqueue({},404);
+  const {accountDraft,draftUnavailable}=await work.load();
+  assert.equal(accountDraft,null);
+  assert.equal(draftUnavailable,false);
+  assert.ok(calls.every(c=>c.method==='GET'));
+  const {updated,...fields}=accountCopy().fields;
+  enqueue({writeResults:[{updateTime:stamp}]});
+  const saved=await work.saveDraft({...pending,notes:'never send this'},null);
+  assert.deepEqual(plain(saved),{...pending,stamp});
+  assert.deepEqual(calls.at(-1).body.writes,[{update:{name:root+accountPath,fields},
+    currentDocument:{exists:false},updateTransforms:[{fieldPath:'updated',setToServerValue:'REQUEST_TIME'}]}]);
+  enqueue({},404);enqueueDraft({name:root+accountPath,fields:{version:num(1)}});
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:0,draftVersion:1});
+  assert.equal(calls.at(-1).path,draftHeader);
+  enqueue({writeResults:[{updateTime:later}]});
+  const revised={...responses,[first]:'Another line'};
+  await work.saveDraft({...pending,answers:revised},stamp);
+  assert.deepEqual(calls.at(-1).body.writes[0].currentDocument,{updateTime:stamp});
+  await assert.rejects(work.submit(upload,stamp),{code:'conflict'});
+  enqueue({writeResults:[{updateTime:later,transformResults:[updated]},{}]});
+  assert.deepEqual(plain(await work.submit({...upload,answers:revised},later)),{received});
+  const [write,remove]=calls.at(-1).body.writes;
+  assert.equal(write.update.name,root+key('handins'));
+  assert.deepEqual(write.currentDocument,{exists:false});
+  assert.deepEqual(remove,{delete:root+accountPath,currentDocument:{updateTime:later}});
+  enqueue(receipt(1));enqueue({},404);enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received});
+});
+
+test('a revision draft stays separate from receipts, and removal is conditional on its precise stamp',async()=>{
+  const {cloud,login,enqueue,enqueueDraft,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue(receipt(1));enqueue({},404);enqueue({},404);enqueueDraft(accountCopy(2));
+  const data=await work.load(),reads=calls.length;
+  assert.deepEqual(plain(data.accountDraft),{...pending,base:1,stamp});
+  assert.equal(data.versions[0].answers[first],'Answer 1');
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received,draftVersion:2});
+  await assert.rejects(work.submit({...upload,version:2}),{code:'conflict'});
+  await assert.rejects(work.removeDraft(later),{code:'conflict'});
+  await assert.rejects(work.saveDraft(pending,stamp),{code:'conflict'});
+  assert.equal(calls.length,reads);
+  enqueue({writeResults:[{}]});
+  assert.equal(await work.removeDraft(stamp),null);
+  assert.deepEqual(calls.at(-1).body.writes,[{delete:root+accountPath,currentDocument:{updateTime:stamp}}]);
+  enqueue(receipt(1));enqueue({},404);enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received});
+});
+
+test('an unreadable or foreign draft keeps the paper editable locally and blocks unreviewed writes',async()=>{
+  const {cloud,login,enqueue,enqueueDraft,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  const bad=accountCopy();
+  bad.fields.answers.mapValue.fields[first]=str('x'.repeat(4001));
+  for(const row of [null,bad,accountCopy(2),{...accountCopy(),name:root+accountPath+'-other'}]){
+    enqueue({},404);enqueueDraft(row,row?200:503);
+    const page=await work.load();
+    assert.equal(page.pack.items.length,8);
+    assert.equal(page.accountDraft,null);
+    assert.equal(page.draftUnavailable,true);
+    await assert.rejects(work.saveDraft(pending,null),{code:'conflict'});
+    await assert.rejects(work.submit(upload),{code:'conflict'});
+    await assert.rejects(work.removeDraft(stamp),{code:'conflict'});
+  }
+  assert.ok(calls.every(c=>c.method==='GET'));
+  enqueue({},404);
+  await work.load();
+  await login('student','g12');
+  await assert.rejects(work.saveDraft(pending,null),/Signed out/);
+  assert.throws(()=>cloud.paperWork(),/G11/);
+  await assert.rejects(cloud.paperStatus(),/G11/);
+  assert.equal(calls.length,0);
+});
+
+test('a dropped response acknowledges only an identical draft and leaves a newer device copy untouched',async()=>{
+  const {cloud,login,enqueue,enqueueDraft,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue({},404);
+  await work.load();
+  for(const answers of [{}, {...responses,extra:'x'}, {...responses,[first]:'\x00'},{...responses,[first]:' '}]){
+    await assert.rejects(work.saveDraft({...pending,answers},null),/answers/);
+  }
+  assert.ok(calls.every(c=>c.method==='GET'));
+  enqueue({},503);enqueueDraft(accountCopy());
+  assert.deepEqual(plain(await work.saveDraft(pending,null)),{...pending,stamp});
+  const newer=accountCopy(1,later);
+  newer.fields.current=str(Object.keys(items)[1]);
+  enqueue({},409);enqueueDraft(newer);
+  await assert.rejects(work.saveDraft(pending,stamp),{code:'conflict'});
+  enqueue({},409);enqueueDraft(newer);
+  await assert.rejects(work.removeDraft(stamp),{code:'conflict'});
+  enqueue({},403);enqueue({},404);
+  await assert.rejects(work.submit(upload,stamp),{code:'conflict'});
+  assert.equal(calls.filter(c=>c.method==='POST').length,4);
 });
 
 test('teacher joins drafts and feedback to the exact roster receipt and rejects ambiguous codes',async()=>{
