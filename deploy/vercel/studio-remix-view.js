@@ -145,9 +145,15 @@ window.StudioRemixView=(()=>{
       form.remove();
       const block=add(panel,'div','feedback '+(correct?'yes':'no'));
       block.setAttribute('role','status');
-      const suffix=item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:'';
-      add(block,'strong','',correct?'Correct':'The answer is '+item.answer+suffix);
-      terms(add(block,'p','remix-copy'),item.explanation);
+      if(correct){
+        add(block,'strong','','Correct');
+        terms(add(block,'p','remix-copy'),item.explanation);
+      }else{
+        const coach=window.RepairCoach;
+        const answer=coach.normalise(original,raw);
+        const code=coach.match(skill,index,answer);
+        coach.feedback(block,{id:skill,index,item,answer,code},api);
+      }
       finish(correct,item,raw,add(panel,'div','remix-finish'));
     };
   }

@@ -90,7 +90,7 @@
 
   // Keep one reference per missed question, independent of the schedule.
   // This also covers extra practice. No free text goes into the book.
-  function remember(state, id, index, correct, origin) {
+  function remember(state, id, index, correct, origin, repair) {
     if (!map(state) || !skill(id) || !natural(index) ||
         typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
@@ -100,6 +100,10 @@
     if (!map(state.skillMisses)) state.skillMisses = {};
     const via = (before?.via || 0) | (correct ? 0 : origin);
     const row = {index, via, corrected: correct};
+    // Keep only a closed coaching code for the latest actual miss. An
+    // unrecognised new miss clears the previous advice for this variant.
+    const code = correct ? before?.repair : repair;
+    if (root.RepairCoach?.valid(id,index,code)) row.repair = code;
     const others = previous.filter(m => m?.index !== index);
     state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
   }

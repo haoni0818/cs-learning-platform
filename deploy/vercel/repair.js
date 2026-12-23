@@ -1,0 +1,122 @@
+'use strict';
+
+// Only the bank key and the validated response are used for the comparison.
+// Match a pattern, never infer what a student was thinking from one number.
+window.RepairCoach=((data)=>{
+  const checks=[...window.RepairBits,...window.RepairMedia];
+  function normalise(q,raw){
+    let v=raw.normalize('NFKC').replaceAll('−','-').trim();
+    if(q.format==='letter'){
+      if(!/^[a-zA-Z]$/.test(v))throw Error('Enter one letter using the correct case.');
+      return v;
+    }
+    if(['binary','hex'].includes(q.format)){
+      const bin=q.format==='binary';
+      const valid=bin?/^(?:0b)?[01](?: *[01])*$/i:/^(?:0x)?[0-9a-f]+$/i;
+      const digits=v.replace(bin?/^0b/i:/^0x/i,'').replaceAll(' ','');
+      if(!valid.test(v)||digits.length!==q.answer.length)throw Error('Enter '+q.answer.length+' '+(bin?'binary':'hexadecimal')+' digits, including any leading zeros.');
+      return digits.toUpperCase();
+    }
+    if(q.unit==='%')v=v.replace(/ *%$/,'');
+    if(!/^[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)(?:\.0+)?$/.test(v))throw Error('Enter a whole number without units.');
+    const digits=v.replace(/[ ,]/g,'').replace(/\.0+$/,'');
+    const n=Number(digits);
+    return Number.isSafeInteger(n)?String(n):digits;
+  }
+  function row(id,index){
+    if(!Number.isInteger(id)||!Number.isInteger(index))return;
+    return data?.matches[id]?.[index];
+  }
+  function valid(id,index,code){
+    const candidates=row(id,index);
+    return !!candidates&&typeof code==='string'&&Object.hasOwn(data.guides,code)&&
+      Object.values(candidates).includes(code);
+  }
+  function match(id,index,answer){
+    const candidates=row(id,index);
+    if(!candidates||typeof answer!=='string'||!Object.hasOwn(candidates,answer))return;
+    const code=candidates[answer];
+    if(valid(id,index,code))return code;
+  }
+  function exercise(id,index,code){
+    if(!row(id,index))return;
+    return valid(id,index,code)?data.guides[code]:checks[id];
+  }
+  function display(item,value){
+    if(item.format==='binary'&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
+    if(item.format!=='denary'||!item.unit||item.unit==='denary')return value;
+    return value+(item.unit==='%'?'':' ')+item.unit;
+  }
+
+  // This is an optional, separate question. It never calls the grading,
+  // saving or navigation handlers for the original attempt.
+  function step(host,q,{add,button},label){
+    const wrap=add(host,'details','repair-step');
+    const caption=add(wrap,'summary','',label||'Try one quick check');
+    const body=add(wrap,'div','repair-inner');
+    const prompt=add(body,'p','repair-prompt',q.prompt);
+    const choices=add(body,'div','repair-choices');
+    choices.setAttribute('role','group');
+    choices.setAttribute('aria-label',prompt.textContent);
+    const note=add(body,'div','repair-note');
+    note.setAttribute('role','status');
+    const controls=q.options.map((option,i)=>button(choices,'repair-option',option,()=>{
+      if(controls[i].disabled)return;
+      const right=i===q.key;
+      for(const [j,el] of controls.entries()){
+        el.disabled=true;
+        if(j===q.key)el.classList.add('is-answer');
+        else if(!right)el.classList.add('is-miss');
+      }
+      caption.textContent='Quick check complete';
+      add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      add(note,'p','',q.why);
+      note.tabIndex=-1;
+      note.focus({preventScroll:true});
+      note.scrollIntoView({block:'nearest'});
+    }));
+  }
+
+  function compare(block,item,answer,helpers){
+    const {add}=helpers;
+    const strip=add(block,'div','repair-compare');
+    const digits=['binary','hex'].includes(item.format)&&answer.length===item.answer.length;
+    if(digits){
+      const positions=Array.from(answer,(_,i)=>i).filter(i=>answer[i]!==item.answer[i]);
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label','Different digits from the left · '+positions.map(i=>i+1).join(', '));
+    }
+    for(const [label,value] of [['Your answer',answer],['Correct answer',item.answer]]){
+      const cell=add(strip,'div','repair-value');
+      add(cell,'span','',label);
+      if(!digits){
+        add(cell,'strong','',display(item,value));continue;
+      }
+      const word=add(cell,'strong','repair-word');
+      for(const [i,digit] of Array.from(value).entries()){
+        if(i&&i%4===0&&value.length%4===0)word.append(' ');
+        if(answer[i]===item.answer[i])word.append(digit);
+        else add(word,'mark','',digit);
+      }
+    }
+  }
+
+  function feedback(block,{id,index,item,answer,code},helpers){
+    const {add,terms}=helpers;
+    const q=exercise(id,index,code);
+    if(!q)return false;
+    block.classList.add('repair-feedback');
+    if(answer!==undefined)compare(block,item,answer,helpers);
+    else add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+    if(q.tip&&answer!==undefined)add(block,'p','repair-tip',q.tip);
+    terms(add(block,'p','repair-working'),item.explanation);
+    step(block,q,helpers,answer===undefined&&q.title?'Quick check · '+q.title:'');
+    return true;
+  }
+  function revisit(host,id,index,code,helpers){
+    const q=exercise(id,index,code);
+    if(!q)return;
+    step(host,q,helpers,q.title?'Quick check · '+q.title:'');
+  }
+  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit});
+})(/*CHAPTER_ONE_COACHING*/null);

@@ -15,6 +15,7 @@ if not __package__:
 
 import daily_quick
 from scripts import build_study_preview as preview
+from scripts.guest_coaching import coaching
 from starter_cards import CONCEPT_CARDS
 
 
@@ -35,7 +36,7 @@ TOPICS = (
 )
 
 
-def _items(topic, step):
+def _examples(topic, step):
     make = daily_quick.BUILDERS[topic]
     rng = Random(f"public-study-v1:{topic}:{step}")
     unique = {}
@@ -44,13 +45,17 @@ def _items(topic, step):
         q = make(rng, step)
         if q.prompt in unique:
             continue
-        unique[q.prompt] = dict(prompt=q.prompt, answer=q.answer, unit=q.unit, format=q._notation,
-                                hint=q.hint, explanation=q.explanation)
+        unique[q.prompt] = q
         if len(unique) == 16:
             break
     if not unique:
         raise ValueError("A public skill is missing questions")
     return list(unique.values())
+
+
+def _items(topic, step):
+    return [dict(prompt=q.prompt, answer=q.answer, unit=q.unit, format=q._notation,
+                 hint=q.hint, explanation=q.explanation) for q in _examples(topic, step)]
 
 
 def bank():
@@ -111,7 +116,17 @@ def build(out, student_origin=None):
                "deploy/vercel/studio-log.js", "deploy/vercel/studio-drafts.js", "deploy/vercel/studio-editor.js",
                "deploy/vercel/studio-round.js", "deploy/vercel/studio-remix.js",
                "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js")
-    files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules)])
+    # Compile feedback from the same stable example order as the bank.
+    # Raw responses are never needed to build, train or fetch a diagnosis.
+    coach = _file("deploy/vercel/repair.js")
+    marker = b"/*CHAPTER_ONE_COACHING*/null"
+    if coach.count(marker) != 1:
+        raise ValueError("Missing or duplicate Chapter 1 coaching slot")
+    payload = json.dumps(coaching(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    files["recall.js"] = b"\n;\n".join([files["recall.js"], *map(_file, modules),
+                                        _file("deploy/vercel/repair-bits.js"),
+                                        _file("deploy/vercel/repair-media.js"),
+                                        coach.replace(marker, payload)])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
@@ -124,7 +139,8 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/case-practice.css"),
                                     _file("deploy/vercel/lab.css"),
                                     _file("deploy/vercel/studio.css"),
-                                    _file("deploy/vercel/studio-remix-view.css")))
+                                    _file("deploy/vercel/studio-remix-view.css"),
+                                    _file("deploy/vercel/repair.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

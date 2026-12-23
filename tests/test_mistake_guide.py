@@ -3,10 +3,33 @@ from random import Random
 import unittest
 
 import daily_items as items
+import daily_quick
 import mistake_guide as guide
 
 
 class Misconceptions(unittest.TestCase):
+    def test_saving_before_dictionary_is_larger_than_the_net_saving(self):
+        # Six copies of a seven-byte word become six one-byte codes.
+        # The apparent 36-byte saving still owes 8 bytes for the dictionary.
+        q = daily_quick._compression(Random(0), 2)
+        self.assertEqual(q.answer, str(36 - 8))
+        code = guide.identify(q, "36")
+        self.assertEqual(code, "dict_omitted")
+        detail = guide.public(code)["guide"]
+        self.assertIn("Subtract", detail["tip"])
+        self.assertEqual(detail["options"][detail["key"]], "Dictionary and all replacement codes")
+
+    def test_run_packing_asks_for_the_minimum_and_makes_exact_fits_clear(self):
+        for code in ("run_remainder", "run_extra", "run_pixel"):
+            detail = guide.public(code)["guide"]
+            self.assertIn("minimum", detail["prompt"])
+            self.assertEqual(detail["options"][detail["key"]], "Two")
+
+    def test_feedback_describes_matches_without_claiming_a_students_reasoning(self):
+        for code in guide._RULES:
+            tip = guide.public(code)["guide"]["tip"]
+            self.assertNotRegex(tip, r"(?i)\b(?:you (?:forgot|assumed|misread|used|thought|ignored|counted)|this (?:assumes|treats|counts|stores|combines))\b", code)
+
     def test_every_rule_and_every_question_is_reachable(self):
         remaining=set(guide._RULES)
         groups=set()

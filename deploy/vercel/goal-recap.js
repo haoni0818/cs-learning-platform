@@ -9,8 +9,8 @@ window.GoalRecap = (() => {
     return node;
   }
 
-  // Only the outcome leaves this form. First attempts and the review
-  // calendar remain independent of these optional corrections.
+  // Only the outcome and an optional closed hint code leave this form.
+  // Keep the first attempt and the review calendar unchanged.
   function retry(detail,row,status,{check,record,offer}) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
@@ -33,7 +33,10 @@ window.GoalRecap = (() => {
       let right;
       try { right = check(row.item,input.value); }
       catch (error) { note.textContent = error.message; input.focus(); return; }
-      const saved = record(row,right);
+      const coach = window.RepairCoach;
+      const code = !right && coach && Number.isInteger(row.id)
+        ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
+      const saved = record(row,right,code);
       if (right && saved) {
         status.className = 'was-fixed';
         status.textContent = 'Corrected';
@@ -48,7 +51,8 @@ window.GoalRecap = (() => {
       if (saved) {
         status.className = 'was-missed';
         status.textContent = 'Missed';
-        note.textContent = 'Not quite. '+(row.item.hint || 'Try again or check the solution.');
+        const tip = code && coach.exercise(row.id,row.index,code)?.tip;
+        note.textContent = 'Not quite. '+(tip || row.item.hint || 'Try again or check the solution.');
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
       }
