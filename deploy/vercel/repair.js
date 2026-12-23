@@ -119,5 +119,5 @@ window.RepairCoach=((data)=>{
     if(!q)return;
     step(host,q,helpers,q.title?'Quick check · '+q.title:'');
   }
-  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit,step});
+  return Object.freeze({normalise,match,valid,exercise,display,compare,feedback,revisit,step});
 })(/*CHAPTER_ONE_COACHING*/null);

@@ -26,13 +26,14 @@ window.WarmupView=(()=>{
     return false;
   }
 
-  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview}){
+  function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
     // Standalone skill examples have no homework ID, score or saved state.
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
+    const revising=!preview&&Number.isInteger(revision?.number)&&revision.number>0&&typeof revision.onEdit==='function';
     host.replaceChildren();
     const top=add(host,'div','warmup-head');
-    add(top,'strong','',skill?'Quick practice':'Class warm-up');
+    add(top,'strong','',revising?'Practice · Q'+revision.number:skill?'Quick practice':'Class warm-up');
     button(top,'small-btn',back,close);
     const question=add(host,'article','question');
     const header=add(question,'div','question-kicker');
@@ -69,14 +70,38 @@ window.WarmupView=(()=>{
       try{right=check(item,input.value);}
       catch(err){error.textContent=err.message;input.focus();return;}
       const result=skill?null:record(state,q,variant,right,save);
-      const answer=window.RepairCoach.display(item,item.answer);
+      const coach=window.RepairCoach;
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
-      add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+answer);
+      if(revising&&!right){
+        // Filtered skill examples have different positions from the bank.
+        // Compare the displayed question directly instead of inferring a skill.
+        coach.compare(feedback,item,coach.normalise(item,input.value),{add});
+      }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
       terms(add(feedback,'p'),item.explanation);
       if(result!==null)add(feedback,'small','review-note',
         result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
+      if(revising){
+        let other;
+        for(let step=1;step<items.length;step++){
+          const i=(variant+step)%items.length;
+          if(items[i].prompt.trim()!==item.prompt.trim()){other=i;break;}
+        }
+        const edit=['warmup-edit','Edit Q'+revision.number,()=>revision.onEdit()];
+        const retry=['warmup-more','Try another example',()=>change(other)];
+        const actions=other===undefined?[edit]:right&&!helped?[edit,retry]:[retry,edit];
+        for(const [i,[cls,label,act]] of actions.entries()){
+          const action=button(question,(i?'exit ':'primary ')+cls,label,()=>{
+            if(question.isConnected)act();
+          });
+          if(!i){
+            action.focus({preventScroll:true});
+            action.scrollIntoView({block:'nearest'});
+          }
+        }
+        return;
+      }
       const done=preview?null:button(question,'primary','Done',close);
       const more=button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
       const next=done??more;

@@ -198,6 +198,35 @@ window.PaperPack=(()=>{
     };
   }
 
+  // This is a view of the current draft. Editing a response says nothing
+  // about its correctness, and neither grades nor text belong in the plan.
+  function plan(pack,book,marked){
+    if(!Array.isArray(pack?.items)||typeof book?.latest!=='function'||book.stale||
+       !Number.isInteger(marked?.version)||marked.version<1||marked.version>=maxVersions||
+       !Array.isArray(marked.review)||!marked.review.length)return null;
+    const latest=book.latest();
+    if(latest?.version!==marked.version)return null;
+    const answers=book.answers,review=new Set(marked.review);
+    const indices=[],edited=[],remaining=[];
+    const content=text=>text.trim().replace(/\r\n?/g,'\n');
+    for(const [i,q] of pack.items.entries()){
+      const id=q?.id,mark=marked.items?.[id]?.mark;
+      const before=latest.answers?.[id],draft=answers?.[id];
+      if(!id||!Number.isInteger(q.marks)||q.marks<1||!Number.isInteger(mark)||mark<0||mark>q.marks||
+         review.has(i)!==(mark<q.marks)||!field(before)||!field(draft))return null;
+      if(mark===q.marks)continue;
+      indices.push(i);
+      const value=content(draft);
+      if(value&&value!==content(before))edited.push(i);
+      else remaining.push(i);
+    }
+    if(indices.length!==marked.review.length)return null;
+    const current=book.editing?pack.items.findIndex(q=>q.id===book.current):0;
+    if(current<0)return null;
+    const resume=remaining.find(i=>i>=current)??remaining[0]??null;
+    return {indices,edited,remaining,resume};
+  }
+
   // A return is a complete set of marks for exactly one submitted version.
   // Keep it separate from the archive, including exports and local drafts.
   function returnedMarks(pack,versions,rows){
@@ -232,7 +261,7 @@ window.PaperPack=(()=>{
     return result;
   }
 
-  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall}){
+  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall,progress,resume}){
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
     const leave=button(head,'pp-link','‹ Back',close);
@@ -241,13 +270,14 @@ window.PaperPack=(()=>{
     error.setAttribute('role','alert');
     const page=add(root,'div','pp-sheet');
     let pack,book,answers,current,loading=false,dirty=false,sending=false,rebased=false;
-    let feedback=new Map(),feedbackUnavailable=false,returnTimer=null;
+    let feedback=new Map(),feedbackUnavailable=false,returnTimer=null,stopLayout=null;
     const available=()=>root.isConnected;
     function showError(e){
       error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
       error.scrollIntoView({block:'nearest'});
     }
     function clear(){
+      stopLayout?.();stopLayout=null;
       if(returnTimer!==null){clearTimeout(returnTimer);returnTimer=null;}
       root.querySelector('.pp-view')?.dispose?.();
       const canvas=page.querySelector('canvas');
@@ -263,6 +293,15 @@ window.PaperPack=(()=>{
       if(pack&&!cloud){start();return;}
       release();back();
     }
+    // Keep a small, in-memory hint for Today. Never send draft text, teacher
+    // feedback or a list of edits to the synced practice profile.
+    function reportProgress(){
+      if(!cloud||!progress||!available())return;
+      const v=book.latest()?.version;
+      const path=plan(pack,book,feedback.get(v));
+      progress(path?.edited.length?{version:v,resume:path.resume,
+        ids:path.indices.map(i=>pack.items[i].id),edited:path.edited.map(i=>pack.items[i].id)}:null);
+    }
     async function open(data,versions,anchor,returns,unavailable){
       // Decode one at a time, releasing the full-size surface immediately.
       // A corrupt later question must not leave an unusable assignment.
@@ -277,10 +316,17 @@ window.PaperPack=(()=>{
       else{
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+        reportProgress();
         const version=focus?.version,index=pack.items.findIndex(q=>q.id===focus?.id);
         focus=null;
         if(feedback.has(version)&&index>=0)return markedQuestion(version,index);
-        if(feedback.has(book.latest()?.version))return receipt();
+        const marked=feedback.get(book.latest()?.version);
+        if(marked){
+          const path=resume===marked.version?plan(pack,book,marked):null;
+          resume=null;
+          if(path?.edited.length)return path.resume==null?reviewDraft():markedQuestion(marked.version,path.resume);
+          return receipt();
+        }
       }
       if(!book.editing || book.latest()?.version===maxVersions)return receipt();
       edit(pack.items.findIndex(q=>q.id===book.current));
@@ -326,6 +372,7 @@ window.PaperPack=(()=>{
     function save(index){
       try{
         book.draft(pack.items[index].id,answers);
+        reportProgress();
         dirty=false;error.textContent='';return true;
       }catch(e){dirty=true;showError(e);return false;}
     }
@@ -337,8 +384,8 @@ window.PaperPack=(()=>{
       // Keep the site header still when the question is already in view.
       if(root.getBoundingClientRect().top<0)root.scrollIntoView({block:'start'});
     }
-    function showImage(item){
-      const tools=add(page,'div','pp-bar pp-tools');
+    function showImage(item,container=page){
+      const tools=add(container,'div','pp-bar pp-tools');
       const [,series,paper,no]=item.id.split('_');
       add(tools,'span','pp-note','9618/'+paper+' · '+(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · '+no.toUpperCase());
       const zoom=add(tools,'div','pp-zoom');
@@ -351,7 +398,7 @@ window.PaperPack=(()=>{
       more.setAttribute('aria-label','Zoom in');
       fit.setAttribute('aria-label','Fit to width');
       fit.title='Fit to width';
-      const frame=add(page,'div','pp-view');
+      const frame=add(container,'div','pp-view');
       frame.tabIndex=0;
       frame.setAttribute('role','region');
       frame.setAttribute('aria-label','Question image. Scroll or drag to pan.');
@@ -407,6 +454,19 @@ window.PaperPack=(()=>{
         paint();
       }).catch(e=>{if(canvas.isConnected)showError(e);});
     }
+    function feedbackImage(item){
+      const media=window.matchMedia?.('(max-width:939px)');
+      if(!media)return showImage(item);
+      const original=add(page,'details','pp-original');
+      const control=add(original,'summary','','Original question');
+      let smallOpen=false;
+      control.onclick=()=>{if(media.matches)smallOpen=!original.open;};
+      const adapt=()=>{original.open=!media.matches||smallOpen;};
+      adapt();
+      media.addEventListener?.('change',adapt);
+      stopLayout=()=>media.removeEventListener?.('change',adapt);
+      showImage(item,original);
+    }
     function teacherNote(host,item,version,editing=false){
       const comment=feedback.get(version)?.items[item.id].comment.trim();
       if(!comment)return;
@@ -433,6 +493,7 @@ window.PaperPack=(()=>{
     function edit(index,revision=false){
       const begin=()=>{
         answers=book.answers;
+        reportProgress();
         question(index,revision);
       };
       if(!book.stale)return begin();
@@ -480,6 +541,16 @@ window.PaperPack=(()=>{
       keep.disabled=true;
       button(page,'pp-link','Decide later',receipt);
     }
+    // Only the latest graded version can receive edits. Progress is derived
+    // from the private draft every time, including after a reload or undo.
+    function nextReview(path,index){
+      return path?.remaining.find(i=>i>index)??path?.remaining.find(i=>i<index);
+    }
+    function reviewDraft(){
+      answers=book.answers;
+      current=pack.items.findIndex(q=>q.id===book.current);
+      showReview();
+    }
     function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
@@ -499,15 +570,17 @@ window.PaperPack=(()=>{
       const area=add(response,'textarea','pp-answer');
       label.htmlFor=area.id='pp-answer';
       area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
-      area.setAttribute('autocorrect','off');area.rows=6;
+      area.setAttribute('autocorrect','off');area.rows=revision?4:6;
       area.placeholder='Label each part on a new line. Keep your code indentation.';
       area.value=answers[item.id];
       const count=add(response,'div','pp-count');
       count.textContent=area.value.length+' / 4,000';
+      let updateRoute=null;
       area.oninput=()=>{
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
         status.textContent=save(index)?'Draft saved':'Not saved';
+        updateRoute?.();
       };
       const nav=add(response,'div','pp-bar pp-actions');
       if(revision){
@@ -516,7 +589,25 @@ window.PaperPack=(()=>{
         }else button(nav,'pp-link','‹ Feedback',()=>{
           if(!dirty||save(index))markedQuestion(previous.version,index);
         });
-        button(nav,'primary','Review answers',review);
+        const returned=feedback.get(previous.version);
+        const route=revision===true&&plan(pack,book,returned);
+        if(route&&route.indices.includes(index)&&route.indices.length>1){
+          const go=button(nav,'primary pp-next-fix','',()=>{
+            if(!save(index))return;
+            const next=nextReview(plan(pack,book,returned),index);
+            if(next==null)return review();
+            markedQuestion(previous.version,next);
+          });
+          const skip=button(response,'pp-link pp-check-draft','Review answers',review);
+          updateRoute=()=>{
+            const path=plan(pack,book,returned),next=nextReview(path,index);
+            go.textContent=next==null?'Review answers':'Next · Q'+(next+1)+' →';
+            skip.hidden=next==null;
+            if(!dirty)status.textContent=path?.edited.includes(index)?'Edit saved on this device':
+              'Draft on this device';
+          };
+          updateRoute();
+        }else button(nav,'primary','Review answers',review);
       }else{
         const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
         prev.disabled=index===0;
@@ -531,6 +622,9 @@ window.PaperPack=(()=>{
     }
     function review(){
       if(!save(current))return;
+      showReview();
+    }
+    function showReview(){
       heading('Review answers');
       const answered=pack.items.filter(q=>answers[q.id].trim()).length;
       const previous=book.latest();
@@ -540,6 +634,13 @@ window.PaperPack=(()=>{
           (pack.items.length-changed)+' unchanged from version '+previous.version);
       }
       add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
+      const path=previous&&plan(pack,book,feedback.get(previous.version));
+      if(path?.remaining.length){
+        const info=add(page,'div','pp-bar pp-outstanding');
+        const pending=path.remaining.map(i=>'Q'+(i+1)).join(', ');
+        add(info,'span','pp-note','Still to revise · '+pending);
+        button(info,'pp-link','Review Q'+(path.resume+1),()=>markedQuestion(previous.version,path.resume));
+      }
       const list=add(page,'div','pp-list');
       pack.items.forEach((q,i)=>{
         const text=answers[q.id];
@@ -565,7 +666,7 @@ window.PaperPack=(()=>{
         try{
           await book.submit();
           rebased=false;
-          if(submit.isConnected)receipt();
+          if(submit.isConnected){reportProgress();receipt();}
         }catch(e){
           if(!submit.isConnected)return;
           actions.forEach(el=>el.disabled=false);
@@ -605,6 +706,8 @@ window.PaperPack=(()=>{
       const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
       const partial=mark<item.marks;
+      const path=plan(pack,book,result);
+      const revised=path?.edited.includes(index);
       heading('Teacher feedback · Version '+version);
       const nav=add(page,'div','pp-bar pp-feedback-nav');
       button(nav,'pp-link','‹ Versions',receipt);
@@ -613,21 +716,27 @@ window.PaperPack=(()=>{
       pack.items.forEach((q,i)=>{
         const points=result.items[q.id].mark;
         const option=add(select,'option','','Q'+(i+1)+' · '+points+'/'+q.marks+
-          (points<q.marks?' · Review':' · Full marks'));
+          (points===q.marks?' · Full marks':path?.edited.includes(i)?' · Draft edited':' · Review'));
         option.value=String(i);
       });
       select.value=String(index);
       select.onchange=()=>markedQuestion(version,Number(select.value));
-      showImage(item);
+      feedbackImage(item);
       const panel=add(page,'section','pp-response pp-feedback');
       const line=add(panel,'div','pp-bar pp-result'+(partial?' pp-partial':''));
       add(line,'strong','','Q'+(index+1)+' · '+mark+' / '+item.marks);
-      add(line,'span','',partial?'To review':'Full marks');
+      add(line,'span','',!partial?'Full marks':revised?'Draft edited':'To review');
       const earlier=earlierReturn(version);
       if(earlier)changeNote(panel,mark-earlier.items[item.id].mark,earlier.version);
       teacherNote(panel,item,version);
-      add(panel,'strong','pp-submitted-label','Your submitted answer');
-      add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      if(revised){
+        add(panel,'strong','pp-submitted-label','Your draft · Not submitted');
+        add(panel,'pre','pp-submitted-answer',book.answers[item.id]);
+        previousAnswer(panel,history[version-1],item.id);
+      }else{
+        add(panel,'strong','pp-submitted-label','Your submitted answer');
+        add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      }
       if(earlier)previousAnswer(panel,history[earlier.version-1],item.id,earlier.items[item.id]);
       if(version===latest&&partial&&skill!==undefined){
         recall?.(panel,{skill,stamp:result.stamp,version,id:item.id});
@@ -635,8 +744,9 @@ window.PaperPack=(()=>{
       if(version!==latest){
         add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
       }else if(latest<maxVersions){
+        const useDraft=book.editing&&book.answers[item.id]!==answer;
         button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
-          book.editing?'Continue draft here':'Edit this answer',()=>edit(index,true));
+          useDraft?'Continue draft here':'Edit this answer',()=>edit(index,true));
       }
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
@@ -647,26 +757,59 @@ window.PaperPack=(()=>{
           pending=true;error.textContent='';
           try{
             related.focus({preventScroll:true});
-            const launched=label?practise(item.id,version,skill):practise(item.id,version);
+            const revision=path?{number:index+1,onEdit:()=>{
+              if(!available()||!related.isConnected||page.querySelector('.pp-practise')!==related||
+                  sending||book?.latest()?.version!==version)return;
+              edit(index,true);
+              const area=page.querySelector('.pp-answer');
+              area?.focus({preventScroll:true});
+              area?.scrollIntoView({block:'nearest'});
+            }}:null;
+            const launched=revision?practise(item.id,version,skill,revision):
+              label?practise(item.id,version,skill):practise(item.id,version);
             if(await launched===false)throw Error();
           }catch{
             if(related.isConnected)showError(Error('Related practice is unavailable right now. Try again later.'));
           }finally{pending=false;}
         });
       }
-      const next=result.review.find(i=>i>index);
+      const next=path?nextReview(path,index):result.review.find(i=>i>index);
       if(next!=null)button(panel,'pp-link pp-next-review','Review Q'+(next+1)+' →',()=>markedQuestion(version,next));
+      else if(path?.edited.length)button(panel,'pp-link pp-next-review','Review draft',reviewDraft);
     }
     function returnedSummary(marked){
       const n=marked.review.length;
+      const path=plan(pack,book,marked);
       const box=add(page,'div','pp-bar pp-returned');
       const info=add(box,'div');
       add(info,'strong','pp-score',marked.score+' / '+marked.maximum+' marks');
       const earlier=earlierReturn(marked.version);
       if(earlier)changeNote(info,marked.score-earlier.score,earlier.version);
-      add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
-      button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
-        ()=>markedQuestion(marked.version,marked.review[0]??0));
+      if(!path){
+        add(info,'p','pp-note',n?n+' to review · '+(pack.items.length-n)+' with full marks':'Full marks on every question');
+        button(box,'primary pp-review-feedback',n?'Review feedback':'See marked answers',
+          ()=>markedQuestion(marked.version,marked.review[0]??0));
+        return;
+      }
+      const done=path.edited.length;
+      const progress=add(info,'p','pp-fix-summary',done+' of '+n+' '+(n===1?'answer':'answers')+' revised');
+      const strip=add(info,'div','pp-fix-track');
+      strip.setAttribute('aria-hidden','true');
+      for(const i of path.indices)add(strip,'span',path.edited.includes(i)?'pp-edited':'');
+      if(done)progress.textContent+=' · Draft only';
+      button(box,'primary pp-review-feedback',path.resume===null?'Review draft':
+        (done?'Continue · Q':'Review Q')+(path.resume+1),
+        ()=>path.resume===null?reviewDraft():markedQuestion(marked.version,path.resume));
+      const list=add(page,'details','pp-breakdown');
+      add(list,'summary','','All '+pack.items.length+' questions');
+      pack.items.forEach((q,i)=>{
+        const {skill,mark}=marked.items[q.id];
+        const row=button(list,'pp-breakdown-row','',()=>markedQuestion(marked.version,i));
+        add(row,'strong','','Q'+(i+1));
+        add(row,'span','',mark===q.marks?'Full marks':path.edited.includes(i)?'Draft edited':
+          (window.PaperFocus?.name(skill)||'To review'));
+        add(row,'strong','',mark+' / '+q.marks);
+      });
     }
     // Check just this receipt while it is visible. Never refresh the entire
     // sheet, move focus, or replace a revision the student has started.
@@ -697,6 +840,7 @@ window.PaperPack=(()=>{
     function receipt(){
       const last=book.latest();
       const marked=feedback.get(last.version);
+      reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
       add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
         formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
@@ -704,6 +848,11 @@ window.PaperPack=(()=>{
       else if(cloud){
         const note=add(page,'p','pp-intro','Your teacher can now see this submission.'+
           (feedbackUnavailable?'':' Awaiting feedback for version '+last.version+'.'));
+        if(last.version>1){
+          const before=book.exportFile().versions[last.version-2];
+          const changes=pack.items.flatMap(({id},i)=>last.answers[id]===before.answers[id]?[]:['Q'+(i+1)]);
+          if(changes.length)add(page,'p','pp-note pp-sent-changes','Changed since version '+before.version+' · '+changes.join(', '));
+        }
         watchReturn(note,last.version);
       }
       else add(page,'p','pp-intro','Send this file privately to your teacher. It contains your profile code and all submitted versions, without images or drafts.');
@@ -756,5 +905,5 @@ window.PaperPack=(()=>{
     window.addEventListener('pagehide',hide);
     start();
   }
-  return Object.freeze({render,parse,parsePack,archive});
+  return Object.freeze({render,parse,parsePack,archive,plan});
 })();

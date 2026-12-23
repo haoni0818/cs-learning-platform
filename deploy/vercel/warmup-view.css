@@ -8,6 +8,12 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
 .warmup-panel .question h2{margin:8px 0 22px}
 .warmup-panel .feedback p,.warmup-panel details p{margin:6px 0 0;color:inherit}
 .warmup-panel .question .exit{display:block;margin:8px auto 0}
+.warmup-panel .repair-compare{white-space:normal;line-height:1.35}
+.warmup-panel .repair-value strong{overflow-wrap:anywhere}
+@media(max-width:440px){
+  .warmup-panel .repair-compare{grid-template-columns:minmax(0,1fr);gap:10px}
+  .warmup-panel .repair-value+.repair-value{border-left:0;border-top:1px solid #e8dac0;padding:9px 0 0}
+}
 .warmup-panel .warmup-note{color:var(--muted);font-size:13px;text-align:center;margin:18px 0 0}
 .hw-week .hw-coach{padding:10px 0;margin:8px 0;font-size:15px;line-height:1.55;color:#784216}
 .hw-week .hw-example{display:inline-flex;align-items:center;gap:9px;margin-top:8px;min-height:44px;color:var(--leaf);font-size:15px;font-weight:660}

@@ -16,8 +16,8 @@ const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
   [ids[0]]:{mark:4,comment:''},[ids[1]]:{mark:2,comment:'<img> Check your units.'},
 }});
 
-async function mount(data,options={}){
-  const store=new Map(),events={};
+async function mount(data,options={},store=new Map()){
+  const events={};
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const window={addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
   class Observer{observe(){}disconnect(){}}
@@ -54,7 +54,8 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(get('.pp-submitted-answer').textContent,'second v1');
   assert.equal(get('.pp-teacher-note').querySelector('p').textContent,'<img> Check your units.');
   await click('.pp-practise');
-  assert.deepEqual(practice,[ids[1],1]);
+  assert.deepEqual(practice.slice(0,3),[ids[1],1,undefined]);
+  assert.equal(practice[3].number,2);
   click('.pp-revise-question');
   const answer=get('.pp-answer');
   assert.equal(answer.value,'second v1');
@@ -70,12 +71,48 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(data.versions[1].answers[ids[1]],'revised');
   assert.deepEqual(Object.keys(data.versions[1]).sort(),['answers','submitted','version']);
   assert.match(get('.pp-heading').textContent,/Version 2/);
+  assert.equal(get('.pp-sent-changes').textContent,'Changed since version 1 · Q2');
   assert.equal(get('.pp-returned'),undefined);
   click('.pp-history-feedback');
   assert.equal(get('.pp-submitted-answer').textContent,'second v1');
   assert.equal(get('.pp-revise-question'),undefined);
   events.pagehide();
   assert.equal(get('.pp-teacher-note'),undefined);
+});
+
+test('revision handoff resumes the next gap privately and finishing a draft does not send it',async()=>{
+  const grade=returned(),signals=[];
+  grade.items[ids[0]]={mark:1,comment:'Revisit the units.'};
+  const data={pack,versions:[version(1)],feedback:[grade]};
+  let exercise;
+  const options={practise:(id,v,skill,revision)=>{exercise=revision;},progress:value=>signals.push(value)};
+  const one=await mount(data,options);
+  one.click('.pp-review-feedback');await one.click('.pp-practise');
+  assert.equal(exercise.number,1);
+  exercise.onEdit();
+  const first=one.get('.pp-answer');
+  assert.equal(first.value,'first');
+  first.value='New answer';first.oninput();
+  one.click('.pp-next-fix');
+  assert.equal(one.get('.pp-question-select').value,'1');
+  exercise.onEdit();
+  assert.equal(one.get('.pp-answer'),undefined);
+  assert.equal(signals.at(-1).resume,1);
+  assert.doesNotMatch(JSON.stringify(signals),/New answer|Revisit|CS-/);
+  const stale=await mount(data,{...options,resume:2},one.store);
+  assert.match(stale.get('.pp-fix-summary').textContent,/1 of 2/);
+  const two=await mount(data,{...options,resume:1},one.store);
+  assert.equal(two.get('.pp-question-select').value,'1');
+  two.click('.pp-revise-question');
+  const second=two.get('.pp-answer');
+  second.value='Changed working';second.oninput();
+  assert.equal(signals.at(-1).resume,null);
+  const saved=JSON.stringify([...one.store]);
+  const final=await mount(data,{...options,resume:1},one.store);
+  assert.match(final.get('.pp-change-count').textContent,/2 answers changed/);
+  assert.equal(JSON.stringify([...one.store]),saved);
+  assert.equal(data.versions.length,1);
+  assert.equal(data.versions[0].answers[ids[0]],'first');
 });
 
 test('score comparisons skip pending versions and recall stays with the latest assigned question',async()=>{
@@ -120,7 +157,8 @@ test('a teacher pick launches its exact skill, including zero, without changing 
     click('.pp-review-feedback');
     assert.equal(get('.pp-practise').textContent,'Practise · '+name);
     await click('.pp-practise');
-    assert.deepEqual(chosen,[ids[1],1,skill]);
+    assert.deepEqual(chosen.slice(0,3),[ids[1],1,skill]);
+    assert.equal(chosen[3].number,2);
     assert.equal(get('.pp-submitted-answer').textContent,'second v1');
     assert.equal(store.size,0);
   }

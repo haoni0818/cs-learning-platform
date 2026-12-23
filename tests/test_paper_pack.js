@@ -200,3 +200,63 @@ test('conflicting first drafts require a choice for each answer and survive fail
   assert.throws(()=>first.rebase(resolve),/Another tab/);
   assert.deepEqual({...other.answers},{[ids[0]]:'my A',[ids[1]]:'new B'});
 });
+
+test('revision planning follows the latest returned gaps across draft saves without changing any answers',()=>{
+  const {api,store}=client();
+  const questions=[...ids,'9618_s24_13_q3','9618_s24_13_q4'];
+  const pack=api.parsePack({...input(),items:questions.map(id=>({id,marks:8,images:[image]}))});
+  const byId=values=>Object.fromEntries(questions.map((id,i)=>[id,values[i]]));
+  const submitted='2026-12-01T00:00:00.000Z';
+  const answers=byId(['A\r\n  B','right','', 'final']);
+  const versions=[{version:1,submitted,answers}];
+  const marked={version:1,review:[0,2,3],items:byId([4,8,0,1].map(mark=>({mark,comment:''})))};
+  const options={...context,cloud:{}};
+  const book=api.archive(pack,options,versions);
+  const indices=[0,2,3];
+  function expect(edited,remaining,resume){
+    const saved=[...store];
+    const reopened=api.archive(pack,options,versions);
+    assert.deepEqual(structuredClone(api.plan(pack,reopened,marked)),{indices,edited,remaining,resume});
+    assert.deepEqual([...store],saved);
+    assert.deepEqual({...reopened.answers},{...book.answers});
+  }
+  expect([],indices,0);
+  const draft=byId(['\n A\n  B \t','changed full marks',' \t','']);
+  book.draft(questions[2],draft);
+  expect([],indices,2);
+  draft[questions[2]]='0';
+  book.draft(questions[2],draft);
+  expect([2],[0,3],3);
+  draft[questions[3]]='different';
+  book.draft(questions[3],draft);
+  expect([2,3],[0],0);
+  draft[questions[0]]='A\n    B';
+  book.draft(questions[0],draft);
+  expect(indices,[],null);
+  draft[questions[2]]='  ';
+  book.draft(questions[1],draft);
+  expect([0,3],[2],2);
+  assert.equal(answers[questions[0]],'A\r\n  B');
+});
+
+test('revision planning is unavailable for stale, incomplete, capped or unrelated returns',()=>{
+  const {api,pack}=client(),options={...context,cloud:{}};
+  const versions=Array.from({length:10},(_,i)=>({
+    version:i+1,submitted:'2026-12-01T00:00:00.000Z',answers:{[ids[0]]:String(i),[ids[1]]:'B'}
+  }));
+  const marked={version:2,review:[1],items:{[ids[0]]:{mark:8,comment:''},[ids[1]]:{mark:7,comment:''}}};
+  const book=api.archive(pack,options,versions.slice(0,2));
+  assert.equal(api.plan(pack,book,marked).resume,1);
+  assert.equal(api.plan(pack,null,marked),null);
+  assert.equal(api.plan(pack,api.archive(pack,options),marked),null);
+  for(const row of [null,{}, {...marked,version:1},{...marked,version:3},{...marked,items:{}},
+    ...[[],[1,1],[0],[2]].map(review=>({...marked,review})),
+    {...marked,review:[],items:{...marked.items,[ids[1]]:{mark:8,comment:''}}}]){
+    assert.equal(api.plan(pack,book,row),null);
+  }
+  assert.equal(api.plan(pack,api.archive(pack,options,versions),{...marked,version:10}),null);
+  book.draft(ids[1],{...book.answers,[ids[1]]:'modified on this device'});
+  const stale=api.archive(pack,options,versions.slice(0,3));
+  assert.equal(stale.stale,true);
+  assert.equal(api.plan(pack,stale,{...marked,version:3}),null);
+});
