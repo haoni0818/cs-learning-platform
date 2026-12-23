@@ -299,6 +299,12 @@ window.CleanProfile = (() => {
         (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
       }
     }
+    // Similar examples store practice outcomes only. A response, a draft or
+    // a teacher comment must never enter the progress payload through here.
+    if (map(state.g12Recall)) {
+      const entries=window.G12Recall?.clean(state.g12Recall);
+      if (entries && Object.keys(entries).length) clean.g12Recall=entries;
+    }
     // Scene unlocks are cosmetic. Never copy an asset URL,
     // profile name or arbitrary nested fields from a browser.
     if (map(state.scenes)) {
@@ -711,6 +717,7 @@ window.ProfileImport = (() => {
         if (item.cases) add(body,'span','import-stats',count(item.cases,'reasoning case')+' tried');
         if (item.unfinished) add(body,'span','import-stats',count(item.unfinished,'unfinished case'));
         if (item.labs) add(body,'span','import-stats',count(item.labs,'lab')+' tried');
+        if (item.examples) add(body,'span','import-stats',count(item.examples,'short example')+' tried');
         if (item.studioCreated) add(body,'span','import-stats',count(item.studioCreated,'Studio question')+' created');
         if (item.studioPlayed) add(body,'span','import-stats',count(item.studioPlayed,'Studio question')+' tried');
         radio.onchange = () => {
@@ -898,6 +905,7 @@ window.CloudProgress=(()=>{
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
               labs:Object.keys(state.labs||{}).length,
+              examples:Object.values(state.g12Recall||{}).reduce((sum,rows)=>sum+rows.length,0),
               studioCreated:state.studio?.mine?.length||0,studioPlayed:state.studio?.plays?.length||0,
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
@@ -1171,7 +1179,7 @@ window.G12Focus=(()=>{
 // All diagnostics are fixed text. No student expression is evaluated.
 window.G12Logic=(()=>{
   const limited=(title,hint)=>({status:'limited',title,hint});
-  const review=(line,title,hint)=>({status:'review',title,hint,line});
+  const review=(line,title,hint,concept)=>({status:'review',title,hint,line,concept});
   const pass=(title,hint)=>({status:'pass',title,hint});
   const variable=name=>/^[A-Z]/.test(name);
   const identifier=word=>typeof word==='string'&&/^[a-zA-Z]\w*$/.test(word);
@@ -1306,7 +1314,7 @@ window.G12Logic=(()=>{
       if(name!=='free'){
         const {value,line:where}=args[1];
         if(!variable(value)||value===member||value===book)return review(where,'Keep the topic separate','Use a topic variable distinct from both the member and the book.');
-        if(topic&&value!==topic)return review(where,'Link the topics','The reader’s preference and the book’s topic must agree. Check that both conditions share one topic variable.');
+        if(topic&&value!==topic)return review(where,'Link the topics','The reader’s preference and the book’s topic must agree. Check that both conditions share one topic variable.','join');
         topic=value;
       }
     }
@@ -1314,8 +1322,8 @@ window.G12Logic=(()=>{
       'How does the rule connect the reader’s preference to the topic of a particular book?':
       'A book can match the topic but be unavailable. Which fact tests availability?');
     if(!goal)return limited('Add the goal','Include a separate query for part (b) after your rule.');
-    if(goal.body.length||goal.name!=='offer'||goal.args.length!==2)return review(goal.line,'Check the goal','Query the rule with two arguments. Keep the conditions in the rule itself.');
-    if(goal.args[0].value!=='m1'||!variable(goal.args[1].value))return review(goal.line,'Check the goal arguments','Fix the member named in part (b) and leave the book as a variable with an uppercase initial.');
+    if(goal.body.length||goal.name!=='offer'||goal.args.length!==2)return review(goal.line,'Check the goal','Query the rule with two arguments. Keep the conditions in the rule itself.','goal');
+    if(goal.args[0].value!=='m1'||!variable(goal.args[1].value))return review(goal.line,'Check the goal arguments','Fix the member named in part (b) and leave the book as a variable with an uppercase initial.','goal');
     return pass('Rule and goal match','This checks (a) and (b) only. Trace the matches in order and explain the excluded book in (c).');
   }
 
@@ -1358,7 +1366,7 @@ window.G12Trace=(()=>{
   }
 
   const limited=(hint,line)=>({status:'limited',title:'Check the trace format',hint,line});
-  const review=(title,hint,line)=>({status:'review',title,hint,line});
+  const review=(title,hint,line,concept)=>({status:'review',title,hint,line,concept});
   const columns=['IX','address','ACC'];
   const hints=[
     'Start with the value loaded by LDR. Count only INC instructions that ran before this load.',
@@ -1409,13 +1417,13 @@ window.G12Trace=(()=>{
     if(!rows.length)return limited('Write a separate row for each LDX, with three numbers in the order IX | Address | ACC.');
     for(const [i,{line,values}] of rows.entries()){
       const expected=model.loads[i];
-      if(!expected)return review('Check the extra load','Look at CMP and JPE after your previous row. Does execution reach LDX again?',line);
+      if(!expected)return review('Check the extra load','Look at CMP and JPE after your previous row. Does execution reach LDX again?',line,'sentinel');
       const j=expected.findIndex((v,k)=>v!==values[k]);
       if(j!==-1)return review('Load '+(i+1)+' · Check '+columns[j],hints[j],line);
     }
-    if(rows.length<model.loads.length)return review('Follow the next instruction','Trace CMP and JPE after your last row. Include the load that sends execution to DONE.',rows.at(-1).line);
+    if(rows.length<model.loads.length)return review('Follow the next instruction','Trace CMP and JPE after your last row. Include the load that sends execution to DONE.',rows.at(-1).line,'sentinel');
     if(total===null)return {status:'limited',title:'Load rows match',hint:'Add a line starting with (b) and the final total, then explain why the loop stops.'};
-    if(total!==model.total)return review('Recheck the running total','Your loads match. Follow ADD and STO only on passes that reach them. Keep the stored total separate from ACC.',totalLine);
+    if(total!==model.total)return review('Recheck the running total','Your loads match. Follow ADD and STO only on passes that reach them. Keep the stored total separate from ACC.',totalLine,'sum');
     return {status:'pass',title:'Load rows and total match',hint:'Finish part (b) by explaining how the comparison and jump affect the next address. Your teacher reviews the explanation.'};
   }
   return Object.freeze({check});
@@ -1680,7 +1688,6 @@ window.G12Checks=(()=>{
       catch{
         report={status:'unavailable',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
       }
-      onCheck?.(report.status);
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);
@@ -1689,6 +1696,7 @@ window.G12Checks=(()=>{
       if(report.example&&report.status!=='pass')compare(area,add,report.example);
       add(area,'p','',report.hint);
       if(report.steps?.length)trace(area,add,report,raw);
+      onCheck?.(report.status,report);
       result.scrollIntoView({block:'nearest'});
     };
     const action=button(controls,'small-btn','Check answer',run);
@@ -1700,6 +1708,785 @@ window.G12Checks=(()=>{
     };
   }
   return Object.freeze({mount});
+})();
+;
+'use strict';
+
+// Each blank has a narrow, stated format. Compare only the expected tokens
+// or printed output. No part of a learner's answer is executed.
+window.G12RecallOOP=(()=>{
+  const result=(ok,message)=>({ok,message});
+  function example(item,accept,feedback=[]){
+    const check=raw=>{
+      if(typeof raw!=='string'||raw.length>160||/[\r\n]/.test(raw)||!raw.trim())
+        return result(false,'Enter one short line.');
+      const line=raw.trim().replace(/[ \t]+/g,' ');
+      if(/[<>] =/.test(line))return result(false,'Keep both characters of each comparison operator together.');
+      // Leave spaces inside identifiers and multi-character operators intact.
+      const text=line.replace(/ *(<=|>=|==|=|\.|-) */g,'$1');
+      if(accept(text))return result(true,item.explain);
+      const match=feedback.find(([pattern])=>pattern.test(text));
+      return result(false,match?match[1]:item.hint);
+    };
+    return Object.freeze({...item,check});
+  }
+  const assignment=[
+    [/==/,'A double equals sign compares values. Use one equals sign to store a value.'],
+    [/^__/,'A name on its own is local to the method. Attach the field to the current object.'],
+    [/^self\._?[^_]/,'Use exactly two leading underscores on the private field.']
+  ];
+  const returning=[
+    [/^print\b/,'Printing displays the value. Use return to send it back to the caller.'],
+    [/^self\./,'Start the line with the Python keyword that sends a value back.'],
+    [/^return[ (]+__/,'The value belongs to this object. Qualify the field with self.']
+  ];
+  const statement=line=>line.replace(/ *;$/,'');
+  // Strip a pair only if it surrounds the whole expression. In (a)and(b)
+  // the first closing parenthesis belongs to the first comparison alone.
+  function ungroup(text){
+    text=text.trim();
+    while(text.startsWith('(')&&text.endsWith(')')){
+      let depth=0;
+      for(let i=0;i<text.length;i++){
+        if(text[i]==='(')depth++;
+        else if(text[i]===')'&&--depth===0&&i<text.length-1)return text;
+      }
+      if(depth!==0)return text;
+      text=text.slice(1,-1).trim();
+    }
+    return text;
+  }
+  function range(text){
+    const halves=ungroup(text).split(/\band\b/).map(part=>
+      ungroup(part).split(/(<=|>=)/).map(ungroup).join(''));
+    if(halves.length===1)return halves[0]==='0<=level<=self.__limit'||halves[0]==='self.__limit>=level>=0';
+    return halves.length===2&&halves.some(s=>s==='0<=level'||s==='level>=0')&&
+      halves.some(s=>s==='level<=self.__limit'||s==='self.__limit>=level');
+  }
+  const book=[
+    example({
+      title:'Set the starting gear',
+      prompt:'Replace ___ with one assignment that stores gear in the private field __gear of this bike.',
+      code:'class Bike:\n    def __init__(self, gear):\n        ___',
+      placeholder:'One Python assignment',
+      answer:'self.__gear = gear',
+      hint:'Put the field on the left and the constructor parameter on the right.',
+      explain:'Each call to Bike creates a new object. Assigning to self.__gear gives that bike its own gear.'
+    },s=>/^self\.__gear=(?:gear|\( *gear *\))$/.test(statement(s)),[
+      ...assignment,
+      [/^gear=self\./,'The field is the destination. Swap the two sides of the assignment.'],
+      [/^Bike\./,'A field on Bike would be shared by every bike. Use the current instance.']
+    ]),
+    example({
+      title:'Read the duration',
+      prompt:'The seconds parameter is an integer. Complete duration with one return statement that returns the stored field directly, without conversion.',
+      code:'class Clip:\n    def __init__(self, seconds):\n        self.__seconds = seconds\n\n    def duration(self):\n        ___',
+      placeholder:'One return statement',
+      answer:'return self.__seconds',
+      hint:'Read the private field set by the constructor through self.',
+      explain:'The parameter seconds exists inside __init__. Another method can retrieve the stored integer through self.'
+    },s=>/^return(?: self\.__seconds| ?\( *self\.__seconds *\))$/.test(statement(s)),[
+      ...returning,
+      [/\bint\b/,'The constructor already stores an integer. Return the field directly.'],
+      [/\bstr\b/,'The stored value is already an integer. Converting it to text changes its type.'],
+      [/^return seconds$/,'The constructor parameter is out of scope inside duration. Read the field instead.']
+    ]),
+    example({
+      title:'Trace two tickets',
+      prompt:'What does the last line print? Enter the two numbers in order, separated by a space.',
+      code:'class Ticket:\n    def __init__(self, row):\n        self.__row = row\n\n    def row(self):\n        return self.__row\n\na = Ticket(4)\nb = Ticket(9)\nprint(b.row(), a.row())',
+      placeholder:'Two numbers',
+      answer:'9 4',
+      hint:'Track the row on each ticket separately, then read the print call from left to right.',
+      explain:'The call reads b first, then a. The second constructor call leaves the first ticket’s row unchanged.'
+    },s=>s==='9 4',[
+      [/^4 9$/,'Look at which ticket the print call reads first.'],
+      [/^(4 4|9 9)$/,'Each instance has its own __row. One ticket cannot overwrite the other here.']
+    ]),
+    example({
+      title:'Build a race label',
+      prompt:'The name is text and the bib number is an integer. Fill ___ with one call to str to complete the label.',
+      code:"class Runner:\n    def __init__(self, name, bib):\n        self.__name = name\n        self.__bib = bib\n\n    def label(self):\n        text = self.__name + ' #'\n        return text + ___",
+      placeholder:'A Python expression',
+      answer:'str(self.__bib)',
+      hint:'Pass the stored bib number as the argument to str.',
+      explain:'The label joins strings. Convert the number when building the label so the stored bib stays an integer.'
+    },s=>/^str ?\( *self\.__bib *\)$/.test(s),[
+      [/^self\.__bib$/,'Python cannot join a string and an integer with +. Convert the number to text.'],
+      [/^str ?\( *bib *\)$/,'The label method needs the bib stored on the runner. The parameter bib is local to the constructor.']
+    ])
+  ];
+  const log=[
+    example({
+      title:'Start with an empty cart',
+      prompt:'Replace ___ with one assignment. Each new cart starts with zero items in its private field __count, whatever its capacity.',
+      code:'class Cart:\n    def __init__(self, capacity):\n        self.__capacity = capacity\n        ___',
+      placeholder:'One Python assignment',
+      answer:'self.__count = 0',
+      hint:'Initialise the item count on this cart with the integer zero.',
+      explain:'Capacity is the upper limit. The current count starts at zero and can change as items are added.'
+    },s=>/^self\.__count=(?:0|\( *0 *\))$/.test(statement(s)),[
+      ...assignment,
+      [/capacity$/,'A new cart is empty. Its capacity tells you how much it can hold.'],
+      [/[\'"]0[\'"]$/,'Use an integer so later methods can add to the count.']
+    ]),
+    example({
+      title:'Allow both endpoints',
+      prompt:'A speaker accepts any integer level from 0 through self.__limit, inclusive. Fill ___ with the condition using <= or >=. Omit if and the colon.',
+      code:'def set_level(self, level):\n    if ___:\n        self.__level = level\n        return True\n    return False',
+      placeholder:'A Python condition',
+      answer:'0 <= level <= self.__limit',
+      hint:'Compare level with both 0 and self.__limit. Both comparisons must hold.',
+      explain:'Equality at either boundary is valid. Test the proposed level before changing the saved setting.'
+    },range,[
+      [/^if\b|:$/,'Enter just the condition. The if and colon are already in the code.'],
+      [/\bor\b/,'Try a negative level. It passes the upper test, so both checks must be required.'],
+      [/[<>](?!=)/,'A strict comparison rejects a boundary. Test zero and the limit itself.'],
+      [/self\.__level/,'Check the incoming level. The field still holds the old setting.']
+    ]),
+    example({
+      title:'Reject an invalid score',
+      prompt:'What does the last line print? Enter a Python Boolean and a number separated by a space.',
+      code:'class Score:\n    def __init__(self):\n        self.value = 0\n\n    def set(self, n):\n        if n < 0 or n > 5:\n            return False\n        self.value = n\n        return True\n\ns = Score()\ns.set(4)\nprint(s.set(7), s.value)',
+      placeholder:'Boolean then number',
+      answer:'False 4',
+      hint:'Follow the call with 7 until it returns. Does it ever reach the assignment?',
+      explain:'The first call stores 4. The next call exits with False before it can change that value.'
+    },s=>s==='False 4',[
+      [/^True\b/,'The second call requests 7. Check the upper limit before deciding what it returns.'],
+      [/^False 0$/,'The constructor runs only once. Rejection leaves the most recent valid score in place.'],
+      [/^False 7$/,'The return exits the method before the assignment can run.'],
+      [/^false 4$/i,'Use the same capitalisation that Python displays for a Boolean.']
+    ]),
+    example({
+      title:'Count free seats',
+      prompt:'Complete free with one return statement using subtraction. The number of occupied seats can change between calls.',
+      code:'class Coach:\n    def __init__(self, seats):\n        self.__seats = seats\n        self.__taken = 0\n\n    def free(self):\n        ___',
+      placeholder:'One return statement',
+      answer:'return self.__seats - self.__taken',
+      hint:'Read both fields on the current coach. Subtract occupied seats from total seats.',
+      explain:'Computing the difference inside free uses the latest count of occupied seats on every call.'
+    },s=>/^return(?: self\.__seats-self\.__taken| ?\( *self\.__seats-self\.__taken *\))$/.test(statement(s)),[
+      ...returning,
+      [/__taken-self\.__seats/,'Try 10 seats with 3 taken. Which value should come first to give 7 free seats?'],
+      [/^return self\.__seats$/,'The coach may already have passengers. Include the current occupied count.']
+    ])
+  ];
+  return Object.freeze({book:Object.freeze(book),log:Object.freeze(log)});
+})();
+;
+'use strict';
+
+// One line per response. Keep case significant for constants and variables.
+// Read only the small predicate forms shown in these examples.
+window.G12RecallLogic=(()=>{
+  const yes=message=>({ok:true,message});
+  const retry=message=>({ok:false,message});
+  const variable=word=>/^[A-Z]/.test(word);
+  // A group may enclose the whole conjunction or either individual test.
+  // Never strip the two different pairs in "(a(X)) AND (b(X))" as one.
+  function ungroup(text){
+    text=text.trim();
+    while(text.startsWith('(')&&text.endsWith(')')){
+      let depth=0;
+      for(let i=0;i<text.length;i++){
+        if(text[i]==='(')depth++;
+        if(text[i]===')'&&--depth===0&&i<text.length-1)return text;
+      }
+      if(depth!==0)return text;
+      text=text.slice(1,-1).trim();
+    }
+    return text;
+  }
+  function atom(text){
+    const match=/^([a-z]\w*)\s*\(\s*([a-zA-Z]\w*)\s*(?:,\s*([a-zA-Z]\w*)\s*)?\)$/.exec(text.trim());
+    return match&&{name:match[1],first:match[2],second:match[3]};
+  }
+  function pack(items){
+    return Object.freeze(items.map(({check,...item})=>Object.freeze({...item,check(raw){
+      if(typeof raw!=='string'||raw.length>160||/[\r\n\0\u2028\u2029]/.test(raw)||!raw.trim())
+        return retry('Enter one line of up to 160 characters.');
+      return check(raw.trim().replace(/\.$/,'').trimEnd());
+    }})));
+  }
+
+  const clauses=pack([
+    {
+      title:'Count the clauses',
+      prompt:'How many clauses are in this weather program? Give one number.',
+      code:'rain(hill).\nrain(lake).\nroof(hill).\nshelter(X) IF rain(X)\n  AND roof(X).',
+      placeholder:'Number of clauses',
+      answer:'4',
+      hint:'Follow each statement to its full stop, even if it wraps onto another line.',
+      explain:'Each of the three facts counts once. The entire shelter rule adds one clause, including both conditions.',
+      check(text){
+        if(/^(?:0*4|four)(?:\s+clauses)?$/i.test(text))return yes('Three facts and one rule make four clauses.');
+        if(/^(?:0*3|three)\b/i.test(text))return retry('Count the rule as well as the facts.');
+        if(/^(?:0*5|five)\b/i.test(text))return retry('The line starting with AND continues the previous line.');
+        return retry('Count each fact and each complete rule once.');
+      }
+    },
+    {
+      title:'Spot the rule',
+      prompt:'Which numbered line is a rule? Give its line number.',
+      code:'1  paid(team7).\n2  enters(T) IF paid(T).\n3  paid(team8).',
+      placeholder:'Line number',
+      answer:'2',
+      hint:'A rule states when its conclusion follows. A fact can stand on its own.',
+      explain:'The condition paid(T) must hold for enters(T) to follow. Lines 1 and 3 state facts about particular teams.',
+      check(text){
+        if(/^(?:line\s*)?(?:0*2|two)$/i.test(text))return yes('Line 2 gives a condition for entry.');
+        return retry('Find the line where IF introduces a condition.');
+      }
+    },
+    {
+      title:'Name the predicate',
+      prompt:'Give the predicate name and arity (number of arguments) in the form name/number.',
+      code:'route(tram, park, rink).',
+      placeholder:'name/number',
+      answer:'route/3',
+      hint:'Look before the opening parenthesis for the name. Count the values inside it.',
+      explain:'route has three arguments. The two commas separate the vehicle, start and destination.',
+      check(text){
+        const m=/^([a-zA-Z]\w*)(?:\s*[/,]\s*|\s+)(\d+)(?:\s+arguments?)?$/.exec(text);
+        if(!m)return retry('Type the predicate name, a slash and the number of arguments.');
+        if(m[1]!=='route')return retry('Copy the lowercase name before the parentheses. The vehicle is an argument.');
+        return Number(m[2])===3?yes('The three values give route an arity of 3.'):
+          retry('Count all the values between the parentheses, including the vehicle.');
+      }
+    },
+    {
+      title:'Add a festival fact',
+      prompt:'plays(Band, Stage) records a performance. Write one fact for band echo playing on stage pier. Use lowercase constants.',
+      code:'plays(comet, loft).\nplays(nova, lawn).',
+      placeholder:'One fact',
+      answer:'plays(echo, pier).',
+      hint:'Replace both positions in plays(Band, Stage) with the particular names.',
+      explain:'The band comes first and the stage second. An uppercase initial would make the name a variable.',
+      check(text){
+        if(/^\?|\bIF\b/i.test(text))return retry('State the performance directly as a fact. Leave out the query marker and conditions.');
+        const fact=atom(text);
+        if(fact?.name!=='plays'||!fact.second)return retry('Use plays with two arguments separated by a comma.');
+        if(variable(fact.first)||variable(fact.second))return retry('Use a lowercase initial for each constant.');
+        if(fact.first==='pier')return retry('The stage goes in the second position. Put the band first.');
+        return fact.first==='echo'&&fact.second==='pier'?yes('This fact places echo on stage pier.'):
+          retry('Check the band and stage names against the new performance.');
+      }
+    }
+  ]);
+  const rules=pack([
+    {
+      title:'Connect two journeys',
+      prompt:'The second train must leave from the arrival station of the first train. Fill the gap with one variable from the rule.',
+      code:'trip(A, B) IF train(A, Via)\n  AND train(___, B).',
+      placeholder:'Variable name',
+      answer:'Via',
+      hint:'In train(From, To), the second argument names the arrival station.',
+      explain:'Using Via in both places forces the two journeys to meet at the same station. A fresh variable would allow unrelated journeys.',
+      check(text){
+        if(text==='Via')return yes('Both trains share the transfer station.');
+        if(text.toLowerCase()==='via')return retry('Use the exact capitalisation of the variable in the first condition.');
+        if(text==='A'||text==='B')return retry('A and B are the endpoints. Find the station between them.');
+        return retry('Reuse the variable that receives the first train’s destination.');
+      }
+    },
+    {
+      title:'Write a race rule',
+      prompt:'A rider can race if entered in heat h2 and wearing a helmet. Write a general race(R) rule using IF and AND. Start the rider variable with a capital letter.',
+      code:'entered(jo, h2).\nentered(lee, h1).\nhelmet(jo).\nhelmet(lee).',
+      placeholder:'One rule',
+      answer:'race(R) IF entered(R, h2) AND helmet(R).',
+      hint:'The rider from the rule head must satisfy both conditions. Keep the heat fixed.',
+      explain:'Both conditions refer to the same rider. A helmet alone cannot qualify lee because the heat must also match h2.',
+      check(text){
+        const parts=text.split(/\bIF\b/i);
+        if(parts.length!==2)return retry('Use IF to separate the rule head from the conditions.');
+        const head=atom(parts[0]);
+        if(head?.name!=='race'||head.second||!variable(head.first))
+          return retry('Give race one variable beginning with an uppercase letter so the rule applies to any rider.');
+        const conditions=ungroup(parts[1]).split(/\bAND\b/i).map(part=>atom(ungroup(part)));
+        const entry=conditions.find(c=>c?.name==='entered');
+        const helmet=conditions.find(c=>c?.name==='helmet');
+        if(conditions.length!==2||!entry?.second||!helmet||helmet.second)
+          return retry('Join entered with two arguments and helmet with one argument using AND.');
+        if(entry.second!=='h2')return retry('Fix the second argument of entered to the required heat, using a lowercase constant.');
+        if(entry.first!==head.first||helmet.first!==head.first)
+          return retry('Use the same rider variable in the head and both conditions. Otherwise a different rider could supply the helmet.');
+        return yes('A single rider must pass both tests.');
+      }
+    },
+    {
+      title:'Ask for a set of results',
+      prompt:'grows(Farm, Crop) records what each farm grows. Write one goal to find every farm growing mint. Use a named variable starting with a capital letter.',
+      code:'grows(hill, mint).\ngrows(river, peas).\ngrows(coast, mint).',
+      placeholder:'One goal',
+      answer:'grows(F, mint).',
+      hint:'Keep the crop fixed. Leave the farm position free to take different values.',
+      explain:'The variable in the first position can match hill and coast. A constant there would test just one farm.',
+      check(text){
+        const goal=atom(text.replace(/^\?-?\s*/,'').replace(/\?$/,''));
+        if(goal?.name!=='grows'||!goal.second)return retry('Query grows with a farm argument and a crop argument.');
+        if(goal.first==='mint')return retry('The first position names a farm. Put the crop second.');
+        if(goal.second!=='mint')return retry('Keep mint as a lowercase constant in the second position.');
+        if(!variable(goal.first))return retry('Use a variable starting with an uppercase letter to find all matching farms.');
+        return yes('This goal can return a different farm for each match.');
+      }
+    },
+    {
+      title:'Trace every match',
+      prompt:'For the goal train(P), try the conditions left to right and facts top to bottom. List the values of P in order, separated by commas.',
+      code:'spot(fern, gym).\nspot(ash, yard).\nspot(oak, gym).\nspot(elm, gym).\nready(elm).\nready(ash).\nready(fern).\ntrain(P) IF spot(P, gym)\n  AND ready(P).',
+      placeholder:'First match, next match',
+      answer:'fern, elm',
+      hint:'Start with the spot facts. For each gym candidate, look for ready with that same name.',
+      explain:'fern passes both conditions. ash is in the yard, oak lacks a ready fact and elm passes both. The order comes from spot.',
+      check(text){
+        const names=text.replace(/^\[(.*)\]$/,'$1').trim().split(/\s*,\s*|\s+/);
+        if(names.includes('ash'))return retry('Check the location of ash. The first condition requires the gym.');
+        if(names.includes('oak'))return retry('Look for a ready fact for oak before including that match.');
+        if(names.join(',')==='elm,fern')return retry('Follow the order of the spot facts first. The ready facts filter each candidate.');
+        if(names.length===1)return retry('After finding a match, continue through the remaining spot facts.');
+        return names.join(',')==='fern,elm'?yes('Both names pass the two tests in the order shown.'):
+          retry('List each matching lowercase name once, in the order found.');
+      }
+    }
+  ]);
+  return Object.freeze({clauses,rules});
+})();
+;
+'use strict';
+
+// Each check accepts a trace row or one instruction. Nothing is executed.
+window.G12RecallAssembly=(()=>{
+  const retry=message=>({ok:false,message});
+  const line=raw=>typeof raw==='string'&&raw.length<=160&&!/[\r\n\u2028\u2029]/.test(raw)?raw.trim():'';
+  function row(item,diagnose){
+    const expected=item.answer.split(', ').map(Number);
+    return {...item,check(raw){
+      const text=line(raw);
+      if(!/^\d+(?:(?:\s*[,|]\s*|\s+)\d+)*$/.test(text))
+        return retry(expected.length===1?'Enter one denary whole number.':'Enter denary numbers, separated by commas.');
+      const values=text.split(/[,|\s]+/).map(Number);
+      if(values.length===expected.length&&values.every((n,i)=>n===expected[i]))
+        return {ok:true,message:item.explain};
+      return retry(diagnose(values));
+    }};
+  }
+  function instruction(item,wrongOp,wrongOperand){
+    const [op,arg]=item.answer.split(' ');
+    return {...item,check(raw){
+      const text=line(raw).toUpperCase();
+      if(/^\d+$/.test(text))return retry('Include the instruction name before the address.');
+      const parts=text.match(/^([A-Z]+)\s+(\S+)$/);
+      if(!parts)return retry('Write one instruction with a space before its operand.');
+      if(parts[1]!==op)return retry(wrongOp);
+      if(parts[2].startsWith('#'))return retry('The # sign marks a literal. This instruction needs a '+(op==='JPE'?'label.':'memory address.'));
+      if(op==='JPE'&&parts[2].endsWith(':'))return retry('Use the colon only where a label is defined.');
+      const operand=parts[2].replace(/^0+(?=\d)/,'');
+      if(operand!==arg)return retry(wrongOperand);
+      return {ok:true,message:item.explain};
+    }};
+  }
+
+  const trace=[
+    row({
+      title:'Find the sensor reading',
+      prompt:'LDR sets IX and INC adds one to IX. LDX a loads the value at address a + IX into ACC. Give the address read, then ACC.',
+      code:'Address  36  37  38  39\nValue     2   8   6   5\n\nLDR #1\nINC IX\nLDX 36',
+      placeholder:'Address, ACC',answer:'38, 6',
+      hint:'Update IX before adding it to the base. Then look below the address in the table.',
+      explain:'IX rises from 1 to 2. The sensor address is 36 + 2 = 38. Its value, 6, goes into ACC.'
+    },a=>a.length!==2?'Give two entries in order, first the address and then the value.':
+      a[0]===6?'The reading belongs in the second position. Start with its address.':
+      a[0]===37?'INC IX runs before LDX. Move one more place along the table.':
+      a[0]!==38?'Add the updated IX to the base address 36.':
+      'You found the address. Read the value directly below it for ACC.'),
+    row({
+      title:'Stop at the end marker',
+      prompt:'List ACC after each LDX, including the last. LDR sets IX. LDX a reads address a + IX. CMP tests ACC. JPE jumps if equal. INC adds 1 to IX. JMP always jumps.',
+      code:'Address  54  55  56  57\nValue     8   3  99   7\n\n      LDR #0\nREAD: LDX 54\n      CMP #99\n      JPE STOP\n      INC IX\n      JMP READ\nSTOP: END',
+      placeholder:'ACC values in order',answer:'8, 3, 99',
+      hint:'The end marker has to reach ACC before the comparison can detect it.',
+      explain:'The loads read 8, 3 and then 99. The last comparison triggers the jump to END, so address 57 is never read.'
+    },a=>a[0]===54?'You listed an address. Record the values from the second row.':
+      a[0]!==8?'IX starts at zero. Begin with the value at the base address.':
+      a[1]!==3?'The first comparison fails. Advance IX by one and follow JMP back to READ.':
+      a.length===2?'Include the load that makes the comparison succeed.':
+      a[2]===99?'After equality, JPE jumps straight to END. Stop recording loads there.':
+      'Check the third load. The comparison happens after ACC receives the value.'),
+    row({
+      title:'Carry the score forward',
+      prompt:'M[a] is the value at address a. LDD loads that value into ACC. ADD adds a memory value to ACC. STO writes ACC to memory. What is the final value of M[90]?',
+      code:'Address  88  89  90\nValue     3   1   2\n\nLDD 88\nADD 90\nSTO 90\nLDD 89\nADD 90\nSTO 90',
+      placeholder:'Final score',answer:'6',
+      hint:'Write the new value under address 90 at the first STO. Use that updated value for the second ADD.',
+      explain:'The first store writes 3 + 2 = 5. The next load replaces ACC with 1. Adding the stored 5 gives a final score of 6.'
+    },a=>a.length!==1?'Enter just the value after the second store.':
+      a[0]===5?'That is the first stored score. Continue through the second load and addition.':
+      a[0]===4?'The score already contains 2 at the start. Include it in the first addition.':
+      a[0]===3?'The first STO changes address 90. Use the new score in the next ADD.':
+      'Keep ACC and address 90 in separate columns. LDD replaces ACC and STO updates the score.'),
+    instruction({
+      title:'Recover the base address',
+      prompt:'Write the missing LDX instruction to read a temperature at address 51. LDR sets IX. LDX a reads address a + IX.',
+      code:'LDR #3\n____\nEND',
+      placeholder:'LDX followed by a base',answer:'LDX 48',
+      hint:'Work backwards from the address read. Which base plus the index gives 51?',
+      explain:'LDX 48 adds IX = 3 to the base 48. The processor reads the temperature at address 51.'
+    },'Use an indexed load so the instruction takes IX into account.',
+    'The operand is the base. Subtract IX from the required address before writing the instruction.')
+  ];
+
+  const program=[
+    instruction({
+      title:'Read a changing value',
+      prompt:'Load the current wind speed from address 81 with one instruction. LDD a loads ACC from address a. LDM #n loads the number n. STO a stores ACC at address a.',
+      code:'____\nSTO 82\nEND',
+      placeholder:'One load instruction',answer:'LDD 81',
+      hint:'Choose a load whose result changes when the reading in memory changes.',
+      explain:'LDD 81 reads the latest measurement from memory. LDM #81 would put the fixed number 81 in ACC.'
+    },'Use the load that reads a memory cell. An immediate load would give the same number every second.',
+    'Read from the sensor address. The following STO gives the destination.'),
+    instruction({
+      title:'Stop the timer at zero',
+      prompt:'CMP #0 tests if ACC is zero. Write the jump to FINISH for that case only. Otherwise SUB #1 must run. JPE jumps on equality and JMP always jumps.',
+      code:'        CMP #0\n        ____\n        SUB #1\nFINISH: END',
+      placeholder:'Jump and label',answer:'JPE FINISH',
+      hint:'Try a countdown of 2. The jump must allow execution to reach SUB.',
+      explain:'JPE FINISH skips the subtraction only when ACC is zero. A positive countdown falls through to SUB.'
+    },'The branch must depend on the comparison. An unconditional jump would always skip SUB.',
+    'Use the label attached to END as the jump destination.'),
+    instruction({
+      title:'Keep the original reading',
+      prompt:'LDD reads a value into ACC. SUB #2 reduces it by 2. Write one instruction to save the result at 65 and keep the original at 64. STO a writes ACC to address a.',
+      code:'LDD 64\nSUB #2\n____\nEND',
+      placeholder:'One store instruction',answer:'STO 65',
+      hint:'ACC already holds the corrected reading. Which memory cell should change?',
+      explain:'STO 65 saves the result in the second cell. The original measurement at 64 is still available.'
+    },'The calculation is complete. Write ACC to memory before the program stops.',
+    'Use the destination for the correction. Writing back to the input address would lose the original.'),
+    row({
+      title:'Spot a missing store',
+      prompt:'At END, give ACC, then M[86]. LDD a loads ACC from M[a]. CMP tests ACC. JPE jumps if equal. LDM #n sets ACC to n. Only STO writes memory.',
+      code:'M[85] = 2    M[86] = 9\n\n     LDD 85\n     CMP #2\n     JPE LOW\n     LDM #6\n     STO 86\n     END\nLOW: LDM #1\n     END',
+      placeholder:'ACC, M[86]',answer:'1, 9',
+      hint:'Trace the branch that is actually taken. Check whether it reaches a store instruction.',
+      explain:'The value 2 triggers the jump to LOW. LDM #1 changes ACC to 1. This path never executes STO, so the previous value 9 remains in memory.'
+    },a=>a.length!==2?'Enter the final register value followed by the value at address 86.':
+      a[0]===6?'The comparison succeeds. Follow the jump to LOW before executing the next load.':
+      a[0]!==1?'At LOW, the immediate load sets ACC. Trace it before END.':
+      'ACC is correct. Look for a store on the LOW path before changing memory.')
+  ];
+  return {trace,program};
+})();
+;
+'use strict';
+
+// Short, independent examples for the six Library systems questions. Only
+// the last attempt per example travels in progress. Answers stay in the form.
+window.G12Recall=(()=>{
+  const bank=Object.freeze({...window.G12RecallOOP,...window.G12RecallLogic,...window.G12RecallAssembly});
+  const outcomes=['first','assisted','tried','solution'];
+  const validDay=n=>Number.isInteger(n)&&n>=0&&n<3000000;
+  const solved=r=>r?.result==='first'||r?.result==='assisted';
+  let dismiss;
+  function stop(){dismiss?.(false);}
+  function clean(input){
+    const clean={};
+    for(const [id,set] of Object.entries(bank)){
+      if(!Object.hasOwn(input||{},id)||!Array.isArray(input[id]))continue;
+      const rows=new Map();
+      for(const row of input[id].slice(-set.length)){
+        if(!validDay(row?.day)||!Number.isInteger(row.index)||!set[row.index]||!outcomes.includes(row.result))continue;
+        const {index,day,result}=row;
+        rows.delete(index);
+        rows.set(index,{index,day,result});
+      }
+      if(rows.size)clean[id]=[...rows.values()];
+    }
+    return clean;
+  }
+  // Use structured diagnostics only. A partial teacher mark identifies
+  // a topic, never a particular misconception or a failed test.
+  function target(id,report){
+    if(!report)return;
+    if(id==='book'||id==='log'){
+      const first=report.rows?.findIndex(row=>row.ok===false);
+      return (id==='book'?[0,1,1,2,3]:[0,2,1,2,3])[first];
+    }
+    if(id==='clauses')return 3; // Only the two new facts are machine-checked.
+    if(id==='rules')return report.concept==='goal'?2:report.concept==='join'?0:1;
+    if(id==='trace')return report.concept==='sum'?2:report.concept==='sentinel'?1:0;
+    if(id==='program'){
+      const ex=report.example;
+      if(!ex)return 0;
+      if(ex.actualStock!==ex.expectedStock)return ex.stock===0?1:2;
+      if(ex.actualResult!==ex.expectedResult)return 3;
+    }
+  }
+  // Prefer the specific step flagged by the checker once, then rotate.
+  // On a later day revisit a missed example before the next unseen one.
+  function choose(size,rows,day,preferred,skip){
+    const seen=rows.find(r=>r.index===preferred);
+    if(Number.isInteger(preferred)&&preferred>=0&&preferred<size&&preferred!==skip&&
+        (!seen||seen.day<day&&!solved(seen)))return preferred;
+    const due=rows.find(r=>r.index!==skip&&!solved(r)&&r.day<day);
+    if(due)return due.index;
+    for(let i=0;i<size;i++)if(i!==skip&&!rows.some(r=>r.index===i))return i;
+    return rows.find(r=>r.index!==skip)?.index??0;
+  }
+  function record(state,id,index,day,result,save){
+    const original=state.g12Recall;
+    const entries=clean(original);
+    const rows=entries[id]||[];
+    const prior=rows.find(r=>r.index===index);
+    if(prior?.day>day)return false;
+    // Reopening the same worked example today cannot turn a retry into
+    // first-try evidence. Nor can a reveal award an independent success.
+    if(prior?.day===day&&result==='first'&&prior.result!=='first')result='assisted';
+    entries[id]=[...rows.filter(r=>r.index!==index),{index,day,result}];
+    state.g12Recall=entries;
+    try{if(save())return true;}catch{}
+    if(original===undefined)delete state.g12Recall;
+    else state.g12Recall=original;
+    return false;
+  }
+  function pending(state){
+    return Object.entries(clean(state.g12Recall)).flatMap(([id,rows])=>
+      rows.filter(r=>!solved(r)).map(({index,day})=>({id,index,day})))
+      .sort((a,b)=>a.day-b.day);
+  }
+  function progress(state,id){
+    const tried=clean(state.g12Recall)[id]||[];
+    return tried.length?tried.filter(solved).length+' / '+bank[id].length+' solved':'';
+  }
+  function updateLinks(host,state){
+    for(const el of host.querySelectorAll('[data-recall-progress]'))
+      el.textContent=progress(state,el.dataset.recallProgress);
+  }
+  // Authored examples are also available before a first homework attempt.
+  // Opening this section doesn't load a submission or look up a roster.
+  function shelf(host,{state,save,today,add,button}){
+    const names={
+      book:'Constructors and getters', log:'Validated setters',
+      clauses:'Facts and clauses', rules:'Rules and goals',
+      trace:'Indexed addressing', program:'Branches and stores'
+    };
+    const box=add(host,'details','recall-list');
+    const summary=add(box,'summary');
+    add(summary,'strong','','Short answer practice');
+    const total=add(summary,'small');
+    const menu=add(box,'div','recall-menu');
+    const badges=new Map();
+    function refresh(){
+      const results=clean(state.g12Recall);
+      let count=0;
+      for(const [id,{badge,meter}] of badges){
+        const n=results[id]?.filter(solved).length||0;
+        badge.textContent=n+' / '+bank[id].length;
+        meter.value=n;
+        count+=n;
+      }
+      total.textContent=count?count+' / 24 solved':'24 examples';
+    }
+    for(const [id,name] of Object.entries(names)){
+      const launch=button(menu,'','',()=>practice(launch,{state,save,today,add,button,id,refresh,standalone:true}));
+      launch.setAttribute('aria-haspopup','dialog');
+      add(launch,'span','',name);
+      const meter=add(launch,'progress');
+      meter.max=bank[id].length;
+      meter.setAttribute('aria-hidden','true');
+      badges.set(id,{meter,badge:add(launch,'small')});
+    }
+    refresh();
+  }
+  // A retry remains available even before teacher feedback or after the
+  // homework has been corrected. Keep one short queue, separate from marks.
+  function mistakes(host,{state,save,today,add,button,report,returnFocus}){
+    const wrap=add(host,'div','recall-batch');
+    const copy=add(wrap,'div');
+    add(copy,'strong','','Quick practice');
+    const caption=add(copy,'small');
+    const retry=button(wrap,'small-btn','Retry',()=>{
+      const queue=pending(state).slice(0,3);
+      if(queue.length)practice(retry,{state,save,today,add,button,queue,refresh});
+    });
+    retry.setAttribute('aria-haspopup','dialog');
+    function refresh(){
+      const count=pending(state).length;
+      wrap.hidden=!count;
+      caption.textContent=count===1?'One example to revisit':count+' examples to revisit';
+      retry.textContent=count>1?'Retry '+Math.min(count,3):'Retry';
+      updateLinks(host,state);
+      report(count>0,count);
+      if(!count&&document.activeElement===retry)returnFocus();
+    }
+    refresh();
+    return refresh;
+  }
+  function offer(host,q,{state,save,today,add,button,report,review,refresh}){
+    const cloud=window.ClassCloud,owner=cloud?.code;
+    const number=window.G12Week.items.findIndex(item=>item.id===q.id)+1;
+    const set=bank[q.id];
+    if(!cloud?.g12||!owner||!number||!set?.length)return;
+    const preferred=target(q.id,report);
+    const line=add(host,'div','recall-link');
+    const launch=button(line,'','Try a similar question',()=>{
+      if(owner!==cloud.code)return;
+      practice(launch,{state,save,today,add,button,review,preferred,id:q.id,refresh:()=>{
+        if(refresh)refresh();
+        else updateLinks(host.closest('.library')||host,state);
+      }});
+    });
+    launch.setAttribute('aria-label','Try a similar question for Q'+number);
+    launch.setAttribute('aria-haspopup','dialog');
+    const note=add(line,'span','',progress(state,q.id));
+    note.dataset.recallProgress=q.id;
+    return line;
+  }
+  function practice(launch,{state,save,today,add,button,review,preferred,id,queue,refresh,standalone}){
+    const cloud=window.ClassCloud,owner=cloud?.code;
+    const live=()=>launch.isConnected&&owner===cloud?.code&&cloud===window.ClassCloud&&
+      !launch.closest('[inert],#app[hidden]');
+    if(!live()||dismiss||document.querySelector('dialog[open]'))return;
+    const panel=add(document.body,'dialog','recall-panel');
+    panel.setAttribute('aria-labelledby','recall-title');
+    const head=add(panel,'div','profile-title');
+    const label=add(head,'strong','recall-label');
+    const close=button(head,'close-profiles','',()=>finish(true));
+    close.setAttribute('aria-label','Close practice');
+    const sheet=add(panel,'div','recall-sheet');
+    const watcher=new MutationObserver(()=>{if(!live())finish(false);});
+    function finish(focus){
+      if(dismiss!==finish)return;
+      dismiss=null;watcher.disconnect();
+      if(panel.open)panel.close();
+      panel.remove();
+      if(!live())return;
+      if(focus)launch.focus({preventScroll:true});
+      refresh();
+    }
+    dismiss=finish;
+    panel.onclose=()=>finish(true);
+    watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','inert']});
+    function show(previous,pos=0){
+      sheet.replaceChildren();
+      const key=queue?queue[pos].id:id;
+      const number=window.G12Week.items.findIndex(q=>q.id===key)+1;
+      const set=bank[key];
+      const rows=()=>clean(state.g12Recall)[key]||[];
+      const index=queue?queue[pos].index:choose(set.length,rows(),today(),previous===undefined?preferred:undefined,previous);
+      label.textContent=queue?'Retry '+(pos+1)+' of '+queue.length:
+        standalone?'Short answer practice':'Q'+number+' · Practice only';
+      const item=set[index];
+      const title=add(sheet,'h2','',item.title);
+      title.id='recall-title';title.tabIndex=-1;
+      const progress=add(sheet,'div','recall-track');
+      function updateTrack(){
+        const current=rows();
+        progress.replaceChildren();
+        add(progress,'span','',current.filter(solved).length+' of '+set.length+' examples solved');
+        const dots=add(progress,'div');
+        dots.setAttribute('aria-hidden','true');
+        for(let i=0;i<set.length;i++){
+          const entry=current.find(r=>r.index===i);
+          add(dots,'i',solved(entry)?'solved':i===index?'current':'');
+        }
+      }
+      updateTrack();
+      const prompt=add(sheet,'p','recall-prompt',item.prompt);
+      prompt.id='recall-prompt';
+      if(item.code){
+        const code=add(sheet,'pre','',item.code);
+        code.tabIndex=0;
+      }
+      const form=add(sheet,'form');
+      const long=item.answer.length>25;
+      const input=add(form,long?'textarea':'input');
+      if(long){
+        input.rows=2;
+        input.onkeydown=e=>{
+          if(e.key==='Enter'&&!e.isComposing){e.preventDefault();form.requestSubmit();}
+        };
+        input.oninput=()=>{if(input.value.includes('\n'))input.value=input.value.replace(/\n+/g,' ');};
+      }
+      input.setAttribute('aria-label','Your practice answer');
+      input.setAttribute('aria-describedby','recall-prompt');
+      input.maxLength=160;input.placeholder=item.placeholder;
+      input.autocapitalize='off';input.autocomplete='off';input.spellcheck=false;
+      input.setAttribute('autocorrect','off');input.enterKeyHint='go';
+      const result=add(form,'div','recall-result');
+      result.setAttribute('role','status');
+      const actions=add(form,'div','recall-actions');
+      const alert=add(form,'p','recall-warning');
+      alert.setAttribute('role','status');
+      let helped=false,complete=false;
+      const hint=button(actions,'recall-help','Hint',help);
+      const check=add(actions,'button','primary','Check');
+      check.type='submit';
+      function message(heading,text,kind,answer){
+        result.replaceChildren();
+        result.dataset.kind=kind;
+        add(result,'strong','',heading);
+        if(answer)add(result,'code','',answer);
+        add(result,'p','',text);
+      }
+      function remember(outcome){
+        if(!live())return;
+        const ok=record(state,key,index,today(),outcome,save);
+        alert.textContent=ok?'':'Practice progress could not be saved.';
+        updateTrack();
+        return ok;
+      }
+      function done(correct){
+        complete=true;
+        input.readOnly=true;
+        const kept=remember(correct?(helped?'assisted':'first'):'solution');
+        message(correct?'Correct':'Worked example',item.explain,correct?'right':'answer',correct?null:item.answer);
+        if(!correct&&kept)add(result,'small','','You can retry this example in Mistakes.');
+        actions.replaceChildren();
+        const more=queue&&pos+1<queue.length;
+        if(!queue)button(actions,'recall-help','Another example',()=>show(index));
+        const text=queue?(more?'Next example':'Back to mistakes'):
+          standalone?'Done':(review?'Review Q':'Back to Q')+number;
+        const back=button(actions,'primary',text,()=>{
+          if(more)return show(undefined,pos+1);
+          const go=review&&live();
+          finish(!go);
+          if(go)review();
+        });
+        back.focus({preventScroll:true});
+        actions.scrollIntoView({block:'nearest'});
+      }
+      function help(){
+        if(complete||!live())return;
+        if(helped)return done(false);
+        helped=true;
+        message('Hint',item.hint,'hint');
+        hint.textContent='Show answer';
+        input.focus({preventScroll:true});
+        actions.scrollIntoView({block:'nearest'});
+      }
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(complete||!live())return;
+        if(!input.value.trim()){input.focus();return;}
+        const reply=item.check(input.value);
+        if(reply.ok)return done(true);
+        remember('tried');
+        message('Check your answer',reply.message,'retry');
+        helped=true;
+        hint.textContent='Show answer';
+        check.textContent='Try again';
+        input.focus({preventScroll:true});
+        actions.scrollIntoView({block:'nearest'});
+      };
+      sheet.scrollTop=0;
+      title.focus({preventScroll:true});
+    }
+    panel.showModal();show();
+  }
+  return Object.freeze({offer,shelf,stop,clean,target,choose,record,mistakes,pending});
 })();
 ;
 'use strict';
@@ -1879,7 +2666,7 @@ window.G12Homework=(()=>{
     refresh();
     return refresh;
   }
-  function mount(app,{add,button,back,focus}){
+  function mount(app,{add,button,back,focus,example}){
     const code=window.ClassCloud.code;
     const root=add(app,'section','library');
     const top=add(root,'div','library-bar');
@@ -2172,13 +2959,14 @@ window.G12Homework=(()=>{
         add(details,'summary','','View V'+v.version+' answer');
         add(details,'pre','',v.answers[q.id]);
       }
+      if(!historical&&mark<q.marks)return example?.(box,q);
     }
     function question(i,locked=false,prior=null){
       page();
       const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
-      if(v?.feedback)guidance(q,v,locked,!!prior);
+      const feedbackLink=v?.feedback&&guidance(q,v,locked,!!prior);
       const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
       add(left,'p','library-prompt',q.prompt);
       if(q.code)add(left,'pre','',q.code);
@@ -2197,7 +2985,13 @@ window.G12Homework=(()=>{
         const controls=add(right,'div','library-actions');
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
+        function checked(status,report){
+          checks.set(q.id,status);
+          const practice=status==='review'&&example?.(result,q,{report});
+          if(feedbackLink)feedbackLink.hidden=!!practice;
+        }
         function update(){
+          if(feedbackLink)feedbackLink.hidden=false;
           checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
           edits[q.id]=input.value;lastEdit=q.id;backup();
@@ -2227,6 +3021,7 @@ window.G12Homework=(()=>{
             if(controller){controller.abort();return;}
             const control=controller=new AbortController();
             checks.delete(q.id);
+            if(feedbackLink)feedbackLink.hidden=false;
             control.signal.addEventListener('abort',()=>checks.set(q.id,'stopped'),{once:true});
             input.readOnly=true;indent.disabled=true;run.textContent='Stop';
             const show=text=>{result.textContent=text;};
@@ -2234,8 +3029,8 @@ window.G12Homework=(()=>{
               const r=await window.PythonPractice.run(input.value,task.tests.map(t=>t.code),control.signal,show);
               if(controller!==control||!live())return;
               if(control.signal.aborted){show('Stopped');return;}
-              checks.set(q.id,pythonStatus(r,task));
               coach.display(r);
+              checked(pythonStatus(r,task),r);
               result.scrollIntoView({block:'nearest'});
             }catch(e){
               if(controller!==control||!live())return;
@@ -2249,7 +3044,7 @@ window.G12Homework=(()=>{
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
         }else window.G12Checks.mount(q,{input,controls,result,add,button,
-          onCheck:status=>checks.set(q.id,status)});
+          onCheck:checked});
       }
       const nav=add(panel,'div','library-nav');
       if(prior){
@@ -2871,6 +3666,7 @@ window.PaperCardShelf=(()=>{
     });
   }
   function clear(){
+    window.G12Recall?.stop();
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
     refreshPapers=homePaper=null;
@@ -3245,6 +4041,7 @@ window.PaperCardShelf=(()=>{
     for(const [name,programming] of [['Programming',true],['Paper 3',false]]){
       add(container,'h2','strand',name);
       for(const i of indices)if((i>=21)===programming)render(topics[i],i);
+      if(programming&&mode==='skills')window.G12Recall?.shelf(container,{add,button,state,save,today:day});
     }
   }
   function decks(plan){
@@ -3533,6 +4330,10 @@ window.PaperCardShelf=(()=>{
     }
   }
   let refreshPapers=null,homePaper=null;
+  function offerExample(host,q,options){
+    if(!profiles.cloud||!window.ClassCloud?.g12)return;
+    return window.G12Recall?.offer(host,q,{...options,state,save,today:day,add,button});
+  }
   function openG12(focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     if(location.hash!=='#g12-homework'){
@@ -3541,7 +4342,7 @@ window.PaperCardShelf=(()=>{
       focus={book:true};
     }
     document.title='G12 homework · Library systems';
-    window.G12Homework.mount(app,{add,button,focus,back:()=>{
+    window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>{
       if(focus?.book){
         history.replaceState(null,'','#mistakes');return backToMistakes();
       }
@@ -3621,21 +4422,26 @@ window.PaperCardShelf=(()=>{
     add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
+    // Quick examples are on the device. Only the signed-in course's
+    // feedback and class cards have remote lookups.
+    const reports=new Map();
+    total.setAttribute('role','status');
+    const report=key=>(visible,count)=>{
+      reports.set(key,{visible,count});
+      const groups=[...reports.values()];
+      total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
+      const empty=wrap.querySelector('.empty-book');
+      if(empty)empty.hidden=groups.length<3||groups.some(r=>r.visible);
+    };
+    const reportQuick=report('examples');
+    const refreshQuick=window.G12Recall?.mistakes(wrap,{state,save,today:day,add,button,
+      report:reportQuick,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
+    if(!refreshQuick)reportQuick(false,0);
     if(profiles.cloud&&window.ClassCloud?.g12){
-      // Both groups arrive independently. Keep one count and show the empty
-      // state only once both reads have completed and neither has content.
-      const reports=new Map();
-      total.setAttribute('role','status');
-      const report=key=>(visible,count)=>{
-        reports.set(key,{visible,count});
-        const groups=[...reports.values()];
-        total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
-        const empty=wrap.querySelector('.empty-book');
-        if(empty)empty.hidden=groups.length<2||groups.some(r=>r.visible);
-      };
       const entry=refreshPapers;
       const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,report:report('work'),
         practice:(row,data,q)=>{
+          offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
@@ -3646,7 +4452,12 @@ window.PaperCardShelf=(()=>{
       refreshPapers=()=>{entry?.();refresh();};
       return;
     }
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
+    report('cards')(false,0);
+    const reportWork=report('work');
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3){
+      reportWork(false,0);
+      return;
+    }
     const group=add(wrap,'details','book-group paper-misses');
     group.hidden=true;
     const updateEntry=refreshPapers;
@@ -3661,9 +4472,7 @@ window.PaperCardShelf=(()=>{
         const key=JSON.stringify([version,gaps,returnedDay,draft?.edited]);
         if(last===key)return;
         last=key;
-        const empty=wrap.querySelector('.empty-book');
-        if(empty)empty.hidden=!!gaps.length;
-        total.textContent=(other+gaps.length)+' to revisit';
+        reportWork(gaps.length>0,gaps.length);
         group.replaceChildren();group.hidden=!gaps.length;
         if(!gaps.length)return;
         group.open=true;
@@ -3682,8 +4491,7 @@ window.PaperCardShelf=(()=>{
         }
       }catch{
         if(group.isConnected&&!last){
-          const empty=wrap.querySelector('.empty-book');
-          if(empty)empty.hidden=true;
+          reportWork(true,0);
           group.hidden=false;
           group.replaceChildren();
           add(group,'summary','','Paper feedback unavailable');
@@ -3944,7 +4752,7 @@ window.PaperCardShelf=(()=>{
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio?.plays?.length;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.studio?.plays?.length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
@@ -4249,7 +5057,7 @@ window.PaperCardShelf=(()=>{
     if(!rows.length){
       if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
-      if(window.ClassCloud?.g12)empty.hidden=true;
+      if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
       add(empty,'p','','Missed homework, daily and practice questions appear here, along with cards you rate Again.');
@@ -4651,7 +5459,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=1523df22210a',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=6887c9dc2840',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -4709,6 +5517,15 @@ window.PaperCardShelf=(()=>{
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
+    if(location.hash==='#g12-examples'&&window.G12Recall){
+      state.chapter=3;mode='skills';home();
+      const shelf=app.querySelector('.recall-list');
+      if(shelf){
+        shelf.open=true;
+        shelf.scrollIntoView({block:'start'});
+      }
+      return;
+    }
     if(location.hash==='#g12-flashcards'){
       state.chapter=3;mode='cards';home();
       app.querySelector('.head')?.scrollIntoView({block:'start'});

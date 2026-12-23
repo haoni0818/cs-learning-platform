@@ -2210,6 +2210,92 @@ body:has(.student-password-panel[open]) :is(#profiles,.student-account)[open]{vi
   .library-nav:has(button:nth-child(3)) .primary{width:100%}
 }
 
+.recall-link{display:flex;gap:5px 13px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px;white-space:normal}
+.recall-link[hidden]{display:none}
+.recall-link button{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:#086551;text-align:left}
+.recall-link button::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.recall-link button:hover{text-decoration:underline}
+.library-guidance .recall-link{border-top:1px solid var(--line);margin:3px 0 -8px}
+.library-result .recall-link{margin:8px 0 -8px;border-top:1px solid var(--line)}
+.library-misses .recall-link{margin:-6px 0 3px}
+.recall-batch:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:16px;padding:13px 15px;margin-bottom:12px;background:#ebf6f1;color:#165446}
+.recall-batch small{display:block;color:var(--muted)}
+.recall-batch button{flex:none;background:white}
+.recall-list{grid-column:1/-1;border:1px solid var(--line);background:#fff;border-radius:16px;overflow:hidden}
+.recall-list summary,.recall-menu button{display:flex;align-items:center;gap:10px;min-height:50px;padding:10px 16px;cursor:pointer;color:var(--leaf);font-size:15px}
+.recall-list summary::-webkit-details-marker{display:none}
+.recall-list summary::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);flex:none}
+.recall-list[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.recall-list small{color:var(--muted);margin-left:auto;white-space:nowrap;font-weight:550;font-size:13px}
+.recall-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;padding:0 16px 5px}
+.recall-menu button{padding-inline:0;border-top:1px solid var(--line);text-align:left;color:var(--ink);font-weight:600}
+.recall-list :is(button,summary):focus-visible{outline-offset:-3px}
+.recall-menu button:hover span{text-decoration:underline}
+.recall-menu progress{width:56px;flex:none;margin:0 0 0 auto;height:6px;border:none;appearance:none;background:#e7efeb;border-radius:6px;overflow:hidden;accent-color:#148065}
+.recall-menu progress::-webkit-progress-bar{background:#e7efeb}
+.recall-menu progress::-webkit-progress-value{background:#148065;border-radius:6px}
+.recall-menu progress::-moz-progress-bar{background:#148065;border-radius:6px}
+.recall-menu button small{margin-left:0;font-variant-numeric:tabular-nums}
+@media(max-width:409px){.recall-menu progress{width:33px}}
+@media(max-width:349px){.recall-menu progress{display:none}.recall-menu button small{margin-left:auto}}
+@media(max-width:680px){
+ .recall-menu{grid-template-columns:minmax(0,1fr)}
+ .recall-list summary,.recall-menu button{font-size:14px}
+ .recall-list small{font-size:12px}
+}
+html:has(.recall-panel[open]){overflow:hidden}
+dialog.recall-panel{width:min(540px,calc(100% - 24px));border-radius:22px;padding:0;max-height:90vh;max-height:min(90dvh,850px);overflow:hidden;box-shadow:0 18px 78px #102c2333}
+.recall-panel[open]{display:flex;flex-direction:column}
+.recall-panel .profile-title{padding:12px 16px 0 26px;flex-shrink:0}
+.recall-label{font-size:13px;letter-spacing:.03em;color:#096658}
+.recall-sheet{padding:0 26px 25px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b6cec6 transparent}
+.recall-sheet h2{font-size:clamp(21px,4vw,26px);letter-spacing:-.025em;text-wrap:balance}
+.recall-sheet h2:focus{outline:none}
+.recall-track,.recall-track div{display:flex;align-items:center;gap:12px}
+.recall-track{margin-top:7px;font-size:13px;color:var(--muted)}
+.recall-track div{gap:4px;order:-1}
+.recall-track i{width:15px;height:6px;border-radius:8px;background:#e2ede9}
+.recall-track i.solved{background:#148065}
+.recall-track i.current{border:1px solid #258068;background:white}
+.recall-sheet .recall-prompt{white-space:pre-line;margin:19px 0 12px;color:var(--ink);line-height:1.48}
+.recall-sheet pre,.recall-result code,.recall-sheet :is(input,textarea){font:15px/1.5 Consolas,'SFMono-Regular',ui-monospace,monospace}
+.recall-sheet pre{padding:14px 16px;margin:0 0 16px;background:#f1f6f4;border:1px solid #e4eee9;border-radius:14px;white-space:pre;overflow:auto;tab-size:4;scrollbar-width:thin}
+.recall-sheet pre:focus-visible{outline:3px solid #2580b1}
+.recall-sheet form{display:block}
+.recall-sheet :is(input,textarea){width:100%;display:block;min-height:47px;padding:10px 12px;border:1px solid #96b4aa;border-radius:12px;color:var(--ink);font-size:16px;resize:vertical}
+.recall-sheet :is(input,textarea)::placeholder{font:14px/1.3 "Segoe UI",system-ui,sans-serif;color:#627872}
+.recall-sheet :is(input,textarea):read-only{background:#f6f9f8}
+.recall-sheet textarea:focus-visible{outline:3px solid #2580b1;outline-offset:3px}
+.recall-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;scroll-margin-bottom:22px}
+.recall-help{color:var(--leaf);font-size:15px;padding:0 2px}
+.recall-help:hover{text-decoration:underline}
+.recall-actions .primary{min-width:42%}
+.recall-actions .primary:only-child{width:100%}
+.recall-warning:empty,.recall-result:empty{display:none}
+.recall-warning:not(:empty){color:#8b3a0d;margin:12px 0 0;font-size:14px}
+.recall-result:not(:empty){background:#eff6fb;margin-top:14px;padding:13px 16px;color:#254e6d;line-height:1.45;border-radius:14px;overflow-wrap:anywhere}
+.recall-result[data-kind=right]{background:#e5f7ed;color:#155940}
+.recall-result[data-kind=retry]{background:#fdf3df;color:#814713}
+.recall-result p{margin:4px 0 0;color:inherit;font-size:15px}
+.recall-result code{display:block;margin:5px 0;white-space:pre-wrap}
+.recall-result small{display:block;margin-top:9px}
+@media(max-width:540px){
+ .recall-panel .profile-title{padding:7px 8px 0 17px}
+ .recall-sheet{padding:0 17px 20px}
+ .recall-sheet .recall-prompt{font-size:15px;margin-top:15px}
+ .recall-sheet pre{padding:11px 12px;font-size:13px}
+ .recall-help,.recall-actions .primary{font-size:14px}
+ .recall-actions .primary{padding:10px 14px}
+ .recall-result:not(:empty){padding:12px}
+ .recall-actions{gap:7px}
+}
+@media(max-height:500px){
+ .recall-panel .profile-title{padding-top:0}
+ .recall-sheet{padding-bottom:14px}
+ .recall-sheet .recall-prompt{margin-top:12px}
+}
+@media(max-width:365px){.recall-sheet pre{font-size:12px;padding:10px 8px}}
+
 .paper-shelf{margin:0 0 19px}
 .paper-shelf-open{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:1px solid #c5e0d5;border-radius:16px;padding:14px 18px;text-align:left;background:#edf8f3}
 .paper-shelf-open:hover{border-color:#76b098;background:#e6f5ed}
