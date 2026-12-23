@@ -161,7 +161,8 @@ window.CloudProgress=(()=>{
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
               labs:Object.keys(state.labs||{}).length,
-              examples:Object.values(state.g12Recall||{}).reduce((sum,rows)=>sum+rows.length,0),
+              examples:Object.values(state.g12Recall||{}).reduce((sum,rows)=>sum+rows.length,0)+
+                Object.keys(state.networkChecks||{}).length,
               studioCreated:state.studio?.mine?.length||0,studioPlayed:state.studio?.plays?.length||0,
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length

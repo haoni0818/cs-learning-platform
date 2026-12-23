@@ -25,11 +25,27 @@ window.WarmupView=(()=>{
     else delete state.warmupMisses;
     return false;
   }
+  // Feedback omits reserved questions. Only the original bank index can be
+  // used in Mistakes. This optional check never moves a scheduled review.
+  function recordSkill(state,q,index,right,code,save){
+    const previous=state.skillMisses;
+    const rows=previous?.[q];
+    if(right&&!rows?.some(row=>row.index===index&&!row.corrected))return null;
+    // remember replaces one array. Keep the old map intact for rollback.
+    state.skillMisses={...previous};
+    window.GuestRecall.remember(state,q,index,right,4,code);
+    const changed=state.skillMisses[q]!==rows;
+    try{if(changed&&save())return true;}catch{}
+    if(previous)state.skillMisses=previous;
+    else delete state.skillMisses;
+    return changed?false:null;
+  }
 
   function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
-    // Standalone skill examples have no homework ID, score or saved state.
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
+    const originalIndex=preview?undefined:skill?.indices?.[variant];
+    const mapped=Number.isSafeInteger(originalIndex)&&originalIndex>=0;
     const revising=!preview&&Number.isInteger(revision?.number)&&revision.number>0&&typeof revision.onEdit==='function';
     host.replaceChildren();
     const top=add(host,'div','warmup-head');
@@ -61,7 +77,8 @@ window.WarmupView=(()=>{
     tip.onclick=()=>{if(!hint.open)useHint();};
     hint.ontoggle=()=>{if(hint.open)useHint();};
     add(form,'button','primary','Check answer').type='submit';
-    const note=add(question,'p','warmup-note',skill?'Practice only · Your answer is not saved.':
+    const note=add(question,'p','warmup-note',mapped?'Missed questions go to Mistakes. Your homework stays unchanged.':
+      skill?'Practice only · Your answer is not saved.':
       'Practice only · No score sent to your teacher.');
     form.onsubmit=e=>{
       e.preventDefault();
@@ -69,15 +86,18 @@ window.WarmupView=(()=>{
       let right;
       try{right=check(item,input.value);}
       catch(err){error.textContent=err.message;input.focus();return;}
-      const result=skill?null:record(state,q,variant,right,save);
       const coach=window.RepairCoach;
+      const answer=!right&&(mapped||revising)?coach.normalise(item,input.value):undefined;
+      const code=mapped&&!right?coach.match(q,originalIndex,answer):undefined;
+      const result=mapped?recordSkill(state,q,originalIndex,right,code,save):
+        skill?null:record(state,q,variant,right,save);
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
-      if(revising&&!right){
-        // Filtered skill examples have different positions from the bank.
-        // Compare the displayed question directly instead of inferring a skill.
-        coach.compare(feedback,item,coach.normalise(item,input.value),{add});
+      if(answer!==undefined){
+        coach.compare(feedback,item,answer,{add});
+        const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
+        if(tip)add(feedback,'p','repair-tip',tip);
       }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
       terms(add(feedback,'p'),item.explanation);
       if(result!==null)add(feedback,'small','review-note',

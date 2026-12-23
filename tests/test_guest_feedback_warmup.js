@@ -7,15 +7,17 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const window={RepairBits:[],RepairMedia:[],WeekOne:{items:[{topic:'Storage'}]}};
-for(const file of ['repair','warmup-view']){
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/'+file+'.js'),'utf8'),{window});
+const coaching={matches:{0:{7:{'00000111':'extra_bit'}}},guides:{extra_bit:{tip:'Check the twos column.'}}};
+for(const file of ['repair','recall','warmup-view']){
+  const source=fs.readFileSync(path.join(__dirname,'../deploy/vercel/'+file+'.js'),'utf8');
+  vm.runInNewContext(source.replace('/*CHAPTER_ONE_COACHING*/null',JSON.stringify(coaching)),{window});
 }
 const binary={format:'binary',prompt:'Write 5 as a byte.',answer:'00000101',hint:'Use 8 digits.',
   explanation:'4 + 1 gives 5.'};
 const other={...binary,prompt:'Write 6 as a byte.',answer:'00000110'};
 const pair=[binary,{...binary},other];
-function mount({items=pair,variant=0,preview=false,revise=true,skill=true}={}){
-  const nodes=[],calls=[],state={};
+function mount({items=pair,variant=0,preview=false,revise=true,skill=true,indices,state={},persist=()=>true}={}){
+  const nodes=[],calls=[];
   let focused;
   function add(parent,tag,cls='',textContent=''){
     const n={tag,cls:cls.split(' '),textContent,isConnected:true,
@@ -28,9 +30,9 @@ function mount({items=pair,variant=0,preview=false,revise=true,skill=true}={}){
   const check=(item,raw)=>window.RepairCoach.normalise(item,raw)===item.answer;
   if(!skill)window.Warmup={items:[items]};
   window.WarmupView.render(add(null,'dialog'),{q:0,variant,state,marks:{mount(){}},add,button,
-    terms:(n,text)=>{n.textContent=text;},check,preview,skill:skill?{items,name:'Example'}:null,
+    terms:(n,text)=>{n.textContent=text;},check,preview,skill:skill?{items,name:'Example',indices}:null,
     revision:revise?{number:4,onEdit:()=>calls.push('edit')}:null,
-    save:()=>{calls.push('save');return true;},close:()=>calls.push('close'),back:'Back',
+    save:()=>{calls.push('save');return persist();},close:()=>calls.push('close'),back:'Back',
     change:i=>calls.push(i)});
   const submit=value=>{
     get('input').value=value;
@@ -85,4 +87,44 @@ test('a public example cannot open a paper and existing warm-up misses retain th
   assert.equal(standard.state.warmupMisses[0],false);
   standard.focused().onclick();
   assert.deepEqual(standard.calls,['save','close']);
+});
+test('filtered feedback stores the bank reference and coaching code without an answer or schedule',()=>{
+  const indices=[3,7,8];
+  const {state,submit,calls,get}=mount({indices,variant:1});
+  submit('0b0000 0111');
+  assert.deepEqual(calls,['save']);
+  assert.deepEqual(JSON.parse(JSON.stringify(state)),{
+    skillMisses:{0:[{index:7,via:4,corrected:false,repair:'extra_bit'}]}
+  });
+  assert.equal(get('.repair-tip').textContent,coaching.guides.extra_bit.tip);
+  assert.equal(get('.review-note').textContent,'Saved to Mistakes');
+  const retry=mount({items:[binary],indices:[7],state,revise:false});
+  retry.submit('00000101');
+  assert.deepEqual(retry.calls,['save']);
+  assert.equal(state.skillMisses[0][0].corrected,true);
+  assert.equal(retry.get('.review-note').textContent,'Corrected in Mistakes');
+  assert.equal(state.reviews,undefined);
+});
+test('new successes and public previews never change the mistake book',()=>{
+  for(const preview of [false,true]){
+    const run=mount({indices:[7],preview});
+    run.submit(preview?'00000111':'00000101');
+    assert.deepEqual(run.calls,[]);
+    assert.deepEqual(run.state,{});
+    assert.equal(run.get('.review-note'),undefined);
+    assert.equal(run.get('.repair-tip'),undefined);
+  }
+});
+test('a failed write rolls back both new misses and changes to existing entries',()=>{
+  const previous={0:[{index:7,via:1,corrected:false}]};
+  const state={skillMisses:previous};
+  const failed=mount({state,indices:[7],persist:()=>{throw Error('Storage unavailable');}});
+  failed.submit('00000101');
+  assert.equal(state.skillMisses,previous);
+  assert.deepEqual(previous[0],[{index:7,via:1,corrected:false}]);
+  assert.match(failed.get('.review-note').textContent,/could not be saved/);
+  const empty=mount({indices:[7],persist:()=>false});
+  empty.submit('00000111');
+  assert.deepEqual(empty.state,{});
+  assert.match(empty.get('.review-note').textContent,/could not be saved/);
 });

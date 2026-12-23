@@ -241,6 +241,10 @@ window.CleanProfile = (() => {
       const entries=window.G12Recall?.clean(state.g12Recall);
       if (entries && Object.keys(entries).length) clean.g12Recall=entries;
     }
+    if (map(state.networkChecks)) {
+      const entries=window.NetworkExplain?.clean(state.networkChecks);
+      if (entries && Object.keys(entries).length) clean.networkChecks=entries;
+    }
     // Scene unlocks are cosmetic. Never copy an asset URL,
     // profile name or arbitrary nested fields from a browser.
     if (map(state.scenes)) {
