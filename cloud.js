@@ -615,6 +615,75 @@ window.ClassCloud=(()=>{
   }
   const library='g12Weeks/library/',gradeRoster=new WeakMap();
   const libraryOverview=new WeakMap(),receiptHint=new WeakMap();
+  // A single immutable source revision and one atomically replaced selection.
+  // Review notes, private drafts, and membership identifiers never go here.
+  const cardPath='/'+library+'collections/pr1';
+  const cardRevision='abf8e9ca58bef80c00f84fd4df0fce710627b566';
+  const cardStamp=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(t)&&Number.isFinite(Date.parse(t));
+  const invalidCards=()=>Object.assign(Error('Could not verify this flashcard selection.'),{code:'invalid'});
+  async function verifiedCards(a,cards){
+    if(!Array.isArray(cards)||cards.length>380)throw invalidCards();
+    const seen=new Set();
+    // Copy the four plain fields before awaiting the integrity check. A
+    // selection changed in the editor during verification cannot leak in.
+    const copy=Array.from(cards,item=>{
+      const fields=['id','topic','front','back'];
+      if(!item||Object.keys(item).length!==4||!fields.every(k=>Object.hasOwn(item,k)))throw invalidCards();
+      const {id,topic,front,back}=item;
+      if(![id,topic,front,back].every(v=>typeof v==='string'&&v.length<=3000&&v.trim())||
+         !/^p3-1[3-7]-(0[1-9]|[1-9]\d)$/.test(id)||seen.has(id)||!topic.startsWith(id.slice(3,5)+'.'))throw invalidCards();
+      seen.add(id);
+      return {id,topic,front,back};
+    });
+    const json=JSON.stringify(copy);
+    if(json.length>250000)throw invalidCards();
+    try{
+      const verified=await window.PaperCardPack.validate(copy);
+      if(!Array.isArray(verified)||JSON.stringify(verified)!==json)throw invalidCards();
+    }catch{throw invalidCards();}
+    if(account!==a)throw Error('Signed out');
+    return json;
+  }
+  async function paperCards(){
+    const a=classMember();
+    if(a.role!=='teacher'&&a.course!=='g12')throw Error('Use your G12 account.');
+    let doc;
+    try{doc=await classRequest(a,cardPath,'GET');}
+    catch(e){
+      if(account!==a)throw Error('Signed out');
+      if(e.status===404)return {cards:[],stamp:null};
+      throw e;
+    }
+    const f=doc?.fields,json=f?.cards?.stringValue;
+    if(f?.revision?.stringValue!==cardRevision||Object.keys(f).length!==3||
+       !cardStamp(doc.updateTime)||!cardStamp(f.published?.timestampValue)||
+       typeof json!=='string'||json.length>250000)throw invalidCards();
+    let cards;
+    try{cards=JSON.parse(json);}catch{throw invalidCards();}
+    if((await verifiedCards(a,cards))!==json)throw invalidCards();
+    if(account!==a)throw Error('Signed out');
+    return {cards,stamp:doc.updateTime};
+  }
+  async function publishPaperCards(cards,stamp){
+    const a=classMember('teacher');
+    if(stamp!==null&&!cardStamp(stamp))throw invalidCards();
+    const json=await verifiedCards(a,cards);
+    const fields={revision:str(cardRevision),cards:str(json)};
+    const write={update:{name:documents+cardPath,fields},
+      currentDocument:stamp===null?{exists:false}:{updateTime:stamp},
+      updateTransforms:[{fieldPath:'published',setToServerValue:'REQUEST_TIME'}]};
+    try{
+      const result=await classRequest(a,':commit','POST',{writes:[write]});
+      const updated=result?.writeResults?.[0]?.updateTime;
+      if(!cardStamp(updated))throw Error('Reload the selection to confirm publication.');
+      return {cards:JSON.parse(json),stamp:updated};
+    }catch(e){
+      if([404,409,412].includes(e.status)||['ABORTED','ALREADY_EXISTS','FAILED_PRECONDITION'].includes(e.reason)){
+        throw Object.assign(Error('The published selection changed. Reload before publishing.'),{code:'conflict'});
+      }
+      throw e;
+    }
+  }
   const values=(row,mapper)=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,mapper(v)]));
   function readReturn(doc){
     if(!doc)return null;
@@ -799,7 +868,7 @@ window.ClassCloud=(()=>{
   }
   return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get g12(){return account?.role==='student'&&account.course==='g12';},
-    g12Work,g12Roster,g12Mark,
+    g12Work,g12Roster,g12Mark,paperCards,publishPaperCards,
     assist:localAssistant(),
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),

@@ -1,5 +1,69 @@
 'use strict';
 
+// Only fingerprints of the public contribution go into the application.
+// Validate the teacher's file AND every published subset against the same
+// revision. Review notes never enter a flashcard or a network request.
+window.PaperCardPack=(({commit,digests})=>{
+  const fields=['id','topic','front','back'];
+  const ids=Object.freeze(Object.keys(digests));
+  const object=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+  const exact=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+  const fail=()=>{throw Object.assign(Error('Use the original Paper 3 PR #1 file for this revision.'),{code:'invalid'});};
+  function read(text,keys){
+    if(typeof text!=='string'||text.length>2400000)fail();
+    let file;
+    try{file=JSON.parse(text.replace(/^\uFEFF/,''));}catch{fail();}
+    if(!exact(file,keys)||file.commit!==commit)fail();
+    return file;
+  }
+  async function verify(card){
+    const bytes=new TextEncoder().encode(JSON.stringify(fields.map(k=>card[k])));
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    if(btoa(String.fromCharCode(...new Uint8Array(hash)))!==digests[card.id])fail();
+  }
+  async function validate(cards){
+    if(!Array.isArray(cards)||cards.length>ids.length)fail();
+    const seen=new Set(),copy=[];
+    for(const c of cards){
+      if(!exact(c,fields)||!fields.every(k=>typeof c[k]==='string'&&c[k].length>0&&c[k].length<=3000)
+        ||!Object.hasOwn(digests,c.id)||seen.has(c.id))fail();
+      seen.add(c.id);
+      const {id,topic,front,back}=c;
+      copy.push(Object.freeze({id,topic,front,back}));
+    }
+    if(copy.length&&!globalThis.crypto?.subtle)throw Error('Open the secure class website to verify cards.');
+    await Promise.all(copy.map(verify));
+    return copy;
+  }
+  async function load(text){
+    const file=read(text,['commit','cards']);
+    if(!Array.isArray(file.cards)||file.cards.length!==ids.length)fail();
+    const cards=await validate(file.cards);
+    cards.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    return {commit,cards};
+  }
+  function restore(text){
+    const file=read(text,['format','commit','entries']);
+    if(file.format!==1||!object(file.entries))fail();
+    const results=new Map();
+    for(const [id,row] of Object.entries(file.entries)){
+      if(!Object.hasOwn(digests,id)||!exact(row,['decision','note'])||!['','accept','edit','skip'].includes(row.decision)
+          ||typeof row.note!=='string'||row.note.length>900)fail();
+      results.set(id,{decision:row.decision,note:row.note});
+    }
+    return results;
+  }
+  function exportReview(map){
+    const text=JSON.stringify({format:1,commit,entries:Object.fromEntries(map)},null,2);
+    // Only produce files readable by both review interfaces.
+    restore(text);
+    return text;
+  }
+  return Object.freeze({ids,commit,load,validate,restore,exportReview});
+})({"commit":"abf8e9ca58bef80c00f84fd4df0fce710627b566","digests":{"p3-13-01":"HSGTXivYB4GlgtoUXSAVp74QYGcFeF3hD0PstLa8M3w=","p3-13-02":"PlbPM+a90251jDvk8qizR5hzgH6TEju3CxjMyG/MT1w=","p3-13-03":"cdn6434jQQhfBirNZO98NxOsoWT5l/5s80mv1j39WT4=","p3-13-04":"U6xYqPsuLzbDRiCLy6GwLe3NwZHnKeShy9DLTsiv8iU=","p3-13-05":"8Y7Y6+1L0+BpA03gB2XIOHdwV+HNMr1tuWlVUrNP11Y=","p3-13-06":"NMtVqxey+rdyPPXYxjN7acazhq9L6qbURvBPeFRfA0M=","p3-13-07":"hW4NM4B+3VfbOWt6dVgUKuB70QfiJn4lZBBCV+KpCyA=","p3-13-08":"FGxVtt+ADtXgEmdWktpKM2YZu4HuAQe//O8ZSWsvsIY=","p3-13-09":"5b9QQ0e5Vhc0YCJIkB51xFF5WbWUsXiTHeupprH0R0A=","p3-13-10":"aOu/iNHZYTUHSU6auQgERKxD4jjbDq/CoIqAB3sLfgE=","p3-13-11":"6yHGcfo8WE5bBaybJ6nPnzEIUYhIHeuIRUTDxk504F4=","p3-13-12":"bpbFW/Cfs+OK602jBaEd/6sWWfyJgiQ9e8S+4Z4lXwc=","p3-13-13":"jEBvEeYdmb3xEwq4U1bo9Sv+P8PFhfGxlUiuA/+qJmo=","p3-13-14":"fAeMz87981ZtSEG9XqQdFK1w6NSfzy/LOhcOvQWjWms=","p3-13-15":"38fEQ/iPSY/J6PCGN5cSi8DQ4xpEh8WDHvrjCH+xMjI=","p3-13-16":"lAnsPh4J+vRtWZnEWdL0XV+65Zu13pCmxUi/ZA3TpJ0=","p3-13-17":"/qcuQCnyeIl/5KdwTixru8y0q5QZwTrCEFrpGWmlfwA=","p3-13-18":"Uqh9Yy59AvZAAk4wjzJOE+mRDgjwPAdcJUJXy37an+M=","p3-13-19":"2gu1PkGf0otitbZPsyRjRlbXTnio1oaw9YOhw6BmQhY=","p3-13-20":"7vR0q/nrErWnMlrMSe2DPOy1KgnLCl2SEAjYx5L38vs=","p3-13-21":"nFmr3z1htVzJlBJElqYckjvEgTYE6HkTO/HlwY/S8OM=","p3-13-22":"fEz9ddRcQo4i451lLVcM3wwSwuGObJTyNkGwWCTSmyA=","p3-13-23":"a5nh7ih8NBjAOqt1Pic1DE/4LUx+fyRsvVkRNP691hQ=","p3-13-24":"EkDhwZP4RjjMkpfnwj0rOQifaNF6ZMqWnvZnoA2mU74=","p3-13-25":"osFEWUlSeLn/ewKMIbm7V3TMAH/ZyszCfsm5ESP5a1g=","p3-13-26":"nNIUA+VBqPjeHA+M6v5CKbQbXx9IuvARgO7IQLRhiDQ=","p3-13-27":"8cb1dYXw2rhdnTDRZojKjxlfmV1RxxGnDezSpdnLSkw=","p3-13-28":"tczjXLAulpXkNqKM1AZzzigc/jfWEKCvK4/wsiadgH4=","p3-13-29":"ZL6CEke077Le6ho5hddcvJHeuQDklPqbxWDwZlHlyuM=","p3-13-30":"IoTF2h16H2GPTek/vVOOU1VpO9FSxu2OSMFlIDr/dJI=","p3-13-31":"5OmGEuZDnECJYeCL6IacYTcaN1esJw13ziC63RadDR0=","p3-13-32":"8FqUJhnkW3wy/lQLR5W0nCoUWVBbD4cP94DW6PlL+XU=","p3-13-33":"7i9DcsHgCwpMIr296fBZmBIOfGSqyq6jknjyR+FHI5k=","p3-13-34":"npRLa0l5RVzOEzpErphVa9UQ9RuY3YUkxYMIkF/CbLQ=","p3-13-35":"0tSHET46QByCSkBSJ1C74ympp3E1lvIu17d41cxOxm4=","p3-13-36":"Aqf7UJInbbXn0TXer8OFeJZQkBDvff0QiyEZLwvTk8o=","p3-13-37":"BrP8eEjyvO+NtW0TlXEazZyzOoYnd/9rPLvkpnBLm68=","p3-13-38":"A9Qsiat6YWj0ZJyygZR/tmoxENnXhYpOQsaCRahTd/c=","p3-13-39":"Br6csUvgAGsUhqJZrxMN2IH/j2yog6JLxPE0PVZ/SMs=","p3-13-40":"rqT62A+rYCa71sHo75hdHU+y922xHBLp0yMxweNvrfk=","p3-13-41":"V3CR6hAUY/TM3E3yfiKDFyE8YSzDP2oAV0LHAteG/wo=","p3-13-42":"zFI3gpRnJ37Rebju0GLpylNXRyq3w3rQnN+D51H6mq4=","p3-13-43":"Fi5le3GZFzh7N4uimDJSrh2vrpWVkBwndjAl2G31/nk=","p3-13-44":"X5VyuYPH/MnVt7GIZpfwz6hPBN7ieK/3fm1fDZU6qpQ=","p3-13-45":"XCqlyCoItVljeYUIhEbpl6nnHmWJlGh98RDCmH2TMFs=","p3-13-46":"bcbhG/cR+5ehHvZiXgRP+XFivt7BffJ4tib4PAZH9fg=","p3-13-47":"YtpDFYPYSXpXPYuPY93SqjsgHCF+o2UfqU/URWYpD0o=","p3-13-48":"8gSodx+fw6CH9uI+0dX0ME/flG8iCrR6e3Usn4ZNvmg=","p3-13-49":"a39AirVNAbHR0puAzMY1nLaBRvhBaK4oIA2kMHwH0es=","p3-13-50":"jUBJXWx/EQZY1lnEde3b3MznFJ5+ndZgtR1QVIUjHaI=","p3-13-51":"5pfd91xzdcutEkY3KCptUh0+TRPSMal+GTe+70oY5jc=","p3-13-52":"Ob2+oItgXMpMhDh9zOlQN2x0OeHdvzKGpmw4QTI/pqI=","p3-13-53":"Opa6ocZzfTuHw3XUC3LTgplQdYpzZoKcVul8AK6Ykxk=","p3-13-54":"7Pwl5kt/93sYNwOXDqNn6gRVD7v1XVsSPfYLKyYqeyE=","p3-13-55":"rGAbKe1oKMVL2BzK+3NbMrWbAvbqU0h2Q/Vl3UfY490=","p3-13-56":"0KI6MnW3An4vtArdjhPBs9Gk+vRW7aGcttT+8rj+1fw=","p3-13-57":"7Ry7kdNbpZO7KlwTP0i8Ckt83coaRVS9vAtOYnT6VpU=","p3-13-58":"qtdLY9i+5jp4H8+d7gbEgo4PaGtWtwg31DRgGgwU+Ss=","p3-13-59":"RvilenqfQNaoI8/nVOHgYzQX60hzuAS9cfv2hqIFUq8=","p3-13-60":"1cb5QsMSLi5RzocqSQ02li6IKVKYdVU+GTLI3fEOeeo=","p3-13-61":"E9yBhPzqL+POX+TY7NZaRaYXCIDt3P10aaBDv0wZV7Q=","p3-13-62":"PHI91bAC3UxOQWDRI0zdgSnlfy0ECMl89nTnCqRTxXg=","p3-13-63":"wWtxaG/UR2ulVevL0g6X8XcVSp+HN1bnh1brciSbn/I=","p3-13-64":"SiyU4EQDrEazioejkBi8Jf/NhgQXt4c2VwPU9diXVUo=","p3-13-65":"1hBN9PkaxqVUbw89FLxRI9K1JTSBCVMmQpvQUBdaKMc=","p3-13-66":"CuPR/c9zFh4Vt/2s1gv4qV97TE9sVuc3t8J++bONX3A=","p3-13-67":"JAv6YxXS31yZEF2pxykgvC4tPKFn0HHpUAWImZPZotE=","p3-13-68":"SsqOPr11uJkxwtQp43x/6hx4TE9mu20JqFfgsxixgEU=","p3-13-69":"XZuo2jNzm5F21rtLlylD5ExoPUQdbkRnRrQ+1lBQ3yA=","p3-13-70":"bGZo1iIXQqdNG+skPCOp2TWcxe8uOEDMALcQ/KJzzMA=","p3-13-71":"1UqmPHO692jiGteDDKp9scosVhyuPsdx1gvJVEwG2zA=","p3-13-72":"nDjKQ79mPuc6OF/VinN3uAcbbsvBRE8J3AWTC+PhWQk=","p3-13-73":"CmMr2XxW1Z6oVC/k/25lGiP2YX62z9xBNYKf8D6m1lQ=","p3-13-74":"AfZaPtndT9zI5jJoPfENfLSoc8Cj8iBqjrdcfW4bb/I=","p3-13-75":"iu8gLYZsK0G3m0dndLPt/cppVICqg/P9stKecha0iJk=","p3-13-76":"pw2ARIzBlz89RfEek7wU/LdqOTo/Yeqtx0muYC7qaOk=","p3-13-77":"a1ej7Vh9Hs/HIqgVs4HAYviSjQn7Y4CBo3CzB1XBg/0=","p3-13-78":"q9seKc1vd5ZK8rdAG/rdfWOviD8nY6cbYOe0s+SNXfs=","p3-13-79":"4ucdpHlhEYMX9rLFKMPHJIOOiWNqtOremIdL6MUmfaA=","p3-13-80":"Unzg6WaHBRgyI/V1AoQp4vsNdHAgae2dBA/C/KQROMU=","p3-13-81":"BZsVFxw6dclYPVCP80aJdzqpoxM+y5SA87IqbOvfM5U=","p3-13-82":"pj3zIkz+LOvzMbd0ty/BaAw+rfyv56IVXT2arx/VHOA=","p3-13-83":"u+zTMZQ5qf6qCsL/Ma60a7r6K8W9zvwiO08P/4Y0p0M=","p3-13-84":"+OMkgmZC3zNdymk3IuJGpVjm8htActN56Nfnm4T5Z3Q=","p3-13-85":"ohrAkgUoi9ZektmHz0mSy0DBnx36cnXNKDfaQEXJuFM=","p3-13-86":"uY9YN1j2EOq33ljwMY+Dj73jMZaVJqr+LDnk+7M15No=","p3-13-87":"eMaO794b6saCCU1glnwPqQ9clOa0G23vAH0lvvxbe4k=","p3-13-88":"WmgTR4MQlmZzbKYRELMj7l+2NjJxjBYmB1/S6ucbZ4Y=","p3-13-89":"q15VGjPppINybdFqzmG/7ntX9k7nX6pr4jxYP/RoF4Y=","p3-13-90":"gtdAna5BmsDmAEPcXH57NpAqaPSCm19FDz5XUbQgRQw=","p3-13-91":"/WCA35TCKssovYOLWmBc52DBE8lq24GutFDC0FSSHMs=","p3-13-92":"6E2pD+GWHKqBA7CralJnfFH7FoWk6okKH6s7AvMViYw=","p3-13-93":"aPTNp5IeqsyuNQaQ3NI8NQvRnvttOd5A4icORNP9lMM=","p3-13-94":"79l+hFm6guyquc1oridZrijnYksFPlNscg/AqVhwK00=","p3-13-95":"ua9ZnNd91ruqBCz2DrbRyWo3aFu0b8x/0waIpFXRSTI=","p3-13-96":"8PRMMintOspxW8Sg3Hs2FhSEM/n5MAfnXEKtSXtX2jI=","p3-13-97":"+lL6shYxmngTI4z4NgdQgomZk1uNSqjPDCm4GY5SeoA=","p3-13-98":"e+eyh0cCgeuw7AK1zV7WTZJ7zF6qGxwP41iKwpfKheo=","p3-14-01":"j9wwRvdkkkxApRLeL4jp+ow0yIHrqRkK6K3ygeqwEMs=","p3-14-02":"5df8cQI6HB2UBqdmqJe4SqwtLGPnQz1hoOgpUaxVH8E=","p3-14-03":"7tTCq7CFqTo5NLcA54D4Tu7LrqANHHr7uhPrNlmXQTg=","p3-14-04":"gKqj0T8eznOY4MwEmHCVDFeqJmATCh/VYjQdb2tSBfM=","p3-14-05":"fBYwtrSJIxkhpdY+YXPurhSLdE660qAqUs09LccjX8A=","p3-14-06":"/gr2Nsi9vBX8UJ9mzdXlKPrI9HJv2TJwUBbdBl1yoGM=","p3-14-07":"NKmVo3oS2P6n920o54v/3/dwMTtnVUi1HtQ0kJHtQaM=","p3-14-08":"Utn69O9LSBxAxMIuld2h0FIp+dB61yWAMs2CgTSg/6U=","p3-14-09":"aQPZQ0eExpZDDpGlOP722AF0Dq+h80o668ILv5UDcHg=","p3-14-10":"2ZbnT5Nu1aXF5z2lw60pOfeoooe8SwztNCCPTcr/9Co=","p3-14-11":"g27p6tGDnRRvSIuFiQcdomfpQg/pkwiFpaDiJY9jLV4=","p3-14-12":"O/N1gx4lAqfKO0EdkmvJU05Fc4FFTNMpryRHACC1n9M=","p3-14-13":"+8WhtMnONa4IYOXteEOqi52zXKFvHIuwSbFbxKdBDpY=","p3-14-14":"XyWD2mWvWnbLoEHuzvKQmmlQ09Ae0VNv7fRPCguQD/w=","p3-14-15":"d1PfA97OEY9NEwoNg69b9lT+Oojx5dLeM6lrNz0s7yg=","p3-14-16":"MfA81OsJj6Cf9Pzxs4+W/kWNg0RJv6eIwOZnX/mrVjM=","p3-14-17":"xc05uQVlCB3HWSMGdNNvfB2Wkq+41LPes7+qf9hzEpE=","p3-14-18":"J6u1+1VCSqZKj1TPfWTY7ajkNrK+R9BGfrQ00vkAeaI=","p3-14-19":"tDfe+BYFTiNBVRNv3f1DDhiY1h6xZM8rKdlhxC+kUyQ=","p3-14-20":"S24RLWV6sowy0D5VZzYhsPPQZxY7S+RikOUowM7ZFHo=","p3-14-21":"09ptvGtdA63FmFTGgGM2UNlRBPZ43Puw0KQq1E32BZE=","p3-14-22":"G/wPrrmyvRQwJq35ZLhFJ/SqrhFDBTlGBR2l4B5iW0w=","p3-14-23":"5Oa/haGsToGL3l0YiNZBTv0wYpRfuvWZ5D/0S9aqw3s=","p3-14-24":"BiTv/6Ev4t/y8ktfnh8nErd3hSYEmbk1ktFgLUDDGk4=","p3-14-25":"SoKd1CirS2nbcKtEt/WwZp9j5ahOntTQUO9AOVFqem0=","p3-14-26":"k5r8nSZDSAKx9UrNuIKyEw7iQBecR9q80LtCT2DEIm4=","p3-14-27":"AQ0vxJ9uS6lb5d4WvJoag7Cu2Axzlq4/dMW1woCunVs=","p3-14-28":"Tdzu/RUo5U1tfUDCYwuUxmIuV57Nz1kv2YCqKYNxr0Q=","p3-14-29":"H1NCWJ58DkT6/yhVaj91eMx4Pd4BNDapR5dPLlgJsMw=","p3-14-30":"EQWSFsk2kvh/rwWWEwEwxroumqveATtO6RXcBQf19NI=","p3-14-31":"ZmWwLhZKYKTc+I6YJkf33GbnvYtUKyxbMVLas2kRRSQ=","p3-14-32":"mApMGcrY6GH6/5t3mWdFWzYhbcfzxlSdiLYmGtWxaw4=","p3-14-33":"mW5pmDahGGefhtfuDhS3NmRqCmo3PESgVxY1wpAUaKo=","p3-14-34":"wbF7invk7BNLHS7fKFzNACpwSFBzpxvTXAKWK1UIHAk=","p3-14-35":"+bz6xWs7F0bM+MQjUA4NL09fPiI1wEfmelUxANg2s6A=","p3-14-36":"S8RdEhI13YUpHNdJbFoaCTsH3ADBTUxm/2lujSCUbdU=","p3-14-37":"gVzZivIs/kHFLYM0QfMMDzxUGBAX9145OjXOfcVOqDE=","p3-14-38":"qQzwFWh3sNTxTfK45XkptZE91+oQG4a8LjddwXXtc9I=","p3-14-39":"ykHFgxaZ6RThBGjGHlVKQFYBGtYQYVJBQrZU/80UvvI=","p3-14-40":"YXrOYIDHkWjsoYjZFcUob3Jh03tidzyfHoObQ39kaqA=","p3-14-41":"1ldEVFkBjgD39ex974wvJVNmAytwVONcWm0i/4lswm0=","p3-14-42":"ftxR1msyNObENWSBUM80j/weqiaTKl5lT8IC7E0n01M=","p3-14-43":"dmk44vmNOqV3nzSiybtSCkBnkL29LJpHqFfmv8z02Wk=","p3-14-44":"Og/fn3kpa1iB8FIl8v0EXctZaQj0lPcp0RvuykS4HcI=","p3-14-45":"PbjiTLnH5jt9TUV+EsHv+zgdZ+E+sqzrpK/L4b5wpUo=","p3-14-46":"QX4ALVJJiIcmY/IpysrxC9jERX0ZnQ1Ph6vjaIXvahc=","p3-14-47":"AQy6FoOAOXOTN5AsqGoQi/26YLXt++6pC/K6Qc9otAM=","p3-14-48":"VwZ6hadUI+djqPSWSWP8OpxMOs4377Sv+R3wqnLOeGg=","p3-14-49":"SfONRfJTauUuXbXgSKTh9ikokfRn9TufWoNNe0mrxZ8=","p3-14-50":"p/l5arhVsHU9OdIURYKpTAbeOwoIJHJxba09WBwodjY=","p3-14-51":"luhaUUETwUfwCGQVaMQsMfnm1dNDXwVSA5rZyfCy/Uw=","p3-14-52":"KJ4gRDf5AzG0qI5fvRFaPdDgwj5MiIxHGvpUDIPF4TE=","p3-14-53":"HZQRd2x7tVlaK0Mr4z9Mfd5LgmdYXIwDZi4zGazUTwo=","p3-14-54":"+B+mWOm6d138rO5dqcAg9baWhaJMHCKxHE6F7rN3Dwk=","p3-14-55":"4dB+YCd65E5TKLR/rMZki3mYJVD/5TpPO/OTC/VluHQ=","p3-14-56":"KAEHFgDMyWKcMNIMltp+W7sTNkONHa/h6JvVeO4iWTY=","p3-14-57":"CPhXih0OMAR/1WiPr7BINCjdw+VbPWZ1XZkJlnpQWhc=","p3-14-58":"3IPV+aYdW4GuLZaTioQJsvVsKcYWA9ESK/kpkUittZ0=","p3-14-59":"1FkGBx1VToFkiGqHpVDAL1W/7u+J5sA09j8LnNYd67k=","p3-14-60":"vboWGbrdMJ2U+4FyEvrA6uNZIePkcQJLCdL3MEAOMFk=","p3-14-61":"U7RMM8KVLWrDlt8BhlfTuoVXsjLsm/d/Z+64MSMyenY=","p3-15-01":"AAX1kqhtiSMxMSq4dE53YDCmYXk9+rSRNb1aclaPOlE=","p3-15-02":"Lww/E6IDUgQdxPITKCB/8BxNZjXRfaBzbAWqvDTHgEk=","p3-15-03":"MB95qwx4lhmJ4OhTMh3105tthUffRiJWLgN25K/6Ka8=","p3-15-04":"YvmbKGUSkL0Zz65AFym1qQxSS+4u8felIvt+Ob5usuk=","p3-15-05":"20trufkJhgmxFdM9Dk69ox+LeVgNHQiXKST6kRHqgUE=","p3-15-06":"sN4CbzxpXGGYoElDRGCf4WsUHR+gP0TeLX1RHhgeK7A=","p3-15-07":"vjE87taFvgh4TUCSaBlYvUrHYspo/l1Ah0CGzR0V0uo=","p3-15-08":"KJCDQH4PyQCxzFeSlODlBjypJhJ20AKKTJuuRAILt+w=","p3-15-09":"Q5pgk7pDS5f6BoAnOhjmU5D26JfcnRz4F9sXwWciGfE=","p3-15-10":"NeOwprJXCjSTb0SNxhJs2MpoZ/2i89+ecvf8Hy1iivY=","p3-15-11":"OaPhCksjl6TxzrJeLoCnjYMqXYKaBpZOmiFSVElyQz4=","p3-15-12":"Nm0fW3axFF3OJdWkT5FtF49Y11nUtjSqbIEFbStRoRs=","p3-15-13":"FlIILG9VrJVGJRxxod31viWlzJMfxRv2fTuNwS+OfK8=","p3-15-14":"9HIRWQOwlvR42cNq/Mf77n9fjctAj31EHDBdswI5E2s=","p3-15-15":"ZWOWhW9gTl6WsY0Lq4XdhUT1kIKe70hmeuvvCekkgfY=","p3-15-16":"TYG3gmQ2YdGeoSR1FlW1gd1vVdfqSUkajx25E2Ct2/w=","p3-15-17":"slLOt7Z0TJ6iuAC4s4+4Nt0eBq1DjSGTYiG8krZgOpI=","p3-15-18":"d6PWRJRE7jQoiiiNq9Ahiu6p28crUJg8Jv9Xo/2y0Qk=","p3-15-19":"7fKUc/dGmHBM9olTsK5smRlGnxXmL5VEXZt79WuV5kQ=","p3-15-20":"hRFZD1GQgCfIDsqiPpkFOlXmytbiHQttWddnec2LNt4=","p3-15-21":"seDO8xtKtaZzJ1Rwk1gzesevJeLqJ1YrUCrfXlkMza8=","p3-15-22":"jTKujEStTY6GtehroASJK1+sC7gmKSsblqWs4oXUsNY=","p3-15-23":"jEuIOExuSIm5ZY2mCyUa/dQF6J1vIqUUw8ZDNq965fc=","p3-15-24":"Jpw0yo6VRd351L+w3oxrOwPGxEHrexFIoaoepbTMPlA=","p3-15-25":"eBKu8Wwy63iOs1Rpv6m7uChnAyTJytu5aa4w9ed0LIA=","p3-15-26":"VXj4peYJuiryvHJ4LSI5WkMqdtDt1Y0A1z/dfPgk4y0=","p3-15-27":"F82kZsBfFPDPmsavMWRNhdV43Q0NIVullH3mYPUyH9M=","p3-15-28":"AuwNoSkICRyX8L0zEm970RA2LhuqH7zABLrEhYm9aQI=","p3-15-29":"qDLXx2XusS4SwYokr3KodApSb/zaDtC/fpEzvGyIqTc=","p3-15-30":"qdsYiyO3fy9xKWJ7pz5m4jqyHKuIFY1KQIxMRGcv7H4=","p3-15-31":"QcI1is80bc2djNpgclzwp2g83FCHdZqm2Dzpmk7Ung4=","p3-15-32":"hTPdbLzniEq2519X5cKk8vfvEfUuxRKjrdzyjyWI8+g=","p3-15-33":"In0aVZ48FWeDfWqMVDqz4N2ZDgLG9vwuP5STtYpCDds=","p3-15-34":"lvASmSLesx+KsgkxqLB71WfcO0VJ3Oy1ZSifannZY58=","p3-15-35":"xRiWjNib3ClahM2MbdBxPLvjTvdAe8ihZfNBCwITJlo=","p3-15-36":"OMOWRccriVdcaKH5IVZj8SSS7yJgQBOKmSfaJ2oY14c=","p3-15-37":"dzRk7zSAGs1BH2sWFm08a9UNMtEuzM68/pOJQn2X/r4=","p3-15-38":"3WnhwJpBnjj+iv6F2MgVg7EBujYbMnCRTZdYv/9Oifo=","p3-15-39":"WlJjH0eFSaZ3ITIlZ+o5hJPTMwj6JjpdEqokLVhmAwY=","p3-15-40":"RCPUZb6FEg8spvGCbQs0KiEc/pk2Lz/6UDce/I3l5RM=","p3-15-41":"kctr+zClpk0UDbZcar14OHiroBmw7oKdRqFLM6jaFG8=","p3-15-42":"HvS4R/iopYEhtFz/ndia4BnErqJlgH3r9V5Ap7x5aXM=","p3-15-43":"/Bn1qh5McLbR8oSBJjifoVNcUgk138/QJBFPUojjSJI=","p3-15-44":"oImiVVXkzwIy9PCew3hZKadDvXcDNNefEqzkKZx64Fw=","p3-15-45":"H8oV6GkjVYQRzplwzwKd8dXx+Oza8pA463/VdpdQy70=","p3-15-46":"bgiZlgxf2HbQ6CcmhJIuszRpbRfHAtX1yQrys4f+Wi0=","p3-15-47":"BthWI3Nsp4eeH47BF732NinHPZX6BQnXbCm1RjCA/lg=","p3-15-48":"JOwCR4JQRtDdU0YGXmAvGQ7qjntftA/qr1XYJgyCcy8=","p3-15-49":"cWi/iRajhoBHQwfCLHB8ucCg9nkV2+0+m5GoD/eb+ZI=","p3-15-50":"s5eE6Q1gLzB1IHgtsFu7tihQIl3ymfu43fqmvDhZxL4=","p3-15-51":"hW8TNOo9megwqwuQTGgZfUKqtnN4IqWSZVTTPSxC07E=","p3-15-52":"IlNuXausPfma/ijn64qqpiK1cMNfQI21OBdGBuh/pvY=","p3-15-53":"a0wC9QFN/x9Vo5z5woDEUaBqc0HXZefE/dIiiNuEStY=","p3-15-54":"CJC2wHbYJL0mS3NVeq46lj1D5gFxr0Z6IPHNB2he2h4=","p3-15-55":"8JxgPxRC9D5VwCzIv+bhR/OtJ197eFgYoPAm2okVGkc=","p3-15-56":"lw93ommAWmPOHwuifegBSZK5yEveO821rZGGfUhU6mg=","p3-15-57":"mfp/wsCBonyGp5EEOFQNIUdLKI4JPc71fJoNt2cTsuk=","p3-15-58":"fpIcGoqp86STmev53HmSTyPyTwUH7M/Mr6DXftRZL+Y=","p3-15-59":"6NwxwnP5Bd2dWvWyHNGdZhiWjQY2aqT6MMCbFH4BCsA=","p3-15-60":"T73ugQuaezpRdJbbtK9JophSLs3/vHDQkO8AxKfIw6w=","p3-15-61":"HiXQCa9YTmUcNZiEK/DXNRlufxYyynunc+bFaebgOZA=","p3-15-62":"rwkisa6073IAIYBW2BNS8i0AWEO7EgqisZ7AmvJLwZk=","p3-15-63":"QOlcb6FETUsNSYtgAt1zO0GnMygDWq0XQ/NDYMR5KAA=","p3-15-64":"8DBlYDrH6RQkIo7iW/TnSlZOtAbL2VStwMJcq7HZxf0=","p3-15-65":"/hbPcSXuqF/lj0qCIhcCBqVFMRxENJe7xDUoWksglro=","p3-15-66":"rcSnsyfCDy8KSBMFLlr+3+hMUfbT3JdEm6fiR4IlWFQ=","p3-15-67":"RNYT7Ecs9DXfJYO6Z04YudDojuOEUQLRp3xLTzNTW1E=","p3-15-68":"QI26jdOOM4kWGwqu4f6KA8Tuck/rNxNvgGdclrjqNvo=","p3-15-69":"1z7Pe05H1uUmgnEaN0g4aueEiSgo+NUV8tf+fLPUBBc=","p3-15-70":"YGwwQyJHK8e50p/EGkLD5N4ivmgml2EpHmvsaYvoO88=","p3-15-71":"woB5fCUDnzfLRSjcpKbsqaPSlBtlPN0rzbfpIbChmJ8=","p3-15-72":"UZshVvUX0J0g1KpW4+EsRXNGjQxD4kMI6+4g8CnisAs=","p3-15-73":"R1hino48vuHCifi/kF45+xsBj9o4DJyfnqFpFKR6WMQ=","p3-15-74":"409wN+71QkOBtVZ6VpGJNuksb5Ebkz7+phUirGOPGoE=","p3-15-75":"eRHOTc54ROzcxuA67sFhxSqGiwe7DeuimfzomIcsLh8=","p3-15-76":"xFQyU+r1s/Y9yogRaQzubU5G+6hggULfcjkrGm8zQdk=","p3-15-77":"SMY/R15+sbKhUlQuQNeHZjjGSnqI5MHaFZhip2GfNV4=","p3-15-78":"SIZ1lH2rBsaQdcKf1SAcc5aEE2cTUHiDE1/X4HVqOqE=","p3-15-79":"rMu+cEWW6N0taAhyfGYM5/Mr9PKf0QBVd7onKHa6o2U=","p3-15-80":"97DF2zurLndvE6dYEyKhyrC/S6ot6MRDZFngTud+V9o=","p3-16-01":"yevVO/Fgr2OZwyqE4TPr6U5WRKeGdY3cJlJW+Bey5Zg=","p3-16-02":"oVTkqHB/uqXLWI8BVlMdHORxAudTA8hSFZBNPNch3fc=","p3-16-03":"8pycP/mltiARKi0Oha2Vzr+uScy8AcbShx0u9osxkeo=","p3-16-04":"bU3y20SatbeO5dXQWvRGIvXin3Q8fHP5xpT7lrkh+Q8=","p3-16-05":"MSEgpaU8WU5/eYK8OO6CY9oBguVmAedJpd1IiOfF9aA=","p3-16-06":"Z9HwSIPCXirQog9tcPBIdjPcdYA1B3lwfyKt5PEbB0Y=","p3-16-07":"UClBlheWHFRRQQd88RzF8ap678j56s3LDaf0TCZb3D0=","p3-16-08":"ngkJsgZAiX6FSLBq9HIRs91AuiQgox+aqjdnNyYc10E=","p3-16-09":"KEc6GsPJAhWIoRRv2S+qEGNMYe7t853MySBeWYM2j0E=","p3-16-10":"q076V6DXrfqu4AefIhfdDhQB2qZ9zu4UBXPS3yYKKVY=","p3-16-11":"x5ZP/rl4Vr/dbbXTHkXoqu92GqN7tdfdZynNTAxv9Mg=","p3-16-12":"/3uUci4RyUtsjE56Wbtrdclmp/nu2z66xrj2vXQtmok=","p3-16-13":"CYSgRrIlLZfFwKnCttDu/i1NlRU1reDRwuSaDjty+6g=","p3-16-14":"I/FACkCkNdWIeAUXlhVTuw5RaTIKOZQRO3SnD3hIQZ8=","p3-16-15":"jjt7+YcNHAwun27LwrFMaroyM9EWmiHmgq4E9RTFCo4=","p3-16-16":"nz7jg7guAFafApmEbqtRvZrczK7FZFNgGMtOdpbAE60=","p3-16-17":"iSz0N+OhN0kOyEzsUo5w3x8HvlzUPIw58tRbAKXEQ7w=","p3-16-18":"ZGfoxYxvoEDRPZZK0V1m5SPDbKgK1y/Eg+Le5O/kTkQ=","p3-16-19":"UydYrWnF0JX8Xrs05LEJ/DMNRUT3Bjk5mKtd5PUUFZk=","p3-16-20":"DxmHGaRUS1zubm1oMQ87EJe8saIV/g/W0uau1oTpl9Y=","p3-16-21":"ghnYQwyHolwJ+1T421L4+ssWH+3LC+ZAer9PDTwy8DI=","p3-16-22":"vcbx5gsoBP6vZfdlurn362U0zqzbWiL061s/OXdTrXk=","p3-16-23":"bW+3bYrjy7ArxqnfbqVPC+Ts/qFtg+ykn4rkemGYgMk=","p3-16-24":"lrvctmdF+wTvc6Vs+c3Xcuzw8oKzF304Aj+AMsNoO5c=","p3-16-25":"7mBla6zwsHgVBxPCceaPPKXzuvzVp/AR32WVAx6vSmg=","p3-16-26":"TrpF6rbCdVKfgrRV3QxuU11+Gg27QBcq/n/8Adr24Ss=","p3-16-27":"0p6S2hMwsb9KYJANjmiK/139DJMjmZoENLQGWzCQkLA=","p3-16-28":"WWpRTCLZ66sFW2cxHfXLPnFXePyLacPuCQ4R74WFByc=","p3-16-29":"5AxUaWvMiD2clZgWQr7NjC0vuqyqOZKqAgJK/gRKjAE=","p3-16-30":"vU8k4vtbN6RT/elvismzt6sYKT+aWyXUSHDI92ecAEA=","p3-16-31":"NApCLlfh/A7TINQh1Qrh6XOlpYs+IpIauBhhFCoicR8=","p3-16-32":"8aXmbZO4t61xFIXyN5Wohkx/qg52XAYh6ZQ0JZumCHQ=","p3-16-33":"XBiCbIbYFqaGtd/g845tFvDSpObOrOck/i7bJVCXnYE=","p3-16-34":"PqztN+yYBM/3BPFDYVwGiB7+wlGOXYbt/MDjK3tQToY=","p3-16-35":"DleWv2lFPHGPCQcTP4orN/2vgU3Sgzl4pCzo+nyaIrY=","p3-16-36":"lQbQK6ymVzji0Vn2v8McU9MJ1oVhOGCZKYC91rburzQ=","p3-16-37":"kXNsnkbqXxwRGiV47jZejmOylCYsSaqRCFGH9Qg5620=","p3-16-38":"qmDheb8AAjN5lEJR3ZeAUC9encxO7G1WqgH2iI9s5yc=","p3-16-39":"FWl1PCrrg9HE9zzd98JAJ8fd15Nu3QMwyfRgqF9yqYo=","p3-16-40":"RBNCf1/Nx2qsavw53wiRGqOcPGUmro8VDJ3BU9ZfwDY=","p3-16-41":"uJpesybt35h/bm3tmoyZxSuuaQkjgklsNuxluOSR6JE=","p3-16-42":"ywJXHkSISlzIWwRdmZAHxy18bXXj1aPbf+TCpgYmO4E=","p3-16-43":"DgjFnAU7xoIQglCKsvx9ERu5IOeAbfZTftd/cVqtzdg=","p3-16-44":"gFOJhhOwQPCyN0FZavERwNDstKfphS4ldlI3e+ZsPBo=","p3-16-45":"MPFs8PKhh9ygv06i/3g6oPJ/tQ66MhNb85CC97e0v18=","p3-16-46":"VEZSAKUhS7hY/U7mlpJZQ+Tk8cSen1xtHf4EhJFo7LE=","p3-16-47":"kWHOyv9Hct81/3XWlUS7WAMcbY4ns9KMLgvxQoyB1DA=","p3-16-48":"37OUvLfFxHNhnRIK3MPodjIppIDWwxcmtiaB1lH0m4E=","p3-16-49":"JQn5PU1n34F8jkD4Xsk/rfeQf6L8Z26IRW8yhid70S0=","p3-16-50":"HBlaMSWX6DpipMbnSOya9lzrRgYXLd7X1UpWPYM+llA=","p3-16-51":"UjmUQKvsbN0Fp2OF+aneyJjIyv4XYo3VDUdgKX0i21M=","p3-16-52":"jkyyieJhxHArx5K4AMdJzOwhwUs6m/zllXe9+9X63h8=","p3-16-53":"YMj9uJGHeDruweSzn8dYB8RPP3+3gAzkDmd5TR8NVjQ=","p3-16-54":"l6b1ohjqeqR4gl8hwMITflYYYpeG5cnoFZlV7pGUCaU=","p3-16-55":"Ugejg2NagH9w7VYPnZY+JrMCri8IFNebum8Bzc0rt2w=","p3-16-56":"q6GSBhxxinAEjdWjGblfPMdTTEQCgUrZQIPv9/5AL70=","p3-16-57":"9ch7P7oG3MOjqPKtrn1Inxd/SERbQBog7/2q/joKNBw=","p3-16-58":"y3Kx+NhnNKmDZeGCgrHQEpfU7NukgXlhjnTtS5/zrhc=","p3-16-59":"5xxWpKsOe3N6rqZkHza8QR1fLf3jR7JoUce6sTTCpRE=","p3-16-60":"4MT/tt33jq/XA0bffgIIgd14sqnLCFKqoJY/O8bqlJo=","p3-16-61":"tsYMXVCCQK1Ia5B7QdeJvT5Ue1v4V7fDUYDGrdA3P5w=","p3-16-62":"b9MZW3y3c0mKeSrW/frh/ruj6qi61lkSLn4rNYBUbYY=","p3-16-63":"fXIBQqvyaPoP7XW0oigvkyzJ6yB4C4C/+T8kX3itE1c=","p3-16-64":"CWQaYIVHny0PeFlEmsBcIUuTcb8pDyi3YCaKgSKgTgA=","p3-16-65":"v7v50TTWjKYAVD46j5jLFc2wSmO2Fpp+lPBBpkR3KUU=","p3-16-66":"AsQlRc15+DHsH/4OKeMjD0PMUbmdmpeH/ichOCTww0k=","p3-16-67":"CsajQ1GGVUOO+4ZrOmngAOlaXYU1uGynE6NfeayLn2E=","p3-16-68":"THXo9ubj//B2hJAi/4Zu20BfF5bbu/Fr990BFym21fI=","p3-16-69":"f1G+r3I5x/YN/TDb9sggjVGmBfI+aIzXpWv8lzBGZEM=","p3-16-70":"otMsjCaThbN9c1R2yaqBN8dALaithR+sUqKnmtlKrRs=","p3-16-71":"C/8fDiu0NuRBasLoJoM0Q602LgKw01/N4AODY/Rs6og=","p3-16-72":"MBkgJ759d+jRF4UUN0JoCIkJtvXY6ivHbgO+NpPGJDE=","p3-16-73":"q0bxdzvTrHdFa5g5QcGaiusvSgcvD+5YzL1ITmhBH+k=","p3-16-74":"au/Z3sQ5DIbvSjflFdBAdCH8Y2pXIbDAh7OgqyecYeo=","p3-16-75":"HHijGqb56uhKVkTnnZzTzqGd0TCZaXpm8E7iQYTpms8=","p3-16-76":"/eYXyQxFxjB3S6Vat+dkLU8lqkGLF9589CfAO4ClmmI=","p3-16-77":"uuYrQTnGMLNBqgVqc6xBC6DgqL+piTXJidCGcyybLaI=","p3-16-78":"D0mxqgmHBQAbqDu5AfPuP9BheGjEnVOpDdDW3PChl1g=","p3-16-79":"qbYPdNe5IvWIlyFTIZWR7SCrS5tgiloDtUfYKpdKpYU=","p3-16-80":"v0t/oEz9Z9od9bdRXrGJ13bsit4I+nz4Iw+sDYOvALU=","p3-16-81":"lWSghUWhTKGxyzp2vKeg9xM56Ygn3+V9R9HFWL6KO+8=","p3-16-82":"7gdtSv8JyGO/ES5zi5z0BdHUorYSVljzHPxUJHODwxU=","p3-16-83":"jJ9LqHMpGWvz8cqpoYdYHNweQ0hdJ0eZNeuoQAW4By4=","p3-16-84":"liluLZKIKIGQHwGkm2lDeJVB2uf/S8BgELHFUW7ePTw=","p3-17-01":"wIm4BdQ8atLDwEtZo4VPMGfdFLUNyKyZZz+tF54GBCo=","p3-17-02":"fnM1l7FMlhbwKhA4R9MSTBj0VYrHTxEDMDZsOLtZmlk=","p3-17-03":"iO9VQJR/0A0oLOteX+6XgUlFHZ5UzcBt+QHUU+oBY1s=","p3-17-04":"bWQyHumgJgb/PndXDBHpH/wD8qmwcpyvZd2IIaESTrQ=","p3-17-05":"D0wn9lqxNhJHRpu6hzKI7lXscC65rjViDvy6UPIxTsE=","p3-17-06":"JutPYbK3ugXOVbI1lKSauFnnqDk28gJt9autvvYeSC8=","p3-17-07":"OTGjnDCDulrpQShv4gTGVBr6cqZND2h6vT1SKaV8ho8=","p3-17-08":"44trBwBDQ8OWbFZvDnzYiaZCompM/HVfd2MgwcEfnCY=","p3-17-09":"X84IIyGeDKXeX3+uEuOiEVuGorw4hdpacGBktVBJoHc=","p3-17-10":"OGCUOLtPsv/cVRqk501H6S+BWgwk2okklH3mCiZ4CeA=","p3-17-11":"9xPgvYr/31pZfpLhyawpkxwdOFMDYZXwOTij05SOidc=","p3-17-12":"VB1prXcJEtPUZ3X1EmHxjgiSztXWyFsLXdNpr/epS3M=","p3-17-13":"/i0QxPWYnXAt2vuSyw+XBd2ajHRvzubzj9Mh2htOoUQ=","p3-17-14":"+NPbGs7wfamMhRJlmimiZ/HEcMhdQIhug9QAdQzRFGk=","p3-17-15":"RSWRfCWJzxuzHV0eY/838pWNG+0FvdP3zwVzRpk9qDE=","p3-17-16":"A3V4KQckMGyBzqkvpNpAgZKlHGOOHeLCT5wW1QJ3GH8=","p3-17-17":"DLgR6K8Vs1Zn6QqwrYazXeF3eKgQyy5spT9kdP5GNwE=","p3-17-18":"tObhE4An5NxgjoZIejnN9R8N14sMFUvU6i1yhwAPDUU=","p3-17-19":"FtMBge2FmTQqK9X97vEw1kO0PAn4Y2rqmdAKZxJ5cGI=","p3-17-20":"sUp7jbnjXrUSe5RqfAArqXbD+MpfEePoXCNbzKwegZA=","p3-17-21":"lodeMQkyXod8B2Ncr2KA8U22/uLGy2Omy246TeEoM5A=","p3-17-22":"Bb+2ktsKmez/rkbvuH3bBotTSWkVw6XXvo2m+NiPk2M=","p3-17-23":"AtISl1diDul4tPZcKGasZboH1a8o/7ejfVULHwpeifU=","p3-17-24":"stfbqcfuQYFNWY169cMMixAEp1s/45O6i7nJCnv0pls=","p3-17-25":"AvQwE2c/B1ebdrQcGModJLfXLm4OZUUiqiPFqz7FO7Q=","p3-17-26":"qeKoMNtUgxSZ4+lS567Urf+cOu8XtMGOEwIWskvkKkc=","p3-17-27":"OOzyzwnomtM/X3cW4cjobRO7PxD5wMPeZXU26nuWtE0=","p3-17-28":"0R8IVDTrrU1+mObVFDIZqWulDpQMrf8fquUcbOnXR5E=","p3-17-29":"0O36yTRYAz2DtCaESxSHICxZ0Fsh15RJyOaBkZK6BdA=","p3-17-30":"csmdBSUH+qgykOpdxDYl2VU8GSc/NIa1RAcNKfpB/5E=","p3-17-31":"DyKYtY6WaQQr5VfMQ7EgUaOx0YqyE9v2mDZTnPpzJH0=","p3-17-32":"fhNHeRCKHgfRkhMq1jNrzDa/1QkaAR7PfX38Myay7zo=","p3-17-33":"AjBVR8U2VeEdDmwOhdG5g6S/QfeK37CEobXvlmev4mg=","p3-17-34":"bz4r46viYxDdKMub1Z2Sh4MEdMq4XcypPN5OGi5NfJo=","p3-17-35":"H0JpisUYVjwNvdHkyzNnxd+mjeU8CUy08TmLEfLLFJ0=","p3-17-36":"cR+IwCSjvaMA5YUZpmu58hu1Kiwb+Xt+RHdoKZjF0RA=","p3-17-37":"Nc9Q10m7Pcg3KPHTzQ/i/PtgPKZaEzzJri3kQ+5Klxg=","p3-17-38":"K+G7hDw/NRG9yacgkP9q2VS7pM2oRIOHvYY0bxF1nmA=","p3-17-39":"EK0+dHvMgdL9VDk1WgoyBDBJEOSh4lh1tEqSnbpdJfM=","p3-17-40":"8lMuz4ioOLFYeQItt9027NXx1ycFN+KEpamTchRL9Ko=","p3-17-41":"83o6Ry+GmDSM8SwhcDh6AcIOBwazQtUmgVuV11DlLt4=","p3-17-42":"P5CQ7HXG6whx06DoGvcsoCIhlnR96Jn3PcrXzkRDYAc=","p3-17-43":"RhNKQJX0VFrdx7Hlmo+mmvMmcWPeh2XKmM3Ms76fNNk=","p3-17-44":"I97bi+V40T0P2tmicrlE7C6fpqt80FYI3lEVucQNatw=","p3-17-45":"9cqfSTI3KGFV3twl9dt3H0SrA/NCuQUN/ZaXgYm/HWI=","p3-17-46":"urT0uw5w9OttyIjpz5UiPaCKXlofUwtJpNmeC2oJpzk=","p3-17-47":"SVFFu+Ol5w6EVFKmzyFuTjzseykn6W8UbnxF7BQF5mw=","p3-17-48":"e9bevlvGA2Qi9/6DA+vCsw+FOOwo0anCe7vjZC0avtU=","p3-17-49":"2nDtHx2nFBMvZv/NOspPRwaCQjLD3t4WMoQZKhL+bIo=","p3-17-50":"RTWOEHYFZZwD78ssxG1ETwGZ3oFVc8fw7wfCKumr2uQ=","p3-17-51":"4fsi9Bk9Xwb9gN1B+QxR2zl101xQGy8iG4Aw5GYwXrw=","p3-17-52":"MjZfbyuRT8DaC7klT8GBIaLC8TmmWgEGATN1AsieZqs=","p3-17-53":"1xUC883XtQ1GTcq5fcTuk4VUOs4Kdfyk+n6JyO8+CLY=","p3-17-54":"saAtJphLXEwnPpkiS66M7jyHqG8UYaL70kbfApQ24o0=","p3-17-55":"dKgbKvY3xBU6JE8Pmhz4Cbb8a6hbPa0LTSIJNRG3TKg=","p3-17-56":"D6JsvbCrzJ/aH4TlW1kEDmYwcG5Sr6cy4Gw+FdHhMmc=","p3-17-57":"OIrKHDzyTqng49IYFu0jvm72VsuZwxzo1sOQ3+qOwUY="}});
+;
+'use strict';
+
 // Construct a new, bounded record from the public study client. In particular,
 // profile labels, local feedback, comments and future fields never cross over.
 window.CleanProfile = (() => {
@@ -224,6 +288,16 @@ window.CleanProfile = (() => {
       const last = Math.max(0,...Object.values(clean.cardReviews).map(r=>r.day));
       const saved = window.GuestCards.calendar({...clean,goalCards:state.goalCards},last);
       if (Object.keys(saved).length) clean.goalCards = saved;
+    }
+    // Optional class decks use stable PR IDs, separate from numbered goals.
+    // Retain a withdrawn card's dates for a possible later republication.
+    if (map(state.paperCards) && window.ClassCloud?.g12) {
+      for (const id of window.PaperCardPack?.ids || []) {
+        const r = own(state.paperCards,id);
+        if (!map(r) || !day(r.day) || !day(r.due) || !int(r.stage,5) ||
+            r.due <= r.day || r.due-r.day > [1,1,3,7,14][r.stage]) continue;
+        (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
+      }
     }
     // Scene unlocks are cosmetic. Never copy an asset URL,
     // profile name or arbitrary nested fields from a browser.
@@ -2060,6 +2134,264 @@ window.G12Homework=(()=>{
   return {mount,tile,mistakes,stop,get active(){return !!guard;},prepareLeave:()=>guard?.()??true};
 })();
 ;
+'use strict';
+
+// An optional collection. Published IDs do not share the numbered lesson
+// slots. The synced record contains a date and a review stage, never text.
+window.PaperCardShelf=(()=>{
+  const intervals=[1,1,3,7,14];
+  const natural=n=>Number.isSafeInteger(n)&&n>=0;
+  const chapterOf=card=>card.id.slice(3,5);
+  const count=n=>n+(n===1?' card':' cards');
+  const roundSize=4;
+  let dispose;
+  function stop(){dispose?.();dispose=null;}
+
+  function prior(state,id){
+    const row=state.paperCards?.[id];
+    return row&&natural(row.day)&&natural(row.stage)&&natural(row.due)&&row.due>row.day&&
+      row.due-row.day<=intervals[row.stage]?row:null;
+  }
+  function plan(cards,state,day,chapter){
+    const ready=[],waiting=[],fresh=[];
+    for(const card of cards){
+      if(chapter!=='all'&&chapterOf(card)!==chapter)continue;
+      const row=prior(state,card.id);
+      if(!row)fresh.push(card);
+      else if(row.due<=day)ready.push(card);
+      else waiting.push(card);
+    }
+    const byDate=(a,b)=>prior(state,a.id).due-prior(state,b.id).due;
+    const remaining=ready.sort(byDate).concat(fresh);
+    return {due:ready.length,fresh:fresh.length,remaining:remaining.length,
+      batch:(remaining.length?remaining:waiting.sort(byDate)).slice(0,roundSize)};
+  }
+  function rate(state,id,day,known,save){
+    const previous=prior(state,id);
+    if(!natural(day)||day<previous?.day)return false;
+    const early=previous&&day<previous.due;
+    const stage=known?previous?.stage?Math.min(4,previous.stage+Number(!early)):1:0;
+    const due=known&&early?previous.due:day+intervals[stage];
+    const original=state.paperCards;
+    state.paperCards={...original,[id]:{day,stage,due}};
+    try{if(save())return true;}catch{}
+    if(original===undefined)delete state.paperCards;
+    else state.paperCards=original;
+    return false;
+  }
+
+  // Use plain text throughout. Keep a table in its own scrollable area so
+  // wide columns cannot move the controls or the surrounding page sideways.
+  function answer(host,back,add){
+    const note=back.search(/\n\s*\n(?=Exam note:)/i);
+    if(note>0){
+      const extra=back.slice(note).trim().replace(/^Exam note:\s*/i,'');
+      textBlock(host,back.slice(0,note),add);
+      const details=add(host,'details');
+      add(details,'summary','','Exam note');
+      textBlock(details,extra,add);
+    }else textBlock(host,back,add);
+  }
+  function textBlock(host,back,add){
+    const groups=[];
+    for(const line of back.split(/\r?\n/)){
+      const table=/^\s*\|.*\|\s*$/.test(line);
+      if(groups.at(-1)?.table!==table)groups.push({table,lines:[]});
+      groups.at(-1).lines.push(line);
+    }
+    for(const group of groups){
+      const text=group.lines.join('\n').trimEnd();
+      if(!text)continue;
+      if(group.table){
+        const pre=add(host,'pre','',text);
+        pre.tabIndex=0;
+        pre.setAttribute('aria-label','Table in the answer');
+      }else add(host,'p','',text);
+    }
+  }
+  function mount(host,{add,button,state,save,today}){
+    stop();
+    const cloud=window.ClassCloud,owner=cloud?.code;
+    if(!owner||!cloud.g12||state.chapter!==3||typeof cloud.paperCards!=='function')return;
+    const wrap=add(host,'div','paper-shelf');
+    wrap.hidden=true;
+    let active=true,dialog,open,observer,paused,chapter='all';
+    let busy=false,stamp=0,refresh=false,requested=false;
+    const live=()=>active&&wrap.isConnected&&state.chapter===3&&cloud===window.ClassCloud&&
+      cloud.g12&&owner===cloud.code&&!wrap.closest('[inert],#app[hidden]');
+    function close(){
+      observer?.disconnect();
+      observer=null;
+      if(dialog?.open)dialog.close();
+      dialog?.remove();dialog=null;
+    }
+    const visibility=()=>{
+      if(!guard())return;
+      if(document.hidden){refresh=true;requested=false;}
+      else if(!dialog)load();
+    };
+    document.addEventListener('visibilitychange',visibility);
+    dispose=()=>{
+      active=false;
+      document.removeEventListener('visibilitychange',visibility);
+      close();wrap.remove();
+    };
+    function guard(){
+      if(live())return true;
+      if(active)stop();
+      return false;
+    }
+    function summary(cards){
+      const next=plan(cards,state,today(),'all');
+      const label=paused? 'Resume · '+count(paused.batch.length-paused.pos)+' left':
+        next.due?count(next.due)+' due':next.fresh?next.fresh+' new':'Caught up';
+      open.replaceChildren();
+      const name=add(open,'span','paper-shelf-name');
+      add(name,'strong','','Class flashcards');
+      add(name,'small','','Paper 3 · '+count(cards.length)+' · '+label);
+      add(open,'span','paper-shelf-arrow','›').setAttribute('aria-hidden','true');
+    }
+    function study(cards){
+      if(!guard()||dialog)return;
+      const chapters=[...new Set(cards.map(chapterOf))].sort();
+      if(!chapters.includes(chapter))chapter='all';
+      if(paused?.day!==today())paused=null;
+      const panel=dialog=add(wrap,'dialog','paper-shelf-dialog');
+      panel.setAttribute('aria-labelledby','paper-shelf-title');
+      const header=add(panel,'div','profile-title');
+      add(header,'h2','','Class flashcards').id='paper-shelf-title';
+      const dismiss=button(header,'close-profiles','',()=>panel.close());
+      dismiss.setAttribute('aria-label','Close class flashcards');
+      const bar=add(panel,'div','paper-shelf-bar');
+      const filter=add(bar,'select','paper-shelf-filter');
+      filter.setAttribute('aria-label','Choose a chapter');
+      add(filter,'option','','All chapters').value='all';
+      for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
+      filter.value=chapter;
+      const tracker=add(bar,'span');
+      const body=add(panel,'div','paper-shelf-body');
+      const tools=add(panel,'div','paper-shelf-tools');
+      const status=add(panel,'p','paper-shelf-alert');
+      status.setAttribute('role','alert');
+      function show(batch){
+        if(!guard()||dialog!==panel)return;
+        const day=today();
+        const next=plan(cards,state,day,chapter);
+        if(batch||!paused)paused={batch:batch||next.batch,day,pos:0,again:[],early:!batch&&!next.remaining};
+        const current=paused;
+        body.replaceChildren();tools.replaceChildren();status.textContent='';
+        const activeView=()=>guard()&&dialog===panel&&panel.open;
+        const focus=node=>{node.tabIndex=-1;node.focus({preventScroll:true});body.scrollTop=0;};
+        if(current.pos===current.batch.length){
+          paused=null;
+          const n=current.batch.length,missed=current.again;
+          tracker.textContent=n+' / '+n;
+          const title=add(body,'h3','','Round complete');
+          add(body,'p','','Got it · '+(n-missed.length)+'   /   Again · '+missed.length);
+          if(missed.length){
+            add(body,'p','','Cards marked Again return tomorrow.');
+            button(tools,'primary','Retry '+count(missed.length),()=>show(missed));
+          }else if(next.remaining){
+            button(tools,'primary','Next '+count(next.batch.length),()=>show(next.batch));
+          }else{
+            add(body,'p','','You’re caught up. You can revisit these cards any time.');
+            button(tools,'primary','Done',()=>panel.close());
+          }
+          focus(title);
+          return;
+        }
+        const card=current.batch[current.pos];
+        tracker.textContent=(current.pos+1)+' / '+current.batch.length;
+        add(body,'p','paper-shelf-topic',card.topic);
+        const front=add(body,'h3','',card.front);
+        add(body,'p','paper-shelf-note',current.early?'Extra practice · Got it keeps your review date.':'Try to recall the answer before you check.');
+        const flip=button(tools,'primary','Show answer',()=>{
+          if(!activeView()||!flip.isConnected)return;
+          tools.replaceChildren();body.lastChild.remove();
+          const reply=add(body,'section','paper-shelf-answer');
+          const marker=add(reply,'strong','','Answer');
+          answer(reply,card.back,add);
+          function choice(label,known){
+            const btn=button(tools,known?'primary':'secondary',label,()=>{
+              if(!activeView()||!btn.isConnected)return;
+              if(!rate(state,card.id,today(),known,save)){
+                status.textContent='Rating not saved. Check the date or close this window to check account sync.';
+                return;
+              }
+              if(!known)current.again.push(card);
+              current.pos++;
+              show();
+            });
+          }
+          choice('Again',false);choice('Got it',true);
+          focus(marker);
+          if(marker.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom-48)
+            body.scrollTop=reply.offsetTop-body.offsetTop;
+        });
+        focus(front);
+      }
+      filter.onchange=()=>{
+        if(!guard()||dialog!==panel)return;
+        chapter=filter.value;paused=null;show();
+      };
+      panel.onclose=()=>{
+        if(dialog!==panel)return;
+        close();
+        if(!guard())return;
+        if(!paused)chapter='all';
+        summary(cards);
+        open.focus({preventScroll:true});
+        if(refresh&&!document.hidden)load();
+      };
+      observer=new MutationObserver(guard);
+      observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','inert']});
+      panel.showModal();show();
+    }
+    // Revalidate idle decks and returns to this tab without polling or
+    // replacing a learner's answer while a short round is open.
+    async function load(launch=false){
+      if(!guard()||dialog)return;
+      requested||=launch;
+      if(busy)return;
+      busy=true;
+      refresh=false;
+      wrap.setAttribute('aria-busy','true');
+      try{
+        const {cards}=await cloud.paperCards();
+        if(!guard())return;
+        stamp=Date.now();
+        const ids=new Set(cards.map(c=>c.id));
+        if(paused&&(paused.day!==today()||paused.batch.some(c=>!ids.has(c.id)))){
+          paused=null;chapter='all';
+        }
+        if(!cards.length){wrap.hidden=true;wrap.replaceChildren();return;}
+        wrap.hidden=false;
+        if(!open?.isConnected){
+          wrap.replaceChildren();
+          open=button(wrap,'paper-shelf-open','',()=>{});
+        }
+        open.onclick=()=>{
+          if(!guard())return;
+          if(busy||refresh||Date.now()-stamp>60000)return load(true);
+          study(cards);
+        };
+        open.setAttribute('aria-haspopup','dialog');
+        summary(cards);
+        if(requested&&!document.hidden&&!document.querySelector('dialog[open]'))study(cards);
+      }catch{
+        if(!guard())return;
+        wrap.hidden=false;wrap.replaceChildren();
+        button(wrap,'paper-shelf-retry','Class flashcards unavailable · Retry',()=>load());
+      }finally{
+        requested=false;busy=false;wrap.removeAttribute('aria-busy');
+        if(refresh&&active&&!document.hidden&&!dialog)load();
+      }
+    }
+    load();
+  }
+  return Object.freeze({mount,stop});
+})();
+;
 // Keep class acknowledgements separate from private accounts. Link only verified PRs.
 (() => {
   'use strict';
@@ -2231,6 +2563,7 @@ window.G12Homework=(()=>{
   }
   function clear(){
     window.G12Homework?.stop();
+    window.PaperCardShelf?.stop();
     refreshPapers=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
@@ -2607,6 +2940,9 @@ window.G12Homework=(()=>{
   }
   function decks(plan){
     cardToolbar(plan);
+    if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12){
+      window.PaperCardShelf?.mount(app,{add,button,state,save,today:day});
+    }
     const grid=add(app,'section','decks');
     grid.setAttribute('aria-label','Flashcard decks');
     topicList(grid,(topic,i)=>{
@@ -3991,7 +4327,7 @@ window.G12Homework=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=8f0185b59cf0',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=4dafbc14c2f7',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -4043,6 +4379,11 @@ window.G12Homework=(()=>{
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
+    if(location.hash==='#g12-flashcards'){
+      state.chapter=3;mode='cards';home();
+      app.querySelector('.head')?.scrollIntoView({block:'start'});
+      return;
+    }
     if(window.OOPPractice&&(location.hash==='#paper-4'||location.hash.startsWith('#paper-4/'))){
       openPython(window.OOPTasks.find(t=>location.hash==='#paper-4/'+t.id)?.id);return;
     }
