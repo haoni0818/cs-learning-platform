@@ -556,7 +556,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
@@ -1062,7 +1062,7 @@ window.GuestHomework = (() => {
     const digits = [...String(value)];
     const groups = digits.map(d => bits(Number(d), 4));
     return {
-      prompt: `A counter stores ${groups.join(' ')} in BCD. What denary number does it show?`,
+      prompt: `A counter stores ${groups.join(' ')} in 8421 BCD. What denary number does it show?`,
       answer: String(value), format: 'denary', unit: 'denary',
       hint: 'Use the weights 8, 4, 2 and 1 separately for each group of four bits.',
       explanation: `Each group is one digit. Read ${digits.join(', ')} from left to right to get ${value}.`,
@@ -1436,7 +1436,7 @@ window.RoundRating = (() => {
     }
     return root;
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,stars});
 })();
 
 ;
@@ -1783,7 +1783,7 @@ window.FirstSteps = (() => {
   function phase(state, hash) {
     if (!['','#today'].includes(hash) || state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
-    if (state.reasoning||state.reasoningPending||state.labs) return null;
+    if (state.reasoning||state.reasoningPending||state.labs||state.studio) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
       if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
@@ -2340,6 +2340,7 @@ window.StudyMarks = (() => {
   const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const valid = (n,size) => Number.isInteger(n) && n >= 0 && n < size;
   const cardSizes = [4,4,3,5,4,4];
+  const studioLimit = 64;
 
   function reference(value) {
     if (!map(value) || !Object.hasOwn(value,'kind') || !Object.hasOwn(value,'id')) return;
@@ -2354,6 +2355,7 @@ window.StudyMarks = (() => {
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};
     if ((kind === 'beat' || kind === 'exam') && valid(id,18)) return {kind,id};
     if (kind === 'lab' && valid(id,4)) return {kind,id};
+    if (kind === 'studio' && window.StudioLog?.valid(id)) return {kind,id};
     if (typeof id !== 'string' || !window.WeekOne?.items.some(q => q.id === id)) return;
     if (kind === 'homework') return {kind,id};
     if (kind === 'follow' && valid(index,window.GuestTransfer?.items[id]?.length)) {
@@ -2365,15 +2367,17 @@ window.StudyMarks = (() => {
   const saved = state => map(state) && Object.hasOwn(state,'marks') && Array.isArray(state.marks)
     ? state.marks : [];
   function list(state) {
-    // The finite bank bounds the list. Never evict an older valid mark to
-    // make room for a duplicate or an invalid reference during import.
+    // Studio has its own cap. It cannot displace a bank item or homework.
+    let studio = 0;
     const seen = new Set(), rows = [];
     for (const raw of saved(state)) {
+      if (studio === studioLimit && raw?.kind === 'studio') continue;
       const item = reference(raw);
       if (!item) continue;
       const key = item.kind+'/'+item.id+'/'+(item.index ?? '');
       if (seen.has(key)) continue;
       seen.add(key);
+      if (item.kind === 'studio') studio++;
       rows.push(item);
     }
     return rows;
@@ -2382,18 +2386,33 @@ window.StudyMarks = (() => {
   function has(state,ref) {
     const item = reference(ref);
     // Called for each visible row. Do not rebuild the entire list per button.
-    return !!item && saved(state).some(raw => {
+    const rows = saved(state);
+    return !!item && rows.some((raw,i) => {
       if (raw?.kind !== item.kind || raw.id !== item.id) return false;
       const row = reference(raw);
-      return row && same(row,item);
+      if (!row || !same(row,item)) return false;
+      if (i < studioLimit || item.kind !== 'studio') return true;
+      // A malformed local profile may contain more references than will
+      // survive import. Do not show an overflow entry as already saved.
+      let count = 0;
+      for (let j=0; j<i; j++) {
+        if (rows[j]?.kind === 'studio' && ++count === studioLimit) {
+          return list(state).some(clean=>same(clean,item));
+        }
+      }
+      return true;
     });
   }
 
-  function toggle(state,ref) {
+  function toggle(state,ref,full) {
     const item = reference(ref);
     if (!map(state) || !item) return false;
     const rows = list(state);
     const pos = rows.findIndex(row => same(row,item));
+    if (pos < 0 && item.kind === 'studio' && rows.filter(r=>r.kind==='studio').length === studioLimit) {
+      full?.(studioLimit);
+      return false;
+    }
     if (pos < 0) rows.unshift(item);
     else rows.splice(pos,1);
     if (rows.length) state.marks = rows;
@@ -2432,7 +2451,7 @@ window.SavedShelf = (() => {
     const has=ref=>model.has(state,ref);
     function change(ref){
       const before=state.marks;
-      if(!model.toggle(state,ref))return false;
+      if(!model.toggle(state,ref,limit=>alert('You have saved '+limit+' Studio questions. Remove one from Saved to add another.')))return false;
       try{if(save())return true;}catch{}
       if(before===undefined)delete state.marks;
       else state.marks=before;
@@ -2470,7 +2489,7 @@ window.SavedShelf = (() => {
     const title=add(lead,'h2','','Saved for later');
     title.tabIndex=-1;
     const fields={all:'All',questions:'Questions',card:'Flashcards',homework:'Homework',lab:'Labs'};
-    const group=r=>['practice','follow','warmup','beat','exam'].includes(r.kind)?'questions':r.kind;
+    const group=r=>['practice','follow','warmup','beat','exam','studio'].includes(r.kind)?'questions':r.kind;
     const groups=new Set(items.map(group));
     let kind=groups.has(filter)&&groups.size>1?filter:'all';
     const picker=add(lead,'select','shelf-filter');
@@ -3090,8 +3109,8 @@ window.BeatCases = (() => {
       why:'Runs group consecutive equal letters. Here each letter stands alone, so storing six counts alongside six letters takes 12 bytes instead of 6.'
     },
     {
-      topic:4, skill:'Stereo sound',
-      prompt:'A two-second stereo clip stores 8,000 samples per second per channel at one byte per sample. How many data bytes are needed?',
+      topic:4, skill:'Sound channels',
+      prompt:'A 2-second clip has 2 channels. Each channel stores 8,000 samples per second at one byte per sample. How many data bytes are needed?',
       steps:[
         'Share the 8,000 samples per second equally between the two channels.',
         'Each channel then stores 4,000 × 2 = 8,000 samples.',
@@ -3182,7 +3201,7 @@ window.BeatCases = (() => {
     },
     {
       topic:4, skill:'Sample resolution',
-      prompt:'A recorder changes from 4 bits to 5 bits per sample. What happens to the number of possible amplitude levels?',
+      prompt:'A recorder stores 1 channel. It changes from 4 to 5 bits per sample. What happens to the number of possible amplitude levels?',
       steps:[
         'Four bits allow 16 levels.',
         'Five bits allow 32 levels.',
@@ -3221,7 +3240,7 @@ window.BeatCases = (() => {
     },
     {
       topic:4, skill:'Sampling rate',
-      prompt:'An uncompressed mono clip is recorded at 16 kHz instead of 8 kHz. Duration and bits per sample stay fixed. How does the audio data size change?',
+      prompt:'A clip with 1 channel is recorded at 16 kHz instead of 8 kHz. Duration and bits per sample stay fixed. How does the raw audio data size change?',
       steps:[
         'The number of samples per second doubles.',
         'Each sample must now use twice as many bits.',
@@ -5022,4 +5041,1346 @@ window.CSLab=(()=>{
       old.compared&&view?.step==='check'?'check':'compare');
   }
   return Object.freeze({slug,parse,tile,describe,misses,mistakes,render});
+})();
+
+;
+'use strict';
+
+// Field positions are part of shared questions. Keep their order stable.
+window.StudioBits=(()=>{
+  const digits=[...'0123456789ABCDEF'];
+  const nibble=digits.map((_,i)=>i.toString(2).padStart(4,'0'));
+  const letters=[...'BCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  const field=(name,values)=>Object.freeze({name,values:Object.freeze(values)});
+  function tool(name,left,right,build){
+    return Object.freeze({
+      name,fields:Object.freeze([left,right]),
+      make(a,b){
+        if(!Number.isInteger(a)||a<0||a>=left.values.length||
+           !Number.isInteger(b)||b<0||b>=right.values.length)return null;
+        return build(a,b);
+      }
+    });
+  }
+
+  const hex=tool('Hex to denary',field('Left digit',digits.slice(1)),field('Right digit',digits),(a,b)=>{
+    const high=a+1,word=digits[high]+digits[b],answer=16*high+b;
+    const codes=[...new Set([high,b])].filter(n=>n>=10).map(n=>digits[n]+' = '+n);
+    const key=codes.length?codes.join(' and ')+'. ':'';
+    const traps=[
+      {value:10*high+b,label:'Count in tens',
+        why:'Multiplying the left digit by 10 uses decimal place values. A hexadecimal pair counts in sixteens.'},
+      {value:high+b,label:'Add the digits',
+        why:'Adding the two digit values gives them equal weight. Each unit in the left place is worth 16.'}
+    ];
+    // A reversal can reproduce the original or an existing distractor.
+    const swapped=b*16+high;
+    traps.push(swapped!==answer&&!traps.some(t=>t.value===swapped)?
+      {value:swapped,label:'Swap the digits',
+        why:'This is the value of '+digits[b]+digits[high]+'. The left digit in '+word+' belongs in the sixteens place.'}:
+      {value:15*high+b,label:'Use base fifteen',
+        why:'F has value 15. Counting zero as well gives 16 different digits and a place weight of 16.'});
+    return {
+      prompt:'What is the unsigned denary value of the hexadecimal byte '+word+'?',
+      answer,unit:'',hint:'The left digit counts groups of sixteen. The right digit counts units.',
+      why:key+'The place weights are 16 and 1, so '+high+' × 16 + '+b+' = '+answer+'.',
+      traps
+    };
+  });
+
+  const signed=tool('Two’s complement',field('First four bits',nibble.slice(8)),field('Last four bits',nibble),(a,b)=>{
+    const word=nibble[a+8]+nibble[b],low=16*a+b,answer=low-128;
+    const terms=[64,32,16,8,4,2,1].filter(weight=>low&weight);
+    const why=low===0?'The only set bit is the leftmost one. Its weight is −128.':
+      'The leftmost bit contributes −128. Adding the other set bits gives −128 + '+terms.join(' + ')+' = −'+(-answer)+'.';
+    // Sign and magnitude gives negative zero at 10000000 and agrees with
+    // two’s complement at 11000000. Ignoring the sign works as a trap there.
+    const signTrap=low===0||low===64?
+      {value:low,label:'Drop the leading bit',
+        why:'The last seven bits alone give '+low+'. Include the leading bit’s contribution of −128.'}:
+      {value:-low,label:'Use sign and magnitude',
+        why:'Treating the leading 1 as a minus sign gives −'+low+'. In two’s complement it has the place value −128.'};
+    return {
+      prompt:'Read '+word+' as an 8-bit two’s complement number. What is its denary value?',
+      answer,unit:'',hint:'Use a negative weight for the leftmost bit and positive weights for the other bits.',
+      why,traps:[
+        {value:low+128,label:'Read as unsigned',
+          why:'The unsigned reading gives the leading bit a weight of +128. Its signed weight here is −128.'},
+        signTrap,
+        {value:answer+1,label:'Invert without adding one',
+          why:'Flipping all eight bits gives '+(127-low)+'. Add 1 to find the magnitude before applying the minus sign.'}
+      ]
+    };
+  });
+
+  const ascii=tool('ASCII codes',field('Letter',letters),field('Case',['Uppercase','Lowercase']),(a,b)=>{
+    const start=b?'a':'A',base=b?97:65,offset=a+1;
+    const letter=b?letters[a].toLowerCase():letters[a],other=b?letters[a]:letters[a].toLowerCase();
+    const answer=base+offset;
+    return {
+      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order. What is the denary code for '+(b?'lowercase ':'uppercase ')+letter+'?',
+      answer,unit:'',hint:'Count moves from the first letter of the same case. The starting letter is zero moves away.',
+      why:letter+' is '+offset+(offset===1?' step':' steps')+' after '+start+'. Add the offset to the starting code. '+base+' + '+offset+' = '+answer+'.',
+      traps:[
+        {value:other.charCodeAt(0),label:'Switch the case',
+          why:'This code represents '+other+'. The uppercase and lowercase codes for a letter differ by 32.'},
+        {value:answer+1,label:'Count the starting letter',
+          why:'Counting '+start+' as the first move adds one extra step. The first move takes you to '+(b?'b':'B')+'.'},
+        {value:offset+1,label:'Use the alphabet position',
+          why:'This is the letter’s position in the alphabet. Its ASCII code starts from the code for '+start+' plus the number of moves.'}
+      ]
+    };
+  });
+  return Object.freeze([hex,signed,ascii]);
+})();
+
+;
+'use strict';
+
+// Shared links store the two field indices. Append new choices to each list.
+window.StudioMedia=(()=>{
+  const sizes=[[16,8],[8,8],[8,12],[16,12],[16,16],[24,8],[24,12],[24,16],
+    [24,24],[32,12],[32,16],[32,24],[32,32]];
+  const colours=[16,2,3,4,5,8,12,17,32,64,100,128,200,256];
+  const rates=[8,4,12,16,20,24,32,40,48];
+  const depths=[8,4,12,16,24];
+  const left=['AABBA','AAABB','ABCCC','AABCC','BBBCC','CCCAA','ABBCA','BCABB','CACCA','ACBBC'];
+  const right=['ACCBA','AABCC','ABBBA','BBBAA','BAAAC','BBBCC','CCABB','CAAAB','CBBCA','CCBBC'];
+
+  function family(name,fields,generate){
+    return {name,fields,make(a,b){
+      if(![a,b].every((v,i)=>Number.isInteger(v)&&v>=0&&v<fields[i].values.length))return null;
+      return generate(a,b);
+    }};
+  }
+
+  const bitmap=family('Bitmap size',[
+    {name:'Dimensions',values:sizes.map(size=>size.join(' × '))},
+    {name:'Palette size',values:colours.map(String)}
+  ],(a,b)=>{
+    const [w,h]=sizes[a],n=colours[b];
+    const depth=Math.ceil(Math.log2(n)),bits=w*h*depth;
+    const depthRule=depth===1?'One bit gives two codes.':
+      `${depth} bits give ${2**depth} codes. One fewer bit gives only ${2**(depth-1)}.`;
+    return {
+      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette. How many bytes of packed pixel data are needed?`,
+      answer:bits/8,unit:'bytes',
+      hint:'Find the fewest bits that give enough colour codes. Count all pixels before converting to bytes.',
+      why:`${depthRule} ${w} × ${h} × ${depth} ÷ 8 = ${bits/8} bytes.`,
+      traps:[
+        {value:bits,label:'Bits as bytes',why:`${bits} is the number of bits. Eight bits fit in one byte.`},
+        {value:w*depth/8,label:'One row only',why:`That covers a single row of ${w} pixels. There are ${h} rows.`},
+        {value:w*h*(depth+1)/8,label:'One extra bit',
+          why:`${depth+1} bits per pixel would give ${2**(depth+1)} codes. Only ${n} palette entries are needed.`}
+      ]
+    };
+  });
+
+  const sound=family('Sound size',[
+    {name:'Sampling rate',values:rates.map(rate=>rate+' kHz')},
+    {name:'Bits per sample',values:depths.map(String)}
+  ],(a,b)=>{
+    const rate=rates[a],depth=depths[b],kbits=rate*2*depth;
+    return {
+      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. How many kB of packed, uncompressed sample data are needed? Use 1 kB = 1,000 bytes.`,
+      answer:kbits/8,unit:'kB',
+      hint:'Count the samples in both seconds. Multiply by the bits per sample, then convert to bytes.',
+      why:`${rate} kHz gives ${rate},000 samples per second. ${rate} × 2 × ${depth} = ${kbits} kilobits. ${kbits} ÷ 8 = ${kbits/8} kB.`,
+      traps:[
+        {value:kbits/16,label:'One second only',why:'That is the data for one second. The clip lasts two seconds.'},
+        {value:kbits/4,label:'Two channels',why:'That would fit 2 channels at this sampling rate. The clip stores just 1 channel.'},
+        {value:kbits,label:'Kilobits as kilobytes',why:`${kbits} counts kilobits. Each kilobyte holds eight kilobits.`}
+      ]
+    };
+  });
+
+  const compression=family('Run-length encoding',[
+    {name:'Left strip',values:left},
+    {name:'Right strip',values:right}
+  ],(a,b)=>{
+    const first=left[a],second=right[b],row=first+second;
+    const merge=first.at(-1)===second[0];
+    const groups=row.match(/(.)\1*/g),runs=groups.length;
+    const pairs=groups.map(g=>g.length+g[0]).join(' ');
+    const join=merge?`The ${second[0]} symbols at the join form one run.`:'The symbols differ at the join, so a new run starts.';
+    return {
+      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol. How many bytes does the encoded row use?`,
+      answer:2*runs,unit:'bytes',
+      hint:'Check the two symbols at the join. Start a new run only when the symbol changes.',
+      why:`${join} ${row} becomes ${pairs}. ${runs} runs × 2 = ${2*runs} bytes.`,
+      traps:[
+        {value:runs,label:'Count runs only',why:'That counts runs. Each run needs both a count byte and a symbol byte.'},
+        {value:2*(runs-1),label:'Count changes only',why:`There are ${runs-1} changes, but the first run starts before any change.`},
+        merge?{value:2*(runs+1),label:'Split matching symbols',why:'The two strips meet on the same symbol. Their touching runs share one pair.'}:
+          {value:2*(runs+1),label:'Add a separator',why:'That allows an extra pair for a separator. No symbol is inserted between the strips.'}
+      ]
+    };
+  });
+  return Object.freeze([bitmap,sound,compression]);
+})();
+
+;
+'use strict';
+
+// Version 1 is a recipe. Only two field indices and two different wrong
+// integers are editable. Every receiver recomputes the question and key.
+window.StudioCodes=(()=>{
+  const tools=[...window.StudioBits,...window.StudioMedia];
+  let bank;
+  function useBank(topics){bank=topics;}
+  const bounds=[[0,255],[-128,255],[0,127],[1,8192],[1,2304],[1,20]];
+  const valid=(kind,a,b)=>Number.isInteger(kind)&&kind>=0&&kind<tools.length&&
+    [a,b].every((n,i)=>Number.isInteger(n)&&n>=0&&n<tools[kind].fields[i].values.length);
+  const valueOK=(kind,v)=>Number.isInteger(v)&&v>=bounds[kind][0]&&v<=bounds[kind][1];
+  function code(kind,a,b,picks){
+    if(!valid(kind,a,b)||!Array.isArray(picks)||picks.length!==2)return null;
+    const [x,y]=picks;
+    if(!valueOK(kind,x)||!valueOK(kind,y)||x===y||picks.includes(tools[kind].make(a,b).answer))return null;
+    // Sorting makes a swapped pair the same question in Saved and Mistakes.
+    const [min,max]=bounds[kind],base=max-min+1;
+    const pair=(Math.min(x,y)-min)*base+Math.max(x,y)-min;
+    return ['1',kind,a,b,pair].join('/');
+  }
+  function parse(id){
+    if(typeof id!=='string'||id.length>55)return null;
+    // A class reference is bound to one review decision. Its wording must
+    // be fetched again from the approved collection before rendering.
+    if(id.includes('@')){
+      const [recipe,post]=id.split('@');
+      if(!/^[0-9a-f]{32}$/.test(post)||recipe+'@'+post!==id)return null;
+      const row=parse(recipe);
+      return row?{...row,id,recipe,post}:null;
+    }
+    if(/^2\/\d{1,2}\/\d{1,2}\/[01]$/.test(id)&&bank){
+      const [,skill,index,style]=id.split('/').map(Number);
+      if(['2',skill,index,style].join('/')!==id)return null;
+      const kind=Math.floor(skill/4);
+      const original=bank[kind]?.skills?.[skill%4]?.items?.[index];
+      if(!original)return null;
+      const change=window.StudioRemix.make(bank,skill,index,style);
+      if(!change)return null;
+      return {id,kind,skill,index,style,item:{...original,...change,answer:original.answer,format:original.format,unit:original.unit}};
+    }
+    if(typeof id!=='string'||id.length>20||!/^1\/[0-5]\/\d{1,2}\/\d{1,2}\/\d{1,8}$/.test(id))return null;
+    const [,kind,a,b,pair]=id.split('/').map(Number);
+    if(!valid(kind,a,b))return null;
+    const [min,max]=bounds[kind],base=max-min+1;
+    const picks=[min+Math.floor(pair/base),min+pair%base];
+    if(code(kind,a,b,picks)!==id)return null;
+    return {kind,a,b,picks,id,item:tools[kind].make(a,b)};
+  }
+  function url(id){
+    return parse(id)?'https://haoni0818.github.io/cs-learning-platform/#studio/try/'+id:null;
+  }
+  function options(row,offset=0){
+    const {picks:[x,y],kind,a,b,item:{answer}}=row;
+    const values=(x+y+a)%2?[y,x]:[x,y];
+    values.splice(Math.abs(5*kind+7*a+11*b+x+2*y+6000+offset)%3,0,answer);
+    return values;
+  }
+
+  return Object.freeze({tools,bounds,code,parse,url,options,valid,valueOK,useBank});
+})();
+
+;
+'use strict';
+
+// Authored questions and attempts are independent. Both use the same public
+// codes as shared links, without any author, answer text or receiver details.
+window.StudioLog = (() => {
+  const mineLimit = 24, playLimit = 64;
+  const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const own = (v,k) => map(v) && Object.hasOwn(v,k) ? v[k] : undefined;
+  const day = value => Number.isSafeInteger(value) && value >= 0 && value < 3000000;
+  const rating = value => Number.isInteger(value) && value >= 1 && value <= 5;
+  const valid = id => typeof id === 'string' && !!window.StudioCodes?.parse(id);
+
+  function list(state) {
+    const raw = own(state,'studio'), mine = [], plays = [];
+    const created = own(raw,'mine'), attempts = own(raw,'plays');
+    if (Array.isArray(created)) {
+      for (const id of created) {
+        if (!mine.includes(id) && valid(id)) mine.push(id);
+        if (mine.length === mineLimit) break;
+      }
+    }
+    if (Array.isArray(attempts)) {
+      const seen = new Set();
+      for (const row of attempts) {
+        const id = own(row,'id'), stamp = own(row,'day');
+        const first = own(row,'first'), correct = own(row,'correct'), missed = own(row,'missed');
+        if (seen.has(id) || !day(stamp) || typeof first !== 'boolean' || typeof correct !== 'boolean' ||
+            typeof missed !== 'boolean' || !valid(id)) continue;
+        const attempt = {id,day:stamp,first,correct,missed:missed || !first || !correct};
+        const stars = own(row,'stars');
+        if (rating(stars)) attempt.stars = stars;
+        plays.push(attempt);
+        seen.add(id);
+        if (plays.length === playLimit) break;
+      }
+    }
+    return {mine,plays};
+  }
+
+  function update(state,action,code,value,today,save) {
+    if (!map(state) || typeof save !== 'function' || !day(today) || !valid(code)) return false;
+    const data = list(state), {mine,plays} = data;
+    if (action === 'keep') {
+      if (mine.includes(code)) return true;
+      if (mine.length === mineLimit) return false;
+      mine.unshift(code);
+    } else if (action === 'remove') {
+      const index = mine.indexOf(code);
+      if (index < 0) return false;
+      mine.splice(index,1);
+    } else if (action === 'rate') {
+      // Clarity belongs to the completed attempt. Editing it must not
+      // move the question in history or change the day it was answered.
+      const attempt = plays.find(row => row.id === code);
+      if (!attempt || attempt.day > today || !rating(value)) return false;
+      if (attempt.stars === value) return true;
+      attempt.stars = value;
+    } else if (action === 'play') {
+      const correct = value;
+      if (typeof correct !== 'boolean') return false;
+      const index = plays.findIndex(r => r.id === code);
+      const old = plays[index];
+      if (old && old.day > today) return false;
+      if (old) plays.splice(index,1);
+      if (plays.length === playLimit) {
+        // Prefer replacing the oldest successful attempt. If all of them
+        // still need work, remove the oldest to keep the current result.
+        let victim = plays.length-1;
+        while (victim >= 0 && !plays[victim].correct) victim--;
+        plays.splice(victim < 0 ? plays.length-1 : victim,1);
+      }
+      const attempt = {id:code,day:today,first:old?.first ?? correct,correct,missed:!correct || old?.missed===true};
+      if (old?.stars !== undefined) attempt.stars = old.stars;
+      plays.unshift(attempt);
+    } else return false;
+    const previous = own(state,'studio');
+    if (mine.length || plays.length) state.studio = data;
+    else delete state.studio;
+    try { if (save() === true) return true; } catch {}
+    if (previous === undefined) delete state.studio;
+    else state.studio = previous;
+    return false;
+  }
+
+  return Object.freeze({mineLimit,playLimit,valid,list,update});
+})();
+
+;
+'use strict';
+
+window.StudioDrafts=(()=>{
+  const {tools,valid,valueOK}=window.StudioCodes;
+  const defaults=[[1,11],[7,3],[4,1],[0,0],[0,0],[0,0]];
+  function draft(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))return null;
+    const {kind,a,b,picks,step}=input;
+    if(!valid(kind,a,b)||![0,1,2].includes(step)||!Array.isArray(picks)||picks.length>2)return null;
+    const answer=tools[kind].make(a,b).answer;
+    for(const n of picks)if(!valueOK(kind,n)||n===answer)return null;
+    if(new Set(picks).size!==picks.length||step===2&&picks.length!==2)return null;
+    return {kind,a,b,picks:[...picks],step};
+  }
+
+  // Preserve a separate in-progress design per topic in this tab. Drafts
+  // never consume the first-login choice to copy a local profile.
+  const memory=new Map();
+  function drafts(profile){
+    const key=kind=>'cs-studio-v1/'+profile+'/'+kind;
+    function read(kind){
+      let data=memory.get(key(kind));
+      if(data===undefined)try{data=JSON.parse(sessionStorage.getItem(key(kind)));}catch{}
+      return data?.kind===kind?draft(data):null;
+    }
+    function write(item){
+      const value=draft(item);
+      if(!value)return false;
+      memory.set(key(value.kind),value);
+      try{sessionStorage.setItem(key(value.kind),JSON.stringify(value));return true;}catch{return false;}
+    }
+    function drop(kind){
+      memory.set(key(kind),null);
+      try{sessionStorage.removeItem(key(kind));}catch{}
+    }
+    return {read,write,drop};
+  }
+  function fresh(kind){
+    const [a,b]=defaults[kind];
+    return {kind,a,b,step:0,picks:[]};
+  }
+  return Object.freeze({drafts,fresh});
+})();
+
+;
+'use strict';
+
+window.StudioEditor=(()=>{
+  const codes=window.StudioCodes;
+  const format=(item,n)=>String(n).replace('-','−')+(item.unit?' '+item.unit:'');
+  const blank=n=>n<0?'−'+Math.abs(n):String(n);
+  const line=(item,value)=>item.traps.find(t=>t.value===value);
+  function design(host,d,api){
+    const {add,button,drafts,open,save,state,persistent,day,done}=api;
+    const family=codes.tools[d.kind];
+    const bar=add(host,'div','case-bar');
+    const back=button(bar,'exit','',()=>{
+      if(d.step===0)return api.returnRound?api.exit():open();
+      d.step--;draw();
+    });
+    add(bar,'strong','','Question Studio');
+    const menu=button(bar,'studio-leave','Exit',()=>open());
+    const progress=add(host,'div','case-progress');
+    for(let i=0;i<3;i++)add(progress,'i','');
+    const body=add(host,'div','case-stage');
+    const warning=add(host,'p','studio-warning');
+    warning.setAttribute('role','status');
+    function store(){
+      warning.textContent=drafts.write(d)?'':'Draft kept in memory only. Reloading will lose your edits.';
+    }
+    function forward(){d.step++;draw();}
+    function draw(){
+      store();
+      body.replaceChildren();body.dataset.step=d.step;
+      back.textContent=d.step?'‹ Back':api.returnRound?'‹ Results':'‹ Studio';menu.hidden=!d.step;
+      [...progress.children].forEach((el,i)=>el.classList.toggle('lit',i<d.step));
+      const title=['Set the question','Pick two wrong answers','Try your question'][d.step];
+      add(body,'span','eyebrow',(d.step+1)+' of 3 · '+family.name);
+      const heading=add(body,'h2','case-prompt',title);
+      if(d.step===0)setup();
+      else if(d.step===1)traps();
+      else preview();
+      heading.tabIndex=-1;heading.focus({preventScroll:true});
+      if(window.scrollY>host.offsetTop)host.scrollIntoView({block:'start',behavior:'instant'});
+    }
+
+    function setup(){
+      const scene=add(body,'div','studio-paper');
+      const parts=add(scene,'div','studio-parts');
+      parts.setAttribute('aria-hidden','true');
+      const prompt=add(scene,'p','');
+      prompt.setAttribute('aria-live','polite');
+      const fields=add(body,'div','studio-fields');
+      function render(){
+        const values=family.fields.map((field,i)=>field.values[i?d.b:d.a]);
+        parts.replaceChildren();
+        if(d.kind===5){
+          for(const strip of values){
+            const group=add(parts,'span','studio-strip');
+            for(const ch of strip)add(group,'b','strip-'+ch,ch);
+          }
+        }else{
+          if(d.kind===2&&d.b===1)values[0]=values[0].toLowerCase();
+          if(d.kind===3)values[1]+=' colours';
+          if(d.kind===4)values[1]+=' bits';
+          for(const text of values)add(parts,'span','studio-value',text);
+        }
+        prompt.textContent=family.make(d.a,d.b).prompt;
+      }
+      family.fields.forEach(({name,values},i)=>{
+        const key=i?'b':'a';
+        const field=add(fields,'label','');
+        add(field,'span','',name);
+        const pick=add(field,'select','');
+        values.forEach((value,index)=>{
+          const opt=add(pick,'option','',value);
+          opt.value=index;opt.selected=index===d[key];
+        });
+        pick.onchange=()=>{
+          if(d[key]===pick.selectedIndex||pick.selectedIndex<0)return;
+          d[key]=pick.selectedIndex;d.picks=[];render();store();
+          note.textContent='Pick new wrong answers for this version.';
+        };
+      });
+      const note=add(body,'p','studio-help',d.picks.length?
+        'Changing either value resets the wrong answers. Shared links stay the same.':
+        'Choose your values. The correct answer is calculated for you.');
+      render();
+      button(body,'primary','Design answers',forward);
+    }
+    function traps(){
+      const item=family.make(d.a,d.b);
+      const key=add(body,'div','studio-key');
+      add(key,'span','','Correct answer');add(key,'strong','',format(item,item.answer));
+      const reveal=add(body,'details','studio-reason');
+      add(reveal,'summary','','Check the working');
+      add(reveal,'p','',item.prompt);add(reveal,'p','',item.why);
+      const list=add(body,'div','studio-traps');
+      const [min,max]=codes.bounds[d.kind];
+      const other=add(body,'form','studio-custom');
+      const label=add(other,'label','');
+      add(label,'span','','Or write your own');
+      const input=add(label,'input','');
+      input.type='text';input.maxLength=6;input.autocomplete='off';input.spellcheck=false;
+      input.inputMode=min<0?'text':'numeric';input.placeholder=blank(min)+' to '+max;
+      const include=add(other,'button','secondary','Add');
+      include.type='submit';
+      const message=add(body,'p','studio-message');
+      message.setAttribute('role','status');
+      const next=button(body,'primary','Try my question',forward);
+      const buttons=new Map();
+      function redraw(status){
+        for(const [n,entry] of buttons)entry.setAttribute('aria-pressed',d.picks.includes(n));
+        const left=2-d.picks.length;
+        message.textContent=status||(left?'Choose '+left+' more.':'Both choices are distinct. Ready to try.');
+        message.classList.toggle('error',!!status);
+        next.disabled=!!left;
+      }
+      function option(value,text,custom){
+        const b=button(list,'studio-trap','',()=>{
+          if(d.picks.includes(value)){
+            d.picks=d.picks.filter(v=>v!==value);
+            if(custom){b.remove();buttons.delete(value);input.focus({preventScroll:true});}
+          }else if(d.picks.length===2)return redraw('Unselect a value before adding another.');
+          else d.picks.push(value);
+          store();redraw();
+        });
+        buttons.set(value,b);
+        const box=add(b,'i','studio-box');box.setAttribute('aria-hidden','true');
+        const mark=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        const path=document.createElementNS(mark.namespaceURI,'path');
+        mark.setAttribute('viewBox','0 0 24 24');
+        path.setAttribute('d','M4 12L9 17 20 7');mark.append(path);box.append(mark);
+        add(b,'span','',text);add(b,'strong','',format(item,value));
+      }
+      for(const trap of item.traps)option(trap.value,trap.label,false);
+      for(const value of d.picks)if(!line(item,value))option(value,'Your value',true);
+      other.onsubmit=e=>{
+        e.preventDefault();
+        const raw=input.value.trim().replace('−','-'),n=Number(raw);
+        if(!/^-?\d{1,4}$/.test(raw)||n<min||n>max)return redraw('Use a whole number from '+blank(min)+' to '+max+'.');
+        if(n===item.answer)return redraw('That is the correct answer. Pick a different number.');
+        if(d.picks.includes(n))return redraw('That value is already selected.');
+        if(d.picks.length===2)return redraw('Unselect a value before adding another.');
+        if(!buttons.has(n))option(n,'Your value',true);
+        d.picks.push(n);store();input.value='';redraw();buttons.get(n).focus({preventScroll:true});
+      };
+      redraw();
+    }
+    function preview(){
+      const id=codes.code(d.kind,d.a,d.b,d.picks),row=codes.parse(id);
+      const {item}=row;
+      const values=codes.options(row);
+      const question=add(body,'p','studio-preview',item.prompt);
+      const shelf=window.StudioLog.list(state).mine;
+      if(!shelf.includes(id)&&shelf.length===window.StudioLog.mineLimit){
+        add(body,'p','studio-warning','My questions is full. Remove a saved design to make room. Your draft stays in this tab.');
+        button(body,'primary','Manage my questions',()=>open('#studio/mine'));
+        return;
+      }
+      window.CasePractice.choose(body,{question:'Which answer is correct?',choices:values.map(n=>format(item,n)),kind:'reasons',
+        cta:persistent?'Check and keep':'Check answer',submit:index=>{
+          if(values[index]!==item.answer){
+            question.nextElementSibling.remove();
+            const tip=add(body,'div','case-solution');
+            add(tip,'strong','','Check your working');
+            add(tip,'p','',line(item,values[index])?.why??item.hint);
+            button(body,'primary','Try again',draw).focus({preventScroll:true});
+            return true;
+          }
+          if(!window.StudioLog.update(state,'keep',id,undefined,day(),save))return false;
+          drafts.drop(d.kind);done(id);return true;
+        }});
+      add(body,'p','studio-help',persistent?'Solve it to save a copy in My questions. Only you can see this test.':
+        'Practice only. This profile cannot keep a copy.');
+    }
+    draw();
+  }
+  return Object.freeze({design,format,line});
+})();
+
+;
+'use strict';
+
+window.StudioRound=(()=>{
+  // Only the completed round can identify the question seen. A recent item
+  // or a freshly generated variant might belong to a different attempt.
+  function items(topics,session){
+    if(!Array.isArray(topics)||!session||session.cards||session.homework||session.custom)return [];
+    const {ids,results,history,variants,slot}=session;
+    if(slot!==undefined&&!/^(?:daily|extra|focus|scheduled|review|skills-[0-5])$/.test(slot))return [];
+    if(!Array.isArray(ids)||!Array.isArray(results)||!ids.length||ids.length>5||
+       ids.length!==results.length||session.pos!==undefined&&session.pos!==ids.length)return [];
+    const rows=[];
+    ids.forEach((skill,pos)=>{
+      const correct=results[pos];
+      if(!Number.isInteger(skill)||skill<0||skill>=24||typeof correct!=='boolean')return;
+      const entry=Array.isArray(history)?history[pos]:undefined;
+      const fixed=variants&&Object.hasOwn(variants,skill)?variants[skill]:undefined;
+      if(entry!==undefined&&(!entry||entry.id!==skill||entry.correct!==correct||
+         fixed!==undefined&&fixed!==entry.index))return;
+      if(entry===undefined&&ids.indexOf(skill)!==ids.lastIndexOf(skill))return;
+      const index=entry===undefined?fixed:entry.index;
+      const unit=topics[Math.floor(skill/4)]?.skills?.[skill%4];
+      if(!Number.isInteger(index)||index<0||!Array.isArray(unit?.items)||index>=unit.items.length)return;
+      const prompt=unit.items[index]?.prompt;
+      if(typeof prompt!=='string'||!prompt.trim()||typeof unit.name!=='string'||!unit.name.trim())return;
+      rows.push({skill,index,prompt,topic:unit.name,correct});
+    });
+    return rows;
+  }
+  function add(host,tag,name,text){
+    const node=document.createElement(tag);
+    if(name)node.className='studio-round-'+name;
+    if(text!==undefined)node.textContent=text;
+    host.append(node);
+    return node;
+  }
+  function mount(host,rows,{edit,create}){
+    const root=add(host,'details');
+    root.className='studio-round';
+    add(root,'summary','',rows.length?'Improve or create a question':'Create a question');
+    const body=add(root,'div','body');
+    let selected=rows.find(row=>!row.correct)||rows[0];
+    if(selected){
+      const prompt=document.createElement('p');
+      prompt.className='studio-round-prompt';
+      prompt.setAttribute('aria-live','polite');
+      prompt.textContent=selected.prompt;
+      if(rows.length>1){
+        const pick=add(body,'select','select');
+        pick.setAttribute('aria-label','Question from this round');
+        rows.forEach((row,i)=>{
+          const option=add(pick,'option','',row.topic+(row.correct?'':' · Missed'));
+          option.value=String(i);
+          option.selected=row===selected;
+        });
+        pick.onchange=()=>{
+          const row=rows[pick.selectedIndex];
+          if(!row)return;
+          selected=row;prompt.textContent=row.prompt;
+        };
+      }
+      body.append(prompt);
+    }
+    const actions=add(body,'div','actions');
+    if(selected){
+      const improve=add(actions,'button','edit','Improve this question');
+      improve.type='button';
+      improve.onclick=()=>edit(selected);
+    }
+    const own=add(actions,'button','create','Create my own');
+    own.type='button';
+    own.onclick=()=>selected?create(selected):create();
+    return root;
+  }
+  return Object.freeze({items,mount});
+})();
+
+;
+'use strict';
+
+// Match each original template in full. A change to the task or a unit
+// must be reviewed before the new question is eligible for these rewrites.
+// Only source givens are inserted. Both styles retain the original key.
+window.StudioRemix=(()=>{
+  const versions=[
+    // Number systems
+    [/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
+      'How many extra bytes in $1 KiB over $1 kB?',
+      'Compare $1 KiB with $1 kB.\nHow many extra bytes does the KiB amount hold?',
+      'Find the difference in bytes for one unit of each kind.\nMultiply that difference by the number of units.'],
+    [/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
+      'Write denary $1 in unsigned 8-bit binary. Keep leading zeros.',
+      'Start with denary $1.\nConvert it to unsigned binary.\nUse all 8 bits, including leading zeros.',
+      'Start at the largest place value that fits in one byte.\nWork left to right, halving the place value each time.'],
+    [/^Convert the binary byte ([01]{8}) to exactly two hexadecimal digits\.$/,
+      'Write binary $1 as exactly two hexadecimal digits.',
+      'Read this binary byte.\n$1\nWrite two hexadecimal digits, keeping any leading zero.',
+      'Split the byte into two equal groups.\nConvert each group to one hex digit, starting on the left.'],
+    [/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d{2}) in 8 bits\.$/,
+      'Encode denary $1 in 8 bits using 8421 BCD.',
+      'A display shows the denary number $1.\nIt uses 8421 binary coded decimal (BCD).\nWhich 8 bits does it store?',
+      'Separate the tens from the units.\nEncode each digit in four bits and put the tens first.'],
+
+    // Signed integers
+    [/^Represent denary (-\d+) in 8-bit one's complement\.$/,
+      "Use 8-bit one's complement for denary $1.",
+      "The denary value is $1.\nUse one's complement.\nWrite the full 8-bit pattern.",
+      'Write the positive magnitude as an eight-bit number.\nFlip each bit, including any leading zeros.'],
+    [/^Represent denary (-\d+) in 8-bit two's complement\.$/,
+      "Use 8-bit two's complement for denary $1.",
+      "The denary value is $1.\nUse two's complement.\nWrite the full 8-bit pattern.",
+      'Write the positive magnitude in eight bits and flip every bit.\nAdd one, keeping the result to eight bits.'],
+    [/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
+      "Read $1 as 8-bit two's complement. Give its signed denary value.",
+      "A register holds $1.\nIt uses 8-bit two's complement.\nWhat signed denary value is stored?",
+      'Give the leftmost bit a negative weight.\nAdd the positive weights of the other bits that are set.'],
+    [/^An 8-bit two's complement adder adds (\+\d+) and (\+\d+) and keeps the low 8 bits\. What signed denary value is stored\?$/,
+      "Add $1 and $2 in 8-bit two's complement. Read the low 8 bits as signed denary.",
+      "An 8-bit two's complement adder adds $1 and $2.\nKeep only the low 8 bits.\nWhat signed denary value do these bits represent?",
+      'Write the sum in binary and keep its rightmost byte.\nRead the leading bit of that byte with a negative weight.'],
+
+    // Character encoding
+    [/^Capital ([A-Z]) has ASCII code (\d+) in denary\. Capital letters have consecutive codes in alphabetical order\. Write the 7-bit ASCII code for capital ([A-Z])\.$/,
+      'Capital $1 is ASCII $2 in denary. Capitals have consecutive codes in alphabetical order. Give capital $3 in 7-bit ASCII.',
+      'The denary ASCII code for capital $1 is $2.\nCapital letters have consecutive codes in alphabetical order.\nFind the code for capital $3.\nWrite the result as a 7-bit binary number.',
+      'Count the moves from the first capital letter to the second.\nAdd the moves to the given code, then convert it to binary.'],
+    [/^Lowercase a has ASCII code 97 in denary\. Lowercase letters have consecutive codes in alphabetical order\. Which lowercase letter has denary ASCII code (\d+)\?$/,
+      'Lowercase a is ASCII 97 in denary. Lowercase codes follow alphabetic order with no gaps. Which lowercase letter has code $1?',
+      'Start with lowercase a at denary ASCII code 97.\nLowercase letters have consecutive codes in alphabetical order.\nThe target code is $1 in denary.\nWhich lowercase letter is it?',
+      'Subtract the starting code from the target code.\nMove that many letters forward from lowercase a.'],
+    [/^A UTF-8 label contains only (\d+) ASCII letters \(1 byte each\) and (\d+) Chinese (characters?) \(3 bytes each\)\. How many bytes does it use\?$/,
+      'Find the UTF-8 size in bytes of $1 ASCII letters at 1 byte each and $2 Chinese $3 at 3 bytes each.',
+      'A UTF-8 label contains only these characters.\n$1 ASCII letters at 1 byte each\n$2 Chinese $3 at 3 bytes each\nHow many bytes does the label use?',
+      'Multiply each group’s character count by its bytes per character.\nAdd the two byte totals.'],
+    [/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
+      'Pack $1 ASCII codes of 7 bits each. Only the last byte may have unused bits. How many bytes?',
+      'There are $1 ASCII codes of 7 bits each.\nPack the codes without gaps. Only the last byte may have unused bits.\nHow many whole bytes are needed?',
+      'Find the total bit count before padding.\nDivide by eight and round up if any bits remain.'],
+
+    // Images
+    [/^A bitmap uses (\d+) colours\. What is the minimum fixed colour depth\?$/,
+      'Find the minimum fixed bit depth for a $1-colour bitmap.',
+      'A bitmap has $1 colours.\nEvery pixel uses the same number of bits.\nWhat is the minimum colour depth in bits per pixel?',
+      'Start with one bit and double the number of codes for each extra bit.\nStop as soon as every colour has its own code.'],
+    [/^A vector file has a header of (\d+) bytes and (\d+) circles\. Each circle stores x, y and radius \((\d+) B each\) and a 3-byte RGB fill\. How many bytes does the file use\?$/,
+      'A vector file has a $1-byte header and $2 circles. Each stores x, y and radius ($3 B each) plus a 3-byte RGB fill. Find the total bytes.',
+      'The vector file has a $1-byte header and $2 circles.\nFor each circle, x, y and radius each take $3 B.\nEach circle also has a 3-byte RGB fill.\nHow many bytes does the file use?',
+      'Add the three number fields and the fill to size one circle.\nMultiply by the circle count and add the header once.'],
+    [/^An uncompressed icon is 8 × (\d+) pixels at (\d+) (bits?) per pixel\. The header takes (\d+) bytes\. Find the file size in bytes, assuming no padding\.$/,
+      'An uncompressed 8 × $1 icon uses $2 $3 per pixel and a $4-byte header. Find its size in bytes with no padding.',
+      'The uncompressed icon has 8 × $1 pixels.\nEach pixel uses $2 $3.\nThe file has a $4-byte header and no padding.\nHow many bytes does the file use?',
+      'Multiply the pixel count by the bits per pixel.\nConvert the result to bytes before adding the header.'],
+    [/^A file of (\d+) bytes contains only a header of (\d+) bytes and an uncompressed icon measuring 8 × (\d+) pixels\. Find its fixed colour depth, assuming no padding\.$/,
+      'A $1-byte file holds only a $2-byte header and an uncompressed 8 × $3 icon. Without padding, how many fixed bits per pixel?',
+      'The entire file is $1 bytes.\nIt contains only a $2-byte header and an 8 × $3 pixel icon.\nThere is no compression or padding.\nFind the fixed colour depth in bits per pixel.',
+      'Subtract the header and convert the remaining bytes to bits.\nDivide by the total number of pixels.'],
+
+    // Sound
+    [/^Each sound sample uses (\d+) bits\. How many amplitude levels are possible\?$/,
+      'How many amplitude levels can a $1-bit sound sample represent?',
+      'A sound sample records the signal level at one instant.\nEach sample uses $1 bits.\nHow many different amplitude levels can it represent?',
+      'Count the possible bit patterns, including all zeros.\nEach pattern represents one amplitude level.'],
+    [/^A recorder has two channels, left and right\. It samples each at (\d+) kHz for (\d+) ms\. How many samples are on the left channel\?$/,
+      'Two channels are sampled at $1 kHz each for $2 ms. How many samples are on the left channel alone?',
+      'A recorder has two channels, left and right.\nIt samples each channel at $1 kHz for $2 ms.\nHow many samples does it record on the left channel?',
+      'Express the rate as samples per millisecond on one channel.\nMultiply by the number of milliseconds.'],
+    [/^A sound clip lasts (\d+) ms and has two channels\. Each channel is sampled at (\d+) kHz \(\2 samples per ms\) using (\d+) bits per sample\. How many bytes of uncompressed audio are needed for both channels in total\?$/,
+      'A $1 ms clip has two channels at $2 kHz each ($2 samples per ms per channel) and $3 bits per sample. How many uncompressed audio bytes in total?',
+      'A clip lasts $1 ms and has two channels.\nEach channel is sampled at $2 kHz ($2 samples per ms).\nEach sample takes $3 bits.\nHow many bytes of uncompressed audio do both channels need in total?',
+      'Find the sample count for one channel and double it.\nMultiply by bits per sample, then convert the total to bytes.'],
+    [/^A recording has one channel and contains (\d+) kB of uncompressed audio at (\d+) kHz and (\d+) bits per sample\. How long is it in seconds\? Use 1 kB = 1000 bytes\.$/,
+      'A $1 kB uncompressed clip has one channel at $2 kHz and $3 bits per sample. Find its length in seconds. Use 1 kB = 1000 bytes.',
+      'One channel contains $1 kB of uncompressed audio.\nIt uses $2 kHz and $3 bits per sample.\nUse 1 kB = 1000 bytes.\nHow many seconds does the clip last?',
+      'Find the number of bytes recorded in one second at this rate.\nDivide the total bytes by the bytes per second.'],
+    [/^Encode the row ([BW]+) using run-length encoding\. Each run stores a 1-byte count and a 1-byte colour\. How many bytes are needed\?$/,
+      'Encode $1 with RLE. Each run needs 1 byte for count and 1 byte for colour. How many bytes in total?',
+      'Read the row from left to right.\n$1\nRun-length encoding stores a 1-byte count and a 1-byte colour per run.\nHow many bytes are needed?',
+      'Mark a boundary wherever the colour changes.\nCount the runs and include both fields for every run.'],
+    [/^A row has (\d+) identical pixels\. One RLE byte stores a colour and a count from 1 to 15\. What is the minimum size in bytes\?$/,
+      'Encode $1 identical pixels. Each RLE byte holds a colour and a count from 1 to 15. Find the fewest bytes.',
+      'A row contains $1 identical pixels.\nEach RLE byte stores both colour and count.\nThe count ranges from 1 to 15.\nWhat is the minimum size in bytes?',
+      'Fill each run to the maximum count when possible.\nAllow one more byte if any pixels remain.'],
+    [/^A word of (\d+) bytes occurs (\d+) times\. Replace each occurrence with a 1-byte code\. Store the word and its code once in a dictionary\. How many bytes are saved\?$/,
+      'A $1-byte word appears $2 times. Use a 1-byte code each time. Store the word and code once in a dictionary. How many bytes are saved?',
+      'A $1-byte word occurs $2 times.\nReplace every copy with a 1-byte code.\nStore one dictionary entry containing the word and code.\nHow many bytes are saved overall?',
+      'Compare the original word copies with their replacement codes.\nDeduct the cost of the single dictionary entry from the saving.'],
+    [/^Compression reduces a file from (\d+) bytes to (\d+) bytes\. What percentage of the original size is saved\?$/,
+      'A $1-byte file compresses to $2 bytes. What percentage of the original size is saved?',
+      'Before compression the file uses $1 bytes.\nAfter compression it uses $2 bytes.\nWhat percentage of the original size was saved?',
+      'Subtract the compressed size from the original size.\nDivide the saving by the original size and express it as a percentage.']
+  ];
+
+  function make(topics,skill,index,style){
+    if(!Array.isArray(topics)||!Number.isInteger(skill)||skill<0||skill>=versions.length||
+       !Number.isInteger(index)||index<0||index>=(skill===0||skill===16?9:16)||
+       (style!==0&&style!==1))return null;
+    const items=topics[Math.floor(skill/4)]?.skills?.[skill%4]?.items;
+    const source=Array.isArray(items)&&items[index];
+    if(!source||![source.prompt,source.hint,source.answer,source.explanation,source.unit].every(
+      text=>typeof text==='string'&&text.trim()))return null;
+    const [pattern,short,steps,guide]=versions[skill];
+    if(!pattern.test(source.prompt))return null;
+    const prompt=source.prompt.replace(pattern,style===0?short:steps);
+    return {prompt,hint:style===0?source.hint:guide,answer:source.answer,
+      explanation:source.explanation,unit:source.unit};
+  }
+  return Object.freeze({make});
+})();
+
+;
+'use strict';
+
+window.StudioRemixView=(()=>{
+  function heading(panel,api,title,back){
+    const {add,button,exit,topics,skill,index}=api;
+    const bar=add(panel,'div','case-bar remix-bar');
+    button(bar,'exit',back,exit);
+    add(bar,'strong','',title);
+    const unit=topics[Math.floor(skill/4)]?.skills?.[skill%4];
+    const original=unit?.items?.[index];
+    if(!original){
+      add(panel,'p','remix-note','This question is unavailable. Please choose another question.');
+      return;
+    }
+    add(panel,'div','eyebrow remix-topic',unit.name);
+    return original;
+  }
+
+  // The school host decides whether a private review channel is available.
+  // A draft stays in this field until the author explicitly submits it.
+  function suggestion(panel,{add,suggest,skill,index},original,getStyle){
+    const section=add(panel,'details','remix-suggestion');
+    add(section,'summary','','Suggest my own wording');
+    const form=add(section,'form','');
+    const label=add(form,'label','remix-label');
+    add(label,'span','','Rewrite the question for your teacher');
+    const input=add(label,'textarea','');
+    input.rows=5;
+    input.maxLength=360;
+    input.autocomplete='off';
+    input.spellcheck=false;
+    const base=original.prompt.replace(/\s+/g,' ').trim();
+    input.value=base;
+    const range=add(form,'small','remix-range');
+    add(form,'p','remix-note','Include all the facts in the question. Keep the answer unchanged. Leave out names, account codes, links and contact details. Your teacher must approve the wording before your classmates can see it.');
+    const status=add(form,'p','remix-status');
+    status.setAttribute('role','status');
+    const submit=add(form,'button','secondary','Send for teacher review');
+    submit.type='submit';
+    input.oninput=()=>{
+      range.textContent=input.value.length+' / 360';
+      status.textContent='';
+    };
+    input.oninput();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled||!form.isConnected)return;
+      const text=input.value;
+      if(text.length<12||text.length>360){
+        status.textContent='Use 12 to 360 characters.';input.focus();return;
+      }
+      if(text!==text.trim()||/[\r\n]/.test(text)||!/[a-z]/i.test(text)){
+        status.textContent='Use one line with letters and no spaces at either end.';input.focus();return;
+      }
+      if(text===base){
+        status.textContent='Make a change before sending.';input.focus();return;
+      }
+      const style=getStyle();
+      const recipe='2/'+skill+'/'+index+'/'+style;
+      if(!window.ClassCloud?.validProposal?.(recipe,text)){
+        status.textContent='Check the wording. Remove personal details, account codes and links before sending.';input.focus();return;
+      }
+      submit.disabled=true;input.readOnly=true;status.textContent='Sending…';
+      let sent=false;
+      try{sent=await suggest(text,style)===true;}catch{}
+      if(!form.isConnected)return;
+      if(sent){
+        submit.hidden=true;status.classList.add('sent');
+        status.textContent='Sent for teacher review.';
+      }else{
+        submit.disabled=false;input.readOnly=false;
+        status.textContent='Could not send your suggestion. Your wording is still here. Try again.';
+      }
+    };
+  }
+
+  function edit(panel,api){
+    const {topics,skill,index,share,add,button,terms,suggest}=api;
+    const original=heading(panel,api,'Improve a question','‹ Back');
+    if(!original)return;
+    const source=add(panel,'section','remix-source');
+    add(source,'strong','','Original question');
+    terms(add(source,'p','remix-copy'),original.prompt);
+    const picker=add(panel,'div','remix-picker');
+    picker.setAttribute('role','group');
+    picker.setAttribute('aria-label','Question style');
+    let style=api.style===1?1:0;
+    const choices=['Concise','Step by step'].map((title,i)=>button(picker,'',title,()=>{
+      style=i;render();
+    }));
+    const revised=add(panel,'section','remix-revised');
+    add(revised,'strong','','Your version');
+    const text=add(revised,'p','remix-copy');
+    text.setAttribute('aria-live','polite');
+    const preview=button(panel,'primary','Preview changes',()=>share(style));
+    function render(){
+      const item=window.StudioRemix.make(topics,skill,index,style);
+      choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',style===i));
+      terms(text,item?.prompt||'This version is unavailable. Try the other style.');
+      preview.disabled=!item?.prompt;
+    }
+    render();
+    add(panel,'p','remix-note','The answer stays the same. The original question stays in the bank.');
+    if(typeof suggest==='function')suggestion(panel,api,original,()=>style);
+  }
+
+  function play(panel,api){
+    const {topics,skill,index,style,add,terms,check,finish,preview,custom}=api;
+    const original=heading(panel,api,preview?'Your preview':'Question remix',preview?'‹ Edit':'‹ Back');
+    if(!original)return;
+    const version=window.StudioRemix.make(topics,skill,index,style);
+    if(!version?.prompt){
+      add(panel,'p','remix-note','This version is unavailable. Please choose another question.');
+      return;
+    }
+    const item={...original,...version,answer:original.answer,unit:original.unit,format:original.format};
+    if(typeof custom==='string'&&custom.trim())item.prompt=custom.trim();
+    terms(add(panel,'h2','case-prompt remix-copy'),item.prompt);
+    const form=add(panel,'form','remix-answer');
+    const field=add(form,'label','field');
+    const input=add(field,'input','');
+    input.setAttribute('aria-label','Your answer');
+    input.placeholder='Your answer';
+    input.maxLength=32;
+    input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;
+    input.setAttribute('autocorrect','off');
+    if(original.format==='binary')input.inputMode='numeric';
+    if(original.unit)add(field,'span','',original.unit);
+    const error=add(form,'p','error');
+    error.setAttribute('role','alert');
+    input.oninput=()=>{error.textContent='';};
+    const hint=add(form,'details','remix-hint');
+    add(hint,'summary','','Hint');
+    terms(add(hint,'p','remix-copy'),item.hint);
+    const submit=add(form,'button','primary','Check answer');
+    submit.type='submit';
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!form.isConnected||submit.disabled)return;
+      const raw=input.value;
+      let correct;
+      try{correct=check(original,raw);}
+      catch(e){error.textContent=e.message;input.focus();return;}
+      submit.disabled=true;
+      form.remove();
+      const block=add(panel,'div','feedback '+(correct?'yes':'no'));
+      block.setAttribute('role','status');
+      const suffix=item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:'';
+      add(block,'strong','',correct?'Correct':'The answer is '+item.answer+suffix);
+      terms(add(block,'p','remix-copy'),item.explanation);
+      finish(correct,item,raw,add(panel,'div','remix-finish'));
+    };
+  }
+
+  return Object.freeze({edit,play});
+})();
+
+;
+'use strict';
+
+// A class item is always resolved against the teacher's current published
+// collection. A bookmark or a copied URL alone never authorises a question.
+window.StudioClass=(()=>{
+  const codes=window.StudioCodes,log=window.StudioLog;
+  const play=id=>'#studio/try/'+id;
+  const validId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id)&&id.length===32;
+  function resolve(post){
+    if(!post||!validId(post.id)||typeof post.recipe!=='string'||post.recipe.includes('@'))return null;
+    const row=codes.parse(post.recipe+'@'+post.id);
+    if(!row||typeof post.wording!=='string'||post.wording.length>360)return null;
+    if(post.wording){
+      if(row.skill===undefined||post.wording.length<12)return null;
+      row.item.prompt=post.wording;
+      row.custom=post.wording;
+    }
+    row.published=Date.parse(post.published)||0;
+    return row;
+  }
+  function priority(state,posts,mine,skills=[]){
+    const seen=new Set(log.list(state).plays.map(p=>p.id));
+    const own=new Set(mine.map(p=>p.id));
+    const choices=posts.map(resolve).filter(row=>row&&!own.has(row.post)&&!seen.has(row.id));
+    // Give new rewrites a first reading. Relevant topics take precedence
+    // within a group. There is no incentive to submit an easier question.
+    const weight=row=>Number(row.skill!==undefined)*4+
+      (skills.includes(row.skill)?2:Number(skills.some(s=>Math.floor(s/4)===row.kind)));
+    return choices.sort((a,b)=>weight(b)-weight(a)||b.published-a.published||a.id.localeCompare(b.id));
+  }
+  async function suggest(host,state,open,skills=[]){
+    const cloud=window.ClassCloud;
+    if(!cloud?.code)return;
+    const slot=document.createElement('div');slot.className='studio-recommend';host.append(slot);
+    try{
+      const [posts,mine]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);
+      if(!slot.isConnected)return;
+      const row=priority(state,posts,mine,skills)[0];
+      if(!row){slot.remove();return;}
+      const link=document.createElement('button');link.type='button';link.dataset.recommend=row.post;
+      const copy=document.createElement('span');
+      copy.textContent=row.skill===undefined?'New from your class':'Rewritten by a classmate';
+      const title=document.createElement('strong');
+      title.textContent=(row.skill===undefined?codes.tools[row.kind].name:'Try the new wording')+' →';
+      link.append(copy,title);link.onclick=()=>open(play(row.id));slot.append(link);
+    }catch{slot.remove();}
+  }
+  async function request(host,row,{add,button,cloud,open}){
+    const message=add(host,'p','studio-help');
+    message.setAttribute('role','status');
+    if(!cloud){
+      message.textContent='Sign in with a class account to send a question for teacher review.';return;
+    }
+    message.textContent='Checking review status…';
+    try{
+      const own=await cloud.myProposals();
+      if(!message.isConnected)return;
+      const existing=own.find(p=>p.recipe===row.id&&!p.custom&&['pending','approved'].includes(p.state));
+      if(existing){
+        if(existing.state==='approved'){
+          message.textContent='Approved by your teacher.';
+          share(host,row.id+'@'+existing.id,{add,button});return;
+        }
+        message.textContent='Waiting for teacher review. Only approved questions reach classmates.';return;
+      }
+      message.textContent='Only approved questions will appear for classmates. Your name and results stay private.';
+      const send=button(host,'primary studio-send','Send for teacher review',async()=>{
+        if(send.disabled)return;
+        send.disabled=true;send.textContent='Sending…';
+        try{
+          await cloud.propose(row.id);
+          send.remove();message.textContent='Sent for teacher review.';
+        }catch{
+          message.textContent='Could not confirm delivery. Reopen this question to check its status.';
+          send.textContent='Check status';
+          send.disabled=false;send.onclick=()=>open('#studio/mine/'+row.id);
+        }
+      });
+    }catch{message.textContent='Could not check review status. Reopen this question when connected.';}
+  }
+  function share(host,id,{add,button}){
+    const buttonCopy=button(host,'primary','Copy class link',async()=>{
+      // Only the opaque ID is shared. The recipient signs in to get the
+      // current approved version, including any teacher-reviewed wording.
+      const row=codes.parse(id);
+      if(!row?.post)return;
+      const url='https://haoni0818.github.io/cs-learning-platform/#studio/class/'+row.post;
+      try{await navigator.clipboard.writeText(url);buttonCopy.textContent='Link copied';}
+      catch{
+        field.value=url;field.hidden=false;field.focus();field.select();
+      }
+    });
+    const field=add(host,'input','pick-link');
+    field.hidden=true;field.readOnly=true;field.setAttribute('aria-label','Link for classmates');
+  }
+  function clarity(host,row,{add,state,save,day,cloud}){
+    const record=log.list(state).plays.find(r=>r.id===row.id);
+    if(!record)return;
+    const box=add(host,'section','studio-rate');
+    const question='How clear was the question?';
+    add(box,'strong','',question);
+    const levels=window.RoundRating.stars(box,question,rate,record.stars);
+    for(const b of levels.buttons){b.removeAttribute('aria-haspopup');b.title=b.getAttribute('aria-label');}
+    const note=add(box,'small','',row.post?'Your teacher sees the rating.':'Saved in your profile.');
+    note.setAttribute('role','status');
+    async function rate(n){
+      if(!log.update(state,'rate',row.id,n,day(),save)){
+        note.textContent='Could not save your rating. Please try again.';return;
+      }
+      levels.select(n);
+      note.textContent='Saved in your profile.';
+      if(!row.post||!cloud)return;
+      levels.buttons.forEach(b=>b.disabled=true);
+      note.textContent='Sending your rating…';
+      try{await cloud.vote(row.post,n);note.textContent='Rating sent to your teacher.';}
+      catch{note.textContent='Saved in your profile. Tap a star to retry sending.';}
+      finally{levels.buttons.forEach(b=>b.disabled=false);}
+    }
+  }
+  return Object.freeze({resolve,priority,validId,suggest,request,clarity,share});
+})();
+
+;
+'use strict';
+
+window.QuestionStudio=(()=>{
+  const codes=window.StudioCodes,log=window.StudioLog,group=window.StudioClass;
+  const {format,line}=window.StudioEditor;
+  const title=row=>row.skill===undefined?codes.tools[row.kind].name:
+    ['Number systems','Signed integers','Character encoding','Images','Sound sampling','Compression'][row.kind];
+  const name=row=>row.skill===undefined?'Question Studio':row.style?'Step by step':'Concise rewrite';
+  const misses=state=>log.list(state).plays.filter(p=>p.missed).sort((a,b)=>a.correct-b.correct);
+  function describe(ref){
+    const row=codes.parse(ref.id);
+    return {ref,kind:'studio',type:name(row),topic:title(row),
+      prompt:row.post?'Open the approved class version.':row.item.prompt,action:'Try again'};
+  }
+  function art(host){
+    const ns='http://www.w3.org/2000/svg';
+    function shape(owner,tag,attrs){
+      const node=document.createElementNS(ns,tag);
+      Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));
+      owner.append(node);return node;
+    }
+    const icon=shape(host,'svg',{viewBox:'0 0 72 60',class:'case-art','aria-hidden':'true'});
+    const path=(d,fill)=>shape(icon,'path',{d,fill});
+    const rect=(x,y,width,height,rx,fill)=>shape(icon,'rect',{x,y,width,height,rx,fill});
+    shape(icon,'ellipse',{cx:35,cy:53,rx:28,ry:4,fill:'#ecc2b3'});
+    rect(8,11,41,41,7,'#b74c33');rect(8,8,41,41,7,'#ed7653');
+    rect(14,8,35,38,5,'#fffdf4');
+    for(const y of [15,25,35])rect(6,y,12,4,2,'#664041');
+    rect(23,15,17,4,2,'#e9b394');rect(23,23,14,4,2,'#e9b394');
+    path('M29 49L32 36L55 9L66 18L43 45Z','#f0a123');
+    path('M32 36L39 42L60 16L55 9Z','#ffd65d');
+    path('M53 12L59 5Q62 2 65 5L69 9Q71 11 68 15L63 21Z','#226456');
+    path('M32 36L43 45L29 49Z','#ffe1a6');path('M29 49L30 43L35 47Z','#674341');
+  }
+  function tile(host,state,open,{add,button}){
+    host.classList.add('with-studio');
+    const b=button(host,'case-tile studio-tile','',()=>open());
+    b.dataset.studio='';art(b);
+    const text=add(b,'span','case-tile-text');
+    add(text,'strong','','Question Studio');
+    const count=log.list(state).mine.length;
+    add(text,'small','',count?count+' created':'Write a challenge');
+  }
+  function mistakes(host,rows,open,{add,button}){
+    if(!rows.length)return;
+    const list=add(host,'details','book-group case-misses studio-misses');
+    const count=rows.filter(r=>!r.correct).length;
+    list.open=!!count;
+    add(list,'summary','',count?'Question Studio · '+count+' to retry':'Question Studio · All corrected');
+    for(const item of rows){
+      const row=codes.parse(item.id);
+      const block=add(list,'article','mistake'),bar=add(block,'div','book-line');
+      const copy=add(bar,'div','');
+      add(copy,'strong','',title(row));
+      add(copy,'span','book-date',(row.correct?'Corrected':'Retry')+' · '+name(row));
+      button(bar,'small-btn',item.correct?'Revisit':'Retry',()=>open('#studio/try/'+row.id,'mistakes')).dataset.retryStudio=row.id;
+    }
+  }
+  function mount(host,api){
+    const {add,button,sketch,state,open,exit,target,source,save,day,marks,drafts,topics,cloud}=api;
+    const panel=add(host,'section','lesson case-panel studio-panel');
+    const {mine,plays}=log.list(state);
+    const listName=api.returnRound?'Results':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    const base=()=>open();
+    const collection=()=>open('#studio/mine');
+    const manage=id=>open('#studio/mine/'+id);
+    const move=()=>{
+      panel.replaceChildren();
+      panel.focus({preventScroll:true});
+      if(window.scrollY>panel.offsetTop)panel.scrollIntoView({block:'start',behavior:'instant'});
+    };
+    function bar(back,label,action){
+      const top=add(panel,'div','case-bar');
+      button(top,'exit','‹ '+back,action);
+      add(top,'strong','',label);return top;
+    }
+    function start(){
+      const top=bar(listName,'',exit);
+      if(mine.length||cloud)button(top,'studio-leave','My questions',collection);
+      const banner=add(panel,'div','studio-intro');
+      art(banner);
+      const copy=add(banner,'div','');
+      add(copy,'h1','','Question Studio');
+      add(copy,'p','','Set the values, design two wrong answers and test your question.');
+      const grid=add(panel,'div','studio-grid');
+      for(const [kind,tool] of codes.tools.entries()){
+        const draft=drafts.read(kind);
+        const b=button(grid,'studio-topic','',()=>open('#studio/build/'+kind));
+        b.dataset.kind=kind;sketch(b,kind);
+        const text=add(b,'span','');
+        add(text,'strong','',tool.name);
+        if(draft)add(text,'small','','Continue draft · Step '+(draft.step+1));
+        add(b,'i','lab-chevron').setAttribute('aria-hidden','true');
+      }
+      add(panel,'p','studio-help','To improve a question you answered, use the link below your round rating.');
+      if(cloud)group.suggest(panel,state,open);
+    }
+    function missing(text){
+      move();bar(listName,'Question Studio',exit);
+      add(panel,'p','studio-preview',text||'This question is unavailable. Check the complete link.');
+      button(panel,'primary','Back to '+listName,exit);
+    }
+    function library(){
+      bar('Studio','',base);
+      add(panel,'h2','case-prompt','My questions');
+      add(panel,'p','studio-help',mine.length+' / '+log.mineLimit+' saved designs');
+      if(cloud){
+        const queue=add(panel,'details','studio-inbox');
+        add(queue,'summary','','Teacher review');
+        const status=add(queue,'p','','Checking…');
+        cloud.myProposals().then(reviews=>{
+          if(!queue.isConnected)return;
+          status.textContent=reviews.length?'':'No submissions yet.';
+          for(const r of reviews){
+            const row=codes.parse(r.recipe);if(!row)continue;
+            const cell=add(queue,'div','studio-submission');
+            const detail=add(cell,'div','');
+            add(detail,'strong','',title(row));
+            add(detail,'small','',(r.custom?'Your wording':name(row))+' · '+r.state);
+            if(r.state==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+r.id));
+          }
+        }).catch(()=>status.textContent='Unable to load reviews. Reopen this page to try again.');
+      }
+      if(!mine.length)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
+      for(const id of mine){
+        const row=codes.parse(id),b=button(panel,'studio-list-item','',()=>manage(id));
+        add(b,'strong','',title(row));add(b,'span','',row.item.prompt);
+      }
+    }
+    function copyDraft(row){
+      if(row.skill!==undefined)return open('#studio/improve/'+row.skill+'/'+row.index+'/'+row.style);
+      const current=drafts.read(row.kind);
+      const start=()=>{
+        drafts.write({...row,step:0});
+        open('#studio/build/'+row.kind);
+      };
+      if(!current)return start();
+      move();bar('Studio','',base);
+      add(panel,'h2','case-prompt','You have a draft for this topic');
+      add(panel,'p','studio-preview',codes.tools[row.kind].make(current.a,current.b).prompt);
+      button(panel,'primary','Continue draft',()=>open('#studio/build/'+row.kind));
+      button(panel,'lab-link','Replace draft with this question',start);
+    }
+    function mineDetail(row){
+      if(!mine.includes(row.id))return missing('This design is private to the profile where you kept it.');
+      bar('My questions','',collection);
+      const intro=add(panel,'div','studio-intro');art(intro);
+      const text=add(intro,'div','');
+      add(text,'h2','','Question ready');
+      add(text,'p','',title(row));
+      add(panel,'p','studio-preview remix-copy',row.item.prompt);
+      if(row.picks)add(panel,'p','studio-options',codes.options(row).map(n=>format(row.item,n)).join('   ·   '));
+      const details=add(panel,'details','studio-reason');
+      add(details,'summary','','Answer and working');
+      add(details,'p','',row.item.why||row.item.explanation);
+      const slot=add(panel,'div','studio-review');
+      group.request(slot,row,api);
+      if(api.returnRound)button(panel,'lab-link','Back to results',exit);
+      button(panel,'lab-link','Edit a copy',()=>copyDraft(row));
+      const remove=add(panel,'details','studio-remove');
+      add(remove,'summary','','Remove from My questions');
+      add(remove,'p','','This removes your saved copy. It leaves teacher reviews and approved questions unchanged.');
+      button(remove,'small-btn','Remove this copy',()=>{
+        if(log.update(state,'remove',row.id,undefined,day(),save))collection();
+        else add(remove,'p','error','Could not remove this copy.');
+      });
+    }
+    function rewrite(skill,index,style){
+      const id='2/'+skill+'/'+index+'/'+style;
+      const row=codes.parse(id);
+      if(!row)return missing();
+      move();
+      window.StudioRemixView.edit(panel,{...api,skill,index,style,exit:api.returnRound||base,
+        suggest:cloud?async(text,choice)=>{
+          const recipe='2/'+skill+'/'+index+'/'+choice;
+          await cloud.propose(recipe,text);return true;
+        }:undefined,
+        share:choice=>open('#studio/test/2/'+skill+'/'+index+'/'+choice)
+      });
+    }
+    function test(row){
+      const edit=()=>rewrite(row.skill,row.index,row.style);
+      window.StudioRemixView.play(panel,{...api,...row,exit:edit,preview:true,
+        finish:(correct,item,raw,actions)=>{
+          if(!correct){
+            button(actions,'primary','Try again',()=>open(target));return;
+          }
+          if(log.update(state,'keep',row.id,undefined,day(),save))return manage(row.id);
+          add(actions,'p','studio-warning',mine.length>=log.mineLimit?'My questions is full. Remove a design to make room.':'Could not save this version.');
+          button(actions,'primary','My questions',collection);
+        }
+      });
+    }
+    function play(row,own=false){
+      const {item,id}=row;
+      const prev=plays.find(r=>r.id===id);
+      let attempt=0;
+      function record(right){
+        if(own)return true;
+        if(!log.update(state,'play',id,right,day(),save))return false;
+        api.remember(true);return true;
+      }
+      function actions(area,right){
+        if(!own){
+          if(!right&&api.persistent)add(area,'p','studio-help','Saved in Mistakes.');
+          group.clarity(area,row,api);
+        }
+        if(right&&source!=='skills')button(area,'primary','Back to '+listName,exit);
+        else if(right)button(area,'primary',own?'Back to Studio':'Make your version',own?base:()=>copyDraft(row));
+        else button(area,'primary','Try again',()=>{attempt++;ask();});
+        if(row.post&&own)group.share(area,id,{add,button});
+        if(!right&&source==='skills')button(area,'lab-link','Make your version',()=>copyDraft(row));
+      }
+      function result(right,selected){
+        move();
+        const top=bar(listName,'Question Studio',exit);
+        marks.mount(top,{kind:'studio',id},{compact:true,label:title(row)});
+        const titleText=right?(prev?.missed||attempt?'Corrected':'Correct'):'Check the reasoning';
+        const h=add(panel,'h2','case-prompt',titleText);
+        h.tabIndex=-1;h.focus({preventScroll:true});
+        add(panel,'p','studio-preview remix-copy',item.prompt);
+        const box=add(panel,'div','case-solution');
+        if(!right&&selected!==undefined){
+          add(box,'p','case-incorrect','You chose '+format(item,selected)+'.');
+          const feedback=line(item,selected);
+          if(feedback)add(box,'p','',feedback.why);
+        }
+        add(box,'strong','case-best','Answer · '+(row.picks?format(item,item.answer):item.answer));
+        add(box,'p','',item.why||item.explanation);
+        actions(panel,right);
+      }
+      function ask(){
+        move();api.remember(false);
+        if(row.skill!==undefined){
+          window.StudioRemixView.play(panel,{...api,...row,preview:false,
+            finish:(right,item,raw,host)=>{
+              if(!record(right)){
+                const error=add(host,'p','error','Could not save your answer.');
+                const retry=button(host,'primary','Retry saving',()=>{
+                  if(record(right)){error.remove();retry.remove();actions(host,right);}
+                });return;
+              }
+              actions(host,right);
+            }
+          });
+          marks.mount(panel.querySelector('.case-bar'),{kind:'studio',id},{compact:true,label:title(row)});return;
+        }
+        const top=bar(listName,'Question Studio',exit);
+        marks.mount(top,{kind:'studio',id},{compact:true,label:title(row)});
+        add(panel,'p','eyebrow',row.post?'Teacher approved · '+title(row):title(row));
+        add(panel,'h2','case-prompt',item.prompt);
+        const details=add(panel,'details','studio-reason');
+        add(details,'summary','','Hint');add(details,'p','',item.hint);
+        const values=codes.options(row,attempt);
+        window.CasePractice.choose(panel,{question:'Choose one answer',choices:values.map(n=>format(item,n)),kind:'reasons',
+          cta:'Check answer',submit:i=>{
+            const right=values[i]===item.answer;
+            if(!record(right))return false;
+            result(right,values[i]);return true;
+          }});
+      }
+      if(api.restore&&prev&&!own){api.remember(true);result(prev.correct);}
+      else ask();
+    }
+    async function resolve(post,expected){
+      if(!cloud)return missing('Sign in with your class account to open this question.');
+      const load=add(panel,'p','studio-help','Checking teacher approval…');
+      try{
+        const [posts,own]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);
+        if(!load.isConnected)return;
+        const row=group.resolve(posts.find(p=>p.id===post));
+        if(!row||expected&&expected!==row.id)return missing('This question is no longer available to your class.');
+        play(row,own.some(p=>p.id===post));
+      }catch{
+        if(!load.isConnected)return;
+        missing('Could not load the class question. Check your connection.');
+        button(panel,'lab-link','Try again',()=>open(target,source,api.restore));
+      }
+    }
+    if(target==='#studio')return start();
+    if(target==='#studio/mine')return library();
+    const build=/^#studio\/build\/([0-5])$/.exec(target);
+    if(build){
+      const kind=Number(build[1]),d=drafts.read(kind)||window.StudioDrafts.fresh(kind);
+      return window.StudioEditor.design(panel,d,{...api,done:manage});
+    }
+    const edit=/^#studio\/improve\/(\d{1,2})\/(\d{1,2})(?:\/([01]))?$/.exec(target);
+    if(edit)return rewrite(+edit[1],+edit[2],Number(edit[3]||0));
+    const active=/^#studio\/class\/([0-9a-f]{32})$/.exec(target);
+    if(active)return resolve(active[1]);
+    const route=/^#studio\/(mine|try|test)\/(.+)$/.exec(target);
+    const row=route&&codes.parse(route[2]);
+    if(!row)return missing();
+    if(route[1]==='mine')return mineDetail(row);
+    if(route[1]==='test')return !row.post&&row.skill!==undefined?test(row):missing();
+    if(row.post)return resolve(row.post,row.id);
+    play(row);
+  }
+  return Object.freeze({tile,misses,mistakes,describe,mount,suggest:group.suggest});
 })();

@@ -123,6 +123,8 @@ window.CleanProfile = (() => {
     if (marks?.length) clean.marks = marks;
     set(clean,'reasoning',window.ReasoningLog?.copy(state));
     set(clean,'labs',window.LabLog?.copy(state));
+    const studio = window.StudioLog?.list(state);
+    if (studio && (studio.mine.length || studio.plays.length)) clean.studio = studio;
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
@@ -249,6 +251,19 @@ window.StudentLogin = (() => {
     b.onclick = click;
     return b;
   }
+  function icon(host, path) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', 'student-icon');
+    const line = document.createElementNS(ns, 'path');
+    line.setAttribute('d', path);
+    svg.append(line);
+    host.append(svg);
+    return line;
+  }
   function input(form, id, title, type, autocomplete) {
     const label = add(form, 'label', 'student-label', title);
     const field = add(form, 'input', 'student-input');
@@ -267,47 +282,77 @@ window.StudentLogin = (() => {
     launch.textContent = 'Sign in';
     launch.setAttribute('aria-label', 'Sign in or switch local profile');
     launch.setAttribute('aria-controls', panel.id);
-    panel.querySelector('#profile-heading').textContent = 'Student sign in';
-    add(panel, 'p', 'student-intro', 'Use the code and password from your teacher.');
-    const form = add(panel, 'form', 'student-login');
+    panel.classList.add('student-dialog');
+    const heading = panel.querySelector('#profile-heading');
+    heading.textContent = 'Student sign in';
+    heading.tabIndex = -1;
+    heading.autofocus = true;
+    const bar = panel.querySelector('.profile-title');
+    const back = button(bar, 'student-back', '', () => switchView(false));
+    back.hidden = true;
+    back.setAttribute('aria-label', 'Back to sign in');
+    icon(back, 'M15 5 8 12 15 19');
+    bar.prepend(back);
+    const main = add(panel, 'section', 'student-body student-main');
+    const form = add(main, 'form', 'student-login');
     form.method = 'dialog';
     form.noValidate = true;
     const code = input(form, 'student-code', 'Student code', 'text', 'username');
     code.placeholder = 'CS-XXXXXXXX';
     const password = input(form, 'student-password', 'Password', 'password', 'current-password');
-    const toggle = add(form, 'label', 'student-show');
-    const show = add(toggle, 'input');
-    show.type = 'checkbox';
-    toggle.append('Show password');
-    show.onchange = () => { password.type = show.checked ? 'text' : 'password'; };
+    const field = add(form, 'div', 'student-password-field');
+    field.append(password);
+    const show = button(field, 'student-eye', '', () => reveal(password.type === 'password'));
+    show.setAttribute('aria-controls', password.id);
+    icon(show, 'M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0');
+    const slash = document.createElementNS('http://www.w3.org/2000/svg','path');
+    slash.setAttribute('d', 'M4 4 20 20');
+    show.firstElementChild.append(slash);
+    function reveal(visible) {
+      password.type = visible ? 'text' : 'password';
+      slash.setAttribute('visibility', visible ? 'visible' : 'hidden');
+      const label = visible ? 'Hide password' : 'Show password';
+      show.setAttribute('aria-label', label);
+      show.title = label;
+    }
+    reveal(false);
     const warning = add(form, 'div', 'student-login-error');
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(panel, 'p', 'student-note', 'On your first sign-in, we’ll ask before copying any local progress to your account.');
+    add(main, 'p', 'student-note', 'You choose whether to copy local progress.');
+    const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
+    icon(openLocal, 'M9 5 16 12 9 19');
 
     // Keep the existing switcher, active code, create button and click handlers.
-    const local = add(panel, 'details', 'student-local');
-    add(local, 'summary', '', 'Local profiles');
+    const local = add(panel, 'section', 'student-body student-local');
+    local.hidden = true;
     local.append(...existing);
+    function switchView(profiles) {
+      hidePassword();
+      warning.textContent = '';
+      heading.textContent = profiles ? 'Local profiles' : 'Student sign in';
+      main.hidden = profiles;
+      local.hidden = back.hidden = !profiles;
+      const current = profiles ? local : main;
+      current.scrollTop = 0;
+      if (panel.open) (profiles ? back : heading).focus({preventScroll:true});
+    }
     function hidePassword() {
       password.value = '';
-      password.type = 'password';
-      show.checked = false;
+      reveal(false);
     }
     function busy(pending) {
-      local.inert = pending;
+      openLocal.disabled = pending;
       code.disabled = password.disabled = show.disabled = submit.disabled = pending;
       submit.textContent = pending ? 'Signing in…' : 'Sign in';
       form.setAttribute('aria-busy', String(pending));
     }
     panel.addEventListener('close', () => {
       form.reset();
-      hidePassword();
-      warning.textContent = '';
-      local.open = false;
-      panel.scrollTop = 0;
+      switchView(false);
     });
+    form.oninput = () => { warning.textContent = ''; };
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;
@@ -354,13 +399,18 @@ window.StudentLogin = (() => {
     add(title, 'h2', '', 'Student account').id = 'student-account-heading';
     panel.setAttribute('aria-labelledby', 'student-account-heading');
     button(title, 'student-close', '', () => panel.close()).setAttribute('aria-label', 'Close');
-    const profile = add(panel, 'section', 'student-sync');
+    const body = add(panel, 'div', 'student-body');
+    const profile = add(body, 'section', 'student-sync');
     add(profile, 'strong', '', ctx.code);
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
-    add(panel, 'p', 'student-note', 'On a shared device, sign out before you leave.');
-    button(panel, 'secondary student-signout', 'Sign out', () => ctx.logout());
+    add(body, 'p', 'student-note', 'Sign out before leaving a shared device.');
+    button(body, 'secondary student-change-password', 'Change password', () => {
+      panel.close();
+      window.StudentPassword.change();
+    });
+    button(body, 'student-signout', 'Sign out', () => ctx.logout());
     launch.textContent = ctx.code;
     launch.setAttribute('aria-label', 'Student account ' + ctx.code);
     launch.setAttribute('aria-controls', panel.id);
@@ -397,6 +447,98 @@ window.StudentLogin = (() => {
   }
 
   return Object.freeze({mount, status});
+})();
+;
+'use strict';
+
+// The offer follows a successful password login. A later change always asks
+// for the current password again, even if this tab still has a valid session.
+window.StudentPassword=(()=>{
+  const cloud=window.ClassCloud;
+  function add(host,tag,cls,text){
+    const el=document.createElement(tag);el.className=cls;
+    if(text)el.textContent=text;
+    host.append(el);return el;
+  }
+  function edit(samePassword){
+    const first=typeof samePassword==='function';
+    if(document.querySelector('.student-password-panel[open]'))return;
+    return new Promise(resolve=>{
+      const panel=add(document.body,'dialog','student-password-panel');
+      panel.setAttribute('aria-labelledby','student-password-heading');
+      const content=add(panel,'div','password-content');
+      const title=add(content,'h2','',first?'Set your password':'Change password');
+      title.id='student-password-heading';
+      const intro=add(content,'p','',first?'Keep your student code. Choose a password with at least 8 characters.':
+        'Use at least 8 characters for your new password.');
+      intro.id='password-requirements';
+      const form=add(content,'form','password-form');
+      form.method='dialog';form.noValidate=true;
+      const username=add(form,'input','');username.autocomplete='username';
+      username.value=cloud.code;username.readOnly=true;username.hidden=true;
+      function field(label,id,auto){
+        const box=add(form,'label','student-label',label);
+        const el=add(box,'input','student-input');
+        el.id=id;el.type='password';el.autocomplete=auto;
+        el.required=true;el.spellcheck=false;el.autocapitalize='off';el.maxLength=auto==='new-password'?128:4096;
+        return el;
+      }
+      const current=first?null:field('Current password','password-now','current-password');
+      const next=field('New password','password-next','new-password');
+      next.setAttribute('aria-describedby',intro.id);
+      const again=field('Confirm new password','password-repeat','new-password');
+      const status=add(form,'div','student-login-error');status.setAttribute('role','alert');
+      const submit=add(form,'button','primary',first?'Set password':'Save changes');submit.type='submit';
+      const cancel=add(form,'button','exit password-later',first?'Not now':'Cancel');cancel.type='button';
+      const fields=[current,next,again].filter(Boolean);
+      let pending=false;
+      function clear(){for(const f of fields)f.value='';}
+      function finish(saved){
+        clear();panel.close();panel.remove();resolve(saved);
+      }
+      function error(el,message){
+        status.textContent=message;el.focus();el.select();
+      }
+      cancel.onclick=()=>{if(!pending)finish(false);};
+      panel.oncancel=e=>{e.preventDefault();if(!pending)finish(false);};
+      form.onsubmit=async e=>{
+        e.preventDefault();if(pending)return;
+        if(current&&!current.value)return error(current,'Enter your current password.');
+        if(Array.from(next.value).length<8||!next.value.trim())return error(next,'Choose at least 8 characters.');
+        if(first?samePassword(next.value):current.value===next.value)return error(next,'Choose a different password.');
+        if(next.value!==again.value)return error(again,'The new passwords do not match.');
+        status.textContent='';pending=true;
+        for(const el of [...fields,submit,cancel])el.disabled=true;
+        const caption=submit.textContent;submit.textContent='Saving…';
+        try{
+          await cloud.changePassword(current?current.value:null,next.value);
+        }catch(e){
+          pending=false;
+          for(const el of [...fields,submit,cancel])el.disabled=false;
+          submit.textContent=caption;
+          clear();
+          error(current||next,e?.message||'Could not update your password. Sign in again and retry.');
+          return;
+        }
+        clear();form.remove();
+        title.textContent='Password changed';
+        intro.textContent='Use your new password the next time you sign in.';
+        const close=add(content,'button','primary',first?'Continue':'Done');
+        close.type='button';close.onclick=()=>finish(true);
+        panel.oncancel=e=>{e.preventDefault();finish(true);};close.focus();
+      };
+      panel.showModal();title.tabIndex=-1;title.focus({preventScroll:true});
+    });
+  }
+  async function offer(samePassword){
+    // An unavailable preference cannot lock students out of existing work.
+    let needed;
+    try{needed=await cloud.passwordPromptNeeded();}catch{return;}
+    if(!needed||!document.getElementById('profiles')?.open)return;
+    await edit(samePassword);
+    try{await cloud.dismissPasswordPrompt();}catch{}
+  }
+  return Object.freeze({offer,change:()=>edit(null)});
 })();
 ;
 'use strict';
@@ -477,6 +619,8 @@ window.ProfileImport = (() => {
         if (item.cases) add(body,'span','import-stats',count(item.cases,'reasoning case')+' tried');
         if (item.unfinished) add(body,'span','import-stats',count(item.unfinished,'unfinished case'));
         if (item.labs) add(body,'span','import-stats',count(item.labs,'lab')+' tried');
+        if (item.studioCreated) add(body,'span','import-stats',count(item.studioCreated,'Studio question')+' created');
+        if (item.studioPlayed) add(body,'span','import-stats',count(item.studioPlayed,'Studio question')+' tried');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};
@@ -645,6 +789,9 @@ window.CloudProgress=(()=>{
           await api.studentLogin(code,password);
           const existing=await api.snapshot();
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
+          await window.StudentPassword?.offer(value=>value===password);
+          password=null;
+          if(!document.querySelector('#profiles').open)throw Error('Cancelled');
           if(!existing&&!sessionStorage.getItem(pendingKey())){
             const options=local.candidates();
             const candidates=options.map(({state,id,current})=>({
@@ -653,6 +800,7 @@ window.CloudProgress=(()=>{
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
               labs:Object.keys(state.labs||{}).length,
+              studioCreated:state.studio?.mine?.length||0,studioPlayed:state.studio?.plays?.length||0,
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
             }));
@@ -749,6 +897,7 @@ window.CloudProgress=(()=>{
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
   const cases=window.CasePractice;
   const labs=window.CSLab;
+  const studio=window.QuestionStudio;
   const savedItems=()=>window.StudyMarks.list(state);
   let savedFilter='all';
   const savedRef=(id,index)=>({kind:Number.isInteger(id)?'practice':'follow',id,index});
@@ -851,6 +1000,8 @@ window.CloudProgress=(()=>{
       state=fresh();
       if(original.homework)state.homework=original.homework;
       if(original.ratings)state.ratings=original.ratings;
+      const {mine}=window.StudioLog.list(original);
+      if(mine.length)state.studio={mine};
       if(original.marks)state.marks=original.marks;
       if(persistent&&!save())state=original;
       home();
@@ -1036,6 +1187,44 @@ window.CloudProgress=(()=>{
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  // Leaving the round to propose a change must not finish the round twice.
+  // Keep the existing DOM, including the rating receipt and question picker.
+  function studioFromRound(target){
+    const page={nodes:[...app.childNodes],session,slot,hash:location.hash,history:history.state,
+      focus:document.activeElement,y:window.scrollY};
+    openStudio(target,'skills',false,()=>{
+      session=page.session;slot=page.slot;
+      app.replaceChildren(...page.nodes);
+      try{history.replaceState(page.history,'',page.hash||location.pathname+location.search);}catch{}
+      page.focus?.focus({preventScroll:true});window.scrollTo(0,page.y);
+    });
+  }
+  function openStudio(target='#studio',source='skills',restore=false,returnRound){
+    if(!['mistakes','saved'].includes(source)||!target.startsWith('#studio/try/'))source='skills';
+    const remember=result=>{
+      try{history.replaceState({studioPage:target,studioSource:source,studioResult:result},'',target);}catch{}
+    };
+    const exit=()=>{
+      if(returnRound)return returnRound();
+      try{history.replaceState(null,'');}catch{}
+      openTab(source);home();
+      const item=source==='mistakes'?[...app.querySelectorAll('[data-retry-studio]')].find(
+        row=>target==='#studio/try/'+row.dataset.retryStudio):null;
+      if(item){
+        item.closest('details').open=true;
+        item.scrollIntoView({block:'center'});
+      }else revealBook();
+      const tile=source==='skills'?app.querySelector('[data-studio]'):null;
+      (item||tile||app.querySelector('.tabs [aria-pressed=true]'))?.focus({preventScroll:true});
+    };
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    remember(false);
+    const drafts=window.StudioDrafts.drafts((profiles.cloud?'account:':'guest:')+profiles.id);
+    const open=(next,from,view)=>openStudio(next,from,view,returnRound);
+    studio.mount(app,{target,source,restore,remember,open,exit,drafts,add,button,sketch,returnRound,
+      marks:marks(),state,day,persistent,topics,terms,check,cloud:profiles.cloud?window.ClassCloud:null,
+      save:()=>!persistent||save()});
   }
   function openLab(id,source='skills',view,initial){
     if(!['saved','mistakes'].includes(source)||!Number.isInteger(id))source='skills';
@@ -1237,6 +1426,18 @@ window.CloudProgress=(()=>{
   const latestVersion=()=>homeworkVersions().at(-1);
   function terms(owner,txt){
     window.TermHelp.render(owner,txt);
+    // A glossary button must stay with its value, even on a narrow screen.
+    for(const unit of owner.querySelectorAll('.term-help-word')){
+      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
+      const before=unit.previousSibling;
+      if(before?.nodeType!==Node.TEXT_NODE)continue;
+      const value=before.data.match(/\b\d{1,6}(?:\.\d+)?[ \t]*$/);
+      if(!value)continue;
+      const text=before.splitText(value.index);
+      const quantity=document.createElement('span');
+      quantity.className='question-quantity';
+      text.replaceWith(quantity);quantity.append(text,unit);
+    }
     if(owner.tagName!=='H2')return;
     // Keep grouped operands together on phones, preserving the original
     // spaces for a copied question and any glossary buttons around them.
@@ -1532,7 +1733,7 @@ window.CloudProgress=(()=>{
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio?.plays?.length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     add(heading,'span','eyebrow','9618 Computer Science  /  Chapter 1');
     add(heading,'h1','',step?'Your first lesson':'Information representation');
@@ -1589,17 +1790,20 @@ window.CloudProgress=(()=>{
       const warmups=window.WarmupView.misses(state);
       const decisions=cases.misses(state);
       const experiments=labs.misses(state);
+      const authored=studio.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
-        decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length;
+        decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
+        authored.filter(r=>!r.correct).length;
       add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions,experiments);return;
+      showMistakes(book,work,cards,warmups,decisions,experiments,authored);return;
     }
     const n=topics.reduce((a,_,i)=>a+count(mode==='skills'?'passed':'cards',i),0);
     add(head,'span','total',n+' / 24 '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
     const activities=cases.options(app,state,today,openCase);
     labs.tile(activities,state,openLab,{add,button});
+    studio.tile(activities,state,openStudio,{add,button});
     const grid=add(app,'section','grid');
     const pausedFocus=pendingTopic();
     topics.forEach((topic,i)=>{
@@ -1619,6 +1823,7 @@ window.CloudProgress=(()=>{
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
     if(done)button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
+    if(profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
@@ -1630,6 +1835,7 @@ window.CloudProgress=(()=>{
   }
   function describeSaved(ref){
     const {kind,id,index}=ref;
+    if(kind==='studio')return studio.describe(ref);
     if(kind==='lab')return labs.describe(ref);
     if(kind==='beat'||kind==='exam')return cases.describe(ref);
     if(kind==='warmup')return {ref,kind,type:'Class warm-up',topic:window.WarmupView.title(id),
@@ -1655,6 +1861,7 @@ window.CloudProgress=(()=>{
     });
   }
   function openSaved(ref){
+    if(ref.kind==='studio')return openStudio('#studio/try/'+ref.id,'saved');
     if(ref.kind==='lab')return openLab(ref.id,'saved');
     if(ref.kind==='beat'||ref.kind==='exam')return openCase(ref.kind,ref.id,'saved');
     if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
@@ -1738,7 +1945,7 @@ window.CloudProgress=(()=>{
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions,experiments){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -1752,6 +1959,7 @@ window.CloudProgress=(()=>{
     personalIssues(wrap,work,cards);
     cases.mistakes(wrap,decisions,openCase);
     labs.mistakes(wrap,experiments,openLab,{add,button});
+    studio.mistakes(wrap,authored,openStudio,{add,button});
     if(warmups.length){
       const group=add(wrap,'details','book-group warmup-misses');
       const pending=warmups.filter(row=>!row.corrected).length;
@@ -1766,7 +1974,7 @@ window.CloudProgress=(()=>{
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
@@ -2019,6 +2227,7 @@ window.CloudProgress=(()=>{
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
         if(typeof session.hintUsed==='boolean')session.history[pos].hintUsed=session.hintUsed;
       }
+      if(slot!=='daily'&&!follow&&!peer&&Number.isInteger(id))(session.variants??={})[id]=index;
       results.push(correct);
       progress.value=results.length;
       if(results.length===ids.length){
@@ -2082,6 +2291,12 @@ window.CloudProgress=(()=>{
       state.ratings=[...original,{id:ratingId,activity,day:date,stars,comment}].slice(-60);
       if(!save()){state.ratings=original;throw Error();}
     }});
+    const completed=window.StudioRound.items(topics,{...session,slot});
+    window.StudioRound.mount(end,completed,{
+      edit:r=>studioFromRound('#studio/improve/'+r.skill+'/'+r.index),
+      create:r=>studioFromRound(r?'#studio/build/'+Math.floor(r.skill/4):'#studio')
+    });
+    if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
     if(unlock)return;
     if(session.optional&&!cards){
       button(end,'primary','Back to practice',home);return;
@@ -2137,10 +2352,11 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=49e6896835e5',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=385888ccaa23',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
+      window.StudioCodes.useBank(topics);
       const local=window.LocalProfiles;
       persistent=local.open(key);
       if(window.ClassCloud){
@@ -2179,6 +2395,10 @@ window.CloudProgress=(()=>{
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(location.hash.startsWith('#studio')){
+      const old=history.state?.studioPage===location.hash?history.state:null;
+      openStudio(location.hash,old?.studioSource,old?.studioResult);return;
+    }
     if(location.hash.startsWith('#lab')){
       const id=labs.parse(location.hash);
       const previous=history.state?.labTarget===location.hash?history.state:null;
