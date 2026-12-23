@@ -131,7 +131,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});

@@ -119,7 +119,7 @@ window.G12Homework=(()=>{
     refresh();
     return refresh;
   }
-  function mount(app,{add,button,back,focus}){
+  function mount(app,{add,button,back,focus,example}){
     const code=window.ClassCloud.code;
     const root=add(app,'section','library');
     const top=add(root,'div','library-bar');
@@ -412,13 +412,14 @@ window.G12Homework=(()=>{
         add(details,'summary','','View V'+v.version+' answer');
         add(details,'pre','',v.answers[q.id]);
       }
+      if(!historical&&mark<q.marks)return example?.(box,q);
     }
     function question(i,locked=false,prior=null){
       page();
       const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
-      if(v?.feedback)guidance(q,v,locked,!!prior);
+      const feedbackLink=v?.feedback&&guidance(q,v,locked,!!prior);
       const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
       add(left,'p','library-prompt',q.prompt);
       if(q.code)add(left,'pre','',q.code);
@@ -437,7 +438,13 @@ window.G12Homework=(()=>{
         const controls=add(right,'div','library-actions');
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
+        function checked(status,report){
+          checks.set(q.id,status);
+          const practice=status==='review'&&example?.(result,q,{report});
+          if(feedbackLink)feedbackLink.hidden=!!practice;
+        }
         function update(){
+          if(feedbackLink)feedbackLink.hidden=false;
           checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
           edits[q.id]=input.value;lastEdit=q.id;backup();
@@ -467,6 +474,7 @@ window.G12Homework=(()=>{
             if(controller){controller.abort();return;}
             const control=controller=new AbortController();
             checks.delete(q.id);
+            if(feedbackLink)feedbackLink.hidden=false;
             control.signal.addEventListener('abort',()=>checks.set(q.id,'stopped'),{once:true});
             input.readOnly=true;indent.disabled=true;run.textContent='Stop';
             const show=text=>{result.textContent=text;};
@@ -474,8 +482,8 @@ window.G12Homework=(()=>{
               const r=await window.PythonPractice.run(input.value,task.tests.map(t=>t.code),control.signal,show);
               if(controller!==control||!live())return;
               if(control.signal.aborted){show('Stopped');return;}
-              checks.set(q.id,pythonStatus(r,task));
               coach.display(r);
+              checked(pythonStatus(r,task),r);
               result.scrollIntoView({block:'nearest'});
             }catch(e){
               if(controller!==control||!live())return;
@@ -489,7 +497,7 @@ window.G12Homework=(()=>{
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
         }else window.G12Checks.mount(q,{input,controls,result,add,button,
-          onCheck:status=>checks.set(q.id,status)});
+          onCheck:checked});
       }
       const nav=add(panel,'div','library-nav');
       if(prior){

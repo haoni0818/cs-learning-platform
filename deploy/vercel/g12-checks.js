@@ -79,7 +79,6 @@ window.G12Checks=(()=>{
       catch{
         report={status:'unavailable',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
       }
-      onCheck?.(report.status);
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);
@@ -88,6 +87,7 @@ window.G12Checks=(()=>{
       if(report.example&&report.status!=='pass')compare(area,add,report.example);
       add(area,'p','',report.hint);
       if(report.steps?.length)trace(area,add,report,raw);
+      onCheck?.(report.status,report);
       result.scrollIntoView({block:'nearest'});
     };
     const action=button(controls,'small-btn','Check answer',run);

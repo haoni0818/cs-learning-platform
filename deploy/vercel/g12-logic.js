@@ -4,7 +4,7 @@
 // All diagnostics are fixed text. No student expression is evaluated.
 window.G12Logic=(()=>{
   const limited=(title,hint)=>({status:'limited',title,hint});
-  const review=(line,title,hint)=>({status:'review',title,hint,line});
+  const review=(line,title,hint,concept)=>({status:'review',title,hint,line,concept});
   const pass=(title,hint)=>({status:'pass',title,hint});
   const variable=name=>/^[A-Z]/.test(name);
   const identifier=word=>typeof word==='string'&&/^[a-zA-Z]\w*$/.test(word);
@@ -139,7 +139,7 @@ window.G12Logic=(()=>{
       if(name!=='free'){
         const {value,line:where}=args[1];
         if(!variable(value)||value===member||value===book)return review(where,'Keep the topic separate','Use a topic variable distinct from both the member and the book.');
-        if(topic&&value!==topic)return review(where,'Link the topics','The reader’s preference and the book’s topic must agree. Check that both conditions share one topic variable.');
+        if(topic&&value!==topic)return review(where,'Link the topics','The reader’s preference and the book’s topic must agree. Check that both conditions share one topic variable.','join');
         topic=value;
       }
     }
@@ -147,8 +147,8 @@ window.G12Logic=(()=>{
       'How does the rule connect the reader’s preference to the topic of a particular book?':
       'A book can match the topic but be unavailable. Which fact tests availability?');
     if(!goal)return limited('Add the goal','Include a separate query for part (b) after your rule.');
-    if(goal.body.length||goal.name!=='offer'||goal.args.length!==2)return review(goal.line,'Check the goal','Query the rule with two arguments. Keep the conditions in the rule itself.');
-    if(goal.args[0].value!=='m1'||!variable(goal.args[1].value))return review(goal.line,'Check the goal arguments','Fix the member named in part (b) and leave the book as a variable with an uppercase initial.');
+    if(goal.body.length||goal.name!=='offer'||goal.args.length!==2)return review(goal.line,'Check the goal','Query the rule with two arguments. Keep the conditions in the rule itself.','goal');
+    if(goal.args[0].value!=='m1'||!variable(goal.args[1].value))return review(goal.line,'Check the goal arguments','Fix the member named in part (b) and leave the book as a variable with an uppercase initial.','goal');
     return pass('Rule and goal match','This checks (a) and (b) only. Trace the matches in order and explain the excluded book in (c).');
   }
 

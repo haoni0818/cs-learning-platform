@@ -235,6 +235,12 @@ window.CleanProfile = (() => {
         (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
       }
     }
+    // Similar examples store practice outcomes only. A response, a draft or
+    // a teacher comment must never enter the progress payload through here.
+    if (map(state.g12Recall)) {
+      const entries=window.G12Recall?.clean(state.g12Recall);
+      if (entries && Object.keys(entries).length) clean.g12Recall=entries;
+    }
     // Scene unlocks are cosmetic. Never copy an asset URL,
     // profile name or arbitrary nested fields from a browser.
     if (map(state.scenes)) {

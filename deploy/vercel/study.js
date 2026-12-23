@@ -120,6 +120,7 @@
     });
   }
   function clear(){
+    window.G12Recall?.stop();
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
     refreshPapers=homePaper=null;
@@ -494,6 +495,7 @@
     for(const [name,programming] of [['Programming',true],['Paper 3',false]]){
       add(container,'h2','strand',name);
       for(const i of indices)if((i>=21)===programming)render(topics[i],i);
+      if(programming&&mode==='skills')window.G12Recall?.shelf(container,{add,button,state,save,today:day});
     }
   }
   function decks(plan){
@@ -782,6 +784,10 @@
     }
   }
   let refreshPapers=null,homePaper=null;
+  function offerExample(host,q,options){
+    if(!profiles.cloud||!window.ClassCloud?.g12)return;
+    return window.G12Recall?.offer(host,q,{...options,state,save,today:day,add,button});
+  }
   function openG12(focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     if(location.hash!=='#g12-homework'){
@@ -790,7 +796,7 @@
       focus={book:true};
     }
     document.title='G12 homework · Library systems';
-    window.G12Homework.mount(app,{add,button,focus,back:()=>{
+    window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>{
       if(focus?.book){
         history.replaceState(null,'','#mistakes');return backToMistakes();
       }
@@ -870,21 +876,26 @@
     add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
+    // Quick examples are on the device. Only the signed-in course's
+    // feedback and class cards have remote lookups.
+    const reports=new Map();
+    total.setAttribute('role','status');
+    const report=key=>(visible,count)=>{
+      reports.set(key,{visible,count});
+      const groups=[...reports.values()];
+      total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
+      const empty=wrap.querySelector('.empty-book');
+      if(empty)empty.hidden=groups.length<3||groups.some(r=>r.visible);
+    };
+    const reportQuick=report('examples');
+    const refreshQuick=window.G12Recall?.mistakes(wrap,{state,save,today:day,add,button,
+      report:reportQuick,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
+    if(!refreshQuick)reportQuick(false,0);
     if(profiles.cloud&&window.ClassCloud?.g12){
-      // Both groups arrive independently. Keep one count and show the empty
-      // state only once both reads have completed and neither has content.
-      const reports=new Map();
-      total.setAttribute('role','status');
-      const report=key=>(visible,count)=>{
-        reports.set(key,{visible,count});
-        const groups=[...reports.values()];
-        total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
-        const empty=wrap.querySelector('.empty-book');
-        if(empty)empty.hidden=groups.length<2||groups.some(r=>r.visible);
-      };
       const entry=refreshPapers;
       const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,report:report('work'),
         practice:(row,data,q)=>{
+          offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
@@ -895,7 +906,12 @@
       refreshPapers=()=>{entry?.();refresh();};
       return;
     }
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
+    report('cards')(false,0);
+    const reportWork=report('work');
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3){
+      reportWork(false,0);
+      return;
+    }
     const group=add(wrap,'details','book-group paper-misses');
     group.hidden=true;
     const updateEntry=refreshPapers;
@@ -910,9 +926,7 @@
         const key=JSON.stringify([version,gaps,returnedDay,draft?.edited]);
         if(last===key)return;
         last=key;
-        const empty=wrap.querySelector('.empty-book');
-        if(empty)empty.hidden=!!gaps.length;
-        total.textContent=(other+gaps.length)+' to revisit';
+        reportWork(gaps.length>0,gaps.length);
         group.replaceChildren();group.hidden=!gaps.length;
         if(!gaps.length)return;
         group.open=true;
@@ -931,8 +945,7 @@
         }
       }catch{
         if(group.isConnected&&!last){
-          const empty=wrap.querySelector('.empty-book');
-          if(empty)empty.hidden=true;
+          reportWork(true,0);
           group.hidden=false;
           group.replaceChildren();
           add(group,'summary','','Paper feedback unavailable');
@@ -1193,7 +1206,7 @@
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio?.plays?.length;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.studio?.plays?.length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
@@ -1498,7 +1511,7 @@
     if(!rows.length){
       if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
-      if(window.ClassCloud?.g12)empty.hidden=true;
+      if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
       add(empty,'p','','Missed homework, daily and practice questions appear here, along with cards you rate Again.');
@@ -1958,6 +1971,15 @@
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
+    if(location.hash==='#g12-examples'&&window.G12Recall){
+      state.chapter=3;mode='skills';home();
+      const shelf=app.querySelector('.recall-list');
+      if(shelf){
+        shelf.open=true;
+        shelf.scrollIntoView({block:'start'});
+      }
+      return;
+    }
     if(location.hash==='#g12-flashcards'){
       state.chapter=3;mode='cards';home();
       app.querySelector('.head')?.scrollIntoView({block:'start'});

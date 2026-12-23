@@ -27,7 +27,7 @@ window.G12Trace=(()=>{
   }
 
   const limited=(hint,line)=>({status:'limited',title:'Check the trace format',hint,line});
-  const review=(title,hint,line)=>({status:'review',title,hint,line});
+  const review=(title,hint,line,concept)=>({status:'review',title,hint,line,concept});
   const columns=['IX','address','ACC'];
   const hints=[
     'Start with the value loaded by LDR. Count only INC instructions that ran before this load.',
@@ -78,13 +78,13 @@ window.G12Trace=(()=>{
     if(!rows.length)return limited('Write a separate row for each LDX, with three numbers in the order IX | Address | ACC.');
     for(const [i,{line,values}] of rows.entries()){
       const expected=model.loads[i];
-      if(!expected)return review('Check the extra load','Look at CMP and JPE after your previous row. Does execution reach LDX again?',line);
+      if(!expected)return review('Check the extra load','Look at CMP and JPE after your previous row. Does execution reach LDX again?',line,'sentinel');
       const j=expected.findIndex((v,k)=>v!==values[k]);
       if(j!==-1)return review('Load '+(i+1)+' · Check '+columns[j],hints[j],line);
     }
-    if(rows.length<model.loads.length)return review('Follow the next instruction','Trace CMP and JPE after your last row. Include the load that sends execution to DONE.',rows.at(-1).line);
+    if(rows.length<model.loads.length)return review('Follow the next instruction','Trace CMP and JPE after your last row. Include the load that sends execution to DONE.',rows.at(-1).line,'sentinel');
     if(total===null)return {status:'limited',title:'Load rows match',hint:'Add a line starting with (b) and the final total, then explain why the loop stops.'};
-    if(total!==model.total)return review('Recheck the running total','Your loads match. Follow ADD and STO only on passes that reach them. Keep the stored total separate from ACC.',totalLine);
+    if(total!==model.total)return review('Recheck the running total','Your loads match. Follow ADD and STO only on passes that reach them. Keep the stored total separate from ACC.',totalLine,'sum');
     return {status:'pass',title:'Load rows and total match',hint:'Finish part (b) by explaining how the comparison and jump affect the next address. Your teacher reviews the explanation.'};
   }
   return Object.freeze({check});
