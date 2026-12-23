@@ -73,23 +73,26 @@ window.CodeCoach=(()=>{
     input.setAttribute('aria-description',input.title);
     return ()=>indent();
   }
-  function create({input,report,task,add,button,homework=false,onPassed}){
-    let previous=null;
-    function line(host,n){
-      if(!Number.isInteger(n)||n<1||n>input.value.split('\n').length)return;
-      const jump=button(host,'coach-line','Line '+n,()=>{
-        const text=input.value.split('\n');
-        const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
-        input.focus({preventScroll:true});
-        input.setSelectionRange(start,start+text[n-1].length);
+  function lineLink(input,button,host,n){
+    if(!Number.isInteger(n)||n<1||n>input.value.split('\n').length)return;
+    const jump=button(host,'coach-line','Line '+n,()=>{
+      const text=input.value.split('\n');
+      const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
+      input.focus({preventScroll:true});
+      input.setSelectionRange(start,start+text[n-1].length);
+      if(input.wrap==='off'){
         const step=parseFloat(getComputedStyle(input).lineHeight);
         input.scrollTop=Math.max(0,(n-4)*step);
         input.scrollLeft=0;
         input.dispatchEvent(new Event('scroll'));
-        input.scrollIntoView({block:'nearest'});
-      });
-      jump.setAttribute('aria-label','Go to line '+n+' in your code');
-    }
+      }
+      input.scrollIntoView({block:'nearest'});
+    });
+    jump.setAttribute('aria-label','Go to line '+n+' in your answer');
+  }
+  function create({input,report,task,add,button,homework=false,onPassed}){
+    let previous=null;
+    const line=(host,n)=>lineLink(input,button,host,n);
     function detail(host,row,test){
       const intro=add(host,'div','coach-title');
       add(intro,'strong','',test.name);
@@ -166,5 +169,5 @@ window.CodeCoach=(()=>{
     }
     return {display,reset(){previous=null;report.replaceChildren();}};
   }
-  return Object.freeze({create,bindEditor});
+  return Object.freeze({create,bindEditor,lineLink});
 })();

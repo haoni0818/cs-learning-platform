@@ -328,13 +328,14 @@ window.G12Homework=(()=>{
       if(locked){
         add(right,'pre','',v.answers[q.id]);
       }else{
-        const editor=q.task?add(right,'div','library-python'):right;
+        const numbered=q.task||q.id==='program';
+        const editor=numbered?add(right,'div','library-editor'):right;
         const input=add(editor,'textarea');
         input.id='library-answer';label.htmlFor=input.id;
         input.autocapitalize='off';input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocorrect','off');
-        input.rows=q.task?18:10;input.maxLength=week.limit;
+        input.rows=q.task?18:q.id==='program'?14:10;input.maxLength=week.limit;
         input.placeholder=q.placeholder||'';input.value=answers[q.id];
-        if(q.task)input.wrap='off';
+        if(numbered)input.wrap='off';
         const controls=add(right,'div','library-actions');
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
@@ -344,7 +345,7 @@ window.G12Homework=(()=>{
           if(!conflict){notify('Saving…');timer=setTimeout(flush,700);}
         }
         input.oninput=update;
-        if(q.task){
+        if(numbered){
           const numbers=add(editor,'div','library-lines');
           numbers.setAttribute('aria-hidden','true');
           const sync=()=>{numbers.scrollTop=input.scrollTop;};
@@ -355,6 +356,8 @@ window.G12Homework=(()=>{
           input.addEventListener('scroll',sync);
           input.addEventListener('input',lines);
           lines();
+        }
+        if(q.task){
           const task=window.OOPTasks.find(t=>t.id===q.task);
           const coach=window.CodeCoach.create({input,report:result,task,add,button,homework:true});
           const run=button(controls,'small-btn','Check code',async()=>{
@@ -374,7 +377,7 @@ window.G12Homework=(()=>{
             }
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
-        }
+        }else window.G12Checks.mount(q,{input,controls,result,add,button});
       }
       const nav=add(panel,'div','library-nav');
       if(prior){

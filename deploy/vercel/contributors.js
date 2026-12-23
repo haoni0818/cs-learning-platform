@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const credits = [
-    {alias:'ZJC', contribution:'Flashcard drafts'},
+    {handle:'ElizabethZHAO', contribution:'380 Paper 3 flashcard drafts · Chapters 13–17', pr:1},
   ];
   if (!credits.length || typeof document === 'undefined') return;
   const footer = document.querySelector('body > footer');
@@ -34,7 +34,7 @@
       add(item, 'strong', handle ? '@' + handle : alias);
       add(item, 'p', contribution);
       if (!Number.isSafeInteger(pr) || pr < 1) continue;
-      const link = add(item, 'a', 'View on GitHub #' + pr + ' ↗', 'exit');
+      const link = add(item, 'a', 'View pull request #' + pr + ' ↗', 'exit');
       link.style.display = 'inline-block';
       link.style.paddingBlock = '12px';
       link.href = 'https://github.com/haoni0818/cs-learning-platform/pull/' + pr;
