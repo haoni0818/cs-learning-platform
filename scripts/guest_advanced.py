@@ -6,6 +6,9 @@ from paper_three_b import TOPICS as LAST
 from network_feedback_a import FEEDBACK as LAN
 from network_feedback_b import FEEDBACK as LINKS
 from network_feedback_c import FEEDBACK as WEB
+from paper_three_feedback_a import FEEDBACK as PAPER_3_FIRST
+from paper_three_feedback_b import FEEDBACK as PAPER_3_LAST
+from g12_programming_feedback import FEEDBACK as PROGRAMMING
 from scripts.guest_networks import network_topics
 
 
@@ -54,19 +57,23 @@ def programming():
     return result
 
 
-def public_topics():
-    topics = network_topics()
-    feedback = LAN | LINKS | WEB
-    seen = set()
-    for n, topic in enumerate(topics, 1):
+def _attach_checks(topics, records, first, seed, seen):
+    # Match by the actual distractor text, never its position after the
+    # lesson is shuffled. A check is optional and has no practice ID.
+    feedback = records.copy()
+    for n, topic in enumerate(topics, first):
         for s, skill in enumerate(topic["skills"]):
             keys = [0, 1, 0, 1]
-            Random(f"check:{n}:{s}").shuffle(keys)
+            Random(f"{seed}:{n}:{s}").shuffle(keys)
             for i, item in enumerate(skill["items"]):
-                tips, prompt, answer, other, why = feedback.pop((n, s, i))
+                row = feedback.pop((n, s, i), None)
+                if not row:
+                    raise ValueError(f"Missing option advice for {topic['name']} / {s} / {i}")
+                tips, prompt, answer, other, why = row
                 if (set(tips) != set(item["options"]) - {item["answer"]} or answer == other
+                        or len(set(tips.values())) != 2
                         or prompt in seen or not all(v.strip() for v in (*tips.values(), prompt, answer, other, why))):
-                    raise ValueError(f"Incorrect option advice at {n}, {s}, {i}")
+                    raise ValueError(f"Incorrect option advice for {topic['name']} / {s} / {i}")
                 seen.add(prompt)
                 item["tips"] = [tips.get(v) for v in item["options"]]
                 options = [other]
@@ -74,4 +81,13 @@ def public_topics():
                 item["check"] = dict(prompt=prompt, options=options, key=keys[i], why=why)
     if feedback:
         raise ValueError("Unexpected option advice")
-    return topics + paper_three() + programming()
+
+
+def public_topics():
+    network, theory, code = network_topics(), paper_three(), programming()
+    topics = network + theory + code
+    seen = {q["prompt"] for t in topics for s in t["skills"] for q in s["items"]}
+    _attach_checks(network, LAN | LINKS | WEB, 1, "check", seen)
+    _attach_checks(theory, PAPER_3_FIRST | PAPER_3_LAST, 13, "theory-check", seen)
+    _attach_checks(code, PROGRAMMING, 0, "code-check", seen)
+    return topics

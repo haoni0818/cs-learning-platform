@@ -127,7 +127,7 @@ window.GuestNetworks=((topics)=>{
       add(host,'strong','network-answer',item.answer);
     }
     terms(add(host,'p','network-why'),item.explanation);
-    if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button});
+    if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
   return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain});
 })(/*NETWORK_TOPICS*/[]);

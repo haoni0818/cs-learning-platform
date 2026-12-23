@@ -190,7 +190,7 @@
     const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
     return !!entries?.find(m=>m.index===index)?.corrected;
   }
-  function openDay(d,focus='week'){
+  function openDay(d,focus='week',{fromResults=false,onReturn}={}){
     const date=d===day()?'Today':new Date(d*86400000).toLocaleDateString('en-GB',{
       weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
     const id=state.goalCards?.[d];
@@ -215,7 +215,10 @@
     }
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
+      backLabel:fromResults?'Back to results':undefined,
+      quickCheck:(host,row)=>quickCheck(host,row.id,row.index),
       marks:marks(),closed:()=>{
+        if(fromResults)return onReturn?.();
         if((!retried&&before===state.marks)||!app.querySelector('.tabs'))return;
         const y=window.scrollY;
         home();window.scrollTo(0,y);
@@ -643,7 +646,7 @@
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
   const codePrompts=new Set(networks.topics.slice(15).flatMap(topic=>
-    topic.skills.flatMap(s=>s.items.map(q=>q.prompt))));
+    topic.skills.flatMap(s=>s.items.flatMap(q=>[q.prompt,q.check?.prompt]))).filter(Boolean));
   function terms(owner,txt){
     if(codePrompts.has(txt)&&txt.includes('\n')){
       const first=txt.indexOf('\n');
@@ -1707,9 +1710,13 @@
       add(solution,'summary','','Show solution');
       add(solution,'strong','',coach.display(old,old.answer));
       terms(add(solution,'p','solution'),old.explanation);
-      if(old.check)coach.step(solution,old.check,{add,button,terms});
-      else if(Number.isInteger(id))coach.revisit(solution,id,m.index,m.repair,{add,button});
+      quickCheck(solution,id,m.index,m.repair);
     }
+  }
+  function quickCheck(host,id,index,repair){
+    const check=skillFor(id).items[index].check;
+    if(check)coach.step(host,check,{add,button,terms});
+    else if(Number.isInteger(id))coach.revisit(host,id,index,repair,{add,button});
   }
   function returnToBook(id){
     openTab('mistakes');home();
@@ -1960,7 +1967,7 @@
       add(end,'h2','',done?'Both goals complete!':'Flashcard complete');
       add(end,'p','',(done?'2 / 2':'1 / 2')+' goals · '+(missed.length?'Try this card again tomorrow.':'You recalled the idea.'));
       if(!done)button(end,'primary',state.sessions.daily?'Resume daily three':'Start daily three',()=>start('daily'));
-      button(end,done?'primary':'exit','Back to today',home);
+      if(!done||!offerDailyFix(end))button(end,done?'primary':'exit','Back to today',home);
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
@@ -1975,9 +1982,7 @@
     if(unlock){
       const d=session.day;
       add(end,'p','','You can now tap a date on your home page to review your answers.');
-      button(end,'primary','Review my answers',()=>{
-        home();openDay(d);
-      });
+      if(!offerDailyFix(end))button(end,'primary','Review my answers',()=>openDay(d,'daily',{fromResults:true}));
     }
     // Put the next lesson before the optional rating and authoring tools
     // in both visual order and keyboard navigation.
@@ -2000,6 +2005,37 @@
       if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
     }
   }
+  // Once both goals are done, offer an optional correction of the actual
+  // misses. Keep results and any unfinished rating mounted behind the dialog.
+  function offerDailyFix(end){
+    const d=day();
+    if(!persistent||d!==session.day||state.sessions.daily||!todayCard(d).done||!state.days.includes(d))return false;
+    const rows=recapRows(d);
+    if(!rows||rows.some(r=>!currentSkill(r.id)))return false;
+    const missed=rows.filter(r=>!r.correct);
+    const left=()=>missed.filter(r=>!corrected(r)).length;
+    if(!left())return false;
+    const box=add(end,'div','end-fix');
+    const message=add(box,'div','end-fix-note');
+    message.setAttribute('role','status');
+    const retry=button(box,'primary','',()=>{
+      if(day()!==d||!left())return home();
+      openDay(d,'fix',{fromResults:true,onReturn(){
+        if(box.isConnected)refresh();
+      }});
+    });
+    const back=button(box,'exit','Back to today',home);
+    function refresh(){
+      const n=left();
+      const count=missed.length-n;
+      message.textContent=count?count+' of '+missed.length+' corrected · Original score kept':'Optional · Your score stays the same';
+      retry.textContent=n?'Retry '+n+' missed question'+(n===1?'':'s'):'Back to today';
+      retry.setAttribute('aria-haspopup',n?'dialog':'false');
+      back.hidden=!n;
+    }
+    refresh();
+    return true;
+  }
   function roundActions(end,missed){
     if(session.optional){
       button(end,'primary',fromGoalReview?'Back to today':'Back to practice',home);return;
@@ -2019,6 +2055,7 @@
       button(end,'exit','Back to today',home);
       return;
     }
+    if(slot==='daily'&&missed.length&&offerDailyFix(end))return;
     if(slot==='focus'){
       const outstanding=missed.filter(id=>!state.passed[id]);
       if(outstanding.length)button(end,'primary','Try '+outstanding.length+' more',()=>{

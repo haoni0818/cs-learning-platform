@@ -86,7 +86,7 @@ window.GoalRecap = (() => {
     };
   }
 
-  function question(body,row,options,{fixed,expanded,onFixed}) {
+  function question(body,row,options,{fixed=false,expanded,onFixed}) {
     const {item,skill,correct} = row;
     const {terms} = options;
     const detail = add(body,onFixed?'article':'details','recap-row');
@@ -107,6 +107,7 @@ window.GoalRecap = (() => {
     const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
     add(box,'strong','',item.answer+unit);
     terms(add(box,'p'),item.explanation);
+    if(!correct)options.quickCheck?.(box,row);
     solution.open = correct || fixed;
     if(correct||fixed)options.offer?.(detail,row.id,row.index);
     return prompt.querySelector('.recap-prompt');
@@ -130,7 +131,7 @@ window.GoalRecap = (() => {
     const panel=add(body,'div');
     const first=()=>missed.find(row=>!fixed.has(row));
     function action(next){
-      const button=add(panel,'button','primary recap-next-fix',next?'Next missed question':'Back to Today');
+      const button=add(panel,'button','primary recap-next-fix',next?'Next missed question':options.backLabel||'Back to Today');
       button.type='button';
       button.onclick=()=>{
         if (!button.isConnected) return;

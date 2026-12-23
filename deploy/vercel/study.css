@@ -172,6 +172,8 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .review-context{margin:-15px 0 15px;color:var(--leaf)}
 .review-note{margin-top:12px;font-weight:680}
 .end-reviews{margin:0 0 23px;text-align:left}
+.end-fix-note{font-size:14px;color:var(--muted);margin-bottom:10px}
+.end-fix .exit[hidden]{display:none}
 .end-reviews>div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .end-reviews span{white-space:nowrap;color:var(--muted);font-size:14px}
 .error .exit{display:block}

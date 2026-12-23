@@ -75,7 +75,7 @@ TOPICS = [
                         "Python applies name mangling. A method in the same class can still read or change that attribute on its own instance.",
                     ),
                     (
-                        "A Timer stores 9 seconds. Its get_seconds() method prints 9 and then ends without a return statement. What is stored in result after this line?\n"
+                        "An object named timer stores 9 seconds. Its get_seconds() method prints 9 and then ends without a return statement. What is stored in result after this line?\n"
                         "result = timer.get_seconds()",
                         "None",
                         "9",
@@ -89,7 +89,7 @@ TOPICS = [
                 name="Validated setters",
                 items=[
                     (
-                        "A volume setter accepts every integer from 0 to 10 inclusive. Which Python condition accepts exactly those inputs?",
+                        "A volume setter receives an integer value. Which Python condition accepts every integer from 0 to 10 inclusive and rejects all others?",
                         "0 <= value <= 10",
                         "0 < value < 10",
                         "value >= 0 or value <= 10",
@@ -392,7 +392,7 @@ TOPICS = [
                         "The addition changes the accumulator. STO 50 copies that updated value into the original score location.",
                     ),
                     (
-                        "The accumulator (ACC) starts at 2. SUB #1 reduces ACC by one. CMP #0 tests for zero. JPE jumps if equal, JMP always jumps and END stops. How many times does SUB run?\n"
+                        "The accumulator (ACC) starts at 2. SUB #1 reduces ACC by one. CMP #0 tests for zero without changing ACC. JPE jumps if equal, JMP always jumps and END stops. How many times does SUB run?\n"
                         "AGAIN: SUB #1\nCMP #0\nJPE DONE\nJMP AGAIN\nDONE: END",
                         "2",
                         "1",

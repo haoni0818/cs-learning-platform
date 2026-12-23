@@ -50,15 +50,17 @@ window.RepairCoach=((data)=>{
 
   // This is an optional, separate question. It never calls the grading,
   // saving or navigation handlers for the original attempt.
-  function step(host,q,{add,button},label){
+  function step(host,q,{add,button,terms},label){
     const wrap=add(host,'details','repair-step');
     const caption=add(wrap,'summary','',label||'Try one quick check');
     const body=add(wrap,'div','repair-inner');
-    const prompt=add(body,'p','repair-prompt',q.prompt);
+    const prompt=add(body,'p','repair-prompt');
+    if(terms)terms(prompt,q.prompt);
+    else prompt.textContent=q.prompt;
     const long=q.options.some(option=>option.length>25);
     const choices=add(body,'div',long?'repair-choices repair-choices-long':'repair-choices');
     choices.setAttribute('role','group');
-    choices.setAttribute('aria-label',prompt.textContent);
+    choices.setAttribute('aria-label',q.prompt);
     const note=add(body,'div','repair-note');
     note.setAttribute('role','status');
     const controls=q.options.map((option,i)=>button(choices,'repair-option',option,()=>{
@@ -71,7 +73,9 @@ window.RepairCoach=((data)=>{
       }
       caption.textContent='Quick check complete';
       add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
-      add(note,'p','',q.why);
+      const reason=add(note,'p');
+      if(terms)terms(reason,q.why);
+      else reason.textContent=q.why;
       note.tabIndex=-1;
       note.focus({preventScroll:true});
       note.scrollIntoView({block:'nearest'});

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../deploy/vercel/goal-recap.js'),'utf8');
 
-function mount(focus='fix',fixed=[]){
+function mount(focus='fix',fixed=[],options={}){
   let active,closed=0,save=true;
   const calls=[],offers=[],marks=[];
   const body={children:[],isConnected:true,append(node){node.parent=this;this.children.push(node);}};
@@ -40,7 +40,7 @@ function mount(focus='fix',fixed=[]){
     check(item,value){if(!value)throw Error('Answer required');return item.answer===value;},
     record(row,right,code){calls.push([row.id,right,code]);return save;},
     offer:(host,id)=>offers.push(id),marks:{mount:(host,ref)=>marks.push(ref.id)},
-    closed:()=>{closed++;},
+    closed:()=>{closed++;},...options,
   });
   const submit=value=>{
     const form=get('form');
@@ -84,6 +84,25 @@ test('guided retries require a saved correct result and an explicit action to ad
   active().onclick();
   assert.equal(closed(),1);
   assert.equal(active(),trigger);
+  unchanged();
+});
+
+test('end-of-round corrections keep quick checks inside the solution and return to the same results',()=>{
+  const checks=[];
+  const {active,get,calls,closed,submit,unchanged}=mount('fix',[0],{
+    backLabel:'Back to results',
+    quickCheck:(host,row)=>checks.push([host,row.id]),
+  });
+  assert.equal(checks.length,1);
+  assert.equal(checks[0][0],get('.recap-solution').querySelector('.worked'));
+  assert.equal(checks[0][1],2);
+  assert.equal(get('.recap-solution').open,false);
+  assert.deepEqual(calls,[]);
+  submit('2');
+  assert.equal(active().textContent,'Back to results');
+  active().onclick();
+  assert.equal(closed(),1);
+  assert.deepEqual(calls.map(c=>c.slice(0,2)),[[2,true]]);
   unchanged();
 });
 

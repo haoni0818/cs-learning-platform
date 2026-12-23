@@ -5,7 +5,7 @@ import json
 import re
 import unittest
 
-from scripts.guest_advanced import public_topics
+from scripts.guest_advanced import PROGRAMMING, PAPER_3_FIRST, PAPER_3_LAST, public_topics
 from scripts.guest_python import runtime
 
 
@@ -15,7 +15,7 @@ class PublicAdvanced(unittest.TestCase):
         self.assertEqual(len(topics), 18)
         self.assertEqual(topics, public_topics())
         checks = set()
-        for i, topic in enumerate(topics):
+        for topic in topics:
             self.assertEqual(len(topic["cards"]), 4)
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
@@ -24,8 +24,6 @@ class PublicAdvanced(unittest.TestCase):
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
                 for q in items:
                     self.assertEqual(q["answer"], q["options"][q["key"]])
-                    if i >= 9:
-                        continue
                     self.assertIsNone(q["tips"][q["key"]])
                     self.assertEqual(len(set(filter(None, q["tips"]))), 2)
                     check = q["check"]
@@ -34,11 +32,37 @@ class PublicAdvanced(unittest.TestCase):
                     checks.add(check["prompt"])
                     self.assertEqual(len(set(check["options"])), 2)
                     self.assertIn(check["key"], (0, 1))
-        self.assertEqual(len(checks), 108)
+                    self.assertTrue(check["why"].strip())
+                self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items))
+        self.assertEqual(len(checks), 216)
+
+    def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
+        bank = public_topics()
+        for start, entries in [(9, PAPER_3_FIRST | PAPER_3_LAST), (15, PROGRAMMING)]:
+            for (chapter, skill, index), (tips, prompt, answer, other, why) in entries.items():
+                slot = chapter - 13 if start == 9 else chapter
+                item = bank[start + slot]["skills"][skill]["items"][index]
+                self.assertEqual(item["tips"], [tips.get(choice) for choice in item["options"]])
+                check = item["check"]
+                self.assertEqual((check["prompt"], check["why"]), (prompt, why))
+                self.assertEqual(check["options"][check["key"]], answer)
+                self.assertEqual(check["options"][1 - check["key"]], other)
 
     def test_programming_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
         # Older profiles and shared links refer to these exact answer positions.
+        # The v0.94 bank clarifies three prompts. Teaching notes are
+        # independent of lesson identities and may be revised separately.
+        setter = topics[15]["skills"][2]["items"][0]
+        self.assertIn("receives an integer value", setter["prompt"])
+        self.assertEqual(setter["answer"], "0 <= value <= 10")
+        self.assertIn("without changing ACC", topics[17]["skills"][2]["items"][3]["prompt"])
+        for topic in topics[9:]:
+            for skill in topic["skills"]:
+                for item in skill["items"]:
+                    del item["tips"], item["check"]
+        self.assertEqual(sha256(json.dumps(topics).encode()).hexdigest(),
+                         "b0aaff8a6e15db4d8568f9e8ce3b5e83baf7b623222dd21ad5a22104e6a649be")
         self.assertEqual(sha256(json.dumps(topics[:15]).encode()).hexdigest(),
                          "aeaf03d5b640d073f126bd56c73be5bbb628ba23f69cf31683bedfdbde6028eb")
         self.assertEqual([t["name"] for t in topics[15:]],

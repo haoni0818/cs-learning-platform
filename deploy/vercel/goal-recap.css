@@ -54,6 +54,11 @@
 .recap-solution>summary{width:fit-content;padding:10px 0;font-size:14px}
 .recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}
 .recap .worked p{color:inherit;margin:3px 0 0}
+.recap .worked .repair-step{margin-top:10px}
+.recap .worked .repair-step>summary{padding:9px 0 1px}
+.recap .worked .repair-step>summary::before{display:none}
+.recap .worked .repair-inner{margin:10px 0 0}
+.recap .worked .repair-prompt{margin:0 0 10px}
 .recap-card+.recap-caption{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
 .recap-fix .recap-body{scrollbar-width:thin;scrollbar-color:#adc9bf transparent}
 .recap-fix .recap-caption{margin-bottom:8px}
