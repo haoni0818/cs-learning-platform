@@ -131,6 +131,7 @@ window.CleanProfile = (() => {
     const topics = networks ? firstTopics.concat(window.GuestNetworks.topics.map(t=>t.name)) : firstTopics;
     const skills = [...Array(24).keys(),...(networks?.skills || [])];
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
+    if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
@@ -197,6 +198,10 @@ window.CleanProfile = (() => {
       if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
           r.due === (r.stage === 3 ? null : r.day + (r.assisted === true ? 1 : [1,3,7][r.stage]))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        if (Array.isArray(own(r,'used'))) {
+          const used = window.GuestRecall.rotation(id,r);
+          if (used.length) clean.reviews[id].used = used;
+        }
         evidence(clean.reviews[id],r);
       }
       const previous = misses(own(state.skillMisses,id),id,true);
@@ -990,6 +995,7 @@ window.CloudProgress=(()=>{
   }
   function clear(){
     window.LabMedia.stop();
+    window.OOPPractice?.stop();
     app.replaceChildren();app.focus({preventScroll:true});window.scrollTo(0,0);
   }
   function read(){
@@ -998,6 +1004,7 @@ window.CloudProgress=(()=>{
       const data=JSON.parse(profiles.read());
       if(data&&Array.isArray(data.days)&&['passed','cards','tries','sessions'].every(k=>data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k]))){
         state=data;
+        if(![2,3].includes(state.chapter))delete state.chapter;
         if(!state.recent||typeof state.recent!=='object')state.recent={};
         if(!state.logs||typeof state.logs!=='object')state.logs={};
         state.goalCards=window.GuestCards.calendar(state,day());
@@ -1305,7 +1312,7 @@ window.CloudProgress=(()=>{
     }
     const hint=add(strip,'div');
     if(remaining){
-      add(hint,'strong','',paused?'Continue your review':plan.ready.length+(plan.ready.length===1?' card ready':' cards ready'));
+      add(hint,'strong','',paused?'Resume '+trackName(Math.floor(paused.ids[0]/10)*4)+' review':plan.ready.length+(plan.ready.length===1?' card ready':' cards ready'));
       add(hint,'small','',paused?remaining+(remaining===1?' card left':' cards left'):'One short round · '+ids.length+(ids.length===1?' card':' cards'));
       button(strip,'small-btn',paused?'Continue':'Review cards',()=>{
         if(paused)return start('cardReview');
@@ -1313,7 +1320,7 @@ window.CloudProgress=(()=>{
         rebuildSession('cardReview',ids,'Card review',[],true);
       });
     }else{
-      add(hint,'strong','','Finish your question');
+      add(hint,'strong','','Finish your '+trackName(state.sessions.apply.ids[0])+' question');
       add(hint,'small','',skillFor(state.sessions.apply.ids[0]).name);
       button(strip,'small-btn','Resume',()=>start('apply'));
     }
@@ -1471,7 +1478,6 @@ window.CloudProgress=(()=>{
       word.className='bit-word';part.replaceWith(word);word.append(part);
     }
   }
-  const late=stamp=>Date.parse(stamp)>Date.parse(deadline);
   function exportHomework(){
     const profile=profiles.id;
     try{
@@ -1507,8 +1513,8 @@ window.CloudProgress=(()=>{
     const openItem=typeof target==='string'&&assignment.items.some(item=>item.id===target)?target:undefined;
     const fromGuide=guideStep();
     clear();reset.hidden=true;homeworkOpen=true;session=null;
-    if(location.hash!=='#homework'){
-      try{history.pushState({source:mode},'','#homework');}catch{}
+    if(location.hash!=='#short-answers'){
+      try{history.pushState({source:mode},'','#short-answers');}catch{}
     }
     window.GuestHomework.mount(app,{state,save,day,terms,deadline,profile:profiles.id,download:exportHomework,
       account:profiles.cloud?profiles:null,marks:marks(),openItem,warmup:q=>warmup(q,nextExamples.get(q)??1),
@@ -1522,24 +1528,47 @@ window.CloudProgress=(()=>{
       openMistakes:()=>{openTab('mistakes');home();revealBook();}
     });
   }
+  function openPapers(local=false){
+    clear();reset.hidden=true;homeworkOpen=true;session=null;
+    const target=local?'#paper-file':'#homework';
+    if(location.hash!==target)try{history.pushState(null,'',target);}catch{}
+    document.title='Week 1 · Original questions';
+    const back=()=>{
+      try{history.replaceState(null,'','#today');}catch{}
+      home();
+    };
+    if(!local&&!profiles.cloud){
+      const panel=add(app,'section','hw-week');
+      button(panel,'exit','‹ Today',back);
+      const box=add(panel,'div','hw-panel paper-gate');
+      add(box,'div','eyebrow','G11 · Week 1');
+      add(box,'h1','','Original past papers');
+      add(box,'p','','8 full questions · 52 marks');
+      if(window.ClassCloud){
+        add(box,'p','','Sign in with your class account to see the original questions, submit your work and make revisions.');
+        button(box,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
+      }
+      button(box,'exit','Open a paper file from your teacher',()=>openPapers(true));
+    }else{
+      window.PaperPack.render(app,{add,button,back,profile:profiles.id,storageKey:profileKey(),
+        cloud:local?null:window.ClassCloud.paperWork()});
+    }
+    if(!local){
+      const old=add(app,'details','paper-legacy');
+      add(old,'summary','','Earlier short answers');
+      add(old,'p','','The original eight short exercises have a separate history. They do not count towards the full papers.');
+      button(old,'exit','View short exercises and submissions',openHomework);
+    }
+  }
   function homeworkEntry(){
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
     add(title,'strong','','Homework · Week 1');
-    const latest=latestVersion(),draft=assignmentState()?.draft;
-    const expired=Date.now()>Date.parse(deadline);
-    const saved=latest?'V'+latest.version+(profiles.cloud?
-      (profiles.received()>=latest.version?' received':' pending'):(late(latest.submitted)?' · Late':' saved')):'';
-    const status=draft?latest?'Editing V'+(latest.version+1):'In progress':latest?saved:expired?'Past due':'Due 28 Dec';
-    const badge=add(title,'span',latest&&!draft?'week-ok':'week-due',status);
-    if(profiles.cloud&&latest&&!draft&&profiles.received()<latest.version){
-      profiles.flush().then(()=>{if(profiles.received()>=latest.version)badge.textContent='V'+latest.version+' received';}).catch(()=>{});
-    }
-    add(info,'h2','','Number systems & signed integers');
-    add(info,'p','','8 past-paper tasks · 9618 Chapter 1');
-    const label=draft?'Continue':latest?'View submission':'Start homework';
-    button(row,'small-btn',label+' →',openHomework);
+    add(title,'span','week-ok','52 marks');
+    add(info,'h2','','Original past papers');
+    add(info,'p','','8 full questions · 9618 Paper 1');
+    button(row,'small-btn','Open homework →',()=>openPapers());
   }
   function homeworkIssues(){
     const versions=homeworkVersions(),last=latestVersion();
@@ -1662,7 +1691,7 @@ window.CloudProgress=(()=>{
     const rated=state.goalCards?.[today];
     if(concept(rated))return {id:rated,done:true};
     const paused=state.sessions.cardGoal;
-    if(paused?.day===today&&concept(paused.ids[0]))return {id:paused.ids[0],done:false,reason:'Continue'};
+    if(paused?.day===today&&concept(paused.ids[0])&&currentCard(paused.ids[0]))return {id:paused.ids[0],done:false,reason:'Continue'};
     const daily=state.sessions.daily;
     const pending=state.days.includes(today)?[]:daily?.day===today?
       daily.ids.slice(daily.results.length):skillPlan(today,false).ids;
@@ -1699,7 +1728,7 @@ window.CloudProgress=(()=>{
     };
     const paused=state.sessions.daily;
     const dailyText=done?(paused?'Complete · See results':'Complete · View answers'):paused?
-      (currentSkill(paused.ids[0])?'Continue':'Resume Ch. '+(paused.ids[0]>=24?2:1))+' · '+paused.results.length+' of 3 answered':
+      (currentSkill(paused.ids[0])?'Continue':'Resume '+trackName(paused.ids[0]))+' · '+paused.results.length+' of 3 answered':
       tip.startsWith('Revisit')?tip:'Answer 3 short questions';
     task('daily','Daily three',dailyText,done,!done,()=>{
       if(done){
@@ -1743,8 +1772,23 @@ window.CloudProgress=(()=>{
     if(focus){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
   const guideKey=()=>key+':guide:'+profiles.id;
+  const trackName=id=>id>=60?'Paper 3':id>=24?'Ch. 2':'Ch. 1';
+  const profileKey=()=>key+':'+(profiles.cloud?'account':'guest')+':'+profiles.id;
+  function openPython(id){
+    const dest='#paper-4'+(id?'/'+id:'');
+    state.chapter=3;
+    if(location.hash!==dest){
+      try{history.pushState(null,'',dest);}catch{}
+    }
+    clear();reset.hidden=true;session=null;homeworkOpen=false;
+    document.title='Paper 4 · Python OOP';
+    window.OOPPractice.render(app,id,{add,button,storageKey:profileKey(),open:openPython,back:()=>{
+      try{history.replaceState(null,'','#g12');}catch{}
+      mode='skills';home();
+    }});
+  }
   function chooseChapter(number){
-    if(number===2)state.chapter=2;else delete state.chapter;
+    if(number===2||number===3)state.chapter=number;else delete state.chapter;
     if(state.guide==='daily')delete state.guide;
     if(persistent)save();
     mode=mode==='cards'?'cards':'skills';
@@ -1767,14 +1811,15 @@ window.CloudProgress=(()=>{
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
-    document.title='Chapter '+(state.chapter===2?'2':'1')+' · CS Learning';
+    document.title=(state.chapter===3?'G12':state.chapter===2?'Chapter 2':'Chapter 1')+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
       homeworkEntry();
       return;
     }
     goals(today,done,planToday);
-    homeworkEntry();
+    if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),open:openPython});
+    else homeworkEntry();
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
     const plan=cardPlan(today);
     const head=add(app,'div','head');
@@ -1830,10 +1875,10 @@ window.CloudProgress=(()=>{
       showMistakes(book,work,cards,warmups,decisions,experiments,authored);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
-    const total=state.chapter===2?(mode==='cards'?36:27):24;
+    const total=state.chapter===3?(mode==='cards'?24:18):state.chapter===2?(mode==='cards'?36:27):24;
     add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
-    if(state.chapter!==2){
+    if(!state.chapter){
       const activities=cases.options(app,state,today,openCase);
       labs.tile(activities,state,openLab,{add,button});
       studio.tile(activities,state,openStudio,{add,button});
@@ -1847,10 +1892,10 @@ window.CloudProgress=(()=>{
       const b=button(grid,'unit','',()=>start(key,i));
       const score=count('passed',i);
       const size=topic.skills.length;
-      const num=add(b,'span','number',score===size?'':String(i<6?i+1:i-5).padStart(2,'0'));
+      const num=add(b,'span','number',score===size?'':String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
       if(score===size){num.classList.add('done');lineIcon(num,'check');}
       const detail=add(b,'span','detail');
-      add(detail,'strong','',topic.name);
+      add(detail,'strong','',i>=15?topic.name.split(' · ').at(-1):topic.name);
       const row=add(detail,'span','sub');
       const line=add(row,'span','line');
       for(let j=0;j<size;j++)add(line,'i',state.passed[4*i+j]?'ok':'');
@@ -1858,7 +1903,7 @@ window.CloudProgress=(()=>{
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
     if(done)button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
-    if(state.chapter!==2&&profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
+    if(!state.chapter&&profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
@@ -1932,7 +1977,7 @@ window.CloudProgress=(()=>{
     const {work,regular,due}=dueSet(extra?ready.filter(r=>Number.isInteger(r.id)):ready,extra?0:2);
     const offset=extra?1+(state.tries.bonus||0):0;
     const ids=due.slice();
-    const cycle=state.chapter===2?networks.cycle(state,today+offset,extra):
+    const cycle=state.chapter?networks.cycle(state,today+offset,extra):
       Array.from({length:24},(_,n)=>((today+offset)*3+n)*7%24);
     const active=new Set(rows.filter(r=>r.status!=='kept').map(r=>r.id));
     // If every skill is already in the book, use waiting skills first.
@@ -2068,7 +2113,8 @@ window.CloudProgress=(()=>{
       add(solution,'summary','','Show solution');
       add(solution,'strong','',coach.display(old,old.answer));
       terms(add(solution,'p','solution'),old.explanation);
-      if(Number.isInteger(id))coach.revisit(solution,id,m.index,m.repair,{add,button});
+      if(old.check)coach.step(solution,old.check,{add,button,terms});
+      else if(Number.isInteger(id))coach.revisit(solution,id,m.index,m.repair,{add,button});
     }
   }
   function returnToBook(id){
@@ -2149,13 +2195,6 @@ window.CloudProgress=(()=>{
     if(!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
-      // Optional work never advances recall. Rotate past the most recently
-      // answered example as well as the source and last scheduled examples.
-      const r=state.reviews?.[id];
-      const skip=[state.recent[id],r?.sourceItem,r?.lastItem];
-      if(size>skip.length){
-        while(skip.includes(session.item))session.item=(session.item+1)%size;
-      }
       save();
     }
     const index=session.item;
@@ -2168,7 +2207,7 @@ window.CloudProgress=(()=>{
     function feedback(answer,code){
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
-      if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,terms});
+      if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,button,terms});
       else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
         add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:''));
         terms(add(block,'p'),item.explanation);
@@ -2408,7 +2447,7 @@ window.CloudProgress=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=1b628cd106ab',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=842f603d5242',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -2448,10 +2487,16 @@ window.CloudProgress=(()=>{
       if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{window.ClassCloud.logout();location.reload();});
     }
   }
-  const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer'));
+  const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
+    if(window.OOPPractice&&(location.hash==='#paper-4'||location.hash.startsWith('#paper-4/'))){
+      openPython(window.OOPTasks.find(t=>location.hash==='#paper-4/'+t.id)?.id);return;
+    }
+    if(location.hash==='#g12'||location.hash==='#paper-3'){
+      state.chapter=3;mode='skills';home();return;
+    }
     if(location.hash==='#chapter-2'||location.hash==='#chapter-1'){
       // Viewing a chapter link alone must never consume an account import.
       if(location.hash==='#chapter-2')state.chapter=2;else delete state.chapter;
@@ -2473,7 +2518,10 @@ window.CloudProgress=(()=>{
     }
     if(location.hash.startsWith('#warmup')){openWarmup();return;}
     if(location.hash.startsWith('#challenge')){openChallenge();return;}
-    if(location.hash==='#homework'){openHomework();return;}
+    if(location.hash==='#short-answers'){openHomework();return;}
+    if(['#homework','#papers','#paper-file'].includes(location.hash)){
+      openPapers(location.hash==='#paper-file');return;
+    }
     if(location.hash==='#week'){
       mode='skills';
       try{history.replaceState(history.state,'','#today');}catch{}

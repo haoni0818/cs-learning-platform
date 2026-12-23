@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bcYBu8kJ+hKd5Z+2+YDDj043odT1iGRZe/NWvPFtp/8=' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Python practice worker</title></head><body><script>'use strict';
+// The host cannot access student profiles. Ignore standalone page loads.
+if(self.origin==='null'&&parent!==self){
+  window.onmessage=async({source,ports,data})=>{
+    if(source!==parent||ports.length!==1)return;
+    window.onmessage=null;
+    const port=ports[0];
+    let url,worker;
+    const finish=reply=>{
+      worker?.terminate();
+      if(url)URL.revokeObjectURL(url);
+      port.postMessage(reply);
+      port.close();
+    };
+    try{
+      const stream=new Blob([data.bundle]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const bytes=await new Response(stream).arrayBuffer();
+      const view=new DataView(bytes);
+      let at=0;
+      function part(){
+        const len=view.getUint32(at,true);
+        at+=4;
+        const result=new Uint8Array(bytes,at,len);
+        at+=len;
+        return result;
+      }
+      const code=new Blob([part(),'\n;\n',part(),'\n;\n',"'use strict';\n// The host transfers the runtime before the student's code. No network or\n// package service is available in this worker.\nself.onmessage=async({data})=>{\n  self.onmessage=null;\n  try{\n    const base='https://python.invalid/';\n    const assets=new Map([['pyodide.asm.wasm',data.wasm],['python_stdlib.zip',data.stdlib]]);\n    self.fetch=async url=>{\n      const path=String(url);\n      const name=path.slice(base.length);\n      if(!path.startsWith(base)||!assets.has(name))throw Error('Unavailable asset');\n      return new Response(assets.get(name),{headers:{'Content-Type':name.endsWith('.wasm')?'application/wasm':'application/zip'}});\n    };\n    const py=await loadPyodide({indexURL:base,packageBaseUrl:base,lockFileContents:data.lock,fullStdLib:false});\n    assets.clear();\n    self.postMessage({kind:'start'});\n    py.globals.set('_payload',JSON.stringify(data.job));\n    const result=JSON.parse(py.runPython(\"\\\"\\\"\\\"One practice attempt in a disposable, network-isolated browser worker.\\\"\\\"\\\"\\nimport ast\\nimport builtins\\nimport json\\n\\n\\n# This restricts lesson features and gives friendly errors. The boundary is\\n# the opaque iframe and its fresh worker, not a claim of sandboxing via AST.\\nNAMES = \\\"\\\"\\\"\\n__build_class__ object super property staticmethod classmethod\\nabs all any bool chr dict enumerate filter float int isinstance issubclass\\nlen list map max min ord pow range reversed round set slice sorted str sum\\ntuple zip Exception ValueError TypeError IndexError KeyError AssertionError\\nNotImplementedError RuntimeError\\n\\\"\\\"\\\".split()\\nALLOWED = {name: getattr(builtins, name) for name in NAMES}\\n\\n\\ndef error(exc):\\n    line = getattr(exc, 'lineno', None)\\n    tb = exc.__traceback__\\n    while tb:\\n        if tb.tb_frame.f_code.co_filename == \\\"solution.py\\\":\\n            line = tb.tb_lineno\\n        tb = tb.tb_next\\n    message = exc.msg if isinstance(exc, SyntaxError) else str(exc)\\n    return dict(line=line, message=(type(exc).__name__ + (\\\": \\\" + message if message else \\\"\\\"))[:320])\\n\\n\\ndef check(job):\\n    raw = job[\\\"source\\\"]\\n    if not raw.strip() or len(raw) > 24000:\\n        return dict(message=\\\"Enter between 1 and 24,000 characters.\\\")\\n    try:\\n        tree = ast.parse(raw, \\\"solution.py\\\")\\n        for node in ast.walk(tree):\\n            if isinstance(node, (ast.Import, ast.ImportFrom)):\\n                return dict(line=node.lineno, message=\\\"Use built-in Python for this exercise. Imports are unavailable.\\\")\\n            if isinstance(node, ast.Name) and node.id in {\\\"open\\\", \\\"input\\\", \\\"eval\\\", \\\"exec\\\", \\\"compile\\\", \\\"breakpoint\\\", \\\"__import__\\\", \\\"__builtins__\\\"}:\\n                return dict(line=node.lineno, message=f\\\"{node.id} is unavailable. Use the parameters supplied by the task.\\\")\\n            if isinstance(node, ast.Attribute) and node.attr.startswith(\\\"__\\\") and node.attr.endswith(\\\"__\\\") and node.attr not in {\\\"__init__\\\", \\\"__str__\\\", \\\"__repr__\\\", \\\"__len__\\\"}:\\n                return dict(line=node.lineno, message=\\\"Use the public methods and private fields described in the task.\\\")\\n        program = compile(tree, \\\"solution.py\\\", \\\"exec\\\")\\n    except BaseException as exc:\\n        return error(exc)\\n    output = \\\"\\\"\\n\\n    def emit(*args, sep=\\\" \\\", end=\\\"\\\\n\\\", **kwargs):\\n        nonlocal output\\n        if len(output) < 2000:\\n            output += (sep.join(map(str, args)) + end)[:2000-len(output)]\\n\\n    rows = []\\n    for i, test in enumerate(job[\\\"tests\\\"] or [None]):\\n        # New class definitions and globals for each independent check.\\n        env = dict(__name__=\\\"__main__\\\", __builtins__=dict(ALLOWED, print=emit if not i else lambda *a, **kw: None))\\n        try:\\n            exec(program, env)\\n        except BaseException as exc:\\n            return {**error(exc), \\\"output\\\": output}\\n        if test:\\n            try:\\n                # Only the published checks need these inspection functions.\\n                exec(compile(test, \\\"checks.py\\\", \\\"exec\\\"), dict(env, getattr=getattr, hasattr=hasattr, type=type, vars=vars))\\n                rows.append(dict(ok=True))\\n            except BaseException as exc:\\n                rows.append(dict(ok=False, **error(exc)))\\n    return dict(output=output, rows=rows)\\n\\n\\njson.dumps(check(json.loads(_payload)))\\n\"));\n    self.postMessage({kind:'done',result});\n  }catch{\n    self.postMessage({kind:'failed'});\n  }\n};\n"],{type:'text/javascript'});
+      const wasm=part(),stdlib=part(),lock=new TextDecoder().decode(part());
+      url=URL.createObjectURL(code);
+      worker=new Worker(url);
+      worker.onerror=()=>finish({kind:'failed'});
+      worker.onmessage=e=>e.data.kind==='start'?port.postMessage(e.data):finish(e.data);
+      worker.postMessage({wasm,stdlib,lock,job:data.job},[bytes]);
+    }catch{finish({kind:'failed'});}
+  };
+}
+</script></body></html>
