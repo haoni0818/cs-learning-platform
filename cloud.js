@@ -419,10 +419,19 @@ window.ClassCloud=(()=>{
     // Firestore update times can include microseconds. Keep them intact for preconditions.
     return {version,items,stamp:doc.updateTime};
   }
-  function paperReceipt(doc){
+  function paperReceipt(doc,received=time(doc.fields.received.timestampValue)){
     const f=doc.fields;
     const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
-    return {version:Number(f.version.integerValue),submitted:time(Number(f.submitted.integerValue)),received:time(f.received.timestampValue),answers};
+    return {version:Number(f.version.integerValue),submitted:time(Number(f.submitted.integerValue)),received,answers};
+  }
+  // A legacy receipt can confirm a version without a server timestamp.
+  // Do not substitute the student's clock or a later document update time.
+  function paperTime(field){
+    const value=field?.timestampValue;
+    if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value)||
+       !Number.isFinite(Date.parse(value)))return null;
+    const iso=time(value);
+    return iso.slice(0,19)===value.slice(0,19)?iso:null;
   }
   async function questions(a){
     const meta=(await classRequest(a,paperPath,'GET')).fields;
@@ -438,11 +447,12 @@ window.ClassCloud=(()=>{
   }
   async function studentPaper(a,version,header=false){
     try{
-      const mask=header?'?mask.fieldPaths=uid&mask.fieldPaths=version':'';
+      const mask=header?'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received':'';
       const doc=await classRequest(a,paperPath+'/handins/'+a.uid+'_'+version+mask,'GET');
       if(doc.fields.uid.stringValue!==a.uid||Number(doc.fields.version.integerValue)!==version)
         throw Error('Unable to verify receipt.');
-      return header?{version}:paperReceipt(doc);
+      const received=paperTime(doc.fields.received);
+      return header?{version,received}:paperReceipt(doc,received);
     }catch(e){if(e.status===404&&a===account)return null;throw e;}
   }
   async function receipts(a,header=false){
@@ -450,7 +460,7 @@ window.ClassCloud=(()=>{
     for(let v=1;v<=10;v++){
       const row=await studentPaper(a,v,header);
       if(!row)break;
-      rows.push(header?row:{version:row.version,submitted:row.submitted,answers:row.answers});
+      rows.push(row);
     }
     return rows;
   }
@@ -462,23 +472,24 @@ window.ClassCloud=(()=>{
       return paperMarks(doc,a.uid,version,false,summary);
     }catch(e){if(e.status===404&&a===account)return null;throw e;}
   }
-  function overview(version,feedback){
-    if(!feedback)return {version};
+  function overview(version,feedback,received){
+    const receipt=received?{version,received}:{version};
+    if(!feedback)return receipt;
     const gaps=paperIds.filter(k=>feedback.items[k].mark<paperMaxima[k])
       .map(id=>({id,mark:feedback.items[id].mark,max:paperMaxima[id],
         ...(feedback.items[id].skill!=null?{skill:feedback.items[id].skill}:{})}));
     const returnedDay=Math.floor((Date.parse(feedback.stamp)+8*3600000)/86400000);
-    return {version,gaps,returnedDay,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
+    return {...receipt,gaps,returnedDay,total:paperIds.reduce((sum,k)=>sum+feedback.items[k].mark,0)};
   }
   // Today and Mistakes need only the latest receipt and a score summary.
   // Never fetch paper images, comments or the student's answers here.
-  async function paperStatus(){
+  async function paperStatus(fresh=false){
     const a=classMember('student');
     let cached=paperOverview.get(a);
-    if(!cached||Date.now()>=cached.until){
+    if(fresh===true||!cached||Date.now()>=cached.until){
       const value=receipts(a,true).then(async rows=>{
         const v=rows.length;
-        return overview(v,v?await returnedMarks(a,v,true):null);
+        return overview(v,v?await returnedMarks(a,v,true):null,rows.at(-1)?.received);
       });
       cached={value,until:Date.now()+60000};
       paperOverview.set(a,cached);
@@ -496,7 +507,13 @@ window.ClassCloud=(()=>{
     const a=classMember('student');
     let ids=null,latest=0;
     const load=async()=>{
-      const [pack,versions]=await Promise.all([questions(a),receipts(a)]);
+      const [pack,rows]=await Promise.all([questions(a),receipts(a)]);
+      // Preserve the strict version schema used by the local archive and exports.
+      const received={};
+      const versions=rows.map(({version,submitted,answers,received:stamp})=>{
+        if(stamp)received[version]=stamp;
+        return {version,submitted,answers};
+      });
       ids=pack.items.map(x=>x.id);
       latest=versions.length;
       let feedback=[],feedbackUnavailable=false;
@@ -508,10 +525,10 @@ window.ClassCloud=(()=>{
       }
       if(!feedbackUnavailable){
         const n=versions.length;
-        const summary=overview(n,feedback.find(f=>f.version===n));
+        const summary=overview(n,feedback.find(f=>f.version===n),received[n]);
         paperOverview.set(a,{value:Promise.resolve(summary),until:Date.now()+60000});
       }else paperOverview.delete(a);
-      return {pack,versions,feedback,feedbackUnavailable};
+      return {pack,versions,feedback,feedbackUnavailable,received};
     };
     async function submit({version,submitted,answers}){
       if(!ids||!Number.isInteger(version)||version<1||version>10||
@@ -521,16 +538,20 @@ window.ClassCloud=(()=>{
         answers:{mapValue:{fields:Object.fromEntries(ids.map(k=>[k,str(answers[k])]))}}};
       const write={update:{name:documents+paperPath+'/handins/'+a.uid+'_'+version,fields},
         currentDocument:{exists:false},updateTransforms:transform};
+      let received;
       try{
         const result=await classRequest(a,':commit','POST',{writes:[write]});
         if(!result.writeResults?.[0]?.updateTime)throw Error('Missing receipt.');
+        received=paperTime(result.writeResults[0].transformResults?.[0]);
       }catch(error){
         // A connection can drop after commit. Accept only this exact receipt,
         // never overwrite or acknowledge a newer version from another tab.
         const found=await studentPaper(a,version);
         if(!found||found.submitted!==submitted||!ids.every(k=>found.answers[k]===answers[k]))throw error;
+        received=found.received;
       }finally{paperOverview.delete(a);}
       latest=version;
+      return {received};
     }
     async function checkReturn(version){
       if(!version||version!==latest)return null;

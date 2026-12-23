@@ -282,6 +282,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .week-label span{border-radius:10px;font-size:12px;font-weight:650;line-height:1.5;padding:3px 9px}
 .week-due{background:#fff0ce;color:#824b0b}
 .week-ok{background:var(--pale);color:#17624a}
+.week-draft .week-ok{color:#784609;background:#fff0cc}
 .week-entry h2{margin:7px 0 3px;font-size:21px;letter-spacing:-.022em}
 .week-info p{font-size:14px;color:var(--muted)}
 .week-entry button{flex:none;padding:11px 14px;font-size:15px;min-width:11.8em}
@@ -390,6 +391,12 @@ button.term-help-word:focus-visible{outline:2px solid #167760;outline-offset:2px
 
 .hw-week{width:min(100%,700px);margin:18px auto 40px;overflow-wrap:anywhere}
 .hw-week .paper-gate{display:grid;gap:16px;margin-top:8px}
+.paper-classes{margin:0;padding:0;list-style:none}
+.paper-classes li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:15px;padding:11px 0;font-weight:600;line-height:1.35}
+.paper-classes li+li{border-top:1px solid var(--line)}
+.paper-classes strong{padding:4px 8px;border-radius:8px;font-size:14px;background:#e0f5eb;color:#075e49}
+.paper-classes li+li strong{background:#e7f0ff;color:#305e8a}
+.paper-classes .paper-total{font-size:14px;color:var(--muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .paper-gate p,.paper-legacy p{color:var(--muted)}
 .paper-gate .exit,.paper-legacy .exit{font-size:14px;color:var(--leaf)}
 .paper-legacy{width:min(100%,700px);margin:14px auto;font-size:14px}
