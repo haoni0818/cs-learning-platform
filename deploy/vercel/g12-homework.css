@@ -13,6 +13,19 @@
 .library-row{width:100%;border-top:1px solid var(--line);text-align:left;padding:12px 4px;color:var(--ink);font-weight:550;line-height:1.45;flex-wrap:nowrap}
 .library-row small{white-space:nowrap;color:var(--muted);font-size:13px}
 .library-row.answered small{color:#066b55}
+.library-row.library-gap small{color:#85491f;background:#fff3dd;padding:4px 9px;border-radius:8px}
+.library-guidance{margin:18px 0;padding:15px 18px;border-radius:14px;background:#edf7f1;color:#20443b}
+.library-guide-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.library-guide-line span{font-size:14px;color:#47645b}
+.library-guidance p{margin:6px 0;line-height:1.42}
+.library-guidance details{margin:0}
+.library-gain{display:block;margin-top:6px}
+.library-guidance summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--leaf);padding:9px 0}
+.library-guidance pre{background:white;max-height:24em}
+.library-guidance details+details{border-top:1px solid var(--line)}
+.library-misses .book-line>div{min-width:0}
+.library-misses .book-line button{flex-shrink:0}
+.library-misses[hidden],.empty-book[hidden]{display:none}
 .library-row:hover{background:#f0f8f3}
 .library-received{background:#e2f6eb;color:#105c49;padding:14px 17px;border-radius:15px;margin:16px 0;font-size:15px}
 .library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px);margin-top:22px}

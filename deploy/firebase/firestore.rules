@@ -364,11 +364,22 @@ service cloud.firestore {
       function mark(x) {
         return x is int && x >= 0 && x <= 5;
       }
+      function note(value) {
+        return value is string && value.size() <= 300 &&
+          !value.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x{009f}].*');
+      }
+      function validNotes(notes) {
+        return notes is map && notes.keys().hasOnly(fields()) &&
+          note(notes.get('book','')) && note(notes.get('log','')) &&
+          note(notes.get('clauses','')) && note(notes.get('rules','')) &&
+          note(notes.get('trace','')) && note(notes.get('program',''));
+      }
       function validReturn(key, data) {
         let m = data.marks;
         let original = get(/databases/$(database)/documents/g12Weeks/library/versions/$(key)).data;
         let next = original.uid + '_' + string(original.version + 1);
-        return data.keys().hasOnly(['uid','version','marks','comment','received']) &&
+        return data.keys().hasOnly(['uid','version','marks','comment','notes','received']) &&
+          (!('notes' in data) || validNotes(data.notes)) &&
           !existsAfter(/databases/$(database)/documents/g12Weeks/library/versions/$(next)) &&
           data.received == request.time && original.uid == data.uid && original.version == data.version &&
           data.comment is string && data.comment.size() <= 1000 && m is map && m.keys().hasOnly(fields()) &&

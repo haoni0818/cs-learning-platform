@@ -13,10 +13,16 @@ window.G12Teacher = (() => {
   const time = stamp => date.format(new Date(stamp));
   const key = (code, v) => code + '/' + v.version;
   const score = marks => week.items.reduce((n, q) => n + marks[q.id], 0) + ' / ' + week.total;
+  const noteLimit = 300;
+  const noteFor = (f, q) => f?.notes?.[q.id] || '';
+  const validNotes = notes => notes === undefined ||
+    (notes && typeof notes === 'object' && !Array.isArray(notes) &&
+      Object.entries(notes).every(([id, text]) => week.items.some(q => q.id === id) &&
+        typeof text === 'string' && text.length <= noteLimit));
   const same = (a, b) => a.comment === (b?.comment || '') &&
-    week.items.every(q => a.marks[q.id] === b?.marks[q.id]);
+    week.items.every(q => a.marks[q.id] === b?.marks[q.id] && noteFor(a, q) === noteFor(b, q));
   const valid = f => typeof f?.stamp === 'string' && !!f.stamp &&
-    typeof f.comment === 'string' && f.comment.length <= 1000 &&
+    typeof f.comment === 'string' && f.comment.length <= 1000 && validNotes(f.notes) &&
     week.items.every(q => Number.isInteger(f.marks?.[q.id]) &&
       f.marks[q.id] >= 0 && f.marks[q.id] <= q.marks);
 
@@ -102,9 +108,129 @@ window.G12Teacher = (() => {
       const result = !v ? 'Not submitted' : v.feedback ? 'Returned · ' + score(v.feedback.marks) : 'To mark';
       add(open, 'span', result);
       if (v) add(open, 'small', 'Version ' + v.version + ' · Received ' + time(v.received) + ' Shanghai');
-      add(open, 'small', 'Unsaved marks', 'g12-unsaved').hidden =
+      add(open, 'small', 'Unsaved feedback', 'g12-unsaved').hidden =
         !versions.some(item => edits.has(key(code, item)));
     }
+  }
+
+  // An earlier return is evidence for comparison, never a default marking
+  // decision. Preserve whitespace when comparing submitted Python code.
+  function annotations(section, q, number, v, previous, draft, readOnly, update) {
+    const initial = noteFor(draft, q);
+    if (!previous && readOnly && !initial) return;
+    const controls = add(section, 'div', undefined, 'g12-tools');
+    if (previous) {
+      const different = v.answers[q.id] !== previous.answers[q.id];
+      const version = 'V' + previous.version;
+      const prior = add(section, 'div', undefined, 'g12-past');
+      prior.id = 'g12-past-' + q.id;
+      prior.hidden = true;
+      const {feedback} = previous;
+      add(prior, 'strong', version + ' · ' + (feedback ? feedback.marks[q.id] + ' / ' + q.marks : 'Not marked'));
+      add(prior, 'pre', previous.answers[q.id]);
+      if (noteFor(feedback, q)) add(prior, 'p', 'Teacher note · ' + noteFor(feedback, q));
+      const toggle = button(controls, '', () => { prior.hidden = !prior.hidden; caption(); });
+      toggle.setAttribute('aria-controls', prior.id);
+      function caption() {
+        toggle.textContent = (different ? 'Changed' : 'Unchanged') + (prior.hidden ? ' · View ' : ' · Hide ') + version;
+        toggle.setAttribute('aria-label', toggle.textContent + ' for Q' + number);
+        toggle.setAttribute('aria-expanded', String(!prior.hidden));
+      }
+      caption();
+    }
+    if (readOnly && !initial) return;
+    const field = add(section, 'label', undefined, 'g12-field');
+    field.id = 'g12-field-' + q.id;
+    field.hidden = !initial;
+    const count = add(field, 'span');
+    const input = add(field, 'textarea', undefined, 'g12-question-note');
+    input.rows = 2;
+    input.maxLength = noteLimit;
+    input.value = initial;
+    input.placeholder = 'Which step should the student revisit?';
+    input.setAttribute('aria-label', 'Feedback for Q' + number + ' · ' + q.title);
+    input.autocomplete = 'off';
+    input.readOnly = readOnly;
+    const toggle = button(controls, '', () => {
+      field.hidden = !field.hidden;
+      caption();
+      if (!field.hidden) input.focus({preventScroll:true});
+    });
+    toggle.setAttribute('aria-controls', field.id);
+    function caption() {
+      toggle.textContent = !field.hidden ? 'Hide note' : input.value.trim() ? 'View note' : 'Add note';
+      toggle.setAttribute('aria-label', toggle.textContent + ' for Q' + number);
+      toggle.setAttribute('aria-expanded', String(!field.hidden));
+      count.textContent = 'Q' + number + ' feedback · ' + input.value.length + ' / ' + noteLimit;
+    }
+    caption();
+    input.onkeydown = e => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      field.hidden = true;
+      caption();
+      toggle.focus();
+    };
+    input.oninput = () => {
+      if (readOnly || saving || !view.contains(input)) return;
+      if (input.value.trim()) draft.notes[q.id] = input.value;
+      else delete draft.notes[q.id];
+      caption();
+      update();
+    };
+    return text => {
+      input.value = text;
+      field.hidden = false;
+      caption();
+    };
+  }
+
+  // Only the immediately preceding return can supply a mark. Leave a
+  // teacher's partial decisions intact, even when only a note was entered.
+  function reuseMarks(v, previous, draft, editors, update) {
+    const source = previous.feedback;
+    const candidates = () => week.items.filter(q =>
+      v.answers[q.id] === previous.answers[q.id] && Number.isInteger(source.marks[q.id]) &&
+      draft.marks[q.id] === undefined && !noteFor(draft, q));
+    const controls = add(view, 'div', undefined, 'g12-reuse');
+    const copy = button(controls, '', () => {
+      if (!ready || saving || !view.contains(copy)) return;
+      const items = candidates();
+      if (!items.length) return;
+      for (const q of items) {
+        const {mark, showNote} = editors.get(q.id);
+        draft.marks[q.id] = source.marks[q.id];
+        mark.value = String(source.marks[q.id]);
+        if (noteFor(source, q)) {
+          draft.notes[q.id] = noteFor(source, q);
+          showNote(draft.notes[q.id]);
+        }
+        draft.reused.add(q.id);
+      }
+      update();
+      report.focus({preventScroll:true});
+    });
+    const help = add(controls, 'span', 'Includes question notes. Review before returning.');
+    const report = add(view, 'p', '', 'g12-reused');
+    report.tabIndex = -1;
+    report.setAttribute('role', 'status');
+    return () => {
+      const n = candidates().length;
+      controls.hidden = !n;
+      copy.disabled = !ready || saving || !n;
+      copy.textContent = 'Reuse ' + n + ' unchanged mark' + (n === 1 ? '' : 's');
+      help.hidden = !n;
+      const reused = [];
+      for (const [i, q] of week.items.entries()) {
+        if (!draft.reused.has(q.id)) continue;
+        const mark = draft.marks[q.id] === source.marks[q.id];
+        const note = noteFor(source, q) && noteFor(draft, q) === noteFor(source, q);
+        if (mark || note) reused.push('Q' + (i + 1) + ' ' +
+          (mark ? source.marks[q.id] + '/' + q.marks : '') + (note ? (mark ? ' + note' : 'note') : ''));
+      }
+      report.textContent = reused.length ? 'Reused from V' + previous.version + ' · ' +
+        reused.join(' · ') + '. Review before returning.' : '';
+    };
   }
 
   function drawReview() {
@@ -114,8 +240,10 @@ window.G12Teacher = (() => {
     if (!v) { current = null; return; }
     const code = row.code, id = key(code, v);
     const old = v !== row.versions.at(-1);
+    const previous = row.versions[v.version - 2];
     const stamp = v.feedback?.stamp ?? null;
-    const draft = edits.get(id) || {stamp, marks:{...v.feedback?.marks}, comment:v.feedback?.comment || ''};
+    const draft = edits.get(id) || {stamp, marks:{...v.feedback?.marks}, comment:v.feedback?.comment || '',
+      notes:{...v.feedback?.notes}, reused:new Set()};
     const conflict = edits.has(id) && (old || draft.stamp !== stamp);
     const top = add(view, 'div', undefined, 'bar g12-receipt');
     add(top, 'h3', code);
@@ -133,10 +261,10 @@ window.G12Teacher = (() => {
       view.querySelector('select').focus({preventScroll:true});
     };
     if (conflict) {
-      add(view, 'p', 'A newer submission or feedback is available. Your unsaved marks are shown below. ' +
+      add(view, 'p', 'A newer submission or feedback is available. Your unsaved edits are shown below. ' +
         'They cannot overwrite a newer record.', 'wrong');
       button(view, 'Discard edits and open latest', () => {
-        if (!window.confirm('Discard your unsaved marks for ' + code + ' · Version ' + v.version + '?')) return;
+        if (!window.confirm('Discard your unsaved feedback for ' + code + ' · Version ' + v.version + '?')) return;
         edits.delete(id);
         current.version = row.versions.length;
         drawRoster();
@@ -147,6 +275,13 @@ window.G12Teacher = (() => {
     } else if (v.feedback) {
       add(view, 'p', 'Feedback returned · ' + score(v.feedback.marks) + '. Send an update to replace it.');
     }
+    if (previous) {
+      const changes = week.items.filter(q => v.answers[q.id] !== previous.answers[q.id]).length;
+      add(view, 'p', changes + ' of ' + week.items.length + ' answers changed since V' + previous.version + '.');
+    }
+    const editors = new Map();
+    const refreshReuse = !old && !conflict && !v.feedback && previous?.feedback
+      ? reuseMarks(v, previous, draft, editors, update) : null;
 
     for (const [i, q] of week.items.entries()) {
       const section = add(view, 'section', undefined, 'g12-item');
@@ -159,22 +294,29 @@ window.G12Teacher = (() => {
       mark.value = draft.marks[q.id] ?? '';
       mark.disabled = old || conflict;
       mark.onchange = () => {
+        if (old || conflict || saving || !view.contains(mark)) return;
         if (mark.value === '') delete draft.marks[q.id];
         else draft.marks[q.id] = Number(mark.value);
         update();
       };
       // Code and prose are always inert, even for a complete Python program.
       add(section, 'pre', v.answers[q.id], 'g12-answer');
+      const showNote = annotations(section, q, i + 1, v, previous, draft, old || conflict, update);
+      editors.set(q.id, {mark, showNote});
     }
 
     const label = add(view, 'label', 'Overall feedback (optional)');
-    const comment = add(label, 'textarea');
+    const comment = add(label, 'textarea', undefined, 'g12-overall');
     comment.rows = 3;
     comment.maxLength = 1000;
     comment.value = draft.comment;
     comment.autocomplete = 'off';
     comment.readOnly = old || conflict;
-    comment.oninput = () => { draft.comment = comment.value; update(); };
+    comment.oninput = () => {
+      if (old || conflict || saving || !view.contains(comment)) return;
+      draft.comment = comment.value;
+      update();
+    };
     const footer = add(view, 'div', undefined, 'bar');
     const total = add(footer, 'strong');
     const send = button(footer, v.feedback ? 'Update feedback' : 'Return feedback', save);
@@ -183,6 +325,7 @@ window.G12Teacher = (() => {
     note.setAttribute('role', 'status');
 
     function update() {
+      refreshReuse?.();
       if (same(draft, v.feedback)) edits.delete(id);
       else edits.set(id, draft);
       const changed = edits.has(id);
@@ -203,7 +346,7 @@ window.G12Teacher = (() => {
       for (const node of view.querySelectorAll('select,textarea,button')) node.disabled = true;
       note.textContent = 'Returning feedback…';
       try {
-        const result = await cloud.g12Mark(code, v.version, {...draft.marks}, draft.comment, stamp);
+        const result = await cloud.g12Mark(code, v.version, {...draft.marks}, draft.comment, stamp, {...draft.notes});
         if (ticket !== epoch) return;
         if (!valid(result) || !same(draft, result)) throw Error();
         v.feedback = result;
@@ -222,8 +365,9 @@ window.G12Teacher = (() => {
     }
   }
 
-  async function refresh() {
-    if (saving) return;
+  async function refresh(automatic = false) {
+    const paused=()=>automatic&&(box.open||edits.size||document.hidden);
+    if (saving||paused()) return;
     const ticket = ++epoch;
     if (!panel.contains(box)) {
       box.open = false;
@@ -233,7 +377,7 @@ window.G12Teacher = (() => {
     }
     try {
       const result = await cloud.g12Roster();
-      if (ticket !== epoch) return;
+      if (ticket !== epoch||paused()) return;
       rows = checked(result);
       for (const {code, versions} of rows) {
         for (const v of versions) {
@@ -244,7 +388,7 @@ window.G12Teacher = (() => {
       ready = true;
       status.textContent = '';
     } catch (error) {
-      if (ticket !== epoch || expired(error)) return;
+      if (ticket !== epoch || expired(error) || paused()) return;
       if (error?.status === 403) {
         reset();
         panel.replaceChildren(status);
@@ -261,7 +405,7 @@ window.G12Teacher = (() => {
   }
 
   document.getElementById('sign-out').addEventListener('click', e => {
-    if (e.isTrusted && edits.size && !window.confirm('Sign out and discard unsaved G12 marks?')) {
+    if (e.isTrusted && edits.size && !window.confirm('Sign out and discard unsaved G12 feedback?')) {
       e.preventDefault();
       e.stopImmediatePropagation();
     }

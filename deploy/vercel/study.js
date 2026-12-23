@@ -75,12 +75,16 @@
     if(link)window.StudyScenes.label(link,sceneProgress());
     return true;
   }
-  const pendingTopic=()=>window.TopicPlan.pending(state,topics,day());
+  const pendingTopic=()=>{
+    const p=window.TopicPlan.pending(state,topics,day());
+    return p&&currentTopic(p.topic)?p:null;
+  };
   const nextTopic=()=>pendingTopic()||window.TopicPlan.closest(state,topics,day());
   function practiseTopic(){
     const plan=nextTopic();
     if(!plan)return home();
     if(plan.resume)return start(plan.key,plan.topic);
+    if(state.sessions.focus&&!pendingTopic())return start('skills-'+plan.topic,plan.topic);
     rebuildSession('focus',plan.remaining,plan.name);
   }
   function openScenes(){
@@ -752,17 +756,27 @@
     }
   }
   let refreshPapers=null,homePaper=null;
-  function openG12(){
+  function openG12(focus=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
-    if(location.hash!=='#g12-homework')history.pushState(null,'','#g12-homework');
+    if(location.hash!=='#g12-homework'){
+      history.pushState(focus?.book?{g12FromMistakes:true}:null,'','#g12-homework');
+    }else if(!focus&&history.state?.g12FromMistakes&&window.ClassCloud?.g12){
+      focus={book:true};
+    }
     document.title='G12 homework · Library systems';
-    window.G12Homework.mount(app,{add,button,back:()=>{
+    window.G12Homework.mount(app,{add,button,focus,back:()=>{
+      if(focus?.book){
+        history.replaceState(null,'','#mistakes');return backToMistakes();
+      }
       state.chapter=3;mode='skills';
       history.replaceState(null,'','#g12');home();
     }});
   }
   function homeworkEntry(){
-    if(window.ClassCloud?.g12)return window.G12Homework.tile(app,{add,button,open:openG12});
+    if(window.ClassCloud?.g12){
+      refreshPapers=window.G12Homework.tile(app,{add,button,open:openG12});
+      return;
+    }
     const row=add(app,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
@@ -829,7 +843,13 @@
     add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
-    if(!profiles.cloud||!window.ClassCloud?.paperStatus||window.ClassCloud.g12||state.chapter===3)return;
+    if(profiles.cloud&&window.ClassCloud?.g12){
+      const entry=refreshPapers;
+      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other});
+      refreshPapers=()=>{entry?.();refresh();};
+      return;
+    }
+    if(!profiles.cloud||!window.ClassCloud?.paperStatus||state.chapter===3)return;
     const group=add(wrap,'details','book-group paper-misses');
     group.hidden=true;
     const updateEntry=refreshPapers;
@@ -1411,6 +1431,7 @@
     if(!rows.length){
       if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
       const empty=add(wrap,'div','empty-book');
+      if(window.ClassCloud?.g12)empty.hidden=true;
       art(empty,'sprout');
       add(empty,'strong','','No mistakes to review');
       add(empty,'p','','Missed homework, daily and practice questions appear here, along with cards you rate Again.');

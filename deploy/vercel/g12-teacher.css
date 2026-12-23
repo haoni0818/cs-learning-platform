@@ -21,6 +21,10 @@
 .g12-preview .g12-item{padding:0}
 .g12-receipt{margin:18px 0 10px}
 .g12-receipt h3{margin:0}
+.g12-reuse{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:14px}
+.g12-reuse button{min-height:44px}
+.g12-reuse span,.g12-reused{font-size:.88rem;color:#455e54}
+.g12-reused:not(:empty){background:#e7f5ed;color:#145744;padding:10px 14px;border-radius:10px}
 #g12-teacher select{max-width:100%;min-width:0;min-height:44px}
 .g12-item{border-top:1px solid #d9e5dc;padding:12px 0 16px}
 .g12-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-bottom:6px}
@@ -29,6 +33,13 @@
 .g12-item pre{font: .93rem/1.55 ui-monospace,Consolas,monospace;margin:0 0 8px}
 .g12-item .g12-answer{background:#eef6f0;border-radius:10px;padding:12px 14px;margin:0;
   max-height:56vh;overflow:auto}
+.g12-tools{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.g12-tools button{padding:6px 2px;border:0;background:transparent;font-size:.88rem;min-height:44px}
+.g12-tools button:hover,.g12-tools button:focus-visible{text-decoration:underline}
+.g12-past{padding:12px 14px;background:#f4f5f4;border-radius:10px;margin-bottom:12px}
+.g12-past strong,.g12-field span{color:#455e54;font-size:.86rem}
+.g12-past pre{margin:8px 0 0;max-height:44vh;overflow:auto}
+.g12-past p{margin:10px 0 0}
 #g12-teacher label{font-size:.94rem;font-weight:600}
 #g12-teacher textarea{display:block;resize:vertical;width:100%;padding:10px 12px;
   margin:6px 0 12px;border-radius:10px;border:1px solid #bed3c6;font:inherit;font-size:1rem;font-weight:400;color:#183b32}

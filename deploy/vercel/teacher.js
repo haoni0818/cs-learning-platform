@@ -194,7 +194,7 @@
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.
       if (!automatic) window.StudioTeacher?.refresh();
-      if (!automatic) window.G12Teacher?.refresh();
+      void window.G12Teacher?.refresh(automatic);
     } catch {
       if (ticket === epoch) sessionEnd('Could not verify the class data. Sign in to try again.', true);
     } finally {

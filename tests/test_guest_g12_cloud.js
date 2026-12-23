@@ -57,6 +57,39 @@ test('a draft changed on another device requires comparison before overwrite',as
   replies.push(409,{fields,updateTime:stamp});
   await assert.rejects(api.g12Work().save(1,{...answers,book:'other'},null),{code:'conflict'});
 });
+const marks=Object.fromEntries(Object.keys(answers).map(k=>[k,k==='book'?2:5]));
+const returned={fields:{version:{integerValue:'1'},comment:str('Check the constructor.'),
+  marks:{mapValue:{fields:Object.fromEntries(Object.entries(marks).map(([k,v])=>[k,{integerValue:String(v)}]))}},
+  notes:{mapValue:{fields:{book:str('Store each title on its book.')}}}},updateTime:stamp};
+test('Today and Mistakes share a masked lookup and separate pending versions from previous marks',async()=>{
+  const {api,calls,replies}=await fixture();
+  const receipt=n=>({fields:{version:{integerValue:String(n)},received:fields.received}});
+  replies.push(404,receipt(1),receipt(2),404,404,returned);
+  const [today,book]=await Promise.all([api.g12Work().overview(),api.g12Work().overview()]);
+  assert.equal(today,book);
+  assert.equal(today.version,2);
+  assert.equal(today.graded,1);
+  assert.equal(today.marks.book,2);
+  assert.equal(calls.length,6);
+  assert.equal(JSON.stringify(today).includes('constructor'),false);
+  for(const {url} of calls){
+    const mask=new URL(url,'https://example.invalid').searchParams.getAll('mask.fieldPaths');
+    assert.deepEqual(mask,url.includes('/feedback/')?['version','marks']:
+      url.includes('/drafts/')?['version']:['version','received']);
+  }
+});
+test('an overview error is retryable and a full return includes only saved notes',async()=>{
+  const {api,replies}=await fixture();
+  const session=api.g12Work();
+  replies.push(503,404);
+  await assert.rejects(session.overview());
+  replies.push(404,404);
+  assert.equal((await session.overview()).version,0);
+  replies.push({fields},404,404,returned);
+  const {versions}=await session.load();
+  assert.deepEqual(Object.keys(versions[0].feedback.notes),['book']);
+  assert.equal(versions[0].feedback.notes.book,'Store each title on its book.');
+});
 test('teacher roster excludes G11 and reads submissions without reading student drafts',async()=>{
   const {api,calls,replies}=await fixture('g11','teacher');
   const member=(name,course)=>({name,fields:{role:str('student'),code:str(code),course:str(course)}});
@@ -69,4 +102,14 @@ test('teacher roster excludes G11 and reads submissions without reading student 
   replies.push(409);
   await assert.rejects(api.g12Mark(code,1,{},'',stamp),{code:'conflict'});
   assert.equal(calls.at(-1).body.writes[0].currentDocument.updateTime,stamp);
+  replies.push({writeResults:[{updateTime:stamp}]});
+  const note={book:'Keep each title private.'};
+  const saved=await api.g12Mark(code,1,marks,'Try again',null,note);
+  const write=calls.at(-1).body.writes[0];
+  assert.equal(write.currentDocument.exists,false);
+  assert.deepEqual(write.update.fields.notes.mapValue.fields,{book:str(note.book)});
+  assert.equal(saved.notes.book,note.book);
+  replies.push({writeResults:[{updateTime:stamp}]});
+  await api.g12Mark(code,1,marks,'Try again',stamp,{});
+  assert.equal(Object.hasOwn(calls.at(-1).body.writes[0].update.fields,'notes'),false);
 });
