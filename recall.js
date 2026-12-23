@@ -756,7 +756,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.days.length&&
+          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});
@@ -2080,7 +2080,7 @@ window.FirstSteps = (() => {
     if (state.chapter===2 || state.chapter===3 || !['','#today'].includes(hash) ||
         state.guide === 'skip' || state.days.length) return null;
     if (state.homework?.draft || state.homework?.versions?.length) return null;
-    if (state.reasoning||state.reasoningPending||state.labs||state.studio||state.g12Recall) return null;
+    if (state.reasoning||state.reasoningPending||state.labs||state.studio||state.g12Recall||state.networkChecks) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
       if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;
       if (Object.keys(state.tries||{}).some(k=>!state.sessions?.daily?.ids?.includes(Number(k)))) return null;
@@ -3531,11 +3531,27 @@ window.WarmupView=(()=>{
     else delete state.warmupMisses;
     return false;
   }
+  // Feedback omits reserved questions. Only the original bank index can be
+  // used in Mistakes. This optional check never moves a scheduled review.
+  function recordSkill(state,q,index,right,code,save){
+    const previous=state.skillMisses;
+    const rows=previous?.[q];
+    if(right&&!rows?.some(row=>row.index===index&&!row.corrected))return null;
+    // remember replaces one array. Keep the old map intact for rollback.
+    state.skillMisses={...previous};
+    window.GuestRecall.remember(state,q,index,right,4,code);
+    const changed=state.skillMisses[q]!==rows;
+    try{if(changed&&save())return true;}catch{}
+    if(previous)state.skillMisses=previous;
+    else delete state.skillMisses;
+    return changed?false:null;
+  }
 
   function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
-    // Standalone skill examples have no homework ID, score or saved state.
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
+    const originalIndex=preview?undefined:skill?.indices?.[variant];
+    const mapped=Number.isSafeInteger(originalIndex)&&originalIndex>=0;
     const revising=!preview&&Number.isInteger(revision?.number)&&revision.number>0&&typeof revision.onEdit==='function';
     host.replaceChildren();
     const top=add(host,'div','warmup-head');
@@ -3567,7 +3583,8 @@ window.WarmupView=(()=>{
     tip.onclick=()=>{if(!hint.open)useHint();};
     hint.ontoggle=()=>{if(hint.open)useHint();};
     add(form,'button','primary','Check answer').type='submit';
-    const note=add(question,'p','warmup-note',skill?'Practice only · Your answer is not saved.':
+    const note=add(question,'p','warmup-note',mapped?'Missed questions go to Mistakes. Your homework stays unchanged.':
+      skill?'Practice only · Your answer is not saved.':
       'Practice only · No score sent to your teacher.');
     form.onsubmit=e=>{
       e.preventDefault();
@@ -3575,15 +3592,18 @@ window.WarmupView=(()=>{
       let right;
       try{right=check(item,input.value);}
       catch(err){error.textContent=err.message;input.focus();return;}
-      const result=skill?null:record(state,q,variant,right,save);
       const coach=window.RepairCoach;
+      const answer=!right&&(mapped||revising)?coach.normalise(item,input.value):undefined;
+      const code=mapped&&!right?coach.match(q,originalIndex,answer):undefined;
+      const result=mapped?recordSkill(state,q,originalIndex,right,code,save):
+        skill?null:record(state,q,variant,right,save);
       form.remove();note.remove();
       const feedback=add(question,'div','feedback '+(right?'yes':'no'));
       feedback.setAttribute('role','status');
-      if(revising&&!right){
-        // Filtered skill examples have different positions from the bank.
-        // Compare the displayed question directly instead of inferring a skill.
-        coach.compare(feedback,item,coach.normalise(item,input.value),{add});
+      if(answer!==undefined){
+        coach.compare(feedback,item,answer,{add});
+        const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
+        if(tip)add(feedback,'p','repair-tip',tip);
       }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
       terms(add(feedback,'p'),item.explanation);
       if(result!==null)add(feedback,'small','review-note',
@@ -8680,6 +8700,732 @@ window.PaperPack=(()=>{
     start();
   }
   return Object.freeze({render,parse,parsePack,archive,plan});
+})();
+
+;
+'use strict';
+
+window.NetworkExplainA={
+  24:[
+    {
+      prompt:'A museum links two galleries across a courtyard with its own fibre cable. Explain why this can be one LAN even though the galleries are in separate buildings.',
+      points:[
+        'Both galleries are on one small site, so the network covers a limited area.',
+        'The museum can own and manage the entire link between the galleries.'
+      ]
+    },
+    {
+      prompt:'A hospital connects its network to a clinic 500 km away. Explain how this system can include both LANs and a WAN.',
+      points:[
+        'The devices within each site can form a local area network.',
+        'The connection between the two sites spans a large geographical area and forms part of a WAN.'
+      ]
+    }
+  ],
+  25:[
+    {
+      prompt:'Five receptionists share a single network scanner. Explain how sharing cuts equipment costs and why a receptionist may still have to wait.',
+      points:[
+        'All five computers can use the same scanner, so the office buys only one.',
+        'The scanner can scan only one batch at a time, so another user may have to wait.'
+      ]
+    },
+    {
+      prompt:'An office keeps all project files on a shared LAN drive. Explain how this simplifies backup and why a second folder on the same disk is a poor backup location.',
+      points:[
+        'One backup job can copy the shared files without visiting each workstation.',
+        'A disk failure could destroy the originals and the backup together.'
+      ]
+    }
+  ],
+  26:[
+    {
+      prompt:'A ferry sails beyond mobile coverage with a clear view of the sky. Suggest a way to keep its onboard Wi-Fi connected to the Internet and explain how it reaches land.',
+      points:[
+        'The ferry can use a satellite Internet service with an antenna on board.',
+        'A satellite relays data between the ferry and a ground station linked to the Internet.'
+      ]
+    },
+    {
+      prompt:'A café has two independent Internet lines. Its Wi-Fi router can switch between them automatically. Explain how customers can open new websites after the first line fails.',
+      points:[
+        'The customers can still send requests to the router over the local Wi-Fi network.',
+        'The router forwards those requests to the Internet over the second line.'
+      ]
+    }
+  ],
+  28:[
+    {
+      prompt:'A laptop requests an IP address. A router running the address allocation service replies. Identify the client and server in this exchange and justify each role.',
+      points:[
+        'The laptop acts as the client because it requests an address.',
+        'The router acts as the server because it provides the address allocation service.'
+      ]
+    },
+    {
+      prompt:'A TV supplies a film list requested by a phone app. The TV then requests a cover image from an online store. Explain how the role of the TV changes.',
+      points:[
+        'The TV acts as a server when it supplies the list to the app.',
+        'It acts as a client when it asks the store for an image.'
+      ]
+    }
+  ],
+  29:[
+    {
+      prompt:'In a peer-to-peer network, a designer downloads a font from a colleague and shares a logo with another colleague. Explain the two roles of the designer’s computer.',
+      points:[
+        'It acts as a client when it requests the font from a peer.',
+        'It acts as a server when it supplies the logo directly to another peer.'
+      ]
+    },
+    {
+      prompt:'A club shares files directly between 15 laptops. Each holds different files. Explain why making a complete backup can be harder than using one central file server.',
+      points:[
+        'The backup must collect files from each laptop because no single device holds the full set.',
+        'If one laptop is offline during the backup, its latest files may be missed.'
+      ]
+    }
+  ],
+  30:[
+    {
+      prompt:'Ticket desks use thin clients to access a booking app on one server. Explain why an update to the booking rules can take effect at every desk after one installation.',
+      points:[
+        'The server runs the booking rules, so the new version is installed there once.',
+        'Each desk uses the updated server application and displays the results it receives.'
+      ]
+    },
+    {
+      prompt:'A mapping app on a thick client downloads the coordinates of every road in view. Explain how a user can then rotate the map repeatedly without more downloads.',
+      points:[
+        'The client keeps a local copy of the road coordinates.',
+        'Its own processor recalculates and draws each new view from those coordinates.'
+      ]
+    }
+  ],
+  32:[
+    {
+      prompt:'A workstation on a shared bus sends a broadcast frame to all stations. Explain how one transmission can deliver the frame to every other station.',
+      points:[
+        'The signal travels along the shared cable and reaches all the attached stations.',
+        'Each network interface recognises the broadcast destination address and accepts the frame.'
+      ]
+    },
+    {
+      prompt:'A coaxial bus cable is cut in two. Explain why even two computers on the same half may now have trouble exchanging frames.',
+      points:[
+        'The cut leaves a new cable end without a terminator, so signals can reflect back.',
+        'Reflected signals can interfere with transmissions and corrupt frames on that half.'
+      ]
+    }
+  ],
+  33:[
+    {
+      prompt:'A switch connects the devices in a wired star. The printer cable breaks. Explain why nobody can print even though the workstations can still send files to each other.',
+      points:[
+        'The broken link cuts off the only path between the printer and the central switch.',
+        'The workstations have separate working links to the switch, so it can still forward their frames.'
+      ]
+    },
+    {
+      prompt:'Two labs each have a wired star. One cable links their switches. The switch in Lab B loses power. Explain the effect on transfers within each lab.',
+      points:[
+        'Lab B loses local transfers because every path between its computers uses the failed switch.',
+        'Lab A can still transfer files locally because those frames need only its own switch.'
+      ]
+    }
+  ],
+  34:[
+    {
+      prompt:'Routers A, B and C form a full mesh. The cable between A and B fails. Explain how A can still send data to B if the routers can adapt their routes.',
+      points:[
+        'A still has a direct link to C and can send the packet there.',
+        'C can forward the packet over its own direct link to B, bypassing the failed cable.'
+      ]
+    },
+    {
+      prompt:'Four devices are already connected. Explain how many new cables a fifth device needs in a full mesh and in a star with a spare switch port. Each link uses one cable.',
+      points:[
+        'A full mesh needs four new cables because the device must connect directly to each existing device.',
+        'A star needs one new cable because the device connects only to the central switch.'
+      ]
+    }
+  ]
+};
+
+;
+'use strict';
+
+window.NetworkExplainB={
+  36:[
+    {
+      prompt:'A switch starts with an empty table. A camera on port 5 sends a frame to a recorder on port 2. Explain how the switch knows where to send the reply.',
+      points:[
+        'It learns the camera’s source MAC address on port 5 from the first frame.',
+        'The reply has that destination MAC address, so the switch forwards it only through port 5.'
+      ]
+    },
+    {
+      prompt:'A bridge links two LAN segments. It knows that a till and a printer are both on the left segment. Explain what it does with a frame from the till to the printer.',
+      points:[
+        'It looks up the destination MAC address and finds the printer on the incoming segment.',
+        'It filters out the frame, leaving the link to the right segment free.'
+      ]
+    }
+  ],
+  37:[
+    {
+      prompt:'A wireless scanner sends a stock count to a server on the same LAN. The server is wired. Explain the roles of the scanner’s wireless interface and the access point.',
+      points:[
+        'The wireless interface transmits the data in a Wi-Fi frame using radio waves.',
+        'The access point bridges the wireless and wired parts of the LAN, forwarding the data to Ethernet.'
+      ]
+    },
+    {
+      prompt:'An Ethernet hub repeats a frame for PC A to both A and B. Explain how the two network interface cards decide whether to pass this unicast frame to their computers.',
+      points:[
+        'Each card compares the destination MAC address in the frame with its own MAC address.',
+        'A accepts the matching frame and B discards it because the address differs.'
+      ]
+    }
+  ],
+  38:[
+    {
+      prompt:'A router has routes to the sports hall and the library through different ports. Explain how it chooses the port for a packet addressed to a library PC.',
+      points:[
+        'It reads the destination IP address of the library PC from the packet.',
+        'It matches the address to the library network in its routing table and uses the listed port.'
+      ]
+    },
+    {
+      prompt:'A router forwards a packet from one Ethernet LAN to a PC on another directly connected LAN. With no address translation, describe the outgoing destination IP and MAC addresses.',
+      points:[
+        'The packet keeps the destination IP address of the receiving PC.',
+        'The new frame uses the PC’s MAC address instead of the router’s MAC address.'
+      ]
+    }
+  ],
+  40:[
+    {
+      prompt:'The network cables between two buildings must carry data without creating an electrical connection. Explain why optical fibre with no metal parts is suitable.',
+      points:[
+        'The fibre carries the data as pulses of light.',
+        'The glass is an insulator, so it provides no conducting path between the buildings.'
+      ]
+    },
+    {
+      prompt:'A long cable route passes industrial motors and has no power for repeaters. Explain how fibre can help with both electrical interference and signal loss compared with copper.',
+      points:[
+        'Electrical noise from the motors does not disturb the light pulses in the fibre.',
+        'Lower signal loss per metre lets fibre carry data further without a powered repeater.'
+      ]
+    }
+  ],
+  41:[
+    {
+      prompt:'A call drops when a nurse wheels a tablet into a wing with poor Wi-Fi. Explain how a second wired access point in that wing could keep the tablet connected as it moves.',
+      points:[
+        'The second access point extends radio coverage into the weak area.',
+        'With overlapping coverage on the same WLAN, the tablet can roam between access points.'
+      ]
+    },
+    {
+      prompt:'Laptops share one Wi-Fi channel with several PCs that upload large videos. Explain how moving the PCs to wired Ethernet could speed up transfers from the laptops.',
+      points:[
+        'Moving the busy PCs off Wi-Fi removes their transmissions from the shared radio channel.',
+        'The laptops can use more of the available airtime to transfer their files.'
+      ]
+    }
+  ],
+  42:[
+    {
+      prompt:'A mountain blocks a direct microwave link between two villages. Both villages can see a mast on the summit. Explain how a powered relay there could connect them.',
+      points:[
+        'Each village has a clear line of sight to the mast, giving two unobstructed radio paths.',
+        'The relay receives the signal from one village and retransmits it towards the other.'
+      ]
+    },
+    {
+      prompt:'A ship doubles the bit rate of its satellite link without changing the route. Explain why a large file can arrive sooner while the first bit still takes as long to arrive.',
+      points:[
+        'The ship can put all the bits of the file onto the link in less time.',
+        'The signal still travels the same distance at the same speed, so its travel time is unchanged.'
+      ]
+    }
+  ],
+  44:[
+    {
+      prompt:'A sensor uses shared half-duplex Ethernet. Its first frame has just finished and a second is ready. Explain why it cannot simply send the next frame straight away.',
+      points:[
+        'Ethernet requires a gap between successive frames.',
+        'The sensor must check that the medium is still idle and defer if another station is sending.'
+      ]
+    },
+    {
+      prompt:'On shared half-duplex Ethernet, a PC detects a signal too weak to decode the destination but strong enough to sense a carrier. Explain how it should decide when to send.',
+      points:[
+        'The carrier indicates a busy medium even though the PC cannot read the address.',
+        'It defers transmission until the medium has been idle for the required gap.'
+      ]
+    }
+  ],
+  45:[
+    {
+      prompt:'A shared half-duplex Ethernet bus is lengthened within its permitted limit. Explain why a distant station now has more time to start a conflicting transmission.',
+      points:[
+        'The first bit takes longer to propagate along the longer cable.',
+        'Until that bit arrives, the distant station may sense an idle bus and start sending.'
+      ]
+    },
+    {
+      prompt:'Two PCs send to different servers at the same instant. Explain why this risks a collision on a half-duplex hub but is safe on separate full-duplex switch links.',
+      points:[
+        'A hub repeats signals across one shared collision domain, so the two transmissions can overlap.',
+        'The switch receives the frames on separate links that can carry traffic in both directions.'
+      ]
+    }
+  ],
+  46:[
+    {
+      prompt:'A station on shared half-duplex Ethernet detects a collision as it starts sending. Explain why it sends a jam signal and later retries the whole frame.',
+      points:[
+        'The jam signal makes the collision detectable to other transmitting stations.',
+        'The collision has corrupted the frame, so the receiver needs a complete replacement.'
+      ]
+    },
+    {
+      prompt:'After several collisions on shared half-duplex Ethernet, the stations choose random delays from a wider range. Explain how this can help one station send successfully.',
+      points:[
+        'A wider range makes it less likely that two stations choose the same retry slot.',
+        'A later station can sense the earlier transmission and wait until the cable is free.'
+      ]
+    }
+  ]
+};
+
+;
+'use strict';
+
+window.NetworkExplainC={
+  48:[
+    {
+      prompt:'A scanner stores the last eight bits of its IPv4 address as 10000000. Explain why the setup form shows 128 in the last box.',
+      points:[
+        'Each box in dotted decimal shows the decimal value of one eight-bit group.',
+        'Only the bit with place value 128 is set in 10000000.'
+      ]
+    },
+    {
+      prompt:'One log shows an IPv6 group as 00AF and another shows it as AF. Explain why both can represent the same group.',
+      points:[
+        'A full IPv6 group has four hexadecimal digits representing 16 bits.',
+        'The two leading zeros can be omitted because they add nothing to the value.'
+      ]
+    }
+  ],
+  49:[
+    {
+      prompt:'A café tablet gets an address from a pool of private IPv4 addresses each time it joins Wi-Fi. Explain why this address can change and where it can be used.',
+      points:[
+        'Dynamic allocation can give the tablet a different free address when it reconnects.',
+        'The private address works within the café network and is not routed on the public Internet.'
+      ]
+    },
+    {
+      prompt:'A games console uses a private IPv4 address at home. An online game sees the public address of the home router. Explain how the router handles the outgoing packet and the reply.',
+      points:[
+        'The router replaces the private source address with its public address.',
+        'It uses a stored mapping to direct the reply back to the console.'
+      ]
+    }
+  ],
+  50:[
+    {
+      prompt:'A till at 10.2.4.6 uses the mask 255.255.255.0. Explain why it sends a packet for 10.2.5.6 to a router.',
+      points:[
+        'The mask gives different network addresses of 10.2.4.0 and 10.2.5.0.',
+        'The router forwards packets between these two subnets.'
+      ]
+    },
+    {
+      prompt:'A studio uses the subnet 192.168.6.64 to 192.168.6.127. Explain why neither endpoint can be assigned to a workstation.',
+      points:[
+        '192.168.6.64 is the network address identifying the whole subnet.',
+        '192.168.6.127 is the broadcast address for all hosts on that subnet.'
+      ]
+    }
+  ],
+  52:[
+    {
+      prompt:'A shop runs its catalogue in a private cloud. At busy times it moves some of the work to a public cloud. Explain why this arrangement is called a hybrid cloud.',
+      points:[
+        'It combines resources reserved for the shop with a service available to other customers.',
+        'The clouds are linked so the shop can move work between them.'
+      ]
+    },
+    {
+      prompt:'A bank wants all 40 branches to share one cloud environment, with no other organisation allowed to use it. Explain which cloud model fits and why.',
+      points:[
+        'A private cloud reserves the environment for one organisation.',
+        'The bank can grant all branches access while excluding users outside the bank.'
+      ]
+    }
+  ],
+  53:[
+    {
+      prompt:'A museum pays per GB stored and per GB downloaded. The collection stays the same size but visits double. Explain how its monthly bill could rise.',
+      points:[
+        'The storage charge stays the same because the museum keeps the same amount of data.',
+        'More visitors downloading the exhibits can increase the data transfer charge.'
+      ]
+    },
+    {
+      prompt:'A weather station keeps adding readings to cloud storage. Explain how storage can grow without the team fitting new disks and what this means for a pay-per-GB bill.',
+      points:[
+        'The provider can allocate more storage to the station on demand.',
+        'Keeping more readings increases the amount of storage the team pays for.'
+      ]
+    }
+  ],
+  54:[
+    {
+      prompt:'A theatre backs up ticket sales every hour. Explain why a recent backup alone cannot keep the box office selling tickets during a cloud server failure.',
+      points:[
+        'A backup holds saved data but cannot process new bookings by itself.',
+        'A working server must take over and run the booking application.'
+      ]
+    },
+    {
+      prompt:'A cloud backup reports success every night. Describe how a photographer could check that yesterday’s pictures are recoverable without risking the originals.',
+      points:[
+        'Restore the backup into a separate folder to avoid overwriting the originals.',
+        'Compare the restored pictures with the originals to check they are intact.'
+      ]
+    }
+  ],
+  56:[
+    {
+      prompt:'A radio station publishes an interview on a web page and sends a link by email. Explain how the Web and the Internet each help a listener read it.',
+      points:[
+        'The Internet carries data for both email delivery and access to the page.',
+        'The Web lets the browser request the linked interview from a web server using HTTP or HTTPS.'
+      ]
+    },
+    {
+      prompt:'A pupil says every Internet service must use a web browser. Use a direct voice call between two Internet phones to explain the mistake.',
+      points:[
+        'The Internet can route packets carrying voice data between the phones.',
+        'The phones use a calling protocol to exchange audio without fetching web pages.'
+      ]
+    }
+  ],
+  57:[
+    {
+      prompt:'A browser reaches the right server for museum.example but gets “Page not found” for /tours. Explain how DNS can have worked even though the page did not open.',
+      points:[
+        'DNS provided an IP address for the host museum.example.',
+        'The web server could not find the resource at the requested path /tours.'
+      ]
+    },
+    {
+      prompt:'A publisher prints books.example on every cover. Explain how DNS lets it move the website to a new IP address without reprinting the covers.',
+      points:[
+        'The publisher updates the DNS record for books.example to point to the new IP address.',
+        'A fresh lookup of the same printed name then gives the browser the new address.'
+      ]
+    }
+  ],
+  58:[
+    {
+      prompt:'A player switches to a lower bit rate when a train enters an area with poor reception. Explain how this can prevent pauses and give one possible cost to the viewer.',
+      points:[
+        'Each second of video needs fewer bits, so the slower link may still keep up with playback.',
+        'The picture may lose detail as the player switches to a lower quality stream.'
+      ]
+    },
+    {
+      prompt:'Two pupils stream the same podcast. One player fills a larger buffer before starting. Explain one drawback at the start and one benefit during a short network outage.',
+      points:[
+        'At the same download speed, collecting more audio before playback means a longer initial wait.',
+        'More audio is ready to play while the connection is down.'
+      ]
+    }
+  ]
+};
+
+;
+'use strict';
+
+// Each skill keeps its two question slots across releases. Only the last
+// self-check per slot belongs to progress. Free text lives in the dialog.
+window.NetworkExplain=(()=>{
+  const bank={...window.NetworkExplainA,...window.NetworkExplainB,...window.NetworkExplainC};
+  const ids=Object.keys(bank).map(Number);
+  const topics=window.GuestNetworks.topics;
+  const skill=id=>topics[Math.floor(id/4)-6].skills[id%4].name;
+  const topic=id=>Math.floor(id/4);
+  const key=({id,index})=>2*id+index;
+  const slots=[0,1].flatMap(index=>ids.map(id=>({id,index})));
+  const validDay=n=>Number.isInteger(n)&&n>=0&&n<3000000;
+  const validScore=n=>Number.isInteger(n)&&n>=-1&&n<=2;
+  let dismiss;
+  function clean(raw){
+    const out={};
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return out;
+    for(const item of slots){
+      const k=key(item);
+      if(!Object.hasOwn(raw,k))continue;
+      const row=raw[k];
+      if(validDay(row?.day)&&validScore(row.score))out[k]={day:row.day,score:row.score};
+    }
+    return out;
+  }
+  function record(state,item,day,score,save){
+    if(!validDay(day)||!validScore(score)||!ids.includes(item?.id)||![0,1].includes(item.index))return false;
+    const before=state.networkChecks;
+    const rows=clean(before);
+    if(rows[key(item)]?.day>day)return false;
+    rows[key(item)]={day,score};
+    state.networkChecks=rows;
+    try{if(save())return true;}catch{}
+    if(before===undefined)delete state.networkChecks;
+    else state.networkChecks=before;
+    return false;
+  }
+  function pending(state){
+    const rows=clean(state.networkChecks);
+    return slots.filter(item=>rows[key(item)]?.score<2)
+      .sort((a,b)=>rows[key(a)].day-rows[key(b)].day);
+  }
+  // Give yesterday's missed ideas priority. After a miss offer the other
+  // scenario for that skill, without clearing the original retry.
+  function choose(state,unit,day,previous,seen=new Set()){
+    const rows=clean(state.networkChecks);
+    const pool=slots.filter(item=>topic(item.id)===unit&&!seen.has(key(item))&&(!previous||key(item)!==key(previous)));
+    const rank=item=>{
+      const row=rows[key(item)];
+      if(previous?.id===item.id&&rows[key(previous)]?.score<2&&row?.day!==day)return 0;
+      if(!row)return 2;
+      if(row.score<2)return row.day<day?1:3;
+      return 4;
+    };
+    return pool.sort((a,b)=>rank(a)-rank(b)||(rows[key(a)]?.day??0)-(rows[key(b)]?.day??0))[0];
+  }
+  function picker(host,env){
+    const {add,button,state,today,total,quick}=env;
+    const toolbar=add(host,'div','explain-tools');
+    const tabs=add(toolbar,'div','explain-switch');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','Question type');
+    const description=add(toolbar,'p');
+    const grid=add(host,'section','grid explain-grid');
+    const standard=button(tabs,'','Multiple choice',()=>select(false));
+    const explain=button(tabs,'','Explain it',()=>select(true));
+    const counters=[];
+    const original=total.textContent;
+    const summary=()=>{
+      const rows=clean(state.networkChecks);
+      for(const {unit,dots,score} of counters){
+        let count=0;
+        slots.filter(item=>topic(item.id)===unit).forEach((item,i)=>{
+          const row=rows[key(item)];
+          dots.children[i].className=row?.score===2?'ok':row?'retry':'';
+          if(row?.score===2)count++;
+        });
+        score.textContent=count+' / 6';
+      }
+      total.textContent=Object.values(rows).filter(r=>r.score===2).length+' / '+slots.length+' complete';
+    };
+    function select(active,init=false){
+      if(!init){
+        if(active===!grid.hidden)return;
+        try{history.replaceState(history.state,'',active?'#explain-it':'#chapter-2');}catch{}
+      }
+      standard.setAttribute('aria-pressed',!active);
+      explain.setAttribute('aria-pressed',active);
+      description.textContent=active?'Write a short answer. Check it against two key ideas.':'Three quick questions per topic.';
+      grid.hidden=!active;
+      quick.hidden=active;
+      if(!active){total.textContent=original;return;}
+      if(!counters.length)topics.slice(0,9).forEach((t,i)=>{
+        const unit=i+6;
+        const launch=button(grid,'unit','',()=>open(launch,env,choose(state,unit,today()),summary));
+        launch.setAttribute('aria-haspopup','dialog');
+        add(launch,'span','number',String(i+1).padStart(2,'0'));
+        const detail=add(launch,'span','detail');
+        add(detail,'strong','',t.name);
+        const row=add(detail,'span','sub'),dots=add(row,'span','line');
+        for(let j=0;j<6;j++)add(dots,'i');
+        counters.push({unit,dots,score:add(row,'span')});
+        add(launch,'span','arrow','›').setAttribute('aria-hidden','true');
+      });
+      summary();
+    }
+    select(location.hash==='#explain-it',true);
+  }
+  function mistakes(host,env){
+    const {add,button,state,report,returnFocus}=env;
+    const group=add(host,'details','book-group explain-misses');
+    const count=add(group,'summary');
+    const list=add(group,'div');
+    function refresh(focus){
+      const entries=pending(state);
+      const rows=clean(state.networkChecks);
+      const active=list.contains(document.activeElement);
+      const pos=Math.max(0,entries.findIndex(item=>focus&&key(item)===key(focus)));
+      list.replaceChildren();
+      group.hidden=!entries.length;
+      count.textContent='Explain it · '+entries.length+' to revisit';
+      report(entries.length>0,entries.length);
+      for(const item of entries){
+        const score=rows[key(item)].score;
+        const row=add(list,'article','mistake');
+        const line=add(row,'div','book-line');
+        const label=add(line,'div');
+        add(label,'strong','',skill(item.id));
+        add(label,'small','book-date','Example '+(item.index+1)+' · '+(score===-1?'Answer viewed':score+' / 2 ideas'));
+        const retry=button(line,'small-btn','Retry',()=>open(retry,env,item,()=>refresh(item),true));
+        retry.setAttribute('aria-haspopup','dialog');
+        retry.setAttribute('aria-label','Retry '+skill(item.id)+' example '+(item.index+1));
+      }
+      if(active){
+        if(entries.length)list.querySelectorAll('button')[pos].focus({preventScroll:true});
+        else returnFocus();
+      }
+    }
+    refresh();
+    return refresh;
+  }
+  function offer(host,env,unit){
+    const launch=env.button(host,'primary','Explain it in your own words',()=>{
+      open(launch,env,choose(env.state,unit,env.today()),()=>{});
+    });
+    launch.setAttribute('aria-haspopup','dialog');
+  }
+  function open(launch,env,first,refresh,fromBook=false){
+    const {add,button,state,save,today}=env;
+    const cloud=window.ClassCloud,owner=cloud?.code;
+    const live=()=>launch.isConnected&&cloud===window.ClassCloud&&owner===cloud?.code&&
+      !launch.closest('[inert],#app[hidden]');
+    if(!first||!live()||dismiss||document.querySelector('dialog[open]'))return;
+    const panel=add(document.body,'dialog','explain-panel');
+    panel.setAttribute('aria-labelledby','explain-title');
+    const bar=add(panel,'div','explain-bar');
+    const heading=add(bar,'strong');
+    button(bar,'','Close',()=>finish(true));
+    const sheet=add(panel,'div','explain-body');
+    const seen=new Set();
+    const watch=new MutationObserver(()=>{if(!live())finish(false);});
+    let dirty=false;
+    function finish(focus){
+      if(dismiss!==finish)return;
+      dismiss=null;
+      watch.disconnect();
+      if(panel.open)panel.close();
+      panel.remove();
+      if(focus&&live()){
+        launch.focus({preventScroll:true});
+        if(dirty)refresh();
+      }
+    }
+    dismiss=finish;
+    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','inert']});
+    panel.onclose=()=>finish(true);
+    function show(item){
+      sheet.replaceChildren();
+      seen.add(key(item));
+      const {id,index}=item,q=bank[id][index];
+      heading.textContent=skill(id);
+      add(sheet,'div','explain-meta','EXPLAIN IT  ·  EXAMPLE '+(index+1)+'  /  2');
+      const title=add(sheet,'h2','',q.prompt);
+      title.id='explain-title';
+      title.tabIndex=-1;
+      const field=add(sheet,'label','explain-field');
+      add(field,'strong','','Your answer');
+      const input=add(field,'textarea');
+      input.autocomplete='off';
+      input.spellcheck=false;
+      input.rows=3;
+      input.maxLength=600;
+      input.placeholder='Write one or two sentences…';
+      const note=add(sheet,'p','explain-note','Your words stay here. Only your self-check is saved.');
+      const warning=add(sheet,'p','explain-error');
+      warning.setAttribute('role','alert');
+      const actions=add(sheet,'div','explain-actions');
+      button(actions,'exit','I’m stuck',()=>reveal(true));
+      const compare=button(actions,'primary','Compare answer',()=>reveal(false));
+      compare.disabled=true;
+      input.oninput=()=>{compare.disabled=!input.value.trim();};
+      function mark(score){
+        const ok=record(state,item,today(),score,save);
+        dirty=dirty||ok;
+        warning.textContent=ok?'':'Your self-check could not be saved.';
+        return ok;
+      }
+      function reveal(stuck){
+        if(!live()||!compare.isConnected||!stuck&&!input.value.trim())return;
+        input.readOnly=true;
+        if(!input.value.trim())field.remove();
+        // Revealing a solution, even when interrupted, leaves a retry.
+        const stored=mark(-1);
+        actions.replaceChildren();
+        note.remove();
+        const review=document.createElement('div');
+        review.className='explain-review';
+        sheet.insertBefore(review,warning);
+        const caption=add(review,'h3','',stuck?'Two key ideas':'Which ideas did you include?');
+        caption.tabIndex=-1;
+        if(!stuck)add(review,'p','explain-note','Tick each idea you covered, even in different words.');
+        const boxes=q.points.map((point,i)=>{
+          const line=add(review,stuck?'div':'label','explain-point');
+          const box=add(line,stuck?'span':'input','',stuck?i+1:undefined);
+          if(!stuck)box.type='checkbox';
+          add(line,'span','',point);
+          return box;
+        });
+        if(stuck)complete(-1,stored);
+        else button(actions,'primary','Save self-check',()=>{
+          if(!live()||!actions.querySelector('.primary')||review.dataset.complete)return;
+          const score=boxes.filter(box=>box.checked).length;
+          if(!mark(score))return;
+          complete(score,true);
+        });
+        caption.focus({preventScroll:true});
+        actions.scrollIntoView({block:'nearest'});
+      }
+      function complete(score,stored){
+        const review=sheet.querySelector('.explain-review');
+        review.dataset.complete='true';
+        for(const box of review.querySelectorAll('input'))box.disabled=true;
+        const banner=add(review,'div','explain-result');
+        banner.setAttribute('role','status');
+        if(score===2)banner.classList.add('full');
+        const count=score===-1?'Example viewed':score+' / 2 ideas';
+        const message=score===2?'Both ideas covered':count+(stored?' · Saved to Mistakes':'');
+        add(banner,'strong','',message);
+        actions.replaceChildren();
+        const next=fromBook?null:choose(state,topic(id),today(),item,seen);
+        if(next){
+          const other=score<2&&next.id===id;
+          button(actions,'exit','Done',()=>finish(true));
+          button(actions,'primary',other?'Try a similar one':'Next question',()=>{if(live())show(next);});
+        }else{
+          if(!fromBook){
+            const rows=clean(state.networkChecks);
+            const count=slots.filter(entry=>topic(entry.id)===topic(id)&&rows[key(entry)]?.score===2).length;
+            add(banner,'span','',count===6?'Topic complete · 6 / 6':count+' / 6 explanations complete');
+          }
+          button(actions,'primary',fromBook?'Back to mistakes':'Done',()=>finish(true));
+        }
+        actions.querySelector('.primary').focus({preventScroll:true});
+        actions.scrollIntoView({block:'nearest'});
+      }
+      sheet.scrollTop=0;
+      title.focus({preventScroll:true});
+    }
+    panel.showModal();
+    show(first);
+  }
+  return Object.freeze({picker,clean,pending,record,choose,mistakes,offer,stop:()=>dismiss?.(false)});
 })();
 
 ;

@@ -1962,6 +1962,54 @@ main:has(.oop-space){width:min(95%,1170px)}
   .pp-row{gap:9px}
 }
 
+.explain-tools{display:flex;align-items:center;gap:16px;margin:0 0 16px}
+.explain-tools p,.explain-note{color:var(--muted);font-size:14px;line-height:1.45}
+.explain-switch{display:flex;align-items:center;padding:4px;border-radius:15px;background:#e5efea;flex:none}
+.explain-switch button{border-radius:11px;color:var(--muted);padding:5px 16px;min-height:38px;font-size:14px}
+.explain-switch [aria-pressed=true]{color:var(--leaf);background:white;box-shadow:0 1px 4px #143a2a20}
+.explain-grid i.retry{background:#dda33c}
+.grid[hidden],.explain-misses[hidden],.explain-grid:not([hidden])~.network-mixed{display:none}
+dialog.explain-panel{padding:0;width:min(94%,570px);max-width:none;max-height:92vh;max-height:92dvh;border:0;border-radius:24px;overflow:hidden;box-shadow:0 18px 55px #08261d38;overscroll-behavior:contain}
+.explain-panel[open]{display:flex;flex-direction:column}
+.explain-panel::backdrop{background:#0a312f88;backdrop-filter:blur(4px)}
+.explain-bar{display:flex;flex:none;justify-content:space-between;align-items:center;gap:10px;color:#155547;background:#e8f5ee;padding:8px 25px}
+.explain-bar button{color:var(--leaf);font-size:14px}
+.explain-bar button:hover,.explain-actions .exit:hover{text-decoration:underline}
+.explain-body{overflow-y:auto;overscroll-behavior:contain;padding:24px 26px 25px;scrollbar-width:thin;scrollbar-color:#bed4cb transparent;overflow-wrap:anywhere}
+.explain-meta{color:var(--leaf);font-size:12px;letter-spacing:.11em;white-space:pre-wrap;font-weight:760}
+.explain-body h2{font-size:clamp(18px,2.3vw,22px);line-height:1.38;letter-spacing:-.015em;margin:9px 0 20px}
+.explain-body :is(h2,h3):focus{outline:none}
+.explain-field{display:grid;gap:6px;font-size:15px}
+.explain-field textarea{font:400 16px/1.5 "Segoe UI",system-ui,sans-serif;resize:vertical;min-height:80px;max-height:34vh;width:100%;color:var(--ink);border:1.5px solid #a8c7bb;background:#fcfefd;border-radius:13px;padding:12px 14px}
+.explain-field textarea:focus-visible{outline:3px solid #a4dece;border-color:var(--leaf)}
+.explain-field textarea:read-only{background:#f3f7f5;border-color:#e6eee9}
+.explain-note{margin-top:7px}
+.explain-error:not(:empty){font-size:14px;margin-top:12px;color:#973522}
+.explain-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px;padding-bottom:4px}
+.explain-actions .exit{color:var(--leaf);font-size:15px;min-width:68px}
+.explain-actions .primary:only-child{width:100%}
+.explain-actions button:disabled{box-shadow:none;background:#e4ebe7;color:#526962;cursor:default;transform:none}
+.explain-review h3{font-size:17px;margin:16px 0 0}
+.explain-review .explain-note{margin:3px 0 12px}
+.explain-point{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--line);padding:12px 14px;border-radius:13px;margin-top:8px;font-size:15px}
+.explain-point:has(input:checked){background:#eefaf4;border-color:#86c9ae}
+.explain-point:has(input:enabled){cursor:pointer}
+.explain-point:has(input:enabled):hover{border-color:var(--leaf)}
+.explain-point>span:first-child,.explain-point input{accent-color:var(--leaf);height:20px;width:20px;flex:none;cursor:inherit;margin:1px 0 0}
+.explain-point>span:first-child{display:grid;place-items:center;font-weight:700;font-size:13px;background:#e5f5ed;color:var(--leaf);border-radius:50%}
+.explain-result{background:#fff4db;color:#784f15;border-radius:13px;text-align:center;font-size:15px;padding:13px;margin-top:16px}
+.explain-result.full{background:var(--pale);color:var(--leaf)}
+.explain-result span{display:block;margin-top:3px;font-size:14px}
+@media(max-width:680px){
+  .explain-tools{align-items:stretch;flex-direction:column;gap:8px}
+  .explain-switch button{flex:1 1 0;min-height:42px;padding-inline:4px}
+  .explain-tools p{font-size:13px;text-align:center}
+  .explain-bar{padding:6px 18px}
+  .explain-body{padding:18px}
+  .explain-actions .primary{padding-inline:13px;font-size:15px}
+  .explain-point{padding:11px;gap:10px}
+}
+
 #profile[data-student-login=guest]{background:var(--leaf);color:#fff;padding-inline:15px}
 #profile[data-student-login=guest]::after{display:none}
 #profiles.student-dialog,.student-account{
