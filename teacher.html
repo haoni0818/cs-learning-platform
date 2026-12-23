@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CQyiSOQhTkZJl282AkPdXu9fbl4u9zyIAhqSx8K5BAg='; style-src 'sha256-F3SRHs3x2Fk8GhWLrUT1q3iJ3qyNz8lTHNcgeCCO1X4='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hyoN40mt7/RelVhf3hPyxYDm0IcSI8fwp+St8WlkBS4='; style-src 'sha256-F3SRHs3x2Fk8GhWLrUT1q3iJ3qyNz8lTHNcgeCCO1X4='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -593,7 +593,7 @@ button.qr-approved:hover{background:#084e40}
 
 </section>
 </main>
-<script src="./cloud.js?v=9a8a465b36f5"></script>
+<script src="./cloud.js?v=85c616c130ef"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -1881,6 +1881,9 @@ window.PaperFocus=(()=>{
     ['Data compression','Run-length encoding','Maximum run length','Dictionary coding','Space saved']
   ].map(([name,...skills])=>Object.freeze({name,skills:Object.freeze(skills)})));
   const skill=id=>Number.isInteger(id)&&id>=0&&id<24;
+  // G12 uses the same seven-day evidence rules and example rotation.
+  // Keep G11 teacher choices limited to the original Chapter 1 skills.
+  const reviewable=id=>skill(id)||(id>=84&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;
@@ -1919,7 +1922,7 @@ window.PaperFocus=(()=>{
   // A check-in has a Shanghai date, not a time. A round on the day marks
   // were returned might precede the feedback. Only later dates qualify.
   function recall(state,id,returnedDay,today){
-    if(!skill(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
+    if(!reviewable(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
         !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
     const seen=new Set(),independent=new Set();
     let count=0,result={status:'none',day:null,count,fresh:false};
@@ -1998,7 +2001,7 @@ window.PaperFocus=(()=>{
   }
   function example(state,id,today,count){
     const first=window.GuestRecall.pick(state,id,today,count);
-    if(!skill(id)||!Number.isInteger(first))return first;
+    if(!reviewable(id)||!Number.isInteger(first))return first;
     const seen=new Set([state.recent?.[id]]);
     for(let d=today-6;d<today;d++){
       const rows=state.logs?.[d];
@@ -2107,7 +2110,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=84#skill/'+id;
+        link.href='./?v=85#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
