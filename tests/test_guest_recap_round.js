@@ -17,7 +17,7 @@ const items=[
     choices:['1 > 2','1 = 2','1 < 2'],answer:2,why:'One is less than two.',tip:'Read the comparison sign.'},
 ];
 
-function fixture(questions=items,save=()=>true){
+function fixture(questions=items,save=()=>true,options={}){
   const all=e=>e.children.flatMap(n=>[n,...all(n)]);
   const calls=[],exits=[],window={};
   function add(host,tag,className='',textContent=''){
@@ -54,8 +54,8 @@ function fixture(questions=items,save=()=>true){
     return submit;
   }
   vm.runInNewContext(source,{window});
-  const mount=()=>window.RecapRound.mount(panel,{add,button,title:'Programming',items:questions,
-    exit:()=>exits.push(true),finish:results=>{calls.push(structuredClone(results));return save();}});
+  const mount=()=>window.RecapRound.mount(panel,{add,button,title:'Programming',items:questions,...options,
+    exit:()=>exits.push(true),finish:results=>{calls.push(structuredClone(results));return save(results);}});
   mount();
   return {mount,one,nodes,choices,select,check,calls,exits,next:()=>one('primary').onclick()};
 }
@@ -148,4 +148,88 @@ test('remounting retires previous controls and a second miss cannot create anoth
   check(items[1].choices[2]);
   assert.deepEqual(calls,[[{id:'loop',index:1,first:false,correct:false}]]);
   assert.equal(one('primary').textContent,'Back to review');
+});
+
+test('sharing needs a saved round, a share callback and a deliberate click',()=>{
+  for(const [saved,enabled] of [[true,true],[false,true],[true,false]]){
+    let shared=0,read=0;
+    const {one,check,next,exits}=fixture([items[0]],()=>saved,{
+      share:enabled?async()=>{shared++;}:undefined,
+      outcome:()=>{read++;return 'Recalled twice on different days.';},
+      backLabel:'Back to Today',
+    });
+    assert.equal(one('recap-share-button'),undefined);
+    check('a[1]');
+    assert.equal(!!one('recap-share-button'),saved&&enabled);
+    assert.equal(read,Number(saved));
+    if(saved)assert.match(one('recap-round-outcome').textContent,/Recalled twice/);
+    assert.equal(one('primary').textContent,'Back to Today');
+    const old=one('recap-share-button');
+    next();
+    old?.onclick();
+    assert.equal(exits.length,1);
+    assert.equal(shared,0);
+  }
+});
+
+test('sharing passes a fresh result snapshot, blocks repeat clicks and retries only on request',async()=>{
+  const sent=[];
+  let finishShare;
+  const {check,one,next,calls,exits}=fixture(items.slice(0,3),results=>{
+    results[0].id='modified';
+    return true;
+  },{
+    share:async rows=>{
+      sent.push(structuredClone(rows));
+      rows[0].correct=false;
+      if(sent.length===1)throw Error('private transport details');
+      await new Promise(resolve=>{finishShare=resolve;});
+    },
+  });
+  for(const choice of ['a[1]',items[1].choices[0],'b[3]',items[1].choices[1]]){
+    check(choice);
+    assert.equal(one('recap-share-button'),undefined);
+    next();
+  }
+  check('b[3]');
+  assert.equal(sent.length,0);
+  assert.match(one('recap-round-share').children[0].textContent,/topics.*first try.*corrected.*retry.*No answers or history/);
+  const button=one('recap-share-button');
+  assert.equal(button.textContent,'Share with teacher');
+  await button.onclick();
+  assert.equal(button.disabled,false);
+  assert.equal(button.textContent,'Try sharing again');
+  assert.doesNotMatch(one('recap-share-status').textContent,/private transport/);
+  assert.deepEqual(sent,calls);
+  const pending=button.onclick();
+  assert.equal(button.disabled,true);
+  await button.onclick();
+  assert.deepEqual(sent,[calls[0],calls[0]]);
+  finishShare();
+  await pending;
+  await button.onclick();
+  assert.equal(sent.length,2);
+  assert.equal(calls.length,1);
+  assert.equal(exits.length,0);
+  assert.equal(one('recap-share-button'),undefined);
+  assert.match(one('recap-share-status').textContent,/Shared with your teacher/);
+  assert.equal(one('primary').textContent,'Back to review');
+});
+
+test('leaving while sharing does not wait, redirect or affect a new round',async()=>{
+  let done;
+  const {mount,one,check,next,exits}=fixture([items[0]],()=>true,{
+    share:()=>new Promise(resolve=>{done=resolve;}),
+    outcome:()=>{throw Error('unavailable');},
+  });
+  check('a[1]');
+  const pending=one('recap-share-button').onclick();
+  next();
+  assert.equal(exits.length,1);
+  mount();
+  done();
+  await pending;
+  assert.equal(exits.length,1);
+  assert.equal(one('recap-share-status'),undefined);
+  assert.equal(one('primary').textContent,'Check answer');
 });

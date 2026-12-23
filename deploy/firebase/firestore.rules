@@ -49,6 +49,41 @@ service cloud.firestore {
       allow update: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid(resource.data);
     }
 
+    // Only an explicitly shared round goes here. One entry per public topic
+    // and student, with no code, question, answer or private profile data.
+    match /topicShares/{uid} {
+      function outcome(row) {
+        let now = request.time.toMillis() + 28800000;
+        return row is map && row.keys().hasOnly(['day','result'])
+          && row.keys().hasAll(['day','result'])
+          && row.result in ['first','corrected','retry']
+          && row.day is int && row.day >= 0 && row.day < 3000000
+          && row.day * 86400000 <= now && now < (row.day + 1) * 86400000;
+      }
+      function check(data, changed, name) {
+        return !changed.hasAny([name]) || (name in data && outcome(data[name]));
+      }
+      function topics(data, changed, keys) {
+        return data.keys().hasOnly(keys)
+          && check(data,changed,keys[0]) && check(data,changed,keys[1])
+          && check(data,changed,keys[2]) && check(data,changed,keys[3])
+          && check(data,changed,keys[4]) && check(data,changed,keys[5])
+          && check(data,changed,keys[6]) && check(data,changed,keys[7]);
+      }
+      function valid(old) {
+        let data = request.resource.data;
+        let changed = data.diff(old).affectedKeys();
+        return data.size() > 0 && changed.size() <= 3 && data.keys().hasAll(old.keys()) && (
+          (studentIn('g11') && topics(data, changed,
+            ['array','stack','queue','linked','records','trace','parameters','testing'])) ||
+          (studentIn('g12') && topics(data, changed,
+            ['gates','processor','scheduling','paging','translation','pathfinding','learning','floating'])));
+      }
+      allow get, list: if roleIs('teacher');
+      allow create: if self(uid) && valid({});
+      allow update: if self(uid) && valid(resource.data);
+    }
+
     // Separate from progress so a first visit cannot claim a guest import.
     // The only preference is a one-time server timestamp. Credentials stay
     // in Firebase Authentication and never belong in these documents.

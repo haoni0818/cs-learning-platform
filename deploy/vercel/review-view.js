@@ -4,7 +4,7 @@ window.TopicReview=(()=>{
   const engine=window.ReviewSets;
   const chooseBank=(state,cloud)=> (cloud?cloud.g12:state.chapter===3)?window.RecapG12:window.RecapG11;
   function mount(host,api){
-    const {state,add,button,cloud,save,exit,day,fromBook,topic}=api;
+    const {state,add,button,cloud,save,exit,day,fromBook,topic,fromToday,followUp}=api;
     const root=add(host,'section','lesson case-panel recap-panel');
     const bank=chooseBank(state,cloud);
     const school=bank===window.RecapG12?'G12 · Paper 3':'G11 · Paper 2';
@@ -21,12 +21,24 @@ window.TopicReview=(()=>{
       const rows=engine.clean(state),items=engine.questions(selection,rows);
       clear();
       const round=current;
-      let finished=false;
-      window.RecapRound.mount(root,{add,button,items,title:'Topic review',exit:()=>{if(round===current)show();},
+      let finished=false,stamp,outcome;
+      const share=cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async results=>{
+        if(!alive()||round!==current)throw Error('This round is no longer open.');
+        if(stamp!==day())throw Object.assign(Error('Day changed.'),{code:'round-closed'});
+        const report=results.map(r=>({id:r.id,result:r.first?'first':r.correct?'corrected':'retry'}));
+        await cloud.shareTopics(stamp,report);
+      }:undefined;
+      window.RecapRound.mount(root,{add,button,items,title:'Topic review',share,
+        backLabel:fromToday?'Back to Today':undefined,
+        outcome:()=>outcome,
+        exit:()=>{if(round===current){if(fromToday)exit();else show();}},
         finish:results=>{
           if(finished||!alive()||round!==current)return false;
           finished=true;
-          return engine.record(state,items,results,day(),save);
+          stamp=day();
+          if(!engine.record(state,items,results,stamp,save))return false;
+          outcome=engine.outcome(rows,engine.clean(state),items,stamp);
+          return true;
         }
       });
     }
@@ -35,7 +47,7 @@ window.TopicReview=(()=>{
       clear();
       const view=add(root,'div','topic-plan');
       const top=add(view,'div','case-bar');
-      button(top,'exit',fromBook?'‹ Mistakes':'‹ Practice',exit);
+      button(top,'exit',fromToday?'‹ Today':fromBook?'‹ Mistakes':'‹ Practice',exit);
       add(top,'small','',school);
       const title=add(view,'h1','','Topic review');
       title.tabIndex=-1;title.focus({preventScroll:true});
@@ -57,7 +69,7 @@ window.TopicReview=(()=>{
         if(['Retry','Ready','Corrected','Recalled twice'].includes(status))label.dataset.stage=status;
       }
       button(card,'primary topic-start','Start review',()=>launch(selection));
-      add(view,'p','topic-note','Questions rotate after each round. Answer correctly on the first try on two different days to earn “Recalled twice”.');
+      add(view,'p','topic-note','Answer correctly on the first try on two different days to earn “Recalled twice”. Try a new question a week later.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
@@ -130,6 +142,10 @@ window.TopicReview=(()=>{
     }
     const retry=topic&&engine.all().find(t=>t.id===topic);
     const load=async()=>{
+      if(fromToday&&followUp?.length){
+        const list=followUp.map(id=>bank.find(t=>t.id===id));
+        if(list.every(Boolean)&&list.length<=3)return launch(list);
+      }
       if(cloud)try{
         const ids=await cloud.reviewCode();
         if(ids)assigned=teacherSet(ids);

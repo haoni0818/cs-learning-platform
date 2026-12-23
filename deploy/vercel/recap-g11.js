@@ -35,9 +35,9 @@ window.RecapG11=[
   {id:'stack',name:'Stacks',chapter:10,items:[
     {
       prompt:'An empty stack receives these operations in order. Which item does the final POP return?',
-      code:'PUSH A\nPUSH B\nPOP\nPUSH C\nPOP\nPOP',
-      choices:['B','C','A'],answer:2,
-      why:'The first POP removes B. The next removes C, leaving A for the final POP.',
+      code:'PUSH 10\nPUSH 20\nPOP\nPUSH 30\nPOP\nPOP',
+      choices:['20','30','10'],answer:2,
+      why:'The first POP removes 20. The next removes 30, leaving 10 for the final POP.',
       tip:'Add and remove items at the same end of your sketch.'
     },
     {

@@ -52,6 +52,8 @@
   const teacherPicks=new WeakMap();
   let previewOnly=false;
   const skillPath=()=>location.hash.startsWith('#skill');
+  const boardPath=()=>location.hash.startsWith('#topic');
+  const reviewCourse=()=> (profiles.cloud?window.ClassCloud.g12:state.chapter===3)?'g12':'g11';
   const sceneProgress=()=>window.StudyScenes.progress(state,day());
   function rememberScenes(before){
     const after=sceneProgress();
@@ -393,9 +395,15 @@
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
   }
-  function openReview(topic){
-    const fromBook=!!topic||location.hash==='#review'&&history.state?.fromBook===true;
+  function openReview(topic,followUp){
+    const fromToday=!!followUp||location.hash==='#review'&&history.state?.fromToday===true;
+    const fromBook=!fromToday&&(!!topic||location.hash==='#review'&&history.state?.fromBook===true);
     const exit=()=>{
+      if(fromToday){
+        backToToday();
+        const next=app.querySelector('.goal-extra:not([hidden])')||app.querySelector('.goal-row');
+        next?.focus({preventScroll:true});return;
+      }
       try{history.replaceState(null,'',fromBook?'#mistakes':'#practice');}catch{}
       openTab(fromBook?'mistakes':'skills');home();
       const source=fromBook?app.querySelector('.topic-misses summary'):app.querySelector('.topic-entry');
@@ -405,8 +413,8 @@
       }else revealBook();
     };
     clear();session=null;reset.hidden=true;homeworkOpen=false;
-    try{history.replaceState({fromBook},'','#review');}catch{}
-    review.mount(app,{state,add,button,save,day,exit,fromBook,topic,
+    try{history.replaceState({fromBook,fromToday},'','#review');}catch{}
+    review.mount(app,{state,add,button,save,day,exit,fromBook,topic,fromToday,followUp,
       cloud:profiles.cloud?window.ClassCloud:null});
   }
   // Leaving the round to propose a change must not finish the round twice.
@@ -1189,7 +1197,7 @@
   }
   function reviewChoice(today){
     const {due:skills}=dueSet(dueNow().filter(r=>currentSkill(r.id)),3);
-    return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today),
+    return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today),course:reviewCourse(),
       skillName:id=>skillFor(id).name,cardName:id=>cardTopic(id).name});
   }
   // Both launchers use the same validated item, even when the weekly
@@ -1226,6 +1234,7 @@
           choice.item?.id!==prior.item?.id||choice.item?.index!==prior.item?.index||
           choice.item?.day!==prior.item?.day)return;
       const {type,item}=choice;
+      if(type==='topic')return openReview(null,item.topics);
       if(type==='case')return openCase(item.mode,item.id,'today');
       if(type==='lab')return openLab(item.id,'today');
       if(type==='example'||type==='network'){
@@ -2117,6 +2126,9 @@
   }
   async function init(){
     try{
+      if(boardPath()){
+        previewOnly=true;topics=[];route();return;
+      }
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
@@ -2174,7 +2186,16 @@
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
-    if(previewOnly&&!skillPath()){location.reload();return;}
+    if(boardPath()){
+      if(!previewOnly){location.reload();return;}
+      document.body.classList.add('skill-preview');
+      document.title='Topic review · Class board';
+      app.replaceChildren();reset.hidden=true;
+      const id=/^#topic\/([a-z]+)$/.exec(location.hash)?.[1];
+      window.TopicBoard.mount(app,{id,add,button,showList:location.hash==='#topic'});
+      return;
+    }
+    if(previewOnly&&(!skillPath()||!topics.length)){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(['#homework','#papers','#g12-homework'].includes(location.hash)||
@@ -2285,7 +2306,7 @@
     state=fresh();read();home();
   });
   document.addEventListener('visibilitychange',()=>{
-    if(topics&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
+    if(topics&&!previewOnly&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
       if(renderedDay!==day())home();
       else refreshPapers?.();
     }

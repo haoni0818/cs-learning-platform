@@ -30,7 +30,7 @@ window.NextReview=(()=>{
     return rows.sort(byDay);
   }
 
-  function pick({state,today,current,skills,deck,skillName,cardName}){
+  function pick({state,today,current,skills,deck,skillName,cardName,course}){
     const sessions=state.sessions||{};
     // One shared slot per activity. Never displace a scheduled set containing
     // another course. It can still be completed from the account-wide book.
@@ -54,6 +54,8 @@ window.NextReview=(()=>{
       return {type:'apply',label:'Finish one question',name:skillName(apply.ids[0])};
     }
     const options=choices(state,today);
+    const review=window.ReviewSets?.ready(state,today,course);
+    if(review)options.push(review);
     if(ready.length){
       const id=ready[0];
       // Legacy Again ratings have no date. Keep them available without

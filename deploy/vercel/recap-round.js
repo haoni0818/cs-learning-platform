@@ -1,7 +1,7 @@
 'use strict';
 
 window.RecapRound=(()=>{
-  function mount(panel,{add,button,items,exit,finish,title}){
+  function mount(panel,{add,button,items,exit,finish,title,share,outcome,backLabel='Back to review'}){
     panel.replaceChildren();
     const root=add(panel,'div','recap-round');
     let closed=false,completed=false;
@@ -12,24 +12,53 @@ window.RecapRound=(()=>{
       exit();
     }
     const bar=add(root,'div','case-bar');
-    const back=button(bar,'exit','‹ Review',leave);
+    const back=button(bar,'exit',backLabel==='Back to review'?'‹ Review':'‹ '+backLabel.replace(/^Back to /,''),leave);
     add(bar,'strong','',title);
     if(!items.length){
       add(root,'p','case-stats','No questions available for this round.');
       return;
     }
     const results=items.map(({id,index})=>({id,index,first:false,correct:false}));
+    const copyResults=()=>results.map(r=>({...r}));
     const missed=[];
     const progress=add(root,'div','case-progress');
     progress.setAttribute('aria-hidden','true');
     const segments=items.map(()=>add(progress,'i',''));
     const stage=add(root,'div','case-stage');
 
+    function offerShare(){
+      const area=add(stage,'div','recap-round-share');
+      const status=add(area,'p','recap-share-status','Optional · Share today’s date, topics and results (first try, corrected or retry). No answers or history.');
+      status.setAttribute('role','status');
+      const send=button(area,'recap-share-button','Share with teacher',async()=>{
+        if(!active()||send.disabled)return;
+        send.disabled=true;
+        send.textContent='Sharing…';
+        try{
+          await share(copyResults());
+        }catch(error){
+          if(!active())return;
+          if(error?.code==='round-closed'){
+            send.remove();
+            status.textContent='Sharing closed at midnight in Shanghai. Your practice result is saved.';
+            return;
+          }
+          status.textContent='Could not confirm delivery. You can leave or resend just this round’s topics and results.';
+          send.textContent='Try sharing again';
+          send.disabled=false;
+          return;
+        }
+        if(!active())return;
+        send.remove();
+        status.textContent='Shared with your teacher.';
+      });
+    }
+
     function summary(){
       completed=true;
       back.hidden=true;
       let saved=false;
-      try{saved=finish(results.map(r=>({...r})))===true;}catch{}
+      try{saved=finish(copyResults())===true;}catch{}
       if(!active())return;
       const block=add(stage,'section','recap-round-summary');
       add(block,'h3','','Round complete');
@@ -44,8 +73,13 @@ window.RecapRound=(()=>{
       if(!saved){
         const warning=add(block,'p','error','Could not save this round on this device.');
         warning.setAttribute('role','status');
+      }else if(typeof outcome==='function'){
+        let message;
+        try{message=outcome();}catch{}
+        if(typeof message==='string'&&message.trim())add(block,'p','recap-round-outcome',message.trim());
       }
-      button(stage,'primary','Back to review',leave);
+      button(stage,'primary',backLabel,leave);
+      if(saved&&typeof share==='function')offerShare();
     }
 
     function show(position,retry=false){

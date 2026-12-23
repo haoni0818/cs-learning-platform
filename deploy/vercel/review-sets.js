@@ -47,6 +47,7 @@ window.ReviewSets=(()=>{
   function status(row,day){
     if(!row)return 'New';
     if(row.result==='retry')return 'Retry';
+    if(row.step===2&&row.day+7<=day)return 'Week check';
     if(row.step===2)return 'Recalled twice';
     if(row.day<day)return 'Ready';
     return row.result==='corrected'?'Corrected':'Check tomorrow';
@@ -55,13 +56,41 @@ window.ReviewSets=(()=>{
     // A fresh miss comes first. Move checks already passed today out of the
     // way, giving new topics a chance before extra practice.
     function priority(r){
-      if(!r)return 2;
+      if(!r)return 3;
       if(r.result==='retry')return 0;
       if(r.day<day&&r.step<2)return 1;
-      return r.step===2?4:3;
+      if(r.step===2&&r.day+7<=day)return 2;
+      return r.step===2?5:4;
     }
     return bank.slice().sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
       (rows[a.id]?.day??0)-(rows[b.id]?.day??0)).slice(0,3);
+  }
+  function ready(state,day,course){
+    const bank=course==='g12'?window.RecapG12:window.RecapG11;
+    const rows=clean(state);
+    const due=bank.filter(t=>{
+      const row=rows[t.id];
+      return row&&row.day+(row.step===2?7:1)<=day;
+    });
+    if(!due.length)return null;
+    const batch=select(due,rows,day);
+    const first=batch[0];
+    const dates=batch.map(t=>rows[t.id].day+(rows[t.id].step===2?7:1));
+    const signature=batch.map(t=>t.id+'.'+rows[t.id].day+'.'+rows[t.id].index).join('/');
+    return {type:'topic',due:Math.min(...dates),item:{id:signature,topics:batch.map(t=>t.id)},
+      name:(course==='g12'?'Paper 3':'Paper 2')+(batch.every(t=>rows[t.id].step===2)?' · Week check':' · Topic review'),
+      label:batch.length===1?'Revisit '+first.name:'Revisit '+batch.length+' topics'};
+  }
+  function outcome(before,after,items,day){
+    const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
+    const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
+    if(kept.length)return kept.length===1?'Remembered a week later · '+kept[0].topic:
+      'Remembered '+kept.length+' topics a week later.';
+    if(twice.length)return twice.length===1?'Recalled twice · '+twice[0].topic:
+      'Recalled twice · '+twice.length+' topics on different days.';
+    if(items.some(t=>after[t.id]?.result==='retry'))return 'Find the explanation and a new question in Mistakes.';
+    if(items.some(t=>after[t.id]?.step<2))return 'Try a different question tomorrow to check what stuck.';
+    return 'Next check in a week.';
   }
   function questions(topics,rows){
     return topics.map(({id,name,items,start})=>{
@@ -76,5 +105,5 @@ window.ReviewSets=(()=>{
         question:t.items[rows[t.id].lastMiss]}))
       .sort((a,b)=>a.correct-b.correct);
   }
-  return Object.freeze({all,clean,record,questions,status,select,misses});
+  return Object.freeze({all,clean,record,questions,status,select,ready,outcome,misses});
 })();

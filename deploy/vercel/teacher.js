@@ -69,6 +69,7 @@
   function resetScreen() {
     dashboard.hidden = true;
     window.TeacherGoals?.reset();
+    window.TeacherTopics?.reset();
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
@@ -218,6 +219,7 @@
         form.hidden = true;
         dashboard.hidden = false;
         window.TeacherGoals?.start();
+        window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();
         if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
       }
@@ -275,6 +277,7 @@
   refresh.onclick = () => {
     if (!signedIn || refresh.disabled) return;
     window.TeacherGoals?.refresh();
+    window.TeacherTopics?.refresh();
     loadClass(epoch);
   };
   logout.onclick = () => {

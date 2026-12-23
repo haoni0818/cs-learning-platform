@@ -101,6 +101,10 @@ PAGE = """<!doctype html>
   </div>
   <p id="class-status"></p>
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
+  <details id="teacher-topics" class="panel">
+    <summary>Topic review</summary>
+    <a class="all-topic-boards" href="./?v=98#topic" target="_blank" rel="noopener noreferrer">Project any topic ↗</a>
+  </details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
@@ -194,6 +198,8 @@ def render():
         (assets / "paper-card-teacher.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher-goals.js").read_text("utf-8"),
+        (assets / "topic-catalog.js").read_text("utf-8"),
+        (assets / "teacher-topics.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
@@ -201,6 +207,7 @@ def render():
              + (assets / "g12-teacher.css").read_text("utf-8")
              + (assets / "g12-insights.css").read_text("utf-8")
              + (assets / "teacher-goals.css").read_text("utf-8")
+             + (assets / "teacher-topics.css").read_text("utf-8")
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")
