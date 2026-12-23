@@ -1,0 +1,34 @@
+.recap-round{overflow-wrap:anywhere}
+.recap-round .case-bar{display:flex;gap:12px;min-height:44px}
+.recap-round .case-bar .exit{flex:none}
+.recap-round .case-bar strong{margin-left:auto;text-align:right;line-height:1.25}
+.recap-round .case-bar .exit[hidden]+strong{margin-inline:auto}
+.recap-round .case-progress .current{background:#73c7b2}
+.recap-round .case-progress .missed{background:#eab35c}
+.recap-round .case-meta{font-variant-numeric:tabular-nums}
+.recap-round .case-prompt,.recap-round .case-choice-text,.recap-round .feedback p,
+.recap-round-code,.recap-round-tip span{white-space:pre-wrap;tab-size:2}
+.recap-round-code{font:500 15px/1.5 "Cascadia Mono",Consolas,monospace;color:#214d47;
+  background:#f1f6f5;border-radius:14px;padding:14px 16px;margin:0 0 15px}
+.recap-round-tip{display:flex;align-items:baseline;gap:10px;background:#fff5df;color:#71471d;
+  border-radius:12px;font-size:15px;line-height:1.45;padding:12px 14px;margin-bottom:15px}
+.recap-round-tip strong{flex:none}
+.recap-round .feedback{margin:0 0 17px;padding:15px 17px;line-height:1.45;outline:none}
+.recap-round .feedback>strong{font-size:17px;color:var(--leaf)}
+.recap-round .feedback.no>strong{color:#80450d}
+.recap-round-pick{font-size:14px}
+.recap-round-answer{font-weight:680;color:#104e42}
+.recap-round-why{font-size:15px;color:#354e47}
+.recap-round-summary{text-align:center;margin:18px 0}
+.recap-round-summary h3{font-size:19px;letter-spacing:-.02em;margin:0 0 12px}
+.recap-round-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.recap-round-counts>div+div{border-left:1px solid var(--line)}
+.recap-round-counts strong{display:block;font-size:25px;color:var(--leaf);line-height:1.2}
+.recap-round-counts span{font-size:14px;color:var(--muted)}
+@media(max-width:530px){
+  .recap-round-code{font-size:14px;padding:11px 12px}
+  .recap-round .case-prompt{font-size:clamp(18px,5.4vw,20px)}
+  .recap-round-tip,.recap-round .feedback{padding:11px 12px}
+  .recap-round .primary{padding-inline:12px}
+  .recap-round-counts span{font-size:13px}
+}

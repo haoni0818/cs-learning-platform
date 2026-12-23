@@ -1,0 +1,151 @@
+'use strict';
+
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../deploy/vercel/recap-round.js'),'utf8');
+const items=[
+  {topic:'Array indices',id:'array',index:2,prompt:'Which element is first?',
+    code:'DECLARE a : ARRAY[1:3] OF INTEGER',choices:['a[1]','a[0]','a[3]'],answer:0,
+    why:'The lower bound is 1.',tip:'Look at the first bound.'},
+  {topic:'Loops',id:'loop',index:1,prompt:'Which loop runs twice?',
+    choices:['FOR i ← 2 TO 2\nNEXT i','FOR i ← 0 TO 1\nNEXT i','FOR i ← 0 TO 2\nNEXT i'],answer:1,
+    why:'Both 0 and 1 are included.',tip:'Include both endpoints.'},
+  {topic:'Array indices',id:'array',index:0,prompt:'Which element is last?',
+    code:'DECLARE b : ARRAY[0:2] OF INTEGER',choices:['b[0]','b[3]','b[2]'],answer:2,
+    why:'The upper bound is 2.',tip:'Find the upper bound.'},
+  {topic:'Logic',id:'logic',index:3,prompt:'Which is true?',
+    choices:['1 > 2','1 = 2','1 < 2'],answer:2,why:'One is less than two.',tip:'Read the comparison sign.'},
+];
+
+function fixture(questions=items,save=()=>true){
+  const all=e=>e.children.flatMap(n=>[n,...all(n)]);
+  const calls=[],exits=[],window={};
+  function add(host,tag,className='',textContent=''){
+    const node={tag,className,textContent,children:[],parent:host,
+      get isConnected(){return this===panel||!!this.parent?.isConnected;},
+      contains(n){return all(this).includes(n);},
+      setAttribute(k,v){this[k]=v;},
+      focus(){this.focused=true;},
+      remove(){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;},
+      replaceChildren(){for(const n of this.children)n.parent=null;this.children=[];},
+    };
+    host?.children.push(node);return node;
+  }
+  function button(host,cls,label,fn){
+    const node=add(host,'button',cls,label);
+    node.onclick=fn;node.type='button';return node;
+  }
+  const panel=add(null,'section');
+  const nodes=cls=>all(panel).filter(n=>n.className.split(' ').includes(cls));
+  const one=cls=>nodes(cls)[0];
+  const choices=()=>nodes('case-choice-text').map(n=>n.textContent);
+  function select(choice){
+    const options=all(panel).filter(n=>n.type==='radio');
+    const n=choices().indexOf(choice);
+    assert(n>=0,'Missing choice '+choice);
+    options.forEach((option,i)=>{option.checked=i===n;});
+    options[n].onchange();
+  }
+  function check(choice){
+    const form=one('case-form');
+    if(choice!==undefined)select(choice);
+    const submit=()=>form.onsubmit({preventDefault(){}});
+    submit();
+    return submit;
+  }
+  vm.runInNewContext(source,{window});
+  const mount=()=>window.RecapRound.mount(panel,{add,button,title:'Programming',items:questions,
+    exit:()=>exits.push(true),finish:results=>{calls.push(structuredClone(results));return save();}});
+  mount();
+  return {mount,one,nodes,choices,select,check,calls,exits,next:()=>one('primary').onclick()};
+}
+
+test('checks only the selected choice and waits for an explicit next action',()=>{
+  const {one,choices,check,select,calls,exits}=fixture();
+  assert.equal(one('recap-round-code').textContent,items[0].code);
+  assert.equal(one('primary').disabled,true);
+  check();
+  assert.deepEqual(choices(),items[0].choices);
+  select('a[3]');
+  assert.equal(one('primary').disabled,false);
+  const repeat=check('a[1]');
+  assert.equal(one('recap-round-why').textContent,items[0].why);
+  assert.equal(one('case-prompt').textContent,items[0].prompt);
+  assert.equal(one('primary').textContent,'Next question');
+  const next=one('primary');
+  repeat();next.onclick();next.onclick();
+  assert.equal(one('case-prompt').textContent,items[1].prompt);
+  assert.equal(one('recap-round-code'),undefined);
+  assert.deepEqual(choices(),items[1].choices);
+  one('exit').onclick();one('exit').onclick();
+  check(items[1].choices[1]);
+  assert.equal(calls.length,0);
+  assert.equal(exits.length,1);
+});
+
+test('misses return once, after the first pass, with rotated choices, tips and stable result identities',()=>{
+  const original=structuredClone(items);
+  const {one,choices,check,next,calls,exits}=fixture();
+  for(const [i,item] of items.entries()){
+    assert.equal(one('case-prompt').textContent,item.prompt);
+    assert.equal(one('recap-round-tip'),undefined);
+    check(item.choices[[1,1,0,2][i]]);
+    assert.equal(calls.length,0);
+    assert.equal(one('recap-round-why').textContent,item.why);
+    next();
+  }
+  for(const slot of [0,2]){
+    const item=items[slot];
+    assert.equal(one('case-prompt').textContent,item.prompt);
+    assert.equal(one('recap-round-tip').children[1].textContent,item.tip);
+    assert.deepEqual([...choices()].sort(),[...item.choices].sort());
+    assert(choices().every((c,i)=>c!==item.choices[i]));
+    const repeat=check(item.choices[0]);
+    repeat();
+    if(slot===0){
+      assert.equal(calls.length,0);
+      assert.equal(one('feedback').children[0].textContent,'Corrected');
+      next();
+    }
+  }
+  assert.deepEqual(calls,[[
+    {id:'array',index:2,first:false,correct:true},
+    {id:'loop',index:1,first:true,correct:true},
+    {id:'array',index:0,first:false,correct:false},
+    {id:'logic',index:3,first:true,correct:true},
+  ]]);
+  assert.deepEqual(one('recap-round-counts').children.map(c=>c.children.map(n=>n.textContent)),
+    [['2','First try'],['1','Corrected'],['1','Retry']]);
+  assert.equal(one('primary').textContent,'Back to review');
+  assert.equal(exits.length,0);
+  next();next();
+  assert.equal(exits.length,1);
+  assert.deepEqual(items,original);
+});
+
+test('one question can finish immediately and a failed local save leaves the explanation available',()=>{
+  for(const save of [()=>false,()=>{throw Error('storage unavailable');}]){
+    const {check,one,calls,next,exits}=fixture([items[3]],save);
+    const again=check('1 < 2');
+    again();
+    assert.deepEqual(calls,[[{id:'logic',index:3,first:true,correct:true}]]);
+    assert.match(one('error').textContent,/Could not save/);
+    assert.equal(one('recap-round-why').textContent,items[3].why);
+    next();
+    assert.equal(exits.length,1);
+  }
+});
+
+test('remounting retires previous controls and a second miss cannot create another retry',()=>{
+  const {mount,one,check,calls,next,exits}=fixture([items[1]]);
+  check(items[1].choices[0]);
+  const old=one('primary'),back=one('exit');
+  mount();
+  old.onclick();back.onclick();
+  assert.equal(exits.length,0);
+  assert.equal(one('recap-round-tip'),undefined);
+  check(items[1].choices[0]);next();
+  check(items[1].choices[2]);
+  assert.deepEqual(calls,[[{id:'loop',index:1,first:false,correct:false}]]);
+  assert.equal(one('primary').textContent,'Back to review');
+});

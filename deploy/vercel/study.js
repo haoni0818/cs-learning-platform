@@ -37,6 +37,7 @@
   const labs=window.CSLab;
   const studio=window.QuestionStudio;
   const studioViews=new WeakMap();
+  const review=window.TopicReview;
   const coach=window.RepairCoach;
   const networks=window.GuestNetworks;
   const currentTopic=i=>networks.inChapter(state,i);
@@ -391,6 +392,22 @@
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
     try{history.replaceState(history.state,'',dest);}catch{}
+  }
+  function openReview(topic){
+    const fromBook=!!topic||location.hash==='#review'&&history.state?.fromBook===true;
+    const exit=()=>{
+      try{history.replaceState(null,'',fromBook?'#mistakes':'#practice');}catch{}
+      openTab(fromBook?'mistakes':'skills');home();
+      const source=fromBook?app.querySelector('.topic-misses summary'):app.querySelector('.topic-entry');
+      if(source){
+        source.scrollIntoView({block:'center'});
+        source.focus({preventScroll:true});
+      }else revealBook();
+    };
+    clear();session=null;reset.hidden=true;homeworkOpen=false;
+    try{history.replaceState({fromBook},'','#review');}catch{}
+    review.mount(app,{state,add,button,save,day,exit,fromBook,topic,
+      cloud:profiles.cloud?window.ClassCloud:null});
   }
   // Leaving the round to propose a change must not finish the round twice.
   // Keep the existing DOM, including the rating receipt and question picker.
@@ -1352,7 +1369,7 @@
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
@@ -1412,12 +1429,13 @@
       const decisions=cases.misses(state);
       const experiments=labs.misses(state);
       const authored=studio.misses(state);
+      const reviewed=window.ReviewSets.misses(state);
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
         decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
-        authored.filter(r=>!r.correct).length;
+        authored.filter(r=>!r.correct).length+reviewed.filter(r=>!r.correct).length;
       const total=add(head,'span','total',n+' to revisit');
-      showMistakes(book,work,cards,warmups,decisions,experiments,authored,total,n);return;
+      showMistakes(book,work,cards,warmups,decisions,experiments,authored,reviewed,total,n);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
     const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
@@ -1455,6 +1473,7 @@
       const extra=button(app,'more-practice',state.sessions.extra?'Resume extra practice':'Try three mixed questions',()=>start('extra'));
       if(state.chapter===2)extra.classList.add('network-mixed');
     }
+    if(location.hash==='#practice')review.entry(app,{add,button,open:openReview});
     if(!state.chapter&&profiles.cloud&&location.hash==='#practice')studio.suggest(app,state,openStudio);
   }
   const info=id=>topics[Math.floor(id/4)];
@@ -1632,7 +1651,7 @@
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     rebuildSession(key,ids,topics[i].name,[],cards);
   }
-  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,total,n){
+  function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
     const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
@@ -1645,6 +1664,7 @@
     }
     paperMistakes(wrap,total,n);
     personalIssues(wrap,work,cards);
+    review.mistakes(wrap,reviewed,{add,button,open:openReview});
     cases.mistakes(wrap,decisions,openCase);
     labs.mistakes(wrap,experiments,openLab,{add,button});
     studio.mistakes(wrap,authored,openStudio,{add,button});
@@ -1662,7 +1682,7 @@
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length)return;
       const empty=add(wrap,'div','empty-book');
       if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length||window.NetworkExplain.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
@@ -2197,6 +2217,7 @@
       if(location.hash==='#chapter-2')state.chapter=2;else delete state.chapter;
       mode='skills';home();return;
     }
+    if(location.hash==='#review')return openReview();
     if(location.hash.startsWith('#studio')){
       const old=history.state?.studioPage===location.hash?history.state:null;
       openStudio(location.hash,old?.studioSource,old?.studioResult);return;

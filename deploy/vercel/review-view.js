@@ -1,0 +1,173 @@
+'use strict';
+
+window.TopicReview=(()=>{
+  const engine=window.ReviewSets;
+  const chooseBank=(state,cloud)=> (cloud?cloud.g12:state.chapter===3)?window.RecapG12:window.RecapG11;
+  function mount(host,api){
+    const {state,add,button,cloud,save,exit,day,fromBook,topic}=api;
+    const root=add(host,'section','lesson case-panel recap-panel');
+    const bank=chooseBank(state,cloud);
+    const school=bank===window.RecapG12?'G12 · Paper 3':'G11 · Paper 2';
+    const code=cloud?.code;
+    const teacherSet=picks=>picks.map(({topic,start})=>({...bank[topic],start}));
+    const alive=()=>root.isConnected&&(!cloud||cloud.code===code);
+    let assigned,custom,current=0;
+    function clear(){
+      root.replaceChildren();current++;
+      window.scrollTo(0,0);
+    }
+    function launch(selection){
+      if(!alive()||!selection.length)return;
+      const rows=engine.clean(state),items=engine.questions(selection,rows);
+      clear();
+      const round=current;
+      let finished=false;
+      window.RecapRound.mount(root,{add,button,items,title:'Topic review',exit:()=>{if(round===current)show();},
+        finish:results=>{
+          if(finished||!alive()||round!==current)return false;
+          finished=true;
+          return engine.record(state,items,results,day(),save);
+        }
+      });
+    }
+    function show(){
+      if(!alive())return;
+      clear();
+      const view=add(root,'div','topic-plan');
+      const top=add(view,'div','case-bar');
+      button(top,'exit',fromBook?'‹ Mistakes':'‹ Practice',exit);
+      add(top,'small','',school);
+      const title=add(view,'h1','','Topic review');
+      title.tabIndex=-1;title.focus({preventScroll:true});
+      const rows=engine.clean(state),today=day();
+      const selection=custom||assigned||engine.select(bank,rows,today);
+      const mode=custom?'Your selection':assigned?'From your teacher':'Suggested for you';
+      const card=add(view,'section','topic-set');
+      const header=add(card,'div','topic-set-head');
+      add(header,'h2','',mode);
+      add(header,'span','',selection.length===1?'1 question':selection.length+' questions');
+      const list=add(card,'ol','topic-path');
+      for(const [pos,t] of selection.entries()){
+        const status=engine.status(rows[t.id],today);
+        const item=add(list,'li','');
+        const number=add(item,'span','topic-number',String(pos+1));
+        number.setAttribute('aria-hidden','true');
+        add(item,'strong','',t.name);
+        const label=add(item,'small','',status);
+        if(['Retry','Ready','Corrected','Recalled twice'].includes(status))label.dataset.stage=status;
+      }
+      button(card,'primary topic-start','Start review',()=>launch(selection));
+      add(view,'p','topic-note','Questions rotate after each round. Answer correctly on the first try on two different days to earn “Recalled twice”.');
+      const picker=add(view,'details','topic-switch');
+      add(picker,'summary','','Choose topics');
+      const form=add(picker,'form','topic-picker');
+      const select=add(form,'fieldset','');
+      const legend=add(select,'legend','','Choose up to three');
+      const choices=bank.map(t=>{
+        const item=add(select,'label','');
+        const box=add(item,'input','');
+        box.type='checkbox';box.checked=selection.some(item=>item.id===t.id);
+        add(item,'span','',t.name);add(item,'small','','Ch. '+t.chapter);
+        return {t,box};
+      });
+      const submit=add(form,'button','primary','Use these topics');
+      submit.type='submit';
+      const selected=()=>choices.filter(c=>c.box.checked).map(c=>c.t);
+      const update=()=>{
+        const n=selected().length;
+        legend.textContent=n===3?'3 selected · Untick one to change it':'Choose up to three · '+n+' selected';
+        submit.disabled=!n||n>3;
+        for(const {box} of choices)box.disabled=!box.checked&&n>=3;
+      };
+      form.onchange=update;
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(!alive()||!form.isConnected||submit.disabled)return;
+        const topics=selected();
+        if(!topics.length||topics.length>3)return;
+        custom=topics;show();
+      };
+      update();
+      if(custom)button(form,'lab-link',assigned?'Restore teacher set':'Restore suggestions',()=>{custom=null;show();});
+      if(!cloud){
+        if(window.ClassCloud)add(view,'p','topic-note','Have a review code? Sign in with your class account to use it.');
+        return;
+      }
+      const details=add(view,'details','topic-switch topic-invite');
+      add(details,'summary','',assigned?'Manage review code':'Use a review code');
+      picker.ontoggle=()=>{if(picker.open)details.open=false;};
+      details.ontoggle=()=>{if(details.open)picker.open=false;};
+      const accept=add(details,'form','topic-code');
+      accept.autocomplete='off';
+      const label=add(accept,'label','','Paste your teacher’s review code');
+      const input=add(label,'input','');
+      input.type='text';input.maxLength=40;input.placeholder='R1-…';input.spellcheck=false;
+      input.autocomplete='off';input.setAttribute('autocapitalize','characters');
+      const note=add(accept,'p','topic-note','This set stays in this tab until you sign out. Only your new practice results sync.');
+      note.id='topic-local';input.setAttribute('aria-describedby',note.id);
+      const message=add(accept,'p','error');
+      message.setAttribute('role','alert');
+      const apply=add(accept,'button','primary','Use review code');apply.type='submit';
+      if(assigned)button(accept,'lab-link','Forget this code',async()=>{
+        if(apply.disabled||!alive())return;
+        try{await cloud.reviewCode(null);assigned=null;custom=null;show();}
+        catch{message.textContent='Could not clear this code. Sign out to close the session.';}
+      });
+      input.oninput=()=>{message.textContent='';};
+      accept.onsubmit=async event=>{
+        event.preventDefault();
+        if(!alive()||!accept.isConnected||apply.disabled)return;
+        apply.disabled=input.disabled=true;
+        try{
+          const ids=await cloud.reviewCode(input.value);
+          if(!alive()||!accept.isConnected)return;
+          assigned=teacherSet(ids);custom=null;show();
+        }catch{
+          message.textContent='Check the review code and make sure you signed in with the right account.';
+          input.disabled=apply.disabled=false;input.focus();
+        }
+      };
+    }
+    const retry=topic&&engine.all().find(t=>t.id===topic);
+    const load=async()=>{
+      if(cloud)try{
+        const ids=await cloud.reviewCode();
+        if(ids)assigned=teacherSet(ids);
+      }catch{}
+      if(!alive())return;
+      if(retry)launch([retry]);else show();
+    };
+    load();
+  }
+  function entry(host,{add,button,open}){
+    const tile=button(host,'topic-entry','',()=>open());
+    const copy=add(tile,'span','');
+    add(copy,'strong','','Topic review');
+    add(copy,'small','',window.ClassCloud?'Choose a topic or use a review code':'Pick up to three topics');
+    add(tile,'i','lab-chevron').setAttribute('aria-hidden','true');
+  }
+  function mistakes(host,rows,{add,button,open}){
+    if(!rows.length)return;
+    const group=add(host,'details','book-group topic-misses');
+    const n=rows.filter(r=>!r.correct).length;
+    group.open=n>0;
+    add(group,'summary','',n?'Topic review · '+n+' to retry':'Topic review · All corrected');
+    for(const item of rows){
+      const row=add(group,'article','mistake');
+      const line=add(row,'div','book-line'),text=add(line,'div','');
+      add(text,'strong','',item.name);
+      add(text,'span','book-date',item.correct?'Corrected':'Try a different question');
+      button(line,'small-btn',item.correct?'Revisit':'Retry',()=>open(item.id)).dataset.retryTopic=item.id;
+      const q=item.question;
+      if(q){
+        const why=add(row,'details','topic-original');
+        add(why,'summary','','Last missed question');
+        add(why,'p','',q.prompt);
+        if(q.code)add(why,'pre','recap-round-code',q.code);
+        add(why,'strong','','Answer · '+q.choices[q.answer]);
+        add(why,'p','solution',q.why);
+      }
+    }
+  }
+  return Object.freeze({mount,entry,mistakes});
+})();

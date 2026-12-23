@@ -85,7 +85,7 @@ window.ClassCloud=(()=>{
     }
   }
   function logout(){
-    if(account?.role==='student')try{sessionStorage.removeItem(tab);}catch{}
+    if(account?.role==='student')try{sessionStorage.removeItem(tab);sessionStorage.removeItem(tab+':review');}catch{}
     freshLogin=null;persisted=null;
     account=null;anonymous=null;
   }
@@ -95,8 +95,34 @@ window.ClassCloud=(()=>{
       const a=JSON.parse(sessionStorage.getItem(tab));
       if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){account=persisted=a;return a.code;}
       if(a)sessionStorage.removeItem(tab);
+      sessionStorage.removeItem(tab+':review');
     }catch{}
     return '';
+  }
+  // A review code selects public topics. Its checksum catches a code handed
+  // to the wrong student. It grants no access and never travels in a request.
+  async function reviewCode(input){
+    const a=classMember('student'),key=tab+':review';
+    if(input===null){sessionStorage.removeItem(key);return null;}
+    const previous=input===undefined;
+    if(previous)input=sessionStorage.getItem(key);
+    if(previous&&!input)return null;
+    const code=String(input).trim().toUpperCase();
+    const match=/^R1-([0-9A-F]{8})-((?:[A-H][1-5]?){1,3})-([0-9A-F]{12})$/.exec(code);
+    const invalid=()=>Error('Check your review code and student account.');
+    if(!match)throw invalid();
+    const picks=Array.from(match[2].matchAll(/([A-H])([1-5]?)/g),m=>({
+      topic:m[1].charCodeAt(0)-65,start:Number(m[2]||1)-1
+    }));
+    if(new Set(picks.map(p=>p.topic)).size!==picks.length||
+      (a.course!=='g12'&&picks.some(p=>p.start>=4)))throw invalid();
+    const course=a.course==='g12'?'g12':'g11';
+    const bytes=new TextEncoder().encode(['review-v1',course,a.uid,match[1],match[2]].join('|'));
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    const checksum=Array.from(new Uint8Array(hash,0,6),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+    if(account!==a||checksum!==match[3])throw invalid();
+    if(!previous)sessionStorage.setItem(key,code);
+    return picks;
   }
   async function snapshot(){
     const a=account;
@@ -990,5 +1016,5 @@ window.ClassCloud=(()=>{
     paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
-    resume,persist,logout,snapshot,commit,readClass,readGoals,writeGoals,rate,get code(){return account?.code;}});
+    resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,rate,get code(){return account?.code;}});
 })();

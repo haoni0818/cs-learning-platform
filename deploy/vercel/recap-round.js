@@ -1,0 +1,129 @@
+'use strict';
+
+window.RecapRound=(()=>{
+  function mount(panel,{add,button,items,exit,finish,title}){
+    panel.replaceChildren();
+    const root=add(panel,'div','recap-round');
+    let closed=false,completed=false;
+    const active=()=>!closed&&root.isConnected&&panel.contains(root);
+    function leave(){
+      if(!active())return;
+      closed=true;
+      exit();
+    }
+    const bar=add(root,'div','case-bar');
+    const back=button(bar,'exit','‹ Review',leave);
+    add(bar,'strong','',title);
+    if(!items.length){
+      add(root,'p','case-stats','No questions available for this round.');
+      return;
+    }
+    const results=items.map(({id,index})=>({id,index,first:false,correct:false}));
+    const missed=[];
+    const progress=add(root,'div','case-progress');
+    progress.setAttribute('aria-hidden','true');
+    const segments=items.map(()=>add(progress,'i',''));
+    const stage=add(root,'div','case-stage');
+
+    function summary(){
+      completed=true;
+      back.hidden=true;
+      let saved=false;
+      try{saved=finish(results.map(r=>({...r})))===true;}catch{}
+      if(!active())return;
+      const block=add(stage,'section','recap-round-summary');
+      add(block,'h3','','Round complete');
+      const counts=add(block,'div','recap-round-counts');
+      const first=results.filter(r=>r.first).length;
+      const retry=results.filter(r=>!r.correct).length;
+      for(const [label,n] of [['First try',first],['Corrected',items.length-first-retry],['Retry',retry]]){
+        const cell=add(counts,'div','');
+        add(cell,'strong','',String(n));
+        add(cell,'span','',label);
+      }
+      if(!saved){
+        const warning=add(block,'p','error','Could not save this round on this device.');
+        warning.setAttribute('role','status');
+      }
+      button(stage,'primary','Back to review',leave);
+    }
+
+    function show(position,retry=false){
+      if(!active()||completed)return;
+      stage.replaceChildren();
+      const slot=retry?missed[position]:position;
+      const item=items[slot];
+      const total=retry?missed.length:items.length;
+      const meta=add(stage,'div','case-meta');
+      add(meta,'span','eyebrow',item.topic);
+      add(meta,'span','',(retry?'Retry ':'')+(position+1)+' of '+total);
+      segments[slot].className='current';
+      const prompt=add(stage,'h2','case-prompt',item.prompt);
+      prompt.tabIndex=-1;
+      if(item.code)add(stage,'pre','recap-round-code',item.code);
+      const hint=retry?add(stage,'div','recap-round-tip'):null;
+      if(hint){
+        add(hint,'strong','','Tip');
+        add(hint,'span','',item.tip);
+      }
+      const form=add(stage,'form','case-form');
+      const group=add(form,'fieldset','case-choices');
+      add(group,'legend','case-read','Choose one answer');
+      const options=add(group,'div','case-options');
+      // Rotate every answer on the second attempt. Keep the original indices
+      // for scoring, even when several items cover the same topic.
+      const order=retry?(slot%2?[2,0,1]:[1,2,0]):[0,1,2];
+      const radios=order.map((choice,i)=>{
+        const label=add(options,'label','case-option');
+        const radio=add(label,'input','');
+        radio.type='radio';
+        radio.name='answer';
+        radio.value=String(i);
+        radio.required=true;
+        radio.onchange=()=>{if(radio.checked)check.disabled=false;};
+        add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
+        add(label,'span','case-choice-text',item.choices[choice]);
+        return radio;
+      });
+      const check=add(form,'button','primary','Check answer');
+      check.type='submit';
+      check.disabled=true;
+      form.onsubmit=event=>{
+        event.preventDefault();
+        if(!active()||completed||!form.isConnected||check.disabled)return;
+        const selected=order[radios.findIndex(r=>r.checked)];
+        if(selected===undefined)return;
+        check.disabled=true;
+        const correct=selected===item.answer;
+        const result=results[slot];
+        result.correct=correct;
+        if(!retry){
+          result.first=correct;
+          if(!correct)missed.push(slot);
+        }
+        segments[slot].className=correct?'lit':'missed';
+        hint?.remove();
+        form.remove();
+        const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
+        feedback.tabIndex=-1;
+        add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
+        if(!correct)add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
+        add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        add(feedback,'p','recap-round-why',item.why);
+        const next=position+1<total;
+        if(next||(!retry&&missed.length)){
+          const advance=button(stage,'primary',next?'Next question':'Retry missed questions',()=>{
+            if(!advance.isConnected||advance.disabled)return;
+            advance.disabled=true;
+            if(next)show(position+1,retry);
+            else show(0,true);
+          });
+        }else summary();
+        if(active())feedback.focus();
+      };
+      prompt.focus();
+    }
+    show(0);
+  }
+  return Object.freeze({mount});
+})();

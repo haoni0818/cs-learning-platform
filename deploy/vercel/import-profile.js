@@ -79,6 +79,7 @@ window.ProfileImport = (() => {
         if (item.examples) add(body,'span','import-stats',count(item.examples,'short example')+' tried');
         if (item.studioCreated) add(body,'span','import-stats',count(item.studioCreated,'Studio question')+' created');
         if (item.studioPlayed) add(body,'span','import-stats',count(item.studioPlayed,'Studio question')+' tried');
+        if (item.topics) add(body,'span','import-stats',count(item.topics,'review topic')+' practised');
         radio.onchange = () => {
           if (!radio.checked || settled) return;
           selected = {radio,id:item.id};

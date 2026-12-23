@@ -139,6 +139,8 @@ window.CleanProfile = (() => {
     set(clean,'labs',window.LabLog?.copy(state));
     const studio = window.StudioLog?.list(state);
     if (studio && (studio.mine.length || studio.plays.length)) clean.studio = studio;
+    const rounds=window.ReviewSets?.clean(state);
+    if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
