@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gl68HruSwnVKzDylglkjxlvLmEwLbAU/ix3JBDpNQt0='; style-src 'sha256-Bk1CxbOZijpo5MC8XuVeGGhnKwCOKT8LMxOtTkdn+qE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dmcRwhTjzVSaF5xBFh2AMbiMNC2KmdGWmxCMXLMzBfk='; style-src 'sha256-rTuMrHoNv745eQppChmDqNTnMe6xSoCbfiz8B8C0/fg='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -293,6 +293,67 @@ button.qr-approved:hover{background:#084e40}
   .g12-actions button{flex:auto;padding-inline:10px}
   .g12-item details[open]{grid-column:1/-1}
   .g12-item details[open]+select{justify-self:start}
+}
+.g12-insights{margin-top:14px;background:#f1f7f3;border-radius:12px}
+.g12-insights>summary{display:grid;grid-template-columns:1fr auto 10px;align-items:center;
+  gap:4px 16px;padding:13px 16px;list-style:none}
+.g12-insights>summary::-webkit-details-marker{display:none}
+.g12-insights>summary::after{content:"";grid-column:3;grid-row:1;width:7px;height:7px;
+  border:solid #4f665c;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.g12-insights[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.g12-insights>summary span,.g12-insights>div{font-size:.9rem}
+.g12-insights>div{padding:0 16px 8px}
+.g12-example{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:12px 0 6px}
+.g12-example a{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;
+  margin-left:auto;background:white;color:#145744;font-weight:650;text-decoration:none;
+  border:1px solid #ccded3;border-radius:10px}
+.g12-example a:hover{background:#e1f4ea}
+.g12-insights table{white-space:normal;margin-bottom:10px}
+.g12-insights :is(th,td){padding:8px 4px;text-align:center}
+.g12-insights th:first-child{text-align:left;padding-left:0}
+.g12-insights th[scope=row]{font-size:inherit;color:#183b32}
+.g12-insights th span{font-weight:450}
+.g12-insights td{white-space:nowrap}
+@media(max-width:620px){
+  .g12-insights>summary{grid-template-columns:1fr 10px;column-gap:8px;font-size:.88rem;padding:12px}
+  .g12-insights>summary span{grid-column:1;font-size:inherit}
+  .g12-insights>summary::after{grid-column:2}
+  .g12-insights>div{padding:0 12px 8px;font-size:.86rem}
+  .g12-example a{margin:0}
+  .g12-insights :is(th,td){padding-inline:2px}
+  .g12-insights th[scope=col]{font-size:.79rem;overflow-wrap:normal}
+  .g12-insights th span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+#teacher-goals{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
+#teacher-goals[open]{padding-bottom:18px}
+#teacher-goals>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;min-height:48px;padding:14px 0;font-weight:650;color:#145744}
+#teacher-goals>summary::-webkit-details-marker{display:none}
+#teacher-goals>summary::after{content:"";width:8px;height:8px;flex:none;border:solid #4f665c;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#teacher-goals[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#teacher-goals>summary:focus-visible{outline-offset:0;border-radius:10px}
+#teacher-goals p{font-size:.89rem;margin-bottom:5px}
+#teacher-goals p:empty{display:none}
+#teacher-goals .goals-date{color:#183b32;font-weight:600;font-variant-numeric:tabular-nums}
+#teacher-goals [role=status]{margin-top:10px}
+#teacher-goals .goals-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));
+  align-items:start;gap:20px 32px}
+#teacher-goals table{table-layout:fixed;white-space:normal;margin-top:14px}
+#teacher-goals caption{text-align:left;padding-bottom:8px;font-size:.91rem;color:#4f665c}
+#teacher-goals caption strong{font-size:1.04rem;color:#183b32;margin-right:12px}
+#teacher-goals th,#teacher-goals td{text-align:center;font-size:.86rem;padding:8px 2px;color:#4f665c}
+#teacher-goals th:first-child{text-align:left;width:38%;padding-left:0}
+#teacher-goals thead th{vertical-align:bottom}
+#teacher-goals thead span{display:block;font-weight:600;color:#096854}
+#teacher-goals tbody th{font:600 .86rem/1.45 ui-monospace,Consolas,monospace;color:#183b32}
+#teacher-goals tbody tr:last-child>*{border-bottom:0}
+#teacher-goals td span{display:inline-block;padding:3px 0}
+#teacher-goals .goal-synced{border-radius:8px;font-weight:600;
+  padding-inline:8px;background:#e4f4e8;color:#08654a}
+@media(max-width:395px){
+  #teacher-goals td,#teacher-goals th,#teacher-goals tbody th{font-size:.79rem}
+  #teacher-goals .goal-synced{padding-inline:5px}
 }
 #paper-card-teacher{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
 #paper-card-teacher>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;color:#183b32;font-weight:680;font-size:1.08rem;padding:15px 0;cursor:pointer}
@@ -590,6 +651,7 @@ button.qr-approved:hover{background:#084e40}
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
@@ -663,7 +725,7 @@ button.qr-approved:hover{background:#084e40}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=10cab996bcc2"></script>
+<script src="./cloud.js?v=cfa68120cd20"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2180,7 +2242,7 @@ function createPaperInsights({host,cloud,add,preview}){
         // Links carry just the public skill number, even on a shared display.
         const link=add(links,'a',names[id]);
         add(link,'span',count+' ↗');
-        link.href='./?v=94#skill/'+id;
+        link.href='./?v=95#skill/'+id;
         link.target='_blank';
         link.rel='noopener noreferrer';
         link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
@@ -3697,6 +3759,180 @@ window.G12Week = window.OOPTasks && (() => {
 })();
 
 'use strict';
+// Each library question covers more than one step. A mark identifies a topic
+// for another example. It does not identify a particular student error.
+window.G12Focus=(()=>{
+  const related=new Map([
+    ['book',[84,85]],['log',[86]],['clauses',[88]],['rules',[89,90]],
+    ['trace',[93,92]],['program',[94]]
+  ]);
+  const enabled=id=>Number.isInteger(id)&&id>=60&&window.GuestRecall.networks?.skills.includes(id);
+  const eligible=(record,today)=>{
+    const {version,graded,marks,returnedDay}=record||{};
+    return Number.isInteger(version)&&version>=1&&version<=10&&graded===version&&
+      Number.isInteger(returnedDay)&&returnedDay>=0&&Number.isInteger(today)&&today>returnedDay&&
+      today-returnedDay<=7&&marks&&window.G12Week.items.every(q=>
+        Number.isInteger(marks[q.id])&&marks[q.id]>=0&&marks[q.id]<=q.marks);
+  };
+  function pick(record,state,today,ids,due=[]){
+    if(!eligible(record,today)||state.chapter!==3||state.days.includes(today)||
+        state.sessions.daily?.day===today||ids.length!==3||new Set(ids).size!==3||!ids.every(enabled))return null;
+    const {marks,returnedDay}=record;
+    const free=id=>enabled(id)&&!due.includes(id)&&state.reviews?.[id]?.due==null;
+    const cardSkill=window.GuestNetworks?.links?.get(state.goalCards?.[today]);
+    const choices=[];
+    for(const [i,q] of window.G12Week.items.entries()){
+      if(marks[q.id]===q.marks)continue;
+      for(const id of related.get(q.id)||[]){
+        if(!free(id)||id===cardSkill)continue;
+        const prior=window.PaperFocus.recall(state,id,returnedDay,today);
+        if(!prior||prior.status==='retained')continue;
+        // A same-day study log has no time. It may predate the teacher's
+        // return, but still counts when avoiding back-to-back repetition.
+        if(state.logs?.[today-1]?.some(r=>r?.id===id))continue;
+        if(prior.status==='independent'&&today-prior.day<3)continue;
+        choices.push({id,number:i+1,mark:marks[q.id],last:prior.day||0,tries:state.tries?.[id]||0});
+      }
+    }
+    // Start with an unvisited concept and the largest gap. Leave scheduled
+    // items intact. When replacing one item keep a Paper 3 question too.
+    choices.sort((a,b)=>a.last-b.last||a.mark-b.mark||a.tries-b.tries);
+    for(const {id,number} of choices){
+      let slot=ids.indexOf(id);
+      if(slot<0){
+        const sameTopic=other=>Math.floor(other/4)===Math.floor(id/4);
+        if(ids.some(other=>sameTopic(other)&&!free(other)))continue;
+        slot=ids.findIndex(other=>sameTopic(other)&&free(other));
+        if(slot<0)slot=ids.findIndex(other=>other>=84&&free(other));
+        if(slot<0&&ids.filter(other=>other<84).length>1)slot=ids.findLastIndex(free);
+        if(slot<0)continue;
+      }
+      return {id,slot,number};
+    }
+    return null;
+  }
+  // Daily three pins an example when it chooses a homework follow-up.
+  // Recheck the latest return on resume without storing a grade or a tag.
+  function resume(record,round,today){
+    if(!eligible(record,today)||round?.day!==today||!round.ids.every(enabled))return null;
+    for(const [i,q] of window.G12Week.items.entries()){
+      if(record.marks[q.id]===q.marks)continue;
+      const id=related.get(q.id)?.find(id=>round.ids.includes(id)&&!round.scheduled?.includes(id)&&
+        Number.isInteger(round.variants?.[id]));
+      if(id!=null)return {id,number:i+1,returnedDay:record.returnedDay};
+    }
+    return null;
+  }
+  function recent(record,q,state,today){
+    if(!eligible(record,today)||record.marks[q.id]>=q.marks)return null;
+    return (related.get(q.id)||[]).map(id=>({id,report:window.PaperFocus.recall(state,id,record.returnedDay,today)}))
+      .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
+  }
+  // Both the public example link and private practice use these stable IDs.
+  // The teacher bundle needs only the mapping, never a learner profile.
+  return Object.freeze({pick,resume,recent,related:id=>[...(related.get(id)||[])]});
+})();
+
+'use strict';
+
+// The roster has already been validated and sorted by submission version.
+// Use only published marks. A pending revision replaces its earlier score.
+function g12ClassReview(rows, items) {
+  const questions = items.map(({id, marks}, i) =>
+    ({id, number:i + 1, max:marks, total:0, below:0, improved:0}));
+  let returned = 0, pending = 0, compared = 0, improved = 0;
+  for (const {versions} of rows) {
+    if (!versions.length) continue;
+    const latest = versions.at(-1).feedback;
+    if (!latest) { pending++; continue; }
+    returned++;
+    const previous = versions.slice(0, -1).findLast(v => v.feedback)?.feedback;
+    let change = 0;
+    for (const q of questions) {
+      const mark = latest.marks[q.id];
+      q.total += mark;
+      if (mark < q.max) q.below++;
+      if (previous) {
+        const delta = mark - previous.marks[q.id];
+        change += delta;
+        if (delta > 0) q.improved++;
+      }
+    }
+    if (previous) {
+      compared++;
+      if (change > 0) improved++;
+    }
+  }
+  // Prioritise shared gaps, then the lowest mean as a fraction of full marks.
+  questions.sort((a, b) => b.below - a.below || a.total / a.max - b.total / b.max || a.number - b.number);
+  return {returned, pending, compared, improved, questions};
+}
+
+function createG12Insights(host, items, add) {
+  let last = '';
+  function reset() {
+    last = '';
+    host.open = false;
+    host.hidden = true;
+    host.replaceChildren();
+  }
+  function render(rows) {
+    const data = g12ClassReview(rows, items);
+    const {returned, pending, compared, improved, questions} = data;
+    if (!returned && !pending) return reset();
+    const snapshot = JSON.stringify(data);
+    if (last === snapshot) return;
+    last = snapshot;
+    host.hidden = false;
+    host.replaceChildren();
+    const summary = add(host, 'summary');
+    add(summary, 'strong', 'Class review · ' + returned + ' of ' + (returned + pending) + ' returned');
+    const first = questions[0];
+    if (returned) add(summary, 'span', first.below ?
+      'Q' + first.number + ' · ' + first.below + ' below full marks' : 'Full marks throughout');
+    const body = add(host, 'div');
+    add(body, 'p', 'Latest submissions only · ' + pending + ' awaiting marks');
+    if (!returned) {
+      add(body, 'p', 'Return marks to see which questions to revisit.');
+      return;
+    }
+    if (first.below) {
+      const suggestion = add(body, 'div', undefined, 'g12-example');
+      add(suggestion, 'strong', 'Review Q' + first.number + ' · ' + items[first.number - 1].title);
+      const skill = window.G12Focus.related(first.id)[0];
+      if (Number.isInteger(skill)) {
+        const link = add(suggestion, 'a', 'Open practice example ↗');
+        link.href = './?v=95#skill/' + skill;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', 'Open a practice example for Q' + first.number + ' in a new tab');
+      }
+    }
+    const table = add(body, 'table');
+    table.setAttribute('aria-label', 'Returned marks by question');
+    const heading = add(add(table, 'thead'), 'tr');
+    for (const column of ['Question', 'Below full marks', 'Mean', 'Improved']) {
+      add(heading, 'th', column).scope = 'col';
+    }
+    const results = add(table, 'tbody');
+    for (const q of questions) {
+      const row = add(results, 'tr');
+      const label = add(row, 'th', 'Q' + q.number);
+      label.scope = 'row';
+      add(label, 'span', ' · ' + items[q.number - 1].title);
+      add(row, 'td', q.below + ' of ' + returned);
+      add(row, 'td', (q.total / returned).toFixed(1) + ' / ' + q.max);
+      add(row, 'td', compared ? q.improved + ' of ' + compared : '—');
+    }
+    add(body, 'p', compared ? improved + ' of ' + compared +
+      ' scored higher overall than on their previous returned submission.' :
+      'Improvement compares two returned submissions per student. No comparisons yet.');
+  }
+  reset();
+  return {reset, render};
+}
+
+'use strict';
 
 // Keep G12 work out of the Chapter 1 roster and the shared practice reports.
 // An edit belongs to one immutable receipt. Only an explicit save or return
@@ -3751,6 +3987,7 @@ window.G12Teacher = (() => {
     saving = ready = false;
     preview.open = false;
     preview.querySelectorAll('details').forEach(item => { item.open = false; });
+    insights.reset();
     roster.replaceChildren();
     view.replaceChildren();
     status.textContent = count.textContent = '';
@@ -3779,6 +4016,8 @@ window.G12Teacher = (() => {
   add(heading, 'strong', 'G12 · Week 1 · ' + week.title);
   const count = add(heading, 'span', '', 'badge');
   const roster = add(box, 'div', undefined, 'g12-roster');
+  const review = add(box, 'details', undefined, 'g12-insights');
+  const insights = createG12Insights(review, week.items, add);
   function prompt(parent, q, i) {
     const question = add(parent, 'details');
     add(question, 'summary', 'Q' + (i + 1) + ' · ' + q.title);
@@ -3794,6 +4033,7 @@ window.G12Teacher = (() => {
 
   function drawRoster() {
     roster.replaceChildren();
+    insights.render(rows);
     const submitted = rows.filter(r => r.versions.length);
     const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;
     count.className = pending ? 'badge needs' : 'badge';
@@ -3804,6 +4044,7 @@ window.G12Teacher = (() => {
       const open = button(roster, '', () => {
         current = {code, version:v.version};
         preview.open = false;
+        review.open = false;
         drawRoster();
         drawReview();
         roster.querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -4111,7 +4352,7 @@ window.G12Teacher = (() => {
   }
 
   const editing = () => saving || edits.size > 0;
-  const reviewing = () => !!(box.open && (current || preview.open));
+  const reviewing = () => !!(box.open && (current || preview.open || review.open));
   async function refresh(automatic = false, applicable = () => true) {
     const paused = () => automatic && (reviewing() || editing() || document.hidden || !applicable());
     if (saving || paused()) return false;
@@ -4908,6 +5149,137 @@ window.PaperCardTeacher=(()=>{
 
 'use strict';
 
+// The teacher receives the two check-ins only. A missing report is inconclusive.
+window.TeacherGoals = (() => {
+  const panel = document.getElementById('teacher-goals');
+  const add = (parent, tag, text = '', cls = '') => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = cls;
+    parent.append(node);
+    return node;
+  };
+  const stamp = add(panel, 'p', '', 'goals-date');
+  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. Check-ins do not count as attendance.');
+  const note = add(panel, 'p');
+  note.setAttribute('role', 'status');
+  const grid = add(panel, 'div', '', 'goals-grid');
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Asia/Shanghai', day:'numeric', month:'short', year:'numeric',
+  });
+  const day = 86400000, offset = 8 * 3600000;
+  const midnight = () => Math.floor((Date.now() + offset) / day) * day - offset;
+  let active = false, generation = 0, pending = null, timer, shownDay, previous;
+  const visible = () => active && panel.open && !document.hidden;
+
+  function group(course, rows) {
+    const table = document.createElement('table');
+    const title = add(table, 'caption');
+    add(title, 'strong', course.toUpperCase());
+    const both = rows.filter(r => r.card && r.daily).length;
+    add(title, 'span', both + ' of ' + rows.length + ' completed both');
+    const head = add(add(table, 'thead'), 'tr');
+    add(head, 'th', 'Student').scope = 'col';
+    const tasks = [['card', 'Flashcard'], ['daily', 'Daily three']];
+    for (const [key, label] of tasks) {
+      const th = add(head, 'th', label);
+      th.scope = 'col';
+      add(th, 'span', rows.filter(r => r[key]).length + ' of ' + rows.length);
+    }
+    const body = add(table, 'tbody');
+    for (const row of rows) {
+      const tr = add(body, 'tr');
+      add(tr, 'th', row.code).scope = 'row';
+      for (const [key] of tasks) {
+        add(add(tr, 'td'), 'span', row[key] ? 'Done' : 'No report', row[key] ? 'goal-synced' : '');
+      }
+    }
+    return table;
+  }
+  function present(rows) {
+    const codes = new Set();
+    if (!Array.isArray(rows)) throw Error();
+    const list = rows.map(({code, course, daily, card}) => {
+      if (!['g11','g12'].includes(course) || typeof code !== 'string' ||
+          !/^CS-[A-Z0-9]{8}$/.test(code) || codes.has(code) ||
+          typeof card !== 'boolean' || typeof daily !== 'boolean') throw Error();
+      codes.add(code);
+      return {code, course, daily, card};
+    }).sort((a, b) => a.code.localeCompare(b.code));
+    const signature = JSON.stringify(list);
+    if (signature !== previous) {
+      const tables = [];
+      for (const course of ['g11','g12']) {
+        const members = list.filter(row => row.course === course);
+        if (members.length) tables.push(group(course, members));
+      }
+      grid.replaceChildren(...tables);
+      previous = signature;
+    }
+    note.textContent = list.length ? '' : 'No student accounts to show.';
+    stamp.textContent = date.format(Date.now()) + ' · ' +
+      new Date(Date.now() + offset).toISOString().slice(11,16) + ' Shanghai';
+  }
+  function clear() {
+    grid.replaceChildren();
+    note.textContent = stamp.textContent = '';
+    previous = shownDay = undefined;
+  }
+  function pause() {
+    clearTimeout(timer);
+    generation++;
+    pending = null;
+  }
+  async function read(ticket) {
+    if (!previous) note.textContent = 'Checking daily goals…';
+    try {
+      const rows = await window.ClassCloud.readGoals();
+      if (ticket === generation && visible() && shownDay === midnight()) present(rows);
+    } catch (error) {
+      if (ticket !== generation || !visible()) return;
+      if ([400,401,403].includes(error?.status) ||
+          ['Please sign in again.', 'Signed out', 'Sign in as a teacher.'].includes(error?.message)) {
+        clear();
+        note.textContent = 'Sign in again to view daily goals.';
+        return;
+      }
+      note.textContent = (previous ? 'Showing the last check. ' : '') +
+        'Could not update daily goals. Use Refresh class to try again.';
+    }
+  }
+  function refresh() {
+    if (!visible()) return;
+    if (pending) return pending;
+    clearTimeout(timer);
+    const ticket = generation;
+    if (shownDay !== midnight()) {
+      clear();
+      shownDay = midnight();
+      stamp.textContent = date.format(shownDay) + ' · Shanghai time';
+    }
+    pending = read(ticket).finally(() => {
+      if (ticket !== generation) return;
+      pending = null;
+      if (visible() && shownDay !== undefined) {
+        timer = setTimeout(refresh, Math.max(0, Math.min(90000, shownDay + day - Date.now())));
+      }
+    });
+    return pending;
+  }
+  panel.addEventListener('toggle', () => {
+    if (!panel.open) { pause(); clear(); }
+    else refresh();
+  });
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : refresh());
+  return {
+    start() { active = true; return refresh(); },
+    refresh,
+    reset() { active = false; pause(); clear(); panel.open = false; },
+  };
+})();
+
+'use strict';
+
 // Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
 // and transport. No credential or class snapshot is written to browser storage.
 (() => {
@@ -4924,11 +5296,12 @@ window.PaperCardTeacher=(()=>{
   function pauseReason() {
     if (window.getSelection?.()?.isCollapsed === false) return 'text selected';
     if (window.G12Teacher?.editing() || window.PaperTeacher?.editing()) return 'unsaved marks';
-    // An open roster is a watch list. A student answer, preview, archive or
+    // Rosters and goal summaries can stay open. An answer, preview, archive or
     // other expanded review must stay still while the teacher is reading.
     if (window.G12Teacher?.reviewing() || Review.exporting?.() ||
         [...(dashboard.querySelectorAll?.('details[open]') || [])].some(node =>
-          node.parentElement !== el('g12-teacher') && node.getClientRects().length)) return 'review open';
+          node !== el('teacher-goals') && node.parentElement !== el('g12-teacher') &&
+          node.getClientRects().length)) return 'review open';
     if (document.activeElement?.matches('input,textarea,select,[contenteditable],.g12-roster button:focus-visible,#paper-accounts button:focus-visible'))
       return 'control in use';
     return '';
@@ -4975,6 +5348,7 @@ window.PaperCardTeacher=(()=>{
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.TeacherGoals?.reset();
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
@@ -5123,6 +5497,7 @@ window.PaperCardTeacher=(()=>{
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        window.TeacherGoals?.start();
         window.PaperCardTeacher?.start();
         if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
       }
@@ -5177,7 +5552,11 @@ window.PaperCardTeacher=(()=>{
       if (ticket === epoch) sessionEnd('Sign-in failed. Check your teacher code and password.', true);
     }
   };
-  refresh.onclick = () => { if (signedIn && !refresh.disabled) loadClass(epoch); };
+  refresh.onclick = () => {
+    if (!signedIn || refresh.disabled) return;
+    window.TeacherGoals?.refresh();
+    loadClass(epoch);
+  };
   logout.onclick = () => {
     sessionEnd('Signed out.');
     code.focus();

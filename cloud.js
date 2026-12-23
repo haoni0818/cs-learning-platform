@@ -147,6 +147,41 @@ window.ClassCloud=(()=>{
     }while(page);
     return rows;
   }
+  // A check-in reports a completion day only. No student can read this
+  // collection. A field mask leaves the other device's goal untouched.
+  const shanghaiDay=()=>Math.floor((Date.now()+28800000)/86400000);
+  async function writeGoals(day,daily,card){
+    const a=classMember('student');
+    if(day!==shanghaiDay()||typeof daily!=='boolean'||typeof card!=='boolean'||(!daily&&!card))
+      throw Error('Invalid goal update.');
+    const fields={};
+    if(daily)fields.daily=num(day);
+    if(card)fields.card=num(day);
+    const name=documents+'/dailyStatus/'+a.uid;
+    const row={update:{name,fields},updateMask:{fieldPaths:Object.keys(fields)}};
+    const result=await classRequest(a,':commit','POST',{writes:[row]});
+    if(!result.writeResults?.[0]?.updateTime)throw Error('Check-in unavailable.');
+  }
+  async function readGoals(){
+    const a=classMember('teacher');
+    const [members,reports]=await Promise.all([list(a,'members',['role','course','code']),
+      list(a,'dailyStatus',['daily','card'])]);
+    if(a!==account)throw Error('Signed out');
+    const day=String(shanghaiDay());
+    const byUser=new Map(reports.map(doc=>[id(doc),doc.fields]));
+    const roster=[],seen=new Set();
+    for(const member of members){
+      const f=member.fields;
+      if(f?.role?.stringValue!=='student')continue;
+      const code=f.code?.stringValue,course=f.course?.stringValue??'g11';
+      if(typeof code!=='string'||!/^CS-[A-F0-9]{8}$/.test(code)||seen.has(code)||!['g11','g12'].includes(course))
+        throw Error('Invalid class roster.');
+      seen.add(code);
+      const current=byUser.get(id(member));
+      roster.push({code,course,daily:current?.daily?.integerValue===day,card:current?.card?.integerValue===day});
+    }
+    return roster.sort((a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code));
+  }
   async function readClass(){
     const a=account;
     if(a?.role!=='teacher')throw Error('Sign in as a teacher.');
@@ -943,5 +978,5 @@ window.ClassCloud=(()=>{
     paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
-    resume,persist,logout,snapshot,commit,readClass,rate,get code(){return account?.code;}});
+    resume,persist,logout,snapshot,commit,readClass,readGoals,writeGoals,rate,get code(){return account?.code;}});
 })();

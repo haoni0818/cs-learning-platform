@@ -422,7 +422,7 @@ window.StudentLogin = (() => {
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(main, 'p', 'student-note', 'You choose whether to copy local progress.');
+    add(main, 'p', 'student-note', 'Your teacher sees goals completed after sign-in. Copying local progress is optional.');
     const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
     icon(openLocal, 'M9 5 16 12 9 19');
 
@@ -507,7 +507,7 @@ window.StudentLogin = (() => {
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
-    add(body, 'p', 'student-note', 'Sign out before leaving a shared device.');
+    add(body, 'p', 'student-note', 'Your teacher can see which daily goals you complete while signed in. Sign out before leaving a shared device.');
     button(body, 'secondary student-change-password', 'Change password', () => {
       panel.close();
       window.StudentPassword.change();
@@ -747,6 +747,68 @@ window.ProfileImport = (() => {
 })();
 ;
 'use strict';
+
+// A teacher sees only completion days for goals performed while signed in.
+// An imported profile is a baseline, never a batch of class check-ins.
+window.GoalSync=(()=>{
+  const day=()=>Math.floor((Date.now()+28800000)/86400000);
+  const flags=(state,d)=>Number(state?.days?.includes(d)===true)+
+    (Number.isInteger(state?.goalCards?.[d])?2:0);
+  function start(api,key,confirmed){
+    const account=api.code;
+    let stamp=day(),pending=0,busy=false,stopped=false,timer;
+    try{
+      const old=JSON.parse(sessionStorage.getItem(key));
+      if(old?.day===stamp&&[1,2,3].includes(old.flags))pending=old.flags;
+      else sessionStorage.removeItem(key);
+    }catch{}
+    function persist(){
+      try{
+        if(pending)sessionStorage.setItem(key,JSON.stringify({day:stamp,flags:pending}));
+        else sessionStorage.removeItem(key);
+      }catch{} // A storage limit must not prevent the main progress sync.
+    }
+    function rollover(){
+      if(day()===stamp)return;
+      stamp=day();pending=0;clearTimeout(timer);persist();
+    }
+    // Called only for new student edits. Login, imports and remote refresh
+    // bypass this hook. Never compare by card truthiness, as card 0 is valid.
+    function capture(before,after){
+      if(stopped||api.code!==account)return;
+      rollover();
+      const next=flags(after,stamp);
+      if(!next)return;
+      const added=next&~flags(before,stamp);
+      if(added){pending|=added;persist();}
+    }
+    async function flush(){
+      if(stopped||api.code!==account||busy||!pending)return;
+      rollover();
+      const d=stamp,send=pending&flags(confirmed(),d);
+      if(!send)return;
+      busy=true;
+      clearTimeout(timer);
+      let ok=false;
+      try{await api.writeGoals(d,!!(send&1),!!(send&2));ok=true;}
+      catch{} // A missing report must never undo a saved lesson or assignment.
+      finally{busy=false;}
+      if(stopped||api.code!==account)return;
+      if(ok&&d===stamp){pending&=~send;persist();}
+      if(pending){
+        if(ok)flush();
+        else timer=setTimeout(flush,60000);
+      }
+    }
+    function stop(){
+      stopped=true;clearTimeout(timer);pending=0;persist();
+    }
+    return Object.freeze({capture,flush,stop});
+  }
+  return Object.freeze({start});
+})();
+;
+'use strict';
 // This adapter replaces LocalProfiles only in a signed-in Pages tab.
 // Never write the account's working copy into a guest profile.
 window.CloudProgress=(()=>{
@@ -754,7 +816,7 @@ window.CloudProgress=(()=>{
   const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
-  let sending=null,checking=false,refresh,expired=false;
+  let sending=null,checking=false,refresh,expired=false,goals;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
@@ -805,6 +867,7 @@ window.CloudProgress=(()=>{
         }
         sending=null;
         if(current===null)return;
+        goals?.flush();
         if(dirty())pending(current);
         else sessionStorage.removeItem(pendingKey());
       }
@@ -829,7 +892,9 @@ window.CloudProgress=(()=>{
     try{
       const value=encode(state);
       if(current===value)return true;
+      const previous=current;
       pending(value);
+      if(goals)goals.capture(previous?JSON.parse(previous):null,JSON.parse(value));
       display('Syncing…');clearTimeout(timer);
       const immediate=(state.homework?.versions?.length||0)>latest();
       timer=setTimeout(()=>drain().catch(()=>{}),immediate?0:500);
@@ -843,6 +908,7 @@ window.CloudProgress=(()=>{
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
     if(window.PaperPack?.prepareLeave?.()===false)return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
+    goals?.stop();
     window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);
@@ -858,6 +924,7 @@ window.CloudProgress=(()=>{
     }
     if(blocked){
       if(!dirty()||window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
+        goals?.stop();
         sessionStorage.removeItem(pendingKey());current=null;location.reload();
       }
       return;
@@ -959,13 +1026,17 @@ window.CloudProgress=(()=>{
       current=safe;
     }
     mount(code);
-    if(!dirty())display('Synced with your account');
+    goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null);
+    if(!dirty()){
+      display('Synced with your account');
+      goals?.flush();
+    }
     else if(blocked){
       document.querySelector('#app').inert=true;
       display('Another device has newer progress. Reload the cloud copy before editing.',true);
     }
     else drain().catch(()=>{});
-    window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});});
+    window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});else goals?.flush();});
     window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true;}});
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&dirty())drain().catch(()=>{});
@@ -1177,7 +1248,9 @@ window.G12Focus=(()=>{
     return (related.get(q.id)||[]).map(id=>({id,report:window.PaperFocus.recall(state,id,record.returnedDay,today)}))
       .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
   }
-  return Object.freeze({pick,resume,recent});
+  // Both the public example link and private practice use these stable IDs.
+  // The teacher bundle needs only the mapping, never a learner profile.
+  return Object.freeze({pick,resume,recent,related:id=>[...(related.get(id)||[])]});
 })();
 ;
 'use strict';
@@ -3836,7 +3909,7 @@ window.PaperCardShelf=(()=>{
     if(standalone){clear();session=null;reset.hidden=true;homeworkOpen=false;}
     const panel=add(parent,standalone?'section':'dialog','lesson warmup-panel');
     const view=window.WarmupView;
-    const before=[state.marks,state.warmupMisses];
+    const before=standalone?null:[state.marks,state.warmupMisses];
     const current=state,from=document.activeElement;
     let editing=false;
     const handoff=source==='feedback'&&revision?{
@@ -3884,10 +3957,11 @@ window.PaperCardShelf=(()=>{
   }
   function openWarmup(preview=false){
     if(preview){
-      const match=/^#skill\/(0|[1-9]|1\d|2[0-3])$/.exec(location.hash);
+      const match=/^#skill\/(0|[1-9]\d?)$/.exec(location.hash);
       document.title='Quick practice · CS Learning';
       if(match){
-        const id=Number(match[1]),skill=skillFor(id);
+        const id=Number(match[1]);
+        const skill=id<24||networks.skills.includes(id)?skillFor(id):null;
         if(skill?.items.length)return warmup(id,0,'link',skill);
       }
     }
@@ -5665,7 +5739,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=10cab996bcc2',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=cfa68120cd20',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
