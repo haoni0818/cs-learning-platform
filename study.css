@@ -342,10 +342,14 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .line-icon{display:block;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none;width:20px;height:20px}
 .goal-row.is-done{background:#ffffffc4}
 .is-done .goal-icon{border-radius:50%;background:#d7f3df;color:#11664c;font-size:0}
-.goal-extra{color:#125d50;text-align:left;padding:4px 0 0}
+.goal-extra{color:#125d50;text-align:left;padding:6px 15px 0;width:100%;margin-top:9px}
+.goal-extra:not([hidden]){display:flex;align-items:center;gap:12px}
+.goal-extra .goal-words{gap:3px;overflow-wrap:anywhere}
+.goal-extra .goal-words strong{font-size:15px}
+.goal-extra .goal-words small{color:inherit;font-size:13px}
 .more-practice{display:block;color:var(--leaf);margin:12px auto 0;font-size:14px}
 .more-practice:hover{text-decoration:underline}
-@media(hover:hover){.goal-row:hover{box-shadow:0 0 0 2px #388871}.goal-extra:hover{text-decoration:underline}}
+@media(hover:hover){.goal-row:hover{box-shadow:0 0 0 2px #388871}.goal-extra:hover strong{text-decoration:underline}}
 @media(max-width:760px){
  .goal-copy{width:60%;padding:19px}
  .day-goals>img{width:82%;right:-14%}

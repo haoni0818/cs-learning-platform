@@ -1658,6 +1658,47 @@ window.RoundRating = (() => {
   ];
   for(const [card,id] of root.GuestNetworks?.links||[])(concepts[id]??=[]).push(card);
 
+  const inTrack = (state,i) => root.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
+
+  // The same prompt can be rated from Today, Saved or Mistakes while a
+  // scheduled round is paused. Retain the answered prefix for the summary.
+  function resume(state, today, topics, ready) {
+    const round = state.sessions?.cardReview;
+    if (!round || round.day !== today || round.cards !== true) return null;
+    const {ids,pos,results} = round;
+    if (!Array.isArray(ids) || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
+        !Array.isArray(results) || results.length !== pos || !results.every(r => typeof r === 'boolean') ||
+        new Set(ids).size !== ids.length || !ids.every(id => {
+          if (!Number.isInteger(id) || id < 0) return false;
+          const i = Math.floor(id / 10);
+          return inTrack(state,i) && topics[i]?.cards?.[id % 10];
+        })) return null;
+    // An explicitly requested second pass on Again cards is allowed today,
+    // even though those cards have already been scheduled for tomorrow.
+    const pending = ids.slice(pos).filter(id => round.title === 'Review' ?
+      state.cards?.[id] === false : ready.includes(id));
+    if (!pending.length) return null;
+    if (pos + pending.length === ids.length) return round;
+    return {...round, ids:ids.slice(0,pos).concat(pending), results:results.slice()};
+  }
+
+  function application(state, topics) {
+    const round = state.sessions?.apply;
+    if (!round || round.cards || round.pos !== 0 || !Array.isArray(round.ids) || round.ids.length !== 1 ||
+        !Array.isArray(round.results) || round.results.length > 1 ||
+        !round.results.every(r => typeof r === 'boolean')) return null;
+    const id = round.ids[0];
+    if (!Number.isInteger(id) || id < 0) return null;
+    const i = Math.floor(id / 4);
+    const items = topics[i]?.skills?.[id % 4]?.items;
+    if (!inTrack(state,i) || !items?.length) return null;
+    // A completed response can resume its feedback only on the same prompt.
+    if (round.results.length || round.item !== undefined) {
+      if (!Number.isInteger(round.item) || !items[round.item]) return null;
+    }
+    return round;
+  }
+
   function pick(state, today, topics, pendingIds) {
     const homework = root.GuestFollowUp.rows(state, today);
     const planned = state.sessions?.daily;
@@ -1696,13 +1737,12 @@ window.RoundRating = (() => {
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
-    const inTrack = i => root.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
-    const ids = topics.flatMap((topic, i) => inTrack(i) ?
+    const ids = topics.flatMap((topic, i) => inTrack(state,i) ?
       topic.cards.map((_, j) => 10 * i + j) : []);
     const seen = id => typeof state.cards?.[id] === 'boolean';
     const calendar = root.GuestCards.calendar(state, today);
     const history = Object.keys(calendar).map(Number).filter(day => day < today)
-      .sort((a,b) => b-a).map(day => calendar[day]).filter(id=>inTrack(Math.floor(id/10)));
+      .sort((a,b) => b-a).map(day => calendar[day]).filter(id=>inTrack(state,Math.floor(id/10)));
     const available = ids.filter(id => id !== calendar[today] &&
       (!entries.has(id) || entries.get(id).day < today));
     const safe = available.filter(id => !avoid.has(id));
@@ -1754,7 +1794,7 @@ window.RoundRating = (() => {
     return {id:id ?? ids[0], reason:'Recall practice'};
   }
 
-  root.GoalCard = Object.freeze({pick});
+  root.GoalCard = Object.freeze({pick,resume,application});
 })(window);
 
 ;
@@ -3144,12 +3184,13 @@ window.WeekInsight = (() => {
       unknown:right.length-solo-helped,gain};
   }
 
-  function next({state,today,topics,upcoming,daily,card,review,practice}) {
+  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion}) {
     const first = upcoming?.find(row=>Number.isInteger(row.due));
     if (daily && !state.days.includes(today)) {
       return {label:state.sessions?.daily?.day===today?'Continue daily three':'Start daily three',go:daily};
     }
     if (card) return {label:'Review one flashcard',go:card};
+    if (suggestion) return suggestion;
     if (first && review) {
       const when = first.due<=today?'Ready now':first.due===today+1?'Tomorrow':stamp(first.due);
       return {note:when+' · '+first.name,label:'Open Mistakes',go:review};
@@ -3256,6 +3297,75 @@ window.WeekInsight = (() => {
     return dialog;
   }
   return Object.freeze({open,summary,next});
+})();
+
+;
+'use strict';
+
+// Optional work after the two daily goals. The same recommendation powers
+// Today and Your week. Existing activities own marking and persistence.
+window.NextReview=(()=>{
+  const count=(n,word)=>n+' '+word+(n===1?'':'s');
+  const byDay=(a,b)=>a.due-b.due;
+  function choices(state,today){
+    // A retry becomes an extra suggestion the next study day. Same-day
+    // attempts can still be retried directly from the mistake book.
+    if(state.chapter===2||state.chapter===3){
+      const network=state.chapter===2;
+      const item=(network?window.NetworkExplain:window.G12Recall)?.ready(state,today);
+      return item?[{type:network?'network':'example',item,due:item.day+1,
+        label:network?'Explain it again':'Retry one short answer',name:item.name}]:[];
+    }
+    // Only dated, local Chapter 1 exercises have enough information for
+    // this recommendation. A class post must be checked before use.
+    const rows=[];
+    for(const item of window.CasePractice.misses(state)){
+      if(item.corrected||item.day>=today)continue;
+      const ref=window.CasePractice.describe({kind:item.mode,id:item.id});
+      rows.push({type:'case',item,due:item.day+1,label:'Retry '+ref.type,name:ref.topic});
+    }
+    for(const item of window.CSLab.misses(state)){
+      if(item.correct||item.day>=today)continue;
+      const ref=window.CSLab.describe({kind:'lab',id:item.id});
+      rows.push({type:'lab',item,due:item.day+1,label:'Revisit CS Lab',name:ref.topic});
+    }
+    return rows.sort(byDay);
+  }
+
+  function pick({state,today,current,skills,deck,skillName,cardName}){
+    const sessions=state.sessions||{};
+    // One shared slot per activity. Never displace a scheduled set containing
+    // another course. It can still be completed from the account-wide book.
+    for(const type of ['scheduled','review','extra']){
+      const p=sessions[type];
+      if(p?.day!==today||!p.ids?.length||!p.ids.every(current))continue;
+      const id=p.ids[p.pos];
+      if(id===undefined)continue;
+      const label=type==='extra'?'Resume extra practice':'Resume review';
+      return {type,label,name:skillName(id)};
+    }
+    if(!sessions.scheduled&&skills.length){
+      return {type:'scheduled',label:'Review '+count(skills.length,'question'),name:skillName(skills[0])};
+    }
+    const {paused,ready,apply}=deck;
+    if(paused){
+      const remaining=paused.ids.length-paused.pos;
+      return {type:'cards',label:'Resume '+count(remaining,'flashcard'),name:cardName(paused.ids[paused.pos])};
+    }
+    if(apply&&apply.day===today&&!apply.results.length){
+      return {type:'apply',label:'Finish one question',name:skillName(apply.ids[0])};
+    }
+    const options=choices(state,today);
+    if(ready.length){
+      const id=ready[0];
+      // Legacy Again ratings have no date. Keep them available without
+      // claiming to know when a student first missed them.
+      const due=window.GuestCards.entry(state,id)?.due??today;
+      options.push({type:'cards',due,label:'Review '+count(Math.min(ready.length,4),'flashcard'),name:cardName(id)});
+    }
+    return options.sort(byDay)[0]??null;
+  }
+  return Object.freeze({pick});
 })();
 
 ;
@@ -4636,7 +4746,7 @@ window.CasePractice=(()=>{
     }else if(count===size(mode)&&source==='skills'){
       button(host,'primary','Review next case',()=>launch(mode,(id+1)%size(mode)));
     }else{
-      button(host,'primary',source==='mistakes'?'Back to Mistakes':source==='saved'?'Back to Saved':'Back to practice',exit);
+      button(host,'primary',source==='today'?'Back to today':source==='mistakes'?'Back to Mistakes':source==='saved'?'Back to Saved':'Back to practice',exit);
     }
   }
 
@@ -4645,7 +4755,7 @@ window.CasePractice=(()=>{
     const item=get(mode,id),beat=mode==='beat';
     const panel=add(host,'section','lesson case-panel '+mode);
     const top=add(panel,'div','case-bar');
-    const back=source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    const back=source==='today'?'Today':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
     button(top,'exit','‹ '+back,exit);
     add(top,'strong','',names[mode]);
     marks.mount(top,{kind:mode,id},{compact:true,label:item.skill});
@@ -5561,7 +5671,7 @@ window.CSLab=(()=>{
     const {id,source,state,add,button,open,exit,day,save,marks,view,remember,persistent}=api;
     const item=topics[id];
     const hub=id===null;
-    const parent=source==='mistakes'?'Mistakes':source==='saved'?'Saved':hub?'Practice':'CS Lab';
+    const parent=source==='today'?'Today':source==='mistakes'?'Mistakes':source==='saved'?'Saved':hub?'Practice':'CS Lab';
     const back=source==='skills'&&!hub?()=>open(null):exit;
     const panel=add(host,'section','lesson case-panel lab-panel'+(hub?' lab-hub':''));
     const bar=add(panel,'div','case-bar');
@@ -9196,6 +9306,20 @@ window.NetworkExplain=(()=>{
     return slots.filter(item=>rows[key(item)]?.score<2)
       .sort((a,b)=>rows[key(a)].day-rows[key(b)].day);
   }
+  // Mistakes offers immediate retries. The optional Today prompt gives the
+  // learner a night away from the answer before asking for another attempt.
+  function ready(state,today){
+    if(!validDay(today))return null;
+    const first=pending(state)[0];
+    if(!first)return null;
+    const day=state.networkChecks[key(first)].day;
+    return day<today?{...first,day,name:skill(first.id)}:null;
+  }
+  function retry(launch,item,env){
+    const current=ready(env.state,env.today());
+    if(!current||current.id!==item?.id||current.index!==item.index||current.day!==item.day)return false;
+    return open(launch,env,current,env.refresh,'today');
+  }
   // Give yesterday's missed ideas priority. After a miss offer the other
   // scenario for that skill, without clearing the original retry.
   function choose(state,unit,day,previous,seen=new Set()){
@@ -9248,7 +9372,9 @@ window.NetworkExplain=(()=>{
       if(!active){total.textContent=original;return;}
       if(!counters.length)topics.slice(0,9).forEach((t,i)=>{
         const unit=i+6;
-        const launch=button(grid,'unit','',()=>open(launch,env,choose(state,unit,today()),summary));
+        const launch=button(grid,'unit','',()=>open(launch,env,choose(state,unit,today()),()=>{
+          summary();env.changed?.();
+        }));
         launch.setAttribute('aria-haspopup','dialog');
         add(launch,'span','number',String(i+1).padStart(2,'0'));
         const detail=add(launch,'span','detail');
@@ -9261,6 +9387,7 @@ window.NetworkExplain=(()=>{
       summary();
     }
     select(location.hash==='#explain-it',true);
+    return ()=>{if(!grid.hidden)summary();};
   }
   function mistakes(host,env){
     const {add,button,state,report,returnFocus}=env;
@@ -9283,7 +9410,7 @@ window.NetworkExplain=(()=>{
         const label=add(line,'div');
         add(label,'strong','',skill(item.id));
         add(label,'small','book-date','Example '+(item.index+1)+' · '+(score===-1?'Answer viewed':score+' / 2 ideas'));
-        const retry=button(line,'small-btn','Retry',()=>open(retry,env,item,()=>refresh(item),true));
+        const retry=button(line,'small-btn','Retry',()=>open(retry,env,item,()=>refresh(item),'book'));
         retry.setAttribute('aria-haspopup','dialog');
         retry.setAttribute('aria-label','Retry '+skill(item.id)+' example '+(item.index+1));
       }
@@ -9301,12 +9428,12 @@ window.NetworkExplain=(()=>{
     });
     launch.setAttribute('aria-haspopup','dialog');
   }
-  function open(launch,env,first,refresh,fromBook=false){
+  function open(launch,env,first,refresh,source='topic'){
     const {add,button,state,save,today}=env;
     const cloud=window.ClassCloud,owner=cloud?.code;
-    const live=()=>launch.isConnected&&cloud===window.ClassCloud&&owner===cloud?.code&&
+    const live=()=>launch?.isConnected&&cloud===window.ClassCloud&&owner===cloud?.code&&
       !launch.closest('[inert],#app[hidden]');
-    if(!first||!live()||dismiss||document.querySelector('dialog[open]'))return;
+    if(!first||!live()||dismiss||document.querySelector('dialog[open]'))return false;
     const panel=add(document.body,'dialog','explain-panel');
     panel.setAttribute('aria-labelledby','explain-title');
     const bar=add(panel,'div','explain-bar');
@@ -9324,7 +9451,7 @@ window.NetworkExplain=(()=>{
       panel.remove();
       if(focus&&live()){
         launch.focus({preventScroll:true});
-        if(dirty)refresh();
+        if(dirty||source==='today')refresh();
       }
     }
     dismiss=finish;
@@ -9403,18 +9530,18 @@ window.NetworkExplain=(()=>{
         const message=score===2?'Both ideas covered':count+(stored?' · Saved to Mistakes':'');
         add(banner,'strong','',message);
         actions.replaceChildren();
-        const next=fromBook?null:choose(state,topic(id),today(),item,seen);
+        const next=source==='topic'?choose(state,topic(id),today(),item,seen):null;
         if(next){
           const other=score<2&&next.id===id;
           button(actions,'exit','Done',()=>finish(true));
           button(actions,'primary',other?'Try a similar one':'Next question',()=>{if(live())show(next);});
         }else{
-          if(!fromBook){
+          if(source==='topic'){
             const rows=clean(state.networkChecks);
             const count=slots.filter(entry=>topic(entry.id)===topic(id)&&rows[key(entry)]?.score===2).length;
             add(banner,'span','',count===6?'Topic complete · 6 / 6':count+' / 6 explanations complete');
           }
-          button(actions,'primary',fromBook?'Back to mistakes':'Done',()=>finish(true));
+          button(actions,'primary',source==='book'?'Back to mistakes':'Done',()=>finish(true));
         }
         actions.querySelector('.primary').focus({preventScroll:true});
         actions.scrollIntoView({block:'nearest'});
@@ -9424,8 +9551,9 @@ window.NetworkExplain=(()=>{
     }
     panel.showModal();
     show(first);
+    return true;
   }
-  return Object.freeze({picker,clean,pending,record,choose,mistakes,offer,stop:()=>dismiss?.(false)});
+  return Object.freeze({picker,clean,pending,ready,retry,record,choose,mistakes,offer,stop:()=>dismiss?.(false)});
 })();
 
 ;
