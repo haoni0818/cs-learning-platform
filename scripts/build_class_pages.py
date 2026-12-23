@@ -26,7 +26,7 @@ def build(out, config):
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
     modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'cloud-progress',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
-               'g12-checks', 'g12-homework', 'paper-card-shelf', 'contributors']
+               'g12-checks', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'contributors']
     code = paper_card_pack.client() + ';\n' + ';\n'.join(
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')

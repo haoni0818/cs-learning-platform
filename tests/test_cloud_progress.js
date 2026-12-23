@@ -43,6 +43,24 @@ async function open(server, storage=new Map(), code='student') {
   return {account,app,api,window,storage,visible:events.visibilitychange};
 }
 
+test('explicit sign-out confirms pending G12 answers and cleans only the active account', async () => {
+  const tab=await open({},new Map(),'student-a');
+  const events=[];
+  tab.window.G12Homework={active:true,
+    prepareLeave:async signOut=>{assert.equal(signOut,true);return true;},
+    hasPending:code=>code==='student-a',stop:()=>events.push('stop'),
+    clearPending:code=>events.push(code)};
+  tab.window.confirm=()=>false;
+  await tab.app.controls.logout();
+  assert.equal(tab.api.code,'student-a');
+  assert.deepEqual(events,[]);
+  tab.window.confirm=()=>true;
+  await tab.app.controls.logout();
+  assert.deepEqual(events,['stop','student-a']);
+  assert.equal(tab.api.code,null);
+  assert.equal(tab.app.reloaded,true);
+});
+
 test('a card rated while the daily check-in reply was in flight survives reload', async () => {
   const server = {pause:'after'};
   const tab = await open(server);

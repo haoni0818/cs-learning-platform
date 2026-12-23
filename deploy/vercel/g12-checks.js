@@ -68,7 +68,7 @@ window.G12Checks=(()=>{
     const content=add(box,'div');
     draw(report);
   }
-  function mount(q,{input,controls,result,add,button}){
+  function mount(q,{input,controls,result,add,button,onCheck}){
     if(!Object.hasOwn(scope,q.id))return;
     const run=()=>{
       const raw=input.value;
@@ -77,8 +77,9 @@ window.G12Checks=(()=>{
       let report;
       try{report=check(q,raw);}
       catch{
-        report={status:'limited',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
+        report={status:'unavailable',title:'Check unavailable',hint:'Keep editing or submit as usual. Your teacher will review the answer.'};
       }
+      onCheck?.(report.status);
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);

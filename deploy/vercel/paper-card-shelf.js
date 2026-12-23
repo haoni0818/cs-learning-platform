@@ -73,15 +73,24 @@ window.PaperCardShelf=(()=>{
       }else add(host,'p','',text);
     }
   }
-  function mount(host,{add,button,state,save,today}){
+  function mount(host,{add,button,state,save,today,report,when,returnFocus}){
     stop();
     const cloud=window.ClassCloud,owner=cloud?.code;
-    if(!owner||!cloud.g12||state.chapter!==3||typeof cloud.paperCards!=='function')return;
-    const wrap=add(host,'div','paper-shelf');
+    // Mistakes is account-wide, including when the learner browses Chapter 1.
+    // Only look up a publication when an Again rating could appear here.
+    const book=typeof report==='function';
+    const needsRetry=id=>prior(state,id)?.stage===0;
+    const relevant=()=>book||state.chapter===3;
+    if(!owner||!cloud.g12||!relevant()||typeof cloud.paperCards!=='function'||
+        (book&&!Object.keys(state.paperCards||{}).some(needsRetry))){
+      if(book)report(false,0);
+      return;
+    }
+    const wrap=add(host,'div',book?'paper-shelf-book':'paper-shelf');
     wrap.hidden=true;
     let active=true,dialog,open,observer,paused,chapter='all';
     let busy=false,stamp=0,refresh=false,requested=false;
-    const live=()=>active&&wrap.isConnected&&state.chapter===3&&cloud===window.ClassCloud&&
+    const live=()=>active&&wrap.isConnected&&relevant()&&cloud===window.ClassCloud&&
       cloud.g12&&owner===cloud.code&&!wrap.closest('[inert],#app[hidden]');
     function close(){
       observer?.disconnect();
@@ -115,11 +124,46 @@ window.PaperCardShelf=(()=>{
       add(name,'small','','Paper 3 · '+count(cards.length)+' · '+label);
       add(open,'span','paper-shelf-arrow','›').setAttribute('aria-hidden','true');
     }
-    function study(cards){
+    // Derive rows from the current teacher selection, never from an ID or
+    // card text held by the profile. Recheck before reopening a specific card.
+    let group,lastRows;
+    function mistakes(cards,focusId){
+      const rows=cards.filter(c=>needsRetry(c.id))
+        .sort((a,b)=>prior(state,a.id).due-prior(state,b.id).due);
+      // Stable IDs refer to immutable cards. Keep focus and the open state
+      // across refreshes that leave the same prompts and dates in place.
+      const key=today()+'|'+rows.map(c=>c.id+'-'+prior(state,c.id).due).join('|');
+      if(lastRows===key)return;
+      lastRows=key;
+      const expanded=group?.open??true;
+      wrap.replaceChildren();
+      wrap.hidden=!rows.length;
+      report(!!rows.length,rows.length);
+      if(!rows.length){
+        if(focusId)returnFocus?.();
+        return;
+      }
+      group=add(wrap,'details','book-group paper-card-misses');
+      group.open=expanded;
+      const heading=add(group,'summary','','Class flashcards · '+rows.length+' to recall');
+      let target;
+      for(const card of rows){
+        const row=add(group,'article','mistake memory-miss');
+        const line=add(row,'div','book-line'),copy=add(line,'div');
+        add(copy,'strong','',card.front);
+        add(copy,'span','book-date','Ch. '+chapterOf(card)+' · '+when(prior(state,card.id).due));
+        const retry=button(line,'small-btn','Recall',()=>load(card.id));
+        retry.setAttribute('aria-label','Recall · '+card.front);
+        retry.setAttribute('aria-haspopup','dialog');
+        if(card.id===focusId)target=retry;
+      }
+      if(focusId)(target||heading).focus({preventScroll:true});
+    }
+    function study(cards,selected){
       if(!guard()||dialog)return;
       const chapters=[...new Set(cards.map(chapterOf))].sort();
       if(!chapters.includes(chapter))chapter='all';
-      if(paused?.day!==today())paused=null;
+      if(paused?.day!==today()||selected)paused=null;
       const panel=dialog=add(wrap,'dialog','paper-shelf-dialog');
       panel.setAttribute('aria-labelledby','paper-shelf-title');
       const header=add(panel,'div','profile-title');
@@ -127,11 +171,18 @@ window.PaperCardShelf=(()=>{
       const dismiss=button(header,'close-profiles','',()=>panel.close());
       dismiss.setAttribute('aria-label','Close class flashcards');
       const bar=add(panel,'div','paper-shelf-bar');
-      const filter=add(bar,'select','paper-shelf-filter');
-      filter.setAttribute('aria-label','Choose a chapter');
-      add(filter,'option','','All chapters').value='all';
-      for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
-      filter.value=chapter;
+      if(selected)add(bar,'span','','From Mistakes');
+      else{
+        const filter=add(bar,'select','paper-shelf-filter');
+        filter.setAttribute('aria-label','Choose a chapter');
+        add(filter,'option','','All chapters').value='all';
+        for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
+        filter.value=chapter;
+        filter.onchange=()=>{
+          if(!guard()||dialog!==panel)return;
+          chapter=filter.value;paused=null;show();
+        };
+      }
       const tracker=add(bar,'span');
       const body=add(panel,'div','paper-shelf-body');
       const tools=add(panel,'div','paper-shelf-tools');
@@ -140,7 +191,7 @@ window.PaperCardShelf=(()=>{
       function show(batch){
         if(!guard()||dialog!==panel)return;
         const day=today();
-        const next=plan(cards,state,day,chapter);
+        const next=plan(selected?[selected]:cards,state,day,chapter);
         if(batch||!paused)paused={batch:batch||next.batch,day,pos:0,again:[],early:!batch&&!next.remaining};
         const current=paused;
         body.replaceChildren();tools.replaceChildren();status.textContent='';
@@ -150,6 +201,13 @@ window.PaperCardShelf=(()=>{
           paused=null;
           const n=current.batch.length,missed=current.again;
           tracker.textContent=n+' / '+n;
+          if(selected){
+            const title=add(body,'h3','',missed.length?'Try again tomorrow':'Card recalled');
+            add(body,'p','',missed.length?'This card stays in Mistakes.':'Removed from Mistakes. Your next review is tomorrow.');
+            button(tools,'primary','Back to mistakes',()=>panel.close());
+            focus(title);
+            return;
+          }
           const title=add(body,'h3','','Round complete');
           add(body,'p','','Got it · '+(n-missed.length)+'   /   Again · '+missed.length);
           if(missed.length){
@@ -194,17 +252,18 @@ window.PaperCardShelf=(()=>{
         });
         focus(front);
       }
-      filter.onchange=()=>{
-        if(!guard()||dialog!==panel)return;
-        chapter=filter.value;paused=null;show();
-      };
       panel.onclose=()=>{
         if(dialog!==panel)return;
         close();
         if(!guard())return;
-        if(!paused)chapter='all';
-        summary(cards);
-        open.focus({preventScroll:true});
+        if(selected){
+          paused=null;
+          mistakes(cards,selected.id);
+        }else{
+          if(!paused)chapter='all';
+          summary(cards);
+          open.focus({preventScroll:true});
+        }
         if(refresh&&!document.hidden)load();
       };
       observer=new MutationObserver(guard);
@@ -223,6 +282,12 @@ window.PaperCardShelf=(()=>{
       try{
         const {cards}=await cloud.paperCards();
         if(!guard())return;
+        if(book){
+          const target=requested&&cards.find(c=>c.id===requested&&needsRetry(c.id));
+          mistakes(cards,requested);
+          if(target&&!document.hidden&&!document.querySelector('dialog[open]'))study(cards,target);
+          return;
+        }
         stamp=Date.now();
         const ids=new Set(cards.map(c=>c.id));
         if(paused&&(paused.day!==today()||paused.batch.some(c=>!ids.has(c.id)))){
@@ -245,7 +310,12 @@ window.PaperCardShelf=(()=>{
       }catch{
         if(!guard())return;
         wrap.hidden=false;wrap.replaceChildren();
-        button(wrap,'paper-shelf-retry','Class flashcards unavailable · Retry',()=>load());
+        const retry=button(wrap,'paper-shelf-retry','Class flashcards unavailable · Retry',()=>load());
+        if(book){
+          lastRows=null;
+          report(true,0);
+          if(requested)retry.focus({preventScroll:true});
+        }
       }finally{
         requested=false;busy=false;wrap.removeAttribute('aria-busy');
         if(refresh&&active&&!document.hidden&&!dialog)load();

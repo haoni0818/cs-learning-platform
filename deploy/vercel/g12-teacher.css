@@ -45,6 +45,14 @@
   margin:6px 0 12px;border-radius:10px;border:1px solid #bed3c6;font:inherit;font-size:1rem;font-weight:400;color:#183b32}
 #g12-teacher .bar button{background:#096854;color:white;border-color:#096854;min-height:44px}
 #g12-teacher .bar button:enabled:hover{background:#075744}
+.g12-private,.g12-compare{padding:10px 14px;background:#eef6f0;border-radius:10px;font-size:.92rem}
+.g12-compare{margin-bottom:12px}
+.g12-compare summary{padding:10px 0}
+.g12-compare strong{display:block}
+.g12-compare p{margin:4px 0 10px;white-space:pre-wrap}
+.g12-actions strong{margin-right:auto}
+#g12-teacher .bar .g12-save-draft{background:white;color:#096854;border-color:#9bbfae}
+#g12-teacher .bar .g12-save-draft:enabled:hover{background:#e1f4ea}
 #g12-teacher .g12-note{font-size:.9rem;margin:8px 0 0}
 @media(max-width:620px){
   #g12-teacher>details>summary{grid-template-columns:minmax(0,1fr) 10px}
@@ -52,6 +60,9 @@
   #g12-teacher>details>summary span{grid-column:1;justify-self:start}
   .g12-line select{padding:8px}
   #g12-teacher .g12-receipt select{width:100%}
+  #g12-teacher .g12-actions{gap:8px}
+  .g12-actions strong{flex-basis:100%}
+  .g12-actions button{flex:auto;padding-inline:10px}
   .g12-item details[open]{grid-column:1/-1}
   .g12-item details[open]+select{justify-self:start}
 }

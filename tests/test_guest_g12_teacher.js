@@ -39,7 +39,7 @@ function fixture() {
       return {marks, comment, stamp:'new', notes};
     },
   };
-  const window = {G12Week:week, ClassCloud:cloud, addEventListener(){}};
+  const window = {G12Week:week, ClassCloud:cloud, addEventListener(){}, confirm:()=>true};
   vm.runInNewContext(source, {document, window});
   const get = name => panel.querySelector(name);
   const open = async () => { await window.G12Teacher.refresh(); get('.g12-roster').querySelector('button').onclick(); };
@@ -51,7 +51,10 @@ function fixture() {
   };
   const marks = () => all(panel).filter(n => n['aria-label']?.startsWith('Mark for Q'));
   const reuse = () => get('.g12-reuse')?.querySelector('button');
-  return {get, open, send, write, previous, latest, calls, marks, reuse, api:window.G12Teacher};
+  const keep = () => get('.g12-save-draft');
+  const mark = (i, v) => { marks()[i].value = v; marks()[i].onchange(); };
+  return {get, open, send, write, previous, latest, calls, marks, reuse, api:window.G12Teacher,
+    keep, mark, cloud, panel, all};
 }
 
 test('a note-only edit on a legacy return preserves scores and clears as a sparse map', async () => {
@@ -59,6 +62,7 @@ test('a note-only edit on a legacy return preserves scores and clears as a spars
   await open();
   assert.equal(get('.g12-field').hidden, true);
   assert.equal(get('.g12-question-note').maxLength, 300);
+  assert.equal(get('.g12-save-draft').hidden, true);
   assert.equal(send().disabled, true);
   assert.equal(get('.g12-reuse'), undefined);
   write('Use self.');
@@ -147,4 +151,133 @@ test('reuse protects existing marks, pending comments, prior versions and stale 
   next.onchange();
   assert.deepEqual(marks().map(m => m.value), ['', '0']);
   assert.equal(get('.g12-question-note').value, '');
+});
+
+test('partial saves survive sign-out and even a complete saved draft needs an explicit return', async () => {
+  const {get, open, latest, api, cloud, keep, mark, marks, write, send} = fixture();
+  latest.feedback = null;
+  const saves = [], returns = [];
+  cloud.g12SaveMarkingDraft = async (code, version, marks, comment, stamp, notes) => {
+    saves.push(structuredClone({code, version, marks, comment, stamp, notes}));
+    latest.markingDraft = {marks, comment, stamp:'draft-'+saves.length, notes};
+    return latest.markingDraft;
+  };
+  cloud.g12Mark = async (...args) => {
+    returns.push(structuredClone(args));
+    return {marks:args[2], comment:args[3], stamp:'published', notes:args[5]};
+  };
+  await open();
+  assert.equal(keep().disabled, true);
+  write('Check the constructor.');
+  assert.equal(keep().disabled, false);
+  assert.equal(send().disabled, true);
+  await keep().onclick();
+  assert.deepEqual(saves[0], {code:'CS-AAAAAAAA', version:2, marks:{}, comment:'', stamp:null,
+    notes:{book:'Check the constructor.'}});
+  assert.equal(get('.g12-unsaved').hidden, true);
+  assert.match(get('.g12-private').textContent, /0 of 2 marked/);
+  api.reset();
+  await open();
+  assert.equal(get('.g12-question-note').value, 'Check the constructor.');
+  mark(0,0);
+  await keep().onclick();
+  assert.equal(saves[1].stamp, 'draft-1');
+  assert.deepEqual(saves[1].marks, {book:0});
+  mark(0,'');
+  write('');
+  await keep().onclick();
+  assert.deepEqual(saves[2].marks, {});
+  assert.deepEqual(saves[2].notes, {});
+  assert.equal(send().disabled, true);
+  mark(0,0);
+  mark(1,5);
+  const overall = get('.g12-overall');
+  overall.value = 'Try the constructor again.';
+  overall.oninput();
+  await keep().onclick();
+  api.reset();
+  await open();
+  assert.equal(returns.length, 0);
+  assert.equal(keep().disabled, true);
+  assert.equal(send().disabled, false);
+  assert.deepEqual(marks().map(m => m.value), ['0','5']);
+  await send().onclick();
+  assert.deepEqual(returns, [['CS-AAAAAAAA', 2, {book:0, log:5}, overall.value, null, {}, 'draft-4']]);
+  assert.equal(keep().hidden, true);
+  assert.equal(get('.g12-private'), undefined);
+  assert.equal(send().disabled, true);
+});
+
+test('an older private draft is read-only and cannot supply marks to a resubmission', async () => {
+  const {get, open, previous, latest, marks, keep, send, reuse} = fixture();
+  previous.feedback = latest.feedback = null;
+  previous.markingDraft = {stamp:'d1', marks:{log:1}, notes:{log:'Revisit log.'}, comment:'Private'};
+  await open();
+  assert.equal(reuse(), undefined);
+  assert.deepEqual(marks().map(m => m.value), ['', '']);
+  assert.equal(get('.g12-overall').value, '');
+  const history = get('.g12-receipt').querySelector('select');
+  history.value = 1;
+  history.onchange();
+  assert.match(get('.g12-private').textContent, /Private draft.*Read only/);
+  assert.deepEqual(marks().map(m => m.value), ['', '1']);
+  assert.ok(marks().every(m => m.disabled));
+  assert.equal(get('.g12-overall').readOnly, true);
+  assert.equal(get('.g12-question-note').value, 'Revisit log.');
+  assert.equal(send().hidden, true);
+  assert.equal(keep().hidden, true);
+});
+
+test('stale draft save locks writes until reload and lets the teacher compare before discarding', async () => {
+  const {get, open, latest, keep, send, write, api, cloud, panel, all} = fixture();
+  latest.feedback = null;
+  await open();
+  write('Local note');
+  cloud.g12SaveMarkingDraft = async () => { throw Object.assign(Error(), {code:'conflict'}); };
+  await keep().onclick();
+  assert.match(get('.g12-note').textContent, /Refresh class/);
+  assert.equal(keep().disabled, true);
+  assert.equal(get('.g12-question-note').value, 'Local note');
+  latest.markingDraft = {stamp:'other', marks:{book:0}, notes:{book:'Remote note'}, comment:''};
+  await api.refresh();
+  assert.equal(get('.g12-question-note').value, 'Local note');
+  assert.equal(get('.g12-question-note').readOnly, true);
+  assert.equal(get('.g12-compare').querySelector('p').textContent, 'Remote note');
+  assert.equal(keep().hidden, true);
+  assert.equal(send().hidden, true);
+  all(panel).find(n => n.textContent === 'Discard edits and open latest').onclick();
+  assert.equal(get('.g12-question-note').value, 'Remote note');
+  assert.equal(keep().disabled, true);
+});
+
+test('a newer submission cannot inherit unsaved notes from an older draft', async () => {
+  const {get, open, latest, previous, keep, send, api, cloud, write} = fixture();
+  latest.feedback = null;
+  latest.markingDraft = {stamp:'draft', marks:{}, notes:{book:'Saved'}, comment:''};
+  await open();
+  write('My edit');
+  const next = {...latest, version:3, markingDraft:null};
+  cloud.g12Roster = async () => [{code:'CS-AAAAAAAA', versions:[previous, latest, next]}];
+  await api.refresh();
+  assert.equal(get('.g12-question-note').value, 'My edit');
+  assert.equal(keep().hidden, true);
+  assert.equal(send().hidden, true);
+  get('.g12-roster').querySelector('button').onclick();
+  assert.equal(get('.g12-question-note').value, '');
+  assert.equal(keep().disabled, true);
+});
+
+test('an in-flight save cannot repopulate a signed-out dashboard', async () => {
+  const {get, open, latest, keep, write, api, cloud} = fixture();
+  latest.feedback = null;
+  await open();
+  write('Private');
+  let complete;
+  cloud.g12SaveMarkingDraft = () => new Promise(resolve => { complete = resolve; });
+  const action = keep().onclick();
+  api.reset();
+  complete({stamp:'saved', marks:{}, comment:'', notes:{book:'Private'}});
+  await action;
+  assert.equal(get('.g12-question-note'), undefined);
+  assert.equal(get('.g12-private'), undefined);
 });

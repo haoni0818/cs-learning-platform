@@ -374,7 +374,9 @@ service cloud.firestore {
           note(notes.get('clauses','')) && note(notes.get('rules','')) &&
           note(notes.get('trace','')) && note(notes.get('program',''));
       }
-      function validReturn(key, data) {
+      // The teacher can pause before assigning all six marks. A student
+      // can read only a complete return. The two documents cannot coexist.
+      function validReturn(key, data, draft) {
         let m = data.marks;
         let original = get(/databases/$(database)/documents/g12Weeks/library/versions/$(key)).data;
         let next = original.uid + '_' + string(original.version + 1);
@@ -383,7 +385,9 @@ service cloud.firestore {
           !existsAfter(/databases/$(database)/documents/g12Weeks/library/versions/$(next)) &&
           data.received == request.time && original.uid == data.uid && original.version == data.version &&
           data.comment is string && data.comment.size() <= 1000 && m is map && m.keys().hasOnly(fields()) &&
-          mark(m.book) && mark(m.log) && mark(m.clauses) && mark(m.rules) && mark(m.trace) && mark(m.program);
+          (draft || m.keys().hasAll(fields())) &&
+          mark(m.get('book',0)) && mark(m.get('log',0)) && mark(m.get('clauses',0)) &&
+          mark(m.get('rules',0)) && mark(m.get('trace',0)) && mark(m.get('program',0));
       }
       // The class sees only the teacher's selected public cards. Reject
       // other keys even inside the serialised list. The client also checks
@@ -414,10 +418,18 @@ service cloud.firestore {
           key == request.auth.uid + '_' + string(request.resource.data.version) &&
           consumesDraft(request.resource.data);
       }
+      match /markingDrafts/{key} {
+        allow get, list: if roleIs('teacher');
+        allow create, update: if roleIs('teacher') && validReturn(key,request.resource.data,true) &&
+          !existsAfter(/databases/$(database)/documents/g12Weeks/library/feedback/$(key));
+        allow delete: if roleIs('teacher') &&
+          existsAfter(/databases/$(database)/documents/g12Weeks/library/feedback/$(key));
+      }
       match /feedback/{key} {
         allow get, list: if roleIs('teacher');
         allow get: if studentIn('g12') && ownPaperPath(key);
-        allow create, update: if roleIs('teacher') && validReturn(key,request.resource.data);
+        allow create, update: if roleIs('teacher') && validReturn(key,request.resource.data,false) &&
+          !existsAfter(/databases/$(database)/documents/g12Weeks/library/markingDrafts/$(key));
       }
     }
 

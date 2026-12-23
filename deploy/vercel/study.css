@@ -186,7 +186,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .copy h2{font-size:23px}
 }
 @media(max-width:385px){
- .head{align-items:flex-end;flex-wrap:wrap}
+ .head{flex-wrap:wrap}
  .head .tabs{gap:11px}
  .head .tabs button{font-size:13px;padding-inline:0}
  .total{font-size:11px}

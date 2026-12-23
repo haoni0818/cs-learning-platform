@@ -40,15 +40,18 @@ function fixture(){
   const window={ClassCloud:cloud};
   vm.runInNewContext(source,{window,document,Date:{now:()=>settings.clock},
     MutationObserver:class{observe(){} disconnect(){}}});
-  function mount(){
+  function mount(mistakes=false){
     window.PaperCardShelf.mount(host,{add,button,state,today:()=>settings.day,
+      when:due=>due<=settings.day?'Due today':'Tomorrow',
+      report:mistakes?(visible,n)=>{settings.report=[visible,n];}:undefined,
       save:()=>{settings.saves++;return settings.canSave;}});
   }
   function visible(hidden){
     document.hidden=hidden;
     listeners.get('visibilitychange')?.();
   }
-  return {mount,find,click,visible,cloud,state,settings,stop:window.PaperCardShelf.stop};
+  const recall=n=>all(host).filter(node=>node.text==='Recall')[n].onclick();
+  return {mount,find,click,recall,visible,cloud,state,settings,stop:window.PaperCardShelf.stop};
 }
 
 test('only a current G12 learner can open a non-empty publication',async()=>{
@@ -116,4 +119,65 @@ test('idle and foreground reads respect withdrawal without interrupting an open 
   f.stop();f.visible(false);await tick();
   assert.equal(f.settings.reads,4);
   assert.equal(f.find('paper-shelf'),undefined);
+});
+
+test('Mistakes retries the selected published prompt, tracking Again and clearing Got it without touching goals',async()=>{
+  const f=fixture();
+  f.mount();await tick();f.click('paper-shelf-open');
+  for(let i=0;i<2;i++){f.click('Show answer');f.click('Again');}
+  f.find('paper-shelf-dialog').close();
+  // Mistakes is account-wide, even outside the G12 chapter. Reordering
+  // the teacher's publication between display and click must not swap cards.
+  f.state.chapter=2;
+  f.mount(true);await tick();
+  assert.deepEqual(f.settings.report,[true,2]);
+  assert.equal(f.find('Prompt 15'),undefined);
+  f.settings.cards=cards.slice().reverse();
+  await f.recall(1);
+  assert.ok(f.find('From Mistakes'));
+  assert.equal(f.find('paper-shelf-filter'),undefined);
+  assert.ok(f.find('1 / 1'));
+  f.click('Show answer');
+  assert.ok(f.find('Plain <strong>text</strong> 14'));
+  f.click('Again');f.click('Back to mistakes');
+  assert.deepEqual(f.settings.report,[true,2]);
+  f.mount(true);await tick();await f.recall(0);f.click('Show answer');
+  assert.ok(f.find('Plain <strong>text</strong> 14'));
+  f.settings.canSave=false;f.click('Got it');
+  assert.equal(f.state.paperCards[cards[1].id].stage,0);
+  f.settings.canSave=true;f.click('Got it');f.click('Back to mistakes');
+  assert.deepEqual(f.settings.report,[true,1]);
+  assert.equal(f.find('Prompt 14'),undefined);
+  assert.deepEqual({...f.state.paperCards[cards[1].id]},{day:30,stage:1,due:31});
+  f.settings.day=31;
+  await f.recall(0);f.click('Show answer');f.click('Got it');f.click('Back to mistakes');
+  assert.deepEqual(f.settings.report,[false,0]);
+  assert.deepEqual({...f.state.paperCards[cards[0].id]},{day:31,stage:1,due:32});
+  assert.deepEqual(f.state.days,[20]);assert.deepEqual(f.state.goalCards,{20:151});
+  const reads=f.settings.reads;
+  f.mount(true);
+  assert.equal(f.settings.reads,reads);
+  assert.doesNotMatch(JSON.stringify(f.state),/Prompt|Topic|fixture/);
+});
+
+test('Mistakes never reveals withdrawn or unassigned cards and can recover after an unavailable read',async()=>{
+  const f=fixture();
+  f.state.paperCards={[cards[0].id]:{stage:0,day:28,due:29}};
+  f.cloud.g12=false;f.mount(true);
+  assert.equal(f.settings.reads,0);
+  assert.deepEqual(f.settings.report,[false,0]);
+  f.cloud.g12=true;f.settings.cards=null;f.mount(true);await tick();
+  assert.deepEqual(f.settings.report,[true,0]);
+  f.settings.cards=cards;await f.click('paper-shelf-retry');
+  assert.deepEqual(f.settings.report,[true,1]);
+  f.settings.cards=cards.slice(1);await f.recall(0);
+  assert.equal(f.find('paper-shelf-dialog'),undefined);
+  assert.equal(f.find('Prompt 13'),undefined);
+  assert.deepEqual(f.settings.report,[false,0]);
+  assert.equal(f.settings.saves,0);
+  f.settings.cards=cards;f.visible(true);f.visible(false);await tick();
+  assert.ok(f.find('Prompt 13'));
+  const pending=f.recall(0);f.cloud.code='other';await pending;
+  assert.equal(f.find('Prompt 13'),undefined);
+  assert.equal(f.find('paper-shelf-dialog'),undefined);
 });

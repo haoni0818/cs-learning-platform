@@ -95,13 +95,13 @@ test('teacher roster excludes G11 and reads submissions without reading student 
   const {api,calls,replies}=await fixture('g11','teacher');
   const member=(name,course)=>({name,fields:{role:str('student'),code:str(code),course:str(course)}});
   replies.push({documents:[member('members/another','g11'),member('members/'+uid,'g12')]},
-    {documents:[{name:'versions/'+uid+'_1',fields,updateTime:stamp}]},{});
+    {documents:[{name:'versions/'+uid+'_1',fields,updateTime:stamp}]},{},{});
   const roster=await api.g12Roster();
   assert.equal(roster.length,1);
   assert.equal(roster[0].versions[0].answers.log,answers.log);
   assert.equal(calls.some(c=>c.url.includes('/drafts')),false);
   replies.push(409);
-  await assert.rejects(api.g12Mark(code,1,{},'',stamp),{code:'conflict'});
+  await assert.rejects(api.g12Mark(code,1,marks,'',stamp),{code:'conflict'});
   assert.equal(calls.at(-1).body.writes[0].currentDocument.updateTime,stamp);
   replies.push({writeResults:[{updateTime:stamp}]});
   const note={book:'Keep each title private.'};
@@ -113,4 +113,60 @@ test('teacher roster excludes G11 and reads submissions without reading student 
   replies.push({writeResults:[{updateTime:stamp}]});
   await api.g12Mark(code,1,marks,'Try again',stamp,{});
   assert.equal(Object.hasOwn(calls.at(-1).body.writes[0].update.fields,'notes'),false);
+});
+
+test('private G12 marking drafts keep explicit zeroes and stay separate from complete returns',async()=>{
+  const {api,calls,replies}=await fixture('g11','teacher');
+  const version={name:'versions/'+uid+'_1',fields,updateTime:stamp};
+  const member={name:'members/'+uid,fields:{role:str('student'),code:str(code),course:str('g12')}};
+  const roster=async (feedback,drafts)=>{
+    replies.push({documents:[member]},{documents:[version]},{documents:feedback},{documents:drafts});
+    return (await api.g12Roster())[0].versions[0];
+  };
+  assert.equal((await roster([],[])).markingDraft,null);
+  assert.ok(calls.at(-1).url.startsWith(path+'markingDrafts?'));
+  const save=api.g12SaveMarkingDraft;
+  const partial={book:0,rules:4},notes={trace:'Check the second load.'};
+  await assert.rejects(api.g12Mark(code,1,partial,'',null),/Check marks/);
+  await assert.rejects(save(code,1,{book:6},'',null),/Check marks/);
+  await assert.rejects(save(code,1,{},'',null,{extra:'text'}),/Check marks/);
+  assert.equal(calls.length,4);
+  replies.push({writeResults:[{updateTime:stamp}]});
+  const saved=await save(code,1,partial,'To review',null,notes);
+  const [write]=calls.at(-1).body.writes;
+  assert.equal(write.currentDocument.exists,false);
+  assert.ok(write.update.name.endsWith(path+'markingDrafts/'+uid+'_1'));
+  assert.deepEqual(write.update.fields.marks.mapValue.fields,{book:{integerValue:'0'},rules:{integerValue:'4'}});
+  assert.equal(Object.hasOwn(write.update.fields,'answers'),false);
+  const persisted={...write.update,updateTime:stamp};
+  const noteOnly={...persisted,fields:{...persisted.fields,marks:{mapValue:{}}}};
+  assert.equal(Object.keys((await roster([],[noteOnly])).markingDraft.marks).length,0);
+  const resumed=await roster([],[persisted]);
+  assert.equal(resumed.feedback,null);
+  assert.deepEqual(JSON.parse(JSON.stringify(resumed.markingDraft)),{marks:partial,notes,comment:'To review',stamp});
+  replies.push(409);
+  await assert.rejects(save(code,1,{book:2},'',stamp),{code:'conflict'});
+  assert.equal(calls.at(-1).body.writes[0].currentDocument.updateTime,stamp);
+  replies.push(503,persisted);
+  const recovered=await save(code,1,partial,'To review',null,notes);
+  assert.equal(recovered.stamp,saved.stamp);
+  assert.equal(calls.at(-1).url,path+'markingDrafts/'+uid+'_1');
+  replies.push(403);
+  await assert.rejects(api.g12Mark(code,1,marks,'',null),{code:'conflict'});
+  replies.push({writeResults:[{updateTime:stamp},{}]});
+  await api.g12Mark(code,1,marks,'Final',null,{},stamp);
+  const [publish,consume]=calls.at(-1).body.writes;
+  assert.equal(publish.currentDocument.exists,false);
+  assert.ok(publish.update.name.endsWith(path+'feedback/'+uid+'_1'));
+  assert.deepEqual(consume,{delete:write.update.name,currentDocument:{updateTime:stamp}});
+  const returnedVersion=await roster([{...publish.update,updateTime:stamp}],[persisted]);
+  assert.equal(returnedVersion.markingDraft,null);
+  assert.equal(returnedVersion.feedback.comment,'Final');
+});
+
+test('students cannot open the private review channel from a browser session',async()=>{
+  const {api,calls}=await fixture();
+  await assert.rejects(api.g12Roster());
+  await assert.rejects(api.g12SaveMarkingDraft(code,1,{},'',null));
+  assert.equal(calls.length,0);
 });

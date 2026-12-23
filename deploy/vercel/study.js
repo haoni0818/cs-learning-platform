@@ -871,12 +871,27 @@
   }
   function paperMistakes(wrap,total,other){
     if(profiles.cloud&&window.ClassCloud?.g12){
+      // Both groups arrive independently. Keep one count and show the empty
+      // state only once both reads have completed and neither has content.
+      const reports=new Map();
+      total.setAttribute('role','status');
+      const report=key=>(visible,count)=>{
+        reports.set(key,{visible,count});
+        const groups=[...reports.values()];
+        total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
+        const empty=wrap.querySelector('.empty-book');
+        if(empty)empty.hidden=groups.length<2||groups.some(r=>r.visible);
+      };
       const entry=refreshPapers;
-      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,
+      const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,report:report('work'),
         practice:(row,data,q)=>{
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
+      const reportCards=report('cards');
+      if(window.PaperCardShelf)window.PaperCardShelf.mount(wrap,{add,button,state,save,today:day,
+        when,report:reportCards,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
+      else reportCards(false,0);
       refreshPapers=()=>{entry?.();refresh();};
       return;
     }
@@ -1926,7 +1941,13 @@
     }catch{
       topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
       button(app,'primary','Retry',()=>location.reload());
-      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{window.ClassCloud.logout();location.reload();});
+      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{
+        const code=window.ClassCloud.code;
+        if(window.G12Homework?.hasPending?.(code)&&
+          !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
+        window.G12Homework?.clearPending?.(code);
+        window.ClassCloud.logout();location.reload();
+      });
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
