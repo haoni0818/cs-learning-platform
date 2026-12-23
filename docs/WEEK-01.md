@@ -54,7 +54,7 @@ Tap the streak for [**Your week**](https://haoni0818.github.io/cs-learning-platf
 
 **[Topic review](https://haoni0818.github.io/cs-learning-platform/?v=99#review)** is optional. Select **Choose topics** to pick one to three topics. If your teacher sent you a review code, sign in, select **Use a review code**, paste it and press **Use review code**. Check the topics under **From your teacher**, then press **Start review**. The code works in your own class account. Signing out clears the selection. You can use the same code on another day.
 
-Finish the round to save your results. Answer a missed question again with a tip. In **Mistakes**, expand **Last missed question** for the original explanation or select **Retry** for another question. Topic review leaves homework and daily goals unchanged. After both daily goals, Today can suggest a different question on the next study day. Answer correctly on the first try on two different days for a follow-up after a week.
+Finish the round to save your results. Answer a missed question again with a tip. In **Mistakes**, expand **Question and explanation** for the original explanation. Select **Retry** to correct that exact question. This does not earn extra first-try credit. Choose **Topic practice** to continue the rotation. Topic review leaves homework and daily goals unchanged. After both daily goals, Today can suggest a different question on the next study day. Answer correctly on the first try on two different days for a follow-up after a week.
 
 **Share with teacher** is optional. It sends the day and each topic’s result for this round. The teacher sees counts for first tries, corrections and questions still missed. You can leave without sharing. Your practice still saves.
 

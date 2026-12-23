@@ -30,6 +30,8 @@ venv/
 *.webm
 *.jsonl
 *.json
+# Local-only Firestore test configuration with no account or project credentials.
+!/deploy/firebase/weekly.emulator.json
 # Fixed QR bitmaps for the 32 public warm-up URLs only.
 !/deploy/vercel/board-codes.json
 # SHA-256 fingerprints of public PR #1 drafts, never the drafts or notes.

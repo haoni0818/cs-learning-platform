@@ -1,0 +1,402 @@
+'use strict';
+
+window.WeeklyStudent=(()=>{
+  const W=window.Weekly,P=window.WeeklyProcess,{add,action,field,select,status}=W;
+  const cloud=window.ClassCloud;
+  const course=()=>cloud.g12?'g12':'g11';
+  let guard=null,dispose=null;
+  const prepareLeave=()=>!guard||guard();
+  function stop(){dispose?.();guard=dispose=null;}
+
+  function entry(app,open){
+    if(!cloud?.weekly)return;
+    const row=add(app,'section','wk wk-entry');
+    add(row,'strong','',course().toUpperCase()+' · Weekly assignments and checks');
+    action(row,'Week 2 onwards →',open);
+  }
+
+  function mount(app,back,initialKey){
+    stop();
+    const api=cloud.weekly(course());
+    const panel=add(app,'section','wk wk-student');
+    let page=0,busy=false,dirty=false,editor;
+    const active=token=>panel.isConnected&&token===page;
+    guard=()=>!busy&&(!dirty||window.confirm('Leave without saving these changes? Saved drafts and submissions will stay in your account.'));
+    function warn(event){if(dirty||busy){event.preventDefault();event.returnValue='';}}
+    window.addEventListener('beforeunload',warn);
+    dispose=()=>{page++;editor?.stop();window.removeEventListener('beforeunload',warn);};
+    const leave=()=>{if(prepareLeave()){stop();back();}};
+    function show(){
+      page++;editor?.stop();editor=null;panel.replaceChildren();busy=dirty=false;
+      return page;
+    }
+    async function list(){
+      const token=show();
+      const bar=add(panel,'div','wk-bar');
+      action(bar,'‹ Today',leave);
+      add(bar,'span','wk-kicker',course().toUpperCase()+' · HOMEWORK');
+      add(panel,'h1','','Weekly assignments');
+      const note=status(panel);
+      note('Checking your class…');
+      try{
+        const all=await api.sheets();
+        if(!active(token))return;
+        const selected=initialKey&&all.find(s=>W.key(s)===initialKey);
+        initialKey=null;
+        if(selected)return load(selected);
+        note(all.length?'Select a week to see your private draft, receipts and feedback.':'No new weeks yet. You can find Week 1 on Today.');
+        if(all.length)checks(token,add(panel,'div'),all);
+        for(const s of all){
+          const card=add(panel,'article','wk-box');
+          add(card,'span','wk-kicker',s.year+' · '+(s.open?'OPEN':'CLOSED'));
+          add(card,'h2','',W.titleOf(s));
+          add(card,'p','wk-sub',info(s));
+          action(card,s.open?'Open assignment →':'View previous work',()=>load(s),s.open);
+        }
+      }catch{
+        if(active(token))note('Could not load weekly assignments. Week 1 is still available on Today.',true);
+      }
+      if(active(token))action(panel,'Refresh weeks',list);
+    }
+    // Keep check retrieval independent. An unavailable inbox must not
+    // block the homework list, drafts or existing receipts.
+    async function checks(token,slot,sheets){
+      const note=status(slot);note('Checking for new questions…');
+      try{
+        const rows=await api.inbox();
+        if(!active(token))return;
+        const index=new Map(sheets.map(s=>[W.key(s),s]));
+        if(rows.some(t=>!index.has(t.sheet)))throw Error('Refresh weeks');
+        const pending=rows.filter(t=>t.state==='sent'),sent=rows.filter(t=>t.state==='answered');
+        slot.replaceChildren();
+        if(pending.length){
+          const box=add(slot,'section','wk-notice wk-inbox');
+          add(box,'strong','wk-kicker','INDEPENDENT CHECKS · '+pending.length+' TO DO');
+          for(const t of pending){
+            const s=index.get(t.sheet),bar=add(box,'div','wk-bar');
+            add(bar,'span','',W.titleOf(s)+' · '+W.taskTitle(t));
+            action(bar,'Open check →',()=>openCheck(s,t),true);
+          }
+        }
+        if(sent.length){
+          const archive=add(slot,'details','wk-box');
+          const available=sent.filter(t=>t.solution).length;
+          add(archive,'summary','','My check receipts · '+sent.length+(available?' · Worked answers · '+available:''));
+          archive.open=!!available&&!pending.length;
+          for(const t of sent){
+            const s=index.get(t.sheet),bar=add(archive,'div','wk-bar');
+            add(bar,'span','',W.titleOf(s)+' · '+W.taskTitle(t));
+            action(bar,t.solution?'View worked answer':'View receipt',()=>openCheck(s,t));
+          }
+        }
+      }catch{
+        if(active(token))note('Checks are unavailable. Refresh weeks to try again. Your homework is below.',true);
+      }
+    }
+    function openCheck(s,t){
+      const token=show();
+      const nav=add(panel,'div','wk-bar');
+      action(nav,'‹ All weeks',()=>{if(prepareLeave())list();});
+      add(nav,'span','wk-kicker',W.taskTitle(t));
+      add(panel,'h1','','Independent check');
+      add(panel,'p','wk-sub',s.year+' · '+W.titleOf(s));
+      const box=add(panel,'article','wk-box');
+      add(box,'strong','wk-kicker','QUESTION');
+      add(box,'p','wk-text wk-prompt',t.prompt);
+      if(window.WeeklyPython.match(s.course,s.questions[t.question])){
+        const context=add(box,'details','wk-guide');
+        add(context,'summary','','Original programming task');
+        add(context,'p','wk-text',s.questions[t.question]);
+      }
+      panel.scrollIntoView({block:'start'});
+      if(t.reply){
+        add(box,'p','wk-notice','Check sent to your teacher · '+W.date(t.received)+' Shanghai');
+        add(box,'h3','',t.reply.stuck?'I am stuck':'Your answer');
+        if(t.reply.answer)add(box,'pre','wk-answer',t.reply.answer);
+        add(box,'strong','','Your working');
+        add(box,'pre','wk-answer',t.reply.working);
+        add(box,'p','wk-sub','You reported · '+W.uses[t.reply.help]);
+        if(t.solution){
+          const model=add(panel,'section','wk-notice');
+          add(model,'strong','','Worked answer from your teacher');
+          add(model,'p','wk-text',t.solution);
+          add(model,'p','wk-sub','Compare each step. Which step would you change?');
+          if(t.practice){
+            add(model,'p','wk-kicker','NEXT · '+W.focuses[course()][t.practice]);
+            action(model,'Start guided practice',()=>{
+              if(!active(token))return;
+              show();window.WeeklyPractice.mount(panel,course(),t.practice,()=>openCheck(s,t));
+            },true);
+          }
+        }else add(panel,'p','wk-sub','Your teacher will check your method. Your homework mark stays the same.');
+        action(panel,'Back to weekly assignments',list);return;
+      }
+      add(box,'p','wk-sub','Work on your own, without notes or AI. This check does not change your homework mark.');
+      const flag=add(box,'label','wk-stuck');
+      const stuck=add(flag,'input');stuck.type='checkbox';stuck.checked=false;
+      add(flag,'span','','I am stuck');
+      const answer=field(box,'Your answer','textarea','',600);
+      answer.rows=2;answer.spellcheck=false;
+      const working=field(box,'Show one step','textarea','',1200);
+      working.rows=3;working.spellcheck=false;
+      const tip=add(box,'p','wk-sub');
+      const help=select(box,'AI use for this check',{'':'Select one',...W.uses},'');
+      const note=status(box);
+      const send=action(box,'Submit check',submit,true);
+      add(box,'p','wk-sub','One submission. Nothing is sent until you submit. Leaving discards unsent text.');
+      function changed(){
+        dirty=!!(answer.value||working.value||help.value||stuck.checked);
+        tip.textContent=stuck.checked?'You can leave the answer blank. Write the last step you tried or what you do not understand. English or Chinese is fine.':
+          'Give one calculation, trace a value or explain why. English or Chinese is fine.';
+        note('');
+      }
+      stuck.onchange=help.onchange=answer.oninput=working.oninput=changed;
+      changed();
+      async function submit(){
+        if(!active(token)||busy)return;
+        const reply={answer:answer.value.trim(),working:working.value.trim(),help:help.value,stuck:stuck.checked};
+        if(!reply.answer&&!reply.stuck){
+          answer.focus();note('Write your answer or choose “I am stuck”.',true);return;
+        }
+        if(!reply.working){working.focus();note('Show one step or tell your teacher where you got stuck.',true);return;}
+        if(!reply.help){help.focus();note('Choose the AI use option for this check.',true);return;}
+        if(!W.validReply(reply))return note('Check your answer and working.',true);
+        if(!window.confirm('Send this check to your teacher? You cannot edit it after submission.'))return;
+        const lock=value=>{busy=value;for(const el of [answer,working,help,stuck,send])el.disabled=value;};
+        lock(true);note('Sending…');
+        try{
+          const saved=await api.answerTask(t,reply);
+          if(active(token))openCheck(s,saved);
+        }catch(e){
+          if(!active(token))return;
+          lock(false);
+          note(e.code==='conflict'||e.status===403?
+            'This check may have closed or been answered elsewhere. Copy your text before reopening the week.':
+            'Could not confirm submission. Keep your text here and try again.',true);
+        }
+      }
+    }
+    function info(s){
+      return s.questions.length+(s.questions.length===1?' question':' questions')+' · '+W.total(s)+
+        ' marks'+(s.due?' · Due '+s.due+' at 23:59 Shanghai':'');
+    }
+    function header(s){
+      const token=show();
+      const bar=add(panel,'div','wk-bar');
+      action(bar,'‹ All weeks',()=>{if(prepareLeave())list();});
+      add(bar,'span','wk-kicker',course().toUpperCase()+' · '+s.year+' · '+(s.open?'OPEN':'CLOSED'));
+      add(panel,'h1','',W.titleOf(s));
+      add(panel,'p','wk-sub',info(s));
+      return token;
+    }
+    async function load(s){
+      const token=header(s),note=status(panel);
+      note('Checking drafts and receipts…');
+      try{
+        const data=await api.work(s);
+        if(active(token))draw(s,data);
+      }catch{
+        if(!active(token))return;
+        note('Could not verify your saved work. Reopen the week to check.',true);
+        action(panel,'Retry',()=>load(s));
+      }
+    }
+    function history(s,versions,editing){
+      for(const v of versions.slice().reverse()){
+        const box=add(panel,'details','wk-box');
+        const f=v.feedback;
+        add(box,'summary','',W.receipt(s,v)+(f?' · '+W.score(s,f):' · Awaiting feedback'));
+        box.open=v===versions.at(-1)&&!editing;
+        if(f?.comment)add(box,'p','wk-notice wk-text',f.comment);
+        s.questions.forEach((q,i)=>{
+          add(box,'h3','','Q'+(i+1)+(f?' · '+f.marks[i]+' / '+s.maxima[i]:''));
+          add(box,'p','wk-text',q);
+          add(box,'pre','wk-answer',v.answers[i]);
+          add(box,'p','wk-sub','You reported · '+W.uses[v.help[i]]);
+          if(v.process)add(box,'p','wk-sub','Shared summary · '+P.describe(P.decode(v.process[i]),window.WeeklyPython.match(s.course,q)));
+        });
+      }
+    }
+    function draw(s,data,revise=false){
+      const {versions,draft}=data,latest=versions.at(-1),n=versions.length+1;
+      const token=header(s),canEdit=s.open&&n<=10;
+      const editing=canEdit&&(!latest||draft||revise);
+      if(!s.open)add(panel,'p','wk-notice','Collection is closed. Your previous work is still available.');
+      if(!editing){
+        if(latest){
+          add(panel,'p','wk-notice','Submitted to your teacher · '+W.receipt(s,latest));
+          if(canEdit)action(panel,'Revise for V'+n,()=>draw(s,data,true));
+          else if(s.open)add(panel,'p','wk-sub','All 10 versions have been submitted.');
+        }
+        if(draft||!latest){
+          const box=add(panel,'section','wk-box');
+          add(box,'h2','',draft?'Private draft · Not submitted':'No submission');
+          s.questions.forEach((q,i)=>{
+            add(box,'p','wk-text','Q'+(i+1)+'   '+q);
+            if(draft)add(box,'pre','wk-answer',draft.answers[i]||'No answer');
+          });
+        }
+        history(s,versions,false);
+        action(panel,'Refresh weeks',list);return;
+      }
+      const intro=add(panel,'div','wk-notice');
+      add(intro,'strong','','V'+n+' · '+W.policies[s.policy]);
+      add(intro,'p','','Your teacher sees your answers and AI choices when you submit. A draft saves only your answers.');
+      add(intro,'p','','An optional summary of this visit stays here unless you share it below. You can preview it before submitting. It does not change your mark.');
+      if(latest)add(intro,'p','','V'+latest.version+' is still submitted. Your edits stay private until you submit again.');
+      const source=draft?.answers||latest?.answers||s.questions.map(()=>'');
+      let saved=[...source],stamp=draft?.stamp||null;
+      const inputs=[],choices=[],onEdit=[],controls=[],stats=P.collector(s.questions.length);
+      let sharing=false,preview;
+      function refreshPreview(){
+        if(!preview?.open)return;
+        const codes=stats.snapshot();
+        lines.replaceChildren();
+        codes.forEach((code,i)=>add(lines,'p','wk-sub','Q'+(i+1)+' · '+P.describe(P.decode(code),tasks[i])));
+      }
+      const tasks=s.questions.map(q=>window.WeeklyPython.match(s.course,q));
+      const runnable=i=>s.course==='g12'&&(tasks[i]||s.questions[i].startsWith('Python · '));
+      if(s.questions.some((_,i)=>runnable(i))){
+        editor=window.WeeklyEditor.create(()=>active(token));
+        add(intro,'p','','Python runs here. Output and prediction text stay private. You may share test results and the trace outcome in the summary.');
+      }
+      s.questions.forEach((q,i)=>{
+        const card=add(panel,'section','wk-box');
+        add(card,'h2','','Q'+(i+1)+' · '+s.maxima[i]+(s.maxima[i]===1?' mark':' marks'));
+        add(card,'p','wk-text',q);
+        const task=tasks[i],coding=runnable(i);
+        if(task){
+          if(task.note)add(card,'p','wk-sub',task.note);
+          const demo=add(card,'details','wk-code-info');
+          add(demo,'summary','','Starter and example');
+          add(demo,'pre','wk-answer',task.starter);
+          add(demo,'pre','wk-answer',task.example);
+        }else if(coding)add(card,'p','wk-sub','Custom Python question. Run your code and check the printed output yourself.');
+        const answer=field(card,coding?'Your Python code':'Your answer','textarea',source[i],4000);
+        answer.spellcheck=false;answer.rows=5;
+        inputs.push(answer);
+        const signal=(type,value)=>{
+          if(!active(token)||busy)return;
+          stats.event(i,type,value);refreshPreview();
+        };
+        answer.onfocus=()=>{if(!busy)stats.touch(i);};
+        if(coding)onEdit[i]=editor.mount(card,answer,task,signal);
+        const review=add(card,'details','wk-code-info');
+        add(review,'summary','','Review my answer · optional');
+        add(review,'p','wk-sub',coding?
+          'Trace one normal case and one boundary. Explain what changes and what stays the same.':
+          'Read the command word again. Did you answer every part? Check one step and any units.');
+        review.ontoggle=()=>{if(review.open&&answer.value.trim())signal('review');};
+        function reflection(title,key,options){
+          add(review,'strong','',title);
+          const row=add(review,'div','wk-buttons wk-reflect');
+          const buttons=options.slice(1).map((label,j)=>{
+            const b=action(row,label,()=>{
+              if(busy||!active(token))return;
+              signal(key,j+1);
+              const choice=P.decode(stats.snapshot()[i])[key];
+              buttons.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(choice===k+1)));
+            });
+            b.setAttribute('aria-pressed','false');controls.push(b);return b;
+          });
+        }
+        reflection('What was hardest?','hard',P.difficulty);
+        reflection('Can you explain one step?','ready',P.flow);
+        add(review,'p','wk-sub','To show your teacher these choices, share the summary below when you submit.');
+        const help=select(card,'AI use for this answer',{'':'Select one',...W.uses},'');
+        choices.push(help);
+      });
+      const consent=add(panel,'section','wk-plan');
+      preview=add(consent,'details');
+      add(preview,'summary','','Preview learning summary');
+      add(preview,'p','wk-sub','This visit only. Time counts short gaps between actions on one question, in 15-second blocks. Gaps over a minute are left out. Counts stop at 99. No typing history, clipboard or other tabs.');
+      const lines=add(preview,'div');
+      preview.ontoggle=refreshPreview;
+      const share=action(consent,'Share summary with teacher',()=>{
+        if(busy||!active(token))return;
+        sharing=!sharing;
+        share.setAttribute('aria-pressed',String(sharing));
+        share.textContent=sharing?'Remove summary from submission':'Share summary with teacher';
+        sharingNote.textContent=sharing?'After submission, your summary will stay with V'+n+'.':'Optional · Your summary stays on this page.';
+        if(sharing){preview.open=true;refreshPreview();}
+      });
+      share.setAttribute('aria-pressed','false');controls.push(share);
+      const sharingNote=add(consent,'p','wk-sub','Optional · Your summary stays on this page.');
+      sharingNote.setAttribute('role','status');
+      const bar=add(panel,'div','wk-buttons');
+      const save=action(bar,'Save private draft',()=>send(false));
+      const submit=action(bar,'Submit V'+n,()=>send(true),true);
+      const message=status(panel),compare=add(panel,'div');
+      const copy=()=>inputs.map(node=>node.value);
+      const declaration=()=>choices.map(node=>node.value);
+      const changed=()=>copy().some((x,i)=>x!==saved[i]);
+      function setBusy(b){
+        busy=b;editor?.lock(b);
+        for(const el of [...inputs,...choices,...controls,save,submit])el.disabled=b;
+      }
+      function update(){
+        dirty=changed()||declaration().some(Boolean);
+        message(changed()?'Unsaved answer changes.':stamp?'Answers saved privately. AI use choices are sent only on submission.':
+          'Choose how you used AI for each answer before submitting.');
+      }
+      inputs.forEach((el,i)=>{el.oninput=()=>{stats.event(i,'edit');onEdit[i]?.();refreshPreview();update();};});
+      for(const el of choices)el.onchange=update;
+      update();
+      async function conflict(){
+        compare.replaceChildren();
+        try{
+          const remote=await api.work(s);
+          if(!active(token))return;
+          const recent=remote.versions.at(-1);
+          const box=add(compare,'section','wk-box');
+          add(box,'h3','','Account copy · '+(remote.draft?'Private draft V'+remote.draft.version:
+            recent?'Submitted V'+recent.version:'No saved work'));
+          const answers=remote.draft?.answers||recent?.answers;
+          if(answers)answers.forEach((answer,i)=>{
+            add(box,'strong','','Q'+(i+1));add(box,'pre','wk-answer',answer||'No answer');
+          });
+          add(box,'p','wk-sub','Your edits are still above. Copy anything you need before reopening.');
+        }catch{if(active(token))message('Could not load the account copy. Keep your edits and check your connection.',true);}
+      }
+      async function send(final){
+        if(!active(token)||busy)return;
+        const answers=copy(),help=declaration();
+        const blank=answers.findIndex(x=>!x.trim());
+        if(!answers.some(x=>x.trim())||final&&blank>=0){
+          inputs[blank].focus();message('Write an answer for Q'+(blank+1)+'.',true);return;
+        }
+        const skeleton=final?tasks.findIndex((task,i)=>task&&window.WeeklyPython.unfinished(task,answers[i])):-1;
+        if(skeleton>=0){
+          inputs[skeleton].focus();message('Complete the Python starter for Q'+(skeleton+1)+' or save a draft.',true);return;
+        }
+        if(final&&!W.help(s,help)){
+          const i=help.findIndex(h=>!h);
+          choices[i].focus();message('Choose the AI use option for Q'+(i+1)+'.',true);return;
+        }
+        const summary=final&&sharing?stats.snapshot():undefined;
+        if(final&&!window.confirm('Submit V'+n+' with your answers and AI use choices'+(sharing?' and learning summary':'')+' to your teacher?'))return;
+        setBusy(true);message(final?'Submitting…':'Saving privately…');
+        try{
+          if(!stamp||changed()){
+            const stored=await api.save(s,n,answers,stamp);
+            if(!active(token))return;
+            stamp=stored.stamp;saved=stored.answers;
+          }
+          if(!final){update();return;}
+          const result=await api.submit(s,n,answers,stamp,help,summary);
+          if(!active(token))return;
+          draw(s,{versions:[...versions,result],draft:null});
+          panel.scrollIntoView({block:'start'});
+        }catch(e){
+          if(!active(token))return;
+          message(summary&&e.status===403?'Submission refused. Check that collection is open, or remove the optional summary and try again.':W.report(e),true);
+          if(e.code==='conflict')await conflict();
+        }finally{if(active(token))setBusy(false);}
+      }
+      if(versions.length)add(panel,'h2','','Submitted versions');
+      history(s,versions,true);
+    }
+    list();
+  }
+  return Object.freeze({mount,entry,prepareLeave,stop});
+})();

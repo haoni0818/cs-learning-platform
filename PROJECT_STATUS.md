@@ -1,5 +1,7 @@
 # CS Learning Platform · Project status
 
+**Working branch** · [Weekly assignments from Week 2](docs/WEEKLY.md) supports G11 and G12 written work, G12 Python checks, per-question AI disclosures, voluntary learning summaries and teacher-led follow-ups. [Class reports](docs/WEEKLY.md#report-on-a-class) compare revisions and independent explanations. The v0.99 links below still describe the existing release.
+
 **Public trial v0.99** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Instructions](docs/WEEK-01.md)
 
 **[Teacher dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99)** shows **Daily goals** for signed-in G11 and G12 students. **No report** can mean a sync delay or local practice. Under G12, open **Class review** to find a question to revisit and launch a [public practice example](https://haoni0818.github.io/cs-learning-platform/?v=99#skill/89) in a separate tab.
@@ -42,7 +44,7 @@ After both goals, [Today](https://haoni0818.github.io/cs-learning-platform/?v=99
 
 **Chapter 1 practice feedback** compares a missed answer with the key and highlights different binary or hex digits. A recognised pattern suggests a step to check. Otherwise the learner sees the worked solution with a short question on the same skill. **Try one quick check** is optional and never changes a grade, streak or review date. [Try the two-channel example](https://haoni0818.github.io/cs-learning-platform/?v=99#studio/try/2/18/12/1).
 
-[**Topic review**](https://haoni0818.github.io/cs-learning-platform/?v=99#review) offers 32 original G11 Paper 2 and 40 G12 Paper 3 questions. Choose up to three topics or use a private review code from your teacher. A missed question returns at the end of the round with a tip. In **Mistakes**, reopen its explanation or try a different question on the same topic. A first-try success on two different days earns **Recalled twice**. After both daily goals, Today can offer a new variant the next day and a follow-up one week after two successful days.
+[**Topic review**](https://haoni0818.github.io/cs-learning-platform/?v=99#review) offers 32 original G11 Paper 2 and 40 G12 Paper 3 questions. Choose up to three topics or use a private review code from your teacher. A missed question returns at the end of the round with a tip. In **Mistakes**, select **Retry** to correct that exact question or **Topic practice** to continue the rotation. **2 days correct** counts first-try successes on different questions in the topic on different days. After both daily goals, Today can offer a new variant the next day and a follow-up one week after two successful days.
 
 [**Topic warm-ups**](https://haoni0818.github.io/cs-learning-platform/?v=99#topic) lets a teacher project any of the 16 topics without signing in. Students can choose **Share with teacher** at the end of a new round. The teacher dashboard groups the latest shared result for each topic and student over seven Shanghai calendar days. These are voluntary practice reports. Grades and daily targets stay unchanged.
 

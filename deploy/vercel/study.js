@@ -128,6 +128,7 @@
     dailyReview=reviewList=null;
     window.NetworkExplain.stop();
     window.G12Recall?.stop();
+    window.WeeklyStudent?.stop();
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
     refreshPapers=homePaper=null;
@@ -853,6 +854,9 @@
         },
         recall:(panel,{skill,stamp})=>paperCheck(panel,skill,Math.floor((Date.parse(stamp)+28800000)/86400000),'paper')});
     }
+    if(!local&&profiles.cloud&&!focus)window.WeeklyStudent?.entry(app,()=>{
+      if(window.PaperPack.prepareLeave())openWeekly();
+    });
     if(!local){
       const old=add(app,'details','paper-legacy');
       add(old,'summary','',classGate?'Paper files & earlier work':'Earlier short answers');
@@ -876,8 +880,18 @@
     }
     document.title='G12 homework · Library systems';
     window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>leaveHomework(focus?.book)});
+    if(profiles.cloud&&!focus)window.WeeklyStudent?.entry(app,async()=>{
+      if(await window.G12Homework.prepareLeave()&&window.G12Homework.active)openWeekly();
+    });
+  }
+  function openWeekly(){
+    clear();reset.hidden=true;homeworkOpen=true;session=null;
+    enterHomework('#weekly',false);
+    document.title='Weekly assignments · CS Learning';
+    window.WeeklyStudent.mount(app,()=>leaveHomework(false));
   }
   function homeworkEntry(){
+    if(profiles.cloud&&window.WeeklyStudent)window.WeeklyStudent.entry(app,openWeekly);
     if(window.G12Homework&&(window.ClassCloud?.g12||!profiles.cloud&&state.chapter===3)){
       refreshPapers=window.G12Homework.tile(app,{add,button,open:openG12});
       return;
@@ -2204,6 +2218,17 @@
     if(previewOnly&&(!skillPath()||!topics.length)){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
+    if(location.hash==='#weekly'&&window.WeeklyStudent){
+      if(profiles.cloud)openWeekly();
+      else{
+        clear();session=null;reset.hidden=true;homeworkOpen=true;
+        const panel=add(app,'section','hw-panel');
+        add(panel,'h1','','Weekly assignments');
+        button(panel,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
+        button(panel,'exit','‹ Today',()=>leaveHomework(false));
+      }
+      return;
+    }
     if(['#homework','#papers','#g12-homework'].includes(location.hash)||
         location.hash==='#short-answers'&&window.ClassCloud?.g12){
       const g12=window.G12Homework&&(profiles.cloud?window.ClassCloud.g12:location.hash==='#g12-homework');
@@ -2285,7 +2310,7 @@
     if(mode==='cards'||location.hash==='#practice')app.querySelector('.head')?.scrollIntoView({block:'start'});
   }
   window.addEventListener('hashchange',async e=>{
-    if(!window.PaperPack.prepareLeave()){
+    if(window.WeeklyStudent?.prepareLeave()===false||!window.PaperPack.prepareLeave()){
       if(location.href===e.newURL)history.replaceState(null,'',e.oldURL);
       return;
     }

@@ -66,10 +66,11 @@ window.TopicReview=(()=>{
         number.setAttribute('aria-hidden','true');
         add(item,'strong','',t.name);
         const label=add(item,'small','',status);
-        if(['Retry','Ready','Corrected','Recalled twice'].includes(status))label.dataset.stage=status;
+        if(status==='See Mistakes')label.dataset.stage='Retry';
+        else if(['Retry','Ready','Corrected','2 days correct'].includes(status))label.dataset.stage=status;
       }
       button(card,'primary topic-start','Start review',()=>launch(selection));
-      add(view,'p','topic-note','Answer correctly on the first try on two different days to earn “Recalled twice”. Try a new question a week later.');
+      add(view,'p','topic-note','Answer a different question in the topic correctly on two days without a retry. Then try another question a week later.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
@@ -140,6 +141,25 @@ window.TopicReview=(()=>{
         }
       };
     }
+    // A correction in Mistakes must use the precise item. It never enters
+    // the optional topic report or counts as a fresh first try.
+    if(fromBook&&Number.isInteger(topic?.index)){
+      const miss=engine.misses(state).find(m=>!m.correct&&m.id===topic.id&&m.index===topic.index);
+      if(!miss)return exit();
+      const {id,index,question,name}=miss;
+      let resolved=false;
+      window.RecapRound.mount(root,{add,button,items:[{...question,id,index,topic:name}],
+        title:'Retry this question',backLabel:'Back to Mistakes',exit,correction:true,
+        finish:([r])=>{
+          if(!alive()||r?.id!==id||r.index!==index)return false;
+          resolved=r.correct;
+          return engine.retry(state,id,index,resolved,save);
+        },
+        outcome:()=>resolved?'Question corrected. Your topic schedule stays the same.':
+          'This question is still in Mistakes.'
+      });
+      return;
+    }
     const retry=topic&&engine.all().find(t=>t.id===topic);
     const load=async()=>{
       if(fromToday&&followUp?.length){
@@ -167,21 +187,23 @@ window.TopicReview=(()=>{
     const group=add(host,'details','book-group topic-misses');
     const n=rows.filter(r=>!r.correct).length;
     group.open=n>0;
-    add(group,'summary','',n?'Topic review · '+n+' to retry':'Topic review · All corrected');
+    add(group,'summary','',n?'Topic review · '+n+' to check':'Topic review · No pending questions');
     for(const item of rows){
       const row=add(group,'article','mistake');
       const line=add(row,'div','book-line'),text=add(line,'div','');
-      add(text,'strong','',item.name);
-      add(text,'span','book-date',item.correct?'Corrected':'Try a different question');
-      button(line,'small-btn',item.correct?'Revisit':'Retry',()=>open(item.id)).dataset.retryTopic=item.id;
+      add(text,'strong','',item.name+' · Q'+(item.index+1));
+      add(text,'span','book-date',item.correct?'Corrected':'Check this question');
+      button(line,'small-btn',item.correct?'Topic practice':'Retry',()=>
+        open(item.correct?item.id:{id:item.id,index:item.index})).dataset.retryTopic=item.id;
       const q=item.question;
       if(q){
         const why=add(row,'details','topic-original');
-        add(why,'summary','','Last missed question');
+        add(why,'summary','','Question and explanation');
         add(why,'p','',q.prompt);
         if(q.code)add(why,'pre','recap-round-code',q.code);
         add(why,'strong','','Answer · '+q.choices[q.answer]);
         add(why,'p','solution',q.why);
+        if(!item.correct)button(why,'small-btn','Topic practice',()=>open(item.id));
       }
     }
   }

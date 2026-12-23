@@ -1,0 +1,1259 @@
+'use strict';
+
+const test=require('node:test'),assert=require('node:assert/strict');
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const fixture=require('./weekly_fixture');
+const read=name=>fs.readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
+const source=read('cloud').replace('/*CLASS_WEEKS*/null',()=>read('weekly-cloud'));
+const root='https://firestore.googleapis.com/v1/projects/__PUBLIC_PROJECT__/databases/(default)/documents';
+const copy=x=>JSON.parse(JSON.stringify(x));
+const sample=(course='g11',week=2)=>({course,year:2026,week,title:'Example',questions:['Convert bytes','Pixel data'],
+  maxima:[2,4],due:'2027-01-03',policy:'hints',open:true});
+const cards=['One\nTwo\nThree','Four\nFive\nSix'],answers=['7 KiB','1600 bytes'],help=['none','hint'];
+async function client(db,who=0,overrides={}){
+  const user=db.members[who],student=user.role==='student';
+  const ctx={window:{},URL,location:new URL('https://fixture.invalid/#weekly'),
+    sessionStorage:{removeItem(){}},AbortController,setTimeout,clearTimeout,...overrides};
+  ctx.fetch=async(url,params)=>{
+    const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
+    if(url.includes('accounts:signInWithPassword?'))return reply({localId:user.uid,idToken:'synthetic'});
+    assert.ok(url.startsWith(root));assert.equal(params.headers.Authorization,'Bearer synthetic');
+    try{
+      if(params.method==='POST'){
+        const body=JSON.parse(params.body);
+        if(url.endsWith(':runQuery'))return reply(db.query(url.slice(root.length+1),body,user));
+        assert.equal(url,root+':commit');
+        return reply(db.commit(body.writes,user));
+      }
+      const key=url.slice(root.length+1).split('?')[0];
+      if(!url.includes('?pageSize='))return reply(db.read(key));
+      const documents=db.list(key),mask=new URL(url).searchParams.getAll('mask.fieldPaths');
+      if(mask.length)for(const d of documents){
+        for(const k of Object.keys(d.fields))if(!mask.includes(k))delete d.fields[k];
+      }
+      return reply({documents});
+    }catch(e){if(!e.status)throw e;return reply({error:{status:e.status===409?'ALREADY_EXISTS':'DENIED'}},e.status);}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(read('weekly'),ctx);
+  vm.runInContext(read('weekly-process'),ctx);
+  vm.runInContext(source,ctx);
+  const cloud=ctx.window.ClassCloud;
+  await cloud[student?'studentLogin':'teacherLogin'](user.code,'test');
+  return {ctx,cloud,W:ctx.window.Weekly,api:cloud.weekly(user.course)};
+}
+async function lesson(db){
+  const teacher=await client(db,3),pupil=await client(db);
+  await teacher.api.publish(sample(),cards);
+  const [s]=await pupil.api.sheets();
+  return {teacher,pupil,s};
+}
+test('both grades can use the same school year and week without touching Week 1 or each other',async()=>{
+  const db=fixture(),{pupil,teacher,s}=await lesson(db);
+  const twelfth=teacher.cloud.weekly('g12');
+  await twelfth.publish({...sample('g12'),title:'Methods'},cards);
+  await teacher.api.publish(sample('g11',3),cards);
+  assert.deepEqual(copy((await pupil.api.sheets()).map(a=>a.week)),[3,2]);
+  const g12=await client(db,2);
+  const [book]=await g12.api.sheets();
+  assert.equal(book.title,'Methods');
+  assert.throws(()=>pupil.cloud.weekly('g12'));
+  await assert.rejects(pupil.api.work(book));
+  await assert.rejects(pupil.api.roster(s));
+  await assert.rejects(pupil.api.publish(sample(),cards));
+  await assert.rejects(teacher.api.publish(sample(),cards),{code:'conflict'});
+  assert.equal(db.log.some(path=>/g12Weeks|paperPacks|\/progress\//.test(path)),false);
+  const save=await pupil.api.save(s,1,answers,null);
+  const peer=await client(db,1);
+  assert.equal((await peer.api.work(s)).draft,null);
+  assert.equal((await g12.api.work(book)).draft,null);
+  const r=await teacher.api.roster(s);
+  assert.equal(r.students.length,2);
+  assert(!JSON.stringify(r.students).includes(answers[0]));
+  assert.equal(save.answers[0],answers[0]);
+  pupil.cloud.logout();
+  await assert.rejects(pupil.api.sheets(),/Signed out/);
+});
+test('a private draft is consumed once with the exact declaration. Lost receipts never trigger a second commit',async()=>{
+  const db=fixture(),{teacher,pupil,s}=await lesson(db),api=pupil.api;
+  db.loseNext();const draft=await api.save(s,1,answers,null);
+  assert.equal((await api.work(s)).draft.stamp,draft.stamp);
+  await assert.rejects(api.submit(s,1,answers,draft.stamp,['none','']),{code:'invalid'});
+  await assert.rejects(api.submit(s,1,['wrong','copy'],draft.stamp,help));
+  db.loseNext();const row=await api.submit(s,1,answers,draft.stamp,help);
+  assert.deepEqual(copy(row.help),help);
+  assert.equal(db.log.filter(x=>x.includes('WRITE ')&&x.includes('/versions/')).length,2);
+  const saved=await api.work(s);
+  assert.equal(saved.draft,null);assert.equal(saved.versions.length,1);
+  assert.equal(saved.versions[0].received,row.received);
+  await assert.rejects(api.submit(s,1,answers,draft.stamp,['debug','none']),{code:'conflict'});
+  const r=await teacher.api.roster(s);
+  assert.deepEqual(copy(r.students[0].versions[0].help),help);
+  assert(!JSON.stringify(r).includes('example-g11'));
+});
+test('concurrent tabs cannot replace a changed draft or a receipt and stale publish controls fail closed',async()=>{
+  const db=fixture(),{teacher,pupil,s}=await lesson(db),api=pupil.api;
+  const second=(await client(db)).api;
+  const previous=await api.save(s,1,['a','b'],null);
+  const latest=await second.save(s,1,answers,previous.stamp);
+  await assert.rejects(api.save(s,1,['c','d'],previous.stamp),{code:'conflict'});
+  await assert.rejects(api.submit(s,1,['a','b'],previous.stamp,help));
+  assert.equal((await api.work(s)).draft.stamp,latest.stamp);
+  await teacher.api.collect(s,false);
+  await assert.rejects(teacher.api.collect(s,false),{code:'conflict'});
+  await assert.rejects(second.submit(s,1,answers,latest.stamp,help));
+  const [closed]=await api.sheets();assert.equal(closed.open,false);
+  assert.deepEqual(copy((await api.work(closed)).draft.answers),answers);
+  await teacher.api.collect(closed,true);
+  await second.submit(s,1,answers,latest.stamp,help);
+  assert.equal((await api.work(s)).versions.length,1);
+});
+test('marks, receipt history and private classroom checks stay scoped to a single version',async()=>{
+  const db=fixture(),{teacher,pupil,s}=await lesson(db),code=db.members[0].code;
+  const {api}=pupil,t=teacher.api;
+  const d=await api.save(s,1,answers,null);await api.submit(s,1,answers,d.stamp,help);
+  await t.roster(s);
+  const grade={marks:[1,4],comment:'Show the divisor.'};
+  const check={stage:'now',question:0,outcome:'support'};
+  await assert.rejects(t.returnWork(s,code,1,{...grade,marks:[3,3]}),{code:'invalid'});
+  await assert.rejects(t.assess(s,code,1,{...check,outcome:'ai'}),{code:'invalid'});
+  await assert.rejects(t.assess(s,code,1,{...check,stage:'day2'}));
+  await t.assess(s,code,1,check);
+  await t.returnWork(s,code,1,grade);
+  await assert.rejects(t.returnWork(s,code,1,grade),{code:'conflict'});
+  db.log.length=0;
+  const received=(await api.work(s)).versions[0];
+  assert.deepEqual(copy(received.feedback.marks),grade.marks);
+  assert(!db.log.some(k=>/private|checks|members/.test(k)));
+  assert(!JSON.stringify(received).includes('support'));
+  const revision=['7168 / 1024 = 7 KiB',answers[1]];
+  const next=await api.save(s,2,revision,null);
+  await api.submit(s,2,revision,next.stamp,['none','none']);
+  const views=(await t.roster(s)).students[0].versions;
+  assert.equal(views[0].checks.now.outcome,'support');
+  assert.equal(views[0].feedback.comment,grade.comment);
+  assert.deepEqual(copy(views[1].checks),{});assert.equal(views[1].feedback,null);
+  assert.equal((await api.work(s)).versions[1].feedback,null);
+  await assert.rejects(t.assess(s,'CS-CCCCCCCC',1,check));
+});
+test('the schema rejects incomplete and malformed sheets before writing and keeps the deadline in Shanghai',async()=>{
+  const db=fixture(),{api,W}=await client(db,3);
+  for(const invalid of [{week:1},{questions:['']},{year:1900},{maxima:[3,-1]},{maxima:[2]},
+    {questions:Array(9).fill('a'),maxima:Array(9).fill(2)},{policy:'deny'},{due:'2027-02-29'}]){
+    await assert.rejects(api.publish({...sample(),...invalid},cards),{code:'invalid'});
+  }
+  await assert.rejects(api.publish(sample(),['missing lines','a\nb\nc']));
+  await assert.rejects(api.publish(sample(),['','']));
+  assert.equal(W.validPrompts(sample(),['','New one\nNew two\nNew three']),true);
+  assert(!db.log.some(x=>x.startsWith('WRITE')));
+  assert.match(W.receipt(sample(),{version:1,received:'2027-01-03T16:00:00.000Z'}),/Late/);
+  assert.doesNotMatch(W.receipt(sample(),{version:1,received:'2027-01-03T15:59:59.999Z'}),/Late/);
+  assert.equal(W.score(sample(),{marks:[1,4]}),'5 / 6');
+  const large={...sample(),questions:Array(8).fill('Full question'),maxima:[9,4,6,7,5,6,8,7]};
+  await api.publish(large,Array(8).fill(cards[0]));
+  assert.equal(W.total((await api.sheets())[0]),52);
+});
+
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+function mockDOM(){
+  const all=node=>node.children.flatMap(child=>[child,...all(child)]);
+  function create(tag){
+    return {tag,children:[],dataset:{},value:'',textContent:'',className:'',disabled:false,
+      append(node){this.children.push(node);node.parent=this;},
+      replaceChildren(){for(const n of this.children)n.parent=null;this.children=[];this.textContent='';},
+      remove(){if(this.parent)this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;},
+      get isConnected(){return this===root||!!this.parent?.isConnected;},
+      showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
+      setAttribute(k,v){this[k]=v;},click(){return this.onclick();},addEventListener(){},focus(){this.focused=true;},scrollIntoView(){},
+      querySelectorAll(tags){return all(this).filter(n=>tags.split(',').includes(n.tag));}};
+  }
+  const root=create('main'),tools=create('div'),panel=create('details'),signout=create('button');
+  root.append(panel);panel.append(tools);root.append(signout);
+  const ids={'weekly-teacher':panel,'weekly-tools':tools,'sign-out':signout};
+  const document={createElement:create,getElementById:id=>ids[id]};
+  const nodes=tag=>root.querySelectorAll(tag);
+  const contains=part=>all(root).some(n=>n.textContent.includes(part));
+  async function click(title){
+    const btn=nodes('button').find(n=>n.textContent===title);
+    assert.ok(btn&&!btn.disabled,'No active button '+title+'. Found '+nodes('button').map(n=>n.textContent));
+    await btn.onclick();await settle();
+  }
+  const change=(tag,i,value)=>{
+    const node=nodes(tag)[i];assert.ok(node&&!node.disabled);
+    node.value=value;node.oninput?.();node.onchange?.();
+  };
+  return {root,document,panel,tools,contains,nodes,click,change};
+}
+async function ui(db,who,DateType=Date){
+  const dom=mockDOM(),user=await client(db,who,{document:dom.document,Date:DateType});
+  const {window}=user.ctx;
+  Object.assign(window,{confirm:()=>true,addEventListener(){},removeEventListener(){}});
+  vm.runInContext(read('weekly-examples'),user.ctx);
+  for(const module of ['oop-tasks','weekly-python',...(who===3?['weekly-bank','weekly-code-bank']:['code-coach','weekly-editor'])])
+    vm.runInContext(read(module),user.ctx);
+  vm.runInContext(read(who===3?'weekly-variants':'weekly-practice'),user.ctx);
+  if(who===3)vm.runInContext(read('weekly-review'),user.ctx);
+  if(who===3)vm.runInContext(read('weekly-report'),user.ctx);
+  if(who===3)vm.runInContext(read('weekly-brief'),user.ctx);
+  vm.runInContext(read(who===3?'weekly-teacher':'weekly-student'),user.ctx);
+  if(who===3){dom.panel.open=true;window.WeeklyTeacher.start();}
+  else window.WeeklyStudent.mount(dom.root,()=>{});
+  await settle();
+  return {...user,...dom,window};
+}
+test('the two screens publish, submit, return marks, and record a delayed classroom check without changing the mark',async()=>{
+  const db=fixture();
+  const teacher=await ui(db,3);
+  await teacher.click('New assignment');
+  assert.ok(teacher.contains('New G11 assignment'));
+  await teacher.click('Publish to G11');
+  assert.ok(teacher.contains('Storage units'));
+  const pupil=await ui(db,0);
+  await pupil.click('Open assignment →');
+  assert.ok(pupil.contains('7168 bytes'));
+  assert.ok(!pupil.contains('Private follow-ups'));
+  pupil.change('textarea',0,'7168 / 1024 = 7 KiB');
+  await pupil.click('Save private draft');
+  assert.ok(pupil.contains('Answers saved privately'));
+  const second=await ui(db,0);
+  await second.click('Open assignment →');
+  assert.equal(second.nodes('textarea')[0].value,'7168 / 1024 = 7 KiB');
+  second.change('textarea',1,'80 * 40 * 4 / 8 = 1600 bytes');
+  await second.click('Submit V1');
+  assert.ok(second.contains('Choose the AI use option for Q1'));
+  second.change('select',0,'none');second.change('select',1,'debug');
+  await second.click('Submit V1');assert.ok(second.contains('Submitted to your teacher'));
+  await teacher.click('Submissions & checks');
+  await teacher.click('CS-AAAAAAAA · V1 · To mark');
+  assert.ok(teacher.contains('Student reported · Debugging'));
+  await teacher.click('Needs practice');
+  assert.ok(teacher.contains('Check saved. Marks unchanged.'));
+  assert.ok(teacher.contains('0 of 1 demonstrated'));
+  assert.ok(teacher.contains('Revisit Q'));
+  assert.equal(teacher.nodes('button').filter(b=>b.textContent==='Demonstrated').length,1);
+  teacher.change('select',0,'2');teacher.change('select',1,'3');teacher.change('textarea',0,'Clear working.');
+  await teacher.click('Return feedback');
+  assert.ok(teacher.contains('Feedback returned · 5 / 5'));
+  await second.click('‹ All weeks');await second.click('Open assignment →');
+  assert.ok(second.contains('Clear working.'));
+  assert.ok(!second.contains('Needs practice'));
+  // Move both the mock server and the teacher clock beyond the 48 hour gate.
+  for(const [path,doc] of db.docs)if(/\/(checks|versions)\//.test(path))
+    doc.fields.received.timestampValue=new Date(Date.parse(doc.fields.received.timestampValue)-3*86400000).toISOString();
+  await teacher.click('Refresh submissions');
+  await teacher.click('CS-AAAAAAAA · V1 · Returned');
+  const shown=teacher.nodes('button').filter(b=>b.textContent==='Demonstrated');
+  assert.equal(shown.length,2);
+  shown[1].onclick();await settle();
+  assert.ok(teacher.contains('1 of 1 now demonstrated the same skill'));
+  assert.ok(!teacher.contains('Revisit Q'));
+  await second.click('Revise for V2');
+  assert.equal(second.nodes('select')[0].value,'');
+  assert.ok(second.contains('V1 is still submitted'));
+  await teacher.click('All weeks');await teacher.click('Close collection');
+  assert.ok(teacher.contains('CLOSED'));
+  const closed=await ui(db,0);await closed.click('View previous work');
+  assert.ok(closed.contains('Clear working.'));
+  assert.equal(closed.nodes('textarea').length,0);
+  teacher.window.WeeklyTeacher.reset();
+  assert.equal(teacher.tools.children.length,0);
+});
+test('G12 publication has its own template and protects unsaved changes while switching class and signing out',async()=>{
+  const db=fixture(),teacher=await ui(db,3);
+  await teacher.click('G12');await teacher.click('New assignment');
+  assert.match(teacher.nodes('textarea')[0].value,/ReadingLog/);
+  teacher.change('select',0,'independent');
+  teacher.window.confirm=()=>false;
+  await teacher.click('G11');
+  assert.ok(teacher.contains('New G12 assignment'));
+  teacher.window.confirm=()=>true;
+  await teacher.click('Publish to G12');
+  const g11=await ui(db,0),g12=await ui(db,2);
+  assert.ok(g11.contains('No new weeks'));
+  await g12.click('Open assignment →');
+  assert.ok(g12.contains('Work independently'));
+  g12.change('textarea',0,'def set_page(self, page):');
+  g12.window.confirm=()=>false;
+  assert.equal(g12.window.WeeklyStudent.prepareLeave(),false);
+  await g12.click('‹ All weeks');
+  assert.equal(g12.nodes('textarea')[0].value,'def set_page(self, page):');
+  await g12.click('Save private draft');
+  assert.equal(g12.window.WeeklyStudent.prepareLeave(),true);
+  g12.window.WeeklyStudent.stop();
+});
+test('a delayed teacher list cannot repaint a dashboard after sign-out',async()=>{
+  const db=fixture(),teacher=await ui(db,3);
+  let resolve;
+  const original=teacher.ctx.fetch;
+  teacher.ctx.fetch=(url,options)=>new Promise(ok=>{resolve=()=>ok(original(url,options));});
+  teacher.nodes('button').find(b=>b.textContent==='G12').onclick();
+  await settle();teacher.window.WeeklyTeacher.reset();teacher.cloud.logout();
+  resolve();await settle();assert.equal(teacher.tools.children.length,0);
+});
+
+async function preview(t,review=false,bank=false){
+  const {spawnSync}=require('node:child_process');
+  const source=spawnSync(process.env.PYTHON||'python3',['-B','-c','from scripts.preview_weekly import page;print(page(class_review='+(review?'True':'False')+',question_bank='+(bank?'True':'False')+'))'],
+    {cwd:path.join(__dirname,'..'),encoding:'utf8'});
+  if(source.error?.code==='ENOENT')return t.skip('Needs Python to assemble the preview');
+  assert.equal(source.status,0,source.stderr);
+  const page=source.stdout;
+  assert.match(page,/connect-src 'none'/);
+  assert.doesNotMatch(page,/https?:\/\/|\bfetch\b|localStorage|sessionStorage|<script src|<iframe/);
+  for(const tag of ['style','script']){
+    const block=page.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
+    const hash=require('node:crypto').createHash('sha256').update(block).digest('base64');
+    assert.ok(page.includes("'sha256-"+hash+"'"));
+  }
+  const dom=mockDOM(),doc=dom.document,lookup=doc.getElementById;
+  const controls={};
+  for(const id of ['student','teach','junior','senior','hint','clock','bitmap','bookmark','flow','phase','swap','coach11','coach12','class11','class12','bank11','bank12','individual']){
+    const el=doc.createElement('div');dom.root.append(el);controls[id]=el;
+  }
+  doc.getElementById=id=>lookup(id)||controls[id];
+  const window={confirm:()=>true,addEventListener(){},removeEventListener(){}};
+  vm.runInNewContext(page.split('<script>')[1].split('</script>')[0],{window,document:doc});
+  await settle();
+  return {dom,controls,window};
+}
+test('standalone preview starts with fictional records, supports switching grades and unlocks both later checks',async t=>{
+  const setup=await preview(t);if(!setup)return;
+  const {dom,controls}=setup;
+  assert.match(controls.hint.textContent,/Submissions/);
+  await dom.click('Submissions & checks');
+  assert.ok(dom.contains('Revisit Q2'));
+  await dom.click('CS-BBBBBBBB · V1 · Returned');
+  assert.ok(dom.contains('1 not due'));
+  for(const day of [2,7]){
+    controls.clock.value=String(day);controls.clock.onchange();await settle();
+    await dom.click('Submissions & checks');
+    await dom.click('CS-BBBBBBBB · V1 · Returned');
+    const choices=dom.nodes('button').filter(b=>b.textContent==='Demonstrated');
+    assert.equal(choices.length,day===2?2:3);choices.at(-1).onclick();await settle();
+    assert.ok(dom.contains('1 of 1 now demonstrated the same skill'));
+  }
+  for(const [id,topic,early,late] of [
+    ['bitmap','Bits to bytes','A camera','A game stores two icons'],
+    ['bookmark','Keep state on rejection','A reading log','after each call']
+  ]){
+    controls[id].onclick();await settle();
+    assert.equal(controls.clock.value,'2');
+    assert.ok(dom.contains('Individual check · '+topic));
+    for(const [day,text] of [[2,early],[7,late]]){
+      if(day===7){controls.clock.value='7';controls.clock.onchange();await settle();}
+      const active=dom.nodes('details').find(n=>n.className==='wk-check'&&n.open);
+      assert.ok(active.querySelectorAll('p').some(p=>p.textContent.includes(text)));
+      active.querySelectorAll('button').find(b=>b.textContent==='Show question only').click();
+      const [dialog]=dom.nodes('dialog');
+      assert.ok(dialog.open);
+      const displayed=dialog.querySelectorAll('strong,p,small,button').map(n=>n.textContent).join(' ');
+      assert.ok(displayed.includes(text));
+      assert.doesNotMatch(displayed,/CS-|V1|teacher note|AI |mark [0-9]|×|Divide by|False, [0-9]/i);
+      await dom.click('Back to teacher');
+      assert.equal(dom.nodes('dialog').length,0);
+    }
+  }
+  controls.senior.onclick();await settle();await dom.click('Open assignment →');
+  assert.ok(dom.contains('ReadingLog'));
+  controls.teach.onclick();await settle();assert.ok(dom.contains('G12 · Weekly assignments'));
+  controls.junior.onclick();await settle();await dom.click('Open assignment →');
+  assert.ok(dom.contains('7168 bytes'));
+});
+
+test('a teacher can change the next skill without rewriting earlier prompts or disclosing classroom notes',async()=>{
+  const db=fixture(),teacher=await ui(db,3);
+  await teacher.click('New assignment');await teacher.click('Publish to G11');
+  const {api}=await client(db,0),[s]=await api.sheets();
+  const work=['7 KiB','3200 bytes'],draft=await api.save(s,1,work,null);
+  await api.submit(s,1,work,draft.stamp,['generated','none']);
+  const backdate=pattern=>{
+    for(const [path,doc] of db.docs)if(pattern.test(path)){
+      const older=new Date(Date.parse(doc.fields.received.timestampValue)-8*86400000).toISOString();
+      doc.fields.received.timestampValue=doc.createTime=older;
+    }
+  };
+  backdate(/\/versions\//);
+  const open=async who=>{
+    await who.click('Submissions & checks');
+    await who.click('CS-AAAAAAAA · V1 · To mark');
+  };
+  const stage=(who,index)=>who.nodes('details').filter(n=>n.className==='wk-check')[index];
+  const prompt=(who,index)=>stage(who,index).querySelectorAll('p').find(p=>p.className.includes('wk-prompt')).textContent;
+  async function press(who,index,label){
+    const b=stage(who,index).querySelectorAll('button').find(x=>x.textContent===label);
+    assert.ok(b&&!b.disabled,label);b.click();await settle();
+  }
+  await open(teacher);
+  assert.ok(teacher.contains('Possible pattern'));
+  assert.ok(teacher.contains('colour depth of each pixel'));
+  assert.equal(teacher.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
+  await press(teacher,0,'Needs practice');
+  assert.ok(teacher.contains('For a matching interval, wait until'));
+  assert.match(prompt(teacher,1),/in bits\./);
+  backdate(/\/checks\/.*_now$/);
+  const t=await ui(db,3);await open(t);
+  const first=prompt(t,1);
+  await press(t,1,'Bits to bytes');await press(t,1,'Needs practice');
+  assert.equal(prompt(t,1),first);
+  assert.match(prompt(t,2),/in bytes\./);
+  await press(t,2,'Demonstrated');
+  assert.ok(t.contains('0 of 1 now demonstrated the same skill'));
+  assert.ok(t.contains('Different focus or too early · 1'));
+  assert.ok(!t.contains('1 of 1 now demonstrated the same skill'));
+  const review=(await t.api.roster(s)).students[0].versions[0];
+  assert.equal(review.checks.now.focus,'pixels1');
+  assert.equal(review.checks.day2.variant,'pixels1');
+  assert.equal(review.checks.day2.focus,'bits1');
+  assert.equal(review.checks.day7.variant,'bits1');
+  assert.equal(review.feedback,null);
+  const reloaded=await ui(db,3);await open(reloaded);
+  assert.equal(prompt(reloaded,1),first);
+  assert.equal(prompt(reloaded,2),prompt(t,2));
+  await press(reloaded,0,'Bits to bytes');await press(reloaded,0,'Needs practice');
+  assert.equal(prompt(reloaded,1),first);
+  assert.ok(!reloaded.contains('1 of 1 now demonstrated the same skill'));
+  db.log.length=0;
+  const result=await api.work(s);
+  assert.deepEqual(copy(result.versions[0].answers),work);
+  assert.deepEqual(copy(result.versions[0].help),['generated','none']);
+  assert.doesNotMatch(JSON.stringify(result),/pixels1|bits1|variant|support|checks/);
+  assert.ok(!db.log.some(x=>/private|checks/.test(x)));
+  await press(reloaded,1,'Show question only');
+  assert.equal(reloaded.nodes('dialog').length,1);
+  reloaded.window.WeeklyTeacher.reset();
+  assert.equal(reloaded.nodes('dialog').length,0);
+});
+test('the FIFO example can be added without replacing the other assignment questions',async()=>{
+  const db=fixture(),teacher=await ui(db,3);
+  await teacher.click('New assignment');await teacher.click('Add FIFO example');
+  await teacher.click('Publish to G11');
+  const [s]=await teacher.api.sheets(),{cards}=await teacher.api.roster(s);
+  assert.equal(s.questions.length,3);
+  assert.match(s.questions[0],/7168 bytes/);
+  assert.match(s.questions[2],/final queue/);
+  assert.equal(cards[2].split('\n').length,3);
+  assert.equal(teacher.window.WeeklyVariants.suggest(s,{answers:['','','A, B']},2).focus,'fifo1');
+});
+
+async function prepared(db){
+  const {teacher,pupil,s}=await lesson(db),code=db.members[0].code;
+  vm.runInContext(read('weekly-bank'),teacher.ctx);
+  vm.runInContext(read('weekly-variants'),teacher.ctx);
+  const V=teacher.ctx.window.WeeklyVariants;
+  const original=await pupil.api.save(s,1,answers,null);
+  await pupil.api.submit(s,1,answers,original.stamp,help);
+  const getVersion=async()=>(await teacher.api.roster(s)).students[0].versions[0];
+  await getVersion();
+  await teacher.api.assess(s,code,1,{question:1,stage:'now',outcome:'support',focus:'bits1'});
+  const age=days=>{
+    for(const [path,d] of db.docs)if(/\/versions\/|_now$/.test(path)){
+      d.createTime=d.fields.received.timestampValue=new Date(Date.now()-days*86400000).toISOString();
+    }
+  };
+  const question=(v,stage)=>V.prompt(s,v,1,stage,cards);
+  return {s,code,read:getVersion,age,question,teacher:teacher.api,learner:pupil.api};
+}
+const oneReply={answer:'123 bytes',working:'Divide bits by 8.',help:'none',stuck:false};
+test('a delayed check is private to its recipient, scoped to one version and answered exactly once',async()=>{
+  const db=fixture(),{s,code,read,age,question,teacher,learner}=await prepared(db);
+  const student2=(await client(db,1)).api,senior=(await client(db,2)).api;
+  let v=await read();
+  const issue=stage=>teacher.issue(s,code,v,stage,question(v,stage));
+  await assert.rejects(issue('day2'),{code:'invalid'});
+  age(3);v=await read();
+  await assert.rejects(issue('day7'),{code:'invalid'});
+  await assert.rejects(teacher.issue(s,code,v,'day2',{prompt:'question | private guidance'}),{code:'invalid'});
+  await assert.rejects(learner.issue(s,code,v,'day2',question(v,'day2')));
+  await assert.rejects(teacher.inbox());
+  const item=question(v,'day2');
+  const posted=await issue('day2');
+  assert.equal(posted.check.outcome,'unchecked');
+  assert.equal(posted.check.variant,'bits1');
+  assert.equal(posted.task.prompt,item.prompt);
+  await assert.rejects(issue('day2'),{code:'conflict'});
+  assert.equal((await student2.inbox()).length,0);
+  assert.equal((await senior.inbox()).length,0);
+  const [t]=await learner.inbox();
+  assert.equal(t.prompt,item.prompt);
+  assert.doesNotMatch(JSON.stringify(t),/example-g11|CS-|bits1|variant|support|solution|feedback|1024|Divide by/);
+  assert.ok(!JSON.stringify(t).includes(item.answer));
+  assert.equal((await read()).tasks.day2.state,'sent');
+  for(const invalid of [{answer:''},{working:'   '},{working:'x'.repeat(1201)},{help:''},{stuck:1},{answer:'x'.repeat(601)}]){
+    await assert.rejects(learner.answerTask(t,{...oneReply,...invalid}),{code:'invalid'});
+  }
+  await assert.rejects(teacher.answerTask(t,oneReply));
+  await assert.rejects(learner.closeTask(s,code,t));
+  await assert.rejects(teacher.shareSolution(s,code,t,item.answer),{code:'invalid'});
+  const second=(await client(db,0)).api,stale=(await second.inbox())[0];
+  const next=await learner.save(s,2,['edit','again'],null);
+  await learner.submit(s,2,['edit','again'],next.stamp,['hint','none']);
+  await teacher.collect(s,false);
+  db.loseNext();
+  const saved=await learner.answerTask(t,oneReply);
+  assert.deepEqual(copy(saved.reply),oneReply);
+  assert.equal(db.log.filter(x=>x.startsWith('WRITE ')&&x.includes('/retests/')).length,2);
+  for(const change of [{working:'Another answer'},{help:'hint'},{stuck:true}]){
+    await assert.rejects(second.answerTask(stale,{...oneReply,...change}),{code:'conflict'});
+  }
+  await assert.rejects(teacher.closeTask(s,code,posted.task),{code:'conflict'});
+  const versions=(await teacher.roster(s)).students[0].versions;
+  assert.equal(versions.length,2);
+  assert.deepEqual(copy(versions[1].tasks),{});
+  assert.equal(versions[0].checks.day2.outcome,'unchecked');
+  assert.deepEqual(copy(versions[0].tasks.day2.reply),oneReply);
+  assert.equal(versions[0].feedback,null);
+  assert.deepEqual(copy(versions[0].answers),answers);
+  assert.equal((await learner.inbox())[0].solution,undefined);
+  await teacher.assess(s,code,1,{stage:'day2',question:1,variant:'bits1',outcome:'shown'},posted.check.stamp);
+  await assert.rejects(teacher.shareSolution(s,code,saved,item.answer,'keep1'),{code:'invalid'});
+  await assert.rejects(teacher.shareSolution(s,code,saved,item.answer,'__proto__'),{code:'invalid'});
+  await teacher.shareSolution(s,code,saved,item.answer+'\n'+item.why);
+  const worked=(await learner.inbox())[0];
+  assert.equal(worked.received,saved.received);
+  assert.equal(worked.practice,undefined);
+  assert.equal(worked.solution,item.answer+'\n'+item.why);
+  assert.deepEqual(copy(worked.reply),oneReply);
+  assert.equal((await student2.inbox()).length,0);
+  await assert.rejects(teacher.shareSolution(s,code,saved,'Overwrite'),{code:'conflict'});
+});
+test('withdrawal wins a race with an old tab and the teacher can continue in person',async()=>{
+  const db=fixture(),{s,code,read,age,question,teacher,learner}=await prepared(db);
+  age(8);
+  const v=await read();
+  const posted=await teacher.issue(s,code,v,'day7',question(v,'day7'));
+  const [t]=await learner.inbox();
+  await teacher.closeTask(s,code,posted.task);
+  await assert.rejects(learner.answerTask(t,oneReply),{code:'conflict'});
+  const closed=(await learner.inbox())[0];
+  assert.equal(closed.state,'closed');assert.equal(closed.reply,undefined);
+  const screen=await ui(db,0);
+  assert.ok(!screen.contains('Open check'));
+  await teacher.assess(s,code,1,{stage:'day7',question:1,variant:'bits1',outcome:'support'},posted.check.stamp);
+  assert.equal((await read()).checks.day7.outcome,'support');
+});
+
+for(const kind of ['bitmap','bookmark']){
+  test('the offline '+kind+' case can send, answer, review and explicitly return a worked solution',async t=>{
+    const setup=await preview(t);if(!setup)return;
+    const {dom,controls,window}=setup;
+    const flip=async()=>{controls.swap.onclick();await settle();};
+    const stuck=kind==='bookmark';
+    controls[kind].onclick();await settle();
+    const current=()=>dom.nodes('details').find(n=>n.className==='wk-check'&&n.open);
+    const act=async label=>{
+      const b=current().querySelectorAll('button').find(n=>n.textContent===label);
+      assert.ok(b&&!b.disabled,label);b.click();await settle();
+    };
+    const question=current().querySelectorAll('p').find(p=>p.className.includes('wk-prompt')).textContent.slice(5);
+    const answer=current().querySelectorAll('strong').find(p=>p.className==='wk-text').textContent;
+    await act('Send to student');
+    assert.ok(dom.contains('Waiting for a reply'));
+    assert.match(controls.phase.textContent,/题目已发出/);
+    assert.ok(!current().querySelectorAll('button').some(b=>b.textContent==='Demonstrated'));
+    await flip();await dom.click('Open check →');
+    assert.ok(dom.contains(question));
+    assert.ok(!dom.contains('Teacher note')&&!dom.contains('CS-')&&!dom.contains('Homework mark ·'));
+    assert.ok(!dom.contains(answer));
+    await dom.click('Submit check');assert.ok(dom.contains('Write your answer'));
+    if(stuck){
+      const [flag]=dom.nodes('input');
+      flag.checked=true;flag.onchange();
+    }else dom.change('textarea',0,answer);
+    await dom.click('Submit check');assert.ok(dom.contains('Show one step or tell'));
+    const reason=stuck?'越界后保存哪个页码？':'I divided the bit count by 8.';
+    dom.change('textarea',1,reason);
+    await dom.click('Submit check');assert.ok(dom.contains('Choose the AI use option'));
+    dom.change('select',0,'none');
+    window.confirm=()=>false;await flip();
+    assert.equal(dom.nodes('textarea')[1].value,reason);
+    window.confirm=()=>true;
+    await dom.click('Submit check');
+    assert.ok(dom.contains('Check sent to your teacher'));
+    assert.match(controls.phase.textContent,/已提交/);
+    assert.ok(!dom.contains('Worked answer from your teacher'));
+    await flip();
+    assert.ok(dom.contains('1 to review · 0 waiting'));
+    assert.ok(dom.contains(stuck?'Help requested':'Review reply'));
+    assert.ok(dom.contains(reason));
+    assert.ok(dom.contains(stuck?'def set_page':'80 × 40 × 4 / 8'));
+    assert.ok(!dom.nodes('button').some(b=>b.textContent==='Share worked answer'));
+    assert.ok(!dom.contains('1 of 1 now demonstrated'));
+    if(!stuck){
+      window.confirm=()=>false;await act('Demonstrated');
+      assert.ok(dom.contains('1 to review'));
+      window.confirm=()=>true;
+    }
+    await act(stuck?'Needs practice':'Demonstrated');
+    assert.ok(dom.contains(stuck?'0 of 1 now demonstrated':'1 of 1 now demonstrated'));
+    assert.ok(!dom.contains('1 to review'));
+    await act('Share worked answer');
+    assert.ok(dom.contains('Worked answer shared'));
+    assert.match(controls.phase.textContent,/解法已发回/);
+    await flip();await dom.click('View worked answer');
+    assert.ok(dom.contains('Worked answer from your teacher'));
+    assert.ok(dom.contains(reason));
+    assert.ok(dom.contains(answer));
+    assert.ok(!dom.contains('Teacher note'));
+    await flip();
+    controls.clock.value='7';controls.clock.onchange();await settle();
+    assert.ok(current().querySelectorAll('p').some(p=>p.textContent.includes(stuck?'after each call':'two icons')));
+    await act('Send to student');await act('Close unanswered check');
+    assert.ok(dom.contains('The unanswered check is closed'));
+  });
+}
+
+for(const [button,topic,clue] of [
+  ['coach11','bits1','This is the size in bits.'],
+  ['coach12','keep1','bookmark moved to the rejected page']
+]){
+  test('teacher inspects a possible pattern and the student completes private practice · '+topic,async t=>{
+    const setup=await preview(t);if(!setup)return;
+    const {dom,controls,window}=setup;
+    const flip=async()=>{controls.swap.onclick();await settle();};
+    controls[button].onclick();await settle();
+    assert.ok(dom.contains('POSSIBLE PATTERN'));
+    assert.ok(dom.contains(clue));
+    assert.equal(dom.nodes('select')[0].value,topic);
+    await flip();
+    assert.ok(!dom.contains('POSSIBLE PATTERN'));
+    await dom.click('View receipt');
+    assert.ok(!dom.contains('Start guided practice'));
+    await flip();
+    window.confirm=()=>false;await dom.click('Share worked answer');
+    assert.ok(!dom.contains('Worked answer shared'));
+    window.confirm=()=>true;await dom.click('Share worked answer');
+    assert.ok(dom.contains('Worked answer shared'));
+    await flip();await dom.click('View worked answer');
+    assert.ok(!dom.contains(clue));
+    await dom.click('Start guided practice');
+    assert.ok(dom.contains('PRIVATE PRACTICE'));
+    assert.ok(!dom.contains('Worked answer from your teacher'));
+    const stem=()=>dom.nodes('p').find(p=>p.className.includes('wk-stem')).textContent;
+    const readCard=solo=>{
+      const cards=Array.from({length:120},(_,n)=>window.WeeklyPractice.lesson(topic,n,solo));
+      const match=cards.find(c=>c.prompt===stem());
+      assert.ok(match);return match;
+    };
+    const guide=readCard(false);
+    await dom.click('中文提示');
+    assert.ok(dom.contains(guide.steps[0].zh));
+    for(const [i,step] of guide.steps.entries()){
+      assert.ok(dom.contains(step.question));
+      dom.change('input',0,'wrong');await dom.click('Check step');
+      assert.ok(!dom.nodes('button').some(b=>b.textContent==='Next step'));
+      if(i===0)await dom.click('Show this step');
+      else{
+        dom.change('input',0,String(step.value));await dom.click('Check step');
+        assert.ok(dom.contains('Correct.'));
+      }
+      assert.ok(dom.contains(step.method));
+      await dom.click(i===guide.steps.length-1?'Try a fresh question →':'Next step');
+    }
+    assert.ok(dom.contains('TRY A FRESH QUESTION'));
+    const fresh=readCard(true);
+    assert.notEqual(fresh.prompt,guide.prompt);
+    assert.equal(dom.nodes('input')[0].value,'');
+    assert.ok(!dom.contains('Show this step'));
+    assert.ok(!dom.contains(fresh.steps[0].method));
+    dom.change('input',0,String(fresh.steps.at(-1).value));await dom.click('Check answer');
+    assert.ok(dom.contains('Correct on your first try.'));
+    await dom.click('Try another question');
+    assert.notEqual(stem(),fresh.prompt);
+    dom.change('input',0,'???');await dom.click('Check answer');
+    await dom.click('Show method');
+    assert.ok(!dom.contains('Correct on your first try.'));
+    await dom.click('‹ Worked answer');
+    assert.ok(dom.contains('Worked answer from your teacher'));
+    await flip();
+    assert.ok(dom.contains('0 of 1 now demonstrated the same skill'));
+    assert.ok(!dom.contains('1 of 1 now demonstrated the same skill'));
+    // The ordinary unsent demonstration is still untouched.
+    controls[topic==='bits1'?'bitmap':'bookmark'].onclick();await settle();
+    assert.ok(dom.contains('Send to student'));
+    assert.ok(!dom.contains('Worked answer shared'));
+  });
+}
+test('the teacher can use a different practice topic or omit practice entirely',async t=>{
+  for(const key of ['pixels1','']){
+    const setup=await preview(t);if(!setup)return;
+    const {dom,controls}=setup;
+    controls.coach11.onclick();await settle();
+    dom.change('select',0,key);
+    await dom.click('Share worked answer');
+    controls.swap.onclick();await settle();
+    await dom.click('View worked answer');
+    assert.equal(dom.contains('Start guided practice'),Boolean(key));
+    if(key)assert.ok(dom.contains('NEXT · Pixels and colour depth'));
+  }
+});
+
+test('both classroom dashboards project only fresh examples and never change an observation',async t=>{
+  const setup=await preview(t,true);if(!setup)return;
+  const {dom,controls,window}=setup;
+  const room=()=>dom.nodes('div').find(n=>n.className==='wk-room');
+  const content=node=>node.querySelectorAll('p,strong,span,small,h3,summary,button').map(n=>n.textContent).join('\n');
+  for(const [id,skill,count] of [['class11','Bits to bytes',3],['class12','Keep state on rejection',2]]){
+    if(id==='class12'){controls[id].onclick();await settle();}
+    assert.ok(room()&&!room().hidden);
+    assert.ok(controls.flow.hidden);
+    const before=content(room());
+    assert.match(before,/8 \/ 9\nSubmitted\n7 \/ 8\nChecked\n4\nNeed practice/);
+    assert.ok(before.includes(skill+' · 2'));
+    assert.match(before,/3 ready · 1 waiting for a reply · 1 not submitted/);
+    assert.match(before,/1 of 3 demonstrated/);
+    assert.match(before,/2 still need practice · 1 not checked · 1 not due · 1 different or early/);
+    const board=()=>dom.nodes('dialog')[0];
+    const boardText=()=>{
+      assert.ok(board().open);
+      const text=content(board());
+      assert.doesNotMatch(text,/CS-|V1|Teacher note|AI use|homework|mark [0-9]|disclosure|classroom|waiting|practice group/i);
+      assert.ok(!text.includes(skill));
+      return text;
+    };
+    await dom.click('Project lesson');
+    assert.match(boardText(),/WORK TOGETHER · 1/);
+    const question=board().querySelectorAll('p').find(p=>p.className==='wk-text').textContent;
+    assert.ok(!board().querySelectorAll('div').some(x=>x.className==='wk-board-work'));
+    let cancelled=false;
+    board().oncancel({preventDefault(){cancelled=true;}});
+    assert.ok(cancelled&&board().open);
+    await dom.click('Give a hint');
+    assert.ok(board().querySelectorAll('p').some(n=>n.className==='wk-board-hint'));
+    for(let i=0;i<count;i++){
+      assert.ok(boardText().includes('WORK TOGETHER · '+(i+1)+' / '+count));
+      await dom.click('Show step');
+      const working=board().querySelectorAll('div').find(n=>n.className==='wk-board-work');
+      assert.equal(working.querySelectorAll('p').length,i+1);
+      await dom.click(i===count-1?'Try it on your own':'Next step');
+    }
+    assert.match(boardText(),/TRY IT ON YOUR OWN/);
+    assert.ok(!boardText().includes(question));
+    assert.ok(!boardText().includes('Answer · '));
+    assert.equal(board().querySelectorAll('div').some(x=>x.className==='wk-board-work'),false);
+    await dom.click('Show working');assert.match(boardText(),/Answer · /);
+    const solo=board().querySelectorAll('p').find(p=>p.className==='wk-text').textContent;
+    await dom.click('New question');assert.ok(!boardText().includes(solo));
+    await dom.click('Back to teacher');assert.equal(dom.nodes('dialog').length,0);
+    assert.equal(content(room()),before);
+    await dom.click('Refresh submissions');
+    assert.equal(content(room()),before);
+  }
+  await dom.click('Project lesson');await dom.click('Skip to a fresh question');
+  window.WeeklyTeacher.reset();
+  assert.equal(dom.nodes('dialog').length,0);
+});
+test('drill down to the right version and stage, review a reply, then return to updated groups',async t=>{
+  const setup=await preview(t,true);if(!setup)return;
+  const {dom,window}=setup;
+  const room=()=>dom.nodes('div').find(n=>n.className==='wk-room');
+  await dom.click('Pixels and colour depth · 1');
+  assert.ok(room().querySelectorAll('p').some(p=>p.textContent.includes('How many bits does each pixel use?')));
+  const requested=room().querySelectorAll('button').find(b=>b.textContent.startsWith('Asked for help'));
+  assert.match(requested.textContent,/Day 7/);
+  await dom.click(requested.textContent);
+  assert.ok(room().hidden);
+  const current=()=>dom.nodes('details').find(n=>n.className==='wk-check'&&n.open);
+  assert.ok(current().querySelectorAll('p,pre').some(p=>p.textContent.includes('divide by 8 for each icon')));
+  current().querySelectorAll('button').find(b=>b.textContent==='Demonstrated').click();await settle();
+  await dom.click('Back to class review');
+  assert.equal(room().hidden,false);
+  assert.ok(room().querySelectorAll('strong').some(n=>n.textContent==='2 of 4 demonstrated'));
+  assert.ok(room().querySelectorAll('button').some(b=>b.textContent==='Bits to bytes · 1'));
+  assert.ok(!room().querySelectorAll('button').some(b=>b.textContent.startsWith('Asked for help')));
+  assert.equal(room().querySelectorAll('button').find(b=>b.textContent==='Pixels and colour depth · 1')['aria-pressed'],'true');
+  const first=room().querySelectorAll('button').find(b=>b.textContent.startsWith('First check'));
+  await dom.click(first.textContent);
+  assert.ok(current().querySelectorAll('summary')[0].textContent.startsWith('In class'));
+  dom.change('textarea',0,'Unsaved comment.');
+  window.confirm=()=>false;
+  await dom.click('Back to class review');
+  const due=room().querySelectorAll('button').find(b=>b.textContent.startsWith('Ready to check'));
+  await dom.click(due.textContent);
+  assert.equal(room().hidden,false);
+  await dom.click('Submissions & checks');
+  assert.equal(dom.nodes('textarea')[0].value,'Unsaved comment.');
+  window.confirm=()=>true;
+  await dom.click('Class review');await dom.click(due.textContent);
+  assert.ok(current().querySelectorAll('summary')[0].textContent.startsWith('After 2 days'));
+});
+
+test('the question bank demo projects any lesson before a class submits work',async t=>{
+  const setup=await preview(t,false,true);if(!setup)return;
+  const {dom,window,controls}=setup;
+  assert.ok(dom.contains('G11 · Question bank')&&controls.flow.hidden);
+  for(const grade of ['g11','g12']){
+    if(grade==='g12'){controls.bank12.onclick();await settle();}
+    assert.ok(dom.contains(grade.toUpperCase()+' · Question bank'));
+    const choices=dom.nodes('div').find(n=>n.className==='wk-choices');
+    assert.equal(choices.querySelectorAll('button').length,8);
+    for(const [key,name] of Object.entries(window.Weekly.focuses[grade])){
+      const item=window.WeeklyBank.get(grade,key);
+      await dom.click(name);
+      assert.ok(dom.contains(item.prompt)&&dom.contains(item.why));
+      assert.ok(dom.contains(window.WeeklyReview.questions[key]));
+      await dom.click('Project lesson');
+      const [dialog]=dom.nodes('dialog');
+      const visible=()=>dialog.querySelectorAll('p,strong,span,button,small').map(x=>x.textContent).join('\n');
+      assert.ok(dialog.open&&visible().includes('WORK TOGETHER'));
+      assert.ok(!visible().includes(item.prompt)&&!visible().includes(item.why));
+      assert.doesNotMatch(visible(),/CS-|Teacher guide|AI use|MARKS|ASSIGNMENT PREVIEW|Answer · /);
+      await dom.click('Show step');await dom.click('Skip to a fresh question');
+      assert.ok(visible().includes('TRY IT ON YOUR OWN')&&!visible().includes('Answer · '));
+      await dom.click('Show working');assert.match(visible(),/Answer · /);
+      await dom.click('Back to teacher');
+      await dom.click('Try student practice');
+      assert.ok(dom.contains('PRIVATE PRACTICE')&&dom.contains('STEP 1 OF '));
+      await dom.click('中文提示');
+      assert.ok(dom.nodes('p').some(x=>/[\u4e00-\u9fff]/.test(x.textContent)));
+      await dom.click('‹ Question bank');
+      assert.ok(dom.contains(item.prompt)&&!dom.contains('PRIVATE PRACTICE'));
+    }
+  }
+  controls.bank11.onclick();await settle();
+  await dom.click('FOR loop trace');await dom.click('Start assignment');
+  await dom.click('Add from bank');
+  window.confirm=()=>false;
+  controls.bank12.onclick();await settle();
+  assert.ok(dom.contains('New G11 assignment'));
+  assert.equal(dom.nodes('textarea').length,4);
+});
+test('build a full bank assignment, keep the edits and protect private notes for both grades',async()=>{
+  for(const [grade,index] of [['g11',0],['g12',2]]){
+    const db=fixture(),teacher=await ui(db,3);
+    await teacher.click('Question bank');
+    assert.ok(!teacher.contains('Try student practice'));
+    if(index===2)await teacher.click('G12');
+    assert.ok(!db.log.some(p=>p.includes('/versions')||p.includes('/checks')));
+    const B=teacher.window.WeeklyBank,keys=Array.from(B.topics(grade));
+    await teacher.click('Start assignment');
+    assert.equal(teacher.nodes('textarea').length,2);
+    assert.equal(teacher.nodes('select')[1].value,keys[1]);
+    for(let i=1;i<8;i++)await teacher.click('Add from bank');
+    assert.equal(teacher.nodes('textarea').length,16);
+    assert.equal(teacher.nodes('select')[1].disabled,true);
+    await teacher.click('Remove last');
+    assert.equal(teacher.nodes('select')[1].disabled,false);
+    await teacher.click('Add from bank');
+    teacher.change('textarea',0,'My edited question');
+    teacher.window.confirm=()=>false;await teacher.click('Question bank');
+    assert.ok(teacher.contains('New '+grade.toUpperCase()+' assignment'));
+    teacher.window.confirm=()=>true;await teacher.click('Publish to '+grade.toUpperCase());
+    const learner=await ui(db,index),[sheet]=await learner.api.sheets();
+    const api=teacher.cloud.weekly(grade),{cards}=await api.roster(sheet);
+    assert.equal(sheet.questions.length,8);assert.equal(sheet.questions[0],'My edited question');
+    assert.equal(B.match(sheet,0),undefined);
+    await learner.click('Open assignment →');
+    assert.equal(learner.window.WeeklyBank,undefined);
+    assert.ok(!learner.contains('Teacher guide'));
+    for(const [i,key] of keys.entries()){
+      const item=B.get(grade,key);
+      if(i)assert.equal(sheet.questions[i],item.prompt);
+      assert.equal(cards[i],item.cards);
+      assert.equal(sheet.maxima[i],item.marks);
+      assert.ok(!learner.contains(item.why));
+      assert.ok(!learner.contains(item.cards.split('|')[0].trim()));
+    }
+  }
+});
+
+for(const [grade,index,keys] of [['g11',0,['signed1','transfer1','loop1','stack1']],['g12',2,['override1','recur1','search1','links1']]]){
+  test(grade+' · send, review and release private practice for every new bank topic',async()=>{
+    for(const key of keys){
+      const db=fixture(),t=await ui(db,3);
+      const {Weekly:W,WeeklyBank:B,WeeklyVariants:V}=t.window;
+      const starter=B.get(grade,key),name=W.focuses[grade][key];
+      if(index===2)await t.click('G12');
+      await t.click('Question bank');await t.click(name);await t.click('Start assignment');
+      await t.click('Publish to '+grade.toUpperCase());
+      const learner=await ui(db,index),[s]=await learner.api.sheets();
+      const api=t.cloud.weekly(grade);
+      assert.equal(s.questions[0],starter.prompt);
+      const work=[String(starter.patterns[0].value)],draft=await learner.api.save(s,1,work,null);
+      await learner.api.submit(s,1,work,draft.stamp,['generated']);
+      await t.click('Submissions & checks');
+      const label=db.members[index].code+' · V1 · To mark';
+      await t.click(label);
+      assert.ok(t.contains('Teacher guide')&&t.contains(starter.why));
+      assert.ok(t.contains('Possible pattern')&&t.contains(starter.patterns[0].ask));
+      await t.click('Needs practice');
+      assert.ok(t.contains('Saved focus · '+name));
+      await t.click('Class review');
+      assert.ok(t.contains(name+' · 1')&&t.contains(t.window.WeeklyReview.questions[key]));
+      for(const [path,d] of db.docs)if(/\/versions\/|_now$/.test(path)){
+        d.createTime=d.fields.received.timestampValue=new Date(Date.now()-3*86400000).toISOString();
+      }
+      const read=async()=>(await api.roster(s)).students[0].versions[0];
+      const v=await read(),task=V.prompt(s,v,0,'day2',[starter.cards]);
+      assert.equal(task.variant,key);
+      await t.click('Refresh submissions');await t.click('Submissions & checks');await t.click(label);
+      await t.click('Send to student');
+      await learner.click('Refresh weeks');await learner.click('Open check →');
+      assert.ok(learner.contains(task.prompt)&&!learner.contains(task.why));
+      learner.change('textarea',0,String(task.patterns[0].value));
+      learner.change('textarea',1,'My first step');learner.change('select',0,'none');
+      await learner.click('Submit check');
+      await t.click('Refresh submissions');await t.click(label);
+      // Some loops have initial Total equal to the last selected value.
+      // Omitting either produces the same number and must suppress a guess.
+      const ambiguous=task.patterns.filter(p=>p.value===task.patterns[0].value).length>1;
+      assert.equal(t.contains('POSSIBLE PATTERN'),!ambiguous,key+' · '+task.prompt);
+      if(!ambiguous)assert.ok(t.contains(task.patterns[0].ask));
+      const current=t.nodes('details').find(n=>n.open&&n.className==='wk-check');
+      current.querySelectorAll('button').find(n=>n.textContent==='Needs practice').click();await settle();
+      assert.equal(t.nodes('select')[0].value,key);
+      await t.click('Share worked answer');
+      await learner.click('Back to weekly assignments');await learner.click('View worked answer');
+      assert.ok(learner.contains(task.why)&&!learner.contains('POSSIBLE PATTERN'));
+      await learner.click('Start guided practice');
+      assert.ok(learner.contains(name)&&learner.contains('STEP 1 OF '));
+      await learner.click('中文提示');
+      assert.ok(learner.nodes('p').some(x=>/[\u4e00-\u9fff]/.test(x.textContent)));
+      const saved=await read();
+      assert.equal(saved.checks.day2.variant,key);
+      assert.equal(saved.feedback,null);
+      assert.deepEqual(copy(saved.answers),work);
+      assert.deepEqual(copy(saved.help),['generated']);
+    }
+  });
+}
+
+async function codingPreview(t,report=false){
+  const {spawnSync}=require('node:child_process');
+  const source=spawnSync(process.env.PYTHON||'python3',['-B','-c','from scripts.preview_weekly_python import page;print(page(report='+(report?'True':'False')+'))'],
+    {cwd:path.join(__dirname,'..'),encoding:'utf8',maxBuffer:12*1024*1024});
+  if(source.error?.code==='ENOENT')return t.skip('Needs Python to assemble the preview');
+  assert.equal(source.status,0,source.stderr);
+  const html=source.stdout;
+  const hash=payload=>require('node:crypto').createHash('sha256').update(payload).digest('base64');
+  const code=html.split('<script>')[1].split('</script>')[0];
+  const runtime=Buffer.from(html.match(/id="python-data">([^<]+)/)[1],'base64');
+  assert.equal(hash(runtime),hash(fs.readFileSync(path.join(__dirname,'../deploy/vercel/python-0295.bin'))));
+  const frame=Buffer.from(code.match(/new TextDecoder\(\).decode\(Uint8Array.from\(atob\('([^']+)'/)[1],'base64').toString();
+  const host=frame.split('<script>')[1].split('</script>')[0];
+  assert.ok(frame.includes("'sha256-"+hash(host)+"'"));
+  for(const block of [code,html.split('<style>')[1].split('</style>')[0],host])
+    assert.ok(html.includes("'sha256-"+hash(block)+"'"));
+  assert.match(code,/host\.setAttribute\('sandbox','allow-scripts'\)/);
+  assert.doesNotMatch(code,/\bfetch\(|localStorage|sessionStorage|https?:\/\//);
+  for(const page of [html,frame])assert.match(page,/connect-src 'none'/);
+  const dom=mockDOM(),doc=dom.document,lookup=doc.getElementById;
+  const controls={};
+  for(const key of ['student','learner','teacher','bank','lab-task','clock','hint','report']){
+    const el=doc.createElement('div');dom.root.append(el);controls[key]=el;
+  }
+  doc.getElementById=id=>lookup(id)||controls[id];
+  const window={confirm:()=>true,addEventListener(){},removeEventListener(){}};
+  vm.runInNewContext(code,{window,document:doc,AbortController});
+  await settle();
+  return {dom,controls,window};
+}
+
+test('the bundled G12 rehearsal opens the queue bug, keeps drafts private and switches between all tasks',async t=>{
+  const setup=await codingPreview(t);if(!setup)return;
+  const {dom,controls,window}=setup;
+  const pick=controls['lab-task'];
+  assert.equal(pick.children.length,13,controls.hint.textContent);
+  assert.ok(dom.contains('Week 2 · Circular queue'));
+  const buggy=dom.nodes('textarea')[0].value;
+  assert.match(buggy,/if rear >= len\(self.jobs\)/);
+  assert.ok(dom.contains('Check code'));
+  const seen=new Set();
+  for(const option of pick.children){
+    pick.value=option.value;await pick.onchange();await settle();
+    assert.ok(dom.contains(option.textContent));
+    const question=dom.nodes('p').find(p=>p.className==='wk-text');
+    const task=window.WeeklyPython.match('g12',question.textContent);
+    assert.ok(task&&!seen.has(task.id));seen.add(task.id);
+    assert.ok(dom.contains('Check code')&&dom.contains('Trace one case'));
+  }
+  pick.value=pick.children[0].value;await pick.onchange();await settle();
+  assert.equal(dom.nodes('textarea')[0].value,buggy);
+  await controls.teacher.onclick();await settle();
+  assert.ok(dom.contains('0 of 2 submitted')&&!dom.contains('if rear >= len(self.jobs)'));
+  await controls.learner.onclick();await settle();
+  dom.change('select',0,'none');await dom.click('Submit V1');
+  assert.ok(dom.contains('Submitted to your teacher'));
+  await controls.teacher.onclick();await settle();await dom.click('CS-CCCCCCCC · V1 · To mark');
+  assert.ok(dom.contains(buggy)&&dom.contains('Teacher guide'));
+  assert.ok(!dom.contains('Check code'));
+  await dom.click('Needs practice');
+  controls.clock.value='2';await controls.clock.onchange();await settle();
+  await dom.click('CS-CCCCCCCC · V1 · To mark');
+  await dom.click('Send to student');
+  await controls.learner.onclick();await settle();
+  await dom.click('Open check →');
+  assert.ok(dom.contains('Original programming task'));
+  assert.ok(dom.contains('A queue of capacity 2 holds 4 then 8'));
+  assert.ok(!dom.contains('A failed insertion changes nothing'));
+  assert.ok(!dom.contains('Check code'));
+  await controls.bank.onclick();await settle();
+  assert.ok(dom.contains('G12 · Python tasks'));
+  await dom.click('Start assignment');
+  await dom.click('Publish to G12');
+  await controls.learner.onclick();await settle();
+  assert.ok(dom.contains('Week 15 · Circular queue'));
+  assert.equal(dom.nodes('textarea')[0].value,'');
+});
+
+async function programmingSheet(key='py-queue',edit){
+  const db=fixture(),t=await ui(db,3);
+  await t.click('G12');await t.click('Python tasks');
+  t.change('select',0,key);
+  const item=t.window.WeeklyCodeBank.get('g12',key);
+  assert.ok(t.contains(item.prompt)&&t.contains(item.why));
+  await t.click('Start assignment');
+  if(edit)t.change('textarea',0,edit);
+  await t.click('Publish to G12');
+  const p=await ui(db,2);
+  await p.click('Open assignment →');
+  const [s]=await p.api.sheets();
+  return {db,t,p,s,item};
+}
+test('Python feedback follows the edited version, including corrected checks, and stays out of submissions',async()=>{
+  const {db,p,t,s,item}=await programmingSheet();
+  const original=copy([...db.docs]);
+  assert.equal(p.window.WeeklyCodeBank,undefined);
+  assert.ok(!p.contains(item.why));
+  const source=p.nodes('textarea')[0];
+  assert.equal(source.value,'');
+  await p.click('Insert starter');
+  assert.equal(source.value,item.task.starter);
+  assert.ok(p.contains('Unsaved answer changes.'));
+  p.change('select',0,'none');await p.click('Submit V1');
+  assert.ok(p.contains('Complete the Python starter for Q1'));
+  await p.click('中文提示');await p.click('Trace one case');
+  p.change('input',0,'3');await p.click('Check prediction');
+  assert.ok(p.contains('Trace each step again.'));
+  p.change('input',0,'1');await p.click('Check prediction');
+  assert.ok(p.contains('Indices 3 and 0 are in use'));
+  const runs=[];
+  p.window.PythonPractice={async run(code,checks,signal,notify){
+    runs.push({code,checks});notify('Running');
+    const rows=checks.map(()=>({ok:true}));
+    if(code==='work in progress'&&checks.length)rows[3]={ok:false,line:1,message:'AssertionError',
+      evidence:{call:'q.put(14)',expected:'True',actual:'False',setup:'q = PrintQueue(3)'}};
+    return {rows,output:'private output'};
+  }};
+  p.change('textarea',0,'work in progress');
+  await p.click('Check code');
+  assert.ok(p.contains('4 / 5 checks passed')&&p.contains('Reuse the first slot'));
+  assert.ok(p.contains('q.put(14)')&&p.contains('Line 1')&&p.contains('Your result'));
+  assert.deepEqual(copy(runs[0].checks),copy(item.task.tests.map(test=>test.code)));
+  p.change('textarea',0,'revised\n  source');
+  assert.ok(!p.contains('4 / 5 checks passed'));
+  await p.click('Run code');
+  assert.equal(runs[1].checks.length,0);assert.ok(p.contains('private output'));
+  await p.click('Check code');
+  assert.ok(p.contains('5 / 5 checks passed')&&p.contains('1 fixed'));
+  assert.equal(runs[2].code,source.value);
+  assert.deepEqual(copy([...db.docs]),original);
+  await p.click('Save private draft');await p.click('Submit V1');
+  assert.ok(p.contains('Submitted to your teacher'));
+  assert.ok(!p.contains('Check code')&&!p.contains('private output'));
+  const roster=await t.cloud.weekly('g12').roster(s),v=roster.students[0].versions[0];
+  assert.deepEqual(copy(v.answers),['revised\n  source']);assert.equal(v.feedback,null);
+  assert.equal(v.process,undefined);
+  assert.doesNotMatch(JSON.stringify(v),/output|checks passed|prediction|q\.put/);
+  await p.click('Revise for V2');
+  assert.equal(p.nodes('textarea')[0].value,'revised\n  source');
+  assert.ok(!p.contains('5 / 5 checks passed'));
+});
+test('stop, edits, saves and navigation cancel the correct run and discard late callbacks',async()=>{
+  const {p}=await programmingSheet('py-stack');
+  const jobs=[];
+  p.window.PythonPractice={run(code,checks,signal,notify){
+    return new Promise(resolve=>jobs.push({resolve,signal,notify}));
+  }};
+  const start=async()=>{
+    const check=p.nodes('button').find(b=>b.textContent==='Check code');
+    assert.ok(!check.disabled);check.click();await settle();
+    assert.ok(check.disabled);return jobs.at(-1);
+  };
+  p.change('textarea',0,'print(7)');
+  const cancelled=await start();await p.click('Stop');
+  assert.ok(cancelled.signal.aborted&&p.contains('Stopped.'));
+  const edited=await start();
+  p.change('textarea',0,'print(8)');
+  assert.ok(edited.signal.aborted);
+  const saved=await start();
+  await p.click('Save private draft');
+  assert.ok(saved.signal.aborted);
+  const current=await start();
+  for(const old of [cancelled,edited,saved]){
+    old.notify('stale message');old.resolve({message:'stale error'});
+  }
+  await settle();
+  assert.ok(!p.contains('stale')&&!current.signal.aborted);
+  await p.click('‹ All weeks');
+  assert.ok(current.signal.aborted);
+  current.resolve({message:'late reply'});await settle();assert.ok(!p.contains('late reply'));
+  await p.click('Open assignment →');
+  assert.equal(p.nodes('textarea')[0].value,'print(8)');
+  const leaving=await start();p.window.WeeklyStudent.stop();
+  assert.ok(leaving.signal.aborted);
+  leaving.resolve({message:'old user'});await settle();assert.ok(!p.contains('old user'));
+});
+test('custom questions cannot inherit tests and an unavailable runtime never blocks saving a genuine attempt',async()=>{
+  const {p}=await programmingSheet('py-stack','Python · Change this function to print a number.');
+  assert.ok(!p.contains('Check code')&&p.contains('Run code'));
+  p.change('textarea',0,'print(3)');
+  await p.click('Run code');assert.ok(p.contains('Python is unavailable'));
+  await p.click('Save private draft');p.change('select',0,'none');await p.click('Submit V1');
+  assert.ok(p.contains('Submitted to your teacher'));
+  const other=await programmingSheet('py-stack','Explain the difference between two stacks.');
+  assert.ok(!other.p.contains('Run code')&&!other.p.contains('Check code'));
+  const g11=await ui(fixture(),3);assert.ok(!g11.contains('Python tasks'));
+  await g11.click('Question bank');assert.ok(!g11.contains('Python tasks'));
+});
+test('each G12 coding task has its own valid prompts, a grade boundary and a valid optional oral follow-up',async()=>{
+  const t=await ui(fixture(),3),{WeeklyPython:P,WeeklyCodeBank:C,WeeklyVariants:V}=t.window;
+  assert.equal(C.list('g11').length,0);assert.equal(C.list('g12').length,13);
+  for(const entry of C.list('g12')){
+    const {prompt,marks,cards,task,focus}=entry;
+    const s={...sample('g12'),questions:[prompt],maxima:[marks]};
+    assert.ok(t.W.valid(s)&&t.W.validPrompts(s,[cards]));
+    assert.equal(P.match('g12',prompt),task);
+    assert.equal(P.match('g11',prompt),undefined);
+    assert.equal(P.match('g12',prompt+' Extra'),undefined);
+    assert.ok(task.zh&&task.starter&&task.example);
+    assert.ok(P.unfinished(task,'# test\n'+task.starter));
+    const v={version:1,received:'2026-12-23T02:00:00Z',checks:{},answers:['my code']};
+    assert.equal(V.suggest(s,v,0).focus,focus);
+    v.checks.now={outcome:'support',question:0,focus};
+    for(const stage of ['day2','day7']){
+      const question=V.prompt(s,v,0,stage,[cards]);
+      assert.equal(question.variant,focus);
+      assert.ok(question.why&&question.prompt&&!question.prompt.includes('|'));
+    }
+  }
+});
+
+test('the process report demo shows paired counts, updates after an opted-in submission, and combines two weeks',async t=>{
+  const setup=await codingPreview(t,true);if(!setup)return;
+  const {dom,controls,window}=setup;
+  assert.ok(dom.contains('学习过程与独立复核'),controls.hint.textContent);
+  assert.ok(dom.contains('实交 10 / 应交 12 人次'));
+  assert.ok(dom.contains('首轮检查未全过的 6 份编程答案中，5 份修改后复查了提交代码，其中 4 份通过全部五项测试'));
+  assert.ok(dom.contains('教师当堂复核了同题的 5 份，其中 2 份仍需练习'));
+  assert.ok(dom.contains('自报使用 AI 的 6 份答案中，教师复核了同题的 5 份，其中 2 份能独立讲清'));
+  assert.ok(dom.contains('当堂需要练习的 5 人次中，4 人次在至少七天后完成了同技能配对复测，其中 3 人次能独立讲清'));
+  assert.ok(dom.contains('Circular queue · Reuse the first slot'));
+  await dom.click('English');
+  assert.ok(dom.contains('SIMULATED DATA ONLY')&&dom.contains('4 of these passed all five'));
+  await controls.learner.onclick();await settle();
+  const buggy=dom.nodes('textarea')[0].value;
+  window.PythonPractice={async run(code){
+    return {rows:Array.from({length:5},(_,i)=>({ok:code!==buggy||i!==3}))};
+  }};
+  await dom.click('Check code');
+  dom.change('textarea',0,buggy.replace('self.front + self.count','(self.front + self.count) % len(self.jobs)'));
+  await dom.click('Check code');
+  await dom.click('Share summary with teacher');
+  assert.ok(dom.contains('First 4/5 · Submitted code 5/5'));
+  dom.change('select',0,'none');await dom.click('Submit V1');
+  await controls.report.onclick();await settle();
+  assert.ok(dom.contains('实交 11 / 应交 12 人次'));
+  assert.ok(dom.contains('首轮检查未全过的 7 份编程答案中，6 份修改后复查了提交代码，其中 5 份通过全部五项测试'));
+  await dom.click('All weeks');await dom.click('Period report');
+  for(const i of [2,3])await dom.click(dom.nodes('button').find(x=>x.textContent.endsWith(' · W'+i)).textContent);
+  await dom.click('生成所选周汇报');
+  assert.ok(dom.contains('实交 20 / 应交 24 人次'));
+  assert.ok(dom.contains('各周对照')&&dom.contains('模拟数据'));
+  assert.ok(!dom.contains('CS-')&&!dom.contains('class PrintQueue'));
+});
+
+test('a shared Python summary contains bounded outcomes, never earlier answers, predictions or worker feedback',async()=>{
+  const {db,p,t,s}=await programmingSheet();
+  const P=p.window.WeeklyProcess;
+  p.window.PythonPractice={async run(code){
+    if(code==='syntax')return {message:'SyntaxError: hidden diagnostics'};
+    return {output:'hidden output',rows:Array.from({length:5},(_,i)=>({ok:code==='new answer'||i!==3}))};
+  }};
+  await p.click('Insert starter');await p.click('Check code');
+  p.change('textarea',0,'syntax');await p.click('Check code');
+  p.change('textarea',0,'old contents');await p.click('Check code');
+  p.change('textarea',0,'new answer');await p.click('Check code');
+  await p.click('Trace one case');
+  p.change('input',0,'private prediction');await p.click('Check prediction');
+  await p.click('Show explanation');await p.click('中文提示');
+  await p.click('Following the steps');await p.click('I can explain it');
+  await p.click('Share summary with teacher');
+  assert.ok(p.contains('First 4/5 · Submitted code 5/5'));
+  await p.click('Save private draft');
+  const saved=[...db.docs].find(([k])=>k.includes('/drafts/'))[1].fields;
+  assert.ok(!saved.process&&!saved.help);
+  p.change('select',0,'debug');db.loseNext();await p.click('Submit V1');
+  assert.ok(p.contains('Shared summary · '));
+  assert.doesNotMatch(JSON.stringify([...db.docs]),/old contents|private prediction|hidden output|hidden diagnostics/);
+  const {versions}=await p.api.work(s),code=versions[0].process[0];
+  const row=P.decode(code);
+  for(const [k,v] of Object.entries({first:'11101',last:'11111',checks:2,retry:1,runs:4,errors:1,trace:3,hint:1,ready:1,hard:3}))
+    assert.equal(row[k],v,k);
+  await t.click('Submissions & checks');
+  await t.click('Passed · revisit trace · CS-CCCCCCCC · Q1');
+  assert.ok(t.contains('First misses · Reuse the first slot'));
+  await t.click('Needs practice');
+  assert.ok(!t.contains('Passed · revisit trace'));
+  await t.click('Learning report');assert.ok(t.contains('教师当堂复核了同题的 1 份，其中 1 份仍需练习'));
+  await p.click('Revise for V2');
+  p.change('select',0,'none');await p.click('Submit V2');
+  assert.equal((await p.api.work(s)).versions[1].process,undefined);
+  const latest=await t.cloud.weekly('g12').report(s);
+  assert.equal(latest.out.shared,0);assert.equal(latest.out.observed,0);
+});
+test('written answers have a review checkpoint, an optional help request and a teacher link to the exact question',async()=>{
+  const db=fixture(),t=await ui(db,3);
+  await t.click('New assignment');await t.click('Publish to G11');
+  const p=await ui(db,0);await p.click('Open assignment →');
+  p.change('textarea',0,'my first answer');p.change('textarea',1,'my second answer');
+  const details=p.nodes('details').filter(n=>n.className==='wk-code-info');
+  details[1].open=true;details[1].ontoggle();
+  p.change('textarea',1,'changed answer');
+  p.nodes('button').filter(b=>b.textContent==='I need help')[1].click();
+  p.nodes('button').filter(b=>b.textContent==='Reading the question')[1].click();
+  p.change('select',0,'none');p.change('select',1,'none');
+  await p.click('Share summary with teacher');await p.click('Submit V1');
+  await t.click('Submissions & checks');await t.click('Asked for help · CS-AAAAAAAA · Q2');
+  assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
+  assert.ok(t.contains('Edited after opening review')&&t.contains('Reading the question'));
+  await t.click('Learning report');
+  assert.ok(t.contains('1 份选择了“读懂题意”')&&!t.contains('第一次没通过，后来改好了吗？'));
+});
+test('declining sharing after preview removes every process field. Counters are not saved across visits',async()=>{
+  const {db,p,s}=await programmingSheet();
+  p.change('textarea',0,'demo');await p.click('I need help');
+  await p.click('Share summary with teacher');await p.click('Save private draft');
+  await p.click('‹ All weeks');await p.click('Open assignment →');
+  await p.click('Share summary with teacher');
+  assert.ok(p.contains('No activity to summarise on this visit.'));
+  await p.click('Remove summary from submission');
+  p.change('select',0,'hint');await p.click('Submit V1');
+  assert.equal((await p.api.work(s)).versions[0].process,undefined);
+  assert.ok(![...db.docs.values()].some(d=>d.fields.process));
+});
+test('summary receipt recovery requires the same choices. Malformed optional data cannot hide a valid submission',async()=>{
+  const db=fixture(),{pupil,s}=await lesson(db),a=pupil.api;
+  const summary=pupil.ctx.window.WeeklyProcess.collector(2).snapshot(),draft=await a.save(s,1,answers,null);
+  for(const value of [null,['raw text','raw text'],[],[summary[0]]])
+    await assert.rejects(a.submit(s,1,answers,draft.stamp,help,value),{code:'invalid'});
+  db.loseNext();
+  const receipt=await a.submit(s,1,answers,draft.stamp,help,summary);
+  assert.deepEqual(copy(receipt.process),copy(summary));
+  await assert.rejects(a.submit(s,1,answers,draft.stamp,help),{code:'conflict'});
+  const altered=summary.map(x=>x.replace('1:0:0:','1:0:1:'));
+  await assert.rejects(a.submit(s,1,answers,draft.stamp,help,altered),{code:'conflict'});
+  const teacher=await ui(db,3),teacherApi=teacher.api;
+  await teacherApi.roster(s);
+  await teacherApi.returnWork(s,'CS-AAAAAAAA',1,{marks:[2,4],comment:'private note'});
+  await teacherApi.assess(s,'CS-AAAAAAAA',1,{stage:'now',outcome:'support',question:0});
+  await assert.rejects(a.report(s));
+  const before=db.log.length,out=await teacherApi.report(s);
+  assert.ok(!db.log.slice(before).some(x=>/drafts|retests|private|WRITE/.test(x)));
+  assert.doesNotMatch(JSON.stringify(out),/CS-AAAA|note|KiB|example-g11/);
+  assert.equal(out.out.shared,1);assert.equal(out.out.fullGap,1);
+  const d=db.docs.get('classWeeks/g11/sheets/2026-w2/versions/example-g11_1');
+  d.fields.process.arrayValue.values[0]={stringValue:'unrecognised version'};
+  const actual=(await a.work(s)).versions[0];
+  assert.equal(actual.process,undefined);assert.deepEqual(copy(actual.answers),answers);
+  assert.equal((await teacherApi.report(s)).out.shared,0);
+});

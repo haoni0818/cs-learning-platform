@@ -1,7 +1,7 @@
 'use strict';
 
 window.RecapRound=(()=>{
-  function mount(panel,{add,button,items,exit,finish,title,share,outcome,backLabel='Back to review'}){
+  function mount(panel,{add,button,items,exit,finish,title,share,outcome,backLabel='Back to review',correction=false}){
     panel.replaceChildren();
     const root=add(panel,'div','recap-round');
     let closed=false,completed=false;
@@ -62,13 +62,15 @@ window.RecapRound=(()=>{
       if(!active())return;
       const block=add(stage,'section','recap-round-summary');
       add(block,'h3','','Round complete');
-      const counts=add(block,'div','recap-round-counts');
-      const first=results.filter(r=>r.first).length;
-      const retry=results.filter(r=>!r.correct).length;
-      for(const [label,n] of [['First try',first],['Corrected',items.length-first-retry],['Retry',retry]]){
-        const cell=add(counts,'div','');
-        add(cell,'strong','',String(n));
-        add(cell,'span','',label);
+      if(!correction){
+        const counts=add(block,'div','recap-round-counts');
+        const first=results.filter(r=>r.first).length;
+        const retry=results.filter(r=>!r.correct).length;
+        for(const [label,n] of [['First try',first],['Corrected',items.length-first-retry],['Retry',retry]]){
+          const cell=add(counts,'div','');
+          add(cell,'strong','',String(n));
+          add(cell,'span','',label);
+        }
       }
       if(!saved){
         const warning=add(block,'p','error','Could not save this round on this device.');
@@ -79,7 +81,7 @@ window.RecapRound=(()=>{
         if(typeof message==='string'&&message.trim())add(block,'p','recap-round-outcome',message.trim());
       }
       button(stage,'primary',backLabel,leave);
-      if(saved&&typeof share==='function')offerShare();
+      if(!correction&&saved&&typeof share==='function')offerShare();
     }
 
     function show(position,retry=false){
@@ -132,7 +134,7 @@ window.RecapRound=(()=>{
         const result=results[slot];
         result.correct=correct;
         if(!retry){
-          result.first=correct;
+          result.first=correct&&!correction;
           if(!correct)missed.push(slot);
         }
         segments[slot].className=correct?'lit':'missed';

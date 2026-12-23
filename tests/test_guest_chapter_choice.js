@@ -14,7 +14,7 @@ function picker(profiles,state,mode='skills',entry={}){
   const location={hash:entry.hash};
   const context=vm.createContext({profiles,state,mode,persistent:true,
     save:()=>profiles.save(state),home(){},app:{querySelector(){}},
-    topics:true,previewOnly:false,skillPath:()=>false,cases:{parse(){}},window:{},location,
+    topics:true,previewOnly:false,skillPath:()=>false,boardPath:()=>false,cases:{parse(){}},window:{},location,
     document:{querySelector(){},body:{classList:{toggle(){}}}},
     history:{state:entry.state,replaceState(data,title,hash){this.state=data;location.hash=hash;}}});
   vm.runInContext(choose+'\n'+route,context);

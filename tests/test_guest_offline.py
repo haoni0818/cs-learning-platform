@@ -30,6 +30,9 @@ class OfflineGuest(unittest.TestCase):
             for name in ("coast", "grove", "starlight"):
                 self.assertIn(f'"{name}": "data:image/svg+xml;base64,', html)
             self.assertNotIn("park-sample.html", html)
+            self.assertNotIn("python-runner.html", html)
+            self.assertNotIn("python-0295.bin", html)
+            self.assertNotIn("window.PythonPractice=", html)
             self.assertNotIn("Class sign in", html)
             self.assertNotIn("<script src=", html)
             with self.assertRaises(ValueError):

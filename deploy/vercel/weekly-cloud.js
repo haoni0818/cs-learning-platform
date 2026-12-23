@@ -1,0 +1,327 @@
+// Inlined inside ClassCloud. Keep account, token and raw user IDs private.
+// An adapter belongs to the session that created it, never to a later login.
+function weekly(course){
+  const a=classMember(),W=window.Weekly;
+  if(!['g11','g12'].includes(course)||(a.role==='student'&&(a.course||'g11')!==course))
+    throw Error('Wrong class.');
+  const root='classWeeks/'+course+'/sheets';
+  const fail=code=>{throw Object.assign(Error(code),{code});};
+  function need(ok){if(!ok)fail('invalid');}
+  function guard(role){
+    if(account!==a||role&&a.role!==role)throw Error('Signed out');
+  }
+  const teacher=()=>guard('teacher'),student=()=>guard('student');
+  const strings=rows=>({arrayValue:{values:rows.map(str)}});
+  const read=(field,prop='stringValue')=>field.arrayValue.values.map(x=>x[prop]);
+  const received=doc=>{
+    const stamp=doc.fields.received.timestampValue;
+    need(Number.isFinite(Date.parse(stamp)));
+    return stamp;
+  };
+  const condition=stamp=>stamp?{updateTime:stamp}:{exists:false};
+  const path=s=>{need(W.valid(s)&&s.course===course);return root+'/'+W.key(s);};
+  function write(target,fields,stamp=null){
+    return {update:{name:documents+'/'+target,fields},currentDocument:condition(stamp),updateTransforms:transform};
+  }
+  const remove=(target,stamp)=>({delete:documents+'/'+target,currentDocument:{updateTime:stamp}});
+  async function one(target){
+    guard();
+    try{return await classRequest(a,'/'+target,'GET');}
+    catch(e){guard();if(e.status===404)return null;throw e;}
+  }
+  async function many(target,mask){
+    guard();
+    const rows=await list(a,target,mask);
+    guard();return rows;
+  }
+  async function commitRows(writes,pair=false){
+    guard();
+    try{
+      const response=await classRequest(a,':commit','POST',{writes});
+      const first=response.writeResults?.[0];
+      const stamp=first?.updateTime,received=first?.transformResults?.[0]?.timestampValue;
+      if(!stamp||!Number.isFinite(Date.parse(received)))throw Error('Unconfirmed write.');
+      if(pair){
+        const secondStamp=response.writeResults[1]?.updateTime;
+        if(!secondStamp)throw Error('Assignment unconfirmed.');
+        return {stamp,received,secondStamp};
+      }
+      return {stamp,received};
+    }catch(e){
+      guard();
+      if([409,412].includes(e.status)||['FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))fail('conflict');
+      throw e;
+    }
+  }
+  function parseSheet(doc){
+    const f=doc.fields;
+    const s={course,year:Number(f.year.integerValue),week:Number(f.week.integerValue),title:f.title.stringValue,
+      due:f.due.stringValue,open:f.open.booleanValue,questions:read(f.questions),maxima:read(f.maxima,'integerValue').map(Number),
+      policy:f.policy.stringValue,stamp:doc.updateTime};
+    need(W.valid(s)&&W.key(s)===id(doc)&&s.stamp);
+    return s;
+  }
+  const fields=s=>({year:num(s.year),week:num(s.week),title:str(s.title),due:str(s.due),
+    policy:str(s.policy),open:{booleanValue:s.open},questions:strings(s.questions),maxima:{arrayValue:{values:s.maxima.map(num)}}});
+  async function sheets(){
+    return (await many(root)).map(parseSheet).sort(W.byWeek);
+  }
+  async function publish(s,cards){
+    teacher();need(W.valid(s)&&s.open&&W.validPrompts(s,cards));
+    const base=path(s);
+    return commitRows([write(base,fields(s)),write(base+'/private/prompts',{cards:strings(cards)})]);
+  }
+  async function collect(s,open){
+    teacher();need(s.stamp&&typeof open==='boolean'&&open!==s.open);
+    return commitRows([write(path(s),fields({...s,open}),s.stamp)]);
+  }
+  const versionOK=n=>Number.isInteger(n)&&n>=1&&n<=10;
+  const docKey=(uid,n)=>uid+'_'+n;
+  const equal=(x,y)=>x.length===y.length&&x.every((z,i)=>y[i]===z);
+  function parseCopy(s,d,uid,n,draft=false,summaryOnly=false){
+    const f=d.fields,answers=summaryOnly?undefined:read(f.answers);
+    need(f.uid.stringValue===uid&&Number(f.version.integerValue)===n&&versionOK(n)&&
+      id(d)===(draft?uid:docKey(uid,n))&&(summaryOnly||W.answers(s,answers,draft))&&d.updateTime);
+    const copy={version:n,answers,received:received(d),stamp:d.updateTime};
+    if(!draft){
+      copy.help=read(f.help);need(W.help(s,copy.help));
+      if(f.process?.arrayValue?.values?.length===s.questions.length){
+        const codes=f.process.arrayValue.values.map(x=>x?.stringValue);
+        if(window.WeeklyProcess?.valid(s,codes))copy.process=codes;
+      }
+    }
+    return copy;
+  }
+  function parseReturn(s,d,uid,n,summaryOnly=false){
+    if(!d)return null;
+    const f=d.fields,marks=read(f.marks,'integerValue').map(Number);
+    const result={marks,comment:summaryOnly?'':f.comment.stringValue,stamp:d.updateTime};
+    need(f.uid.stringValue===uid&&Number(f.version.integerValue)===n&&id(d)===docKey(uid,n)&&W.feedback(s,result));
+    return result;
+  }
+  async function work(s){
+    student();
+    const base=path(s),versions=[];
+    for(let n=1;n<=10;n++){
+      const doc=await one(base+'/versions/'+docKey(a.uid,n));
+      if(!doc)break;
+      versions.push(parseCopy(s,doc,a.uid,n));
+    }
+    const doc=await one(base+'/drafts/'+a.uid);
+    const draft=doc?parseCopy(s,doc,a.uid,versions.length+1,true):null;
+    await Promise.all(versions.map(async v=>{
+      const d=await one(base+'/returns/'+docKey(a.uid,v.version));
+      v.feedback=parseReturn(s,d,a.uid,v.version);
+    }));
+    guard();return {versions,draft};
+  }
+  async function put(s,n,answers,stamp,help,process){
+    student();const draft=help===undefined;
+    need(s.open&&versionOK(n)&&W.answers(s,answers,draft)&&answers.some(v=>v.trim())&&
+      (draft||stamp&&W.help(s,help)));
+    const base=path(s),copy=[...answers],declared=draft?null:[...help];
+    if(process!==undefined)need(!draft&&window.WeeklyProcess?.valid(s,process));
+    const snapshot=process&&[...process];
+    const target=base+(draft?'/drafts/'+a.uid:'/versions/'+docKey(a.uid,n));
+    const f={uid:str(a.uid),version:num(n),answers:strings(copy)};
+    if(!draft)f.help=strings(declared);
+    if(snapshot)f.process=strings(snapshot);
+    const writes=[write(target,f,draft?stamp:null)];
+    if(!draft)writes.push(remove(base+'/drafts/'+a.uid,stamp));
+    try{
+      const confirmed=await commitRows(writes);
+      return {version:n,answers:copy,...confirmed,...(draft?{}:{help:declared}),...(snapshot?{process:snapshot}:{})};
+    }catch(e){
+      guard();
+      if([401,403].includes(e.status))throw e;
+      // Never replay a write on a lost acknowledgement. Only this exact
+      // answer, disclosure and opt-in summary can confirm this version.
+      const doc=await one(target);
+      if(doc){
+        const actual=parseCopy(s,doc,a.uid,n,draft);
+        if(equal(actual.answers,copy)&&(draft||equal(actual.help,declared)&&
+          equal(actual.process||[],snapshot||[])&&!!doc.fields.process===!!snapshot))return actual;
+        if(!draft||actual.stamp!==stamp)fail('conflict');
+      }
+      throw e;
+    }
+  }
+  const members=new Map();
+  // A learner can load their checks across weeks in a single owner-filtered
+  // query. The teacher queries only the sheet being reviewed. Never return
+  // a raw account ID or a document path to the view.
+  const group='classWeeks/'+course;
+  const taskKey=(uid,t)=>t.sheet+'_'+docKey(uid,t.version)+'_'+t.stage;
+  const taskPath=(uid,t)=>group+'/retests/'+taskKey(uid,t);
+  async function tasks(field,value){
+    const structuredQuery={from:[{collectionId:'retests'}],
+      where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:str(value)}}};
+    const response=await classRequest(a,'/'+group+':runQuery','POST',{structuredQuery});
+    guard();need(Array.isArray(response));
+    return response.flatMap(row=>row.document?[row.document]:[]);
+  }
+  function readTask(d,uid){
+    const f=d.fields;
+    const t={sheet:f.sheet.stringValue,version:Number(f.version.integerValue),stage:f.stage.stringValue,
+      question:Number(f.question.integerValue),prompt:f.prompt.stringValue,state:f.state.stringValue,
+      stamp:d.updateTime,received:received(d)};
+    need(uid===f.uid.stringValue&&id(d)===taskKey(uid,t)&&W.validTask(t)&&t.stamp&&
+      ['sent','answered','closed'].includes(t.state));
+    if(t.state==='answered'){
+      t.reply={answer:f.answer.stringValue,working:f.working.stringValue,help:f.help.stringValue,stuck:f.stuck.booleanValue};
+      need(W.validReply(t.reply));
+      if(f.solution){
+        t.solution=f.solution.stringValue;need(W.validSolution(t.solution));
+        if(W.focusOK(course,f.practice?.stringValue))t.practice=f.practice.stringValue;
+      }
+    }
+    return t;
+  }
+  async function inbox(){
+    student();
+    const rows=await tasks('uid',a.uid);
+    return rows.map(d=>readTask(d,a.uid)).sort((x,y)=>Date.parse(y.received)-Date.parse(x.received));
+  }
+  function changeTask(uid,t,fields,clock='received'){
+    need(W.validTask(t)&&t.stamp);
+    const w=write(taskPath(uid,t),fields,t.stamp);
+    w.updateMask={fieldPaths:Object.keys(fields)};
+    w.updateTransforms=[{fieldPath:clock,setToServerValue:'REQUEST_TIME'}];
+    return w;
+  }
+  async function answerTask(t,r){
+    student();need(W.validTask(t)&&t.state==='sent'&&W.validReply(r));
+    const reply={answer:r.answer,working:r.working,help:r.help,stuck:r.stuck};
+    const fields={state:str('answered'),answer:str(reply.answer),working:str(reply.working),
+      help:str(reply.help),stuck:{booleanValue:reply.stuck}};
+    try{
+      const saved=await commitRows([changeTask(a.uid,t,fields)]);
+      return {...t,state:'answered',reply,...saved};
+    }catch(e){
+      student();
+      if([401,403].includes(e.status)||e.code==='invalid')throw e;
+      // A lost receipt never justifies a second attempt. Compare all four
+      // submitted fields against the owner's copy before claiming success.
+      const doc=await one(taskPath(a.uid,t));
+      if(doc){
+        const current=readTask(doc,a.uid);
+        if(current.prompt===t.prompt&&current.reply&&Object.keys(reply).every(k=>reply[k]===current.reply[k]))return current;
+        if(current.stamp!==t.stamp)fail('conflict');
+      }
+      throw e;
+    }
+  }
+  function owner(s,code){
+    teacher();
+    const uid=members.get(path(s))?.get(code);
+    need(uid);return uid;
+  }
+  async function issue(s,code,v,stage,item){
+    const uid=owner(s,code),baseline=v.checks.now;
+    need(baseline&&baseline.outcome!=='unchecked'&&!v.checks[stage]&&W.delayed(stage)&&
+      Date.now()>=W.dueAt(v,stage)&&Date.now()>=W.dueAt(baseline,stage));
+    const question=baseline.question,version=v.version;
+    const t={sheet:W.key(s),question,version,stage,prompt:item.prompt,state:'sent'};
+    const c={stage,question,outcome:'unchecked'};
+    if(item.variant)c.variant=item.variant;
+    need(W.validTask(t)&&W.check(s,c));
+    const common={uid:str(uid),version:num(version),stage:str(stage),question:num(question)};
+    const observation={...common,outcome:str(c.outcome)};
+    if(c.variant)observation.variant=str(c.variant);
+    // The teacher-only record pins the recipe. No notes, variant, grade,
+    // disclosure or solution are included in the student-facing document.
+    const first=write(path(s)+'/checks/'+docKey(uid,version)+'_'+stage,observation);
+    const second=write(taskPath(uid,t),{...common,sheet:str(t.sheet),prompt:str(t.prompt),state:str(t.state)});
+    const {stamp,received,secondStamp}=await commitRows([first,second],true);
+    return {check:{...c,stamp,received,first:received},task:{...t,received,stamp:secondStamp}};
+  }
+  async function closeTask(s,code,t){
+    const uid=owner(s,code);need(t.sheet===W.key(s)&&t.state==='sent');
+    const saved=await commitRows([changeTask(uid,t,{state:str('closed')})]);
+    return {...t,...saved,state:'closed'};
+  }
+  async function shareSolution(s,code,t,solution,practice=''){
+    const uid=owner(s,code);
+    need(t.sheet===W.key(s)&&t.state==='answered'&&!t.solution&&W.validSolution(solution));
+    need(practice===''||W.focusOK(course,practice));
+    const fields={solution:str(solution)};
+    if(practice)fields.practice=str(practice);
+    const saved=await commitRows([changeTask(uid,t,fields,'shared')]);
+    return {...t,stamp:saved.stamp,solution,...(practice?{practice}:{})};
+  }
+
+  async function roster(s,summaryOnly=false){
+    teacher();
+    const base=path(s);
+    // A period report does not need source code, comments, prompts, pupil
+    // codes or retest replies. Mask those fields at the Firestore request.
+    const [users,prompts,docs,returns,checks,assigned]=await Promise.all([
+      many('members',summaryOnly?['role','course']:['role','course','code']),
+      summaryOnly?null:one(base+'/private/prompts'),
+      many(base+'/versions',summaryOnly?['uid','version','received','help','process']:[]),
+      many(base+'/returns',summaryOnly?['uid','version','marks']:[]),many(base+'/checks'),
+      summaryOnly?[]:tasks('sheet',W.key(s))]);
+    teacher();
+    const cards=summaryOnly?null:read(prompts.fields.cards);
+    if(!summaryOnly)need(W.validPrompts(s,cards));
+    const students=new Map(),lookup=new Map();
+    for(const m of users){
+      const f=m.fields;
+      if(f.role.stringValue!=='student'||(f.course?.stringValue??'g11')!==course)continue;
+      if(summaryOnly){students.set(id(m),{versions:[]});continue;}
+      const code=f.code.stringValue;
+      need(/^CS-[A-F0-9]{8}$/.test(code)&&!lookup.has(code));
+      students.set(id(m),{code,versions:[]});lookup.set(code,id(m));
+    }
+    const deliveries=new Map(assigned.map(d=>[id(d),d]));
+    const results=new Map(returns.map(d=>[id(d),d])),notes=new Map(checks.map(d=>[id(d),d]));
+    for(const d of docs){
+      const uid=d.fields.uid.stringValue,row=students.get(uid),n=Number(d.fields.version.integerValue);
+      if(!row)continue;
+      const v=parseCopy(s,d,uid,n,false,summaryOnly);
+      v.feedback=parseReturn(s,results.get(id(d)),uid,n,summaryOnly);
+      v.checks={};v.tasks={};
+      for(const stage of Object.keys(W.stages)){
+        const check=notes.get(id(d)+'_'+stage);
+        if(!check)continue;
+        const f=check.fields;
+        const item={stage,question:Number(f.question.integerValue),outcome:f.outcome.stringValue,
+          received:received(check),stamp:check.updateTime};
+        // A correction changes the update timestamp but cannot extend the
+        // elapsed interval for a delayed check that was recorded early.
+        item.first=check.createTime||item.received;
+        if(f.focus)item.focus=f.focus.stringValue;
+        if(f.variant)item.variant=f.variant.stringValue;
+        need(f.uid.stringValue===uid&&Number(f.version.integerValue)===n&&f.stage.stringValue===stage&&W.check(s,item)&&(summaryOnly||cards[item.question]));
+        v.checks[stage]=item;
+        const sent=deliveries.get(W.key(s)+'_'+id(check));
+        if(sent){
+          const t=readTask(sent,uid);
+          need(t.question===item.question&&t.sheet===W.key(s)&&t.stage===stage&&t.version===n);
+          v.tasks[stage]=t;
+        }
+      }
+      row.versions.push(v);
+    }
+    for(const row of students.values())row.versions.sort((x,y)=>x.version-y.version);
+    if(summaryOnly)return window.WeeklyReport.summarise(s,[...students.values()]);
+    members.set(base,lookup);
+    return {cards,students:[...students.values()].sort((x,y)=>x.code.localeCompare(y.code))};
+  }
+  async function review(s,code,n,data,stamp,check){
+    teacher();const base=path(s),uid=members.get(base)?.get(code);
+    need(uid&&versionOK(n)&&(check?W.check(s,data):W.feedback(s,data)));
+    const target=base+(check?'/checks/':'/returns/')+docKey(uid,n)+(check?'_'+data.stage:'');
+    const fields=check?{stage:str(data.stage),question:num(data.question),outcome:str(data.outcome)}:
+      {marks:{arrayValue:{values:data.marks.map(num)}},comment:str(data.comment)};
+    if(check&&data.focus)fields.focus=str(data.focus);
+    if(check&&data.variant)fields.variant=str(data.variant);
+    return commitRows([write(target,{uid:str(uid),version:num(n),...fields},stamp)]);
+  }
+  return Object.freeze({sheets,publish,collect,work,roster,inbox,issue,answerTask,closeTask,shareSolution,
+    report:s=>roster(s,true),
+    save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
+    submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),
+    returnWork:(s,code,n,data,stamp)=>review(s,code,n,data,stamp,false),
+    assess:(s,code,n,data,stamp)=>review(s,code,n,data,stamp,true)});
+}

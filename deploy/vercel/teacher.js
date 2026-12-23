@@ -15,7 +15,7 @@
     globalThis.navigator?.onLine !== false;
   function pauseReason() {
     if (window.getSelection?.()?.isCollapsed === false) return 'text selected';
-    if (window.G12Teacher?.editing() || window.PaperTeacher?.editing()) return 'unsaved marks';
+    if (window.G12Teacher?.editing() || window.PaperTeacher?.editing() || window.WeeklyTeacher?.editing()) return 'unsaved marks';
     // Rosters and goal summaries can stay open. An answer, preview, archive or
     // other expanded review must stay still while the teacher is reading.
     if (window.G12Teacher?.reviewing() || Review.exporting?.() ||
@@ -68,6 +68,7 @@
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.WeeklyTeacher?.reset();
     window.TeacherGoals?.reset();
     window.TeacherTopics?.reset();
     window.StudioTeacher?.reset();
@@ -218,6 +219,7 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();

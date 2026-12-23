@@ -1138,7 +1138,8 @@ window.ClassCloud=(()=>{
       }finally{clearTimeout(timer);}
     };
   }
-  return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
+  const weekly=/*CLASS_WEEKS*/null;
+  return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,
     assist:localAssistant(),

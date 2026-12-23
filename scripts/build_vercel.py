@@ -94,6 +94,15 @@ def _file(relative):
     return path.read_bytes()
 
 
+def pin_python_runner(script, frame):
+    # Keep the interpreter cached but refresh the runner when its worker changes.
+    runner = b"./python-runner.html"
+    if script.count(runner) != 1:
+        raise ValueError("Expected one Python runner URL")
+    revision = sha256(frame).hexdigest()[:12].encode()
+    return script.replace(runner, runner + b"?v=" + revision)
+
+
 def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
@@ -149,13 +158,7 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
-    # The interpreter binary stays cached. Refresh the small check runner
-    # whenever its assertion reporting or isolated worker changes.
-    runner = b"./python-runner.html"
-    if files["recall.js"].count(runner) != 1:
-        raise ValueError("Expected one Python runner URL")
-    revision = sha256(files["python-runner.html"]).hexdigest()[:12].encode()
-    files["recall.js"] = files["recall.js"].replace(runner, runner + b"?v=" + revision)
+    files["recall.js"] = pin_python_runner(files["recall.js"], files["python-runner.html"])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),

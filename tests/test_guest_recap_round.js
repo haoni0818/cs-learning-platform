@@ -21,7 +21,7 @@ function fixture(questions=items,save=()=>true,options={}){
   const all=e=>e.children.flatMap(n=>[n,...all(n)]);
   const calls=[],exits=[],window={};
   function add(host,tag,className='',textContent=''){
-    const node={tag,className,textContent,children:[],parent:host,
+    const node={tag,className,textContent,children:[],parent:host,dataset:{},
       get isConnected(){return this===panel||!!this.parent?.isConnected;},
       contains(n){return all(this).includes(n);},
       setAttribute(k,v){this[k]=v;},
@@ -57,7 +57,7 @@ function fixture(questions=items,save=()=>true,options={}){
   const mount=()=>window.RecapRound.mount(panel,{add,button,title:'Programming',items:questions,...options,
     exit:()=>exits.push(true),finish:results=>{calls.push(structuredClone(results));return save(results);}});
   mount();
-  return {mount,one,nodes,choices,select,check,calls,exits,next:()=>one('primary').onclick()};
+  return {window,panel,add,button,mount,one,nodes,choices,select,check,calls,exits,next:()=>one('primary').onclick()};
 }
 
 test('checks only the selected choice and waits for an explicit next action',()=>{
@@ -232,4 +232,35 @@ test('leaving while sharing does not wait, redirect or affect a new round',async
   assert.equal(exits.length,1);
   assert.equal(one('recap-share-status'),undefined);
   assert.equal(one('primary').textContent,'Check answer');
+});
+
+test('a Mistakes retry opens the exact queue question without crediting or sharing a fresh round',()=>{
+  const {panel,one,nodes,check,window,add,button}=fixture();
+  for(const name of ['recap-g11','recap-g12','review-sets','review-view']){
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'),{window});
+  }
+  const e=window.ReviewSets,ui=window.TopicReview;
+  const state={topicRounds:{queue:{day:2,index:1,result:'first',step:1,missed:true,lastMiss:0,pending:[0]}}};
+  const cloud={code:'test',shareTopics(){throw Error('No sharing for a replay');}};
+  let exits=0,saves=0;
+  const open=topic=>{
+    panel.replaceChildren();
+    ui.mount(panel,{state,add,button,cloud,save(){saves++;return true;},
+      topic,fromBook:true,exit(){exits++;}});
+  };
+  panel.replaceChildren();
+  ui.mistakes(panel,e.misses(state),{add,button,open});
+  assert.equal(one('topic-misses').open,true);
+  assert.match(one('topic-misses').children[0].textContent,/1 to check/);
+  nodes('small-btn').find(b=>b.textContent==='Retry').onclick();
+  assert.match(one('case-prompt').textContent,/Print jobs/);
+  check('R');
+  assert.equal(one('recap-round-counts'),undefined);
+  assert.equal(one('recap-share-button'),undefined);
+  assert.equal(saves,1);
+  assert.equal(e.misses(state)[0].correct,true);
+  assert.equal(state.topicRounds.queue.step,1);
+  assert.equal(one('primary').textContent,'Back to Mistakes');
+  one('primary').onclick();
+  assert.equal(exits,1);
 });

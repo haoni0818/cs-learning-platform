@@ -92,6 +92,7 @@ window.CloudProgress=(()=>{
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
   async function leave(){
+    if(window.WeeklyStudent?.prepareLeave()===false)return;
     if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave(true))return;
     if(window.G12Homework?.hasPending?.(api.code)&&
         !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
@@ -99,6 +100,7 @@ window.CloudProgress=(()=>{
     if(window.PaperPack?.prepareLeave?.()===false)return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
     goals?.stop();
+    window.WeeklyStudent?.stop();
     window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);

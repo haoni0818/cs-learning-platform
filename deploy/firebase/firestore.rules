@@ -519,6 +519,222 @@ service cloud.firestore {
       }
     }
 
+    // Week 2 onwards. The class is in the path. Never trust a practice
+    // chapter, an account code supplied by a client, or a claimed score.
+    function written(t, maximum, needsText) {
+      return t is string && t.size() <= maximum && (!needsText || hasPaperText(t))
+        && !t.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f].*');
+    }
+
+    function weeklySkill(course, x) {
+      return (course == 'g11' && x in ['kib1','bits1','pixels1','fifo1','signed1','transfer1','loop1','stack1'])
+        || (course == 'g12' && x in ['keep1','limits1','objects1','add1','override1','recur1','search1','links1']);
+    }
+
+    // Released checks are separate from teacher observations. Each learner
+    // can query only their own tasks. A sheet can stop accepting homework
+    // while independently issued checks remain available.
+    match /classWeeks/{course}/retests/{task} {
+      function manages() {
+        return course in ['g11','g12'] && roleIs('teacher');
+      }
+      function owns() {
+        return course in ['g11','g12'] && studentIn(course) && resource.data.uid == request.auth.uid;
+      }
+      function validTask(d) {
+        let k = d.uid + '_' + string(d.version);
+        let key = k + '_' + d.stage;
+        let sheet = d.sheet;
+        let initial = k + '_now';
+        let baseline = get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/checks/$(initial)).data;
+        let target = /databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/checks/$(key);
+        let pinned = getAfter(target).data;
+        let days = d.stage == 'day7' ? 7 : 2;
+        return d.keys().hasOnly(['uid','sheet','stage','version','question','state','prompt','received'])
+          && d.state == 'sent' && d.received == request.time && d.stage in ['day2','day7']
+          && d.version is int && d.question is int && d.sheet.matches('^20[0-9]{2}-w[0-9]{1,2}$')
+          && task == sheet + '_' + key && written(d.prompt,1800,true) && !d.prompt.matches('(?s).*[|].*')
+          && !exists(target) && pinned.outcome == 'unchecked' && pinned.received == request.time
+          && pinned.uid == d.uid && pinned.version == d.version && pinned.question == d.question
+          && baseline.outcome in ['shown','support'] && baseline.question == d.question
+          && request.time.toMillis() >= baseline.received.toMillis() + days * 86400000;
+      }
+      function answer(d) {
+        return resource.data.state == 'sent' && d.state == 'answered' && d.received == request.time
+          && d.diff(resource.data).affectedKeys().hasOnly(['state','received','answer','working','help','stuck'])
+          && d.stuck is bool && written(d.answer,600,!d.stuck) && written(d.working,1200,true)
+          && d.help in ['none','hint','debug','generated','other'];
+      }
+      function withdraw(d) {
+        return resource.data.state == 'sent' && d.state == 'closed' && d.received == request.time
+          && d.diff(resource.data).affectedKeys().hasOnly(['state','received']);
+      }
+      function share(d) {
+        let k = d.uid + '_' + string(d.version) + '_' + d.stage;
+        let sheet = d.sheet;
+        let reviewed = get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/checks/$(k)).data;
+        return resource.data.state == 'answered' && !('solution' in resource.data)
+          && d.diff(resource.data).affectedKeys().hasOnly(['solution','shared','practice'])
+          && (!('practice' in d) || weeklySkill(course, d.practice))
+          && d.shared == request.time && written(d.solution,1800,true)
+          && reviewed.outcome in ['shown','support'] && 'variant' in reviewed;
+      }
+      allow get, list: if manages() || owns();
+      allow create: if manages() && validTask(request.resource.data);
+      allow update: if (owns() && answer(request.resource.data))
+        || (manages() && (withdraw(request.resource.data) || share(request.resource.data)));
+    }
+
+    match /classWeeks/{course}/sheets/{sheet} {
+      function instructor() {
+        return course in ['g11','g12'] && roleIs('teacher');
+      }
+      function learner() {
+        return course in ['g11','g12'] && studentIn(course);
+      }
+      function page() {
+        return get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)).data;
+      }
+      function texts(items, count, maximum, needsText) {
+        return items is list && items.size() == count && count > 0 && count <= 8
+          && written(items[0],maximum,needsText)
+          && (count < 2 || written(items[1],maximum,needsText))
+          && (count < 3 || written(items[2],maximum,needsText))
+          && (count < 4 || written(items[3],maximum,needsText))
+          && (count < 5 || written(items[4],maximum,needsText))
+          && (count < 6 || written(items[5],maximum,needsText))
+          && (count < 7 || written(items[6],maximum,needsText))
+          && (count < 8 || written(items[7],maximum,needsText));
+      }
+      function scoreAt(m, limits, i, setting) {
+        return m.size() <= i || (m[i] is int && (setting ? m[i] >= 1 && m[i] <= 100 : m[i] >= 0 && m[i] <= limits[i]));
+      }
+      function marks(m, limits, count, setting) {
+        return m is list && m.size() == count
+          && scoreAt(m,limits,0,setting) && scoreAt(m,limits,1,setting)
+          && scoreAt(m,limits,2,setting) && scoreAt(m,limits,3,setting)
+          && scoreAt(m,limits,4,setting) && scoreAt(m,limits,5,setting)
+          && scoreAt(m,limits,6,setting) && scoreAt(m,limits,7,setting);
+      }
+      function validSheet(d) {
+        return d.keys().hasOnly(['year','week','title','due','policy','questions','maxima','open','received'])
+          && d.year is int && d.year >= 2025 && d.year < 2100
+          && d.week is int && d.week >= 2 && d.week <= 53
+          && sheet == string(d.year) + '-w' + string(d.week)
+          && d.open == true && d.received == request.time && written(d.title,90,true)
+          && d.due is string && (d.due == '' || d.due.matches('^20[0-9]{2}-(0[1-9]|1[012])-(0[1-9]|[12][0-9]|3[01])$'))
+          && d.policy in ['independent','hints','disclose']
+          && texts(d.questions,d.questions.size(),1800,true)
+          && marks(d.maxima,[],d.questions.size(),true);
+      }
+      allow get, list: if instructor() || learner();
+      allow create: if instructor() && validSheet(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/private/prompts);
+      // Changing a published question would change the meaning of a receipt.
+      allow update: if instructor() && request.resource.data.received == request.time
+        && request.resource.data.open is bool && request.resource.data.open != resource.data.open
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open','received']);
+
+      match /private/prompts {
+        function initial(d) {
+          let parent = /databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet);
+          return !exists(parent) && d.keys().hasOnly(['cards','received']) && d.received == request.time
+            && texts(d.cards,getAfter(parent).data.questions.size(),1800,false) && !d.cards.hasOnly(['']);
+        }
+        allow get: if instructor();
+        allow create: if instructor() && initial(request.resource.data);
+      }
+
+      function copy(d, finalCopy) {
+        let prev = request.auth.uid + '_' + string(d.version - 1);
+        return self(d.uid) && d.received == request.time && page().open
+          && d.version is int && d.version >= 1 && d.version <= 10
+          && (d.version == 1 || exists(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(prev)))
+          && texts(d.answers,page().questions.size(),4000,finalCopy);
+      }
+      match /drafts/{uid} {
+        function pending(d) {
+          let k = uid + '_' + string(d.version);
+          return d.keys().hasOnly(['uid','version','answers','received']) && copy(d,false)
+            && !existsAfter(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(k));
+        }
+        allow get: if self(uid) && learner();
+        allow create: if self(uid) && learner() && pending(request.resource.data);
+        allow update: if self(uid) && learner() && pending(request.resource.data)
+          && resource.data.version == request.resource.data.version;
+        allow delete: if self(uid) && learner();
+      }
+      match /versions/{key} {
+        // Optional v1 summaries have no free-text fields. Like the AI
+        // declaration, a summary is client reported and cannot award marks.
+        function signal(x) {
+          return x is string && x.size() <= 48
+            && x.matches('^1:([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-3][0-9]|240):[0-3]:[0-5]:[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}:(-|[01]{5}):(-|[01]{5}):[01]:[01]:[0-4]:[0-2]$');
+        }
+        function summaries(a, n) {
+          return a is list && a.size() == n && n >= 1 && n <= 8 && signal(a[0])
+            && (n < 2 || signal(a[1])) && (n < 3 || signal(a[2]))
+            && (n < 4 || signal(a[3])) && (n < 5 || signal(a[4]))
+            && (n < 6 || signal(a[5])) && (n < 7 || signal(a[6]))
+            && (n < 8 || signal(a[7]));
+        }
+        function receipt(d) {
+          let draft = /databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/drafts/$(request.auth.uid);
+          return d.keys().hasOnly(['uid','version','answers','help','received','process']) && copy(d,true)
+            && (!('process' in d) || summaries(d.process,d.answers.size()))
+            && key == request.auth.uid + '_' + string(d.version)
+            && d.help is list && d.help.size() == d.answers.size()
+            && d.help.hasOnly(['none','hint','debug','generated','other'])
+            && get(draft).data.version == d.version && get(draft).data.answers == d.answers
+            && !existsAfter(draft);
+        }
+        allow get, list: if instructor();
+        allow get: if learner() && ownPaperPath(key);
+        allow create: if learner() && receipt(request.resource.data);
+      }
+      function matchesVersion(d, k) {
+        let v = get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(k)).data;
+        return d.uid is string && d.version is int && d.received == request.time
+          && d.uid == v.uid && d.version == v.version && k == d.uid + '_' + string(d.version);
+      }
+      match /returns/{key} {
+        function feedback(d) {
+          let m = d.marks;
+          return d.keys().hasOnly(['uid','version','marks','comment','received']) && matchesVersion(d,key)
+            && marks(m,page().maxima,page().questions.size(),false)
+            && written(d.comment,900,false);
+        }
+        allow get, list: if instructor();
+        allow get: if learner() && ownPaperPath(key);
+        allow create, update: if instructor() && feedback(request.resource.data);
+      }
+      // Observations are teacher-only. They cannot be used as marks.
+      match /checks/{check} {
+        function validCheck(d) {
+          let k = d.uid + '_' + string(d.version);
+          let v = get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(k)).data;
+          let days = d.stage == 'day7' ? 7 : (d.stage == 'day2' ? 2 : 0);
+          return d.keys().hasOnly(['uid','version','stage','outcome','question','received','focus','variant'])
+            && (!('focus' in d) || (d.stage != 'day7' && d.outcome == 'support' && weeklySkill(course, d.focus)))
+            && (!('variant' in d) || (d.stage != 'now' && weeklySkill(course, d.variant)))
+            && matchesVersion(d,k) && check == k + '_' + d.stage
+            && d.question is int && d.question >= 0 && d.question < page().questions.size()
+            && get(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/private/prompts).data.cards[d.question] != ''
+            && d.stage in ['now','day2','day7'] && d.outcome in ['unchecked','shown','support']
+            && request.time.toMillis() >= v.received.toMillis() + days * 86400000;
+        }
+        allow get, list: if instructor();
+        function readyForReview() {
+          let key = sheet + '_' + check;
+          let task = /databases/$(database)/documents/classWeeks/$(course)/retests/$(key);
+          return !exists(task) || get(task).data.state in ['answered','closed'];
+        }
+        allow create: if instructor() && validCheck(request.resource.data);
+        allow update: if instructor() && readyForReview() && validCheck(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['focus','outcome','received']);
+      }
+    }
+
     // All other methods, collections and subcollections are closed.
     match /{document=**} {
       allow read, write: if false;

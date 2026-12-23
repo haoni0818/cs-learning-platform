@@ -100,6 +100,10 @@ PAGE = """<!doctype html>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details class="panel wk-panel" id="weekly-teacher">
+    <summary>Weekly assignments · Week 2 onwards</summary>
+    <div id="weekly-tools" class="wk"></div>
+  </details>
   <details id="teacher-goals" class="panel"><summary>Daily goals</summary></details>
   <details id="teacher-topics" class="panel">
     <summary>Topic review</summary>
@@ -200,6 +204,17 @@ def render():
         (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "topic-catalog.js").read_text("utf-8"),
         (assets / "teacher-topics.js").read_text("utf-8"),
+        (assets / "weekly.js").read_text("utf-8"),
+        (assets / "weekly-python.js").read_text("utf-8"),
+        (assets / "weekly-process.js").read_text("utf-8"),
+        (assets / "weekly-bank.js").read_text("utf-8"),
+        (assets / "weekly-code-bank.js").read_text("utf-8"),
+        (assets / "weekly-variants.js").read_text("utf-8"),
+        (assets / "weekly-examples.js").read_text("utf-8"),
+        (assets / "weekly-review.js").read_text("utf-8"),
+        (assets / "weekly-report.js").read_text("utf-8"),
+        (assets / "weekly-brief.js").read_text("utf-8"),
+        (assets / "weekly-teacher.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
@@ -211,6 +226,7 @@ def render():
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")
+             + (assets / "weekly.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")

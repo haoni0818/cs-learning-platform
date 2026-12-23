@@ -59,6 +59,9 @@ def _render(bundle):
     # Keep both out of the legacy one-file export with its network ban.
     for name in ("python-client.js", "oop-tasks.js", "oop.js"):
         module = (build_vercel.preview.ROOT / "deploy/vercel" / name).read_text("utf-8")
+        if name == "python-client.js":
+            frame = (bundle / "python-runner.html").read_bytes()
+            module = build_vercel.pin_python_runner(module.encode("utf-8"), frame).decode("utf-8")
         if recall.count(module) != 1:
             raise ValueError("Unexpected Python module in public bundle")
         recall = recall.replace(module, "")

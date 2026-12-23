@@ -53,6 +53,10 @@ test('Practice rotates variants and tracks independent recall on distinct days o
   assert.equal(e.misses(s)[0].correct,false);
   assert.equal(e.select(RecapG11,e.clean(s),22)[0].id,'array');
   assert.equal(one(21,false,true).index,3);
+  // Correcting Q4 must leave Q3 open until Q3 itself is answered.
+  assert.equal(e.misses(s)[0].index,2);
+  assert.equal(e.misses(s)[0].correct,false);
+  assert(e.retry(s,'array',2,true,()=>true));
   assert.equal(e.misses(s)[0].correct,true);
   assert.equal(one(22,true,true).index,0);
   assert.equal(e.misses(s)[0].question.prompt,RecapG11[0].items[3].prompt);
@@ -86,4 +90,71 @@ test('The profile includes only the public topic reference and the new outcome',
       stack:{...row,index:80},trace:{...row,result:'retry',missed:false},paging:{...row,day:-1}}});
   assert.deepEqual(plain(clean.topicRounds),{queue:row});
   assert(!JSON.stringify(clean).includes('PRIVATE'));
+});
+
+test('FIFO stays open after a correct wraparound answer, including on a second device',()=>{
+  const {engine:e,RecapG11,CleanProfile}=sets();
+  const queue=RecapG11.find(t=>t.id==='queue');
+  const s={};
+  function answer(day,first,correct){
+    const questions=e.questions([queue],e.clean(s));
+    const [{id,index}]=questions;
+    assert(e.record(s,questions,[{id,index,first,correct}],day,()=>true));
+    return questions[0];
+  }
+  assert.match(answer(1,false,false).prompt,/Print jobs/);
+  assert.match(answer(2,true,true).prompt,/circular queue/);
+  const other=CleanProfile.copy(s);
+  const [miss]=e.misses(other);
+  assert.equal(miss.correct,false);
+  assert.equal(miss.index,0);
+  assert.equal(e.status(e.clean(other).queue,2),'See Mistakes');
+  assert.equal(miss.question.prompt,queue.items[0].prompt);
+  const prior=plain(other);
+  assert.equal(e.retry(other,'queue',1,true,()=>true),false);
+  assert.equal(e.retry(other,'queue',0,true,()=>false),false);
+  assert.deepEqual(plain(other),prior);
+  assert(e.retry(other,'queue',0,false,()=>true));
+  assert.equal(e.misses(other)[0].correct,false);
+  assert(e.retry(other,'queue',0,true,()=>true));
+  assert.equal(e.misses(CleanProfile.copy(other))[0].correct,true);
+  assert.equal(other.topicRounds.queue.step,1);
+  assert.equal(e.status(e.clean(other).queue,2),'Check tomorrow');
+  assert.equal(other.topicRounds.queue.day,2);
+  assert.equal(e.questions([queue],e.clean(other))[0].index,2);
+});
+
+test('several misses within a topic are resolved independently in either course',()=>{
+  const {engine:e,RecapG11,RecapG12}=sets();
+  for(const t of [...RecapG11,...RecapG12]){
+    const s={},id=t.id;
+    for(let i=0;i<t.items.length;i++){
+      const qs=e.questions([t],e.clean(s));
+      assert(e.record(s,qs,[{id,index:i,first:false,correct:false}],11,()=>true));
+    }
+    const open=()=>plain(e.misses(s).filter(m=>!m.correct).map(m=>m.index)).sort();
+    assert.deepEqual(open(),Array.from(t.items,(_,i)=>i));
+    assert(e.retry(s,id,1,true,()=>true));
+    assert.deepEqual(open(),Array.from(t.items,(_,i)=>i).filter(i=>i!==1));
+    assert.equal(s.topicRounds[id].step,0);
+    const qs=e.questions([t],e.clean(s));
+    assert(e.record(s,qs,[{id,index:0,first:false,correct:true}],11,()=>true));
+    assert.deepEqual(open(),Array.from(t.items,(_,i)=>i).slice(2));
+  }
+});
+
+test('older topic summaries invite a recheck only when the original result is uncertain',()=>{
+  const {engine:e,CleanProfile}=sets();
+  const row={day:50,index:1,missed:true,result:'first',step:1,lastMiss:0};
+  const s={topicRounds:{queue:row,stack:{...row,lastMiss:1},array:{...row,pending:[]},
+    linked:{...row,pending:[2,2,'private',999]},records:{...row,result:'retry',step:0,lastMiss:1}}};
+  const copy=CleanProfile.copy(s);
+  const pending=Object.fromEntries(e.misses(copy).filter(m=>!m.correct).map(m=>[m.id,m.index]));
+  assert.deepEqual(pending,{linked:2,queue:0,records:1});
+  assert(!JSON.stringify(copy).includes('private'));
+  assert.deepEqual(plain(CleanProfile.copy(copy)),plain(copy));
+  assert(e.retry(copy,'records',1,true,()=>true));
+  assert.equal(copy.topicRounds.records.result,'corrected');
+  assert.equal(copy.topicRounds.records.step,0);
+  assert.equal(e.retry(copy,'records',1,true,()=>true),false);
 });

@@ -15,6 +15,10 @@ Open the cloned directory in Codex. A suggested brief for the next session is be
 
 > Continue the v0.99 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Keep real student data private. Only publish reviewed code and public assets to the existing GitHub repository and Pages site under the project owner’s instructions. Keep new hosting and paid APIs disabled.
 
+## Working branch · Weekly assignments
+
+[Weekly assignments](docs/WEEKLY.md) adds separate text assignments with per-question AI disclosures, version-specific feedback and individual checks after two and seven days. Teachers can send a new question, compare the learner’s working and return a worked example with optional private practice. G12 teachers can also assign 13 Python exercises from Week 2, using the same local checker as Week 1. The question bank offers eight G11 and eight G12 topics with editable assignments, teacher guides and projection before any learner submits. Class review groups the latest observed needs and provides anonymous worked examples for projection. The preview uses fictional data. Run the Firestore emulator checks before a class rollout.
+
 ## Week 1 public trial · v0.99
 
 [Homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes) · [Student and teacher guide](docs/WEEK-01.md)
@@ -26,6 +30,8 @@ GitHub Pages serves the static site. The trial uses Firebase Authentication and 
 On first sign-in, copying a local profile needs confirmation. Keep the original and exclude past ratings. Preserve private drafts, version order and the **Submitted to your teacher** server receipt. A guest hands in the latest JSON privately. Keep the assignment and answer checks aligned across the student and teacher views.
 
 ## Preview with synthetic data
+
+For [weekly reporting](docs/WEEKLY.md#report-on-a-class), run `python -B scripts/preview_weekly_python.py --report --out ../9618_Learning_Report.html`. Two fictional G12 weeks demonstrate voluntary per-answer summaries, debugging, independent explanations and matched follow-ups. Teacher exports include a one-page English PDF and aggregate CSV. Keep exports outside Git. Verify the updated Firestore rules before enabling shared summaries. Older submissions require no migration.
 
 For a quick look, open the [offline v0.50 walkthrough](docs/ui-preview-v050.html) locally. To exercise the application, install Python 3.13 and choose one of these options from the repository root.
 

@@ -53,8 +53,7 @@ async function mount(){
     matchMedia:()=>({matches:true}),
     PaperAssist:{mount(host,context){window.assist=context;},mountGroup(host,group){window.group=group;}},
     addEventListener:(key,fn)=>events[key]=fn};
-  class MutationObserver{constructor(fn){events.refresh=fn;}observe(){}}
-  const context=vm.createContext({MutationObserver,Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
+  const context=vm.createContext({Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
   vm.runInContext(source.slice(0,-1).join('\n'),context);
   // Obtain the very same backing sheets as the individual receipt viewer.
   let marking,versionsFor;
@@ -65,11 +64,15 @@ async function mount(){
     return marking;
   };
   vm.runInContext(source.at(-1),context);
+  // teacher.js owns the class refresh and session teardown. Exercise the
+  // paper controller through the same entry points as that dashboard.
+  events.refresh=window.PaperTeacher.refresh;
+  get('sign-out').click=window.PaperTeacher.reset;
   const change=(id,value)=>{const e=get('paper-'+id);e.value=value;(e.onchange||e.oninput)();};
   const click=id=>get('paper-'+id).onclick();
   const open=async index=>{get('paper-accounts').children[index].onclick();await tick();};
   const warned=()=>{let yes=false;events.beforeunload({preventDefault:()=>{yes=true;}});return yes;};
-  events.refresh();await tick();await open(0);
+  await events.refresh();await open(0);
   const entry=(q=0,i=0)=>marking.groupEntry(roster[i],versionsFor(roster[i]).at(-1),items,items[q].id);
   return {cloud,get,open,change,click,events,data,calls,window,warned,confirmations,marking,versionsFor,entry};
 }
@@ -119,7 +122,7 @@ test('question view masks account references on screen and keeps returned papers
   const answer='3 KiB · '+roster[0]+' · example@example.invalid';
   data.homework[0].versions[1].answers[items[0].id]=answer;
   const last=data.homework[1].versions[1];last.feedback=returned(last,1);
-  events.refresh();await tick();
+  await events.refresh();
   click('by-question');await tick();
   assert.equal(window.group.entries.length,1);
   assert.equal(window.group.entries[0].answer,answer);
@@ -149,7 +152,7 @@ test('drafts stay separate across questions, versions and accounts, including pr
   change('question',items[1].id);
   click('preview');await tick();
   assert.equal(get('paper-view').children.at(-1).children.length,1);
-  events.refresh();await tick();
+  await events.refresh();
   get('paper-review').open=false;get('paper-review').ontoggle();await tick();
   assert.equal(get('paper-comment').value,'Try again.');
   assert.equal(calls.length,0);
@@ -207,7 +210,7 @@ test('a conflict never retries automatically or discards local edits when the cl
   remote.stamp=iso(7);remote.items[items[0].id].mark=3;
   remote.items[items[0].id].skill=0;
   remote.items[items[1].id].comment='Another teacher edit';
-  events.refresh();await tick();
+  await events.refresh();
   assert.equal(get('paper-comment').value,'Keep this edit');
   assert.equal(get('paper-mark').value,'2');
   const compare=get('paper-marking').children.at(-1);
@@ -237,7 +240,7 @@ test('a slow class refresh cannot undo a newer save and a failed write leaves th
   change('mark','8');await click('save-marks');
   assert.match(get('paper-mark-status').textContent,/unconfirmed/);
   assert.equal(warned(),true);
-  events.refresh();await tick();
+  await events.refresh();
   assert.equal(get('paper-mark').value,'8');
   assert.equal(get('paper-save-marks').disabled,false);
 });
@@ -253,7 +256,7 @@ test('sign-out and role loss wipe edits and ignore a delayed write',async()=>{
   finish(null);await saving;
   assert.equal(warned(),false);
   assert.equal(get('paper-view').children.length,0);
-  events.refresh();await tick();await open(0);
+  await events.refresh();await open(0);
   assert.equal(get('paper-comment').value,'');
   cloud.savePaperMarks=async()=>{throw Object.assign(Error(),{status:403});};
   change('mark','0');await click('save-marks');
@@ -269,7 +272,7 @@ test('recommendations require a lost mark and contribute to class review only af
   assert.equal(get('paper-skill').children.length,7);
   change('mark','0');change('skill','0');await click('save-marks');
   assert.equal(calls[0].items[items[0].id].skill,0);
-  events.refresh();await tick();
+  await events.refresh();
   assert.equal(get('paper-skill').value,'0');
   assert.equal(links(),undefined);
   change('mark','9');
@@ -301,7 +304,7 @@ test('only the newest submission counts and comparisons require two actual retur
   }
   for(const row of data.homework)publish(row.versions[0],1);
   publish(data.homework[0].versions[1],5);
-  events.refresh();await tick();
+  await events.refresh();
   const [summary,body]=get('paper-insights').children;
   assert.match(summary.firstChild.textContent,/1 of 2 returned/);
   assert.match(summary.children[1].textContent,/Space saved · 1 learner$/);
@@ -381,7 +384,7 @@ test('single-answer reuse checks provenance, leaves other rows untouched and res
   const [prior,last]=data.homework[0].versions;
   prior.feedback=returned(prior,1);
   last.answers[items[2].id]='Revised answer';
-  events.refresh();await tick();
+  await events.refresh();
   const row=entry(),another=entry(1),revised=entry(2);
   assert.equal(row.changed,false);
   assert.equal(row.previousMark,0);
@@ -398,7 +401,7 @@ test('single-answer reuse checks provenance, leaves other rows untouched and res
   assert.deepEqual({...calls[0].options.previous},{version:1,stamp:iso(1)});
   revised.edit(1,'Not yet saved');
   prior.feedback=returned(prior,6);
-  events.refresh();await tick();
+  await events.refresh();
   assert.equal(entry().status(),'Check marks');
   assert.equal(row.editable(),false);
   assert.equal(await revised.save(),false);
@@ -422,7 +425,7 @@ test('question controls reject invalid, superseded or returned submissions and s
   assert.equal(row.dirty(),false);
   data.homework[0].versions.push(version(3));
   data.homework[1].versions[1].feedback=returned(version(2),4);
-  events.refresh();await tick();
+  await events.refresh();
   assert.equal(row.ownsSheet(),false);
   assert.equal(row.apply(1,''),false);
   const published=entry(0,1);
@@ -466,7 +469,7 @@ test('only identical answers can carry returned marks, comments and skill zero i
   a.draft.items[items[0].id]={mark:5,comment:'Private draft'};
   b.answers[items[4].id]+=' ';
   b.answers[items[6].id]='Answer\nNew line';
-  events.refresh();await tick();await open(0);
+  await events.refresh();await open(0);
   assert.equal(get('paper-question').value,items[4].id);
   assert.deepEqual([...window.assist.changedIds],[items[4].id,items[6].id]);
   assert.equal(window.assist.comparedVersion,1);
@@ -509,7 +512,7 @@ test('compare with the nearest valid earlier return of this learner only',async(
   c.feedback=returned(c,3);
   c.feedback.items[items[0].id].mark=99;
   c.draft=returned(c,4);
-  events.refresh();await tick();await open(0);
+  await events.refresh();await open(0);
   assert.equal(window.assist.comparedVersion,2);
   assert.deepEqual([...window.assist.changedIds],[items[1].id]);
   assert.equal(get('paper-previous-answer').textContent,'Earlier answer');
@@ -526,7 +529,7 @@ test('compare with the nearest valid earlier return of this learner only',async(
   assert.equal(get('paper-mark').value,'');
   assert.equal(calls.length,0);
   d.draft=returned(d,5);
-  events.refresh();await tick();await open(0);
+  await events.refresh();await open(0);
   change('mark','1');await get('paper-save-marks').onclick();
   assert.equal(calls[0].options.previous,undefined);
 });
@@ -535,7 +538,7 @@ test('stale copies require review after a correction while manually entered mark
   const {data,get,change,click,events,cloud,calls}=await mount();
   const prior=data.homework[0].versions[0];
   prior.feedback=returned(prior,1);
-  events.refresh();await tick();
+  await events.refresh();
   click('copy-marks');
   change('mark','6');change('comment','My own assessment');
   const save=cloud.savePaperMarks;
@@ -544,7 +547,7 @@ test('stale copies require review after a correction while manually entered mark
   prior.feedback=returned(prior,8);
   prior.feedback.items[items[2].id].mark=4;
   cloud.savePaperMarks=save;
-  events.refresh();await tick();
+  await events.refresh();
   assert.match(get('paper-copy-note').textContent,/feedback changed/);
   assert.equal(get('paper-return-marks').disabled,true);
   assert.equal(get('paper-save-marks').disabled,true);

@@ -24,7 +24,10 @@ def build(out, config):
     source = build_pages.ROOT / 'deploy/vercel'
     public = (source / 'cloud.js').read_text('utf-8')
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
+    public = build_pages._replace(public, '/*CLASS_WEEKS*/null',
+                                  (source / 'weekly-cloud.js').read_text('utf-8').strip())
     modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'cloud-progress',
+               'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
                'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'contributors']
@@ -32,7 +35,7 @@ def build(out, config):
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
                        for name in ('student-login', 'student-password', 'import-profile', 'g12-homework',
-                                    'g12-recall', 'paper-card-shelf'))
+                                    'g12-recall', 'paper-card-shelf', 'weekly'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
     index = build_pages.build(out)

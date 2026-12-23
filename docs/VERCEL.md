@@ -211,11 +211,11 @@ Daily three, Practice and their retries may keep a validated feedback code in th
 
 ## Topic review
 
-[Topic review](https://haoni0818.github.io/cs-learning-platform/?v=99#review) uses a public bank of original, three-option questions. Keep the order of the topics and their questions stable across releases. A practice round selects up to three topics. It gives missed items one supported retry and records results only at the end. A new round rotates to the next variant. Two independent first-try successes on different days earn the recall indicator. A miss restarts it.
+[Topic review](https://haoni0818.github.io/cs-learning-platform/?v=99#review) uses a public bank of original, three-option questions. Keep the order of the topics and their questions stable across releases. A practice round selects up to three topics. It gives missed items one supported retry and records results only at the end. A new round rotates to the next variant. First-try successes on different questions within a topic on different days earn the two-day indicator. A miss restarts it.
 
 A teacher can privately suggest a starting set. A local checksum checks the recipient and course to catch a misdirected code. The code is only a topic selector. It grants no access to an account, grade, document or private question. It stays in the signed-in tab and is removed at sign-out. Never put a review code in a URL or post it in a shared channel.
 
-Only new practice results enter the normal profile. Each topic retains its current variant, day, result, recall step and last missed variant. The profile excludes the invitation, archived records, identity, raw answers and teacher notes. No new Firestore collection or permission is required.
+Only new practice results enter the normal profile. Each topic retains its current variant, day, result, recall step, last missed variant and pending question indices. A correct answer clears only its own index. An exact retry in Mistakes keeps the regular schedule and cannot generate a new topic report. Older summaries do not track each result. When the last known miss precedes a first-try success on a different question, invite a recheck. The profile excludes the invitation, archived records, identity, raw answers and teacher notes. No new Firestore collection or permission is required.
 
 ### Optional follow-up and class feedback
 

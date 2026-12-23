@@ -20,6 +20,19 @@ window.ReviewSets=(()=>{
       if(missed&&Number.isInteger(row.lastMiss)&&row.lastMiss>=0&&row.lastMiss<items.length){
         rows[id].lastMiss=row.lastMiss;
       }
+      if(missed){
+        // Older profiles only know the last miss. A first try on another
+        // question cannot tell us whether that earlier one was corrected.
+        const pending=new Set();
+        if(Array.isArray(row.pending)&&row.pending.length<=items.length){
+          for(const i of row.pending)if(Number.isInteger(i)&&i>=0&&i<items.length)pending.add(i);
+        }else if(result==='first'&&rows[id].lastMiss!==undefined){
+          pending.add(rows[id].lastMiss);
+        }
+        if(result==='retry')pending.add(index);
+        else pending.delete(index);
+        if(pending.size||rows[id].lastMiss!==undefined)rows[id].pending=[...pending];
+      }
     }
     return rows;
   }
@@ -37,7 +50,26 @@ window.ReviewSets=(()=>{
       next[r.id]={index:r.index,day,result,step,missed:!r.first||!!prev?.missed};
       if(!r.first)next[r.id].lastMiss=r.index;
       else if(prev?.lastMiss!==undefined)next[r.id].lastMiss=prev.lastMiss;
+      if(next[r.id].missed){
+        const pending=new Set(prev?.pending);
+        if(r.correct)pending.delete(r.index);
+        else pending.add(r.index);
+        next[r.id].pending=[...pending];
+      }
     }
+    return commit(state,next,save);
+  }
+  // An exact retry is a correction only. Keep the regular rotation, date
+  // and first-try history, including a later result on another question.
+  function retry(state,id,index,correct,save){
+    const next=clean(state),row=own(next,id);
+    if(typeof correct!=='boolean'||!row?.pending?.includes(index))return false;
+    if(!correct)return true;
+    row.pending=row.pending.filter(i=>i!==index);
+    if(row.index===index)row.result='corrected';
+    return commit(state,next,save);
+  }
+  function commit(state,next,save){
     const old=state.topicRounds;
     state.topicRounds=next;
     try{if(save())return true;}catch{}
@@ -46,9 +78,10 @@ window.ReviewSets=(()=>{
   }
   function status(row,day){
     if(!row)return 'New';
+    if(row.pending?.length)return 'See Mistakes';
     if(row.result==='retry')return 'Retry';
     if(row.step===2&&row.day+7<=day)return 'Week check';
-    if(row.step===2)return 'Recalled twice';
+    if(row.step===2)return '2 days correct';
     if(row.day<day)return 'Ready';
     return row.result==='corrected'?'Corrected':'Check tomorrow';
   }
@@ -84,11 +117,11 @@ window.ReviewSets=(()=>{
   function outcome(before,after,items,day){
     const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
     const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
-    if(kept.length)return kept.length===1?'Remembered a week later · '+kept[0].topic:
-      'Remembered '+kept.length+' topics a week later.';
-    if(twice.length)return twice.length===1?'Recalled twice · '+twice[0].topic:
-      'Recalled twice · '+twice.length+' topics on different days.';
-    if(items.some(t=>after[t.id]?.result==='retry'))return 'Find the explanation and a new question in Mistakes.';
+    if(kept.length)return kept.length===1?'Correct a week later · '+kept[0].topic:
+      'Correct a week later in '+kept.length+' topics.';
+    if(twice.length)return twice.length===1?'First try on two days · '+twice[0].topic:
+      'First try on two days in '+twice.length+' topics.';
+    if(items.some(t=>after[t.id]?.result==='retry'))return 'Open Mistakes to retry the same question.';
     if(items.some(t=>after[t.id]?.step<2))return 'Try a different question tomorrow to check what stuck.';
     return 'Next check in a week.';
   }
@@ -101,9 +134,13 @@ window.ReviewSets=(()=>{
   function misses(state){
     const rows=clean(state);
     return all().filter(t=>rows[t.id]?.missed)
-      .map(t=>({id:t.id,name:t.name,correct:rows[t.id].result!=='retry',
-        question:t.items[rows[t.id].lastMiss]}))
+      .flatMap(({id,name,items})=>{
+        const {pending,lastMiss,index,result}=rows[id];
+        if(pending?.length)return pending.map(i=>({id,name,index:i,question:items[i],correct:false}));
+        const i=lastMiss??(result==='corrected'?index:undefined);
+        return i===undefined?[]:[{id,name,index:i,question:items[i],correct:true}];
+      })
       .sort((a,b)=>a.correct-b.correct);
   }
-  return Object.freeze({all,clean,record,questions,status,select,ready,outcome,misses});
+  return Object.freeze({all,clean,record,retry,questions,status,select,ready,outcome,misses});
 })();
