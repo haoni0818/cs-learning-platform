@@ -35,10 +35,22 @@
     ['NIC','Network interface card.'],
     ['NAT','Network address translation. A network device rewrites addresses as traffic passes through it.'],
     ['TTL','Time to live. In DNS this limits how long a stored record may be reused.'],
-    ['IMAP','Internet Message Access Protocol. A way for a mail app to access messages on a server.']
+    ['IMAP','Internet Message Access Protocol. A way for a mail app to access messages on a server.'],
+    ['SMTP','Simple Mail Transfer Protocol.'],
+    ['TCP/IP','Transmission Control Protocol and Internet Protocol.'],
+    ['CPU','Central processing unit.'],
+    ['OS','Operating system.'],
+    ['RAM','Random access memory.'],
+    ['BNF','Backus–Naur form. A notation for grammar rules.'],
+    ['TLS','Transport Layer Security.'],
+    ['AI','Artificial intelligence.'],
+    ['RISC','Reduced instruction set computer.'],
+    ['CISC','Complex instruction set computer.'],
+    ['SIMD','Single instruction, multiple data.'],
+    ['MIMD','Multiple instruction, multiple data.']
   ]);
   const units=new Set(['kHz','Hz','ms','KiB','MiB','kB','MB']);
-  const tokens=/CSMA\/CD|UTF[-‑]8|WLAN|LANs?|WANs?|IPv[46]|HTTPS?|IMAP|FTP|URL|WAP|WNIC|NIC|NAT|TTL|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
+  const tokens=/CSMA\/CD|TCP\/IP|SMTP|CPU|OS|RAM|BNF|TLS|AI|RISC|CISC|SIMD|MIMD|UTF[-‑]8|WLAN|LANs?|WANs?|IPv[46]|HTTPS?|IMAP|FTP|URL|WAP|WNIC|NIC|NAT|TTL|ASCII|PCM|RLE|RGB|BCD|DSL|MAC|DNS|IP|kHz|Hz|ms|KiB|MiB|kB|MB/g;
   const word=/[\p{L}\p{M}\p{N}_]/u;
   const panels=new WeakMap();
   let serial=0;

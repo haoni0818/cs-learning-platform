@@ -39,8 +39,8 @@ window.PeerQuestion = (() => {
   ];
 
   // One alternative strategy for all four scenarios in each network skill.
-  // Every topic reserves the fourth skill ID for future use.
-  const networkHints = [
+  // Chapter 2 and Paper 3 share the same link format and reserve a fourth ID.
+  const choiceHints = [
     [
       'Draw the area served by the network in question. Where are its outer limits?',
       'List what each person needs to do. Which shared resource could handle that job?',
@@ -88,12 +88,125 @@ window.PeerQuestion = (() => {
     ],
   ];
 
+  // Paper 3 skills mix notation, calculations and short case studies.
+  // Keep an alternative hint for each item in the published variant order.
+  const paperHints = {
+    60: [
+      'Try assigning a fourth state. Which type could reject it solely because it is missing from the list?',
+      'Look at the finishing time and the name. Can one structure give both parts names and their own types?',
+      'Imagine checking whether the pass opens a particular room. Should it matter how often the room was added?',
+      'If the next task changes, the list should still refer to that same task without copying its data.',
+    ],
+    61: [
+      'Would a scan with a low ticket number have to be inserted before earlier scans?',
+      'An index can change the way you find a record without moving that record on disk.',
+      'Group each key into whole tens. Which one has the same amount left over as the stored key?',
+      'Draw the slots in a circle and cross out the occupied ones. Follow the rule for passing the last slot.',
+    ],
+    62: [
+      'The first two fractional positions have weights of one half and one quarter. Apply the power of two afterwards.',
+      'Try doubling the mantissa. What must happen to the power of two to keep the product unchanged?',
+      'Consider two nearby readings and then two readings far apart. Which field helps with each comparison?',
+      'Is the result too close to zero to represent, or too large in magnitude?',
+    ],
+    64: [
+      'If the phone is switched off, the laptop should still be able to retrieve the read status from the server.',
+      'Sketch the journey from sender to inbox. This step happens before the recipient opens a mail app.',
+      'The client can issue a directory command while using another connection for the contents of a file.',
+      'Imagine a player who has received just one piece. Can that player already help someone else download it?',
+    ],
+    65: [
+      'The machine already has the data. Which level knows which local process should receive it?',
+      'Consider what the router needs to read to decide where a packet goes beyond its current network.',
+      'Which level works directly with the local hardware and its frame format?',
+      'Picture a web request inside a TCP segment, inside an IP packet, inside a frame. Start at the centre.',
+    ],
+    66: [
+      'The callers stay connected while neither speaks. Does silence end the call?',
+      'Imagine only one meter is active. How much of the shared route could it use?',
+      'The packets share a destination. What tells the receiver which part of the message belongs first?',
+      'Should later packets depend on the old route if the router can now reach the destination another way?',
+    ],
+    68: [
+      'Identify where the counter must be when the processor adds one, then where it must be after the update.',
+      'Count how often the loop would need to fetch the counter if it lived only in main memory.',
+      'Draw three instruction timelines. Look for overlap rather than a change in the length of each stage.',
+      'After the interrupt, what values must be in the registers for the next instruction to work correctly?',
+    ],
+    69: [
+      'Are the processing units choosing their own operations or all responding to the same command?',
+      'Write one line for each processor. See whether both its instructions and its data can vary independently.',
+      'Which parts of a computer can be presented separately to each guest while sharing the same machine?',
+      'Adding limits together is useful only if the host can supply that much memory at once.',
+    ],
+    70: [
+      'The low bit gives the sum. The next bit gives the carry to the next column.',
+      'Use the row for two high inputs in the JK table, then apply it once to the initial stored value.',
+      'Move the negation inside the brackets. What must happen to the operation joining the two terms?',
+      'If B switches from zero to one, does the output differ between the two cells?',
+    ],
+    72: [
+      'The disk has done its job. Is the CPU available to this process yet?',
+      'Write B then C in a line. Where does a job go once its current turn ends?',
+      'If the new job ran now, would it finish sooner than the job already using the CPU?',
+      'List the waiting jobs by length. Which one can be done soonest?',
+    ],
+    73: [
+      'Imagine the stack growing while the code stays the same size. Which method can give each its own region?',
+      'The next attempt to read the page must find its new position in RAM. What information must be updated?',
+      'Put the three times on a time axis ending at now. Which event is furthest in the past?',
+      'Trace a page from disk to RAM and back again. How much useful work happens between these transfers?',
+    ],
+    74: [
+      'The compiler has identified the pieces of the expression. Has it checked their arrangement yet?',
+      'Replace each bracketed name with a single character of the required kind, then read from left to right.',
+      'The first value pushed becomes the left operand of the subtraction. Use its result in the multiplication.',
+      'Compare the instructions needed for the original calculation with those needed to use its known result.',
+    ],
+    76: [
+      'Pick the recipient first. Which part of its key pair is the sender allowed to obtain?',
+      'Could the player use its decryption key to encrypt a new recording with that same method?',
+      'Follow the message from its readable form through encryption. Which term names the data now in transit?',
+      'What could the laboratories use afterwards as input to the same symmetric encryption method?',
+    ],
+    77: [
+      'Readers need to check the timetable without being able to sign a timetable on behalf of the publisher.',
+      'Imagine the council signed a notice containing a typo. Would this make its signature invalid?',
+      'Think of the evidence a website operator can supply about its right to use a particular name.',
+      'Which part of the key pair can a visitor receive and use to check the identity of the site?',
+    ],
+    78: [
+      'Trace the booking from the app to the server. Separate the journey from what the server does on arrival.',
+      'The certificate could be valid for a different shop. Which two names must match in this connection?',
+      'The initial exchange gives the two ends key material for the session. How is it used for page data?',
+      'Would a perfect copy of an inaccurate measurement make that measurement accurate?',
+    ],
+    80: [
+      'Think of the units you want for the final total. Which edge value uses those units?',
+      'Choose the node with the lowest known cost.',
+      'Walk to A and then to B. Does the whole walk cost less than the initial value at B?',
+      'Think of the whole cost. Include the estimated cost still to go.',
+    ],
+    81: [
+      'Can the training program check a prediction for each fruit against an expert answer?',
+      'The app has descriptions of songs but no list of correct groups. What can it discover by comparing tracks?',
+      'A long route and a short one both reach the exit. How does the penalty help the robot choose between them?',
+      'Would a set of fixed labels give the shop a travel time in minutes for each trip?',
+    ],
+    82: [
+      'Each input has its own multiplier. Work out both contributions before combining them.',
+      'Imagine keeping the same photos and pixels but removing the middle layers. What happens to depth?',
+      'Which values can the training process change to reduce the difference between prediction and target?',
+      'Imagine using the camera far from its training data. What can the learned weights already do?',
+    ],
+  };
+
   const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
   const text = value => typeof value==='string' && value.trim().length>0;
   const size = skill => skill>=24 ? 4 : skill===0 || skill===16 ? 9 : 16;
   const allowed = (skill,index,style) =>
-    valid(skill,60) && valid(index,size(skill)) && valid(style,2) &&
-    (skill<24 || (skill%4<3 && window.GuestNetworks?.topics?.length===9));
+    valid(skill,84) && valid(index,size(skill)) && valid(style,2) &&
+    (skill<24 || (skill%4<3 && window.GuestNetworks?.skills?.includes(skill)));
 
   function choice(item) {
     const {options,key,answer}=item;
@@ -107,7 +220,8 @@ window.PeerQuestion = (() => {
     const item = unit?.items?.[index];
     if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
     if (skill>=24 ? !choice(item) : item.format==='choice') return null;
-    const alternative = skill<24 ? approach[skill] : networkHints[Math.floor(skill/4)-6][skill%4];
+    const alternative = skill<24 ? approach[skill] : skill<60 ?
+      choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill][index];
     return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};
   }
 

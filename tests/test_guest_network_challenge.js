@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname,'..');
 const source = name => readFileSync(path.join(root,'deploy/vercel',name+'.js'),'utf8');
 const [first,second] = JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',[
-  '-B','-c','import json; from scripts.build_vercel import bank, network_topics; print(json.dumps([bank()["topics"],network_topics()]))'
+  '-B','-c','import json; from scripts.build_vercel import bank; from scripts.guest_networks import network_topics; print(json.dumps([bank()["topics"],network_topics()]))'
 ],{cwd:root,encoding:'utf8'}));
 const window = {};
 vm.runInNewContext(source('networks').replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(second)),{window});

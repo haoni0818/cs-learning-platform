@@ -97,6 +97,81 @@ service cloud.firestore {
       allow create: if roleIs('student') && validHandin(doc, request.resource.data);
     }
 
+    // Original papers have a frozen audience as well as a live role check.
+    // Only the trusted provisioner can read or write the internal access map.
+    function paperRole(pack, role) {
+      return pack == 'ch1-week-01-original' && roleIs(role)
+        && get(/databases/$(database)/documents/paperPacks/$(pack)/internal/access)
+           .data.roles.get(request.auth.uid, '') == role;
+    }
+
+    function paperReader(pack) {
+      return paperRole(pack, 'student') || paperRole(pack, 'teacher');
+    }
+
+    function paperIds() {
+      return ['9618_s24_13_q1', '9618_w22_13_q9', '9618_w23_12_q3', '9618_s25_12_q2',
+              '9618_s22_11_q1', '9618_s23_12_q4', '9618_s26_13_q6', '9618_w25_11_q1'];
+    }
+
+    function paperAnswer(value) {
+      return value is string && value.size() <= 4000
+        && !value.matches('(?s).*[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f].*');
+    }
+
+    function hasPaperText(value) {
+      return value.matches('(?s).*[^\\s\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}].*');
+    }
+
+    function paperAnswers(answers) {
+      return answers is map && answers.keys().hasOnly(paperIds()) && answers.keys().hasAll(paperIds())
+        && paperAnswer(answers['9618_s24_13_q1']) && paperAnswer(answers['9618_w22_13_q9'])
+        && paperAnswer(answers['9618_w23_12_q3']) && paperAnswer(answers['9618_s25_12_q2'])
+        && paperAnswer(answers['9618_s22_11_q1']) && paperAnswer(answers['9618_s23_12_q4'])
+        && paperAnswer(answers['9618_s26_13_q6']) && paperAnswer(answers['9618_w25_11_q1'])
+        && (hasPaperText(answers['9618_s24_13_q1']) || hasPaperText(answers['9618_w22_13_q9'])
+          || hasPaperText(answers['9618_w23_12_q3']) || hasPaperText(answers['9618_s25_12_q2'])
+          || hasPaperText(answers['9618_s22_11_q1']) || hasPaperText(answers['9618_s23_12_q4'])
+          || hasPaperText(answers['9618_s26_13_q6']) || hasPaperText(answers['9618_w25_11_q1']));
+    }
+
+    // Own paths remain readable when a version is absent, so a client can
+    // find the next version without the ability to list class submissions.
+    function ownPaperPath(doc) {
+      let prefix = request.auth.uid + '_';
+      return doc in [prefix + '1', prefix + '2', prefix + '3', prefix + '4', prefix + '5',
+                     prefix + '6', prefix + '7', prefix + '8', prefix + '9', prefix + '10'];
+    }
+
+    function paperSequence(pack, version) {
+      let prior = request.auth.uid + '_' + string(version - 1);
+      return version == 1
+        || exists(/databases/$(database)/documents/paperPacks/$(pack)/handins/$(prior));
+    }
+
+    function paperHandin(pack, doc, data) {
+      return data.keys().hasOnly(['uid', 'version', 'submitted', 'answers', 'received'])
+        && self(data.uid) && data.version is int && data.version >= 1 && data.version <= 10
+        && doc == request.auth.uid + '_' + string(data.version)
+        && data.received == request.time
+        && data.submitted is int && data.submitted > 0 && data.submitted < 253402300800000
+        && paperAnswers(data.answers) && paperSequence(pack, data.version);
+    }
+
+    match /paperPacks/{pack} {
+      allow get: if paperReader(pack);
+
+      match /items/{qid} {
+        allow get: if qid in paperIds() && paperReader(pack);
+      }
+
+      match /handins/{doc} {
+        allow get, list: if paperRole(pack, 'teacher');
+        allow get: if paperRole(pack, 'student') && ownPaperPath(doc);
+        allow create: if paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data);
+      }
+    }
+
     // No account field, account code in comments or client-supplied score metadata.
     function validRating(data) {
       return data.keys().hasOnly(['activity', 'stars', 'comment', 'received'])

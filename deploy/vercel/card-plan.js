@@ -54,12 +54,13 @@
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));
-    const ids = topics.flatMap((topic, i) => (state.chapter===2)===(i>=6) ?
+    const inTrack = i => root.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
+    const ids = topics.flatMap((topic, i) => inTrack(i) ?
       topic.cards.map((_, j) => 10 * i + j) : []);
     const seen = id => typeof state.cards?.[id] === 'boolean';
     const calendar = root.GuestCards.calendar(state, today);
     const history = Object.keys(calendar).map(Number).filter(day => day < today)
-      .sort((a,b) => b-a).map(day => calendar[day]);
+      .sort((a,b) => b-a).map(day => calendar[day]).filter(id=>inTrack(Math.floor(id/10)));
     const available = ids.filter(id => id !== calendar[today] &&
       (!entries.has(id) || entries.get(id).day < today));
     const safe = available.filter(id => !avoid.has(id));

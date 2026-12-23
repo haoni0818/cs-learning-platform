@@ -91,7 +91,22 @@ PAGE = """<!doctype html>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
+    <div class="bar">
+      <h2 id="paper-heading">Original exam questions</h2>
+      <strong id="paper-count" class="badge"></strong>
+      <button type="button" id="paper-preview" aria-controls="paper-review" aria-pressed="false">Preview questions</button>
+    </div>
+    <p id="paper-status" role="status"></p>
+    <p id="paper-waiting"></p>
+    <div id="paper-accounts"></div>
+    <details id="paper-review" hidden>
+      <summary id="paper-caption"></summary>
+      <div id="paper-view"></div>
+    </details>
+  </section>
   <section id="delivery">
+    <h3>Adapted practice</h3>
     <h2 id="submitted-count"></h2>
     <p id="waiting"></p>
     <p id="check-records" class="wrong" hidden></p>
@@ -144,10 +159,12 @@ def render():
         reader.READER, reader.REVIEW_VIEW, reader.REVIEW_END,
         *((assets / (module + ".js")).read_text("utf-8") for module in studio),
         "window.StudioTeacher.init(" + public_questions + ");",
+        (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
-             + (assets / "studio-teacher.css").read_text("utf-8"))
+             + (assets / "studio-teacher.css").read_text("utf-8")
+             + (assets / "teacher-papers.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")
     return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))

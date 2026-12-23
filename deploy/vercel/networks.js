@@ -3,7 +3,7 @@
 // Chapters share the old four-slot skill numbering. Each network topic
 // leaves its fourth position unused. Card IDs use a separate base of ten.
 window.GuestNetworks=((topics)=>{
-  const titles=['Information representation','Communication'];
+  const titles=['Information representation','Communication','Paper 3 review'];
   const sketches=[
     'M12 4h8v7h-8zM4 21h8v7H4zM20 21h8v7h-8zM16 11v5M8 21v-5h16v5',
     'M4 5h24v8H4zM4 19h24v8H4zM8 9h1M8 23h1M20 9h4M20 23h4',
@@ -13,42 +13,53 @@ window.GuestNetworks=((topics)=>{
     'M3 10h8l-3-3M11 10l-3 3M29 22h-8l3-3M21 22l3 3M18 5l-6 12h8l-6 10',
     'M4 6h24v20H4zM4 12h24M8 9h1M13 9h1M8 19h3M15 19h3M22 19h2',
     'M9 25a6 6 0 1 1 0-12 8 8 0 0 1 15 2 5 5 0 0 1 0 10z',
-    'M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26M16 3q-12 13 0 26M16 3q12 13 0 26M4 16h24'
+    'M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26M16 3q-12 13 0 26M16 3q12 13 0 26M4 16h24',
+    'M5 6h22v20H5zM5 13h22M5 19h22M13 13v13',
+    'M4 10h23l-5-5M28 22H5l5 5M5 15v2M13 15v2M21 15v2',
+    'M7 7h18v18H7zM12 12h8v8h-8zM12 3v4M20 3v4M3 12h4M3 20h4M25 12h4M25 20h4M12 25v4M20 25v4',
+    'M4 5h24v20H4zM4 11h24M9 16l3 3-3 3M16 22h6',
+    'M6 13h20v14H6zM10 13V9a6 6 0 0 1 12 0v4M16 19v3',
+    'M4 5h6v6H4zM4 21h6v6H4zM22 13h6v6h-6zM10 8l12 8-12 8'
   ];
   // Link cards to skills only when they practise the same distinction.
   const transfer=[
     [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
-    [0,1,2,1],[0,1,2,2],[0,1,1,2],[0,1,1,1]
+    [0,1,2,1],[0,1,2,2],[0,1,1,2],[0,1,1,1],
+    ...topics.slice(9).map(()=>[0,1,2,0])
   ];
   const links=new Map();
   transfer.forEach((row,i)=>row.forEach((skill,j)=>links.set(60+10*i+j,24+4*i+skill)));
   const skills=topics.flatMap((t,i)=>t.skills.map((_,j)=>24+4*i+j));
-  const inChapter=(state,i)=>(state.chapter===2)===(i>=6);
+  const inChapter=(state,i)=>state.chapter===3?i>=15&&i<21:state.chapter===2?i>=6&&i<15:i<6;
 
   function cycle(state,day,extra){
-    if(extra)return skills.map((_,i)=>skills[(day*5+i*7)%skills.length]);
+    const pool=skills.filter(id=>inChapter(state,Math.floor(id/4)));
+    if(extra)return pool.map((_,i)=>pool[(day*5+i*7)%pool.length]);
     // New students encounter local networks before subnetting. Return to
     // weak skills on the due dates assigned by the shared review queue.
     const tries=id=>state.tries?.[id]||0;
-    return skills.slice().sort((a,b)=>tries(a)-tries(b)||a-b);
+    // Mix three chapters each day on Paper 3, with the least practised first.
+    const order=id=>state.chapter===3?(id%4)*6+((Math.floor(id/4)-15+day)%6):id;
+    return pool.sort((a,b)=>tries(a)-tries(b)||order(a)-order(b));
   }
   function heading(host,state,{add,button,count,choose,lineIcon}){
-    const current=state.chapter===2?2:1;
+    const current=state.chapter||1;
     const line=add(host,'div','course-line');
     add(line,'span','eyebrow','9618 Computer Science');
-    const change=button(line,'chapter-select','Chapter '+current,open);
+    const label=current===3?'G12':'Chapter '+current;
+    const change=button(line,'chapter-select',label,open);
     change.setAttribute('aria-haspopup','dialog');
-    change.setAttribute('aria-label','Choose chapter, currently Chapter '+current);
+    change.setAttribute('aria-label','Choose course, currently '+label);
     add(host,'h1','',titles[current-1]);
     function open(){
       const dlg=add(document.body,'dialog','chapter-dialog');
       const top=add(dlg,'div','chapter-header');
-      const title=add(top,'h2','','Choose chapter');
+      const title=add(top,'h2','','Choose course');
       title.id='chapter-heading';
       dlg.setAttribute('aria-labelledby',title.id);
       button(top,'exit','Cancel',()=>dlg.close());
-      const completed=[0,0];
-      for(let i=0;i<15;i++)completed[Number(i>=6)]+=count('passed',i);
+      const completed=[0,0,0];
+      for(let i=0;i<topics.length+6;i++)completed[i>=15?2:i>=6?1:0]+=count('passed',i);
       titles.forEach((name,index)=>{
         const n=index+1;
         const b=button(dlg,'chapter-row','',()=>{
@@ -57,15 +68,15 @@ window.GuestNetworks=((topics)=>{
         });
         b.dataset.chapter=n;
         const copy=add(b,'span','');
-        add(copy,'small','','Chapter '+n);
-        add(copy,'strong','',name);
-        add(copy,'span','chapter-score',completed[index]+' / '+[24,27][index]+' skills passed');
+        add(copy,'small','',n===3?'G12 · A Level':'G11 · Chapter '+n);
+        add(copy,'strong','',n===3&&window.OOPPractice?'Paper 3 & Python OOP':name);
+        add(copy,'span','chapter-score',completed[index]+' / '+[24,27,18][index]+' skills passed');
         if(n===current){
           b.setAttribute('aria-current','true');b.autofocus=true;
           lineIcon(add(b,'span','chapter-tick'),'check');
         }
       });
-      add(dlg,'p','','Daily goals are shared. A round you’ve started stays in its original chapter.');
+      add(dlg,'p','','Daily goals are shared. You can finish a round you’ve already started.');
       dlg.onclose=()=>dlg.remove();
       dlg.showModal();
     }
@@ -89,18 +100,22 @@ window.GuestNetworks=((topics)=>{
     if(!selected||!item.options[selected.value])throw Error('Choose one answer.');
     return item.options[selected.value];
   }
-  function explain(host,item,answer,right,used,{add,terms}){
+  function explain(host,item,answer,right,used,{add,button,terms}){
     host.classList.add('network-feedback');
     if(right)add(host,'strong','',used?'Correct with a hint':'Correct');
     else{
+      if(item.check)host.classList.add('repair-feedback');
       if(answer!==undefined){
-        add(host,'small','','Your answer');
+        add(host,'small','network-picked','Your answer');
         add(host,'p','network-miss',answer);
+        const reason=item.tips?.[item.options.indexOf(answer)];
+        if(reason)terms(add(host,'p','network-tip'),reason);
       }
-      add(host,'small','','Correct answer');
+      add(host,'small','network-key','Correct answer');
       add(host,'strong','network-answer',item.answer);
     }
     terms(add(host,'p','network-why'),item.explanation);
+    if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button});
   }
   return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain});
 })(/*NETWORK_TOPICS*/[]);

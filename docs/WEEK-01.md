@@ -1,32 +1,41 @@
-# Week 1 · Number systems and signed integers
+# G11 · Week 1 · Original questions
 
-**22–28 December 2026 · Due by 23:59:59 Shanghai time (UTC+8) on 28 December.**
+**Eight full questions · 52 marks**
 
-[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=76#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=76#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=76)
+[Open homework](https://haoni0818.github.io/cs-learning-platform/?v=77#homework) · [Review mistakes](https://haoni0818.github.io/cs-learning-platform/?v=77#mistakes) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=77)
 
 ## For students
 
-On [Today](https://haoni0818.github.io/cs-learning-platform/?v=76#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
+1. Open **Homework** and sign in with your G11 account. The original questions are available only to this class.
+2. Use the zoom controls to read a question. Label each part in your answer. Leave out your name and contact details. Unsubmitted drafts stay in this browser, including after sign-out. Use a private device.
+3. After question 8, choose **Review answers**. Check any blanks and select **Submit version 1**. Wait for **Submitted**. Only confirmed versions reach the teacher.
+4. Select **Revise answers** to make changes. Each new submission retains the earlier versions, up to 10 in total. Sign out when finished.
+
+**Earlier short answers** has a separate history. Those eight adapted fields are independent of the full questions.
+
+## Daily practice
+
+On [Today](https://haoni0818.github.io/cs-learning-platform/?v=77#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
 
 After your first lesson, you can do the two goals in either order. Finishing either one keeps your streak going. A half ring means one goal is complete. A tick means both. Tap a date to revisit the card or retry a missed question. Corrections leave your original score, homework and future review dates unchanged. Daily goals refresh at midnight in Shanghai.
 
-Choose the bookmark beside a question or flashcard. [**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=76#saved) appears beside **Mistakes** once you have a bookmark. Remove the bookmark when you are done. If you remove it by accident, choose **Undo** in the list. To leave a homework field blank for now, bookmark the question and choose **Skip for now**. Use **Review answers** to find blanks and bookmarks. All eight answers are required. Bookmarks may stay after submission.
+Choose the bookmark beside a question or flashcard. [**Saved**](https://haoni0818.github.io/cs-learning-platform/?v=77#saved) appears beside **Mistakes** once you have a bookmark. Remove the bookmark when you are done. If you remove it by accident, choose **Undo** in the list. In the earlier short exercises, to leave a field blank, bookmark the question and choose **Skip for now**. Use **Review answers** to find blanks and bookmarks. All eight answers are required. Bookmarks may stay after submission.
 
-Tap the streak for [**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=76#week). A sprout means one goal that day, a flower means both. Original Daily three answers count once. When you get a new question right without a hint on a later day, the summary can show which skill improved. Older results may have no hint history.
+Tap the streak for [**Your week**](https://haoni0818.github.io/cs-learning-platform/?v=77#week). A sprout means one goal that day, a flower means both. Original Daily three answers count once. When you get a new question right without a hint on a later day, the summary can show which skill improved. Older results may have no hint history.
 
-**To change chapters**, tap the chapter name at the top of Today. Choose [Chapter 2 · Communication](https://haoni0818.github.io/cs-learning-platform/?v=76#chapter-2) to practise networks. Pick one of three answers, then check the explanation. An unfinished Daily three stays in the chapter where you started it. You only need one flashcard and one Daily three across both chapters each day. Week 1 homework stays on Chapter 1.
+**To change chapters**, tap the chapter name at the top of Today. Choose [Chapter 2 · Communication](https://haoni0818.github.io/cs-learning-platform/?v=77#chapter-2) to practise networks. Pick one of three answers, then check the explanation. An unfinished Daily three stays in the chapter where you started it. You only need one flashcard and one Daily three across both chapters each day. Week 1 homework stays on Chapter 1.
 
 **If you missed a Chapter 1 question**, compare your answer with the correct one. Underlined digits show which positions differ. You can open **Try one quick check** to practise a single step, or continue the round straight away. The quick check leaves your first score and your next review date unchanged. To try it later, open **Mistakes**, expand the missed question and select **Show solution**.
 
-**[Question Studio](https://haoni0818.github.io/cs-learning-platform/?v=76#studio)** is optional. After Daily three or Practice, open **Improve or create a question**. Choose a question from the round and select **Improve this question**. Try a shorter or more structured version, or suggest your own wording. Include every fact a classmate needs without opening the hint. Keep the original answer and leave out personal details. Choose **Create my own** to build a separate challenge.
+**[Question Studio](https://haoni0818.github.io/cs-learning-platform/?v=77#studio)** is optional. After Daily three or Practice, open **Improve or create a question**. Choose a question from the round and select **Improve this question**. Try a shorter or more structured version, or suggest your own wording. Include every fact a classmate needs without opening the hint. Keep the original answer and leave out personal details. Choose **Create my own** to build a separate challenge.
 
 Sign in to send a question for teacher review. If approved, classmates may see it as an extra question. After answering they can give it 1 to 5 stars for clarity. Your teacher can see the ratings. A Studio attempt does not change your homework or count as a daily goal.
 
-**[CS Lab](https://haoni0818.github.io/cs-learning-platform/?v=76#lab)** · Choose a guided experiment in Practice. Make a prediction, switch to the second setting and toggle back to compare. Tap **Play** to hear the same melody again. **Zoom to 2 ms** shows actual sample values. Open **How is this calculated?** for the uncompressed byte count. Predictions are ungraded. A missed **Quick check** goes to Mistakes, where a retry gives you another example. Labs leave daily goals and homework alone.
+**[CS Lab](https://haoni0818.github.io/cs-learning-platform/?v=77#lab)** · Choose a guided experiment in Practice. Make a prediction, switch to the second setting and toggle back to compare. Tap **Play** to hear the same melody again. **Zoom to 2 ms** shows actual sample values. Open **How is this calculated?** for the uncompressed byte count. Predictions are ungraded. A missed **Quick check** goes to Mistakes, where a retry gives you another example. Labs leave daily goals and homework alone.
 
-**For a class demonstration** · Open [this image](https://haoni0818.github.io/cs-learning-platform/?v=76#lab/images/320/24). Ask how much data remains when both dimensions halve. Select **160 × 100** and compare 48,000 bytes with 192,000. Next, open [this sound](https://haoni0818.github.io/cs-learning-platform/?v=76#lab/sound/4000/16), zoom in and change the rate to 16,000 Hz. Count 32 dots in the same interval that held eight. Use **Copy link** to give students the current settings without sending any progress.
+**For a class demonstration** · Open [this image](https://haoni0818.github.io/cs-learning-platform/?v=77#lab/images/320/24). Ask how much data remains when both dimensions halve. Select **160 × 100** and compare 48,000 bytes with 192,000. Next, open [this sound](https://haoni0818.github.io/cs-learning-platform/?v=77#lab/sound/4000/16), zoom in and change the rate to 16,000 Hz. Count 32 dots in the same interval that held eight. Use **Copy link** to give students the current settings without sending any progress.
 
-**Optional challenges** · In [Practice](https://haoni0818.github.io/cs-learning-platform/?v=76#practice), try **Beat the AI** to spot the first mistake in a simulated solution. Some solutions are correct. In **Be the Examiner**, open **Marking criteria** if you need a guide, then award a mark to a sample answer. In both activities, you can change your choice until you check it. Return to the same case to finish your explanation. Each correct decision earns one point out of two. The sample answer has its own separate mark.
+**Optional challenges** · In [Practice](https://haoni0818.github.io/cs-learning-platform/?v=77#practice), try **Beat the AI** to spot the first mistake in a simulated solution. Some solutions are correct. In **Be the Examiner**, open **Marking criteria** if you need a guide, then award a mark to a sample answer. In both activities, you can change your choice until you check it. Return to the same case to finish your explanation. Each correct decision earns one point out of two. The sample answer has its own separate mark.
 
 Revisit a missed case in **Mistakes**. A successful retry shows your first score and marks the case as corrected. These challenges leave your daily goals and homework grades unchanged.
 
@@ -40,14 +49,16 @@ Revisit a missed case in **Mistakes**. A successful retry shows your first score
 
 1. Choose **Sign in** and enter the code and password your teacher gave you. At the first password login after this update, you can set a new password of at least eight characters or choose **Not now**. Your student code stays the same. After a change, use your new password instead of the one on your slip. To change it later, open your account and choose **Change password**. You will need your current password. If you forget it, ask your teacher privately for help.
 2. If asked on first sign-in, select only your own local profile and choose **Copy my progress**, or **Start fresh**. Copying keeps the original on this device and leaves old quiz ratings behind. Previously submitted homework goes to your teacher. Drafts stay private to your account.
-3. Answer all eight questions. Keep leading zeros in fixed-width binary. Your progress syncs automatically. Choose **Review answers**, then **Submit homework**. Wait for **Submitted to your teacher**. This confirms server receipt. If needed, use **Retry submission**.
+3. For the earlier short exercises only, answer all eight questions. Keep leading zeros in fixed-width binary. Your progress syncs automatically. Choose **Review answers**, then **Submit homework**. Wait for **Submitted to your teacher**. This confirms server receipt. If needed, use **Retry submission**.
 4. To revise, choose **Edit submission**, then **Update submission**. Check the new receipt. **View history** keeps earlier versions. Sign out on shared devices.
 
-**Guest or offline?** Stay on the same device, browser and local profile. Anyone using the browser can switch local profiles. After submitting, choose **Download record** and send the latest JSON file privately to your teacher. It includes every submitted version and excludes drafts. Download and send it again after any revision.
+**Earlier short exercises as a guest** Stay on the same device, browser and local profile. Anyone using the browser can switch local profiles. After submitting, choose **Download record** and send the latest JSON file privately to your teacher. It includes every submitted version and excludes drafts. Download and send it again after any revision.
 
 **Review and feedback.** Open **Mistakes** to practise without changing your submission. From the next day, **Daily three** can include a new question on a missed homework skill. After a Daily three or Practice quiz, you can skip the rating or choose 1–5 stars. Five stars sends immediately. For 1–4 stars, you can add a comment before sending. Online ratings from students or guests go to the teacher through Firebase. Leave out names, school IDs and contact details.
 
 ## For teachers
+
+Open **Original exam questions** in the teacher dashboard. Select a submitted profile, then choose the version and question to compare the student's answer with the original image. Use the server receipt time to confirm delivery. The full questions are for teacher review. The marks beside a question show its maximum. The older **Adapted practice** section below has separate checks and receipts.
 
 ### Start a class warm-up
 
@@ -56,9 +67,9 @@ Revisit a missed case in **Mistakes**. A successful retry shows your first score
 3. Students scan the code or open the link you copy. Pause for answers, then use **Show first step** and **Reveal answer**. The left and right arrow keys also work. Ask students to explain their method. There is no live response feed.
 4. A suggested discussion question appears when two or more learners have matching answer patterns on the same question in their latest submissions. Check their reasoning in class before drawing a conclusion.
 
-### Review submissions
+### Review adapted practice submissions
 
-Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=76). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
+Use your separate [teacher account](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=77). Check the missing codes and choose a submission to compare versions. **Last received** shows server time. **On time** and **Late** use the student's device clock. The page checks for changes every 90 seconds while visible and idle. Use **Refresh class** for a manual check.
 
 **Class review** puts the most missed questions first. Expand one to see who needs help. **Activity feedback** shows ratings and comments separately from grades. CSV exports exclude comments and raw answers. Sign out when finished.
 

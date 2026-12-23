@@ -2,7 +2,7 @@
   "cleanUrls": false,
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!python-runner\\.html$).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
@@ -31,11 +31,18 @@
       ]
     },
     {
+      "source": "/python-runner.html",
+      "headers": [
+        {"key": "X-Content-Type-Options", "value": "nosniff"},
+        {"key": "Content-Security-Policy", "value": "frame-ancestors 'self'"}
+      ]
+    },
+    {
       "source": "/",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'"
+          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'self'"
         }
       ]
     }

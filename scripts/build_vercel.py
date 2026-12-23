@@ -16,14 +16,15 @@ if not __package__:
 import daily_quick
 from scripts import build_study_preview as preview
 from scripts.guest_coaching import coaching
-from scripts.guest_networks import network_topics
+from scripts.guest_advanced import public_topics
+from scripts import guest_python
 from starter_cards import CONCEPT_CARDS
 
 
 SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json")
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 SCENES = ("coast.svg", "grove.svg", "starlight.svg")
-PUBLISHED = frozenset((*SITE, *ART, *SCENES, "notes.html", "park-sample.html", "bank.json"))
+PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json"))
 LOGIN = "<!--STUDENT_LOGIN-->"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
@@ -95,6 +96,7 @@ def _file(relative):
 def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
+    files.update(guest_python.runtime())
     files.update({name: _file(f"web/school-ui/{name}") for name in ART})
     files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
@@ -116,7 +118,9 @@ def build(out, student_origin=None):
                "deploy/vercel/studio-bits.js", "deploy/vercel/studio-media.js", "deploy/vercel/studio-codes.js",
                "deploy/vercel/studio-log.js", "deploy/vercel/studio-drafts.js", "deploy/vercel/studio-editor.js",
                "deploy/vercel/studio-round.js", "deploy/vercel/studio-remix.js",
-               "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js")
+               "deploy/vercel/studio-remix-view.js", "deploy/vercel/studio-class.js","deploy/vercel/studio.js",
+               "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js", "deploy/vercel/oop.js",
+               "deploy/vercel/paper-pack.js")
     # Compile feedback from the same stable example order as the bank.
     # Raw responses are never needed to build, train or fetch a diagnosis.
     coach = _file("deploy/vercel/repair.js")
@@ -130,7 +134,7 @@ def build(out, student_origin=None):
     slot = b"/*NETWORK_TOPICS*/[]"
     if network.count(slot) != 1:
         raise ValueError("Expected one network topic slot")
-    content = json.dumps(network_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     files["recall.js"] = b"\n;\n".join([network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
@@ -149,7 +153,8 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/studio.css"),
                                     _file("deploy/vercel/studio-remix-view.css"),
                                     _file("deploy/vercel/repair.css"),
-                                    _file("deploy/vercel/networks.css")))
+                                    _file("deploy/vercel/networks.css"), _file("deploy/vercel/oop.css"),
+                                    _file("deploy/vercel/paper-pack.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

@@ -384,7 +384,89 @@ window.ClassCloud=(()=>{
     const write={update:{name:documents+'/studioVotes/'+a.uid+'_'+key,fields},updateTransforms:transform};
     await classRequest(a,':commit','POST',{writes:[write]});
   }
+  // The original papers are a separate assignment. A legacy short answer
+  // can never become a submission to a complete question.
+  const paperPath='/paperPacks/ch1-week-01-original';
+  function paperReceipt(doc){
+    const f=doc.fields;
+    const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
+    return {version:Number(f.version.integerValue),submitted:time(Number(f.submitted.integerValue)),received:time(f.received.timestampValue),answers};
+  }
+  async function questions(a){
+    const meta=(await classRequest(a,paperPath,'GET')).fields;
+    const ids=meta.ids.arrayValue.values.map(x=>x.stringValue);
+    if(ids.length!==8||new Set(ids).size!==8||ids.some(k=>!/^9618_[msw]\d\d_1[123]_q\d{1,2}$/.test(k)))
+      throw Error('Unexpected paper reference.');
+    const items=await Promise.all(ids.map(async k=>{
+      const f=(await classRequest(a,paperPath+'/items/'+k,'GET')).fields;
+      if(f.id.stringValue!==k)throw Error('Paper order has changed.');
+      return {id:k,marks:Number(f.marks.integerValue),images:f.images.arrayValue.values.map(x=>x.stringValue)};
+    }));
+    return {format:meta.format.stringValue,title:meta.title.stringValue,items};
+  }
+  async function studentPaper(a,version){
+    try{
+      const doc=await classRequest(a,paperPath+'/handins/'+a.uid+'_'+version,'GET');
+      if(doc.fields.uid.stringValue!==a.uid||Number(doc.fields.version.integerValue)!==version)
+        throw Error('Unable to verify receipt.');
+      return paperReceipt(doc);
+    }catch(e){if(e.status===404&&a===account)return null;throw e;}
+  }
+  async function receipts(a){
+    const rows=[];
+    for(let v=1;v<=10;v++){
+      const row=await studentPaper(a,v);
+      if(!row)break;
+      rows.push({version:row.version,submitted:row.submitted,answers:row.answers});
+    }
+    return rows;
+  }
+  function paperWork(){
+    const a=classMember('student');
+    let ids=null;
+    const load=async()=>{
+      const [pack,versions]=await Promise.all([questions(a),receipts(a)]);
+      ids=pack.items.map(x=>x.id);
+      return {pack,versions};
+    };
+    async function submit({version,submitted,answers}){
+      if(!ids||!Number.isInteger(version)||version<1||version>10||
+          ids.some(k=>typeof answers[k]!=='string'||answers[k].length>4000)||!ids.some(k=>answers[k].trim()))
+        throw Error('Check your answers and try again.');
+      const fields={uid:str(a.uid),version:num(version),submitted:num(Date.parse(submitted)),
+        answers:{mapValue:{fields:Object.fromEntries(ids.map(k=>[k,str(answers[k])]))}}};
+      const write={update:{name:documents+paperPath+'/handins/'+a.uid+'_'+version,fields},
+        currentDocument:{exists:false},updateTransforms:transform};
+      try{
+        const result=await classRequest(a,':commit','POST',{writes:[write]});
+        if(!result.writeResults?.[0]?.updateTime)throw Error('Missing receipt.');
+      }catch(error){
+        // A connection can drop after commit. Accept only this exact receipt,
+        // never overwrite or acknowledge a newer version from another tab.
+        const found=await studentPaper(a,version);
+        if(!found||found.submitted!==submitted||!ids.every(k=>found.answers[k]===answers[k]))throw error;
+      }
+    }
+    return {load,submit};
+  }
+  async function readPapers(){
+    const a=classMember('teacher');
+    const [members,docs]=await Promise.all([list(a,'members'),list(a,paperPath.slice(1)+'/handins')]);
+    if(account!==a)throw Error('Signed out');
+    const roster=new Map(members.filter(m=>m.fields.role.stringValue==='student').map(m=>[id(m),m.fields.code.stringValue]));
+    const byProfile=new Map();
+    for(const doc of docs){
+      const profile=roster.get(doc.fields.uid.stringValue);
+      if(!profile)continue;
+      if(!byProfile.has(profile))byProfile.set(profile,{profile,versions:[]});
+      byProfile.get(profile).versions.push(paperReceipt(doc));
+    }
+    const homework=[...byProfile.values()];
+    for(const row of homework)row.versions.sort((x,y)=>x.version-y.version);
+    return {roster:[...roster.values()].sort(),homework};
+  }
   return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
+    paperWork,readPapers,paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     resume,persist,logout,snapshot,commit,readClass,rate,get code(){return account?.code;}});

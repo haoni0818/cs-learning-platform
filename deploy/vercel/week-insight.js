@@ -59,12 +59,12 @@ window.WeekInsight = (() => {
       const when = first.due<=today?'Ready now':first.due===today+1?'Tomorrow':stamp(first.due);
       return {note:when+' · '+first.name,label:'Open Mistakes',go:review};
     }
-    // The week includes both chapters. Only the optional practice suggestion
-    // follows the learner's current chapter. Keep absolute topic IDs here.
-    const start = state.chapter===2 && topics.length>=15 ? 6 : 0;
-    const end = start===6 ? 15 : 6;
-    const topic = topics.findIndex((t,i)=>i>=start && i<end && t.skills.some((_,j)=>!state.passed?.[i*4+j]));
-    const index = topic<0 ? start : topic;
+    // Attendance spans the whole profile. Suggest practice only from
+    // the selected track, preserving absolute topic IDs on return.
+    const inTrack = i => window.GuestNetworks?.inChapter?.(state,i) ??
+      (i<6 ? 1 : i<15 ? 2 : 3) === (state.chapter || 1);
+    const topic = topics.findIndex((t,i)=>inTrack(i) && t.skills.some((_,j)=>!state.passed?.[i*4+j]));
+    const index = topic<0 ? Math.max(0,topics.findIndex((_,i)=>inTrack(i))) : topic;
     return {label:'Practise '+topics[index].name,go:()=>practice(index)};
   }
 

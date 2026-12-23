@@ -1,0 +1,234 @@
+'use strict';
+
+// Private receipts are kept apart from the adapted practice reader. The class
+// dashboard owns authentication and polling. It pauses while a review is open.
+(() => {
+  const cloud=window.ClassCloud;
+  if(!cloud?.readPapers || !cloud.paperQuestions)return;
+  const el=id=>document.getElementById(id);
+  const dashboard=el('dashboard'),panel=el('teacher-papers'),accounts=el('paper-accounts');
+  const review=el('paper-review'),view=el('paper-view'),caption=el('paper-caption');
+  const preview=el('paper-preview');
+  const status=el('paper-status'),waiting=el('paper-waiting'),count=el('paper-count');
+  let epoch=0,request=0,pack=null,selected=null,rows=new Map();
+
+  function add(parent,tag,text){
+    const n=document.createElement(tag);
+    if(text!==undefined)n.textContent=text;
+    parent.append(n);
+    return n;
+  }
+  function close(){
+    request++;pack=selected=null;
+    view.replaceChildren();caption.textContent='';
+    review.hidden=true;review.open=false;
+    preview.setAttribute('aria-pressed','false');
+    for(const b of accounts.children)b.setAttribute('aria-pressed','false');
+  }
+  function reset(){
+    epoch++;close();rows.clear();accounts.replaceChildren();
+    status.textContent=waiting.textContent=count.textContent='';status.className='';
+    panel.hidden=true;
+  }
+  function expired(err){
+    if(err?.status===403){
+      reset();panel.hidden=false;status.textContent='Access to original papers is unavailable.';return true;
+    }
+    if(err?.status===401||['Signed out','Please sign in again.','Sign in as a teacher.'].includes(err?.message)){
+      el('sign-out').click();return true;
+    }
+    return false;
+  }
+  const validDate=value=>typeof value==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,19)===value.slice(0,19);
+  const questionId=id=>/^9618_[msw]\d\d_1[123]_q[1-9]\d?$/.test(id);
+  function validHistory(versions){
+    if(!Array.isArray(versions)||!versions.length||versions.length>10)return false;
+    return versions.every((v,i)=>{
+      if(v?.version!==i+1 || !validDate(v.received) || !validDate(v.submitted)
+          || !v.answers || typeof v.answers!=='object' || Array.isArray(v.answers))return false;
+      const ids=Object.keys(v.answers);
+      return ids.length>0 && ids.length<=12 && ids.every(id=>questionId(id) &&
+        Object.hasOwn(versions[0].answers,id) && typeof v.answers[id]==='string' && v.answers[id].length<=4000)
+        && ids.length===Object.keys(versions[0].answers).length;
+    });
+  }
+  function snapshot({roster,homework}){
+    if(!Array.isArray(roster)||!roster.every(code=>typeof code==='string' && /^CS-[A-Z0-9]{8}$/.test(code))
+        || new Set(roster).size!==roster.length || !Array.isArray(homework))throw Error();
+    const groups=new Map();
+    for(const row of homework){
+      const code=row?.profile;
+      if(roster.includes(code))groups.set(code,!groups.has(code)&&validHistory(row.versions)?row.versions:null);
+    }
+    const ready=new Map([...groups].filter(([,v])=>v));
+    const missing=roster.filter(code=>!groups.has(code));
+    const invalid=roster.filter(code=>groups.get(code)===null);
+    return {ready,missing,invalid,total:roster.length};
+  }
+  function present({ready,missing,invalid,total}){
+    rows=ready;
+    count.textContent=ready.size+' of '+total+' submitted';
+    waiting.textContent=missing.length?'Waiting · '+missing.join(' · '):'';
+    waiting.hidden=!missing.length;
+    status.className=invalid.length?'wrong':'';
+    status.textContent=invalid.length?'Check submission history · '+invalid.join(' · '):
+      ready.size?'Select an account to review. Receipts use Shanghai time.':'No submissions yet.';
+    accounts.replaceChildren();
+    for(const [code,versions] of [...rows].sort((a,b)=>Date.parse(b[1].at(-1).received)-Date.parse(a[1].at(-1).received))){
+      const latest=versions.at(-1);
+      const b=add(accounts,'button');
+      b.type='button';b.setAttribute('aria-controls',review.id);
+      b.setAttribute('aria-pressed',String(selected?.code===code));
+      add(b,'strong',code);add(b,'span','v'+latest.version);
+      add(b,'small','Received '+Reader.time(latest.received));
+      b.onclick=()=>open(code,b);
+    }
+    if(selected?.code){
+      if(!rows.get(selected.code)?.[selected.index])close();
+      else versionsMenu();
+    }
+  }
+  async function load(){
+    const ticket=++epoch;
+    panel.hidden=false;
+    if(!count.textContent)status.textContent='Checking submissions…';
+    try{
+      const data=await cloud.readPapers();
+      if(ticket!==epoch||dashboard.hidden)return;
+      present(snapshot(data));
+    }catch(err){
+      if(ticket!==epoch||dashboard.hidden||expired(err))return;
+      status.className='wrong';
+      status.textContent=(count.textContent?'Showing the previous receipts. ':'')+'Could not check original papers. Use Refresh class to retry.';
+    }
+  }
+
+  function versionsMenu(){
+    const versions=rows.get(selected.code),menu=el('paper-version');
+    menu.replaceChildren();
+    for(const v of [...versions].reverse()){
+      add(menu,'option','Version '+v.version+(v===versions.at(-1)?' · Latest':'')).value=String(v.version-1);
+    }
+    menu.value=String(selected.index);
+    el('paper-newer').textContent=selected.index<versions.length-1?'Viewing an earlier version.':'';
+  }
+  preview.onclick=()=>{if(selected && !selected.code)review.open=false;else open(null,preview);};
+  function open(code,button,prior){
+    const receipt=selected?.code?selected:null;
+    close();
+    selected=prior || (code?{code,index:rows.get(code).length-1}:{code:null,receipt,question:receipt?.question});
+    button.setAttribute('aria-pressed','true');
+    review.hidden=false;review.open=true;
+    caption.textContent=code?code+' · Close review':'Original questions · Close preview';
+    view.className=code?'':'preview';
+    const tools=add(view,'div');tools.className='paper-tools';
+    if(code){
+      const version=add(add(tools,'label','Submission'),'select');version.id='paper-version';
+      add(view,'strong').id='paper-newer';
+      add(view,'p').id='paper-times';
+      versionsMenu();
+      version.onchange=()=>{selected.index=Number(version.value);versionsMenu();show();};
+    }
+    const question=add(add(tools,'label','Question'),'select');question.id='paper-question';
+    const compare=add(view,'div');compare.className='paper-compare';
+    add(compare,'div').id='paper-image';
+    if(code){
+      const response=add(compare,'div');response.className='paper-response';
+      add(response,'h3','Student answer');
+      add(response,'p').id='paper-answer';
+    }
+    question.onchange=()=>{selected.question=question.value;show();};
+    questions();
+    caption.focus({preventScroll:true});
+    review.scrollIntoView({block:'start'});
+  }
+  function show(){
+    const id=el('paper-question').value;
+    if(selected.code){
+      const v=rows.get(selected.code)[selected.index];
+      el('paper-times').textContent='Received '+Reader.time(v.received)+' · Device '+Reader.time(v.submitted)+' · Shanghai';
+      const answer=v.answers[id];
+      el('paper-answer').textContent=answer?.trim()?answer:'No answer submitted.';
+    }
+    const host=el('paper-image');
+    host.replaceChildren();
+    const question=pack?.find(q=>q.id===id);
+    if(!question){
+      host.textContent=pack?'Original question unavailable.':'Loading original question…';
+      if(pack){
+        const again=add(host,'button','Retry images');again.type='button';again.onclick=questions;
+      }
+      return;
+    }
+    const zoom=add(host,'button','Enlarge question');
+    zoom.type='button';zoom.setAttribute('aria-pressed','false');
+    const pages=add(host,'div');pages.className='paper-pages';pages.tabIndex=0;
+    pages.setAttribute('role','region');pages.setAttribute('aria-label','Original question');
+    zoom.onclick=()=>{
+      const large=pages.classList.toggle('large');
+      zoom.textContent=large?'Fit question':'Enlarge question';
+      zoom.setAttribute('aria-pressed',String(large));
+    };
+    question.images.forEach((src,i)=>{
+      const image=add(pages,'img');
+      image.alt='Original '+id+' · Page '+(i+1);
+      image.onerror=()=>{image.replaceWith(document.createTextNode('This page could not be displayed.'));};
+      image.src=src;
+    });
+  }
+  async function questions(){
+    const ticket=++request;
+    const menu=el('paper-question'),ids=selected.code?Object.keys(rows.get(selected.code)[0].answers):[];
+    function options(items){
+      menu.replaceChildren();
+      menu.disabled=!items.length;
+      for(const {id,marks} of items){
+        const [,series,paper,no]=id.split('_');
+        const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
+        add(menu,'option',label+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
+      }
+      if(items.some(q=>q.id===selected.question))menu.value=selected.question;
+      show();
+    }
+    pack=null;
+    options(ids.map(id=>({id})));
+    try{
+      const data=await cloud.paperQuestions();
+      if(ticket!==request||dashboard.hidden)return;
+      const items=data?.items;
+      if(data?.format!=='cs-paper-pack-v1'||!Array.isArray(items)||items.length!==(ids.length||8) ||
+          new Set(items.map(q=>q.id)).size!==items.length ||
+          !items.every(q=>(ids.length?ids.includes(q.id):questionId(q.id)) && Number.isInteger(q.marks) && q.marks>0 && q.marks<=100 &&
+            Array.isArray(q.images) && q.images.length && q.images.length<=12 &&
+            q.images.every(s=>typeof s==='string' && s.length<2800000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(s))))throw Error();
+      pack=items;
+    }catch(err){
+      if(ticket!==request||dashboard.hidden||expired(err))return;
+      pack=[];
+    }
+    options(pack.length?pack:ids.map(id=>({id})));
+  }
+  review.ontoggle=()=>{
+    if(!review.open && selected){
+      const prior=selected.receipt;
+      if(prior && rows.get(prior.code)?.[prior.index]){
+        const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
+        if(button)return open(prior.code,button,prior);
+      }
+      const active=selected.code?accounts.querySelector('[aria-pressed=true]'):preview;
+      close();active?.focus();
+    }
+  };
+
+  // Follow the existing controller's successful class check, including an
+  // explicit refresh. Loading states have the class button disabled.
+  const watch=new MutationObserver(()=>{
+    if(dashboard.hidden){reset();return;}
+    if(!el('refresh-class').disabled)load();
+  });
+  watch.observe(dashboard,{attributes:true,attributeFilter:['hidden']});
+  watch.observe(el('class-status'),{childList:true});
+  el('sign-out').addEventListener('click',reset);
+  window.addEventListener('pagehide',reset);
+})();

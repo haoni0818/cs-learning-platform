@@ -55,7 +55,8 @@ window.RepairCoach=((data)=>{
     const caption=add(wrap,'summary','',label||'Try one quick check');
     const body=add(wrap,'div','repair-inner');
     const prompt=add(body,'p','repair-prompt',q.prompt);
-    const choices=add(body,'div','repair-choices');
+    const long=q.options.some(option=>option.length>25);
+    const choices=add(body,'div',long?'repair-choices repair-choices-long':'repair-choices');
     choices.setAttribute('role','group');
     choices.setAttribute('aria-label',prompt.textContent);
     const note=add(body,'div','repair-note');
@@ -118,5 +119,5 @@ window.RepairCoach=((data)=>{
     if(!q)return;
     step(host,q,helpers,q.title?'Quick check · '+q.title:'');
   }
-  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit});
+  return Object.freeze({normalise,match,valid,exercise,display,feedback,revisit,step});
 })(/*CHAPTER_ONE_COACHING*/null);

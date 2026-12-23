@@ -1,0 +1,30 @@
+#teacher-papers{overflow-wrap:anywhere}
+#teacher-papers h2{margin:0}
+#paper-preview{font-size:.88rem;padding:8px 12px;min-height:40px}
+#paper-view.preview .paper-tools,#paper-view.preview .paper-compare{grid-template-columns:minmax(0,1fr)}
+#paper-view.preview .paper-tools{max-width:28rem}
+#paper-status,#paper-waiting,#paper-times{font-size:.9rem;margin:8px 0 0}
+#paper-accounts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
+#paper-accounts:not(:empty){margin-top:12px}
+#paper-accounts button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px}
+#paper-accounts button[aria-pressed=true]{border-color:#096854}
+#paper-accounts small{grid-column:1/-1;font-variant-numeric:tabular-nums;font-weight:500}
+#paper-review{border-top:1px solid #d9e5dc;margin-top:18px;scroll-margin-top:12px}
+#paper-caption{min-height:44px;padding:13px 2px;cursor:pointer;font-weight:700;color:#096854}
+.paper-tools,.paper-compare{display:grid;gap:16px;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.paper-tools{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.paper-tools label{display:grid;gap:4px;font-size:.86rem;color:#4f665c}
+.paper-tools select{min-width:0;width:100%;font-size:1rem}
+#paper-newer:not(:empty){display:block;margin-top:10px;color:#844216}
+.paper-compare{margin-top:16px;align-items:start}
+#paper-image{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;color:#4f665c}
+#paper-image button{justify-self:start}
+.paper-pages{overflow:auto;border:1px solid #d9e5dc;border-radius:12px}
+.paper-pages img{display:block;width:100%;height:auto}
+.paper-pages.large img{width:180%}
+.paper-response{position:sticky;top:12px;padding:16px;border-radius:12px;background:#f2f8f4}
+.paper-response p{white-space:pre-wrap;tab-size:4;color:#183b32;line-height:1.6;margin:0}
+@media(max-width:740px){
+  .paper-tools,.paper-compare{grid-template-columns:minmax(0,1fr);gap:12px}
+  .paper-response{position:static}
+}

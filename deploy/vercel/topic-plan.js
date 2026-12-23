@@ -7,7 +7,7 @@ window.TopicPlan = (() => {
 
   function plan(state, topics, topic) {
     const unit = topics?.[topic];
-    if (!natural(topic) || topic >= 15 || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
+    if (!natural(topic) || topic >= 21 || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
     const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
     const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
@@ -51,12 +51,13 @@ window.TopicPlan = (() => {
   }
 
   function closest(state, topics, today) {
+    const inTrack = i => window.GuestNetworks?.inChapter?.(state,i) ?? i < 6;
     const focus = pending(state,topics,today);
-    if (focus && unanswered(state.sessions.focus,focus.remaining)) return focus;
+    if (focus && inTrack(focus.topic) && unanswered(state.sessions.focus,focus.remaining)) return focus;
     const due = new Set(window.GuestRecall.queue(state,today).filter(r => r.status === 'due').map(r => r.id));
     const candidates = [];
     for (let topic=0; topic<topics.length; topic++) {
-      if ((state?.chapter===2)!==(topic>=6)) continue;
+      if (!inTrack(topic)) continue;
       const entry = plan(state,topics,topic);
       if (!entry?.remaining.length) continue;
       const key = 'skills-'+topic;

@@ -131,6 +131,7 @@ window.CleanProfile = (() => {
     const topics = networks ? firstTopics.concat(window.GuestNetworks.topics.map(t=>t.name)) : firstTopics;
     const skills = [...Array(24).keys(),...(networks?.skills || [])];
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
+    if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
@@ -197,6 +198,10 @@ window.CleanProfile = (() => {
       if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
           r.due === (r.stage === 3 ? null : r.day + (r.assisted === true ? 1 : [1,3,7][r.stage]))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        if (Array.isArray(own(r,'used'))) {
+          const used = window.GuestRecall.rotation(id,r);
+          if (used.length) clean.reviews[id].used = used;
+        }
         evidence(clean.reviews[id],r);
       }
       const previous = misses(own(state.skillMisses,id),id,true);

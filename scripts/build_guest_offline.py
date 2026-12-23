@@ -54,8 +54,16 @@ def _render(bundle):
     for scene in build_vercel.SCENES:
         name = Path(scene).stem
         art[name] = icon(name)
+    recall = read("recall.js")
+    # Python requires a separate sandboxed frame and an on-demand runtime.
+    # Keep both out of the legacy one-file export with its network ban.
+    for name in ("python-client.js", "oop-tasks.js", "oop.js"):
+        module = (build_vercel.preview.ROOT / "deploy/vercel" / name).read_text("utf-8")
+        if recall.count(module) != 1:
+            raise ValueError("Unexpected Python module in public bundle")
+        recall = recall.replace(module, "")
     script = ("window.GuestArt=" + json.dumps(art) + ";\n"
-              + read("recall.js") + "\n" + read("study.js"))
+              + recall + "\n" + read("study.js"))
     if "</style" in style.lower() or "</script" in script.lower() or "offline-bank" not in script:
         raise ValueError("The study client cannot be inlined safely")
     # Do not let a literal '<' in an exercise terminate the inert data block.

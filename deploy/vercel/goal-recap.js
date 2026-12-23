@@ -41,8 +41,11 @@ window.GoalRecap = (() => {
     form.onsubmit = e => {
       e.preventDefault();
       if (!form.isConnected) return;
-      let right;
-      try { right = check(row.item,choice?window.GuestNetworks.read(form,row.item):input.value); }
+      let answer,right;
+      try {
+        answer=choice?window.GuestNetworks.read(form,row.item):input.value;
+        right=check(row.item,answer);
+      }
       catch (error) { note.textContent = error.message; input.focus(); return; }
       const coach = window.RepairCoach;
       const code = !choice && !right && coach && Number.isInteger(row.id)
@@ -59,13 +62,14 @@ window.GoalRecap = (() => {
         note.focus({preventScroll:true});
         return;
       }
+      const reason=choice&&!right ? row.item.tips?.[row.item.options.indexOf(answer)] : undefined;
       if (saved) {
         status.className = 'was-missed';
         status.textContent = 'Missed';
-        const tip = code && coach.exercise(row.id,row.index,code)?.tip;
+        const tip = reason || (code && coach.exercise(row.id,row.index,code)?.tip);
         note.textContent = 'Not quite. '+(tip || row.item.hint || 'Try again or check the solution.');
       } else {
-        note.textContent = (right ? 'Correct.' : 'Not quite.')+' Could not save this retry.';
+        note.textContent = (right ? 'Correct.' : 'Not quite.')+(reason?' '+reason:'')+' Could not save this retry.';
       }
       if(choice){
         note.tabIndex=-1;

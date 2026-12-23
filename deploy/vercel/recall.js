@@ -5,18 +5,22 @@
 ((root) => {
   const intervals = [1, 3, 7];
   const natural = n => Number.isSafeInteger(n) && n >= 0;
-  // Keep the old strides, even though each Networks topic only has three
+  // Keep the old strides, even though each additional topic only has three
   // skills. Slot 4*i+3 is reserved and must never acquire a review.
   const firstSkills = Array.from({length:24},(_,i)=>i);
-  const networkTopics = Array.from({length:9},(_,i)=>i+6);
-  const extension = Object.freeze({
-    skills:Object.freeze(networkTopics.flatMap(i=>[4*i,4*i+1,4*i+2])),
-    cards:Object.freeze(networkTopics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
-    complete:passed=>networkTopics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
-  });
-  // The bank can load after this module. Chapter 1 also runs on its own.
-  const networks = () => root.GuestNetworks?.topics?.length===9 ? extension : null;
-  const skillIds = () => networks() ? firstSkills.concat(extension.skills) : firstSkills;
+  function extension(length) {
+    const topics = Array.from({length},(_,i)=>i+6);
+    return Object.freeze({
+      paper3:length===15,
+      skills:Object.freeze(topics.flatMap(i=>[4*i,4*i+1,4*i+2])),
+      cards:Object.freeze(topics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
+      complete:passed=>topics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
+    });
+  }
+  // The bank can load after this module. Only known releases have stable IDs.
+  const banks = new Map([[9,extension(9)], [15,extension(15)]]);
+  const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
+  const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
   const size = id => id>=24 ? 4 : id===0 || id===16 ? 9 : 16;
   const variant = (id,index) => natural(index) && index<size(id);
@@ -31,6 +35,16 @@
         !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
     const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due ? row : null;
+  }
+
+  // Least recent first. Keep only public variant indices. Older rows know
+  // only the last review and the original miss, which is never a new test.
+  function rotation(id, row) {
+    if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
+    const list = Array.isArray(row.used) && row.used.length < size(id) ? row.used : [];
+    const used = new Set(list.filter(i=>variant(id,i) && i!==row.sourceItem && i!==row.lastItem));
+    if (row.lastItem!==row.sourceItem) used.add(row.lastItem);
+    return [...used];
   }
 
   // An omitted hint flag is unknown on older clients. Only explicit false
@@ -59,6 +73,11 @@
       day, stage, due, lastItem: itemIndex,
       sourceItem: scheduled ? prior.sourceItem : itemIndex,
     };
+    if (scheduled) {
+      const used = rotation(id, prior).filter(i=>i!==itemIndex);
+      if (itemIndex!==next.sourceItem) used.push(itemIndex);
+      if (used.length) next.used = used;
+    }
     if (helped) next.assisted = true;
     const passed = verified(prior);
     if (assisted !== undefined || passed !== undefined) {
@@ -88,18 +107,21 @@
     if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
     const tries = state?.tries?.[id];
-    const skip = [];
-    // With just two items, avoiding an immediate repeat takes priority.
-    if (row) {
-      for (const i of [row.lastItem, row.sourceItem]) {
-        if (skip.length < count - 1 && i < count && !skip.includes(i)) skip.push(i);
-      }
+    let choices = Array.from({length:count},(_,i)=>i);
+    // Last review, source and optional practice are separate exclusions.
+    // For a restricted set keep at least one choice, in that priority order.
+    for (const skip of [row?.lastItem, row?.sourceItem, state?.recent?.[id]]) {
+      if (choices.length>1) choices = choices.filter(i=>i!==skip);
     }
-    // Rotate through the allowed indices. Skipping *after* selection could
-    // give the same exercise on consecutive attempts around a blocked index.
-    let index = (day + id + (natural(tries) ? tries : 0)) % (count - skip.length);
-    for (const i of skip.sort((a, b) => a - b)) if (index >= i) index++;
-    return index;
+    // Rotation tracks the full skill bank. Try all eligible variants once
+    // before reusing the oldest, including after a hint or a failed review.
+    if (row && count===size(id)) {
+      const used = rotation(id, row);
+      const fresh = choices.filter(i=>!used.includes(i));
+      if (!fresh.length) return used.find(i=>choices.includes(i));
+      choices = fresh;
+    }
+    return choices[(day + id + (natural(tries) ? tries : 0)) % choices.length];
   }
 
   // Keep one reference per missed question, independent of the schedule.
@@ -134,7 +156,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, get networks(){return networks();}});
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.
@@ -142,8 +164,8 @@
     0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22,
     30, 31, 32, 33, 34, 40, 41, 42, 43, 50, 51, 52, 53,
   ]);
-  const allCards = new Set([...cardIds,...extension.cards]);
-  const deck = () => networks() ? allCards : cardIds;
+  const decks = new Map([...banks.values()].map(bank=>[bank,new Set([...cardIds,...bank.cards])]));
+  const deck = () => decks.get(networks()) ?? cardIds;
   const cardIntervals = [1, 1, 3, 7, 14]; // Again, then four levels of Got it.
 
   function cardEntry(state, id) {

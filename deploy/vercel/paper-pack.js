@@ -1,0 +1,453 @@
+'use strict';
+
+// Private question images live in this view only. Neither the class profile
+// synchroniser nor the Week 1 submission code receives any part of a pack.
+window.PaperPack=(()=>{
+  const MiB=1024*1024, maxFile=16*MiB, maxImage=2*MiB, maxAnswer=4000, maxVersions=10;
+  const prefix='data:image/png;base64,';
+  const code=/^CS-[A-Z0-9]{8}$/;
+  const keys=(obj,names)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
+    Object.keys(obj).length===names.length && names.every(k=>Object.hasOwn(obj,k));
+  const valid=(ok,msg='Choose a valid paper JSON file from your teacher.')=>{
+    if(!ok)throw Error(msg);
+  };
+  const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const timestamp=v=>typeof v==='string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
+  const field=v=>typeof v==='string' && v.length<=maxAnswer && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
+
+  // Read the dimensions before handing any compressed bytes to the browser.
+  // The teacher tool writes a single still PNG and no text or profile chunks.
+  function png(url) {
+    valid(typeof url==='string' && url.startsWith(prefix) && url.length<=prefix.length+4*Math.ceil(maxImage/3));
+    const data=url.slice(prefix.length);
+    let binary;
+    try{binary=atob(data);}catch{valid(false);}
+    valid(binary.length>=57 && binary.length<=maxImage && btoa(binary)===data &&
+      binary.startsWith('\x89PNG\r\n\x1a\n'));
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const view=new DataView(bytes.buffer);
+    const width=view.getUint32(16), height=view.getUint32(20);
+    valid(width && height && width<=12000 && height<=12000 && width*height<=16000000);
+    let pixels=0, end=false;
+    for(let pos=8;pos<bytes.length;){
+      valid(pos+12<=bytes.length);
+      const length=view.getUint32(pos),type=binary.slice(pos+4,pos+8);
+      if(pos===8)valid(type==='IHDR' && length===13);
+      else if(type==='IDAT')pixels+=length;
+      else if(type==='IEND'){
+        valid(pixels>0 && length===0 && pos+12===bytes.length);
+        end=true;
+      }else valid(type==='pHYs' && !pixels && length===9);
+      pos+=12+length;
+    }
+    valid(end);
+    return {width,height,blob:new Blob([bytes],{type:'image/png'})};
+  }
+
+  async function parse(file) {
+    valid(file && /\.json$/i.test(file.name) && file.size>0 && file.size<=maxFile,
+      'Choose a paper JSON file of up to 16 MB.');
+    let input;
+    try{
+      const buffer=await file.arrayBuffer();
+      valid(buffer.byteLength===file.size);
+      input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer));
+    }catch{valid(false);}
+    return parsePack(input);
+  }
+
+  function parsePack(input) {
+    valid(keys(input,['format','title','items']) && input.format==='cs-paper-pack-v1');
+    const {title,items}=input;
+    valid(typeof title==='string' && title.trim()===title &&
+      /^[A-Za-z0-9][A-Za-z0-9 .,&()'·–-]{0,59}$/.test(title) && !/CS-[A-Z0-9]{8}/i.test(title));
+    valid(Array.isArray(items) && items.length>=1 && items.length<=12);
+    valid(JSON.stringify(input).length<=maxFile);
+    const seen=new Set();
+    const questions=items.map(item=>{
+      valid(keys(item,['id','marks','images']));
+      const {id,marks,images}=item;
+      valid(typeof id==='string' && /^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$/.test(id) && !seen.has(id));
+      valid(Number.isInteger(marks) && marks>0 && marks<=100);
+      valid(Array.isArray(images) && images.length===1);
+      seen.add(id);
+      return {id,marks,...png(images[0])};
+    });
+    return {title,items:questions};
+  }
+
+  async function decode(item) {
+    let image;
+    try{image=await createImageBitmap(item.blob);}catch{throw Error('Could not read an image. Ask for a fresh paper file or try a newer browser.');}
+    if(image.width!==item.width || image.height!==item.height){image.close();valid(false);}
+    return image;
+  }
+
+  function archive(pack,{profile,storageKey,cloud},versions=[]) {
+    valid(typeof profile==='string' && code.test(profile) && typeof storageKey==='string' && storageKey.length,
+      'Select a student or local profile before opening a paper.');
+    const ids=pack.items.map(q=>q.id);
+    const key=storageKey+':paper-v1:'+JSON.stringify([profile,!!cloud,pack.title,ids]);
+    const check=answers=>keys(answers,ids)&&ids.every(id=>field(answers[id]));
+    const same=(a,b)=>!!a && !!b && ids.every(id=>a[id]===b[id]);
+    const inspect=state=>{
+      valid(keys(state,['versions','draft']) && Array.isArray(state.versions) && state.versions.length<=maxVersions);
+      state.versions.forEach((v,i)=>{
+        valid(keys(v,['version','submitted','answers']) && v.version===i+1 && timestamp(v.submitted) &&
+          check(v.answers) && ids.some(id=>v.answers[id].trim()));
+      });
+      const d=state.draft;
+      valid(d===null || (keys(d,['base','current','updated','answers']) && ids.includes(d.current) &&
+        timestamp(d.updated) && check(d.answers) && Number.isInteger(d.base) && d.base>=0 && d.base<=maxVersions));
+      return state;
+    };
+    let previous,work;
+    const latest=()=>work.versions.at(-1);
+    try{
+      previous=localStorage.getItem(key);
+      work=previous===null ? {versions:[],draft:null} : inspect(JSON.parse(previous));
+      if(cloud){
+        // Confirmed class versions come from the teacher service. Only the
+        // current draft is retained locally, under a separate storage key.
+        inspect({versions,draft:null});work.versions=versions;
+        if(work.draft?.base<versions.length && same(work.draft.answers,latest()?.answers))work.draft=null;
+      }
+    }catch{throw Error('Cannot open saved answers safely. Check access and browser storage before continuing.');}
+    function unchanged(){
+      valid(localStorage.getItem(key)===previous,'Another tab changed this paper. Copy any unsaved text and reopen it.');
+    }
+    function save(state){
+      const text=JSON.stringify(inspect(cloud?{versions:[],draft:state.draft}:state));
+      unchanged();
+      localStorage.setItem(key,text);
+      previous=text;work=state;
+    }
+    function draft(current,answers){
+      valid(ids.every(id=>field(answers[id])),'Use plain text, up to 4,000 characters per answer.');
+      save({versions:work.versions,draft:{base:work.draft?.base ?? work.versions.length,current,
+        updated:new Date().toISOString(),answers:{...answers}}});
+    }
+    let pending=false;
+    async function submit(){
+      const answers=work.draft?.answers;
+      valid(!pending && answers && ids.some(id=>answers[id].trim()),'Answer at least one question first.');
+      valid(!same(answers,latest()?.answers),'Change an answer to submit a new version.');
+      valid(work.versions.length<maxVersions,'The limit of 10 versions has been reached.');
+      const row={version:work.versions.length+1,submitted:new Date().toISOString(),answers:{...answers}};
+      const next={versions:[...work.versions,row],draft:null};
+      if(!cloud)return save(next);
+      unchanged();pending=true;
+      try{
+        if(await cloud.submit(row)===false)throw Error();
+      }catch{
+        throw Error('Submission not confirmed. Your draft stays on this device. Check your connection and reopen this paper before trying again.');
+      }finally{pending=false;}
+      work=next;
+      // Never erase a draft edited in a second tab while awaiting confirmation.
+      try{
+        unchanged();localStorage.removeItem(key);previous=null;
+      }catch{/* The server receipt still stands if local cleanup is unavailable. */}
+    }
+    function exportFile(){
+      valid(latest());
+      if(!cloud)unchanged();
+      const {versions}=inspect(cloud?work:JSON.parse(previous));
+      return {format:'cs-paper-submission-v1',profile,title:pack.title,versions};
+    }
+    return {
+      draft,submit,exportFile,latest,
+      get current(){return work.draft?.current ?? ids[0];},
+      get answers(){return {...((work.draft || latest())?.answers ?? Object.fromEntries(ids.map(id=>[id,''])))};},
+      get editing(){return !!work.draft || !latest();},
+      get stale(){return work.draft?.base<work.versions.length;},
+    };
+  }
+
+  function render(host,{add,button,back,profile,storageKey,cloud}){
+    const root=add(host,'section','paper-pack');
+    const head=add(root,'div','pp-bar');
+    const leave=button(head,'pp-link','‹ Back',close);
+    const scope=add(head,'small','pp-note');
+    const error=add(root,'p','pp-error');
+    error.setAttribute('role','alert');
+    const page=add(root,'div','pp-sheet');
+    let pack,book,answers,current,loading=false,dirty=false,sending=false;
+    const available=()=>root.isConnected;
+    function showError(e){
+      error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
+      error.scrollIntoView({block:'nearest'});
+    }
+    function clear(){
+      root.querySelector('.pp-view')?.dispose?.();
+      const canvas=page.querySelector('canvas');
+      if(canvas)canvas.width=0;
+      page.replaceChildren();error.textContent='';
+    }
+    function release(){
+      clear();pack=book=answers=null;
+      dirty=loading=false;
+    }
+    function close(){
+      if(sending || (dirty&&!save(current)))return;
+      if(pack&&!cloud){start();return;}
+      release();back();
+    }
+    async function open(data,versions,anchor){
+      // Decode one at a time, releasing the full-size surface immediately.
+      // A corrupt later question must not leave an unusable assignment.
+      for(const item of data.items){
+        if(!anchor.isConnected)return;
+        (await decode(item)).close();
+      }
+      if(!anchor.isConnected)return;
+      const local=archive(data,{profile,storageKey,cloud},versions);
+      pack=data;book=local;
+      if(!cloud)leave.textContent='‹ Close paper';
+      if(!book.editing || book.latest()?.version===maxVersions)return receipt();
+      answers=book.answers;
+      question(pack.items.findIndex(q=>q.id===book.current));
+    }
+    async function start(){
+      release();
+      leave.textContent='‹ Back';
+      scope.textContent=(cloud?'Class paper':'This browser only')+' · '+(code.test(profile)?profile:'Guest');
+      if(cloud){
+        const status=add(page,'p','pp-note','Opening your class paper…');
+        status.setAttribute('role','status');
+        try{
+          const result=await cloud.load();
+          if(!status.isConnected)return;
+          valid(Array.isArray(result?.versions));
+          await open(parsePack(result.pack),result.versions,status);
+        }catch{
+          if(!status.isConnected)return;
+          status.textContent='Could not open the class paper. Check your sign-in and connection, then try again.';
+          button(page,'primary','Try again',start);
+          button(page,'pp-link','Use a private file instead',()=>{cloud=null;start();});
+        }
+        return;
+      }
+      add(page,'span','pp-tag','Private assignment');
+      add(page,'h1','','Open a paper');
+      add(page,'p','pp-intro','Choose the paper JSON file your teacher shared. Reopen the same file here to continue your draft.');
+      const input=add(page,'input');
+      input.type='file';input.accept='.json,application/json';input.hidden=true;
+      input.setAttribute('aria-label','Paper JSON file');
+      const choose=button(page,'primary','Choose paper',()=>input.click());
+      add(page,'p','pp-note','Use a private device. Answers stay in this browser, even after sign-out. Download your submission and send it privately to your teacher.');
+      input.onchange=async()=>{
+        const file=input.files?.[0];input.value='';
+        if(!file || loading)return;
+        error.textContent='';
+        choose.disabled=loading=true;choose.textContent='Opening paper…';
+        try{await open(await parse(file),[],input);}
+        catch(e){if(input.isConnected)showError(e);}
+        finally{loading=choose.disabled=false;choose.textContent='Choose paper';}
+      };
+    }
+    function save(index){
+      try{
+        book.draft(pack.items[index].id,answers);
+        dirty=false;error.textContent='';return true;
+      }catch(e){dirty=true;showError(e);return false;}
+    }
+    function heading(title){
+      clear();
+      add(page,'span','pp-tag',pack.title);
+      const h=add(page,'h1','pp-heading',title);
+      h.tabIndex=-1;h.focus({preventScroll:true});
+      root.scrollIntoView({block:'start'});
+    }
+    function showImage(item){
+      const tools=add(page,'div','pp-bar pp-tools');
+      const [,series,paper,no]=item.id.split('_');
+      add(tools,'span','pp-note','9618/'+paper+' · '+(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · '+no.toUpperCase());
+      const zoom=add(tools,'div','pp-zoom');
+      let scale=0;
+      const levels=[100,150,200,300,400];
+      const less=button(zoom,'','−',()=>resize(scale-1));
+      const fit=button(zoom,'pp-fit','100%',()=>resize(0));
+      const more=button(zoom,'','+',()=>resize(scale+1));
+      less.setAttribute('aria-label','Zoom out');
+      more.setAttribute('aria-label','Zoom in');
+      fit.setAttribute('aria-label','Fit to width');
+      fit.title='Fit to width';
+      const frame=add(page,'div','pp-view');
+      frame.tabIndex=0;
+      frame.setAttribute('role','region');
+      frame.setAttribute('aria-label','Question image. Scroll or drag to pan.');
+      const canvas=add(frame,'canvas');
+      canvas.setAttribute('role','img');
+      canvas.setAttribute('aria-label',item.id+' · Original question');
+      // Resize scans to the physical viewport pixels before compositing.
+      // Drawing the full raster at phone width loses thin strokes in print.
+      let original;
+      const paint=()=>{
+        if(!original||!frame.isConnected)return;
+        const width=Math.min(item.width,Math.ceil(frame.clientWidth*levels[scale]/100*(devicePixelRatio||1)));
+        if(!width||canvas.width===width&&canvas.dataset.ready)return;
+        canvas.width=width;canvas.height=Math.ceil(width*item.height/item.width);
+        const ctx=canvas.getContext('2d');
+        valid(ctx,'This browser cannot display the paper. Try a newer browser.');
+        ctx.imageSmoothingEnabled=true;
+        ctx.imageSmoothingQuality='high';
+        ctx.drawImage(original,0,0,width,canvas.height);
+        canvas.dataset.ready='true';
+      };
+      const observer=new ResizeObserver(paint);
+      observer.observe(frame);
+      frame.dispose=()=>{observer.disconnect();original?.close();original=null;};
+      function resize(next){
+        if(next<0||next>=levels.length)return;
+        const ratio=levels[next]/levels[scale];
+        const left=(frame.scrollLeft+frame.clientWidth/2)*ratio;
+        const top=(frame.scrollTop+frame.clientHeight/2)*ratio;
+        scale=next;
+        fit.textContent=levels[next]+'%';
+        canvas.style.width=fit.textContent;
+        paint();
+        less.disabled=scale===0;more.disabled=scale===levels.length-1;
+        frame.scrollLeft=left-frame.clientWidth/2;
+        frame.scrollTop=top-frame.clientHeight/2;
+      }
+      resize(0);
+      let drag;
+      frame.onpointerdown=e=>{
+        if(e.pointerType!=='mouse'||e.button!==0||e.target!==canvas)return;
+        frame.setPointerCapture(e.pointerId);
+        drag={x:e.clientX+frame.scrollLeft,y:e.clientY+frame.scrollTop};
+      };
+      frame.onpointermove=e=>{
+        if(!drag||!frame.hasPointerCapture(e.pointerId))return;
+        frame.scrollLeft=drag.x-e.clientX;frame.scrollTop=drag.y-e.clientY;
+      };
+      frame.onlostpointercapture=()=>{drag=null;};
+      decode(item).then(image=>{
+        if(!canvas.isConnected){image.close();return;}
+        original=image;
+        paint();
+      }).catch(e=>{if(canvas.isConnected)showError(e);});
+    }
+    function question(index){
+      current=index;
+      const item=pack.items[index],last=index===pack.items.length-1;
+      heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
+      showImage(item);
+      const response=add(page,'div','pp-response');
+      const line=add(response,'div','pp-bar pp-answer-line');
+      const label=add(line,'label','','Your answer');
+      const status=add(line,'small','pp-note','Draft on this device');
+      if(book.stale)add(response,'p','pp-note','A newer submission exists. Compare the saved versions before revising.');
+      const area=add(response,'textarea','pp-answer');
+      label.htmlFor=area.id='pp-answer';
+      area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
+      area.setAttribute('autocorrect','off');area.rows=6;
+      area.placeholder='Label each part on a new line. Keep your code indentation.';
+      area.value=answers[item.id];
+      const count=add(response,'div','pp-count');
+      count.textContent=area.value.length+' / 4,000';
+      area.oninput=()=>{
+        count.textContent=area.value.length+' / 4,000';
+        answers[item.id]=area.value;
+        status.textContent=save(index)?'Draft saved':'Not saved';
+      };
+      const nav=add(response,'div','pp-bar pp-actions');
+      const prev=button(nav,'pp-link','‹ Previous',()=>move(index-1));
+      prev.disabled=index===0;
+      button(nav,'primary',last?'Review answers':'Next',()=>last?review():move(index+1));
+      if(book.latest())button(response,'pp-link','View saved submissions',()=>{
+        if(!dirty||save(index))receipt();
+      });
+      function move(next){if(save(next))question(next);}
+    }
+    function review(){
+      if(!save(current))return;
+      heading('Review answers');
+      const answered=pack.items.filter(q=>answers[q.id].trim()).length;
+      add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
+      if(book.stale)add(page,'p','pp-warning','This draft predates the latest submission. Compare versions before submitting.');
+      const list=add(page,'div','pp-list');
+      pack.items.forEach((q,i)=>{
+        const text=answers[q.id];
+        const row=button(list,'pp-row','',()=>{if(save(i))question(i);});
+        add(row,'strong','','Q'+(i+1));
+        add(row,'span',text.trim()?'':'pp-blank',text.trim()||'No answer');
+        add(row,'span','pp-note','Edit');
+      });
+      const version=(book.latest()?.version||0)+1;
+      add(page,'p','pp-intro',cloud?
+        'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
+        'This saves a version on this device. Download it and send it privately to your teacher.');
+      const submit=button(page,'primary','Submit version '+version,async()=>{
+        if(sending)return;
+        sending=leave.disabled=true;error.textContent='';
+        const actions=page.querySelectorAll('button');
+        actions.forEach(el=>el.disabled=true);
+        submit.textContent=cloud?'Submitting…':'Saving…';
+        try{
+          await book.submit();
+          if(submit.isConnected)receipt();
+        }catch(e){
+          if(!submit.isConnected)return;
+          actions.forEach(el=>el.disabled=false);
+          submit.textContent='Submit version '+version;
+          showError(e);
+        }finally{sending=leave.disabled=false;}
+      });
+      submit.disabled=!answered;
+      if(book.latest())button(page,'pp-link','View saved submissions',receipt);
+    }
+    function download(){
+      try{
+        const data=book.exportFile();
+        const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+        const a=add(document.body,'a');
+        const url=URL.createObjectURL(file);
+        a.href=url;
+        a.download=data.profile+'-paper-v'+data.versions.length+'.json';
+        a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+      }catch(e){showError(e);}
+    }
+    function receipt(){
+      const last=book.latest();
+      heading((cloud?'Submitted':'Saved locally')+' · Version '+last.version);
+      add(page,'p','pp-note',formatTime(last.submitted)+' · '+last.version+' of '+maxVersions+' versions');
+      if(cloud)add(page,'p','pp-intro','Your teacher can now see this submission.');
+      else add(page,'p','pp-intro','Send this file privately to your teacher. It contains your profile code and all submitted versions, without images or drafts.');
+      const actions=add(page,'div','pp-bar pp-actions');
+      button(actions,cloud?'pp-link':'primary',cloud?'Download a copy':'Download submission',download);
+      if(last.version<maxVersions)button(actions,cloud?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',()=>{
+        answers=book.answers;
+        question(pack.items.findIndex(q=>q.id===book.current));
+      });
+      const history=add(page,'div','pp-history');
+      add(history,'h2','','Version history');
+      for(const row of book.exportFile().versions.slice().reverse()){
+        const detail=add(history,'details');
+        add(detail,'summary','','Version '+row.version+' · '+formatTime(row.submitted));
+        pack.items.forEach((q,i)=>{
+          add(detail,'small','pp-note','Q'+(i+1)+' · '+q.id);
+          add(detail,'pre','',row.answers[q.id].trim()?row.answers[q.id]:'No answer');
+        });
+      }
+    }
+
+    // Also release surfaces when a route change removes the view or the
+    // browser puts it in the back/forward cache.
+    function hide(){
+      release();
+      if(available())button(page,'primary','Reopen paper',start);
+    }
+    const observer=new MutationObserver(()=>{
+      if(!available()){
+        observer.disconnect();window.removeEventListener('pagehide',hide);release();
+      }
+    });
+    observer.observe(host,{childList:true});
+    window.addEventListener('pagehide',hide);
+    start();
+  }
+  return Object.freeze({render,parse,parsePack,archive});
+})();

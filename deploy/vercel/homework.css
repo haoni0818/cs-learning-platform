@@ -1,4 +1,9 @@
 .hw-week{width:min(100%,700px);margin:18px auto 40px;overflow-wrap:anywhere}
+.hw-week .paper-gate{display:grid;gap:16px;margin-top:8px}
+.paper-gate p,.paper-legacy p{color:var(--muted)}
+.paper-gate .exit,.paper-legacy .exit{font-size:14px;color:var(--leaf)}
+.paper-legacy{width:min(100%,700px);margin:14px auto;font-size:14px}
+.paper-legacy summary{color:var(--leaf);min-height:44px}
 .hw-week :is(h1,h2,p){margin:0}
 .hw-week .hw-top,.hw-week .hw-meta,.hw-week .hw-progress,.hw-week .hw-actions,.hw-week .hw-links,.hw-week .hw-score{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .hw-week .hw-top{padding:0 6px 9px}
