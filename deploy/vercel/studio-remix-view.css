@@ -23,7 +23,14 @@
 .remix-suggestion .remix-note{margin:4px 0 12px}
 .remix-status:not(:empty){color:#71461c;margin:6px 0 10px}
 .remix-status.sent{color:var(--leaf)}
-.remix-suggestion button[hidden]{display:none}
+.remix-suggestion [hidden],.remix-auto[hidden],.remix-status:empty{display:none}
+.remix-proof .remix-revised{margin:6px 0 10px}
+.remix-proof .remix-revised strong:focus{outline:none}
+.remix-proof .remix-revised p+strong{margin-top:12px}
+.remix-proof .remix-revised p:last-child{color:#365d52;font-size:15px;font-weight:450}
+.remix-key{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.remix-confirm{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px 0;cursor:pointer;font-size:15px}
+.remix-confirm input{flex:none;width:20px;height:20px;accent-color:var(--leaf);margin:1px 0 0}
 .remix-suggestion button:disabled,.remix-revised + button:disabled{opacity:.65;cursor:default}
 .remix-answer{margin-top:20px}
 .remix-answer .error:empty{display:none}

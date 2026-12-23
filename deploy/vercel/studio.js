@@ -39,7 +39,8 @@ window.QuestionStudio=(()=>{
     const text=add(b,'span','case-tile-text');
     add(text,'strong','','Question Studio');
     const count=log.list(state).mine.length;
-    add(text,'small','',count?count+' created':'Write a challenge');
+    const shared=window.ClassCloud?.code&&!window.ClassCloud.g12;
+    add(text,'small','',shared?'Class practice & writing':count?count+' created':'Write a challenge');
   }
   function mistakes(host,rows,open,{add,button}){
     if(!rows.length)return;
@@ -60,7 +61,8 @@ window.QuestionStudio=(()=>{
     const {add,button,sketch,state,open,exit,target,source,save,day,marks,drafts,topics,cloud}=api;
     const panel=add(host,'section','lesson case-panel studio-panel');
     const {mine,plays}=log.list(state);
-    const listName=api.returnRound?'Results':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    const listName=source==='feed'?'Class practice':source==='mine'?'My questions':
+      api.returnRound?'Results':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
     const base=()=>open();
     const collection=()=>open('#studio/mine');
     const manage=id=>open('#studio/mine/'+id);
@@ -81,7 +83,15 @@ window.QuestionStudio=(()=>{
       art(banner);
       const copy=add(banner,'div','');
       add(copy,'h1','','Question Studio');
-      add(copy,'p','','Set the values, design two wrong answers and test your question.');
+      add(copy,'p','',cloud?'Practise together or write a question.':'Set the values, design two wrong answers and test your question.');
+      if(cloud){
+        const browse=button(panel,'studio-browse','',()=>open('#studio/feed'));
+        const label=add(browse,'span','');
+        add(label,'strong','','Class practice');
+        add(label,'small','','Teacher-approved questions from classmates');
+        add(browse,'i','lab-chevron').setAttribute('aria-hidden','true');
+        add(panel,'h2','studio-subtitle','Create a question');
+      }
       const grid=add(panel,'div','studio-grid');
       for(const [kind,tool] of codes.tools.entries()){
         const draft=drafts.read(kind);
@@ -93,7 +103,6 @@ window.QuestionStudio=(()=>{
         add(b,'i','lab-chevron').setAttribute('aria-hidden','true');
       }
       add(panel,'p','studio-help','To improve a question you answered, use the link below your round rating.');
-      if(cloud)group.suggest(panel,state,open);
     }
     function missing(text){
       move();bar(listName,'Question Studio',exit);
@@ -103,25 +112,46 @@ window.QuestionStudio=(()=>{
     function library(){
       bar('Studio','',base);
       add(panel,'h2','case-prompt','My questions');
-      add(panel,'p','studio-help',mine.length+' / '+log.mineLimit+' saved designs');
       if(cloud){
-        const queue=add(panel,'details','studio-inbox');
-        add(queue,'summary','','Teacher review');
-        const status=add(queue,'p','','Checking…');
-        cloud.myProposals().then(reviews=>{
+        const queue=add(panel,'section','studio-inbox');
+        const status=add(queue,'p','','Checking teacher reviews…');
+        status.setAttribute('role','status');
+        const states={pending:'In review',approved:'Published',declined:'Not approved',withdrawn:'Withdrawn'};
+        cloud.myProposals({includeWording:true}).then(reviews=>{
           if(!queue.isConnected)return;
-          status.textContent=reviews.length?'':'No submissions yet.';
-          for(const r of reviews){
-            const row=codes.parse(r.recipe);if(!row)continue;
-            const cell=add(queue,'div','studio-submission');
+          const items=reviews.map(r=>({...r,row:codes.parse(r.recipe)}))
+            .filter(r=>r.row&&Object.hasOwn(states,r.state)&&group.validId(r.id));
+          const count=key=>items.filter(r=>r.state===key).length;
+          const past=count('declined')+count('withdrawn');
+          status.textContent=items.length?count('approved')+' published · '+count('pending')+' in review':
+            'Questions you send to your teacher will appear here.';
+          if(!items.length)return;
+          const active=add(queue,'div',''),history=add(queue,'details','studio-earlier');
+          if(past){
+            history.open=!count('approved')&&!count('pending');
+            add(history,'summary','','Not published · '+past);
+          }else history.remove();
+          for(const {row,id,state:decision,wording,custom} of items){
+            const archived=['declined','withdrawn'].includes(decision);
+            const cell=add(archived?history:active,'div','studio-submission');
             const detail=add(cell,'div','');
-            add(detail,'strong','',title(row));
-            add(detail,'small','',(r.custom?'Your wording':name(row))+' · '+r.state);
-            if(r.state==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+r.id));
+            add(detail,'small','',states[decision]+' · '+title(row));
+            add(detail,'strong','',wording||(custom?'Your wording':row.item.prompt));
+            if(decision==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+id,'mine'));
+            if(archived&&wording&&row.skill!==undefined){
+              button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording));
+            }else if(archived&&!custom){
+              button(cell,'small-btn','Edit a copy',()=>copyDraft(row));
+            }
           }
-        }).catch(()=>status.textContent='Unable to load reviews. Reopen this page to try again.');
+        }).catch(()=>{
+          if(!queue.isConnected)return;
+          status.textContent='Could not load teacher reviews.';
+          button(queue,'small-btn','Retry',collection);
+        });
       }
-      if(!mine.length)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
+      if(mine.length||!cloud)add(panel,'p','studio-help',mine.length+' / '+log.mineLimit+' saved designs');
+      if(!mine.length&&!cloud)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
       for(const id of mine){
         const row=codes.parse(id),b=button(panel,'studio-list-item','',()=>manage(id));
         add(b,'strong','',title(row));add(b,'span','',row.item.prompt);
@@ -165,14 +195,22 @@ window.QuestionStudio=(()=>{
         else add(remove,'p','error','Could not remove this copy.');
       });
     }
-    function rewrite(skill,index,style){
+    function rewrite(skill,index,style,initialWording){
       const id='2/'+skill+'/'+index+'/'+style;
       const row=codes.parse(id);
       if(!row)return missing();
       move();
-      window.StudioRemixView.edit(panel,{...api,skill,index,style,exit:api.returnRound||base,
+      const account=cloud?.code;
+      window.StudioRemixView.edit(panel,{...api,skill,index,style,initialWording,viewSubmissions:collection,
+        exit:initialWording?collection:api.returnRound||base,
         suggest:cloud?async(text,choice)=>{
           const recipe='2/'+skill+'/'+index+'/'+choice;
+          const own=await cloud.myProposals({includeWording:true});
+          if(!panel.isConnected||account!==cloud.code)return false;
+          const normalize=s=>s?.trim().normalize('NFKC').replace(/\s+/g,' ');
+          const duplicate=own.find(p=>p.recipe.startsWith('2/'+skill+'/'+index+'/')&&
+            ['approved','pending'].includes(p.state)&&normalize(p.wording)===normalize(text));
+          if(duplicate)return duplicate.state;
           await cloud.propose(recipe,text);return true;
         }:undefined,
         share:choice=>open('#studio/test/2/'+skill+'/'+index+'/'+choice)
@@ -278,6 +316,10 @@ window.QuestionStudio=(()=>{
       }
     }
     if(target==='#studio')return start();
+    if(target==='#studio/feed')return window.StudioLibrary.mount(panel,{
+      cloud,state,add,button,back:base,view:api.view,remember:api.rememberView,
+      play:id=>open('#studio/try/'+id,'feed')
+    });
     if(target==='#studio/mine')return library();
     const build=/^#studio\/build\/([0-5])$/.exec(target);
     if(build){

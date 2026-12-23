@@ -16,13 +16,35 @@ window.StudioRemixView=(()=>{
     return original;
   }
 
-  // The school host decides whether a private review channel is available.
-  // A draft stays in this field until the author explicitly submits it.
-  function suggestion(panel,{add,suggest,skill,index},original,getStyle){
+  // Catch missing givens, not meaning. The author and teacher still need to
+  // check that the wording asks the same question with the same answer.
+  function givens(skill,base,text){
+    if(skill===17||skill===18||skill===19){
+      const channels=skill===19?'one':'two';
+      const count=skill===19?'1':'2';
+      const explicit=new RegExp('\\b(?:'+channels+'|'+count+')[ -]+channels?\\b','i');
+      if(!explicit.test(text))return 'State the channel count explicitly ('+channels+' channel'+(skill===19?'':'s')+').';
+      text=text.replace(explicit,'');
+    }
+    const values=s=>(s.replace(/\u2212/g,'-').match(/[+-]?\d+/g)||[]).sort().join(' ');
+    if(values(base)!==values(text))return 'Keep the original numbers and signs. Write each value in digits.';
+    if(skill===0&&(!/KiB\b/.test(text)||!/kB\b/.test(text)))return 'Keep both units, KiB and kB.';
+    if(skill===20&&base.match(/\b[BW]+\b/)?.[0]!==text.match(/\b[BW]+\b/)?.[0])return 'Keep the original row of B and W pixels.';
+    if(skill===8&&base.match(/\b[A-Z]\b/g)?.some(c=>!text.match(/\b[A-Z]\b/g)?.includes(c)))
+      return 'Include both original capital letters.';
+    return '';
+  }
+
+  // Keep private wording in this editor. The regular remix preview can save
+  // a design, so the author checks custom wording in place instead.
+  function suggestion(panel,api,original,getStyle,automatic){
+    const {add,button,terms,suggest,skill,index,initialWording,viewSubmissions}=api;
     const section=add(panel,'details','remix-suggestion');
     add(section,'summary','','Suggest my own wording');
     const form=add(section,'form','');
-    const label=add(form,'label','remix-label');
+    form.autocomplete='off';
+    const editor=add(form,'div','remix-editor');
+    const label=add(editor,'label','remix-label');
     add(label,'span','','Rewrite the question for your teacher');
     const input=add(label,'textarea','');
     input.rows=5;
@@ -30,46 +52,101 @@ window.StudioRemixView=(()=>{
     input.autocomplete='off';
     input.spellcheck=false;
     const base=original.prompt.replace(/\s+/g,' ').trim();
-    input.value=base;
-    const range=add(form,'small','remix-range');
-    add(form,'p','remix-note','Include all the facts in the question. Keep the answer unchanged. Leave out names, account codes, links and contact details. Your teacher must approve the wording before your classmates can see it.');
+    const prior=typeof initialWording==='string'?initialWording.trim():'';
+    input.value=prior||base;
+    const range=add(editor,'small','remix-range');
+    add(editor,'p','remix-note','Keep all numbers, units and conditions in the question. Leave out names, account codes, links and contact details.');
+    const preview=add(form,'section','remix-proof');
+    preview.hidden=true;
     const status=add(form,'p','remix-status');
     status.setAttribute('role','status');
-    const submit=add(form,'button','secondary','Send for teacher review');
-    submit.type='submit';
-    input.oninput=()=>{
-      range.textContent=input.value.length+' / 360';
+    let sending=false,reviewed=null;
+    const showEditor=()=>{
+      reviewed=null;
+      preview.hidden=true;
+      preview.replaceChildren();
+      editor.hidden=false;
       status.textContent='';
     };
+    section.ontoggle=()=>{
+      automatic.hidden=section.open;
+      if(!section.open&&reviewed&&!sending)showEditor();
+    };
+    if(prior)section.open=automatic.hidden=true;
+    input.oninput=()=>{
+      range.textContent=input.value.length+' / 360';
+      if(!sending)showEditor();
+    };
     input.oninput();
+    const comparable=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,'');
+    function issue(text,style){
+      if(text.length<12||text.length>360)return 'Use 12 to 360 characters.';
+      if(text!==text.trim()||/[\r\n]/.test(text)||!/[a-z]/i.test(text))
+        return 'Use one line with letters and no spaces at either end.';
+      if(comparable(text)===comparable(base))return 'Change the wording of the original question.';
+      if(prior&&comparable(text)===comparable(prior))return 'Revise your previous wording before sending it again.';
+      const recipe='2/'+skill+'/'+index+'/'+style;
+      if(!window.ClassCloud?.validProposal?.(recipe,text))
+        return 'Check the wording. Remove personal details, account codes and links.';
+      return givens(skill,base,text);
+    }
+    function editAgain(message=''){
+      showEditor();
+      status.textContent=message;
+      input.focus();
+    }
+    button(editor,'primary','Preview wording',()=>{
+      if(sending||!section.open||!form.isConnected)return;
+      const text=input.value,style=getStyle();
+      const message=issue(text,style);
+      if(message)return editAgain(message);
+      const version=window.StudioRemix.make(api.topics,skill,index,style);
+      if(!version)return editAgain('This question is unavailable. Choose another question.');
+      showEditor();
+      editor.hidden=true;preview.hidden=false;
+      const card=add(preview,'div','remix-revised');
+      const title=add(card,'strong','','Classmate preview');
+      title.tabIndex=-1;
+      terms(add(card,'p','remix-copy'),text);
+      add(card,'strong','','Hint');
+      terms(add(card,'p','remix-copy'),version.hint);
+      add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      const confirm=add(preview,'label','remix-confirm');
+      const box=add(confirm,'input','');
+      box.type='checkbox';
+      add(confirm,'span','','My question gives all the facts without the hint and still has this answer.');
+      add(preview,'p','remix-note','This preview is private. Send it to your teacher for approval before classmates can see it.');
+      const submit=add(preview,'button','primary','Send for teacher review');
+      submit.type='submit';submit.disabled=true;
+      const revise=button(preview,'lab-link','Edit wording',()=>{if(!sending)editAgain();});
+      box.onchange=()=>{submit.disabled=sending||!box.checked;};
+      reviewed={text,style,submit,revise,box};
+      title.focus();
+    });
     form.onsubmit=async event=>{
       event.preventDefault();
-      if(submit.disabled||!form.isConnected)return;
-      const text=input.value;
-      if(text.length<12||text.length>360){
-        status.textContent='Use 12 to 360 characters.';input.focus();return;
-      }
-      if(text!==text.trim()||/[\r\n]/.test(text)||!/[a-z]/i.test(text)){
-        status.textContent='Use one line with letters and no spaces at either end.';input.focus();return;
-      }
-      if(text===base){
-        status.textContent='Make a change before sending.';input.focus();return;
-      }
-      const style=getStyle();
-      const recipe='2/'+skill+'/'+index+'/'+style;
-      if(!window.ClassCloud?.validProposal?.(recipe,text)){
-        status.textContent='Check the wording. Remove personal details, account codes and links before sending.';input.focus();return;
-      }
-      submit.disabled=true;input.readOnly=true;status.textContent='Sending…';
+      if(sending||!reviewed||!section.open||!form.isConnected)return;
+      const {text,style,submit,revise,box}=reviewed;
+      if(text!==input.value||style!==getStyle())return editAgain('Preview your updated wording first.');
+      if(!box.checked||submit.disabled)return;
+      const message=issue(text,style);
+      if(message)return editAgain(message);
+      sending=submit.disabled=revise.disabled=box.disabled=true;
+      status.textContent='Sending…';
       let sent=false;
-      try{sent=await suggest(text,style)===true;}catch{}
+      try{sent=await suggest(text,style);}catch{}
       if(!form.isConnected)return;
-      if(sent){
-        submit.hidden=true;status.classList.add('sent');
-        status.textContent='Sent for teacher review.';
+      if(sent===true||sent==='pending'||sent==='approved'){
+        reviewed=null;
+        editor.remove();preview.remove();
+        status.classList.add('sent');
+        status.textContent=sent==='pending'?'This wording is already waiting for teacher review.':
+          sent==='approved'?'Your teacher has already approved this wording.':
+          'Sent for teacher review. Classmates can only see approved questions.';
+        if(typeof viewSubmissions==='function')button(form,'secondary','My questions',()=>viewSubmissions());
       }else{
-        submit.disabled=false;input.readOnly=false;
-        status.textContent='Could not send your suggestion. Your wording is still here. Try again.';
+        sending=submit.disabled=revise.disabled=box.disabled=false;
+        status.textContent='Could not confirm delivery. Your wording is still here. Try again.';
       }
     };
   }
@@ -81,18 +158,19 @@ window.StudioRemixView=(()=>{
     const source=add(panel,'section','remix-source');
     add(source,'strong','','Original question');
     terms(add(source,'p','remix-copy'),original.prompt);
-    const picker=add(panel,'div','remix-picker');
+    const automatic=add(panel,'div','remix-auto');
+    const picker=add(automatic,'div','remix-picker');
     picker.setAttribute('role','group');
     picker.setAttribute('aria-label','Question style');
     let style=api.style===1?1:0;
     const choices=['Concise','Step by step'].map((title,i)=>button(picker,'',title,()=>{
       style=i;render();
     }));
-    const revised=add(panel,'section','remix-revised');
+    const revised=add(automatic,'section','remix-revised');
     add(revised,'strong','','Your version');
     const text=add(revised,'p','remix-copy');
     text.setAttribute('aria-live','polite');
-    const preview=button(panel,'primary','Preview changes',()=>share(style));
+    const preview=button(automatic,'primary','Preview changes',()=>share(style));
     function render(){
       const item=window.StudioRemix.make(topics,skill,index,style);
       choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',style===i));
@@ -100,8 +178,8 @@ window.StudioRemixView=(()=>{
       preview.disabled=!item?.prompt;
     }
     render();
-    add(panel,'p','remix-note','The answer stays the same. The original question stays in the bank.');
-    if(typeof suggest==='function')suggestion(panel,api,original,()=>style);
+    add(automatic,'p','remix-note','The answer stays the same. The original question stays in the bank.');
+    if(typeof suggest==='function')suggestion(panel,api,original,()=>style,automatic);
   }
 
   function play(panel,api){

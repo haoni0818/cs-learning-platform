@@ -80,7 +80,7 @@ test('class review skips pending revisions and drafts, comparing the latest two 
   ]);
   assert.match(review.querySelectorAll('p').at(-1).textContent, /1 of 1 scored higher overall/);
   const link = review.querySelector('a');
-  assert.equal(link.href, './?v=95#skill/86');
+  assert.equal(link.href, './?v=96#skill/86');
   assert.equal(link.target, '_blank');
   assert.equal(link.rel, 'noopener noreferrer');
   assert.doesNotMatch(JSON.stringify(review), /CS-|Overall|First return|private fields|pass|2026-/);
@@ -98,7 +98,7 @@ test('class review pauses roster refresh while visible and drops obsolete exampl
   get('details').open = true;
   const review = get('.g12-insights');
   review.open = true;
-  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  assert.equal(review.querySelector('a').href, './?v=96#skill/84');
   assert(api.reviewing());
   await api.refresh(true);
   assert.equal(reads, 1);
@@ -133,9 +133,9 @@ test('only a confirmed return updates the class review, without another roster r
   await send().onclick();
   assert.equal(calls.length, 1);
   assert.equal(review.querySelector('strong').textContent, 'Class review · 1 of 1 returned');
-  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  assert.equal(review.querySelector('a').href, './?v=96#skill/84');
   mark(0, 5);
-  assert.equal(review.querySelector('a').href, './?v=95#skill/84');
+  assert.equal(review.querySelector('a').href, './?v=96#skill/84');
   await send().onclick();
   assert.equal(review.querySelector('a'), undefined);
   assert.equal(reads, 1);

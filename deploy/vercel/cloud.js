@@ -230,6 +230,11 @@ window.ClassCloud=(()=>{
       throw Error('Sign in with the right class account.');
     return account;
   }
+  function studioMember(role){
+    const a=classMember(role);
+    if(a.role==='student'&&a.course==='g12')throw Error('Use your G11 account for Question Studio.');
+    return a;
+  }
   async function classRequest(a,path,method,body){
     const bearer=await token(a);
     if(account!==a)throw Error('Signed out');
@@ -336,7 +341,7 @@ window.ClassCloud=(()=>{
     }
   }
   async function propose(recipe,wording=''){
-    const a=classMember('student');
+    const a=studioMember('student');
     if(!validProposal(recipe,wording))throw Error('Check the question and remove any contact details.');
     const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     const fields={owner:str(a.uid),recipe:str(recipe),wording:str(wording),state:str('pending')};
@@ -346,24 +351,31 @@ window.ClassCloud=(()=>{
     return key;
   }
   async function proposalStatus(key){
-    const a=classMember('student');
+    const a=studioMember('student');
     if(!studioId(key))throw Error('Invalid submission');
     const doc=await classRequest(a,'/studioSubmissions/'+key+'?mask.fieldPaths=state','GET');
     const state=doc.fields?.state?.stringValue;
     if(!statuses.includes(state))throw Error('Unknown submission status');
     return state;
   }
-  async function myProposals(){
-    const a=classMember('student');
+  async function myProposals(options){
+    const a=studioMember('student');
+    const includeWording=options?.includeWording===true&&Object.hasOwn(options,'includeWording');
+    // The status list needs only a custom flag. For editing, check ownership
+    // again before returning any private text. Never expose the owner field.
+    const fields=['recipe','wording','state','received'];
+    if(includeWording)fields.push('owner');
     const rows=await classRequest(a,':runQuery','POST',{structuredQuery:{
-      select:{fields:['recipe','wording','state','received'].map(fieldPath=>({fieldPath}))},
+      select:{fields:fields.map(fieldPath=>({fieldPath}))},
       from:[{collectionId:'studioSubmissions'}],
       where:{fieldFilter:{field:{fieldPath:'owner'},op:'EQUAL',value:str(a.uid)}}
     }});
-    return rows.filter(row=>row.document).map(({document:doc})=>{
-      const f=doc.fields;
-      return {id:id(doc),recipe:f.recipe.stringValue,state:f.state.stringValue,
-        received:time(f.received.timestampValue),custom:Boolean(f.wording?.stringValue)};
+    return rows.filter(row=>row.document&&(!includeWording||row.document.fields?.owner?.stringValue===a.uid)).map(({document:doc})=>{
+      const f=doc.fields,wording=f.wording?.stringValue;
+      const item={id:id(doc),recipe:f.recipe.stringValue,state:f.state.stringValue,
+        received:time(f.received.timestampValue),custom:Boolean(wording)};
+      if(includeWording&&item.custom&&validProposal(item.recipe,wording))item.wording=wording;
+      return item;
     }).sort((x,y)=>y.received.localeCompare(x.received));
   }
   async function reviewQueue(){
@@ -406,7 +418,7 @@ window.ClassCloud=(()=>{
     await classRequest(a,':commit','POST',{writes});
   }
   async function classQuestions(){
-    const a=classMember();
+    const a=studioMember();
     const rows=await list(a,'studioPublished',['recipe','wording','published']);
     if(account!==a)throw Error('Signed out');
     return rows.map(doc=>{
@@ -415,7 +427,7 @@ window.ClassCloud=(()=>{
     }).sort((x,y)=>y.published.localeCompare(x.published));
   }
   async function vote(key,stars){
-    const a=classMember('student');
+    const a=studioMember('student');
     if(!studioId(key)||!starsOK(stars))throw Error('Choose 1 to 5 stars for a published question.');
     const fields={question:str(key),stars:num(stars)};
     const write={update:{name:documents+'/studioVotes/'+a.uid+'_'+key,fields},updateTransforms:transform};

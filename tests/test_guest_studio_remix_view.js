@@ -1,0 +1,140 @@
+'use strict';
+
+const test=require('node:test'),assert=require('node:assert/strict');
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const source=['studio-remix','studio-remix-view'].map(name=>
+  fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8')).join('\n');
+const prompt='How many more bytes are in 4 KiB than in 4 kB?';
+const revised='How many extra bytes does 4 KiB have compared with 4 kB?';
+
+function fixture({skill=0,style=0,initialWording,guest=false}={}){
+  const element=(tag,cls='',text='')=>({
+    tag,className:cls,textContent:text,isConnected:true,children:[],classList:{add(){}},
+    append(child){child.parent=this;this.children.push(child);},
+    setAttribute(k,v){this[k]=v;},focus(){this.focused=true;},
+    remove(){this.isConnected=false;this.parent.children=this.parent.children.filter(c=>c!==this);},
+    replaceChildren(){this.children=[];},
+  });
+  function add(parent,...args){const node=element(...args);parent.append(node);return node;}
+  function button(parent,cls,text,fn){const b=add(parent,'button',cls,text);b.onclick=fn;return b;}
+  const panel=element('section'),all=node=>node.children.flatMap(n=>[n,...all(n)]);
+  const get=cls=>all(panel).find(n=>n.className===cls);
+  const action=text=>all(panel).find(n=>n.tag==='button'&&n.textContent===text);
+  const calls=[],shared=[],views=[];
+  const window={ClassCloud:{validProposal:(recipe,text)=>!text.includes('@')}};
+  vm.runInNewContext(source,{window});
+  const item={prompt,answer:'96',format:'denary',unit:'bytes',explanation:'4 × 24 = 96',hint:'Compare one unit first.'};
+  if(skill===18)Object.assign(item,{
+    prompt:'A sound clip lasts 2 ms and has two channels. Each channel is sampled at 8 kHz (8 samples per ms) using 8 bits per sample. How many bytes of uncompressed audio are needed for both channels in total?',
+    answer:'32',
+  });
+  const topics=[];
+  topics[Math.floor(skill/4)]={skills:[]};
+  topics[Math.floor(skill/4)].skills[skill%4]={name:'Size',items:[item]};
+  const api={skill,index:0,topics,initialWording,style,add,button,terms:(n,v)=>{n.textContent=v;},
+    share:s=>shared.push(s),viewSubmissions:()=>views.push(true),
+    suggest:guest?undefined:async(text,choice)=>{calls.push([text,choice]);return api.result;},result:true};
+  window.StudioRemixView.edit(panel,api);
+  const section=get('remix-suggestion'),form=all(panel).find(n=>n.tag==='form');
+  const input=all(panel).find(n=>n.tag==='textarea');
+  function open(){section.open=true;section.ontoggle();}
+  function preview(text){
+    if(!section.open)open();
+    if(text!==undefined){input.value=text;input.oninput();}
+    action('Preview wording').onclick();
+  }
+  function confirm(){
+    const checkbox=all(panel).find(n=>n.type==='checkbox');
+    checkbox.checked=true;checkbox.onchange();
+  }
+  const submit=()=>form.onsubmit({preventDefault(){}});
+  return {api,item,section,form,input,get,action,preview,confirm,submit,shared,calls,views};
+}
+
+test('custom preview checks the original answer and selected hint without sharing or saving',async()=>{
+  const {get,preview,action,input,confirm,submit,shared,calls,views}=fixture({style:1});
+  preview(revised);
+  assert.equal(get('remix-auto').hidden,true);
+  const proof=get('remix-proof');
+  assert.equal(proof.children[0].children[1].textContent,revised);
+  assert.match(proof.children[0].children[3].textContent,/Find the difference/);
+  assert.match(get('remix-key').textContent,/96 bytes/);
+  assert.equal(action('Send for teacher review').disabled,true);
+  await submit();
+  assert.deepEqual(calls,[]);
+  confirm();
+  action('Edit wording').onclick();
+  assert.equal(input.value,revised);
+  assert.equal(proof.hidden,true);
+  await submit();
+  assert.deepEqual(calls,[]);
+  preview();
+  confirm();
+  await Promise.all([submit(),submit()]);
+  assert.deepEqual(shared,[]);
+  assert.deepEqual(calls,[[revised,1]]);
+  assert.match(get('remix-status').textContent,/Sent for teacher review/);
+  assert.equal(action('Send for teacher review'),undefined);
+  action('My questions').onclick();
+  assert.deepEqual(views,[true]);
+});
+
+test('rewording cannot bypass privacy checks, omit givens or send a stale preview',async()=>{
+  const {input,get,preview,submit,confirm,calls}=fixture();
+  for(const text of ['','      ',prompt,prompt.toUpperCase().replace(' ','   '),revised+' name@example.com',
+    revised.replace('4','8'),revised.replace('KiB','kB'),revised+'\nTry this.']){
+    preview(text);
+    assert.ok(get('remix-status').textContent,text);
+    assert.equal(get('remix-proof').hidden,true);
+    await submit();
+  }
+  preview(revised);confirm();
+  input.value+=' Change after preview.';
+  await submit();
+  assert.match(get('remix-status').textContent,/Preview/);
+  assert.deepEqual(calls,[]);
+  const clip=fixture({skill:18});
+  clip.preview(clip.item.prompt.replace('two channels','stereo sound'));
+  assert.match(clip.get('remix-status').textContent,/two channels/);
+  clip.preview(clip.item.prompt.replace('two channels','2 channels').replace('lasts','runs for'));
+  assert.equal(clip.get('remix-proof').hidden,false);
+});
+
+test('a returned proposal opens for revision and an existing copy links to My questions',async()=>{
+  for(const result of ['pending','approved']){
+    const {api,section,input,preview,action,get,confirm,submit,views}=fixture({initialWording:revised});
+    assert.equal(section.open,true);
+    assert.equal(input.value,revised);
+    preview();
+    assert.match(get('remix-status').textContent,/Revise/);
+    preview(revised.replace('extra','additional'));
+    confirm();api.result=result;await submit();
+    assert.match(get('remix-status').textContent,result==='approved'?/already approved/:/already waiting/);
+    action('My questions').onclick();
+    assert.equal(views.length,1);
+  }
+});
+
+test('an unsuccessful send retains the draft and retries only at the author’s request',async()=>{
+  const {api,preview,confirm,get,submit,action,calls}=fixture();
+  preview(revised);confirm();api.result=false;
+  await submit();
+  assert.match(get('remix-status').textContent,/still here/);
+  assert.equal(action('Send for teacher review').disabled,false);
+  assert.equal(calls.length,1);
+  api.result=true;
+  await submit();
+  assert.equal(calls.length,2);
+  assert.match(get('remix-status').textContent,/Sent for teacher review/);
+});
+
+test('automatic templates keep their single-step preview, including for guests',()=>{
+  for(const guest of [true,false]){
+    const {action,shared,section}=fixture({guest});
+    assert.equal(!!section,!guest);
+    action('Preview changes').onclick();
+    action('Step by step').onclick();
+    action('Preview changes').onclick();
+    assert.deepEqual(shared,[0,1]);
+  }
+});

@@ -64,6 +64,22 @@
 .studio-list-item strong{color:var(--leaf)}
 .studio-list-item span{font-weight:470;font-size:15px}
 .studio-submission{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.studio-browse{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#e2f6ed;border:1px solid #b0e0cc;width:100%;text-align:left;color:#105440;padding:16px 18px;border-radius:16px}
+.studio-browse strong,.studio-browse small{display:block}
+.studio-browse small{font-size:14px;font-weight:500;margin-top:3px;line-height:1.4}
+.studio-browse .lab-chevron{flex:none;margin-right:4px}
+.studio-panel .studio-subtitle{font-size:17px;margin:22px 0 12px}
+.studio-inbox>p{font-weight:650}
+.studio-submission>div{min-width:0;overflow-wrap:anywhere}
+.studio-submission .small-btn{flex:none}
+.studio-submission strong{display:block;font-size:15px;font-weight:550;line-height:1.5;margin-block:5px}
+.studio-submission small{font-size:13px}
+.studio-earlier{border-top:1px solid var(--line)}
+.studio-earlier summary{cursor:pointer;font-weight:650}
+@media(max-width:420px){
+  .studio-submission{flex-direction:column;align-items:stretch;gap:4px}
+  .studio-submission .small-btn{align-self:start;min-height:42px}
+}
 .studio-rate{text-align:center;border-top:1px solid var(--line);margin:12px 0 20px;padding-top:14px}
 .studio-rate small{color:var(--muted)}
 .end .studio-round{text-align:left;margin:6px auto 14px;max-width:490px}

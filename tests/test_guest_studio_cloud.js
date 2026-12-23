@@ -47,8 +47,10 @@ function fixture(){
   vm.runInNewContext(client,context);
   const cloud=window.ClassCloud;
   function enqueue(response,status=200){queue.push({response,status});}
-  async function login(role){
-    enqueue({fields:{role:str(role),code:str(code)}});
+  async function login(role,course){
+    const fields={role:str(role),code:str(code)};
+    if(course)fields.course=str(course);
+    enqueue({fields});
     await cloud[role+'Login'](code,'mock');
     calls.length=0;
   }
@@ -76,6 +78,17 @@ test('Studio requests require the correct role and reject malformed identifiers 
     await assert.rejects(cloud.decide({...draft,state},action));
   }
   assert.equal(calls.length,0);
+});
+
+test('G12 students cannot read, publish or vote in G11 Studio, even with an otherwise valid request',async()=>{
+  const {cloud,login,calls}=fixture();
+  await login('student','g12');
+  assert.equal(cloud.g12,true);
+  for(const fn of [()=>cloud.propose(recipe,wording),()=>cloud.proposalStatus(first),
+    ()=>cloud.myProposals(),()=>cloud.myProposals({includeWording:true}),()=>cloud.classQuestions(),
+    ()=>cloud.vote(first,5)])await assert.rejects(fn,/G11/);
+  for(const fn of [()=>cloud.reviewQueue(),()=>cloud.decide(draft,'approved')])await assert.rejects(fn,/Sign in/);
+  assert.deepEqual(calls,[]);
 });
 
 test('the two bounded recipe versions allow a rewritten question only for a remix',async()=>{
@@ -121,6 +134,48 @@ test('student creates one private submission, reads its status and lists only th
   assert.deepEqual(plain(await cloud.myProposals()),[]);
   enqueue({},403);
   await assert.rejects(cloud.proposalStatus(second),e=>e.status===403);
+});
+
+test('only an explicit author request returns verified custom text and never the author identity',async()=>{
+  const {cloud,login,calls,enqueue,uid}=fixture();
+  await login('student','g11');
+  const own=submitted();
+  own.fields.owner=str(uid);
+  own.fields.state=str('declined');
+  const base={id:first,recipe,state:'declined',received,custom:true};
+  for(const opts of [undefined,null,{},true,{includeWording:'true'},Object.create({includeWording:true})]){
+    enqueue([{document:own}]);
+    assert.deepEqual(plain(await cloud.myProposals(opts)),[base]);
+    assert.deepEqual(calls.at(-1).body.structuredQuery.select.fields.map(f=>f.fieldPath),
+      ['recipe','wording','state','received']);
+  }
+  const plainRecipe=submitted(second);
+  plainRecipe.fields.owner=str(uid);
+  plainRecipe.fields.wording=str('');
+  const invalid=submitted('c'.repeat(32));
+  invalid.fields.owner=str(uid);
+  invalid.fields.wording=str(wording+' x@example.invalid');
+  const wrongKind=submitted('d'.repeat(32));
+  wrongKind.fields.owner=str(uid);
+  wrongKind.fields.recipe=str('1/1/0/0/1');
+  const missingOwner=submitted('e'.repeat(32));
+  delete missingOwner.fields.owner;
+  const foreign=submitted('f'.repeat(32));
+  enqueue([own,plainRecipe,invalid,wrongKind,missingOwner,foreign].map(document=>({document})));
+  assert.deepEqual(plain(await cloud.myProposals({includeWording:true,owner:'other'})),[
+    {...base,wording},{id:second,recipe,state:'pending',received,custom:false},
+    {...base,id:invalid.name.split('/').at(-1),state:'pending'},
+    {...base,id:wrongKind.name.split('/').at(-1),state:'pending',recipe:'1/1/0/0/1'}
+  ]);
+  const query=calls.at(-1).body.structuredQuery;
+  assert.deepEqual(query.select.fields.map(f=>f.fieldPath),['recipe','wording','state','received','owner']);
+  assert.deepEqual(query.where,{fieldFilter:{field:{fieldPath:'owner'},op:'EQUAL',value:str(uid)}});
+  let complete;
+  enqueue(new Promise(resolve=>{complete=resolve;}));
+  const pending=cloud.myProposals({includeWording:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  cloud.logout();complete([{document:own}]);
+  await assert.rejects(pending,/Signed out/);
 });
 
 test('the teacher sees no identities, votes are aggregated and state transitions are single CAS commits',async()=>{
