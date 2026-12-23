@@ -3684,6 +3684,7 @@ window.PaperCardShelf=(()=>{
   const cases=window.CasePractice;
   const labs=window.CSLab;
   const studio=window.QuestionStudio;
+  const studioViews=new WeakMap();
   const coach=window.RepairCoach;
   const networks=window.GuestNetworks;
   const currentTopic=i=>networks.inChapter(state,i);
@@ -4048,15 +4049,21 @@ window.PaperCardShelf=(()=>{
       session=page.session;slot=page.slot;
       app.replaceChildren(...page.nodes);
       try{history.replaceState(page.history,'',page.hash||location.pathname+location.search);}catch{}
+      const recommendation=app.querySelector('[data-recommend]');
+      if(recommendation&&window.StudioLog.list(state).plays.some(p=>p.id.endsWith('@'+recommendation.dataset.recommend))){
+        recommendation.closest('.studio-recommend')?.remove();
+      }
       page.focus?.focus({preventScroll:true});window.scrollTo(0,page.y);
     });
   }
   function openStudio(target='#studio',source='skills',restore=false,returnRound){
-    if(!['mistakes','saved'].includes(source)||!target.startsWith('#studio/try/'))source='skills';
+    const fromList=['mistakes','saved','feed'].includes(source)&&target.startsWith('#studio/try/');
+    if(!fromList&&!(source==='mine'&&target.startsWith('#studio/class/')))source='skills';
     const remember=result=>{
       try{history.replaceState({studioPage:target,studioSource:source,studioResult:result},'',target);}catch{}
     };
     const exit=()=>{
+      if(source==='feed'||source==='mine')return openStudio('#studio/'+source,'skills',false,returnRound);
       if(returnRound)return returnRound();
       try{history.replaceState(null,'');}catch{}
       openTab(source);home();
@@ -4073,7 +4080,9 @@ window.PaperCardShelf=(()=>{
     remember(false);
     const drafts=window.StudioDrafts.drafts((profiles.cloud?'account:':'guest:')+profiles.id);
     const open=(next,from,view)=>openStudio(next,from,view,returnRound);
+    const profile=state;
     studio.mount(app,{target,source,restore,remember,open,exit,drafts,add,button,sketch,returnRound,
+      view:studioViews.get(profile),rememberView:view=>studioViews.set(profile,view),
       marks:marks(),state,day,persistent,topics,terms,check,cloud:profiles.cloud&&!window.ClassCloud?.g12?window.ClassCloud:null,
       save:()=>!persistent||save()});
   }
@@ -5739,7 +5748,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=cfa68120cd20',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=0c545938e0a7',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

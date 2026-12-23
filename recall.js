@@ -6550,13 +6550,35 @@ window.StudioRemixView=(()=>{
     return original;
   }
 
-  // The school host decides whether a private review channel is available.
-  // A draft stays in this field until the author explicitly submits it.
-  function suggestion(panel,{add,suggest,skill,index},original,getStyle){
+  // Catch missing givens, not meaning. The author and teacher still need to
+  // check that the wording asks the same question with the same answer.
+  function givens(skill,base,text){
+    if(skill===17||skill===18||skill===19){
+      const channels=skill===19?'one':'two';
+      const count=skill===19?'1':'2';
+      const explicit=new RegExp('\\b(?:'+channels+'|'+count+')[ -]+channels?\\b','i');
+      if(!explicit.test(text))return 'State the channel count explicitly ('+channels+' channel'+(skill===19?'':'s')+').';
+      text=text.replace(explicit,'');
+    }
+    const values=s=>(s.replace(/\u2212/g,'-').match(/[+-]?\d+/g)||[]).sort().join(' ');
+    if(values(base)!==values(text))return 'Keep the original numbers and signs. Write each value in digits.';
+    if(skill===0&&(!/KiB\b/.test(text)||!/kB\b/.test(text)))return 'Keep both units, KiB and kB.';
+    if(skill===20&&base.match(/\b[BW]+\b/)?.[0]!==text.match(/\b[BW]+\b/)?.[0])return 'Keep the original row of B and W pixels.';
+    if(skill===8&&base.match(/\b[A-Z]\b/g)?.some(c=>!text.match(/\b[A-Z]\b/g)?.includes(c)))
+      return 'Include both original capital letters.';
+    return '';
+  }
+
+  // Keep private wording in this editor. The regular remix preview can save
+  // a design, so the author checks custom wording in place instead.
+  function suggestion(panel,api,original,getStyle,automatic){
+    const {add,button,terms,suggest,skill,index,initialWording,viewSubmissions}=api;
     const section=add(panel,'details','remix-suggestion');
     add(section,'summary','','Suggest my own wording');
     const form=add(section,'form','');
-    const label=add(form,'label','remix-label');
+    form.autocomplete='off';
+    const editor=add(form,'div','remix-editor');
+    const label=add(editor,'label','remix-label');
     add(label,'span','','Rewrite the question for your teacher');
     const input=add(label,'textarea','');
     input.rows=5;
@@ -6564,46 +6586,101 @@ window.StudioRemixView=(()=>{
     input.autocomplete='off';
     input.spellcheck=false;
     const base=original.prompt.replace(/\s+/g,' ').trim();
-    input.value=base;
-    const range=add(form,'small','remix-range');
-    add(form,'p','remix-note','Include all the facts in the question. Keep the answer unchanged. Leave out names, account codes, links and contact details. Your teacher must approve the wording before your classmates can see it.');
+    const prior=typeof initialWording==='string'?initialWording.trim():'';
+    input.value=prior||base;
+    const range=add(editor,'small','remix-range');
+    add(editor,'p','remix-note','Keep all numbers, units and conditions in the question. Leave out names, account codes, links and contact details.');
+    const preview=add(form,'section','remix-proof');
+    preview.hidden=true;
     const status=add(form,'p','remix-status');
     status.setAttribute('role','status');
-    const submit=add(form,'button','secondary','Send for teacher review');
-    submit.type='submit';
-    input.oninput=()=>{
-      range.textContent=input.value.length+' / 360';
+    let sending=false,reviewed=null;
+    const showEditor=()=>{
+      reviewed=null;
+      preview.hidden=true;
+      preview.replaceChildren();
+      editor.hidden=false;
       status.textContent='';
     };
+    section.ontoggle=()=>{
+      automatic.hidden=section.open;
+      if(!section.open&&reviewed&&!sending)showEditor();
+    };
+    if(prior)section.open=automatic.hidden=true;
+    input.oninput=()=>{
+      range.textContent=input.value.length+' / 360';
+      if(!sending)showEditor();
+    };
     input.oninput();
+    const comparable=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,'');
+    function issue(text,style){
+      if(text.length<12||text.length>360)return 'Use 12 to 360 characters.';
+      if(text!==text.trim()||/[\r\n]/.test(text)||!/[a-z]/i.test(text))
+        return 'Use one line with letters and no spaces at either end.';
+      if(comparable(text)===comparable(base))return 'Change the wording of the original question.';
+      if(prior&&comparable(text)===comparable(prior))return 'Revise your previous wording before sending it again.';
+      const recipe='2/'+skill+'/'+index+'/'+style;
+      if(!window.ClassCloud?.validProposal?.(recipe,text))
+        return 'Check the wording. Remove personal details, account codes and links.';
+      return givens(skill,base,text);
+    }
+    function editAgain(message=''){
+      showEditor();
+      status.textContent=message;
+      input.focus();
+    }
+    button(editor,'primary','Preview wording',()=>{
+      if(sending||!section.open||!form.isConnected)return;
+      const text=input.value,style=getStyle();
+      const message=issue(text,style);
+      if(message)return editAgain(message);
+      const version=window.StudioRemix.make(api.topics,skill,index,style);
+      if(!version)return editAgain('This question is unavailable. Choose another question.');
+      showEditor();
+      editor.hidden=true;preview.hidden=false;
+      const card=add(preview,'div','remix-revised');
+      const title=add(card,'strong','','Classmate preview');
+      title.tabIndex=-1;
+      terms(add(card,'p','remix-copy'),text);
+      add(card,'strong','','Hint');
+      terms(add(card,'p','remix-copy'),version.hint);
+      add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      const confirm=add(preview,'label','remix-confirm');
+      const box=add(confirm,'input','');
+      box.type='checkbox';
+      add(confirm,'span','','My question gives all the facts without the hint and still has this answer.');
+      add(preview,'p','remix-note','This preview is private. Send it to your teacher for approval before classmates can see it.');
+      const submit=add(preview,'button','primary','Send for teacher review');
+      submit.type='submit';submit.disabled=true;
+      const revise=button(preview,'lab-link','Edit wording',()=>{if(!sending)editAgain();});
+      box.onchange=()=>{submit.disabled=sending||!box.checked;};
+      reviewed={text,style,submit,revise,box};
+      title.focus();
+    });
     form.onsubmit=async event=>{
       event.preventDefault();
-      if(submit.disabled||!form.isConnected)return;
-      const text=input.value;
-      if(text.length<12||text.length>360){
-        status.textContent='Use 12 to 360 characters.';input.focus();return;
-      }
-      if(text!==text.trim()||/[\r\n]/.test(text)||!/[a-z]/i.test(text)){
-        status.textContent='Use one line with letters and no spaces at either end.';input.focus();return;
-      }
-      if(text===base){
-        status.textContent='Make a change before sending.';input.focus();return;
-      }
-      const style=getStyle();
-      const recipe='2/'+skill+'/'+index+'/'+style;
-      if(!window.ClassCloud?.validProposal?.(recipe,text)){
-        status.textContent='Check the wording. Remove personal details, account codes and links before sending.';input.focus();return;
-      }
-      submit.disabled=true;input.readOnly=true;status.textContent='Sending…';
+      if(sending||!reviewed||!section.open||!form.isConnected)return;
+      const {text,style,submit,revise,box}=reviewed;
+      if(text!==input.value||style!==getStyle())return editAgain('Preview your updated wording first.');
+      if(!box.checked||submit.disabled)return;
+      const message=issue(text,style);
+      if(message)return editAgain(message);
+      sending=submit.disabled=revise.disabled=box.disabled=true;
+      status.textContent='Sending…';
       let sent=false;
-      try{sent=await suggest(text,style)===true;}catch{}
+      try{sent=await suggest(text,style);}catch{}
       if(!form.isConnected)return;
-      if(sent){
-        submit.hidden=true;status.classList.add('sent');
-        status.textContent='Sent for teacher review.';
+      if(sent===true||sent==='pending'||sent==='approved'){
+        reviewed=null;
+        editor.remove();preview.remove();
+        status.classList.add('sent');
+        status.textContent=sent==='pending'?'This wording is already waiting for teacher review.':
+          sent==='approved'?'Your teacher has already approved this wording.':
+          'Sent for teacher review. Classmates can only see approved questions.';
+        if(typeof viewSubmissions==='function')button(form,'secondary','My questions',()=>viewSubmissions());
       }else{
-        submit.disabled=false;input.readOnly=false;
-        status.textContent='Could not send your suggestion. Your wording is still here. Try again.';
+        sending=submit.disabled=revise.disabled=box.disabled=false;
+        status.textContent='Could not confirm delivery. Your wording is still here. Try again.';
       }
     };
   }
@@ -6615,18 +6692,19 @@ window.StudioRemixView=(()=>{
     const source=add(panel,'section','remix-source');
     add(source,'strong','','Original question');
     terms(add(source,'p','remix-copy'),original.prompt);
-    const picker=add(panel,'div','remix-picker');
+    const automatic=add(panel,'div','remix-auto');
+    const picker=add(automatic,'div','remix-picker');
     picker.setAttribute('role','group');
     picker.setAttribute('aria-label','Question style');
     let style=api.style===1?1:0;
     const choices=['Concise','Step by step'].map((title,i)=>button(picker,'',title,()=>{
       style=i;render();
     }));
-    const revised=add(panel,'section','remix-revised');
+    const revised=add(automatic,'section','remix-revised');
     add(revised,'strong','','Your version');
     const text=add(revised,'p','remix-copy');
     text.setAttribute('aria-live','polite');
-    const preview=button(panel,'primary','Preview changes',()=>share(style));
+    const preview=button(automatic,'primary','Preview changes',()=>share(style));
     function render(){
       const item=window.StudioRemix.make(topics,skill,index,style);
       choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',style===i));
@@ -6634,8 +6712,8 @@ window.StudioRemixView=(()=>{
       preview.disabled=!item?.prompt;
     }
     render();
-    add(panel,'p','remix-note','The answer stays the same. The original question stays in the bank.');
-    if(typeof suggest==='function')suggestion(panel,api,original,()=>style);
+    add(automatic,'p','remix-note','The answer stays the same. The original question stays in the bank.');
+    if(typeof suggest==='function')suggestion(panel,api,original,()=>style,automatic);
   }
 
   function play(panel,api){
@@ -6821,6 +6899,174 @@ window.StudioClass=(()=>{
 ;
 'use strict';
 
+window.StudioLibrary=(()=>{
+  const topics=['Number systems','Signed integers','Character encoding','Images','Sound sampling','Compression'];
+  const filtersByTopic=['Numbers','Signed values','Text codes','Images','Sound','Compression'];
+  const labels={new:'New',retry:'To retry',correct:'Correct'};
+
+  // Published questions are the only source of content. History supplies a
+  // result for an exact recipe and approval, never a question on its own.
+  function collect(state,posts,mine){
+    const group=window.StudioClass;
+    if(!Array.isArray(posts)||!Array.isArray(mine)||mine.some(p=>!group.validId(p?.id)))throw Error();
+    const own=new Set(mine.map(p=>p.id)),published=new Map();
+    for(const post of posts){
+      if(!group.validId(post?.id)||own.has(post.id))continue;
+      if(published.has(post.id)){published.set(post.id,null);continue;}
+      const valid=(post.state===undefined||post.state==='approved')&&
+        typeof post.published==='string'&&Number.isFinite(Date.parse(post.published));
+      published.set(post.id,valid?post:null);
+    }
+    const active=[...published.values()].filter(Boolean);
+    const fresh=group.priority(state,active,mine).map(row=>({row,status:'new'}));
+    const tried=[];
+    for(const attempt of window.StudioLog.list(state).plays){
+      const post=published.get(attempt.id.split('@')[1]);
+      if(!post)continue;
+      const row=group.resolve(post);
+      if(row?.id!==attempt.id)continue;
+      tried.push({row,status:attempt.correct?'correct':'retry',corrected:attempt.correct&&attempt.missed});
+    }
+    return [...fresh,...tried.filter(q=>q.status==='retry'),...tried.filter(q=>q.status==='correct')];
+  }
+
+  function mount(panel,{cloud,state,add,button,back,play,view,remember}){
+    const code=cloud?.code;
+    let left=false,loading=false;
+    panel.replaceChildren();
+    const root=add(panel,'div','studio-library');
+    const active=()=>!left&&root.isConnected&&panel.contains(root);
+    const sameSession=()=>cloud?.code===code&&!cloud?.g12;
+    const bar=add(root,'div','case-bar');
+    button(bar,'exit','‹ Studio',()=>{
+      if(!active())return;
+      left=true;
+      back();
+    });
+    const title=add(root,'h1','','Class practice');
+    title.tabIndex=-1;
+    title.focus({preventScroll:true});
+    const notice=add(root,'p','studio-help');
+    notice.setAttribute('role','status');
+    const content=add(root,'div','library-content');
+    function signIn(){
+      content.replaceChildren();
+      notice.textContent='Sign in with a G11 class account to practise approved questions.';
+    }
+
+    function show(questions){
+      if(!questions.length){
+        notice.textContent='Questions from your classmates will appear here after teacher approval.';
+        return;
+      }
+      notice.textContent='';
+      const total=questions.length;
+      const done=questions.filter(q=>q.status!=='new').length;
+      const retry=questions.filter(q=>q.status==='retry').length;
+      const line=add(content,'div','library-progress');
+      add(line,'span','',done+' of '+total+' practised'+(retry?' · '+retry+' to retry':''));
+      const progress=add(line,'progress');
+      progress.setAttribute('aria-label','Questions practised');
+      progress.max=total;
+      progress.value=done;
+
+      const filters=add(content,'div','library-filters');
+      const result=add(content,'div','library-list');
+      const kinds=[...new Set(questions.map(q=>q.row.kind))].sort((a,b)=>a-b);
+      const states=Object.keys(labels).filter(s=>questions.some(q=>q.status===s));
+      function select(label,options,saved){
+        if(total<5||options.length<3)return null;
+        const input=add(filters,'select');
+        input.setAttribute('aria-label',label);
+        for(const [value,text] of options)add(input,'option','',text).value=String(value);
+        input.value=String(options.some(([v])=>v===saved)?saved:options[0][0]);
+        input.onchange=()=>render(false);
+        return input;
+      }
+      const topic=select('Topic',[[-1,'All topics'],...kinds.map(k=>[k,filtersByTopic[k]])],view?.topic);
+      const status=select('Practice status',[['all','Any status'],...states.map(s=>[s,labels[s]])],view?.status);
+      function render(restore){
+        if(!active())return;
+        if(!sameSession())return signIn();
+        const filter={topic:topic?Number(topic.value):-1,status:status?.value||'all'};
+        const save=index=>remember({...filter,index,y:window.scrollY});
+        const matches=questions.filter(q=>(filter.topic===-1||filter.topic===q.row.kind)&&
+          (filter.status==='all'||filter.status===q.status));
+        result.replaceChildren();
+        if(!restore)save(-1);
+        if(!matches.length){
+          notice.textContent='No questions match these filters.';
+          button(result,'library-reset','Show all questions',()=>{
+            if(topic)topic.value='-1';
+            if(status)status.value='all';
+            render(false);
+            (topic||status).focus({preventScroll:true});
+          });
+          return;
+        }
+        notice.textContent='';
+        const controls=matches.map(({row,status,corrected},i)=>{
+          const lead=i===0&&status!=='correct';
+          const item=button(result,'library-item'+(lead?' library-next':''),'',()=>{
+            if(!active()||!result.contains(item))return;
+            if(!sameSession())return signIn();
+            save(i);
+            left=true;
+            play(row.id);
+          });
+          const copy=add(item,'span','studio-question-copy');
+          const meta=add(copy,'span','library-meta');
+          add(meta,'strong','',topics[row.kind]);
+          const badge=corrected?'Corrected':labels[status];
+          add(meta,'small','library-'+status,badge+(row.skill!==undefined?' · Rewrite':''));
+          add(copy,'span','studio-question-prompt',row.item.prompt);
+          if(lead)add(item,'span','library-action',status==='retry'?'Retry':'Try');
+          else add(item,'i','lab-chevron').setAttribute('aria-hidden','true');
+          return item;
+        });
+        // Do not move focus if the learner used Back or Tab during the read.
+        if(restore&&document.activeElement===title&&Number.isInteger(view?.index)&&view.index>=0){
+          const target=controls[Math.min(view.index,controls.length-1)];
+          if(Number.isFinite(view.y)&&view.y>=0)window.scrollTo(0,view.y);
+          target.focus({preventScroll:true});
+          target.scrollIntoView({block:'nearest',behavior:'instant'});
+        }
+      }
+      render(true);
+    }
+
+    async function load(){
+      if(!active()||loading)return;
+      if(!cloud||!sameSession()||!code)return signIn();
+      loading=true;
+      content.replaceChildren();
+      notice.textContent='Checking approved questions…';
+      try{
+        const [posts,mine]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);
+        if(!active())return;
+        if(!sameSession())return signIn();
+        show(collect(state,posts,mine));
+      }catch{
+        if(!active())return;
+        if(!sameSession())return signIn();
+        notice.textContent='Could not load class questions. Check your connection and try again.';
+        content.replaceChildren();
+        const retry=button(content,'primary','Try again',()=>{
+          if(!content.contains(retry))return;
+          title.focus({preventScroll:true});
+          return load();
+        });
+        if(document.activeElement===title)retry.focus({preventScroll:true});
+      }finally{loading=false;}
+    }
+    return load();
+  }
+  return Object.freeze({mount});
+})();
+
+;
+'use strict';
+
 window.QuestionStudio=(()=>{
   const codes=window.StudioCodes,log=window.StudioLog,group=window.StudioClass;
   const {format,line}=window.StudioEditor;
@@ -6860,7 +7106,8 @@ window.QuestionStudio=(()=>{
     const text=add(b,'span','case-tile-text');
     add(text,'strong','','Question Studio');
     const count=log.list(state).mine.length;
-    add(text,'small','',count?count+' created':'Write a challenge');
+    const shared=window.ClassCloud?.code&&!window.ClassCloud.g12;
+    add(text,'small','',shared?'Class practice & writing':count?count+' created':'Write a challenge');
   }
   function mistakes(host,rows,open,{add,button}){
     if(!rows.length)return;
@@ -6881,7 +7128,8 @@ window.QuestionStudio=(()=>{
     const {add,button,sketch,state,open,exit,target,source,save,day,marks,drafts,topics,cloud}=api;
     const panel=add(host,'section','lesson case-panel studio-panel');
     const {mine,plays}=log.list(state);
-    const listName=api.returnRound?'Results':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
+    const listName=source==='feed'?'Class practice':source==='mine'?'My questions':
+      api.returnRound?'Results':source==='mistakes'?'Mistakes':source==='saved'?'Saved':'Practice';
     const base=()=>open();
     const collection=()=>open('#studio/mine');
     const manage=id=>open('#studio/mine/'+id);
@@ -6902,7 +7150,15 @@ window.QuestionStudio=(()=>{
       art(banner);
       const copy=add(banner,'div','');
       add(copy,'h1','','Question Studio');
-      add(copy,'p','','Set the values, design two wrong answers and test your question.');
+      add(copy,'p','',cloud?'Practise together or write a question.':'Set the values, design two wrong answers and test your question.');
+      if(cloud){
+        const browse=button(panel,'studio-browse','',()=>open('#studio/feed'));
+        const label=add(browse,'span','');
+        add(label,'strong','','Class practice');
+        add(label,'small','','Teacher-approved questions from classmates');
+        add(browse,'i','lab-chevron').setAttribute('aria-hidden','true');
+        add(panel,'h2','studio-subtitle','Create a question');
+      }
       const grid=add(panel,'div','studio-grid');
       for(const [kind,tool] of codes.tools.entries()){
         const draft=drafts.read(kind);
@@ -6914,7 +7170,6 @@ window.QuestionStudio=(()=>{
         add(b,'i','lab-chevron').setAttribute('aria-hidden','true');
       }
       add(panel,'p','studio-help','To improve a question you answered, use the link below your round rating.');
-      if(cloud)group.suggest(panel,state,open);
     }
     function missing(text){
       move();bar(listName,'Question Studio',exit);
@@ -6924,25 +7179,46 @@ window.QuestionStudio=(()=>{
     function library(){
       bar('Studio','',base);
       add(panel,'h2','case-prompt','My questions');
-      add(panel,'p','studio-help',mine.length+' / '+log.mineLimit+' saved designs');
       if(cloud){
-        const queue=add(panel,'details','studio-inbox');
-        add(queue,'summary','','Teacher review');
-        const status=add(queue,'p','','Checking…');
-        cloud.myProposals().then(reviews=>{
+        const queue=add(panel,'section','studio-inbox');
+        const status=add(queue,'p','','Checking teacher reviews…');
+        status.setAttribute('role','status');
+        const states={pending:'In review',approved:'Published',declined:'Not approved',withdrawn:'Withdrawn'};
+        cloud.myProposals({includeWording:true}).then(reviews=>{
           if(!queue.isConnected)return;
-          status.textContent=reviews.length?'':'No submissions yet.';
-          for(const r of reviews){
-            const row=codes.parse(r.recipe);if(!row)continue;
-            const cell=add(queue,'div','studio-submission');
+          const items=reviews.map(r=>({...r,row:codes.parse(r.recipe)}))
+            .filter(r=>r.row&&Object.hasOwn(states,r.state)&&group.validId(r.id));
+          const count=key=>items.filter(r=>r.state===key).length;
+          const past=count('declined')+count('withdrawn');
+          status.textContent=items.length?count('approved')+' published · '+count('pending')+' in review':
+            'Questions you send to your teacher will appear here.';
+          if(!items.length)return;
+          const active=add(queue,'div',''),history=add(queue,'details','studio-earlier');
+          if(past){
+            history.open=!count('approved')&&!count('pending');
+            add(history,'summary','','Not published · '+past);
+          }else history.remove();
+          for(const {row,id,state:decision,wording,custom} of items){
+            const archived=['declined','withdrawn'].includes(decision);
+            const cell=add(archived?history:active,'div','studio-submission');
             const detail=add(cell,'div','');
-            add(detail,'strong','',title(row));
-            add(detail,'small','',(r.custom?'Your wording':name(row))+' · '+r.state);
-            if(r.state==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+r.id));
+            add(detail,'small','',states[decision]+' · '+title(row));
+            add(detail,'strong','',wording||(custom?'Your wording':row.item.prompt));
+            if(decision==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+id,'mine'));
+            if(archived&&wording&&row.skill!==undefined){
+              button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording));
+            }else if(archived&&!custom){
+              button(cell,'small-btn','Edit a copy',()=>copyDraft(row));
+            }
           }
-        }).catch(()=>status.textContent='Unable to load reviews. Reopen this page to try again.');
+        }).catch(()=>{
+          if(!queue.isConnected)return;
+          status.textContent='Could not load teacher reviews.';
+          button(queue,'small-btn','Retry',collection);
+        });
       }
-      if(!mine.length)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
+      if(mine.length||!cloud)add(panel,'p','studio-help',mine.length+' / '+log.mineLimit+' saved designs');
+      if(!mine.length&&!cloud)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
       for(const id of mine){
         const row=codes.parse(id),b=button(panel,'studio-list-item','',()=>manage(id));
         add(b,'strong','',title(row));add(b,'span','',row.item.prompt);
@@ -6986,14 +7262,22 @@ window.QuestionStudio=(()=>{
         else add(remove,'p','error','Could not remove this copy.');
       });
     }
-    function rewrite(skill,index,style){
+    function rewrite(skill,index,style,initialWording){
       const id='2/'+skill+'/'+index+'/'+style;
       const row=codes.parse(id);
       if(!row)return missing();
       move();
-      window.StudioRemixView.edit(panel,{...api,skill,index,style,exit:api.returnRound||base,
+      const account=cloud?.code;
+      window.StudioRemixView.edit(panel,{...api,skill,index,style,initialWording,viewSubmissions:collection,
+        exit:initialWording?collection:api.returnRound||base,
         suggest:cloud?async(text,choice)=>{
           const recipe='2/'+skill+'/'+index+'/'+choice;
+          const own=await cloud.myProposals({includeWording:true});
+          if(!panel.isConnected||account!==cloud.code)return false;
+          const normalize=s=>s?.trim().normalize('NFKC').replace(/\s+/g,' ');
+          const duplicate=own.find(p=>p.recipe.startsWith('2/'+skill+'/'+index+'/')&&
+            ['approved','pending'].includes(p.state)&&normalize(p.wording)===normalize(text));
+          if(duplicate)return duplicate.state;
           await cloud.propose(recipe,text);return true;
         }:undefined,
         share:choice=>open('#studio/test/2/'+skill+'/'+index+'/'+choice)
@@ -7099,6 +7383,10 @@ window.QuestionStudio=(()=>{
       }
     }
     if(target==='#studio')return start();
+    if(target==='#studio/feed')return window.StudioLibrary.mount(panel,{
+      cloud,state,add,button,back:base,view:api.view,remember:api.rememberView,
+      play:id=>open('#studio/try/'+id,'feed')
+    });
     if(target==='#studio/mine')return library();
     const build=/^#studio\/build\/([0-5])$/.exec(target);
     if(build){

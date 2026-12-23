@@ -1543,6 +1543,22 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
 .studio-list-item strong{color:var(--leaf)}
 .studio-list-item span{font-weight:470;font-size:15px}
 .studio-submission{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.studio-browse{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#e2f6ed;border:1px solid #b0e0cc;width:100%;text-align:left;color:#105440;padding:16px 18px;border-radius:16px}
+.studio-browse strong,.studio-browse small{display:block}
+.studio-browse small{font-size:14px;font-weight:500;margin-top:3px;line-height:1.4}
+.studio-browse .lab-chevron{flex:none;margin-right:4px}
+.studio-panel .studio-subtitle{font-size:17px;margin:22px 0 12px}
+.studio-inbox>p{font-weight:650}
+.studio-submission>div{min-width:0;overflow-wrap:anywhere}
+.studio-submission .small-btn{flex:none}
+.studio-submission strong{display:block;font-size:15px;font-weight:550;line-height:1.5;margin-block:5px}
+.studio-submission small{font-size:13px}
+.studio-earlier{border-top:1px solid var(--line)}
+.studio-earlier summary{cursor:pointer;font-weight:650}
+@media(max-width:420px){
+  .studio-submission{flex-direction:column;align-items:stretch;gap:4px}
+  .studio-submission .small-btn{align-self:start;min-height:42px}
+}
 .studio-rate{text-align:center;border-top:1px solid var(--line);margin:12px 0 20px;padding-top:14px}
 .studio-rate small{color:var(--muted)}
 .end .studio-round{text-align:left;margin:6px auto 14px;max-width:490px}
@@ -1589,6 +1605,56 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
   .with-studio .case-tile .case-art{width:32px}
 }
 
+.studio-library h1{margin:8px 0;font-size:clamp(25px,4vw,31px)}
+.studio-library h1:focus{outline:none}
+.studio-library .studio-help:empty,.library-filters:empty{display:none}
+.library-progress{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);
+  font-variant-numeric:tabular-nums;font-size:15px;margin:0 0 20px}
+.library-progress progress{flex:1;min-width:44px;width:0;height:7px;margin:0;appearance:none;border:0;
+  background:#e6efea;border-radius:6px;overflow:hidden;color:var(--leaf)}
+.library-progress progress::-webkit-progress-bar{background:#e6efea}
+.library-progress progress::-webkit-progress-value{background:#179273;border-radius:6px}
+.library-progress progress::-moz-progress-bar{background:#179273;border-radius:6px}
+.library-filters{display:flex;gap:10px;margin-bottom:15px}
+.library-filters select{font:600 16px/1.3 "Segoe UI",system-ui,sans-serif;min-width:0;
+  min-height:44px;color:var(--ink);background:white;border:1px solid #b8cec4;border-radius:11px;
+  padding:6px 10px;max-width:100%}
+.library-filters select:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
+.library-reset{color:var(--leaf);text-decoration:underline;text-underline-offset:3px}
+.library-list{display:grid;grid-template-columns:minmax(0,1fr)}
+.library-item{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;
+  gap:16px;padding:17px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.library-item:last-child{border-bottom:0}
+.studio-question-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.library-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px}
+.library-meta strong{font-size:16px;line-height:1.35;letter-spacing:-.015em}
+.library-meta small{font-weight:620;font-size:13px;color:var(--muted)}
+.library-meta .library-new{color:var(--leaf)}
+.library-meta .library-retry{color:#98440e}
+.studio-question-prompt{font-size:15px;line-height:1.45;font-weight:460;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#405e58}
+.library-next,.library-next:last-child{background:#e6f5ee;border:1px solid #c1e5d5;
+  border-radius:16px;padding:18px;margin-bottom:4px}
+.library-next .studio-question-copy{gap:7px}
+.library-next .studio-question-prompt{color:var(--ink);font-size:17px;font-weight:550;-webkit-line-clamp:3}
+.library-action{display:grid;place-items:center;min-width:70px;min-height:44px;line-height:1.2;
+  background:var(--leaf);color:white;border-radius:12px;box-shadow:0 3px #044e3e}
+@media(hover:hover){
+  .library-item:hover .library-meta strong{color:var(--leaf);text-decoration:underline;text-underline-offset:3px}
+  .library-next:hover .library-action{background:#087960}
+}
+@media(max-width:600px){
+  .library-progress{font-size:14px;gap:8px;margin-bottom:16px}
+  .library-filters{gap:7px}
+  .library-filters select{flex:1 1 0;padding-inline:6px}
+  .library-filters select:first-child{flex-grow:1.2}
+  .library-item{gap:10px;padding:14px 2px}
+  .library-next,.library-next:last-child{grid-template-columns:minmax(0,1fr);padding:14px;gap:14px}
+  .library-next .studio-question-prompt{font-size:16px}
+  .library-meta{gap:3px 8px}
+  .library-meta strong{font-size:15px}
+}
+
 .case-bar.remix-bar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .remix-bar strong{line-height:1.25;text-align:center}
 .remix-topic{margin:14px 0 9px}
@@ -1614,7 +1680,14 @@ dialog.warmup-panel{margin:auto;max-height:90vh;max-height:90dvh;overscroll-beha
 .remix-suggestion .remix-note{margin:4px 0 12px}
 .remix-status:not(:empty){color:#71461c;margin:6px 0 10px}
 .remix-status.sent{color:var(--leaf)}
-.remix-suggestion button[hidden]{display:none}
+.remix-suggestion [hidden],.remix-auto[hidden],.remix-status:empty{display:none}
+.remix-proof .remix-revised{margin:6px 0 10px}
+.remix-proof .remix-revised strong:focus{outline:none}
+.remix-proof .remix-revised p+strong{margin-top:12px}
+.remix-proof .remix-revised p:last-child{color:#365d52;font-size:15px;font-weight:450}
+.remix-key{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.remix-confirm{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px 0;cursor:pointer;font-size:15px}
+.remix-confirm input{flex:none;width:20px;height:20px;accent-color:var(--leaf);margin:1px 0 0}
 .remix-suggestion button:disabled,.remix-revised + button:disabled{opacity:.65;cursor:default}
 .remix-answer{margin-top:20px}
 .remix-answer .error:empty{display:none}
