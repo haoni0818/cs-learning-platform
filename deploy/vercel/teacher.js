@@ -47,6 +47,7 @@
     dashboard.hidden = true;
     window.StudioTeacher?.reset();
     window.G12Teacher?.reset();
+    window.PaperCardTeacher?.stop();
     el('lesson-focus').hidden = true;
     el('lesson-focus').replaceChildren();
     Review.reset();
@@ -189,7 +190,8 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
-        el('class-heading').focus({preventScroll:true});
+        window.PaperCardTeacher?.start();
+        if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
       }
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.

@@ -121,6 +121,7 @@
   }
   function clear(){
     window.G12Homework?.stop();
+    window.PaperCardShelf?.stop();
     refreshPapers=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
@@ -497,6 +498,9 @@
   }
   function decks(plan){
     cardToolbar(plan);
+    if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12){
+      window.PaperCardShelf?.mount(app,{add,button,state,save,today:day});
+    }
     const grid=add(app,'section','decks');
     grid.setAttribute('aria-label','Flashcard decks');
     topicList(grid,(topic,i)=>{
@@ -1933,6 +1937,11 @@
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#g12-homework'&&window.G12Homework){openG12();return;}
+    if(location.hash==='#g12-flashcards'){
+      state.chapter=3;mode='cards';home();
+      app.querySelector('.head')?.scrollIntoView({block:'start'});
+      return;
+    }
     if(window.OOPPractice&&(location.hash==='#paper-4'||location.hash.startsWith('#paper-4/'))){
       openPython(window.OOPTasks.find(t=>location.hash==='#paper-4/'+t.id)?.id);return;
     }

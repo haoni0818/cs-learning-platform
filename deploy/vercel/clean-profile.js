@@ -225,6 +225,16 @@ window.CleanProfile = (() => {
       const saved = window.GuestCards.calendar({...clean,goalCards:state.goalCards},last);
       if (Object.keys(saved).length) clean.goalCards = saved;
     }
+    // Optional class decks use stable PR IDs, separate from numbered goals.
+    // Retain a withdrawn card's dates for a possible later republication.
+    if (map(state.paperCards) && window.ClassCloud?.g12) {
+      for (const id of window.PaperCardPack?.ids || []) {
+        const r = own(state.paperCards,id);
+        if (!map(r) || !day(r.day) || !day(r.due) || !int(r.stage,5) ||
+            r.due <= r.day || r.due-r.day > [1,1,3,7,14][r.stage]) continue;
+        (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
+      }
+    }
     // Scene unlocks are cosmetic. Never copy an asset URL,
     // profile name or arbitrary nested fields from a browser.
     if (map(state.scenes)) {

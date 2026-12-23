@@ -9,7 +9,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import build_class_board, build_cloud_teacher, build_pages
+from scripts import build_class_board, build_cloud_teacher, build_pages, paper_card_pack
 
 PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html'}
 PROJECT = 'cs9618-feedback-7i6ef1'
@@ -26,10 +26,12 @@ def build(out, config):
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
     modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'cloud-progress',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
-               'g12-checks', 'g12-homework', 'contributors']
-    code = ';\n'.join((source / (name + '.js')).read_text('utf-8') for name in modules)
+               'g12-checks', 'g12-homework', 'paper-card-shelf', 'contributors']
+    code = paper_card_pack.client() + ';\n' + ';\n'.join(
+        (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
-                       for name in ('student-login', 'student-password', 'import-profile', 'g12-homework'))
+                       for name in ('student-login', 'student-password', 'import-profile', 'g12-homework',
+                                    'paper-card-shelf'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
     index = build_pages.build(out)

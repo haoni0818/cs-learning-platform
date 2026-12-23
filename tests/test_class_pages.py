@@ -1,6 +1,7 @@
 """Exercise the exact deployment boundary with a dummy web configuration."""
 from pathlib import Path
 from hashlib import sha256
+import json
 from tempfile import TemporaryDirectory
 import re
 import unittest
@@ -42,4 +43,10 @@ class ClassPages(unittest.TestCase):
             self.assertIn('window.CloudProgress', (target/'study.js').read_text('utf8'))
             guest = build_pages.build(Path(root) / 'guest').parent
             self.assertNotIn('window.CloudProgress=', (guest/'study.js').read_text('utf8'))
+            manifest = json.loads((Path(__file__).parents[1] / 'scripts/paper_card_digests.json').read_text('utf8'))
+            self.assertEqual(len(manifest['digests']), 380)
+            for page in (teacher, (target/'study.js').read_text('utf8')):
+                self.assertIn(json.dumps(manifest, separators=(',', ':')), page)
+                self.assertNotIn('/*PAPER_CARD_MANIFEST*/null', page)
+            self.assertNotIn(manifest['commit'], (guest/'study.js').read_text('utf8'))
             self.assertFalse((guest/'cloud.js').exists())
