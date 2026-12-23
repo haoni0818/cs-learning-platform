@@ -75,6 +75,7 @@ window.ClassCloud=(()=>{
       const a=credentials(reply,code,role);
       const record=await request(rest+'/members/'+a.uid,'GET',undefined,a.token);
       if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
+      a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
       account=a;
       persisted=null;
       freshLogin=role==='student'?{user:a,until:Date.now()+5*60000}:null;
@@ -151,7 +152,7 @@ window.ClassCloud=(()=>{
     if(a?.role!=='teacher')throw Error('Sign in as a teacher.');
     const [members,papers,reviews]=await Promise.all(['members','handins','ratings'].map(c=>list(a,c)));
     if(a!==account)throw Error('Signed out');
-    const byUid=new Map(members.filter(m=>m.fields.role.stringValue==='student').map(m=>[id(m),m.fields.code.stringValue]));
+    const byUid=new Map(members.filter(m=>m.fields.role.stringValue==='student'&&m.fields.course?.stringValue!=='g12').map(m=>[id(m),m.fields.code.stringValue]));
     const roster=[...byUid.values()].sort();
     const groups=new Map(),received={};
     for(const doc of papers){
@@ -283,6 +284,7 @@ window.ClassCloud=(()=>{
       if(typeof result.idToken!=='string'||!result.idToken||typeof result.refreshToken!=='string'||!result.refreshToken)
         throw changed();
       const next=credentials(result,a.code,'student');
+      next.course=a.course;
       next.until=a.until;
       if(persisted===a){
         try{remember(next);}
@@ -541,10 +543,10 @@ window.ClassCloud=(()=>{
   async function readPapers(){
     const a=classMember('teacher');
     const path=paperPath.slice(1);
-    const [members,docs,privateRows,returned]=await Promise.all([list(a,'members',['role','code']),
+    const [members,docs,privateRows,returned]=await Promise.all([list(a,'members',['role','code','course']),
       list(a,path+'/handins'),list(a,path+'/markDrafts'),list(a,path+'/feedback')]);
     if(account!==a)throw Error('Signed out');
-    const roster=new Map(members.filter(m=>m.fields.role.stringValue==='student').map(m=>[id(m),m.fields.code.stringValue]));
+    const roster=new Map(members.filter(m=>m.fields.role.stringValue==='student'&&m.fields.course?.stringValue!=='g12').map(m=>[id(m),m.fields.code.stringValue]));
     if(new Set(roster.values()).size!==roster.size)throw Error('Duplicate student code.');
     const drafts=new Map(privateRows.map(d=>[id(d),d])),published=new Map(returned.map(d=>[id(d),d]));
     const byProfile=new Map();
@@ -613,6 +615,112 @@ window.ClassCloud=(()=>{
   }
   // Only the local teacher launcher supplies this per-run capability. Never
   // use a caller-supplied host or send session tokens from the public site.
+  const library='g12Weeks/library/',gradeRoster=new WeakMap();
+  const values=(row,mapper)=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,mapper(v)]));
+  function readReturn(doc){
+    if(!doc)return null;
+    return {marks:values(doc.fields.marks.mapValue.fields,v=>Number(v.integerValue)),
+      comment:doc.fields.comment.stringValue,stamp:doc.updateTime};
+  }
+  function readCopy(doc){
+    if(!doc)return null;
+    const f=doc.fields;
+    return {version:Number(f.version.integerValue),answers:values(f.answers.mapValue.fields,v=>v.stringValue),
+      stamp:doc.updateTime,received:time(f.received.timestampValue)};
+  }
+  function g12Work(){
+    const a=classMember('student');
+    if(a.course!=='g12')throw Error('Use your G12 account.');
+    function send(...args){
+      const active=classMember('student');
+      if(active.uid!==a.uid||active.course!=='g12')throw Error('Signed out');
+      return classRequest(active,...args);
+    }
+    const draft='drafts/'+a.uid,versionKey=n=>'versions/'+a.uid+'_'+n;
+    const snapshot=async path=>{
+      try{return await send('/'+library+path,'GET');}
+      catch(e){if(e.status===404)return null;throw e;}
+    };
+    const past=async n=>readCopy(await snapshot(versionKey(n)));
+    const current=async()=>readCopy(await snapshot(draft));
+    const name=path=>documents+'/'+library+path;
+    const same=(row,n,answers)=>row?.version===n&&window.G12Week.items.every(q=>answers[q.id]===row.answers[q.id]);
+    const fields=(n,answers)=>({uid:str(a.uid),version:num(n),answers:{mapValue:{fields:values(answers,str)}}});
+    const conflict=()=>Object.assign(Error('A different copy was saved. Reopen the assignment before making further changes.'),{code:'conflict'});
+    async function load(){
+      const versions=[];
+      for(let n=1;n<=10;n++){
+        const row=await past(n);
+        if(!row)break;
+        versions.push(row);
+      }
+      const copy=await current();
+      if(copy&&copy.version!==versions.length+1)throw conflict();
+      await Promise.all(versions.map(async v=>{
+        v.feedback=readReturn(await snapshot('feedback/'+a.uid+'_'+v.version));
+      }));
+      return {versions,draft:copy};
+    }
+    async function save(n,answers,stamp){
+      const write={update:{name:name(draft),fields:fields(n,answers)},
+        currentDocument:stamp?{updateTime:stamp}:{exists:false},updateTransforms:transform};
+      try{
+        const result=await send(':commit','POST',{writes:[write]});
+        return result.writeResults[0].updateTime;
+      }catch(e){
+        const actual=await current();
+        if(same(actual,n,answers))return actual.stamp;
+        if((actual?.stamp||null)!==(stamp||null)||await past(n))throw conflict();
+        throw e;
+      }
+    }
+    async function submit(n,answers,stamp){
+      const writes=[{update:{name:name(versionKey(n)),fields:fields(n,answers)},
+        currentDocument:{exists:false},updateTransforms:transform},
+        {delete:name(draft),currentDocument:{updateTime:stamp}}];
+      try{
+        const result=await send(':commit','POST',{writes});
+        return {version:n,answers,received:time(result.writeResults[0].transformResults[0].timestampValue),feedback:null};
+      }catch(e){
+        // An acknowledged duplicate is a success only for this exact copy.
+        const actual=await past(n);
+        if(same(actual,n,answers))return actual;
+        if(actual||(await current())?.stamp!==stamp)throw conflict();
+        throw e;
+      }
+    }
+    return {load,save,submit};
+  }
+  async function g12Roster(){
+    const a=classMember('teacher');
+    const [members,docs,returns]=await Promise.all([list(a,'members',['role','course','code']),
+      list(a,library+'versions'),list(a,library+'feedback')]);
+    if(a!==account)throw Error('Signed out');
+    const roster=new Map(members.filter(m=>m.fields.role.stringValue==='student'&&m.fields.course?.stringValue==='g12')
+      .map(m=>[id(m),{code:m.fields.code.stringValue,versions:[]}]));
+    gradeRoster.set(a,new Map([...roster].map(([uid,m])=>[m.code,uid])));
+    const byId=new Map(returns.map(d=>[id(d),readReturn(d)]));
+    for(const doc of docs){
+      const student=roster.get(doc.fields.uid.stringValue);
+      if(student)student.versions.push({...readCopy(doc),feedback:byId.get(id(doc))||null});
+    }
+    for(const m of roster.values())m.versions.sort((x,y)=>x.version-y.version);
+    return [...roster.values()].sort((x,y)=>x.code.localeCompare(y.code));
+  }
+  async function g12Mark(code,version,marks,comment,stamp){
+    const a=classMember('teacher'),uid=gradeRoster.get(a)?.get(code);
+    if(!uid)throw Error('Reload class.');
+    const name=documents+'/'+library+'feedback/'+uid+'_'+version;
+    const fields={uid:str(uid),version:num(version),marks:{mapValue:{fields:values(marks,num)}},comment:str(comment)};
+    const write={update:{name,fields},currentDocument:stamp?{updateTime:stamp}:{exists:false},updateTransforms:transform};
+    try{
+      const r=await classRequest(a,':commit','POST',{writes:[write]});
+      return {marks,comment,stamp:r.writeResults[0].updateTime};
+    }catch(e){
+      if([400,403,409,412].includes(e.status))throw Object.assign(Error('Refresh to compare versions.'),{code:'conflict'});
+      throw e;
+    }
+  }
   function localAssistant(){
     if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'||location.pathname!=='/teacher.html'||
        !/^#assist=[\w-]{43}$/.test(location.hash))return;
@@ -638,6 +746,8 @@ window.ClassCloud=(()=>{
     };
   }
   return Object.freeze({teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
+    get g12(){return account?.role==='student'&&account.course==='g12';},
+    g12Work,g12Roster,g12Mark,
     assist:localAssistant(),
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),

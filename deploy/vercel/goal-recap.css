@@ -55,6 +55,18 @@
 .recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}
 .recap .worked p{color:inherit;margin:3px 0 0}
 .recap-card+.recap-caption{border-top:1px solid var(--line);margin-top:0;padding-top:14px}
+.recap-fix .recap-body{scrollbar-width:thin;scrollbar-color:#adc9bf transparent}
+.recap-fix .recap-caption{margin-bottom:8px}
+.recap-fix-progress{display:flex;align-items:center;gap:14px;color:var(--leaf);font-size:14px;font-weight:650;margin-bottom:16px}
+.recap-fix-progress progress{flex:1;min-width:0;margin:0;height:7px}
+.recap-fix-skill{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:16px 0 10px;font-weight:640;font-size:14px}
+.recap-fix-skill small{font-size:13px;white-space:nowrap}
+.recap-fix .recap-prompt{font-size:clamp(17px,4vw,20px);font-weight:650;line-height:1.4;outline:none}
+.recap-fix .recap-next-fix{display:block;width:100%;font-size:16px;padding-inline:12px;margin:14px 0 10px}
+.recap-fix .recap-retry .primary{font-size:16px;min-height:46px}
+.recap-fix .recap-result:not(:empty){margin-bottom:6px}
+.recap-fix .recap-result:not(.is-fixed){outline:none}
+.recap-fix .recap-row{border-top:0}
 @media(max-width:380px){
   .recap-header{padding-block:9px}
   .recap-caption strong,.recap .recap-prompt{font-size:15px}

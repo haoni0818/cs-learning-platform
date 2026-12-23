@@ -97,19 +97,24 @@ async function execute() {
   if (location.name !== database || location.locationId !== 'asia-southeast1') throw Error();
   stage = 'roster';
   const roster = (await api.get('/' + root + 'members', {
-    ...options(), queryParams: {pageSize: '9', 'mask.fieldPaths': 'role'}
+    ...options(), queryParams: new URLSearchParams([
+      ['pageSize','11'],['mask.fieldPaths','role'],['mask.fieldPaths','course']
+    ])
   })).body;
-  if (roster.nextPageToken || roster.documents?.length !== 8) throw Error();
+  if (roster.nextPageToken || !Array.isArray(roster.documents)) throw Error();
   const roles = Object.create(null);
   const prefix = root + 'members/';
   for (const member of roster.documents) {
     const uid = member.name.slice(prefix.length);
     const role = member.fields?.role?.stringValue;
+    const course = member.fields?.course;
+    if (role === 'student' && course?.stringValue === 'g12') continue;
+    if (course && course.stringValue !== 'g11') throw Error();
     if (!member.name.startsWith(prefix) || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)
         || !['student','teacher'].includes(role) || Object.hasOwn(roles, uid)) throw Error();
     roles[uid] = {stringValue: role};
   }
-  if (Object.values(roles).filter(v => v.stringValue === 'student').length !== 7) throw Error();
+  if (Object.keys(roles).length !== 8 || Object.values(roles).filter(v => v.stringValue === 'student').length !== 7) throw Error();
   if (mode === 'preflight') return 'ready';
   docs[pack + '/internal/access'] = {roles: {mapValue: {fields: {...roles}}}};
   if (mode === 'apply') {

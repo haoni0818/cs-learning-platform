@@ -126,10 +126,11 @@ exports.Client = class {
     check(opts.skipLog.resBody && opts.skipLog.body);
     if (path === '/' + root) return {body: {name: root, locationId: 'REGION'}};
     if (path === '/' + docs + 'members') {
-      check(opts.queryParams['mask.fieldPaths'] === 'role');
+      check(opts.queryParams.getAll('mask.fieldPaths').join() === 'role,course');
       const documents = Array.from({length: COUNT}, (_, i) => ({
         name: docs + 'members/fake-' + i, fields: {role:{stringValue:i === 0 ? 'teacher':'student'}}
       }));
+      documents.push({name:docs+'members/senior',fields:{role:{stringValue:'student'},course:{stringValue:'g12'}}});
       return {body:{documents}};
     }
     check(store.has(path.slice(1)));

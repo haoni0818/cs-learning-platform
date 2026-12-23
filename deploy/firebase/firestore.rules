@@ -11,6 +11,13 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // The original seven accounts predate the course field. Students cannot
+    // edit membership, even if they change the chapter in their own profile.
+    function studentIn(course) {
+      return roleIs('student') &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('course','g11') == course;
+    }
+
     // Only trusted provisioning can assign roles or account codes.
     match /members/{uid} {
       allow get: if self(uid) || roleIs('teacher');
@@ -94,7 +101,7 @@ service cloud.firestore {
 
     match /handins/{doc} {
       allow get, list: if roleIs('teacher');
-      allow create: if roleIs('student') && validHandin(doc, request.resource.data);
+      allow create: if studentIn('g11') && validHandin(doc, request.resource.data);
     }
 
     // Original papers have a frozen audience as well as a live role check.
@@ -285,8 +292,8 @@ service cloud.firestore {
 
     match /studioSubmissions/{id} {
       // A student query must constrain owner to the caller's account.
-      allow get, list: if roleIs('teacher') || (roleIs('student') && self(resource.data.owner));
-      allow create: if roleIs('student') && newStudioSubmission(id, request.resource.data);
+      allow get, list: if roleIs('teacher') || (studentIn('g11') && self(resource.data.owner));
+      allow create: if studentIn('g11') && newStudioSubmission(id, request.resource.data);
       allow update: if roleIs('teacher') && studioTransition(id, resource.data, request.resource.data);
     }
 
@@ -305,7 +312,7 @@ service cloud.firestore {
     }
 
     match /studioPublished/{id} {
-      allow get, list: if roleIs('student') || roleIs('teacher');
+      allow get, list: if studentIn('g11') || roleIs('teacher');
       allow create: if roleIs('teacher') && studioId(id) && publishStudio(id, request.resource.data);
       allow delete: if roleIs('teacher') && studioId(id) && withdrawStudio(id);
     }
@@ -320,7 +327,70 @@ service cloud.firestore {
 
     match /studioVotes/{doc} {
       allow get, list: if roleIs('teacher');
-      allow create, update: if roleIs('student') && validStudioVote(doc, request.resource.data);
+      allow create, update: if studentIn('g11') && validStudioVote(doc, request.resource.data);
+    }
+
+    // Library systems. A saved draft is private and tied to exactly one
+    // pending version. Submitting consumes that draft in the same commit.
+    match /g12Weeks/library {
+      function fields() {
+        return ['book','log','clauses','rules','trace','program'];
+      }
+      function text(value, finalCopy) {
+        return value is string && value.size() <= 6000 && (!finalCopy || hasPaperText(value));
+      }
+      function validCopy(data, finalCopy) {
+        let answers = data.answers;
+        let version = data.version;
+        let prev = data.uid + '_' + string(version - 1);
+        return data.keys().hasOnly(['uid','answers','version','received']) &&
+          self(data.uid) && data.received == request.time &&
+          version is int && version >= 1 && version <= 10 &&
+          (version == 1 || exists(/databases/$(database)/documents/g12Weeks/library/versions/$(prev))) &&
+          answers is map && answers.keys().hasOnly(fields()) &&
+          text(answers.book, finalCopy) && text(answers.log, finalCopy) &&
+          text(answers.clauses, finalCopy) && text(answers.rules, finalCopy) &&
+          text(answers.trace, finalCopy) && text(answers.program, finalCopy);
+      }
+      function unsent(data) {
+        let key = data.uid + '_' + string(data.version);
+        return !existsAfter(/databases/$(database)/documents/g12Weeks/library/versions/$(key));
+      }
+      function consumesDraft(data) {
+        let path = /databases/$(database)/documents/g12Weeks/library/drafts/$(data.uid);
+        return get(path).data.answers == data.answers && get(path).data.version == data.version &&
+          !existsAfter(path);
+      }
+      function mark(x) {
+        return x is int && x >= 0 && x <= 5;
+      }
+      function validReturn(key, data) {
+        let m = data.marks;
+        let original = get(/databases/$(database)/documents/g12Weeks/library/versions/$(key)).data;
+        let next = original.uid + '_' + string(original.version + 1);
+        return data.keys().hasOnly(['uid','version','marks','comment','received']) &&
+          !existsAfter(/databases/$(database)/documents/g12Weeks/library/versions/$(next)) &&
+          data.received == request.time && original.uid == data.uid && original.version == data.version &&
+          data.comment is string && data.comment.size() <= 1000 && m is map && m.keys().hasOnly(fields()) &&
+          mark(m.book) && mark(m.log) && mark(m.clauses) && mark(m.rules) && mark(m.trace) && mark(m.program);
+      }
+      match /drafts/{uid} {
+        allow get, delete: if self(uid) && studentIn('g12');
+        allow create, update: if self(uid) && studentIn('g12') &&
+          validCopy(request.resource.data,false) && unsent(request.resource.data);
+      }
+      match /versions/{key} {
+        allow get, list: if roleIs('teacher');
+        allow get: if studentIn('g12') && ownPaperPath(key);
+        allow create: if studentIn('g12') && validCopy(request.resource.data,true) &&
+          key == request.auth.uid + '_' + string(request.resource.data.version) &&
+          consumesDraft(request.resource.data);
+      }
+      match /feedback/{key} {
+        allow get, list: if roleIs('teacher');
+        allow get: if studentIn('g12') && ownPaperPath(key);
+        allow create, update: if roleIs('teacher') && validReturn(key,request.resource.data);
+      }
     }
 
     // All other methods, collections and subcollections are closed.

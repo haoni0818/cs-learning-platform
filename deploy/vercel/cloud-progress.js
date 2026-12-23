@@ -88,7 +88,8 @@ window.CloudProgress=(()=>{
       return true;
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
-  function leave(){
+  async function leave(){
+    if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave())return;
     if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
     api.logout();location.reload();
@@ -115,7 +116,7 @@ window.CloudProgress=(()=>{
   async function refreshVisible(){
     // Recheck a clean tab once when the student returns. Never replace an
     // edit begun during the request, or a lesson still open on this device.
-    if(!refresh||checking||blocked||busy||dirty()||!api.code||document.hidden)return;
+    if(!refresh||checking||blocked||busy||dirty()||!api.code||document.hidden||window.G12Homework?.active)return;
     const prior=head;
     checking=true;
     try{
@@ -125,7 +126,7 @@ window.CloudProgress=(()=>{
         if(!next||next.revision<=(prior?.revision||0)||next.version<(prior?.version||0))return;
         next={...next,payload:encode(JSON.parse(next.payload))};
       }catch{return;} // A failed background read must never interrupt practice.
-      if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior)return;
+      if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior||window.G12Homework?.active)return;
       const previous=current;
       head=next;current=next.payload;
       try{if(current===previous||refresh())return;}
@@ -148,7 +149,8 @@ window.CloudProgress=(()=>{
           password=null;
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
           if(!existing&&!sessionStorage.getItem(pendingKey())){
-            const options=local.candidates();
+            // A legacy G11 submission cannot become a G12 hand-in.
+            const options=local.candidates().filter(o=>!api.g12||!o.state.homework);
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
@@ -167,7 +169,10 @@ window.CloudProgress=(()=>{
             // device wins the first write, the transaction refuses to replace it.
             // Visiting from a new browser alone must not close the import
             // opportunity on the device where the student actually practised.
-            if(candidates.length)pending(encode(chosen?chosen.state:fresh()));
+            if(candidates.length){
+              const start=chosen?chosen.state:fresh();
+              pending(encode(api.g12?{...start,chapter:3}:start));
+            }
           }
           api.persist();
           location.reload();

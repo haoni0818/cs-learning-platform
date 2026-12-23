@@ -87,10 +87,11 @@ PAGE = """<!doctype html>
 </form>
 <section id="dashboard" hidden aria-labelledby="class-heading">
   <div class="bar">
-    <h1 id="class-heading" tabindex="-1">Chapter 1 · Week 1</h1>
+    <h1 id="class-heading" tabindex="-1">Class homework</h1>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <section id="g12-teacher" class="panel" hidden></section>
   <section id="teacher-papers" class="panel" hidden aria-labelledby="paper-heading">
     <div class="bar">
       <h2 id="paper-heading">Original exam questions</h2>
@@ -169,11 +170,15 @@ def render():
         (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "teacher-marking.js").read_text("utf-8"),
         (assets / "teacher-group.js").read_text("utf-8"),
+        (assets / "oop-tasks.js").read_text("utf-8"),
+        (assets / "g12-week.js").read_text("utf-8"),
+        (assets / "g12-teacher.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
              + (assets / "studio-teacher.css").read_text("utf-8")
+             + (assets / "g12-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8"))

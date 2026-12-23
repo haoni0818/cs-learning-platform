@@ -1,0 +1,47 @@
+// Keep class acknowledgements separate from private accounts. Link only verified PRs.
+(() => {
+  'use strict';
+  const credits = [
+    {alias:'ZJC', contribution:'Flashcard drafts'},
+  ];
+  if (!credits.length || typeof document === 'undefined') return;
+  const footer = document.querySelector('body > footer');
+  if (!footer) return;
+
+  function add(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  }
+
+  const button = add(footer, 'button', 'Contributors');
+  footer.style.columnGap = '1rem';
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.onclick = () => {
+    const dialog = add(document.body, 'dialog');
+    dialog.setAttribute('aria-labelledby', 'contributors-title');
+    const head = add(dialog, 'div', '', 'profile-title');
+    add(head, 'h2', 'Contributors').id = 'contributors-title';
+    const close = add(head, 'button', '', 'close-profiles');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close contributors');
+    close.onclick = () => dialog.close();
+    for (const {alias, handle, contribution, pr} of credits) {
+      const item = add(dialog, 'section', '', 'worked');
+      add(item, 'strong', handle ? '@' + handle : alias);
+      add(item, 'p', contribution);
+      if (!Number.isSafeInteger(pr) || pr < 1) continue;
+      const link = add(item, 'a', 'View on GitHub #' + pr + ' ↗', 'exit');
+      link.style.display = 'inline-block';
+      link.style.paddingBlock = '12px';
+      link.href = 'https://github.com/haoni0818/cs-learning-platform/pull/' + pr;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+  };
+})();

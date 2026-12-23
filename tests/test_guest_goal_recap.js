@@ -1,0 +1,103 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../deploy/vercel/goal-recap.js'),'utf8');
+
+function mount(focus='fix',fixed=[]){
+  let active,closed=0,save=true;
+  const calls=[],offers=[],marks=[];
+  const body={children:[],isConnected:true,append(node){node.parent=this;this.children.push(node);}};
+  const all=(name,root=body)=>root.children.flatMap(n=>[
+    ...(n.tag===name||n.className.split(' ').includes(name.slice(1))?[n]:[]),...all(name,n)]);
+  const get=(name,root)=>all(name,root)[0];
+  const node=tag=>({
+    tag,children:[],className:'',append:body.append,setAttribute(){},showModal(){},
+    get classList(){return {add:name=>{this.className+=' '+name;}};},
+    get isConnected(){return !!this.parent?.isConnected;},
+    querySelector(name){return get(name,this);},
+    focus(){active=this;},select(){},scrollIntoView(){},
+    after(n){n.remove();n.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,n);},
+    remove(){this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null;},
+    replaceChildren(){for(const n of [...this.children])n.remove();},
+    close(){this.onclose();}
+  });
+  const trigger=node('button');body.append(trigger);
+  const window={GuestNetworks:{
+    choices(form,item,add){add(form,'input');return form;},
+    read(form){return get('input',form).value;}
+  }};
+  vm.runInNewContext(source,{window,document:{createElement:node,body,activeElement:trigger}});
+  const rows=[false,true,false].map((correct,id)=>({
+    id,index:0,correct,skill:{name:'Skill '+id},
+    item:{prompt:'Question '+id,format:id===2?'choice':'denary',answer:'2',options:['1','2'],tips:['Check the unit.']}
+  }));
+  const original=JSON.stringify(rows);
+  window.GoalRecap.open({
+    rows,focus,daily:true,date:'Today',card:{id:1,front:'Front',back:'Back',topic:'Topic'},
+    terms:(n,t)=>{n.textContent=t;},corrected:r=>fixed.includes(r.id),
+    check(item,value){if(!value)throw Error('Answer required');return item.answer===value;},
+    record(row,right,code){calls.push([row.id,right,code]);return save;},
+    offer:(host,id)=>offers.push(id),marks:{mount:(host,ref)=>marks.push(ref.id)},
+    closed:()=>{closed++;},
+  });
+  const submit=value=>{
+    const form=get('form');
+    get('input',form).value=value;
+    form.onsubmit({preventDefault(){}});
+  };
+  return {get,all,submit,calls,offers,marks,setSave:value=>{save=value;},
+    active:()=>active,trigger,closed:()=>closed,unchanged:()=>assert.equal(JSON.stringify(rows),original)};
+}
+
+test('guided retries require a saved correct result and an explicit action to advance',()=>{
+  const {get,all,submit,calls,offers,marks,setSave,active,trigger,closed,unchanged}=mount();
+  const count=get('.recap-fix-progress').children[0],score=get('.recap-caption').children[1];
+  assert.equal(count.textContent,'0 of 2 corrected');
+  assert.equal(all('.recap-row').length,1);
+  assert.equal(active().textContent,'Question 0');
+  submit('');assert.equal(calls.length,0);
+  submit('1');setSave(false);submit('2');
+  assert.match(get('.recap-result').textContent,/Could not save/);
+  assert.equal(count.textContent,'0 of 2 corrected');
+  assert.equal(get('.recap-next-fix'),undefined);
+  setSave(true);submit('2');
+  assert.equal(count.textContent,'1 of 2 corrected');
+  assert.equal(get('.recap-prompt').textContent,'Question 0');
+  assert.ok(get('.recap-solution'));
+  assert.deepEqual(offers,[0]);
+  const next=get('.recap-next-fix');
+  assert.equal(next.textContent,'Next missed question');
+  next.onclick();next.onclick();
+  assert.equal(active().textContent,'Question 2');
+  assert.equal(get('.recap-next-fix'),undefined);
+  submit('1');assert.match(get('.recap-result').textContent,/Check the unit/);
+  submit('2');
+  assert.equal(count.textContent,'2 of 2 corrected');
+  assert.equal(score.textContent,'Original score · 1 / 3');
+  assert.equal(closed(),0);
+  assert.deepEqual(marks,[0,2]);
+  assert.deepEqual(offers,[0,2]);
+  assert.deepEqual(calls.map(c=>c.slice(0,2)),[[0,false],[0,true],[0,true],[2,false],[2,true]]);
+  assert.equal(active().textContent,'Back to Today');
+  active().onclick();
+  assert.equal(closed(),1);
+  assert.equal(active(),trigger);
+  unchanged();
+});
+
+test('guided and ordinary recaps skip corrected misses while preserving card focus',()=>{
+  const guided=mount('fix',[0]);
+  assert.equal(guided.active().textContent,'Question 2');
+  assert.equal(guided.get('.recap-fix-progress').children[0].textContent,'1 of 2 corrected');
+  const complete=mount('fix',[0,2]);
+  assert.equal(complete.get('form'),undefined);
+  assert.equal(complete.active().textContent,'Back to Today');
+  assert.deepEqual(complete.calls,[]);
+  const daily=mount('daily',[0]);
+  assert.deepEqual(daily.all('.recap-row').map(n=>n.open),[false,false,true,false]);
+  assert.equal(daily.get('.recap-fix-progress'),undefined);
+  const card=mount('card',[0]);
+  assert.deepEqual(card.all('.recap-row').map(n=>n.open),[true,false,false,false]);
+});

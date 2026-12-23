@@ -24,10 +24,11 @@ def build(out, config):
     source = build_pages.ROOT / 'deploy/vercel'
     public = (source / 'cloud.js').read_text('utf-8')
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
-    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'cloud-progress']
+    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'cloud-progress',
+               'g12-week', 'g12-homework', 'contributors']
     code = ';\n'.join((source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
-                       for name in ('student-login', 'student-password', 'import-profile'))
+                       for name in ('student-login', 'student-password', 'import-profile', 'g12-homework'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
     index = build_pages.build(out)

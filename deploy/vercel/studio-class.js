@@ -30,7 +30,7 @@ window.StudioClass=(()=>{
   }
   async function suggest(host,state,open,skills=[]){
     const cloud=window.ClassCloud;
-    if(!cloud?.code)return;
+    if(!cloud?.code||cloud.g12)return;
     const slot=document.createElement('div');slot.className='studio-recommend';host.append(slot);
     try{
       const [posts,mine]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);
