@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2ZjEqFlJJXU/8l4nTsFO44TuXLNhJScEwuI5x90WuHE='; style-src 'sha256-DPlTNJtHdWbjOeqaMDmJPWj+HUiFTjaiQTbXfyg2XY8='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-f+LGKUu89pq1gKfRS9md4L+Y+414nXO0DY7YlH7W8xg='; style-src 'sha256-bCbGufEV1C9/SusUsqvpE47imlzyGOrfd0VzQr5czpk='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -463,6 +463,11 @@ button.qr-withdrawn:hover{background:#fff2e8}
  .pct-choices button{font-size:.83rem;padding-inline:6px}
 }
 #teacher-papers{overflow-wrap:anywhere}
+.receipt-check{padding:0 14px;margin:12px 0;background:#f2f8f5;border-radius:12px;color:#274638}
+.receipt-check[open]{padding-bottom:14px}
+.receipt-check summary{font-size:.92rem;font-weight:650;cursor:pointer;padding:12px 0;color:#145744}
+.receipt-check h4{margin:14px 0 4px}
+.receipt-check p{font-size:.88rem;margin:4px 0;line-height:1.5}
 #teacher-papers h2{margin:0}
 #paper-preview{font-size:.88rem;padding:8px 12px;min-height:40px}
 #paper-view.preview .paper-tools,#paper-view.preview .paper-compare{grid-template-columns:minmax(0,1fr)}
@@ -636,6 +641,91 @@ button.qr-withdrawn:hover{background:#fff2e8}
   .pg-head h3{font-size:1rem}
   .pg-foot{gap:0;font-size:.835rem}
 }
+.sd-dock{display:inline-flex;align-items:center;position:relative;font-size:14px;line-height:1.48;color:var(--ink,#173a36)}
+.sd-dock [hidden],.pp-sheet [hidden],.wk-field[hidden]{display:none!important}
+.sd-dock button,.sd-help button,.wk .sd-dock button{font:inherit;font-weight:600;padding:7px 11px;min-height:34px;border-radius:9px;color:var(--leaf,#096a55);background:var(--pale,#e6f5ee);border:0;cursor:pointer}
+.sd-dock .sd-toggle:before,.sd-notes strong:before{display:inline-block;content:"";width:13px;height:15px;border:1.7px solid currentColor;border-radius:3px;margin:0 9px -3px 0;background:linear-gradient(90deg,transparent 24%,currentColor 25% 32%,transparent 33%)}
+.sd-dock .sd-notes{position:fixed;z-index:100;top:80px;right:20px;width:min(330px,calc(100vw - 24px));padding:20px;background:white;border-radius:18px;box-shadow:0 12px 48px #18392e21;border:1px solid var(--line,#d9e6df);max-height:calc(100dvh - 100px);overflow:auto;text-align:left}
+.sd-row,.sd-cats{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.sd-notes strong{font-size:18px}
+.sd-notes button:hover,.sd-toggle:hover{filter:brightness(.95)}
+.sd-notes .sd-close,.sd-notes .sd-foot button{background:transparent;color:var(--muted,#536e69);font-size:19px;line-height:1;padding:2px 6px}
+.sd-notes .sd-new{background:var(--leaf,#096a55);color:white}
+.sd-cats button,.wk .sd-cats button{flex:1 0 40%;padding:6px 8px;font-size:13px;background:var(--paper,#f7faf8);color:var(--muted,#536e69)}
+.sd-cats button[aria-pressed=true]{background:var(--pale,#e6f5ee);color:#10664f}
+.sd-body :is(input,textarea,select),.wk .sd-body :is(input,textarea,select){font:inherit;color:var(--ink,#173a36);display:block;width:100%;padding:10px 0;border:0;background:white;min-height:36px;border-radius:0;box-shadow:none}
+.sd-body .sd-title{font-size:17px;font-weight:650;border-bottom:1px solid var(--line,#d9e6df)}
+.sd-body .sd-memo{resize:vertical;min-height:145px;line-height:29px;background:repeating-linear-gradient(#fff 0 28px,#ebefec 28px 29px) 0 9px;font-size:15px}
+.sd-foot{margin:10px 0;color:var(--muted,#536e69)}.sd-notes .sd-foot button{font-size:12px}
+.sd-status{display:block;border-top:1px solid var(--line,#d9e6df);padding-top:12px;color:var(--muted,#536e69);font-size:12px}
+.sd-list{max-height:42vh;overflow:auto}.sd-list button{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere}
+.sd-list small{font-weight:400;display:block;color:var(--muted,#536e69)}
+.sd-due{color:var(--muted,#536e69);font-size:14px;font-weight:550}.sd-due.expired{color:#994e16}
+.sd-stage{position:relative;container-type:inline-size}.sd-stage canvas{width:100%}
+.sd-layer,.sd-layer svg,.sd-board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sd-layer svg,.sd-board svg{stroke-width:4;fill:none}
+.sd-layer.sd-placing{pointer-events:auto;cursor:crosshair}
+.sd-layer .sd-blank,.sd-layer button.sd-port,.sd-board button.sd-port{pointer-events:auto;display:block;position:absolute;margin:0;padding:0;min-height:0;min-width:0;box-sizing:border-box;border:1.5px solid #359c81;border-radius:5px;background:#e5fcf3de;color:var(--ink,#173a36);text-align:center;font:550 2.25cqw/1.1 system-ui,sans-serif}
+.sd-layer .sd-blank:focus{background:#fff;outline:2px solid var(--leaf,#096a55)}
+.sd-board{position:relative;container-type:inline-size}
+.sd-layer button.sd-port{background:transparent;border:0}
+.sd-port:after{content:"";position:absolute;width:1.7cqw;height:1.7cqw;border-radius:100%;top:50%;background:white;border:2px solid #278c71;transform:translateY(-50%)}
+.sd-left:after{right:-1.1cqw}.sd-right:after{left:-1.1cqw}
+.sd-port:is(.sd-active,.sd-connected):after{background:var(--cord);border-color:white;box-shadow:0 0 0 2px var(--cord)}
+.sd-port:hover,.sd-port.sd-active{outline:2px solid #299e7d;cursor:pointer}
+.sd-mode{border:1px solid var(--line,#d9e6df);background:var(--paper,#f7faf8);color:var(--leaf,#096a55);padding:7px;border-radius:8px;font:inherit;font-size:14px;font-weight:650;max-width:100%}
+.sd-help{color:var(--muted,#536e69);font-size:15px;line-height:1.65}.sd-help button{display:block;margin-top:10px}
+textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monospace;tab-size:4;background:#fcfefc;color:var(--ink,#173a36);border:1.5px solid #a8c8bc;border-radius:12px;padding:12px 14px;min-height:245px;white-space:pre}
+.sd-code::placeholder{color:var(--muted,#536e69)}
+@media(max-width:600px){.sd-dock .sd-notes{right:12px;top:auto;bottom:16px;max-height:80dvh}.sd-mode{font-size:12px}.sd-zoomed{min-width:550px}}
+
+.sd-index{width:100%;min-height:44px;display:flex;grid-column:1/-1;align-items:center;flex-wrap:wrap;gap:7px;margin:14px 0 0}
+.sd-index button{min-width:36px;min-height:36px;border-radius:9px;background:var(--paper,#f7faf8);color:var(--muted,#536e69);font-size:14px}
+.sd-index .done{background:var(--pale,#e6f5ee);color:var(--leaf,#096a55)}
+.sd-index [aria-current]{background:var(--leaf,#096a55);color:white}
+@media(min-width:940px){
+  .pp-sheet:has(.sd-index){grid-template-rows:auto auto auto auto 1fr}
+  .pp-sheet:has(.sd-index) .pp-response{grid-row:4/6}
+}
+.sd-sync:not(:empty){font-size:13px;color:var(--leaf,#096a55);padding:7px 10px;background:var(--pale,#e6f5ee);margin:0 0 12px;border-radius:8px}
+.sd-symbols{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex-basis:100%;margin:6px 0 8px}
+.sd-symbols button,.wk .sd-symbols button{display:inline-grid;place-items:center;margin:0;background:var(--paper,#f7faf8);color:var(--leaf,#096a55);border:1px solid var(--line,#d9e6df);border-radius:7px;padding:5px 8px;min-height:33px;min-width:33px;font:600 14px/1.2 ui-monospace,monospace;cursor:pointer}
+.sd-symbols>button:first-child,.wk .sd-symbols>button:first-child{background:var(--leaf,#096a55);color:white;font-size:20px;padding:3px 12px}
+.sd-symbols button:enabled:hover,.wk .sd-symbols button:enabled:hover{background:var(--pale,#e6f5ee);color:var(--ink,#173a36)}
+.sd-symbols button:disabled{opacity:.45}
+.sd-symbols .sd-indent{display:inline-flex;gap:5px}
+.sd-symbols small{flex-basis:100%;color:var(--muted,#536e69);font-size:13px;line-height:1.45;margin-top:3px}
+.wk .wk-text input.sd-inline{display:inline-block;width:9em;max-width:94%;min-height:34px;padding:4px 8px;margin:4px 2px;border:1px solid #8ac0aa;border-radius:6px;background:#effaf5;color:var(--ink,#173a36);font:inherit;text-align:center}
+.sd-sample{min-width:0}.sd-sample textarea{width:100%;max-width:100%}
+.wk .sd-board button.sd-port{font-size:clamp(10px,2.6cqw,17px);overflow:auto;white-space:normal}
+.sd-teacher-preview .sd-sample{max-width:760px;margin-bottom:14px;padding:16px;background:var(--paper,#f7faf8);border-radius:10px}
+
+.sd-dock .sd-notes .sd-cats button{flex:1 0 43%;padding:6px;font-size:13px}
+.sd-notes .sd-list button{white-space:normal}
+.sd-notes .sd-status{line-height:1.45}
+.pp-sheet .sd-help{margin:4px 0 12px}
+.sd-symbols button:first-child{box-shadow:none}
+.sd-symbols button{font-family:Consolas,ui-monospace,monospace}
+.sd-symbols>button:first-child{font-family:inherit}
+.sd-symbols small{font-weight:400}
+.sd-mode{min-height:40px}
+.sd-sync:empty{display:none}
+.sd-layer .sd-blank{font-family:inherit}
+.sd-closed{grid-column:1/-1}
+.sd-private{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;cursor:pointer}
+.sd-private input{width:18px;height:18px;accent-color:var(--leaf,#096a55);flex:none}
+.sd-credit,.wk .sd-credit,.library .sd-credit{display:block;color:#45645f;font:400 13px/1.45 system-ui,sans-serif;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
+.sd-credit strong,.wk .sd-credit strong,.library .sd-credit strong{display:inline;color:#056852;font-size:inherit;font-weight:680}
+.paper-gate .sd-credit,.sd-notes .sd-credit{border-top:1px solid var(--line,#d9e6df);padding-top:12px;margin-top:14px}
+.sd-dock{gap:9px;flex-wrap:wrap;max-width:100%}
+.sd-dock>.sd-credit,.wk .sd-dock>.sd-credit,.library .sd-dock>.sd-credit{font-size:12px}
+.wk .wk-brief .sd-credit{color:inherit;margin-top:5px}
+.wk .wk-brief .sd-credit strong{color:inherit}
+@media(max-width:720px){
+  .sd-dock{flex-basis:100%;gap:8px}
+  .sd-dock>.sd-credit{flex:1;min-width:130px}
+}
+@media print{.sd-credit,.sd-dock{display:none!important}}
 .wk-panel>summary,.wk summary{cursor:pointer;font-weight:650;color:#145744;line-height:1.45;padding:8px 0}
 .wk{min-width:0;max-width:100%;color:#173a31;overflow-wrap:anywhere;line-height:1.5;font-size:1rem}
 .wk *{box-sizing:border-box}
@@ -910,6 +1000,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
     </div>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
+    <details id="paper-deadlines" class="receipt-check" hidden></details>
     <details id="paper-insights" hidden></details>
     <div id="paper-modes" role="group" aria-label="Mark papers" hidden>
       <button type="button" id="paper-by-student" aria-pressed="true" aria-controls="paper-accounts">By student</button>
@@ -974,7 +1065,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=c3368cf757b7"></script>
+<script src="./cloud.js?v=f686f4f6ccaf"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -4234,6 +4325,51 @@ function createG12Insights(host, items, add) {
 }
 
 'use strict';
+// Only uses the already validated, submitted histories on the teacher page.
+// Device clocks, assignment drafts and later revisions never replace a receipt.
+window.WeekOneReceipts=(()=>{
+  const dates={g11:'2026-12-28',g12:'2026-12-27'};
+  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',month:'short',
+    day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  function summary(course,rows){
+    const end=Date.parse(dates[course]+'T00:00:00+08:00')+86400000;
+    const groups={onTime:[],late:[],missing:[],check:[]};
+    for(const {code,versions} of rows){
+      if(!Array.isArray(versions)||versions.some(v=>!Number.isFinite(Date.parse(v.received)))){
+        groups.check.push(code);continue;
+      }
+      if(!versions.length){groups.missing.push(code);continue;}
+      const eligible=versions.filter(v=>Date.parse(v.received)<end);
+      const last=versions.at(-1);
+      const included=eligible.at(-1)||last;
+      const stamp=v=>'V'+v.version+' · '+fmt.format(Date.parse(v.received));
+      let note=code+' · '+stamp(included);
+      if(included!==last)note+=' · Later revision '+stamp(last);
+      groups[eligible.length?'onTime':'late'].push(note);
+    }
+    return groups;
+  }
+  function render(host,course,rows){
+    if(!host)return;
+    host.replaceChildren();host.hidden=rows===null;
+    if(!rows){host.open=false;return;}
+    const counts=summary(course,rows);
+    function add(tag,label){
+      const node=document.createElement(tag);
+      node.textContent=label;host.append(node);return node;
+    }
+    add('summary','Deadline check · '+dates[course]+' at 23:59 Shanghai');
+    add('p','Use Refresh class to check the latest receipts. Only submitted versions count. A later revision leaves the last on-time version in this list.');
+    for(const [key,label] of [['onTime','On time'],['late','Late only'],['missing','Not submitted'],['check','Check history']]){
+      if(key==='check'&&!counts.check.length)continue;
+      add('h4',label+' · '+counts[key].length);
+      for(const line of counts[key].sort())add('p',line);
+    }
+  }
+  return {render,summary};
+})();
+
+'use strict';
 
 // Keep G12 work out of the Chapter 1 roster and the shared practice reports.
 // An edit belongs to one immutable receipt. Only an explicit save or return
@@ -4289,6 +4425,7 @@ window.G12Teacher = (() => {
     preview.open = false;
     preview.querySelectorAll('details').forEach(item => { item.open = false; });
     insights.reset();
+    window.WeekOneReceipts?.render(deadlines,'g12',null);
     roster.replaceChildren();
     view.replaceChildren();
     status.textContent = count.textContent = '';
@@ -4316,6 +4453,7 @@ window.G12Teacher = (() => {
   const heading = add(box, 'summary');
   add(heading, 'strong', 'G12 · Week 1 · ' + week.title);
   const count = add(heading, 'span', '', 'badge');
+  const deadlines = window.WeekOneReceipts && add(box,'details',undefined,'receipt-check');
   const roster = add(box, 'div', undefined, 'g12-roster');
   const review = add(box, 'details', undefined, 'g12-insights');
   const insights = createG12Insights(review, week.items, add);
@@ -4334,6 +4472,7 @@ window.G12Teacher = (() => {
 
   function drawRoster() {
     roster.replaceChildren();
+    window.WeekOneReceipts?.render(deadlines,'g12',ready?rows:null);
     insights.render(rows);
     const submitted = rows.filter(r => r.versions.length);
     const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;
@@ -5145,6 +5284,7 @@ window.PaperCardTeacher=(()=>{
   function reset(){
     marking?.reset();
     insights?.reset();
+    window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
     epoch++;rows.clear();rosterSize=0;close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
@@ -5193,6 +5333,10 @@ window.PaperCardTeacher=(()=>{
   function present({ready,missing,invalid,total}){
     rows=ready;
     rosterSize=total;
+    window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',[
+      ...Array.from(ready,([code,versions])=>({code,versions})),
+      ...missing.map(code=>({code,versions:[]})),...invalid.map(code=>({code,versions:null}))
+    ]);
     marking?.sync(rows);
     insights?.render(rows);
     totals();
@@ -5241,6 +5385,7 @@ window.PaperCardTeacher=(()=>{
     }catch(err){
       if(ticket!==epoch||dashboard.hidden||expired(err)||!applicable())return false;
       status.className='wrong';
+      window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
       status.textContent=(count.textContent?'Showing the previous receipts. ':'')+'Could not check original papers. Use Refresh class to retry.';
       return false;
     }
@@ -5749,6 +5894,264 @@ window.TeacherTopics = (() => {
 })();
 
 'use strict';
+window.AnswerEditors=(()=>{
+  const el=(p,tag,cls='',text='')=>{
+    const x=document.createElement(tag);x.className=cls;x.textContent=text;p.append(x);return x;
+  };
+  function button(p,text,fn,cls=''){
+    const b=el(p,'button',cls,text);b.type='button';b.onclick=fn;return b;
+  }
+  const contributor='Jenny Jia · Class of 2028';
+  // UI attribution only. Keep student records, reports and exports independent.
+  function credit(host,feature){
+    const line=el(host,'small','sd-credit',feature+' by ');
+    el(line,'strong','','Jenny Jia');
+    line.append(' · Class of 2028');
+    return line;
+  }
+  function plain(area){
+    area.spellcheck=false;area.autocomplete='off';area.autocapitalize='off';
+    area.setAttribute('autocorrect','off');area.setAttribute('data-gramm','false');
+    area.setAttribute('data-lt-active','false');area.setAttribute('data-gramm_editor','false');
+  }
+  const step='    ';
+  function statement(line){
+    return line.replace(/"[^"]*"|'[^']*'/g,'?').split('//')[0].trim().toUpperCase();
+  }
+  function opener(s){
+    const m=s.match(/^(?:(?:PUBLIC|PRIVATE)\s+)?(IF|FOR|WHILE|REPEAT|CASE|FUNCTION|PROCEDURE|TYPE|CLASS)\b/);
+    if(!m||m[1]==='TYPE'&&s.includes('='))return '';
+    return m[1];
+  }
+  function closes(s){
+    if(/^(ELSE|ELSEIF|THEN)\b/.test(s))return 'IF';
+    if(/^OTHERWISE\b/.test(s))return 'CASE';
+    if(/^UNTIL\b/.test(s))return 'REPEAT';
+    if(/^NEXT\b/.test(s))return 'FOR';
+    return s.match(/^END\s*(IF|WHILE|CASE|FOR|PROCEDURE|FUNCTION|TYPE|CLASS)\b/)?.[1];
+  }
+  const space=line=>line.match(/^[ \t]*/)[0];
+  // Resolve closing words against the actual indentation of their opener.
+  function indentation(before){
+    const lines=before.split('\n'),line=lines.pop(),s=statement(line);
+    let current=space(line);
+    const match=closes(s);
+    if(match){
+      const stack=[];
+      for(const l of lines){
+        const t=statement(l),start=opener(t);
+        if(start)stack.push({type:start,pad:space(l)});
+        else if(/^(?:END|NEXT\b|UNTIL\b)/.test(t)&&closes(t)&&stack.at(-1)?.type===closes(t))stack.pop();
+      }
+      const start=stack.reverse().find(o=>o.type===match);
+      if(start)current=start.pad+(/^OTHERWISE\b/.test(s)?step:'');
+    }
+    const more=(opener(s)&&(!/^IF\b/.test(s)||/\bTHEN$/.test(s)))||
+      /^(ELSE|ELSEIF|THEN)\b/.test(s)||/^(OTHERWISE|[^:]+:)$/.test(s);
+    return {current,next:current+(more?step:'')};
+  }
+  function code(area){
+    plain(area);area.classList.add('sd-code');area.wrap='off';
+    area.placeholder='Write your pseudocode here…';area.rows=12;
+    const bar=document.createElement('div');bar.className='sd-symbols';
+    bar.setAttribute('role','group');bar.setAttribute('aria-label','CIE pseudocode symbols');
+    (area.closest('label')||area).before(bar);
+    const locked=()=>area.disabled||area.readOnly;
+    function insert(text,a=area.selectionStart,b=area.selectionEnd){
+      if(locked()||area.maxLength>=0&&area.value.length-b+a+text.length>area.maxLength)return false;
+      area.focus({preventScroll:true});area.setSelectionRange(a,b);
+      // Use the native editing history where supported.
+      if(!document.execCommand?.('insertText',false,text)){
+        area.setRangeText(text,a,b,'end');
+        area.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      return true;
+    }
+    function indent(out){
+      const a=area.selectionStart,b=area.selectionEnd,v=area.value;
+      if(a===b&&!out)return insert(step);
+      const start=v.slice(0,a).lastIndexOf('\n')+1;
+      const end=b>a&&v[b-1]==='\n'?b-1:b;
+      const cut=v.slice(start,end),lines=cut.split('\n');
+      const result=lines.map(l=>out?l.replace(/^(\t| {1,4})/,''):step+l);
+      if(result.join('\n')===cut)return;
+      if(insert(result.join('\n'),start,end)){
+        const left=Math.max(start,a+result[0].length-lines[0].length);
+        area.setSelectionRange(left,b+result.join('\n').length-cut.length);
+      }
+    }
+    for(const [symbol,title] of [['←','Assign'],['<>','Not equal to'],['<=','Less than or equal to'],['>=','Greater than or equal to'],['DIV','Integer division'],['MOD','Remainder'],['AND','Logical AND'],['OR','Logical OR'],['NOT','Logical NOT'],['&','Concatenate']]){
+      const b=button(bar,symbol,()=>insert(symbol));b.title=title;
+    }
+    const keys=el(bar,'span','sd-indent');
+    button(keys,'⇤',()=>indent(true)).title='Decrease indent';
+    button(keys,'⇥',()=>indent(false)).title='Increase indent';
+    for(const b of bar.children)b.onmousedown=e=>e.preventDefault();
+    el(bar,'small','','Auto-indent on Enter · Shift + Tab to outdent · No autocomplete');
+    function newline(e){
+      const a=area.selectionStart,v=area.value.slice(0,a),line=v.slice(v.lastIndexOf('\n')+1);
+      const {current,next}=indentation(v);
+      e.preventDefault();
+      if(current===space(line))insert('\n'+next);
+      else insert(current+line.trimStart()+'\n'+next,a-line.length);
+    }
+    // On touch keyboards there may be no Enter keydown.
+    area.onbeforeinput=e=>{
+      if(!locked()&&!e.isComposing&&e.cancelable&&e.inputType==='insertLineBreak')newline(e);
+    };
+    let escape=false;
+    area.onkeydown=e=>{
+      if(locked()||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey)return;
+      const skip=escape;escape=e.key==='Escape';
+      if(e.key==='Tab'&&!skip){
+        e.preventDefault();indent(e.shiftKey);
+      }else if(e.key==='Enter')newline(e);
+    };
+    function align(e){
+      if(locked()||e.isComposing||e.inputType!=='insertText'||e.data?.length!==1)return;
+      const a=area.selectionStart,before=area.value.slice(0,a),line=before.slice(before.lastIndexOf('\n')+1);
+      if(!/^(ELSE|ELSEIF|OTHERWISE|NEXT|UNTIL|END\s*(IF|FOR|CASE|WHILE|TYPE|FUNCTION|PROCEDURE|CLASS))$/i.test(line.trim())||
+        /\w/.test(area.value.charAt(a)))return;
+      const pad=space(line),{current}=indentation(before);
+      if(pad.length>current.length)area.setRangeText(current,a-line.length,a-line.length+pad.length,'preserve');
+    }
+    area.addEventListener('input',align,true);
+    const sync=()=>{for(const b of bar.querySelectorAll('button'))b.disabled=locked();};
+    const observer=new MutationObserver(sync);
+    observer.observe(area,{attributes:true,attributeFilter:['disabled','readonly']});sync();
+    return ()=>{observer.disconnect();bar.remove();area.removeEventListener('input',align,true);
+      area.classList.remove('sd-code');area.wrap='soft';area.onkeydown=area.onbeforeinput=null;};
+  }
+  function replace(area,value){
+    if(area.disabled||area.readOnly||value.length>4000)return false;
+    area.value=value;area.dispatchEvent(new Event('input',{bubbles:true}));return true;
+  }
+
+  // Store readable strings in the existing answer field. Never replace
+  // legacy prose merely because a different input mode was selected.
+  function encodeBlanks(values){
+    return values.length===1?values[0]:
+      values.map((x,k)=>x.trim()?'['+(k+1)+'] '+x:'').filter(Boolean).join('\n');
+  }
+  function readBlanks(raw,n){
+    if(n===1)return /[\r\n]/.test(raw)?null:[raw];
+    const values=Array(n).fill('');
+    if(!raw)return values;
+    for(const line of raw.split('\n')){
+      const m=line.match(/^\[([1-9]\d*)\] (.+)$/);
+      if(!m||+m[1]>n)return null;
+      values[+m[1]-1]=m[2];
+    }
+    return encodeBlanks(values)===raw?values:null;
+  }
+  function matchable(raw,nLeft,nRight){
+    let previous=-1;
+    return !raw||raw.split('\n').every(line=>{
+      const m=line.match(/^([A-Z]) → ([1-9]\d*)$/);
+      if(!m)return false;
+      const i=m[1].charCodeAt(0)-65;
+      if(i<=previous||i>=nLeft||+m[2]>nRight)return false;
+      previous=i;
+      return true;
+    });
+  }
+  function linkBoard(host,area,left,right,height,labels=false){
+    const links=new Map(),nodes=[],svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 1000 '+height);svg.setAttribute('preserveAspectRatio','none');
+    host.append(svg);let selected=null;
+    function redraw(){
+      svg.replaceChildren();
+      for(const [i,j] of links){
+        const a=left[i],b=right[j],x=a.x+a.w,y=a.y+a.h/2,z=b.y+b.h/2;
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d','M'+x+' '+y+' C'+(x+108)+' '+y+' '+(b.x-108)+' '+z+' '+b.x+' '+z);
+        path.setAttribute('stroke',['#00846a','#7763c9','#c07d20','#2878b6'][i%4]);svg.append(path);
+      }
+      for(const {side,i,b} of nodes){
+        b.classList.toggle('sd-active',selected===i&&!side);
+        const k=side?[...links.keys()].find(key=>links.get(key)===i):i;
+        b.classList.toggle('sd-connected',links.has(k));
+        b.style.setProperty('--cord',['#00846a','#7763c9','#c07d20','#2878b6'][k%4]||'#00846a');
+      }
+    }
+    for(const [side,boxes] of [left,right].entries())boxes.forEach((box,i)=>{
+      const label=side?String(i+1):String.fromCharCode(65+i);
+      const b=button(host,labels?box.label:'',()=>{
+        if(area.disabled||area.readOnly)return;
+        if(!side&&selected!==i){selected=i;return redraw();}
+        if(selected===null){
+          selected=[...links.keys()].find(k=>links.get(k)===i)??null;return redraw();
+        }
+        if(!side||links.get(selected)===i)links.delete(selected);
+        else links.set(selected,i);
+        selected=null;redraw();
+        replace(area,[...links].sort((a,b)=>a[0]-b[0]).map(([a,b])=>String.fromCharCode(65+a)+' → '+(b+1)).join('\n'));
+      },'sd-port '+(side?'sd-right':'sd-left'));
+      b.setAttribute('aria-label',(side?'Right ':'Left ')+label+(box.label?' '+box.label:''));
+      place(b,box,height);nodes.push({side,i,b});
+    });
+    for(const m of area.value.matchAll(/^([A-Z]) → (\d+)$/gm)){
+      const a=m[1].charCodeAt(0)-65,b=Number(m[2])-1;
+      if(left[a]&&right[b])links.set(a,b);
+    }
+    redraw();
+  }
+  function place(node,b,h){
+    Object.assign(node.style,{left:b.x/10+'%',top:b.y/h*100+'%',width:b.w/10+'%',height:b.h/h*100+'%'});
+  }
+  function blanks(host,area,boxes,h){
+    const values=readBlanks(area.value,boxes.length);
+    boxes.forEach((b,i)=>{
+      const input=el(host,'input','sd-blank');plain(input);input.value=values[i];
+      input.setAttribute('aria-label','Blank '+(i+1));place(input,b,h);
+      input.oninput=()=>{
+        const old=values[i];values[i]=input.value;
+        if(!replace(area,encodeBlanks(values)))input.value=values[i]=old;
+      };
+    });
+  }
+  function weekly(card,area,q){
+    plain(area);
+    const {kind,pairs,pieces}=window.Weekly.answerKind(q);
+    if(kind==='code')return code(area);
+    if(kind==='fill'){
+      const n=pieces.length-1;
+      const values=readBlanks(area.value,n);
+      if(!values)return;
+      const prompt=card.querySelector('.wk-text');prompt.replaceChildren();
+      pieces.forEach((piece,i)=>{
+        prompt.append(piece);if(i===n)return;
+        const input=el(prompt,'input','sd-inline');plain(input);input.value=values[i];
+        input.setAttribute('aria-label','Blank '+(i+1));
+        input.oninput=()=>{
+          const old=values[i];values[i]=input.value;
+          if(!replace(area,encodeBlanks(values)))input.value=values[i]=old;
+        };
+      });
+      area.hidden=true;area.parentElement.hidden=true;
+      return;
+    }
+    if(kind==='match'){
+      if(!matchable(area.value,pairs.length,pairs.length))return;
+      const h=pairs.length*105,box=(label,i,x)=>({label,x,w:355,y:i*105+6,h:85});
+      const board=el(card,'div','sd-board');board.style.aspectRatio='1000 / '+h;
+      area.parentElement.before(board);
+      linkBoard(board,area,pairs.map(([l],i)=>box(l,i,0)),pairs.map(([,r],i)=>box(r,i,645)),h,true);
+      area.hidden=true;area.parentElement.hidden=true;
+      card.querySelector('.wk-text').textContent=q.split('\n').filter(s=>!s.includes('|')).join('\n')+' · Select a box on the left, then one on the right.';
+    }
+  }
+  function preview(host,q){
+    host.replaceChildren();
+    const card=el(host,'div','sd-sample');
+    el(card,'p','wk-text',q);
+    const area=window.Weekly.field(card,'Your answer','textarea','',4000);
+    area.rows=5;weekly(card,area,q);
+  }
+  return {contributor,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
+})();
+
+'use strict';
 
 // The weekly text assignments share one schema. The two Week 1 assessments
 // retain their original clients, grading rules, access lists and receipts.
@@ -5774,7 +6177,7 @@ window.Weekly=(()=>{
     year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const date=t=>clock.format(new Date(t));
   const day=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,10);
-  const receipt=(s,v)=>'V'+v.version+' received · '+date(v.received)+' Shanghai'+
+  const receipt=(s,v)=>(v.automatic?'Auto-submitted · ':'')+'V'+v.version+' received · '+date(v.received)+' Shanghai'+
     (s.due&&day(v.received)>s.due?' · Late':'');
   const key=s=>s.year+'-w'+s.week;
   const validDate=s=>s===''||typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&
@@ -5844,7 +6247,24 @@ window.Weekly=(()=>{
     if(e?.code==='invalid')return 'Check all fields and try again.';
     return 'Update unconfirmed. Check your connection and reopen to verify.';
   }
-  return Object.freeze({policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+  // Classify only the public prompt, never the teacher's private notes.
+  function answerKind(prompt){
+    const q=prompt.trim();
+    if(/^\[(文字|text)\]/i.test(q))return {kind:'text'};
+    if(/^\[(伪代码|pseudocode)\]/i.test(q))return {kind:'code'};
+    const pairs=q.split('\n').filter(s=>s.includes('|')).map(s=>s.trim().split(/\s*\|\s*/));
+    if(/\b(match|connect|link)\b|连线|配对/i.test(q)&&pairs.length>1&&pairs.length<=12&&
+      pairs.every(row=>row.length===2&&row.every(Boolean)))return {kind:'match',pairs};
+    const pieces=q.split(/_{3,}/);
+    if(pieces.length>1&&pieces.length<=33)return {kind:'fill',pieces};
+    if(/\b(?:write|give|state|show|predict)\s+(?:down\s+)?(?:the\s+)?(?:output|result|trace table)\b|写出.{0,16}输出结果/i.test(q))return {kind:'text'};
+    if(/pseudo[\s-]?code|伪代码/i.test(q)&&
+      (!/\b(trace|explain|predict|describe|state|identify|read|output of)\b|解释|跟踪|追踪|输出结果/i.test(q)||
+        /\b(write|design|develop|complete|create|rewrite|produce)\b[^.?!\n]{0,100}pseudo[\s-]?code|(?:写|设计|编制|补全).{0,20}伪代码/i.test(q)))
+      return {kind:'code'};
+    return {kind:'text'};
+  }
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();
 
@@ -7081,11 +7501,12 @@ window.WeeklyReview=(()=>{
 // counts and public task IDs only, never a roster, prompt or student text.
 window.WeeklyReport=(()=>{
   const W=window.Weekly,P=window.WeeklyProcess,V=window.WeeklyVariants,{add,action}=W;
-  const difficulty=['','读懂题意','选择方法','跟踪步骤','检查结果','没有困难'];
-  const help=['未使用 AI','解释或提示','协助调试','生成部分或全部答案','其他 AI 帮助'];
+  const difficulty=P.difficulty;
+  const zhDifficulty=['','读懂题意','选择方法','跟踪步骤','检查结果','没有困难'];
+  const help=Object.values(W.uses);
   const ratio=(n,d)=>d?n+'/'+d:'—';
   const rate=(n,d)=>d?Math.round(100*n/d)+'%':'—';
-  const counters=('places submitted shared revised paired improved lower answers observed shown aidedObserved aidedShown marked full fullObserved fullGap '+
+  const counters=('places submitted shared revised paired improved lower answers observed shown aidedObserved aidedShown undeclared marked full fullObserved fullGap '+
     'reflected ready readyObserved readyGap asked review changed code sharedCode checked firstPass failed stale '+
     'retry fixed pass passObserved passGap trace traceFirst traceRetry reveal hints errorRuns runs '+
     'base2 match2 gain2 base7 match7 gain7 keepBase keptMatch kept').split(' ');
@@ -7181,8 +7602,9 @@ window.WeeklyReport=(()=>{
       for(const [i,task] of tasks.entries()){
         const observed=c?.question===i&&c.outcome!=='unchecked',needs=c?.outcome==='support';
         out.answers++;
-        out.help[Object.keys(W.uses).indexOf(v.help[i])]++;
-        if(observed&&v.help[i]!=='none'){
+        if(v.help[i]==='unreported')out.undeclared++;
+        else out.help[Object.keys(W.uses).indexOf(v.help[i])]++;
+        if(observed&&v.help[i]!=='none'&&v.help[i]!=='unreported'){
           out.aidedObserved++;if(c.outcome==='shown')out.aidedShown++;
         }
         if(task)out.code++;
@@ -7245,53 +7667,53 @@ window.WeeklyReport=(()=>{
   function metrics(o){
     const m=median(o);
     return [
-      ['提交人次',o.submitted,o.places,'当前名册人次'],
-      ['分享过程摘要',o.shared,o.submitted,'已提交人次'],
-      ['修订后再次提交',o.revised,o.submitted,'已提交人次'],
-      ['首版和最新版都有教师评分',o.paired,o.revised,'修订人次'],
-      ['修订后总分提高',o.improved,o.paired,'两版已评人次'],
-      ['修订后总分降低',o.lower,o.paired,'两版已评人次'],
-      ['教师当堂复核',o.observed,o.submitted,'已提交人次'],
-      ['当堂独立讲清',o.shown,o.observed,'已复核人次'],
-      ['自报使用 AI 的答案已复核',o.aidedObserved,o.answers-o.help[0],'自报使用 AI 的答案'],
-      ['自报使用 AI 后当堂讲清',o.aidedShown,o.aidedObserved,'自报使用 AI 且同题已复核的答案'],
-      ['已复核的满分答案',o.fullObserved,o.full,'满分答案'],
-      ['满分但当堂仍需练习',o.fullGap,o.fullObserved,'同题已复核的满分答案'],
-      ['第 2 天可配对',o.match2,o.base2,'当堂需练习人次'],
-      ['第 2 天转为能讲清',o.gain2,o.match2,'第 2 天同技能配对人次'],
-      ['第 7 天可配对',o.match7,o.base7,'当堂需练习人次'],
-      ['第 7 天转为能讲清',o.gain7,o.match7,'第 7 天同技能配对人次'],
-      ['当堂已讲清且第 7 天可配对',o.keptMatch,o.keepBase,'当堂已讲清人次'],
-      ['第 7 天仍能讲清',o.kept,o.keptMatch,'当堂已讲清且第 7 天同技能配对人次'],
-      ['申请帮助',o.asked,o.times.reduce((a,b)=>a+b,0),'有摘要的答案'],
-      ['打开复查后编辑',o.changed,o.review,'打开过复查的答案'],
-      ['自评能解释但当堂仍需练习',o.readyGap,o.readyObserved,'自评能解释且同题已复核的答案'],
-      ['估计活动时间中位数',m.n?m.value/4:'',null,'分钟，样本 '+m.n+' 题'],
-      ...o.hard.slice(1).map((n,i)=>[difficulty[i+1],n,o.reflected,'填写难点的答案']),
-      ...o.help.map((n,i)=>['自报 · '+help[i],n,o.answers,'全部答案']),
-      ['分享摘要的预设编程题',o.sharedCode,o.code,'已交预设编程题'],
-      ['有有效检查',o.checked,o.sharedCode,'分享摘要的预设编程题'],
-      ['首次全部通过',o.firstPass,o.checked,'有有效检查的编程题'],
-      ['编辑后未重查',o.stale,o.checked,'有有效检查的编程题'],
-      ['初次未全过且修改后复查',o.retry,o.failed,'初次未全过的编程题'],
-      ['修改复查后全部通过',o.fixed,o.retry,'初次未全过且有有效复查的编程题'],
-      ['已当堂复核的全通过代码',o.passObserved,o.pass,'提交代码全通过的编程题'],
-      ['全通过但当堂仍需练习',o.passGap,o.passObserved,'同题已复核的全通过代码'],
-      ['打开中文提示',o.hints,o.sharedCode,'分享摘要的预设编程题'],
-      ['尝试预测',o.trace,o.sharedCode,'分享摘要的预设编程题'],
-      ['预测首次正确',o.traceFirst,o.trace,'有预测的编程题'],
-      ['预测重试后正确',o.traceRetry,o.trace,'有预测的编程题'],
-      ['预测后查看讲解',o.reveal,o.trace,'有预测的编程题'],
-      ['运行返回错误',o.errorRuns,o.runs,'已返回结果的运行次数'],
-      ...hotspots(o).flatMap(t=>[['首次未过 · '+t.name,t.miss,null,'题次'],
-        ['复查已修好 · '+t.name,t.fixed,t.paired,'该项首次未过且有修改复查的题次']])
+      ['Submissions',o.submitted,o.places,'Expected submissions'],
+      ['Shared learning summaries',o.shared,o.submitted,'Submissions'],
+      ['Resubmissions',o.revised,o.submitted,'Submissions'],
+      ['Both versions marked',o.paired,o.revised,'Resubmissions'],
+      ['Higher mark after revision',o.improved,o.paired,'Both versions marked'],
+      ['Lower mark after revision',o.lower,o.paired,'Both versions marked'],
+      ['Checked in class',o.observed,o.submitted,'Submissions'],
+      ['Explained independently',o.shown,o.observed,'Checked in class'],
+      ['Checked after reported AI help',o.aidedObserved,o.answers-o.help[0]-o.undeclared,'Answers with reported AI help'],
+      ['Explained after reported AI help',o.aidedShown,o.aidedObserved,'Checked answers with reported AI help'],
+      ['Full marks checked',o.fullObserved,o.full,'Full marks'],
+      ['Full marks but needs practice',o.fullGap,o.fullObserved,'Full marks checked on the same question'],
+      ['Day 2 matches',o.match2,o.base2,'Initially needed practice'],
+      ['Explained by day 2',o.gain2,o.match2,'Day 2 skill matches'],
+      ['Day 7 matches',o.match7,o.base7,'Initially needed practice'],
+      ['Explained by day 7',o.gain7,o.match7,'Day 7 skill matches'],
+      ['Initially successful with a day 7 match',o.keptMatch,o.keepBase,'Initially successful'],
+      ['Still explained on day 7',o.kept,o.keptMatch,'Initially successful with a day 7 skill match'],
+      ['Requested help',o.asked,o.times.reduce((a,b)=>a+b,0),'Answers with summaries'],
+      ['Edited after review',o.changed,o.review,'Reviewed answers'],
+      ['Felt ready but needed practice',o.readyGap,o.readyObserved,'Felt ready and checked on the same question'],
+      ['Median estimated active time',m.n?m.value/4:'',null,'Minutes across '+m.n+' answers'],
+      ...o.hard.slice(1).map((n,i)=>[difficulty[i+1],n,o.reflected,'Answers with reflections']),
+      ...o.help.map((n,i)=>['Reported · '+help[i],n,o.answers,'All answers']),
+      ['Preset tasks with summaries',o.sharedCode,o.code,'Submitted preset tasks'],
+      ['Valid checks',o.checked,o.sharedCode,'Preset tasks with summaries'],
+      ['Passed on first check',o.firstPass,o.checked,'Tasks with valid checks'],
+      ['Edited without rechecking',o.stale,o.checked,'Tasks with valid checks'],
+      ['Edited and rechecked after a failed check',o.retry,o.failed,'Failed initial checks'],
+      ['Passed all checks after revision',o.fixed,o.retry,'Rechecked after a failed check'],
+      ['Passing code checked in class',o.passObserved,o.pass,'Submitted code passing all checks'],
+      ['Passed but needs practice',o.passGap,o.passObserved,'Passing code checked on the same question'],
+      ['Viewed a hint in Chinese',o.hints,o.sharedCode,'Preset tasks with summaries'],
+      ['Attempted a prediction',o.trace,o.sharedCode,'Preset tasks with summaries'],
+      ['Correct first prediction',o.traceFirst,o.trace,'Tasks with predictions'],
+      ['Correct after retry',o.traceRetry,o.trace,'Tasks with predictions'],
+      ['Viewed explanation after prediction',o.reveal,o.trace,'Tasks with predictions'],
+      ['Runs returning errors',o.errorRuns,o.runs,'Runs returning results'],
+      ...hotspots(o).flatMap(t=>[['Failed first check · '+t.name,t.miss,null,'Attempts'],
+        ['Fixed on recheck · '+t.name,t.fixed,t.paired,'Edited and rechecked after failing this test']])
     ];
   }
   function csv(reports,demo){
-    const rows=[['数据来源','年级','周次','指标','数值','分母','比例','口径']];
-    const groups=reports.length>1?[...reports,{week:'全部所选周',out:combine(reports)}]:reports;
+    const rows=[['Source','Grade','Week','Measure','Value','Denominator','Rate','Basis']];
+    const groups=reports.length>1?[...reports,{week:'All selected weeks',out:combine(reports)}]:reports;
     for(const {week,out} of groups)for(const [name,n,d,unit] of metrics(out))
-      rows.push([demo?'模拟 DEMO':'班级记录',reports[0].course.toUpperCase(),week,name,n,d??'',d?rate(n,d):'',unit]);
+      rows.push([demo?'DEMO':'Class records',reports[0].course.toUpperCase(),week,name,n,d??'',d?rate(n,d):'',unit]);
     return '\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
   }
   function narrative(o,en,demo){
@@ -7311,11 +7733,11 @@ window.WeeklyReport=(()=>{
     if(o.reflected){
       const top=o.hard.slice(1,5).map((n,i)=>({n,k:i+1})).sort((a,b)=>b.n-a.n)[0];
       if(top.n)lines.push(en?top.n+' of '+o.reflected+' reflections identified “'+P.difficulty[top.k]+'” as the hardest part.':
-        '在 '+o.reflected+' 份难点反馈中，有 '+top.n+' 份选择了“'+difficulty[top.k]+'”。');
+        '在 '+o.reflected+' 份难点反馈中，有 '+top.n+' 份选择了“'+zhDifficulty[top.k]+'”。');
     }
     if(o.aidedObserved)lines.push(en?
-      'Students reported AI help on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of these in class and saw '+o.aidedShown+' successful explanations.':
-      '自报使用 AI 的 '+(o.answers-o.help[0])+' 份答案中，教师复核了同题的 '+o.aidedObserved+' 份，其中 '+o.aidedShown+' 份能独立讲清。');
+      'Students reported AI help on '+(o.answers-o.help[0]-o.undeclared)+' answers. Teachers checked '+o.aidedObserved+' of these in class and saw '+o.aidedShown+' successful explanations.':
+      '自报使用 AI 的 '+(o.answers-o.help[0]-o.undeclared)+' 份答案中，教师复核了同题的 '+o.aidedObserved+' 份，其中 '+o.aidedShown+' 份能独立讲清。');
     if(o.base7){
       lines.push(en?
         'Of '+o.base7+' initial checks indicating a need for practice, '+o.match7+' had a matched follow-up after at least seven days.'+
@@ -7355,130 +7777,131 @@ window.WeeklyReport=(()=>{
     if(d){
       const p=add(row,'progress');p.max=d;p.value=n;p.setAttribute('aria-label',label);
     }else add(row,'span');
-    add(row,'strong','',d?ratio(n,d)+' · '+rate(n,d):'暂无');
+    add(row,'strong','',d?ratio(n,d)+' · '+rate(n,d):'No data');
   }
   function render(host,reports){
     const demo=!!window.ClassCloud.demo,o=combine(reports);
     const weeks=reports.map(x=>x.week.replace('-w',' W')).join(' · ');
     const scope=reports[0].course.toUpperCase()+'  /  '+weeks;
     host.replaceChildren();
-    const page=add(host,'div','wk-learning');page.lang='zh-CN';
+    const page=add(host,'div','wk-learning');page.lang='en';
     const head=add(page,'div','wk-bar');
-    add(head,'span','wk-kicker',(demo?'模拟数据  /  DEMO    ·    ':'')+scope);
+    add(head,'span','wk-kicker',(demo?'SIMULATED DATA    ·    ':'')+scope);
     const exportBar=add(head,'div','wk-buttons');
-    action(exportBar,'导出英文单页 PDF',()=>download(page,reports,demo,true),true);
-    action(exportBar,'导出汇总 CSV',()=>download(page,reports,demo));
+    action(exportBar,'Export one-page PDF',()=>download(page,reports,demo,true),true);
+    action(exportBar,'Export summary CSV',()=>download(page,reports,demo));
     const lead=add(page,'section','wk-brief');
-    add(lead,'strong','wk-kicker',demo?'模拟班级 · 以下均为虚构记录':'9618  /  课堂观察');
-    add(lead,'h2','','学习过程与独立复核');
+    add(lead,'strong','wk-kicker',demo?'Preview class · Fictional records':'9618  /  Classroom observations');
+    add(lead,'h2','','Learning and independent checks');
+    window.AnswerEditors?.credit(lead,'English report interface');
     const cards=add(lead,'div','wk-milestones');
     function tile(label,n,d,note){
       const card=add(cards,'div');
       add(card,'span','',label);add(card,'strong','',ratio(n,d));
       add(card,'small','',note);
     }
-    tile('自愿分享过程',o.shared,o.submitted,'实交 '+o.submitted+' / 应交 '+o.places+' 人次');
-    if(o.retry)tile('修改复查后全过',o.fixed,o.retry,'初次未全过且修改复查的题次');
-    else tile('当堂能讲清',o.shown,o.observed,'教师已复核的人次');
-    tile('一周后能讲清',o.gain7,o.match7,'当堂需练习且有配对复测的人次');
-    add(lead,'p','','每周每人只取最新版。跨周累计人次，空白项没有可比样本。');
+    tile('Shared a summary',o.shared,o.submitted,'Received '+o.submitted+' / Expected '+o.places+'');
+    if(o.retry)tile('Passed after revision',o.fixed,o.retry,'Rechecked after initial failure');
+    else tile('Explained in class',o.shown,o.observed,'Checked by the teacher');
+    tile('Explained a week later',o.gain7,o.match7,'Matched follow-ups after initial difficulty');
+    add(lead,'p','','Only the latest submission per student per week counts. A student can count in multiple weeks. Blanks mean no comparable records.');
     const summary=add(page,'section','wk-box');
     const top=add(summary,'div','wk-bar');
-    add(top,'h3','','汇报摘要');
+    add(top,'h3','','Briefing');
     const bar=add(top,'div','wk-buttons');
-    let english=false;
+    let english=true;
     const lang=action(bar,'English',()=>{english=!english;show();});
-    const copy=action(bar,'复制摘要',async()=>{
+    const copy=action(bar,'Copy briefing',async()=>{
       try{
         await navigator.clipboard.writeText(text.textContent);
-        if(text.isConnected)note('已复制当前摘要');
+        if(text.isConnected)note('Briefing copied');
       }catch{
         const range=document.createRange();range.selectNodeContents(text);
         const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
-        note('已选中摘要，请按 Ctrl+C 或 ⌘C 复制。');
+        note('Briefing selected. Press Ctrl+C or ⌘C to copy.');
       }
     },true);
     const text=add(summary,'p','wk-narrative'),note=W.status(summary);
     function show(){
-      lang.textContent=english?'中文':'English';copy.textContent=english?'Copy briefing':'复制摘要';
+      lang.textContent=english?'Chinese':'English';
       text.lang=english?'en':'zh-CN';text.textContent=scope+' · '+narrative(o,english,demo);note('');
     }
     show();
     if(!o.submitted){
-      add(page,'p','wk-notice','目前没有已交作业。私人草稿和未提交的操作不会进入统计。');return;
+      add(page,'p','wk-notice','No submissions yet. Private drafts and unsubmitted activity are excluded.');return;
     }
     if(reports.length>1){
       const trend=add(page,'section','wk-box');
-      add(trend,'h3','','各周对照');
-      table(trend,['周次','实交 / 应交','分享 / 实交','当堂讲清 / 复核','一周后讲清 / 配对'],
+      add(trend,'h3','','Compare weeks');
+      table(trend,['Week','Received / expected','Shared / received','Explained / checked','Explained after a week / matched'],
         reports.map(({week,out:r})=>[week,ratio(r.submitted,r.places),ratio(r.shared,r.submitted),
           ratio(r.shown,r.observed),ratio(r.gain7,r.match7)]));
-      add(trend,'p','wk-sub','周次之间题目难度和参与者可能不同。最后一列只看当堂需练习者。');
+      add(trend,'p','wk-sub','Difficulty and participation can vary by week. The last column includes only students who initially needed practice.');
     }
     if(o.code&&o.sharedCode){
       const section=add(page,'section','wk-box');
       add(section,'span','wk-kicker','01    /    PYTHON');
-      add(section,'h3','','第一次没通过，后来改好了吗？');
-      add(section,'p','wk-sub','共交 '+o.code+' 份预设编程答案，'+o.sharedCode+' 份带摘要，'+o.checked+' 份有有效检查。只看本次打开作业后完成的检查，跳过原样起始代码。');
-      meter(section,'第一次全部通过',o.firstPass,o.checked);
-      meter(section,'首次未全过，修改后复查',o.retry,o.failed);
-      meter(section,'上述复查中全部通过',o.fixed,o.retry);
-      add(section,'p','wk-sub','首次未全过中有 '+(o.failed-o.retry)+' 份没有修改后复查提交代码。所有已检查答案中有 '+o.stale+' 份改动后未重查，旧结果不代表提交代码。');
+      add(section,'h3','','Did the revised code pass?');
+      add(section,'p','wk-sub','Of '+o.code+' preset answers, '+o.sharedCode+' included summaries and '+o.checked+' included valid checks. Only checks from this session count. Unchanged starter code is excluded.');
+      meter(section,'Passed on the first check',o.firstPass,o.checked);
+      meter(section,'Rechecked after revision',o.retry,o.failed);
+      meter(section,'Passed all rechecks',o.fixed,o.retry);
+      add(section,'p','wk-sub','After a failed check, '+(o.failed-o.retry)+' answers had no revised check. Across all checked answers, '+o.stale+' changed after the last check. Old results may differ from the submitted code.');
       const list=hotspots(o);
       if(list.length){
         const item=list[0],box=add(section,'div','wk-teach');
-        add(box,'strong','','下一课可演示 · '+item.name);
-        add(box,'p','','首次有 '+item.miss+' 份未通过这一项，'+item.paired+' 份修改后重查，其中 '+item.fixed+' 份通过了这一项。请学生换一组输入，手写关键变量的变化。');
+        add(box,'strong','','Demonstrate next lesson · '+item.name);
+        add(box,'p','','Initially, '+item.miss+' answers failed this check. Of '+item.paired+' rechecked after changes, '+item.fixed+' passed. Ask students to trace the key variables on paper with new inputs.');
         const more=add(section,'details');
-        add(more,'summary','','查看首次未过的测试项');
-        table(more,['测试项','首次未过','修改复查','该项已通过'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
+        add(more,'summary','','View initially failed checks');
+        table(more,['Check','Initially failed','Rechecked','Passed'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
       }
-      add(section,'h3','','换一组输入，能预测结果吗？');
-      meter(section,'尝试预测',o.trace,o.sharedCode);
-      meter(section,'第一次预测正确',o.traceFirst,o.trace);
-      add(section,'p','wk-sub',o.traceRetry+' 份重试后答对，'+o.reveal+' 份查看讲解，'+(o.trace-o.traceFirst-o.traceRetry-o.reveal)+' 份尚未解决。预测属练习，不计为独立复核。');
+      add(section,'h3','','Can students predict a new result?');
+      meter(section,'Attempted a prediction',o.trace,o.sharedCode);
+      meter(section,'Correct on first attempt',o.traceFirst,o.trace);
+      add(section,'p','wk-sub',o.traceRetry+' correct after a retry, '+o.reveal+' viewed an explanation and '+(o.trace-o.traceFirst-o.traceRetry-o.reveal)+' remain unresolved. Predictions count as practice only.');
     }
     const oral=add(page,'section','wk-box');
-    add(oral,'span','wk-kicker','CLASSROOM    /    教师当堂记录');
-    add(oral,'h3','','交上来的答案，学生能讲清吗？');
-    meter(oral,'教师已复核',o.observed,o.submitted);
-    meter(oral,'当堂能独立讲清',o.shown,o.observed);
+    add(oral,'span','wk-kicker','CLASSROOM    /    Teacher observations');
+    add(oral,'h3','','Can students explain their submitted work?');
+    meter(oral,'Checked by the teacher',o.observed,o.submitted);
+    meter(oral,'Explained independently',o.shown,o.observed);
     if(o.code&&o.sharedCode){
-      meter(oral,'全通过，仍需练习',o.passGap,o.passObserved);
-      add(oral,'p','wk-sub','提交代码全过 '+o.pass+' 份，其中 '+o.passObserved+' 份复核了同一题。');
+      meter(oral,'Passed all checks but needs practice',o.passGap,o.passObserved);
+      add(oral,'p','wk-sub','Code passing all checks appeared in '+o.pass+' submissions, of which '+o.passObserved+' had a classroom check on the same question.');
     }
-    if(o.full)meter(oral,'作业满分，仍需练习',o.fullGap,o.fullObserved);
-    if(o.ready)meter(oral,'自评能解释，仍需练习',o.readyGap,o.readyObserved);
-    add(oral,'p','wk-sub','“仍需练习”只在同题有当堂记录的答案中统计。建议让学生不用设备，现场解释一步或画出过程。');
-    if(o.answers>o.help[0]){
-      add(oral,'h3','','自报用过 AI，能独立解释吗？');
-      meter(oral,'自报使用 AI 且已同题复核',o.aidedObserved,o.answers-o.help[0]);
-      meter(oral,'上述复核中能讲清',o.aidedShown,o.aidedObserved);
-      add(oral,'p','wk-sub','仅按被复核的那道题匹配。自报包括提示、调试等帮助。不能据此判定代写，或推断使用 AI 的效果。');
+    if(o.full)meter(oral,'Full marks but needs practice',o.fullGap,o.fullObserved);
+    if(o.ready)meter(oral,'Felt ready but needs practice',o.readyGap,o.readyObserved);
+    add(oral,'p','wk-sub','The practice count only includes classroom checks on the same question. Ask the student to explain or sketch a step without a device.');
+    if(o.answers>o.help[0]+o.undeclared){
+      add(oral,'h3','','Can students explain answers after reporting AI help?');
+      meter(oral,'Checked on the same question',o.aidedObserved,o.answers-o.help[0]-o.undeclared);
+      meter(oral,'Explained during the check',o.aidedShown,o.aidedObserved);
+      add(oral,'p','wk-sub','Each check matches one question. Reported help includes hints and debugging. These counts cannot establish authorship or the effect of AI.');
     }
-    add(oral,'h3','','隔几天再问，能讲清吗？');
-    table(oral,['当堂表现','起始','有效配对','能讲清 / 配对','未配对'],[
-      ['需练习 → 2 天',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
-      ['需练习 → 7 天',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
-      ['已讲清 → 7 天',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
+    add(oral,'h3','','Can students explain it later?');
+    table(oral,['Classroom result','Initial','Matched','Explained / matched','Unmatched'],[
+      ['Needs practice → day 2',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
+      ['Needs practice → day 7',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
+      ['Explained → day 7',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
     ]);
-    add(oral,'p','wk-sub','从当堂记录起满 48 或 168 小时，同人、同版本、同题、同技能配对。教师自拟题需保持技能一致。未到期、缺测、提前或换题均列作未配对。');
+    add(oral,'p','wk-sub','Follow-ups match the student, version, question and skill after 48 or 168 hours. Keep custom questions on the same skill. Missing, early or different questions count as unmatched.');
     const extra=add(page,'section','wk-box');
-    add(extra,'span','wk-kicker','REFLECTION    /    自愿反馈');
-    add(extra,'h3','','学生觉得哪一步最难？');
+    add(extra,'span','wk-kicker','REFLECTION    /    Optional feedback');
+    add(extra,'h3','','Which step was hardest?');
     if(o.reflected)for(let i=1;i<=5;i++)meter(extra,difficulty[i],o.hard[i],o.reflected);
-    else add(extra,'p','wk-sub','尚无学生分享难点。');
+    else add(extra,'p','wk-sub','No reflections yet.');
     const m=median(o);
-    if(o.shared)add(extra,'p','wk-sub',(o.review?'打开复查后有 '+o.changed+' / '+o.review+' 份继续编辑。':'')+o.asked+' 份自评需要帮助。'+
-      (m.n?'有时间估计的 '+m.n+' 份答案中，每题活动时间中位数为 '+P.duration(m.value)+'。':''));
+    if(o.shared)add(extra,'p','wk-sub',(o.review?'After reviewing, '+o.changed+' / '+o.review+' answers were edited. ':'')+o.asked+' requested help. '+
+      (m.n?'Across '+m.n+' answers with estimates, median active time per answer was '+P.duration(m.value)+'。':''));
     const detail=add(extra,'details');
-    add(detail,'summary','','查看 AI 使用自报、版本变化和统计口径');
+    add(detail,'summary','','AI use, revisions and counting rules');
     for(const [i,n] of o.help.entries())meter(detail,help[i],n,o.answers);
-    add(detail,'p','wk-sub','AI 选项由学生逐题填写。自报和过程信号都不能判断作者身份。');
-    add(detail,'p','wk-sub',o.revised+' 人次重新提交，'+o.paired+' 人次首版和最新版都有教师评分。总分提高 '+o.improved+'，持平 '+(o.paired-o.improved-o.lower)+'，下降 '+o.lower+'。');
-    if(o.sharedCode||o.runs)add(detail,'p','wk-sub','预设编程题中 '+o.hints+' 份打开中文提示。所有 Python 运行返回结果 '+o.runs+' 次，其中 '+o.errorRuns+' 次返回程序错误。测试未全过另计。');
-    add(detail,'p','wk-sub','活动时间仅估计本次访问内同题操作间不超过 60 秒的间隔，以 15 秒为一档，每题上限 60 分钟。不足一档或无数据不计入中位数。次数每题最高计 99 次。');
-    add(detail,'p','wk-sub','应交按当前名册计算。导出仅含班级汇总。小班或小样本可能被间接识别，请按校内范围使用。');
+    add(detail,'p','wk-sub','Students report AI use per question. Activity and self-reports cannot establish authorship.');
+    add(detail,'p','wk-sub',o.revised+' resubmitted. Both versions were marked for '+o.paired+' submissions. Scores rose for '+o.improved+', stayed the same for '+(o.paired-o.improved-o.lower)+' and fell for '+o.lower+'。');
+    if(o.sharedCode||o.runs)add(detail,'p','wk-sub','Hints in Chinese were opened on '+o.hints+' preset tasks. Of '+o.runs+' Python runs returning results, '+o.errorRuns+' returned errors. Failed checks are counted separately.');
+    add(detail,'p','wk-sub','Estimated activity counts gaps of up to 60 seconds on one question during this visit, in 15-second steps. Each question is capped at 60 minutes and 99 events. Missing or shorter samples are excluded from the median.');
+    add(detail,'p','wk-sub','Expected counts use the current roster. Exports contain class totals only. Keep them within school because small groups may be identifiable.');
   }
   return Object.freeze({summarise,combine,median,hotspots,metrics,csv,narrative,render,followUps});
 })();
@@ -7558,7 +7981,7 @@ window.WeeklyBrief=(()=>{
       metric(451,'Of these, still needed practice',o.fullGap,o.fullObserved);
     }
     if(o.aidedObserved){
-      text(70,470,'AI help was reported on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of those same questions in class.',9.8,false,grey);
+      text(70,470,'AI help was reported on '+(o.answers-o.help[0]-o.undeclared)+' answers. Teachers checked '+o.aidedObserved+' of those same questions in class.',9.8,false,grey);
       text(70,483,'Students explained '+o.aidedShown+' of the '+o.aidedObserved+' checked answers independently.',9.8,true,leaf);
     }else text(70,474,'Only a teacher observation on the same question counts towards this comparison.',10,false,grey);
     rect(40,491,515,1,line);
@@ -7718,7 +8141,7 @@ window.WeeklyTeacher=(()=>{
   function period(all){
     const token=screen(),client=api;
     add(host,'h2','',course.toUpperCase()+' · Period report');
-    add(host,'p','wk-sub','选择需要汇总的周次。每周每名学生只计最新一次提交，跨周累计人次。');
+    add(host,'p','wk-sub','Select weeks to include. Each student counts once per week, using their latest submission.');
     const list=add(host,'div','wk-buttons');
     const chosen=new Set();
     let generation=0;
@@ -7731,21 +8154,21 @@ window.WeeklyTeacher=(()=>{
       });
       b.setAttribute('aria-pressed','false');
     }
-    const runReport=action(host,'生成所选周汇报',async()=>{
+    const runReport=action(host,'Generate report',async()=>{
       const id=++generation,alive=()=>active(token)&&id===generation;
       const weeks=all.filter(s=>chosen.has(s)).reverse(),results=[];
       if(!weeks.length||!alive())return;
       slot.replaceChildren();runReport.disabled=true;
       try{
         for(const s of weeks){
-          note('正在核对第 '+(results.length+1)+' / '+weeks.length+' 周记录…');
+          note('Checking week '+(results.length+1)+' / '+weeks.length+'…');
           const totals=await client.report(s);
           if(!alive())return;
           results.push(totals);
         }
         note('');report.render(slot,results);
       }catch{
-        if(alive()){slot.replaceChildren();note('部分周次未能核对，已取消本次汇总。请重新生成。',true);}
+        if(alive()){slot.replaceChildren();note('Some weeks could not be verified. Generate the report again.',true);}
       }finally{if(alive())runReport.disabled=false;}
     },true);
     runReport.disabled=true;
@@ -7860,6 +8283,7 @@ window.WeeklyTeacher=(()=>{
   function compose(all,first=''){
     const token=screen(),example=first?null:sample(course);
     add(host,'h2','','New '+course.toUpperCase()+' assignment');
+    window.AnswerEditors?.credit(host,'Student answer preview');
     add(host,'p','wk-sub','Edit each question and set its marks. If you change a question, check its private follow-ups too.');
     if(course==='g12')add(host,'p','wk-sub','For a custom coding question, start the text with “Python · ” to enable Run code.');
     const grid=add(host,'div','wk-grid');
@@ -7875,21 +8299,36 @@ window.WeeklyTeacher=(()=>{
     const explanation=add(host,'p','wk-sub',W.policies[rules.value]);
     rules.onchange=()=>{explanation.textContent=W.policies[rules.value];dirty=true;};
     add(host,'p','wk-notice','Choose at least one question to check. Leave other follow-ups blank. For each chosen question enter three lines, in order for class, day 2 and day 7. Use | before a private note. A learner sees a question only when you send it.');
+    add(host,'p','wk-sub','Answer format follows the question. Use ___ for blanks or Match with one left | right pair per line in shuffled order. Start with [pseudocode] or [text] to override. Preview answers are discarded.');
     const area=add(host,'div'),rows=[];
     function item(question='',card='',maximum=2){
       const box=add(area,'section','wk-box');
       const q=field(box,'Q'+(rows.length+1)+' · Student question','textarea',question,1800);
+      const format=add(box,'div','wk-format');
       const marks=field(box,'Maximum mark','input',String(maximum));
       marks.type='number';marks.min=1;marks.max=100;
       const prompts=field(box,'Private follow-ups · Three lines','textarea',card,1800);
       q.rows=Math.max(3,Math.min(12,question.split('\n').length));prompts.rows=5;
-      const tag=course==='g12'&&add(box,'p','wk-sub');
+      const tag=add(format,'p','wk-sub');
+      const demo=window.AnswerEditors&&add(format,'details','sd-teacher-preview');
+      const summary=demo&&add(demo,'summary');
+      const sample=demo&&add(demo,'div');
+      if(demo){
+        demo.ontoggle=()=>{if(demo.open)window.AnswerEditors.preview(sample,q.value.trim());};
+        sample.oninput=e=>e.stopPropagation();
+      }
       function label(){
-        if(!tag)return;
-        const task=window.WeeklyPython.match(course,q.value.trim());
+        const text=q.value.trim(),task=course==='g12'&&window.WeeklyPython.match(course,text);
+        const python=course==='g12'&&(task||text.startsWith('Python · '));
+        const type={code:'CIE pseudocode',match:'Matching',fill:'Fill in the blanks',text:'Written answer'}[W.answerKind(text).kind];
         tag.textContent=task?'Python · '+task.tests.length+' local checks. Keep the wording to retain the checks.':
-          q.value.trim().startsWith('Python · ')?'Custom Python · Run code only. No preset checks.':
-          'Written answer · No preset checks. Review the follow-ups if you edited this question.';
+          python?'Custom Python · Run code only. No preset checks.':
+          type+' · No preset checks. Review the follow-ups if you edited this question.';
+        if(demo){
+          demo.hidden=!!python||!text;
+          summary.textContent='Preview student answer · '+type;
+          if(demo.open&&!demo.hidden)window.AnswerEditors.preview(sample,text);
+        }
       }
       rows.push({box,q,marks,prompts});
       label();q.oninput=()=>{dirty=true;label();update();};
@@ -7940,7 +8379,9 @@ window.WeeklyTeacher=(()=>{
       minus.disabled=rows.length===1;
     }
     update();
-    add(host,'p','wk-sub','The date labels late work. Use Close collection to stop submissions. Published questions cannot be edited.');
+    add(host,'p','wk-sub',window.ClassCloud.previewDeadlines?
+      'This demo collects synced drafts after 23:59 Shanghai time.':
+      'The date labels late work. Use Close collection to stop submissions. Published questions cannot be edited.');
     const note=status(host);
     for(const el of [grid,title,options,area])el.oninput=()=>{dirty=true;};
     action(host,'Publish to '+course.toUpperCase(),()=>{
@@ -8157,7 +8598,7 @@ window.WeeklyTeacher=(()=>{
       const original=add(compare,'section'),fresh=add(compare,'section');
       add(original,'span','wk-kicker','HOMEWORK · Q'+(q+1));
       add(original,'pre','wk-answer',v.answers[q]);
-      add(original,'p','wk-sub','Student reported · '+W.uses[v.help[q]]);
+      add(original,'p','wk-sub','Student reported · '+(W.uses[v.help[q]]||'Not declared'));
       add(fresh,'span','wk-kicker','DAY '+W.stages[stage]+' · REPLY');
       if(reply.answer)add(fresh,'pre','wk-answer',reply.answer);
       add(fresh,'strong','',reply.stuck?'Where I got stuck':'Working');
@@ -8294,7 +8735,7 @@ window.WeeklyTeacher=(()=>{
       const rubric=C.match(s,i)||(key&&B.get(s.course,key));
       if(rubric)guide(box,rubric);
       add(box,'pre','wk-answer',v.answers[i]);
-      add(box,'p','wk-sub','Student reported · '+W.uses[v.help[i]]);
+      add(box,'p','wk-sub','Student reported · '+(W.uses[v.help[i]]||'Not declared'));
       if(v.process){
         const r=window.WeeklyProcess.decode(v.process[i]);
         const task=window.WeeklyPython.match(s.course,question);

@@ -837,6 +837,7 @@ window.GuestHomework = (() => {
       const bar = box(root,'hw-top');
       button(bar,'hw-link hw-back',backLabel,back);
       add(bar,'span','hw-profile',ctx.profile);
+      window.StudyDesk?.notes(bar,ctx.profile,'Week 1 · Short answers');
       const panel = box(root,'hw-panel');
       const header = box(panel,'hw-meta');
       add(header,'strong','',label);
@@ -9263,6 +9264,519 @@ window.OOPPractice=(()=>{
 
 ;
 'use strict';
+window.AnswerEditors=(()=>{
+  const el=(p,tag,cls='',text='')=>{
+    const x=document.createElement(tag);x.className=cls;x.textContent=text;p.append(x);return x;
+  };
+  function button(p,text,fn,cls=''){
+    const b=el(p,'button',cls,text);b.type='button';b.onclick=fn;return b;
+  }
+  const contributor='Jenny Jia · Class of 2028';
+  // UI attribution only. Keep student records, reports and exports independent.
+  function credit(host,feature){
+    const line=el(host,'small','sd-credit',feature+' by ');
+    el(line,'strong','','Jenny Jia');
+    line.append(' · Class of 2028');
+    return line;
+  }
+  function plain(area){
+    area.spellcheck=false;area.autocomplete='off';area.autocapitalize='off';
+    area.setAttribute('autocorrect','off');area.setAttribute('data-gramm','false');
+    area.setAttribute('data-lt-active','false');area.setAttribute('data-gramm_editor','false');
+  }
+  const step='    ';
+  function statement(line){
+    return line.replace(/"[^"]*"|'[^']*'/g,'?').split('//')[0].trim().toUpperCase();
+  }
+  function opener(s){
+    const m=s.match(/^(?:(?:PUBLIC|PRIVATE)\s+)?(IF|FOR|WHILE|REPEAT|CASE|FUNCTION|PROCEDURE|TYPE|CLASS)\b/);
+    if(!m||m[1]==='TYPE'&&s.includes('='))return '';
+    return m[1];
+  }
+  function closes(s){
+    if(/^(ELSE|ELSEIF|THEN)\b/.test(s))return 'IF';
+    if(/^OTHERWISE\b/.test(s))return 'CASE';
+    if(/^UNTIL\b/.test(s))return 'REPEAT';
+    if(/^NEXT\b/.test(s))return 'FOR';
+    return s.match(/^END\s*(IF|WHILE|CASE|FOR|PROCEDURE|FUNCTION|TYPE|CLASS)\b/)?.[1];
+  }
+  const space=line=>line.match(/^[ \t]*/)[0];
+  // Resolve closing words against the actual indentation of their opener.
+  function indentation(before){
+    const lines=before.split('\n'),line=lines.pop(),s=statement(line);
+    let current=space(line);
+    const match=closes(s);
+    if(match){
+      const stack=[];
+      for(const l of lines){
+        const t=statement(l),start=opener(t);
+        if(start)stack.push({type:start,pad:space(l)});
+        else if(/^(?:END|NEXT\b|UNTIL\b)/.test(t)&&closes(t)&&stack.at(-1)?.type===closes(t))stack.pop();
+      }
+      const start=stack.reverse().find(o=>o.type===match);
+      if(start)current=start.pad+(/^OTHERWISE\b/.test(s)?step:'');
+    }
+    const more=(opener(s)&&(!/^IF\b/.test(s)||/\bTHEN$/.test(s)))||
+      /^(ELSE|ELSEIF|THEN)\b/.test(s)||/^(OTHERWISE|[^:]+:)$/.test(s);
+    return {current,next:current+(more?step:'')};
+  }
+  function code(area){
+    plain(area);area.classList.add('sd-code');area.wrap='off';
+    area.placeholder='Write your pseudocode here…';area.rows=12;
+    const bar=document.createElement('div');bar.className='sd-symbols';
+    bar.setAttribute('role','group');bar.setAttribute('aria-label','CIE pseudocode symbols');
+    (area.closest('label')||area).before(bar);
+    const locked=()=>area.disabled||area.readOnly;
+    function insert(text,a=area.selectionStart,b=area.selectionEnd){
+      if(locked()||area.maxLength>=0&&area.value.length-b+a+text.length>area.maxLength)return false;
+      area.focus({preventScroll:true});area.setSelectionRange(a,b);
+      // Use the native editing history where supported.
+      if(!document.execCommand?.('insertText',false,text)){
+        area.setRangeText(text,a,b,'end');
+        area.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      return true;
+    }
+    function indent(out){
+      const a=area.selectionStart,b=area.selectionEnd,v=area.value;
+      if(a===b&&!out)return insert(step);
+      const start=v.slice(0,a).lastIndexOf('\n')+1;
+      const end=b>a&&v[b-1]==='\n'?b-1:b;
+      const cut=v.slice(start,end),lines=cut.split('\n');
+      const result=lines.map(l=>out?l.replace(/^(\t| {1,4})/,''):step+l);
+      if(result.join('\n')===cut)return;
+      if(insert(result.join('\n'),start,end)){
+        const left=Math.max(start,a+result[0].length-lines[0].length);
+        area.setSelectionRange(left,b+result.join('\n').length-cut.length);
+      }
+    }
+    for(const [symbol,title] of [['←','Assign'],['<>','Not equal to'],['<=','Less than or equal to'],['>=','Greater than or equal to'],['DIV','Integer division'],['MOD','Remainder'],['AND','Logical AND'],['OR','Logical OR'],['NOT','Logical NOT'],['&','Concatenate']]){
+      const b=button(bar,symbol,()=>insert(symbol));b.title=title;
+    }
+    const keys=el(bar,'span','sd-indent');
+    button(keys,'⇤',()=>indent(true)).title='Decrease indent';
+    button(keys,'⇥',()=>indent(false)).title='Increase indent';
+    for(const b of bar.children)b.onmousedown=e=>e.preventDefault();
+    el(bar,'small','','Auto-indent on Enter · Shift + Tab to outdent · No autocomplete');
+    function newline(e){
+      const a=area.selectionStart,v=area.value.slice(0,a),line=v.slice(v.lastIndexOf('\n')+1);
+      const {current,next}=indentation(v);
+      e.preventDefault();
+      if(current===space(line))insert('\n'+next);
+      else insert(current+line.trimStart()+'\n'+next,a-line.length);
+    }
+    // On touch keyboards there may be no Enter keydown.
+    area.onbeforeinput=e=>{
+      if(!locked()&&!e.isComposing&&e.cancelable&&e.inputType==='insertLineBreak')newline(e);
+    };
+    let escape=false;
+    area.onkeydown=e=>{
+      if(locked()||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey)return;
+      const skip=escape;escape=e.key==='Escape';
+      if(e.key==='Tab'&&!skip){
+        e.preventDefault();indent(e.shiftKey);
+      }else if(e.key==='Enter')newline(e);
+    };
+    function align(e){
+      if(locked()||e.isComposing||e.inputType!=='insertText'||e.data?.length!==1)return;
+      const a=area.selectionStart,before=area.value.slice(0,a),line=before.slice(before.lastIndexOf('\n')+1);
+      if(!/^(ELSE|ELSEIF|OTHERWISE|NEXT|UNTIL|END\s*(IF|FOR|CASE|WHILE|TYPE|FUNCTION|PROCEDURE|CLASS))$/i.test(line.trim())||
+        /\w/.test(area.value.charAt(a)))return;
+      const pad=space(line),{current}=indentation(before);
+      if(pad.length>current.length)area.setRangeText(current,a-line.length,a-line.length+pad.length,'preserve');
+    }
+    area.addEventListener('input',align,true);
+    const sync=()=>{for(const b of bar.querySelectorAll('button'))b.disabled=locked();};
+    const observer=new MutationObserver(sync);
+    observer.observe(area,{attributes:true,attributeFilter:['disabled','readonly']});sync();
+    return ()=>{observer.disconnect();bar.remove();area.removeEventListener('input',align,true);
+      area.classList.remove('sd-code');area.wrap='soft';area.onkeydown=area.onbeforeinput=null;};
+  }
+  function replace(area,value){
+    if(area.disabled||area.readOnly||value.length>4000)return false;
+    area.value=value;area.dispatchEvent(new Event('input',{bubbles:true}));return true;
+  }
+
+  // Store readable strings in the existing answer field. Never replace
+  // legacy prose merely because a different input mode was selected.
+  function encodeBlanks(values){
+    return values.length===1?values[0]:
+      values.map((x,k)=>x.trim()?'['+(k+1)+'] '+x:'').filter(Boolean).join('\n');
+  }
+  function readBlanks(raw,n){
+    if(n===1)return /[\r\n]/.test(raw)?null:[raw];
+    const values=Array(n).fill('');
+    if(!raw)return values;
+    for(const line of raw.split('\n')){
+      const m=line.match(/^\[([1-9]\d*)\] (.+)$/);
+      if(!m||+m[1]>n)return null;
+      values[+m[1]-1]=m[2];
+    }
+    return encodeBlanks(values)===raw?values:null;
+  }
+  function matchable(raw,nLeft,nRight){
+    let previous=-1;
+    return !raw||raw.split('\n').every(line=>{
+      const m=line.match(/^([A-Z]) → ([1-9]\d*)$/);
+      if(!m)return false;
+      const i=m[1].charCodeAt(0)-65;
+      if(i<=previous||i>=nLeft||+m[2]>nRight)return false;
+      previous=i;
+      return true;
+    });
+  }
+  function linkBoard(host,area,left,right,height,labels=false){
+    const links=new Map(),nodes=[],svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 1000 '+height);svg.setAttribute('preserveAspectRatio','none');
+    host.append(svg);let selected=null;
+    function redraw(){
+      svg.replaceChildren();
+      for(const [i,j] of links){
+        const a=left[i],b=right[j],x=a.x+a.w,y=a.y+a.h/2,z=b.y+b.h/2;
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d','M'+x+' '+y+' C'+(x+108)+' '+y+' '+(b.x-108)+' '+z+' '+b.x+' '+z);
+        path.setAttribute('stroke',['#00846a','#7763c9','#c07d20','#2878b6'][i%4]);svg.append(path);
+      }
+      for(const {side,i,b} of nodes){
+        b.classList.toggle('sd-active',selected===i&&!side);
+        const k=side?[...links.keys()].find(key=>links.get(key)===i):i;
+        b.classList.toggle('sd-connected',links.has(k));
+        b.style.setProperty('--cord',['#00846a','#7763c9','#c07d20','#2878b6'][k%4]||'#00846a');
+      }
+    }
+    for(const [side,boxes] of [left,right].entries())boxes.forEach((box,i)=>{
+      const label=side?String(i+1):String.fromCharCode(65+i);
+      const b=button(host,labels?box.label:'',()=>{
+        if(area.disabled||area.readOnly)return;
+        if(!side&&selected!==i){selected=i;return redraw();}
+        if(selected===null){
+          selected=[...links.keys()].find(k=>links.get(k)===i)??null;return redraw();
+        }
+        if(!side||links.get(selected)===i)links.delete(selected);
+        else links.set(selected,i);
+        selected=null;redraw();
+        replace(area,[...links].sort((a,b)=>a[0]-b[0]).map(([a,b])=>String.fromCharCode(65+a)+' → '+(b+1)).join('\n'));
+      },'sd-port '+(side?'sd-right':'sd-left'));
+      b.setAttribute('aria-label',(side?'Right ':'Left ')+label+(box.label?' '+box.label:''));
+      place(b,box,height);nodes.push({side,i,b});
+    });
+    for(const m of area.value.matchAll(/^([A-Z]) → (\d+)$/gm)){
+      const a=m[1].charCodeAt(0)-65,b=Number(m[2])-1;
+      if(left[a]&&right[b])links.set(a,b);
+    }
+    redraw();
+  }
+  function place(node,b,h){
+    Object.assign(node.style,{left:b.x/10+'%',top:b.y/h*100+'%',width:b.w/10+'%',height:b.h/h*100+'%'});
+  }
+  function blanks(host,area,boxes,h){
+    const values=readBlanks(area.value,boxes.length);
+    boxes.forEach((b,i)=>{
+      const input=el(host,'input','sd-blank');plain(input);input.value=values[i];
+      input.setAttribute('aria-label','Blank '+(i+1));place(input,b,h);
+      input.oninput=()=>{
+        const old=values[i];values[i]=input.value;
+        if(!replace(area,encodeBlanks(values)))input.value=values[i]=old;
+      };
+    });
+  }
+  function weekly(card,area,q){
+    plain(area);
+    const {kind,pairs,pieces}=window.Weekly.answerKind(q);
+    if(kind==='code')return code(area);
+    if(kind==='fill'){
+      const n=pieces.length-1;
+      const values=readBlanks(area.value,n);
+      if(!values)return;
+      const prompt=card.querySelector('.wk-text');prompt.replaceChildren();
+      pieces.forEach((piece,i)=>{
+        prompt.append(piece);if(i===n)return;
+        const input=el(prompt,'input','sd-inline');plain(input);input.value=values[i];
+        input.setAttribute('aria-label','Blank '+(i+1));
+        input.oninput=()=>{
+          const old=values[i];values[i]=input.value;
+          if(!replace(area,encodeBlanks(values)))input.value=values[i]=old;
+        };
+      });
+      area.hidden=true;area.parentElement.hidden=true;
+      return;
+    }
+    if(kind==='match'){
+      if(!matchable(area.value,pairs.length,pairs.length))return;
+      const h=pairs.length*105,box=(label,i,x)=>({label,x,w:355,y:i*105+6,h:85});
+      const board=el(card,'div','sd-board');board.style.aspectRatio='1000 / '+h;
+      area.parentElement.before(board);
+      linkBoard(board,area,pairs.map(([l],i)=>box(l,i,0)),pairs.map(([,r],i)=>box(r,i,645)),h,true);
+      area.hidden=true;area.parentElement.hidden=true;
+      card.querySelector('.wk-text').textContent=q.split('\n').filter(s=>!s.includes('|')).join('\n')+' · Select a box on the left, then one on the right.';
+    }
+  }
+  function preview(host,q){
+    host.replaceChildren();
+    const card=el(host,'div','sd-sample');
+    el(card,'p','wk-text',q);
+    const area=window.Weekly.field(card,'Your answer','textarea','',4000);
+    area.rows=5;weekly(card,area,q);
+  }
+  return {contributor,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
+})();
+
+;
+'use strict';
+
+// The assignment owns the answer text and submission. This module never sends
+// notes, page images or coordinates to a grading endpoint.
+window.StudyDesk=(()=>{
+  const el=(p,tag,cls='',text='')=>{
+    const x=document.createElement(tag);x.className=cls;x.textContent=text;p.append(x);return x;
+  };
+  function button(p,text,fn,cls=''){
+    const b=el(p,'button',cls,text);b.type='button';b.onclick=fn;return b;
+  }
+  const cutoff=day=>day?Date.parse(day+'T00:00:00+08:00')+86400000:Infinity;
+  const closed=day=>Date.now()>=cutoff(day);
+  function watch(node,ms,fn){
+    function check(){
+      if(!node.isConnected)return;
+      if(Date.now()>=ms)return fn();
+      setTimeout(check,Math.min(30000,ms-Date.now()));
+    }
+    if(Number.isFinite(ms))check();
+  }
+  function notes(host,id,context,opened=false,feature='Notes tool'){
+    if(!id)return;
+    const key='cs-notes-v1:'+id;
+    const dock=el(host,'div','sd-dock');
+    const toggle=button(dock,'My notes',()=>open(panel.hidden),'sd-toggle');
+    const panel=el(dock,'aside','sd-notes');panel.setAttribute('aria-label','My notes');
+    window.AnswerEditors.credit(dock,feature);
+    const top=el(panel,'div','sd-row');
+    el(top,'strong','','My notes');
+    button(top,'×',()=>open(false),'sd-close').setAttribute('aria-label','Close notes');
+    const tools=el(panel,'div','sd-row');
+    const list=button(tools,'All notes',library);
+    button(tools,'+ New note',()=>edit(),'sd-new');
+    const body=el(panel,'div','sd-body');
+    const status=el(panel,'small','sd-status');
+    status.setAttribute('role','status');
+    window.AnswerEditors.credit(panel,'Notes tool');
+    let records=[],raw,ready=false;
+    function open(show){
+      toggle.setAttribute('aria-expanded',String(show));panel.hidden=!show;
+      if(show&&!ready){
+        try{
+          raw=localStorage.getItem(key);records=JSON.parse(raw||'[]');
+          if(!Array.isArray(records))throw Error();
+          const legacy={'\u77e5\u8bc6\u70b9':'Concepts','\u9519\u9898':'Mistakes','\u7591\u95ee':'Questions','\u5176\u4ed6':'Other','\u539f\u5377\u4f5c\u4e1a':'Original past papers'};
+          for(const note of records){
+            if(Object.hasOwn(legacy,note.category))note.category=legacy[note.category];
+            if(Object.hasOwn(legacy,note.source))note.source=legacy[note.source];
+          }
+          ready=true;edit(records[0]);
+        }catch{status.textContent='Could not open notes. Check your browser storage.';tools.hidden=true;}
+      }
+    }
+    function commit(next){
+      try{
+        if(localStorage.getItem(key)!==raw){
+          status.textContent='Notes changed in another tab. Copy your edits before refreshing.';return false;
+        }
+        const data=JSON.stringify(next);
+        localStorage.setItem(key,data);records=next;raw=data;
+        status.textContent='Saved in this browser for this profile';return true;
+      }catch{status.textContent='Not saved. Copy your note and check your browser storage.';return false;}
+    }
+    function edit(existing){
+      list.textContent='All notes ('+records.length+')';list.onclick=library;
+      const record=existing?{...existing}:{id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),source:typeof context==='function'?context():context,category:'Concepts',title:'',text:''};
+      body.replaceChildren();
+      const cats=el(body,'div','sd-cats');
+      for(const name of ['Concepts','Mistakes','Questions','Other']){
+        const b=button(cats,name,()=>{record.category=name;mark();save();});
+        b.setAttribute('aria-pressed',String(record.category===name));
+      }
+      function mark(){for(const b of cats.children)b.setAttribute('aria-pressed',String(b.textContent===record.category));}
+      const title=el(body,'input','sd-title');title.value=record.title;title.placeholder='Note title';title.maxLength=100;
+      title.setAttribute('aria-label','Note title');
+      const memo=el(body,'textarea','sd-memo');memo.value=record.text;memo.placeholder='Write down an idea, formula or question…';memo.maxLength=16000;
+      memo.setAttribute('aria-label','Note text');
+      const foot=el(body,'div','sd-row sd-foot');
+      el(foot,'small','',record.source);
+      const del=button(foot,'Delete',()=>{
+        if(confirm('Delete this note?')&&commit(records.filter(r=>r.id!==record.id)))library();
+      });del.hidden=!existing;
+      status.textContent='Saved on this device only. Notes stay out of submissions.';
+      function save(){
+        record.title=title.value;record.text=memo.value;
+        if(del.hidden&&!record.title&&!record.text)return;
+        if(commit([{...record},...records.filter(r=>r.id!==record.id)])){
+          list.textContent='All notes ('+records.length+')';del.hidden=false;
+        }
+      }
+      title.oninput=memo.oninput=save;
+    }
+    function library(){
+      body.replaceChildren();status.textContent='Saved on this device only. Notes stay out of submissions.';
+      const filter=el(body,'select');filter.setAttribute('aria-label','Filter notes by category');
+      for(const name of ['All categories','Concepts','Mistakes','Questions','Other'])el(filter,'option','',name);
+      const rows=el(body,'div','sd-list');
+      filter.onchange=()=>{
+        rows.replaceChildren();
+        for(const r of records.filter(r=>!filter.selectedIndex||r.category===filter.value)){
+          const b=button(rows,r.title||r.text.slice(0,36)||'Untitled',()=>edit(r));
+          el(b,'small','',r.category+' · '+r.source);
+        }
+        if(!rows.children.length)el(rows,'p','','No notes yet. Select New note to start.');
+      };filter.onchange();
+    }
+    panel.onkeydown=e=>{if(e.key==='Escape'){open(false);toggle.focus();}};
+    open(opened);
+    return {open,panel};
+  }
+
+  const {plain,code,replace,linkBoard,blanks,weekly,readBlanks,matchable}=window.AnswerEditors;
+  // Scan horizontal rules, including dotted leaders. Paired rules with
+  // vertical sides are boxes. Two facing columns are a matching question.
+  function analyse(image){
+    const c=document.createElement('canvas'),w=1000,h=Math.round(1000*image.height/image.width);
+    if(h>4800||h<40)return {lines:[],left:[],right:[]};
+    c.width=w;c.height=h;
+    const ctx=c.getContext('2d');ctx.drawImage(image,0,0,w,h);
+    const data=ctx.getImageData(0,0,w,h).data;
+    const ink=(x,y)=>data[(y*w+x)*4]<182&&data[(y*w+x)*4+3]>100;
+    const lines=[];
+    for(let y=1;y<h;y++){
+      let start=-1,last=-20,count=0;
+      for(let x=0;x<w+10;x++){
+        if(x<w&&ink(x,y)){
+          if(start<0)start=x;
+          last=x;count++;
+        }else if(start>=0&&x-last>8){
+          const width=last-start+1;
+          if(width>=86&&count/width>.13){
+            const prev=lines.slice(-12).find(l=>y-l.end<5&&Math.abs(l.x-start)<10&&Math.abs(l.w-width)<14);
+            if(prev)prev.end=y;
+            else lines.push({x:start,y,end:y,w:width,solid:count/width>.84});
+          }
+          start=-1;count=0;
+        }
+      }
+    }
+    const boxes=[],used=new Set();
+    for(const t of lines){
+      if(!t.solid||used.has(t))continue;
+      const b=lines.find(l=>l.solid&&l.y>t.y+24&&l.y<t.y+175&&Math.abs(l.x-t.x)<6&&Math.abs(l.w-t.w)<7);
+      if(!b)continue;
+      let edges=0;
+      for(let y=t.y;y<b.y;y++){
+        const edge=x=>[-2,-1,0,1,2].some(d=>ink(x+d,y));
+        if(edge(t.x)&&edge(t.x+t.w-1))edges++;
+      }
+      if(edges<(b.y-t.y)*.7)continue;
+      used.add(t);used.add(b);boxes.push({...t,h:b.y-t.y});
+    }
+    const left=boxes.filter(b=>b.x+b.w<485),right=boxes.filter(b=>b.x>515);
+    const pairs=left.length>=2&&right.length>=2;
+    const blanks=lines.filter(l=>!used.has(l)&&l.y>35&&l.w<940&&
+      !boxes.some(b=>l.y>=b.y&&l.y<=b.y+b.h&&l.x>=b.x-5&&l.x<b.x+b.w)&&
+      l.end-l.y<=5&&[-13,-10,-8,-6,-4,5,7,9].every(delta=>{
+        const y=delta<0?l.y+delta:l.end+delta;
+        let n=0;for(let x=l.x+6;x<l.x+l.w-6;x++)if(ink(x,y))n++;
+        return n<l.w*.035;
+      })).slice(0,32);
+    return {height:h,lines:blanks.map(l=>({x:l.x,y:l.y-34,w:l.w,h:36})),left:pairs?left:[],right:pairs?right:[]};
+  }
+
+  function paper(view,stage,image,area,tools,id,hint){
+    const region=analyse(image),{left,right,lines}=region,height=region.height||1000*image.height/image.width;
+    const modes=el(tools,'select','sd-mode');modes.setAttribute('aria-label','Answer format');
+    const layer=el(stage,'div','sd-layer'),wrap=area.closest('.pp-sheet');
+    const text=el(area.parentElement,'p','sd-help');area.before(text);
+    const options={text:'Written answer',code:'Pseudocode'};
+    if(lines.length)options.fill='Fill in the blanks';
+    if(left.length&&left.length<=26)options.match='Match the boxes';
+    options.manual='Place answer boxes';
+    for(const [value,label] of Object.entries(options))el(modes,'option','',label).value=value;
+    const key='cs-layout-v1:'+id;
+    let layout={boxes:[]};
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(saved?.boxes)&&saved.boxes.length<=32&&saved.boxes.every(box=>
+        ['x','y','w','h'].every(k=>Number.isFinite(box?.[k]))&&box.x>=0&&box.y>=0&&
+        box.w>0&&box.h>0&&box.x+box.w<=1000&&box.y+box.h<=height+1))layout=saved;
+    }catch{}
+    let active,detach;
+    function compatible(mode){
+      if(!Object.hasOwn(options,mode))return false;
+      if(mode==='match')return matchable(area.value,left.length,right.length);
+      if(mode==='fill'||mode==='manual')return !!readBlanks(area.value,mode==='fill'?lines.length:layout.boxes.length);
+      return true;
+    }
+    const suggested=compatible('match')?'match':compatible('fill')?'fill':'text';
+    const chosen=layout.mode||hint||suggested;
+    modes.value=compatible(chosen)?chosen:'text';
+    function keep(){
+      try{localStorage.setItem(key,JSON.stringify(layout));}catch{text.textContent+=' This layout will only last until you leave the page.';}
+    }
+    function draw(){
+      const mode=modes.value,overlay=['match','fill','manual'].includes(mode);
+      if(!compatible(mode)){
+        modes.value=active;
+        alert('This format cannot show your whole answer. Your text has been kept. Copy it before clearing it to switch formats.');
+        return;
+      }
+      active=mode;layout.mode=mode;
+      const labels=wrap.querySelector('.hw-labels');
+      if(labels)labels.hidden=overlay||mode==='code';
+      wrap.dataset.mode=mode;
+      layer.replaceChildren();layer.onclick=null;layer.classList.toggle('sd-placing',mode==='manual');
+      detach?.();detach=null;
+      stage.classList.toggle('sd-zoomed',overlay);
+      area.hidden=overlay;area.parentElement.querySelector('.pp-answer-line label').textContent=overlay?'How to answer':'Your answer';
+      text.hidden=!overlay;text.replaceChildren();
+      if(mode==='match'){
+        text.textContent='Select a box on the left, then one on the right. Select the same pair again to remove the line.';
+        linkBoard(layer,area,left,right,height);
+      }else if(mode==='fill'){
+        text.textContent='Type in the green boxes on the question. Press Tab to move to the next blank.';
+        blanks(layer,area,lines,height);
+      }else if(mode==='manual'){
+        text.textContent='Select a blank space on the question to add an answer box. Positions are saved on this device.';
+        const render=()=>{layer.replaceChildren();blanks(layer,area,layout.boxes,height);};
+        render();
+        layer.onclick=e=>{
+          if(e.target!==layer||area.disabled||area.readOnly||layout.boxes.length>=32)return;
+          const rect=layer.getBoundingClientRect(),x=Math.max(0,Math.min(880,(e.clientX-rect.left)*1000/rect.width));
+          const y=Math.max(0,Math.min(height-40,(e.clientY-rect.top)*height/rect.height-20));
+          if(layout.boxes.length===1&&area.value&&(!area.value.trim()||!replace(area,'[1] '+area.value)))return;
+          layout.boxes.push({x,y,w:Math.min(320,995-x),h:40});keep();render();layer.lastChild.focus();
+        };
+        button(text,'Remove last box',()=>{
+          if(!layout.boxes.length||area.disabled||area.readOnly)return;
+          const inputs=layer.querySelectorAll('input'),last=inputs[inputs.length-1];
+          if(last.value&&!confirm('Remove the last box and its answer?'))return;
+          last.value='';last.oninput();layout.boxes.pop();
+          if(layout.boxes.length===1)replace(area,inputs[0].value);
+          keep();render();
+        });
+      }else if(mode==='code')detach=code(area);
+      else area.placeholder='Label each part on a new line.';
+      keep();
+    }
+    modes.onchange=draw;draw();
+  }
+  function recovery(key){
+    return {
+      read:()=>JSON.parse(localStorage.getItem(key)),
+      save:data=>localStorage.setItem(key,data),
+      clear:data=>{if(localStorage.getItem(key)===data)localStorage.removeItem(key);}
+    };
+  }
+  return {notes,watch,cutoff,closed,paper,weekly,analyse,plain,code,recovery};
+})();
+
+;
+'use strict';
 
 // Stable Chapter 1 IDs shared by the marking form and Daily three.
 window.PaperFocus=(()=>{
@@ -9704,11 +10218,11 @@ window.PaperPack=(()=>{
       reviewed=true;
       rememberOrigin();
     }
-    async function syncCopy(remove=false){
+    async function syncCopy(remove=false,background=false){
       valid(!pending&&!stale()&&!compare()&&cloud,'Compare your drafts first.');
       unchanged();
       const d=work.draft;
-      pending=true;
+      pending=background?'background':true;
       try{
         if(remove){
           valid(remote);
@@ -9764,7 +10278,7 @@ window.PaperPack=(()=>{
     }
     function draft(current,answers){
       valid(!stale(),'Compare your draft with the latest version before editing.');
-      valid(!pending&&!compare(),'Compare your drafts before editing.');
+      valid((!pending||pending==='background')&&!compare(),'Compare your drafts before editing.');
       valid(check(answers),'Use plain text, up to 4,000 characters per answer.');
       writeDraft(current,answers);
     }
@@ -9886,7 +10400,7 @@ window.PaperPack=(()=>{
     return result;
   }
 
-  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall,progress,resume}){
+  function render(host,{add,button,back,profile,storageKey,cloud,practise,focus,recall,progress,resume,due='',modes={},showNotes=false,initialQuestion=null}){
     stop();
     const root=add(host,'section','paper-pack');
     const head=add(root,'div','pp-bar');
@@ -9894,13 +10408,54 @@ window.PaperPack=(()=>{
     const scope=add(head,'small','pp-note');
     const overview=button(head,'pp-link pp-all-questions','',()=>{if(!sending&&!overview.hidden)review();});
     overview.hidden=true;
+    const desk=window.StudyDesk;
+    const expired=()=>!!desk&&desk.closed(due);
+    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':'Due 28 Dec · 23:59 Shanghai');
+
     const error=add(root,'p','pp-error');
     error.setAttribute('role','alert');
     const page=add(root,'div','pp-sheet');
     let pack,book,answers,current,loading=false,dirty=false,sending=false,rebased=false;
     let draftUnavailable=false;
+    const notebook=desk?.notes(head,profile,()=>pack?pack.title+' · Q'+((current??0)+1):'Original past papers');
     let feedback=new Map(),feedbackUnavailable=false,returnTimer=null,stopLayout=null;
     const received=new Map();
+    let automatic=[],timer,syncing,again=false,checkedDeadline=false;
+    let autoSave=false;
+    const syncLabel=add(root,'div','sd-sync');
+    if(desk)page.before(syncLabel);
+    function schedule(){
+      if(!desk||(!due&&!autoSave)||!cloud?.saveDraft||expired()||draftUnavailable)return;
+      clearTimeout(timer);again=true;
+      syncLabel.textContent='Saved here · Syncing…';
+      timer=setTimeout(sync,Math.max(0,Math.min(450,desk.cutoff(due)-Date.now()-2500)));
+    }
+    async function sync(){
+      clearTimeout(timer);
+      if(syncing)return syncing;
+      if(!again||expired()||!book||draftUnavailable){again=false;return;}
+      const local=book;
+      syncing=(async()=>{
+        try{
+          while(again&&book===local&&!expired()){
+            again=false;
+            const copy=local.copy;
+            if(copy.changed&&!copy.matches)await local.syncCopy(false,true);
+            else if(due&&copy.saved&&!copy.changed)await local.syncCopy(true,true);
+          }
+          if(book!==local||expired())return;
+          syncLabel.textContent=local.copy.matches?
+            (due?'Synced · Your latest draft will be submitted at the deadline':'Saved to your account · Not submitted'):
+            local.copy.saved?'Your previous account draft is still available.':'No new answers to save';
+          page.querySelector('.pp-transfer')?.refresh?.();
+        }catch(e){
+          if(book!==local)return;
+          syncLabel.textContent='Account save unconfirmed. Your answers are still on this device. Reopen the assignment to compare.';
+          again=false;if(e.code==='conflict')draftUnavailable=true;
+        }
+      })();
+      try{await syncing;}finally{syncing=null;}
+    }
     const available=()=>root.isConnected;
     function showError(e){
       error.textContent=e?.name==='Error'?e.message:'Could not save on this device. Check browser storage and try again.';
@@ -9916,11 +10471,12 @@ window.PaperPack=(()=>{
       page.replaceChildren();error.textContent='';
     }
     function release(){
-      clear();feedback.clear();received.clear();feedbackUnavailable=false;pack=book=answers=null;
+      if(timer)clearTimeout(timer);again=false;clear();feedback.clear();received.clear();feedbackUnavailable=false;pack=book=answers=null;
       dirty=loading=rebased=draftUnavailable=false;
     }
     function close(){
       if(sending || (dirty&&!save(current)))return;
+      if(again||syncing){sync().then(()=>{if(available())close();});return;}
       if(pack&&!cloud){start();return;}
       release();back();
     }
@@ -9943,11 +10499,32 @@ window.PaperPack=(()=>{
       if(!anchor.isConnected)return;
       const local=archive(data,{profile,storageKey,cloud},versions,copy);
       pack=data;book=local;
-      if(!cloud)leave.textContent='‹ Close paper';
-      else{
+      current=Math.max(0,pack.items.findIndex(q=>q.id===book.current));
+      if(showNotes)notebook?.open(true);
+      if(cloud&&due)syncLabel.textContent=expired()?'':cloud.saveDraft?
+        'Answers save automatically. At the deadline, your latest synced draft will be submitted even if incomplete. Empty drafts are skipped.':'Local preview · Automatic submissions stay in this browser';
+      if(cloud){
         for(const {version} of versions)if(timestamp(times?.[version]))received.set(version,times[version]);
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+      }
+      if(desk&&due){
+        const lock=()=>{
+          if(book!==local)return;
+          if(sending){setTimeout(lock,150);return;}
+          dueLabel.textContent='Closed · '+due+' at 23:59 Shanghai';
+          dueLabel.classList.add('expired');
+          closedView(current??0);
+          if(!checkedDeadline&&cloud?.saveDraft&&book.editing&&!dirty&&book.copy.matches){
+            checkedDeadline=true;
+            setTimeout(()=>{if(book===local&&available())start();},6000);
+          }
+        };
+        desk.watch(root,desk.cutoff(due),lock);
+        if(expired())return;
+      }
+      if(!cloud)leave.textContent='‹ Close paper';
+      else{
         reportProgress();
         const version=focus?.version,index=pack.items.findIndex(q=>q.id===focus?.id);
         focus=null;
@@ -9964,8 +10541,40 @@ window.PaperPack=(()=>{
           return receipt();
         }
       }
-      if(!book.editing || book.latest()?.version===maxVersions)return receipt();
-      edit(pack.items.findIndex(q=>q.id===book.current));
+      if(!book.editing||book.latest()?.version===maxVersions)return receipt();
+      const jump=pack.items.findIndex(q=>q.id===initialQuestion);
+      initialQuestion=null;
+      edit(jump>=0?jump:pack.items.findIndex(q=>q.id===book.current));
+    }
+    function closedView(i){
+      current=i;again=false;
+      const item=pack.items[i];
+      heading('Read only · Q'+(i+1)+' / '+pack.items.length);
+      showImage(item);
+      const box=add(page,'section','pp-response sd-closed');
+      const last=book.latest();
+      syncLabel.textContent=automatic.includes(last?.version)?'Auto-submitted · V'+last.version:
+        last?'Submission saved · V'+last.version:'No submission receipt yet';
+      if(cloud&&cloud.saveDraft)button(box,'pp-link','Refresh receipt',()=>{current=i;start();});
+      if(book.editing){
+        add(box,'h3','','Draft · Not submitted');
+        add(box,'pre','pp-submitted-answer',answers?.[item.id]??book.answers[item.id]);
+      }
+      if(last){
+        add(box,'h3','','Submitted · V'+last.version);
+        add(box,'pre','pp-submitted-answer',last.answers[item.id]||'—');
+        teacherNote(box,item,last.version);
+        const history=add(box,'details','pp-history');
+        add(history,'summary','','View submissions');
+        for(const row of book.exportFile().versions){
+          add(history,'strong','','V'+row.version+' · '+receivedAt(row.submitted));
+          add(history,'pre','',row.answers[item.id]||'—');
+        }
+        button(box,'pp-link','Download submissions',download);
+      }
+      const bar=add(box,'div','pp-bar');
+      if(i)button(bar,'pp-link','‹ Previous',()=>closedView(i-1));
+      if(i+1<pack.items.length)button(bar,'primary','Next',()=>closedView(i+1));
     }
     async function start(){
       release();
@@ -9979,6 +10588,7 @@ window.PaperPack=(()=>{
           if(!status.isConnected)return;
           valid(Array.isArray(result?.versions));
           draftUnavailable=!!result.draftUnavailable;
+          automatic=result.automatic||[];
           await open(parsePack(result.pack),result.versions,status,result.feedback,result.feedbackUnavailable,result.received,result.accountDraft);
         }catch{
           if(!status.isConnected)return;
@@ -10007,6 +10617,7 @@ window.PaperPack=(()=>{
       };
     }
     function save(index){
+      if(expired()){showError(Error('The deadline has passed. Answers are now read only.'));return false;}
       try{
         book.draft(pack.items[index].id,answers);
         reportProgress();
@@ -10021,7 +10632,7 @@ window.PaperPack=(()=>{
       // Keep the site header still when the question is already in view.
       if(root.getBoundingClientRect().top<0)root.scrollIntoView({block:'start'});
     }
-    function showImage(item,container=page){
+    function showImage(item,container=page,editable=false){
       const tools=add(container,'div','pp-bar pp-tools');
       const [,series,paper,no]=item.id.split('_');
       add(tools,'span','pp-note','9618/'+paper+' · '+(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · '+no.toUpperCase());
@@ -10039,7 +10650,8 @@ window.PaperPack=(()=>{
       frame.tabIndex=0;
       frame.setAttribute('role','region');
       frame.setAttribute('aria-label','Question image. Scroll or drag to pan.');
-      const canvas=add(frame,'canvas');
+      const stage=editable&&desk?add(frame,'div','sd-stage'):frame;
+      const canvas=add(stage,'canvas');
       canvas.setAttribute('role','img');
       canvas.setAttribute('aria-label',item.id+' · Original question');
       // Resize scans to the physical viewport pixels before compositing.
@@ -10067,7 +10679,7 @@ window.PaperPack=(()=>{
         const top=(frame.scrollTop+frame.clientHeight/2)*ratio;
         scale=next;
         fit.textContent=levels[next]+'%';
-        canvas.style.width=fit.textContent;
+        (stage===frame?canvas:stage).style.width=fit.textContent;
         const keys=frame.querySelector?.('.hw-scan-keys');
         if(keys)keys.style.width=fit.textContent;
         paint();
@@ -10091,6 +10703,10 @@ window.PaperPack=(()=>{
         if(!canvas.isConnected){image.close();return;}
         original=image;
         paint();
+        if(editable&&desk&&!expired()){
+          desk.paper(frame,stage,original,page.querySelector('.pp-answer'),tools,
+            profile+':'+pack.title+':'+item.id,modes[item.id]);
+        }
       }).catch(e=>{if(canvas.isConnected)showError(e);});
       let previousScale;
       return wide=>{
@@ -10240,6 +10856,17 @@ window.PaperPack=(()=>{
       const body=add(box,'div','pp-copy-body');
       const help=add(body,'p','pp-note');
       const store=button(body,'pp-link pp-send-copy','Save private draft',()=>persist(false));
+      if(desk&&!due){
+        const opt=add(body,'label','sd-private');
+        const check=add(opt,'input');
+        check.type='checkbox';check.checked=autoSave;
+        add(opt,'span','','Auto-save edits to this account while this paper is open');
+        check.onchange=()=>{
+          autoSave=check.checked;
+          if(autoSave)schedule();
+          else{clearTimeout(timer);again=false;syncLabel.textContent='Auto-save to account off. Edits still save on this device.';}
+        };
+      }
       const discard=button(body,'pp-link pp-discard-copy','Remove account copy',()=>{
         discard.hidden=true;
         ask.hidden=false;
@@ -10279,11 +10906,14 @@ window.PaperPack=(()=>{
           'Your account still has earlier edits.')+' Only you can open this draft. Submit separately for marking.';
       }
       async function persist(remove){
-        if(sending||!box.isConnected||!save(current))return;
+        if(expired()||sending||!box.isConnected||!save(current))return;
+        if(again||syncing)await sync();
+        if(!box.isConnected||!book||expired()||sending||draftUnavailable)return;
+        if(!remove&&book.copy.matches&&book.copy.current===pack.items[current].id)return update();
         sending=leave.disabled=true;
-        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
+        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
         controls.forEach(b=>b.disabled=true);
-        const area=page.querySelector('textarea'),parts=page.querySelector('.hw-paper-parts');
+        const area=page.querySelector('.pp-answer'),parts=page.querySelector('.hw-paper-parts');
         if(area)area.readOnly=true;
         if(parts)parts.disabled=true;
         live.textContent=remove?'Removing…':'Saving…';
@@ -10291,10 +10921,16 @@ window.PaperPack=(()=>{
         let failed=false;
         try{
           await book.syncCopy(remove);
+          if(remove){
+            autoSave=false;
+            const check=body.querySelector?.('.sd-private input');
+            if(check)check.checked=false;
+          }
           if(!box.isConnected)return;
           update();
           box.open=false;
           live.textContent=remove?'Account copy removed.':'Saved to account. Not submitted.';
+          syncLabel.textContent=remove?'Account copy removed.':due?'Synced · Will submit at the deadline':'';
           if(!box.hidden)label.focus({preventScroll:true});
         }catch(e){
           if(!box.isConnected)return;
@@ -10313,7 +10949,8 @@ window.PaperPack=(()=>{
         }
       }
       update();
-      return ()=>{if(!draftUnavailable)update();};
+      box.refresh=()=>{if(!draftUnavailable)update();};
+      return box.refresh;
     }
     const missingParts=q=>window.PaperParts?.missing(q,answers[q.id])||[];
     function question(index,revision=false){
@@ -10333,7 +10970,7 @@ window.PaperPack=(()=>{
         overview.setAttribute('aria-label','All questions · '+n+' of '+pack.items.length+' answered');
       };
       showCount();
-      const expandImage=showImage(item);
+      const expandImage=showImage(item,page,!window.PaperParts?.layout(item));
       const response=add(page,'div','pp-response');
       const line=add(response,'div','pp-bar pp-answer-line');
       const label=add(line,'label','','Your answer');
@@ -10350,18 +10987,20 @@ window.PaperPack=(()=>{
       area.autocomplete='off';area.spellcheck=false;area.autocapitalize='off';
       area.setAttribute('autocorrect','off');area.rows=revision?4:6;
       area.placeholder='Label each part on a new line. Keep your code indentation.';
-      area.value=answers[item.id];
+      area.value=answers[item.id];area.maxLength=4000;
       const footer=add(response,'div','pp-answer-footer');
       const refreshCopy=transfer(footer,{status});
       const count=add(footer,'div','pp-count');
       count.textContent=area.value.length+' / 4,000';
       let updateRoute=null;
       area.oninput=()=>{
+        if(expired()||sending){area.value=answers[item.id];return;}
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
         showCount();
         refresh?.();
         status.textContent=save(index)?(book.editing?'Saved here · Not submitted':'Matches submission'):'Not saved';
+        if(!dirty)schedule();
         updateRoute?.();
         refreshCopy?.();
       };
@@ -10461,6 +11100,7 @@ window.PaperPack=(()=>{
       if(answered)window.HomeworkWorkspace?.preview({panel:page,add,
         entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
       const version=(book.latest()?.version||0)+1;
+      if(due)add(page,'p','pp-note','Due '+due+' at 23:59 Shanghai. You can resubmit until then. Your latest non-empty synced draft will be submitted automatically.');
       const intro=add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
         'This saves a version on this device. Download it and send it privately to your teacher.');
@@ -10473,14 +11113,17 @@ window.PaperPack=(()=>{
         confirmBlanks.onchange=()=>{submit.disabled=draftUnavailable||!confirmBlanks.checked;};
       }
       const submit=button(page,'primary','Submit version '+version,async()=>{
-        if(sending||submit.disabled||draftUnavailable||confirmBlanks&&!confirmBlanks.checked)return;
+        if(expired()||sending||submit.disabled||draftUnavailable||confirmBlanks&&!confirmBlanks.checked)return;
         sending=leave.disabled=true;error.textContent='';
         const actions=[...page.querySelectorAll('button')].filter(el=>!el.disabled);
         if(confirmBlanks)actions.push(confirmBlanks);
         actions.forEach(el=>el.disabled=true);
         submit.textContent=cloud?'Submitting…':'Saving…';
         try{
+          if(again||syncing)await sync();
+          valid(!expired()&&!draftUnavailable,'Check the deadline and the draft saved to your account.');
           const confirmation=await book.submit();
+          syncLabel.textContent='';
           if(timestamp(confirmation?.received))received.set(version,confirmation.received);
           rebased=false;
           if(submit.isConnected){reportProgress();receipt();}
@@ -10567,7 +11210,7 @@ window.PaperPack=(()=>{
       }
       if(version!==latest){
         add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
-      }else if(latest<maxVersions){
+      }else if(!expired()&&latest<maxVersions){
         const useDraft=book.editing&&book.answers[item.id]!==answer;
         button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
           useDraft?'Continue draft here':'Edit this answer',()=>edit(index,true));
@@ -10688,7 +11331,7 @@ window.PaperPack=(()=>{
       feedbackRetry(page);
       const actions=add(page,'div','pp-bar pp-actions');
       button(actions,cloud?'pp-link':'primary',cloud?'Download a copy':'Download submission',download);
-      if(last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',
+      if(!expired()&&last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',
         ()=>edit(pack.items.findIndex(q=>q.id===book.current)));
       const history=add(page,'div','pp-history');
       if(last.version===maxVersions&&book.editing){
@@ -10722,16 +11365,18 @@ window.PaperPack=(()=>{
     // Also release surfaces when a route change removes the view or the
     // browser puts it in the back/forward cache.
     function hide(){
+      if(again&&!expired())sync();
       release();
       if(available())button(page,'primary','Reopen paper',start);
     }
     function warn(event){
-      if(!available()||(!dirty&&!sending))return;
+      if(!available()||(!dirty&&!sending&&!again&&!syncing))return;
       event.preventDefault();event.returnValue=true;
     }
     function check(){
       if(!available())return true;
       if(sending)return false;
+      if(again||syncing){sync();syncLabel.textContent='Syncing. Wait for confirmation before leaving.';return false;}
       return !dirty||save(current)||window.confirm('This answer could not be saved. Discard the unsaved text and leave?');
     }
     function dispose(){
