@@ -204,6 +204,7 @@ def render():
         (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "topic-catalog.js").read_text("utf-8"),
         (assets / "teacher-topics.js").read_text("utf-8"),
+        (assets / "answer-editors.js").read_text("utf-8"),
         (assets / "weekly.js").read_text("utf-8"),
         (assets / "weekly-python.js").read_text("utf-8"),
         (assets / "weekly-process.js").read_text("utf-8"),
@@ -226,6 +227,7 @@ def render():
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")
+             + (assets / "desk.css").read_text("utf-8")
              + (assets / "weekly.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
