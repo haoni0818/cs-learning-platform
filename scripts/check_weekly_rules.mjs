@@ -33,6 +33,7 @@ const submit=(db,copy,path=sheet)=>{
 try{
   await env.withSecurityRulesDisabled(async ctx=>{
     const db=ctx.firestore();
+    await setDoc(doc(db,'paperPacks/ch1-week-01-original/internal/access'),{roles:{learner:'student'}});
     for(const [uid,role,course] of [['teacher','teacher','g11'],['learner','student','g11'],
       ['peer','student','g11'],['older','student','g12']]){
       await setDoc(doc(db,'members/'+uid),{role,course});
@@ -40,8 +41,42 @@ try{
   });
   const auth=id=>env.authenticatedContext(id).firestore();
   const teacher=auth('teacher'),learner=auth('learner'),peer=auth('peer'),older=auth('older');
+  const ids=['9618_s24_13_q1','9618_w22_13_q9','9618_w23_12_q3','9618_s25_12_q2',
+    '9618_s22_11_q1','9618_s23_12_q4','9618_s26_13_q6','9618_w25_11_q1'];
+  const paper=doc(learner,'paperPacks/ch1-week-01-original/studentDrafts/learner');
+  const paperDraft={answers:Object.fromEntries(ids.map((k,i)=>[k,i?'':'Part A'])),
+    current:ids[0],version:1,updated:serverTimestamp(),atDeadline:true};
+  const verifyPaper=Date.now()<Date.parse('2026-12-28T16:00:00Z')?assertSucceeds:assertFails;
+  await verifyPaper(setDoc(paper,paperDraft));
+  await assertFails(setDoc(paper,{...paperDraft,atDeadline:'false'}));
+  const library=doc(older,'g12Weeks/library/drafts/older');
+  const verifyLibrary=Date.now()<Date.parse('2026-12-27T16:00:00Z')?assertSucceeds:assertFails;
+  await verifyLibrary(setDoc(library,{version:1,uid:'older',received:serverTimestamp(),atDeadline:true,
+    answers:{book:'start',log:'',clauses:'',rules:'',trace:'',program:''}}));
   const get=(db,path)=>getDoc(doc(db,sheet+path));
   const set=(db,path,d)=>setDoc(doc(db,sheet+path),d);
+  // A submitted client timestamp must not reopen an expired sheet.
+  for(const [week,due,ok] of [[51,'2025-01-03',false],[52,'2098-09-03',true]]){
+    const path='classWeeks/g11/sheets/2026-w'+week;
+    await assertSucceeds(publish(teacher,path,{...data,week,due},cards));
+    const check=ok?assertSucceeds:assertFails;
+    await check(setDoc(doc(learner,path+'/drafts/learner'),{...draft,atDeadline:true,declarations:['none','']}));
+    await assertFails(setDoc(doc(learner,path+'/drafts/learner'),{...draft,atDeadline:true,declarations:['invalid','']}));
+    if(ok){
+      await assertSucceeds(submit(learner,receipt,path));
+      for(let version=2;version<=11;version++){
+        const answer={...draft,version,answers:['Updated '+version,'1600 bytes']};
+        await assertSucceeds(setDoc(doc(learner,path+'/drafts/learner'),answer));
+        const b=writeBatch(learner);
+        b.set(doc(learner,path+'/versions/learner_'+version),{...answer,help:receipt.help});
+        b.delete(doc(learner,path+'/drafts/learner'));
+        await assertSucceeds(b.commit());
+      }
+      await assertSucceeds(getDoc(doc(learner,path+'/versions/learner_11')));
+      await assertFails(getDoc(doc(peer,path+'/versions/learner_11')));
+      await assertFails(getDoc(doc(learner,path+'/versions/learner_other_11')));
+    }
+  }
   await assertFails(set(teacher,'',data));
   await assertFails(publish(learner,sheet,data,cards));
   await assertSucceeds(publish(teacher,sheet,data,cards));
