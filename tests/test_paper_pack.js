@@ -167,7 +167,7 @@ test('class work waits for confirmation, keeps failed drafts private and sends o
   assert.throws(()=>api.archive(pack,options,[{...sent[1],extra:'field'}]));
 });
 
-test('a newer draft cannot be erased by a pending class receipt, and the version limit is enforced',async()=>{
+test('a newer draft cannot be erased by a pending class receipt, and V11 remains editable before the deadline',async()=>{
   const {api,pack}=client();
   let resolve;
   const options={...context,cloud:{submit:()=>new Promise(r=>{resolve=r;})}};
@@ -187,8 +187,9 @@ test('a newer draft cannot be erased by a pending class receipt, and the version
     local.draft(ids[0],a);await local.submit();
   }
   local.draft(ids[0],{...a,[ids[0]]:'11'});
-  await assert.rejects(local.submit(),/10 versions/);
-  assert.equal(local.latest().version,10);
+  await local.submit();
+  assert.equal(local.latest().version,11);
+  assert.equal(local.exportFile().versions[9].answers[ids[0]],"10");
 });
 
 test('a stale draft keeps a newer submission’s other answers without overwriting either revision',async()=>{
@@ -278,7 +279,7 @@ test('revision planning follows the latest returned gaps across draft saves with
   assert.equal(answers[questions[0]],'A\r\n  B');
 });
 
-test('revision planning is unavailable for stale, incomplete, capped or unrelated returns',()=>{
+test('revision planning is unavailable for stale, incomplete or unrelated returns',()=>{
   const {api,pack}=client(),options={...context,cloud:{}};
   const versions=Array.from({length:10},(_,i)=>({
     version:i+1,submitted:'2026-12-01T00:00:00.000Z',answers:{[ids[0]]:String(i),[ids[1]]:'B'}
@@ -293,7 +294,7 @@ test('revision planning is unavailable for stale, incomplete, capped or unrelate
     {...marked,review:[],items:{...marked.items,[ids[1]]:{mark:8,comment:''}}}]){
     assert.equal(api.plan(pack,book,row),null);
   }
-  assert.equal(api.plan(pack,api.archive(pack,options,versions),{...marked,version:10}),null);
+  assert.equal(api.plan(pack,api.archive(pack,options,versions),{...marked,version:10}).resume,1);
   book.draft(ids[1],{...book.answers,[ids[1]]:'modified on this device'});
   const stale=api.archive(pack,options,versions.slice(0,3));
   assert.equal(stale.stale,true);
@@ -372,4 +373,26 @@ test('a different server revision needs comparison before editing, submitting or
   assert.equal(chosen.answers[ids[1]],'another edit');
   assert.equal(chosen.answers[ids[0]],'home');
   assert.throws(()=>api.archive(pack,options,[],{...remote,base:1}));
+});
+
+test('background sync does not freeze edits or acknowledge a later answer',async()=>{
+  const {api,pack}=client();
+  let release;
+  const writes=[];
+  const cloud={async saveDraft(d,stamp,atDeadline){
+    assert.equal(atDeadline,true);
+    writes.push({d,stamp});
+    if(writes.length===1)await new Promise(done=>{release=done;});
+    return {...d,stamp:'2026-12-24T09:00:0'+writes.length+'.000Z'};
+  }};
+  const book=api.archive(pack,{...context,cloud});
+  book.draft(ids[0],{...book.answers,[ids[0]]:'first'});
+  const pending=book.syncCopy(false,true);
+  book.draft(ids[1],{...book.answers,[ids[1]]:'second'});
+  release();await pending;
+  assert.equal(book.copy.matches,false);
+  await book.syncCopy(false,true);
+  assert.equal(book.copy.matches,true);
+  assert.equal(writes[1].stamp,'2026-12-24T09:00:01.000Z');
+  assert.equal(writes[1].d.answers[ids[1]],'second');
 });
