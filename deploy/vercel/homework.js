@@ -66,6 +66,7 @@ window.GuestHomework = (() => {
       const bar = box(root,'hw-top');
       button(bar,'hw-link hw-back',backLabel,back);
       add(bar,'span','hw-profile',ctx.profile);
+      window.StudyDesk?.notes(bar,ctx.profile,'Week 1 · Short answers');
       const panel = box(root,'hw-panel');
       const header = box(panel,'hw-meta');
       add(header,'strong','',label);
@@ -81,6 +82,7 @@ window.GuestHomework = (() => {
       window.scrollTo(0,0);
     }
     function persist(next) {
+      if (late(Date.now())) { error.textContent='This assignment is closed. You can still read your answers.';return false; }
       if (writing || ctx.state !== state || !host.contains(root)) return false;
       const old = state.homework;
       if (old !== work && !(old == null && version() === 0 && !work.draft)) {
@@ -119,6 +121,7 @@ window.GuestHomework = (() => {
       receipt(latest());
     }
     function beginEdit() {
+      if(late(Date.now()))return closedView();
       const draft = work.draft;
       if (version() >= limit) return;
       answers = copy(draft?.answers || latest().answers);
@@ -416,6 +419,17 @@ window.GuestHomework = (() => {
       show(title);
     }
 
+    function closedView(){
+      const {panel}=page('Week 1 · Closed');
+      add(panel,'h1','hw-heading','Closed · Read only');
+      for(const q of items){
+        add(panel,'h3','',q.prompt||q.id);
+        if(work.draft)add(panel,'p','','Draft · '+(work.draft.answers[q.id]||'—'));
+        add(panel,'p','','Submitted · '+(latest()?.answers[q.id]||'—'));
+      }
+      if(latest())button(panel,'hw-link','View previous submissions',historyList);
+    }
+    if(window.StudyDesk&&!late(Date.now()))window.StudyDesk.watch(root,deadline+1,closedView);
     // Never silently reuse a draft for a different student version, assignment
     // or item set. Opening a receipt is read-only, including on reload.
     const draft = work.draft;
@@ -427,6 +441,7 @@ window.GuestHomework = (() => {
       const title = add(panel,'h1','hw-heading','Check your local copy');
       add(panel,'p','hw-help','This record does not match the current homework. It has been left unchanged.');
       show(title);
+    } else if (late(Date.now())) {closedView();
     } else if (draft && version() < limit) {
       answers = copy(draft.answers);
       if (target >= 0) question(target,draft.reviewing);
