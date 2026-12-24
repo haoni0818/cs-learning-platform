@@ -89,7 +89,7 @@
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,19)===value.slice(0,19);
   const questionId=id=>/^9618_[msw]\d\d_1[123]_q[1-9]\d?$/.test(id);
   function validHistory(versions){
-    if(!Array.isArray(versions)||!versions.length||versions.length>10)return false;
+    if(!Array.isArray(versions)||!versions.length)return false;
     return versions.every((v,i)=>{
       if(v?.version!==i+1 || !validDate(v.received) || !validDate(v.submitted)
           || !v.answers || typeof v.answers!=='object' || Array.isArray(v.answers))return false;
