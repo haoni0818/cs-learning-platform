@@ -846,6 +846,7 @@
       if(window.ClassCloud){
         add(box,'p','','Your student code opens the right assignment for your class.');
         button(box,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
+        if(classGate)window.AnswerEditors?.credit(box,'Notes and answer tools');
       }
       if(!classGate)button(box,'exit','Open a G11 paper file from your teacher',()=>openPapers(true));
     }else{

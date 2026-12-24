@@ -1,4 +1,9 @@
 #teacher-papers{overflow-wrap:anywhere}
+.receipt-check{padding:0 14px;margin:12px 0;background:#f2f8f5;border-radius:12px;color:#274638}
+.receipt-check[open]{padding-bottom:14px}
+.receipt-check summary{font-size:.92rem;font-weight:650;cursor:pointer;padding:12px 0;color:#145744}
+.receipt-check h4{margin:14px 0 4px}
+.receipt-check p{font-size:.88rem;margin:4px 0;line-height:1.5}
 #teacher-papers h2{margin:0}
 #paper-preview{font-size:.88rem;padding:8px 12px;min-height:40px}
 #paper-view.preview .paper-tools,#paper-view.preview .paper-compare{grid-template-columns:minmax(0,1fr)}

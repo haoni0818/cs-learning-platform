@@ -118,6 +118,7 @@ PAGE = """<!doctype html>
     </div>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
+    <details id="paper-deadlines" class="receipt-check" hidden></details>
     <details id="paper-insights" hidden></details>
     <div id="paper-modes" role="group" aria-label="Mark papers" hidden>
       <button type="button" id="paper-by-student" aria-pressed="true" aria-controls="paper-accounts">By student</button>
@@ -197,6 +198,7 @@ def render():
         (assets / "g12-week.js").read_text("utf-8"),
         (assets / "g12-focus.js").read_text("utf-8"),
         (assets / "g12-insights.js").read_text("utf-8"),
+        (assets / "week-one-receipts.js").read_text("utf-8"),
         (assets / "g12-teacher.js").read_text("utf-8"),
         paper_card_pack.client(),
         (assets / "paper-card-teacher.js").read_text("utf-8"),
@@ -204,6 +206,7 @@ def render():
         (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "topic-catalog.js").read_text("utf-8"),
         (assets / "teacher-topics.js").read_text("utf-8"),
+        (assets / "answer-editors.js").read_text("utf-8"),
         (assets / "weekly.js").read_text("utf-8"),
         (assets / "weekly-python.js").read_text("utf-8"),
         (assets / "weekly-process.js").read_text("utf-8"),
@@ -226,6 +229,7 @@ def render():
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")
+             + (assets / "desk.css").read_text("utf-8")
              + (assets / "weekly.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():

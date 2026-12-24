@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; frame-src 'self'; img-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CS Learning · Local preview</title>
+</head>
+<body>
+<script>
+const previewPages=/* PAGES */;
+const previewView=new URLSearchParams(location.search).get('view');
+const previewName=['teacher','notes','park'].includes(previewView)?previewView:'student';
+document.open();
+document.write(new TextDecoder().decode(Uint8Array.from(atob(previewPages[previewName]),c=>c.charCodeAt(0))));
+document.close();
+</script>
+</body></html>

@@ -4,11 +4,12 @@
 // counts and public task IDs only, never a roster, prompt or student text.
 window.WeeklyReport=(()=>{
   const W=window.Weekly,P=window.WeeklyProcess,V=window.WeeklyVariants,{add,action}=W;
-  const difficulty=['','读懂题意','选择方法','跟踪步骤','检查结果','没有困难'];
-  const help=['未使用 AI','解释或提示','协助调试','生成部分或全部答案','其他 AI 帮助'];
+  const difficulty=P.difficulty;
+  const zhDifficulty=['','读懂题意','选择方法','跟踪步骤','检查结果','没有困难'];
+  const help=Object.values(W.uses);
   const ratio=(n,d)=>d?n+'/'+d:'—';
   const rate=(n,d)=>d?Math.round(100*n/d)+'%':'—';
-  const counters=('places submitted shared revised paired improved lower answers observed shown aidedObserved aidedShown marked full fullObserved fullGap '+
+  const counters=('places submitted shared revised paired improved lower answers observed shown aidedObserved aidedShown undeclared marked full fullObserved fullGap '+
     'reflected ready readyObserved readyGap asked review changed code sharedCode checked firstPass failed stale '+
     'retry fixed pass passObserved passGap trace traceFirst traceRetry reveal hints errorRuns runs '+
     'base2 match2 gain2 base7 match7 gain7 keepBase keptMatch kept').split(' ');
@@ -104,8 +105,9 @@ window.WeeklyReport=(()=>{
       for(const [i,task] of tasks.entries()){
         const observed=c?.question===i&&c.outcome!=='unchecked',needs=c?.outcome==='support';
         out.answers++;
-        out.help[Object.keys(W.uses).indexOf(v.help[i])]++;
-        if(observed&&v.help[i]!=='none'){
+        if(v.help[i]==='unreported')out.undeclared++;
+        else out.help[Object.keys(W.uses).indexOf(v.help[i])]++;
+        if(observed&&v.help[i]!=='none'&&v.help[i]!=='unreported'){
           out.aidedObserved++;if(c.outcome==='shown')out.aidedShown++;
         }
         if(task)out.code++;
@@ -168,53 +170,53 @@ window.WeeklyReport=(()=>{
   function metrics(o){
     const m=median(o);
     return [
-      ['提交人次',o.submitted,o.places,'当前名册人次'],
-      ['分享过程摘要',o.shared,o.submitted,'已提交人次'],
-      ['修订后再次提交',o.revised,o.submitted,'已提交人次'],
-      ['首版和最新版都有教师评分',o.paired,o.revised,'修订人次'],
-      ['修订后总分提高',o.improved,o.paired,'两版已评人次'],
-      ['修订后总分降低',o.lower,o.paired,'两版已评人次'],
-      ['教师当堂复核',o.observed,o.submitted,'已提交人次'],
-      ['当堂独立讲清',o.shown,o.observed,'已复核人次'],
-      ['自报使用 AI 的答案已复核',o.aidedObserved,o.answers-o.help[0],'自报使用 AI 的答案'],
-      ['自报使用 AI 后当堂讲清',o.aidedShown,o.aidedObserved,'自报使用 AI 且同题已复核的答案'],
-      ['已复核的满分答案',o.fullObserved,o.full,'满分答案'],
-      ['满分但当堂仍需练习',o.fullGap,o.fullObserved,'同题已复核的满分答案'],
-      ['第 2 天可配对',o.match2,o.base2,'当堂需练习人次'],
-      ['第 2 天转为能讲清',o.gain2,o.match2,'第 2 天同技能配对人次'],
-      ['第 7 天可配对',o.match7,o.base7,'当堂需练习人次'],
-      ['第 7 天转为能讲清',o.gain7,o.match7,'第 7 天同技能配对人次'],
-      ['当堂已讲清且第 7 天可配对',o.keptMatch,o.keepBase,'当堂已讲清人次'],
-      ['第 7 天仍能讲清',o.kept,o.keptMatch,'当堂已讲清且第 7 天同技能配对人次'],
-      ['申请帮助',o.asked,o.times.reduce((a,b)=>a+b,0),'有摘要的答案'],
-      ['打开复查后编辑',o.changed,o.review,'打开过复查的答案'],
-      ['自评能解释但当堂仍需练习',o.readyGap,o.readyObserved,'自评能解释且同题已复核的答案'],
-      ['估计活动时间中位数',m.n?m.value/4:'',null,'分钟，样本 '+m.n+' 题'],
-      ...o.hard.slice(1).map((n,i)=>[difficulty[i+1],n,o.reflected,'填写难点的答案']),
-      ...o.help.map((n,i)=>['自报 · '+help[i],n,o.answers,'全部答案']),
-      ['分享摘要的预设编程题',o.sharedCode,o.code,'已交预设编程题'],
-      ['有有效检查',o.checked,o.sharedCode,'分享摘要的预设编程题'],
-      ['首次全部通过',o.firstPass,o.checked,'有有效检查的编程题'],
-      ['编辑后未重查',o.stale,o.checked,'有有效检查的编程题'],
-      ['初次未全过且修改后复查',o.retry,o.failed,'初次未全过的编程题'],
-      ['修改复查后全部通过',o.fixed,o.retry,'初次未全过且有有效复查的编程题'],
-      ['已当堂复核的全通过代码',o.passObserved,o.pass,'提交代码全通过的编程题'],
-      ['全通过但当堂仍需练习',o.passGap,o.passObserved,'同题已复核的全通过代码'],
-      ['打开中文提示',o.hints,o.sharedCode,'分享摘要的预设编程题'],
-      ['尝试预测',o.trace,o.sharedCode,'分享摘要的预设编程题'],
-      ['预测首次正确',o.traceFirst,o.trace,'有预测的编程题'],
-      ['预测重试后正确',o.traceRetry,o.trace,'有预测的编程题'],
-      ['预测后查看讲解',o.reveal,o.trace,'有预测的编程题'],
-      ['运行返回错误',o.errorRuns,o.runs,'已返回结果的运行次数'],
-      ...hotspots(o).flatMap(t=>[['首次未过 · '+t.name,t.miss,null,'题次'],
-        ['复查已修好 · '+t.name,t.fixed,t.paired,'该项首次未过且有修改复查的题次']])
+      ['Submissions',o.submitted,o.places,'Expected submissions'],
+      ['Shared learning summaries',o.shared,o.submitted,'Submissions'],
+      ['Resubmissions',o.revised,o.submitted,'Submissions'],
+      ['Both versions marked',o.paired,o.revised,'Resubmissions'],
+      ['Higher mark after revision',o.improved,o.paired,'Both versions marked'],
+      ['Lower mark after revision',o.lower,o.paired,'Both versions marked'],
+      ['Checked in class',o.observed,o.submitted,'Submissions'],
+      ['Explained independently',o.shown,o.observed,'Checked in class'],
+      ['Checked after reported AI help',o.aidedObserved,o.answers-o.help[0]-o.undeclared,'Answers with reported AI help'],
+      ['Explained after reported AI help',o.aidedShown,o.aidedObserved,'Checked answers with reported AI help'],
+      ['Full marks checked',o.fullObserved,o.full,'Full marks'],
+      ['Full marks but needs practice',o.fullGap,o.fullObserved,'Full marks checked on the same question'],
+      ['Day 2 matches',o.match2,o.base2,'Initially needed practice'],
+      ['Explained by day 2',o.gain2,o.match2,'Day 2 skill matches'],
+      ['Day 7 matches',o.match7,o.base7,'Initially needed practice'],
+      ['Explained by day 7',o.gain7,o.match7,'Day 7 skill matches'],
+      ['Initially successful with a day 7 match',o.keptMatch,o.keepBase,'Initially successful'],
+      ['Still explained on day 7',o.kept,o.keptMatch,'Initially successful with a day 7 skill match'],
+      ['Requested help',o.asked,o.times.reduce((a,b)=>a+b,0),'Answers with summaries'],
+      ['Edited after review',o.changed,o.review,'Reviewed answers'],
+      ['Felt ready but needed practice',o.readyGap,o.readyObserved,'Felt ready and checked on the same question'],
+      ['Median estimated active time',m.n?m.value/4:'',null,'Minutes across '+m.n+' answers'],
+      ...o.hard.slice(1).map((n,i)=>[difficulty[i+1],n,o.reflected,'Answers with reflections']),
+      ...o.help.map((n,i)=>['Reported · '+help[i],n,o.answers,'All answers']),
+      ['Preset tasks with summaries',o.sharedCode,o.code,'Submitted preset tasks'],
+      ['Valid checks',o.checked,o.sharedCode,'Preset tasks with summaries'],
+      ['Passed on first check',o.firstPass,o.checked,'Tasks with valid checks'],
+      ['Edited without rechecking',o.stale,o.checked,'Tasks with valid checks'],
+      ['Edited and rechecked after a failed check',o.retry,o.failed,'Failed initial checks'],
+      ['Passed all checks after revision',o.fixed,o.retry,'Rechecked after a failed check'],
+      ['Passing code checked in class',o.passObserved,o.pass,'Submitted code passing all checks'],
+      ['Passed but needs practice',o.passGap,o.passObserved,'Passing code checked on the same question'],
+      ['Viewed a hint in Chinese',o.hints,o.sharedCode,'Preset tasks with summaries'],
+      ['Attempted a prediction',o.trace,o.sharedCode,'Preset tasks with summaries'],
+      ['Correct first prediction',o.traceFirst,o.trace,'Tasks with predictions'],
+      ['Correct after retry',o.traceRetry,o.trace,'Tasks with predictions'],
+      ['Viewed explanation after prediction',o.reveal,o.trace,'Tasks with predictions'],
+      ['Runs returning errors',o.errorRuns,o.runs,'Runs returning results'],
+      ...hotspots(o).flatMap(t=>[['Failed first check · '+t.name,t.miss,null,'Attempts'],
+        ['Fixed on recheck · '+t.name,t.fixed,t.paired,'Edited and rechecked after failing this test']])
     ];
   }
   function csv(reports,demo){
-    const rows=[['数据来源','年级','周次','指标','数值','分母','比例','口径']];
-    const groups=reports.length>1?[...reports,{week:'全部所选周',out:combine(reports)}]:reports;
+    const rows=[['Source','Grade','Week','Measure','Value','Denominator','Rate','Basis']];
+    const groups=reports.length>1?[...reports,{week:'All selected weeks',out:combine(reports)}]:reports;
     for(const {week,out} of groups)for(const [name,n,d,unit] of metrics(out))
-      rows.push([demo?'模拟 DEMO':'班级记录',reports[0].course.toUpperCase(),week,name,n,d??'',d?rate(n,d):'',unit]);
+      rows.push([demo?'DEMO':'Class records',reports[0].course.toUpperCase(),week,name,n,d??'',d?rate(n,d):'',unit]);
     return '\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
   }
   function narrative(o,en,demo){
@@ -234,11 +236,11 @@ window.WeeklyReport=(()=>{
     if(o.reflected){
       const top=o.hard.slice(1,5).map((n,i)=>({n,k:i+1})).sort((a,b)=>b.n-a.n)[0];
       if(top.n)lines.push(en?top.n+' of '+o.reflected+' reflections identified “'+P.difficulty[top.k]+'” as the hardest part.':
-        '在 '+o.reflected+' 份难点反馈中，有 '+top.n+' 份选择了“'+difficulty[top.k]+'”。');
+        '在 '+o.reflected+' 份难点反馈中，有 '+top.n+' 份选择了“'+zhDifficulty[top.k]+'”。');
     }
     if(o.aidedObserved)lines.push(en?
-      'Students reported AI help on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of these in class and saw '+o.aidedShown+' successful explanations.':
-      '自报使用 AI 的 '+(o.answers-o.help[0])+' 份答案中，教师复核了同题的 '+o.aidedObserved+' 份，其中 '+o.aidedShown+' 份能独立讲清。');
+      'Students reported AI help on '+(o.answers-o.help[0]-o.undeclared)+' answers. Teachers checked '+o.aidedObserved+' of these in class and saw '+o.aidedShown+' successful explanations.':
+      '自报使用 AI 的 '+(o.answers-o.help[0]-o.undeclared)+' 份答案中，教师复核了同题的 '+o.aidedObserved+' 份，其中 '+o.aidedShown+' 份能独立讲清。');
     if(o.base7){
       lines.push(en?
         'Of '+o.base7+' initial checks indicating a need for practice, '+o.match7+' had a matched follow-up after at least seven days.'+
@@ -278,130 +280,131 @@ window.WeeklyReport=(()=>{
     if(d){
       const p=add(row,'progress');p.max=d;p.value=n;p.setAttribute('aria-label',label);
     }else add(row,'span');
-    add(row,'strong','',d?ratio(n,d)+' · '+rate(n,d):'暂无');
+    add(row,'strong','',d?ratio(n,d)+' · '+rate(n,d):'No data');
   }
   function render(host,reports){
     const demo=!!window.ClassCloud.demo,o=combine(reports);
     const weeks=reports.map(x=>x.week.replace('-w',' W')).join(' · ');
     const scope=reports[0].course.toUpperCase()+'  /  '+weeks;
     host.replaceChildren();
-    const page=add(host,'div','wk-learning');page.lang='zh-CN';
+    const page=add(host,'div','wk-learning');page.lang='en';
     const head=add(page,'div','wk-bar');
-    add(head,'span','wk-kicker',(demo?'模拟数据  /  DEMO    ·    ':'')+scope);
+    add(head,'span','wk-kicker',(demo?'SIMULATED DATA    ·    ':'')+scope);
     const exportBar=add(head,'div','wk-buttons');
-    action(exportBar,'导出英文单页 PDF',()=>download(page,reports,demo,true),true);
-    action(exportBar,'导出汇总 CSV',()=>download(page,reports,demo));
+    action(exportBar,'Export one-page PDF',()=>download(page,reports,demo,true),true);
+    action(exportBar,'Export summary CSV',()=>download(page,reports,demo));
     const lead=add(page,'section','wk-brief');
-    add(lead,'strong','wk-kicker',demo?'模拟班级 · 以下均为虚构记录':'9618  /  课堂观察');
-    add(lead,'h2','','学习过程与独立复核');
+    add(lead,'strong','wk-kicker',demo?'Preview class · Fictional records':'9618  /  Classroom observations');
+    add(lead,'h2','','Learning and independent checks');
+    window.AnswerEditors?.credit(lead,'English report interface');
     const cards=add(lead,'div','wk-milestones');
     function tile(label,n,d,note){
       const card=add(cards,'div');
       add(card,'span','',label);add(card,'strong','',ratio(n,d));
       add(card,'small','',note);
     }
-    tile('自愿分享过程',o.shared,o.submitted,'实交 '+o.submitted+' / 应交 '+o.places+' 人次');
-    if(o.retry)tile('修改复查后全过',o.fixed,o.retry,'初次未全过且修改复查的题次');
-    else tile('当堂能讲清',o.shown,o.observed,'教师已复核的人次');
-    tile('一周后能讲清',o.gain7,o.match7,'当堂需练习且有配对复测的人次');
-    add(lead,'p','','每周每人只取最新版。跨周累计人次，空白项没有可比样本。');
+    tile('Shared a summary',o.shared,o.submitted,'Received '+o.submitted+' / Expected '+o.places+'');
+    if(o.retry)tile('Passed after revision',o.fixed,o.retry,'Rechecked after initial failure');
+    else tile('Explained in class',o.shown,o.observed,'Checked by the teacher');
+    tile('Explained a week later',o.gain7,o.match7,'Matched follow-ups after initial difficulty');
+    add(lead,'p','','Only the latest submission per student per week counts. A student can count in multiple weeks. Blanks mean no comparable records.');
     const summary=add(page,'section','wk-box');
     const top=add(summary,'div','wk-bar');
-    add(top,'h3','','汇报摘要');
+    add(top,'h3','','Briefing');
     const bar=add(top,'div','wk-buttons');
-    let english=false;
+    let english=true;
     const lang=action(bar,'English',()=>{english=!english;show();});
-    const copy=action(bar,'复制摘要',async()=>{
+    const copy=action(bar,'Copy briefing',async()=>{
       try{
         await navigator.clipboard.writeText(text.textContent);
-        if(text.isConnected)note('已复制当前摘要');
+        if(text.isConnected)note('Briefing copied');
       }catch{
         const range=document.createRange();range.selectNodeContents(text);
         const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
-        note('已选中摘要，请按 Ctrl+C 或 ⌘C 复制。');
+        note('Briefing selected. Press Ctrl+C or ⌘C to copy.');
       }
     },true);
     const text=add(summary,'p','wk-narrative'),note=W.status(summary);
     function show(){
-      lang.textContent=english?'中文':'English';copy.textContent=english?'Copy briefing':'复制摘要';
+      lang.textContent=english?'Chinese':'English';
       text.lang=english?'en':'zh-CN';text.textContent=scope+' · '+narrative(o,english,demo);note('');
     }
     show();
     if(!o.submitted){
-      add(page,'p','wk-notice','目前没有已交作业。私人草稿和未提交的操作不会进入统计。');return;
+      add(page,'p','wk-notice','No submissions yet. Private drafts and unsubmitted activity are excluded.');return;
     }
     if(reports.length>1){
       const trend=add(page,'section','wk-box');
-      add(trend,'h3','','各周对照');
-      table(trend,['周次','实交 / 应交','分享 / 实交','当堂讲清 / 复核','一周后讲清 / 配对'],
+      add(trend,'h3','','Compare weeks');
+      table(trend,['Week','Received / expected','Shared / received','Explained / checked','Explained after a week / matched'],
         reports.map(({week,out:r})=>[week,ratio(r.submitted,r.places),ratio(r.shared,r.submitted),
           ratio(r.shown,r.observed),ratio(r.gain7,r.match7)]));
-      add(trend,'p','wk-sub','周次之间题目难度和参与者可能不同。最后一列只看当堂需练习者。');
+      add(trend,'p','wk-sub','Difficulty and participation can vary by week. The last column includes only students who initially needed practice.');
     }
     if(o.code&&o.sharedCode){
       const section=add(page,'section','wk-box');
       add(section,'span','wk-kicker','01    /    PYTHON');
-      add(section,'h3','','第一次没通过，后来改好了吗？');
-      add(section,'p','wk-sub','共交 '+o.code+' 份预设编程答案，'+o.sharedCode+' 份带摘要，'+o.checked+' 份有有效检查。只看本次打开作业后完成的检查，跳过原样起始代码。');
-      meter(section,'第一次全部通过',o.firstPass,o.checked);
-      meter(section,'首次未全过，修改后复查',o.retry,o.failed);
-      meter(section,'上述复查中全部通过',o.fixed,o.retry);
-      add(section,'p','wk-sub','首次未全过中有 '+(o.failed-o.retry)+' 份没有修改后复查提交代码。所有已检查答案中有 '+o.stale+' 份改动后未重查，旧结果不代表提交代码。');
+      add(section,'h3','','Did the revised code pass?');
+      add(section,'p','wk-sub','Of '+o.code+' preset answers, '+o.sharedCode+' included summaries and '+o.checked+' included valid checks. Only checks from this session count. Unchanged starter code is excluded.');
+      meter(section,'Passed on the first check',o.firstPass,o.checked);
+      meter(section,'Rechecked after revision',o.retry,o.failed);
+      meter(section,'Passed all rechecks',o.fixed,o.retry);
+      add(section,'p','wk-sub','After a failed check, '+(o.failed-o.retry)+' answers had no revised check. Across all checked answers, '+o.stale+' changed after the last check. Old results may differ from the submitted code.');
       const list=hotspots(o);
       if(list.length){
         const item=list[0],box=add(section,'div','wk-teach');
-        add(box,'strong','','下一课可演示 · '+item.name);
-        add(box,'p','','首次有 '+item.miss+' 份未通过这一项，'+item.paired+' 份修改后重查，其中 '+item.fixed+' 份通过了这一项。请学生换一组输入，手写关键变量的变化。');
+        add(box,'strong','','Demonstrate next lesson · '+item.name);
+        add(box,'p','','Initially, '+item.miss+' answers failed this check. Of '+item.paired+' rechecked after changes, '+item.fixed+' passed. Ask students to trace the key variables on paper with new inputs.');
         const more=add(section,'details');
-        add(more,'summary','','查看首次未过的测试项');
-        table(more,['测试项','首次未过','修改复查','该项已通过'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
+        add(more,'summary','','View initially failed checks');
+        table(more,['Check','Initially failed','Rechecked','Passed'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
       }
-      add(section,'h3','','换一组输入，能预测结果吗？');
-      meter(section,'尝试预测',o.trace,o.sharedCode);
-      meter(section,'第一次预测正确',o.traceFirst,o.trace);
-      add(section,'p','wk-sub',o.traceRetry+' 份重试后答对，'+o.reveal+' 份查看讲解，'+(o.trace-o.traceFirst-o.traceRetry-o.reveal)+' 份尚未解决。预测属练习，不计为独立复核。');
+      add(section,'h3','','Can students predict a new result?');
+      meter(section,'Attempted a prediction',o.trace,o.sharedCode);
+      meter(section,'Correct on first attempt',o.traceFirst,o.trace);
+      add(section,'p','wk-sub',o.traceRetry+' correct after a retry, '+o.reveal+' viewed an explanation and '+(o.trace-o.traceFirst-o.traceRetry-o.reveal)+' remain unresolved. Predictions count as practice only.');
     }
     const oral=add(page,'section','wk-box');
-    add(oral,'span','wk-kicker','CLASSROOM    /    教师当堂记录');
-    add(oral,'h3','','交上来的答案，学生能讲清吗？');
-    meter(oral,'教师已复核',o.observed,o.submitted);
-    meter(oral,'当堂能独立讲清',o.shown,o.observed);
+    add(oral,'span','wk-kicker','CLASSROOM    /    Teacher observations');
+    add(oral,'h3','','Can students explain their submitted work?');
+    meter(oral,'Checked by the teacher',o.observed,o.submitted);
+    meter(oral,'Explained independently',o.shown,o.observed);
     if(o.code&&o.sharedCode){
-      meter(oral,'全通过，仍需练习',o.passGap,o.passObserved);
-      add(oral,'p','wk-sub','提交代码全过 '+o.pass+' 份，其中 '+o.passObserved+' 份复核了同一题。');
+      meter(oral,'Passed all checks but needs practice',o.passGap,o.passObserved);
+      add(oral,'p','wk-sub','Code passing all checks appeared in '+o.pass+' submissions, of which '+o.passObserved+' had a classroom check on the same question.');
     }
-    if(o.full)meter(oral,'作业满分，仍需练习',o.fullGap,o.fullObserved);
-    if(o.ready)meter(oral,'自评能解释，仍需练习',o.readyGap,o.readyObserved);
-    add(oral,'p','wk-sub','“仍需练习”只在同题有当堂记录的答案中统计。建议让学生不用设备，现场解释一步或画出过程。');
-    if(o.answers>o.help[0]){
-      add(oral,'h3','','自报用过 AI，能独立解释吗？');
-      meter(oral,'自报使用 AI 且已同题复核',o.aidedObserved,o.answers-o.help[0]);
-      meter(oral,'上述复核中能讲清',o.aidedShown,o.aidedObserved);
-      add(oral,'p','wk-sub','仅按被复核的那道题匹配。自报包括提示、调试等帮助。不能据此判定代写，或推断使用 AI 的效果。');
+    if(o.full)meter(oral,'Full marks but needs practice',o.fullGap,o.fullObserved);
+    if(o.ready)meter(oral,'Felt ready but needs practice',o.readyGap,o.readyObserved);
+    add(oral,'p','wk-sub','The practice count only includes classroom checks on the same question. Ask the student to explain or sketch a step without a device.');
+    if(o.answers>o.help[0]+o.undeclared){
+      add(oral,'h3','','Can students explain answers after reporting AI help?');
+      meter(oral,'Checked on the same question',o.aidedObserved,o.answers-o.help[0]-o.undeclared);
+      meter(oral,'Explained during the check',o.aidedShown,o.aidedObserved);
+      add(oral,'p','wk-sub','Each check matches one question. Reported help includes hints and debugging. These counts cannot establish authorship or the effect of AI.');
     }
-    add(oral,'h3','','隔几天再问，能讲清吗？');
-    table(oral,['当堂表现','起始','有效配对','能讲清 / 配对','未配对'],[
-      ['需练习 → 2 天',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
-      ['需练习 → 7 天',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
-      ['已讲清 → 7 天',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
+    add(oral,'h3','','Can students explain it later?');
+    table(oral,['Classroom result','Initial','Matched','Explained / matched','Unmatched'],[
+      ['Needs practice → day 2',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
+      ['Needs practice → day 7',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
+      ['Explained → day 7',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
     ]);
-    add(oral,'p','wk-sub','从当堂记录起满 48 或 168 小时，同人、同版本、同题、同技能配对。教师自拟题需保持技能一致。未到期、缺测、提前或换题均列作未配对。');
+    add(oral,'p','wk-sub','Follow-ups match the student, version, question and skill after 48 or 168 hours. Keep custom questions on the same skill. Missing, early or different questions count as unmatched.');
     const extra=add(page,'section','wk-box');
-    add(extra,'span','wk-kicker','REFLECTION    /    自愿反馈');
-    add(extra,'h3','','学生觉得哪一步最难？');
+    add(extra,'span','wk-kicker','REFLECTION    /    Optional feedback');
+    add(extra,'h3','','Which step was hardest?');
     if(o.reflected)for(let i=1;i<=5;i++)meter(extra,difficulty[i],o.hard[i],o.reflected);
-    else add(extra,'p','wk-sub','尚无学生分享难点。');
+    else add(extra,'p','wk-sub','No reflections yet.');
     const m=median(o);
-    if(o.shared)add(extra,'p','wk-sub',(o.review?'打开复查后有 '+o.changed+' / '+o.review+' 份继续编辑。':'')+o.asked+' 份自评需要帮助。'+
-      (m.n?'有时间估计的 '+m.n+' 份答案中，每题活动时间中位数为 '+P.duration(m.value)+'。':''));
+    if(o.shared)add(extra,'p','wk-sub',(o.review?'After reviewing, '+o.changed+' / '+o.review+' answers were edited. ':'')+o.asked+' requested help. '+
+      (m.n?'Across '+m.n+' answers with estimates, median active time per answer was '+P.duration(m.value)+'。':''));
     const detail=add(extra,'details');
-    add(detail,'summary','','查看 AI 使用自报、版本变化和统计口径');
+    add(detail,'summary','','AI use, revisions and counting rules');
     for(const [i,n] of o.help.entries())meter(detail,help[i],n,o.answers);
-    add(detail,'p','wk-sub','AI 选项由学生逐题填写。自报和过程信号都不能判断作者身份。');
-    add(detail,'p','wk-sub',o.revised+' 人次重新提交，'+o.paired+' 人次首版和最新版都有教师评分。总分提高 '+o.improved+'，持平 '+(o.paired-o.improved-o.lower)+'，下降 '+o.lower+'。');
-    if(o.sharedCode||o.runs)add(detail,'p','wk-sub','预设编程题中 '+o.hints+' 份打开中文提示。所有 Python 运行返回结果 '+o.runs+' 次，其中 '+o.errorRuns+' 次返回程序错误。测试未全过另计。');
-    add(detail,'p','wk-sub','活动时间仅估计本次访问内同题操作间不超过 60 秒的间隔，以 15 秒为一档，每题上限 60 分钟。不足一档或无数据不计入中位数。次数每题最高计 99 次。');
-    add(detail,'p','wk-sub','应交按当前名册计算。导出仅含班级汇总。小班或小样本可能被间接识别，请按校内范围使用。');
+    add(detail,'p','wk-sub','Students report AI use per question. Activity and self-reports cannot establish authorship.');
+    add(detail,'p','wk-sub',o.revised+' resubmitted. Both versions were marked for '+o.paired+' submissions. Scores rose for '+o.improved+', stayed the same for '+(o.paired-o.improved-o.lower)+' and fell for '+o.lower+'。');
+    if(o.sharedCode||o.runs)add(detail,'p','wk-sub','Hints in Chinese were opened on '+o.hints+' preset tasks. Of '+o.runs+' Python runs returning results, '+o.errorRuns+' returned errors. Failed checks are counted separately.');
+    add(detail,'p','wk-sub','Estimated activity counts gaps of up to 60 seconds on one question during this visit, in 15-second steps. Each question is capped at 60 minutes and 99 events. Missing or shorter samples are excluded from the median.');
+    add(detail,'p','wk-sub','Expected counts use the current roster. Exports contain class totals only. Keep them within school because small groups may be identifiable.');
   }
   return Object.freeze({summarise,combine,median,hotspots,metrics,csv,narrative,render,followUps});
 })();

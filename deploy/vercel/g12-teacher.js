@@ -54,6 +54,7 @@ window.G12Teacher = (() => {
     preview.open = false;
     preview.querySelectorAll('details').forEach(item => { item.open = false; });
     insights.reset();
+    window.WeekOneReceipts?.render(deadlines,'g12',null);
     roster.replaceChildren();
     view.replaceChildren();
     status.textContent = count.textContent = '';
@@ -81,6 +82,7 @@ window.G12Teacher = (() => {
   const heading = add(box, 'summary');
   add(heading, 'strong', 'G12 · Week 1 · ' + week.title);
   const count = add(heading, 'span', '', 'badge');
+  const deadlines = window.WeekOneReceipts && add(box,'details',undefined,'receipt-check');
   const roster = add(box, 'div', undefined, 'g12-roster');
   const review = add(box, 'details', undefined, 'g12-insights');
   const insights = createG12Insights(review, week.items, add);
@@ -99,6 +101,7 @@ window.G12Teacher = (() => {
 
   function drawRoster() {
     roster.replaceChildren();
+    window.WeekOneReceipts?.render(deadlines,'g12',ready?rows:null);
     insights.render(rows);
     const submitted = rows.filter(r => r.versions.length);
     const pending = submitted.filter(r => !r.versions.at(-1).feedback).length;

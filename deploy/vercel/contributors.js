@@ -3,6 +3,7 @@
   'use strict';
   const credits = [
     {handle:'ElizabethZHAO', contribution:'380 Paper 3 flashcard drafts · Chapters 13–17', pr:1},
+    {alias:window.AnswerEditors?.contributor||'Jenny Jia · Class of 2028', contribution:'Thank you, Jenny, for giving classmates a place to keep notes and tools to fill gaps, match items and write pseudocode. Teachers can try the questions before publishing them.', pr:2},
   ];
   if (!credits.length || typeof document === 'undefined') return;
   const footer = document.querySelector('body > footer');

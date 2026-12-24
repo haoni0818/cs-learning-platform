@@ -137,6 +137,7 @@ window.G12Homework=(()=>{
     });
     const status=add(top,'span','','G12 · Week 1');
     status.setAttribute('role','status');
+    window.StudyDesk?.notes(top,code,'G12 · Library systems');
     const panel=add(root,'section','library-panel');
     const live=()=>root.isConnected&&window.ClassCloud.code===code;
     const title=(t,announce=true)=>{
@@ -322,8 +323,8 @@ window.G12Homework=(()=>{
         if(canRevise&&next){
           action(bar,'Revise '+questionNumber(next)+' →',()=>guide(next));
           add(bar,'span','',left.length+' to review');
-        }else if(canRevise&&v.feedback)bar.remove();
-        else if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
+        }
+        if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
         else desc('All ten versions have been submitted.');
       }else if(first>=0){
         const message=week.validate(items[first].id,answers[items[first].id]);

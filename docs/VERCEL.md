@@ -82,6 +82,10 @@ On the Week 1 paper, select a question number, then select a part above the imag
 
 The 34 parts still save as eight text answers. **Plain text** keeps the original layout of older answers. **By part** is available when the fields can reproduce the exact text. A label alone leaves the question marked as blank. **Save to account** saves a private copy for use on another device. Use **All questions** and **Preview my answers** to review the complete text before submitting.
 
+**My notes** keeps personal notes in this browser for the current profile. Notes stay out of submissions. G11 learners can turn on account auto-save while the paper is open. Saving a private draft leaves the next submission number unchanged. Jenny Jia · Class of 2028 contributed the notebook, interactive answer tools, teacher preview and English report interface in [PR #2](https://github.com/haoni0818/cs-learning-platform/pull/2).
+
+Use **Refresh class** and open **Deadline check** for each Week 1 assignment. The last on-time receipt is shown separately from a later revision. G12 includes all of 27 December 2026 and G11 includes all of 28 December 2026, Shanghai time. Only submitted versions count. This check uses the receipts already loaded by the teacher page. It never collects drafts or schedules a job.
+
 ## G12
 
 [Library systems](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-homework) is due Sunday 27 December 2026 at 23:59 Shanghai time. Late versions are accepted and labelled. The six original tasks take about 40 minutes and carry 30 marks. The Python questions reuse two practice exercises. The other four cover clauses, facts, rules, goals, indexed addressing, tracing and writing a short program.

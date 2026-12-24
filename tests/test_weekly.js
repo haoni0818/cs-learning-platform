@@ -635,7 +635,7 @@ for(const [button,topic,clue] of [
       assert.ok(match);return match;
     };
     const guide=readCard(false);
-    await dom.click('中文提示');
+    await dom.click('Hint in Chinese');
     assert.ok(dom.contains(guide.steps[0].zh));
     for(const [i,step] of guide.steps.entries()){
       assert.ok(dom.contains(step.question));
@@ -803,7 +803,7 @@ test('the question bank demo projects any lesson before a class submits work',as
       await dom.click('Back to teacher');
       await dom.click('Try student practice');
       assert.ok(dom.contains('PRIVATE PRACTICE')&&dom.contains('STEP 1 OF '));
-      await dom.click('中文提示');
+      await dom.click('Hint in Chinese');
       assert.ok(dom.nodes('p').some(x=>/[\u4e00-\u9fff]/.test(x.textContent)));
       await dom.click('‹ Question bank');
       assert.ok(dom.contains(item.prompt)&&!dom.contains('PRIVATE PRACTICE'));
@@ -906,7 +906,7 @@ for(const [grade,index,keys] of [['g11',0,['signed1','transfer1','loop1','stack1
       assert.ok(learner.contains(task.why)&&!learner.contains('POSSIBLE PATTERN'));
       await learner.click('Start guided practice');
       assert.ok(learner.contains(name)&&learner.contains('STEP 1 OF '));
-      await learner.click('中文提示');
+      await learner.click('Hint in Chinese');
       assert.ok(learner.nodes('p').some(x=>/[\u4e00-\u9fff]/.test(x.textContent)));
       const saved=await read();
       assert.equal(saved.checks.day2.variant,key);
@@ -1021,7 +1021,7 @@ test('Python feedback follows the edited version, including corrected checks, an
   assert.ok(p.contains('Unsaved answer changes.'));
   p.change('select',0,'none');await p.click('Submit V1');
   assert.ok(p.contains('Complete the Python starter for Q1'));
-  await p.click('中文提示');await p.click('Trace one case');
+  await p.click('Hint in Chinese');await p.click('Trace one case');
   p.change('input',0,'3');await p.click('Check prediction');
   assert.ok(p.contains('Trace each step again.'));
   p.change('input',0,'1');await p.click('Check prediction');
@@ -1131,13 +1131,15 @@ test('each G12 coding task has its own valid prompts, a grade boundary and a val
 test('the process report demo shows paired counts, updates after an opted-in submission, and combines two weeks',async t=>{
   const setup=await codingPreview(t,true);if(!setup)return;
   const {dom,controls,window}=setup;
-  assert.ok(dom.contains('学习过程与独立复核'),controls.hint.textContent);
-  assert.ok(dom.contains('实交 10 / 应交 12 人次'));
+  assert.ok(dom.contains('Learning and independent checks'),controls.hint.textContent);
+  assert.ok(dom.contains('Received 10 / Expected 12'));
+  await dom.click('Chinese');
   assert.ok(dom.contains('首轮检查未全过的 6 份编程答案中，5 份修改后复查了提交代码，其中 4 份通过全部五项测试'));
   assert.ok(dom.contains('教师当堂复核了同题的 5 份，其中 2 份仍需练习'));
   assert.ok(dom.contains('自报使用 AI 的 6 份答案中，教师复核了同题的 5 份，其中 2 份能独立讲清'));
   assert.ok(dom.contains('当堂需要练习的 5 人次中，4 人次在至少七天后完成了同技能配对复测，其中 3 人次能独立讲清'));
   assert.ok(dom.contains('Circular queue · Reuse the first slot'));
+
   await dom.click('English');
   assert.ok(dom.contains('SIMULATED DATA ONLY')&&dom.contains('4 of these passed all five'));
   await controls.learner.onclick();await settle();
@@ -1152,13 +1154,13 @@ test('the process report demo shows paired counts, updates after an opted-in sub
   assert.ok(dom.contains('First 4/5 · Submitted code 5/5'));
   dom.change('select',0,'none');await dom.click('Submit V1');
   await controls.report.onclick();await settle();
-  assert.ok(dom.contains('实交 11 / 应交 12 人次'));
-  assert.ok(dom.contains('首轮检查未全过的 7 份编程答案中，6 份修改后复查了提交代码，其中 5 份通过全部五项测试'));
+  assert.ok(dom.contains('Received 11 / Expected 12'));
+  assert.ok(dom.contains('Of 7 programming answers that missed at least one initial check, 6 were edited and rechecked. 5 of these passed all five'));
   await dom.click('All weeks');await dom.click('Period report');
   for(const i of [2,3])await dom.click(dom.nodes('button').find(x=>x.textContent.endsWith(' · W'+i)).textContent);
-  await dom.click('生成所选周汇报');
-  assert.ok(dom.contains('实交 20 / 应交 24 人次'));
-  assert.ok(dom.contains('各周对照')&&dom.contains('模拟数据'));
+  await dom.click('Generate report');
+  assert.ok(dom.contains('Received 20 / Expected 24'));
+  assert.ok(dom.contains('Compare weeks')&&dom.contains('SIMULATED DATA'));
   assert.ok(!dom.contains('CS-')&&!dom.contains('class PrintQueue'));
 });
 
@@ -1175,7 +1177,7 @@ test('a shared Python summary contains bounded outcomes, never earlier answers, 
   p.change('textarea',0,'new answer');await p.click('Check code');
   await p.click('Trace one case');
   p.change('input',0,'private prediction');await p.click('Check prediction');
-  await p.click('Show explanation');await p.click('中文提示');
+  await p.click('Show explanation');await p.click('Hint in Chinese');
   await p.click('Following the steps');await p.click('I can explain it');
   await p.click('Share summary with teacher');
   assert.ok(p.contains('First 4/5 · Submitted code 5/5'));
@@ -1194,7 +1196,7 @@ test('a shared Python summary contains bounded outcomes, never earlier answers, 
   assert.ok(t.contains('First misses · Reuse the first slot'));
   await t.click('Needs practice');
   assert.ok(!t.contains('Passed · revisit trace'));
-  await t.click('Learning report');assert.ok(t.contains('教师当堂复核了同题的 1 份，其中 1 份仍需练习'));
+  await t.click('Learning report');assert.ok(t.contains('1 had a same-question classroom check. 1 still needed practice'));
   await p.click('Revise for V2');
   p.change('select',0,'none');await p.click('Submit V2');
   assert.equal((await p.api.work(s)).versions[1].process,undefined);
@@ -1217,7 +1219,7 @@ test('written answers have a review checkpoint, an optional help request and a t
   assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
   assert.ok(t.contains('Edited after opening review')&&t.contains('Reading the question'));
   await t.click('Learning report');
-  assert.ok(t.contains('1 份选择了“读懂题意”')&&!t.contains('第一次没通过，后来改好了吗？'));
+  assert.ok(t.contains('identified “Reading the question”')&&!t.contains('Did the revised code pass?'));
 });
 test('declining sharing after preview removes every process field. Counters are not saved across visits',async()=>{
   const {db,p,s}=await programmingSheet();
@@ -1256,4 +1258,14 @@ test('summary receipt recovery requires the same choices. Malformed optional dat
   const actual=(await a.work(s)).versions[0];
   assert.equal(actual.process,undefined);assert.deepEqual(copy(actual.answers),answers);
   assert.equal((await teacherApi.report(s)).out.shared,0);
+});
+
+test('a due date does not opt a private draft into submission or disclose AI choices',async()=>{
+  const db=fixture(),{teacher,pupil,s}=await lesson(db);
+  await pupil.api.save(s,1,['first',''],null,['hint','']);
+  const key='classWeeks/g11/sheets/2026-w2/',id=db.members[0].uid;
+  const doc=db.docs.get(key+'drafts/'+id);
+  for(const name of ['atDeadline','help','declarations','process'])assert.equal(doc.fields[name],undefined);
+  assert.deepEqual(copy((await pupil.api.work(s)).draft.answers),['first','']);
+  assert.equal((await teacher.api.roster(s)).students.some(x=>x.versions.length),false);
 });

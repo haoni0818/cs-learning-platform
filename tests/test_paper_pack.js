@@ -373,3 +373,25 @@ test('a different server revision needs comparison before editing, submitting or
   assert.equal(chosen.answers[ids[0]],'home');
   assert.throws(()=>api.archive(pack,options,[],{...remote,base:1}));
 });
+
+test('background sync does not freeze edits or acknowledge a later answer',async()=>{
+  const {api,pack}=client();
+  let release;
+  const writes=[];
+  const cloud={async saveDraft(d,stamp,atDeadline){
+    assert.equal(atDeadline,undefined);
+    writes.push({d,stamp});
+    if(writes.length===1)await new Promise(done=>{release=done;});
+    return {...d,stamp:'2026-12-24T09:00:0'+writes.length+'.000Z'};
+  }};
+  const book=api.archive(pack,{...context,cloud});
+  book.draft(ids[0],{...book.answers,[ids[0]]:'first'});
+  const pending=book.syncCopy(false,true);
+  book.draft(ids[1],{...book.answers,[ids[1]]:'second'});
+  release();await pending;
+  assert.equal(book.copy.matches,false);
+  await book.syncCopy(false,true);
+  assert.equal(book.copy.matches,true);
+  assert.equal(writes[1].stamp,'2026-12-24T09:00:01.000Z');
+  assert.equal(writes[1].d.answers[ids[1]],'second');
+});

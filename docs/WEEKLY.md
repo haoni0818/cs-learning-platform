@@ -4,7 +4,7 @@ This feature belongs to the account-enabled class site. The Week 1 paper pack, L
 
 ## Report on a class
 
-Open **Weekly assignments** and select **Learning report** beside a week, or use **Period report**, select weeks in one grade and choose **生成所选周汇报**. The report provides a Chinese or English briefing, an English one-page PDF and aggregate CSV. PDF and CSV exports contain no account codes, names, teacher-entered titles, prompts, replies or free text. Small groups can still be recognisable. Keep the report within the intended school audience.
+Open **Weekly assignments** and select **Learning report** beside a week, or use **Period report**, select weeks in one grade and choose **Generate report**. The report opens in English. Use **Chinese** to switch the briefing. The one-page PDF and aggregate CSV use English. PDF and CSV exports contain no account codes, names, teacher-entered titles, prompts, replies or free text. Small groups can still be recognisable. Keep the report within the intended school audience.
 
 Use the offline rehearsal to practise with invented data.
 
@@ -108,7 +108,9 @@ In the teacher dashboard open **Weekly assignments**, choose G11 or G12, then **
 - A due date flags late submissions after the end of that Shanghai day. **Close collection** stops new drafts and submissions while leaving earlier work readable. Reopening resumes collection. Published questions, maxima, follow-ups and policy stay fixed for the life of a sheet.
 - Each assignment has its own refresh controls. **Refresh submissions** checks for new work without updating other dashboard panels. Moving away from an unsaved marking or authoring form triggers a warning. Teacher edits stay in memory until publication or return.
 
-Students open **Week 2 onwards** from Today or Week 1, or use the class site's `#weekly` link. Membership determines the class even after changing practice chapters. **Save private draft** saves answers only. AI use choices are made afresh at submission. A version is handed in only after a server receipt. The latest answer can be revised up to version 10. An older tab cannot overwrite a changed draft. Copy any local edits you need before reopening.
+Use **Preview student answer** before publishing to try the fields. Pseudocode, inline blanks (three underscores per blank) and matching (a Match prompt followed by two to twelve rows of left | right labels) all save as ordinary answer text. A preview stays on the teacher page. The notebook stays in the browser.
+
+Students open **Week 2 onwards** from Today or Week 1, or use the class site's `#weekly` link. Membership determines the class even after changing practice chapters. Private auto-save and **Save private draft** save answers only. A due date never submits a draft. AI use choices are made afresh at submission. A version is handed in only after a server receipt. The latest answer can be revised up to version 10. An older tab cannot overwrite a changed draft. Copy any local edits you need before reopening.
 
 ## Check understanding
 

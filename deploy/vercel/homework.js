@@ -66,6 +66,7 @@ window.GuestHomework = (() => {
       const bar = box(root,'hw-top');
       button(bar,'hw-link hw-back',backLabel,back);
       add(bar,'span','hw-profile',ctx.profile);
+      window.StudyDesk?.notes(bar,ctx.profile,'Week 1 · Short answers');
       const panel = box(root,'hw-panel');
       const header = box(panel,'hw-meta');
       add(header,'strong','',label);

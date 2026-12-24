@@ -200,9 +200,9 @@ def follow_up(tools, student, learner):
 
 def exports(page, tools, weeks=1):
     report = tools.locator(".wk-learning")
-    expect(report).to_contain_text(f"实交 1 / 应交 {2 * weeks} 人次")
-    expect(report).to_contain_text("1 份修改后复查")
-    for label, ext in (("导出英文单页 PDF", "pdf"), ("导出汇总 CSV", "csv")):
+    expect(report).to_contain_text(f"Received 1 / Expected {2 * weeks}")
+    expect(report).to_contain_text("1 were edited and rechecked")
+    for label, ext in (("Export one-page PDF", "pdf"), ("Export summary CSV", "csv")):
         with page.expect_download() as download:
             click(report, label)
         item = download.value
@@ -216,11 +216,11 @@ def exports(page, tools, weeks=1):
             assert f"(1 / {2 * weeks})".encode() in payload
         else:
             rows = list(csv.DictReader(StringIO(payload.decode("utf-8-sig"))))
-            group = "2026-w2" if weeks == 1 else "全部所选周"
-            metrics = {r["指标"]: (r["数值"], r["分母"]) for r in rows if r["周次"] == group}
-            assert metrics["提交人次"] == ("1", str(2 * weeks))
-            for name in ("修改复查后全部通过", "预测重试后正确", "满分但当堂仍需练习",
-                         "第 7 天转为能讲清", "自报使用 AI 的答案已复核", "申请帮助"):
+            group = "2026-w2" if weeks == 1 else "All selected weeks"
+            metrics = {r["Measure"]: (r["Value"], r["Denominator"]) for r in rows if r["Week"] == group}
+            assert metrics["Submissions"] == ("1", str(2 * weeks))
+            for name in ("Passed all checks after revision", "Correct after retry", "Full marks but needs practice",
+                         "Explained by day 7", "Checked after reported AI help", "Requested help"):
                 assert metrics[name] == ("1", "1"), (name, metrics[name])
     print(f"Checked PDF, CSV and report counts across {weeks} week(s)")
 
@@ -238,7 +238,7 @@ def period_report(page, tools):
             replies.append(response)
 
     page.on("response", capture)
-    click(tools, "生成所选周汇报")
+    click(tools, "Generate report")
     exports(page, tools, 2)
     page.remove_listener("response", capture)
     # Inspect the actual server responses to the report's masked queries.
@@ -271,7 +271,7 @@ def written(tools, page, base, junior):
     version = DOCS + "/classWeeks/g11/sheets/2026-w2/versions/" + junior["uid"] + "_1"
     assert "process" not in request(version, junior["token"])["fields"]
     click(tools, "Learning report")
-    expect(tools.locator(".wk-learning")).to_contain_text("实交 1 / 应交 1 人次")
+    expect(tools.locator(".wk-learning")).to_contain_text("Received 1 / Expected 1")
     print("G11 written answers submitted on a narrow screen without sharing a summary")
 
 

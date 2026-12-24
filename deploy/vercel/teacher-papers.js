@@ -72,6 +72,7 @@
   function reset(){
     marking?.reset();
     insights?.reset();
+    window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
     epoch++;rows.clear();rosterSize=0;close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
@@ -120,6 +121,10 @@
   function present({ready,missing,invalid,total}){
     rows=ready;
     rosterSize=total;
+    window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',[
+      ...Array.from(ready,([code,versions])=>({code,versions})),
+      ...missing.map(code=>({code,versions:[]})),...invalid.map(code=>({code,versions:null}))
+    ]);
     marking?.sync(rows);
     insights?.render(rows);
     totals();
@@ -168,6 +173,7 @@
     }catch(err){
       if(ticket!==epoch||dashboard.hidden||expired(err)||!applicable())return false;
       status.className='wrong';
+      window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
       status.textContent=(count.textContent?'Showing the previous receipts. ':'')+'Could not check original papers. Use Refresh class to retry.';
       return false;
     }

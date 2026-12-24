@@ -76,7 +76,7 @@ window.WeeklyEditor=(()=>{
       const indent=coach&&action(bar,'Indent',coach.bindEditor(input,()=>run(!!task)));
       const support=add(tools,'div','wk-buttons wk-help');
       if(task){
-        const hint=action(support,'中文提示',()=>{
+        const hint=action(support,'Hint in Chinese',()=>{
           tip.hidden=!tip.hidden;hint.setAttribute('aria-expanded',String(!tip.hidden));
           if(!tip.hidden)signal('hint');
         });
