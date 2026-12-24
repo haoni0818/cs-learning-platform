@@ -102,8 +102,8 @@ test('period totals recompute denominators and the median. No duplicate weeks, c
   assert.deepEqual(clone(R.median(totals)),{n:4,value:6.5});
   assert.throws(()=>R.combine([a,a]));assert.throws(()=>R.combine([a,{...b,course:'g11'}]));
   const file=R.csv([a,b],true);
-  assert.ok(file.startsWith('\ufeff'));assert.match(file,/全部所选周","分享过程摘要","4","5","80%"/);
-  assert.match(file,/模拟 DEMO/);assert.match(file,/第 7 天转为能讲清","0","0",""/);
+  assert.ok(file.startsWith('\ufeff'));assert.match(file,/All selected weeks","Shared learning summaries","4","5","80%"/);
+  assert.match(file,/DEMO/);assert.match(file,/Explained by day 7","0","0",""/);
   assert.doesNotMatch(JSON.stringify({a,b,file}),/HIDDEN|export me|CS-FEED|do not export|private comment|more text|PrintQueue|NaN|Infinity/);
   assert.doesNotMatch(R.csv([a,b],false),/模拟|DEMO/);
 });
