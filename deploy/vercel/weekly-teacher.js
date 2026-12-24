@@ -101,7 +101,7 @@ window.WeeklyTeacher=(()=>{
   function period(all){
     const token=screen(),client=api;
     add(host,'h2','',course.toUpperCase()+' · Period report');
-    add(host,'p','wk-sub','选择需要汇总的周次。每周每名学生只计最新一次提交，跨周累计人次。');
+    add(host,'p','wk-sub','Select weeks to include. Each student counts once per week, using their latest submission.');
     const list=add(host,'div','wk-buttons');
     const chosen=new Set();
     let generation=0;
@@ -114,21 +114,21 @@ window.WeeklyTeacher=(()=>{
       });
       b.setAttribute('aria-pressed','false');
     }
-    const runReport=action(host,'生成所选周汇报',async()=>{
+    const runReport=action(host,'Generate report',async()=>{
       const id=++generation,alive=()=>active(token)&&id===generation;
       const weeks=all.filter(s=>chosen.has(s)).reverse(),results=[];
       if(!weeks.length||!alive())return;
       slot.replaceChildren();runReport.disabled=true;
       try{
         for(const s of weeks){
-          note('正在核对第 '+(results.length+1)+' / '+weeks.length+' 周记录…');
+          note('Checking week '+(results.length+1)+' / '+weeks.length+'…');
           const totals=await client.report(s);
           if(!alive())return;
           results.push(totals);
         }
         note('');report.render(slot,results);
       }catch{
-        if(alive()){slot.replaceChildren();note('部分周次未能核对，已取消本次汇总。请重新生成。',true);}
+        if(alive()){slot.replaceChildren();note('Some weeks could not be verified. Generate the report again.',true);}
       }finally{if(alive())runReport.disabled=false;}
     },true);
     runReport.disabled=true;
@@ -258,21 +258,36 @@ window.WeeklyTeacher=(()=>{
     const explanation=add(host,'p','wk-sub',W.policies[rules.value]);
     rules.onchange=()=>{explanation.textContent=W.policies[rules.value];dirty=true;};
     add(host,'p','wk-notice','Choose at least one question to check. Leave other follow-ups blank. For each chosen question enter three lines, in order for class, day 2 and day 7. Use | before a private note. A learner sees a question only when you send it.');
+    add(host,'p','wk-sub','Answer format follows the question. Use ___ for blanks or Match with one left | right pair per line in shuffled order. Start with [pseudocode] or [text] to override. Preview answers are discarded.');
     const area=add(host,'div'),rows=[];
     function item(question='',card='',maximum=2){
       const box=add(area,'section','wk-box');
       const q=field(box,'Q'+(rows.length+1)+' · Student question','textarea',question,1800);
+      const format=add(box,'div','wk-format');
       const marks=field(box,'Maximum mark','input',String(maximum));
       marks.type='number';marks.min=1;marks.max=100;
       const prompts=field(box,'Private follow-ups · Three lines','textarea',card,1800);
       q.rows=Math.max(3,Math.min(12,question.split('\n').length));prompts.rows=5;
-      const tag=course==='g12'&&add(box,'p','wk-sub');
+      const tag=add(format,'p','wk-sub');
+      const demo=window.AnswerEditors&&add(format,'details','sd-teacher-preview');
+      const summary=demo&&add(demo,'summary');
+      const sample=demo&&add(demo,'div');
+      if(demo){
+        demo.ontoggle=()=>{if(demo.open)window.AnswerEditors.preview(sample,q.value.trim());};
+        sample.oninput=e=>e.stopPropagation();
+      }
       function label(){
-        if(!tag)return;
-        const task=window.WeeklyPython.match(course,q.value.trim());
+        const text=q.value.trim(),task=course==='g12'&&window.WeeklyPython.match(course,text);
+        const python=course==='g12'&&(task||text.startsWith('Python · '));
+        const type={code:'CIE pseudocode',match:'Matching',fill:'Fill in the blanks',text:'Written answer'}[W.answerKind(text).kind];
         tag.textContent=task?'Python · '+task.tests.length+' local checks. Keep the wording to retain the checks.':
-          q.value.trim().startsWith('Python · ')?'Custom Python · Run code only. No preset checks.':
-          'Written answer · No preset checks. Review the follow-ups if you edited this question.';
+          python?'Custom Python · Run code only. No preset checks.':
+          type+' · No preset checks. Review the follow-ups if you edited this question.';
+        if(demo){
+          demo.hidden=!!python||!text;
+          summary.textContent='Preview student answer · '+type;
+          if(demo.open&&!demo.hidden)window.AnswerEditors.preview(sample,text);
+        }
       }
       rows.push({box,q,marks,prompts});
       label();q.oninput=()=>{dirty=true;label();update();};
@@ -323,7 +338,7 @@ window.WeeklyTeacher=(()=>{
       minus.disabled=rows.length===1;
     }
     update();
-    add(host,'p','wk-sub','The date labels late work. Use Close collection to stop submissions. Published questions cannot be edited.');
+    add(host,'p','wk-sub','A due date locks editing after 23:59 Shanghai time and enables collection of synced, non-empty drafts. Published questions cannot be edited.');
     const note=status(host);
     for(const el of [grid,title,options,area])el.oninput=()=>{dirty=true;};
     action(host,'Publish to '+course.toUpperCase(),()=>{
@@ -540,7 +555,7 @@ window.WeeklyTeacher=(()=>{
       const original=add(compare,'section'),fresh=add(compare,'section');
       add(original,'span','wk-kicker','HOMEWORK · Q'+(q+1));
       add(original,'pre','wk-answer',v.answers[q]);
-      add(original,'p','wk-sub','Student reported · '+W.uses[v.help[q]]);
+      add(original,'p','wk-sub','Student reported · '+(W.uses[v.help[q]]||'Not declared'));
       add(fresh,'span','wk-kicker','DAY '+W.stages[stage]+' · REPLY');
       if(reply.answer)add(fresh,'pre','wk-answer',reply.answer);
       add(fresh,'strong','',reply.stuck?'Where I got stuck':'Working');
@@ -677,7 +692,7 @@ window.WeeklyTeacher=(()=>{
       const rubric=C.match(s,i)||(key&&B.get(s.course,key));
       if(rubric)guide(box,rubric);
       add(box,'pre','wk-answer',v.answers[i]);
-      add(box,'p','wk-sub','Student reported · '+W.uses[v.help[i]]);
+      add(box,'p','wk-sub','Student reported · '+(W.uses[v.help[i]]||'Not declared'));
       if(v.process){
         const r=window.WeeklyProcess.decode(v.process[i]);
         const task=window.WeeklyPython.match(s.course,question);
