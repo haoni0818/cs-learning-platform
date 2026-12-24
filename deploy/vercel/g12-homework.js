@@ -4,7 +4,7 @@ window.G12Homework=(()=>{
   const deadline=Date.parse('2026-12-28T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const due='Due 27 Dec · 23:59 Shanghai';
-  const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
+  const received=v=>(v.automatic?'Auto-submitted · ':'')+'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
   const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
@@ -135,7 +135,24 @@ window.G12Homework=(()=>{
     });
     const status=add(top,'span','','G12 · Week 1');
     status.setAttribute('role','status');
+    window.StudyDesk?.notes(top,code,'G12 · Library systems');
+    add(root,'p','library-note',due+' · Your latest synced draft will be submitted at the deadline, even if incomplete. Empty drafts are skipped.');
     const panel=add(root,'section','library-panel');
+    const expired=()=>Date.now()>=deadline;
+    function closedView(copy){
+      if(!answers)return;
+      page();cancel();clearTimeout(timer);
+      title('Closed · Read only');desc(due);
+      if(stamp)button(panel,'small-btn','Refresh receipt',()=>load());
+      items.forEach((q,i)=>{
+        add(panel,'h3','','Q'+(i+1)+' · '+q.title);
+        add(panel,'p','library-prompt',q.prompt);
+        if(q.code)add(panel,'pre','',q.code);
+        if(stamp||dirty||copy){desc('Draft · Not submitted');add(panel,'pre','',copy?.edits?.[q.id]??answers[q.id]);}
+        if(latest()){desc('Submitted V'+latest().version);add(panel,'pre','',latest().answers[q.id]);}
+      });
+      for(const v of versions.slice().reverse())copyOf(v);
+    }
     const live=()=>root.isConnected&&window.ClassCloud.code===code;
     const title=(t,announce=true)=>{
       const h=add(panel,'h1','',t);
@@ -167,7 +184,7 @@ window.G12Homework=(()=>{
     const remaining=()=>missed().filter(q=>!changed(q)||week.validate(q.id,answers[q.id]));
     const previousReturn=v=>versions.slice(0,v.version-1).reverse().find(r=>r.feedback);
     function guide(q){
-      question(items.indexOf(q),latest().version>=10);
+      question(items.indexOf(q),expired());
     }
     const warn=e=>{
       if(live()&&(dirty||busy||hasPending(code))){e.preventDefault();e.returnValue=true;}
@@ -243,7 +260,7 @@ window.G12Homework=(()=>{
     }
     async function flush(){
       clearTimeout(timer);
-      if(conflict||recovering)return false;
+      if(expired()||conflict||recovering)return false;
       if(writing)return writing;
       if(!dirty)return true;
       writing=(async()=>{
@@ -251,7 +268,7 @@ window.G12Homework=(()=>{
           while(dirty){
             const copy={...answers};
             notify(backupOK?'Saving draft…':'Saving · Keep this page open.',!backupOK);
-            stamp=await api.save(versions.length+1,copy,stamp);
+            stamp=await api.save(versions.length+1,copy,stamp,items.some(q=>copy[q.id].trim()&&copy[q.id]!==q.starter));
             if(!live())return false;
             // A second keystroke may have arrived while this save was in flight.
             for(const {id} of items)if(copy[id]===answers[id])delete edits[id];
@@ -282,6 +299,7 @@ window.G12Homework=(()=>{
       }
     }
     function summary(editing=false,background=false){
+      if(expired())return closedView();
       page();
       const v=latest(),draft=editing||stamp||dirty;
       const locked=!!v&&!draft;
@@ -305,15 +323,14 @@ window.G12Homework=(()=>{
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
       }else desc('Use your account only. Leave names and contact details out of your answers.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
-      const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&v.version<10;
+      const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&!expired();
       const bar=add(panel,'div','library-actions');
       if(locked){
         if(canRevise&&next){
           action(bar,'Revise '+questionNumber(next)+' →',()=>guide(next));
           add(bar,'span','',left.length+' to review');
-        }else if(canRevise&&v.feedback)bar.remove();
-        else if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
-        else desc('All ten versions have been submitted.');
+        }
+        if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
       }else if(first>=0){
         const message=week.validate(items[first].id,answers[items[first].id]);
         action(bar,draft?(v?'Continue · Q'+(first+1):'Continue →'):'Start homework →',()=>question(first));
@@ -368,7 +385,7 @@ window.G12Homework=(()=>{
       if(!locked&&ready===items.length&&!same())desc('Only your teacher receives your submitted work. You can edit it and submit a new version.');
     }
     async function submit(){
-      if(busy||conflict||same()||count(answers)!==items.length)return;
+      if(expired()||busy||conflict||same()||count(answers)!==items.length)return;
       busy=true;panel.inert=true;leave.disabled=true;
       try{
         if(!await flush()||!live())return;
@@ -423,6 +440,7 @@ window.G12Homework=(()=>{
     }
     function question(i,locked=false,prior=null){
       page();
+      if(expired())return closedView();
       const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
@@ -458,7 +476,7 @@ window.G12Homework=(()=>{
           result.replaceChildren();clearTimeout(timer);
           if(!conflict){
             notify(backupOK?'Saving…':'No backup · Keep this page open.',!backupOK);
-            timer=setTimeout(flush,700);
+            timer=setTimeout(flush,Math.max(0,Math.min(500,deadline-Date.now()-2500)));
           }
         }
         input.oninput=update;
@@ -535,12 +553,12 @@ window.G12Homework=(()=>{
     }
     function review(copy,changes){
       const {changed,stale}=changes;
-      const canSave=versions.length<10;
+      const canSave=!expired();
       recovering=true;
       page();notify('Unsynced · This tab only',true);
       head(week.title+'   /   Week 1');
       title(stale?'Compare your answers':'Recover your draft');
-      desc(!canSave?'All ten versions have been submitted. Copy any text you need before discarding these edits.':
+      desc(!canSave?'Collection has closed. Copy any text you need before discarding these edits.':
         stale?'Your account changed. Choose which edits to keep from this tab. Other answers will stay as they are in your account.':
         'This tab has unsaved work. Restore it to your private draft and continue where you left off.');
       const selected=new Set(stale?[]:changed);
@@ -599,6 +617,8 @@ window.G12Homework=(()=>{
         versions=data.versions;
         answers={...(data.draft?.answers||latest()?.answers||blank())};
         stamp=data.draft?.stamp||null;
+        if(expired())return closedView(copy);
+        window.StudyDesk?.watch(panel,deadline,()=>closedView(pending.read(code)));
         if(copy){
           const changes=pending.compare(copy,versions,stamp,answers);
           if(changes.changed.length)return review(copy,changes);
