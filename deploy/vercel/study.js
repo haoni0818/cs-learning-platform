@@ -924,10 +924,6 @@
         return;
       }
       if(local){
-        if(version>=10){
-          labels('Limit reached','V10 received · Local edits not submitted','View versions',true);
-          return;
-        }
         resume='draft';
         if(local.base!==version){
           labels('Check draft',(version?'V'+version+' received · ':'')+'Compare with this device','Review draft',true);
@@ -941,7 +937,7 @@
           'Draft on this device · '+local.answered+' of 8 answered',next,true);
         return;
       }
-      if(summary.draftVersion===version+1&&version<10){
+      if(summary.draftVersion===version+1){
         resume='draft';
         labels(version?'V'+(version+1)+' not submitted':'Not submitted',
           (version?'V'+version+' received · ':'')+'Private account draft','Continue draft',true);
