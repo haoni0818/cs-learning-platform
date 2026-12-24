@@ -539,7 +539,7 @@ window.ClassCloud=(()=>{
   function paperReceipt(doc,received=time(doc.fields.received.timestampValue)){
     const f=doc.fields;
     const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
-    return {version:Number(f.version.integerValue),submitted:time(Number(f.submitted.integerValue)),received,answers};
+    return {version:Number(f.version.integerValue),submitted:time(Number(f.submitted.integerValue)),received,answers,...(f.automatic?.booleanValue?{automatic:true}:{})};
   }
   // A legacy receipt can confirm a version without a server timestamp.
   // Do not substitute the student's clock or a later document update time.
@@ -574,7 +574,7 @@ window.ClassCloud=(()=>{
   }
   async function receipts(a,header=false){
     const rows=[];
-    for(let v=1;v<=10;v++){
+    for(let v=1;;v++){
       const row=await studentPaper(a,v,header);
       if(!row)break;
       rows.push(row);
@@ -613,10 +613,10 @@ window.ClassCloud=(()=>{
     try{doc=await classRequest(a,path+(header?'?mask.fieldPaths=version':''),'GET');}
     catch(e){if(e.status===404&&a===account)return null;throw e;}
     const f=doc.fields,version=Number(f.version.integerValue);
-    if(doc.name!==documents+path||version!==base+1||version>10)throw draftChanged();
+    if(doc.name!==documents+path||version!==base+1)throw draftChanged();
     if(header)return version;
     const current=f.current.stringValue;
-    if(Object.keys(f).length!==4||!paperIds.includes(current)||!paperTime(f.updated)||
+    if(Object.keys(f).length!==(f.atDeadline?5:4)||!paperIds.includes(current)||!paperTime(f.updated)||
        !paperTime({timestampValue:doc.updateTime}))throw draftChanged();
     const answers=Object.fromEntries(Object.entries(f.answers.mapValue.fields).map(([k,v])=>[k,v.stringValue]));
     checkPaperAnswers(answers);
@@ -633,7 +633,7 @@ window.ClassCloud=(()=>{
       const value=receipts(a,true).then(async rows=>{
         const v=rows.length;
         const [feedback,draftVersion]=await Promise.all([
-          v?returnedMarks(a,v,true):null,v<10?studentDraft(a,v,true).catch(()=>null):null
+          v?returnedMarks(a,v,true):null,studentDraft(a,v,true).catch(()=>null)
         ]);
         const summary=overview(v,feedback,rows.at(-1)?.received);
         if(draftVersion)summary.draftVersion=draftVersion;
@@ -682,19 +682,20 @@ window.ClassCloud=(()=>{
         if(accountDraft)summary.draftVersion=n+1;
         paperOverview.set(a,{value:Promise.resolve(summary),until:Date.now()+60000});
       }else paperOverview.delete(a);
-      return {pack,versions,feedback,feedbackUnavailable,received,accountDraft,draftUnavailable};
+      return {pack,versions,feedback,feedbackUnavailable,received,accountDraft,draftUnavailable,automatic:rows.filter(r=>r.automatic).map(r=>r.version)};
     };
     function requireStamp(expected){
       if(account!==a)throw Error('Signed out');
-      if(stamp===undefined||stamp!==expected||latest>=10)throw draftChanged();
+      if(stamp===undefined||stamp!==expected)throw draftChanged();
     }
     const discard=expected=>({delete:draftName,currentDocument:{updateTime:expected}});
-    async function saveDraft({base,current,answers},expectedStamp){
+    async function saveDraft({base,current,answers},expectedStamp,atDeadline=false){
       requireStamp(expectedStamp);
       if(base!==latest||!paperIds.includes(current))throw draftChanged();
       checkPaperAnswers(answers);
       answers={...answers};
       const fields={version:num(base+1),current:str(current),answers:paperFields(answers)};
+      if(atDeadline)fields.atDeadline={booleanValue:true};
       const write={update:{name:draftName,fields},
         currentDocument:expectedStamp===null?{exists:false}:{updateTime:expectedStamp},
         updateTransforms:[{fieldPath:'updated',setToServerValue:'REQUEST_TIME'}]};
@@ -791,7 +792,7 @@ window.ClassCloud=(()=>{
   }
   async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp,previous=null}){
     const a=classMember('teacher'),uid=paperRoster.get(a)?.get(profile);
-    if(!uid||!Number.isInteger(version)||version<1||version>10||typeof publish!=='boolean')
+    if(!uid||!Number.isSafeInteger(version)||version<1||typeof publish!=='boolean')
       throw Error('Select a submitted version.');
     if(previous!==null&&(!Number.isInteger(previous?.version)||previous.version<1||previous.version>=version||
        typeof previous.stamp!=='string'||!Number.isFinite(Date.parse(previous.stamp))))
@@ -919,7 +920,7 @@ window.ClassCloud=(()=>{
     if(!doc)return null;
     const f=doc.fields;
     return {version:Number(f.version.integerValue),answers:values(f.answers.mapValue.fields,v=>v.stringValue),
-      stamp:doc.updateTime,received:time(f.received.timestampValue)};
+      stamp:doc.updateTime,received:time(f.received.timestampValue),...(f.automatic?.booleanValue?{automatic:true}:{})};
   }
   function g12Work(){
     const a=classMember('student');
@@ -947,9 +948,9 @@ window.ClassCloud=(()=>{
       let version=0,received;
       for(let row=first;row;){
         const n=Number(row.fields.version.integerValue);
-        if(!Number.isInteger(n)||n<=version||n>10)throw Error('Invalid receipt');
+        if(!Number.isSafeInteger(n)||n<=version)throw Error('Invalid receipt');
         version=n;received=time(row.fields.received.timestampValue);
-        if(n===10||Number(copy?.fields.version.integerValue)===n+1)break;
+        if(Number(copy?.fields.version.integerValue)===n+1)break;
         row=await snapshot(versionKey(n+1)+'?mask.fieldPaths=version&mask.fieldPaths=received');
       }
       const editing=Number(copy?.fields.version.integerValue)===version+1;
@@ -983,7 +984,7 @@ window.ClassCloud=(()=>{
       const seen=receiptHint.get(a)||0;
       const versions=await Promise.all(Array.from({length:seen},(_,i)=>past(i+1)));
       if(versions.some((v,i)=>v?.version!==i+1))throw conflict();
-      for(let n=seen+1;n<=10;n++){
+      for(let n=seen+1;;n++){
         const row=await past(n);
         if(!row)break;
         if(row.version!==n)throw conflict();
@@ -1003,8 +1004,10 @@ window.ClassCloud=(()=>{
       libraryOverview.delete(a);
       return readReturn(doc);
     }
-    async function save(n,answers,stamp){
-      const write={update:{name:name(draft),fields:fields(n,answers)},
+    async function save(n,answers,stamp,atDeadline=false){
+      const data=fields(n,answers);
+      if(atDeadline)data.atDeadline={booleanValue:true};
+      const write={update:{name:name(draft),fields:data},
         currentDocument:stamp?{updateTime:stamp}:{exists:false},updateTransforms:transform};
       try{
         const result=await send(':commit','POST',{writes:[write]});
@@ -1044,7 +1047,7 @@ window.ClassCloud=(()=>{
     if(lookup.size!==roster.size)throw Error('Duplicate student code.');
     const key=doc=>{
       const uid=doc.fields.uid.stringValue,version=Number(doc.fields.version.integerValue);
-      if(!uid||!Number.isInteger(version)||version<1||version>10||id(doc)!==uid+'_'+version)
+      if(!uid||!Number.isSafeInteger(version)||version<1||id(doc)!==uid+'_'+version)
         throw Error('Invalid submission reference.');
       return id(doc);
     };
@@ -1070,7 +1073,7 @@ window.ClassCloud=(()=>{
   }
   async function writeG12Review(code,version,marks,comment,stamp,notes,publish,draftStamp){
     const a=classMember('teacher'),uid=gradeRoster.get(a)?.get(code);
-    if(!uid||!Number.isInteger(version)||version<1||version>10)throw Error('Reload class.');
+    if(!uid||!Number.isSafeInteger(version)||version<1)throw Error('Reload class.');
     const ids=window.G12Week.items.map(q=>q.id);
     const valid=(obj,check)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
       Object.entries(obj).every(([id,value])=>ids.includes(id)&&check(value));
