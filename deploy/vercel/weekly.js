@@ -24,7 +24,7 @@ window.Weekly=(()=>{
     year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const date=t=>clock.format(new Date(t));
   const day=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,10);
-  const receipt=(s,v)=>'V'+v.version+' received · '+date(v.received)+' Shanghai'+
+  const receipt=(s,v)=>(v.automatic?'Auto-submitted · ':'')+'V'+v.version+' received · '+date(v.received)+' Shanghai'+
     (s.due&&day(v.received)>s.due?' · Late':'');
   const key=s=>s.year+'-w'+s.week;
   const validDate=s=>s===''||typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&
@@ -49,7 +49,7 @@ window.Weekly=(()=>{
     (!Object.hasOwn(c,'focus')||c.outcome==='support'&&c.stage!=='day7'&&focusOK(s.course,c.focus));
   const delayed=stage=>stage==='day2'||stage==='day7';
   const validTask=t=>t&&typeof t.sheet==='string'&&/^20\d\d-w(?:[2-9]|[1-4]\d|5[0-3])$/.test(t.sheet)&&
-    Number.isInteger(t.version)&&t.version>=1&&t.version<=10&&delayed(t.stage)&&
+    Number.isSafeInteger(t.version)&&t.version>=1&&delayed(t.stage)&&
     Number.isInteger(t.question)&&t.question>=0&&t.question<8&&text(t.prompt,1800)&&!t.prompt.includes('|');
   const validReply=r=>r&&typeof r.stuck==='boolean'&&text(r.answer,600,r.stuck)&&text(r.working,1200)&&
     typeof r.help==='string'&&Object.hasOwn(uses,r.help);
@@ -94,6 +94,23 @@ window.Weekly=(()=>{
     if(e?.code==='invalid')return 'Check all fields and try again.';
     return 'Update unconfirmed. Check your connection and reopen to verify.';
   }
-  return Object.freeze({policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+  // Classify only the public prompt, never the teacher's private notes.
+  function answerKind(prompt){
+    const q=prompt.trim();
+    if(/^\[(文字|text)\]/i.test(q))return {kind:'text'};
+    if(/^\[(伪代码|pseudocode)\]/i.test(q))return {kind:'code'};
+    const pairs=q.split('\n').filter(s=>s.includes('|')).map(s=>s.trim().split(/\s*\|\s*/));
+    if(/\b(match|connect|link)\b|连线|配对/i.test(q)&&pairs.length>1&&pairs.length<=12&&
+      pairs.every(row=>row.length===2&&row.every(Boolean)))return {kind:'match',pairs};
+    const pieces=q.split(/_{3,}/);
+    if(pieces.length>1&&pieces.length<=33)return {kind:'fill',pieces};
+    if(/\b(?:write|give|state|show|predict)\s+(?:down\s+)?(?:the\s+)?(?:output|result|trace table)\b|写出.{0,16}输出结果/i.test(q))return {kind:'text'};
+    if(/pseudo[\s-]?code|伪代码/i.test(q)&&
+      (!/\b(trace|explain|predict|describe|state|identify|read|output of)\b|解释|跟踪|追踪|输出结果/i.test(q)||
+        /\b(write|design|develop|complete|create|rewrite|produce)\b[^.?!\n]{0,100}pseudo[\s-]?code|(?:写|设计|编制|补全).{0,20}伪代码/i.test(q)))
+      return {kind:'code'};
+    return {kind:'text'};
+  }
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();
