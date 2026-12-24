@@ -51,7 +51,7 @@ window.PaperCardTeacher=(()=>{
     const count=add(top,'strong');count.id='pct-count';
     const reload=button(top,'reload','Reload published cards',read);
     const body=add(controls,'div');body.hidden=true;
-    const intro=add(body,'p','Choose Paper-3-PR-1.json to review the draft cards in this tab. Only signed-in G12 students can see cards you publish.');
+    const intro=add(body,'p','Open Paper-3-PR-1.json to review the 380 drafts by chapter or topic. Only cards you confirm with Publish to G12 are visible to the class.');
     const files=add(body,'div',undefined,'pct-row pct-files');
     const open=file(files,'pack','Open card pack',f=>importFile(f,false));
     const restore=file(files,'review','Restore review',f=>importFile(f,true));
@@ -74,6 +74,21 @@ window.PaperCardTeacher=(()=>{
     }
     const search=field('query','Search');
     const chapter=field('chapter','Chapter',[['all','All chapters'],...[13,14,15,16,17].map(n=>[n,'Ch. '+n])]);
+    const topicFilter=field('topic','Topic',[['all','All topics']]);
+    function updateTopics(){
+      const previous=topicFilter.value;
+      const topics=new Map();
+      for(const card of cards()){
+        if(chapter.value!=='all'&&chapter.value!==card.id.slice(3,5))continue;
+        topics.set(card.topic,(topics.get(card.topic)||0)+1);
+      }
+      topicFilter.replaceChildren();
+      add(topicFilter,'option','All topics').value='all';
+      for(const [text,n] of topics)add(topicFilter,'option',text+' ('+n+')').value=text;
+      topicFilter.value=topics.has(previous)?previous:'all';
+      topicFilter.disabled=topics.size<2&&topicFilter.value==='all';
+    }
+    chapter.oninput=()=>{topicFilter.value='all';updateTopics();render();};
     const filter=field('filter','Review',[['all','All cards'],['pending','Pending'],['accept','Accepted'],
       ['edit','Needs edits'],['skip','Skipped'],['live','Published'],['withdraw','Withdrawing']]);
     const length=field('length','Length',[['all','All lengths'],['long','Answer > 240'],['topic','Topic > 64']]);
@@ -141,6 +156,7 @@ window.PaperCardTeacher=(()=>{
       const word=search.value.trim().toLowerCase(),state=filter.value;
       return cards().filter(c=>
         (chapter.value==='all'||chapter.value===c.id.slice(3,5))&&
+        (topicFilter.value==='all'||topicFilter.value===c.topic)&&
         (length.value==='all'||(length.value==='long'?c.back.length>240:c.topic.length>64))&&
         (state==='all'||(state==='live'?live.has(c.id):state==='withdraw'?withdrawn.has(c.id):
           (decision(c.id)||'pending')===state))&&
@@ -210,7 +226,7 @@ window.PaperCardTeacher=(()=>{
       live=incoming;warning.hidden=true;
       withdrawn.clear();stale=false;loaded=true;body.hidden=false;
       reload.textContent='Reload published cards';
-      render();
+      updateTopics();render();
     }
     async function read(){
       if(!current()||busy)return;
@@ -246,7 +262,8 @@ window.PaperCardTeacher=(()=>{
           drafts=data.cards;
           tell('Card pack opened. Choose cards for G12 or restore a review.');
         }
-        search.value='';chapter.value=filter.value=length.value='all';render();
+        search.value='';chapter.value=topicFilter.value=filter.value=length.value='all';
+        updateTopics();render();
       }catch{
         if(current())tell(isReview?'Choose a review exported for this revision. Your current decisions are unchanged.':
           'Choose the original Paper-3-PR-1.json file. Your class list is unchanged.',true);

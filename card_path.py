@@ -204,6 +204,7 @@ async def _payload(db,who,mode,topic,chapter=None):
 
 def routes(student,budget):
     router=APIRouter()
+    chapters=sorted({learning_links.CHAPTERS[t] for t in TOPICS})
 
     @router.get("/v1/card-path")
     async def path(request:Request,tracks:bool=False,who=Depends(student)):
@@ -213,7 +214,7 @@ def routes(student,budget):
             result=deck.report(reasons)
             if tracks:
                 result["tracks"]={}
-                for chapter in range(1,13):
+                for chapter in chapters:
                     kind,topic,reason,keys=deck.chapter_batch(chapter)
                     result["tracks"][str(chapter)]=dict(kind=kind,topic=topic,reason=reason,count=len(keys),chapter=chapter)
                 result["next"]=result["tracks"]["1"]
@@ -224,7 +225,7 @@ def routes(student,budget):
 
     @router.get("/v1/card-session")
     async def session(request:Request,mode:Literal["next","topic","shared","peers","relay"]="next",
-                      topic:str|None=Query(None,min_length=1,max_length=40),chapter:int|None=Query(None,ge=1,le=12),who=Depends(student)):
+                      topic:str|None=Query(None,min_length=1,max_length=40),chapter:int|None=Query(None,ge=1,le=max(chapters)),who=Depends(student)):
         await budget(request,who,"card-session",60)
         if (mode=="next")!=(topic is None) or (chapter is not None and mode!="next"):
             raise HTTPException(422,"Choose a topic for this type of practice.")

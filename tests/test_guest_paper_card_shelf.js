@@ -194,3 +194,32 @@ test('Mistakes never reveals withdrawn or unassigned cards and can recover after
   assert.equal(f.find('Prompt 13'),undefined);
   assert.equal(f.find('paper-shelf-dialog'),undefined);
 });
+
+test('topic choices follow only published cards, preserve a paused round and reset after withdrawal',async()=>{
+  const f=fixture();
+  const extra=[2,3].map(n=>({...cards[0],id:'p3-13-0'+n,topic:'13.2 · Files',front:'Files '+n}));
+  f.settings.cards=[...cards,...extra];
+  f.mount();await tick();f.click('paper-shelf-open');
+  const chapter=f.find('paper-shelf-filter'),topics=f.find('paper-shelf-topics');
+  assert.equal(topics.hidden,true);
+  chapter.value='13';chapter.onchange();
+  assert.equal(topics.hidden,false);
+  assert.deepEqual(topics.children.map(o=>o.value),['','Topic 13','13.2 · Files']);
+  topics.value=extra[0].topic;topics.onchange();
+  assert.ok(f.find('Files 2'));
+  assert.equal(f.settings.saves,0);
+  f.click('Show answer');f.click('Again');
+  f.find('paper-shelf-dialog').close();f.click('paper-shelf-open');
+  assert.equal(f.find('paper-shelf-topics').value,extra[0].topic);
+  assert.ok(f.find('Files 3'));
+  f.find('paper-shelf-dialog').close();
+  f.settings.cards=cards;f.visible(true);f.visible(false);await tick();
+  f.click('paper-shelf-open');
+  const next=f.find('paper-shelf-filter');
+  next.value='13';next.onchange();
+  assert.equal(f.find('paper-shelf-topics').hidden,true);
+  assert.equal(f.find('13.2 · Files'),undefined);
+  assert.ok(f.find('Prompt 13'));
+  assert.deepEqual({...f.state.paperCards[extra[0].id]},{day:30,stage:0,due:31});
+  assert.equal(f.settings.saves,1);
+});

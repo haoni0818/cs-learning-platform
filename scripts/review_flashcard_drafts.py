@@ -6,7 +6,6 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,14 +13,22 @@ COMMIT = "abf8e9ca58bef80c00f84fd4df0fce710627b566"
 
 
 def read_cards():
-    # No checkout, imports, or execution of code from the contribution.
-    source = subprocess.check_output(
-        ["git", "show", "--no-textconv", COMMIT + ":cards_paper3.py"], cwd=ROOT
-    ).decode("utf-8")
-    [node] = [item.value for item in ast.parse(source).body
-              if isinstance(item, ast.Assign) and len(item.targets) == 1
-              and isinstance(item.targets[0], ast.Name) and item.targets[0].id == "CARDS"]
-    cards = ast.literal_eval(node)
+    # Read the merged literals even in a shallow clone or a source archive.
+    # Do not execute the contribution or add draft topics to the AS syllabus.
+    source = (ROOT / "cards_paper3.py").read_text("utf-8")
+    values = {}
+    for item in ast.parse(source).body:
+        if (isinstance(item, ast.Assign) and len(item.targets) == 1
+                and isinstance(item.targets[0], ast.Name)
+                and item.targets[0].id in {"CARDS", "CHAPTERS"}):
+            key = item.targets[0].id
+            if key in values:
+                raise ValueError("Duplicate flashcard data")
+            values[key] = ast.literal_eval(item.value)
+    cards, chapters = values.get("CARDS"), values.get("CHAPTERS")
+    if not isinstance(chapters, dict) or set(chapters) != set(range(13, 18)):
+        raise ValueError("Unexpected Paper 3 chapters")
+    topics = [(n, topic) for n, group in chapters.items() for topic in group]
     if not isinstance(cards, list) or len(cards) != 380:
         raise ValueError("Unexpected draft count")
     seen = set()
@@ -33,6 +40,8 @@ def read_cards():
                 or card["id"] in seen):
             raise ValueError("Invalid flashcard data")
         seen.add(card["id"])
+    if len(topics) != 67 or set(topics) != {(int(c["id"][3:5]), c["topic"]) for c in cards}:
+        raise ValueError("Unexpected Paper 3 topic mapping")
     return cards
 
 

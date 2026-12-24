@@ -23,7 +23,7 @@ window.CardTrail=(()=>{
     const topic=g.topics.find(r=>r.topic===n.topic);
     const tags={learn:'Next set',review:n.count+' due',resume:'Continue',shared:'Class cards',done:'Done for today'};
     const verbs={learn:'Start',resume:'Continue',review:'Review',shared:'Study class cards'};
-    add(copy,'span','co-label','AS  /  '+tags[n.kind]+' · Ch. '+params.chapter);
+    add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+tags[n.kind]+' · Ch. '+params.chapter);
     add(copy,'h2','',n.topic?label(n.topic):n.count?'Mixed review':'All done for today!');
     add(copy,'p','',window.CSEnglish?.text(n.reason)??n.reason);
     if(n.count){
@@ -52,7 +52,8 @@ window.CardTrail=(()=>{
     shared(p,g,start);
     const s=g.summary;
     const bar=box(p,'co-line cp-bar'),intro=box(bar,'');
-    add(intro,'h2','','AS flashcards');
+    const chapters=[...new Set(g.topics.map(t=>t.chapter))].sort((a,b)=>a-b);
+    add(intro,'h2','',chapters.some(n=>n>12)?'AS and A2 flashcards':'AS flashcards');
     add(intro,'span','co-sub',g.topics.length+' topics · '+s.total+' cards · '+s.known+' recalled · '+s.retained+' retained');
     const search=add(bar,'label','cp-search');icon(search,'search');
     const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;
@@ -69,7 +70,7 @@ window.CardTrail=(()=>{
       params.chapter=n;params.term=input.value='';redraw?.();render();
       if(counter.getBoundingClientRect().top<0)counter.scrollIntoView({block:'start'});
     }
-    for(let i=1;i<=12;i++){
+    for(const i of chapters){
       const rows=g.topics.filter(t=>t.chapter===i);
       const completed=rows.filter(r=>r.known===r.total).length;
       const due=rows.reduce((n,r)=>n+r.due,0);
@@ -120,8 +121,10 @@ window.CardTrail=(()=>{
         if(r.due)add(line,'span','co-due',r.due+' due');
         else if(next)add(line,'span','cp-pick','Next');
         const meta=box(copy,'cp-meta');
-        const ticks=add(meta,'span','cp-ticks');ticks.setAttribute('aria-hidden','true');
-        for(let j=0;j<r.total;j++)add(ticks,'span',j<r.retained?'gold':j<r.known?'ok':j<r.seen?'miss':'');
+        if(r.total<=10){
+          const ticks=add(meta,'span','cp-ticks');ticks.setAttribute('aria-hidden','true');
+          for(let j=0;j<r.total;j++)add(ticks,'span',j<r.retained?'gold':j<r.known?'ok':j<r.seen?'miss':'');
+        }
         add(meta,'span','',r.retained===r.total?'Recalled later '+r.total:r.seen?'Recalled '+r.known+' / '+r.total:r.total+' cards · New');
         icon(b,'chevron-right');
       });

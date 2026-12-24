@@ -114,14 +114,15 @@ Practice keeps the latest outcome and study day for each example. The answer its
 ### Paper 3 class flashcards
 
 1. Sign in on [Paper 3 flashcards](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99#paper-card-teacher). Choose **Open card pack** and select the private copy of `Paper-3-PR-1.json`. Use **Restore review** for a previously exported review from this revision.
-2. Search by ID, title or text. Filter by chapter, length or decision. Choose **Accept**, **Needs edits** or **Skip**. The batch button accepts only pending cards in the current selection. **Export review** saves your decisions and notes on this device. Export before closing the tab or signing out.
+2. Search by ID, title or text. Filter by chapter, topic, length or decision. Changing chapters clears the topic filter. Choose **Accept**, **Needs edits** or **Skip**. The batch button accepts only pending cards in the current selection. **Export review** saves your decisions and notes on this device. Export before closing the tab or signing out.
 3. Choose **Publish to G12**. Check the number of additions, withdrawals and unchanged cards before confirming. Students see only approved original cards. Notes stay in the review file. To take a live card down, choose **Withdraw card** and confirm the publication. Withdrawing all cards hides the class deck. A stale tab must reload the published list and check the changes again.
-4. Signed-in G12 students can open [Class flashcards](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-flashcards), select a chapter and practise up to four cards. Each card has its own review dates. Choose **Again** to add a card to [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes). **Recall** opens the same card. **Got it** clears that entry and keeps the next review date. Withdrawing a card hides it from Mistakes and leaves its previous dates intact for a future release. The deck is optional and separate from the daily streak, assigned work and marks.
+4. Signed-in G12 students can open [Class flashcards](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-flashcards), select a chapter and practise up to four cards. When the chapter has more than one published topic, choose a topic to focus the round. Each card has its own review dates. Choose **Again** to add a card to [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes). **Recall** opens the same card. **Got it** clears that entry and keeps the next review date. Withdrawing a card hides it from Mistakes and leaves its previous dates intact for a future release. The deck is optional and separate from the daily streak, assigned work and marks.
 
-The source is [PR #1](https://github.com/haoni0818/cs-learning-platform/pull/1) at revision abf8e9c. To recreate the teacher file from a clone, run the commands below with a new destination outside the repository. The packer reads the card literals from git without running contributed Python. It checks all 380 entries against the pinned fingerprints. The Pages build includes the fingerprints only and works without a local PR checkout.
+Zhao Jiachen contributed 380 drafts covering 67 topics in Chapters 13–17 in [PR #1](https://github.com/haoni0818/cs-learning-platform/pull/1). The merged source is in `cards_paper3.py`. The teacher pack keeps revision `abf8e9c` for compatibility with saved reviews. Neither the merge nor a Pages deployment publishes cards to the class. The AS deck stays at 388 cards across 97 topics.
+
+From a checkout or source archive, choose a new destination outside the repository. The packer reads the original literals without running the contributed Python. The packer and Pages build verify all 380 fingerprints. Only fingerprints are included in the static site.
 
 ~~~sh
-git fetch --no-tags origin refs/pull/1/head
 python -B scripts/paper_card_pack.py --out ../Paper-3-PR-1.json
 ~~~
 

@@ -26,8 +26,8 @@ def manifest(cards):
 
 
 def client():
-    # A clean clone of main can build the site without fetching the PR or
-    # loading a teacher's decisions. The public build has fingerprints only.
+    # The public site gets fingerprints only. Block a build if a draft has
+    # drifted from the revision used for teacher reviews or published cards.
     data = json.loads(DIGESTS.read_text("utf-8"))
     counts = (98, 61, 80, 84, 57)
     ids = {f"p3-{ch}-{n:02d}" for ch, count in enumerate(counts, 13) for n in range(1, count + 1)}
@@ -35,6 +35,8 @@ def client():
             or set(data["digests"]) != ids
             or not all(re.fullmatch(r"[A-Za-z0-9+/]{43}=", s) for s in data["digests"].values())):
         raise ValueError("Invalid Paper 3 review manifest")
+    if data != manifest(read_cards()):
+        raise ValueError("Paper 3 drafts differ from the reviewed source revision")
     text = (ROOT / "deploy/vercel/paper-card-pack.js").read_text("utf-8")
     slot = "/*PAPER_CARD_MANIFEST*/null"
     if text.count(slot) != 1:

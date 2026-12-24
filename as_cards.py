@@ -1,4 +1,8 @@
-"""All authored AS review cards. A published ID must always denote the same prompt."""
+"""Permanent AS cards used by daily practice and existing progress reports.
+
+Paper 3 drafts stay in cards_paper3.py. The teacher publishes a separate
+selection for G12, without changing these IDs or the AS progress total.
+"""
 from collections import defaultdict
 
 from starter_cards import CARDS as FIRST

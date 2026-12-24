@@ -106,3 +106,25 @@ test('signing out while reading leaves no cards, notes or late dashboard update'
   assert.equal(get('status'),undefined);
   assert.equal(get('note'),undefined);
 });
+
+test('topic review narrows the chapter batch and does not publish other draft cards',async()=>{
+  const {get,open,load,cards,db}=fixture();
+  cards[1].topic=cards[2].topic='13.1 · Arrays';
+  cards[3].topic='13.2 · Files';
+  cards[4].topic='14.1 · Networks';
+  await open();await load('pack');
+  const chapter=get('chapter'),topic=get('topic');
+  chapter.value='13';chapter.oninput();
+  assert.deepEqual(topic.options.map(o=>o.value),['all','Sample','13.1 · Arrays','13.2 · Files']);
+  topic.value='13.1 · Arrays';topic.oninput();
+  assert.equal(get('batch').textContent,'Accept 2 pending');
+  get('batch').onclick();
+  assert.equal(db.calls.length,0);
+  assert.equal(get('diff').textContent,'Add 2 · Withdraw 0');
+  chapter.value='14';chapter.oninput();
+  assert.equal(topic.value,'all');
+  assert.deepEqual(topic.options.map(o=>o.value),['all','14.1 · Networks']);
+  assert.equal(get('batch').textContent,'Accept 1 pending');
+  await get('publish').onclick();
+  assert.deepEqual(Array.from(db.cards,c=>c.id),cards.slice(0,3).map(c=>c.id));
+});
