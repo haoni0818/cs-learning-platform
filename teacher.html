@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-comKpT8WoCJPKl8s82RMSL3w7dyccjkgWkk2n603KhY='; style-src 'sha256-/NoH7Rdjo31qSe+ziGoGrdgc/cPrYXhTzRxOV/FrHhY='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RXnBbUglDg9xbG9AB6GMCoaXTgHUXGdU3VzIYfkXabM='; style-src 'sha256-gZdrfJpJ0kwhSrxwJi1otd7L3PRPgBTpB5UjjihwH40='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -432,7 +432,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
 .pct-wrap textarea{resize:vertical}
 .pct-work{border-top:1px solid #e1eae5}
 .pct-filters,.pct-nav,.pct-pane{display:grid;min-width:0;align-items:center;gap:10px}
-.pct-filters{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));margin:15px 0 10px}
+.pct-filters{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.85fr) repeat(2,minmax(0,1fr));margin:15px 0 10px}
 .pct-wrap small{font-size:.85rem;color:#4f665c}
 .pct-nav{grid-template-columns:auto minmax(0,1fr) auto;margin-bottom:14px}
 .pct-nav select{margin:0}
@@ -450,6 +450,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
 #pct-publish:enabled:hover,#pct-pack-open:enabled:hover{background:#064e3e}
 @media(max-width:800px){
  .pct-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pct-filters label:has(#pct-topic){grid-column:1/-1}
  .pct-pane{grid-template-columns:minmax(0,1fr)}
  .pct-wrap :is(input,select,textarea){font-size:1rem;padding:8px 6px}
 }
@@ -1066,7 +1067,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=4ccc9f5d31e8"></script>
+<script src="./cloud.js?v=cdbbdb50ee6d"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -4966,7 +4967,7 @@ window.PaperCardTeacher=(()=>{
     const count=add(top,'strong');count.id='pct-count';
     const reload=button(top,'reload','Reload published cards',read);
     const body=add(controls,'div');body.hidden=true;
-    const intro=add(body,'p','Choose Paper-3-PR-1.json to review the draft cards in this tab. Only signed-in G12 students can see cards you publish.');
+    const intro=add(body,'p','Open Paper-3-PR-1.json to review the 380 drafts by chapter or topic. Only cards you confirm with Publish to G12 are visible to the class.');
     const files=add(body,'div',undefined,'pct-row pct-files');
     const open=file(files,'pack','Open card pack',f=>importFile(f,false));
     const restore=file(files,'review','Restore review',f=>importFile(f,true));
@@ -4989,6 +4990,21 @@ window.PaperCardTeacher=(()=>{
     }
     const search=field('query','Search');
     const chapter=field('chapter','Chapter',[['all','All chapters'],...[13,14,15,16,17].map(n=>[n,'Ch. '+n])]);
+    const topicFilter=field('topic','Topic',[['all','All topics']]);
+    function updateTopics(){
+      const previous=topicFilter.value;
+      const topics=new Map();
+      for(const card of cards()){
+        if(chapter.value!=='all'&&chapter.value!==card.id.slice(3,5))continue;
+        topics.set(card.topic,(topics.get(card.topic)||0)+1);
+      }
+      topicFilter.replaceChildren();
+      add(topicFilter,'option','All topics').value='all';
+      for(const [text,n] of topics)add(topicFilter,'option',text+' ('+n+')').value=text;
+      topicFilter.value=topics.has(previous)?previous:'all';
+      topicFilter.disabled=topics.size<2&&topicFilter.value==='all';
+    }
+    chapter.oninput=()=>{topicFilter.value='all';updateTopics();render();};
     const filter=field('filter','Review',[['all','All cards'],['pending','Pending'],['accept','Accepted'],
       ['edit','Needs edits'],['skip','Skipped'],['live','Published'],['withdraw','Withdrawing']]);
     const length=field('length','Length',[['all','All lengths'],['long','Answer > 240'],['topic','Topic > 64']]);
@@ -5056,6 +5072,7 @@ window.PaperCardTeacher=(()=>{
       const word=search.value.trim().toLowerCase(),state=filter.value;
       return cards().filter(c=>
         (chapter.value==='all'||chapter.value===c.id.slice(3,5))&&
+        (topicFilter.value==='all'||topicFilter.value===c.topic)&&
         (length.value==='all'||(length.value==='long'?c.back.length>240:c.topic.length>64))&&
         (state==='all'||(state==='live'?live.has(c.id):state==='withdraw'?withdrawn.has(c.id):
           (decision(c.id)||'pending')===state))&&
@@ -5125,7 +5142,7 @@ window.PaperCardTeacher=(()=>{
       live=incoming;warning.hidden=true;
       withdrawn.clear();stale=false;loaded=true;body.hidden=false;
       reload.textContent='Reload published cards';
-      render();
+      updateTopics();render();
     }
     async function read(){
       if(!current()||busy)return;
@@ -5161,7 +5178,8 @@ window.PaperCardTeacher=(()=>{
           drafts=data.cards;
           tell('Card pack opened. Choose cards for G12 or restore a review.');
         }
-        search.value='';chapter.value=filter.value=length.value='all';render();
+        search.value='';chapter.value=topicFilter.value=filter.value=length.value='all';
+        updateTopics();render();
       }catch{
         if(current())tell(isReview?'Choose a review exported for this revision. Your current decisions are unchanged.':
           'Choose the original Paper-3-PR-1.json file. Your class list is unchanged.',true);

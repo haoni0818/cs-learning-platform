@@ -2817,9 +2817,10 @@ dialog.paper-shelf-dialog{width:min(94%,580px);padding:0;border-radius:22px;over
 .paper-shelf-dialog[open]{display:flex;flex-direction:column}
 .paper-shelf-dialog .profile-title{padding:12px 14px 4px 22px}
 .paper-shelf-dialog h2{font-size:21px}
-.paper-shelf-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 22px 15px;color:#42665d;font-size:14px;font-weight:620;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
-.paper-shelf-filter{appearance:auto;font:inherit;color:var(--leaf);border:1px solid #b8d7ca;background:white;border-radius:10px;padding:7px 10px;min-height:42px;max-width:76%}
-.paper-shelf-filter:focus-visible,.paper-shelf-answer pre:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
+.paper-shelf-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:3px 22px 15px;color:#42665d;font-size:14px;font-weight:620;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+.paper-shelf-filter,.paper-shelf-topics{appearance:auto;font:inherit;color:var(--leaf);border:1px solid #b8d7ca;background:white;border-radius:10px;padding:7px 10px;min-height:42px;max-width:76%}
+.paper-shelf-topics{order:1;width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}
+.paper-shelf-filter:focus-visible,.paper-shelf-topics:focus-visible,.paper-shelf-answer pre:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
 .paper-shelf-body{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;scrollbar-color:#a6bfb5 transparent;padding:22px;background:#f6faf8;overflow-wrap:anywhere}
 .paper-shelf-body p{margin:8px 0;color:#405f57;white-space:pre-wrap}
 .paper-shelf-body .paper-shelf-topic{margin-top:0;color:var(--leaf);font-size:14px;font-weight:650}
@@ -2847,7 +2848,7 @@ dialog.paper-shelf-dialog{width:min(94%,580px);padding:0;border-radius:22px;over
 @media(max-height:460px){
  dialog.paper-shelf-dialog{max-height:96dvh}
  .paper-shelf-bar{padding-block:0 5px}
- .paper-shelf-filter{min-height:36px;padding-block:4px}
+ .paper-shelf-filter,.paper-shelf-topics{min-height:36px;padding-block:4px}
  .paper-shelf-tools{padding-block:6px 10px}
 }
 
