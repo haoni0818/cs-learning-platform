@@ -331,7 +331,7 @@ test('a teacher must load the roster and provide a valid version, mode and marks
   const save=(v,rows=items,opts=options)=>cloud.savePaperMarks(profile,v,rows,opts);
   await assert.rejects(save(1),/Select/);
   await roster();calls.length=0;
-  for(const v of [0,11,1.5,'1'])await assert.rejects(save(v),/Select/);
+  for(const v of [0,Number.MAX_SAFE_INTEGER+1,1.5,'1'])await assert.rejects(save(v),/Select/);
   await assert.rejects(save(1,items,{...options,publish:'false'}),/Select/);
   await assert.rejects(cloud.savePaperMarks('other',1,items,options),/Select/);
   for(const bad of [partial,{...items,extra:{}},...[-1,10,1.5,'0'].map(mark=>({...items,[first]:{mark,comment:''}})),
