@@ -75,21 +75,24 @@ function weekly(course){
     teacher();need(s.stamp&&typeof open==='boolean'&&open!==s.open);
     return commitRows([write(path(s),fields({...s,open}),s.stamp)]);
   }
-  const versionOK=n=>Number.isInteger(n)&&n>=1&&n<=10;
+  const versionOK=n=>Number.isSafeInteger(n)&&n>=1;
   const docKey=(uid,n)=>uid+'_'+n;
   const equal=(x,y)=>x.length===y.length&&x.every((z,i)=>y[i]===z);
   function parseCopy(s,d,uid,n,draft=false,summaryOnly=false){
-    const f=d.fields,answers=summaryOnly?undefined:read(f.answers);
+    const f=d.fields,answers=summaryOnly?undefined:read(f.answers),automatic=f.automatic?.booleanValue===true;
     need(f.uid.stringValue===uid&&Number(f.version.integerValue)===n&&versionOK(n)&&
-      id(d)===(draft?uid:docKey(uid,n))&&(summaryOnly||W.answers(s,answers,draft))&&d.updateTime);
+      id(d)===(draft?uid:docKey(uid,n))&&(summaryOnly||W.answers(s,answers,draft||automatic))&&d.updateTime);
     const copy={version:n,answers,received:received(d),stamp:d.updateTime};
     if(!draft){
-      copy.help=read(f.help);need(W.help(s,copy.help));
+      if(automatic)copy.automatic=true;
+      copy.help=read(f.help);
+      need(W.help(s,copy.help.map(h=>automatic&&h==='unreported'?'none':h)));
       if(f.process?.arrayValue?.values?.length===s.questions.length){
         const codes=f.process.arrayValue.values.map(x=>x?.stringValue);
         if(window.WeeklyProcess?.valid(s,codes))copy.process=codes;
       }
     }
+    if(draft&&f.declarations)copy.declarations=read(f.declarations);
     return copy;
   }
   function parseReturn(s,d,uid,n,summaryOnly=false){
@@ -102,7 +105,7 @@ function weekly(course){
   async function work(s){
     student();
     const base=path(s),versions=[];
-    for(let n=1;n<=10;n++){
+    for(let n=1;;n++){
       const doc=await one(base+'/versions/'+docKey(a.uid,n));
       if(!doc)break;
       versions.push(parseCopy(s,doc,a.uid,n));
@@ -115,15 +118,18 @@ function weekly(course){
     }));
     guard();return {versions,draft};
   }
-  async function put(s,n,answers,stamp,help,process){
+  async function put(s,n,answers,stamp,help,process,declarations){
     student();const draft=help===undefined;
-    need(s.open&&versionOK(n)&&W.answers(s,answers,draft)&&answers.some(v=>v.trim())&&
+    need(s.open&&versionOK(n)&&W.answers(s,answers,draft)&&(draft||answers.some(v=>v.trim()))&&
       (draft||stamp&&W.help(s,help)));
     const base=path(s),copy=[...answers],declared=draft?null:[...help];
     if(process!==undefined)need(!draft&&window.WeeklyProcess?.valid(s,process));
     const snapshot=process&&[...process];
     const target=base+(draft?'/drafts/'+a.uid:'/versions/'+docKey(a.uid,n));
     const f={uid:str(a.uid),version:num(n),answers:strings(copy)};
+    if(draft&&s.due&&declarations){
+      f.atDeadline={booleanValue:true};f.declarations=strings(declarations);
+    }
     if(!draft)f.help=strings(declared);
     if(snapshot)f.process=strings(snapshot);
     const writes=[write(target,f,draft?stamp:null)];
@@ -139,7 +145,7 @@ function weekly(course){
       const doc=await one(target);
       if(doc){
         const actual=parseCopy(s,doc,a.uid,n,draft);
-        if(equal(actual.answers,copy)&&(draft||equal(actual.help,declared)&&
+        if(equal(actual.answers,copy)&&(!draft||!declarations||!s.due||equal(actual.declarations||[],declarations))&&(draft||equal(actual.help,declared)&&
           equal(actual.process||[],snapshot||[])&&!!doc.fields.process===!!snapshot))return actual;
         if(!draft||actual.stamp!==stamp)fail('conflict');
       }
@@ -258,7 +264,7 @@ function weekly(course){
     const [users,prompts,docs,returns,checks,assigned]=await Promise.all([
       many('members',summaryOnly?['role','course']:['role','course','code']),
       summaryOnly?null:one(base+'/private/prompts'),
-      many(base+'/versions',summaryOnly?['uid','version','received','help','process']:[]),
+      many(base+'/versions',summaryOnly?['uid','version','received','help','process','automatic']:[]),
       many(base+'/returns',summaryOnly?['uid','version','marks']:[]),many(base+'/checks'),
       summaryOnly?[]:tasks('sheet',W.key(s))]);
     teacher();
@@ -320,7 +326,7 @@ function weekly(course){
   }
   return Object.freeze({sheets,publish,collect,work,roster,inbox,issue,answerTask,closeTask,shareSolution,
     report:s=>roster(s,true),
-    save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
+    save:(s,n,answers,stamp,declarations)=>put(s,n,answers,stamp,undefined,undefined,declarations),
     submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),
     returnWork:(s,code,n,data,stamp)=>review(s,code,n,data,stamp,false),
     assess:(s,code,n,data,stamp)=>review(s,code,n,data,stamp,true)});
