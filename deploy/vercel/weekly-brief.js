@@ -73,7 +73,7 @@ window.WeeklyBrief=(()=>{
       metric(451,'Of these, still needed practice',o.fullGap,o.fullObserved);
     }
     if(o.aidedObserved){
-      text(70,470,'AI help was reported on '+(o.answers-o.help[0])+' answers. Teachers checked '+o.aidedObserved+' of those same questions in class.',9.8,false,grey);
+      text(70,470,'AI help was reported on '+(o.answers-o.help[0]-o.undeclared)+' answers. Teachers checked '+o.aidedObserved+' of those same questions in class.',9.8,false,grey);
       text(70,483,'Students explained '+o.aidedShown+' of the '+o.aidedObserved+' checked answers independently.',9.8,true,leaf);
     }else text(70,474,'Only a teacher observation on the same question counts towards this comparison.',10,false,grey);
     rect(40,491,515,1,line);
