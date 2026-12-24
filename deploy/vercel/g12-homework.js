@@ -1,6 +1,8 @@
 'use strict';
 window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
+  const workspace=window.HomeworkWorkspace;
+  const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
   const deadline=Date.parse('2026-12-28T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const due='Due 27 Dec · 23:59 Shanghai';
@@ -305,6 +307,15 @@ window.G12Homework=(()=>{
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
       }else desc('Use your account only. Leave names and contact details out of your answers.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
+      const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
+      const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
+      let preview;
+      const review=()=>{
+        if(!preview)return submit();
+        preview.open=true;
+        preview.querySelector('summary').focus();
+        preview.scrollIntoView({block:'start'});
+      };
       const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&v.version<10;
       const bar=add(panel,'div','library-actions');
       if(locked){
@@ -317,16 +328,22 @@ window.G12Homework=(()=>{
       }else if(first>=0){
         const message=week.validate(items[first].id,answers[items[first].id]);
         action(bar,draft?(v?'Continue · Q'+(first+1):'Continue →'):'Start homework →',()=>question(first));
-        add(bar,'span','',ready+' / '+items.length+' answered');
+        add(bar,'span','',(ready-partial.length)+' / '+items.length+' answered');
         if(draft&&items[first].starter&&answers[items[first].id].trim())desc('Q'+(first+1)+' · '+message);
       }else if(canRevise&&next){
         action(bar,'Continue · '+questionNumber(next),()=>guide(next));
         add(bar,'span','',(fixes.length-left.length)+' / '+fixes.length+' revised');
-        if(!same())button(bar,'small-btn','Submit V'+(v.version+1),submit);
+        if(!same())button(bar,'small-btn','Submit V'+(v.version+1),review);
       }else if(!same()){
-        action(bar,v?'Submit V'+(v.version+1):'Submit homework',submit);
-        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':'6 / 6 answered · Review below');
+        action(bar,workspace?'Review & submit':v?'Submit V'+(v.version+1):'Submit homework',review);
+        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':partial.length?
+          'Check the missing parts below':'6 / 6 answered · Review below');
       }else add(bar,'span','','Change an answer before submitting another version.');
+      if(!locked&&partial.length){
+        const warn=add(panel,'div','hw-omissions');
+        add(warn,'span','','Check missing parts · '+omissions);
+        button(warn,'hw-link','Go to '+questionNumber(partial[0]),()=>question(items.indexOf(partial[0])));
+      }
       // New submissions can check all answered rows. On a revision, keep
       // teacher marks on unchanged answers unless explicitly checked again.
       const visibleChecks=new Map();
@@ -350,15 +367,26 @@ window.G12Homework=(()=>{
         const gap=fixes.includes(q);
         const row=button(panel,'library-row'+(gap?' library-gap':''),'',()=>question(i,locked&&(!canRevise||!gap)));
         add(row,'span','',(i+1)+'. '+q.title);
-        const progress=!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
+        const progress=!locked&&partial.includes(q)?'Partly answered':!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
           done?'Answered':q.marks+' marks';
         const check=visibleChecks.get(q.id);
         if(check){
           const side=add(row,'span','library-check-state');
-          if(v)add(side,'small','',progress);
+          if(v||partial.includes(q))add(side,'small','',progress);
           add(side,'span','check-'+check,checkLabels[check]+'  ›');
         }else add(row,'small','',progress+'  ›');
-        if(done)row.classList.add('answered');
+        if(done&&!partial.includes(q))row.classList.add('answered');
+      }
+      if(!locked&&ready&&workspace){
+        preview=workspace.preview({panel,add,entries:items.map(q=>({
+          title:questionNumber(q)+' · '+q.title,text:answers[q.id]===q.starter?'':answers[q.id]
+        }))});
+        if(ready===items.length&&!same()){
+          if(omissions)add(preview,'p','hw-omissions','Check missing parts · '+omissions);
+          const confirm=add(preview,'div','library-actions');
+          action(confirm,'Confirm submission · V'+(versions.length+1),submit);
+          button(confirm,'hw-link','Keep editing',()=>{preview.open=false;bar.scrollIntoView({block:'nearest'});});
+        }
       }
       if(locked&&canRevise&&v.feedback)button(panel,'hw-link',next?'Edit any answer':'Edit and resubmit',()=>summary(true));
       if(v){
@@ -426,10 +454,18 @@ window.G12Homework=(()=>{
       const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
+      const refresh=workspace?.header({panel,items,index:i,add,button,
+        progress:item=>week.validate(item.id,answers[item.id])?'Unanswered':
+          missing(item,answers[item.id]).length?'Partly answered':'Answered',
+        go:prior||guided||locked?null:n=>{flush();question(n);}
+      });
       const feedbackLink=v?.feedback&&guidance(q,v,locked,!!prior);
       const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
-      add(left,'p','library-prompt',q.prompt);
-      if(q.code)add(left,'pre','',q.code);
+      if(workspace)workspace.reading({q,left,right,add,button});
+      else{
+        add(left,'p','library-prompt',q.prompt);
+        if(q.code)add(left,'pre','',q.code);
+      }
       const label=add(right,'label','',locked?'Submitted answer · V'+v.version:v?'Your revised answer':q.task?'Your Python class':'Your answer');
       if(locked){
         add(right,'pre','',v.answers[q.id]);
@@ -454,6 +490,7 @@ window.G12Homework=(()=>{
           if(feedbackLink)feedbackLink.hidden=false;
           checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
+          refresh?.();
           edits[q.id]=input.value;lastEdit=q.id;backup();
           result.replaceChildren();clearTimeout(timer);
           if(!conflict){
@@ -503,8 +540,13 @@ window.G12Homework=(()=>{
             }
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
-        }else window.G12Checks.mount(q,{input,controls,result,add,button,
-          onCheck:checked});
+        }else{
+          const lineLink=workspace?.editor({q,input,label,right,add,button,onSwitch:()=>{
+            result.replaceChildren();
+            if(feedbackLink)feedbackLink.hidden=false;
+          }});
+          window.G12Checks.mount(q,{input,controls,result,add,button,lineLink,onCheck:checked});
+        }
       }
       const nav=add(panel,'div','library-nav');
       if(prior){

@@ -835,9 +835,12 @@
       add(box,'h1','',classGate?'Class homework':'Original past papers');
       if(classGate){
         const list=add(box,'ul','paper-classes');
-        for(const [grade,title,total] of [['G11','Original past papers',52],['G12','Library systems',30]]){
+        for(const [grade,title,total,amount] of [['G11','Original past papers',52,8],['G12','Library systems',30,6]]){
           const row=add(list,'li','');
-          add(row,'strong','',grade);add(row,'span','',title);add(row,'span','paper-total',total+' marks');
+          add(row,'strong','',grade);
+          const info=add(row,'span','',title);
+          add(info,'small','',amount+' questions');
+          add(row,'span','paper-total',total+' marks');
         }
       }else add(box,'p','','8 full questions · 52 marks');
       if(window.ClassCloud){

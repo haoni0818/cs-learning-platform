@@ -8,7 +8,7 @@ window.G12Week = window.OOPTasks && (() => {
     return {
       id, task, topic:'Python OOP', marks:5, title:spec.title,
       prompt:spec.brief + '\n\n' + spec.requirements.map(s => '• ' + s).join('\n') +
-        '\n\nSubmit the complete Python class. Example calls are shown below.',
+        '\n\nReplace each pass with your code. Submit the complete class.',
       code:spec.example, starter:spec.starter,
     };
   }
@@ -19,10 +19,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'clauses', topic:logic, marks:5, title:'Read the shelf catalogue',
       prompt:[
-        'on(Book, Bay) records the bay holding a book. open(Bay) means readers can enter that bay. Uppercase initials indicate variables. Lowercase initials indicate constants or predicate names.',
-        '(a) How many clauses are there? Give the line numbers of the facts and of the rule. [2]',
-        '(b) Name the predicate on line 1 and state its number of arguments. [1]',
-        '(c) Write two new facts. The book dunes is in bay gold, and bay gold is open. [2]',
+        'on(Book, Bay) gives the location of a book. open(Bay) means readers can enter that bay. Variables start with a capital letter. Constants and predicates start with a lower-case letter.',
+        '(a) State the number of clauses. List the line numbers of the facts and the line number of the rule. [2]',
+        '(b) Give the predicate name and the number of arguments on line 1. [1]',
+        '(c) Write two facts, one per line. The book dunes is in bay gold. Bay gold is open. [2]',
       ].join('\n\n'),
       code:[
         '1  on(atlas, blue).',
@@ -36,10 +36,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'rules', topic:logic, marks:5, title:'Match books to a reader',
       prompt:[
-        'Use only the facts below. wants(M, T) gives member M’s preferred topic. about(B, T) links book B to its topic. free(B) means B is available.',
-        '(a) Write one general rule for offer(M, B). A book must match the member’s topic and be available. Use IF and AND. [2]',
-        '(b) Write a goal using offer to find all books for member m1. [1]',
-        '(c) Try the facts from top to bottom. List every book returned in order and explain why tides fails. [2]',
+        'Use only these facts. wants(M, T) gives the topic that member M wants. about(B, T) means book B is about topic T. free(B) means B is available.',
+        '(a) Write a rule for offer(M, B). A book must be available and match the member’s topic. Use IF and AND. [2]',
+        '(b) Write a goal using offer to find all books you can offer to m1. [1]',
+        '(c) Search the facts from top to bottom. List the books returned in order. Explain why tides is not returned. [2]',
       ].join('\n\n'),
       code:[
         'wants(m1, sea).',
@@ -56,9 +56,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'trace', topic:asm, marks:5, title:'Trace the returns counter',
       prompt:[
-        'A counter totals returned books. All numbers are denary. M[a] means the value at address a. IX is the index register and ACC is the accumulator.',
-        '(a) Each time LDX runs, record IX, the address read and ACC immediately after the load. Include the final load. [3]',
-        '(b) Give the final value of M[210]. Explain why the counter skips the value at address 203. [2]',
+        'This program counts returned books. All values are denary. M[a] is the value at address a. IX is the index register. ACC is the accumulator.',
+        '(a) Record one row immediately after each LDX. Give IX, the address read and ACC. Include the final load. [3]',
+        '(b) State the final value of M[210]. Explain why the program does not read address 203. [2]',
       ].join('\n\n'),
       code:[
         'Address      200  201  202  203  210',
@@ -89,9 +89,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'program', topic:asm, marks:5, title:'Issue the last copy',
       prompt:[
-        'A loan terminal keeps the number of available copies at address 220 (0 to 99). Address 221 holds the result of the previous request, either 0 or 1.',
-        'Write an assembly program for one new request. If a copy is available, reduce the stock by one and store 1 at 221. Otherwise leave stock at zero and store 0 at 221. Stop in both cases. [5]',
-        'Use the instructions below. M[a] means the value at address a. ACC is the accumulator. Write a label as a name followed by a colon.',
+        'Address 220 holds the number of copies available (0 to 99). Address 221 holds the previous result (0 or 1).',
+        'Write an assembly language program for one request.\n• If a copy is available, reduce the value at 220 by one and store 1 at 221.\n• If no copy is available, leave 220 at zero and store 0 at 221.\n• Stop in both cases. [5]',
+        'Use only the instructions below. M[a] is the value at address a. ACC is the accumulator. End each label with a colon.',
       ].join('\n\n'),
       code:[
         'LDD a    ACC ← M[a]',

@@ -205,7 +205,15 @@ If you already have a compatible Chromium, skip the browser download and set `CH
 npx --no-install firebase emulators:exec --only firestore --config deploy/firebase/weekly.emulator.json --project demo-weekly-9618 "node scripts/check_weekly_rules.mjs"
 ```
 
-The browser check builds a temporary class site, points its REST client and connection policy at the local Auth and Firestore emulators, and blocks other network origins. Run it separately with empty emulators.
+Both browser checks build a temporary class site, point its REST client and connection policy at the local Auth and Firestore emulators, and block other network origins. Run each separately with empty emulators.
+
+For the two Week 1 assignments, test question navigation, phone and desktop layouts, draft recovery on a second device, answer checks and the submission review. The test uses synthetic paper images and no student data.
+
+```sh
+npx --no-install firebase emulators:exec --only auth,firestore --config deploy/firebase/weekly.emulator.json --project demo-weekly-9618 "python -uB scripts/check_homework_browser.py"
+```
+
+For Week 2 onwards, run the teacher and learner flow.
 
 ```sh
 npx --no-install firebase emulators:exec --only auth,firestore --config deploy/firebase/weekly.emulator.json --project demo-weekly-9618 "python -uB scripts/check_weekly_browser.py"

@@ -92,14 +92,16 @@ def click(scope, label):
     scope.get_by_role("button", name=label, exact=True).click()
 
 
-def sign_in(page, base, user, first=True):
-    page.goto(base + "/#weekly")
+def sign_in(page, base, user, first=True, route="weekly"):
+    page.goto(base + "/#" + route)
     click(page, "Sign in to open homework")
     page.fill("#student-code", user["code"])
     page.fill("#student-password", user["password"])
     page.locator(".student-login button[type=submit]").click()
     if first:
         click(page, "Not now")
+    if route != "weekly":
+        return
     click(page, "Open assignment →")
     return page.locator(".wk-student")
 
@@ -311,7 +313,7 @@ def exercise(base, new_page):
     written(tools, new_page(390), base, junior)
 
 
-def main():
+def main(scenario=None):
     if not __debug__:
         raise SystemExit("Run without Python optimization so assertions are active.")
     if (os.getenv("GCLOUD_PROJECT") != PROJECT or
@@ -345,9 +347,9 @@ def main():
             return page
 
         try:
-            exercise(base, new_page)
+            (scenario or exercise)(base, new_page)
             assert not issues, issues
-            print("Weekly browser checks passed")
+            print("Homework browser checks passed" if scenario else "Weekly browser checks passed")
         except Exception:
             for page in pages:
                 print(page.locator("body").inner_text()[-650:])

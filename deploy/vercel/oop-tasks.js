@@ -3,13 +3,13 @@ window.OOPTasks = [
     "id": "constructor",
     "title": "Build a library book",
     "skill": "Constructor and getters",
-    "brief": "Your school library needs one Book object for each edition of a title. Complete the class so a catalogue can read the details.",
+    "brief": "Complete the Book class for a school library. Each object represents one edition of a book.",
     "requirements": [
-      "Book(title, year) stores a string in self.__title and an integer in self.__year. Use these exact private names.",
-      "Return those values from get_title() and get_year(). Keep each book’s data separate.",
-      "Return the title, a space and the year in parentheses from label()."
+      "In Book(title, year), store the title as a string in self.__title and the year as an integer in self.__year. Use these exact names.",
+      "Return the title from get_title() and the year from get_year(). Keep each book’s data separate.",
+      "Make label() return one string with the title, a space and the year in parentheses."
     ],
-    "starter": "class Book:\n    def __init__(self, title, year):\n        # Two leading underscores mark a private field in this exercise.\n        # TODO Store title and year on this book.\n        pass\n\n    def get_title(self):\n        # TODO Return this book's title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year as an integer.\n        pass\n\n    def label(self):\n        # TODO Return a single string for the catalogue.\n        pass\n",
+    "starter": "class Book:\n    def __init__(self, title, year):\n        # Use two leading underscores.\n        # TODO Store both values.\n        pass\n\n    def get_title(self):\n        # TODO Return the title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year.\n        pass\n\n    def label(self):\n        # TODO Return the label.\n        pass\n",
     "hint": "In the constructor, self refers to the new book. Assign each parameter to a field on self so other methods can use it.",
     "example": "book = Book(\"Moon Atlas\", 2024)\nbook.get_title()  # \"Moon Atlas\"\nbook.get_year()   # 2024\nbook.label()      # \"Moon Atlas (2024)\"",
     "tests": [
@@ -44,14 +44,14 @@ window.OOPTasks = [
     "id": "setter",
     "title": "Track reading progress",
     "skill": "Validated setters and state",
-    "brief": "A reading app saves a page number when the reader stops. Reject impossible page numbers without losing the previous bookmark.",
+    "brief": "Complete the ReadingLog class. It saves the reader’s current page and rejects invalid page numbers.",
     "requirements": [
-      "ReadingLog(pages) receives a positive integer. Start at page 0 and return the saved page from get_page().",
-      "set_page(page) receives an integer. Save any value from 0 through pages inclusive and return True. Moving backwards is allowed.",
+      "ReadingLog(pages) takes the total number of pages as a positive integer. Start at page 0. Make get_page() return the saved page.",
+      "For set_page(page), accept integers from 0 to pages, including both limits. Save the page and return True. The reader can move backwards.",
       "For any other integer, return False and keep the saved page unchanged.",
       "pages_left() returns the total pages minus the saved page."
     ],
-    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Save the length of the book and set the starting page.\n        pass\n\n    def get_page(self):\n        # TODO Return the saved page.\n        pass\n\n    def set_page(self, page):\n        # TODO Validate before changing the bookmark.\n        pass\n\n    def pages_left(self):\n        # TODO Calculate the pages still to read.\n        pass\n",
+    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Set the length and page.\n        pass\n\n    def get_page(self):\n        # TODO Return the page.\n        pass\n\n    def set_page(self, page):\n        # TODO Check the new page.\n        pass\n\n    def pages_left(self):\n        # TODO Find the pages left.\n        pass\n",
     "hint": "Check both limits before assigning a new value. A rejected update should leave the current state untouched.",
     "example": "log = ReadingLog(80)\nlog.set_page(30)  # True\nlog.set_page(81)  # False\nlog.get_page()    # 30\nlog.pages_left()  # 50",
     "tests": [

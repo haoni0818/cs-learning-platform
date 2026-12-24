@@ -68,7 +68,7 @@ window.G12Checks=(()=>{
     const content=add(box,'div');
     draw(report);
   }
-  function mount(q,{input,controls,result,add,button,onCheck}){
+  function mount(q,{input,controls,result,add,button,onCheck,lineLink}){
     if(!Object.hasOwn(scope,q.id))return;
     const run=()=>{
       const raw=input.value;
@@ -82,7 +82,7 @@ window.G12Checks=(()=>{
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);
-      window.CodeCoach.lineLink(input,button,head,report.line);
+      if(!lineLink?.(head,report.line))window.CodeCoach.lineLink(input,button,head,report.line);
       if(report.detail&&report.status!=='pass')add(area,'p','check-detail',report.detail);
       if(report.example&&report.status!=='pass')compare(area,add,report.example);
       add(area,'p','',report.hint);

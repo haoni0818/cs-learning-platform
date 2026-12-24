@@ -14,6 +14,7 @@ window.PaperPack=(()=>{
   const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
   const timestamp=v=>typeof v==='string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
   const field=v=>typeof v==='string' && v.length<=maxAnswer && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
+  const attempted=text=>!!text.replace(/\((?:[a-d]|i{1,3})\)/g,'').trim();
   const shanghai=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const receivedAt=value=>timestamp(value)?shanghai.format(new Date(value))+' Shanghai':'';
@@ -114,7 +115,7 @@ window.PaperPack=(()=>{
         const d=stored.draft;
         if(d===null)continue;
         if(!validDraft(d,ids)||result)throw Error();
-        const answered=ids.filter(id=>d.answers[id].trim()).length;
+        const answered=ids.filter(id=>attempted(d.answers[id])).length;
         if(answered||d.base)result={base:d.base,question:ids.indexOf(d.current)+1,answered};
       }
       return result;
@@ -587,6 +588,18 @@ window.PaperPack=(()=>{
         original=image;
         paint();
       }).catch(e=>{if(canvas.isConnected)showError(e);});
+      let previousScale;
+      return wide=>{
+        if(wide&&frame.clientWidth<600&&scale===0){
+          previousScale=scale;
+          const top=frame.scrollTop;
+          resize(2);
+          frame.scrollLeft=0;frame.scrollTop=top*2;
+        }else if(!wide&&previousScale!==undefined){
+          resize(previousScale);
+          previousScale=undefined;
+        }
+      };
     }
     function feedbackImage(item){
       const media=window.matchMedia?.('(max-width:939px)');
@@ -716,6 +729,8 @@ window.PaperPack=(()=>{
         if(submit)submit.disabled=true;
         return;
       }
+      const quick=status&&window.HomeworkWorkspace&&button(host,'pp-quick-save','Save to account',()=>persist(false));
+      if(quick)quick.title='Save all answers privately to continue on another device. Submit separately for marking.';
       const box=add(host,'details','pp-transfer');
       const label=add(box,'summary');
       const body=add(box,'div','pp-copy-body');
@@ -737,13 +752,19 @@ window.PaperPack=(()=>{
         if(intro)intro.textContent=copy.saved?
           'Submit these answers to your teacher and remove the private account draft.':
           'Submit your answers to your teacher. Your draft stays on this device until confirmed.';
-        if(status&&!dirty)status.textContent=copy.matches?'Not submitted':book.editing?'Draft on this device':'Matches submission';
+        if(status&&!dirty)status.textContent=copy.matches?'Saved to account · Not submitted':book.editing?'Draft on this device':'Matches submission';
         ask.hidden=true;
         const here=pack.items[current].id===copy.current;
         box.hidden=dirty||!copy.saved&&!copy.changed;
+        if(quick){
+          quick.hidden=dirty||!copy.changed||copy.matches;
+          quick.textContent=copy.saved?'Update account draft':'Save to account';
+          if(!copy.saved)box.hidden=true;
+        }
         live.textContent='';
         label.textContent=copy.matches?'Saved to account':copy.saved?
           (copy.changed?'Update account copy':'Manage account copy'):'Save to account';
+        if(quick&&copy.saved&&!copy.matches)label.textContent='Account options';
         store.hidden=!copy.changed||copy.matches&&here;
         store.textContent=copy.matches?'Save this position':'Save private draft';
         discard.hidden=!copy.saved;
@@ -761,6 +782,7 @@ window.PaperPack=(()=>{
         const area=page.querySelector('textarea');
         if(area)area.readOnly=true;
         live.textContent=remove?'Removing…':'Saving…';
+        if(quick&&!quick.hidden)quick.textContent=live.textContent;
         let failed=false;
         try{
           await book.syncCopy(remove);
@@ -773,6 +795,7 @@ window.PaperPack=(()=>{
           if(!box.isConnected)return;
           failed=true;
           box.hidden=true;
+          if(quick)quick.hidden=true;
           live.textContent='';
           reloadCopy(host,e?.code==='conflict'?'Your account changed elsewhere. Reopen to compare drafts.':
             'Account update unconfirmed. Reopen to check. Your device draft is safe.');
@@ -790,15 +813,20 @@ window.PaperPack=(()=>{
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
+      const workspace=window.HomeworkWorkspace;
+      const refresh=workspace?.header({panel:page,items:pack.items,index,add,button,
+        progress:q=>attempted(answers[q.id])?'Answered':'Unanswered',
+        go:revision?null:n=>{if(!sending)move(n);}
+      });
       const showCount=()=>{
         if(!cloud)return;
         scope.hidden=true;overview.hidden=false;
-        const n=pack.items.filter(q=>answers[q.id].trim()).length;
+        const n=pack.items.filter(q=>attempted(answers[q.id])).length;
         overview.textContent='All questions · '+n+'/'+pack.items.length;
         overview.setAttribute('aria-label','All questions · '+n+' of '+pack.items.length+' answered');
       };
       showCount();
-      showImage(item);
+      const expandImage=showImage(item);
       const response=add(page,'div','pp-response');
       const line=add(response,'div','pp-bar pp-answer-line');
       const label=add(line,'label','','Your answer');
@@ -825,6 +853,7 @@ window.PaperPack=(()=>{
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
         showCount();
+        refresh?.();
         status.textContent=save(index)?(book.editing?'Saved here · Not submitted':'Matches submission'):'Not saved';
         updateRoute?.();
         refreshCopy?.();
@@ -866,6 +895,7 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
+      workspace?.paper({panel:page,area,add,button,expandImage,id:item.id});
       function move(next){if(save(next))question(next);}
     }
     function review(){
@@ -874,14 +904,14 @@ window.PaperPack=(()=>{
     }
     function showReview(){
       heading('Review answers');
-      const answered=pack.items.filter(q=>answers[q.id].trim()).length;
+      const answered=pack.items.filter(q=>attempted(answers[q.id])).length;
       const previous=book.latest();
       const changed=previous?pack.items.filter(q=>answers[q.id]!==previous.answers[q.id]).length:0;
       if(previous){
         add(page,'p','pp-change-count',changed+(changed===1?' answer':' answers')+' changed · '+
           (pack.items.length-changed)+' unchanged from version '+previous.version);
       }
-      const blanks=pack.items.filter(q=>!answers[q.id].trim());
+      const blanks=pack.items.filter(q=>!attempted(answers[q.id]));
       const partial=cloud&&answered>0&&blanks.length>0;
       add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
       if(cloud&&blanks.length){
@@ -907,10 +937,12 @@ window.PaperPack=(()=>{
           if(save(i))question(i,previous?'review':false);
         });
         add(row,'strong','','Q'+(i+1));
-        add(row,'span',text.trim()?'':'pp-blank',text.trim()||'No answer');
-        add(row,'span','pp-note',!text.trim()?q.marks+(q.marks===1?' mark':' marks'):
+        add(row,'span',attempted(text)?'':'pp-blank',attempted(text)?text.trim():'No answer');
+        add(row,'span','pp-note',!attempted(text)?q.marks+(q.marks===1?' mark':' marks'):
           previous?(revised?'Changed':'Unchanged'):'Edit');
       });
+      if(answered)window.HomeworkWorkspace?.preview({panel:page,add,
+        entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
       const version=(book.latest()?.version||0)+1;
       const intro=add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
