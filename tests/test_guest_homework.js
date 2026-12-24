@@ -128,7 +128,6 @@ test('edits keep earlier answers private and intact, scores are recomputed and t
   const first = p.state.homework.versions[0];
   Object.freeze(first.answers);
   Object.freeze(first);
-  p.time++;
   p.get('hw-edit').onclick();
   p.get('hw-review').onclick();
   assert.equal(p.find('hw-submit').length,0);
@@ -144,9 +143,9 @@ test('edits keep earlier answers private and intact, scores are recomputed and t
   p.fail = false;
   submit.onclick();
   assert.equal(p.state.homework.versions[0],first);
-  assert.equal(p.state.homework.versions[1].submitted,'2026-12-28T16:00:00.000Z');
+  assert.equal(p.state.homework.versions[1].submitted,'2026-12-28T15:59:59.999Z');
   assert.equal(p.state.homework.versions[1].version,2);
-  assert.match(p.get('hw-time').textContent,/Late/);
+  assert.match(p.get('hw-time').textContent,/On time/);
   assert.equal(p.find('hw-miss').length,1);
   assert.equal(p.get('hw-why').textContent,week.items[0].explanation);
   assert.equal(p.find('hw-mistakes').length,1);
@@ -159,6 +158,19 @@ test('edits keep earlier answers private and intact, scores are recomputed and t
   assert.equal(p.find('hw-miss').length,0);
   assert.equal(first.answers[week.items[0].id],week.items[0].answer);
   assert.equal(JSON.stringify(p.state),p.written);
+});
+
+test('Shanghai midnight locks work and preserves the saved draft', () => {
+  const p=visit();
+  p.enterAll();
+  const before=JSON.stringify(p.state.homework);
+  p.time++;
+  p.get('hw-submit').onclick();
+  assert.equal(JSON.stringify(p.state.homework),before);
+  p.reload();
+  assert.equal(p.find('hw-submit').length,0);
+  assert.equal(p.find('hw-edit').length,0);
+  assert.match(p.get('hw-heading').textContent,/Read only/);
 });
 
 test('a stale draft never replaces a submission and the version cap preserves access to history', () => {
