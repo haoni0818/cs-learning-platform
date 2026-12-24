@@ -181,7 +181,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   // Both views must operate on the same private draft, including pending
   // edits, assistant results and the provenance of copied marks.
   function sheetFor(code,v,pack,id){
-    if(!v || !Number.isInteger(v.version) || v.version<1 || v.version>10 ||
+    if(!v || !Number.isSafeInteger(v.version) || v.version<1 ||
         !Array.isArray(pack) || pack.length!==8 || ![...pack].every(q=>q &&
           typeof q.id==='string' && typeof v.answers?.[q.id]==='string' &&
           Number.isInteger(q.marks) && q.marks>0 &&
