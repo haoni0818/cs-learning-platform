@@ -13,10 +13,10 @@
 
 ### Switch devices
 
-1. Sign in to G11 Homework. Open **Save to account** under your answer, then select **Save private draft**. Wait for **Saved to account**. Only your student account can open this copy. Your teacher receives work when you submit.
+1. Sign in to G11 Homework. Edits sync to your account. Wait for the sync confirmation before leaving the device. Your teacher receives a version when you submit or when the deadline collector submits your updated account draft.
 2. Changed an answer since saving? Select **Update account copy** and save again before switching. Typing continues to save on this device only. To move your place without changing answers, open **Saved to account** and choose **Save this position**.
 3. On the second device, use the same sign-in and choose **Continue draft** on Today. If the two drafts differ, review the suggested answers and choose between **This device** and **Account** where both changed. **Use answers on this device** applies the selections locally. Save them to your account again before switching back.
-4. To keep work only on this device, open the account copy options, choose **Remove account copy** and confirm. This leaves existing browser drafts on other devices intact. A successful submission also removes the private account copy.
+4. To keep work only on this device, open the account copy options, choose **Remove account copy** and confirm. This leaves browser drafts intact. Your next answer edit starts account sync again. A successful submission also removes the private account copy.
 
 ### Revise a returned paper
 
@@ -24,7 +24,7 @@
 2. Read your teacher's comment and your submitted answer. You can edit straight away or try a practice example. If the teacher chose a specific skill, its name appears on the practice button. Choose **Try another example** for more practice or **Edit Q1** to return to your work. No answer is copied into your paper.
 3. Edit your answer in your own words. **Next** moves to another question needing attention. You can choose **Review answers** at any point. The progress bar counts edited answers. Your score stays the same until your teacher marks the new version.
 4. If you take a break, choose **Continue** on Today in the same browser on the same device. After a reload, this reopens your last draft question. **V1 received** with **V2 not submitted** means your teacher still has version 1. If you edited the same answer on two devices, compare both versions and choose which one to keep.
-5. Check the changed answers and any blanks. Choose **Submit version 2** or the version shown. Wait for **Submitted** and check the question numbers that changed. You can submit up to 10 versions. **Version history** keeps previous submissions and returned feedback. Sign out when finished.
+5. Check the changed answers and any blanks. Choose **Submit version 2** or the version shown. Wait for **Submitted** and check the question numbers that changed. You can resubmit until the deadline. The server collects the latest changed, nonempty draft saved through the new editor at the deadline. **Version history** keeps previous submissions and returned feedback. Sign out when finished.
 
 Once your teacher returns marks, compare the total and each question with the last marked version. A score change measures the revision. Daily three checks whether you can solve a different example later.
 
