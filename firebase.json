@@ -1,0 +1,4 @@
+{
+  "functions": {"source":"deploy/collector","codebase":"cs-deadlines","ignore":["node_modules","check.mjs"]},
+  "firestore": {"rules":"deploy/firebase/firestore.rules"}
+}
