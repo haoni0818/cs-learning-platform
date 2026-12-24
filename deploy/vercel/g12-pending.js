@@ -11,7 +11,7 @@ window.G12Pending=(()=>{
     try{sessionStorage.removeItem(key(code));}catch{}
   }
   function checked(data){
-    if(!Number.isInteger(data?.version)||data.version<1||data.version>10||
+    if(!Number.isSafeInteger(data?.version)||data.version<1||
       !(data.stamp===null||typeof data.stamp==='string'&&data.stamp.length>0&&data.stamp.length<=64)||
       !data.edits||typeof data.edits!=='object'||Array.isArray(data.edits))return null;
     const edits={};
