@@ -5,6 +5,7 @@
 #paper-card-teacher[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 .pct-wrap{border-top:1px solid #e1eae5;padding:12px 0 18px;font-size:.93rem}
 .pct-wrap fieldset{margin:0;padding:0;border:0;min-width:0}
+.pct-wrap .pct-credit{display:block;color:#086452;font-size:.86rem;font-weight:600;line-height:1.5;margin-bottom:8px}
 .pct-wrap p:empty{display:none}
 .pct-wrap button{min-height:42px;font-size:.88rem;padding:8px 12px}
 .pct-row,.pct-choices{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

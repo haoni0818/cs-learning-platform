@@ -76,7 +76,7 @@ nav{margin-bottom:18px}
 BODY = """
 <main>
 <header>
-<div><small>G12 · 9618 Paper 3 · PR #1</small><h1>Flashcard review</h1></div>
+<div><small>G12 · 9618 Paper 3 · PR #1</small><h1>Flashcard review</h1><small>Original drafts by Zhao Jiachen · Chapters 13–17</small></div>
 <div class="actions"><input id="restore" type="file" accept=".json" hidden>
 <button id="import">Restore review</button><button id="export">Export review</button></div>
 </header>

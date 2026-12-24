@@ -38,6 +38,7 @@ window.PaperCardTeacher=(()=>{
       return trigger;
     }
     const wrap=add(host,'div',undefined,'pct-wrap');
+    if(pack?.author)add(wrap,'small','Original drafts by '+pack.author+' · Chapters 13–17','pct-credit');
     const message=add(wrap,'p');
     message.id='pct-status';message.setAttribute('role','status');
     const tell=(text,error=false)=>{

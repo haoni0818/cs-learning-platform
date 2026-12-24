@@ -8,6 +8,9 @@
 .paper-shelf-name{display:grid;gap:3px;min-width:0}
 .paper-shelf-name strong{font-size:16px;color:#19473e}
 .paper-shelf-name small{font-weight:500;font-size:14px;color:#41645b}
+.paper-shelf-name .paper-card-credit,.paper-shelf-book .paper-card-credit,.paper-shelf-dialog .paper-card-credit{display:block;color:#086452;font-size:13px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.paper-shelf-dialog>.paper-card-credit{margin:0 22px 6px}
+.paper-shelf-book .paper-card-credit{margin:0 0 8px}
 .paper-shelf-arrow{font-size:24px;line-height:1;color:var(--leaf)}
 .paper-shelf-retry{font-size:14px;color:var(--muted);text-align:left;text-decoration:underline;text-underline-offset:3px}
 dialog.paper-shelf-dialog{width:min(94%,580px);padding:0;border-radius:22px;overflow:hidden;max-height:90vh;max-height:90dvh}
@@ -36,6 +39,7 @@ dialog.paper-shelf-dialog{width:min(94%,580px);padding:0;border-radius:22px;over
 @media(max-width:460px),(max-height:460px){
  .paper-shelf-open{padding:13px 15px}
  .paper-shelf-dialog .profile-title{padding:7px 8px 0 16px}
+ .paper-shelf-dialog>.paper-card-credit{margin:0 16px 4px}
  .paper-shelf-bar{padding:4px 16px 11px}
  .paper-shelf-body{padding:16px}
  .paper-shelf-tools{padding:12px 16px 16px}

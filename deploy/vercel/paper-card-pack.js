@@ -59,5 +59,7 @@ window.PaperCardPack=(({commit,digests})=>{
     restore(text);
     return text;
   }
-  return Object.freeze({ids,commit,load,validate,restore,exportReview});
+  // Credit this collection in both interfaces, outside the card and review data.
+  const author='Zhao Jiachen';
+  return Object.freeze({author,ids,commit,load,validate,restore,exportReview});
 })(/*PAPER_CARD_MANIFEST*/null);

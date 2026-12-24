@@ -40,7 +40,10 @@ def exercise(base, new_page):
     expect(p.locator(".paper-gate .sd-credit")).to_contain_text(CREDIT)
     ui.click(p, "Contributors")
     expect(p.locator("dialog[open]")).to_contain_text(CREDIT)
-    expect(p.locator("dialog[open]")).to_contain_text("ElizabethZHAO")
+    expect(p.locator("dialog[open]")).to_contain_text("Zhao Jiachen · @ElizabethZHAO")
+    expect(p.locator("dialog[open]")).to_contain_text("380 Paper 3 flashcard drafts")
+    expect(p.locator("dialog[open]").get_by_role("link", name="View pull request #1 ↗")).to_have_attribute(
+        "href", "https://github.com/haoni0818/cs-learning-platform/pull/1")
     ui.click(p, "Close contributors")
     ui.sign_in(p, base, j, route="homework")
     p.wait_for_selector(".pp-view canvas[data-ready]")
@@ -86,6 +89,7 @@ def exercise(base, new_page):
     teacher.fill("#teacher-code", t["code"])
     teacher.fill("#teacher-password", t["password"])
     teacher.click("#teacher-login")
+    expect(teacher.locator("#paper-card-teacher .pct-credit")).to_contain_text("Original drafts by Zhao Jiachen")
     for selector, student in [("#paper-deadlines", j), ("#g12-teacher .receipt-check", s)]:
         check = teacher.locator(selector)
         expect(check).to_contain_text("Not submitted · 1", timeout=15000)

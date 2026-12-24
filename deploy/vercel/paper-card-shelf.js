@@ -87,6 +87,9 @@ window.PaperCardShelf=(()=>{
       return;
     }
     const wrap=add(host,'div',book?'paper-shelf-book':'paper-shelf');
+    function byline(parent){
+      if(window.PaperCardPack?.author)add(parent,'small','paper-card-credit','Cards by '+window.PaperCardPack.author);
+    }
     wrap.hidden=true;
     let active=true,dialog,open,observer,paused,chapter='all';
     let busy=false,stamp=0,refresh=false,requested=false;
@@ -122,6 +125,7 @@ window.PaperCardShelf=(()=>{
       const name=add(open,'span','paper-shelf-name');
       add(name,'strong','','Class flashcards');
       add(name,'small','','Paper 3 · '+count(cards.length)+' · '+label);
+      byline(name);
       add(open,'span','paper-shelf-arrow','›').setAttribute('aria-hidden','true');
     }
     // Derive rows from the current teacher selection, never from an ID or
@@ -146,6 +150,7 @@ window.PaperCardShelf=(()=>{
       group=add(wrap,'details','book-group paper-card-misses');
       group.open=expanded;
       const heading=add(group,'summary','','Class flashcards · '+rows.length+' to recall');
+      byline(group);
       let target;
       for(const card of rows){
         const row=add(group,'article','mistake memory-miss');
@@ -170,6 +175,7 @@ window.PaperCardShelf=(()=>{
       add(header,'h2','','Class flashcards').id='paper-shelf-title';
       const dismiss=button(header,'close-profiles','',()=>panel.close());
       dismiss.setAttribute('aria-label','Close class flashcards');
+      byline(panel);
       const bar=add(panel,'div','paper-shelf-bar');
       if(selected)add(bar,'span','','From Mistakes');
       else{
