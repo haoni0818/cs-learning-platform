@@ -104,7 +104,7 @@ window.PaperFocus=(()=>{
 
   function choose(status,state,today,ids,due=[],blocked=new Set()){
     const {version,returnedDay,gaps}=status||{};
-    if(!Number.isInteger(version)||version<1||version>10||!Number.isSafeInteger(returnedDay)||returnedDay<0||
+    if(!Number.isSafeInteger(version)||version<1||!Number.isSafeInteger(returnedDay)||returnedDay<0||
         !Number.isSafeInteger(today)||today<returnedDay||today-returnedDay>6||
         !Array.isArray(gaps)||!gaps.length||gaps.length>8||!state||(state.chapter||1)!==1||
         state.days?.includes(today)||state.sessions?.daily?.day===today||
