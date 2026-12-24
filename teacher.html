@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/0+jlUCal4LfDnjF/rdpORjGiTFc50Ki7xpSn8gq+qk='; style-src 'sha256-DPlTNJtHdWbjOeqaMDmJPWj+HUiFTjaiQTbXfyg2XY8='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2ZjEqFlJJXU/8l4nTsFO44TuXLNhJScEwuI5x90WuHE='; style-src 'sha256-DPlTNJtHdWbjOeqaMDmJPWj+HUiFTjaiQTbXfyg2XY8='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -974,7 +974,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=4852a2bfd76f"></script>
+<script src="./cloud.js?v=c3368cf757b7"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -3680,13 +3680,13 @@ window.OOPTasks = [
     "id": "constructor",
     "title": "Build a library book",
     "skill": "Constructor and getters",
-    "brief": "Your school library needs one Book object for each edition of a title. Complete the class so a catalogue can read the details.",
+    "brief": "Complete the Book class for a school library. Each object represents one edition of a book.",
     "requirements": [
-      "Book(title, year) stores a string in self.__title and an integer in self.__year. Use these exact private names.",
-      "Return those values from get_title() and get_year(). Keep each book’s data separate.",
-      "Return the title, a space and the year in parentheses from label()."
+      "In Book(title, year), store the title as a string in self.__title and the year as an integer in self.__year. Use these exact names.",
+      "Return the title from get_title() and the year from get_year(). Keep each book’s data separate.",
+      "Make label() return one string with the title, a space and the year in parentheses."
     ],
-    "starter": "class Book:\n    def __init__(self, title, year):\n        # Two leading underscores mark a private field in this exercise.\n        # TODO Store title and year on this book.\n        pass\n\n    def get_title(self):\n        # TODO Return this book's title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year as an integer.\n        pass\n\n    def label(self):\n        # TODO Return a single string for the catalogue.\n        pass\n",
+    "starter": "class Book:\n    def __init__(self, title, year):\n        # Use two leading underscores.\n        # TODO Store both values.\n        pass\n\n    def get_title(self):\n        # TODO Return the title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year.\n        pass\n\n    def label(self):\n        # TODO Return the label.\n        pass\n",
     "hint": "In the constructor, self refers to the new book. Assign each parameter to a field on self so other methods can use it.",
     "example": "book = Book(\"Moon Atlas\", 2024)\nbook.get_title()  # \"Moon Atlas\"\nbook.get_year()   # 2024\nbook.label()      # \"Moon Atlas (2024)\"",
     "tests": [
@@ -3721,14 +3721,14 @@ window.OOPTasks = [
     "id": "setter",
     "title": "Track reading progress",
     "skill": "Validated setters and state",
-    "brief": "A reading app saves a page number when the reader stops. Reject impossible page numbers without losing the previous bookmark.",
+    "brief": "Complete the ReadingLog class. It saves the reader’s current page and rejects invalid page numbers.",
     "requirements": [
-      "ReadingLog(pages) receives a positive integer. Start at page 0 and return the saved page from get_page().",
-      "set_page(page) receives an integer. Save any value from 0 through pages inclusive and return True. Moving backwards is allowed.",
+      "ReadingLog(pages) takes the total number of pages as a positive integer. Start at page 0. Make get_page() return the saved page.",
+      "For set_page(page), accept integers from 0 to pages, including both limits. Save the page and return True. The reader can move backwards.",
       "For any other integer, return False and keep the saved page unchanged.",
       "pages_left() returns the total pages minus the saved page."
     ],
-    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Save the length of the book and set the starting page.\n        pass\n\n    def get_page(self):\n        # TODO Return the saved page.\n        pass\n\n    def set_page(self, page):\n        # TODO Validate before changing the bookmark.\n        pass\n\n    def pages_left(self):\n        # TODO Calculate the pages still to read.\n        pass\n",
+    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Set the length and page.\n        pass\n\n    def get_page(self):\n        # TODO Return the page.\n        pass\n\n    def set_page(self, page):\n        # TODO Check the new page.\n        pass\n\n    def pages_left(self):\n        # TODO Find the pages left.\n        pass\n",
     "hint": "Check both limits before assigning a new value. A rejected update should leave the current state untouched.",
     "example": "log = ReadingLog(80)\nlog.set_page(30)  # True\nlog.set_page(81)  # False\nlog.get_page()    # 30\nlog.pages_left()  # 50",
     "tests": [
@@ -3939,7 +3939,7 @@ window.G12Week = window.OOPTasks && (() => {
     return {
       id, task, topic:'Python OOP', marks:5, title:spec.title,
       prompt:spec.brief + '\n\n' + spec.requirements.map(s => '• ' + s).join('\n') +
-        '\n\nSubmit the complete Python class. Example calls are shown below.',
+        '\n\nReplace each pass with your code. Submit the complete class.',
       code:spec.example, starter:spec.starter,
     };
   }
@@ -3950,10 +3950,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'clauses', topic:logic, marks:5, title:'Read the shelf catalogue',
       prompt:[
-        'on(Book, Bay) records the bay holding a book. open(Bay) means readers can enter that bay. Uppercase initials indicate variables. Lowercase initials indicate constants or predicate names.',
-        '(a) How many clauses are there? Give the line numbers of the facts and of the rule. [2]',
-        '(b) Name the predicate on line 1 and state its number of arguments. [1]',
-        '(c) Write two new facts. The book dunes is in bay gold, and bay gold is open. [2]',
+        'on(Book, Bay) gives the location of a book. open(Bay) means readers can enter that bay. Variables start with a capital letter. Constants and predicates start with a lower-case letter.',
+        '(a) State the number of clauses. List the line numbers of the facts and the line number of the rule. [2]',
+        '(b) Give the predicate name and the number of arguments on line 1. [1]',
+        '(c) Write two facts, one per line. The book dunes is in bay gold. Bay gold is open. [2]',
       ].join('\n\n'),
       code:[
         '1  on(atlas, blue).',
@@ -3967,10 +3967,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'rules', topic:logic, marks:5, title:'Match books to a reader',
       prompt:[
-        'Use only the facts below. wants(M, T) gives member M’s preferred topic. about(B, T) links book B to its topic. free(B) means B is available.',
-        '(a) Write one general rule for offer(M, B). A book must match the member’s topic and be available. Use IF and AND. [2]',
-        '(b) Write a goal using offer to find all books for member m1. [1]',
-        '(c) Try the facts from top to bottom. List every book returned in order and explain why tides fails. [2]',
+        'Use only these facts. wants(M, T) gives the topic that member M wants. about(B, T) means book B is about topic T. free(B) means B is available.',
+        '(a) Write a rule for offer(M, B). A book must be available and match the member’s topic. Use IF and AND. [2]',
+        '(b) Write a goal using offer to find all books you can offer to m1. [1]',
+        '(c) Search the facts from top to bottom. List the books returned in order. Explain why tides is not returned. [2]',
       ].join('\n\n'),
       code:[
         'wants(m1, sea).',
@@ -3987,9 +3987,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'trace', topic:asm, marks:5, title:'Trace the returns counter',
       prompt:[
-        'A counter totals returned books. All numbers are denary. M[a] means the value at address a. IX is the index register and ACC is the accumulator.',
-        '(a) Each time LDX runs, record IX, the address read and ACC immediately after the load. Include the final load. [3]',
-        '(b) Give the final value of M[210]. Explain why the counter skips the value at address 203. [2]',
+        'This program counts returned books. All values are denary. M[a] is the value at address a. IX is the index register. ACC is the accumulator.',
+        '(a) Record one row immediately after each LDX. Give IX, the address read and ACC. Include the final load. [3]',
+        '(b) State the final value of M[210]. Explain why the program does not read address 203. [2]',
       ].join('\n\n'),
       code:[
         'Address      200  201  202  203  210',
@@ -4020,9 +4020,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'program', topic:asm, marks:5, title:'Issue the last copy',
       prompt:[
-        'A loan terminal keeps the number of available copies at address 220 (0 to 99). Address 221 holds the result of the previous request, either 0 or 1.',
-        'Write an assembly program for one new request. If a copy is available, reduce the stock by one and store 1 at 221. Otherwise leave stock at zero and store 0 at 221. Stop in both cases. [5]',
-        'Use the instructions below. M[a] means the value at address a. ACC is the accumulator. Write a label as a name followed by a colon.',
+        'Address 220 holds the number of copies available (0 to 99). Address 221 holds the previous result (0 or 1).',
+        'Write an assembly language program for one request.\n• If a copy is available, reduce the value at 220 by one and store 1 at 221.\n• If no copy is available, leave 220 at zero and store 0 at 221.\n• Stop in both cases. [5]',
+        'Use only the instructions below. M[a] is the value at address a. ACC is the accumulator. End each label with a colon.',
       ].join('\n\n'),
       code:[
         'LDD a    ACC ← M[a]',
@@ -5351,6 +5351,9 @@ window.PaperCardTeacher=(()=>{
         const again=add(host,'button','Retry images');again.type='button';again.onclick=questions;
       }
       return;
+    }
+    if(id==='9618_s26_13_q6'){
+      add(host,'p','In (a), count L1–L4 and R1–R6 from the top of each column. In (d), box 1 is the top option.');
     }
     const zoom=add(host,'button','Enlarge question');
     zoom.type='button';zoom.setAttribute('aria-pressed','false');

@@ -8663,13 +8663,13 @@ window.OOPTasks = [
     "id": "constructor",
     "title": "Build a library book",
     "skill": "Constructor and getters",
-    "brief": "Your school library needs one Book object for each edition of a title. Complete the class so a catalogue can read the details.",
+    "brief": "Complete the Book class for a school library. Each object represents one edition of a book.",
     "requirements": [
-      "Book(title, year) stores a string in self.__title and an integer in self.__year. Use these exact private names.",
-      "Return those values from get_title() and get_year(). Keep each book’s data separate.",
-      "Return the title, a space and the year in parentheses from label()."
+      "In Book(title, year), store the title as a string in self.__title and the year as an integer in self.__year. Use these exact names.",
+      "Return the title from get_title() and the year from get_year(). Keep each book’s data separate.",
+      "Make label() return one string with the title, a space and the year in parentheses."
     ],
-    "starter": "class Book:\n    def __init__(self, title, year):\n        # Two leading underscores mark a private field in this exercise.\n        # TODO Store title and year on this book.\n        pass\n\n    def get_title(self):\n        # TODO Return this book's title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year as an integer.\n        pass\n\n    def label(self):\n        # TODO Return a single string for the catalogue.\n        pass\n",
+    "starter": "class Book:\n    def __init__(self, title, year):\n        # Use two leading underscores.\n        # TODO Store both values.\n        pass\n\n    def get_title(self):\n        # TODO Return the title.\n        pass\n\n    def get_year(self):\n        # TODO Return the year.\n        pass\n\n    def label(self):\n        # TODO Return the label.\n        pass\n",
     "hint": "In the constructor, self refers to the new book. Assign each parameter to a field on self so other methods can use it.",
     "example": "book = Book(\"Moon Atlas\", 2024)\nbook.get_title()  # \"Moon Atlas\"\nbook.get_year()   # 2024\nbook.label()      # \"Moon Atlas (2024)\"",
     "tests": [
@@ -8704,14 +8704,14 @@ window.OOPTasks = [
     "id": "setter",
     "title": "Track reading progress",
     "skill": "Validated setters and state",
-    "brief": "A reading app saves a page number when the reader stops. Reject impossible page numbers without losing the previous bookmark.",
+    "brief": "Complete the ReadingLog class. It saves the reader’s current page and rejects invalid page numbers.",
     "requirements": [
-      "ReadingLog(pages) receives a positive integer. Start at page 0 and return the saved page from get_page().",
-      "set_page(page) receives an integer. Save any value from 0 through pages inclusive and return True. Moving backwards is allowed.",
+      "ReadingLog(pages) takes the total number of pages as a positive integer. Start at page 0. Make get_page() return the saved page.",
+      "For set_page(page), accept integers from 0 to pages, including both limits. Save the page and return True. The reader can move backwards.",
       "For any other integer, return False and keep the saved page unchanged.",
       "pages_left() returns the total pages minus the saved page."
     ],
-    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Save the length of the book and set the starting page.\n        pass\n\n    def get_page(self):\n        # TODO Return the saved page.\n        pass\n\n    def set_page(self, page):\n        # TODO Validate before changing the bookmark.\n        pass\n\n    def pages_left(self):\n        # TODO Calculate the pages still to read.\n        pass\n",
+    "starter": "class ReadingLog:\n    def __init__(self, pages):\n        # TODO Set the length and page.\n        pass\n\n    def get_page(self):\n        # TODO Return the page.\n        pass\n\n    def set_page(self, page):\n        # TODO Check the new page.\n        pass\n\n    def pages_left(self):\n        # TODO Find the pages left.\n        pass\n",
     "hint": "Check both limits before assigning a new value. A rejected update should leave the current state untouched.",
     "example": "log = ReadingLog(80)\nlog.set_page(30)  # True\nlog.set_page(81)  # False\nlog.get_page()    # 30\nlog.pages_left()  # 50",
     "tests": [
@@ -9516,6 +9516,7 @@ window.PaperPack=(()=>{
   const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
   const timestamp=v=>typeof v==='string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
   const field=v=>typeof v==='string' && v.length<=maxAnswer && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
+  const attempted=text=>!!text.replace(/\((?:[a-d]|i{1,3})\)/g,'').trim();
   const shanghai=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const receivedAt=value=>timestamp(value)?shanghai.format(new Date(value))+' Shanghai':'';
@@ -9616,7 +9617,7 @@ window.PaperPack=(()=>{
         const d=stored.draft;
         if(d===null)continue;
         if(!validDraft(d,ids)||result)throw Error();
-        const answered=ids.filter(id=>d.answers[id].trim()).length;
+        const answered=ids.filter(id=>attempted(d.answers[id])).length;
         if(answered||d.base)result={base:d.base,question:ids.indexOf(d.current)+1,answered};
       }
       return result;
@@ -10067,6 +10068,8 @@ window.PaperPack=(()=>{
         scale=next;
         fit.textContent=levels[next]+'%';
         canvas.style.width=fit.textContent;
+        const keys=frame.querySelector?.('.hw-scan-keys');
+        if(keys)keys.style.width=fit.textContent;
         paint();
         less.disabled=scale===0;more.disabled=scale===levels.length-1;
         frame.scrollLeft=left-frame.clientWidth/2;
@@ -10089,6 +10092,18 @@ window.PaperPack=(()=>{
         original=image;
         paint();
       }).catch(e=>{if(canvas.isConnected)showError(e);});
+      let previousScale;
+      return wide=>{
+        if(wide&&frame.clientWidth<600&&scale===0){
+          previousScale=scale;
+          const top=frame.scrollTop;
+          resize(2);
+          frame.scrollLeft=0;frame.scrollTop=top*2;
+        }else if(!wide&&previousScale!==undefined){
+          resize(previousScale);
+          previousScale=undefined;
+        }
+      };
     }
     function feedbackImage(item){
       const media=window.matchMedia?.('(max-width:939px)');
@@ -10218,6 +10233,8 @@ window.PaperPack=(()=>{
         if(submit)submit.disabled=true;
         return;
       }
+      const quick=status&&window.HomeworkWorkspace&&button(host,'pp-quick-save','Save to account',()=>persist(false));
+      if(quick)quick.title='Save all answers privately to continue on another device. Submit separately for marking.';
       const box=add(host,'details','pp-transfer');
       const label=add(box,'summary');
       const body=add(box,'div','pp-copy-body');
@@ -10239,13 +10256,19 @@ window.PaperPack=(()=>{
         if(intro)intro.textContent=copy.saved?
           'Submit these answers to your teacher and remove the private account draft.':
           'Submit your answers to your teacher. Your draft stays on this device until confirmed.';
-        if(status&&!dirty)status.textContent=copy.matches?'Not submitted':book.editing?'Draft on this device':'Matches submission';
+        if(status&&!dirty)status.textContent=copy.matches?'Saved to account · Not submitted':book.editing?'Draft on this device':'Matches submission';
         ask.hidden=true;
         const here=pack.items[current].id===copy.current;
         box.hidden=dirty||!copy.saved&&!copy.changed;
+        if(quick){
+          quick.hidden=dirty||!copy.changed||copy.matches;
+          quick.textContent=copy.saved?'Update account draft':'Save to account';
+          if(!copy.saved)box.hidden=true;
+        }
         live.textContent='';
         label.textContent=copy.matches?'Saved to account':copy.saved?
           (copy.changed?'Update account copy':'Manage account copy'):'Save to account';
+        if(quick&&copy.saved&&!copy.matches)label.textContent='Account options';
         store.hidden=!copy.changed||copy.matches&&here;
         store.textContent=copy.matches?'Save this position':'Save private draft';
         discard.hidden=!copy.saved;
@@ -10260,9 +10283,11 @@ window.PaperPack=(()=>{
         sending=leave.disabled=true;
         const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
         controls.forEach(b=>b.disabled=true);
-        const area=page.querySelector('textarea');
+        const area=page.querySelector('textarea'),parts=page.querySelector('.hw-paper-parts');
         if(area)area.readOnly=true;
+        if(parts)parts.disabled=true;
         live.textContent=remove?'Removing…':'Saving…';
+        if(quick&&!quick.hidden)quick.textContent=live.textContent;
         let failed=false;
         try{
           await book.syncCopy(remove);
@@ -10275,12 +10300,14 @@ window.PaperPack=(()=>{
           if(!box.isConnected)return;
           failed=true;
           box.hidden=true;
+          if(quick)quick.hidden=true;
           live.textContent='';
           reloadCopy(host,e?.code==='conflict'?'Your account changed elsewhere. Reopen to compare drafts.':
             'Account update unconfirmed. Reopen to check. Your device draft is safe.');
         }finally{
           sending=leave.disabled=false;
           if(area)area.readOnly=false;
+          if(parts)parts.disabled=false;
           controls.forEach(b=>b.disabled=false);
           if(failed&&submit)submit.disabled=true;
         }
@@ -10288,19 +10315,25 @@ window.PaperPack=(()=>{
       update();
       return ()=>{if(!draftUnavailable)update();};
     }
+    const missingParts=q=>window.PaperParts?.missing(q,answers[q.id])||[];
     function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
+      const workspace=window.HomeworkWorkspace;
+      const refresh=workspace?.header({panel:page,items:pack.items,index,add,button,
+        progress:q=>!attempted(answers[q.id])?'Unanswered':missingParts(q).length?'Partly answered':'Answered',
+        go:revision?null:n=>{if(!sending)move(n);}
+      });
       const showCount=()=>{
         if(!cloud)return;
         scope.hidden=true;overview.hidden=false;
-        const n=pack.items.filter(q=>answers[q.id].trim()).length;
+        const n=pack.items.filter(q=>attempted(answers[q.id])&&!missingParts(q).length).length;
         overview.textContent='All questions · '+n+'/'+pack.items.length;
         overview.setAttribute('aria-label','All questions · '+n+' of '+pack.items.length+' answered');
       };
       showCount();
-      showImage(item);
+      const expandImage=showImage(item);
       const response=add(page,'div','pp-response');
       const line=add(response,'div','pp-bar pp-answer-line');
       const label=add(line,'label','','Your answer');
@@ -10327,6 +10360,7 @@ window.PaperPack=(()=>{
         count.textContent=area.value.length+' / 4,000';
         answers[item.id]=area.value;
         showCount();
+        refresh?.();
         status.textContent=save(index)?(book.editing?'Saved here · Not submitted':'Matches submission'):'Not saved';
         updateRoute?.();
         refreshCopy?.();
@@ -10368,6 +10402,7 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
+      workspace?.paper({panel:page,area,add,button,expandImage,item});
       function move(next){if(save(next))question(next);}
     }
     function review(){
@@ -10376,16 +10411,24 @@ window.PaperPack=(()=>{
     }
     function showReview(){
       heading('Review answers');
-      const answered=pack.items.filter(q=>answers[q.id].trim()).length;
+      const answered=pack.items.filter(q=>attempted(answers[q.id])).length;
       const previous=book.latest();
       const changed=previous?pack.items.filter(q=>answers[q.id]!==previous.answers[q.id]).length:0;
       if(previous){
         add(page,'p','pp-change-count',changed+(changed===1?' answer':' answers')+' changed · '+
           (pack.items.length-changed)+' unchanged from version '+previous.version);
       }
-      const blanks=pack.items.filter(q=>!answers[q.id].trim());
+      const blanks=pack.items.filter(q=>!attempted(answers[q.id]));
       const partial=cloud&&answered>0&&blanks.length>0;
-      add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
+      const unfinished=pack.items.filter(q=>attempted(answers[q.id])&&missingParts(q).length);
+      add(page,'p','pp-note',(answered-unfinished.length)+' of '+pack.items.length+' answered. Select a question to edit it.');
+      if(unfinished.length){
+        const warn=add(page,'div','hw-omissions');
+        const details=unfinished.map(q=>'Q'+(pack.items.indexOf(q)+1)+' '+missingParts(q).join(', '));
+        add(warn,'span','','Check missing parts · '+details.join(' · '));
+        const next=pack.items.indexOf(unfinished[0]);
+        button(warn,'pp-link','Go to Q'+(next+1),()=>{if(!sending&&save(next))question(next);});
+      }
       if(cloud&&blanks.length){
         const points=blanks.reduce((sum,q)=>sum+q.marks,0);
         const next=pack.items.indexOf(blanks[0]);
@@ -10409,10 +10452,14 @@ window.PaperPack=(()=>{
           if(save(i))question(i,previous?'review':false);
         });
         add(row,'strong','','Q'+(i+1));
-        add(row,'span',text.trim()?'':'pp-blank',text.trim()||'No answer');
-        add(row,'span','pp-note',!text.trim()?q.marks+(q.marks===1?' mark':' marks'):
+        add(row,'span',attempted(text)?'':'pp-blank',attempted(text)?text.trim():'No answer');
+        const missing=missingParts(q);
+        add(row,'span','pp-note',!attempted(text)?q.marks+(q.marks===1?' mark':' marks'):missing.length?
+          'Check '+missing.join(' '):
           previous?(revised?'Changed':'Unchanged'):'Edit');
       });
+      if(answered)window.HomeworkWorkspace?.preview({panel:page,add,
+        entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
       const version=(book.latest()?.version||0)+1;
       const intro=add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':

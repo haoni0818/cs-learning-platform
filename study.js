@@ -2337,7 +2337,7 @@ window.G12Week = window.OOPTasks && (() => {
     return {
       id, task, topic:'Python OOP', marks:5, title:spec.title,
       prompt:spec.brief + '\n\n' + spec.requirements.map(s => '• ' + s).join('\n') +
-        '\n\nSubmit the complete Python class. Example calls are shown below.',
+        '\n\nReplace each pass with your code. Submit the complete class.',
       code:spec.example, starter:spec.starter,
     };
   }
@@ -2348,10 +2348,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'clauses', topic:logic, marks:5, title:'Read the shelf catalogue',
       prompt:[
-        'on(Book, Bay) records the bay holding a book. open(Bay) means readers can enter that bay. Uppercase initials indicate variables. Lowercase initials indicate constants or predicate names.',
-        '(a) How many clauses are there? Give the line numbers of the facts and of the rule. [2]',
-        '(b) Name the predicate on line 1 and state its number of arguments. [1]',
-        '(c) Write two new facts. The book dunes is in bay gold, and bay gold is open. [2]',
+        'on(Book, Bay) gives the location of a book. open(Bay) means readers can enter that bay. Variables start with a capital letter. Constants and predicates start with a lower-case letter.',
+        '(a) State the number of clauses. List the line numbers of the facts and the line number of the rule. [2]',
+        '(b) Give the predicate name and the number of arguments on line 1. [1]',
+        '(c) Write two facts, one per line. The book dunes is in bay gold. Bay gold is open. [2]',
       ].join('\n\n'),
       code:[
         '1  on(atlas, blue).',
@@ -2365,10 +2365,10 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'rules', topic:logic, marks:5, title:'Match books to a reader',
       prompt:[
-        'Use only the facts below. wants(M, T) gives member M’s preferred topic. about(B, T) links book B to its topic. free(B) means B is available.',
-        '(a) Write one general rule for offer(M, B). A book must match the member’s topic and be available. Use IF and AND. [2]',
-        '(b) Write a goal using offer to find all books for member m1. [1]',
-        '(c) Try the facts from top to bottom. List every book returned in order and explain why tides fails. [2]',
+        'Use only these facts. wants(M, T) gives the topic that member M wants. about(B, T) means book B is about topic T. free(B) means B is available.',
+        '(a) Write a rule for offer(M, B). A book must be available and match the member’s topic. Use IF and AND. [2]',
+        '(b) Write a goal using offer to find all books you can offer to m1. [1]',
+        '(c) Search the facts from top to bottom. List the books returned in order. Explain why tides is not returned. [2]',
       ].join('\n\n'),
       code:[
         'wants(m1, sea).',
@@ -2385,9 +2385,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'trace', topic:asm, marks:5, title:'Trace the returns counter',
       prompt:[
-        'A counter totals returned books. All numbers are denary. M[a] means the value at address a. IX is the index register and ACC is the accumulator.',
-        '(a) Each time LDX runs, record IX, the address read and ACC immediately after the load. Include the final load. [3]',
-        '(b) Give the final value of M[210]. Explain why the counter skips the value at address 203. [2]',
+        'This program counts returned books. All values are denary. M[a] is the value at address a. IX is the index register. ACC is the accumulator.',
+        '(a) Record one row immediately after each LDX. Give IX, the address read and ACC. Include the final load. [3]',
+        '(b) State the final value of M[210]. Explain why the program does not read address 203. [2]',
       ].join('\n\n'),
       code:[
         'Address      200  201  202  203  210',
@@ -2418,9 +2418,9 @@ window.G12Week = window.OOPTasks && (() => {
     {
       id:'program', topic:asm, marks:5, title:'Issue the last copy',
       prompt:[
-        'A loan terminal keeps the number of available copies at address 220 (0 to 99). Address 221 holds the result of the previous request, either 0 or 1.',
-        'Write an assembly program for one new request. If a copy is available, reduce the stock by one and store 1 at 221. Otherwise leave stock at zero and store 0 at 221. Stop in both cases. [5]',
-        'Use the instructions below. M[a] means the value at address a. ACC is the accumulator. Write a label as a name followed by a colon.',
+        'Address 220 holds the number of copies available (0 to 99). Address 221 holds the previous result (0 or 1).',
+        'Write an assembly language program for one request.\n• If a copy is available, reduce the value at 220 by one and store 1 at 221.\n• If no copy is available, leave 220 at zero and store 0 at 221.\n• Stop in both cases. [5]',
+        'Use only the instructions below. M[a] is the value at address a. ACC is the accumulator. End each label with a colon.',
       ].join('\n\n'),
       code:[
         'LDD a    ACC ← M[a]',
@@ -2967,6 +2967,587 @@ window.G12Assembly=(()=>{
 })();
 ;
 'use strict';
+// Structured fields are a view of the usual answer string. A draft from an
+// older client stays in text mode unless every character can round-trip.
+window.HomeworkParts=(()=>{
+  const fields={clauses:3,rules:3,trace:2};
+  const letters='abc';
+  const numbered=(part,text)=>'('+letters[part]+') '+text;
+  function encode(id,values){
+    const parts=values.slice();
+    if(id==='trace'){
+      const [rows,total,reason]=values;
+      parts.splice(0,3,rows.filter(row=>row.some(x=>x.trim())).map(row=>row.join(' | ')).join('\n'),
+        total.trim()||reason.trim()?total+'\n'+reason:'');
+    }
+    return parts.map((value,i)=>value.trim()?numbered(i,value):'').filter(Boolean).join('\n');
+  }
+  function decode(id,raw){
+    if(!Object.hasOwn(fields,id))return null;
+    let values=Array(fields[id]).fill('');
+    if(raw){
+      for(const part of raw.split(/\n(?=\([abc]\) )/)){
+        const i=letters.indexOf(part[1]);
+        if(i<0||i>=values.length||!part.startsWith(numbered(i,'')))return null;
+        values[i]=part.slice(4);
+      }
+    }
+    if(id==='trace'){
+      const [a,b]=values,lines=b.split('\n');
+      const rows=a?a.split('\n').map(line=>line.split(' | ')):[['','','']];
+      if(rows.length>100||rows.some(row=>row.length!==3))return null;
+      values=[rows,lines.shift(),lines.join('\n')];
+    }
+    return encode(id,values)===raw?values:null;
+  }
+  // Highlight omissions without changing the rules for accepting a submission.
+  function missing(id,raw){
+    const values=decode(id,raw);
+    if(!values)return [];
+    if(id==='trace'){
+      const [rows,total,why]=values,empty=[];
+      if(rows.some(row=>row.some(cell=>!cell.trim())))empty.push('(a)');
+      if(!total.trim()||!why.trim())empty.push('(b)');
+      return empty;
+    }
+    return values.flatMap((v,i)=>v.trim()?[]:['('+letters[i]+')']);
+  }
+  return Object.freeze({encode,decode,missing});
+})();
+;
+'use strict';
+// Reading positions and answer formats for the eight reviewed Week 1 scans.
+// Never store the scans or a second draft. PaperPack still owns the original
+// one-string-per-question format, save guards, conflicts and submissions.
+window.PaperParts=(()=>{
+  const layouts={
+    '9618_s24_13_q1':[1429,1756,[
+      ['(a)',4,0,'Four blanks in order',2],
+      ['(b)',1,345,'Hexadecimal'],
+      ['(c)',1,530,'Meaning of overflow',2],
+      ['(d)(i)',1,714,'Bits for ASCII, extended ASCII and Unicode'],
+      ['(d)(ii)',2,1215,'How the word is represented',2]
+    ]],
+    '9618_w22_13_q9':[1325,984,[
+      ['(a)(i)',1,0,'Hexadecimal'],
+      ['(a)(ii)',1,337,'Denary'],
+      ['(b)',2,640,'Two benefits of BCD',3]
+    ]],
+    '9618_w23_12_q3':[1325,1593,[
+      ['(a)',1,0,'One difference between the units',2],
+      ['(b)(i)',1,193,'12-bit two’s complement'],
+      ['(b)(ii)',1,478,'BCD to denary'],
+      ['(b)(iii)',1,818,'Unsigned binary to denary'],
+      ['(c)',2,1127,'Application and justification',2]
+    ]],
+    '9618_s25_12_q2':[1429,1738,[
+      ['(a)',2,0,'12-bit binary and hexadecimal',2],
+      ['(b)(i)',1,305,'Denary'],
+      ['(b)(ii)',2,523,'Smallest and largest 8-bit patterns',2],
+      ['(c)',2,855,'Application and justification',2]
+    ]],
+    '9618_s22_11_q1':[1325,1306,[
+      ['(a)',1,0,'Difference between the units'],
+      ['(b)',1,238,'Working and 8-bit answer',2],
+      ['(c)',2,499,'Working and hexadecimal answer',3],
+      ['(d)',1,916,'Unsigned binary sum']
+    ]],
+    '9618_s23_12_q4':[1325,1320,[
+      ['(a)',1,0,'Number of distinct values'],
+      ['(b)',2,229,'One’s complement · working and answer',3],
+      ['(c)',2,650,'Denary · working and answer',3],
+      ['(d)',1,1150,'Result of the logical shift']
+    ]],
+    '9618_s26_13_q6':[1429,3138,[
+      ['(a)',4,0,'Match the boxes','match'],
+      ['(b)',2,1375,'Binary addition · show all working',3],
+      ['(c)',1,1764,'Denary'],
+      ['(d)',1,1983,'Choose one box from the top','choice']
+    ]],
+    '9618_w25_11_q1':[1429,3494,[
+      ['(a)(i)',1,0,'Hexadecimal'],
+      ['(a)(ii)',1,310,'BCD'],
+      ['(a)(iii)',2,560,'Working and denary answer',3],
+      ['(b)(i)',1,1750,'8-bit addition'],
+      ['(b)(ii)',2,2284,'Name and describe the error',2]
+    ]]
+  };
+  function layout(item){
+    const spec=layouts[item.id];
+    if(!spec||spec[0]!==item.width||spec[1]!==item.height||
+        spec[2].reduce((sum,p)=>sum+p[1],0)!==item.marks)return null;
+    return spec[2];
+  }
+  function encode(parts,values){
+    return parts.map(([tag],i)=>values[i].trim()?tag+' '+values[i]:'').filter(Boolean).join('\n');
+  }
+  const rowPattern=/^L([1-4]) -> R[1-6](, R[1-6])*$/;
+  function matches(text){
+    if(!text)return [];
+    const rows=text.split('\n');
+    if(rows.length>4||!rows.every(row=>rowPattern.test(row))||
+        new Set(rows.map(row=>row[1])).size!==rows.length)return null;
+    const keys=rows.flatMap(row=>row.slice(6).split(', ').map(r=>row.slice(0,2)+r));
+    return keys.join()===Array.from(new Set(keys)).sort().join()?keys:null;
+  }
+  function decode(parts,raw){
+    const values=parts.map(()=>'');
+    // Only split a previous answer if it reassembles byte for byte.
+    if(raw)for(const line of raw.split(/\n(?=\([a-d]\))/)){
+      const i=parts.findIndex(([tag])=>line.startsWith(tag+' '));
+      if(i<0)return null;
+      values[i]=line.slice(parts[i][0].length+1);
+      if(parts[i][4]==='match'&&!matches(values[i]))return null;
+      if(parts[i][4]==='choice'&&!/^Box [1-4] from the top$/.test(values[i]))return null;
+    }
+    return encode(parts,values)===raw?values:null;
+  }
+  function missing(item,raw){
+    const parts=layout(item),values=parts&&decode(parts,raw);
+    if(!values||!raw.trim())return [];
+    return parts.flatMap(([tag,,,,kind],i)=>
+      !values[i].trim()||(kind==='match'&&values[i].split('\n').length<4)?[tag]:[]);
+  }
+
+  // The letters indicate positions, not correctness. Position markers sit
+  // outside the printed boxes and move with the paper when zooming.
+  function markers(frame,canvas,add){
+    const layer=add(frame,'div','hw-scan-keys');
+    layer.setAttribute('aria-hidden','true');
+    const place=(prefix,x,ys)=>ys.forEach((y,i)=>{
+      const tag=add(layer,'span','',prefix+(i+1));
+      tag.style.left=x/1429*100+'%';
+      tag.style.top=y/3138*100+'%';
+    });
+    place('L',129,[328,454,581,708]);
+    place('R',770,[201,328,454,581,707,833]);
+    place('',186,[2119,2177,2236,2295]);
+    layer.style.width=canvas.style.width;
+  }
+  function matrix(host,text,add){
+    const selected=matches(text);
+    add(host,'p','pp-note','For each left box, select all matching right boxes. Both lists run from top to bottom.');
+    const table=add(host,'table','hw-match');
+    table.setAttribute('aria-label','Match left and right boxes');
+    const titles=add(add(table,'thead'),'tr');
+    add(titles,'td','','');
+    for(let j=1;j<=6;j++)add(titles,'th','','R'+j).scope='col';
+    const body=add(table,'tbody'),inputs=[];
+    for(let i=1;i<=4;i++){
+      const tr=add(body,'tr');
+      add(tr,'th','','L'+i).scope='row';
+      const cells=[];
+      for(let j=1;j<=6;j++){
+        const box=add(add(add(tr,'td'),'label'),'input');
+        box.type='checkbox';box.checked=selected.includes('L'+i+'R'+j);
+        box.setAttribute('aria-label','L'+i+' to R'+j);
+        cells.push(box);
+      }
+      inputs.push(cells);
+    }
+    return ()=>inputs.map((row,i)=>{
+      const chosen=row.flatMap((box,j)=>box.checked?['R'+(j+1)]:[]);
+      return chosen.length?'L'+(i+1)+' -> '+chosen.join(', '):'';
+    }).filter(Boolean).join('\n');
+  }
+  function choice(host,text,add,button){
+    const row=add(host,'div','hw-choice');
+    for(let i=1;i<=4;i++){
+      const label=add(row,'label'),radio=add(label,'input');
+      radio.type='radio';radio.name='paper-choice';radio.value='Box '+i+' from the top';
+      radio.checked=radio.value===text;
+      add(label,'span','','Box '+i);
+    }
+    button(row,'pp-link','Clear choice',()=>{
+      const selected=row.querySelector('input:checked');
+      if(!selected)return;
+      selected.checked=false;
+      selected.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    return ()=>row.querySelector('input:checked')?.value||'';
+  }
+  function mount({item,area,add,button,toolsRow,frame}){
+    const parts=layout(item);
+    if(!parts)return;
+    const canvas=frame.querySelector('canvas');
+    const label=area.closest('.pp-response').querySelector('.pp-answer-line label');
+    const jump=add(frame.parentNode,'div','hw-jump');
+    frame.before(jump);
+    add(jump,'span','',item.height>3000?'Two pages':'View part');
+    function reveal(i){
+      const y=parts[i][2];
+      frame.scrollTop=canvas.clientHeight*y/item.height;
+      frame.scrollLeft=0;
+    }
+    for(const [i,[tag]] of parts.entries()){
+      const link=button(jump,'',tag,()=>{
+        reveal(i);
+        frame.focus({preventScroll:true});
+        frame.scrollIntoView({block:'nearest'});
+      });
+      link.setAttribute('aria-label','View part '+tag);
+    }
+    if(parts[0][4]==='match')markers(frame,canvas,add);
+    const box=add(area.parentNode,'fieldset','hw-paper-parts');
+    box.setAttribute('aria-label','Answer by part');
+    const top=add(area.parentNode,'div','hw-paper-mode');
+    toolsRow.before(top);
+    area.after(box);
+    const hint=add(top,'small','pp-note');
+    const toggle=button(top,'hw-toggle','',()=>{
+      if(box.hidden)build();
+      else plain();
+    });
+    function plain(){
+      box.hidden=true;area.hidden=toolsRow.hidden=false;
+      label.htmlFor=area.id;
+      toggle.textContent='By part';
+      toggle.hidden=!decode(parts,area.value);
+      hint.textContent=toggle.hidden?'Original text layout preserved.':'Label each part on a new line.';
+    }
+    area.addEventListener('input',()=>{if(box.hidden)plain();});
+    function build(){
+      const values=decode(parts,area.value);
+      if(!values)return plain();
+      box.replaceChildren();
+      box.hidden=toggle.hidden=false;area.hidden=toolsRow.hidden=true;
+      toggle.textContent='Plain text';
+      hint.textContent='Answer each part below.';
+      const readers=parts.map(([tag,points,,name,kind],i)=>{
+        const group=add(box,'div','hw-paper-group');
+        const title=add(group,'div','hw-paper-label');
+        add(title,'strong','',tag);
+        add(title,'span','',name);
+        add(title,'small','',points+(points===1?' mark':' marks'));
+        group.addEventListener('focusin',()=>reveal(i));
+        if(kind==='match')return matrix(group,values[i],add);
+        if(kind==='choice')return choice(group,values[i],add,button);
+        const field=add(group,'textarea');
+        field.rows=kind||1;field.value=values[i];
+        field.autocomplete='off';field.autocapitalize='off';field.spellcheck=false;
+        field.setAttribute('aria-label',tag+' '+name);
+        return ()=>field.value;
+      });
+      const first=box.querySelector('textarea,input');
+      if(first.tagName==='TEXTAREA')label.htmlFor=first.id='pp-first-field';
+      else label.removeAttribute('for');
+      box.oninput=()=>{
+        const next=readers.map(read=>read());
+        area.value=encode(parts,next);
+        area.dispatchEvent(new Event('input',{bubbles:true}));
+        const restored=decode(parts,area.value);
+        if(!restored||next.some((value,i)=>value.trim()&&value!==restored[i])){
+          plain();
+          area.focus();
+        }
+      };
+    }
+    build();
+  }
+  return Object.freeze({mount,layout,encode,decode,missing});
+})();
+;
+'use strict';
+
+window.HomeworkWorkspace=(()=>{
+  const parts=window.HomeworkParts;
+  const marks=n=>n+(Number(n)===1?' mark':' marks');
+
+  // Reuse the assignment's own navigation and save guards. No draft state
+  // lives on the question buttons.
+  function header({panel,items,index,progress,go,add,button}){
+    const title=panel.querySelector('h1'),overline=title.previousElementSibling;
+    const head=add(panel,'div','hw-question-head');
+    panel.insertBefore(head,overline);
+    const text=add(head,'div');
+    text.append(overline,title);
+    if(!go)return;
+    const steps=add(head,'div','hw-steps');
+    steps.setAttribute('role','group');
+    steps.setAttribute('aria-label','Go to question');
+    const buttons=items.map((q,i)=>{
+      const b=button(steps,'',i+1,()=>{if(i!==index)go(i);});
+      if(i===index)b.setAttribute('aria-current','step');
+      return b;
+    });
+    function refresh(){
+      buttons.forEach((b,i)=>{
+        const q=items[i],state=progress(q);
+        const text='Question '+(i+1)+(q.title?' · '+q.title:'')+' · '+marks(q.marks)+' · '+state;
+        b.setAttribute('aria-label',text);
+        b.title=text;
+        b.dataset.state=state;
+      });
+    }
+    refresh();
+    return refresh;
+  }
+
+  function shortcuts({left,right,add,button}){
+    const nav=add(left.parentNode,'div','hw-shortcuts');
+    left.before(nav);
+    for(const [target,text] of [[left,'Question'],[right,'Answer']]){
+      target.tabIndex=-1;
+      button(nav,'',text,()=>{
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      });
+    }
+  }
+
+  function paper({panel,area,add,button,expandImage,item}){
+    const grid=add(panel,'div','hw-paper-grid');
+    const left=add(grid,'div','hw-paper-source'),right=panel.querySelector('.pp-response');
+    const tools=panel.querySelector('.pp-tools'),frame=panel.querySelector('.pp-view');
+    left.append(tools,frame);
+    grid.append(right);
+    const expand=button(tools.querySelector('.pp-zoom'),'hw-expand','Enlarge',()=>{
+      const wide=grid.classList.toggle('hw-wide');
+      expand.textContent=wide?'Back to answer':'Enlarge';
+      expand.setAttribute('aria-expanded',String(wide));
+      expandImage(wide);
+      (wide?left:right).scrollIntoView({block:'start'});
+    });
+    expand.setAttribute('aria-expanded','false');
+    // Insert only the requested label. Never replace a selection or add a
+    // question-specific outline to an existing draft.
+    const toolsRow=add(right,'div','hw-labels');
+    area.before(toolsRow);
+    add(toolsRow,'span','','Insert part');
+    const tags=window.PaperParts?.layout(item)?.map(part=>part[0]);
+    for(const label of tags||['(a)','(b)','(c)','(d)','(i)','(ii)','(iii)']){
+      const insert=button(toolsRow,'',label,()=>{
+        if(area.readOnly||area.disabled)return;
+        const pos=area.selectionStart;
+        const nested=label.startsWith('(i')&&/\([a-d]\) *$/.test(area.value.slice(0,pos));
+        const prefix=!nested&&pos&&area.value[pos-1]!=='\n'?'\n':'';
+        area.focus({preventScroll:true});
+        area.setRangeText(prefix+label+' ',pos,pos,'end');
+        area.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+      insert.setAttribute('aria-label','Insert '+label);
+    }
+    area.placeholder='Use the part labels on the paper. Show your working where asked.';
+    window.PaperParts?.mount({item,area,add,button,toolsRow,frame});
+    shortcuts({left,right,add,button});
+  }
+
+  function instruction(add,host,text){
+    const match=text.match(/^\(([abc])\) (.*) \[(\d+)\]$/);
+    if(!match)return add(host,'p','hw-text',text);
+    const row=add(host,'div','hw-instruction');
+    add(row,'strong','','('+match[1]+')');
+    add(row,'span','',match[2]);
+    add(row,'small','',marks(match[3]));
+    return row;
+  }
+  function reading({q,left,right,add,button}){
+    shortcuts({left,right,add,button});
+    const [brief,...prompts]=q.prompt.split('\n\n');
+    const multi=!!parts.decode(q.id,'');
+    add(left,'h2','hw-caption',q.task?'Your task':q.id==='program'?'Loan terminal':'Reference');
+    add(left,'p','hw-text',brief);
+    const sample=(caption,text)=>{
+      const block=add(left,'div','hw-sample');
+      add(block,'div','hw-caption',caption);
+      add(block,'pre','',text);
+    };
+    function bullets(text){
+      const [intro,...lines]=text.replace(/ \[\d+\]$/,'').split(/• /);
+      if(intro.trim())add(left,'p','hw-text',intro.trim());
+      const list=add(left,'ol','hw-requirements');
+      for(const line of lines)add(list,'li','',line.trim());
+    }
+    function reference(text,open=false){
+      const details=add(left,'details','hw-reference');
+      details.open=open;
+      add(details,'summary','','Instruction set');
+      const list=add(details,'dl');
+      for(const line of text.split('\n')){
+        const [op,meaning]=line.split(/\s{2,}/);
+        add(list,'dt','',op);
+        add(list,'dd','',meaning);
+      }
+    }
+    if(q.task){
+      bullets(prompts[0]);
+      add(left,'p','hw-text',prompts[1]);
+      sample('Example calls',q.code);
+    }else if(q.id==='program'){
+      bullets(prompts[0]);
+      add(left,'p','hw-text',prompts[1]);
+      reference(q.code,true);
+    }else if(q.id==='trace'){
+      const [data,program,ops]=q.code.split('\n\n');
+      const table=add(left,'table','hw-memory');
+      table.setAttribute('aria-label','Initial memory');
+      for(const line of data.split('\n')){
+        const row=add(table,'tr');
+        const [name,...cells]=line.split(/\s{2,}/);
+        add(row,'th','',name).scope='row';
+        for(const cell of cells)add(row,'td','',cell);
+      }
+      sample('Program',program);
+      reference(ops);
+    }else sample(q.id==='clauses'?'Catalogue':'Facts',q.code);
+    if(multi){
+      const questions=add(left,'div','hw-text-questions');
+      for(const text of prompts)instruction(add,questions,text);
+    }
+  }
+
+  // The original textarea remains the single source for checks, backups and
+  // submissions. Prefer text mode to guessing at an older answer's layout.
+  function editor({q,input,label,right,add,button,onSwitch}){
+    if(!parts.decode(q.id,''))return;
+    const head=add(right,'div','hw-field-head');
+    input.before(head);
+    head.append(label);
+    const box=add(right,'div','hw-parts');
+    const note=add(right,'small','hw-parts-note');
+    note.setAttribute('role','status');
+    input.before(box,note);
+    const prompts=q.prompt.split('\n\n').slice(1);
+    const trace=q.id==='trace';
+    let groups=[],rows=[],total,reason,raw=true;
+    const values=()=>trace?[rows.map(row=>row.map(field=>field.value)),total.value,reason.value]:
+      groups.map(field=>field.value);
+    function mode(text){
+      raw=text;
+      input.hidden=!text;
+      box.hidden=text;
+      right.parentNode.classList.toggle('hw-split',!text);
+      label.htmlFor=text?input.id:box.querySelector('input,textarea').id;
+      toggle.textContent=text?(trace?'Use table':'By part'):'Plain text';
+      toggle.hidden=text&&!parts.decode(q.id,input.value);
+      note.textContent=toggle.hidden?'Keeping your original text layout.':'';
+    }
+    const toggle=button(head,'hw-toggle','',()=>{
+      // A diagnostic can point at a field that is about to be removed.
+      onSwitch();
+      if(raw)build();
+      else mode(true);
+      (raw?input:box.querySelector('input,textarea')).focus({preventScroll:true});
+    });
+    input.addEventListener('input',()=>{if(raw)mode(true);});
+    function write(event){
+      const model=values(),next=parts.encode(q.id,model);
+      if(next.length>input.maxLength||next.includes('\0')){
+        const field=event.target;
+        field.value=field.defaultValue;
+        note.textContent='Edit was not saved. Use up to '+input.maxLength+' characters of plain text across all parts.';
+        return;
+      }
+      if(event)event.target.defaultValue=event.target.value;
+      note.textContent='';
+      input.value=next;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      if(!parts.decode(q.id,next)){
+        mode(true);
+        input.focus();
+      }
+    }
+    box.oninput=write;
+    box.onkeydown=e=>input.onkeydown?.(e);
+    function field(host,tag,value,id,caption,hint=''){
+      const node=add(host,tag);
+      node.id=id;
+      node.setAttribute('aria-label',caption);
+      node.setAttribute('autocomplete','off');
+      node.autocapitalize='off';node.spellcheck=false;
+      node.defaultValue=node.value=value;
+      node.placeholder=hint;
+      if(tag==='textarea')node.rows=2;
+      else node.inputMode='numeric';
+      return node;
+    }
+    function traceFields([data,b,why]){
+      instruction(add,box,prompts[0]);
+      const table=add(box,'table','hw-loads');
+      table.setAttribute('aria-label','Values after each LDX');
+      const header=add(add(table,'thead'),'tr');
+      const columns=['IX','Address','ACC'];
+      for(const name of ['Load',...columns])add(header,'th','',name).scope='col';
+      const body=add(table,'tbody');
+      rows=[];
+      const actions=add(box,'div','hw-row-actions');
+      const plus=button(actions,'','+ Add row',()=>{append(['','','']);rows.at(-1)[0].focus();});
+      const minus=button(actions,'','Remove last row',()=>{
+        if(rows.at(-1).some(c=>c.value.trim())&&!window.confirm('Remove the last load and its values?'))return;
+        rows.pop();body.lastElementChild.remove();
+        size();write();
+        plus.focus();
+      });
+      function size(){
+        minus.disabled=rows.length===1;
+        plus.disabled=rows.length>=100;
+      }
+      function append(row){
+        const tr=add(body,'tr'),n=rows.length+1;
+        add(tr,'th','',n).scope='row';
+        rows.push(row.map((value,i)=>field(add(tr,'td'),'input',value,'load-'+n+'-'+i,'Load '+n+' '+columns[i])));
+        size();
+      }
+      for(const row of data)append(row);
+      instruction(add,box,prompts[1]);
+      const value=add(box,'label','hw-total','Final M[210]');
+      total=field(value,'input',b,'final-total','Final value of M[210]');
+      reason=field(box,'textarea',why,'trace-reason','Reason for skipping address 203','Explain why address 203 is skipped.');
+    }
+    function build(){
+      const model=parts.decode(q.id,input.value);
+      if(!model)return mode(true);
+      box.replaceChildren();
+      if(trace)traceFields(model);
+      else groups=prompts.map((text,i)=>{
+        const prompt=instruction(add,box,text);
+        prompt.id='part-label-'+i;
+        const letter='abc'[i];
+        const node=field(box,'textarea',model[i],'part-'+letter,'Part '+letter);
+        node.setAttribute('aria-labelledby',prompt.id);
+        return node;
+      });
+      mode(false);
+    }
+    build();
+    // Link a checker diagnostic back to the corresponding visible control.
+    return (host,n)=>{
+      if(raw||!Number.isInteger(n)||n<1)return false;
+      const lines=input.value.split('\n');
+      let start=n-1;
+      while(start>=0&&!/^\([abc]\) /.test(lines[start]))start--;
+      if(start<0)return false;
+      const part=lines[start][1],offset=n-1-start;
+      let target=groups['abc'.indexOf(part)],line=offset;
+      if(trace){
+        target=part==='a'?rows.filter(row=>row.some(c=>c.value.trim()))[offset]?.[0]:offset?reason:total;
+        line=Math.max(0,offset-1);
+      }
+      if(!target)return false;
+      button(host,'coach-line','Go to ('+part+')',()=>{
+        target.focus();
+        const text=target.value.split('\n');
+        const pos=text.slice(0,line).reduce((s,value)=>s+value.length+1,0);
+        target.setSelectionRange(pos,pos+(text[line]?.length||0));
+        target.scrollIntoView({block:'nearest'});
+      });
+      return true;
+    };
+  }
+  function preview({panel,entries,add}){
+    const details=add(panel,'details','hw-preview');
+    add(details,'summary','','Preview my answers');
+    for(const {title,text} of entries){
+      add(details,'strong','',title);
+      add(details,'pre','',text.trim()?text:'No answer');
+    }
+    return details;
+  }
+
+  return Object.freeze({header,paper,reading,editor,preview});
+})();
+;
+'use strict';
 
 // Optional help for the editable copy only. Nothing in this view sets a
 // submission flag, awards a mark or becomes part of a synced draft.
@@ -3036,7 +3617,7 @@ window.G12Checks=(()=>{
     const content=add(box,'div');
     draw(report);
   }
-  function mount(q,{input,controls,result,add,button,onCheck}){
+  function mount(q,{input,controls,result,add,button,onCheck,lineLink}){
     if(!Object.hasOwn(scope,q.id))return;
     const run=()=>{
       const raw=input.value;
@@ -3050,7 +3631,7 @@ window.G12Checks=(()=>{
       area.dataset.status=report.status;
       const head=add(area,'div','check-head');
       add(head,'strong','',report.title);
-      window.CodeCoach.lineLink(input,button,head,report.line);
+      if(!lineLink?.(head,report.line))window.CodeCoach.lineLink(input,button,head,report.line);
       if(report.detail&&report.status!=='pass')add(area,'p','check-detail',report.detail);
       if(report.example&&report.status!=='pass')compare(area,add,report.example);
       add(area,'p','',report.hint);
@@ -3922,6 +4503,8 @@ window.G12Pending=(()=>{
 'use strict';
 window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
+  const workspace=window.HomeworkWorkspace;
+  const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
   const deadline=Date.parse('2026-12-28T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const due='Due 27 Dec · 23:59 Shanghai';
@@ -4226,6 +4809,15 @@ window.G12Homework=(()=>{
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
       }else desc('Use your account only. Leave names and contact details out of your answers.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
+      const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
+      const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
+      let preview;
+      const review=()=>{
+        if(!preview)return submit();
+        preview.open=true;
+        preview.querySelector('summary').focus();
+        preview.scrollIntoView({block:'start'});
+      };
       const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&v.version<10;
       const bar=add(panel,'div','library-actions');
       if(locked){
@@ -4238,16 +4830,22 @@ window.G12Homework=(()=>{
       }else if(first>=0){
         const message=week.validate(items[first].id,answers[items[first].id]);
         action(bar,draft?(v?'Continue · Q'+(first+1):'Continue →'):'Start homework →',()=>question(first));
-        add(bar,'span','',ready+' / '+items.length+' answered');
+        add(bar,'span','',(ready-partial.length)+' / '+items.length+' answered');
         if(draft&&items[first].starter&&answers[items[first].id].trim())desc('Q'+(first+1)+' · '+message);
       }else if(canRevise&&next){
         action(bar,'Continue · '+questionNumber(next),()=>guide(next));
         add(bar,'span','',(fixes.length-left.length)+' / '+fixes.length+' revised');
-        if(!same())button(bar,'small-btn','Submit V'+(v.version+1),submit);
+        if(!same())button(bar,'small-btn','Submit V'+(v.version+1),review);
       }else if(!same()){
-        action(bar,v?'Submit V'+(v.version+1):'Submit homework',submit);
-        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':'6 / 6 answered · Review below');
+        action(bar,workspace?'Review & submit':v?'Submit V'+(v.version+1):'Submit homework',review);
+        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':partial.length?
+          'Check the missing parts below':'6 / 6 answered · Review below');
       }else add(bar,'span','','Change an answer before submitting another version.');
+      if(!locked&&partial.length){
+        const warn=add(panel,'div','hw-omissions');
+        add(warn,'span','','Check missing parts · '+omissions);
+        button(warn,'hw-link','Go to '+questionNumber(partial[0]),()=>question(items.indexOf(partial[0])));
+      }
       // New submissions can check all answered rows. On a revision, keep
       // teacher marks on unchanged answers unless explicitly checked again.
       const visibleChecks=new Map();
@@ -4271,15 +4869,26 @@ window.G12Homework=(()=>{
         const gap=fixes.includes(q);
         const row=button(panel,'library-row'+(gap?' library-gap':''),'',()=>question(i,locked&&(!canRevise||!gap)));
         add(row,'span','',(i+1)+'. '+q.title);
-        const progress=!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
+        const progress=!locked&&partial.includes(q)?'Partly answered':!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
           done?'Answered':q.marks+' marks';
         const check=visibleChecks.get(q.id);
         if(check){
           const side=add(row,'span','library-check-state');
-          if(v)add(side,'small','',progress);
+          if(v||partial.includes(q))add(side,'small','',progress);
           add(side,'span','check-'+check,checkLabels[check]+'  ›');
         }else add(row,'small','',progress+'  ›');
-        if(done)row.classList.add('answered');
+        if(done&&!partial.includes(q))row.classList.add('answered');
+      }
+      if(!locked&&ready&&workspace){
+        preview=workspace.preview({panel,add,entries:items.map(q=>({
+          title:questionNumber(q)+' · '+q.title,text:answers[q.id]===q.starter?'':answers[q.id]
+        }))});
+        if(ready===items.length&&!same()){
+          if(omissions)add(preview,'p','hw-omissions','Check missing parts · '+omissions);
+          const confirm=add(preview,'div','library-actions');
+          action(confirm,'Confirm submission · V'+(versions.length+1),submit);
+          button(confirm,'hw-link','Keep editing',()=>{preview.open=false;bar.scrollIntoView({block:'nearest'});});
+        }
       }
       if(locked&&canRevise&&v.feedback)button(panel,'hw-link',next?'Edit any answer':'Edit and resubmit',()=>summary(true));
       if(v){
@@ -4347,10 +4956,18 @@ window.G12Homework=(()=>{
       const q=items[i],v=prior||latest(),guided=!locked&&missed().includes(q);
       head('Question '+(i+1)+' of 6   /   '+q.topic+'   ·   '+q.marks+' marks');
       title(q.title);
+      const refresh=workspace?.header({panel,items,index:i,add,button,
+        progress:item=>week.validate(item.id,answers[item.id])?'Unanswered':
+          missing(item,answers[item.id]).length?'Partly answered':'Answered',
+        go:prior||guided||locked?null:n=>{flush();question(n);}
+      });
       const feedbackLink=v?.feedback&&guidance(q,v,locked,!!prior);
       const grid=add(panel,'div','library-grid'),left=add(grid,'div'),right=add(grid,'div');
-      add(left,'p','library-prompt',q.prompt);
-      if(q.code)add(left,'pre','',q.code);
+      if(workspace)workspace.reading({q,left,right,add,button});
+      else{
+        add(left,'p','library-prompt',q.prompt);
+        if(q.code)add(left,'pre','',q.code);
+      }
       const label=add(right,'label','',locked?'Submitted answer · V'+v.version:v?'Your revised answer':q.task?'Your Python class':'Your answer');
       if(locked){
         add(right,'pre','',v.answers[q.id]);
@@ -4375,6 +4992,7 @@ window.G12Homework=(()=>{
           if(feedbackLink)feedbackLink.hidden=false;
           checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
+          refresh?.();
           edits[q.id]=input.value;lastEdit=q.id;backup();
           result.replaceChildren();clearTimeout(timer);
           if(!conflict){
@@ -4424,8 +5042,13 @@ window.G12Homework=(()=>{
             }
           });
           const indent=button(controls,'hw-link','Indent',window.CodeCoach.bindEditor(input,()=>run.click()));
-        }else window.G12Checks.mount(q,{input,controls,result,add,button,
-          onCheck:checked});
+        }else{
+          const lineLink=workspace?.editor({q,input,label,right,add,button,onSwitch:()=>{
+            result.replaceChildren();
+            if(feedbackLink)feedbackLink.hidden=false;
+          }});
+          window.G12Checks.mount(q,{input,controls,result,add,button,lineLink,onCheck:checked});
+        }
       }
       const nav=add(panel,'div','library-nav');
       if(prior){
@@ -5762,9 +6385,12 @@ window.PaperCardShelf=(()=>{
       add(box,'h1','',classGate?'Class homework':'Original past papers');
       if(classGate){
         const list=add(box,'ul','paper-classes');
-        for(const [grade,title,total] of [['G11','Original past papers',52],['G12','Library systems',30]]){
+        for(const [grade,title,total,amount] of [['G11','Original past papers',52,8],['G12','Library systems',30,6]]){
           const row=add(list,'li','');
-          add(row,'strong','',grade);add(row,'span','',title);add(row,'span','paper-total',total+' marks');
+          add(row,'strong','',grade);
+          const info=add(row,'span','',title);
+          add(info,'small','',amount+' questions');
+          add(row,'span','paper-total',total+' marks');
         }
       }else add(box,'p','','8 full questions · 52 marks');
       if(window.ClassCloud){
@@ -7079,7 +7705,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=4852a2bfd76f',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=c3368cf757b7',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
