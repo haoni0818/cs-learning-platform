@@ -9,7 +9,7 @@ window.G12Focus=(()=>{
   const enabled=id=>Number.isInteger(id)&&id>=60&&window.GuestRecall.networks?.skills.includes(id);
   const eligible=(record,today)=>{
     const {version,graded,marks,returnedDay}=record||{};
-    return Number.isInteger(version)&&version>=1&&version<=10&&graded===version&&
+    return Number.isSafeInteger(version)&&version>=1&&graded===version&&
       Number.isInteger(returnedDay)&&returnedDay>=0&&Number.isInteger(today)&&today>returnedDay&&
       today-returnedDay<=7&&marks&&window.G12Week.items.every(q=>
         Number.isInteger(marks[q.id])&&marks[q.id]>=0&&marks[q.id]<=q.marks);
