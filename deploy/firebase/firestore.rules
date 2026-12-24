@@ -1,6 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // The date is inclusive in Shanghai. Use the server clock for all writes.
+    function beforeDue(day) {
+      return day == '' || request.time < timestamp.date(int(day.split('-')[0]),
+        int(day.split('-')[1]), int(day.split('-')[2])) + duration.value(16,'h');
+    }
+    function g11Open() { return request.time < timestamp.date(2026,12,28) + duration.value(16,'h'); }
+    function g12Open() { return request.time < timestamp.date(2026,12,27) + duration.value(16,'h'); }
     function roleIs(role) {
       return request.auth != null
         && exists(/databases/$(database)/documents/members/$(request.auth.uid))
@@ -161,7 +168,7 @@ service cloud.firestore {
 
     match /handins/{doc} {
       allow get, list: if roleIs('teacher');
-      allow create: if studentIn('g11') && validHandin(doc, request.resource.data);
+      allow create: if g11Open() && studentIn('g11') && validHandin(doc, request.resource.data);
     }
 
     // Original papers have a frozen audience as well as a live role check.
@@ -205,9 +212,10 @@ service cloud.firestore {
     // Own paths remain readable when a version is absent, so a client can
     // find the next version without the ability to list class submissions.
     function ownPaperPath(doc) {
-      let prefix = request.auth.uid + '_';
-      return doc in [prefix + '1', prefix + '2', prefix + '3', prefix + '4', prefix + '5',
-                     prefix + '6', prefix + '7', prefix + '8', prefix + '9', prefix + '10'];
+      let parts = doc.split('_');
+      let suffix = parts[parts.size() - 1];
+      return request.auth != null && suffix.matches('^[1-9][0-9]{0,14}$')
+        && doc == request.auth.uid + '_' + suffix;
     }
 
     function paperSequence(pack, version) {
@@ -218,7 +226,7 @@ service cloud.firestore {
 
     function paperHandin(pack, doc, data) {
       return data.keys().hasOnly(['uid', 'version', 'submitted', 'answers', 'received'])
-        && self(data.uid) && data.version is int && data.version >= 1 && data.version <= 10
+        && self(data.uid) && data.version is int && data.version >= 1 && data.version < 1000000000000000
         && doc == request.auth.uid + '_' + string(data.version)
         && data.received == request.time
         && data.submitted is int && data.submitted > 0 && data.submitted < 253402300800000
@@ -257,7 +265,7 @@ service cloud.firestore {
       let handin = /databases/$(database)/documents/paperPacks/$(pack)/handins/$(doc);
       let fields = ['uid', 'version', 'items', 'received'];
       return data.keys().hasOnly(fields) && data.keys().hasAll(fields)
-        && data.uid is string && data.version is int && data.version >= 1 && data.version <= 10
+        && data.uid is string && data.version is int && data.version >= 1 && data.version < 1000000000000000
         && doc == data.uid + '_' + string(data.version) && data.received == request.time
         && get(/databases/$(database)/documents/paperPacks/$(pack)/internal/access)
            .data.roles.get(data.uid, '') == 'student'
@@ -285,14 +293,15 @@ service cloud.firestore {
         }
         function validDraft(data) {
           let fields = ['version', 'current', 'answers', 'updated'];
-          return data.keys().hasOnly(fields) && data.keys().hasAll(fields)
-            && data.updated == request.time && data.current in paperIds()
-            && data.version is int && data.version >= 1 && data.version <= 10
+          return data.keys().hasOnly(fields.concat(['atDeadline'])) && data.keys().hasAll(fields)
+            && data.get('atDeadline',false) is bool && data.updated == request.time && data.current in paperIds()
+            && data.version is int && data.version >= 1 && data.version < 1000000000000000
             && pending(data.version) && paperAnswers(data.answers);
         }
-        allow get, delete: if owner();
-        allow create: if owner() && validDraft(request.resource.data);
-        allow update: if owner() && validDraft(request.resource.data)
+        allow get: if owner();
+        allow delete: if owner() && g11Open();
+        allow create: if owner() && g11Open() && validDraft(request.resource.data);
+        allow update: if owner() && g11Open() && validDraft(request.resource.data)
           && request.resource.data.version == resource.data.version;
       }
 
@@ -300,7 +309,7 @@ service cloud.firestore {
         allow get, list: if paperRole(pack, 'teacher');
         allow get: if paperRole(pack, 'student') && ownPaperPath(doc);
         // When there is a draft, the same commit must consume it.
-        allow create: if paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data)
+        allow create: if g11Open() && paperRole(pack, 'student') && paperHandin(pack, doc, request.resource.data)
           && !existsAfter(/databases/$(database)/documents/paperPacks/$(pack)/studentDrafts/$(request.auth.uid));
       }
 
@@ -429,9 +438,10 @@ service cloud.firestore {
         let answers = data.answers;
         let version = data.version;
         let prev = data.uid + '_' + string(version - 1);
-        return data.keys().hasOnly(['uid','answers','version','received']) &&
+        return data.keys().hasOnly(['uid','answers','version','received','atDeadline']) &&
+          data.get('atDeadline',false) is bool && ( !finalCopy || !('atDeadline' in data) ) &&
           self(data.uid) && data.received == request.time &&
-          version is int && version >= 1 && version <= 10 &&
+          version is int && version >= 1 && version < 1000000000000000 &&
           (version == 1 || exists(/databases/$(database)/documents/g12Weeks/library/versions/$(prev))) &&
           answers is map && answers.keys().hasOnly(fields()) &&
           text(answers.book, finalCopy) && text(answers.log, finalCopy) &&
@@ -493,14 +503,15 @@ service cloud.firestore {
         allow create, update: if roleIs('teacher') && validSelection(request.resource.data);
       }
       match /drafts/{uid} {
-        allow get, delete: if self(uid) && studentIn('g12');
-        allow create, update: if self(uid) && studentIn('g12') &&
+        allow get: if self(uid) && studentIn('g12');
+        allow delete: if self(uid) && studentIn('g12') && g12Open();
+        allow create, update: if self(uid) && studentIn('g12') && g12Open() &&
           validCopy(request.resource.data,false) && unsent(request.resource.data);
       }
       match /versions/{key} {
         allow get, list: if roleIs('teacher');
         allow get: if studentIn('g12') && ownPaperPath(key);
-        allow create: if studentIn('g12') && validCopy(request.resource.data,true) &&
+        allow create: if g12Open() && studentIn('g12') && validCopy(request.resource.data,true) &&
           key == request.auth.uid + '_' + string(request.resource.data.version) &&
           consumesDraft(request.resource.data);
       }
@@ -647,22 +658,25 @@ service cloud.firestore {
 
       function copy(d, finalCopy) {
         let prev = request.auth.uid + '_' + string(d.version - 1);
-        return self(d.uid) && d.received == request.time && page().open
-          && d.version is int && d.version >= 1 && d.version <= 10
+        return self(d.uid) && d.received == request.time && page().open && beforeDue(page().due)
+          && d.version is int && d.version >= 1 && d.version < 1000000000000000
           && (d.version == 1 || exists(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(prev)))
           && texts(d.answers,page().questions.size(),4000,finalCopy);
       }
       match /drafts/{uid} {
         function pending(d) {
           let k = uid + '_' + string(d.version);
-          return d.keys().hasOnly(['uid','version','answers','received']) && copy(d,false)
+          return d.keys().hasOnly(['uid','version','answers','received','atDeadline','declarations']) && copy(d,false)
+            && d.get('atDeadline',false) is bool
+            && (!('declarations' in d) || (d.declarations is list && d.declarations.size() == d.answers.size()
+              && d.declarations.hasOnly(['','none','hint','debug','generated','other'])))
             && !existsAfter(/databases/$(database)/documents/classWeeks/$(course)/sheets/$(sheet)/versions/$(k));
         }
         allow get: if self(uid) && learner();
         allow create: if self(uid) && learner() && pending(request.resource.data);
         allow update: if self(uid) && learner() && pending(request.resource.data)
           && resource.data.version == request.resource.data.version;
-        allow delete: if self(uid) && learner();
+        allow delete: if self(uid) && learner() && page().open && beforeDue(page().due);
       }
       match /versions/{key} {
         // Optional v1 summaries have no free-text fields. Like the AI
