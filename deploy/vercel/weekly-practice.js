@@ -99,7 +99,7 @@ window.WeeklyPractice=(()=>{
         else action(bar,'Practise step by step',()=>begin(false));
         input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit();}};
         if(!solo){
-          const zh=action(bar,'中文提示',()=>{message(part.zh);reveal();input.focus();});
+          const zh=action(bar,'Hint in Chinese',()=>{message(part.zh);reveal();input.focus();});
           zh.lang='zh-CN';
         }
         input.focus();
