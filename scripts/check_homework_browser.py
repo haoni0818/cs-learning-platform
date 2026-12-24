@@ -19,7 +19,17 @@ def seed_paper(page, user):
         "fields": {user["uid"]: {"stringValue": "student"}}}}})
     ui.fixture(root, {"ids": strings(QUESTIONS), "title": {"stringValue": "Week 1"},
                       "format": {"stringValue": "cs-paper-pack-v1"}})
-    page.set_viewport_size({"width": 980, "height": 1750})
+    # Reproduce the reviewed scan sizes without redistributing the papers.
+    sizes = [(1429, 1756), (1325, 984), (1325, 1593), (1429, 1738),
+             (1325, 1306), (1325, 1320), (1429, 3138), (1429, 3494)]
+    for (qid, marks), (width, height) in zip(QUESTIONS.items(), sizes, strict=True):
+        url = sample_image(page, width, height)
+        ui.fixture(root + "/items/" + qid, {"id": {"stringValue": qid},
+                   "marks": {"integerValue": str(marks)}, "images": strings([url])})
+
+
+def sample_image(page, width, height):
+    page.set_viewport_size({"width": width, "height": height})
     page.set_content("<h1>Sample only</h1><p>(a) First part</p><p style='margin-top:1450px'>(b) Last part</p>")
     data = page.screenshot()
     # The paper reader accepts only single frame PNGs without ancillary metadata.
@@ -29,10 +39,7 @@ def seed_paper(page, user):
         if data[pos+4:pos+8] in (b"IHDR", b"IDAT", b"IEND"):
             png += data[pos:end]
         pos = end
-    url = "data:image/png;base64," + b64encode(png).decode("ascii")
-    for qid, marks in QUESTIONS.items():
-        ui.fixture(root + "/items/" + qid, {"id": {"stringValue": qid},
-                   "marks": {"integerValue": str(marks)}, "images": strings([url])})
+    return "data:image/png;base64," + b64encode(png).decode("ascii")
 
 
 def size(page, width):
@@ -62,23 +69,70 @@ def paper(page, base, new_page):
     expect(page.locator(".pp-fit")).to_have_text("200%")
     ui.click(page, "Back to answer")
     ui.click(page, "Answer")
+    expect(page.locator(".hw-paper-group textarea").first).to_be_in_viewport()
+    ui.click(page, "Plain text")
     area = page.locator("#pp-answer")
-    expect(area).to_be_in_viewport()
-    ui.click(page, "Insert (a)")
+    ui.click(page, "Insert (d)(i)")
     expect(page.locator(".pp-all-questions")).to_contain_text("0/8")
-    ui.click(page, "Insert (i)")
     area.press_sequentially("Working")
-    expect(area).to_have_value("(a) (i) Working")
+    expect(area).to_have_value("(d)(i) Working")
+    ui.click(page, "By part")
+    expect(page.locator(".hw-paper-group textarea").nth(3)).to_have_value("Working")
+    for n, count in enumerate([5, 3, 5, 4, 4, 4, 4, 5], 1):
+        step(page, n)
+        page.wait_for_selector(".pp-view canvas[data-ready]")
+        expect(page.locator(".hw-paper-group")).to_have_count(count)
+        for width in (320, 1280):
+            size(page, width)
+            # A short answer should not inherit the full paper editor's height.
+            for field in page.locator('.hw-paper-group textarea[rows="1"]').all():
+                assert 40 <= field.bounding_box()["height"] < 90, (n, width)
+    step(page, 7)
+    size(page, 390)
+    page.wait_for_selector(".pp-view canvas[data-ready]")
+    expect(page.locator(".hw-scan-keys span")).to_have_count(14)
+    ui.click(page, "View part (d)")
+    assert page.locator(".pp-view").evaluate("el=>el.scrollTop > el.scrollHeight*0.5")
+    ui.click(page, "View part (a)")
+    page.locator(".pp-answer-line label").click()
+    expect(page.locator(".hw-match :checked")).to_have_count(0)
+    for opt in ("L1 to R6", "L1 to R1", "L4 to R4"):
+        page.get_by_label(opt, exact=True).check()
+    page.get_by_label("Box 2", exact=True).check()
+    ui.click(page, "Clear choice")
+    expect(page.locator(".hw-choice :checked")).to_have_count(0)
+    page.get_by_label("Box 2", exact=True).check()
+    page.get_by_label("Box 3", exact=True).check()
+    expect(page.locator(".hw-choice :checked")).to_have_count(1)
+    ui.click(page, "Plain text")
+    expect(area).to_have_value("(a) L1 -> R1, R6\nL4 -> R4\n(d) Box 3 from the top")
+    ui.click(page, "By part")
+    expect(page.locator(".hw-match :checked")).to_have_count(3)
+    expect(page.get_by_label("Box 3", exact=True)).to_be_checked()
+    page.locator(".hw-paper-group textarea").first.fill("Step one\n  Step two")
     step(page, 8)
+    ui.click(page, "Plain text")
     area.fill("Last\n  line")
     step(page, 1)
-    expect(area).to_have_value("(a) (i) Working")
+    expect(area).to_have_value("(d)(i) Working")
     page.locator(".pp-quick-save").click()
     expect(page.locator(".pp-answer-line")).to_contain_text("Saved to account")
     # A second context has no access to the first context's local draft.
     other = new_page(390)
     ui.sign_in(other, base, user, first=False, route="homework")
-    expect(other.locator("#pp-answer")).to_have_value("(a) (i) Working")
+    expect(other.locator("#pp-answer")).to_have_value("(d)(i) Working")
+    step(other, 7)
+    expect(other.locator(".hw-match :checked")).to_have_count(3)
+    expect(other.locator(".hw-paper-group textarea").first).to_have_value("Step one\n  Step two")
+    expect(other.get_by_label("Box 3", exact=True)).to_be_checked()
+    step(other, 8)
+    expect(other.locator("#pp-answer")).to_be_visible()
+    expect(other.locator("#pp-answer")).to_have_value("Last\n  line")
+    expect(other.locator(".pp-all-questions")).to_contain_text("1/8")
+    other.locator(".pp-all-questions").click()
+    expect(other.locator(".hw-omissions")).to_contain_text("Q7 (a), (c)")
+    ui.click(other, "Go to Q1")
+    expect(other.locator(".hw-paper-group textarea").nth(3)).to_have_value("Working")
     other.locator(".pp-all-questions").click()
     other.locator(".hw-preview summary").click()
     expect(other.locator(".hw-preview pre").last).to_have_text("Last\n  line")

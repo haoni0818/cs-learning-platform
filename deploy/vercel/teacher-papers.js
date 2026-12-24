@@ -279,6 +279,9 @@
       }
       return;
     }
+    if(id==='9618_s26_13_q6'){
+      add(host,'p','In (a), count L1–L4 and R1–R6 from the top of each column. In (d), box 1 is the top option.');
+    }
     const zoom=add(host,'button','Enlarge question');
     zoom.type='button';zoom.setAttribute('aria-pressed','false');
     const pages=add(host,'div');pages.className='paper-pages';pages.tabIndex=0;

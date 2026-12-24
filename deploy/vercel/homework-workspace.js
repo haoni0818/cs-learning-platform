@@ -46,19 +46,7 @@ window.HomeworkWorkspace=(()=>{
     }
   }
 
-  // Writing cues for the published Chapter 1 items (see learning_links.py).
-  // The scan remains authoritative for the complete list of parts and marks.
-  const cues={
-    '9618_s24_13_q1':'Include the unit with each storage value. Label each conversion.',
-    '9618_w22_13_q9':'Show your conversion separately from your explanation of BCD.',
-    '9618_w23_12_q3':'Give each storage value with its unit. Label the codes clearly.',
-    '9618_s25_12_q2':'Keep the number of bits shown in the question. Label both ends of a range.',
-    '9618_s22_11_q1':'Use a separate line for each step of your binary addition.',
-    '9618_s23_12_q4':'Keep the full bit pattern for the signed value in part (b).',
-    '9618_s26_13_q6':'Label the number system for each value and each minimum.',
-    '9618_w25_11_q1':'For part (a)(iii), show each step of the twelve-bit conversion.'
-  };
-  function paper({panel,area,add,button,expandImage,id}){
+  function paper({panel,area,add,button,expandImage,item}){
     const grid=add(panel,'div','hw-paper-grid');
     const left=add(grid,'div','hw-paper-source'),right=panel.querySelector('.pp-response');
     const tools=panel.querySelector('.pp-tools'),frame=panel.querySelector('.pp-view');
@@ -77,7 +65,8 @@ window.HomeworkWorkspace=(()=>{
     const toolsRow=add(right,'div','hw-labels');
     area.before(toolsRow);
     add(toolsRow,'span','','Insert part');
-    for(const label of ['(a)','(b)','(c)','(d)','(i)','(ii)','(iii)']){
+    const tags=window.PaperParts?.layout(item)?.map(part=>part[0]);
+    for(const label of tags||['(a)','(b)','(c)','(d)','(i)','(ii)','(iii)']){
       const insert=button(toolsRow,'',label,()=>{
         if(area.readOnly||area.disabled)return;
         const pos=area.selectionStart;
@@ -89,7 +78,8 @@ window.HomeworkWorkspace=(()=>{
       });
       insert.setAttribute('aria-label','Insert '+label);
     }
-    area.placeholder='Use the part labels on the paper.\n\n'+(cues[id]||'Show your working where asked.');
+    area.placeholder='Use the part labels on the paper. Show your working where asked.';
+    window.PaperParts?.mount({item,area,add,button,toolsRow,frame});
     shortcuts({left,right,add,button});
   }
 

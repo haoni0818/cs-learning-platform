@@ -566,6 +566,8 @@ window.PaperPack=(()=>{
         scale=next;
         fit.textContent=levels[next]+'%';
         canvas.style.width=fit.textContent;
+        const keys=frame.querySelector?.('.hw-scan-keys');
+        if(keys)keys.style.width=fit.textContent;
         paint();
         less.disabled=scale===0;more.disabled=scale===levels.length-1;
         frame.scrollLeft=left-frame.clientWidth/2;
@@ -779,8 +781,9 @@ window.PaperPack=(()=>{
         sending=leave.disabled=true;
         const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
         controls.forEach(b=>b.disabled=true);
-        const area=page.querySelector('textarea');
+        const area=page.querySelector('textarea'),parts=page.querySelector('.hw-paper-parts');
         if(area)area.readOnly=true;
+        if(parts)parts.disabled=true;
         live.textContent=remove?'Removing…':'Saving…';
         if(quick&&!quick.hidden)quick.textContent=live.textContent;
         let failed=false;
@@ -802,6 +805,7 @@ window.PaperPack=(()=>{
         }finally{
           sending=leave.disabled=false;
           if(area)area.readOnly=false;
+          if(parts)parts.disabled=false;
           controls.forEach(b=>b.disabled=false);
           if(failed&&submit)submit.disabled=true;
         }
@@ -809,19 +813,20 @@ window.PaperPack=(()=>{
       update();
       return ()=>{if(!draftUnavailable)update();};
     }
+    const missingParts=q=>window.PaperParts?.missing(q,answers[q.id])||[];
     function question(index,revision=false){
       current=index;
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
       const workspace=window.HomeworkWorkspace;
       const refresh=workspace?.header({panel:page,items:pack.items,index,add,button,
-        progress:q=>attempted(answers[q.id])?'Answered':'Unanswered',
+        progress:q=>!attempted(answers[q.id])?'Unanswered':missingParts(q).length?'Partly answered':'Answered',
         go:revision?null:n=>{if(!sending)move(n);}
       });
       const showCount=()=>{
         if(!cloud)return;
         scope.hidden=true;overview.hidden=false;
-        const n=pack.items.filter(q=>attempted(answers[q.id])).length;
+        const n=pack.items.filter(q=>attempted(answers[q.id])&&!missingParts(q).length).length;
         overview.textContent='All questions · '+n+'/'+pack.items.length;
         overview.setAttribute('aria-label','All questions · '+n+' of '+pack.items.length+' answered');
       };
@@ -895,7 +900,7 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
-      workspace?.paper({panel:page,area,add,button,expandImage,id:item.id});
+      workspace?.paper({panel:page,area,add,button,expandImage,item});
       function move(next){if(save(next))question(next);}
     }
     function review(){
@@ -913,7 +918,15 @@ window.PaperPack=(()=>{
       }
       const blanks=pack.items.filter(q=>!attempted(answers[q.id]));
       const partial=cloud&&answered>0&&blanks.length>0;
-      add(page,'p','pp-note',answered+' of '+pack.items.length+' answered. Select a question to edit it.');
+      const unfinished=pack.items.filter(q=>attempted(answers[q.id])&&missingParts(q).length);
+      add(page,'p','pp-note',(answered-unfinished.length)+' of '+pack.items.length+' answered. Select a question to edit it.');
+      if(unfinished.length){
+        const warn=add(page,'div','hw-omissions');
+        const details=unfinished.map(q=>'Q'+(pack.items.indexOf(q)+1)+' '+missingParts(q).join(', '));
+        add(warn,'span','','Check missing parts · '+details.join(' · '));
+        const next=pack.items.indexOf(unfinished[0]);
+        button(warn,'pp-link','Go to Q'+(next+1),()=>{if(!sending&&save(next))question(next);});
+      }
       if(cloud&&blanks.length){
         const points=blanks.reduce((sum,q)=>sum+q.marks,0);
         const next=pack.items.indexOf(blanks[0]);
@@ -938,7 +951,9 @@ window.PaperPack=(()=>{
         });
         add(row,'strong','','Q'+(i+1));
         add(row,'span',attempted(text)?'':'pp-blank',attempted(text)?text.trim():'No answer');
-        add(row,'span','pp-note',!attempted(text)?q.marks+(q.marks===1?' mark':' marks'):
+        const missing=missingParts(q);
+        add(row,'span','pp-note',!attempted(text)?q.marks+(q.marks===1?' mark':' marks'):missing.length?
+          'Check '+missing.join(' '):
           previous?(revised?'Changed':'Unchanged'):'Edit');
       });
       if(answered)window.HomeworkWorkspace?.preview({panel:page,add,

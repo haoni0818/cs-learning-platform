@@ -78,7 +78,9 @@ One optional studentDrafts document per student under the pack contains the pend
 
 Review `deploy/firebase/firestore.rules` before provisioning. `scripts/provision_paper_homework.py --catalog PATH` verifies the eight question IDs against the local catalogue without contacting Firebase. The authorised deployment already exists. Rebuilds and ordinary Pages releases need no access to the bank or the account roster. Keep the original material out of every public directory.
 
-On Week 1 papers, select a question number to jump directly to it. On a phone, use **Enlarge** to read the image, then **Back to answer**. Insert a part label at the cursor or type it yourself. Use the labels printed on the question. A label alone leaves the question marked as blank. **Save to account** saves a private copy for use on another device. Use **All questions** and **Preview my answers** to review the complete text before submitting.
+On the Week 1 paper, select a question number, then select a part above the image to see it. Q7 and Q8 span two pages. On a phone, use **Enlarge** to read the image, then **Back to answer**. For Q7(a), count both columns from the top and tick every matching pair. For Q7(d), choose one box. The position labels appear on screen only.
+
+The 34 parts still save as eight text answers. **Plain text** keeps the original layout of older answers. **By part** is available when the fields can reproduce the exact text. A label alone leaves the question marked as blank. **Save to account** saves a private copy for use on another device. Use **All questions** and **Preview my answers** to review the complete text before submitting.
 
 ## G12
 
