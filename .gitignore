@@ -52,3 +52,8 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+
+# Public deadline worker descriptors (no project IDs or credentials).
+!/firebase.json
+!/deploy/collector/package.json
+!/deploy/collector/package-lock.json
