@@ -104,6 +104,37 @@ service cloud.firestore {
       allow get, list: if roleIs('teacher');
     }
 
+    // G12 Paper 3 open responses. One summary per visit, no answer text.
+    match /p3OpenWork/{key} {
+      function valid(d) {
+        return d.keys().hasOnly(['task','visit','phase','seconds','before','received'])
+          && d.task in [
+            'd13-25_1','d13-28_1','d13-34_1','d13-35_1','d13-37_1','d13-76_1','d13-77_1',
+            'd14-06_1','d14-53_1','d15-06_1','d15-34_1','d15-41_1','d15-80_1',
+            'd16-04_1','d16-13_1','d16-26_1','d16-45_1','d16-57_1','d16-63_1',
+            'd17-04_1','d17-08_1','d17-16_1','d17-21_1','d17-25_1','d17-29_1','d17-35_1','d17-40_1'
+          ] && d.visit is string && d.visit.matches('^[a-f0-9]{24}$')
+          && key == request.auth.uid + '_' + d.task + '_' + d.visit
+          && d.phase in ['open','wrote','viewed','wroteFirst','viewedFirst']
+          && d.seconds is int && d.seconds >= 0 && d.seconds <= 14400
+          && d.before is int && d.before >= 0 && d.before <= d.seconds
+          && (!(d.phase in ['open','wrote']) || d.before == d.seconds)
+          && d.received == request.time;
+      }
+      function forward(old,d) {
+        return d.task == old.task && d.visit == old.visit
+          && d.seconds >= old.seconds && d.before >= old.before
+          && (old.phase in ['open','wrote'] || d.before == old.before)
+          && (d.phase == old.phase || old.phase == 'open'
+            || (old.phase == 'wrote' && d.phase == 'wroteFirst')
+            || (old.phase == 'viewed' && d.phase == 'viewedFirst'));
+      }
+      allow create: if studentIn('g12') && valid(request.resource.data);
+      allow update: if studentIn('g12') && valid(request.resource.data)
+        && forward(resource.data,request.resource.data);
+      allow get, list: if roleIs('teacher');
+    }
+
     // Separate from progress so a first visit cannot claim a guest import.
     // The only preference is a one-time server timestamp. Credentials stay
     // in Firebase Authentication and never belong in these documents.

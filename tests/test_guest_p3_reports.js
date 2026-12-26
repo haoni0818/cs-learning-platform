@@ -21,7 +21,7 @@ function tab({account={},store=new Map(),answer=()=>ok}={}){
   }
   const ctx=vm.createContext({window,fetch,URL,AbortController,location:new URL('https://example.org/class/'),
     sessionStorage,setTimeout:(fn,ms)=>{timers.set(fn,ms);return fn},clearTimeout:fn=>timers.delete(fn)});
-  for(const name of ['p3-pairs','cloud']){
+  for(const name of ['p3-pairs','p3-open','cloud']){
     vm.runInContext(readFileSync(join(__dirname,'..','deploy/vercel/'+name+'.js'),'utf8'),ctx);
   }
   const api=window.ClassCloud;
@@ -100,4 +100,45 @@ test('a denied write is never reported as a success and does not retry indefinit
   assert.deepEqual(states,['failed']);
   assert.equal(t.requests.length,1);
   assert.equal(t.timers.size,0);
+});
+
+test('a late acknowledgement cannot erase a newer checkpoint in the open-response queue',async()=>{
+  let release;
+  const slow=new Promise(resolve=>{release=resolve});
+  const t=tab({answer:n=>n===1?slow:ok}),states=[];
+  const open={task:'d13-25_1',visit:'1'.repeat(24),phase:'open',seconds:0,before:0};
+  const snapshot={...open,phase:'wroteFirst',seconds:23,before:16};
+  const queue=key+':p3open:learner';
+  assert.equal(t.api.recordOpenWork(open),true);
+  await tick();
+  t.api.recordOpenWork({...open,phase:'wrote',seconds:10,before:10});
+  t.api.recordOpenWork({...snapshot,typed:'SECRET'},s=>states.push(s));
+  assert.deepEqual(JSON.parse(t.store.get(queue)),[snapshot]);
+  t.online();await tick();
+  assert.equal(t.requests.length,1);
+  release(ok);await tick();
+  assert.equal(t.requests.length,2);
+  assert.deepEqual(states,['recorded']);
+  const [a,b]=t.requests.map(r=>JSON.parse(r.options.body).writes[0]);
+  assert.equal(a.update.name,b.update.name);
+  assert.equal(b.update.fields.phase.stringValue,'wroteFirst');
+  assert.equal(b.update.fields.before.integerValue,'16');
+  assert.doesNotMatch(JSON.stringify(b),/SECRET/);
+  assert.equal(t.store.has(queue),false);
+});
+
+test('open practice retries separately from graded checks and clears on sign-out',async()=>{
+  const t=tab({answer:()=>{throw Error('offline')}});
+  const x={task:'d13-25_1',visit:'a'.repeat(24),phase:'wrote',seconds:5,before:5};
+  const openKey=key+':p3open:learner';
+  t.api.recordOpenWork(x);
+  t.api.recordP3Check(row);
+  await tick();
+  assert.deepEqual(JSON.parse(t.store.get(openKey)),[x]);
+  assert.deepEqual(JSON.parse(t.store.get(storageKey)),[row]);
+  t.api.logout();t.online();await tick();
+  assert.equal(t.store.has(openKey),false);
+  assert.equal(t.store.has(storageKey),false);
+  assert.equal(t.requests.length,2);
+  assert.equal(tab({account:{course:'g11'}}).api.recordOpenWork(x),false);
 });

@@ -60,6 +60,9 @@ window.P3InsightsView=(()=>{
       text(b||foot,52,634,16,grey,450,'left',1096);
       if(b)text(foot,52,657,13,grey,450,'left',1096);
     };
+    if(mode==='open'){
+      window.P3OpenView.chart(s,{en,t,rect,text,title,sub,note});return;
+    }
     const eligible=visibleRows(s,mode),rows=eligible.slice(page*6,page*6+6);
     const c=s.total,total=c.known+c.again;
     if(mode==='bank'){
@@ -191,11 +194,13 @@ window.P3InsightsView=(()=>{
     const bank=options.bank||window.P3Insights.coverage(window.P3Pack?.ids||[]);
     let {en=false,mode='week',unit='',days=0,selected=''}=options,page=0;
     const root=div(host,'evidence');
+    const openFilters=options.openFilters||{days:0,task:'',code:''};
+    let openRequest;
     function paint(){
       root.replaceChildren();
       root.lang=en?'en':'zh-CN';
       const t=words(en),s=summarise(data,{days,unit}),c=s.total;
-      const prefs={en,mode,unit,days,selected};
+      const prefs={en,mode,unit,days,selected,openFilters};
       options.remember?.(prefs);
       const line=div(root,'ev-line'),top=div(line,'ev-group');
       const source=mode==='bank'?bankLabel(en):sourceLabel(kind,en);
@@ -208,10 +213,29 @@ window.P3InsightsView=(()=>{
       change(actions,en?'中文':'English',()=>{en=!en});
       const tabs=div(root,'ev-tabs');
       const choices=[['week',t('第一周交卷','Week 1')],['gaps',t('记住后做错','Recall gaps')],['retry',t('同轮订正','Corrections')],['compare',t('自评与首答','Self-ratings')]];
+      if(kind==='class'&&window.P3OpenView&&window.ClassCloud?.readOpenWork)
+        choices.push(['open',t('开放题','Open responses')]);
       if(bank.length&&kind!=='demo')choices.push(['bank',t('题库覆盖','Question bank')]);
       for(const [target,name] of choices){
         const b=change(tabs,name,()=>{mode=target;page=0;selected=''});
         b.dataset.mode=target;b.setAttribute('aria-pressed',String(mode===target));
+      }
+      if(mode==='open'){
+        const target=div(root,'ev-open-host');
+        div(target,'ev-message',t('正在读取开放题记录…','Loading open responses…'));
+        openRequest??=window.ClassCloud.readOpenWork();
+        openRequest.then(records=>{
+          if(!target.isConnected)return;
+          target.replaceChildren();
+          window.P3OpenView.render(target,records,openFilters,{en,t,draw,save});
+        }).catch(()=>{
+          openRequest=null;
+          if(!target.isConnected)return;
+          target.replaceChildren();
+          div(target,'ev-message',t('开放题记录读取失败，未显示统计。','Could not load open responses. No totals are shown.'));
+          btn(target,t('重试','Try again'),paint);
+        });
+        return;
       }
       if(mode!=='week'&&mode!=='bank'){
         const filters=div(root,'ev-line ev-filters'),left=div(filters,'ev-group');

@@ -168,6 +168,7 @@ window.P3Round = (() => {
       stat(marked.length?marked.filter(c=>r[c.key].initial==='first').length+' / '+marked.length:'—','First try correct');
       stat(pending().length,'To revisit');
       if(!preview)div(pane,'hint subhead','After linked cards, your first check goes to your teacher automatically. Your account, problem ID, card rating, result and time are recorded. Typed answers stay private. Grades are unaffected.');
+      if(!preview)div(pane,'hint','For open responses, your teacher sees which problems you open, active time, whether you write and when you open the model answer. This includes Practice only.');
       const choices=div(pane,'flex wrap');
       const choose=(id='',chapter='',retry=false,onlyTask=false)=>{
         let list=plan(items,rows(),today(),id,chapter,retry);
@@ -210,7 +211,7 @@ window.P3Round = (() => {
     }
     function run(list){
       const page=sheet(),done=[];
-      let tracker=null,reportRow=null,status=null;
+      let tracker=null,reportRow=null,status=null,openWork=null;
       const messages={
         recorded:'Recorded in the class report.',
         existing:'Your original check is already in the class report.',
@@ -229,7 +230,11 @@ window.P3Round = (() => {
         status.textContent='Syncing class report…';
         if(!cloud.recordP3Check?.(reportRow,updateStatus))updateStatus('failed');
       }
-      settle=recordCheck;
+      function finishWork(){
+        openWork?.stop();openWork=null;
+        recordCheck();
+      }
+      settle=finishWork;
       function showReport(body){
         if(!reportRow)return;
         const section=div(body,'p3-report');
@@ -283,6 +288,7 @@ window.P3Round = (() => {
         }
         function complete(result){
           if(!store(result))return;
+          if(!flash(c))finishWork();
           done.push({item:c,...state.paperRound[c.key]});paint();
         }
         if(flash(c)){
@@ -310,7 +316,18 @@ window.P3Round = (() => {
             status=div(body,'hint p3-check-status','Your teacher receives this check automatically, without your typed answer.');
             status.setAttribute('role','status');
           }
-          exercise(body,c,complete,store,previous);
+          if(!preview&&window.P3Open?.tasks.includes(c.key)&&cloud.recordOpenWork){
+            div(body,'hint p3-open-notice','Your teacher sees activity time, whether you write and whether you open the model answer. Your text stays private.');
+            const sync=div(body,'hint p3-open-sync');
+            sync.setAttribute('role','status');
+            const notify=state=>{
+              sync.textContent=state==='pending'?messages.pending:state==='failed'?'Activity report unavailable. You can keep practising.':'';
+            };
+            openWork=window.P3Open.watch(page,c.key,row=>{
+              if(cloud===window.ClassCloud&&owner===cloud.code&&cloud.g12&&!cloud.recordOpenWork(row,notify))notify('failed');
+            });
+          }
+          exercise(body,c,complete,store,previous,openWork?.mark);
         }
       }
       paint();

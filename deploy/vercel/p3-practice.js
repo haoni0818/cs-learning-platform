@@ -229,7 +229,7 @@ window.P3Practice = (() => {
     if (['row','minterm','wrap'].includes(c.visual)) kmap(host,c,false);
     else if (['minus','ops','pop'].includes(c.visual)) stackCard(host,c);
   }
-  function exercise(body,c,complete,store,previous) {
+  function exercise(body,c,complete,store,previous,observeOpen) {
     put(body,'h2','',c.title);
     put(body,'p','prompt',c.q);
     const v=c.visual;
@@ -263,7 +263,14 @@ window.P3Practice = (() => {
     });
    }else if(!['truth','rpn'].includes(v)){
     const ans=put(body,'textarea',v==='writecode'?'code':'');
-    ans.setAttribute('aria-label','Your answer');ans.rows=v==='writecode'?6:3;ans.maxLength=5000;ans.placeholder=v==='writecode'?'Your pseudocode or working':'Your answer';ans.oninput=save;
+    ans.setAttribute('aria-label','Your answer');ans.rows=v==='writecode'?6:3;ans.maxLength=5000;ans.placeholder=v==='writecode'?'Your pseudocode or working':'Your answer';
+    let started=false;
+    ans.oninput=()=>{
+      save();
+      if(!started&&/[^\s\u200b-\u200d\ufeff]/u.test(ans.value)){
+        started=true;observeOpen?.('write');
+      }
+    };
    }
    msg=div(body,'hint statusline');msg.setAttribute('aria-live','polite');
    const commands=div(body,'flex wrap controls');
@@ -275,6 +282,7 @@ window.P3Practice = (() => {
       if (seen && result!=='self') result='shown';
       wipe(sol);
       sol.hidden=false;
+      if(!auto)observeOpen?.('view');
       const titles={first:'Correct on the first try',corrected:'Correct after a retry',shown:'Worked solution',self:'Compare your answer'};
       div(sol,'eyebrow',titles[result]);
       solution(sol,c);

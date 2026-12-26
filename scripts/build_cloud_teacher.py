@@ -207,6 +207,8 @@ def render():
         (assets / "p3-teacher.js").read_text("utf-8"),
         (assets / "p3-pairs.js").read_text("utf-8"),
         (assets / "p3-insights.js").read_text("utf-8"),
+        (assets / "p3-open.js").read_text("utf-8"),
+        (assets / "p3-open-view.js").read_text("utf-8"),
         (assets / "p3-insights-view.js").read_text("utf-8"),
         paper_card_pack.client(),
         (assets / "paper-card-teacher.js").read_text("utf-8"),

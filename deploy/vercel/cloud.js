@@ -7,7 +7,7 @@ window.ClassCloud=(()=>{
   const rest='https://firestore.googleapis.com/v1/'+documents;
   const auth='https://identitytoolkit.googleapis.com/v1/accounts:';
   const tab='cs-session:'+project+':'+new URL('./',location.href).pathname;
-  let account=null,anonymous=null,renewal=null,roundReports=null;
+  let account=null,anonymous=null,renewal=null,roundReports=null,openReports=null;
   // These references are never serialised. Restoring a session cannot
   // recreate the one-time opportunity to change a first-login password.
   let freshLogin=null,persisted=null,changing=null;
@@ -76,7 +76,7 @@ window.ClassCloud=(()=>{
       const record=await request(rest+'/members/'+a.uid,'GET',undefined,a.token);
       if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
       a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
-      roundReports?.stop();roundReports=null;
+      stopReports();
       account=a;
       persisted=null;
       freshLogin=role==='student'?{user:a,until:Date.now()+5*60000}:null;
@@ -86,7 +86,7 @@ window.ClassCloud=(()=>{
     }
   }
   function logout(){
-    roundReports?.stop();roundReports=null;
+    stopReports();
     if(account?.role==='student')try{sessionStorage.removeItem(tab);sessionStorage.removeItem(tab+':review');}catch{}
     freshLogin=null;persisted=null;
     account=null;anonymous=null;
@@ -98,9 +98,13 @@ window.ClassCloud=(()=>{
       if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){
         account=persisted=a;
         if(a.course==='g12'&&window.P3Pairs)roundReports??=startRoundReports(a.uid);
+        if(a.course==='g12'&&window.P3Open)openReports??=startRoundReports(a.uid,true);
         return a.code;
       }
-      if(a?.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
+      if(a?.uid){
+        sessionStorage.removeItem(tab+':p3:'+a.uid);
+        sessionStorage.removeItem(tab+':p3open:'+a.uid);
+      }
       if(a)sessionStorage.removeItem(tab);
       sessionStorage.removeItem(tab+':review');
     }catch{}
@@ -846,10 +850,15 @@ window.ClassCloud=(()=>{
   }
   const library='g12Weeks/library/',gradeRoster=new WeakMap();
   const libraryOverview=new WeakMap(),receiptHint=new WeakMap();
-  // Only new paired checks enter this queue. Never infer a report from
-  // private review history, profile imports, paper drafts or submissions.
-  function startRoundReports(uid){
-    const key=tab+':p3:'+uid,pending=new Map(),delays=[3000,15000,60000];
+  function stopReports(){
+    roundReports?.stop();roundReports=null;
+    openReports?.stop();openReports=null;
+  }
+  // Keep new observations separate from study history and from each other.
+  // Paired checks are immutable. An open response replaces just its own
+  // pending visit snapshot, including when a prior checkpoint is in flight.
+  function startRoundReports(uid,open=false){
+    const key=tab+(open?':p3open:':':p3:')+uid,pending=new Map(),delays=[3000,15000,60000];
     let stopped=false;
     const active=()=>!stopped&&account?.uid===uid&&account.role==='student'&&
       account.course==='g12'&&account.until>Date.now();
@@ -859,25 +868,37 @@ window.ClassCloud=(()=>{
         else sessionStorage.removeItem(key);
       }catch{} // Storage pressure must not block practice or the normal progress queue.
     }
-    function add(row,notify){
-      if(!active()||!window.P3Pairs.valid(row)||pending.has(row.task))return;
-      const {task,rating,outcome}=row;
-      const entry={row:{task,rating,outcome},notify,busy:false,retries:0};
-      pending.set(task,entry);
+    function add(raw,notify){
+      if(!active())return;
+      let row;
+      if(open)row=window.P3Open.clean(raw);
+      else if(window.P3Pairs.valid(raw))row={task:raw.task,rating:raw.rating,outcome:raw.outcome};
+      if(!row)return;
+      const id=open?row.task+'_'+row.visit:row.task;
+      const current=pending.get(id);
+      if(current){
+        if(!open)return;
+        current.row=row;current.notify=notify;current.retries=0;
+        return current;
+      }
+      const entry={row,id,notify,busy:false,retries:0};
+      pending.set(id,entry);
       return entry;
     }
     async function send(entry){
-      if(!active()||entry.busy||pending.get(entry.row.task)!==entry)return;
+      if(!active()||entry.busy||pending.get(entry.id)!==entry)return;
       clearTimeout(entry.timer);entry.busy=true;
+      const row=entry.row;
       let state;
-      try{state=await sendP3Check(entry.row)?'recorded':'existing';}
+      try{state=await (open?sendOpenWork(row):sendP3Check(row))?'recorded':'existing';}
       catch(e){state=[400,403,404].includes(e.status)?'failed':'pending';}
       entry.busy=false;
       if(!active())return;
+      if(entry.row!==row){send(entry);return}
       if(state==='pending'){
         if(entry.retries<delays.length)entry.timer=setTimeout(()=>send(entry),delays[entry.retries++]);
       }else{
-        pending.delete(entry.row.task);
+        pending.delete(entry.id);
         persistQueue();
       }
       entry.notify?.(state);
@@ -929,6 +950,51 @@ window.ClassCloud=(()=>{
       if(e.reason==='ALREADY_EXISTS')return false;
       throw e;
     }
+  }
+  function recordOpenWork(row,notify){
+    return openReports?.record(row,notify)??false;
+  }
+  async function sendOpenWork(row){
+    const a=classMember('student');
+    if(a.course!=='g12'||!window.P3Open.clean(row))throw Error('Unavailable practice report.');
+    const {task,visit,phase,seconds,before}=row;
+    const name=documents+'/p3OpenWork/'+a.uid+'_'+task+'_'+visit;
+    const fields={task:str(task),visit:str(visit),phase:str(phase),seconds:num(seconds),before:num(before)};
+    const write={update:{name,fields},updateTransforms:transform};
+    const res=await classRequest(a,':commit','POST',{writes:[write]},true);
+    if(!res?.writeResults?.[0]?.updateTime)throw Error('Practice report not confirmed.');
+    return true;
+  }
+  // Fetch only when a teacher opens the open-response tab. Keep the list
+  // of account codes out of other reports and all image and CSV exports.
+  async function readOpenWork(){
+    const a=classMember('teacher');
+    const [members,records]=await Promise.all([
+      list(a,'members',['role','course','code']),
+      list(a,'p3OpenWork',['task','visit','phase','seconds','before','received'])
+    ]);
+    if(account!==a)throw Error('Signed out');
+    const roster=new Map();
+    for(const doc of members){
+      const f=doc.fields;
+      if(f?.role?.stringValue!=='student'||f?.course?.stringValue!=='g12')continue;
+      if(!/^CS-[0-9A-F]{8}$/.test(f.code?.stringValue))throw Error('Invalid class account.');
+      roster.set(id(doc),f.code.stringValue);
+    }
+    const codes=[...roster.values()].sort(),rows=[];
+    if(new Set(codes).size!==codes.length)throw Error('Duplicate account.');
+    for(const doc of records){
+      const f=doc.fields;
+      const row=window.P3Open.clean({task:f?.task?.stringValue,visit:f?.visit?.stringValue,
+        phase:f?.phase?.stringValue,seconds:Number(f?.seconds?.integerValue),before:Number(f?.before?.integerValue)});
+      const time=Date.parse(f?.received?.timestampValue),created=Date.parse(doc.createTime);
+      if(!row||!Number.isFinite(time)||!Number.isFinite(created))throw Error('Invalid practice report.');
+      const suffix='_'+row.task+'_'+row.visit;
+      if(!id(doc).endsWith(suffix))throw Error('Invalid practice reference.');
+      const code=roster.get(id(doc).slice(0,-suffix.length));
+      if(code)rows.push({...row,code,created,day:Math.floor((time+28800000)/86400000)});
+    }
+    return {codes,rows,today:shanghaiDay()};
   }
   async function readP3Insights(){
     const a=classMember('teacher');
@@ -1308,7 +1374,7 @@ window.ClassCloud=(()=>{
   const weekly=/*CLASS_WEEKS*/null;
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get g12(){return account?.role==='student'&&account.course==='g12';},
-    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
+    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,recordOpenWork,readOpenWork,
     assist:localAssistant(),
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),

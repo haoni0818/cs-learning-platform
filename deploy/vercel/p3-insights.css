@@ -43,3 +43,9 @@
  .evidence .ev-group{gap:6px}
  .evidence .ev-grade strong{font-size:15px}
 }
+.evidence .ev-open .ev-title{margin-top:14px}
+.evidence .ev-open .ev-filters>.ev-group{min-width:0;max-width:100%}
+.evidence .ev-open .ev-filters select{max-width:100%;text-overflow:ellipsis}
+.evidence .ev-open table td,.evidence .ev-open table th{white-space:nowrap}
+.evidence .ev-open table td:nth-child(3){color:#086854}
+.evidence .ev-open-detail table td:nth-child(3){color:#16394e;font-weight:400}
