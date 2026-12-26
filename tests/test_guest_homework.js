@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const week = require('../deploy/vercel/week-one.js');
 const client = readFileSync(path.join(__dirname,'../deploy/vercel/homework.js'),'utf8');
-const close = '2026-12-28T23:59:59.999+08:00';
+const close = '2026-12-30T23:59:59.999+08:00';
 
 // Only the DOM operations used by the local homework screens. Drive the
 // actual event handlers without a browser, storage or network dependency.
@@ -111,7 +111,7 @@ test('a failed or repeated submit can never invent an extra version', () => {
   assert.equal(versions.length,1);
   assert.equal(draft,null);
   assert.deepEqual(Object.keys(versions[0]).sort(), ['answers','submitted','version']);
-  assert.equal(versions[0].submitted,'2026-12-28T15:59:59.999Z');
+  assert.equal(versions[0].submitted,'2026-12-30T15:59:59.999Z');
   assert.match(p.get('hw-time').textContent,/On time/);
   for (const item of week.items) assert.equal(versions[0].answers[item.id],item.answer);
   assert.equal(p.find('hw-mistakes').length,0);
@@ -144,7 +144,7 @@ test('edits keep earlier answers private and intact, scores are recomputed and t
   p.fail = false;
   submit.onclick();
   assert.equal(p.state.homework.versions[0],first);
-  assert.equal(p.state.homework.versions[1].submitted,'2026-12-28T16:00:00.000Z');
+  assert.equal(p.state.homework.versions[1].submitted,'2026-12-30T16:00:00.000Z');
   assert.equal(p.state.homework.versions[1].version,2);
   assert.match(p.get('hw-time').textContent,/Late/);
   assert.equal(p.find('hw-miss').length,1);

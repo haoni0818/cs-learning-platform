@@ -42,8 +42,8 @@ const key=week.items[0].id;
 function exportFile() {
   const answers = Object.fromEntries(week.items.map(item => [item.id, item.answer]));
   return {format:'cs-learning-homework-v1', assignment:week.id, profile:code, versions:[
-    {version:1, submitted:'2026-12-28T15:59:59.999Z', answers:{...answers, [key]:'3000'}},
-    {version:2, submitted:'2026-12-28T16:00:00.000Z', answers},
+    {version:1, submitted:'2026-12-30T15:59:59.999Z', answers:{...answers, [key]:'3000'}},
+    {version:2, submitted:'2026-12-30T16:00:00.000Z', answers},
   ]};
 }
 const two=exportFile(), one=exportFile();
@@ -62,10 +62,10 @@ assert.equal(merge(first), 'duplicate');
 two.versions[0].answers = Object.fromEntries(Object.entries(two.versions[0].answers).reverse());
 assert.equal(merge(JSON.stringify(two)), 'duplicate');
 assert.deepEqual(records.get(code).map(v => [v.late, v.score]), [[false,7],[true,8]]);
-assert.equal(Reader.time(records.get(code)[1].stamp), '2026-12-29 00:00:00');
+assert.equal(Reader.time(records.get(code)[1].stamp), '2026-12-31 00:00:00');
 const exported=csv();
 assert.equal(exported.charCodeAt(0), 0xfeff);
-assert.match(exported, /"CS-4A7B81EF","2","2026-12-29 00:00:00","Late","7","8","8"/);
+assert.match(exported, /"CS-4A7B81EF","2","2026-12-31 00:00:00","Late","7","8","8"/);
 assert.ok(!exported.includes('3000') && !exported.includes('3072'));
 for (const mutate of [
   p=>p.profile='=CMD()', p=>p.profile='CS-4a7b81ef', p=>p.assignment='other',
@@ -74,7 +74,7 @@ for (const mutate of [
   p=>p.versions[1].version=3, p=>p.versions[0].version='1',
   p=>p.versions[1].answers[key]=null, p=>p.versions[0].answers[key]='=SUM(1,2)',
   p=>p.versions[0].submitted='2026-02-29T12:00:00.123Z',
-  p=>p.versions[0].submitted='2026-12-28T23:59:59.999+08:00',
+  p=>p.versions[0].submitted='2026-12-30T23:59:59.999+08:00',
 ]) {
   const file=exportFile();
   mutate(file);
@@ -89,7 +89,7 @@ many.versions.push({...many.versions[0],version:101});
 assert.throws(()=>read(JSON.stringify(many)));
 assert.equal(csv(),exported);
 for (const change of [
-  v=>v.answers[key]='3001', v=>v.submitted='2026-12-28T15:59:59.998Z'
+  v=>v.answers[key]='3001', v=>v.submitted='2026-12-30T15:59:59.998Z'
 ]) {
   clear();
   const other=exportFile();

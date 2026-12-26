@@ -20,16 +20,18 @@ test('existing answers stay as plain text unless every character fits in the edi
     assert.equal(matchable(text,2,2),false);
   }
 });
-for(const [course,day] of [['g11','28'],['g12','27']]){
+for(const course of ['g11','g12']){
   test(course+' uses server receipts through 23:59 Shanghai and retains the last on-time revision',()=>{
-    const before={version:1,received:'2026-12-'+day+'T15:59:59.999Z'};
-    const after={version:2,received:'2026-12-'+day+'T16:00:00.000Z',submitted:before.received};
+    const before={version:1,received:'2026-12-30T15:59:59.999Z'};
+    const after={version:2,received:'2026-12-30T16:00:00.000Z',submitted:before.received};
     const counts=ctx.window.WeekOneReceipts.summary(course,[
       {code:'first',versions:[before,after]}, {code:'second',versions:[{...after,version:1}]},
       {code:'third',versions:[]},{code:'fourth',versions:[{version:1}]},
       {code:'fifth',versions:null},
+      {code:'extended',versions:[{version:1,received:'2026-12-29T16:00:00.000Z'}]},
     ]);
-    assert.equal(counts.onTime.length,1);
+    assert.equal(counts.onTime.length,2);
+    assert.match(counts.onTime[1],/^extended · V1 .*30 Dec.*00:00:00$/);
     assert.match(counts.onTime[0],/^first · V1 .*23:59:59 · Later revision V2 .*00:00:00$/);
     assert.equal(counts.late.length,1);
     assert.match(counts.late[0],/^second · V1 /);

@@ -394,7 +394,7 @@ window.PaperPack=(()=>{
     overview.hidden=true;
     const desk=window.StudyDesk;
     const expired=()=>!!desk&&desk.closed(due);
-    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':'Due 28 Dec · 23:59 Shanghai');
+    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':'Due Wed 30 Dec · 23:59 Shanghai');
 
     const error=add(root,'p','pp-error');
     error.setAttribute('role','alert');

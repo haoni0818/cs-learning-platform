@@ -3,9 +3,9 @@ window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
   const workspace=window.HomeworkWorkspace;
   const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
-  const deadline=Date.parse('2026-12-28T00:00:00+08:00');
+  const deadline=Date.parse('2026-12-31T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const due='Due 27 Dec · 23:59 Shanghai';
+  const due='Due Wed 30 Dec · 23:59 Shanghai';
   const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));

@@ -2,7 +2,7 @@
 // Only uses the already validated, submitted histories on the teacher page.
 // Device clocks, assignment drafts and later revisions never replace a receipt.
 window.WeekOneReceipts=(()=>{
-  const dates={g11:'2026-12-28',g12:'2026-12-27'};
+  const dates={g11:'2026-12-30',g12:'2026-12-30'};
   const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',month:'short',
     day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
   function summary(course,rows){

@@ -47,6 +47,7 @@ def exercise(base, new_page):
     ui.click(p, "Close contributors")
     ui.sign_in(p, base, j, route="homework")
     p.wait_for_selector(".pp-view canvas[data-ready]")
+    expect(p.locator(".sd-due")).to_contain_text("Due Wed 30 Dec · 23:59 Shanghai")
     check_notes(p)
     paper.size(p, 320)
     paper.step(p, 7)
@@ -76,6 +77,7 @@ def exercise(base, new_page):
     assert ui.request(draft, j["token"]) == copy
     g = new_page(390)
     ui.sign_in(g, base, s, route="homework")
+    expect(g.locator(".library-note").filter(has_text="Due Wed 30 Dec · 23:59 Shanghai")).to_be_visible()
     ui.click(g, "Start homework →")
     check_notes(g)
     expect(g.locator(".library-bar")).to_contain_text(CREDIT)
@@ -93,6 +95,7 @@ def exercise(base, new_page):
     for selector, student in [("#paper-deadlines", j), ("#g12-teacher .receipt-check", s)]:
         check = teacher.locator(selector)
         expect(check).to_contain_text("Not submitted · 1", timeout=15000)
+        expect(check.locator("summary")).to_have_text("Deadline check · 2026-12-30 at 23:59 Shanghai")
         expect(check).to_contain_text(student["code"])
         expect(check).to_contain_text("On time · 0")
         expect(check).to_contain_text("Late only · 0")

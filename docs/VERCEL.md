@@ -84,11 +84,11 @@ The 34 parts still save as eight text answers. **Plain text** keeps the original
 
 **My notes** keeps personal notes in this browser for the current profile. Notes stay out of submissions. G11 learners can turn on account auto-save while the paper is open. Saving a private draft leaves the next submission number unchanged. Jenny Jia · Class of 2028 contributed the notebook, interactive answer tools, teacher preview and English report interface in [PR #2](https://github.com/haoni0818/cs-learning-platform/pull/2).
 
-Use **Refresh class** and open **Deadline check** for each Week 1 assignment. The last on-time receipt is shown separately from a later revision. G12 includes all of 27 December 2026 and G11 includes all of 28 December 2026, Shanghai time. Only submitted versions count. This check uses the receipts already loaded by the teacher page. It never collects drafts or schedules a job.
+Use **Refresh class** and open **Deadline check** for each Week 1 assignment. The last on-time receipt is shown separately from a later revision. Both G11 and G12 are due Wednesday 30 December 2026 at 23:59 Shanghai time. Receipts through the end of that minute count as on time. Only submitted versions count. This check uses the receipts already loaded by the teacher page. It never collects drafts or schedules a job.
 
 ## G12
 
-[Library systems](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-homework) is due Sunday 27 December 2026 at 23:59 Shanghai time. Late versions are accepted and labelled. The six original tasks take about 40 minutes and carry 30 marks. The Python questions reuse two practice exercises. The other four cover clauses, facts, rules, goals, indexed addressing, tracing and writing a short program.
+[Library systems](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-homework) is due Wednesday 30 December 2026 at 23:59 Shanghai time. Late versions are accepted and labelled. The six original tasks take about 40 minutes and carry 30 marks. The Python questions reuse two practice exercises. The other four cover clauses, facts, rules, goals, indexed addressing, tracing and writing a short program.
 
 1. Sign in using the G12 code, change your initial password and choose **Start homework**. Keep names and contact details out of your work.
 2. Complete both Python classes. **Check code** runs five checks locally per class. The teacher awards the marks. Use the question numbers to switch questions. Answer Q3 and Q4 by part. In Q5, add one row for each load and write the final value and explanation separately. **Plain text** lets you edit the combined answer. Earlier answers keep their text layout if they cannot be split exactly. Wait for **Draft saved to your account** before switching devices.

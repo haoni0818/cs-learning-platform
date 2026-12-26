@@ -14,7 +14,7 @@ After both goals, [Today](https://haoni0818.github.io/cs-learning-platform/?v=99
 
 **[Chapter 2 · Explain it](https://haoni0818.github.io/cs-learning-platform/?v=99#explain-it)** includes 54 short questions about networks. Write an explanation, compare it with two key ideas and try a different scenario. [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes) keeps the exact questions you want to revisit. Your wording stays in the open exercise.
 
-**[G12 homework · Library systems](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-homework)** covers Python classes, declarative programming and assembly language. Sign in with a G12 code. Allow 40 minutes for six questions worth 30 marks. Submit by 27 December 2026 at 23:59 Shanghai time. [Submission and marking guide](docs/VERCEL.md#g12)
+**[G12 homework · Library systems](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-homework)** covers Python classes, declarative programming and assembly language. Sign in with a G12 code. Allow 40 minutes for six questions worth 30 marks. Submit by Wednesday 30 December 2026 at 23:59 Shanghai time. [Submission and marking guide](docs/VERCEL.md#g12)
 
 **[Short answer practice](https://haoni0818.github.io/cs-learning-platform/?v=99#g12-examples)** offers 24 original examples in six groups. Write a line of Python, build a rule or trace a branch. Choose **Try a similar question** after a check flags a problem or when reviewing a marked G12 answer. Your draft and marks stay unchanged. [How to retry](docs/VERCEL.md#short-answer-practice)
 

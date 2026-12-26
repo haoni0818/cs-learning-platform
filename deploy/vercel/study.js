@@ -677,7 +677,7 @@
     number:i+1,name:'Homework Q'+(i+1)+' · '+item.topic,items:window.GuestTransfer.items[item.id],
   }]));
   const followRows=()=>window.GuestFollowUp.rows(state,day());
-  const deadline='2026-12-28T23:59:59.999+08:00';
+  const deadline='2026-12-30T23:59:59.999+08:00';
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);

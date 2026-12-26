@@ -13,7 +13,7 @@ READER = r"""
 
 const Reader = (() => {
   const week = window.WeekOne;
-  const deadline = Date.parse('2026-12-28T23:59:59.999+08:00');
+  const deadline = Date.parse('2026-12-30T23:59:59.999+08:00');
   const limit = 256 * 1024;
   const keys = week.items.map(item => item.id);
   const records = new Map(), conflicts = new Map();
@@ -645,7 +645,7 @@ PAGE = """<!doctype html>
 """ + CLASS_PANELS + """
 <section class="panel" id="results" hidden>
   <div class="bar"><h2 id="total">Results</h2><button id="save" disabled>Export scores to CSV</button></div>
-  <p class="hint">Chapter 1 · Due 28 December 2026, end of day (UTC+8). One practice point per answer. Codes and submission times are unverified. Practice scores are unofficial.</p>
+  <p class="hint">Chapter 1 · Due Wednesday 30 December 2026, end of day (UTC+8). One practice point per answer. Codes and submission times are unverified. Practice scores are unofficial.</p>
   <p>Select a learner code to see individual answers and earlier versions.</p>
   <div class="scroll"><table>
     <thead><tr><th>Code</th><th>Latest</th><th>First score</th><th>Latest score</th><th>Submitted (UTC+8)</th><th>Timing</th></tr></thead>

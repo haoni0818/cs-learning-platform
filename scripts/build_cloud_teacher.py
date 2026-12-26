@@ -163,7 +163,7 @@ PAGE = """<!doctype html>
       <thead><tr><th>Account</th><th>Version</th><th>First</th><th>Latest</th><th>Last received</th><th>Device time</th><th>Device status</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
-    <p class="hint">All times in Shanghai (UTC+8). Last received is the server receipt. On time and late use the student's device clock against the end of 28 December 2026. Scores are for practice.</p>
+    <p class="hint">All times in Shanghai (UTC+8). Last received is the server receipt. On time and late use the student's device clock against the end of 30 December 2026. Scores are for practice.</p>
   </section>
   <section class="panel" id="details" hidden></section>
 """ + _HEADING + _ADAPTED + """
