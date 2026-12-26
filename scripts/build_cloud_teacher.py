@@ -2,7 +2,7 @@
 
 import json
 
-from scripts import build_vercel, build_week_reader as reader, paper_card_pack
+from scripts import build_vercel, build_week_reader as reader, paper_card_pack, p3_round_pack
 
 
 CSS = """
@@ -100,6 +100,7 @@ PAGE = """<!doctype html>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details class="panel" id="p3-insights"><summary>Learning analytics · Week 1 and G12 Paper 3</summary></details>
   <details class="panel wk-panel" id="weekly-teacher">
     <summary>Weekly assignments · Week 2 onwards</summary>
     <div id="weekly-tools" class="wk"></div>
@@ -130,6 +131,7 @@ PAGE = """<!doctype html>
       <div id="paper-view"></div>
     </details>
   </section>
+  <details id="p3-round-teacher" class="panel"><summary>Paper 3 quick rounds · G12</summary></details>
   <details id="paper-card-teacher" class="panel"><summary>Paper 3 flashcards</summary></details>
   <details id="question-review" class="panel">
     <summary>Question review <span id="review-total"></span></summary>
@@ -200,6 +202,12 @@ def render():
         (assets / "g12-insights.js").read_text("utf-8"),
         (assets / "week-one-receipts.js").read_text("utf-8"),
         (assets / "g12-teacher.js").read_text("utf-8"),
+        p3_round_pack.client(),
+        (assets / "p3-practice.js").read_text("utf-8"),
+        (assets / "p3-teacher.js").read_text("utf-8"),
+        (assets / "p3-pairs.js").read_text("utf-8"),
+        (assets / "p3-insights.js").read_text("utf-8"),
+        (assets / "p3-insights-view.js").read_text("utf-8"),
         paper_card_pack.client(),
         (assets / "paper-card-teacher.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
@@ -226,6 +234,8 @@ def render():
              + (assets / "g12-insights.css").read_text("utf-8")
              + (assets / "teacher-goals.css").read_text("utf-8")
              + (assets / "teacher-topics.css").read_text("utf-8")
+             + (assets / "p3-round.css").read_text("utf-8")
+             + (assets / "p3-insights.css").read_text("utf-8")
              + (assets / "paper-card-teacher.css").read_text("utf-8")
              + (assets / "teacher-papers.css").read_text("utf-8")
              + (assets / "teacher-group.css").read_text("utf-8")

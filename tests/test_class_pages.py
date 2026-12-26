@@ -45,6 +45,14 @@ class ClassPages(unittest.TestCase):
             self.assertNotIn('window.CloudProgress=', (guest/'study.js').read_text('utf8'))
             manifest = json.loads((Path(__file__).parents[1] / 'scripts/paper_card_digests.json').read_text('utf8'))
             self.assertEqual(len(manifest['digests']), 380)
+            pins = release.p3_round_pack.manifest()
+            self.assertEqual(sum(key.startswith('f') for key in pins), 305)
+            self.assertEqual(sum(key.startswith('d') for key in pins), 55)
+            self.assertNotIn('window.P3Pack =', (guest / 'study.js').read_text('utf8'))
+            for target_page in (teacher, (target / 'study.js').read_text('utf8')):
+                self.assertIn(release.p3_round_pack.compact(pins), target_page)
+                self.assertNotIn('/*P3_INDEX*/', target_page)
+                self.assertNotIn('G12-Paper3-Pack.json', target_page)
             for page in (teacher, (target/'study.js').read_text('utf8')):
                 self.assertIn(json.dumps(manifest, separators=(',', ':')), page)
                 self.assertNotIn('/*PAPER_CARD_MANIFEST*/null', page)

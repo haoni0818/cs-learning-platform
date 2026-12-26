@@ -75,6 +75,8 @@
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
     window.PaperCardTeacher?.stop();
+    window.P3Teacher?.stop();
+    window.P3InsightsView?.stop();
     el('adapted-practice').open = false;
     el('lesson-focus').hidden = true;
     el('lesson-focus').replaceChildren();
@@ -223,7 +225,9 @@
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();
-        if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
+        window.P3Teacher?.start();
+        window.P3InsightsView?.start();
+        if(!el('paper-card-teacher')?.open&&!el('p3-insights')?.open)el('class-heading').focus({preventScroll:true});
       }
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.

@@ -36,6 +36,7 @@ venv/
 !/deploy/vercel/board-codes.json
 # SHA-256 fingerprints of public PR #1 drafts, never the drafts or notes.
 !/scripts/paper_card_digests.json
+!/scripts/p3_round_digests.json
 *.token
 *secret*
 *credential*

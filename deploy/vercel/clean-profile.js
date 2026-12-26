@@ -237,6 +237,10 @@ window.CleanProfile = (() => {
         (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
       }
     }
+    if (map(state.paperRound) && window.ClassCloud?.g12) {
+      const round=window.P3Round?.clean(state.paperRound);
+      if (round && Object.keys(round).length) clean.paperRound=round;
+    }
     // Similar examples store practice outcomes only. A response, a draft or
     // a teacher comment must never enter the progress payload through here.
     if (map(state.g12Recall)) {

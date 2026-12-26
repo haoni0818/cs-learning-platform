@@ -839,9 +839,103 @@ window.ClassCloud=(()=>{
   }
   const library='g12Weeks/library/',gradeRoster=new WeakMap();
   const libraryOverview=new WeakMap(),receiptHint=new WeakMap();
+  // A deliberate share creates a separate, immutable observation. An
+  // ambiguous network response can be retried with the same document ID.
+  async function shareP3Check(row){
+    const a=classMember('student'),pairs=window.P3Pairs;
+    if(a.course!=='g12'||!pairs?.valid(row))throw Error('Unavailable class report.');
+    const {task,rating,outcome}=row;
+    const path='/p3RoundChecks/'+a.uid+'_'+task;
+    const fields={task:str(task),rating:str(rating),outcome:str(outcome)};
+    const write={update:{name:documents+path,fields},currentDocument:{exists:false},updateTransforms:transform};
+    try{
+      const res=await classRequest(a,':commit','POST',{writes:[write]});
+      if(!res?.writeResults?.[0]?.updateTime)throw Error('Share not confirmed.');
+      return true;
+    }catch(e){
+      if(e.reason==='ALREADY_EXISTS')return false;
+      throw e;
+    }
+  }
+  async function readP3Insights(){
+    const a=classMember('teacher');
+    // No private progress, authentication history, drafts, answers or names.
+    const [members,papers,versions,checks]=await Promise.all([
+      list(a,'members',['role','course']),list(a,paperPath.slice(1)+'/handins',['uid','version']),
+      list(a,library+'versions',['uid','version']),list(a,'p3RoundChecks',['task','rating','outcome','received'])
+    ]);
+    if(account!==a)throw Error('Signed out');
+    const groups={g11:new Set(),g12:new Set()};
+    for(const doc of members){
+      if(doc.fields?.role?.stringValue!=='student')continue;
+      const key=doc.fields.course?.stringValue??'g11';
+      if(key==='g11'||key==='g12')groups[key].add(id(doc));
+    }
+    const week=(group,docs)=>{
+      const submitted=new Set();
+      for(const doc of docs){
+        const uid=doc.fields?.uid?.stringValue,n=doc.fields?.version?.integerValue;
+        if(group.has(uid)&&/^[1-9][0-9]*$/.test(n)&&id(doc)===uid+'_'+n)submitted.add(uid);
+      }
+      return {size:group.size,submitted:submitted.size};
+    };
+    const participants=new Map(),rows=[];
+    for(const doc of checks){
+      const f=doc.fields,task=f?.task?.stringValue;
+      const row={task,rating:f?.rating?.stringValue,outcome:f?.outcome?.stringValue};
+      const timestamp=Date.parse(f?.received?.timestampValue);
+      if(!window.P3Pairs.valid(row)||!Number.isFinite(timestamp)||!id(doc).endsWith('_'+task))
+        throw Error('Unexpected report format.');
+      const uid=id(doc).slice(0,-task.length-1);
+      if(!groups.g12.has(uid))continue;
+      if(!participants.has(uid))participants.set(uid,participants.size);
+      rows.push({...row,person:participants.get(uid),day:Math.floor((timestamp+28800000)/86400000)});
+    }
+    return {week:[week(groups.g11,papers),week(groups.g12,versions)],rows,today:shanghaiDay()};
+  }
   // A single immutable source revision and one atomically replaced selection.
   // Review notes, private drafts, and membership identifiers never go here.
   const cardPath='/'+library+'collections/pr1';
+  const roundPath='/'+library+'collections/round1';
+  async function paperRound(){
+    const a=classMember();
+    if(a.role!=='teacher'&&a.course!=='g12')throw Error('Use your G12 account.');
+    let doc;
+    try{doc=await classRequest(a,roundPath,'GET');}
+    catch(e){
+      if(account!==a)throw Error('Signed out');
+      if(e.status===404)return {items:[],stamp:null};
+      throw e;
+    }
+    const f=doc?.fields,json=f?.items?.stringValue;
+    if(f?.revision?.stringValue!==window.P3Pack.revision||Object.keys(f).length!==3||
+       !cardStamp(doc.updateTime)||!cardStamp(f.published?.timestampValue)||
+       typeof json!=='string'||json.length>180000)throw invalidCards();
+    const items=await window.P3Pack.verify(JSON.parse(json));
+    if(account!==a)throw Error('Signed out');
+    if(JSON.stringify(items)!==json)throw invalidCards();
+    return {items,stamp:doc.updateTime};
+  }
+  async function publishRound(selection,stamp){
+    const a=classMember('teacher');
+    if(stamp!==null&&!cardStamp(stamp))throw invalidCards();
+    const items=await window.P3Pack.verify(selection);
+    if(account!==a)throw Error('Signed out');
+    const fields={revision:str(window.P3Pack.revision),items:str(JSON.stringify(items))};
+    const write={update:{name:documents+roundPath,fields},
+      currentDocument:stamp===null?{exists:false}:{updateTime:stamp},
+      updateTransforms:[{fieldPath:'published',setToServerValue:'REQUEST_TIME'}]};
+    try{
+      const result=await classRequest(a,':commit','POST',{writes:[write]});
+      const updated=result?.writeResults?.[0]?.updateTime;
+      if(account!==a||!cardStamp(updated))throw Error('Reload to check publication.');
+      return {items,stamp:updated};
+    }catch(e){
+      if([404,409,412].includes(e.status)||['ABORTED','ALREADY_EXISTS','FAILED_PRECONDITION'].includes(e.reason))
+        throw Error('Selection changed. Reload before publishing again.');
+      throw e;
+    }
+  }
   const cardRevision='abf8e9ca58bef80c00f84fd4df0fce710627b566';
   const cardStamp=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(t)&&Number.isFinite(Date.parse(t));
   const invalidCards=()=>Object.assign(Error('Could not verify this flashcard selection.'),{code:'invalid'});
@@ -1141,7 +1235,7 @@ window.ClassCloud=(()=>{
   const weekly=/*CLASS_WEEKS*/null;
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get g12(){return account?.role==='student'&&account.course==='g12';},
-    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,
+    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,shareP3Check,readP3Insights,
     assist:localAssistant(),
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),

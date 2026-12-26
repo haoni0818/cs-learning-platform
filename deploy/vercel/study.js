@@ -131,6 +131,7 @@
     window.WeeklyStudent?.stop();
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
+    window.P3Round?.stop();
     refreshPapers=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
@@ -555,6 +556,7 @@
   function decks(plan){
     cardToolbar(plan);
     if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12){
+      window.P3Round?.mount(app,{state,save,today:day});
       window.PaperCardShelf?.mount(app,{add,button,state,save,today:day});
     }
     const grid=add(app,'section','decks');
@@ -1012,7 +1014,7 @@
       const groups=[...reports.values()];
       total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
       const empty=wrap.querySelector('.empty-book');
-      if(empty)empty.hidden=groups.length<4||groups.some(r=>r.visible);
+      if(empty)empty.hidden=groups.length<(profiles.cloud&&window.ClassCloud?.g12&&window.P3Round?5:4)||groups.some(r=>r.visible);
     };
     const refreshNetwork=window.NetworkExplain.mistakes(wrap,{state,save,today:day,add,button,report:report('network'),
       returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
@@ -1029,6 +1031,7 @@
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
+      window.P3Round?.mount(wrap,{state,save,today:day,report:report('round')});
       const reportCards=report('cards');
       if(window.PaperCardShelf)window.PaperCardShelf.mount(wrap,{add,button,state,save,today:day,
         when,report:reportCards,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
@@ -1474,6 +1477,8 @@
     const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
     const counter=add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
+    if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12)
+      window.P3Round?.mount(app,{state,save,today:day});
     if(!state.chapter){
       const activities=cases.options(app,state,today,openCase);
       labs.tile(activities,state,openLab,{add,button});
