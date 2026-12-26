@@ -40,7 +40,7 @@ window.P3Pairs=(()=>{
     ['first','fixed','miss','help'].includes(r.outcome);
 
   // Only the first attempt in this account qualifies. Keep the event in
-  // this round, separate from the mutable review schedule, until shared.
+  // this round, separate from the mutable review schedule, until settled.
   function track(task,done,previous){
     if(previous||!tasks.includes(task))return null;
     const pair=done.filter(x=>matches(task,x.item.key));

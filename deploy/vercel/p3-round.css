@@ -160,5 +160,5 @@
 .p3-round .p3-symbol[data-art="fcfs"] i:nth-child(2){margin-left:25%;opacity:.75}
 .p3-round .p3-symbol[data-art="fcfs"] i:last-child{margin-left:50%;opacity:.55}
 .p3-round .p3-symbol[data-art="writecode"]{font:700 19px/1 ui-monospace,monospace;color:#3768a3}
-.p3-round .p3-share{margin:20px 0 0;padding:16px;border:1px solid #d3e6df;background:#f7fbf9;border-radius:12px;display:grid;gap:7px;justify-items:start}
-.p3-round .p3-share [role=status]:empty{display:none}
+.p3-round .p3-report{margin:20px 0 0;padding:16px;border:1px solid #d3e6df;background:#f7fbf9;border-radius:12px;display:grid;gap:7px;justify-items:start}
+.p3-round .p3-report [role=status]:empty{display:none}

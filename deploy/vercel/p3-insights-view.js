@@ -126,16 +126,16 @@ window.P3InsightsView=(()=>{
       sub(c.again?t('有 '+c.again+' 次首答对应“再练”，可在“自评与首答”中查看。',
         c.again+' checks followed an Again rating. See Self-ratings for details.'):
         t('还没有足够的记录来判断学生能否运用记住的概念。','There is not enough evidence to assess how well students can apply these concepts.'));
-      const steps=[t('评价相关短卡','Rate linked cards'),t('首次作答并核对','Check a new problem'),t('自愿分享本轮结果','Share the result')];
+      const steps=[t('评价相关短卡','Rate linked cards'),t('首次作答并核对','Check a new problem'),t('系统自动记录结果','Automatic report')];
       steps.forEach((str,i)=>{
         const x=52+i*372;
         rect(x,260,350,162,'#f3f7f9',12);text('0'+(i+1),x+25,310,27,teal,700);
         text(str,x+25,366,22,ink,650,'left',300);
       });
-      note(t('先看帮助 '+c.help+' 次，均未计入首答。开放题、单独练习和未分享的作答不参与比较。',c.help+' help-first checks excluded. Open responses, practice-only and unshared work are outside this comparison.'));
+      note(t('先看帮助 '+c.help+' 次，均未计入首答。开放题、单独练习和未同步的作答不参与比较。',c.help+' help-first checks excluded. Open responses, practice-only and unsynced work are outside this comparison.'));
     }else if(mode==='compare'){
       title(t('自评和首答结果是否一致？','Do card ratings match first attempts?'));
-      sub(t(s.paired+' 个账号分享了 '+total+' 次可比较的首答。每个账号每题只计一次。',total+' comparable first checks shared by '+s.paired+' accounts. Each account counts once per problem.'));
+      sub(t(s.paired+' 个账号共完成 '+total+' 次可比较的首答。每个账号每题只计一次。',total+' comparable first checks from '+s.paired+' accounts. Each account counts once per problem.'));
       key(55,225,teal,t('首答正确','Correct first try'));key(261,225,rust,t('首答错误','Incorrect first try'));
       [[c.known,c.wrong,t('相关卡全选记住','All linked cards marked Got it')],[c.again,c.againWrong,t('至少一张需再练','At least one card marked Again')]].forEach(([n,bad,name],i)=>{
         const y=286+i*128;
@@ -157,7 +157,7 @@ window.P3InsightsView=(()=>{
       rect(52,242,1096,213,'#eff7f5',12);
       text('0 / '+c.known,600,320,52,teal,750,'center');
       text(t('首答错 / 自评记住','Missed / Got it'),600,395,21,grey,550,'center');
-      note(t('只统计主动分享的记录，不能据此判断全班均已掌握。','Only voluntary shares are included. Class-wide mastery remains unknown.'));
+      note(t('仅含已收到的配对记录，不能据此判断全班均已掌握。','Only received pairs count. Class-wide mastery remains unknown.'));
     }else{
       const showFixed=mode==='retry';
       title(showFixed?t('自评记住后做错的题，有多少当场改对？','How many missed checks were corrected in the round?'):
@@ -182,19 +182,21 @@ window.P3InsightsView=(()=>{
       });
       text(t('每条代表一道应用题，条长按次数计算。','Each row is one application problem. Bar lengths show counts.'),54,538,16,grey);
       text((page+1)+' / '+Math.ceil(eligible.length/6),1147,538,16,grey,600,'right');
-      note(t('每个账号每题只计一次。仅含自愿分享的记录，先看帮助的 '+c.help+' 次不计入独立首答。',
-        'One check per account and task. Voluntary shares only. '+c.help+' help-first records excluded.'));
+      note(t('每个账号每题只计一次。只统计已收到的记录，先看帮助的 '+c.help+' 次不计入独立首答。',
+        'One recorded check per account and task. '+c.help+' help-first records excluded.'));
     }
   }
   function render(host,data,options={}){
     const {kind='class',onRefresh,onSwitch}=options;
     const bank=options.bank||window.P3Insights.coverage(window.P3Pack?.ids||[]);
-    let {en=false,mode='week'}=options,unit='',days=0,page=0,selected='';
+    let {en=false,mode='week',unit='',days=0,selected=''}=options,page=0;
     const root=div(host,'evidence');
     function paint(){
       root.replaceChildren();
       root.lang=en?'en':'zh-CN';
       const t=words(en),s=summarise(data,{days,unit}),c=s.total;
+      const prefs={en,mode,unit,days,selected};
+      options.remember?.(prefs);
       const line=div(root,'ev-line'),top=div(line,'ev-group');
       const source=mode==='bank'?bankLabel(en):sourceLabel(kind,en);
       div(top,'ev-source'+(kind==='demo'?' ev-demo':''),source);
@@ -202,7 +204,7 @@ window.P3InsightsView=(()=>{
       const actions=div(line,'ev-group');
       const change=(el,label,fn,cls='')=>btn(el,label,()=>{fn();paint()},cls);
       if(onSwitch)btn(actions,kind==='demo'?t('返回真实快照','Class snapshot'):t('体验模拟数据','Try simulated data'),()=>onSwitch(en));
-      if(onRefresh)btn(actions,t('刷新班级数据','Refresh'),()=>onRefresh({en,mode}));
+      if(onRefresh)btn(actions,t('刷新班级数据','Refresh'),()=>onRefresh(prefs));
       change(actions,en?'中文':'English',()=>{en=!en});
       const tabs=div(root,'ev-tabs');
       const choices=[['week',t('第一周交卷','Week 1')],['gaps',t('记住后做错','Recall gaps')],['retry',t('同轮订正','Corrections')],['compare',t('自评与首答','Self-ratings')]];
@@ -220,10 +222,10 @@ window.P3InsightsView=(()=>{
           input.value=value;
           input.onchange=()=>{act(input.value);page=0;selected='';paint()};
         }
-        select(t('分享日期','Shared on'),[[0,t('全部日期','All dates')],[7,t('近 7 天','Last 7 days')],[30,t('近 30 天','Last 30 days')]],days,v=>{days=Number(v)});
+        select(t('接收日期','Received on'),[[0,t('全部日期','All dates')],[7,t('近 7 天','Last 7 days')],[30,t('近 30 天','Last 30 days')]],days,v=>{days=Number(v)});
         select(t('考纲单元','Unit'),[['',t('全部单元','All units')],...[...new Set(Object.values(topics).map(t=>t[0]))].map(u=>[u,u])],unit,v=>{unit=v});
-        div(filters,'ev-muted',t('已分享 '+s.shared+' / '+s.week[1].size+' 个 G12 账号 · '+c.help+' 次先看帮助',
-          s.shared+' of '+s.week[1].size+' G12 accounts shared · '+c.help+' help first'));
+        div(filters,'ev-muted',t('已记录 '+s.shared+' / '+s.week[1].size+' 个 G12 账号 · '+c.help+' 次先看帮助',
+          s.shared+' of '+s.week[1].size+' G12 accounts recorded · '+c.help+' help first'));
       }
       const canvas=put(root,'canvas','ev-chart');
       const eligible=visibleRows(s,mode);
@@ -249,7 +251,7 @@ window.P3InsightsView=(()=>{
         if(blob&&root.isConnected)save(blob,file+'.png');
       },'image/png'),'ev-primary');
       if(mode==='bank'){
-        div(root,'ev-call',t('本页是整套题库的结构。只有学生在同一轮先评价相关概念卡，再首次核对应用题并主动分享，才会产生配对记录。','These counts cover the complete question bank. A paired observation requires linked card ratings, a new task in the same round and a voluntary share.'));
+        div(root,'ev-call',t('本页展示整套题库。28 道自动核对题支持配对统计。学生在同一轮先评价相关概念卡，再首次核对对应题目，系统会自动记录结果。','The full bank has 28 auto-checked problems. First checks after linked card ratings in the same round are recorded automatically.'));
         return;
       }
       if(mode!=='week'&&s.list.length)btn(downloads,t('导出汇总 CSV','Export CSV'),()=>{
@@ -277,7 +279,7 @@ window.P3InsightsView=(()=>{
         const note=div(root,'ev-call');note.setAttribute('aria-live','polite');
         const buttons=[];
         function show(r){
-          selected=r.task;
+          prefs.selected=selected=r.task;
           buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.task===selected)));
           note.replaceChildren();
           put(note,'strong','',topic(r,en)+'   ·   '+(r.known<5?t('样本不足 5 次，仅作课堂观察','Fewer than 5 checks. Use as a prompt only.'):
@@ -302,8 +304,8 @@ window.P3InsightsView=(()=>{
           'Only linked cards rated before a new problem in the same round count. All linked cards shown must be rated Got it for that group.'),
         t('一人一题一次。重做不增加首答次数。同一轮中首答错后、查看解法前改对才计作订正。学生可能看过系统的纠错提示。未观察到订正不代表学生仍然不会。',
           'One observation per account and task. A correction requires a successful retry before the solution in that round. Students may have received error feedback. Later learning may be unobserved.'),
-        t('先看帮助、开放题和单独练习不进入首答比较。仅统计自愿分享，未分享情况未知。日期按上海时间的分享日计算。',
-          'Help-first, open and practice-only tasks are excluded from comparisons. Shares are voluntary. Filters use Shanghai sharing dates.'),
+        t('先看帮助、开放题和单独练习不进入首答比较。新版自动同步配对结果，保留以前已收到的记录。旧练习不补录。日期按上海时间的接收日计算。',
+          'Help-first, open and practice-only tasks are excluded from comparisons. New pairs sync automatically. Earlier reports remain. Past practice is never imported. Dates use Shanghai receipt time.'),
         t('同一学生可以参与多题。不同题目难度不同，数据用于安排复测，不能用来给个人打分或判断是否使用了 AI。',
           'Participants may contribute several tasks. Difficulty varies. Use this to plan another check, not for grading or inferring AI use.')
       ])put(detail,'p','',line);
@@ -317,9 +319,9 @@ window.P3InsightsView=(()=>{
     const host=document.getElementById('p3-insights');
     if(!host)return;
     const panel=div(host,'ev-panel'),cloud=window.ClassCloud;
-    let active=true,loading=false,ready=false;
+    let active=true,loading=false,preferences={};
     const live=()=>active&&panel.isConnected&&window.ClassCloud===cloud;
-    async function read(prefs={}){
+    async function read(prefs=preferences){
       if(!live()||loading)return;
       loading=true;panel.replaceChildren();
       const msg=div(panel,'ev-message','Loading class totals…');
@@ -328,16 +330,15 @@ window.P3InsightsView=(()=>{
         const data=await cloud.readP3Insights();
         if(!live())return;
         panel.replaceChildren();
-        render(panel,data,{...prefs,onRefresh:read});
-        ready=true;
+        render(panel,data,{...prefs,onRefresh:read,remember:p=>{preferences=p}});
       }catch{
         if(!live())return;
-        panel.replaceChildren();ready=false;
+        panel.replaceChildren();
         div(panel,'ev-message','Could not load the class report. No totals are shown.');
         btn(panel,'Try again',()=>read(prefs));
       }finally{loading=false}
     }
-    host.ontoggle=()=>{if(host.open&&!ready)read()};
+    host.ontoggle=()=>{if(host.open)read()};
     dispose=()=>{active=false;host.ontoggle=null;host.open=false;panel.remove()};
     if(location.hash==='#p3-insights'){host.open=true;host.scrollIntoView({block:'start'})}
     if(host.open)read();

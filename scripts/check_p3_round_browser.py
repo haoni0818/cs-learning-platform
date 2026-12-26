@@ -1,6 +1,7 @@
 """Class build + synthetic Firebase users. Pass P3_ROUND_PACK locally, never upload it."""
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -73,6 +74,7 @@ def scenario(base, new_page):
     expect(tile).to_contain_text('Zhao Jiachen')
     ui.click(tile, 'Choose round')
     modal = student.locator('dialog.p3-sheet[open]')
+    expect(modal).to_contain_text('goes to your teacher automatically')
     for width in [320,390,1080]:
         student.set_viewport_size(dict(width=width,height=850))
         assert modal.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), width
@@ -84,6 +86,8 @@ def scenario(base, new_page):
         ui.click(modal, 'Again' if n == 0 else 'Got it')
     ui.click(modal, 'Check answer')
     expect(modal.locator('.statusline')).to_contain_text('Complete each field')
+    first_key = '/p3RoundChecks/' + s['uid'] + '_d15-78_1'
+    ui.request(ui.DOCS + first_key, 'owner', status=404)
     modal.get_by_label('Simplest SOP').fill('A')
     modal.locator('[data-cell="1"]').click()
     ui.click(modal, 'Check answer')
@@ -94,8 +98,13 @@ def scenario(base, new_page):
     modal.get_by_label('Simplest SOP').fill('F = A + B·C')
     ui.click(modal, 'Check answer')
     expect(modal.locator('.solution')).to_contain_text('Correct after a retry')
+    # This must arrive even if the student never clicks Continue or Finish.
+    expect(modal.locator('.p3-check-status')).to_contain_text('Recorded in the class report')
+    first = ui.request(ui.DOCS + first_key, t['token'])['fields']
+    assert [first[k]['stringValue'] for k in ('rating','outcome')] == ['again','fixed']
     ui.click(modal, 'Continue')
     expect(modal).to_contain_text('Round complete')
+    expect(modal.get_by_role('button', name='Share with teacher')).to_have_count(0)
     ui.click(modal, 'Finish')
     student.wait_for_timeout(1400)
     def progress():
@@ -154,15 +163,25 @@ def insights(teacher, student, modal, t, s, other):
     for i in (4,5,6,7):
         modal.locator(f'[data-cell="{i}"]').click()
     ui.click(modal, 'Check answer')
+    # Do not prematurely freeze a miss while an independent retry is possible.
+    ui.request(ui.DOCS + key, 'owner', status=404)
+    commits = '**/documents:commit'
+    def delay_report(route):
+        if '/p3RoundChecks/' in (route.request.post_data or ''):
+            route.abort()
+        else:
+            route.fallback()
+    student.route(commits, delay_report)
     field.fill('A')
     ui.click(modal, 'Check answer')
     expect(modal.locator('.solution')).to_contain_text('Correct after a retry')
+    expect(modal.locator('.p3-check-status')).to_contain_text('Sync pending')
     ui.click(modal, 'Continue')
-    expect(modal.locator('.p3-share')).to_contain_text('missed, then corrected')
+    expect(modal.locator('.p3-report')).to_contain_text('missed, then corrected')
+    expect(modal.get_by_role('button', name='Share with teacher')).to_have_count(0)
+    ui.click(modal, 'Finish')
     student.wait_for_timeout(1400)
-    # The previous round was not shared. This round still requires consent.
     ui.request(ui.DOCS + key, 'owner', status=404)
-    ui.request(ui.DOCS + key.replace(task,'d15-78_1'), 'owner', status=404)
     paths = ['/progress/' + s['uid']]
     for folder, uid, draft in [('/g12Weeks/library/versions/', s['uid'], 'drafts'),
                                ('/paperPacks/ch1-week-01-original/handins/', other['uid'], 'studentDrafts')]:
@@ -174,8 +193,9 @@ def insights(teacher, student, modal, t, s, other):
     def private_docs():
         return [ui.request(ui.DOCS + path, 'owner') for path in paths]
     before = private_docs()
-    ui.click(modal, 'Share with teacher')
-    expect(modal.locator('.p3-share [role=status]')).to_contain_text('Shared')
+    student.unroute(commits, delay_report)
+    student.evaluate("window.dispatchEvent(new Event('online'))")
+    student.wait_for_function("()=>!Object.keys(sessionStorage).some(k=>k.includes(':p3:'))")
     item = ui.request(ui.DOCS + key, t['token'])
     assert set(item['fields']) == {'task','rating','outcome','received'}
     assert 'timestampValue' in item['fields']['received']
@@ -195,11 +215,11 @@ def insights(teacher, student, modal, t, s, other):
     deny(t,t['uid'],task)
     deny(s,other['uid'],task)
     deny(s,s['uid'],'unknown')
-    deny(s,s['uid'],'d15-78_1',note='private')
+    deny(s,s['uid'],'d15-74_1',note='private')
     deny(s,s['uid'],task)
     ui.request(ui.DOCS+key,s['token'],method='DELETE',status=403)
     assert item == ui.request(ui.DOCS+key,'owner')
-    print('Explicit share only. First miss and independent correction preserved. Extra fields, overwrites and student reads denied.')
+    print('Automatic report and reconnect after Finish verified. First miss and independent correction preserved. Extra fields, overwrites and student reads denied.')
 
     panel = teacher.locator('#p3-insights')
     panel.locator('summary').first.click()
@@ -212,9 +232,11 @@ def insights(teacher, student, modal, t, s, other):
     for width in (320,390,1080):
         teacher.set_viewport_size(dict(width=width,height=850))
         assert panel.evaluate('d=>d.scrollWidth<=d.clientWidth+1'), width
-    expect(panel.locator('tbody tr')).to_have_count(1)
-    assert panel.locator('tbody td').all_text_contents() == ['1','1','1','0']
+    expect(panel.locator('tbody tr')).to_have_count(2)
+    assert panel.locator('tbody tr').first.locator('td').all_text_contents() == ['1','1','1','0']
     assert '单组化简' in panel.locator('tbody').inner_text()
+    expect(panel.locator('.ev-filters')).to_contain_text('已记录 1 / 1')
+    panel.get_by_label('接收日期').select_option('7')
     with teacher.expect_download() as image:
         panel.locator('.ev-primary').click()
     png = image.value.path().read_bytes()
@@ -232,11 +254,77 @@ def insights(teacher, student, modal, t, s, other):
     expect(panel.locator('canvas')).to_have_count(0)
     teacher.unroute(pattern)
     ui.click(panel,'Try again')
-    expect(panel.locator('tbody tr')).to_have_count(1)
+    expect(panel.locator('tbody tr')).to_have_count(2)
+    expect(panel.get_by_label('Received on')).to_have_value('7')
     assert private_docs() == before
+    print('Both versions count once. Aggregate PNG and CSV verified. Progress, drafts and submissions unchanged by reporting.')
+    panel.locator('summary').first.click()
+    extra_checks(student, modal, s, t)
+    assert ui.request(ui.DOCS + key, t['token']) == item
+    assert private_docs()[1:] == before[1:]
+    panel.locator('summary').first.click()
+    expect(panel.locator('tbody tr')).to_have_count(5)
+    expect(panel.locator('.ev-filters')).to_contain_text('1 help first')
+    expect(panel.get_by_label('Received on')).to_have_value('7')
+    expect(panel.locator('canvas')).to_have_attribute('aria-label', re.compile('2 misses out of 3 after Got it, 1 corrected'))
     teacher.click('#sign-out')
     expect(panel.locator('canvas')).to_have_count(0)
-    print('Both versions count once. Aggregate PNG and CSV verified. Logout cleared charts. Progress, drafts and submissions unchanged.')
+    print('Reopening fetched current counts and kept the filter. Logout cleared charts.')
+
+
+def extra_checks(student, modal, s, t):
+    base = ui.DOCS + '/p3RoundChecks/' + s['uid'] + '_'
+    def open_task(task, paired=True):
+        ui.click(student.locator('.p3-tile'), 'Choose round')
+        modal.get_by_label('Practice problem').select_option(task)
+        ui.click(modal, 'With cards' if paired else 'Practice only')
+        if paired:
+            for _ in range(4):
+                ui.click(modal, 'Show answer')
+                ui.click(modal, 'Got it')
+    def check(task, outcome):
+        student.wait_for_function("()=>!Object.keys(sessionStorage).some(k=>k.includes(':p3:'))")
+        fields = ui.request(base + task, t['token'])['fields']
+        assert fields['outcome']['stringValue'] == outcome
+        assert fields['rating']['stringValue'] == 'known'
+
+    open_task('d15-70_1')
+    expect(modal.locator('.p3-check-status')).to_have_count(0)
+    ui.click(modal, 'Show solution')
+    ui.click(modal, 'Close')
+    open_task('d15-77_1', paired=False)
+    expect(modal.locator('.p3-check-status')).to_have_count(0)
+    ui.click(modal, 'Show solution')
+    ui.click(modal, 'Close')
+    ui.request(base + 'd15-77_1', 'owner', status=404)
+
+    open_task('d15-58_1')
+    modal.locator('.fields input').fill('incorrect')
+    ui.click(modal, 'Check answer')
+    expect(modal.locator('.statusline')).to_contain_text('Recheck')
+    ui.request(base + 'd15-58_1', 'owner', status=404)
+    student.keyboard.press('Escape')
+    expect(modal).to_have_count(0)
+    check('d15-58_1', 'miss')
+
+    open_task('d15-74_1')
+    ui.click(modal, 'Show solution')
+    expect(modal.locator('.p3-check-status')).to_contain_text('Recorded')
+    check('d15-74_1', 'help')
+    ui.click(modal, 'Close')
+
+    open_task('d15-50_1')
+    for i in range(8):
+        ones = i.bit_count()
+        if ones % 2:
+            modal.locator('.bitButton').nth(2*i).click()
+        if ones >= 2:
+            modal.locator('.bitButton').nth(2*i+1).click()
+    ui.click(modal, 'Check answer')
+    expect(modal.locator('.p3-check-status')).to_contain_text('Recorded')
+    check('d15-50_1', 'first')
+    ui.click(modal, 'Close')
+    print('Exit after miss, first correct and help-first verified. Standalone practice and repeat work produced no report.')
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ window.ClassCloud=(()=>{
   const rest='https://firestore.googleapis.com/v1/'+documents;
   const auth='https://identitytoolkit.googleapis.com/v1/accounts:';
   const tab='cs-session:'+project+':'+new URL('./',location.href).pathname;
-  let account=null,anonymous=null,renewal=null;
+  let account=null,anonymous=null,renewal=null,roundReports=null;
   // These references are never serialised. Restoring a session cannot
   // recreate the one-time opportunity to change a first-login password.
   let freshLogin=null,persisted=null,changing=null;
@@ -15,14 +15,14 @@ window.ClassCloud=(()=>{
   const transform=[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}];
   const id=doc=>doc.name.split('/').at(-1);
   const time=t=>new Date(t).toISOString();
-  async function request(url,method='GET',body,token){
+  async function request(url,method='GET',body,token,keepalive=false){
     const headers={};
     if(token)headers.Authorization='Bearer '+token;
     if(body!==undefined)headers['Content-Type']='application/json';
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),18000);
     try{
-      const r=await fetch(url,{method,headers,credentials:'omit',cache:'no-store',redirect:'error',
+      const r=await fetch(url,{method,headers,keepalive,credentials:'omit',cache:'no-store',redirect:'error',
         referrerPolicy:'no-referrer',signal:controller.signal,body:body===undefined?undefined:JSON.stringify(body)});
       if(!r.ok){
         const e=new Error('Request failed');
@@ -76,6 +76,7 @@ window.ClassCloud=(()=>{
       const record=await request(rest+'/members/'+a.uid,'GET',undefined,a.token);
       if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
       a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
+      roundReports?.stop();roundReports=null;
       account=a;
       persisted=null;
       freshLogin=role==='student'?{user:a,until:Date.now()+5*60000}:null;
@@ -85,6 +86,7 @@ window.ClassCloud=(()=>{
     }
   }
   function logout(){
+    roundReports?.stop();roundReports=null;
     if(account?.role==='student')try{sessionStorage.removeItem(tab);sessionStorage.removeItem(tab+':review');}catch{}
     freshLogin=null;persisted=null;
     account=null;anonymous=null;
@@ -93,7 +95,12 @@ window.ClassCloud=(()=>{
     freshLogin=null;
     try{
       const a=JSON.parse(sessionStorage.getItem(tab));
-      if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){account=persisted=a;return a.code;}
+      if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){
+        account=persisted=a;
+        if(a.course==='g12'&&window.P3Pairs)roundReports??=startRoundReports(a.uid);
+        return a.code;
+      }
+      if(a?.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
       if(a)sessionStorage.removeItem(tab);
       sessionStorage.removeItem(tab+':review');
     }catch{}
@@ -305,10 +312,10 @@ window.ClassCloud=(()=>{
     if(a.role==='student'&&a.course==='g12')throw Error('Use your G11 account for Question Studio.');
     return a;
   }
-  async function classRequest(a,path,method,body){
+  async function classRequest(a,path,method,body,keepalive=false){
     const bearer=await token(a);
     if(account!==a)throw Error('Signed out');
-    const result=await request(rest+path,method,body,bearer);
+    const result=await request(rest+path,method,body,bearer,keepalive);
     if(account!==a)throw Error('Signed out');
     return result;
   }
@@ -839,9 +846,75 @@ window.ClassCloud=(()=>{
   }
   const library='g12Weeks/library/',gradeRoster=new WeakMap();
   const libraryOverview=new WeakMap(),receiptHint=new WeakMap();
-  // A deliberate share creates a separate, immutable observation. An
-  // ambiguous network response can be retried with the same document ID.
-  async function shareP3Check(row){
+  // Only new paired checks enter this queue. Never infer a report from
+  // private review history, profile imports, paper drafts or submissions.
+  function startRoundReports(uid){
+    const key=tab+':p3:'+uid,pending=new Map(),delays=[3000,15000,60000];
+    let stopped=false;
+    const active=()=>!stopped&&account?.uid===uid&&account.role==='student'&&
+      account.course==='g12'&&account.until>Date.now();
+    function persistQueue(){
+      try{
+        if(pending.size)sessionStorage.setItem(key,JSON.stringify([...pending.values()].map(x=>x.row)));
+        else sessionStorage.removeItem(key);
+      }catch{} // Storage pressure must not block practice or the normal progress queue.
+    }
+    function add(row,notify){
+      if(!active()||!window.P3Pairs.valid(row)||pending.has(row.task))return;
+      const {task,rating,outcome}=row;
+      const entry={row:{task,rating,outcome},notify,busy:false,retries:0};
+      pending.set(task,entry);
+      return entry;
+    }
+    async function send(entry){
+      if(!active()||entry.busy||pending.get(entry.row.task)!==entry)return;
+      clearTimeout(entry.timer);entry.busy=true;
+      let state;
+      try{state=await sendP3Check(entry.row)?'recorded':'existing';}
+      catch(e){state=[400,403,404].includes(e.status)?'failed':'pending';}
+      entry.busy=false;
+      if(!active())return;
+      if(state==='pending'){
+        if(entry.retries<delays.length)entry.timer=setTimeout(()=>send(entry),delays[entry.retries++]);
+      }else{
+        pending.delete(entry.row.task);
+        persistQueue();
+      }
+      entry.notify?.(state);
+    }
+    function flush(){
+      if(!active())return;
+      for(const entry of pending.values())send(entry);
+    }
+    function record(row,notify){
+      const entry=add(row,notify);
+      if(!entry)return false;
+      persistQueue();send(entry);
+      return true;
+    }
+    function stop(){
+      stopped=true;
+      window.removeEventListener?.('online',flush);
+      for(const entry of pending.values())clearTimeout(entry.timer);
+      pending.clear();persistQueue();
+    }
+    try{
+      const raw=sessionStorage.getItem(key);
+      if(raw){
+        const rows=JSON.parse(raw);
+        if(Array.isArray(rows))for(const row of rows)add(row);
+        persistQueue();
+      }
+    }catch{}
+    window.addEventListener?.('online',flush);
+    flush();
+    return {record,stop};
+  }
+  function recordP3Check(row,notify){
+    return roundReports?.record(row,notify)??false;
+  }
+  // The immutable document ID makes a retry after a lost response safe.
+  async function sendP3Check(row){
     const a=classMember('student'),pairs=window.P3Pairs;
     if(a.course!=='g12'||!pairs?.valid(row))throw Error('Unavailable class report.');
     const {task,rating,outcome}=row;
@@ -849,8 +922,8 @@ window.ClassCloud=(()=>{
     const fields={task:str(task),rating:str(rating),outcome:str(outcome)};
     const write={update:{name:documents+path,fields},currentDocument:{exists:false},updateTransforms:transform};
     try{
-      const res=await classRequest(a,':commit','POST',{writes:[write]});
-      if(!res?.writeResults?.[0]?.updateTime)throw Error('Share not confirmed.');
+      const res=await classRequest(a,':commit','POST',{writes:[write]},true);
+      if(!res?.writeResults?.[0]?.updateTime)throw Error('Report not confirmed.');
       return true;
     }catch(e){
       if(e.reason==='ALREADY_EXISTS')return false;
@@ -1235,7 +1308,7 @@ window.ClassCloud=(()=>{
   const weekly=/*CLASS_WEEKS*/null;
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get g12(){return account?.role==='student'&&account.course==='g12';},
-    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,shareP3Check,readP3Insights,
+    g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
     assist:localAssistant(),
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),
