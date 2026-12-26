@@ -1,5 +1,40 @@
 'use strict';
 
+// The teacher can publish a subset, but cannot accidentally import a review
+// note, a different answer, or any other field under an existing item ID.
+window.P3Pack = (() => {
+  const pins = {"f13-02_1":"gEu8JAq2dAi+9IloF2aixIZRYgVDR12tSa1SlstlxlQ=","f13-03_1":"U99RYn9c8laPzl76RcQVfAbq7OtsrX/MHBCOL0o+gZM=","f13-04_1":"3Po7BXblPRu0bfLmIhlBN5sXQ5t9bZhO+E/gSvEw9K8=","f13-05_1":"CA6M201Yxon0djZ8PlE2kXVPYxgfeEO5KtkwsG9tRNA=","f13-07_1":"AMwXAuO0fZijbaCOy1KnIpOQlJWdwd2tkSIw0ROp1iY=","f13-08_1":"VZlaklqWS4LXgK9BywdQFxW5SuoDX0nlm0cbtH2ZY6k=","f13-09_1":"UzumG8Y0I2F4StoPan+EB8cocpHbdhbPICEHUTnOP2E=","f13-09_2":"gt5C0f6NzMZ4QFoVzJKf30VuEgoRt2b4ccIAEWjsjmc=","f13-10_1":"4EI6CrQJZ1UQFBnJipPVG4GlPO3ZNY1aBEeV0y1oppE=","f13-12_1":"IBGmL6RQvJn81omUfC11inOHXFlJ4M0WAOWPjTOpv8k=","f13-13_1":"aeju2BwjBWoOUkVPKG8F6EYxm3G7CRVSdpGqHin+Ij0=","f13-14_1":"AnfW6+Pfbl9UTckgeU5Lg7xXWXSiZ4h9sqPlRNgLTXE=","f13-15_1":"+ZuY6WMkJDKcc+dILo/u23V8bnyyzndlRT4z1zpe9VI=","f13-16_1":"pP5DAFwfw6/zzuuxQ2Isgs8+lcnPrq9K+kBLh+kPYe4=","f13-17_1":"wxdt0qSTaBivcCMwVCer/1wG3xr9eJGHSGIpeoPir6g=","f13-17_2":"Er+e3LOyb9Irln+8HjcuOb5N4L6XOP+V14tXcGL+dM8=","f13-18_1":"CkUfajrcKrjAxSfrL5vql24jqa8cWjMVRo0Ee/BumLI=","f13-18_2":"TNJ3twCraizBGNHLgO9J3438nHR0S1z5NAzRarAOKo4=","f13-19_1":"qYuqPCFTIqC+oXgg1xXRLStoHomd0HZoU2nJbvvmgq8=","f13-20_1":"XdMTTyyruZMAH3lFVhB9zvzw3uQ2j38Ka6YTmfucytY=","f13-20_2":"R3vsw9CSf6lkx6+yg3dOOdYFyq5oVuk0zk5Gwko3bMg=","f13-21_1":"m3FmYAxmfrjWfNh7+JOOD6K9nyOU4rDnHAI3V7BVw1k=","f13-22_1":"l0jzQL6HsCeArDIF1sL0R+zqzkAj2izzrMABTn4B3AE=","f13-23_1":"Trs0FRHAM0UxhRhuBA7XnPA92DarwVhudFGrr8A0a5w=","f13-24_1":"YSjht2RCHkn77Ju9du62mbn16J/gFwN6vY90QskZ7CU=","f13-25_1":"7Fb4sobSw3MJbhXrljNzermp/1qzmpzPtMFGZdvDSRE=","d13-25_1":"W1S/j6+Y0gr7w+3sVAUIp2iyCf4v4mdakaAqY/ZSQh8=","f13-26_1":"d77HQ9oFYAyIoCtx36uMxqjGgvZ0i9lJz6Kk6lNEbB8=","f13-27_1":"0zUvRGBiayisX76ZzJczmdR4HUTUwp9MyxLrWqrrup8=","f13-27_2":"xYl9iCtXI4nIiu+tO9/Du9pXQV0LrwxRdaKOIoBBTz8=","d13-28_1":"OMUSFVBklLMyNv0tHekq6E5oIYbSPeo6p6E4RXN6diI=","f13-29_1":"+SfJOu8vyCewCHWgN3I6YrGjpzv3+my8b63PP/PPh60=","f13-30_1":"WnyMI2NkXgXyczlG+nEJBllMAqTCmWgJBXipLJq4Jac=","f13-31_1":"Uy+WyY20QDOjBpR8NoMj+lH5O8Oaifo6ZcKw+yqNUeo=","f13-32_1":"x9eqxGhZ51q4LZt6+uxwbc8PgfmCp7lJn4GntfOr2/w=","f13-33_1":"LR3LxtVMF49AxDUdtq5gVvtl5WLiIlFWjaykxnvd2AQ=","f13-33_2":"ddF7PkiXsRpYH34KG2liSPTdTeUsrSufyG6TL5437KA=","f13-34_1":"8wFCGO8pMGHay8nJm93u8KTfywILg0OM5ar2hprBbz8=","d13-34_1":"EX8UOFhBZ7W3mEFZMIS1kY2uk7uoOmPaOO3aToE6EGs=","f13-35_1":"6qdEogJNDK9t2FJuZ4Rr7dsol7FcYZQ2fa87MusVFd0=","d13-35_1":"X0G1pC9Mv24LnOZ6+6zdOproiaKQkAUe4l+wRssdejk=","f13-36_1":"nZbinOooxPJGvDZi3tkG4IMMLr9afT/DNk0olQ9eZdQ=","d13-37_1":"edapQV49lmeSy1TKh2E21IIM3NVrC5h10kROJDmAaXs=","f13-38_1":"GK6I4CUhlfVQmCH2KPQ0ShEmUyQV+R+zLQYZ+GHiT00=","f13-38_2":"oDRgGZQUOm1NrnHPEqa1zJ1X/lthZRW0yr2MkmotpVU=","f13-38_3":"d/CEMRDOdnyDgiChA2oFee8lrEsl6cnpYGgDa+zcOkw=","f13-38_4":"XH80GELNd8cdne/6JFDPOQbGO3zFcU0+S9TfMgOSzj4=","f13-40_1":"6P1FqPVvxan6KJBoRKWoesjWuwX7M3I0c4rI1P252No=","f13-41_1":"bs5AshBn8lx6dZmRY92vQOFgMKqZtp4LPDwfJnBrR7I=","f13-42_1":"607fvhNz2+dqK9j6p/mqgtclfyocvNLT0yVqAJ0ccOM=","f13-43_1":"i8BnjttTZl3je09OxDyRzrE70t4q+lKDqHZ6hLhkPyM=","f13-44_1":"xKhN+Df81Y9xAiDLIqEG5QhEQjVcA94pI7BWACE2RA8=","f13-46_1":"JQ0XdBZyzH3KSep3G/6eNUzPlfmbGRv1FvuO9q3DOIE=","f13-47_1":"xVkRahGn49fxNBNGcoCasMTsk5xzpJP942nmjEErZOI=","f13-48_1":"8+4TCs1/O8LZQK04wfPWeXCbvJ/gcWRhStgubgQsy6g=","f13-49_1":"K4Q4HIcdJqtAI6ObNPFl2jimgHZ3KPkYwCmFxkfnyq0=","f13-50_1":"bBjXaUafBghZlEVlHp4LQi9lsQlbXkETUbIWivRaCcU=","f13-51_1":"L0GRP9l1g5YQpi2hKeDm+WFmDeHEhsOp6uBnJvWzBac=","f13-52_1":"QrsmNS//IAuTVG9s9f7aPckGMBBLB+rDHjUEgxD2mHk=","f13-53_1":"/xMPnQGj+KHYk+It8a3RNN5FCR+Xgin/Ogau3ecGIRY=","f13-54_1":"NHyvj43wmxja+uBeYHpiIix7NMNgpot8ZIxwlxZkgP0=","f13-55_1":"kuSZxJh9cn3z+vtl2K7DTF2xO92YZPNZDbmiCtj9yHg=","f13-57_1":"KRJNUSJwgb+BRHzQo4fguIKiLM0fOWgBp0zvYOoRIJ4=","f13-58_1":"N1Tra7dsKxg7vxMsrBMuXhwTtet5taogFJJTu/+aCAk=","f13-59_1":"xyiJzScSJFUJgDSngm/zzdAbndiGUhjOda4bm+EUTaw=","f13-60_1":"cbPS5UK0Ld24nWPiOwCCyxTf+21BWHexuS//xzE2Zic=","f13-61_1":"NevGtYCY9Qi96p3VyK5Mezg6KrMNZ8NGqinIhQ7BD1Y=","f13-62_1":"GJ0LaMUUtsO0V3VmNTZRsNAqaoUV6D8mCSlkFnGkKeI=","d13-63_1":"r8N5kmOL5EhCqabFbVx94oAzd9wqc1QUpihFktF8JQI=","f13-64_1":"oN04fzugjw9JdVsI7JV1n5NqMCJqJaWGHGi/ERntRf4=","f13-65_1":"Haljq3Re6zAVwc3kUryq456wP3nCV0XMj9qvVB19+vY=","f13-66_1":"uDs6eApWy+C4LG9EIcIGAyaWWAHM1yM89GkfaeRGSTY=","f13-67_1":"QuQPfp7vqDPwhYK0U+xsx7/m6vnAF5H/wpJpu5yQxPg=","f13-68_1":"kAmLHFJcEL5ThF5W/nelGuIQuc/rg0YizZ5NxGPTiXw=","f13-68_2":"ciPK8++bLD4n+oBvwPKW8uW4WIPJljlzVkAXj+xWbFo=","f13-69_1":"sojKcVwSC/8l8t12M0ia3eib4XOE08WN4N0CNhoW58I=","f13-70_1":"Ud/Au0NT1CGoWQcR6hG+nXk76dnslQx31S7DqLDGTK0=","f13-72_1":"/phx+dlNtWZCD/rYVuSU/iuiodKZNVp3oAmTLeKdBA8=","f13-73_1":"QRpaISFzlp1LMUt9txdBjSCdERr+Qz7tv/l6XcMZAR4=","f13-74_1":"ZAJep17Ji/2q7V3RWCtT1E8hPP3damW9phA2IWMIQx4=","f13-75_1":"MiVIEhbwbmoClkgKN9Vlx6h+iCYq2dIXFMlrG+w9xKA=","f13-76_1":"M3/Pixq4VL3y4z+kazZfsikeAN++ByNF9MmqMRwY3Bs=","d13-76_1":"ptgSGZHGJj7VNmiT1XdYx1vI+nIgZQsMnLJoYw+C6sM=","f13-77_1":"2E1o4mc5btO4IQwZXhltGtrXkRJfANiRdVwgId0Nqok=","d13-77_1":"my2zqM6mZrOPfH6apNYi8CRHGSrpjd9dZx6nNrzbejk=","f13-78_1":"AlYdDcAMclkHpMtGfmwJ9Yk5B8Zcb0ijfIXDbB7kyMM=","f13-79_1":"C1HNBRnEVKFZm5HtLDjJf8124K7rnz8o1ww43EmIOa8=","f13-80_1":"qU4t2xyjulsq0/ts5g9Nx9ZRyVyDjsn/zip/ROkp4oE=","f13-81_1":"YxdORPXoolsSUq579ZEMwthrNX21zQ6gM6xDCCzTfQE=","f13-82_1":"DOKJoPnUVoPsGLNhN1b9HyRBgkgtSQAg8uOs+z+G7Tk=","d13-83_1":"ZZfs422xm+/MERmfK1e6aMfNvulqn5G4FMvngd3Px8I=","d13-83_2":"ftr7KuNJYIk16DJf3k4RBmS3hSoR6AmGH2Md4QvsM5k=","f13-84_1":"BIG5AZ/kviFykeCHkYPyuu5Y70Dc0tP382fxRI/RMaM=","f13-85_1":"g3HM2AtEoQIUwmooKW2KxZ95mquNWrb3LUQtAylRTQg=","f13-87_1":"ji2PLVQndQ+Tt+5ALLwzLZg7aLfGiwxbmGnxfmx1mFo=","f13-88_1":"8Xm6dBXj1A+fJZM7rQvozd2EKFhUi2czfSlD7oIFtVg=","f13-89_1":"xy68OXCLyCvcBR2tt/o7bsK3T+23BJvRgF1jXrWiORE=","f13-90_1":"i9gIRC5EwG8rTCjbUPA79uO127x/kRIzMHJhOiBM1HU=","f13-92_1":"IWk4x1MGhJslXOiLujP07orr7J1JpfCYXBbs2lPUuuA=","f13-93_1":"4sIe3difNchhANavxyFAbwzv+SV/TZb1/FrzW8ObHTY=","f13-94_1":"mhxmgfLUgRyppeoW0EYVi44+zn48cPRNVhN378ML9Yk=","f13-95_1":"RlA9hRGGk8e8iCZ3a0MFPMYLj4UfIqwD0VfEZnnsQ9A=","f13-96_1":"7y78tTIXHBN3197xiAO67dzhDjOp+qkx77D9b6GkBw8=","d13-97_1":"M+wPcEiwZ44sdQ+buagTraL62QMmpx2DmcUsZLYq+XM=","f13-98_1":"fkeIuXnEKaXkwngT7JnPKE0fm8EhyR2/RD5DC0fNCpk=","f14-01_1":"5XW7pW0xLC3SgkKq8zS0UEXsjXcvKESJZI14NWwOJTA=","f14-02_1":"Hw4lAjyuUJZ2Bc7QIEtLWPQD2L4h1GwLIq/OGOzVXsc=","f14-03_1":"NFcMQOxRfGAsmklPQdRndEfRrnND30K8ZZxbQ5FmmZo=","f14-04_1":"eTmA57uTAzkLT257zeZsBN6KSnbqXBcFiadargFqYBU=","f14-05_1":"astj+GGtBoFGdUbv3sC/z4JEvspIc22+KPsVKCt4sT0=","d14-06_1":"i+m1mz5RkDP0TCPEYSLY5zNO8L7mpRpgCQ6TJw0oJJY=","f14-07_1":"UX5mAhir/1RV2zaGf3llQXM0f90ZYvqTR6Ofb9Fryqg=","f14-08_1":"XYqsnpvERVSm4ASG9Jt9V5wVrfiIzDG8ohIs8SC511o=","f14-09_1":"PQKg7YdK4KmqoAEq2+yngxHaJkgEMOdSsFDNjPohn8g=","f14-10_1":"ZtHDRx4lSi+MsEK8+yZqgdPVgIWXukEGbnjGPhTAXYM=","f14-11_1":"LHKhp0Qm1cla18H/CFaVffrnXqxYiIcVBXpA8h9gR3U=","f14-12_1":"xNo1hzNhKPJ+elRhF7pgFlUrLadQGubiJtDqIFMSIj8=","f14-13_1":"jBi6JDtyze/l1uxqt9hOsX7Yd2XQwc2XKOB7H3B2LRA=","f14-14_1":"FqmOcwIlPL9DTFvBrc+EejpRjXql8KCsOPseUf+s3Aw=","f14-14_2":"tqYSkpC3O6nW2WhC8r9CDpDM4T+XznGZTlrcPPHNpbs=","f14-15_1":"V2/653u4yaVCb5Crcvx8E6cl5WDtUjgA3a3xdX3Kh/w=","f14-16_1":"ppJ5BlYnidYN3JArV5s4e4Vag0jny2a6/d5kjCqGILo=","f14-17_1":"6i6Z8uVpzljx5i5kSPoXnOg4v01C3dwJwftXZMqVeV4=","f14-18_1":"afTW9OyqyibUYyxNNXhGDZSUQnNwIBJCGiFi858mnA8=","f14-18_2":"l8VaimBK4XeIaWh0wDclDGL/2VvxkyjFU4v9XbhyAm4=","f14-19_1":"fTLlI/ANS7br1mMfTLDfp+MBWf/qgQFfy6BpXUGaJko=","f14-20_1":"AUPut5lW2thsodhk09XwweH64fvM7uUiIHcGvtoA3pw=","d14-21_1":"FaoxVfQvwyLgAoihcOvc5HssCgAIttNd8htlusvgfl8=","f14-22_1":"vjyAeiSoO1UWyp2aCJiETNo7WWTx6n1BBm89hhQTcTY=","f14-24_1":"NIiq1AUu4FSuEtevIImz6U8kv6Neggej+kpfm9jWuTs=","f14-25_1":"VhtB/lNfNZo1oZOJ+LTMFfmaS+WiqqpRB8uWsbbPlG0=","f14-26_1":"oNqtTjsQErcTm0tK/K2Utt8+oa2QtIGUjRNqLLPY2uM=","f14-27_1":"2Y013KR+AbRFpigEYj4t9BdDEhB1mnM2OwpDT+X6458=","f14-29_1":"Vo06Con4+s/Gmrcztdhv3Z/Y0/z22ollGv6+wxJDstc=","f14-29_2":"+/UW3lHDNE8Zqte3LCO85o2mwQzTzwAjMFFaYUFvwEk=","f14-30_1":"BrgKVmJeVK3+bfVy959McO1W9/Hrt+jJHyUGfSUUkac=","f14-31_1":"jKoWzllNvuzjmPqHvPh80l0lpcM77nKvJA9UWRF3AUs=","f14-32_1":"BMJPAnCIMTZaK9iuxQIY924UvftF8JCnd62tIoXcCms=","f14-32_2":"gLIp7mS+WHzaISsOohwguRcyXIphO70NGo29T9Lpn04=","d14-33_1":"dqyRjVWibUKxAXCYPoFOjmM0GtNax/vjIAEtlbDG1D0=","f14-34_1":"YV2onStSU4BO345n70nMbTLp+urj6MkFYj5flw/mi7Q=","f14-35_1":"DDulgkKdsYWGTMjpCI/F/LF/oLWsDhdKmqmrJ9dHzNg=","f14-36_1":"FmWXybJOP43DCx7hEmF9zc99Ne3jD80IqeYQNQpbYFs=","f14-38_1":"/1m9nbQoSbNWk4Fr5f8lnMWhZkoY4sxH65my6w/Gcbg=","f14-39_1":"3FL+9AeDoYYvDGXAd9jzOIBrsJF+M/vounwyyL8PJeU=","f14-40_1":"Zv2ZFIR85kwUpqnj1TSpmy9D7w/auyimGsBf+ozpEBM=","f14-41_1":"i0PqoLcfiRIdL0/fuLQVZKlik6j5YOnSXJdIY2zEMx8=","f14-44_1":"rzfyuNspVVHR/KP2fYVUBFcrHJWUgK4wSvJ8Yyr9Gas=","f14-45_1":"ybNzwsoW1ksPMXLrqc9T3o5OP1erhikD0ej1/nkYpiM=","f14-46_1":"JHuMCL6W0uhJMWD3WSe7nK+OfN66gooCfFJGU0Oi2N4=","f14-47_1":"nC/Cz42e+CGRE3WjwZfy6S1ISnICud6JqIPaotVLr38=","f14-49_1":"eCIMxSOoBJFd2bPL0RPLro/EpWd9tinMxrccSc76xvg=","f14-49_2":"lell4txHrrhGBA6fpot76xwOvWlRNtn/8qvRDNNE/wA=","f14-50_1":"HTyNkEHKLUJOZYoJkQT41r+NhBu0P+60FI8ye38BNbM=","f14-51_1":"o2/p7x84KoFFp0RIQTt201S85Y5vWMabwVUiUNGr50o=","f14-52_1":"ddvIGBbyCVoCKZOSv378IYLaWkVR+1OHzirYLb9hHqo=","d14-53_1":"ocNk/wCBW5yxCJZzEaVQBGonXF34ZMetB/8DbsyL6XQ=","f14-54_1":"dKuczao6AQLrR0cTHTpjjioQkiXF4Hl2L4/jgTM6fEU=","f14-56_1":"YAK4E5xNGrv0A6/s3BuZX/LPF+ijbKogcyneA4FcFlk=","f14-57_1":"g8+BhObsfxJsDMRa1bkH4PqxcozIczTbvpvV7iiwwos=","f14-58_1":"PDffdQLowOOaxIUrnfEMlWfQSamlEuaT9QBy7F82R0o=","f14-59_1":"rALeaQj8bdfpFEgcQydYfygtEQULD87Fkgk0XthQ/cI=","f14-60_1":"jHO0dAWAF0uIKL9Qhl7x8Ki8nKkpxKOcHPPJypjAk24=","f15-02_1":"uKvEtqG/m8JrY+HwdDthZy2hRxvuE6k6k9QQa/RR0Dk=","f15-03_1":"NFKE1gokIBCf/epxTAWqmoWc2inq021tnqRpjspxIYQ=","f15-04_1":"aY9SRBN4q3XW8QoNoUUZk2OyWEecoRlIyeDYzq1ZrXo=","f15-05_1":"EosTZFMMNxwKSyKY/9JSwQ8WnOXL2kY8RINpIVEVOFs=","d15-06_1":"Jo4Fv76CMEADJ7DOA4Ov9lVO9XnOkXkf+FSYhPu1lZs=","f15-07_1":"oknV9wDIkmKCbv9bPCpYBK1gr8gTNDkxXHtdFc4qr3U=","f15-08_1":"IQHA23KMtqt5BbMZ9dQaW2CRd536uS52CovAwMqfiRg=","f15-08_2":"LND6Gpq29eNl7WMBnppICFQ/t8M9BjpRJhwNw4dKxPA=","f15-11_1":"V73ygSy5STHBucmY26ThLp0/d45Hgxp5R+yOZmYRi0U=","f15-12_1":"ujLXMg0uCBcmT1WG8rzK6uO3t7JN15QwdevOQOn25cE=","f15-13_1":"V7rerg1xuoSDpnPgzz0IX3QWTiA7BblXnTEGOGAd3ZY=","f15-14_1":"a91i7vC6VynRCl6zlRyx7sv+/MoPqtwbexoZ5UMrIfM=","d15-15_1":"LyquRuum2n0035Q201THVQ8gGu3GMInXKUZ85q7njyw=","f15-16_1":"Aanh9lVZ9iSswEw0uyNWKYugnHms7bdYhnrbMlLpOSc=","f15-17_1":"WaoFwo/XXcserIBvivC7BKpIN1iRCdxJmXllkEfd0hQ=","f15-18_1":"3FHNCX3hAO95HIKwlGHu3x8plOFmGDwfY/4jZyq4RCI=","f15-19_1":"3fTP8fKkyVDGn7v0WfQOeeXi6oyMHdCkQyEWh4cRvu4=","f15-20_1":"EQWlTHwRksYtjcdq+n/hKKQX25WmRRGigZ8ge+mo8Q4=","f15-21_1":"VgP114o8T4pnrx8d7Fuhf1/H9GLz3U0dww71Zc4eMY4=","f15-22_1":"MHTtNW6zRH3crAsRVKGcxxwgdI08MSQZfdPqJzzi97U=","f15-23_1":"/7MNbwjZCfFXDTop+XH+TVwI14ml95i3Oath3tRcgPM=","f15-24_1":"aYby14S+NMilFVgNnjypbZcfT5OkkPmJskITDByVhKs=","f15-25_1":"oszFUUpm0fUcCdxNWltg96Oi4bAsyY1l1uDBZc5FsF8=","f15-26_1":"02XNlGMVDju7dn4mfIvkBv0YwghW8lUIAe3koAnYdFI=","f15-30_1":"99Y9SYMJJbo9bodQbDzZdAimxoe3ST114xavn/wpKRU=","f15-31_1":"x8zJL/Uqgsa9sF8hcVwJuw2wW0rzdNVB0gUseCaK8mY=","f15-32_1":"FWaEs7n1WLSjULffQUjTnPJLd85eqz8sW/fkeFnr2lU=","f15-33_1":"UnxNel+fuWjx6448syZXS5wIhrnwqF5i7ulCcqvyZOc=","d15-34_1":"hBKQAlAeDTBf+7+zDmBWhoLdsodlYaR0nD+r1N7krMU=","f15-35_1":"QAUS/dyT1JDYdb2Iagy1qTxSAEGOunHT7dlrlB3pdIo=","f15-36_1":"glSfIxJlSkqmraaNDACdb2z/4lkqiKFOmr1+5NbqptU=","f15-37_1":"hkKbuIzcTHgRbhG+q7jCH5E0RxQaiFjQmvHqwtmRvVA=","f15-37_2":"A5xaHKYssMA/fThzfJ0QFWZuIfj2HkDjNTAYOb2HyJU=","f15-38_1":"mW/Tej7A2pGrIJ+UdgU1D0D/HnGV0duQwXbEeEe9N4g=","f15-39_1":"0fGhtI+WZBTPiTCNhWeuO0zR7etcYUR8gMvMhfVE/n4=","f15-40_1":"/JqPohKJB3XuV6C/Izm/Uo72ZcbHBji/gssS/9UuqJs=","f15-40_2":"pJUWMYL3SFrEAefDZGfskFFlUO9r3WubDS20nDSn1DA=","d15-41_1":"ps+gwDNQbuxQD49i2YtRY2mut6Caig1VlkE9XYuSCdE=","f15-42_1":"HvSH2sJtBAPJhKpqKjlBPPyk2t4UmnrMqI2dim6Okk4=","f15-44_1":"0x7Rwxk4GtG3x4uvScIXeW/UwFn8xDYjsxmXbCZMbYM=","f15-46_1":"2EbNANSf2SXj04UyNjZTBpiW3rHZhD56Q0WZQivItlM=","f15-47_1":"lcCXm07oOcnL2ydT7C/bt7tf+TVMP5a6Thof7RAy//c=","f15-48_1":"Xk2gu/JT799VmwxstLF8c5lBkC8V7ULSk5dTrWujLKk=","f15-49_1":"AcGBUFrxH7Aw9Np1A04GJcblXVX5sIwPisBCo2H0lfo=","d15-50_1":"hccdOzGZS61blxL8+gXRDB0Tc4lpY9MljrRFgDa8lqY=","f15-52_1":"vra0IwYH3w9ptQ1mwsfe5ufHJJqZdExbnnnKSbD4FbY=","f15-54_1":"u7XWaeqlWU6j3y6V4coKIu+qAl4olc5AQbj0KJWz9ss=","f15-55_1":"2puip9V1cllA6ecaHJqVn6pdKiZQRj5V/mN4mN8ZPcg=","f15-56_1":"wG70xiduReE3Bgtsa2SIbDeDnuXkId8pq3IAU+yGJj0=","f15-57_1":"MeSRl71LKOxMQr9dQl3oCpi95rQg4YynF5qk4u/UYhY=","d15-58_1":"1NWlihkqgfXjjlqsm39iztB6IJ3zztjcszdrrRQqJJI=","f15-59_1":"889P5nIJaT/tDcfbnCir7/ZdZbKW+hMvGzkNY8K4KIw=","f15-60_1":"Mlf2yv2tRdp08OiUn/QMgIFkuvlJPFPWSQO0C0WITgU=","f15-61_1":"fR86IIhgCOY+EJxa86eIaocoTE6J6CPKJdGao60Xywc=","f15-61_2":"v09lvil+gd59y2+aEnoWTQcNA7SHpk9FbJI4gmylTTY=","f15-62_1":"qa1/IvgprKjmBcR8YPIH/y95JWMlo18drDJUCn1wDoo=","f15-63_1":"tbFj6W53Uojc9PYNBePuZ/3Ej/Wu/jnlc152E+Ra80A=","f15-63_2":"R/ttnICU1pPBwNxWakBMOP/BH0CHKhu+mastTSCOabU=","f15-64_1":"rOg5GFC9v/lW6nQrFDxjJmfYEKO81ZmHI1rt/SOwmmI=","f15-65_1":"8Uz/z1X38VLxbc5rlZEb6d5Lw7X/ajv7LOBNI33PGEg=","f15-66_1":"Ef98LePi4317GCmpNvB6NVt429rJNvKaLRI3iMhFdSY=","f15-67_1":"mnehKXnbXvYCIrSeZZd7gFtZRAsB5fr9HM0e9VDvvoU=","f15-68_1":"39h8hq5v5NNJBB72vCGkqZ7iT5sv/f8SB1iJwMzsgkE=","f15-69_1":"8fECjNi5+Q/FMpex66yNonmUNzdLFyMpDJ1Mat12FG0=","d15-70_1":"HF3RHyF5wpxiRmgqEEu6sWD7PxrtZXancKcrPOH4Y9o=","f15-71_1":"ZRwSj6I2NbvqmZFvHNLL48YK8HPTvXT49hTE2LWut8Y=","f15-72_1":"AWL6XcF1bMJiEIwxNnGg7hQnkhHiJPpUF9Ct+sNKbI4=","f15-73_1":"GWRBk37M+3DMomo5cGUF1IGqHlrlKbE+KQcLZzZOhSg=","d15-74_1":"SaNBzo9PX9wfVjgtwocF6Nx8+U1jEsOGSq5sm+WL/t0=","f15-76_1":"cSdk1n9qzRHx0yevsidqqbOBG6Je+tHydgodrieCOT4=","d15-77_1":"u9ZFfIia2wgDvMIJQQnAF9nnd5y/FB5JQx/+z0ZbdBU=","d15-78_1":"WnuKC9CBzYaWAiMVD56gNfftX3mc9b9GkPNCjyqaduY=","f15-79_1":"wfhrEDiWrP1+VwqTW3EAyXvJNxizndg6mVsKQdD9zy0=","d15-80_1":"z7bhMp+kEDF4EQU2WAkNES62+hdqgTuqbbV6NBZg3/8=","f16-01_1":"LDb+ykNfm05tCr/FOW2iloZmMcO6fFk/gXGe2o98470=","f16-02_1":"ke7k2CytrOwKWB5gBRSMHHA/4kQhL1mrkDIST1z2koc=","f16-03_1":"fEFSJqu2BAitPfkPSKWmrKKNRRBDOz9NWAZSOxnW8K4=","d16-04_1":"rD4oSOzK8tuMsX9PRXIvSaElLY+wWdAZoTiGNxKgRB8=","f16-05_1":"MbHNQYvKF465fk8L+JTmoRB6jEjtLtMDDaakTqCQOic=","f16-06_1":"6TneGILXCtqkXE+/Rquc6tpn7bMaakZN62tjhuS2HBk=","f16-06_2":"/PNdbNq1CxzHBpJ9XdcAfWTL1sfabzvnpmp3tQkLTHs=","f16-07_1":"9sTzWhqcRuik0w2henxBHgdSKMmFKIarFw6QTYqAmyI=","f16-08_1":"fEVdZ74MPdsPivJF6xlyb/Zdjn7ElyA3zawKdYL0Xzw=","d16-09_1":"Hn31YN1HrPOfmlKnaJIHDiPM+7XJJ76QnliwbohmXWI=","f16-10_1":"N4jYvkO1kp1dGfeYoomu7Cca81c6sPjtwk1bbxrZRpw=","f16-11_1":"yQuotcQEQeVjC9lwVY2qkwhWh7OZn+kJQztfP2ilz8E=","f16-12_1":"hHeH19JK18UFRmpBS5sBwa0NMZhiQT6+PU9CFxU6x3k=","d16-13_1":"wEmXoBiFwh7yj6Jib2LMBTVjearD4A9KicSDUPpA808=","f16-14_1":"zjFbpgnoYUxkZjGcQPTq+B1egKE3ZL9sHu+BpeNKMUg=","f16-15_1":"tfEy6+ryApIT2nJJedyoOcyoC147Ydfcg0E0dSlNZdQ=","f16-16_1":"itZtY9IVWW/tWOT+835fOa43SF+LfN/LfOuRy++FXnI=","d16-17_1":"Woq910iIRLxneUOtm+NADMPVQ0LsKkoLfoXG9+oGV2c=","f16-19_1":"cEaQAMM//pnHG4Bf4GF7uOQzqjMm5ETOxoEnzry8F5Y=","f16-20_1":"c+9Mpc6xw+IvgPAuUFh8XxxxemduLQMTHgm9F9wWzFI=","f16-21_1":"ouEl3PxgyhiTh3os3wdkb7HIZpyy/OHTQUHkvI3lgrU=","d16-22_1":"wRqGx+vLvKQEkStK1ZQjTd7J0vThAgeVCc656/G/jR0=","d16-22_2":"Z1n/lZSvtYplVuL/pVMXYF96yfM/9j1LfCpOGV4kv6Y=","f16-23_1":"WXd+gRqzRGYwnBzxeHog4UJkm/6erfn2svwoo3HUA88=","f16-24_1":"QSoVS6mNqYXznXYblItoYOtJq5tR9cFsM7craEFKmnI=","f16-25_1":"363eYs6e5i+/dSvVtN5+yA3ZOf5OSSpQPZuu7Swqddk=","d16-26_1":"JQYiCsQcK+oIFFDFcYS7ajsGE/Gy0kPzcynmgMg+Zys=","f16-27_1":"AvRahUbkgt/JPWUvpI/HfO5nwfieZsmTh7gpKXSWL90=","f16-27_2":"unCRj+a/w3ECrFn38LiMzZryLm3HMad9QC6RuV3d5OE=","f16-28_1":"Ns95hE+hbYuY7qSK/e3LmXu6JVIalBFsOe/4SzPmoeE=","f16-29_1":"JHsmGloGYjmZe5LvH2MY25jJQUzD2hrfDCfq+yGk0XQ=","d16-30_1":"SW4lwaP46j9paz39ty91ENpc9q7cQ3VwYNGp3KQNWm4=","f16-32_1":"n/CFssSRv2SEwdrXRcBcx/anfQWdMCE9171zKvjDmkU=","f16-32_2":"T4VQ5uCiJYIAyftRVdTP5S1pZTC5rbxpb4i+36iVE34=","f16-33_1":"gBEge0eaQ6L2Qp2Q3qLpwI0jDg/QkQzJXzHMM2XCuG4=","f16-34_1":"T9vqIJ+7LjD+E+s1n5OoXZkhmbcUD1YSnLKdgF4YRuQ=","d16-35_1":"UVMAbVgjFIbHdRziRFM5pkQPIvRX9MAw6RSgEvXoB8U=","f16-36_1":"QT36WavPtymVoJT/eyFVskpzc82WOt9Zb22FAQ6wFwo=","f16-37_1":"qI5Q5OrYQ8aJ2K9S7Q9EswoYYFM44PiUhkc6rebKq48=","f16-38_1":"Q8LYgg8ZlX9tKvrhuueGyrLrY/5w1JlCDGk7r8rdOtg=","f16-39_1":"D4CJuHv8br4YiuemFix9qbah0cyNKrhFRQ+Apto34Ko=","d16-40_1":"X3r1hVRbAp4NKT6QFYpzjsAa6IqnUa0NkX/gb4oxz1s=","f16-41_1":"BHNQiCDmMg9GZwSoaKjJ+M3V1rS4Fo7bD2CAxlaXMEM=","f16-42_1":"PEhX1THkQ/5vsBMXqd7ZISpPTsAIFXINwix8oAN5cbM=","f16-43_1":"3eWEBo8EVLUq1YQWQonDj06E/eZdU+UtKihceNdNcwM=","f16-44_1":"tXSi2yYytIIYp4N4FsaxKzs3FW8SjUvP1H2cV293ubk=","d16-45_1":"z6JMNEbF1rF8aydKhG2VgQLZ2x3TJHUHd44bxy7SgK0=","f16-46_1":"f5qygflXezd2iKMezGWJIFq3aYxdYWz9RYfpp3nndHs=","f16-47_1":"TGph8Jj1pta25vgAnhJTtA0SgjBG2/rCvSzp0pWYfp4=","f16-48_1":"KL7vbofU/ZenQfr4IvacloCRsGltIzgAGqKN5GAircA=","d16-49_1":"kMXJB92kq7SUk5AwIpxcoCcNNdo9oF1ZV6ujLm2Xl+A=","f16-50_1":"yaR8z+pYaUWzlEPANqIucau7mc3feNb0rr52hVuByKo=","f16-51_1":"2dNgqtS3eCZD/2ETWdpfEAd8wOw+WMwXpMMQk3B1QNs=","f16-52_1":"iY+1pJ2OZ4y/HfBhZewiC9SNfZXJ0JaPvb1aTKQQ8lw=","d16-53_1":"zApY+Tf4uOUFQupDnA7a7qPmJE62Zh0cNrJN5K05nQg=","f16-54_1":"eQYE46m7W34GAt6HQsJowTYGsbbFwruYjaf10BXV9Sc=","f16-55_1":"wcI/kKlrFSBlfRESmqm7X6FdywW3iAsFGMjUxNtHCqY=","f16-56_1":"q4C1iNjLg3qWfJSAU8PllxbF6tmDIa1VkoP9jGFv1YA=","d16-57_1":"mPZSIc0G3k60t7L++6fk8EV13wOEBliwJyG2Ik/f7Fw=","f16-58_1":"nTMLxejD3ri5mVn+z+rVjThES/TKbXufM5os0Q+3880=","f16-59_1":"XB3pnqIK+SpEEpwMjO9+UaRd4wlOodTOHc7X9NMqS9E=","f16-60_1":"cFVQC1HRyJmWvkMZwGCML+K0AM+1JjYJn/KGZpLKCS4=","f16-61_1":"ocJRTP89/NKHAkIhtWVFzKX4i0QW6c1GQkxVIHS0mJc=","f16-62_1":"p49Z8SptvarWqDCSwLjGfN0VyhKvwcehAwrLtauIe6M=","d16-63_1":"ZuxIv8ZdegdM9pJVOcN/PKbzuzraA+x7rU44kNH3p0c=","f16-66_1":"NnGBN7KzlwmUZeAgqFnHlci3WUKACo4xvQdyzDVFFmQ=","f16-67_1":"Z3UZ5Z80DE3LBSmLKDQy3u2/r1MbcGU0sCsLI+XFLmI=","d16-68_1":"596fZGNGSMQlQQYjQbzmaFhePSy5pSOJv+PY/0uVkT0=","f16-69_1":"dEF+fPtT/FwSakTj8oUjQGOwy1fQUqahdBG6DsqzFZ0=","f16-70_1":"leZaTmncA5RJG1eh5rPRYCp9r9bueldo7D8N/0rD5Oo=","f16-71_1":"LBS+rlkd0yuD9LHyLkdxHfZ6LWqhow7M3vZW+/Ofer8=","d16-72_1":"aU0EzLdzacPZmWBeJ9+Au12OXLJ4Loy7zNFdPUgFSvc=","d16-72_2":"d7gGpCfv7MZWfd4uEw/drQmZQMk8xHVta8wDcDhdvyE=","f16-73_1":"URha2gm6hdBaa3LjaQSMktfWNyBCwiaRbXkCSrlCrag=","f16-74_1":"yGqTXkK81+856/pHdcC0SkhFls0UxFIBhza1jarusl8=","f16-75_1":"1+2Rsg2M2LfhyuE6aR68F0os0ns52nUCiteAhzPtCI0=","d16-76_1":"PoqwxZxKKoqo/sPuIG9dRQZGrhEKfh1InfFy2NkNraE=","f16-78_1":"gIA5UyU3cCH7AEe2jnsluu/NcPVTAYvMCSk7J+98I1o=","f16-82_1":"H0g8cazy/5qKR592nlqmQ4EjFGoi0S5LubO/1DJmQzY=","f17-01_1":"FKQIK7+X6whWcXQp+/cE/ZMXJvJ27n0ascxWfWAzmKY=","f17-02_1":"pczg1Bq1Tej22k1GFRWK8NCxHgYMYvR3GqbBEc8kYN8=","f17-03_1":"26mmL42kgW/l8sQ69QGBaQR0v/jHimLShi+2qiwRTPw=","d17-04_1":"6idn9q7YYsqzgaSYUEhbPWetKHWrkbXohd0/PYmnjew=","f17-05_1":"WfROME1WHmwEeFm67w75M90qMoKbdZa62UvoFBjuI+4=","f17-06_1":"SHU28TWo7Nry4+yUwPpR4RElswk0wTJf1Zgd2Xdett0=","f17-07_1":"+bbza9uTNJ8HwPUD8s2Mho2i8qkYKS5HKoQ6aDtpow4=","d17-08_1":"IRS653Aq+afl+TXRYZYMsAKQml2i6rabDCExQNQze4Q=","f17-09_1":"ffOnifGLk3hqxYcZmFaIhsBwEwXAK5OY0QBYtkiXZ0U=","f17-10_1":"7AyS+h3MNqMlYjyuQM6JR/JBtdpt49kM7jt96c/ZYTs=","f17-11_1":"iC84UCi7tbKJijgOKN8IPYkqviWEGRVRoyEOtHbH36c=","d17-12_1":"o25YmrSP0/YUZ6c37CX7mjC+KfZ0yq48zQjZt5tIItQ=","f17-14_1":"tLa1cwgsDwNaaxxdN53DidUqKhh+BpqNVl7rWBpRIOs=","f17-15_1":"qqO11iU2sCtuVorHWrAZ9dp0MTP26UtoiQ8Dew1MLuI=","d17-16_1":"ScoQu0NK3KbqPUN9HoiFfd6vo6pV2Af7cEFUMmoS6sY=","f17-18_1":"5KqpLjOol7094GFytWt/RCLJKNak2IDC+qVRV/XIcbI=","f17-19_1":"16Oo/vxK5vKsPx8jY8aUbmT8BCMyQ8bzbRzvkeTvizo=","f17-20_1":"vvlm5ZuXPZ4FE/QFi07R8lC9m0OCoPS40qa1VHMfeoo=","d17-21_1":"Zr2UAFJewkf/ncUX9migmNEvpBd3vAx1jWQgKJEQ9JI=","f17-23_1":"B+3JiOzhEgefTdDHaZ/20MHY6CXj+TEupNVlGmTRwKA=","f17-24_1":"6fRfZltk4hOtngdc0gsssFFoSYBOGfuaIaxlcUv1HtQ=","f17-24_2":"DDj2XhrZMCgSGYgQw0qtiRGv+sTKO3c0niKJuUK+xx4=","d17-25_1":"e9aSVQ1GtGN4satUWyZI/pFzkjrFNo6/SaLXu5J7lo8=","f17-26_1":"0sSQ+Z8zQiZPBltbhdwBaTTbFHOBMa9rzB8m3aBb/d8=","f17-27_1":"t0VN0HxrhtP/bVEnxqxAdqs8OaYzOp/CQOxVd8gi2oA=","f17-28_1":"MS9lEs8NPGyZrVsmvSDiuLwVD8gXbjKx8QBXzHVNVow=","d17-29_1":"dEhRSCd0h9GtHvCQ6T2tAzTziYwGxixvzoMvcxAOARQ=","f17-31_1":"A3/Eznhzex1vV4bgI9CYAip4flPQwobJrYqyYSn7PHw=","f17-33_1":"++WoHhS7CK/h22F9afpcm5fSFs99AeglNXz3aWgxg4s=","f17-34_1":"/fXxy14LQYl56Ava0qhEEaNjZj+QGab+A0rOWRdA3BQ=","d17-35_1":"6c8NzYSavawcPgzZnA4ORdMsvYNX9unxwrejQGl308M=","f17-37_1":"a/sjGtu1RhJ1TmqvxRTsOxJ630qDdkbA1wiqqx5AArg=","f17-38_1":"5EggxF5TFms/iUASW70FiNCN96iuAIGsmumr6Mx0tBQ=","f17-39_1":"uwUW/z3nL+spp6cKJyzznwI1scg3MratqHr2Vb8zlNc=","d17-40_1":"62mTem+BCX1gzXJvfvFConcneSoO/xeJpuQycI42Q7M=","f17-42_1":"yIizAUfvKkmK4GcS8mZUmePtb6OdEJmepY2+rxwOQok=","f17-43_1":"vUV1hS64suw4PBmyb35GQ9wWWYdzuUVs+GVPcBTj7vA=","f17-44_1":"dkSGJUyaUhd4gT3YP1ZGxoPtDalYkAVW6jxB3SPNayA=","f17-46_1":"uHMcznbvpPC8zt0LDy8AY/Ehw5jsLtli299JBtzBkko=","f17-47_1":"Fv/K/domrDZ/bC9AcnjuXAOZvwdjsZG2fVI1p85PF/M=","f17-48_1":"AA5orjsx2VLRhU+IssDHE418XfuuZ0EYSH9+oNBBo8c=","d17-49_1":"ezT5h/C0cthgvSpP0wUKddnHSN5u1czWSCTr2fEWS4g=","f17-52_1":"0QN1FrK69NLpb16ABreQnuVmDyGTK2EX2ttbpop9S98=","f17-53_1":"SFaaw1Wj8cogVwVk08qzoVbKCY0Awq35vhWzBZ9gCJk="};
+  const ids = Object.freeze(Object.keys(pins));
+  const revision = 'round1';
+  async function verify(items) {
+    const invalid = () => Error('Use the original Paper 3 round file for this revision.');
+    if (!Array.isArray(items) || items.length > ids.length) throw invalid();
+    const json = JSON.stringify(items);
+    if (new TextEncoder().encode(json).length > 180000) throw invalid();
+    const copy = JSON.parse(json);
+    const seen = new Set();
+    await Promise.all(copy.map(async item => {
+      const key = item?.key;
+      if (typeof key !== 'string' || !Object.hasOwn(pins,key) || seen.has(key)) throw invalid();
+      seen.add(key);
+      const bytes = new TextEncoder().encode(JSON.stringify(item));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      if (btoa(String.fromCharCode(...digest)) !== pins[key]) throw invalid();
+    }));
+    return copy;
+  }
+  async function read(file) {
+    if (!file || file.size > 240000) throw Error('Choose the Paper 3 JSON file.');
+    const pack = JSON.parse(await file.text());
+    if (pack?.revision !== revision || Object.keys(pack).length !== 2 ||
+        pack.items?.length !== ids.length) throw Error('Choose the complete Paper 3 round file.');
+    return verify(pack.items);
+  }
+  return Object.freeze({ids,revision,verify,read});
+})();
+;
+'use strict';
+
 // Only fingerprints of the public contribution go into the application.
 // Validate the teacher's file AND every published subset against the same
 // revision. Review notes never enter a flashcard or a network request.
@@ -302,6 +337,10 @@ window.CleanProfile = (() => {
             r.due <= r.day || r.due-r.day > [1,1,3,7,14][r.stage]) continue;
         (clean.paperCards ??= {})[id] = {day:r.day, stage:r.stage, due:r.due};
       }
+    }
+    if (map(state.paperRound) && window.ClassCloud?.g12) {
+      const round=window.P3Round?.clean(state.paperRound);
+      if (round && Object.keys(round).length) clean.paperRound=round;
     }
     // Similar examples store practice outcomes only. A response, a draft or
     // a teacher comment must never enter the progress payload through here.
@@ -5662,6 +5701,724 @@ window.PaperCardShelf=(()=>{
   return Object.freeze({mount,stop});
 })();
 ;
+'use strict';
+
+// One transient workspace per question. Inputs and stack traces stay in the DOM.
+window.P3Practice = (() => {
+  function put(host,tag,cls='',text) {
+    const node=document.createElement(tag);
+    node.className=cls;
+    if (text!==undefined) node.textContent=text;
+    host.append(node);
+    return node;
+  }
+  const wipe=host=>host.replaceChildren();
+  const div=(host,cls,text)=>put(host,'div',cls,text);
+  function btn(host,label,action,cls='') {
+    const b=put(host,'button',cls,label);
+    b.type='button';
+    b.onclick=action;
+    return b;
+  }
+  function grid(host,rows,cl=''){
+   const wrap=div(host,'tablebox');const tbl=put(wrap,'table',cl);
+   rows.forEach((row,i)=>{let tr=put(tbl,'tr');row.forEach((s,j)=>{let cell=put(tr,!i||!j?'th':'td','',s);if(!i)cell.scope='col';else if(!j)cell.scope='row'})});
+   return tbl;
+  }
+  function svg(host,view,title){
+   const add=(tag,atts={},txt)=>{
+    let x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [a,b] of Object.entries(atts))x.setAttribute(a,b);
+    if(txt!=null)x.textContent=txt;return x;
+   };
+   let s=add('svg',{viewBox:view,role:'img','aria-label':title,'class':'diagram'});s.append(add('title',{},title));host.append(s);
+   const line=(d,color='#648398',width=2)=>s.append(add('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'}));
+   const rect=(x,y,w,h,fill='#f3f7fa',stroke='#c5d4df',r=9,sw=1.4)=>s.append(add('rect',{x,y,width:w,height:h,rx:r,fill,stroke,'stroke-width':sw}));
+   const text=(x,y,txt,size=16,col='#163449',weight=570)=>s.append(add('text',{x,y,'font-size':size,'font-weight':weight,fill:col,'text-anchor':'middle','dominant-baseline':'middle'},txt));
+   return {s,line,rect,text};
+  }
+  function kmap(host,c,reveal,w,save){
+   const type=c.visual;
+   const interactive=!!w&&!reveal,twogroup=type==='kmap',full=['row','krow'].includes(type),wrap=type==='wrap',single=type==='minterm';
+   const [values,rowLabel,pairLabel]=c.plot[0];
+   const labels=['00','01','11','10'];
+   const box=div(host,'kmapbox');const m=div(box,'kgrid');
+   div(m,'axis','A  ╲  BC');for(let x of labels)div(m,'axis',x);
+   for(let i=0;i<8;i++){
+    const a=i>>2,b=i%4; if(!b)div(m,'axis',String(a));
+    if(interactive){
+     const toggle=btn(m,w.bits[i],()=>{
+      w.touched=true;
+      w.bits[i]=w.bits[i]==='0'?'1':'0';toggle.textContent=w.bits[i];toggle.setAttribute('aria-pressed',String(w.bits[i]==='1'));save();
+     },'kcell');
+     toggle.setAttribute('aria-pressed',String(w.bits[i]==='1'));
+     toggle.setAttribute('aria-label','A '+a+', BC '+labels[b]);toggle.dataset.cell=String(i);
+    }else{
+     div(m,'kcell '+(values[i]==='1'?'set':''),values[i]);
+    }
+   }
+   if(!interactive){
+    if(full||twogroup)div(m,'outline horizontal');
+    if(twogroup)div(m,'outline vertical');
+    if(single)div(m,'outline one');
+    if(wrap){div(m,'outline edgeL');div(m,'outline edgeR')}
+    if(twogroup){let key=div(box,'mapkey');put(key,'span','tea',rowLabel);put(key,'span','violet',pairLabel)}
+   }else div(box,'hint','Tap a cell to switch between 0 and 1.');
+  }
+  function stackDiagram(host,items,cl=''){
+   const holder=div(host,'stackroom '+cl);const inside=div(holder,'stack');
+   if(!items.length){div(inside,'emptySlot','Empty');return}
+   [...items].reverse().forEach((v,i)=>{
+    let s=div(inside,'stackval'+(!i?' topval':''));put(s,'b','',v);if(i===0)put(s,'small','','TOP');
+   });
+  }
+  function stackCard(host,c){
+   const type=c.visual;
+   let pair=div(host,'stackcard');
+   stackDiagram(pair,c.plot[0]);
+   const rb=div(pair,'tokbox');
+   div(rb,'hint',type==='ops'?'Infix expression':'Next token');
+   div(rb,'tokenExample',c.plot[1][0]);
+  }
+  function adder(host){
+   const {line,rect,text}=svg(host,'0 0 555 220','Two half adders connected to an OR gate');
+   const teal='#08776a';rect(55,33,112,78,'#e5f7f0','#8cc8b9');rect(259,33,112,78,'#e5f7f0','#8cc8b9');
+   text(111,62,'Half adder',16);text(111,85,'1',16,teal);text(315,62,'Half adder',16);text(315,85,'2',16,teal);
+   text(22,54,'A');text(22,91,'B');line('M35 54 H55 M35 91 H55 M167 54 H259 M167 91 H202 V188 H415 M371 54 H483 M371 91 H392 V151 H415');
+   text(207,41,'P',16,teal);text(228,91,'Cin',16);line('M244 91 H259');text(509,54,'Sum');rect(415,132,58,73,'#f1edff','#ada4df');text(444,169,'OR');line('M473 169 H492');text(521,169,'Carry');text(228,173,'C1',15,teal);text(371,136,'C2',15,teal);
+  }
+  function railroad(host){
+   const {line,rect,text}=svg(host,'0 0 540 195','At least one letter followed by optional digits. Letters may repeat, then digits may repeat.');
+   line('M14 100 H526 M63 100 V42 H234 V100 M302 100 V42 H470 V100 M277 100 V164 H497 V100');
+   rect(95,76,106,48,'#e3f6ef','#7ab5a8');rect(334,76,106,48,'#e8effc','#90aad1');
+   text(148,100,'letter',19);text(387,100,'digit',19);
+   for(const x of [43,258,521])line('M'+(x-7)+' 95 l7 5 -7 5');
+   for(const x of [147,386])line('M'+(x+7)+' 37 l-7 5 7 5');
+   line('M380 159 l7 5 -7 5');
+  }
+  function gantt(host,plans){
+   for(const [label,...parts] of plans){
+    const segments=[];
+    for(let i=0;i<parts.length;i+=2)segments.push([parts[i],parts[i+1]]);
+    const total=segments.reduce((s,x)=>s+x[1],0);
+    const {text,rect}=svg(host,'0 0 585 78',label+' CPU schedule');
+    text(34,28,label,16);let pos=0;
+    const fill={A:'#c9ebe1',B:'#ccdff8',C:'#f8deb2'};
+    for(let [task,n] of segments){
+     let x=70+pos*494/total,width=n*494/total;
+     rect(x,8,width-2,39,fill[task],fill[task],5);text(x+width/2,29,task,16);
+     text(x,63,String(pos),14);pos+=n;
+    }text(564,63,String(pos),14);
+   }
+  }
+  function picture(host,c,answer=false){
+   const v=c.visual;
+   if(!answer&&c.code)put(host,'pre','example',c.code);
+   if(!answer&&c.table)grid(host,c.table,v);
+   if(!answer&&v==='adder')adder(host);
+   if(!answer&&v==='rail')railroad(host);
+   if(!answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],['Key',...Array(10).fill('·')]],'tight');
+   if(!answer&&v==='network')div(host,'path',c.plot[0][0]);
+   if(answer&&['fcfs','srt','rr'].includes(v))gantt(host,c.plot);
+   if(answer&&v==='pages'){
+    const rows=[['Page','FIFO','F / H','LRU','F / H']];
+    let mem=[[],[]],order=[[],[]];
+    for(let n of c.plot[0]){
+     let r=[n];
+     for(let j of [0,1]){
+      const m=mem[j],o=order[j],hit=m.includes(n);
+      if(!hit){if(m.length===3)m[m.indexOf(o.shift())]=n;else m.push(n);o.push(n)}
+      else if(j===1){o.splice(o.indexOf(n),1);o.push(n)}
+      r.push(m.concat(Array(3-m.length).fill('–')).join('  '),hit?'H':'F');
+     }rows.push(r);
+    }
+    grid(host,rows);
+   }
+   if(answer&&v==='pipeline'){
+    const [[count,cycles],steps]=c.plot;
+    const rows=[['I',...Array.from({length:cycles},(_,j)=>j+1)]];
+    for(let i=0;i<count;i++){
+     rows.push(['I'+(i+1),...Array.from({length:cycles},(_,j)=>steps[j-i]||'')]);
+    }
+    grid(host,rows,'tight');
+   }
+   if(answer&&['qkd','paging','segment'].includes(v))div(host,'path',c.plot[0][0]);
+   if(answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],c.plot[0]],'tight');
+  }
+  function trace(tokens){
+   let s=[],rows=[];
+   for(let t of tokens){
+    const before=s.slice();let op='';
+    if(['*','-','+','/'].includes(t)){
+     let b=s.pop(),a=s.pop();
+     let n=t==='*'?a*b:t==='-'?a-b:t==='+'?a+b:a/b;
+     op=a+' '+t+' '+b+' = '+n;s.push(n);
+    }else s.push(Number(t));
+    rows.push({before,op,after:s.slice(),token:t});
+   }
+   return rows;
+  }
+  function tracePlay(host,w,rpnTokens,complete,observe){
+   const traceRows=trace(rpnTokens);
+   const frame=div(host,'traceboard');
+   function paint(){
+    wipe(frame);const i=w.step||0,ended=i===traceRows.length,row=traceRows[i],items=ended?traceRows[i-1].after:row.before;
+    const nav=div(frame,'flex apart');div(nav,'eyebrow',ended?'COMPLETE':'TOKEN '+(i+1)+' / '+rpnTokens.length);
+    btn(nav,'Restart',()=>{if(w.step)w.missed=true;w.step=0;w.rpn='';w.hint='';paint()},'link');
+    const chain=div(frame,'tokens');rpnTokens.forEach((t,j)=>put(chain,'span',i===j?'active':i>j?'done':'',t));
+    const stage=div(frame,'tracearea');stackDiagram(stage,items);
+    let info=div(stage,'traceinfo');
+    if(ended){
+     div(info,'hint','Final stack');put(info,'h2','','Result = '+items[0]);
+     div(info,'en small',traceRows[i-1].op);btn(info,'Finish trace',()=>complete(w.assist?'shown':w.missed?'corrected':'first'),'primary');
+     btn(info,'Back one step',()=>{w.missed=true;w.step=i-1;w.rpn='';w.hint='';paint()},'link');return;
+    }
+    div(info,'hint',row.op?'Operator':'Operand');
+    put(info,'b','opbig',row.token);
+    let input,msg;
+    const advance=(show=false)=>{
+     if(row.op&&!show&&!input.value.trim()){msg.textContent='Enter a value to push.';return}
+     if(row.op&&!show&&(!/^[-+]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)$/.test(input.value.trim())||Number(input.value)!==row.after.at(-1))){
+      w.missed=true;observe('miss');msg.textContent='Pop the right operand '+items.at(-1)+' first, then the left operand '+items.at(-2)+'.';msg.className='coral';return;
+     }
+     if(row.op&&show){w.assist=true;observe('shown')}
+     w.step=i+1;w.hint=row.op||'Push '+row.token;w.rpn='';paint();
+    };
+    if(row.op){
+     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value to push';input.setAttribute('aria-label','Value to push');
+     input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter')advance()};
+    }
+    let controls=div(info,'flex wrap');btn(controls,row.op?'Check & push':'Push  →',()=>advance(),'primary');
+    if(row.op)btn(controls,'Show step',()=>advance(true),'link');
+    msg=div(info,'hint',w.hint?'Last step   '+w.hint:'');msg.setAttribute('role','status');
+    if(i>0)btn(info,'← Back one step',()=>{w.missed=true;w.step=i-1;w.rpn='';w.hint='';paint()},'link quiet');
+   }
+   paint();
+  }
+  function normalized(s,k){
+   s=s.trim().replaceAll('−','-').replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
+   if(['srt','rr','qkd'].includes(k))s=s.replace(/[→,，;、>\-]/g,'');
+   if(k==='kmap'||k==='krow')s=s.replace(/^f=/,'').replaceAll('*','.').replace(/\(([bc]\.?[bc])\)/g,'$1');
+   return s;
+  }
+  function solution(host,c){
+   picture(host,c,true);
+   if(['kmap','krow'].includes(c.visual))kmap(host,c,true);
+   if(c.visual==='truth'){
+    const t=[['A','B','Cin','Sum','Carry']];
+    for(let i=0;i<8;i++){
+     const bits=i.toString(2).padStart(3,'0').split('').map(Number),n=bits.reduce((a,b)=>a+b,0);
+     t.push([...bits,n%2,n>>1]);
+    }grid(host,t);
+   }
+   if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
+   if(c.inputs.length) {
+    const answers=div(host,'solvalues');
+    for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
+   }
+   put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+  }
+  function truth(host,w,save){
+   const rows=[['A','B','Cin','Sum','Carry']];
+   for(let i=0;i<8;i++)rows.push([...i.toString(2).padStart(3,'0').split(''),'','']);
+   const table=grid(host,rows,'truth');
+   for(let i=0;i<16;i++){
+    const cell=table.rows[(i>>1)+1].cells[3+i%2];
+    const b=btn(cell,w.bits[i],()=>{w.touched=true;w.bits[i]=w.bits[i]==='0'?'1':'0';b.textContent=w.bits[i];b.setAttribute('aria-pressed',String(w.bits[i]==='1'));save()},'bitButton');
+    b.setAttribute('aria-label',rows[(i>>1)+1].slice(0,3).join('')+' '+rows[0][3+i%2]);b.setAttribute('aria-pressed',String(w.bits[i]==='1'));
+   }
+  }
+
+  function flashArt(host,c) {
+    if (['row','minterm','wrap'].includes(c.visual)) kmap(host,c,false);
+    else if (['minus','ops','pop'].includes(c.visual)) stackCard(host,c);
+  }
+  function exercise(body,c,complete,store,previous) {
+    put(body,'h2','',c.title);
+    put(body,'p','prompt',c.q);
+    const v=c.visual;
+    const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
+    let missed=previous,seen=false,logged='';
+    function observe(result){
+      if(result==='shown')seen=true;
+      if(seen)result='shown';
+      if(logged!==result&&store(result))logged=result;
+    }
+   const markList=[];
+   let msg,sol;
+   function save(){
+    if(msg){msg.textContent='';markList.forEach(x=>x.classList.remove('right','wrong'))}
+    if(sol)sol.hidden=true;
+
+   }
+   picture(body,c,false);
+   if(v==='kmap'||v==='krow')kmap(body,c,false,w,save);
+   if(v==='rpn')tracePlay(body,w,c.plot[0],answer=>reveal(answer),observe);
+   if(v==='truth'){div(body,'hint','Tap a value to change it.');truth(body,w,save)}
+   if(c.inputs.length){
+    let form=div(body,'fields');
+    c.inputs.forEach(([label,_],j)=>{
+     const l=put(form,'label','',label);
+     const inp=put(l,'input');inp.value=w.values[j];inp.setAttribute('aria-label',label);
+     inp.spellcheck=false;inp.maxLength=220;inp.placeholder='…';
+     inp.oninput=()=>{w.values[j]=inp.value;save()};
+     inp.onkeydown=ev=>{if(ev.key==='Enter')check()};
+     markList.push(inp);
+    });
+   }else if(!['truth','rpn'].includes(v)){
+    const ans=put(body,'textarea',v==='writecode'?'code':'');
+    ans.setAttribute('aria-label','Your answer');ans.rows=v==='writecode'?6:3;ans.maxLength=5000;ans.placeholder=v==='writecode'?'Your pseudocode or working':'Your answer';ans.oninput=save;
+   }
+   msg=div(body,'hint statusline');msg.setAttribute('aria-live','polite');
+   const commands=div(body,'flex wrap controls');
+   sol=div(body,'solution');sol.hidden=true;
+    const auto=!!c.inputs.length||v==='truth'||v==='rpn';
+    function reveal(result) {
+      if (result==='first'&&missed) result='corrected';
+      observe(result);
+      if (seen && result!=='self') result='shown';
+      wipe(sol);
+      sol.hidden=false;
+      const titles={first:'Correct on the first try',corrected:'Correct after a retry',shown:'Worked solution',self:'Compare your answer'};
+      div(sol,'eyebrow',titles[result]);
+      solution(sol,c);
+      const acts=div(sol,'flex wrap solacts');
+      if (result!=='shown') btn(acts,'Review again',()=>complete('again'));
+      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result),'primary');
+      sol.scrollIntoView({block:'nearest'});
+    }
+   function check(){
+    if(w.values.some(x=>!x.trim())){
+     msg.textContent='Complete each field before checking.';msg.className='statusline coral';return;
+    }
+    if(['truth','krow','kmap'].includes(v)&&w.bits.every(x=>x==='0')&&!w.touched){
+     msg.textContent='Fill in the grid cells before checking.';msg.className='statusline coral';return;
+    }
+    let errors=0;
+    c.inputs.forEach(([name,allowed],i)=>{
+     let valid=allowed.split('|').map(a=>normalized(a,v)).includes(normalized(w.values[i],v));
+     markList[i].classList.toggle('right',valid);markList[i].classList.toggle('wrong',!valid);
+     if(!valid)errors++;
+    });
+    let mapErrors=0;
+    if(['truth','krow','kmap'].includes(v)){
+     const goal=c.plot[0][0];
+     w.bits.forEach((n,i)=>{if(n!==goal[i])mapErrors++});
+    }
+    const ok=!mapErrors&&!errors;
+    msg.className='statusline '+(ok?'tea':'coral');
+    msg.textContent=ok?'Correct.':[
+      mapErrors ? 'Check '+mapErrors+' grid cell'+(mapErrors===1?'':'s')+'.' : '',
+      errors ? 'Recheck '+errors+' field'+(errors===1?'':'s')+'.' : '',
+      v==='kmap' ? 'Columns run 00, 01, 11, 10.' : ''
+    ].filter(Boolean).join(' ');
+    if(ok) reveal(missed?'corrected':'first');
+    else { missed=true;observe('miss');sol.hidden=true; }
+   }
+   if(c.inputs.length||v==='truth')btn(commands,'Check answer',check,'primary');
+   btn(commands,auto?'Show solution':'Compare with model answer',()=>{
+     if(!sol.hidden){sol.hidden=true;return}
+     const written=body.querySelector('textarea')?.value.trim();
+     reveal(!auto && written?'self':'shown');
+   },auto?'link':'primary');
+  }
+  return {put,div,btn,flashArt,exercise,solution,picture};
+})();
+;
+'use strict';
+
+// Explicit matches for the 28 machine-checked tasks in round1. A shared
+// unit or source number alone is not evidence of practising the same skill.
+window.P3Pairs=(()=>{
+  const map=Object.freeze({
+    'd13-63_1':['13-68','13-67','13-66'],
+    'd13-83_1':['13-78','13-80','13-85'],
+    'd13-83_2':['13-81','13-84','13-80'],
+    'd13-97_1':['13-94','13-95'],
+    'd14-21_1':['14-24'],
+    'd14-33_1':['14-30','14-31'],
+    'd15-15_1':['15-14','15-11','15-12'],
+    'd15-50_1':['15-48','15-73'],
+    'd15-58_1':['15-57'],
+    'd15-70_1':['15-79','15-68','15-66'],
+    'd15-74_1':['15-47','15-72','15-73'],
+    'd15-77_1':['15-59','15-55','15-76'],
+    'd15-78_1':['15-79','15-66','15-65','15-68','15-67'],
+    'd16-09_1':['16-06_2','16-07'],
+    'd16-17_1':['16-14','16-15','16-16'],
+    'd16-22_1':['16-20'],
+    'd16-22_2':['16-19','16-21'],
+    'd16-30_1':['16-27_2','16-27'],
+    'd16-35_1':['16-32','16-32_2','16-33'],
+    'd16-40_1':['16-38','16-41'],
+    'd16-49_1':['16-47','16-46'],
+    'd16-53_1':['16-50','16-51','16-52'],
+    'd16-68_1':['16-66','16-67'],
+    'd16-72_1':['16-70','16-69','16-82'],
+    'd16-72_2':['16-71','16-73','16-74'],
+    'd16-76_1':['16-73','16-74','16-75','16-69'],
+    'd17-12_1':['17-10','17-11'],
+    'd17-49_1':['17-47']
+  });
+  const tasks=Object.freeze(Object.keys(map));
+  const links=new Map(tasks.map(k=>[k,map[k].map(s=>'f'+s+(s.includes('_')?'':'_1'))]));
+  const matches=(task,card)=>links.get(task)?.includes(card)===true;
+  const valid=r=>!!r&&tasks.includes(r.task)&&['known','again'].includes(r.rating)&&
+    ['first','fixed','miss','help'].includes(r.outcome);
+
+  // Only the first attempt in this account qualifies. Keep the event in
+  // this round, separate from the mutable review schedule, until shared.
+  function track(task,done,previous){
+    if(previous||!tasks.includes(task))return null;
+    const pair=done.filter(x=>matches(task,x.item.key));
+    if(!pair.length||!pair.every(x=>x.last==='known'||x.last==='again'))return null;
+    const rating=pair.every(x=>x.last==='known')?'known':'again';
+    let first,help=false,fixed=false,blocked=false;
+    function see(mark,saved=true){
+      if(!saved){blocked=true;return}
+      if(!first&&['first','miss','shown'].includes(mark))first=mark;
+      if(mark==='shown')help=true;
+      if(first==='miss'&&mark==='corrected'&&!help)fixed=true;
+    }
+    function result(){
+      if(!first||blocked)return null;
+      const outcome=first==='shown'?'help':first==='first'?'first':fixed?'fixed':'miss';
+      return {task,rating,outcome};
+    }
+    return {see,result};
+  }
+  return Object.freeze({matches,tasks,valid,track});
+})();
+;
+'use strict';
+
+// The original PR deck and these derived questions have independent schedules.
+window.P3Round = (() => {
+  const {put,div,btn,flashArt,exercise}=window.P3Practice;
+  const intervals=[1,1,3,7,14];
+  const labels={known:'Recalled · self-rated',again:'Review again',first:'Correct first try',
+    corrected:'Correct after help or retry',shown:'Solution viewed',self:'Self-checked',miss:'Needs another try'};
+  const flash=c=>c.key.startsWith('f');
+  const category={13:'Data representation',14:'Communication',15:'Hardware & logic',16:'System software',17:'Security'};
+  const sets=[
+    ['K-map','d15-78_1',['15-79','15-68','15-65','15-66']],
+    ['RPN','d16-76_1',['16-73','16-74','16-75','16-69']],
+    ['Scheduling','d16-17_1',['16-14','16-15','16-16','16-10']],
+    ['Pseudocode','d13-34_1',['13-34','13-33','13-32','13-31']]
+  ];
+  function clean(raw) {
+    const rows={};
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return rows;
+    for(const key of window.P3Pack.ids){
+      if(!Object.hasOwn(raw,key))continue;
+      const r=raw[key],valid=key[0]==='f'?['known','again']:['miss','first','shown','corrected','self','again'];
+      if(!r||!Number.isInteger(r.day)||r.day<0||r.day>=2999986||
+        !Number.isInteger(r.stage)||r.stage<0||r.stage>=intervals.length||
+        !valid.includes(r.initial)||!valid.includes(r.last)||
+        r.due!==r.day+intervals[r.stage]||
+        (r.stage===0)!==['again','miss','shown'].includes(r.last))continue;
+      rows[key]={day:r.day,due:r.due,stage:r.stage,initial:r.initial,last:r.last};
+      if(key[0]==='d'&&r.assisted===true)rows[key].assisted=true;
+    }
+    return rows;
+  }
+  function record(state,save,key,day,last){
+    const before=state.paperRound,rows=clean(before),prev=rows[key];
+    if(prev&&day<prev.day)return false;
+    if(last==='first'&&prev&&prev.initial!=='first')last='corrected';
+    const failed=['again','miss','shown'].includes(last);
+    const stage=failed?0:Math.min(4,Math.max(1,(prev?.stage||0)+(prev?.due<=day?1:0)));
+    const early=!failed&&prev?.stage>0&&day<prev.due;
+    const at=early?prev.day:day;
+    rows[key]={day:at,due:at+intervals[stage],stage,initial:prev?.initial||last,last};
+    if(prev?.assisted||last==='shown')rows[key].assisted=true;
+    if(!Object.hasOwn(clean(rows),key))return false;
+    state.paperRound=rows;
+    try{
+      // Refuse a new rating before it can block the existing profile queue.
+      const copy=window.ClassCloud?.g12&&window.CleanProfile?.copy(state);
+      if((!copy||new TextEncoder().encode(JSON.stringify(copy)).length<=300000)&&save())return true;
+    }catch{}
+    if(before===undefined)delete state.paperRound;
+    else state.paperRound=before;
+    return false;
+  }
+
+  function plan(items,rows,today,target='',chapter='',retry=false){
+    const rank=c=>{
+      const r=rows[c.key];
+      return !r?1:r.due<=today?0:2;
+    };
+    const queue=items.filter(c=>(!chapter||c.src.startsWith(chapter))&&(!retry||rows[c.key]?.stage===0));
+    const due=(a,b)=>rank(a)-rank(b)||(rows[a.key]?.due||0)-(rows[b.key]?.due||0);
+    queue.sort(due);
+    let cards=queue.filter(flash);
+    const tasks=queue.filter(c=>!flash(c));
+    const chosen=tasks.find(c=>c.key===target);
+    if(target&&!chosen)return [];
+    if(!chosen&&!retry){
+      // Pick a unit from the next card, so units without an exercise still surface.
+      const unit=cards[0]?.unit;
+      const same=tasks.find(c=>c.unit===unit&&rank(c)<=1);
+      const task=tasks.length&&rank(tasks[0])===0?tasks[0]:same||tasks.find(c=>rank(c)<=1);
+      if(task&&(!unit||task.unit===unit||rank(task)<rank(cards[0]))){
+        const pool=cards.filter(c=>c.unit===task.unit);
+        const related=c=>window.P3Pairs?.matches(task.key,c.key);
+        pool.sort((a,b)=>Number(!!related(b))-Number(!!related(a))||rank(a)-rank(b)||due(a,b));
+        // Reserve a slot for new/due material even with four reviewed matches.
+        const next=cards.find(c=>c.unit===task.unit);
+        if(next&&pool.indexOf(next)>=4&&rank(next)<rank(pool[3]))pool.splice(3,0,next);
+        return [...pool.slice(0,4),task];
+      }
+      if(unit){
+        const review=tasks.find(c=>c.unit===unit);
+        return [...cards.filter(c=>c.unit===unit).slice(0,4),...(review?[review]:[])];
+      }
+    }
+    const task=chosen||tasks[0];
+    if(chosen){
+      const focus=sets.find(s=>s[1]===target)?.[2]||[];
+      const priority=c=>{
+        const n=focus.indexOf(c.src);
+        return n>=0?n:window.P3Pairs?.matches(task.key,c.key)?4:
+          c.link===task.src||c.src===task.src?5:c.unit===task.unit?6:7;
+      };
+      cards=cards.filter(c=>c.unit===task.unit).sort((a,b)=>priority(a)-priority(b)||due(a,b));
+    }
+    return [...cards.slice(0,4),...(task?[task]:[])];
+  }
+  let dispose;
+  function stop(){dispose?.();dispose=null}
+  function mount(host,{state,save,today,report,preview}){
+    stop();
+    const cloud=window.ClassCloud,owner=cloud?.code;
+    if(!preview&&(!cloud?.g12||!owner||!cloud.paperRound||
+       (report&&!Object.values(clean(state.paperRound)).some(r=>r.stage===0)))){
+      report?.(false,0);return;
+    }
+    const tile=div(host,'p3-round p3-tile');
+    tile.hidden=true;
+    let active=true,dialog=null,items=[],loadId=0;
+    const live=()=>active&&tile.isConnected&&(preview||
+      (cloud===window.ClassCloud&&owner===cloud.code&&cloud.g12&&!tile.closest('[inert],#app[hidden]')));
+    const close=()=>{dialog?.close();dialog?.remove();dialog=null};
+    dispose=()=>{
+      active=false;close();tile.remove();
+      document.removeEventListener('visibilitychange',resume);
+    };
+    const rows=()=>clean(state.paperRound);
+    const pending=()=>{
+      const r=rows();
+      return items.filter(c=>r[c.key]?.stage===0);
+    };
+    const caption=list=>{
+      const count=list.filter(flash).length,n=list.length-count;
+      return [count?count+' short card'+(count===1?'':'s'):'',n?n+' problem'+(n===1?'':'s'):''].filter(Boolean).join(' + ');
+    };
+    function render(){
+      tile.replaceChildren();
+      const retry=pending().length;
+      tile.hidden=!items.length||!!(report&&!retry);
+      report?.(!tile.hidden,retry);
+      if(tile.hidden)return;
+      const line=div(tile,'flex apart wrap');
+      const left=div(line,'');
+      div(left,'eyebrow',report?'PAPER 3  /  REVIEW':'PAPER 3  /  QUICK ROUND');
+      const next=plan(items,rows(),today(),'', '',!!report);
+      put(left,'h2','',report?retry+' to revisit':caption(next));
+      div(left,'hint','Based on flashcards by Zhao Jiachen');
+      btn(line,report?'Review now':'Choose round',()=>load(true),'primary');
+      if(preview)dashboard(tile);
+    }
+    function sheet(){
+      close();
+      dialog=put(document.body,'dialog','p3-round p3-sheet');
+      dialog.setAttribute('aria-label','Paper 3 quick round');
+      dialog.oncancel=e=>{e.preventDefault();close();render()};
+      dialog.showModal();
+      return dialog;
+    }
+    function dashboard(parent){
+      const pane=div(parent,'p3-menu');
+      if(!preview){
+        const hdr=div(pane,'flex apart');
+        div(hdr,'eyebrow','PAPER 3  /  CHOOSE A ROUND');
+        btn(hdr,'Close',()=>{close();render()},'link');
+      }
+      const stats=div(pane,'p3-stats'),r=rows();
+      const tried=items.filter(c=>r[c.key]),ex=tried.filter(c=>!flash(c));
+      const stat=(value,title)=>{const box=div(stats,'');put(box,'strong','',value);div(box,'hint',title)};
+      stat(tried.filter(flash).length+' / '+items.filter(flash).length,'Cards rated');
+      stat(ex.length+' / '+items.filter(c=>!flash(c)).length,'Problems tried');
+      const marked=ex.filter(c=>c.inputs.length||['truth','rpn'].includes(c.visual));
+      stat(marked.length?marked.filter(c=>r[c.key].initial==='first').length+' / '+marked.length:'—','First try correct');
+      stat(pending().length,'To revisit');
+      const choices=div(pane,'flex wrap');
+      const choose=(id='',chapter='',retry=false,onlyTask=false)=>{
+        let list=plan(items,rows(),today(),id,chapter,retry);
+        if(onlyTask)list=list.filter(c=>!flash(c));
+        if(list.length)run(list);
+      };
+      btn(choices,'Next round  →',()=>choose(),'primary');
+      if(pending().length)btn(choices,'Review mistakes',()=>choose('','',true));
+      div(pane,'eyebrow subhead','FOCUSED ROUNDS');
+      const tools=div(pane,'p3-focus');
+      for(const [name,key] of sets){
+        const pick=plan(items,r,today(),key);
+        if(!pick.length)continue;
+        const b=btn(tools,name,()=>choose(key));
+        const icon=div(b,'p3-symbol');
+        const type=items.find(c=>c.key===key).visual;
+        icon.dataset.art=type;icon.setAttribute('aria-hidden','true');
+        if(type==='writecode')icon.textContent='</>';
+        else for(let i=0;i<(type==='kmap'?8:3);i++)put(icon,'i');
+        put(b,'small','',caption(pick));
+      }
+      if(!tools.children.length)tools.previousElementSibling.remove();
+      const picker=div(pane,'flex wrap selectrow');
+      const select=put(picker,'select');
+      select.setAttribute('aria-label','Chapter');
+      for(const [num,name] of Object.entries(category)){
+        if(items.some(c=>c.src.startsWith(num)))put(select,'option','',num+' · '+name).value=num;
+      }
+      btn(picker,'Study chapter',()=>choose('',select.value));
+      const tasks=items.filter(c=>!flash(c));
+      if(tasks.length){
+        const row=div(pane,'flex wrap selectrow');
+        const sel=put(row,'select');
+        sel.setAttribute('aria-label','Practice problem');
+        for(const c of tasks)put(sel,'option','',c.unit+' · '+c.title).value=c.key;
+        btn(row,'With cards',()=>choose(sel.value));
+        btn(row,'Practice only',()=>choose(sel.value,'',false,true));
+      }
+      div(pane,'hint subhead','First try includes auto-checked problems only. Cards and open responses use your own rating.');
+    }
+    function run(list){
+      const page=sheet(),done=[];
+      let tracker=null;
+      function offerShare(body){
+        const row=tracker?.result();
+        if(!row||preview||!cloud?.shareP3Check)return;
+        const section=div(body,'p3-share');
+        const rating=row.rating==='known'?'Got it on all linked cards':'Again on at least one linked card';
+        const result={first:'correct first try',miss:'missed first try',fixed:'missed, then corrected',help:'help before checking'}[row.outcome];
+        div(section,'eyebrow','OPTIONAL CLASS REPORT');
+        div(section,'',rating+' · '+result);
+        div(section,'hint','Share this pairing and problem ID with your teacher under your account. No typed answers are shared. Your grade is unaffected.');
+        const status=div(section,'hint');status.setAttribute('role','status');
+        const share=btn(section,'Share with teacher',async()=>{
+          if(!live()||page!==dialog||share.disabled)return;
+          share.disabled=true;status.textContent='Sharing…';
+          try{
+            const saved=await cloud.shareP3Check(row);
+            if(live()&&page===dialog)status.textContent=saved?'Shared with your teacher.':'The original report was kept.';
+          }catch{
+            if(live()&&page===dialog){
+              share.disabled=false;status.textContent='Could not confirm sharing. You can retry or finish.';
+            }
+          }
+        });
+      }
+      function paint(){
+        if(!live()||dialog!==page)return;
+        page.replaceChildren();
+        const bar=div(page,'flex apart p3-top');
+        const c=list[done.length];
+        div(bar,'eyebrow',c?'PAPER 3   /   '+c.unit+'   ·   '+(done.length+1)+' OF '+list.length:'PAPER 3  /  RESULTS');
+        btn(bar,'Close',()=>{close();render()},'link');
+        const steps=div(page,'p3-steps');
+        list.forEach((x,i)=>div(steps,i<done.length?'passed':i===done.length?'current':''));
+        page.scrollTop=0;
+        const body=div(page,'p3-body');
+        body.tabIndex=-1;body.focus({preventScroll:true});
+        if(!c){
+          put(body,'h2','','Round complete');
+          const misses=done.filter(x=>x.stage===0);
+          for(const x of done){
+            const row=div(body,'p3-result');
+            div(row,'',x.item.title||x.item.q);
+            div(row,(x.stage?'tea':'coral'),labels[x.last]);
+          }
+          const days=Math.min(...done.map(x=>x.due-today()));
+          div(body,'hint subhead',misses.length?'Items marked for review are ready to practise again.':
+            days===1?'Your next scheduled review is tomorrow.':'Your next scheduled review is in '+days+' days.');
+          offerShare(body);
+          const controls=div(body,'flex wrap subhead');
+          if(misses.length)btn(controls,'Retry '+misses.length,()=>load(true,'retry'),'primary');
+          btn(controls,'Finish',()=>{close();render()},misses.length?'':'primary');
+          return;
+        }
+        const warn=div(body,'coral');warn.setAttribute('role','status');
+        function store(result){
+          if(!live()||page!==dialog||!body.isConnected)return false;
+          const saved=record(state,save,c.key,today(),result);
+          if(!flash(c))tracker?.see(result,saved);
+          if(saved){warn.textContent='';return true}
+          warn.textContent='Progress was not saved. Check your connection and retry.';
+          return false;
+        }
+        function complete(result){
+          if(!store(result))return;
+          done.push({item:c,...state.paperRound[c.key]});paint();
+        }
+        if(flash(c)){
+          const study=div(body,'study');
+          div(study,'eyebrow','QUICK RECALL');
+          put(study,'h1','',c.q);
+          const art=div(study,'art');
+          flashArt(art,c);
+          if(!art.childElementCount)art.hidden=true;
+          const act=div(body,'answerbar flex wrap');
+          btn(act,'Show answer',()=>{
+            act.replaceChildren();
+            const reveal=div(study,'reveal');
+            div(reveal,'eyebrow','ANSWER');
+            div(reveal,'en'+(c.visual==='code'?' code':''),c.a);
+            btn(act,'Again',()=>complete('again'));
+            btn(act,'Got it',()=>complete('known'),'primary').focus({preventScroll:true});
+            act.scrollIntoView({block:'nearest'});
+          },'primary');
+        }else{
+          div(body,'eyebrow','APPLY IT');
+          const previous=!!rows()[c.key];
+          if(!preview)tracker=window.P3Pairs?.track(c.key,done,previous);
+          exercise(body,c,complete,store,previous);
+        }
+      }
+      paint();
+    }
+    async function load(open=false,mode=''){
+      const id=++loadId;
+      try{
+        const result=preview?{items:preview}:await cloud.paperRound();
+        if(!live()||id!==loadId)return;
+        const changed=dialog&&JSON.stringify(result.items)!==JSON.stringify(items);
+        items=result.items;
+        if(changed)close();
+        render();
+        if(open&&!tile.hidden){
+          if(report||mode==='retry'){
+            const list=plan(items,rows(),today(),'','',true);
+            if(list.length)run(list);
+          }else dashboard(sheet());
+        }
+      }catch{
+        if(!live()||id!==loadId)return;
+        close();tile.replaceChildren();report?.(false,0);
+        if(items.length){
+          div(tile,'hint','Could not refresh this round.');
+          btn(tile,'Try again',()=>load(open,mode));
+        }
+      }
+    }
+    function resume(){
+      if(!document.hidden&&live())load();
+    }
+    if(!preview) document.addEventListener('visibilitychange',resume);
+    load();
+  }
+  return {clean,record,plan,mount,stop};
+})();
+;
 // Keep class acknowledgements separate from private accounts. Link only verified PRs.
 (() => {
   'use strict';
@@ -5844,6 +6601,7 @@ window.PaperCardShelf=(()=>{
     window.WeeklyStudent?.stop();
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
+    window.P3Round?.stop();
     refreshPapers=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
@@ -6268,6 +7026,7 @@ window.PaperCardShelf=(()=>{
   function decks(plan){
     cardToolbar(plan);
     if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12){
+      window.P3Round?.mount(app,{state,save,today:day});
       window.PaperCardShelf?.mount(app,{add,button,state,save,today:day});
     }
     const grid=add(app,'section','decks');
@@ -6725,7 +7484,7 @@ window.PaperCardShelf=(()=>{
       const groups=[...reports.values()];
       total.textContent=(other+groups.reduce((n,r)=>n+r.count,0))+' to revisit';
       const empty=wrap.querySelector('.empty-book');
-      if(empty)empty.hidden=groups.length<4||groups.some(r=>r.visible);
+      if(empty)empty.hidden=groups.length<(profiles.cloud&&window.ClassCloud?.g12&&window.P3Round?5:4)||groups.some(r=>r.visible);
     };
     const refreshNetwork=window.NetworkExplain.mistakes(wrap,{state,save,today:day,add,button,report:report('network'),
       returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
@@ -6742,6 +7501,7 @@ window.PaperCardShelf=(()=>{
           const skill=window.G12Focus.recent(data,q,state,day());
           if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
         }});
+      window.P3Round?.mount(wrap,{state,save,today:day,report:report('round')});
       const reportCards=report('cards');
       if(window.PaperCardShelf)window.PaperCardShelf.mount(wrap,{add,button,state,save,today:day,
         when,report:reportCards,returnFocus:()=>app.querySelector('[data-tab="mistakes"]')?.focus({preventScroll:true})});
@@ -7187,6 +7947,8 @@ window.PaperCardShelf=(()=>{
     const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
     const counter=add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
+    if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12)
+      window.P3Round?.mount(app,{state,save,today:day});
     if(!state.chapter){
       const activities=cases.options(app,state,today,openCase);
       labs.tile(activities,state,openLab,{add,button});
@@ -7869,7 +8631,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=8ab871771339',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=ff1bd51fdd67',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

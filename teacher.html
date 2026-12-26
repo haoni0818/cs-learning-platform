@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+UQbVOO6W9ByU3GMQ1ZJ10tP/j71jrsZ8MJ/PFyS7mU='; style-src 'sha256-gZdrfJpJ0kwhSrxwJi1otd7L3PRPgBTpB5UjjihwH40='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GuGnT0hYb9UH7wTiewuoN2R4lL2D4Qkse4a7WHz3wcQ='; style-src 'sha256-+0Edyc66PqwOYPOnlhgMmMb9JLouySIucdMiufqxMNU='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -411,6 +411,215 @@ button.qr-withdrawn:hover{background:#fff2e8}
   #teacher-topics td small{display:block;font-size:.75rem;margin-bottom:2px}
 }
 #teacher-topics .all-topic-boards{display:inline-block;color:#096b57;font-weight:650;padding:6px 0 10px}
+.p3-round{--ink:#132f43;--mute:#596f80;--hair:#dbe4e9;--soft:#f4f7f9;--pine:#086858;--mint:#dff5ed;--warn:#984a31;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;color:var(--ink);background:white}
+.p3-round *{box-sizing:border-box}
+.p3-round button,.p3-round textarea,.p3-round select,.p3-round input{font:inherit;background:#fff;color:var(--ink);min-width:0;border:1px solid #ccd9e0;border-radius:9px}
+.p3-round button,.p3-round select,.p3-round summary{cursor:pointer}
+.p3-round button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 14px;white-space:nowrap;font-weight:550;font-size:13px;transition:background-color .12s}
+.p3-round button:hover,.p3-round select:hover{background:#f1f8f6;border-color:#a2bdb9}
+.p3-round button:disabled{opacity:.45;cursor:default}
+.p3-round button.primary{color:white;background:var(--pine);border-color:var(--pine)}
+.p3-round button.primary:hover{background:#075448}
+.p3-round button.flat,.p3-round button.link{background:none;border:0;padding:3px 6px;min-height:26px;color:var(--mute)}
+.p3-round button.link{color:var(--pine);font-size:13px;line-height:1.3}
+.p3-round button.link:hover,.p3-round button.flat:hover{text-decoration:underline}
+.p3-round summary{font-size:13px;font-weight:550;color:#426276;padding:9px 0}
+.p3-round :focus-visible{outline:3px solid #47b29766;outline-offset:2px}
+.p3-round .study{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:40px 32px}
+.p3-round .eyebrow{font:bold 11px/1.4 "Segoe UI",Arial,sans-serif;letter-spacing:1.9px;color:#497368}
+.p3-round .en,.p3-round .diagram,.p3-round table,.p3-round .code,.p3-round .example,.p3-round .path,.p3-round .tokenExample{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+.p3-round .study h1{font-size:clamp(24px,2.2vw,34px);max-width:710px;line-height:1.3;letter-spacing:-.55px;text-wrap:balance;margin:16px auto 0;font-weight:650}
+.p3-round .art{margin-top:26px;width:100%}
+.p3-round .reveal{width:100%;border-top:1px solid #dfebe8;margin-top:26px;padding:18px 16px 0}
+.p3-round .reveal .en{font-size:clamp(20px,1.6vw,25px);color:#075c4f;line-height:1.45;margin:9px auto 0;max-width:670px;text-wrap:balance}
+.p3-round .answerbar{padding:19px;min-height:85px;justify-content:center;background:#f9fbfc;border-top:1px solid #e3ebef}
+.p3-round .answerbar button{min-width:145px;min-height:45px;font-size:15px}
+.p3-round .answerbar .show{min-width:207px}
+.p3-round .kmapbox{width:min(100%,408px);margin:0 auto;text-align:center}
+.p3-round .kgrid{position:relative;display:grid;grid-template-columns:1.06fr repeat(4,1fr);grid-template-rows:40px 62px 62px;font:600 20px/1.25 ui-monospace,Consolas,monospace;color:#1c3a50}
+.p3-round .kgrid .axis{color:#647c8e;font-size:15px}.p3-round .axis,.p3-round .kcell{display:grid;place-items:center}
+.p3-round .kcell{margin:1.5px;background:#f1f5f8;border-radius:8px;border:1px solid #dde7ed;min-width:0;font:600 21px/1 ui-monospace,Consolas,monospace}
+.p3-round .kcell.set,.p3-round .kcell[aria-pressed=true],.p3-round .bitButton[aria-pressed=true]{background:#d7f4e9;color:#096951;border-color:#9cdbcb}
+.p3-round .kcell:hover[aria-pressed=false]{background:#e5f2f1;border-color:#9dcabe}
+.p3-round .outline{position:absolute;inset:0;border:2.5px solid #12836d;pointer-events:none;border-radius:13px;z-index:1}
+.p3-round .outline.horizontal{grid-column:2/6;grid-row:3/4}.p3-round .outline.vertical{grid-column:4/5;grid-row:2/4;border-color:#7959bc;inset:3px 4px;border-width:3px;border-radius:16px}
+.p3-round .outline.one{grid-column:4/5;grid-row:3/4}
+.p3-round .edgeL,.p3-round .edgeR{grid-row:2/3}.p3-round .edgeL{grid-column:2/3;border-left-style:dashed}.p3-round .edgeR{grid-column:5/6;border-right-style:dashed}
+.p3-round .mapkey,.p3-round .stackcard,.p3-round .tracearea{display:flex;justify-content:center;align-items:center;gap:28px}
+.p3-round .mapkey{font-size:14px;font-weight:600;margin-top:12px}
+.p3-round .kmapbox .hint{margin-top:12px}
+.p3-round .tea{color:var(--pine)}.p3-round .violet{color:#6847a5}.p3-round .coral,.p3-round .warning{color:var(--warn)}
+.p3-round .stackroom{padding:15px 8px 8px 44px;min-width:135px}
+.p3-round .stack{border:2px solid #526e7e;border-top:0;border-radius:0 0 9px 9px;padding:14px 5px 5px;min-width:108px;min-height:64px}
+.p3-round .stackval,.p3-round .emptySlot{display:grid;place-items:center;margin-top:4px;background:#edf3f7;border:1px solid #dce6eb;font:18px ui-monospace,Consolas,monospace;height:42px;border-radius:5px;position:relative}
+.p3-round .stackval.topval{background:#d5f3e8;border-color:#9ed9c6;color:#075a4c}
+.p3-round .stackval small{position:absolute;right:calc(100% + 15px);font:700 10px Arial,sans-serif;color:#0e735f;letter-spacing:1px}
+.p3-round .emptySlot{font-size:13px;color:var(--mute);background:white;border-style:dashed}
+.p3-round .tokenExample,.p3-round .opbig{font:600 24px/1.4 ui-monospace,Consolas,monospace;color:#584790;border:1px solid #dcd4f7;background:#f2eeff;border-radius:9px;padding:7px 14px;display:inline-block;margin-top:6px}
+.p3-round .exercise{padding:26px clamp(20px,3.25vw,48px) 32px}
+.p3-round .exercise h1{font-size:clamp(21px,2vw,28px);line-height:1.3;margin:0 0 12px;letter-spacing:-.4px}
+.p3-round .prompt{font-size:18px;line-height:1.5;margin-bottom:17px}
+.p3-round .code,.p3-round .example,.p3-round pre.en,.p3-round .path,.p3-round .tablebox .bits{font:15px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.p3-round .example,.p3-round .path{padding:12px 15px;margin:14px 0 18px;background:#f1f6fa;border:1px solid #e2e9ef;border-radius:11px}
+.p3-round .diagram{width:min(100%,650px);height:auto;display:block;margin:10px auto}
+.p3-round .tablebox{max-width:100%;overflow:auto;margin:15px 0}
+.p3-round table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums}
+.p3-round td,.p3-round th{padding:9px 12px;min-width:35px;border:1px solid #d9e5e9;text-align:center}
+.p3-round th{background:#eff5f7;color:#344f64;font-weight:580}
+.p3-round tr:nth-child(even){background:#f8fbfc}.p3-round .tight td,.p3-round .tight th{padding:7px;font-size:13px}
+.p3-round .truth td,.p3-round .truth th{padding:4px 9px}
+.p3-round .bitButton{min-height:28px;font:600 15px/1.25 ui-monospace,monospace;padding:3px 14px;border-radius:6px}
+.p3-round textarea,.p3-round .fields input,.p3-round .traceinfo input{display:block;width:100%;padding:10px 13px;font-size:16px;line-height:1.5;border-radius:9px;resize:vertical}
+.p3-round textarea{margin:9px 0}
+.p3-round .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:13px;margin:19px 0 0}
+.p3-round .fields label,.p3-round label{font-size:13px;color:#435e74;font-weight:550}.p3-round .fields input{margin-top:6px;font-weight:450;font-family:Arial}
+.p3-round input.right{background:#effbf7;border-color:#67b4a3}.p3-round input.wrong{background:#fff5ee;border-color:#d59472}
+.p3-round .statusline{font-size:13px;margin:12px 0}.p3-round .controls button{min-height:39px}
+.p3-round .controls button:last-child{margin-left:auto}
+.p3-round .solution{margin-top:19px;background:#f5faf7;border:1px solid #d2e6db;border-radius:13px;padding:18px}
+.p3-round .solution .eyebrow{margin-bottom:10px}
+.p3-round .small{font-size:16px;line-height:1.6}
+.p3-round .solution p{white-space:pre-wrap;overflow-wrap:anywhere}
+.p3-round .solvalues{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
+.p3-round .solvalues div{font:600 14px/1.6 "Segoe UI",Arial;background:#e0f1ea;color:#125f50;border-radius:6px;padding:4px 9px;white-space:pre-wrap}
+.p3-round .solacts{margin-top:16px}
+.p3-round .tokens{display:flex;gap:5px;margin:13px 0 18px}
+.p3-round .tokens span{display:grid;place-items:center;flex:1;min-height:42px;font:600 17px ui-monospace,Consolas,monospace;border-radius:7px;border:1px solid #d7e1e7;background:#f5f8fa}
+.p3-round .tokens span.active{background:#57468e;color:white;border-color:#57468e}.p3-round .tokens span.done{background:var(--mint);color:#0c624f;border-color:#c2e7dc}
+.p3-round .traceboard{border:1px solid var(--hair);padding:14px 19px;border-radius:10px;margin:14px 0 16px}
+.p3-round .tracearea{gap:12%;min-height:200px}.p3-round .traceinfo{min-width:135px;width:45%;display:grid;justify-items:start;gap:9px}.p3-round .traceinfo input{max-width:180px}
+.p3-round .traceinfo .opbig{min-width:53px;text-align:center;margin:0}
+.p3-round [hidden]{display:none!important}
+.p3-round .flex{display:flex;align-items:center;gap:10px}
+.p3-round .wrap{flex-wrap:wrap}
+.p3-round .apart{justify-content:space-between}
+.p3-round .hint{font-size:13px;line-height:1.5;color:var(--mute)}
+.p3-round .subhead{margin-top:18px}
+.p3-round select,.p3-round input{font-size:15px;max-width:100%;min-height:41px;border-radius:9px;overflow:hidden;text-overflow:ellipsis;padding:8px 11px}
+.p3-round .flex select,.p3-round .flex input{flex:1 1 190px;min-width:0}
+.p3-round .selectrow{margin:12px 0}
+.p3-round .answerbar{justify-content:center;background:#f6f9fa;border-top:1px solid #e3ebef;gap:12px;margin:18px -24px -24px}
+.p3-round .p3-body:focus{outline:none}
+.p3-round h1,.p3-round h2,.p3-round p{margin:0;color:var(--ink);letter-spacing:-.025em;line-height:1.3;overflow-wrap:anywhere}
+.p3-round h2{font:650 23px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:7px 0}
+.p3-round p.prompt{font-size:17px;line-height:1.55;margin:10px 0 15px}
+.p3-round .solution{white-space:pre-wrap;overflow-wrap:anywhere}
+.p3-round .solution p{line-height:1.6;letter-spacing:0}
+.p3-round .solution .eyebrow{text-transform:uppercase}
+.p3-round .p3-stats,.p3-round .p3-focus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 22px}
+.p3-round .p3-stats>div{padding:13px 10px;background:#f4f7fa;border-radius:12px}
+.p3-round .p3-stats strong{display:block;font:650 21px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink)}
+.p3-round .p3-focus button{display:grid;justify-content:start;text-align:left;white-space:normal;padding:16px 10px;font-size:16px;background:#f1faf7;border-color:#c7e5dc;color:#105950}
+.p3-round .p3-focus button:hover{background:#daf4e9}
+.p3-round .p3-focus small{font-size:12px;line-height:1.4;color:#4e6c69;font-weight:450}
+.p3-round.p3-tile{margin:16px 0 22px;padding:20px 23px;border:1px solid #cbdfda;background:linear-gradient(110deg,#f3fbf7,white 72%);border-radius:16px;grid-column:1/-1}
+.p3-round.p3-sheet{position:fixed;inset:0;width:min(770px,96vw);height:fit-content;max-height:92dvh;max-width:96vw;margin:auto;padding:0;border:1px solid var(--hair);border-radius:20px;overflow:auto;box-shadow:0 22px 95px #11263822;overscroll-behavior:contain}
+.p3-round.p3-sheet::backdrop{background:#0e2e46a8;backdrop-filter:blur(3px)}
+.p3-round .p3-menu,.p3-round .p3-body{padding:24px}
+.p3-round .p3-top{padding:13px 24px}
+.p3-round .p3-steps{display:flex;gap:4px}
+.p3-round .p3-steps>div{height:4px;flex:1;background:#e6edf0}
+.p3-round .p3-steps .current{background:#dc9d44}
+.p3-round .p3-steps .passed{background:#218876}
+.p3-round .p3-result{display:flex;align-items:center;gap:12px;justify-content:space-between;border-bottom:1px solid #ebeff2;padding:13px 0;font-size:15px}
+.p3-round .p3-result>:last-child{font-size:13px;font-weight:600;text-align:right}
+.p3-round .art{max-width:100%}
+.p3-round .study{min-height:min(36vh,320px);padding:25px 12px}
+.p3-round .study h1{font-size:clamp(23px,3.5vw,32px)}
+.p3-round .study .reveal{width:100%}
+.p3-round.p3-editor{padding:16px 0;width:100%;min-width:0}
+.p3-round fieldset{min-width:0;border:none;margin:0;padding:0}
+.p3-round .p3-status,.p3-round .p3-diff,.p3-round .p3-choice{font-size:14px;font-weight:600;color:#175e54;padding:13px 0}
+.p3-round .p3-preview{background:#f7f9fb;border:1px solid var(--hair);padding:18px;border-radius:12px;margin-top:14px}
+.p3-round .p3-preview h2{font-size:19px}
+.p3-round.p3-editor .flex button{white-space:normal}
+.p3-round .code,.p3-round pre,.p3-round .path{white-space:pre-wrap;overflow-wrap:anywhere}
+.p3-round button:focus-visible,.p3-round select:focus-visible{outline:3px solid #6fbda6;outline-offset:2px}
+@media(max-width:650px){
+ .p3-round .p3-stats,.p3-round .p3-focus{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .p3-round .p3-menu,.p3-round .p3-body,.p3-round.p3-tile{padding:15px}
+ .p3-round .p3-top{padding:10px 14px}
+ .p3-round .study{padding:13px 0}
+ .p3-round .answerbar{padding:13px;margin:12px -15px -15px}
+ .p3-round .answerbar button{min-width:104px}
+ .p3-round .kgrid{grid-template-rows:30px 48px 48px}
+ .p3-round .kgrid .axis{font-size:12px}
+ .p3-round .kgrid button{padding:3px}
+ .p3-round .traceboard{padding:10px}
+ .p3-round .tracearea{gap:9px}
+ .p3-round .stackroom{min-width:85px;padding:12px 3px 3px 16px}
+ .p3-round .stack{min-width:74px}
+ .p3-round .stackval small{font-size:10px;right:auto;left:3px;top:-17px}
+ .p3-round .traceinfo{width:55%;min-width:0}
+ .p3-round .traceinfo button{padding:5px;font-size:12px}
+ .p3-round .tokens{gap:2px}
+ .p3-round .tokens span{font-size:14px;min-width:0;min-height:34px}
+ .p3-round td,.p3-round th{padding:6px;min-width:24px;font-size:13px}
+ .p3-round button.bitButton{padding:4px 10px}
+ .p3-round .example,.p3-round .code,.p3-round pre.en{font-size:13px}
+ .p3-round .p3-focus button{font-size:14px}
+ .p3-round .mapkey{gap:8px;font-size:12px}
+}
+.p3-round .p3-focus button{grid-template-columns:1fr;justify-items:start;gap:5px;padding:15px}
+.p3-round .p3-symbol{grid-row:1;display:grid;gap:2px;align-content:center;width:32px;height:24px;margin-bottom:4px}
+.p3-round .p3-symbol i{display:block;width:100%;height:6px;background:currentColor;border-radius:2px}
+.p3-round .p3-symbol[data-art="kmap"]{grid-template-columns:repeat(4,1fr)}
+.p3-round .p3-symbol[data-art="kmap"] i:nth-child(-n+4){opacity:.29}
+.p3-round .p3-symbol[data-art="rpn"]{width:24px;color:#61579b}
+.p3-round .p3-symbol[data-art="rpn"] i:nth-child(2){opacity:.66}
+.p3-round .p3-symbol[data-art="rpn"] i:last-child{opacity:.35}
+.p3-round .p3-symbol[data-art="fcfs"]{color:#a96b29}
+.p3-round .p3-symbol[data-art="fcfs"] i{width:50%}
+.p3-round .p3-symbol[data-art="fcfs"] i:nth-child(2){margin-left:25%;opacity:.75}
+.p3-round .p3-symbol[data-art="fcfs"] i:last-child{margin-left:50%;opacity:.55}
+.p3-round .p3-symbol[data-art="writecode"]{font:700 19px/1 ui-monospace,monospace;color:#3768a3}
+.p3-round .p3-share{margin:20px 0 0;padding:16px;border:1px solid #d3e6df;background:#f7fbf9;border-radius:12px;display:grid;gap:7px;justify-items:start}
+.p3-round .p3-share [role=status]:empty{display:none}
+.evidence,.ev-message{font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;color:#102d43;padding:15px 0 4px;min-width:0;max-width:100%;font-variant-numeric:tabular-nums}
+.evidence *{box-sizing:border-box}
+.ev-panel,#p3-insights{min-width:0}
+.evidence .ev-line,.evidence .ev-group,.evidence .ev-tabs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.evidence .ev-line{justify-content:space-between;gap:14px}
+.evidence .ev-tabs{margin:21px 0 16px;border-bottom:1px solid #dbe4e8;gap:5px}
+.evidence button,.evidence select{font:inherit;font-size:14px;font-weight:550;line-height:1.35;padding:9px 13px;border-radius:9px;color:#19394e;background:white;border:1px solid #c7d7df;cursor:pointer;min-height:38px;min-width:0;margin:0;max-width:100%;width:auto}
+.evidence button:hover,.evidence select:hover{background:#eff7f6;border-color:#9cc7b9}
+.evidence button:disabled{opacity:.47;cursor:default}
+.evidence .ev-tabs button{border:none;border-radius:0;border-bottom:3px solid transparent;color:#567083;font-weight:600;padding:9px 16px 12px;font-size:16px}
+.evidence .ev-tabs button[aria-pressed=true]{color:#087863;border-color:#087863}
+.evidence .ev-primary{background:#086854;border-color:#086854;color:#fff}
+.evidence .ev-primary:hover{background:#045545}
+.evidence :focus-visible{outline:3px solid #56a998;outline-offset:2px}
+.evidence .ev-date,.evidence .ev-muted{font-size:14px;line-height:1.65;color:#50687a}
+.evidence .ev-source{background:#e3f3ed;color:#056451;padding:4px 10px;border-radius:5px;font-size:13px;font-weight:650}
+.evidence .ev-source.ev-demo{background:#fff0cf;color:#8b5114}
+.evidence .ev-chart{width:100%;height:auto;display:block;border:1px solid #dce6eb;border-radius:10px;background:#fff;box-shadow:0 4px 13px #12345505}
+.evidence .ev-tools{margin:14px 0 22px}
+.evidence .ev-filters{margin:15px 0}
+.evidence .ev-summary{display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid #dae4e9;padding:16px 0 6px}
+.evidence .ev-grade strong{font-size:17px;display:block;margin:0 0 5px}
+.evidence .ev-call{background:#eff7f5;border-left:3px solid #13836c;color:#153f40;margin:13px 0;padding:13px 16px;border-radius:0 9px 9px 0;line-height:1.75}
+.evidence .ev-call strong{color:#096553;display:block;margin-bottom:4px}
+.evidence .ev-title{font-size:18px;line-height:1.4;color:#102d43;margin:24px 0 6px}
+.evidence .ev-scroll{width:100%;overflow:auto;max-height:375px;margin-top:12px;border:1px solid #d7e4ea;border-radius:10px}
+.evidence table{font-size:14px;line-height:1.45;margin:0;border-spacing:0;border-collapse:separate;width:100%;min-width:540px;table-layout:auto}
+.evidence table td,.evidence table th{padding:9px 14px;background:white;border:none;border-bottom:1px solid #e3ebee;text-align:right;color:#16394e;vertical-align:middle}
+.evidence table thead th{position:sticky;top:0;background:#f2f6f8;color:#496378;font-weight:600;white-space:nowrap}
+.evidence table th:first-child{text-align:left}
+.evidence table td:nth-child(3){color:#a84024;font-weight:650}
+.evidence table button.ev-topic{white-space:normal;border:none;font-size:14px;padding:4px 7px;min-height:28px;text-align:left}
+.evidence table button.ev-topic[aria-pressed=true]{background:#dcf3ea;color:#086854}
+.evidence .ev-method{margin:14px 0 0;padding:0;border:0}
+.evidence .ev-method summary{cursor:pointer;color:#1f5159;font-size:14px;font-weight:650}
+.evidence .ev-method p{font-size:14px;color:#4b6375;margin:10px 0}
+@media(max-width:640px){
+ .evidence .ev-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .evidence .ev-tabs button{font-size:14px;padding:8px 4px}
+ .evidence button,.evidence select{font-size:13px;padding:7px 9px;min-height:37px}
+ .evidence .ev-summary{grid-template-columns:1fr}
+ .evidence .ev-date,.evidence .ev-muted{font-size:13px}
+ .evidence .ev-group{gap:6px}
+ .evidence .ev-grade strong{font-size:15px}
+}
 #paper-card-teacher{padding:0 clamp(14px,3vw,24px);overflow-wrap:anywhere}
 #paper-card-teacher>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;color:#183b32;font-weight:680;font-size:1.08rem;padding:15px 0;cursor:pointer}
 #paper-card-teacher>summary::-webkit-details-marker{display:none}
@@ -984,6 +1193,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details class="panel" id="p3-insights"><summary>Learning analytics · Week 1 and G12 Paper 3</summary></details>
   <details class="panel wk-panel" id="weekly-teacher">
     <summary>Weekly assignments · Week 2 onwards</summary>
     <div id="weekly-tools" class="wk"></div>
@@ -1014,6 +1224,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
       <div id="paper-view"></div>
     </details>
   </section>
+  <details id="p3-round-teacher" class="panel"><summary>Paper 3 quick rounds · G12</summary></details>
   <details id="paper-card-teacher" class="panel"><summary>Paper 3 flashcards</summary></details>
   <details id="question-review" class="panel">
     <summary>Question review <span id="review-total"></span></summary>
@@ -1067,7 +1278,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=8ab871771339"></script>
+<script src="./cloud.js?v=ff1bd51fdd67"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -4846,6 +5057,1056 @@ window.G12Teacher = (() => {
     if (edits.size) { e.preventDefault(); e.returnValue = true; }
   });
   return Object.freeze({refresh, reset, editing, reviewing});
+})();
+
+'use strict';
+
+// The teacher can publish a subset, but cannot accidentally import a review
+// note, a different answer, or any other field under an existing item ID.
+window.P3Pack = (() => {
+  const pins = {"f13-02_1":"gEu8JAq2dAi+9IloF2aixIZRYgVDR12tSa1SlstlxlQ=","f13-03_1":"U99RYn9c8laPzl76RcQVfAbq7OtsrX/MHBCOL0o+gZM=","f13-04_1":"3Po7BXblPRu0bfLmIhlBN5sXQ5t9bZhO+E/gSvEw9K8=","f13-05_1":"CA6M201Yxon0djZ8PlE2kXVPYxgfeEO5KtkwsG9tRNA=","f13-07_1":"AMwXAuO0fZijbaCOy1KnIpOQlJWdwd2tkSIw0ROp1iY=","f13-08_1":"VZlaklqWS4LXgK9BywdQFxW5SuoDX0nlm0cbtH2ZY6k=","f13-09_1":"UzumG8Y0I2F4StoPan+EB8cocpHbdhbPICEHUTnOP2E=","f13-09_2":"gt5C0f6NzMZ4QFoVzJKf30VuEgoRt2b4ccIAEWjsjmc=","f13-10_1":"4EI6CrQJZ1UQFBnJipPVG4GlPO3ZNY1aBEeV0y1oppE=","f13-12_1":"IBGmL6RQvJn81omUfC11inOHXFlJ4M0WAOWPjTOpv8k=","f13-13_1":"aeju2BwjBWoOUkVPKG8F6EYxm3G7CRVSdpGqHin+Ij0=","f13-14_1":"AnfW6+Pfbl9UTckgeU5Lg7xXWXSiZ4h9sqPlRNgLTXE=","f13-15_1":"+ZuY6WMkJDKcc+dILo/u23V8bnyyzndlRT4z1zpe9VI=","f13-16_1":"pP5DAFwfw6/zzuuxQ2Isgs8+lcnPrq9K+kBLh+kPYe4=","f13-17_1":"wxdt0qSTaBivcCMwVCer/1wG3xr9eJGHSGIpeoPir6g=","f13-17_2":"Er+e3LOyb9Irln+8HjcuOb5N4L6XOP+V14tXcGL+dM8=","f13-18_1":"CkUfajrcKrjAxSfrL5vql24jqa8cWjMVRo0Ee/BumLI=","f13-18_2":"TNJ3twCraizBGNHLgO9J3438nHR0S1z5NAzRarAOKo4=","f13-19_1":"qYuqPCFTIqC+oXgg1xXRLStoHomd0HZoU2nJbvvmgq8=","f13-20_1":"XdMTTyyruZMAH3lFVhB9zvzw3uQ2j38Ka6YTmfucytY=","f13-20_2":"R3vsw9CSf6lkx6+yg3dOOdYFyq5oVuk0zk5Gwko3bMg=","f13-21_1":"m3FmYAxmfrjWfNh7+JOOD6K9nyOU4rDnHAI3V7BVw1k=","f13-22_1":"l0jzQL6HsCeArDIF1sL0R+zqzkAj2izzrMABTn4B3AE=","f13-23_1":"Trs0FRHAM0UxhRhuBA7XnPA92DarwVhudFGrr8A0a5w=","f13-24_1":"YSjht2RCHkn77Ju9du62mbn16J/gFwN6vY90QskZ7CU=","f13-25_1":"7Fb4sobSw3MJbhXrljNzermp/1qzmpzPtMFGZdvDSRE=","d13-25_1":"W1S/j6+Y0gr7w+3sVAUIp2iyCf4v4mdakaAqY/ZSQh8=","f13-26_1":"d77HQ9oFYAyIoCtx36uMxqjGgvZ0i9lJz6Kk6lNEbB8=","f13-27_1":"0zUvRGBiayisX76ZzJczmdR4HUTUwp9MyxLrWqrrup8=","f13-27_2":"xYl9iCtXI4nIiu+tO9/Du9pXQV0LrwxRdaKOIoBBTz8=","d13-28_1":"OMUSFVBklLMyNv0tHekq6E5oIYbSPeo6p6E4RXN6diI=","f13-29_1":"+SfJOu8vyCewCHWgN3I6YrGjpzv3+my8b63PP/PPh60=","f13-30_1":"WnyMI2NkXgXyczlG+nEJBllMAqTCmWgJBXipLJq4Jac=","f13-31_1":"Uy+WyY20QDOjBpR8NoMj+lH5O8Oaifo6ZcKw+yqNUeo=","f13-32_1":"x9eqxGhZ51q4LZt6+uxwbc8PgfmCp7lJn4GntfOr2/w=","f13-33_1":"LR3LxtVMF49AxDUdtq5gVvtl5WLiIlFWjaykxnvd2AQ=","f13-33_2":"ddF7PkiXsRpYH34KG2liSPTdTeUsrSufyG6TL5437KA=","f13-34_1":"8wFCGO8pMGHay8nJm93u8KTfywILg0OM5ar2hprBbz8=","d13-34_1":"EX8UOFhBZ7W3mEFZMIS1kY2uk7uoOmPaOO3aToE6EGs=","f13-35_1":"6qdEogJNDK9t2FJuZ4Rr7dsol7FcYZQ2fa87MusVFd0=","d13-35_1":"X0G1pC9Mv24LnOZ6+6zdOproiaKQkAUe4l+wRssdejk=","f13-36_1":"nZbinOooxPJGvDZi3tkG4IMMLr9afT/DNk0olQ9eZdQ=","d13-37_1":"edapQV49lmeSy1TKh2E21IIM3NVrC5h10kROJDmAaXs=","f13-38_1":"GK6I4CUhlfVQmCH2KPQ0ShEmUyQV+R+zLQYZ+GHiT00=","f13-38_2":"oDRgGZQUOm1NrnHPEqa1zJ1X/lthZRW0yr2MkmotpVU=","f13-38_3":"d/CEMRDOdnyDgiChA2oFee8lrEsl6cnpYGgDa+zcOkw=","f13-38_4":"XH80GELNd8cdne/6JFDPOQbGO3zFcU0+S9TfMgOSzj4=","f13-40_1":"6P1FqPVvxan6KJBoRKWoesjWuwX7M3I0c4rI1P252No=","f13-41_1":"bs5AshBn8lx6dZmRY92vQOFgMKqZtp4LPDwfJnBrR7I=","f13-42_1":"607fvhNz2+dqK9j6p/mqgtclfyocvNLT0yVqAJ0ccOM=","f13-43_1":"i8BnjttTZl3je09OxDyRzrE70t4q+lKDqHZ6hLhkPyM=","f13-44_1":"xKhN+Df81Y9xAiDLIqEG5QhEQjVcA94pI7BWACE2RA8=","f13-46_1":"JQ0XdBZyzH3KSep3G/6eNUzPlfmbGRv1FvuO9q3DOIE=","f13-47_1":"xVkRahGn49fxNBNGcoCasMTsk5xzpJP942nmjEErZOI=","f13-48_1":"8+4TCs1/O8LZQK04wfPWeXCbvJ/gcWRhStgubgQsy6g=","f13-49_1":"K4Q4HIcdJqtAI6ObNPFl2jimgHZ3KPkYwCmFxkfnyq0=","f13-50_1":"bBjXaUafBghZlEVlHp4LQi9lsQlbXkETUbIWivRaCcU=","f13-51_1":"L0GRP9l1g5YQpi2hKeDm+WFmDeHEhsOp6uBnJvWzBac=","f13-52_1":"QrsmNS//IAuTVG9s9f7aPckGMBBLB+rDHjUEgxD2mHk=","f13-53_1":"/xMPnQGj+KHYk+It8a3RNN5FCR+Xgin/Ogau3ecGIRY=","f13-54_1":"NHyvj43wmxja+uBeYHpiIix7NMNgpot8ZIxwlxZkgP0=","f13-55_1":"kuSZxJh9cn3z+vtl2K7DTF2xO92YZPNZDbmiCtj9yHg=","f13-57_1":"KRJNUSJwgb+BRHzQo4fguIKiLM0fOWgBp0zvYOoRIJ4=","f13-58_1":"N1Tra7dsKxg7vxMsrBMuXhwTtet5taogFJJTu/+aCAk=","f13-59_1":"xyiJzScSJFUJgDSngm/zzdAbndiGUhjOda4bm+EUTaw=","f13-60_1":"cbPS5UK0Ld24nWPiOwCCyxTf+21BWHexuS//xzE2Zic=","f13-61_1":"NevGtYCY9Qi96p3VyK5Mezg6KrMNZ8NGqinIhQ7BD1Y=","f13-62_1":"GJ0LaMUUtsO0V3VmNTZRsNAqaoUV6D8mCSlkFnGkKeI=","d13-63_1":"r8N5kmOL5EhCqabFbVx94oAzd9wqc1QUpihFktF8JQI=","f13-64_1":"oN04fzugjw9JdVsI7JV1n5NqMCJqJaWGHGi/ERntRf4=","f13-65_1":"Haljq3Re6zAVwc3kUryq456wP3nCV0XMj9qvVB19+vY=","f13-66_1":"uDs6eApWy+C4LG9EIcIGAyaWWAHM1yM89GkfaeRGSTY=","f13-67_1":"QuQPfp7vqDPwhYK0U+xsx7/m6vnAF5H/wpJpu5yQxPg=","f13-68_1":"kAmLHFJcEL5ThF5W/nelGuIQuc/rg0YizZ5NxGPTiXw=","f13-68_2":"ciPK8++bLD4n+oBvwPKW8uW4WIPJljlzVkAXj+xWbFo=","f13-69_1":"sojKcVwSC/8l8t12M0ia3eib4XOE08WN4N0CNhoW58I=","f13-70_1":"Ud/Au0NT1CGoWQcR6hG+nXk76dnslQx31S7DqLDGTK0=","f13-72_1":"/phx+dlNtWZCD/rYVuSU/iuiodKZNVp3oAmTLeKdBA8=","f13-73_1":"QRpaISFzlp1LMUt9txdBjSCdERr+Qz7tv/l6XcMZAR4=","f13-74_1":"ZAJep17Ji/2q7V3RWCtT1E8hPP3damW9phA2IWMIQx4=","f13-75_1":"MiVIEhbwbmoClkgKN9Vlx6h+iCYq2dIXFMlrG+w9xKA=","f13-76_1":"M3/Pixq4VL3y4z+kazZfsikeAN++ByNF9MmqMRwY3Bs=","d13-76_1":"ptgSGZHGJj7VNmiT1XdYx1vI+nIgZQsMnLJoYw+C6sM=","f13-77_1":"2E1o4mc5btO4IQwZXhltGtrXkRJfANiRdVwgId0Nqok=","d13-77_1":"my2zqM6mZrOPfH6apNYi8CRHGSrpjd9dZx6nNrzbejk=","f13-78_1":"AlYdDcAMclkHpMtGfmwJ9Yk5B8Zcb0ijfIXDbB7kyMM=","f13-79_1":"C1HNBRnEVKFZm5HtLDjJf8124K7rnz8o1ww43EmIOa8=","f13-80_1":"qU4t2xyjulsq0/ts5g9Nx9ZRyVyDjsn/zip/ROkp4oE=","f13-81_1":"YxdORPXoolsSUq579ZEMwthrNX21zQ6gM6xDCCzTfQE=","f13-82_1":"DOKJoPnUVoPsGLNhN1b9HyRBgkgtSQAg8uOs+z+G7Tk=","d13-83_1":"ZZfs422xm+/MERmfK1e6aMfNvulqn5G4FMvngd3Px8I=","d13-83_2":"ftr7KuNJYIk16DJf3k4RBmS3hSoR6AmGH2Md4QvsM5k=","f13-84_1":"BIG5AZ/kviFykeCHkYPyuu5Y70Dc0tP382fxRI/RMaM=","f13-85_1":"g3HM2AtEoQIUwmooKW2KxZ95mquNWrb3LUQtAylRTQg=","f13-87_1":"ji2PLVQndQ+Tt+5ALLwzLZg7aLfGiwxbmGnxfmx1mFo=","f13-88_1":"8Xm6dBXj1A+fJZM7rQvozd2EKFhUi2czfSlD7oIFtVg=","f13-89_1":"xy68OXCLyCvcBR2tt/o7bsK3T+23BJvRgF1jXrWiORE=","f13-90_1":"i9gIRC5EwG8rTCjbUPA79uO127x/kRIzMHJhOiBM1HU=","f13-92_1":"IWk4x1MGhJslXOiLujP07orr7J1JpfCYXBbs2lPUuuA=","f13-93_1":"4sIe3difNchhANavxyFAbwzv+SV/TZb1/FrzW8ObHTY=","f13-94_1":"mhxmgfLUgRyppeoW0EYVi44+zn48cPRNVhN378ML9Yk=","f13-95_1":"RlA9hRGGk8e8iCZ3a0MFPMYLj4UfIqwD0VfEZnnsQ9A=","f13-96_1":"7y78tTIXHBN3197xiAO67dzhDjOp+qkx77D9b6GkBw8=","d13-97_1":"M+wPcEiwZ44sdQ+buagTraL62QMmpx2DmcUsZLYq+XM=","f13-98_1":"fkeIuXnEKaXkwngT7JnPKE0fm8EhyR2/RD5DC0fNCpk=","f14-01_1":"5XW7pW0xLC3SgkKq8zS0UEXsjXcvKESJZI14NWwOJTA=","f14-02_1":"Hw4lAjyuUJZ2Bc7QIEtLWPQD2L4h1GwLIq/OGOzVXsc=","f14-03_1":"NFcMQOxRfGAsmklPQdRndEfRrnND30K8ZZxbQ5FmmZo=","f14-04_1":"eTmA57uTAzkLT257zeZsBN6KSnbqXBcFiadargFqYBU=","f14-05_1":"astj+GGtBoFGdUbv3sC/z4JEvspIc22+KPsVKCt4sT0=","d14-06_1":"i+m1mz5RkDP0TCPEYSLY5zNO8L7mpRpgCQ6TJw0oJJY=","f14-07_1":"UX5mAhir/1RV2zaGf3llQXM0f90ZYvqTR6Ofb9Fryqg=","f14-08_1":"XYqsnpvERVSm4ASG9Jt9V5wVrfiIzDG8ohIs8SC511o=","f14-09_1":"PQKg7YdK4KmqoAEq2+yngxHaJkgEMOdSsFDNjPohn8g=","f14-10_1":"ZtHDRx4lSi+MsEK8+yZqgdPVgIWXukEGbnjGPhTAXYM=","f14-11_1":"LHKhp0Qm1cla18H/CFaVffrnXqxYiIcVBXpA8h9gR3U=","f14-12_1":"xNo1hzNhKPJ+elRhF7pgFlUrLadQGubiJtDqIFMSIj8=","f14-13_1":"jBi6JDtyze/l1uxqt9hOsX7Yd2XQwc2XKOB7H3B2LRA=","f14-14_1":"FqmOcwIlPL9DTFvBrc+EejpRjXql8KCsOPseUf+s3Aw=","f14-14_2":"tqYSkpC3O6nW2WhC8r9CDpDM4T+XznGZTlrcPPHNpbs=","f14-15_1":"V2/653u4yaVCb5Crcvx8E6cl5WDtUjgA3a3xdX3Kh/w=","f14-16_1":"ppJ5BlYnidYN3JArV5s4e4Vag0jny2a6/d5kjCqGILo=","f14-17_1":"6i6Z8uVpzljx5i5kSPoXnOg4v01C3dwJwftXZMqVeV4=","f14-18_1":"afTW9OyqyibUYyxNNXhGDZSUQnNwIBJCGiFi858mnA8=","f14-18_2":"l8VaimBK4XeIaWh0wDclDGL/2VvxkyjFU4v9XbhyAm4=","f14-19_1":"fTLlI/ANS7br1mMfTLDfp+MBWf/qgQFfy6BpXUGaJko=","f14-20_1":"AUPut5lW2thsodhk09XwweH64fvM7uUiIHcGvtoA3pw=","d14-21_1":"FaoxVfQvwyLgAoihcOvc5HssCgAIttNd8htlusvgfl8=","f14-22_1":"vjyAeiSoO1UWyp2aCJiETNo7WWTx6n1BBm89hhQTcTY=","f14-24_1":"NIiq1AUu4FSuEtevIImz6U8kv6Neggej+kpfm9jWuTs=","f14-25_1":"VhtB/lNfNZo1oZOJ+LTMFfmaS+WiqqpRB8uWsbbPlG0=","f14-26_1":"oNqtTjsQErcTm0tK/K2Utt8+oa2QtIGUjRNqLLPY2uM=","f14-27_1":"2Y013KR+AbRFpigEYj4t9BdDEhB1mnM2OwpDT+X6458=","f14-29_1":"Vo06Con4+s/Gmrcztdhv3Z/Y0/z22ollGv6+wxJDstc=","f14-29_2":"+/UW3lHDNE8Zqte3LCO85o2mwQzTzwAjMFFaYUFvwEk=","f14-30_1":"BrgKVmJeVK3+bfVy959McO1W9/Hrt+jJHyUGfSUUkac=","f14-31_1":"jKoWzllNvuzjmPqHvPh80l0lpcM77nKvJA9UWRF3AUs=","f14-32_1":"BMJPAnCIMTZaK9iuxQIY924UvftF8JCnd62tIoXcCms=","f14-32_2":"gLIp7mS+WHzaISsOohwguRcyXIphO70NGo29T9Lpn04=","d14-33_1":"dqyRjVWibUKxAXCYPoFOjmM0GtNax/vjIAEtlbDG1D0=","f14-34_1":"YV2onStSU4BO345n70nMbTLp+urj6MkFYj5flw/mi7Q=","f14-35_1":"DDulgkKdsYWGTMjpCI/F/LF/oLWsDhdKmqmrJ9dHzNg=","f14-36_1":"FmWXybJOP43DCx7hEmF9zc99Ne3jD80IqeYQNQpbYFs=","f14-38_1":"/1m9nbQoSbNWk4Fr5f8lnMWhZkoY4sxH65my6w/Gcbg=","f14-39_1":"3FL+9AeDoYYvDGXAd9jzOIBrsJF+M/vounwyyL8PJeU=","f14-40_1":"Zv2ZFIR85kwUpqnj1TSpmy9D7w/auyimGsBf+ozpEBM=","f14-41_1":"i0PqoLcfiRIdL0/fuLQVZKlik6j5YOnSXJdIY2zEMx8=","f14-44_1":"rzfyuNspVVHR/KP2fYVUBFcrHJWUgK4wSvJ8Yyr9Gas=","f14-45_1":"ybNzwsoW1ksPMXLrqc9T3o5OP1erhikD0ej1/nkYpiM=","f14-46_1":"JHuMCL6W0uhJMWD3WSe7nK+OfN66gooCfFJGU0Oi2N4=","f14-47_1":"nC/Cz42e+CGRE3WjwZfy6S1ISnICud6JqIPaotVLr38=","f14-49_1":"eCIMxSOoBJFd2bPL0RPLro/EpWd9tinMxrccSc76xvg=","f14-49_2":"lell4txHrrhGBA6fpot76xwOvWlRNtn/8qvRDNNE/wA=","f14-50_1":"HTyNkEHKLUJOZYoJkQT41r+NhBu0P+60FI8ye38BNbM=","f14-51_1":"o2/p7x84KoFFp0RIQTt201S85Y5vWMabwVUiUNGr50o=","f14-52_1":"ddvIGBbyCVoCKZOSv378IYLaWkVR+1OHzirYLb9hHqo=","d14-53_1":"ocNk/wCBW5yxCJZzEaVQBGonXF34ZMetB/8DbsyL6XQ=","f14-54_1":"dKuczao6AQLrR0cTHTpjjioQkiXF4Hl2L4/jgTM6fEU=","f14-56_1":"YAK4E5xNGrv0A6/s3BuZX/LPF+ijbKogcyneA4FcFlk=","f14-57_1":"g8+BhObsfxJsDMRa1bkH4PqxcozIczTbvpvV7iiwwos=","f14-58_1":"PDffdQLowOOaxIUrnfEMlWfQSamlEuaT9QBy7F82R0o=","f14-59_1":"rALeaQj8bdfpFEgcQydYfygtEQULD87Fkgk0XthQ/cI=","f14-60_1":"jHO0dAWAF0uIKL9Qhl7x8Ki8nKkpxKOcHPPJypjAk24=","f15-02_1":"uKvEtqG/m8JrY+HwdDthZy2hRxvuE6k6k9QQa/RR0Dk=","f15-03_1":"NFKE1gokIBCf/epxTAWqmoWc2inq021tnqRpjspxIYQ=","f15-04_1":"aY9SRBN4q3XW8QoNoUUZk2OyWEecoRlIyeDYzq1ZrXo=","f15-05_1":"EosTZFMMNxwKSyKY/9JSwQ8WnOXL2kY8RINpIVEVOFs=","d15-06_1":"Jo4Fv76CMEADJ7DOA4Ov9lVO9XnOkXkf+FSYhPu1lZs=","f15-07_1":"oknV9wDIkmKCbv9bPCpYBK1gr8gTNDkxXHtdFc4qr3U=","f15-08_1":"IQHA23KMtqt5BbMZ9dQaW2CRd536uS52CovAwMqfiRg=","f15-08_2":"LND6Gpq29eNl7WMBnppICFQ/t8M9BjpRJhwNw4dKxPA=","f15-11_1":"V73ygSy5STHBucmY26ThLp0/d45Hgxp5R+yOZmYRi0U=","f15-12_1":"ujLXMg0uCBcmT1WG8rzK6uO3t7JN15QwdevOQOn25cE=","f15-13_1":"V7rerg1xuoSDpnPgzz0IX3QWTiA7BblXnTEGOGAd3ZY=","f15-14_1":"a91i7vC6VynRCl6zlRyx7sv+/MoPqtwbexoZ5UMrIfM=","d15-15_1":"LyquRuum2n0035Q201THVQ8gGu3GMInXKUZ85q7njyw=","f15-16_1":"Aanh9lVZ9iSswEw0uyNWKYugnHms7bdYhnrbMlLpOSc=","f15-17_1":"WaoFwo/XXcserIBvivC7BKpIN1iRCdxJmXllkEfd0hQ=","f15-18_1":"3FHNCX3hAO95HIKwlGHu3x8plOFmGDwfY/4jZyq4RCI=","f15-19_1":"3fTP8fKkyVDGn7v0WfQOeeXi6oyMHdCkQyEWh4cRvu4=","f15-20_1":"EQWlTHwRksYtjcdq+n/hKKQX25WmRRGigZ8ge+mo8Q4=","f15-21_1":"VgP114o8T4pnrx8d7Fuhf1/H9GLz3U0dww71Zc4eMY4=","f15-22_1":"MHTtNW6zRH3crAsRVKGcxxwgdI08MSQZfdPqJzzi97U=","f15-23_1":"/7MNbwjZCfFXDTop+XH+TVwI14ml95i3Oath3tRcgPM=","f15-24_1":"aYby14S+NMilFVgNnjypbZcfT5OkkPmJskITDByVhKs=","f15-25_1":"oszFUUpm0fUcCdxNWltg96Oi4bAsyY1l1uDBZc5FsF8=","f15-26_1":"02XNlGMVDju7dn4mfIvkBv0YwghW8lUIAe3koAnYdFI=","f15-30_1":"99Y9SYMJJbo9bodQbDzZdAimxoe3ST114xavn/wpKRU=","f15-31_1":"x8zJL/Uqgsa9sF8hcVwJuw2wW0rzdNVB0gUseCaK8mY=","f15-32_1":"FWaEs7n1WLSjULffQUjTnPJLd85eqz8sW/fkeFnr2lU=","f15-33_1":"UnxNel+fuWjx6448syZXS5wIhrnwqF5i7ulCcqvyZOc=","d15-34_1":"hBKQAlAeDTBf+7+zDmBWhoLdsodlYaR0nD+r1N7krMU=","f15-35_1":"QAUS/dyT1JDYdb2Iagy1qTxSAEGOunHT7dlrlB3pdIo=","f15-36_1":"glSfIxJlSkqmraaNDACdb2z/4lkqiKFOmr1+5NbqptU=","f15-37_1":"hkKbuIzcTHgRbhG+q7jCH5E0RxQaiFjQmvHqwtmRvVA=","f15-37_2":"A5xaHKYssMA/fThzfJ0QFWZuIfj2HkDjNTAYOb2HyJU=","f15-38_1":"mW/Tej7A2pGrIJ+UdgU1D0D/HnGV0duQwXbEeEe9N4g=","f15-39_1":"0fGhtI+WZBTPiTCNhWeuO0zR7etcYUR8gMvMhfVE/n4=","f15-40_1":"/JqPohKJB3XuV6C/Izm/Uo72ZcbHBji/gssS/9UuqJs=","f15-40_2":"pJUWMYL3SFrEAefDZGfskFFlUO9r3WubDS20nDSn1DA=","d15-41_1":"ps+gwDNQbuxQD49i2YtRY2mut6Caig1VlkE9XYuSCdE=","f15-42_1":"HvSH2sJtBAPJhKpqKjlBPPyk2t4UmnrMqI2dim6Okk4=","f15-44_1":"0x7Rwxk4GtG3x4uvScIXeW/UwFn8xDYjsxmXbCZMbYM=","f15-46_1":"2EbNANSf2SXj04UyNjZTBpiW3rHZhD56Q0WZQivItlM=","f15-47_1":"lcCXm07oOcnL2ydT7C/bt7tf+TVMP5a6Thof7RAy//c=","f15-48_1":"Xk2gu/JT799VmwxstLF8c5lBkC8V7ULSk5dTrWujLKk=","f15-49_1":"AcGBUFrxH7Aw9Np1A04GJcblXVX5sIwPisBCo2H0lfo=","d15-50_1":"hccdOzGZS61blxL8+gXRDB0Tc4lpY9MljrRFgDa8lqY=","f15-52_1":"vra0IwYH3w9ptQ1mwsfe5ufHJJqZdExbnnnKSbD4FbY=","f15-54_1":"u7XWaeqlWU6j3y6V4coKIu+qAl4olc5AQbj0KJWz9ss=","f15-55_1":"2puip9V1cllA6ecaHJqVn6pdKiZQRj5V/mN4mN8ZPcg=","f15-56_1":"wG70xiduReE3Bgtsa2SIbDeDnuXkId8pq3IAU+yGJj0=","f15-57_1":"MeSRl71LKOxMQr9dQl3oCpi95rQg4YynF5qk4u/UYhY=","d15-58_1":"1NWlihkqgfXjjlqsm39iztB6IJ3zztjcszdrrRQqJJI=","f15-59_1":"889P5nIJaT/tDcfbnCir7/ZdZbKW+hMvGzkNY8K4KIw=","f15-60_1":"Mlf2yv2tRdp08OiUn/QMgIFkuvlJPFPWSQO0C0WITgU=","f15-61_1":"fR86IIhgCOY+EJxa86eIaocoTE6J6CPKJdGao60Xywc=","f15-61_2":"v09lvil+gd59y2+aEnoWTQcNA7SHpk9FbJI4gmylTTY=","f15-62_1":"qa1/IvgprKjmBcR8YPIH/y95JWMlo18drDJUCn1wDoo=","f15-63_1":"tbFj6W53Uojc9PYNBePuZ/3Ej/Wu/jnlc152E+Ra80A=","f15-63_2":"R/ttnICU1pPBwNxWakBMOP/BH0CHKhu+mastTSCOabU=","f15-64_1":"rOg5GFC9v/lW6nQrFDxjJmfYEKO81ZmHI1rt/SOwmmI=","f15-65_1":"8Uz/z1X38VLxbc5rlZEb6d5Lw7X/ajv7LOBNI33PGEg=","f15-66_1":"Ef98LePi4317GCmpNvB6NVt429rJNvKaLRI3iMhFdSY=","f15-67_1":"mnehKXnbXvYCIrSeZZd7gFtZRAsB5fr9HM0e9VDvvoU=","f15-68_1":"39h8hq5v5NNJBB72vCGkqZ7iT5sv/f8SB1iJwMzsgkE=","f15-69_1":"8fECjNi5+Q/FMpex66yNonmUNzdLFyMpDJ1Mat12FG0=","d15-70_1":"HF3RHyF5wpxiRmgqEEu6sWD7PxrtZXancKcrPOH4Y9o=","f15-71_1":"ZRwSj6I2NbvqmZFvHNLL48YK8HPTvXT49hTE2LWut8Y=","f15-72_1":"AWL6XcF1bMJiEIwxNnGg7hQnkhHiJPpUF9Ct+sNKbI4=","f15-73_1":"GWRBk37M+3DMomo5cGUF1IGqHlrlKbE+KQcLZzZOhSg=","d15-74_1":"SaNBzo9PX9wfVjgtwocF6Nx8+U1jEsOGSq5sm+WL/t0=","f15-76_1":"cSdk1n9qzRHx0yevsidqqbOBG6Je+tHydgodrieCOT4=","d15-77_1":"u9ZFfIia2wgDvMIJQQnAF9nnd5y/FB5JQx/+z0ZbdBU=","d15-78_1":"WnuKC9CBzYaWAiMVD56gNfftX3mc9b9GkPNCjyqaduY=","f15-79_1":"wfhrEDiWrP1+VwqTW3EAyXvJNxizndg6mVsKQdD9zy0=","d15-80_1":"z7bhMp+kEDF4EQU2WAkNES62+hdqgTuqbbV6NBZg3/8=","f16-01_1":"LDb+ykNfm05tCr/FOW2iloZmMcO6fFk/gXGe2o98470=","f16-02_1":"ke7k2CytrOwKWB5gBRSMHHA/4kQhL1mrkDIST1z2koc=","f16-03_1":"fEFSJqu2BAitPfkPSKWmrKKNRRBDOz9NWAZSOxnW8K4=","d16-04_1":"rD4oSOzK8tuMsX9PRXIvSaElLY+wWdAZoTiGNxKgRB8=","f16-05_1":"MbHNQYvKF465fk8L+JTmoRB6jEjtLtMDDaakTqCQOic=","f16-06_1":"6TneGILXCtqkXE+/Rquc6tpn7bMaakZN62tjhuS2HBk=","f16-06_2":"/PNdbNq1CxzHBpJ9XdcAfWTL1sfabzvnpmp3tQkLTHs=","f16-07_1":"9sTzWhqcRuik0w2henxBHgdSKMmFKIarFw6QTYqAmyI=","f16-08_1":"fEVdZ74MPdsPivJF6xlyb/Zdjn7ElyA3zawKdYL0Xzw=","d16-09_1":"Hn31YN1HrPOfmlKnaJIHDiPM+7XJJ76QnliwbohmXWI=","f16-10_1":"N4jYvkO1kp1dGfeYoomu7Cca81c6sPjtwk1bbxrZRpw=","f16-11_1":"yQuotcQEQeVjC9lwVY2qkwhWh7OZn+kJQztfP2ilz8E=","f16-12_1":"hHeH19JK18UFRmpBS5sBwa0NMZhiQT6+PU9CFxU6x3k=","d16-13_1":"wEmXoBiFwh7yj6Jib2LMBTVjearD4A9KicSDUPpA808=","f16-14_1":"zjFbpgnoYUxkZjGcQPTq+B1egKE3ZL9sHu+BpeNKMUg=","f16-15_1":"tfEy6+ryApIT2nJJedyoOcyoC147Ydfcg0E0dSlNZdQ=","f16-16_1":"itZtY9IVWW/tWOT+835fOa43SF+LfN/LfOuRy++FXnI=","d16-17_1":"Woq910iIRLxneUOtm+NADMPVQ0LsKkoLfoXG9+oGV2c=","f16-19_1":"cEaQAMM//pnHG4Bf4GF7uOQzqjMm5ETOxoEnzry8F5Y=","f16-20_1":"c+9Mpc6xw+IvgPAuUFh8XxxxemduLQMTHgm9F9wWzFI=","f16-21_1":"ouEl3PxgyhiTh3os3wdkb7HIZpyy/OHTQUHkvI3lgrU=","d16-22_1":"wRqGx+vLvKQEkStK1ZQjTd7J0vThAgeVCc656/G/jR0=","d16-22_2":"Z1n/lZSvtYplVuL/pVMXYF96yfM/9j1LfCpOGV4kv6Y=","f16-23_1":"WXd+gRqzRGYwnBzxeHog4UJkm/6erfn2svwoo3HUA88=","f16-24_1":"QSoVS6mNqYXznXYblItoYOtJq5tR9cFsM7craEFKmnI=","f16-25_1":"363eYs6e5i+/dSvVtN5+yA3ZOf5OSSpQPZuu7Swqddk=","d16-26_1":"JQYiCsQcK+oIFFDFcYS7ajsGE/Gy0kPzcynmgMg+Zys=","f16-27_1":"AvRahUbkgt/JPWUvpI/HfO5nwfieZsmTh7gpKXSWL90=","f16-27_2":"unCRj+a/w3ECrFn38LiMzZryLm3HMad9QC6RuV3d5OE=","f16-28_1":"Ns95hE+hbYuY7qSK/e3LmXu6JVIalBFsOe/4SzPmoeE=","f16-29_1":"JHsmGloGYjmZe5LvH2MY25jJQUzD2hrfDCfq+yGk0XQ=","d16-30_1":"SW4lwaP46j9paz39ty91ENpc9q7cQ3VwYNGp3KQNWm4=","f16-32_1":"n/CFssSRv2SEwdrXRcBcx/anfQWdMCE9171zKvjDmkU=","f16-32_2":"T4VQ5uCiJYIAyftRVdTP5S1pZTC5rbxpb4i+36iVE34=","f16-33_1":"gBEge0eaQ6L2Qp2Q3qLpwI0jDg/QkQzJXzHMM2XCuG4=","f16-34_1":"T9vqIJ+7LjD+E+s1n5OoXZkhmbcUD1YSnLKdgF4YRuQ=","d16-35_1":"UVMAbVgjFIbHdRziRFM5pkQPIvRX9MAw6RSgEvXoB8U=","f16-36_1":"QT36WavPtymVoJT/eyFVskpzc82WOt9Zb22FAQ6wFwo=","f16-37_1":"qI5Q5OrYQ8aJ2K9S7Q9EswoYYFM44PiUhkc6rebKq48=","f16-38_1":"Q8LYgg8ZlX9tKvrhuueGyrLrY/5w1JlCDGk7r8rdOtg=","f16-39_1":"D4CJuHv8br4YiuemFix9qbah0cyNKrhFRQ+Apto34Ko=","d16-40_1":"X3r1hVRbAp4NKT6QFYpzjsAa6IqnUa0NkX/gb4oxz1s=","f16-41_1":"BHNQiCDmMg9GZwSoaKjJ+M3V1rS4Fo7bD2CAxlaXMEM=","f16-42_1":"PEhX1THkQ/5vsBMXqd7ZISpPTsAIFXINwix8oAN5cbM=","f16-43_1":"3eWEBo8EVLUq1YQWQonDj06E/eZdU+UtKihceNdNcwM=","f16-44_1":"tXSi2yYytIIYp4N4FsaxKzs3FW8SjUvP1H2cV293ubk=","d16-45_1":"z6JMNEbF1rF8aydKhG2VgQLZ2x3TJHUHd44bxy7SgK0=","f16-46_1":"f5qygflXezd2iKMezGWJIFq3aYxdYWz9RYfpp3nndHs=","f16-47_1":"TGph8Jj1pta25vgAnhJTtA0SgjBG2/rCvSzp0pWYfp4=","f16-48_1":"KL7vbofU/ZenQfr4IvacloCRsGltIzgAGqKN5GAircA=","d16-49_1":"kMXJB92kq7SUk5AwIpxcoCcNNdo9oF1ZV6ujLm2Xl+A=","f16-50_1":"yaR8z+pYaUWzlEPANqIucau7mc3feNb0rr52hVuByKo=","f16-51_1":"2dNgqtS3eCZD/2ETWdpfEAd8wOw+WMwXpMMQk3B1QNs=","f16-52_1":"iY+1pJ2OZ4y/HfBhZewiC9SNfZXJ0JaPvb1aTKQQ8lw=","d16-53_1":"zApY+Tf4uOUFQupDnA7a7qPmJE62Zh0cNrJN5K05nQg=","f16-54_1":"eQYE46m7W34GAt6HQsJowTYGsbbFwruYjaf10BXV9Sc=","f16-55_1":"wcI/kKlrFSBlfRESmqm7X6FdywW3iAsFGMjUxNtHCqY=","f16-56_1":"q4C1iNjLg3qWfJSAU8PllxbF6tmDIa1VkoP9jGFv1YA=","d16-57_1":"mPZSIc0G3k60t7L++6fk8EV13wOEBliwJyG2Ik/f7Fw=","f16-58_1":"nTMLxejD3ri5mVn+z+rVjThES/TKbXufM5os0Q+3880=","f16-59_1":"XB3pnqIK+SpEEpwMjO9+UaRd4wlOodTOHc7X9NMqS9E=","f16-60_1":"cFVQC1HRyJmWvkMZwGCML+K0AM+1JjYJn/KGZpLKCS4=","f16-61_1":"ocJRTP89/NKHAkIhtWVFzKX4i0QW6c1GQkxVIHS0mJc=","f16-62_1":"p49Z8SptvarWqDCSwLjGfN0VyhKvwcehAwrLtauIe6M=","d16-63_1":"ZuxIv8ZdegdM9pJVOcN/PKbzuzraA+x7rU44kNH3p0c=","f16-66_1":"NnGBN7KzlwmUZeAgqFnHlci3WUKACo4xvQdyzDVFFmQ=","f16-67_1":"Z3UZ5Z80DE3LBSmLKDQy3u2/r1MbcGU0sCsLI+XFLmI=","d16-68_1":"596fZGNGSMQlQQYjQbzmaFhePSy5pSOJv+PY/0uVkT0=","f16-69_1":"dEF+fPtT/FwSakTj8oUjQGOwy1fQUqahdBG6DsqzFZ0=","f16-70_1":"leZaTmncA5RJG1eh5rPRYCp9r9bueldo7D8N/0rD5Oo=","f16-71_1":"LBS+rlkd0yuD9LHyLkdxHfZ6LWqhow7M3vZW+/Ofer8=","d16-72_1":"aU0EzLdzacPZmWBeJ9+Au12OXLJ4Loy7zNFdPUgFSvc=","d16-72_2":"d7gGpCfv7MZWfd4uEw/drQmZQMk8xHVta8wDcDhdvyE=","f16-73_1":"URha2gm6hdBaa3LjaQSMktfWNyBCwiaRbXkCSrlCrag=","f16-74_1":"yGqTXkK81+856/pHdcC0SkhFls0UxFIBhza1jarusl8=","f16-75_1":"1+2Rsg2M2LfhyuE6aR68F0os0ns52nUCiteAhzPtCI0=","d16-76_1":"PoqwxZxKKoqo/sPuIG9dRQZGrhEKfh1InfFy2NkNraE=","f16-78_1":"gIA5UyU3cCH7AEe2jnsluu/NcPVTAYvMCSk7J+98I1o=","f16-82_1":"H0g8cazy/5qKR592nlqmQ4EjFGoi0S5LubO/1DJmQzY=","f17-01_1":"FKQIK7+X6whWcXQp+/cE/ZMXJvJ27n0ascxWfWAzmKY=","f17-02_1":"pczg1Bq1Tej22k1GFRWK8NCxHgYMYvR3GqbBEc8kYN8=","f17-03_1":"26mmL42kgW/l8sQ69QGBaQR0v/jHimLShi+2qiwRTPw=","d17-04_1":"6idn9q7YYsqzgaSYUEhbPWetKHWrkbXohd0/PYmnjew=","f17-05_1":"WfROME1WHmwEeFm67w75M90qMoKbdZa62UvoFBjuI+4=","f17-06_1":"SHU28TWo7Nry4+yUwPpR4RElswk0wTJf1Zgd2Xdett0=","f17-07_1":"+bbza9uTNJ8HwPUD8s2Mho2i8qkYKS5HKoQ6aDtpow4=","d17-08_1":"IRS653Aq+afl+TXRYZYMsAKQml2i6rabDCExQNQze4Q=","f17-09_1":"ffOnifGLk3hqxYcZmFaIhsBwEwXAK5OY0QBYtkiXZ0U=","f17-10_1":"7AyS+h3MNqMlYjyuQM6JR/JBtdpt49kM7jt96c/ZYTs=","f17-11_1":"iC84UCi7tbKJijgOKN8IPYkqviWEGRVRoyEOtHbH36c=","d17-12_1":"o25YmrSP0/YUZ6c37CX7mjC+KfZ0yq48zQjZt5tIItQ=","f17-14_1":"tLa1cwgsDwNaaxxdN53DidUqKhh+BpqNVl7rWBpRIOs=","f17-15_1":"qqO11iU2sCtuVorHWrAZ9dp0MTP26UtoiQ8Dew1MLuI=","d17-16_1":"ScoQu0NK3KbqPUN9HoiFfd6vo6pV2Af7cEFUMmoS6sY=","f17-18_1":"5KqpLjOol7094GFytWt/RCLJKNak2IDC+qVRV/XIcbI=","f17-19_1":"16Oo/vxK5vKsPx8jY8aUbmT8BCMyQ8bzbRzvkeTvizo=","f17-20_1":"vvlm5ZuXPZ4FE/QFi07R8lC9m0OCoPS40qa1VHMfeoo=","d17-21_1":"Zr2UAFJewkf/ncUX9migmNEvpBd3vAx1jWQgKJEQ9JI=","f17-23_1":"B+3JiOzhEgefTdDHaZ/20MHY6CXj+TEupNVlGmTRwKA=","f17-24_1":"6fRfZltk4hOtngdc0gsssFFoSYBOGfuaIaxlcUv1HtQ=","f17-24_2":"DDj2XhrZMCgSGYgQw0qtiRGv+sTKO3c0niKJuUK+xx4=","d17-25_1":"e9aSVQ1GtGN4satUWyZI/pFzkjrFNo6/SaLXu5J7lo8=","f17-26_1":"0sSQ+Z8zQiZPBltbhdwBaTTbFHOBMa9rzB8m3aBb/d8=","f17-27_1":"t0VN0HxrhtP/bVEnxqxAdqs8OaYzOp/CQOxVd8gi2oA=","f17-28_1":"MS9lEs8NPGyZrVsmvSDiuLwVD8gXbjKx8QBXzHVNVow=","d17-29_1":"dEhRSCd0h9GtHvCQ6T2tAzTziYwGxixvzoMvcxAOARQ=","f17-31_1":"A3/Eznhzex1vV4bgI9CYAip4flPQwobJrYqyYSn7PHw=","f17-33_1":"++WoHhS7CK/h22F9afpcm5fSFs99AeglNXz3aWgxg4s=","f17-34_1":"/fXxy14LQYl56Ava0qhEEaNjZj+QGab+A0rOWRdA3BQ=","d17-35_1":"6c8NzYSavawcPgzZnA4ORdMsvYNX9unxwrejQGl308M=","f17-37_1":"a/sjGtu1RhJ1TmqvxRTsOxJ630qDdkbA1wiqqx5AArg=","f17-38_1":"5EggxF5TFms/iUASW70FiNCN96iuAIGsmumr6Mx0tBQ=","f17-39_1":"uwUW/z3nL+spp6cKJyzznwI1scg3MratqHr2Vb8zlNc=","d17-40_1":"62mTem+BCX1gzXJvfvFConcneSoO/xeJpuQycI42Q7M=","f17-42_1":"yIizAUfvKkmK4GcS8mZUmePtb6OdEJmepY2+rxwOQok=","f17-43_1":"vUV1hS64suw4PBmyb35GQ9wWWYdzuUVs+GVPcBTj7vA=","f17-44_1":"dkSGJUyaUhd4gT3YP1ZGxoPtDalYkAVW6jxB3SPNayA=","f17-46_1":"uHMcznbvpPC8zt0LDy8AY/Ehw5jsLtli299JBtzBkko=","f17-47_1":"Fv/K/domrDZ/bC9AcnjuXAOZvwdjsZG2fVI1p85PF/M=","f17-48_1":"AA5orjsx2VLRhU+IssDHE418XfuuZ0EYSH9+oNBBo8c=","d17-49_1":"ezT5h/C0cthgvSpP0wUKddnHSN5u1czWSCTr2fEWS4g=","f17-52_1":"0QN1FrK69NLpb16ABreQnuVmDyGTK2EX2ttbpop9S98=","f17-53_1":"SFaaw1Wj8cogVwVk08qzoVbKCY0Awq35vhWzBZ9gCJk="};
+  const ids = Object.freeze(Object.keys(pins));
+  const revision = 'round1';
+  async function verify(items) {
+    const invalid = () => Error('Use the original Paper 3 round file for this revision.');
+    if (!Array.isArray(items) || items.length > ids.length) throw invalid();
+    const json = JSON.stringify(items);
+    if (new TextEncoder().encode(json).length > 180000) throw invalid();
+    const copy = JSON.parse(json);
+    const seen = new Set();
+    await Promise.all(copy.map(async item => {
+      const key = item?.key;
+      if (typeof key !== 'string' || !Object.hasOwn(pins,key) || seen.has(key)) throw invalid();
+      seen.add(key);
+      const bytes = new TextEncoder().encode(JSON.stringify(item));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      if (btoa(String.fromCharCode(...digest)) !== pins[key]) throw invalid();
+    }));
+    return copy;
+  }
+  async function read(file) {
+    if (!file || file.size > 240000) throw Error('Choose the Paper 3 JSON file.');
+    const pack = JSON.parse(await file.text());
+    if (pack?.revision !== revision || Object.keys(pack).length !== 2 ||
+        pack.items?.length !== ids.length) throw Error('Choose the complete Paper 3 round file.');
+    return verify(pack.items);
+  }
+  return Object.freeze({ids,revision,verify,read});
+})();
+
+'use strict';
+
+// One transient workspace per question. Inputs and stack traces stay in the DOM.
+window.P3Practice = (() => {
+  function put(host,tag,cls='',text) {
+    const node=document.createElement(tag);
+    node.className=cls;
+    if (text!==undefined) node.textContent=text;
+    host.append(node);
+    return node;
+  }
+  const wipe=host=>host.replaceChildren();
+  const div=(host,cls,text)=>put(host,'div',cls,text);
+  function btn(host,label,action,cls='') {
+    const b=put(host,'button',cls,label);
+    b.type='button';
+    b.onclick=action;
+    return b;
+  }
+  function grid(host,rows,cl=''){
+   const wrap=div(host,'tablebox');const tbl=put(wrap,'table',cl);
+   rows.forEach((row,i)=>{let tr=put(tbl,'tr');row.forEach((s,j)=>{let cell=put(tr,!i||!j?'th':'td','',s);if(!i)cell.scope='col';else if(!j)cell.scope='row'})});
+   return tbl;
+  }
+  function svg(host,view,title){
+   const add=(tag,atts={},txt)=>{
+    let x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(let [a,b] of Object.entries(atts))x.setAttribute(a,b);
+    if(txt!=null)x.textContent=txt;return x;
+   };
+   let s=add('svg',{viewBox:view,role:'img','aria-label':title,'class':'diagram'});s.append(add('title',{},title));host.append(s);
+   const line=(d,color='#648398',width=2)=>s.append(add('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'}));
+   const rect=(x,y,w,h,fill='#f3f7fa',stroke='#c5d4df',r=9,sw=1.4)=>s.append(add('rect',{x,y,width:w,height:h,rx:r,fill,stroke,'stroke-width':sw}));
+   const text=(x,y,txt,size=16,col='#163449',weight=570)=>s.append(add('text',{x,y,'font-size':size,'font-weight':weight,fill:col,'text-anchor':'middle','dominant-baseline':'middle'},txt));
+   return {s,line,rect,text};
+  }
+  function kmap(host,c,reveal,w,save){
+   const type=c.visual;
+   const interactive=!!w&&!reveal,twogroup=type==='kmap',full=['row','krow'].includes(type),wrap=type==='wrap',single=type==='minterm';
+   const [values,rowLabel,pairLabel]=c.plot[0];
+   const labels=['00','01','11','10'];
+   const box=div(host,'kmapbox');const m=div(box,'kgrid');
+   div(m,'axis','A  ╲  BC');for(let x of labels)div(m,'axis',x);
+   for(let i=0;i<8;i++){
+    const a=i>>2,b=i%4; if(!b)div(m,'axis',String(a));
+    if(interactive){
+     const toggle=btn(m,w.bits[i],()=>{
+      w.touched=true;
+      w.bits[i]=w.bits[i]==='0'?'1':'0';toggle.textContent=w.bits[i];toggle.setAttribute('aria-pressed',String(w.bits[i]==='1'));save();
+     },'kcell');
+     toggle.setAttribute('aria-pressed',String(w.bits[i]==='1'));
+     toggle.setAttribute('aria-label','A '+a+', BC '+labels[b]);toggle.dataset.cell=String(i);
+    }else{
+     div(m,'kcell '+(values[i]==='1'?'set':''),values[i]);
+    }
+   }
+   if(!interactive){
+    if(full||twogroup)div(m,'outline horizontal');
+    if(twogroup)div(m,'outline vertical');
+    if(single)div(m,'outline one');
+    if(wrap){div(m,'outline edgeL');div(m,'outline edgeR')}
+    if(twogroup){let key=div(box,'mapkey');put(key,'span','tea',rowLabel);put(key,'span','violet',pairLabel)}
+   }else div(box,'hint','Tap a cell to switch between 0 and 1.');
+  }
+  function stackDiagram(host,items,cl=''){
+   const holder=div(host,'stackroom '+cl);const inside=div(holder,'stack');
+   if(!items.length){div(inside,'emptySlot','Empty');return}
+   [...items].reverse().forEach((v,i)=>{
+    let s=div(inside,'stackval'+(!i?' topval':''));put(s,'b','',v);if(i===0)put(s,'small','','TOP');
+   });
+  }
+  function stackCard(host,c){
+   const type=c.visual;
+   let pair=div(host,'stackcard');
+   stackDiagram(pair,c.plot[0]);
+   const rb=div(pair,'tokbox');
+   div(rb,'hint',type==='ops'?'Infix expression':'Next token');
+   div(rb,'tokenExample',c.plot[1][0]);
+  }
+  function adder(host){
+   const {line,rect,text}=svg(host,'0 0 555 220','Two half adders connected to an OR gate');
+   const teal='#08776a';rect(55,33,112,78,'#e5f7f0','#8cc8b9');rect(259,33,112,78,'#e5f7f0','#8cc8b9');
+   text(111,62,'Half adder',16);text(111,85,'1',16,teal);text(315,62,'Half adder',16);text(315,85,'2',16,teal);
+   text(22,54,'A');text(22,91,'B');line('M35 54 H55 M35 91 H55 M167 54 H259 M167 91 H202 V188 H415 M371 54 H483 M371 91 H392 V151 H415');
+   text(207,41,'P',16,teal);text(228,91,'Cin',16);line('M244 91 H259');text(509,54,'Sum');rect(415,132,58,73,'#f1edff','#ada4df');text(444,169,'OR');line('M473 169 H492');text(521,169,'Carry');text(228,173,'C1',15,teal);text(371,136,'C2',15,teal);
+  }
+  function railroad(host){
+   const {line,rect,text}=svg(host,'0 0 540 195','At least one letter followed by optional digits. Letters may repeat, then digits may repeat.');
+   line('M14 100 H526 M63 100 V42 H234 V100 M302 100 V42 H470 V100 M277 100 V164 H497 V100');
+   rect(95,76,106,48,'#e3f6ef','#7ab5a8');rect(334,76,106,48,'#e8effc','#90aad1');
+   text(148,100,'letter',19);text(387,100,'digit',19);
+   for(const x of [43,258,521])line('M'+(x-7)+' 95 l7 5 -7 5');
+   for(const x of [147,386])line('M'+(x+7)+' 37 l-7 5 7 5');
+   line('M380 159 l7 5 -7 5');
+  }
+  function gantt(host,plans){
+   for(const [label,...parts] of plans){
+    const segments=[];
+    for(let i=0;i<parts.length;i+=2)segments.push([parts[i],parts[i+1]]);
+    const total=segments.reduce((s,x)=>s+x[1],0);
+    const {text,rect}=svg(host,'0 0 585 78',label+' CPU schedule');
+    text(34,28,label,16);let pos=0;
+    const fill={A:'#c9ebe1',B:'#ccdff8',C:'#f8deb2'};
+    for(let [task,n] of segments){
+     let x=70+pos*494/total,width=n*494/total;
+     rect(x,8,width-2,39,fill[task],fill[task],5);text(x+width/2,29,task,16);
+     text(x,63,String(pos),14);pos+=n;
+    }text(564,63,String(pos),14);
+   }
+  }
+  function picture(host,c,answer=false){
+   const v=c.visual;
+   if(!answer&&c.code)put(host,'pre','example',c.code);
+   if(!answer&&c.table)grid(host,c.table,v);
+   if(!answer&&v==='adder')adder(host);
+   if(!answer&&v==='rail')railroad(host);
+   if(!answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],['Key',...Array(10).fill('·')]],'tight');
+   if(!answer&&v==='network')div(host,'path',c.plot[0][0]);
+   if(answer&&['fcfs','srt','rr'].includes(v))gantt(host,c.plot);
+   if(answer&&v==='pages'){
+    const rows=[['Page','FIFO','F / H','LRU','F / H']];
+    let mem=[[],[]],order=[[],[]];
+    for(let n of c.plot[0]){
+     let r=[n];
+     for(let j of [0,1]){
+      const m=mem[j],o=order[j],hit=m.includes(n);
+      if(!hit){if(m.length===3)m[m.indexOf(o.shift())]=n;else m.push(n);o.push(n)}
+      else if(j===1){o.splice(o.indexOf(n),1);o.push(n)}
+      r.push(m.concat(Array(3-m.length).fill('–')).join('  '),hit?'H':'F');
+     }rows.push(r);
+    }
+    grid(host,rows);
+   }
+   if(answer&&v==='pipeline'){
+    const [[count,cycles],steps]=c.plot;
+    const rows=[['I',...Array.from({length:cycles},(_,j)=>j+1)]];
+    for(let i=0;i<count;i++){
+     rows.push(['I'+(i+1),...Array.from({length:cycles},(_,j)=>steps[j-i]||'')]);
+    }
+    grid(host,rows,'tight');
+   }
+   if(answer&&['qkd','paging','segment'].includes(v))div(host,'path',c.plot[0][0]);
+   if(answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],c.plot[0]],'tight');
+  }
+  function trace(tokens){
+   let s=[],rows=[];
+   for(let t of tokens){
+    const before=s.slice();let op='';
+    if(['*','-','+','/'].includes(t)){
+     let b=s.pop(),a=s.pop();
+     let n=t==='*'?a*b:t==='-'?a-b:t==='+'?a+b:a/b;
+     op=a+' '+t+' '+b+' = '+n;s.push(n);
+    }else s.push(Number(t));
+    rows.push({before,op,after:s.slice(),token:t});
+   }
+   return rows;
+  }
+  function tracePlay(host,w,rpnTokens,complete,observe){
+   const traceRows=trace(rpnTokens);
+   const frame=div(host,'traceboard');
+   function paint(){
+    wipe(frame);const i=w.step||0,ended=i===traceRows.length,row=traceRows[i],items=ended?traceRows[i-1].after:row.before;
+    const nav=div(frame,'flex apart');div(nav,'eyebrow',ended?'COMPLETE':'TOKEN '+(i+1)+' / '+rpnTokens.length);
+    btn(nav,'Restart',()=>{if(w.step)w.missed=true;w.step=0;w.rpn='';w.hint='';paint()},'link');
+    const chain=div(frame,'tokens');rpnTokens.forEach((t,j)=>put(chain,'span',i===j?'active':i>j?'done':'',t));
+    const stage=div(frame,'tracearea');stackDiagram(stage,items);
+    let info=div(stage,'traceinfo');
+    if(ended){
+     div(info,'hint','Final stack');put(info,'h2','','Result = '+items[0]);
+     div(info,'en small',traceRows[i-1].op);btn(info,'Finish trace',()=>complete(w.assist?'shown':w.missed?'corrected':'first'),'primary');
+     btn(info,'Back one step',()=>{w.missed=true;w.step=i-1;w.rpn='';w.hint='';paint()},'link');return;
+    }
+    div(info,'hint',row.op?'Operator':'Operand');
+    put(info,'b','opbig',row.token);
+    let input,msg;
+    const advance=(show=false)=>{
+     if(row.op&&!show&&!input.value.trim()){msg.textContent='Enter a value to push.';return}
+     if(row.op&&!show&&(!/^[-+]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)$/.test(input.value.trim())||Number(input.value)!==row.after.at(-1))){
+      w.missed=true;observe('miss');msg.textContent='Pop the right operand '+items.at(-1)+' first, then the left operand '+items.at(-2)+'.';msg.className='coral';return;
+     }
+     if(row.op&&show){w.assist=true;observe('shown')}
+     w.step=i+1;w.hint=row.op||'Push '+row.token;w.rpn='';paint();
+    };
+    if(row.op){
+     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value to push';input.setAttribute('aria-label','Value to push');
+     input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter')advance()};
+    }
+    let controls=div(info,'flex wrap');btn(controls,row.op?'Check & push':'Push  →',()=>advance(),'primary');
+    if(row.op)btn(controls,'Show step',()=>advance(true),'link');
+    msg=div(info,'hint',w.hint?'Last step   '+w.hint:'');msg.setAttribute('role','status');
+    if(i>0)btn(info,'← Back one step',()=>{w.missed=true;w.step=i-1;w.rpn='';w.hint='';paint()},'link quiet');
+   }
+   paint();
+  }
+  function normalized(s,k){
+   s=s.trim().replaceAll('−','-').replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
+   if(['srt','rr','qkd'].includes(k))s=s.replace(/[→,，;、>\-]/g,'');
+   if(k==='kmap'||k==='krow')s=s.replace(/^f=/,'').replaceAll('*','.').replace(/\(([bc]\.?[bc])\)/g,'$1');
+   return s;
+  }
+  function solution(host,c){
+   picture(host,c,true);
+   if(['kmap','krow'].includes(c.visual))kmap(host,c,true);
+   if(c.visual==='truth'){
+    const t=[['A','B','Cin','Sum','Carry']];
+    for(let i=0;i<8;i++){
+     const bits=i.toString(2).padStart(3,'0').split('').map(Number),n=bits.reduce((a,b)=>a+b,0);
+     t.push([...bits,n%2,n>>1]);
+    }grid(host,t);
+   }
+   if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
+   if(c.inputs.length) {
+    const answers=div(host,'solvalues');
+    for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
+   }
+   put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+  }
+  function truth(host,w,save){
+   const rows=[['A','B','Cin','Sum','Carry']];
+   for(let i=0;i<8;i++)rows.push([...i.toString(2).padStart(3,'0').split(''),'','']);
+   const table=grid(host,rows,'truth');
+   for(let i=0;i<16;i++){
+    const cell=table.rows[(i>>1)+1].cells[3+i%2];
+    const b=btn(cell,w.bits[i],()=>{w.touched=true;w.bits[i]=w.bits[i]==='0'?'1':'0';b.textContent=w.bits[i];b.setAttribute('aria-pressed',String(w.bits[i]==='1'));save()},'bitButton');
+    b.setAttribute('aria-label',rows[(i>>1)+1].slice(0,3).join('')+' '+rows[0][3+i%2]);b.setAttribute('aria-pressed',String(w.bits[i]==='1'));
+   }
+  }
+
+  function flashArt(host,c) {
+    if (['row','minterm','wrap'].includes(c.visual)) kmap(host,c,false);
+    else if (['minus','ops','pop'].includes(c.visual)) stackCard(host,c);
+  }
+  function exercise(body,c,complete,store,previous) {
+    put(body,'h2','',c.title);
+    put(body,'p','prompt',c.q);
+    const v=c.visual;
+    const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
+    let missed=previous,seen=false,logged='';
+    function observe(result){
+      if(result==='shown')seen=true;
+      if(seen)result='shown';
+      if(logged!==result&&store(result))logged=result;
+    }
+   const markList=[];
+   let msg,sol;
+   function save(){
+    if(msg){msg.textContent='';markList.forEach(x=>x.classList.remove('right','wrong'))}
+    if(sol)sol.hidden=true;
+
+   }
+   picture(body,c,false);
+   if(v==='kmap'||v==='krow')kmap(body,c,false,w,save);
+   if(v==='rpn')tracePlay(body,w,c.plot[0],answer=>reveal(answer),observe);
+   if(v==='truth'){div(body,'hint','Tap a value to change it.');truth(body,w,save)}
+   if(c.inputs.length){
+    let form=div(body,'fields');
+    c.inputs.forEach(([label,_],j)=>{
+     const l=put(form,'label','',label);
+     const inp=put(l,'input');inp.value=w.values[j];inp.setAttribute('aria-label',label);
+     inp.spellcheck=false;inp.maxLength=220;inp.placeholder='…';
+     inp.oninput=()=>{w.values[j]=inp.value;save()};
+     inp.onkeydown=ev=>{if(ev.key==='Enter')check()};
+     markList.push(inp);
+    });
+   }else if(!['truth','rpn'].includes(v)){
+    const ans=put(body,'textarea',v==='writecode'?'code':'');
+    ans.setAttribute('aria-label','Your answer');ans.rows=v==='writecode'?6:3;ans.maxLength=5000;ans.placeholder=v==='writecode'?'Your pseudocode or working':'Your answer';ans.oninput=save;
+   }
+   msg=div(body,'hint statusline');msg.setAttribute('aria-live','polite');
+   const commands=div(body,'flex wrap controls');
+   sol=div(body,'solution');sol.hidden=true;
+    const auto=!!c.inputs.length||v==='truth'||v==='rpn';
+    function reveal(result) {
+      if (result==='first'&&missed) result='corrected';
+      observe(result);
+      if (seen && result!=='self') result='shown';
+      wipe(sol);
+      sol.hidden=false;
+      const titles={first:'Correct on the first try',corrected:'Correct after a retry',shown:'Worked solution',self:'Compare your answer'};
+      div(sol,'eyebrow',titles[result]);
+      solution(sol,c);
+      const acts=div(sol,'flex wrap solacts');
+      if (result!=='shown') btn(acts,'Review again',()=>complete('again'));
+      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result),'primary');
+      sol.scrollIntoView({block:'nearest'});
+    }
+   function check(){
+    if(w.values.some(x=>!x.trim())){
+     msg.textContent='Complete each field before checking.';msg.className='statusline coral';return;
+    }
+    if(['truth','krow','kmap'].includes(v)&&w.bits.every(x=>x==='0')&&!w.touched){
+     msg.textContent='Fill in the grid cells before checking.';msg.className='statusline coral';return;
+    }
+    let errors=0;
+    c.inputs.forEach(([name,allowed],i)=>{
+     let valid=allowed.split('|').map(a=>normalized(a,v)).includes(normalized(w.values[i],v));
+     markList[i].classList.toggle('right',valid);markList[i].classList.toggle('wrong',!valid);
+     if(!valid)errors++;
+    });
+    let mapErrors=0;
+    if(['truth','krow','kmap'].includes(v)){
+     const goal=c.plot[0][0];
+     w.bits.forEach((n,i)=>{if(n!==goal[i])mapErrors++});
+    }
+    const ok=!mapErrors&&!errors;
+    msg.className='statusline '+(ok?'tea':'coral');
+    msg.textContent=ok?'Correct.':[
+      mapErrors ? 'Check '+mapErrors+' grid cell'+(mapErrors===1?'':'s')+'.' : '',
+      errors ? 'Recheck '+errors+' field'+(errors===1?'':'s')+'.' : '',
+      v==='kmap' ? 'Columns run 00, 01, 11, 10.' : ''
+    ].filter(Boolean).join(' ');
+    if(ok) reveal(missed?'corrected':'first');
+    else { missed=true;observe('miss');sol.hidden=true; }
+   }
+   if(c.inputs.length||v==='truth')btn(commands,'Check answer',check,'primary');
+   btn(commands,auto?'Show solution':'Compare with model answer',()=>{
+     if(!sol.hidden){sol.hidden=true;return}
+     const written=body.querySelector('textarea')?.value.trim();
+     reveal(!auto && written?'self':'shown');
+   },auto?'link':'primary');
+  }
+  return {put,div,btn,flashArt,exercise,solution,picture};
+})();
+
+'use strict';
+
+// Review locally. Only an explicit teacher confirmation writes a selection.
+window.P3Teacher=(()=>{
+  const {put,div,btn,picture,solution,flashArt}=window.P3Practice;
+  const pins=window.P3Pack.ids;
+  function selectionCode(selected) {
+    const bytes=[];
+    for(let i=0;i<pins.length;i+=8){
+      let byte=0;
+      for(let j=0;j<8;j++)if(selected.has(pins[i+j]))byte|=1<<j;
+      bytes.push(byte);
+    }
+    return 'P3R1-'+btoa(String.fromCharCode(...bytes));
+  }
+  function selectionKeys(code) {
+    if(!code.startsWith('P3R1-'))throw Error('Check the round selection code.');
+    const raw=atob(code.slice(5));
+    const keys=new Set(pins.filter((_,i)=>raw.charCodeAt(i>>3)&(1<<(i%8))));
+    if(selectionCode(keys)!==code)throw Error('Check the round selection code.');
+    return keys;
+  }
+  function editor(host,all,prior,onChange){
+    host.replaceChildren();
+    let selected=new Set(prior);
+    const filter=div(host,'flex wrap selectrow');
+    const unit=put(filter,'select');
+    unit.setAttribute('aria-label','Unit');
+    put(unit,'option','','All units').value='';
+    for(const id of new Set(all.map(c=>c.unit)))put(unit,'option','',id).value=id;
+    const type=put(filter,'select');
+    type.setAttribute('aria-label','Kind');
+    for(const [value,label] of [['','All items'],['f','Cards'],['d','Problems'],['selected','Selected']]){
+      put(type,'option','',label).value=value;
+    }
+    const summary=div(host,'p3-choice');
+    const line=div(host,'flex wrap');
+    const picker=put(line,'select');
+    picker.setAttribute('aria-label','Review item');
+    let matches=[];
+    const actions=div(host,'flex wrap subhead');
+    const content=div(host,'p3-preview');
+    const choice=btn(actions,'Include',()=>{
+      const key=picker.value;
+      if(selected.has(key))selected.delete(key);else selected.add(key);
+      refresh(key,true);
+    },'primary');
+    btn(actions,'Next  →',()=>{
+      const next=matches[(picker.selectedIndex+1)%matches.length];
+      if(next){picker.value=next.key;show()}
+    });
+    btn(actions,'Include visible',()=>{for(const c of matches)selected.add(c.key);refresh(picker.value,true)});
+    btn(actions,'Remove visible',()=>{for(const c of matches)selected.delete(c.key);refresh(picker.value,true)});
+    function show(){
+      content.replaceChildren();
+      const c=matches[picker.selectedIndex];
+      choice.disabled=!c;
+      if(!c){div(content,'hint','No items in this filter.');return}
+      choice.textContent=selected.has(c.key)?'Remove':'Include';
+      div(content,'eyebrow',c.unit+'  /  '+c.key);
+      put(content,'h2','',c.title||c.q);
+      if(c.title){
+        put(content,'p','prompt',c.q);
+        picture(content,c);
+        solution(div(content,'solution'),c);
+      }else{
+        flashArt(content,c);
+        div(content,'solution',c.a);
+      }
+    }
+    function refresh(key='',edited=false){
+      matches=all.filter(c=>(!unit.value||c.unit===unit.value)&&
+        (!type.value||(type.value==='selected'?selected.has(c.key):c.key.startsWith(type.value))));
+      picker.replaceChildren();
+      for(const c of matches){
+        put(picker,'option','',(selected.has(c.key)?'✓ ':'')+c.key+' · '+(c.title||c.q)).value=c.key;
+      }
+      if(matches.some(c=>c.key===key))picker.value=key;
+      const list=all.filter(c=>selected.has(c.key)),cards=list.filter(c=>!c.title).length;
+      summary.textContent=matches.length+' visible · '+cards+' cards + '+(list.length-cards)+' problems selected';
+      show();
+      onChange(list,selectionCode(selected),edited);
+    }
+    unit.onchange=type.onchange=()=>refresh(picker.value);
+    picker.onchange=show;
+    refresh();
+    return code=>{
+      const keys=selectionKeys(code);
+      if([...keys].some(key=>!all.some(c=>c.key===key)))throw Error('Load the full pack before applying selections.');
+      selected=keys;
+      refresh('',true);
+    };
+  }
+  let cleanup;
+  function stop(){cleanup?.();cleanup=null}
+  function start(){
+    stop();
+    const host=document.getElementById('p3-round-teacher');
+    if(!host)return;
+    const cloud=window.ClassCloud;
+    const panel=div(host,'p3-round p3-editor');
+    let active=true,loaded=false,reading=false,writing=false,stamp,current=[],draft=[],apply;
+    const alive=()=>active&&panel.isConnected;
+    div(panel,'hint','Source cards by Zhao Jiachen. This selection is separate from the original cards.');
+    const status=div(panel,'p3-status');
+    status.setAttribute('role','status');
+    const controls=put(panel,'fieldset');
+    const file=put(controls,'input');
+    file.type='file';file.accept='.json,application/json';
+    file.setAttribute('aria-label','Paper 3 round pack');
+    const codeRow=div(controls,'flex wrap selectrow');
+    const code=put(codeRow,'input');
+    code.placeholder='Optional selection code';
+    code.setAttribute('aria-label','Offline selection code');
+    btn(codeRow,'Apply code',()=>{
+      try{apply(code.value.trim());status.textContent='Selection staged. Check the changes below.'}
+      catch(e){status.textContent=e.message}
+    });
+    const work=div(controls,'');
+    const diff=div(controls,'p3-diff');
+    const actions=div(controls,'flex wrap');
+    const publish=btn(actions,'Publish selection to G12',async()=>{
+      if(!loaded||writing||reading||publish.disabled)return;
+      if(!confirm(diff.textContent+' Replace the G12 quick round selection?'))return;
+      writing=true;controls.disabled=true;
+      status.textContent='Publishing the confirmed selection…';
+      try{
+        const result=await cloud.publishRound(draft,stamp);
+        if(!alive())return;
+        current=result.items;stamp=result.stamp;
+        changed(draft);
+        status.textContent='G12 now has '+current.length+' quick round items.';
+      }catch(e){
+        if(alive()){status.textContent=e.message;loaded=false;publish.disabled=true}
+      }finally{writing=false;controls.disabled=false}
+    },'primary');
+    const reload=btn(panel,'Reload published selection',()=>read(),'link');
+    function changed(list){
+      draft=list;
+      const old=new Set(current.map(c=>c.key)),add=draft.filter(c=>!old.has(c.key)).length;
+      const remove=old.size-draft.length+add;
+      diff.textContent='Add '+add+' · Withdraw '+remove+' · Keep '+(old.size-remove)+'.';
+      publish.disabled=!loaded||(!add&&!remove);
+    }
+    async function read(){
+      if(!alive()||reading||writing)return;
+      if(loaded&&!publish.disabled&&!confirm('Discard unpublished changes and reload?'))return;
+      reading=true;controls.disabled=true;reload.disabled=true;status.textContent='Checking the selection…';
+      try{
+        const result=await cloud.paperRound();
+        if(!alive())return;
+        current=result.items;stamp=result.stamp;loaded=true;
+        file.value='';
+        apply=editor(work,current,current.map(c=>c.key),changed);
+        status.textContent=current.length+' published. Load the complete JSON pack to add items.';
+      }catch{
+        loaded=false;status.textContent='Could not verify the published selection. Try reloading.';
+      }finally{reading=false;controls.disabled=!loaded;reload.disabled=false}
+    }
+    file.onchange=async()=>{
+      if(!loaded||reading||writing||!file.files[0])return;
+      reading=true;controls.disabled=true;
+      try{
+        const all=await window.P3Pack.read(file.files[0]);
+        if(!alive())return;
+        apply=editor(work,all,draft.map(c=>c.key),changed);
+        status.textContent=all.length+' verified. Nothing has been published by this import.';
+      }catch(e){status.textContent=e.message}
+      finally{file.value='';reading=false;controls.disabled=false}
+    };
+    controls.disabled=true;
+    host.ontoggle=()=>{if(host.open&&!loaded)read()};
+    cleanup=()=>{active=false;host.ontoggle=null;host.open=false;panel.remove()};
+    if(location.hash==='#p3-round-teacher'){host.open=true;host.scrollIntoView({block:'start'})}
+    if(host.open)read();
+  }
+  return {start,stop,editor,selectionCode,selectionKeys};
+})();
+
+'use strict';
+
+// Explicit matches for the 28 machine-checked tasks in round1. A shared
+// unit or source number alone is not evidence of practising the same skill.
+window.P3Pairs=(()=>{
+  const map=Object.freeze({
+    'd13-63_1':['13-68','13-67','13-66'],
+    'd13-83_1':['13-78','13-80','13-85'],
+    'd13-83_2':['13-81','13-84','13-80'],
+    'd13-97_1':['13-94','13-95'],
+    'd14-21_1':['14-24'],
+    'd14-33_1':['14-30','14-31'],
+    'd15-15_1':['15-14','15-11','15-12'],
+    'd15-50_1':['15-48','15-73'],
+    'd15-58_1':['15-57'],
+    'd15-70_1':['15-79','15-68','15-66'],
+    'd15-74_1':['15-47','15-72','15-73'],
+    'd15-77_1':['15-59','15-55','15-76'],
+    'd15-78_1':['15-79','15-66','15-65','15-68','15-67'],
+    'd16-09_1':['16-06_2','16-07'],
+    'd16-17_1':['16-14','16-15','16-16'],
+    'd16-22_1':['16-20'],
+    'd16-22_2':['16-19','16-21'],
+    'd16-30_1':['16-27_2','16-27'],
+    'd16-35_1':['16-32','16-32_2','16-33'],
+    'd16-40_1':['16-38','16-41'],
+    'd16-49_1':['16-47','16-46'],
+    'd16-53_1':['16-50','16-51','16-52'],
+    'd16-68_1':['16-66','16-67'],
+    'd16-72_1':['16-70','16-69','16-82'],
+    'd16-72_2':['16-71','16-73','16-74'],
+    'd16-76_1':['16-73','16-74','16-75','16-69'],
+    'd17-12_1':['17-10','17-11'],
+    'd17-49_1':['17-47']
+  });
+  const tasks=Object.freeze(Object.keys(map));
+  const links=new Map(tasks.map(k=>[k,map[k].map(s=>'f'+s+(s.includes('_')?'':'_1'))]));
+  const matches=(task,card)=>links.get(task)?.includes(card)===true;
+  const valid=r=>!!r&&tasks.includes(r.task)&&['known','again'].includes(r.rating)&&
+    ['first','fixed','miss','help'].includes(r.outcome);
+
+  // Only the first attempt in this account qualifies. Keep the event in
+  // this round, separate from the mutable review schedule, until shared.
+  function track(task,done,previous){
+    if(previous||!tasks.includes(task))return null;
+    const pair=done.filter(x=>matches(task,x.item.key));
+    if(!pair.length||!pair.every(x=>x.last==='known'||x.last==='again'))return null;
+    const rating=pair.every(x=>x.last==='known')?'known':'again';
+    let first,help=false,fixed=false,blocked=false;
+    function see(mark,saved=true){
+      if(!saved){blocked=true;return}
+      if(!first&&['first','miss','shown'].includes(mark))first=mark;
+      if(mark==='shown')help=true;
+      if(first==='miss'&&mark==='corrected'&&!help)fixed=true;
+    }
+    function result(){
+      if(!first||blocked)return null;
+      const outcome=first==='shown'?'help':first==='first'?'first':fixed?'fixed':'miss';
+      return {task,rating,outcome};
+    }
+    return {see,result};
+  }
+  return Object.freeze({matches,tasks,valid,track});
+})();
+
+'use strict';
+
+// Labels describe the application task, not a diagnosis of why it went wrong.
+window.P3Insights=(()=>{
+  const topics={
+    'd13-63_1':['13.2','哈希冲突与线性探测','Linear probing','给两个键相同的初始地址，让学生标出第二个键的落点。','Give two keys the same address and ask where the second key goes.'],
+    'd13-83_1':['13.3','浮点数解码','Floating-point decoding','先分别读出尾数和指数，再算十进制值。','Decode the mantissa and exponent separately before multiplying.'],
+    'd13-83_2':['13.3','浮点数规格化','Normalisation','把尾数左移一位，让学生解释指数要怎样变才能保持数值不变。','Shift the mantissa left once. Ask how to keep the value unchanged.'],
+    'd13-97_1':['13.3','上溢和下溢','Overflow and underflow','分别给出过大的数和过于接近零的非零数，让学生指出表示范围的哪一端被越过。','Use one large value and one tiny non-zero value. Identify which limit each exceeds.'],
+    'd14-21_1':['14.1','网络分层与数据单元','Network data units','让学生按发送顺序给 TCP、IP 和以太网的数据单元命名。','Ask students to label the data units at the TCP, IP and Ethernet stages.'],
+    'd14-33_1':['14.1','邮件收发协议','Email protocols','让学生给发信和跨设备同步邮件分别选择协议。','Ask for one protocol to send mail and another to synchronise two devices.'],
+    'd15-15_1':['15.1','流水线周期数','Pipeline timing','先画出第一条指令占用的周期，再填第二条指令的完成时间。','Draw the first instruction, then mark when the second finishes.'],
+    'd15-50_1':['15.2','全加器真值表','Full-adder truth table','用三个输入中恰好有两个 1 的情况，分别求和位和进位。','Set exactly two inputs to 1. Ask for the sum bit and the carry bit.'],
+    'd15-58_1':['15.2','JK 触发器时序','JK flip-flop timing','先标出有效时钟沿，再逐个更新输出状态。','Mark the active clock edges before tracing the output.'],
+    'd15-70_1':['15.2','卡诺图 · 单组化简','K-map · one group','圈出一组后，只保留整组内取值不变的变量。','Circle one group and keep only the variables that stay fixed.'],
+    'd15-74_1':['15.2','半加器组合','Two half adders','先算两个半加器各自的进位，再合并进位。','Find both carry signals before combining them.'],
+    'd15-77_1':['15.2','NOR 锁存器','NOR latch','先标出初始输出，再按输入变化顺序逐步跟踪反馈。','Mark the initial output, then trace the feedback after each input change.'],
+    'd15-78_1':['15.2','卡诺图 · 两组化简','K-map · two groups','用另一张卡诺图，先让学生圈组，再分别写出乘积项，检查有没有漏掉重叠的格子。','Use a fresh map. Ask students to circle the groups and explain which cell they share.'],
+    'd16-09_1':['16.1','进程状态转换','Process states','给出一次 I/O 请求和一次完成事件，让学生画出状态变化。','Trace the process state when an I/O request starts and when it completes.'],
+    'd16-17_1':['16.1','FCFS 与 SJF 等待时间','FCFS and SJF waiting time','先画甘特图，再用开始时间减去到达时间，逐个计算等待时间。','Draw the timeline and subtract each arrival time from the start time.'],
+    'd16-22_1':['16.1','最短剩余时间调度','Shortest remaining time','在每个新进程到达时，比较就绪进程的剩余时间。','At each arrival, compare the remaining CPU times.'],
+    'd16-22_2':['16.1','轮转调度','Round robin','每个时间片结束时，写一次就绪队列。','Write down the ready queue at the end of each time slice.'],
+    'd16-30_1':['16.1','分页地址转换','Page translation','分开写页号和偏移量，查页表后检查偏移量有没有改变。','Split the address and check whether the offset changes after translation.'],
+    'd16-35_1':['16.1','FIFO 与 LRU 页面置换','FIFO and LRU','用相同的访问序列，检查命中后两种算法各自会更新什么。','Run the same reference string and compare what changes on a hit.'],
+    'd16-40_1':['16.1','分段边界检查','Segment bounds','比较最后一个有效偏移量和第一个越界偏移量。','Compare the last valid offset with the first invalid offset.'],
+    'd16-49_1':['16.2','词法分析','Lexical analysis','在一行赋值语句中划分词素，再标出标识符。','Separate the lexemes in one assignment, then mark the identifiers.'],
+    'd16-53_1':['16.2','错误类型辨析','Error classification','用缺少括号和类型不匹配两个例子，判断哪个阶段能发现错误。','Compare a missing bracket with a type mismatch and name the checks that detect them.'],
+    'd16-68_1':['16.2','语法图','Syntax diagrams','选一个边界字符串，让学生逐条指出走过的路径。','Pick a borderline string and trace its path through the diagram.'],
+    'd16-72_1':['16.2','中缀转逆波兰式','Infix to RPN','把同一个表达式加上不同的括号，比较两个后缀序列。','Change the brackets and compare the two postfix sequences.'],
+    'd16-72_2':['16.2','逆波兰式 · 运算顺序','RPN · operand order','用减法或除法检查先出栈的是左操作数还是右操作数。','Use a subtraction or division to test which operand is popped first.'],
+    'd16-76_1':['16.2','逆波兰式 · 栈跟踪','RPN · stack trace','让学生用一组新数字演示减法。先标出右操作数，再写出运算后完整的栈。','Trace a new subtraction. Mark the right operand and write the whole stack after the operation.'],
+    'd17-12_1':['17.1','公钥与私钥的用途','Public and private keys','先指出谁是接收者，再判断发送和接收分别使用哪把密钥。','Identify the recipient before selecting the keys for sending and receiving.'],
+    'd17-49_1':['17.1','量子密钥分发 · 筛选','QKD · sifting','先逐列标记双方基相同的位置，再抄出保留的比特。','Mark matching bases before writing down the retained bits.']
+  };
+  // Structural coverage of the full pack, independent of student activity
+  // or the teacher's current publication. No private text is needed.
+  function coverage(ids){
+    const rows=new Map();
+    for(const key of ids){
+      const chapter=key.slice(1,3);
+      if(!rows.has(chapter))rows.set(chapter,{chapter,cards:0,checks:0,open:0});
+      const type=key.startsWith('f')?'cards':window.P3Pairs.tasks.includes(key)?'checks':'open';
+      rows.get(chapter)[type]++;
+    }
+    return [...rows.values()].sort((a,b)=>a.chapter.localeCompare(b.chapter));
+  }
+  const dayLabel=d=>new Date(d*86400000).toISOString().slice(0,10);
+  const counts=()=>({known:0,wrong:0,fixed:0,again:0,againWrong:0,help:0});
+  function add(c,r){
+    if(r.outcome==='help'){c.help++;return}
+    if(r.rating==='known'){
+      c.known++;
+      if(r.outcome!=='first')c.wrong++;
+      if(r.outcome==='fixed')c.fixed++;
+    }else{
+      c.again++;
+      if(r.outcome!=='first')c.againWrong++;
+    }
+  }
+  function summarise(data,{days=0,unit=''}={}){
+    const {rows,today,week}=data;
+    if(!Number.isInteger(today)||!Array.isArray(week)||week.length!==2||
+      !week.every(w=>Number.isSafeInteger(w.size)&&w.size>=0&&Number.isSafeInteger(w.submitted)&&
+        w.submitted>=0&&w.submitted<=w.size)||!Array.isArray(rows))throw Error('Incomplete report');
+    const seen=new Map(),people=new Set(),paired=new Set(),total=counts(),groups=new Map();
+    const start=days?today-days+1:0;
+    for(const row of rows){
+      if(!window.P3Pairs.valid(row)||!Object.hasOwn(topics,row.task)||!Number.isSafeInteger(row.day)||
+        row.day<0||row.day>today||!Number.isSafeInteger(row.person)||row.person<0||row.person>=week[1].size)
+        throw Error('Invalid round record');
+      const key=row.person+'/'+row.task,old=seen.get(key);
+      if(old){
+        if(old.day!==row.day||old.rating!==row.rating||old.outcome!==row.outcome)throw Error('Conflicting first attempts');
+        continue;
+      }
+      seen.set(key,row);
+      if(row.day<start||unit&&topics[row.task][0]!==unit)continue;
+      people.add(row.person);
+      if(row.outcome!=='help')paired.add(row.person);
+      if(!groups.has(row.task))groups.set(row.task,{task:row.task,...counts()});
+      add(groups.get(row.task),row);add(total,row);
+    }
+    const list=[...groups.values()].sort((a,b)=>b.wrong-a.wrong||b.known-a.known||a.task.localeCompare(b.task));
+    return {list,total,shared:people.size,paired:paired.size,start,today,week,unit};
+  }
+  // Exports contain cohort counts only. No account ID, person index or response.
+  function csv(summary,english,source){
+    const output=[english?
+      ['Source','From (Shanghai)','Through','Unit','Task','Got it · checked','Got it · missed','Of those · corrected',
+        'Again · checked','Again · missed','Help before check']:
+      ['来源','起始日期（上海）','截至日期','单元','应用题','自评记住首答数','其中首答错','首答错后自行改对','仍需复习首答数','其中首答错','先看提示或解法']];
+    for(const row of summary.list){
+      const t=topics[row.task];
+      output.push([source,summary.start?dayLabel(summary.start):english?'All':'全部',dayLabel(summary.today),
+        t[0],t[english?2:1],row.known,row.wrong,row.fixed,row.again,row.againWrong,row.help]);
+    }
+    return '\ufeff'+output.map(c=>c.map(s=>'"'+String(s).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  }
+  return Object.freeze({topics,dayLabel,coverage,summarise,csv});
+})();
+
+'use strict';
+
+window.P3InsightsView=(()=>{
+  const {topics,dayLabel,summarise,csv}=window.P3Insights;
+  const {put,div,btn}=window.P3Practice;
+  const ink='#102d43',grey='#4b6375',line='#dae4e9',mist='#eef3f6';
+  const teal='#087863',rust='#b7472a',blue='#3565ab',gold='#a26012';
+  const sum=(w,t)=>w.reduce((s,x)=>s+x[t],0);
+  const pct=(n,d)=>d<5?'':Math.round(n*100/d)+'%';
+  const topic=(r,en)=>topics[r.task][en?2:1];
+  const fileDay=d=>dayLabel(d).replaceAll('-','');
+  function save(blob,name){
+    const a=document.createElement('a'),url=URL.createObjectURL(blob);
+    a.download=name;a.href=url;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  const words=en=>(zh,eng)=>en?eng:zh;
+  function sourceLabel(kind,en){
+    const t=words(en);
+    return kind==='demo'?t('模拟数据 · 非真实班级','SIMULATED DATA · NOT CLASS RESULTS'):
+      kind==='snapshot'?t('正式班级 · 查询快照','CLASS DATA · SNAPSHOT'):t('教师端 · 班级汇总','TEACHER · CLASS REPORT');
+  }
+
+  // The display and the PNG share one drawing and the same filtered totals.
+  // Labels are measured on the rendering device to allow for CJK fallbacks.
+  const bankLabel=en=>en?'QUESTION BANK · DESIGN':'题库设计 · 非作答数据';
+  const visibleRows=(s,mode)=>s.list.filter(r=>mode==='retry'?r.wrong:r.known);
+  function draw(canvas,s,{kind,en,mode,page,bank}){
+    const t=words(en),g=canvas.getContext('2d'),W=1200,H=675;
+    canvas.width=2*W;canvas.height=2*H;g.scale(2,2);
+    function rect(x,y,w,h,color,r=0){
+      if(w<=0||h<=0)return;
+      g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,Math.min(w/2,h/2,r));g.fill();
+    }
+    function text(str,x,y,size=20,color=ink,weight=500,align='left',max=1100){
+      const font=n=>weight+' '+n+'px "Inter","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif';
+      g.font=font(size);
+      while(g.measureText(str).width>max&&size>13)g.font=font(--size);
+      g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;
+      g.fillText(str,x,y,max);
+    }
+    const rule=y=>rect(52,y,1096,1,line);
+    function key(x,y,c,label){rect(x,y-6,13,13,c,3);text(label,x+21,y,16,grey,550)}
+    const date=dayLabel(s.today),prefix=mode==='week'?'G11 + G12':'G12  /  PAPER 3';
+    const period=mode==='week'||mode==='bank'?date:(s.start?dayLabel(s.start)+' – ':t('截至 ','Through '))+date;
+    const foot=mode==='bank'?t('统计范围为 G12 Paper 3 整套快练。原始闪卡由 Zhao Jiachen 贡献。','Full G12 Paper 3 practice pack. Original flashcards contributed by Zhao Jiachen.'):
+      kind==='demo'?t('模拟数据仅供演示，不能作为学生表现。','Synthetic records for demonstrations only.'):
+      kind==='snapshot'?t('数据来源为 Firebase Authentication 和 Firestore 的班级汇总。','Based on aggregate Firebase Authentication and Firestore records.'):
+      t('来源为 Firestore 教师端汇总，日期按上海时间计算。','Based on Firestore class totals. Dates use Shanghai time.');
+    rect(0,0,W,H,'#ffffff');rect(0,0,W,8,kind==='demo'?gold:teal);
+    text('CS 9618     /     '+prefix+(mode!=='week'&&s.unit?'     /     '+s.unit:''),52,45,17,teal,750);
+    text(period,1148,45,17,grey,550,'right');
+    text(mode==='bank'?bankLabel(en):sourceLabel(kind,en),600,45,16,kind==='demo'?gold:blue,700,'center',370);
+    rule(75);
+    const title=v=>text(v,52,120,36,ink,750,'left',1096);
+    const sub=v=>text(v,52,170,20,grey,500,'left',1096);
+    const note=(a,b)=>{
+      rule(572);
+      text(a,52,599,17,ink,600,'left',1096);
+      text(b||foot,52,634,16,grey,450,'left',1096);
+      if(b)text(foot,52,657,13,grey,450,'left',1096);
+    };
+    const eligible=visibleRows(s,mode),rows=eligible.slice(page*6,page*6+6);
+    const c=s.total,total=c.known+c.again;
+    if(mode==='bank'){
+      const names={'13':t('数据表示','Data representation'),'14':t('通信','Communication'),
+        '15':t('硬件与虚拟机','Hardware and virtual machines'),'16':t('系统软件','System software'),'17':t('安全','Security')};
+      const cards=sum(bank,'cards'),checks=sum(bank,'checks'),open=sum(bank,'open');
+      title(t(cards+' 张概念卡配套 '+(checks+open)+' 道应用题，覆盖 '+bank.length+' 章',
+        cards+' concept cards and '+(checks+open)+' problems across '+bank.length+' chapters'));
+      sub(t(checks+' 道可自动核对，能对照自评与首答。另有 '+open+' 道开放题，由学生对照示例自查。',
+        checks+' problems support paired checks. Students compare their own work with models on '+open+' open tasks.'));
+      text(t('章节','Chapter'),54,225,17,grey,650);
+      const cols=[['cards',t('概念卡','Concept cards'),blue],['checks',t('自动核对','Auto-checked'),teal],['open',t('开放题','Self-checked'),gold]];
+      cols.forEach(([field,label,color],i)=>{
+        const x=361+i*271,max=Math.max(1,...bank.map(r=>r[field]));
+        key(x,225,color,label);
+        bank.forEach((r,j)=>{
+          const y=274+j*51;
+          if(!i){
+            text(r.chapter,54,y,18,grey,500);
+            text(names[r.chapter],95,y,19,ink,650,'left',240);
+          }
+          rect(x,y-9,170,18,mist,5);
+          rect(x,y-9,170*r[field]/max,18,color,5);
+          text(r[field],x+220,y,21,color,700,'right');
+        });
+      });
+      text(t('各列按本列最大值缩放，可纵向比较同类题目的数量。','Each column has its own scale. Compare counts vertically within a column.'),54,538,16,grey);
+      note(t('这里展示整套题库的设计。学生能看到哪些题，由教师选题发布决定。','The teacher selects which items to publish. These counts describe the full bank, independent of student use.'));
+    }else if(mode==='week'){
+      const w=s.week,N=sum(w,'size'),done=sum(w,'submitted'),logged=kind==='snapshot';
+      title(logged?t(sum(w,'later')+' 个学生账号有后续登录，'+(done?'第一周已有 '+done+' 个账号交卷':'第一周作业暂未收到提交'),
+        sum(w,'later')+' accounts signed in again. '+(done?done+' submitted Week 1 work.':'No Week 1 submissions yet.')):
+        t('第一周作业已有 '+done+' / '+N+' 个学生账号交卷',
+        done+' of '+N+' student accounts submitted Week 1 work'));
+      sub(logged?t('两个年级共 '+N+' 个学生账号。后续登录只统计建号日期之后有登录记录的账号。','Across '+N+' student accounts. A return sign-in occurred on a later date than account creation.'):
+        t('每个学生账号只计一次。重复提交不增加交卷人数。','Each account counts once, even when it submits several versions.'));
+      const metrics=logged?[['later',t('后续登录','Return sign-in'),blue],['drafts',t('有云端草稿','Saved draft'),gold],['submitted',t('已正式交卷','Submitted'),teal]]:
+        [['submitted',t('已正式交卷','Submitted'),teal],['waiting',t('尚未交卷','Not submitted'),blue]];
+      const ww=1096/metrics.length;
+      metrics.forEach(([field,label,color],i)=>{
+        const x=52+ww*i;
+        if(i)rect(x-15,216,1,268,line);
+        text(label,x+6,229,20,grey,600);
+        text((field==='waiting'?N-done:sum(w,field))+' / '+N,x+6,279,40,ink,750);
+        for(const [j,row] of w.entries()){
+          const value=field==='waiting'?row.size-row.submitted:row[field];
+          const y=361+j*77,span=ww-178,n=row.size;
+          text('G'+(11+j),x+6,y,18,ink,650);
+          rect(x+65,y-10,span,20,mist,5);
+          if(n)rect(x+65,y-10,span*value/n,20,color,5);
+          text(value+' / '+n,x+ww-40,y,20,color,700,'right',82);
+        }
+      });
+      rect(52,495,1096,54,'#eff7f5',9);
+      const deadlines=logged?t('G11 和 G12 作业均已延期至 12 月 30 日（周三）23:59（上海时间）',
+        'G11 and G12 deadlines extended to Wednesday 30 December, 23:59 Shanghai time'):
+        t('只统计正式交卷记录，无法据此判断学生何时开始作答。','Only formal receipts count. These figures do not show when a student started.');
+      text(deadlines,73,522,18,teal,650,'left',1050);
+      note(logged?t('草稿只统计当前云端副本。未同步的本地作答不可见，登录记录也不能证明已开始作答。','Draft counts exclude unsynced work. A sign-in does not confirm that a student began the assignment.'):
+        t('统计范围为在册 G11、G12 学生账号。未交卷的账号可能有未提交的作答。','Includes current G11 and G12 student accounts. Unsubmitted work may still be in progress.'));
+    }else if(!total||(mode!=='compare'&&!c.known)){
+      title(!s.list.length?t('暂无可分析的配对记录','No paired checks to analyse'):
+        !total?t('暂时没有独立首答记录','No unaided checks yet'):t('暂时没有自评“记住”后的独立首答','No unaided checks after “Got it” yet'));
+      sub(c.again?t('有 '+c.again+' 次首答对应“再练”，可在“自评与首答”中查看。',
+        c.again+' checks followed an Again rating. See Self-ratings for details.'):
+        t('还没有足够的记录来判断学生能否运用记住的概念。','There is not enough evidence to assess how well students can apply these concepts.'));
+      const steps=[t('评价相关短卡','Rate linked cards'),t('首次作答并核对','Check a new problem'),t('自愿分享本轮结果','Share the result')];
+      steps.forEach((str,i)=>{
+        const x=52+i*372;
+        rect(x,260,350,162,'#f3f7f9',12);text('0'+(i+1),x+25,310,27,teal,700);
+        text(str,x+25,366,22,ink,650,'left',300);
+      });
+      note(t('先看帮助 '+c.help+' 次，均未计入首答。开放题、单独练习和未分享的作答不参与比较。',c.help+' help-first checks excluded. Open responses, practice-only and unshared work are outside this comparison.'));
+    }else if(mode==='compare'){
+      title(t('自评和首答结果是否一致？','Do card ratings match first attempts?'));
+      sub(t(s.paired+' 个账号分享了 '+total+' 次可比较的首答。每个账号每题只计一次。',total+' comparable first checks shared by '+s.paired+' accounts. Each account counts once per problem.'));
+      key(55,225,teal,t('首答正确','Correct first try'));key(261,225,rust,t('首答错误','Incorrect first try'));
+      [[c.known,c.wrong,t('相关卡全选记住','All linked cards marked Got it')],[c.again,c.againWrong,t('至少一张需再练','At least one card marked Again')]].forEach(([n,bad,name],i)=>{
+        const y=286+i*128;
+        text(name,54,y,22,ink,650,'left',542);
+        text(n?t((n-bad)+' 次正确  /  '+bad+' 次错误',(n-bad)+' correct  /  '+bad+' incorrect'):t('无记录','No checks'),1147,y,20,ink,550,'right');
+        rect(54,y+29,1092,36,mist,6);
+        if(n){
+          const span=1092*(n-bad)/n;
+          rect(54,y+29,span,36,teal,5);rect(54+span,y+29,1092-span,36,rust,5);
+          if(s.paired>=5&&n>=5&&span>90)text(pct(n-bad,n),54+span/2,y+47,18,'white',700,'center');
+          if(s.paired>=5&&n>=5&&1092-span>90)text(pct(bad,n),1146-(1092-span)/2,y+47,18,'white',700,'center');
+        }
+      });
+      text(t('先看提示或解法的 '+c.help+' 次记录单独统计。','Help was viewed before checking on '+c.help+' other occasions.'),54,535,18,grey);
+      note(t('按各组首答数分别计算。两组题目难度和参与学生可能不同，不能据此评价个人能力。','Bars use each group’s own total. Different tasks and participants limit comparisons.'));
+    }else if(mode==='retry'&&!c.wrong){
+      title(t('本次筛选中没有需要订正的首答','No first-attempt errors to revisit in this selection'));
+      sub(t('自评记住后有 '+c.known+' 次独立首答。','There were '+c.known+' unaided first checks after Got it.'));
+      rect(52,242,1096,213,'#eff7f5',12);
+      text('0 / '+c.known,600,320,52,teal,750,'center');
+      text(t('首答错 / 自评记住','Missed / Got it'),600,395,21,grey,550,'center');
+      note(t('只统计主动分享的记录，不能据此判断全班均已掌握。','Only voluntary shares are included. Class-wide mastery remains unknown.'));
+    }else{
+      const showFixed=mode==='retry';
+      title(showFixed?t('自评记住后做错的题，有多少当场改对？','How many missed checks were corrected in the round?'):
+        t('哪些知识点自评记住了，首答仍出错？','Where did a “Got it” rating precede a mistake?'));
+      sub(showFixed?t('自评记住后首答错 '+c.wrong+' 次，其中 '+c.fixed+' 次在看解法前改对。其余记录不能证明学生仍然不会。',c.fixed+' of '+c.wrong+' misses were corrected before seeing the solution. Later learning is unknown.'):
+        t('相关卡全选“记住”后有 '+c.known+' 次独立首答，其中 '+c.wrong+' 次出错。按首答错的次数排序。',
+        c.wrong+' of '+c.known+' first checks after “Got it” were incorrect. Rows are ordered by missed checks.'));
+      const base=showFixed?'wrong':'known',part=showFixed?'fixed':'wrong';
+      const max=Math.max(1,...s.list.map(r=>r[base]));
+      key(54,219,showFixed?teal:rust,showFixed?t('看解法前改对','Fixed before solution'):t('首答错','First miss'));
+      key(320,219,'#cbdbe5',showFixed?t('未观察到提前改对','No such correction observed'):t('首答对','First success'));
+      text(showFixed?t('改对 / 首错','Fixed / missed'):t('首错 / 自评记住','Missed / Got it'),1147,219,16,grey,650,'right');
+      rows.forEach((r,i)=>{
+        const y=269+46*i,n=r[base],v=r[part],span=606/max;
+        text(topics[r.task][0],53,y,16,grey,500);
+        text(topic(r,en),108,y,18,ink,600,'left',262);
+        if(n){
+          rect(390,y-10,n*span,20,'#cbdbe5',4);
+          rect(390,y-10,v*span,20,showFixed?teal:rust,4);
+        }
+        text(n?v+' / '+n:'—',1147,y,20,n&&v?(showFixed?teal:rust):grey,700,'right');
+      });
+      text(t('每条代表一道应用题，条长按次数计算。','Each row is one application problem. Bar lengths show counts.'),54,538,16,grey);
+      text((page+1)+' / '+Math.ceil(eligible.length/6),1147,538,16,grey,600,'right');
+      note(t('每个账号每题只计一次。仅含自愿分享的记录，先看帮助的 '+c.help+' 次不计入独立首答。',
+        'One check per account and task. Voluntary shares only. '+c.help+' help-first records excluded.'));
+    }
+  }
+  function render(host,data,options={}){
+    const {kind='class',onRefresh,onSwitch}=options;
+    const bank=options.bank||window.P3Insights.coverage(window.P3Pack?.ids||[]);
+    let {en=false,mode='week'}=options,unit='',days=0,page=0,selected='';
+    const root=div(host,'evidence');
+    function paint(){
+      root.replaceChildren();
+      root.lang=en?'en':'zh-CN';
+      const t=words(en),s=summarise(data,{days,unit}),c=s.total;
+      const line=div(root,'ev-line'),top=div(line,'ev-group');
+      const source=mode==='bank'?bankLabel(en):sourceLabel(kind,en);
+      div(top,'ev-source'+(kind==='demo'?' ev-demo':''),source);
+      div(top,'ev-date',dayLabel(data.today)+t('  上海','  Shanghai'));
+      const actions=div(line,'ev-group');
+      const change=(el,label,fn,cls='')=>btn(el,label,()=>{fn();paint()},cls);
+      if(onSwitch)btn(actions,kind==='demo'?t('返回真实快照','Class snapshot'):t('体验模拟数据','Try simulated data'),()=>onSwitch(en));
+      if(onRefresh)btn(actions,t('刷新班级数据','Refresh'),()=>onRefresh({en,mode}));
+      change(actions,en?'中文':'English',()=>{en=!en});
+      const tabs=div(root,'ev-tabs');
+      const choices=[['week',t('第一周交卷','Week 1')],['gaps',t('记住后做错','Recall gaps')],['retry',t('同轮订正','Corrections')],['compare',t('自评与首答','Self-ratings')]];
+      if(bank.length&&kind!=='demo')choices.push(['bank',t('题库覆盖','Question bank')]);
+      for(const [target,name] of choices){
+        const b=change(tabs,name,()=>{mode=target;page=0;selected=''});
+        b.dataset.mode=target;b.setAttribute('aria-pressed',String(mode===target));
+      }
+      if(mode!=='week'&&mode!=='bank'){
+        const filters=div(root,'ev-line ev-filters'),left=div(filters,'ev-group');
+        function select(title,entries,value,act){
+          const input=put(left,'select');
+          input.setAttribute('aria-label',title);
+          for(const [key,label] of entries)put(input,'option','',label).value=key;
+          input.value=value;
+          input.onchange=()=>{act(input.value);page=0;selected='';paint()};
+        }
+        select(t('分享日期','Shared on'),[[0,t('全部日期','All dates')],[7,t('近 7 天','Last 7 days')],[30,t('近 30 天','Last 30 days')]],days,v=>{days=Number(v)});
+        select(t('考纲单元','Unit'),[['',t('全部单元','All units')],...[...new Set(Object.values(topics).map(t=>t[0]))].map(u=>[u,u])],unit,v=>{unit=v});
+        div(filters,'ev-muted',t('已分享 '+s.shared+' / '+s.week[1].size+' 个 G12 账号 · '+c.help+' 次先看帮助',
+          s.shared+' of '+s.week[1].size+' G12 accounts shared · '+c.help+' help first'));
+      }
+      const canvas=put(root,'canvas','ev-chart');
+      const eligible=visibleRows(s,mode);
+      draw(canvas,s,{kind,en,mode,page,bank});
+      canvas.setAttribute('role','img');
+      canvas.setAttribute('aria-label',source+' · '+(mode==='bank'?
+        t(sum(bank,'cards')+' 张概念卡，'+sum(bank,'checks')+' 道自动核对题，'+sum(bank,'open')+' 道开放题',
+          sum(bank,'cards')+' cards, '+sum(bank,'checks')+' auto-checked problems, '+sum(bank,'open')+' open tasks'):mode==='week'?
+        s.week.map((g,i)=>'G'+(11+i)+' '+g.submitted+'/'+g.size+t(' 已交卷',' submitted')).join(' · '):
+        t('自评记住后首答 '+c.known+' 次，错 '+c.wrong+' 次，自行改对 '+c.fixed+' 次。',
+          c.wrong+' misses out of '+c.known+' after Got it, '+c.fixed+' corrected.')));
+      const tools=div(root,'ev-line ev-tools');
+      const nav=div(tools,'ev-group');
+      if((mode==='gaps'||mode==='retry')&&eligible.length>6){
+        change(nav,'←',()=>{page--}).disabled=page===0;
+        div(nav,'ev-date',(page+1)+' / '+Math.ceil(eligible.length/6));
+        change(nav,'→',()=>{page++}).disabled=page+1>=Math.ceil(eligible.length/6);
+      }else div(nav,'ev-muted',t('汇报图 · 16∶9 · 2400 × 1350','Report image · 16:9 · 2400 × 1350'));
+      const downloads=div(tools,'ev-group');
+      const file='9618-'+(mode==='bank'?'design':kind)+'-'+fileDay(s.today)+'-'+(en?'EN':'ZH')+'-'+mode+
+        (mode==='week'||mode==='bank'?'':'-'+(unit||'all')+'-'+(days||'all'))+'-'+(page+1);
+      btn(downloads,t('导出汇报图 PNG','Download PNG'),()=>canvas.toBlob(blob=>{
+        if(blob&&root.isConnected)save(blob,file+'.png');
+      },'image/png'),'ev-primary');
+      if(mode==='bank'){
+        div(root,'ev-call',t('本页是整套题库的结构。只有学生在同一轮先评价相关概念卡，再首次核对应用题并主动分享，才会产生配对记录。','These counts cover the complete question bank. A paired observation requires linked card ratings, a new task in the same round and a voluntary share.'));
+        return;
+      }
+      if(mode!=='week'&&s.list.length)btn(downloads,t('导出汇总 CSV','Export CSV'),()=>{
+        save(new Blob([csv(s,en,source)],{type:'text/csv;charset=utf-8'}),file.replace(/-\d+$/,'')+'.csv');
+      });
+      if(mode==='week'){
+        const grid=div(root,'ev-summary');
+        for(const [i,g] of s.week.entries()){
+          const block=div(grid,'ev-grade');
+          put(block,'strong','','G'+(11+i)+'   ·   '+g.submitted+' / '+g.size+t(' 已交',' submitted'));
+          div(block,'ev-muted',kind==='snapshot'?t('后续登录 '+g.later+' 个，云端草稿 '+g.drafts+' 份。',
+            g.later+' later sign-ins by distinct accounts, '+g.drafts+' cloud drafts.'):
+            t('尚未交卷 '+(g.size-g.submitted)+' 个账号。',(g.size-g.submitted)+' accounts without a submission.'));
+        }
+        if(kind==='snapshot')div(root,'ev-call',t('这份快照记录了正式站的登录和交卷情况。正式站尚未启用配对练习，不能用旧记录推算“记住后做错”。可切换到模拟数据试用分析。','This snapshot records sign-ins and submissions. Paired checks were not live yet. Try simulated data to explore the analysis.'));
+        return;
+      }
+      if(s.list.length){
+        put(root,'h3','ev-title',t('按题查看与课堂复测建议','Task details and suggested checks'));
+        div(root,'ev-muted',t('选择一行查看复测方法。分母只含自评“记住”且未先看帮助的首答。','Select a row for a teaching suggestion. The denominator includes unaided checks after Got it only.'));
+        const box=div(root,'ev-scroll'),table=put(box,'table');
+        const row=put(put(table,'thead'),'tr');
+        for(const v of [t('单元与应用题','Unit and task'),t('自评记住','Got it'),t('首答错','Missed'),t('其中改对','Corrected'),t('先看帮助','Help first')])put(row,'th','',v).scope='col';
+        const body=put(table,'tbody');
+        const note=div(root,'ev-call');note.setAttribute('aria-live','polite');
+        const buttons=[];
+        function show(r){
+          selected=r.task;
+          buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.task===selected)));
+          note.replaceChildren();
+          put(note,'strong','',topic(r,en)+'   ·   '+(r.known<5?t('样本不足 5 次，仅作课堂观察','Fewer than 5 checks. Use as a prompt only.'):
+            t('自评记住后首答错误率 '+pct(r.wrong,r.known),pct(r.wrong,r.known)+' missed after Got it')));
+          div(note,'',topics[r.task][en?4:3]);
+          div(note,'ev-muted',t('另有 '+r.again+' 次至少一张选了“再练”，其中 '+(r.again-r.againWrong)+' 次首答正确。',
+            'At least one Again rating on '+r.again+' checks. '+(r.again-r.againWrong)+' were correct first try.'));
+        }
+        for(const r of s.list){
+          const tr=put(body,'tr');
+          const cell=put(tr,'th');cell.scope='row';
+          const b=btn(cell,topics[r.task][0]+'   '+topic(r,en),()=>show(r),'ev-topic');
+          buttons.push(b);b.dataset.task=r.task;
+          for(const n of [r.known,r.wrong,r.fixed,r.help])put(tr,'td','',n);
+        }
+        show(s.list.find(x=>x.task===selected)||s.list[0]);
+      }
+      const detail=put(root,'details','ev-method');
+      put(detail,'summary','',t('如何解读这些数？','How to read these counts'));
+      for(const line of [
+        t('只比较同一轮先评价相关短卡、再首次核对应用题的记录。一道题有多张相关卡时，全部选 Got it 才归为“记住”。',
+          'Only linked cards rated before a new problem in the same round count. All linked cards shown must be rated Got it for that group.'),
+        t('一人一题一次。重做不增加首答次数。同一轮中首答错后、查看解法前改对才计作订正。学生可能看过系统的纠错提示。未观察到订正不代表学生仍然不会。',
+          'One observation per account and task. A correction requires a successful retry before the solution in that round. Students may have received error feedback. Later learning may be unobserved.'),
+        t('先看帮助、开放题和单独练习不进入首答比较。仅统计自愿分享，未分享情况未知。日期按上海时间的分享日计算。',
+          'Help-first, open and practice-only tasks are excluded from comparisons. Shares are voluntary. Filters use Shanghai sharing dates.'),
+        t('同一学生可以参与多题。不同题目难度不同，数据用于安排复测，不能用来给个人打分或判断是否使用了 AI。',
+          'Participants may contribute several tasks. Difficulty varies. Use this to plan another check, not for grading or inferring AI use.')
+      ])put(detail,'p','',line);
+    }
+    paint();return root;
+  }
+  let dispose;
+  function stop(){dispose?.();dispose=null}
+  function start(){
+    stop();
+    const host=document.getElementById('p3-insights');
+    if(!host)return;
+    const panel=div(host,'ev-panel'),cloud=window.ClassCloud;
+    let active=true,loading=false,ready=false;
+    const live=()=>active&&panel.isConnected&&window.ClassCloud===cloud;
+    async function read(prefs={}){
+      if(!live()||loading)return;
+      loading=true;panel.replaceChildren();
+      const msg=div(panel,'ev-message','Loading class totals…');
+      msg.setAttribute('role','status');
+      try{
+        const data=await cloud.readP3Insights();
+        if(!live())return;
+        panel.replaceChildren();
+        render(panel,data,{...prefs,onRefresh:read});
+        ready=true;
+      }catch{
+        if(!live())return;
+        panel.replaceChildren();ready=false;
+        div(panel,'ev-message','Could not load the class report. No totals are shown.');
+        btn(panel,'Try again',()=>read(prefs));
+      }finally{loading=false}
+    }
+    host.ontoggle=()=>{if(host.open&&!ready)read()};
+    dispose=()=>{active=false;host.ontoggle=null;host.open=false;panel.remove()};
+    if(location.hash==='#p3-insights'){host.open=true;host.scrollIntoView({block:'start'})}
+    if(host.open)read();
+  }
+  return {start,stop,render};
 })();
 
 'use strict';
@@ -8866,6 +10127,8 @@ window.WeeklyTeacher=(()=>{
     window.G12Teacher?.reset();
     window.PaperTeacher?.reset();
     window.PaperCardTeacher?.stop();
+    window.P3Teacher?.stop();
+    window.P3InsightsView?.stop();
     el('adapted-practice').open = false;
     el('lesson-focus').hidden = true;
     el('lesson-focus').replaceChildren();
@@ -9014,7 +10277,9 @@ window.WeeklyTeacher=(()=>{
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();
         window.PaperCardTeacher?.start();
-        if(!el('paper-card-teacher')?.open)el('class-heading').focus({preventScroll:true});
+        window.P3Teacher?.start();
+        window.P3InsightsView?.start();
+        if(!el('paper-card-teacher')?.open&&!el('p3-insights')?.open)el('class-heading').focus({preventScroll:true});
       }
       // Question review runs independently of homework. Only read on sign-in
       // or an explicit refresh, never in the 90-second homework polling loop.
