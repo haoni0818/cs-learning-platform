@@ -4642,9 +4642,9 @@ window.G12Homework=(()=>{
   const week=window.G12Week,items=week.items;
   const workspace=window.HomeworkWorkspace;
   const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
-  const deadline=Date.parse('2026-12-28T00:00:00+08:00');
+  const deadline=Date.parse('2026-12-31T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const due='Due 27 Dec · 23:59 Shanghai';
+  const due='Due Wed 30 Dec · 23:59 Shanghai';
   const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
@@ -6390,7 +6390,7 @@ window.PaperCardShelf=(()=>{
     number:i+1,name:'Homework Q'+(i+1)+' · '+item.topic,items:window.GuestTransfer.items[item.id],
   }]));
   const followRows=()=>window.GuestFollowUp.rows(state,day());
-  const deadline='2026-12-28T23:59:59.999+08:00';
+  const deadline='2026-12-30T23:59:59.999+08:00';
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
@@ -7869,7 +7869,7 @@ window.PaperCardShelf=(()=>{
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=cdbbdb50ee6d',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=8ab871771339',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
