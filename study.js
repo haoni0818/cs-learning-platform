@@ -6066,7 +6066,7 @@ window.P3Pairs=(()=>{
     ['first','fixed','miss','help'].includes(r.outcome);
 
   // Only the first attempt in this account qualifies. Keep the event in
-  // this round, separate from the mutable review schedule, until shared.
+  // this round, separate from the mutable review schedule, until settled.
   function track(task,done,previous){
     if(previous||!tasks.includes(task))return null;
     const pair=done.filter(x=>matches(task,x.item.key));
@@ -6200,9 +6200,15 @@ window.P3Round = (() => {
     let active=true,dialog=null,items=[],loadId=0;
     const live=()=>active&&tile.isConnected&&(preview||
       (cloud===window.ClassCloud&&owner===cloud.code&&cloud.g12&&!tile.closest('[inert],#app[hidden]')));
-    const close=()=>{dialog?.close();dialog?.remove();dialog=null};
+    let settle=null;
+    function leavePage(e){if(!e.persisted)settle?.()}
+    function close(){
+      settle?.();settle=null;
+      dialog?.close();dialog?.remove();dialog=null;
+    }
     dispose=()=>{
-      active=false;close();tile.remove();
+      close();active=false;tile.remove();
+      window.removeEventListener('pagehide',leavePage);
       document.removeEventListener('visibilitychange',resume);
     };
     const rows=()=>clean(state.paperRound);
@@ -6252,6 +6258,7 @@ window.P3Round = (() => {
       const marked=ex.filter(c=>c.inputs.length||['truth','rpn'].includes(c.visual));
       stat(marked.length?marked.filter(c=>r[c.key].initial==='first').length+' / '+marked.length:'—','First try correct');
       stat(pending().length,'To revisit');
+      if(!preview)div(pane,'hint subhead','After linked cards, your first check goes to your teacher automatically. Your account, problem ID, card rating, result and time are recorded. Typed answers stay private. Grades are unaffected.');
       const choices=div(pane,'flex wrap');
       const choose=(id='',chapter='',retry=false,onlyTask=false)=>{
         let list=plan(items,rows(),today(),id,chapter,retry);
@@ -6294,29 +6301,34 @@ window.P3Round = (() => {
     }
     function run(list){
       const page=sheet(),done=[];
-      let tracker=null;
-      function offerShare(body){
-        const row=tracker?.result();
-        if(!row||preview||!cloud?.shareP3Check)return;
-        const section=div(body,'p3-share');
-        const rating=row.rating==='known'?'Got it on all linked cards':'Again on at least one linked card';
-        const result={first:'correct first try',miss:'missed first try',fixed:'missed, then corrected',help:'help before checking'}[row.outcome];
-        div(section,'eyebrow','OPTIONAL CLASS REPORT');
+      let tracker=null,reportRow=null,status=null;
+      const messages={
+        recorded:'Recorded in the class report.',
+        existing:'Your original check is already in the class report.',
+        pending:'Sync pending. This tab will retry automatically.',
+        failed:'Class report unavailable. Your practice is still saved.'
+      };
+      function updateStatus(state){
+        if(status)status.textContent=messages[state];
+      }
+      // A miss can still become a correction. Settle it on exit, when
+      // the solution is shown, or as soon as the student gets it right.
+      function recordCheck(){
+        if(reportRow||!tracker||preview||!live()||page!==dialog)return;
+        reportRow=tracker.result();
+        if(!reportRow)return;
+        status.textContent='Syncing class report…';
+        if(!cloud.recordP3Check?.(reportRow,updateStatus))updateStatus('failed');
+      }
+      settle=recordCheck;
+      function showReport(body){
+        if(!reportRow)return;
+        const section=div(body,'p3-report');
+        const rating=reportRow.rating==='known'?'Got it on all linked cards':'Again on at least one linked card';
+        const result={first:'correct first try',miss:'missed first try',fixed:'missed, then corrected',help:'help before checking'}[reportRow.outcome];
+        div(section,'eyebrow','CLASS REPORT');
         div(section,'',rating+' · '+result);
-        div(section,'hint','Share this pairing and problem ID with your teacher under your account. No typed answers are shared. Your grade is unaffected.');
-        const status=div(section,'hint');status.setAttribute('role','status');
-        const share=btn(section,'Share with teacher',async()=>{
-          if(!live()||page!==dialog||share.disabled)return;
-          share.disabled=true;status.textContent='Sharing…';
-          try{
-            const saved=await cloud.shareP3Check(row);
-            if(live()&&page===dialog)status.textContent=saved?'Shared with your teacher.':'The original report was kept.';
-          }catch{
-            if(live()&&page===dialog){
-              share.disabled=false;status.textContent='Could not confirm sharing. You can retry or finish.';
-            }
-          }
-        });
+        section.append(status);
       }
       function paint(){
         if(!live()||dialog!==page)return;
@@ -6341,7 +6353,7 @@ window.P3Round = (() => {
           const days=Math.min(...done.map(x=>x.due-today()));
           div(body,'hint subhead',misses.length?'Items marked for review are ready to practise again.':
             days===1?'Your next scheduled review is tomorrow.':'Your next scheduled review is in '+days+' days.');
-          offerShare(body);
+          showReport(body);
           const controls=div(body,'flex wrap subhead');
           if(misses.length)btn(controls,'Retry '+misses.length,()=>load(true,'retry'),'primary');
           btn(controls,'Finish',()=>{close();render()},misses.length?'':'primary');
@@ -6351,7 +6363,11 @@ window.P3Round = (() => {
         function store(result){
           if(!live()||page!==dialog||!body.isConnected)return false;
           const saved=record(state,save,c.key,today(),result);
-          if(!flash(c))tracker?.see(result,saved);
+          if(!flash(c)&&tracker){
+            tracker.see(result,saved);
+            if(saved&&result==='miss'&&!reportRow)status.textContent='Try again before viewing the solution to record a correction. Closing now records the miss.';
+            if(saved&&['first','corrected','shown'].includes(result))recordCheck();
+          }
           if(saved){warn.textContent='';return true}
           warn.textContent='Progress was not saved. Check your connection and retry.';
           return false;
@@ -6381,6 +6397,10 @@ window.P3Round = (() => {
           div(body,'eyebrow','APPLY IT');
           const previous=!!rows()[c.key];
           if(!preview)tracker=window.P3Pairs?.track(c.key,done,previous);
+          if(tracker){
+            status=div(body,'hint p3-check-status','Your teacher receives this check automatically, without your typed answer.');
+            status.setAttribute('role','status');
+          }
           exercise(body,c,complete,store,previous);
         }
       }
@@ -6413,7 +6433,10 @@ window.P3Round = (() => {
     function resume(){
       if(!document.hidden&&live())load();
     }
-    if(!preview) document.addEventListener('visibilitychange',resume);
+    if(!preview){
+      document.addEventListener('visibilitychange',resume);
+      window.addEventListener('pagehide',leavePage);
+    }
     load();
   }
   return {clean,record,plan,mount,stop};
@@ -8631,7 +8654,7 @@ window.P3Round = (() => {
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=ff1bd51fdd67',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=6a3600c5f152',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
