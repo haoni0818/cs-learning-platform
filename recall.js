@@ -103,7 +103,8 @@ window.GuestNetworks=((topics)=>{
       input.type='radio';input.name='network';input.value=String(i);
       const tag=add(label,'span','network-letter','ABC'[i]);
       tag.setAttribute('aria-hidden','true');
-      add(label,'span','network-text',text);
+      const option=add(label,'span','network-text',text);
+      if(/mantissa|complement/i.test(item.prompt))window.ExamLayout?.decorate(option,'float');
     });
     return set;
   }
@@ -238,6 +239,50 @@ window.GuestNetworks=((topics)=>{
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
 
+  // A skill is a particular operation within a topic, not the whole topic.
+  // Store only distinct variant numbers, never responses or a derived grade.
+  const target = 3;
+  function wins(state, id) {
+    if (!skill(id)) return [];
+    const ids = state?.skillWins?.[id];
+    if (ids !== undefined) {
+      return Array.isArray(ids) && ids.length<=target && new Set(ids).size===ids.length &&
+        ids.every(i=>variant(id,i)) ? ids.slice() : [];
+    }
+    // A legacy check-in, pass flag or visit count cannot prove mastery.
+    // Only take a legacy rotation when every distinct item is accounted
+    // for by an independently passed stage, with no extra assisted tries.
+    const review = entry(state,id);
+    const passed = verified(review);
+    const used = passed ? rotation(id,review) : [];
+    return used.length===passed ? used : [];
+  }
+  const mastered = (state,id) => wins(state,id).length===target;
+
+  function assess(state,id,index,correct,assisted) {
+    if (!map(state) || !skill(id) || !variant(id,index) || typeof correct!=='boolean') return;
+    const prior = wins(state,id);
+    if (correct && (assisted!==false || prior.includes(index) || prior.length===target)) return;
+    if (!map(state.skillWins)) state.skillWins = {};
+    state.skillWins[id] = correct ? prior.concat(index) : [];
+  }
+
+  // Keep the chapter's rotation as the tie-break. Spread practice across
+  // topics and prefer less attempted skills before another numerical variant.
+  function mix(state,cycle,day,reserved=[],skip) {
+    const ids = reserved.slice();
+    const log=state.logs?.[day-1];
+    const yesterday = new Set(Array.isArray(log) ? log.map(r=>r?.id) : []);
+    const pool = [...new Set(cycle)].filter(id=>skill(id) && id!==skip && !ids.includes(id) && !mastered(state,id));
+    const attempts = id=>natural(state.tries?.[id]) ? state.tries[id] : 0;
+    const repeated = id=>ids.some(n=>Math.floor(n/4)===Math.floor(id/4));
+    while (pool.length && ids.length<3) {
+      pool.sort((a,b)=>repeated(a)-repeated(b) || yesterday.has(a)-yesterday.has(b) || attempts(a)-attempts(b));
+      ids.push(pool.shift());
+    }
+    return ids;
+  }
+
   function pick(state, id, day, count) {
     if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
@@ -256,6 +301,9 @@ window.GuestNetworks=((topics)=>{
       if (!fresh.length) return used.find(i=>choices.includes(i));
       choices = fresh;
     }
+    const passed = wins(state,id);
+    const untested = choices.filter(i=>!passed.includes(i));
+    if (untested.length) choices = untested;
     return choices[(day + id + (natural(tries) ? tries : 0)) % choices.length];
   }
 
@@ -291,7 +339,8 @@ window.GuestNetworks=((topics)=>{
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, get networks(){return networks();}});
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,
+    assess, wins, mastered, mix, target, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.
@@ -366,6 +415,193 @@ window.GuestNetworks=((topics)=>{
 
   root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar});
 })(typeof window === 'undefined' ? globalThis : window);
+
+;
+'use strict';
+
+// Presentation of authored exercises only. See docs/EXAM_STYLE.md for the
+// corresponding paper parts. Keep bank keys, shared prompts and marking raw.
+window.ExamLayout=(()=>{
+  const compact=s=>s.replaceAll(' ','');
+  const hex=bits=>'Convert the unsigned binary integer into hexadecimal. Give two digits.\n'+compact(bits);
+  const bcd=bits=>'Convert the following Binary Coded Decimal (BCD) value into denary.\n'+compact(bits);
+  const signed=bits=>'Convert the following 12-bit two’s complement integer into denary.\n'+compact(bits);
+  function stem(text){
+    // These anchored templates also identify the Week 1 practice versions.
+    // The two signed conversions have different original placements.
+    if(typeof text!=='string')return '';
+    const question=text
+      .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
+      .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
+      .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
+        'Convert the 12-bit two’s complement integer '+compact(n)+' into denary.':signed(n))
+      .replace(/^A 12-bit two’s complement register (?:holds|contains) ([01]{4} [01]{4} [01]{4})\. What is its denary value\?$/,(_,n)=>signed(n))
+      .replace(/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
+        'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.')
+      .replace(/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d\d) in 8 bits\.$/,
+        'Convert the denary number $1 into 8-bit Binary Coded Decimal (BCD).')
+      .replace(/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
+        'Convert the denary integer $1 into 8-bit unsigned binary.')
+      .replace(/^(?:Store|Write) denary (\d+) in (?:a 12-bit unsigned register|unsigned 12-bit binary)\. (?:Write all twelve bits|Keep the leading zeros|Include any leading zeros)\.$/,
+        'Convert the denary integer $1 into 12-bit unsigned binary.')
+      .replace(/^(?:Represent denary|Write) [−-](\d+) in 8-bit (one|two)['’]s complement\.$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^What eight bits represent denary −(\d+) in (one|two)’s complement\?$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.');
+    // Preserve the bank's operands and units. The app marks
+    // only the final value, so never promise a working mark.
+    return question
+      .replace(/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
+        'Calculate the number of extra bytes in $1 KiB compared with $1 kB.')
+      .replace(/^(An 8-bit two's complement adder .+)\. What signed denary value is stored\?$/,
+        '$1.\nGive the signed denary value stored.')
+      .replace(/^(Capital [A-Z] has ASCII code .+) Write the 7-bit ASCII code for capital ([A-Z])\.$/,
+        '$1\nGive the 7-bit ASCII code for the capital letter $2.')
+      .replace(/^(Lowercase a has ASCII code .+) Which lowercase letter has denary ASCII code (\d+)\?$/,
+        '$1\nIdentify the lower-case letter with denary ASCII code $2.')
+      .replace(/^(A UTF-8 label contains .+) How many bytes does it use\?$/,
+        '$1\nCalculate the number of bytes required to store the label.')
+      .replace(/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
+        '$1 character codes are stored using 7-bit ASCII. Only the final byte may contain unused bits.\nCalculate the number of bytes required.')
+      .replace(/^(A bitmap uses \d+ colours\.) What is the minimum fixed colour depth\?$/,
+        '$1\nState the minimum number of bits per pixel required.')
+      .replace(/^(A vector file has a header .+) How many bytes does the file use\?$/,
+        '$1\nCalculate the file size in bytes.')
+      .replace(/^(An uncompressed icon .+) Find the file size in bytes, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the file size in bytes.')
+      .replace(/^(A file of \d+ bytes contains only a header .+) Find its fixed colour depth, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the colour depth in bits per pixel.')
+      .replace(/^(Each sound sample uses \d+ bits\.) How many amplitude levels are possible\?$/,
+        '$1\nCalculate the number of different amplitude levels that can be represented.')
+      .replace(/^(A recorder has two channels, .+) How many samples are on the left channel\?$/,
+        '$1\nCalculate the number of samples taken on the left channel.')
+      .replace(/^(A sound clip lasts .+) How many bytes of uncompressed audio are needed for both channels in total\?$/,
+        '$1\nCalculate the total size of the uncompressed audio data for both channels in bytes.')
+      .replace(/^(A recording has one channel .+) How long is it in seconds\? (Use 1 kB = 1000 bytes\.)$/,
+        '$1 $2\nCalculate the duration of the recording in seconds.')
+      .replace(/^Encode the row ([BW]+) using run-length encoding\. (Each run stores .+) How many bytes are needed\?$/,
+        'The following row of pixels is compressed using run-length encoding.\n$1\n$2\nCalculate the number of bytes required.')
+      .replace(/^(A row has \d+ identical pixels\..+) What is the minimum size in bytes\?$/,
+        '$1\nCalculate the minimum size of the encoded row in bytes.')
+      .replace(/^(A word of \d+ bytes occurs .+) How many bytes are saved\?$/,
+        '$1\nCalculate the number of bytes saved.')
+      .replace(/^(Compression reduces a file .+) What percentage of the original size is saved\?$/,
+        '$1\nCalculate the percentage reduction in file size.');
+  }
+
+  function word(doc,raw,mode){
+    const node=doc.createElement('span');
+    node.className='bit-word exam-word';
+    node.setAttribute('role','img');
+    node.setAttribute('aria-label',compact(raw).split('').join(' '));
+    if(mode==='cells'){
+      node.classList.add('exam-cells');
+      for(const digit of raw){
+        const cell=doc.createElement('span');
+        cell.textContent=digit;
+        node.append(cell);
+      }
+    }else if(mode==='groups'){
+      node.classList.add('exam-groups');
+      for(const group of raw.match(/.{4}/g)){
+        const part=doc.createElement('span');
+        part.textContent=group;
+        node.append(part);
+      }
+    }else node.textContent=raw;
+    return node;
+  }
+
+  // Apply to text nodes of a known question or solution, never a document,
+  // an answer draft, an ID, a source-code listing or a student's free text.
+  const binaryContext=/\b(?:bits?|binary|BCD|ASCII|byte|register|mantissa|exponent|invert(?:ing)?|flip(?:ping)?|two['’]s|one['’]s|hexadecimal|Unicode)\b/i;
+  const pattern=/\b(?:[01]{4}(?: [01]{4}){1,4}|[01]{16}|[01]{12}|[01]{7,8}|[01]\.[01]{3,7}|[01]{4})\b/g;
+  function decorate(host,kind=''){
+    const source=host.textContent;
+    if(!kind&&!binaryContext.test(source)&&!/^\s*(?:[01]{7,8}|[01]{12})\s*$/.test(source)&&!/(?:\b[01]{4} ){1,4}[01]{4}\b/.test(source))return;
+    const floating=kind==='float'||/mantissa|exponent/i.test(source);
+    const register=/^A register contains the following 8-bit/.test(source);
+    for(const node of [...host.childNodes]){
+      if(node.nodeType!==3)continue;
+      const text=node.data,doc=host.ownerDocument;
+      let from=0;
+      const fragment=doc.createDocumentFragment();
+      for(const match of text.matchAll(pattern)){
+        const raw=match[0],i=match.index,before=text.slice(0,i);
+        if(raw.includes('.')&&!floating)continue;
+        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&kind!=='binary')continue;
+        if(/^\s*(?:bytes?|kB|KiB|MB|Hz|pixels?|seconds?|ms)\b/i.test(text.slice(i+raw.length)))continue;
+        if(/[\d.]\.$/.test(before)||/^\.\d/.test(text.slice(i+raw.length)))continue;
+        // Whitespace in source material remains significant. Add four-bit
+        // gaps only in explicit BCD workings or grouped code-point examples.
+        const grouped=/^(?:[01]{4}){2,5}$/.test(raw)&&
+          (kind==='bcd'||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
+        const bits=word(doc,raw,register?'cells':grouped?'groups':'');
+        if(before.endsWith('\n')&&!text.slice(i+raw.length).split('\n')[0].trim())bits.classList.add('exam-operand');
+        fragment.append(before.slice(from),bits);
+        from=i+raw.length;
+      }
+      if(from){fragment.append(text.slice(from));node.replaceWith(fragment);}
+    }
+  }
+  function render(host,text,writer){
+    const pair=host.tagName==='H2'&&/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text);
+    const printed=pair&&host.parentNode?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
+    const pixels=printed.match(/^The following row of pixels is compressed.*\n([BW]+)\n/);
+    if(pixels)host.classList.add('exam-pixels');
+    if(printed!==text)host.classList.add('exam-stem');
+    if(writer)writer(host,printed);
+    else host.textContent=printed;
+    if(pixels){
+      const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(pixels[1]));
+      if(row){
+        const rest=row.splitText(row.data.indexOf(pixels[1]));
+        rest.splitText(pixels[1].length);
+        const strip=host.ownerDocument.createElement('span');
+        strip.className='exam-row';
+        rest.replaceWith(strip);strip.append(rest);
+      }
+    }
+    decorate(host);
+    if(pair&&host.parentNode)fields(host.parentNode,[pair.slice(1)]);
+  }
+  function input(el,width){
+    el.classList.add('exam-input');
+    el.inputMode='numeric';
+    if(width>8)el.parentElement.classList.add('exam-long');
+  }
+  function answer(el,item){
+    if(item.format==='binary'||/^\d+ bits$/.test(item.format))
+      decorate(el,/\bBCD\b/.test(item.prompt)?'bcd':'binary');
+    return el;
+  }
+  function fields(host,rows){
+    const doc=host.ownerDocument;
+    if(rows.some(row=>row[0].includes('.'))&&!/point follows the (?:mantissa )?sign bit/i.test(host.textContent)){
+      const info=doc.createElement('p');
+      info.className='exam-convention';
+      info.textContent='The binary point follows the sign bit of the mantissa.';
+      host.append(info);
+    }
+    const table=doc.createElement('table');
+    table.className='exam-fields';
+    const header=table.createTHead().insertRow(),body=table.createTBody();
+    for(const name of ['Mantissa','Exponent']){
+      const th=doc.createElement('th');th.scope='col';th.textContent=name;header.append(th);
+    }
+    for(const row of rows){
+      const tr=body.insertRow();
+      for(const value of row)tr.insertCell().append(word(doc,value.replace('.',''),'cells'));
+    }
+    host.append(table);
+  }
+  function example(host,text,add){
+    const match=/^Mantissa +([01]\.[01]+)\nExponent +([01]+)$/.exec(text);
+    if(match)return fields(host,[match.slice(1)]);
+    add(host,'pre','recap-round-code',text);
+  }
+  return Object.freeze({stem,render,decorate,answer,input,fields,example});
+})();
 
 ;
 'use strict';
@@ -945,6 +1181,7 @@ window.GuestHomework = (() => {
       input.setAttribute('autocorrect','off');
       if (!/signed|hex/i.test(q.format)) input.inputMode = 'numeric';
       input.setAttribute('aria-describedby','hw-format hw-error');
+      if(/^\d+ bits$/.test(q.format))window.ExamLayout?.input(input,q.answer.length);
       input.value = answers[q.id];
       add(field,'span','',q.format).id = 'hw-format';
       const msg = add(form,'p','hw-error');
@@ -1072,10 +1309,12 @@ window.GuestHomework = (() => {
       ctx.terms(add(parent,'p','hw-original'),q.prompt);
       const pair = box(parent,'hw-comparison');
       add(pair,'span','','Your answer');
-      add(pair,'strong','hw-answer',raw);
+      const value=add(pair,'strong','hw-answer',raw);
+      window.ExamLayout?.answer(value,q);
       if (!correct) {
         add(pair,'span','','Correct answer');
-        add(pair,'strong','hw-answer',q.answer);
+        const value=add(pair,'strong','hw-answer',q.answer);
+        window.ExamLayout?.answer(value,q);
         const pattern=window.AnswerPatterns?.diagnose(q.id,raw);
         if(pattern)ctx.terms(add(parent,'p','hw-coach'),pattern.student);
       }
@@ -1922,7 +2161,7 @@ window.GoalRecap = (() => {
       input.spellcheck = false;
       input.autocapitalize = 'off';
       input.setAttribute('autocorrect','off');
-      if (row.item.format==='binary') input.inputMode = 'numeric';
+      if (row.item.format==='binary') window.ExamLayout?.input(input,row.item.answer.length);
       if (row.item.unit) add(field,'span','',row.item.unit);
     }
     const submit=add(form,'button','primary','Check');
@@ -2000,7 +2239,8 @@ window.GoalRecap = (() => {
     add(solution,'summary','','Solution');
     const box = add(solution,'div','worked');
     const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
-    add(box,'strong','',item.answer+unit);
+    const value=add(box,'strong','',item.answer+unit);
+    window.ExamLayout?.answer(value,item);
     terms(add(box,'p'),item.explanation);
     if(!correct)options.quickCheck?.(box,row);
     solution.open = correct || fixed;
@@ -2056,7 +2296,7 @@ window.GoalRecap = (() => {
   function questions(body,options,close) {
     const {rows,corrected,focus} = options;
     const caption = add(body,'div','recap-caption');
-    add(caption,'strong','','Daily three');
+    add(caption,'strong','',rows?.length<3?'Daily practice':'Daily three');
     if (!rows?.length) {
       add(caption,'span','','Completed');
       add(body,'p','recap-note','Questions were not saved for this check-in.');
@@ -2195,11 +2435,12 @@ window.TopicPlan = (() => {
     if (!natural(topic) || topic >= topics?.length || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
     const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
-    const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
+    const remaining = ids.filter(id => (!passed || !Object.hasOwn(passed,id) || passed[id] !== true) &&
+      !window.GuestRecall?.mastered?.(state,id));
     return {topic,name:unit.name,passed:ids.length-remaining.length,total:ids.length,remaining,resume:false,key:'focus'};
   }
 
-  function resumable(session, topics, topic, today, focus) {
+  function resumable(session, topics, topic, today, focus, state) {
     if (!session || session.cards || session.optional || session.title === 'Review' ||
         !natural(session.day) || session.day > today) return false;
     if (focus && session.scheduled?.length) return false;
@@ -2208,9 +2449,13 @@ window.TopicPlan = (() => {
         !ids.every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
         !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
-    // A standard unit always starts with all its skills. Older optional
-    // retries used the same slot with just the missed questions.
-    if (!focus && (ids.length !== topics[topic].skills.length || ids.some((id,i) => id !== 4*topic+i))) return false;
+    // A unit can now omit skills that were already mastered at launch.
+    // Optional retries are rejected above.
+    if (!focus && ids.some((id,i) => i>0 && id<=ids[i-1])) return false;
+    if (!focus && topics[topic].skills.some((_,i)=>{
+      const id=topic*4+i;
+      return !ids.includes(id)&&!window.GuestRecall.mastered?.(state,id);
+    })) return false;
     // A feedback screen must retain the exact prompt it was marked against.
     if (results.length > pos) {
       const items = topics[topic].skills[ids[pos]%4]?.items;
@@ -2247,7 +2492,7 @@ window.TopicPlan = (() => {
       if (!entry?.remaining.length) continue;
       const key = 'skills-'+topic;
       const session = state?.sessions?.[key];
-      if (resumable(session,topics,topic,today,false) && unanswered(session,entry.remaining)) {
+      if (resumable(session,topics,topic,today,false,state) && unanswered(session,entry.remaining)) {
         entry.key = key;
         entry.resume = true;
       }
@@ -3102,7 +3347,8 @@ window.SavedShelf = (() => {
         content.onclick=()=>open(item.ref);
         const tag=add(content,'span','shelf-meta',item.type+' · '+item.topic);
         tag.title=item.topic;
-        add(content,'span','shelf-preview',item.prompt);
+        const preview=add(content,'span','shelf-preview',item.prompt);
+        if(['practice','follow'].includes(item.ref.kind))window.ExamLayout?.render(preview,item.prompt);
         const label=add(content,'span','shelf-go',item.action);
         label.setAttribute('aria-hidden','true');
         content.setAttribute('aria-label',item.action+' · '+tag.textContent+' · '+item.prompt);
@@ -3164,7 +3410,8 @@ window.WeekInsight = (() => {
       const card = Number.isInteger(id) && id>=0 && !!topics[Math.floor(id/10)]?.cards[id%10];
       days.push({day,daily,card});
       const log = state.logs?.[day];
-      if (!daily || !Array.isArray(log) || log.length!==3 || new Set(log.map(r=>r?.id)).size!==3 ||
+      if (!daily || !Array.isArray(log) || !log.length || log.length>3 ||
+          (log.length<3 && log[0]?.total!==log.length) || new Set(log.map(r=>r?.id)).size!==log.length ||
           !log.every(r=>skillName(r,topics))) continue;
       rounds++;
       for (const row of log) {
@@ -3181,12 +3428,12 @@ window.WeekInsight = (() => {
     const right = attempts.filter(r=>r.correct);
     const solo = right.filter(r=>r.hintUsed===false).length;
     const helped = right.filter(r=>r.hintUsed===true).length;
-    return {days,active:days.filter(d=>d.daily||d.card).length,rounds,
+    return {days,active:days.filter(d=>d.daily||d.card).length,rounds,attempts:attempts.length,
       missing:days.filter(d=>d.daily).length-rounds,correct:right.length,solo,helped,
       unknown:right.length-solo-helped,gain};
   }
 
-  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion}) {
+  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change}) {
     const first = upcoming?.find(row=>Number.isInteger(row.due));
     if (daily && !state.days.includes(today)) {
       return {label:state.sessions?.daily?.day===today?'Continue daily three':'Start daily three',go:daily};
@@ -3201,8 +3448,11 @@ window.WeekInsight = (() => {
     // the selected track, preserving absolute topic IDs on return.
     const inTrack = i => window.GuestNetworks?.inChapter?.(state,i) ??
       (i<6 ? 1 : i<15 ? 2 : 3) === (state.chapter || 1);
-    const topic = topics.findIndex((t,i)=>inTrack(i) && t.skills.some((_,j)=>!state.passed?.[i*4+j]));
-    const index = topic<0 ? Math.max(0,topics.findIndex((_,i)=>inTrack(i))) : topic;
+    const topic = topics.findIndex((t,i)=>inTrack(i) && t.skills.some((_,j)=>!state.passed?.[i*4+j]&&
+      !window.GuestRecall?.mastered?.(state,i*4+j)));
+    const active=topics.findIndex((t,i)=>inTrack(i)&&t.skills.some((_,j)=>!window.GuestRecall?.mastered?.(state,i*4+j)));
+    if (active<0 && change) return {label:'Choose a topic',go:change};
+    const index = topic<0 ? Math.max(0,active) : topic;
     return {label:'Practise '+topics[index].name,go:()=>practice(index)};
   }
 
@@ -3264,8 +3514,8 @@ window.WeekInsight = (() => {
     add(garden,'p','','One goal to sprout. Two to bloom.');
     if (info.rounds) {
       const score=add(body,'div','insight-score');
-      add(score,'strong','','Daily three');
-      add(score,'strong','',info.correct+' / '+info.rounds*3+' correct');
+      add(score,'strong','',info.attempts===info.rounds*3?'Daily three':'Daily practice');
+      add(score,'strong','',info.correct+' / '+info.attempts+' correct');
       const detail=[];
       if (info.solo) detail.push(info.solo+(info.solo===1?' without a hint':' without hints'));
       if (info.helped) detail.push(info.helped+(info.helped===1?' with a hint':' with hints'));
@@ -3696,7 +3946,7 @@ window.WarmupView=(()=>{
       input.name='answer';input.autocomplete='off';input.spellcheck=false;
       input.autocapitalize='off';input.placeholder='Your answer';input.maxLength=32;
       input.setAttribute('aria-label','Your answer');
-      if(item.format==='binary')input.inputMode='numeric';
+      if(item.format==='binary')window.ExamLayout?.input(input,item.answer.length);
       if(item.unit)add(field,'span','',item.unit);
     }
     const error=add(form,'p','error');
@@ -3741,7 +3991,10 @@ window.WarmupView=(()=>{
           coach.compare(feedback,item,answer,{add});
           const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
           if(tip)add(feedback,'p','repair-tip',tip);
-        }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
+        }else {
+          const value=add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
+          window.ExamLayout?.answer(value,item);
+        }
         terms(add(feedback,'p'),item.explanation);
       }
       if(result!==null)add(feedback,'small','review-note',
@@ -6371,7 +6624,11 @@ window.StudioRound=(()=>{
       const prompt=document.createElement('p');
       prompt.className='studio-round-prompt';
       prompt.setAttribute('aria-live','polite');
-      prompt.textContent=selected.prompt;
+      function showPrompt(text){
+        if(window.ExamLayout)window.ExamLayout.render(prompt,text);
+        else prompt.textContent=text;
+      }
+      showPrompt(selected.prompt);
       if(rows.length>1){
         const pick=add(body,'select','select');
         pick.setAttribute('aria-label','Question from this round');
@@ -6383,7 +6640,7 @@ window.StudioRound=(()=>{
         pick.onchange=()=>{
           const row=rows[pick.selectedIndex];
           if(!row)return;
-          selected=row;prompt.textContent=row.prompt;
+          selected=row;showPrompt(row.prompt);
         };
       }
       body.append(prompt);
@@ -6647,7 +6904,8 @@ window.StudioRemixView=(()=>{
       terms(add(card,'p','remix-copy'),text);
       add(card,'strong','','Hint');
       terms(add(card,'p','remix-copy'),version.hint);
-      add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      const value=add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      window.ExamLayout?.answer(value,original);
       const confirm=add(preview,'label','remix-confirm');
       const box=add(confirm,'input','');
       box.type='checkbox';
@@ -6739,7 +6997,7 @@ window.StudioRemixView=(()=>{
     input.maxLength=32;
     input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;
     input.setAttribute('autocorrect','off');
-    if(original.format==='binary')input.inputMode='numeric';
+    if(original.format==='binary')window.ExamLayout?.input(input,original.answer.length);
     if(original.unit)add(field,'span','',original.unit);
     const error=add(form,'p','error');
     error.setAttribute('role','alert');
@@ -8006,7 +8264,9 @@ window.TopicBoard=(()=>{
       const task=add(stage,'div','topic-board-task');
       const question=add(task,'h1','topic-board-prompt',item.prompt);
       question.tabIndex=-1;
-      if(item.code)add(task,'pre','topic-board-code',item.code);
+      if(topic.id==='floating'&&item.code?.startsWith('Mantissa')&&window.ExamLayout)
+        window.ExamLayout.example(task,item.code,add);
+      else if(item.code)add(task,'pre','topic-board-code',item.code);
       const choices=add(stage,'div','topic-board-choices');
       choices.setAttribute('role','group');
       choices.setAttribute('aria-label','Optional class vote');
@@ -8095,6 +8355,9 @@ window.ReviewSets=(()=>{
         (!row.missed&&row.result!=='first'))continue;
       const {index,day,result,step,missed}=row;
       rows[id]={index,day,result,step,missed};
+      if(result==='first'&&Array.isArray(row.wins)&&row.wins.length<=3&&
+         new Set(row.wins).size===row.wins.length&&row.wins.includes(index)&&
+         row.wins.every(i=>Number.isInteger(i)&&i>=0&&i<items.length))rows[id].wins=row.wins.slice();
       if(missed&&Number.isInteger(row.lastMiss)&&row.lastMiss>=0&&row.lastMiss<items.length){
         rows[id].lastMiss=row.lastMiss;
       }
@@ -8126,6 +8389,10 @@ window.ReviewSets=(()=>{
       const progress=prev&&prev.day<=day?prev.step:0;
       const step=!r.first?0:progress&&prev.day<day&&prev.index!==r.index?2:Math.max(1,progress);
       next[r.id]={index:r.index,day,result,step,missed:!r.first||!!prev?.missed};
+      if(r.first){
+        const wins=prev?.result==='first'&&prev.day<=day?prev.wins||[prev.index]:[];
+        next[r.id].wins=[...wins.filter(i=>i!==r.index),r.index].slice(-3);
+      }
       if(!r.first)next[r.id].lastMiss=r.index;
       else if(prev?.lastMiss!==undefined)next[r.id].lastMiss=prev.lastMiss;
       if(next[r.id].missed){
@@ -8157,6 +8424,7 @@ window.ReviewSets=(()=>{
   function status(row,day){
     if(!row)return 'New';
     if(row.pending?.length)return 'See Mistakes';
+    if(row.wins?.length===3)return 'Mastered';
     if(row.result==='retry')return 'Retry';
     if(row.step===2&&row.day+7<=day)return 'Week check';
     if(row.step===2)return '2 days correct';
@@ -8173,7 +8441,10 @@ window.ReviewSets=(()=>{
       if(r.step===2&&r.day+7<=day)return 2;
       return r.step===2?5:4;
     }
-    return bank.slice().sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
+    return bank.filter(t=>{
+      const r=rows[t.id];
+      return !r||r.result==='retry'||(r.wins?.length!==3&&r.day+(r.step===2?7:1)<=day);
+    }).sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
       (rows[a.id]?.day??0)-(rows[b.id]?.day??0)).slice(0,3);
   }
   function ready(state,day,course){
@@ -8181,7 +8452,7 @@ window.ReviewSets=(()=>{
     const rows=clean(state);
     const due=bank.filter(t=>{
       const row=rows[t.id];
-      return row&&row.day+(row.step===2?7:1)<=day;
+      return row&&row.wins?.length!==3&&row.day+(row.step===2?7:1)<=day;
     });
     if(!due.length)return null;
     const batch=select(due,rows,day);
@@ -8193,6 +8464,7 @@ window.ReviewSets=(()=>{
       label:batch.length===1?'Revisit '+first.name:'Revisit '+batch.length+' topics'};
   }
   function outcome(before,after,items,day){
+    if(items.some(t=>after[t.id]?.wins?.length===3))return 'Three different questions correct on the first try. Mastered topics leave suggestions.';
     const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
     const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
     if(kept.length)return kept.length===1?'Correct a week later · '+kept[0].topic:
@@ -8322,7 +8594,10 @@ window.RecapRound=(()=>{
       segments[slot].className='current';
       const prompt=add(stage,'h2','case-prompt',item.prompt);
       prompt.tabIndex=-1;
-      if(item.code)add(stage,'pre','recap-round-code',item.code);
+      if(item.code){
+        if(item.id==='floating'&&window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
+        else add(stage,'pre','recap-round-code',item.code);
+      }
       const hint=retry?add(stage,'div','recap-round-tip'):null;
       if(hint){
         add(hint,'strong','','Tip');
@@ -8344,7 +8619,8 @@ window.RecapRound=(()=>{
         radio.required=true;
         radio.onchange=()=>{if(radio.checked)check.disabled=false;};
         add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
-        add(label,'span','case-choice-text',item.choices[choice]);
+        const text=add(label,'span','case-choice-text',item.choices[choice]);
+        if(item.id==='floating'&&/mantissa/i.test(item.prompt))window.ExamLayout?.decorate(text,'float');
         return radio;
       });
       const check=add(form,'button','primary','Check answer');
@@ -8462,8 +8738,9 @@ window.TopicReview=(()=>{
         if(status==='See Mistakes')label.dataset.stage='Retry';
         else if(['Retry','Ready','Corrected','2 days correct'].includes(status))label.dataset.stage=status;
       }
-      button(card,'primary topic-start','Start review',()=>launch(selection));
-      add(view,'p','topic-note','Answer a different question in the topic correctly on two days without a retry. Then try another question a week later.');
+      if(selection.length)button(card,'primary topic-start','Start review',()=>launch(selection));
+      else add(card,'p','','No new or due topics. Choose one below to practise again.');
+      add(view,'p','topic-note','Get three different questions right on the first try to retire a topic from suggestions.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
@@ -8593,7 +8870,8 @@ window.TopicReview=(()=>{
         const why=add(row,'details','topic-original');
         add(why,'summary','','Question and explanation');
         add(why,'p','',q.prompt);
-        if(q.code)add(why,'pre','recap-round-code',q.code);
+        if(q.code&&window.ExamLayout)window.ExamLayout.example(why,q.code,add);
+        else if(q.code)add(why,'pre','recap-round-code',q.code);
         add(why,'strong','','Answer · '+q.choices[q.answer]);
         add(why,'p','solution',q.why);
         if(!item.correct)button(why,'small-btn','Topic practice',()=>open(item.id));
@@ -9808,7 +10086,7 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The whole three-answer round must be usable, including any other
+  // The whole assigned round must be usable, including any other
   // chapter or homework transfer in the same round. Partial sessions,
   // retries and flashcards cannot establish an independent daily answer.
   const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
@@ -9823,8 +10101,9 @@ window.PaperFocus=(()=>{
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
   }
   function complete(rows){
-    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
-      new Set(rows.map(r=>r.id)).size===3;
+    return Array.isArray(rows)&&rows.length>0&&rows.length<=3&&
+      (rows.length===3||rows[0]?.total===rows.length)&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===rows.length;
   }
 
   // A check-in has a Shanghai date, not a time. A round on the day marks
@@ -12333,7 +12612,7 @@ window.RepairCoach=((data)=>{
     return valid(id,index,code)?data.guides[code]:checks[id];
   }
   function display(item,value){
-    if(item.format==='binary'&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
+    if(item.format==='binary'&&/\bBCD\b/.test(item.prompt)&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
     if(item.format!=='denary'||!item.unit||item.unit==='denary')return value;
     return value+(item.unit==='%'?'':' ')+item.unit;
   }
@@ -12370,6 +12649,9 @@ window.RepairCoach=((data)=>{
       note.focus({preventScroll:true});
       note.scrollIntoView({block:'nearest'});
     }));
+    for(const option of controls){
+      if(/^[01]{4,}(?: [01]{4})*$/.test(option.textContent))window.ExamLayout?.decorate(option,'binary');
+    }
   }
 
   function compare(block,item,answer,helpers){
@@ -12389,7 +12671,7 @@ window.RepairCoach=((data)=>{
       }
       const word=add(cell,'strong','repair-word');
       for(const [i,digit] of Array.from(value).entries()){
-        if(i&&i%4===0&&value.length%4===0)word.append(' ');
+        if(i&&i%4===0&&item.format==='binary'&&/\bBCD\b/.test(item.prompt))word.append(' ');
         if(answer[i]===item.answer[i])word.append(digit);
         else add(word,'mark','',digit);
       }
@@ -12402,7 +12684,10 @@ window.RepairCoach=((data)=>{
     if(!q)return false;
     block.classList.add('repair-feedback');
     if(answer!==undefined)compare(block,item,answer,helpers);
-    else add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+    else {
+      const value=add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+      window.ExamLayout?.answer(value,item);
+    }
     if(q.tip&&answer!==undefined)add(block,'p','repair-tip',q.tip);
     terms(add(block,'p','repair-working'),item.explanation);
     step(block,q,helpers,answer===undefined&&q.title?'Quick check · '+q.title:'');

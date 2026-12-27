@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gaZwC2CAJirAWq5/jdBeI6J4CBo6+FB7SGflzsR3GnA='; style-src 'sha256-hLeGDxFtaLBluKRwRYfPHbFMoALND+0Pbifk/fGhlKE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ApMl4Vmva2wVaSL/CK8nM2pXcvyxh2q20cpSRJYG4rU='; style-src 'sha256-AamAxBxo5DEwXA+R1I43aSmJjvaOOx/AJeFBdcvsQa0='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -147,6 +147,102 @@ header strong{font-size:1.07rem}
   #results td:nth-child(6)::before{content:"Device time  "}
   #results td:nth-child(7)::before{content:"Device status · "}
   .detail-head select{font-size:.83rem}
+}
+/* Match the paper's bit boundaries. Digits have equal advances even in
+   headings that use a proportional font and negative tracking. */
+.exam-word, .case-word, .repair-value .repair-word, input.exam-input {
+  font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:.1em;
+  font-weight:550;
+  font-kerning:none;
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+.exam-word,.case-word,.repair-value .repair-word {
+  display:inline-block;
+  white-space:nowrap;
+  word-break:normal;
+  overflow-wrap:normal;
+  line-height:1.45;
+}
+.exam-word.exam-groups span+span {margin-inline-start:.43em}
+.exam-stem,.question h2.exam-stem,.board-question h1.exam-stem {white-space:normal}
+.question h2.exam-stem,.hw-prompt.exam-stem {
+  font-weight:550;
+  letter-spacing:normal;
+  line-height:1.5;
+  font-size:clamp(18px,2.6vw,22px);
+}
+.exam-stem .exam-operand {
+  display:block;
+  margin:.72em auto;
+  width:fit-content;
+  font-size:1.12em;
+  line-height:1.45;
+  letter-spacing:.125em;
+}
+.exam-word.exam-cells {
+  display:inline-flex;
+  align-items:stretch;
+  vertical-align:middle;
+  letter-spacing:normal;
+  border:1px solid currentColor;
+  border-inline-end:0;
+  font-weight:500;
+}
+.exam-word.exam-cells.exam-operand {display:flex}
+.exam-cells>span {
+  display:inline-grid;
+  place-items:center;
+  width:clamp(1.05em,5.4vw,1.65em);
+  line-height:1.75;
+  border-inline-end:1px solid currentColor;
+}
+.exam-stem .exam-cells>span {width:clamp(1.2em,7.6vw,1.7em)}
+.exam-convention {font-size:.95rem;line-height:1.45;margin:.6em 0}
+.question h2.exam-stem:not(:has(.exam-operand,.exam-row)) {white-space:pre-line}
+.exam-row {
+  display:block;
+  font:500 clamp(15px,4.5vw,18px)/1.8 ui-monospace,Consolas,monospace;
+  letter-spacing:normal;
+  text-align:center;
+  margin-block:.5em;
+}
+.mastered-skills {margin:18px 0;color:var(--leaf)}
+.mastered-skills summary {font-weight:650;cursor:pointer;padding:8px 0}
+.mastered-skills p {margin:6px 0 10px;font-size:15px;line-height:1.45}
+.mastered-skills button {margin:0 6px 8px 0;min-height:42px}
+table.exam-fields,.p3-round table.exam-fields {
+  border-collapse:separate;
+  border-spacing:0 .38em;
+  width:fit-content;
+  max-width:100%;
+  margin:.85em auto;
+  font-size:clamp(14px,3.5vw,18px);
+  text-align:center;
+}
+table.exam-fields :is(th,td),.p3-round table.exam-fields :is(th,td){
+  text-align:center;
+  background:transparent;
+  padding:0;
+  border:0;
+}
+table.exam-fields :is(th,td)+:is(th,td),.p3-round table.exam-fields :is(th,td)+:is(th,td) {padding-inline-start:1em}
+.field input.exam-input,.hw-field input.exam-input,.p3-round input.exam-input {letter-spacing:.12em;font-size:19px}
+input.exam-input::placeholder {font:normal 16px system-ui,sans-serif;letter-spacing:normal}
+.exam-input {min-width:0}
+.field:has(input.exam-input),.hw-field:has(input.exam-input) {min-width:0}
+.repair-value .repair-word {letter-spacing:.07em}
+@media(max-width:450px){
+  .field input::placeholder {font-size:16px}
+  .field.exam-long,.hw-field.exam-long {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .field.exam-long>span,.hw-field.exam-long>span {font-size:13px;padding-bottom:.55em}
+  .field.exam-long input.exam-input,.hw-field.exam-long input.exam-input {font-size:17px}
+  .exam-stem .exam-operand {font-size:1em}
+  .exam-word {font-size:min(1em,5.2vw)}
+  .repair-compare:has(.repair-word){grid-template-columns:minmax(0,1fr)}
+  .repair-compare .repair-value+.repair-value{border-left:0;padding-left:0}
 }
 .class-focus{
   display:grid;
@@ -1278,7 +1374,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=6a3600c5f152"></script>
+<script src="./cloud.js?v=df023bdc1318"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2637,7 +2733,7 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The whole three-answer round must be usable, including any other
+  // The whole assigned round must be usable, including any other
   // chapter or homework transfer in the same round. Partial sessions,
   // retries and flashcards cannot establish an independent daily answer.
   const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
@@ -2652,8 +2748,9 @@ window.PaperFocus=(()=>{
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
   }
   function complete(rows){
-    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
-      new Set(rows.map(r=>r.id)).size===3;
+    return Array.isArray(rows)&&rows.length>0&&rows.length<=3&&
+      (rows.length===3||rows[0]?.total===rows.length)&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===rows.length;
   }
 
   // A check-in has a Shanghai date, not a time. A round on the day marks
@@ -4389,7 +4486,7 @@ window.G12Focus=(()=>{
     for(const [i,q] of window.G12Week.items.entries()){
       if(marks[q.id]===q.marks)continue;
       for(const id of related.get(q.id)||[]){
-        if(!free(id)||id===cardSkill)continue;
+        if(!free(id)||id===cardSkill||window.GuestRecall.mastered?.(state,id))continue;
         const prior=window.PaperFocus.recall(state,id,returnedDay,today);
         if(!prior||prior.status==='retained')continue;
         // A same-day study log has no time. It may predate the teacher's
@@ -5206,7 +5303,10 @@ window.P3Practice = (() => {
   function picture(host,c,answer=false){
    const v=c.visual;
    if(!answer&&c.code)put(host,'pre','example',c.code);
-   if(!answer&&c.table)grid(host,c.table,v);
+   if(!answer&&c.table){
+    if(v==='bits')window.ExamLayout.fields(host,c.table.slice(1));
+    else grid(host,c.table,v);
+   }
    if(!answer&&v==='adder')adder(host);
    if(!answer&&v==='rail')railroad(host);
    if(!answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],['Key',...Array(10).fill('·')]],'tight');
@@ -5306,7 +5406,9 @@ window.P3Practice = (() => {
    if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
    if(c.inputs.length) {
     const answers=div(host,'solvalues');
-    for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
+    if(c.visual==='bits'&&c.inputs[0][0]==='Mantissa')
+      window.ExamLayout.fields(answers,[c.inputs.map(row=>row[1].split('|')[0])]);
+    else for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
    }
    put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
   }
@@ -5330,12 +5432,13 @@ window.P3Practice = (() => {
     put(body,'p','prompt',c.q);
     const v=c.visual;
     const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
-    let missed=previous,seen=false,logged='';
+    let missed=previous,seen=false,logged='',retried=false;
     function observe(result){
       if(result==='shown')seen=true;
       if(seen)result='shown';
-      if(logged!==result&&store(result))logged=result;
+      if(logged!==result&&store(result,independent(result)))logged=result;
     }
+    const independent=result=>!retried&&!seen&&(result==='first'||result==='corrected');
    const markList=[];
    let msg,sol;
    function save(){
@@ -5349,10 +5452,11 @@ window.P3Practice = (() => {
    if(v==='truth'){div(body,'hint','Tap a value to change it.');truth(body,w,save)}
    if(c.inputs.length){
     let form=div(body,'fields');
-    c.inputs.forEach(([label,_],j)=>{
+    c.inputs.forEach(([label,expected],j)=>{
      const l=put(form,'label','',label);
      const inp=put(l,'input');inp.value=w.values[j];inp.setAttribute('aria-label',label);
      inp.spellcheck=false;inp.maxLength=220;inp.placeholder='…';
+     if(v==='bits'&&['Mantissa','Exponent'].includes(label))window.ExamLayout.input(inp,expected.length);
      inp.oninput=()=>{w.values[j]=inp.value;save()};
      inp.onkeydown=ev=>{if(ev.key==='Enter')check()};
      markList.push(inp);
@@ -5366,6 +5470,7 @@ window.P3Practice = (() => {
    sol=div(body,'solution');sol.hidden=true;
     const auto=!!c.inputs.length||v==='truth'||v==='rpn';
     function reveal(result) {
+      if(result==='corrected')retried=true;
       if (result==='first'&&missed) result='corrected';
       observe(result);
       if (seen && result!=='self') result='shown';
@@ -5376,7 +5481,7 @@ window.P3Practice = (() => {
       solution(sol,c);
       const acts=div(sol,'flex wrap solacts');
       if (result!=='shown') btn(acts,'Review again',()=>complete('again'));
-      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result),'primary');
+      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result,independent(result)),'primary');
       sol.scrollIntoView({block:'nearest'});
     }
    function check(){
@@ -5404,8 +5509,8 @@ window.P3Practice = (() => {
       errors ? 'Recheck '+errors+' field'+(errors===1?'':'s')+'.' : '',
       v==='kmap' ? 'Columns run 00, 01, 11, 10.' : ''
     ].filter(Boolean).join(' ');
-    if(ok) reveal(missed?'corrected':'first');
-    else { missed=true;observe('miss');sol.hidden=true; }
+    if(ok) reveal('first');
+    else { missed=true;retried=true;observe('miss');sol.hidden=true; }
    }
    if(c.inputs.length||v==='truth')btn(commands,'Check answer',check,'primary');
    btn(commands,auto?'Show solution':'Compare with model answer',()=>{
@@ -7437,6 +7542,192 @@ window.AnswerEditors=(()=>{
 
 'use strict';
 
+// Presentation of authored exercises only. See docs/EXAM_STYLE.md for the
+// corresponding paper parts. Keep bank keys, shared prompts and marking raw.
+window.ExamLayout=(()=>{
+  const compact=s=>s.replaceAll(' ','');
+  const hex=bits=>'Convert the unsigned binary integer into hexadecimal. Give two digits.\n'+compact(bits);
+  const bcd=bits=>'Convert the following Binary Coded Decimal (BCD) value into denary.\n'+compact(bits);
+  const signed=bits=>'Convert the following 12-bit two’s complement integer into denary.\n'+compact(bits);
+  function stem(text){
+    // These anchored templates also identify the Week 1 practice versions.
+    // The two signed conversions have different original placements.
+    if(typeof text!=='string')return '';
+    const question=text
+      .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
+      .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
+      .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
+        'Convert the 12-bit two’s complement integer '+compact(n)+' into denary.':signed(n))
+      .replace(/^A 12-bit two’s complement register (?:holds|contains) ([01]{4} [01]{4} [01]{4})\. What is its denary value\?$/,(_,n)=>signed(n))
+      .replace(/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
+        'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.')
+      .replace(/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d\d) in 8 bits\.$/,
+        'Convert the denary number $1 into 8-bit Binary Coded Decimal (BCD).')
+      .replace(/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
+        'Convert the denary integer $1 into 8-bit unsigned binary.')
+      .replace(/^(?:Store|Write) denary (\d+) in (?:a 12-bit unsigned register|unsigned 12-bit binary)\. (?:Write all twelve bits|Keep the leading zeros|Include any leading zeros)\.$/,
+        'Convert the denary integer $1 into 12-bit unsigned binary.')
+      .replace(/^(?:Represent denary|Write) [−-](\d+) in 8-bit (one|two)['’]s complement\.$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^What eight bits represent denary −(\d+) in (one|two)’s complement\?$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.');
+    // Preserve the bank's operands and units. The app marks
+    // only the final value, so never promise a working mark.
+    return question
+      .replace(/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
+        'Calculate the number of extra bytes in $1 KiB compared with $1 kB.')
+      .replace(/^(An 8-bit two's complement adder .+)\. What signed denary value is stored\?$/,
+        '$1.\nGive the signed denary value stored.')
+      .replace(/^(Capital [A-Z] has ASCII code .+) Write the 7-bit ASCII code for capital ([A-Z])\.$/,
+        '$1\nGive the 7-bit ASCII code for the capital letter $2.')
+      .replace(/^(Lowercase a has ASCII code .+) Which lowercase letter has denary ASCII code (\d+)\?$/,
+        '$1\nIdentify the lower-case letter with denary ASCII code $2.')
+      .replace(/^(A UTF-8 label contains .+) How many bytes does it use\?$/,
+        '$1\nCalculate the number of bytes required to store the label.')
+      .replace(/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
+        '$1 character codes are stored using 7-bit ASCII. Only the final byte may contain unused bits.\nCalculate the number of bytes required.')
+      .replace(/^(A bitmap uses \d+ colours\.) What is the minimum fixed colour depth\?$/,
+        '$1\nState the minimum number of bits per pixel required.')
+      .replace(/^(A vector file has a header .+) How many bytes does the file use\?$/,
+        '$1\nCalculate the file size in bytes.')
+      .replace(/^(An uncompressed icon .+) Find the file size in bytes, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the file size in bytes.')
+      .replace(/^(A file of \d+ bytes contains only a header .+) Find its fixed colour depth, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the colour depth in bits per pixel.')
+      .replace(/^(Each sound sample uses \d+ bits\.) How many amplitude levels are possible\?$/,
+        '$1\nCalculate the number of different amplitude levels that can be represented.')
+      .replace(/^(A recorder has two channels, .+) How many samples are on the left channel\?$/,
+        '$1\nCalculate the number of samples taken on the left channel.')
+      .replace(/^(A sound clip lasts .+) How many bytes of uncompressed audio are needed for both channels in total\?$/,
+        '$1\nCalculate the total size of the uncompressed audio data for both channels in bytes.')
+      .replace(/^(A recording has one channel .+) How long is it in seconds\? (Use 1 kB = 1000 bytes\.)$/,
+        '$1 $2\nCalculate the duration of the recording in seconds.')
+      .replace(/^Encode the row ([BW]+) using run-length encoding\. (Each run stores .+) How many bytes are needed\?$/,
+        'The following row of pixels is compressed using run-length encoding.\n$1\n$2\nCalculate the number of bytes required.')
+      .replace(/^(A row has \d+ identical pixels\..+) What is the minimum size in bytes\?$/,
+        '$1\nCalculate the minimum size of the encoded row in bytes.')
+      .replace(/^(A word of \d+ bytes occurs .+) How many bytes are saved\?$/,
+        '$1\nCalculate the number of bytes saved.')
+      .replace(/^(Compression reduces a file .+) What percentage of the original size is saved\?$/,
+        '$1\nCalculate the percentage reduction in file size.');
+  }
+
+  function word(doc,raw,mode){
+    const node=doc.createElement('span');
+    node.className='bit-word exam-word';
+    node.setAttribute('role','img');
+    node.setAttribute('aria-label',compact(raw).split('').join(' '));
+    if(mode==='cells'){
+      node.classList.add('exam-cells');
+      for(const digit of raw){
+        const cell=doc.createElement('span');
+        cell.textContent=digit;
+        node.append(cell);
+      }
+    }else if(mode==='groups'){
+      node.classList.add('exam-groups');
+      for(const group of raw.match(/.{4}/g)){
+        const part=doc.createElement('span');
+        part.textContent=group;
+        node.append(part);
+      }
+    }else node.textContent=raw;
+    return node;
+  }
+
+  // Apply to text nodes of a known question or solution, never a document,
+  // an answer draft, an ID, a source-code listing or a student's free text.
+  const binaryContext=/\b(?:bits?|binary|BCD|ASCII|byte|register|mantissa|exponent|invert(?:ing)?|flip(?:ping)?|two['’]s|one['’]s|hexadecimal|Unicode)\b/i;
+  const pattern=/\b(?:[01]{4}(?: [01]{4}){1,4}|[01]{16}|[01]{12}|[01]{7,8}|[01]\.[01]{3,7}|[01]{4})\b/g;
+  function decorate(host,kind=''){
+    const source=host.textContent;
+    if(!kind&&!binaryContext.test(source)&&!/^\s*(?:[01]{7,8}|[01]{12})\s*$/.test(source)&&!/(?:\b[01]{4} ){1,4}[01]{4}\b/.test(source))return;
+    const floating=kind==='float'||/mantissa|exponent/i.test(source);
+    const register=/^A register contains the following 8-bit/.test(source);
+    for(const node of [...host.childNodes]){
+      if(node.nodeType!==3)continue;
+      const text=node.data,doc=host.ownerDocument;
+      let from=0;
+      const fragment=doc.createDocumentFragment();
+      for(const match of text.matchAll(pattern)){
+        const raw=match[0],i=match.index,before=text.slice(0,i);
+        if(raw.includes('.')&&!floating)continue;
+        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&kind!=='binary')continue;
+        if(/^\s*(?:bytes?|kB|KiB|MB|Hz|pixels?|seconds?|ms)\b/i.test(text.slice(i+raw.length)))continue;
+        if(/[\d.]\.$/.test(before)||/^\.\d/.test(text.slice(i+raw.length)))continue;
+        // Whitespace in source material remains significant. Add four-bit
+        // gaps only in explicit BCD workings or grouped code-point examples.
+        const grouped=/^(?:[01]{4}){2,5}$/.test(raw)&&
+          (kind==='bcd'||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
+        const bits=word(doc,raw,register?'cells':grouped?'groups':'');
+        if(before.endsWith('\n')&&!text.slice(i+raw.length).split('\n')[0].trim())bits.classList.add('exam-operand');
+        fragment.append(before.slice(from),bits);
+        from=i+raw.length;
+      }
+      if(from){fragment.append(text.slice(from));node.replaceWith(fragment);}
+    }
+  }
+  function render(host,text,writer){
+    const pair=host.tagName==='H2'&&/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text);
+    const printed=pair&&host.parentNode?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
+    const pixels=printed.match(/^The following row of pixels is compressed.*\n([BW]+)\n/);
+    if(pixels)host.classList.add('exam-pixels');
+    if(printed!==text)host.classList.add('exam-stem');
+    if(writer)writer(host,printed);
+    else host.textContent=printed;
+    if(pixels){
+      const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(pixels[1]));
+      if(row){
+        const rest=row.splitText(row.data.indexOf(pixels[1]));
+        rest.splitText(pixels[1].length);
+        const strip=host.ownerDocument.createElement('span');
+        strip.className='exam-row';
+        rest.replaceWith(strip);strip.append(rest);
+      }
+    }
+    decorate(host);
+    if(pair&&host.parentNode)fields(host.parentNode,[pair.slice(1)]);
+  }
+  function input(el,width){
+    el.classList.add('exam-input');
+    el.inputMode='numeric';
+    if(width>8)el.parentElement.classList.add('exam-long');
+  }
+  function answer(el,item){
+    if(item.format==='binary'||/^\d+ bits$/.test(item.format))
+      decorate(el,/\bBCD\b/.test(item.prompt)?'bcd':'binary');
+    return el;
+  }
+  function fields(host,rows){
+    const doc=host.ownerDocument;
+    if(rows.some(row=>row[0].includes('.'))&&!/point follows the (?:mantissa )?sign bit/i.test(host.textContent)){
+      const info=doc.createElement('p');
+      info.className='exam-convention';
+      info.textContent='The binary point follows the sign bit of the mantissa.';
+      host.append(info);
+    }
+    const table=doc.createElement('table');
+    table.className='exam-fields';
+    const header=table.createTHead().insertRow(),body=table.createTBody();
+    for(const name of ['Mantissa','Exponent']){
+      const th=doc.createElement('th');th.scope='col';th.textContent=name;header.append(th);
+    }
+    for(const row of rows){
+      const tr=body.insertRow();
+      for(const value of row)tr.insertCell().append(word(doc,value.replace('.',''),'cells'));
+    }
+    host.append(table);
+  }
+  function example(host,text,add){
+    const match=/^Mantissa +([01]\.[01]+)\nExponent +([01]+)$/.exec(text);
+    if(match)return fields(host,[match.slice(1)]);
+    add(host,'pre','recap-round-code',text);
+  }
+  return Object.freeze({stem,render,decorate,answer,input,fields,example});
+})();
+
+'use strict';
+
 // The weekly text assignments share one schema. The two Week 1 assessments
 // retain their original clients, grading rules, access lists and receipts.
 window.Weekly=(()=>{
@@ -7501,6 +7792,9 @@ window.Weekly=(()=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;
     if(label!=='')node.textContent=String(label);
+    if(tag==='p' && /^wk-(text|project-prompt)/.test(cls) &&
+       /complement|BCD|binary integer|binary value/i.test(node.textContent))
+      window.ExamLayout?.decorate(node);
     host.append(node);return node;
   }
   function action(host,label,run,primary=false){

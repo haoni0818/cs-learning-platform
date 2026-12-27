@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lcpFErV1lq+n1tvraIPJPY/RUQX+8epd7S645Z4k0mY='; style-src 'sha256-5eb/uos7f9Kj60ybbRctIsn35ODEg1WjYZmCOuretsY='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d99oxy486MaIIwliC5N1d66oSzDZeOLzJ0489Q+3o3U='; style-src 'sha256-GxxEc9ERSc8/+drn8oyzZ123G/x3veHAl1Ph1vDgnTc='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
@@ -101,18 +101,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2986
   padding:.17em .55em;
   font-size:.9em;
 }
-.board-bits{
-  font:650 .94em/1.45 ui-monospace,"Cascadia Mono",Consolas,monospace;
-  letter-spacing:.015em;
-  white-space:nowrap;
-  color:var(--board-green);
-}
-.board-question .board-bits span{
-  background:#fff0c6;
-  color:#49360e;
-  border-radius:.18em;
-  padding:0 .10em;
-}
+.board-question .exam-word{color:var(--board-green)}
 .board-share,.board-share-actions{
   display:flex;
   flex-direction:column;
@@ -275,6 +264,103 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2986
 .board-menu a:is(:focus-visible,:hover){outline:3px solid #267c62;outline-offset:1px}
 .board-qr svg{background:white}
 @media(max-width:720px){.board-menu nav{grid-template-columns:1fr;gap:9px}}
+
+/* Match the paper's bit boundaries. Digits have equal advances even in
+   headings that use a proportional font and negative tracking. */
+.exam-word, .case-word, .repair-value .repair-word, input.exam-input {
+  font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:.1em;
+  font-weight:550;
+  font-kerning:none;
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+.exam-word,.case-word,.repair-value .repair-word {
+  display:inline-block;
+  white-space:nowrap;
+  word-break:normal;
+  overflow-wrap:normal;
+  line-height:1.45;
+}
+.exam-word.exam-groups span+span {margin-inline-start:.43em}
+.exam-stem,.question h2.exam-stem,.board-question h1.exam-stem {white-space:normal}
+.question h2.exam-stem,.hw-prompt.exam-stem {
+  font-weight:550;
+  letter-spacing:normal;
+  line-height:1.5;
+  font-size:clamp(18px,2.6vw,22px);
+}
+.exam-stem .exam-operand {
+  display:block;
+  margin:.72em auto;
+  width:fit-content;
+  font-size:1.12em;
+  line-height:1.45;
+  letter-spacing:.125em;
+}
+.exam-word.exam-cells {
+  display:inline-flex;
+  align-items:stretch;
+  vertical-align:middle;
+  letter-spacing:normal;
+  border:1px solid currentColor;
+  border-inline-end:0;
+  font-weight:500;
+}
+.exam-word.exam-cells.exam-operand {display:flex}
+.exam-cells>span {
+  display:inline-grid;
+  place-items:center;
+  width:clamp(1.05em,5.4vw,1.65em);
+  line-height:1.75;
+  border-inline-end:1px solid currentColor;
+}
+.exam-stem .exam-cells>span {width:clamp(1.2em,7.6vw,1.7em)}
+.exam-convention {font-size:.95rem;line-height:1.45;margin:.6em 0}
+.question h2.exam-stem:not(:has(.exam-operand,.exam-row)) {white-space:pre-line}
+.exam-row {
+  display:block;
+  font:500 clamp(15px,4.5vw,18px)/1.8 ui-monospace,Consolas,monospace;
+  letter-spacing:normal;
+  text-align:center;
+  margin-block:.5em;
+}
+.mastered-skills {margin:18px 0;color:var(--leaf)}
+.mastered-skills summary {font-weight:650;cursor:pointer;padding:8px 0}
+.mastered-skills p {margin:6px 0 10px;font-size:15px;line-height:1.45}
+.mastered-skills button {margin:0 6px 8px 0;min-height:42px}
+table.exam-fields,.p3-round table.exam-fields {
+  border-collapse:separate;
+  border-spacing:0 .38em;
+  width:fit-content;
+  max-width:100%;
+  margin:.85em auto;
+  font-size:clamp(14px,3.5vw,18px);
+  text-align:center;
+}
+table.exam-fields :is(th,td),.p3-round table.exam-fields :is(th,td){
+  text-align:center;
+  background:transparent;
+  padding:0;
+  border:0;
+}
+table.exam-fields :is(th,td)+:is(th,td),.p3-round table.exam-fields :is(th,td)+:is(th,td) {padding-inline-start:1em}
+.field input.exam-input,.hw-field input.exam-input,.p3-round input.exam-input {letter-spacing:.12em;font-size:19px}
+input.exam-input::placeholder {font:normal 16px system-ui,sans-serif;letter-spacing:normal}
+.exam-input {min-width:0}
+.field:has(input.exam-input),.hw-field:has(input.exam-input) {min-width:0}
+.repair-value .repair-word {letter-spacing:.07em}
+@media(max-width:450px){
+  .field input::placeholder {font-size:16px}
+  .field.exam-long,.hw-field.exam-long {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .field.exam-long>span,.hw-field.exam-long>span {font-size:13px;padding-bottom:.55em}
+  .field.exam-long input.exam-input,.hw-field.exam-long input.exam-input {font-size:17px}
+  .exam-stem .exam-operand {font-size:1em}
+  .exam-word {font-size:min(1em,5.2vw)}
+  .repair-compare:has(.repair-word){grid-template-columns:minmax(0,1fr)}
+  .repair-compare .repair-value+.repair-value{border-left:0;padding-left:0}
+}
 </style>
 </head>
 <body>
@@ -282,6 +368,192 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2986
 <script>(() => { 'use strict';
 const qrSize = 37;
 const qrCodes = {"https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/1":"/tnx6/wV8XNQbqdjvrt0f7nF26oFDC7BDvb1B/qqqq/gAnK4AJ+1vIS9i8Byz5uWiS9aIaLALvZhqYo0vv3wuGBsh1lr/AUcAe2/l91zKii1bsoDwUJHgysgRc+ccRQjeDjZm7xYyP+PfTMRCfW9EtLkox4JduLMO9SubTdZzhIKy6mArf4AQ9kEW/vkX6owUH1LEbqBFt+V17cHMq6T5msnBPnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/2":"/uDx6/wVMXNQbqFDvrt0XbnF264FDC7BDPb1B/qqqq/gBjK4AJ/9vIS+o5Byz5+wiS9aYJLALvZxqYo0+v/wuGBsD1lr5I2cAe0/Gd1zKo01bsoLw0JHg2kgRc+cYRQjeDj7m7xa+OePfSIRyfW9DjrkoxygZuLMN9SubTdb3hIKy7mArf4AYdkEW/pkXqowXP1PEbrPFt+V1ncHMq6R5msnBPnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/3":"/ru28/wRdXNQboQfzrt16WKl268QWS7BVJtBB/qqqq/gGc1HAIu0Mr/O4zTghrH+I4XxQiCJCmemtfvz/t3wuGB47p53mh6xtza+7IgmeGgTtae7psx/YPHvujBt7izA9lxp0pjLe8Ul14AUrWf0RuUjv22BtuLMDpWyHPAxSMlnfuzV+PsAWrS0Q/tEvSoQQ8K1HrromO/105OVe66bTMGNBGu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/1/4":"/qM28/wRPXNQboBfzrt1yWKl26tQWS7BdJtBB/qqqq/gFc1HAIuaMr/NQzTghrX8I4XxIjCJCmentfvz+t3wuGFYfp53g5LxtzZmjIgme8xTtae/gMx/YLP/ujBv7yzA9hhr0pjJSlUl15mcbWf0no0jv22p9uLMCvOyHPBzaMlnfu3V+PsAWrS0Q/vcvKoQSwKxHrrkmO/10sOVe66ZTMGNBEu6Re/opGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/1":"/tyqg/wVXv1QbpNqmrt1mKW126aXRS7BMM4VB/qqqq/gGbyAALc2mBJcQEwDCLfCwAvJyYojoMCrxDzvnFPIW+0du8oiyhGtwvG7kPnhZygW4PLUqvSc7sEIpkGnZIZqXOSqXKAoidMdNBuyh81et64/zqggxWz026TnSaUoOQ57ALwS5PqAT+HkV/unMirwW/NzEroOMk/d1Tt29a6jr0+1BPEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/2":"/tNx6/wVfXNQbqcDvrt0fbnF264FDC7BPPb1B/qqqq/gDnK4AJ+3vIS+rwByz5f2iS9aAoLALvZgqYo0ut/wuGNcF1hr9YVcBe2rV91zKaV1bsoHxUJHgwkwRc+ecBQjeHj5m7xY+O+PfTIRyfW9xvDkoxyhNuLMM7aubTdb7hIKyaiArf4AY9kEW/r8XqowVP1PEbqJFt+V1+cHMq6T5msnBMnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/3":"/vnx6/wVOXNQbqVDvrt0f7nF26pFDC7BP/b1B/qqqq/gDnK4AJ+dvIS8poByz5OSiS9aAKLALvZwqYo0vv3wuGBch1hr/Y0cBe1/991zKC3lbsoPw0JHg2oARc+ccRQjeDj5m7xb2WePfSIdifW9kl7kox2A5uLMO7CubTdYzhIKyaiArf4AQ9kEW/vkXqowVD1LEbrNFt+V1ycHMq6T5msnBMnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/2/4":"/teqg/wVkv1QbpNKmrt1mKW126KXRS7BEc4VB/qqqq/gEfyAALd6mBJewZwDCLOCwAvJ6oojoMCqxDzv2HPIW+89M8oiwx0twvE33vnhZaFG4PLQiPSc7qIopkGndIZqXOCKXKArqdMdNAM2x81eJ4A/zquARWz028TnSaVrKQ57AK0S5PqATeHkV/unMqrwX3N3EroIMk/d1Wt29a6jr0+1BNEQ70/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/1":"/sjx6/wV+XNQbqMjvrt0X7nF26pFDC7BHfb1B/qqqq/gCvK4AJ+XvIS+p1Byz5f0iS9aY6LALvRgqYo0+v3wuGJMj1hr9YVcAe0r9d1zKg11bsoPo0JHgwggRc+cYBQjeDzbm7xa+P+PfSuRCfW93pTkoxwltuLMO5SubTc67hIKybiArf4AQdkEW/p0X6owVL1LEbrFFt+V1/cHMq6V5msnBOnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/2":"/vHx6/wVOXNQbqUDvrt0fbnF265FDC7BH/b1B/qqqq/gDrK4AJ/fvIS9jwByz5PSiS9aIpLALvRwqYo0vv/wuGJMB1hr7Q3cAe2re91zKqj1bsoHoUJHg0ogRc+ccBQjeDz5m7xYyOePfTqRyfW9wnzkox6MpuLMN5SubTc4/hIKyaiArf4AY9kEW/v0XqowWD1PEbqLFt+V1jcHMq6X5msnBOnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/3":"/m2qg/wTRZDQbq5nLLt1uKW126shni7BZBV5B/qqqq/gFlE2AL5RLsvmQZwDCJ6SG2Z+GFFOFhK7xDzvgj5+gIBoBRFPYhntxvFbSZRXu8PrVimUyvSc78qefSwa410H6mCIXKAreyar72kTsRYz+2Q/zqwjTgFCLduK/39KGQ57C+GkP/8AezqMY/g3MyrwUB7FGbrrhJ+11et29a6zdCIDBAp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/3/4":"/rI28/wRNXNQboQfzrt16WKl26sQWS7BZ5tBB/qqqq/gHU1HAIu4Mr/Ob6TghrmeI4XxYDCJCmWmtfvzvt3wuGN4dp93ihKxtzby7ogme+mTtaez4sx/YJD/ujBv/izA9hxp0pjLelUl14EcbWf0Ussjv2+FNuLMCrOyHPAQSMlnfPzV+PsAWLS0Q/pMvKoQT8KxHrqgmO/10oOVe66fTMGNBFu6Re/opGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/1":"/tvx6/wVcXNQbqdDvrt0f7nF264FDC7BLPb1B/qqqq/gDrK4AJ/TvIS9p9Byz5fUiS9aYpLALvRxqYo0ut/wuGJMh1nr/IUcBe2zU91zKgE1bsoHp0JHgysQRc+cYRQjeHjZm7xbyPePfSMRSfW9zvbkoxyE9uLMM/SubTcbzhIKybmArf4AY9kEW/t0X6owXD1LEbqjFt+V1ncHMq6R5msnBPnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/2":"/uLx6/wVsXNQbqFjvrt0XbnF26oFDC7BLvb1B/qqqq/gCvK4AJ+bvIS+j4Byz5PyiS9aI6LALvRhqYo0/t3wuGJMD1nr5A2cBe0z3d1zKqS1bsoPpUJHg2kQRc+ccRQjeHj7m7xZ+O+PfTIRifW90h7kox4t5uLMP/SubTcZ3hIKyamArf4AQdkEW/r0XqowUL1PEbrtFt+V17cHMq6T5msnBPnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/3":"/n6qg/wTzZDQbqoHLLt1mKW1269hni7BVRV5B/qqqq/gEhE2AL4VLsvlQRwDCJ6yG2Z+GWFOFhKqxDzvwhx+gIBoDRDPaxmtwvHD75RXu8+rVimczvSc7+mufSwa4l0H6iSKXKAqSy6r72GT8RYz6wY/zqyCDgFCJbuK/39rOQ57C+CkP/8AWTqMY/k3MyrwWJ7FGbqNhJ+11Gt29a63dCIDBBp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/4/4":"/mYqg/wThZDQbq5HLLt1uKW126shni7BdRV5B/qqqq/gHhE2AL47Lsvm4RwDCJqwG2Z+eXFOFhKrxDzvxhx+gIFInRDPcpXtwvEbj5RXuGvrVimY6PSc76u+fSwY410H6mCIXKAoer6r73gbMRYzM24/zqyqTgFCId2K/38pGQ57C+GkP/8AWTqMY/mvMqrwUF7BGbqBhJ+11Tt29a61dCIDBDp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/1":"/vlx6/wVNXNQbqVDvrt0f7nF265FDC7BD/b1B/qqqq/gDnK4AJ+7vIS+h9Byz5PwiS9aQoLALvZhqYo0vv/wuGNcl1nr5A2cAe2zf91zKQy1bsoHw0JHg2gARc+eYRQjeDzZm7xb+P+PfSuRSfW9ynrkox6pZuLMN9aubTd43hIKybmArf4AY9kEW/p8X6owUP1LEbqhFt+V16cHMq6V5msnBNnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/2":"/sBx6/wV9XNQbqNjvrt0XbnF26pFDC7BDfb1B/qqqq/gCjK4AJ/zvIS9r4Byz5fWiS9aA7LALvZxqYo0+v3wuGNcH1nr/IUcAe0z8d1zKak1bsoPwUJHgyoARc+ecRQjeDz7m7xZyOePfTqRifW91pLkoxwAduLMO9aubTd6zhIKyamArf4AQdkEW/v8XqowXH1PEbrvFt+V1mcHMq6X5msnBNnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/3":"/urx6/wVsXNQbqEjvrt0X7nF264FDC7BDvb1B/qqqq/gCjK4AJ/ZvIS/pgByz5OyiS9aAZLALvZhqYo0/t/wuGBcj1nr9I1cAe3nUd1zKCGlbsoHx0JHg0kwRc+ccBQjeHz7m7xa6W+PfSqdyfW9gjzkox0hpuLMM9CubTd57hIKyamArf4AYdkEW/rkXqowXL1LEbqrFt+V1qcHMq6X5msnBNnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/5/4":"/oO28/wR+XNQboJ/zrt1yWKl268QWS7BdZtBB/qqqq/gGc1HAIuUMr/OTyTghr2aI4XxQRCJCmentfvz+t/wuGJobp73m5pxtzZqZIgmeOhTtae7gsx/YPDfujBt/yzA9hxr0pjKelUl14EcLWf0RiUjv20J5uLMBvGyHPBSeMlnfP3V+PsAerS0Q/pEvKoQS4KxHrrEmO/10tOVe66fTMGNBGu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/1":"/srx6/wVeXNQbqMDvrt0X7nF265FDC7BP/b1B/qqqq/gBjK4AJ/xvIS+i0Byz5u2iS9aIJLALvZwqYo0/t/wuGBsj1jr9QVcBe0nMd1zKiT1bsoLxUJHgwgQRc+ccBQjeHzbm7xZ+PePfTuRSfW9ArDkox6oNuLMM7SubTd47hIKy6iArf4AYdkEW/rkX6owWP1LEbrnFt+V1jcHMq6X5msnBOnzYX/vuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/2":"/oI28/wRuXNQboI/zrt1y2Kl268QWS7BZptBB/qqqq/gHY1HAIvaMr/P6jTghrW6I4XxQTCJCmentfvzut3wuGN4dp/3mxaxszby6ogmeezDtae7pMx/YLHvujBv7izA9lhr0pjJakUl15iYrWf0Aikjv2wBJuLMDvOyHPATSMlnfu3V+PsAWLS0Q/tcvSoQS4KxHrrKmO/10tOVe66fTMGNBHu6Re/ppGFzgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/3":"/m+qg/wTxZDQbq5HLLt1uKW1268hni7BRhV5B/qqqq/gGpE2AL43LsvmbYwDCJLQG2Z+W2FOFhCrxDzvhhx+gIJIBRHPYpntwvFXjZRXu+prVimQrPSc78qufSwa810H6iCIXKAoey6r73kT8RYzJ0A/zq6uzgFCJfuK/38IGQ57CfGkP/8AWzqMY/inMyrwXF7FGbrJhJ+11Ct29a6xdCIDBAp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/6/4":"/vcqg/wVVv1QbpFqmrt1mKW126bXRS7BEM4VB/qqqq/gHfyAALd0mBJdzYwDCLvkwAvJiaojoMCqxDzv2HHIW+wNI8qi2xWtwvE7NvnhZoVG4PLUivSc7uEIpkGlZIZqXOSKXKAomdMdNBu2h81e/yg/zqsgVWz018bnSaVKOQ57Ar0S5PqAbeHkV/o/MqrwX/N3ErooMk/d1Xt29a6lr0+1BPEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/1":"/l6qg/wTBZDQbqgnLLt1mKW1268hni7BZBV5B/qqqq/gHhE2AL49LsvkbFwDCJa2G2Z+OGFOFhK7xDzvwhx+gIBYDRHPapGtxvEDj5RXucr7VimQzPSc76iOfSwa4l0H6iSqXKApWrar73CfcRYza4o/zq8LngFCJd+K/39qOQ57CeGkP/8AWTqMY/k3MirwXN7FGbrBhJ+11Pt29a63dCIDBCp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/2":"/meqg/wTxZDQbq4HLLt1uqW126shni7BZhV5B/qqqq/gGlE2AL51LsvnRAwDCJKQG2Z+eVFOFhKrxDzvhh5+gIBYhRHPchktxvGDAZRXuW97VimYzvSc7+qOfSwa8l0H6iSIXKAraq6r72GfsRYzd2I/zq2ijgFCKd+K/39oKQ57CfGkP/8AezqMY/i3MyrwUF7BGbqPhJ+11Tt29a61dCIDBCp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/3":"/k0qg/wTgZDQbqxHLLt1uKW1269hni7BZRV5B/qqqq/gGlE2AL5fLsvlTYwDCJb0G2Z+e3FOFhK7xDzvgjx+gINYFRHPehFtxvFXoZRXuOfrVimQyPSc74m+fSwY810H6mSIXKAoSyar73GT8RYzI8w/zqyDXgFCIdmK/39rCQ57CfGkP/8AWzqMY/mvMyrwUJ7FGbrLhJ+11ft29a61dCIDBCp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/7/4":"/tWqg/wVEv1QbpNqmrt1mKW126aXRS7BM84VB/qqqq/gHTyAALccmBJe7YwDCL/AwAvJqbojoMK6xDzv3FHIW+0dM8qiw50txvE7GvnhZYjG4PLU7vSc7qIYpkGnZIZqXKCKXKAoqdsdNBM2h81e+6Q/zqkNxWz00+TnSaUpKQ57Ar0S5PqAbeHkV/s3MqrwUzN3EroqMk/d1Kt29a6hr0+1BNEQ70/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/1":"/utx6/wV/XNQbqEjvrt0XbnF26oFDC7BDfb1B/qqqq/gCvK4AJ/5vIS/LlByz5vQiS9aIoLALvZhqYo0/t3wmGJsn1lr7YEcBe0jGd1zKSmlbsoPhUJHgwkARc+eYRQjeDjZm7xbyOePfSIZCfW9Ttrkox2IZuLMP5aubTd6/hIKybiArf4AYdkEW/pkX6owWP1LEbqvFt+V1ycHMq6T5msnBOnzYX/uuBC0gA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/2":"/mSqg/wTBZDQbq4nLLt1uKW1268hni7BdxV5B/qqqq/gFlE2AL4VLsvlwRwDCJbSG2Z+W1FOFhCqxDzvgjx+oINIhRBPchXtwvGHBZRXuW+rVimc6vSc76iOfSwa410H6iSKXKAparar73CX8RYzP4Q/zqyvTgFCId+K/38JKQ57C+GkP/8AezqMY/k/MyrwXJ7BGbrFhJ+11ft29a61dCIDBAp9WZ/s1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/3":"/k4qg/wTQZDQbqxnLLt1uqW126thni7BdBV5B/qqqq/gFlE2AL4/LsvnyJwDCJK2G2Z+WXFOFhC6xDzvhh5+oIBIFRBPeh2twvFTpZRXuOc7VimU7PSc78u+fSwY4l0H6mSKXKAqSz6r72CbsRYzayo/zq2OngFCKdmK/38KCQ57C+GkP/8AWzqMY/gnMyrwXF7FGbqBhJ+11Tt29a61dCIDBAp9WZ/t1aZvgA==","https://haoni0818.github.io/cs-learning-platform/#warmup/1/8/4":"/pG28/wRMXNQboYfzrt162Kl26tQWS7Bd5tBB/qqqq/gHU1HAIvWMr/P5qTghrW6I4XxIRCJCmentfvzuv3wmGNYZp53khbxszb6AogmeM1DtaezxMx/YJHfujBt/yzA9hhr0pjKSk0l14iUbWf0woUjv24o5uLMDrGyHPBQWMlnfPzV+PsAeLS0Q/pcvKoQQ4KxHrrKmO/10lOVe66ZTMGNBFu6Re/opGFzgA=="};
+'use strict';
+
+// Presentation of authored exercises only. See docs/EXAM_STYLE.md for the
+// corresponding paper parts. Keep bank keys, shared prompts and marking raw.
+window.ExamLayout=(()=>{
+  const compact=s=>s.replaceAll(' ','');
+  const hex=bits=>'Convert the unsigned binary integer into hexadecimal. Give two digits.\n'+compact(bits);
+  const bcd=bits=>'Convert the following Binary Coded Decimal (BCD) value into denary.\n'+compact(bits);
+  const signed=bits=>'Convert the following 12-bit two’s complement integer into denary.\n'+compact(bits);
+  function stem(text){
+    // These anchored templates also identify the Week 1 practice versions.
+    // The two signed conversions have different original placements.
+    if(typeof text!=='string')return '';
+    const question=text
+      .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
+      .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
+      .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
+        'Convert the 12-bit two’s complement integer '+compact(n)+' into denary.':signed(n))
+      .replace(/^A 12-bit two’s complement register (?:holds|contains) ([01]{4} [01]{4} [01]{4})\. What is its denary value\?$/,(_,n)=>signed(n))
+      .replace(/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
+        'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.')
+      .replace(/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d\d) in 8 bits\.$/,
+        'Convert the denary number $1 into 8-bit Binary Coded Decimal (BCD).')
+      .replace(/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
+        'Convert the denary integer $1 into 8-bit unsigned binary.')
+      .replace(/^(?:Store|Write) denary (\d+) in (?:a 12-bit unsigned register|unsigned 12-bit binary)\. (?:Write all twelve bits|Keep the leading zeros|Include any leading zeros)\.$/,
+        'Convert the denary integer $1 into 12-bit unsigned binary.')
+      .replace(/^(?:Represent denary|Write) [−-](\d+) in 8-bit (one|two)['’]s complement\.$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^What eight bits represent denary −(\d+) in (one|two)’s complement\?$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.');
+    // Preserve the bank's operands and units. The app marks
+    // only the final value, so never promise a working mark.
+    return question
+      .replace(/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
+        'Calculate the number of extra bytes in $1 KiB compared with $1 kB.')
+      .replace(/^(An 8-bit two's complement adder .+)\. What signed denary value is stored\?$/,
+        '$1.\nGive the signed denary value stored.')
+      .replace(/^(Capital [A-Z] has ASCII code .+) Write the 7-bit ASCII code for capital ([A-Z])\.$/,
+        '$1\nGive the 7-bit ASCII code for the capital letter $2.')
+      .replace(/^(Lowercase a has ASCII code .+) Which lowercase letter has denary ASCII code (\d+)\?$/,
+        '$1\nIdentify the lower-case letter with denary ASCII code $2.')
+      .replace(/^(A UTF-8 label contains .+) How many bytes does it use\?$/,
+        '$1\nCalculate the number of bytes required to store the label.')
+      .replace(/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
+        '$1 character codes are stored using 7-bit ASCII. Only the final byte may contain unused bits.\nCalculate the number of bytes required.')
+      .replace(/^(A bitmap uses \d+ colours\.) What is the minimum fixed colour depth\?$/,
+        '$1\nState the minimum number of bits per pixel required.')
+      .replace(/^(A vector file has a header .+) How many bytes does the file use\?$/,
+        '$1\nCalculate the file size in bytes.')
+      .replace(/^(An uncompressed icon .+) Find the file size in bytes, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the file size in bytes.')
+      .replace(/^(A file of \d+ bytes contains only a header .+) Find its fixed colour depth, assuming no padding\.$/,
+        '$1 Assume there is no padding.\nCalculate the colour depth in bits per pixel.')
+      .replace(/^(Each sound sample uses \d+ bits\.) How many amplitude levels are possible\?$/,
+        '$1\nCalculate the number of different amplitude levels that can be represented.')
+      .replace(/^(A recorder has two channels, .+) How many samples are on the left channel\?$/,
+        '$1\nCalculate the number of samples taken on the left channel.')
+      .replace(/^(A sound clip lasts .+) How many bytes of uncompressed audio are needed for both channels in total\?$/,
+        '$1\nCalculate the total size of the uncompressed audio data for both channels in bytes.')
+      .replace(/^(A recording has one channel .+) How long is it in seconds\? (Use 1 kB = 1000 bytes\.)$/,
+        '$1 $2\nCalculate the duration of the recording in seconds.')
+      .replace(/^Encode the row ([BW]+) using run-length encoding\. (Each run stores .+) How many bytes are needed\?$/,
+        'The following row of pixels is compressed using run-length encoding.\n$1\n$2\nCalculate the number of bytes required.')
+      .replace(/^(A row has \d+ identical pixels\..+) What is the minimum size in bytes\?$/,
+        '$1\nCalculate the minimum size of the encoded row in bytes.')
+      .replace(/^(A word of \d+ bytes occurs .+) How many bytes are saved\?$/,
+        '$1\nCalculate the number of bytes saved.')
+      .replace(/^(Compression reduces a file .+) What percentage of the original size is saved\?$/,
+        '$1\nCalculate the percentage reduction in file size.');
+  }
+
+  function word(doc,raw,mode){
+    const node=doc.createElement('span');
+    node.className='bit-word exam-word';
+    node.setAttribute('role','img');
+    node.setAttribute('aria-label',compact(raw).split('').join(' '));
+    if(mode==='cells'){
+      node.classList.add('exam-cells');
+      for(const digit of raw){
+        const cell=doc.createElement('span');
+        cell.textContent=digit;
+        node.append(cell);
+      }
+    }else if(mode==='groups'){
+      node.classList.add('exam-groups');
+      for(const group of raw.match(/.{4}/g)){
+        const part=doc.createElement('span');
+        part.textContent=group;
+        node.append(part);
+      }
+    }else node.textContent=raw;
+    return node;
+  }
+
+  // Apply to text nodes of a known question or solution, never a document,
+  // an answer draft, an ID, a source-code listing or a student's free text.
+  const binaryContext=/\b(?:bits?|binary|BCD|ASCII|byte|register|mantissa|exponent|invert(?:ing)?|flip(?:ping)?|two['’]s|one['’]s|hexadecimal|Unicode)\b/i;
+  const pattern=/\b(?:[01]{4}(?: [01]{4}){1,4}|[01]{16}|[01]{12}|[01]{7,8}|[01]\.[01]{3,7}|[01]{4})\b/g;
+  function decorate(host,kind=''){
+    const source=host.textContent;
+    if(!kind&&!binaryContext.test(source)&&!/^\s*(?:[01]{7,8}|[01]{12})\s*$/.test(source)&&!/(?:\b[01]{4} ){1,4}[01]{4}\b/.test(source))return;
+    const floating=kind==='float'||/mantissa|exponent/i.test(source);
+    const register=/^A register contains the following 8-bit/.test(source);
+    for(const node of [...host.childNodes]){
+      if(node.nodeType!==3)continue;
+      const text=node.data,doc=host.ownerDocument;
+      let from=0;
+      const fragment=doc.createDocumentFragment();
+      for(const match of text.matchAll(pattern)){
+        const raw=match[0],i=match.index,before=text.slice(0,i);
+        if(raw.includes('.')&&!floating)continue;
+        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&kind!=='binary')continue;
+        if(/^\s*(?:bytes?|kB|KiB|MB|Hz|pixels?|seconds?|ms)\b/i.test(text.slice(i+raw.length)))continue;
+        if(/[\d.]\.$/.test(before)||/^\.\d/.test(text.slice(i+raw.length)))continue;
+        // Whitespace in source material remains significant. Add four-bit
+        // gaps only in explicit BCD workings or grouped code-point examples.
+        const grouped=/^(?:[01]{4}){2,5}$/.test(raw)&&
+          (kind==='bcd'||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
+        const bits=word(doc,raw,register?'cells':grouped?'groups':'');
+        if(before.endsWith('\n')&&!text.slice(i+raw.length).split('\n')[0].trim())bits.classList.add('exam-operand');
+        fragment.append(before.slice(from),bits);
+        from=i+raw.length;
+      }
+      if(from){fragment.append(text.slice(from));node.replaceWith(fragment);}
+    }
+  }
+  function render(host,text,writer){
+    const pair=host.tagName==='H2'&&/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text);
+    const printed=pair&&host.parentNode?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
+    const pixels=printed.match(/^The following row of pixels is compressed.*\n([BW]+)\n/);
+    if(pixels)host.classList.add('exam-pixels');
+    if(printed!==text)host.classList.add('exam-stem');
+    if(writer)writer(host,printed);
+    else host.textContent=printed;
+    if(pixels){
+      const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(pixels[1]));
+      if(row){
+        const rest=row.splitText(row.data.indexOf(pixels[1]));
+        rest.splitText(pixels[1].length);
+        const strip=host.ownerDocument.createElement('span');
+        strip.className='exam-row';
+        rest.replaceWith(strip);strip.append(rest);
+      }
+    }
+    decorate(host);
+    if(pair&&host.parentNode)fields(host.parentNode,[pair.slice(1)]);
+  }
+  function input(el,width){
+    el.classList.add('exam-input');
+    el.inputMode='numeric';
+    if(width>8)el.parentElement.classList.add('exam-long');
+  }
+  function answer(el,item){
+    if(item.format==='binary'||/^\d+ bits$/.test(item.format))
+      decorate(el,/\bBCD\b/.test(item.prompt)?'bcd':'binary');
+    return el;
+  }
+  function fields(host,rows){
+    const doc=host.ownerDocument;
+    if(rows.some(row=>row[0].includes('.'))&&!/point follows the (?:mantissa )?sign bit/i.test(host.textContent)){
+      const info=doc.createElement('p');
+      info.className='exam-convention';
+      info.textContent='The binary point follows the sign bit of the mantissa.';
+      host.append(info);
+    }
+    const table=doc.createElement('table');
+    table.className='exam-fields';
+    const header=table.createTHead().insertRow(),body=table.createTBody();
+    for(const name of ['Mantissa','Exponent']){
+      const th=doc.createElement('th');th.scope='col';th.textContent=name;header.append(th);
+    }
+    for(const row of rows){
+      const tr=body.insertRow();
+      for(const value of row)tr.insertCell().append(word(doc,value.replace('.',''),'cells'));
+    }
+    host.append(table);
+  }
+  function example(host,text,add){
+    const match=/^Mantissa +([01]\.[01]+)\nExponent +([01]+)$/.exec(text);
+    if(match)return fields(host,[match.slice(1)]);
+    add(host,'pre','recap-round-code',text);
+  }
+  return Object.freeze({stem,render,decorate,answer,input,fields,example});
+})();
+
 'use strict';
 
 // Version 1 uses the public WeekOne order. Keep these positions stable for
@@ -439,21 +711,12 @@ window.ClassBoard = (() => {
     host.prepend(svg);
   }
 
-  // Keep each register on one line and preserve leading zeros in every group.
-  function notation(host,text) {
-    const bits=/\b[01]{4}(?: ?[01]{4}){1,2}\b/g;
-    let pos=0;
-    for (const match of text.matchAll(bits)) {
-      host.append(text.slice(pos,match.index));
-      const code=add(host,'span','board-bits');
-      const groups=match[0].replaceAll(' ','').match(/.{4}/g);
-      groups.forEach((group,i)=>{
-        if (i) code.append(' ');
-        add(code,'span','',group);
-      });
-      pos=match.index+match[0].length;
+  function notation(host,text,kind){
+    if(kind==='prompt')window.ExamLayout.render(host,text);
+    else{
+      host.textContent=text;
+      window.ExamLayout.decorate(host,kind);
     }
-    host.append(text.slice(pos));
   }
 
   function share(host,link,qr) {
@@ -515,7 +778,7 @@ window.ClassBoard = (() => {
     add(meta,'span','',topic);
     const title=add(question,'h1');
     title.tabIndex=-1;
-    notation(title,item.prompt);
+    notation(title,item.prompt,'prompt');
     if (!share(main,link,qr)) main.classList.add('board-no-qr');
 
     const solution=add(page,'section','board-solution');
@@ -549,7 +812,7 @@ window.ClassBoard = (() => {
         add(solution,'span','board-label','Answer');
         const answer=add(solution,'strong','board-answer');
         const unit=item.format==='denary' && item.unit && item.unit!=='denary'?' '+item.unit:'';
-        notation(answer,String(item.answer).replace(/^-/,'−')+unit);
+        notation(answer,String(item.answer).replace(/^-/,'−')+unit,item.format==='binary'?'binary':'');
         notation(add(solution,'p'),item.explanation);
       } else if (n) {
         add(solution,'span','board-label','Step '+n+' of '+steps.length);
