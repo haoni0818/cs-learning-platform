@@ -96,15 +96,15 @@ window.GuestNetworks=((topics)=>{
   function choices(form,item,add){
     form.classList.add('network-form');
     const set=add(form,'fieldset','network-options');
-    add(set,'legend','network-legend','Choose one answer');
+    add(set,'legend','network-legend','Tick (✓) one box.');
     item.options.forEach((text,i)=>{
       const label=add(set,'label','network-choice');
       const input=add(label,'input');
       input.type='radio';input.name='network';input.value=String(i);
-      const tag=add(label,'span','network-letter','ABC'[i]);
+      const tag=add(label,'span','network-letter exam-tick');
       tag.setAttribute('aria-hidden','true');
       const option=add(label,'span','network-text',text);
-      if(/mantissa|complement/i.test(item.prompt))window.ExamLayout?.decorate(option,'float');
+      window.ExamLayout?.option(option,item.prompt);
     });
     return set;
   }
@@ -120,12 +120,14 @@ window.GuestNetworks=((topics)=>{
       if(item.check)host.classList.add('repair-feedback');
       if(answer!==undefined){
         add(host,'small','network-picked','Your answer');
-        add(host,'p','network-miss',answer);
+        const picked=add(host,'p','network-miss',answer);
+        window.ExamLayout?.option(picked,item.prompt);
         const reason=item.tips?.[item.options.indexOf(answer)];
         if(reason)terms(add(host,'p','network-tip'),reason);
       }
       add(host,'small','network-key','Correct answer');
-      add(host,'strong','network-answer',item.answer);
+      const correct=add(host,'strong','network-answer',item.answer);
+      window.ExamLayout?.option(correct,item.prompt);
     }
     terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
@@ -431,6 +433,22 @@ window.ExamLayout=(()=>{
     // The two signed conversions have different original placements.
     if(typeof text!=='string')return '';
     const question=text
+      .replace(/^How many bytes does a file of exactly (\d+) KiB contain\?$/, 'Convert $1 KiB into bytes.')
+      .replace(/^A file (?:takes up|occupies) (\d+) KiB\. How many bytes (?:does it contain|is that)\?$/,
+        'A file has a size of $1 KiB.\nCalculate the size of the file in bytes.')
+      .replace(/^Write the binary byte ([01]{4} [01]{4}) as two hexadecimal digits\. The hex digit A means 10\.$/,
+        (_,n)=>'The hexadecimal digit A represents denary 10.\n'+hex(n))
+      .replace(/^A four-bit two’s complement register holds ([01]{4})\. What signed denary value does it store\?$/,
+        'A register contains the following four-bit two’s complement integer.\n$1\nConvert this integer into denary.')
+      .replace(/^A (4|four)-bit two’s complement adder adds ([01]{4}) and ([01]{4})\. Does (?:signed )?overflow occur\?( Justify your answer\.)?$/,
+        (_,width,a,b,justify)=>'The following '+width+'-bit two’s complement integers are added.\n'+
+          a+'\n+ '+b+'\nState whether overflow occurs.'+(justify||''))
+      .replace(/^Represent −(\d+) in 8-bit (one|two)’s complement\.$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^The row ([BW]+) is compressed using run-length encoding\. (Each run stores .+) Calculate the size in bytes\.$/,
+        'The following row of pixels is compressed using run-length encoding.\n$1\n$2\nCalculate the size in bytes.')
+      .replace(/^Join ([ABC]+) and ([ABC]+) into one row with no gap\. (Run-length encoding uses .+)\n(.+)$/,
+        'The following two sequences are joined with no gap.\n$1   $2\n$3\n$4')
       .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
       .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
       .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
@@ -494,6 +512,8 @@ window.ExamLayout=(()=>{
     node.className='bit-word exam-word';
     node.setAttribute('role','img');
     node.setAttribute('aria-label',compact(raw).split('').join(' '));
+    if(mode==='cells'||mode==='groups')raw=compact(raw);
+    if(compact(raw).length>=16)node.classList.add('exam-wide');
     if(mode==='cells'){
       node.classList.add('exam-cells');
       for(const digit of raw){
@@ -520,7 +540,9 @@ window.ExamLayout=(()=>{
     const source=host.textContent;
     if(!kind&&!binaryContext.test(source)&&!/^\s*(?:[01]{7,8}|[01]{12})\s*$/.test(source)&&!/(?:\b[01]{4} ){1,4}[01]{4}\b/.test(source))return;
     const floating=kind==='float'||/mantissa|exponent/i.test(source);
-    const register=/^A register contains the following 8-bit/.test(source);
+    const register=/^A register contains the following (?:8|four)-bit/.test(source);
+    // An IPv6 address, denary quantity, instruction literal or code listing is never a bit field.
+    if(/^(?:PRE|CODE|INPUT|TEXTAREA)$/.test(host.tagName))return;
     for(const node of [...host.childNodes]){
       if(node.nodeType!==3)continue;
       const text=node.data,doc=host.ownerDocument;
@@ -528,15 +550,18 @@ window.ExamLayout=(()=>{
       const fragment=doc.createDocumentFragment();
       for(const match of text.matchAll(pattern)){
         const raw=match[0],i=match.index,before=text.slice(0,i);
+        const after=text.slice(i+raw.length);
+        if(/:[a-f\d]*$/i.test(before)&&/^[a-f\d]*:/i.test(after)||/(?:[a-f\d]{1,4}:){2,}$/i.test(before))continue;
         if(raw.includes('.')&&!floating)continue;
-        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&kind!=='binary')continue;
-        if(/^\s*(?:bytes?|kB|KiB|MB|Hz|pixels?|seconds?|ms)\b/i.test(text.slice(i+raw.length)))continue;
+        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&!['binary','register','memory','bcd'].includes(kind))continue;
+        if(/^\s*(?:bytes?|[kmgt]i?B|[kmg]?Hz|pixels?|seconds?|ms|colours|samples|bits? per second)\b/i.test(after))continue;
+        if(/(?:denary|base 10|[=×÷])\s*$/i.test(before)&&raw.length===4&&!floating&&kind!=='binary')continue;
         if(/[\d.]\.$/.test(before)||/^\.\d/.test(text.slice(i+raw.length)))continue;
-        // Whitespace in source material remains significant. Add four-bit
-        // gaps only in explicit BCD workings or grouped code-point examples.
-        const grouped=/^(?:[01]{4}){2,5}$/.test(raw)&&
-          (kind==='bcd'||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
-        const bits=word(doc,raw,register?'cells':grouped?'groups':'');
+        // Preserve printed groups. Only add new gaps in explicit working,
+        // memory data columns and the referenced Unicode examples.
+        const grouped=/^(?:[01]{4}){2,5}$/.test(compact(raw))&&
+          (kind==='bcd'||kind==='memory'||raw.includes(' ')||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
+        const bits=word(doc,raw,register||kind==='register'?'cells':grouped?'groups':'');
         if(before.endsWith('\n')&&!text.slice(i+raw.length).split('\n')[0].trim())bits.classList.add('exam-operand');
         fragment.append(before.slice(from),bits);
         from=i+raw.length;
@@ -545,13 +570,30 @@ window.ExamLayout=(()=>{
     }
   }
   function render(host,text,writer){
-    const pair=host.tagName==='H2'&&/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text);
-    const printed=pair&&host.parentNode?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
-    const pixels=printed.match(/^The following row of pixels is compressed.*\n([BW]+)\n/);
-    if(pixels)host.classList.add('exam-pixels');
-    if(printed!==text)host.classList.add('exam-stem');
+    const pair=/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text)||
+      /^A floating-point number has mantissa (0\.[01]+) in binary and exponent ([01]+) in three-bit two’s complement\. What is its denary value\?$/.exec(text);
+    const full=pair&&host.parentNode&&!['SPAN','BUTTON','STRONG'].includes(host.tagName);
+    const printed=full?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
+    const pixels=printed.match(/^The following (?:row of pixels|two sequences).*\n([BW]+|[ABC]+   [ABC]+)\n/);
+    const sum=printed.match(/\n([01]{4,16})\n\+ ([01]{4,16})\n/);
+    host.classList.toggle('exam-stem',printed!==text||/^(?:A register contains the following |Convert the following unsigned binary integer)/.test(printed));
+    if(host.matches('h1,h2,.hw-prompt,.repair-prompt,.recap-prompt,.studio-preview,.remix-copy,.recall-prompt,.lab-question'))host.classList.add('exam-task');
     if(writer)writer(host,printed);
     else host.textContent=printed;
+    if(sum){
+      // Use the given operands only. A denary addition must not reveal the conversion.
+      const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(sum[0]));
+      if(row){
+        const data=row.splitText(row.data.indexOf(sum[0]));
+        data.splitText(sum[0].length);
+        const doc=host.ownerDocument,stack=doc.createElement('span');
+        stack.className='exam-addition';
+        const sign=doc.createElement('span');
+        sign.textContent='+';
+        stack.append(word(doc,sum[1]),sign,word(doc,sum[2]));
+        data.replaceWith(stack);
+      }
+    }
     if(pixels){
       const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(pixels[1]));
       if(row){
@@ -563,7 +605,45 @@ window.ExamLayout=(()=>{
       }
     }
     decorate(host);
-    if(pair&&host.parentNode)fields(host.parentNode,[pair.slice(1)]);
+    if(full)fields(host.parentNode,[pair.slice(1)]);
+  }
+  // Render existing labels in previews without reading or rewriting saved work.
+  function preview(host){
+    render(host,host.textContent);
+    return host;
+  }
+  function option(host,prompt){
+    decorate(host,/mantissa|exponent/i.test(prompt)?'float':/^[01]{4,}(?: [01]{4})*$/.test(host.textContent)?'binary':'');
+    return host;
+  }
+  // These lines are scratch space, with no name or storage handler. Only the
+  // original final-answer control goes through the checker.
+  function working(form,item){
+    if(item.format!=='denary'||!/\bCalculate\b/.test(stem(item.prompt)))return;
+    const doc=form.ownerDocument,label=doc.createElement('label');
+    label.className='exam-working';
+    label.append('Working');
+    const note=doc.createElement('span');
+    note.textContent='Optional · not saved';
+    const space=doc.createElement('textarea');
+    space.rows=2;space.autocomplete='off';space.spellcheck=false;
+    space.maxLength=1200;
+    label.append(note,space);form.before(label);
+  }
+  // Teacher-authored questions retain their exact text and line breaks. Keep
+  // code separate so literals, indentation and line numbers cannot be regrouped.
+  function written(host){
+    const text=host.textContent;
+    const listing=/(?:^|\n)(?=(?:DECLARE |FOR |WHILE |REPEAT\b|PROCEDURE |FUNCTION |class \w+[:(]|def \w+\(|\w+ ← ))/.exec(text);
+    if(!listing){decorate(host);return;}
+    const start=listing.index+listing[0].length;
+    const tail=text.slice(start).search(/\n(?=(?:State|Give|Calculate|Show|Write|Identify|Explain|Describe|What) )/);
+    const end=tail<0?text.length:start+tail;
+    const code=host.ownerDocument.createElement('code');
+    code.className='exam-listing';
+    code.textContent=text.slice(start,end);
+    host.replaceChildren(text.slice(0,start),code,text.slice(end));
+    decorate(host);
   }
   function input(el,width){
     el.classList.add('exam-input');
@@ -595,12 +675,47 @@ window.ExamLayout=(()=>{
     }
     host.append(table);
   }
-  function example(host,text,add){
+  // Convert only recognised formats with a full, rectangular set of rows.
+  // The paper may label the vertical axis A or C. Keep its actual order.
+  function dataTable(host,text){
+    const lines=text.split('\n'),start=/^Head = \d+$/.test(lines[0])?1:0;
+    const name=lines[start]||'';
+    const map=/^[AC] +00 +01 +11 +10$/.test(name);
+    if(!map&&!/^(?:Index  +(?:Data|Team|1)|Job  +Arrival|Page  +Frame|Node  +(?:g|Previous))/.test(name))return false;
+    const note=lines.at(-1)==='– means empty';
+    const rows=lines.slice(start,note?-1:undefined).map(row=>row.trim().split(/ {2,}/));
+    if(rows.length<2||rows.some(row=>row.length!==rows[0].length))return false;
+    const doc=host.ownerDocument,table=doc.createElement('table');
+    table.className='exam-data'+(map?' exam-map':'');
+    if(start)table.createCaption().textContent=lines[0];
+    const head=table.createTHead(),body=table.createTBody();
+    rows.forEach((row,r)=>{
+      const tr=(r?body:head).insertRow();
+      row.forEach((value,i)=>{
+        const cell=doc.createElement(!r||!i?'th':'td');
+        if(!r||!i)cell.scope=r?'row':'col';
+        if(map&&!r&&!i){
+          const pair=value==='A'?'BC':'AB';
+          cell.setAttribute('aria-label','Rows '+value+', columns '+pair);
+          for(const label of [value,pair]){
+            const span=doc.createElement('span');span.textContent=label;cell.append(span);
+          }
+        }else cell.textContent=value;
+        tr.append(cell);
+      });
+    });
+    host.append(table);
+    if(note)host.append(lines.at(-1));
+    return true;
+  }
+  function example(host,text,add,cls='recap-round-code'){
+    if(dataTable(host,text))return;
     const match=/^Mantissa +([01]\.[01]+)\nExponent +([01]+)$/.exec(text);
     if(match)return fields(host,[match.slice(1)]);
-    add(host,'pre','recap-round-code',text);
+    const code=add(host,'pre',cls,text);
+    if(/^Before +[01]\.[01]+/.test(text))code.classList.add('exam-normalise');
   }
-  return Object.freeze({stem,render,decorate,answer,input,fields,example});
+  return Object.freeze({stem,render,preview,option,written,decorate,answer,input,fields,example,working});
 })();
 
 ;
@@ -2153,6 +2268,7 @@ window.GoalRecap = (() => {
     if(choice){
       input=window.GuestNetworks.choices(form,row.item,add).querySelector('input');
     }else{
+      window.ExamLayout?.working(form,row.item);
       const field = add(form,'label','field');
       input = add(field,'input');
       input.placeholder = 'Try again';
@@ -3348,7 +3464,7 @@ window.SavedShelf = (() => {
         const tag=add(content,'span','shelf-meta',item.type+' · '+item.topic);
         tag.title=item.topic;
         const preview=add(content,'span','shelf-preview',item.prompt);
-        if(['practice','follow'].includes(item.ref.kind))window.ExamLayout?.render(preview,item.prompt);
+        window.ExamLayout?.preview(preview);
         const label=add(content,'span','shelf-go',item.action);
         label.setAttribute('aria-hidden','true');
         content.setAttribute('aria-label',item.action+' · '+tag.textContent+' · '+item.prompt);
@@ -3941,6 +4057,7 @@ window.WarmupView=(()=>{
       form.autocomplete='off';
       input=networks.choices(form,item,add).querySelector('input');
     }else{
+      window.ExamLayout?.working(form,item);
       const field=add(form,'label','field');
       input=add(field,'input');
       input.name='answer';input.autocomplete='off';input.spellcheck=false;
@@ -4934,7 +5051,7 @@ window.CasePractice=(()=>{
   function choose(host,{question,choices,kind,cta,submit}){
     const form=add(host,'form','case-form');
     const group=add(form,'fieldset','case-choices '+kind);
-    add(group,'legend','',question);
+    add(group,'legend','',question==='Choose one answer'?'Tick (✓) one box.':question);
     const list=add(group,'div','case-options');
     let selected;
     choices.forEach((text,index)=>{
@@ -4948,7 +5065,7 @@ window.CasePractice=(()=>{
         confirm.disabled=false;
       };
       const mark=kind==='steps'?(index===3?'':index+1):kind==='marks'?index:'ABC'[index];
-      const token=add(opt,'span','case-token',mark);
+      const token=kind==='reasons'?add(opt,'span','case-token exam-tick'):add(opt,'span','case-token',mark);
       token.setAttribute('aria-hidden','true');
       if(kind==='steps'&&index===3){
         const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -5017,7 +5134,8 @@ window.CasePractice=(()=>{
     notation(add(solution,'p',''),item.why);
     const details=add(host,'details','case-revisit');
     add(details,'summary','','See the original question');
-    add(details,'p','',item.prompt);
+    const prompt=add(details,'p','',item.prompt);
+    window.ExamLayout?.preview(prompt);
     lines(details,item,mode==='beat',true);
     const note=!persistent?'':(perfect?count+' / '+size(mode)+' cases solved':'Saved in Mistakes · Retry when ready');
     if(note)add(host,'p','case-stats',note);
@@ -5983,7 +6101,8 @@ window.CSLab=(()=>{
       [...progress.children].forEach((e,i)=>e.classList.toggle('lit',n>i));
       add(stage,'p','eyebrow',n<3?['1 of 3 · Predict','2 of 3 · Compare','3 of 3 · Quick check'][n]:'Lab result');
       if(step==='predict'){
-        add(stage,'h2','case-prompt',item.prompt);
+        const prompt=add(stage,'h2','case-prompt',item.prompt);
+        window.ExamLayout?.preview(prompt);
         media.mount(stage,id>1,api)(item.start);
         window.CasePractice.choose(stage,{question:'Your prediction',choices:item.choices,kind:'reasons',cta:'Test my prediction',submit:value=>{
           if(!update(state,id,'predict',value,day(),save))return false;
@@ -5993,7 +6112,8 @@ window.CSLab=(()=>{
       }else if(step==='compare'){
         compare(stage,id,api,()=>draw('check'));
       }else if(step==='check'){
-        add(stage,'h2','case-prompt',question);
+        const prompt=add(stage,'h2','case-prompt',question);
+        window.ExamLayout?.preview(prompt);
         window.CasePractice.choose(stage,{question:'Choose one answer',choices,kind:'reasons',cta:'Check answer',submit:value=>{
           if(!update(state,id,'finish',value===key,day(),save))return false;
           draw('result',value);return true;
@@ -6005,7 +6125,8 @@ window.CSLab=(()=>{
         const summary=add(verdict,'div','');
         add(summary,'h2','',row.correct?(row.missed?'Corrected':done(state)===4?'All four labs solved!':'Lab solved'):'One more look');
         add(summary,'p','',persistent?row.correct?done(state)+' / 4 labs solved':'Saved in Mistakes':'Progress is temporary');
-        add(stage,'p','lab-question',question);
+        const prompt=add(stage,'p','lab-question',question);
+        window.ExamLayout?.preview(prompt);
         const solution=add(stage,'div','case-solution');
         if(!row.correct&&selected!==undefined)add(solution,'p','case-incorrect','You chose “'+choices[selected]+'”');
         add(solution,'strong','case-best',choices[key]);
@@ -6066,7 +6187,7 @@ window.StudioBits=(()=>{
       {value:15*high+b,label:'Use base fifteen',
         why:'F has value 15. Counting zero as well gives 16 different digits and a place weight of 16.'});
     return {
-      prompt:'What is the unsigned denary value of the hexadecimal byte '+word+'?',
+      prompt:'Convert the hexadecimal byte '+word+' into unsigned denary.',
       answer,unit:'',hint:'The left digit counts groups of sixteen. The right digit counts units.',
       why:key+'The place weights are 16 and 1, so '+high+' × 16 + '+b+' = '+answer+'.',
       traps
@@ -6086,7 +6207,7 @@ window.StudioBits=(()=>{
       {value:-low,label:'Use sign and magnitude',
         why:'Treating the leading 1 as a minus sign gives −'+low+'. In two’s complement it has the place value −128.'};
     return {
-      prompt:'Read '+word+' as an 8-bit two’s complement number. What is its denary value?',
+      prompt:'Convert the 8-bit two’s complement integer '+word+' into denary.',
       answer,unit:'',hint:'Use a negative weight for the leftmost bit and positive weights for the other bits.',
       why,traps:[
         {value:low+128,label:'Read as unsigned',
@@ -6103,7 +6224,7 @@ window.StudioBits=(()=>{
     const letter=b?letters[a].toLowerCase():letters[a],other=b?letters[a]:letters[a].toLowerCase();
     const answer=base+offset;
     return {
-      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order. What is the denary code for '+(b?'lowercase ':'uppercase ')+letter+'?',
+      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order.\nGive the denary ASCII code for the '+(b?'lower-case ':'upper-case ')+'letter '+letter+'.',
       answer,unit:'',hint:'Count moves from the first letter of the same case. The starting letter is zero moves away.',
       why:letter+' is '+offset+(offset===1?' step':' steps')+' after '+start+'. Add the offset to the starting code. '+base+' + '+offset+' = '+answer+'.',
       traps:[
@@ -6148,7 +6269,7 @@ window.StudioMedia=(()=>{
     const depthRule=depth===1?'One bit gives two codes.':
       `${depth} bits give ${2**depth} codes. One fewer bit gives only ${2**(depth-1)}.`;
     return {
-      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette. How many bytes of packed pixel data are needed?`,
+      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette.\nCalculate the size of the packed pixel data in bytes.`,
       answer:bits/8,unit:'bytes',
       hint:'Find the fewest bits that give enough colour codes. Count all pixels before converting to bytes.',
       why:`${depthRule} ${w} × ${h} × ${depth} ÷ 8 = ${bits/8} bytes.`,
@@ -6167,7 +6288,7 @@ window.StudioMedia=(()=>{
   ],(a,b)=>{
     const rate=rates[a],depth=depths[b],kbits=rate*2*depth;
     return {
-      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. How many kB of packed, uncompressed sample data are needed? Use 1 kB = 1,000 bytes.`,
+      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. Use 1 kB = 1,000 bytes.\nCalculate the size of the packed, uncompressed sample data in kB.`,
       answer:kbits/8,unit:'kB',
       hint:'Count the samples in both seconds. Multiply by the bits per sample, then convert to bytes.',
       why:`${rate} kHz gives ${rate},000 samples per second. ${rate} × 2 × ${depth} = ${kbits} kilobits. ${kbits} ÷ 8 = ${kbits/8} kB.`,
@@ -6189,7 +6310,7 @@ window.StudioMedia=(()=>{
     const pairs=groups.map(g=>g.length+g[0]).join(' ');
     const join=merge?`The ${second[0]} symbols at the join form one run.`:'The symbols differ at the join, so a new run starts.';
     return {
-      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol. How many bytes does the encoded row use?`,
+      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol.\nCalculate the size of the encoded row in bytes.`,
       answer:2*runs,unit:'bytes',
       hint:'Check the two symbols at the join. Start a new run only when the symbol changes.',
       why:`${join} ${row} becomes ${pairs}. ${runs} runs × 2 = ${2*runs} bytes.`,
@@ -6464,6 +6585,7 @@ window.StudioEditor=(()=>{
           for(const text of values)add(parts,'span','studio-value',text);
         }
         prompt.textContent=family.make(d.a,d.b).prompt;
+        window.ExamLayout?.preview(prompt);
       }
       family.fields.forEach(({name,values},i)=>{
         const key=i?'b':'a';
@@ -6492,7 +6614,9 @@ window.StudioEditor=(()=>{
       add(key,'span','','Correct answer');add(key,'strong','',format(item,item.answer));
       const reveal=add(body,'details','studio-reason');
       add(reveal,'summary','','Check the working');
-      add(reveal,'p','',item.prompt);add(reveal,'p','',item.why);
+      const prompt=add(reveal,'p','',item.prompt);
+      window.ExamLayout?.preview(prompt);
+      add(reveal,'p','',item.why);
       const list=add(body,'div','studio-traps');
       const [min,max]=codes.bounds[d.kind];
       const other=add(body,'form','studio-custom');
@@ -6550,6 +6674,7 @@ window.StudioEditor=(()=>{
       const {item}=row;
       const values=codes.options(row);
       const question=add(body,'p','studio-preview',item.prompt);
+      window.ExamLayout?.preview(question);
       const shelf=window.StudioLog.list(state).mine;
       if(!shelf.includes(id)&&shelf.length===window.StudioLog.mineLimit){
         add(body,'p','studio-warning','My questions is full. Remove a saved design to make room. Your draft stays in this tab.');
@@ -6669,108 +6794,108 @@ window.StudioRemix=(()=>{
   const versions=[
     // Number systems
     [/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
-      'How many extra bytes in $1 KiB over $1 kB?',
-      'Compare $1 KiB with $1 kB.\nHow many extra bytes does the KiB amount hold?',
+      'Calculate the difference, in bytes, between $1 KiB and $1 kB.',
+      'Two files have sizes of $1 KiB and $1 kB.\nCalculate how many more bytes the first file contains.',
       'Find the difference in bytes for one unit of each kind.\nMultiply that difference by the number of units.'],
     [/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
-      'Write denary $1 in unsigned 8-bit binary. Keep leading zeros.',
-      'Start with denary $1.\nConvert it to unsigned binary.\nUse all 8 bits, including leading zeros.',
+      'Convert the denary integer $1 to unsigned 8-bit binary.',
+      'An unsigned integer is stored using 8 bits.\nGive the binary representation of the denary integer $1.',
       'Start at the largest place value that fits in one byte.\nWork left to right, halving the place value each time.'],
     [/^Convert the binary byte ([01]{8}) to exactly two hexadecimal digits\.$/,
-      'Write binary $1 as exactly two hexadecimal digits.',
-      'Read this binary byte.\n$1\nWrite two hexadecimal digits, keeping any leading zero.',
+      'Convert the positive binary integer $1 into two hexadecimal digits.',
+      'Convert the following unsigned binary integer into hexadecimal. Give two digits.\n$1',
       'Split the byte into two equal groups.\nConvert each group to one hex digit, starting on the left.'],
     [/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d{2}) in 8 bits\.$/,
-      'Encode denary $1 in 8 bits using 8421 BCD.',
-      'A display shows the denary number $1.\nIt uses 8421 binary coded decimal (BCD).\nWhich 8 bits does it store?',
+      'Convert the denary number $1 to 8-bit Binary Coded Decimal (8421 BCD).',
+      'A display uses 8421 Binary Coded Decimal (BCD).\nGive the 8-bit representation of the denary number $1.',
       'Separate the tens from the units.\nEncode each digit in four bits and put the tens first.'],
 
     // Signed integers
     [/^Represent denary (-\d+) in 8-bit one's complement\.$/,
-      "Use 8-bit one's complement for denary $1.",
-      "The denary value is $1.\nUse one's complement.\nWrite the full 8-bit pattern.",
+      'Convert the denary integer $1 into 8-bit one’s complement.',
+      'An integer is stored using 8-bit one’s complement.\nGive the binary representation of the denary integer $1.',
       'Write the positive magnitude as an eight-bit number.\nFlip each bit, including any leading zeros.'],
     [/^Represent denary (-\d+) in 8-bit two's complement\.$/,
-      "Use 8-bit two's complement for denary $1.",
-      "The denary value is $1.\nUse two's complement.\nWrite the full 8-bit pattern.",
+      'Convert the denary integer $1 into 8-bit two’s complement.',
+      'An integer is stored using 8-bit two’s complement.\nGive the binary representation of the denary integer $1.',
       'Write the positive magnitude in eight bits and flip every bit.\nAdd one, keeping the result to eight bits.'],
     [/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
-      "Read $1 as 8-bit two's complement. Give its signed denary value.",
-      "A register holds $1.\nIt uses 8-bit two's complement.\nWhat signed denary value is stored?",
+      'Convert the 8-bit two’s complement integer $1 into denary.',
+      'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.',
       'Give the leftmost bit a negative weight.\nAdd the positive weights of the other bits that are set.'],
     [/^An 8-bit two's complement adder adds (\+\d+) and (\+\d+) and keeps the low 8 bits\. What signed denary value is stored\?$/,
-      "Add $1 and $2 in 8-bit two's complement. Read the low 8 bits as signed denary.",
-      "An 8-bit two's complement adder adds $1 and $2.\nKeep only the low 8 bits.\nWhat signed denary value do these bits represent?",
+      'Add $1 and $2 using 8-bit two’s complement. Give the signed denary value of the least significant 8 bits.',
+      'The denary integers $1 and $2 are added using 8-bit two’s complement.\nOnly the least significant 8 bits are stored.\nGive the signed denary value stored.',
       'Write the sum in binary and keep its rightmost byte.\nRead the leading bit of that byte with a negative weight.'],
 
     // Character encoding
     [/^Capital ([A-Z]) has ASCII code (\d+) in denary\. Capital letters have consecutive codes in alphabetical order\. Write the 7-bit ASCII code for capital ([A-Z])\.$/,
-      'Capital $1 is ASCII $2 in denary. Capitals have consecutive codes in alphabetical order. Give capital $3 in 7-bit ASCII.',
-      'The denary ASCII code for capital $1 is $2.\nCapital letters have consecutive codes in alphabetical order.\nFind the code for capital $3.\nWrite the result as a 7-bit binary number.',
+      'The ASCII code for $1 is denary $2. Capital letters have consecutive codes in alphabetical order. Give the 7-bit ASCII code for $3.',
+      'Capital letters have consecutive ASCII codes in alphabetical order.\nThe code for $1 is denary $2.\nGive the code for $3 as a 7-bit binary number.',
       'Count the moves from the first capital letter to the second.\nAdd the moves to the given code, then convert it to binary.'],
     [/^Lowercase a has ASCII code 97 in denary\. Lowercase letters have consecutive codes in alphabetical order\. Which lowercase letter has denary ASCII code (\d+)\?$/,
-      'Lowercase a is ASCII 97 in denary. Lowercase codes follow alphabetic order with no gaps. Which lowercase letter has code $1?',
-      'Start with lowercase a at denary ASCII code 97.\nLowercase letters have consecutive codes in alphabetical order.\nThe target code is $1 in denary.\nWhich lowercase letter is it?',
+      'The ASCII code for a is denary 97. Lower-case letters have consecutive codes in alphabetical order. Identify the letter with denary code $1.',
+      'Lower-case letters have consecutive ASCII codes in alphabetical order.\nThe code for a is denary 97.\nIdentify the letter with denary code $1.',
       'Subtract the starting code from the target code.\nMove that many letters forward from lowercase a.'],
     [/^A UTF-8 label contains only (\d+) ASCII letters \(1 byte each\) and (\d+) Chinese (characters?) \(3 bytes each\)\. How many bytes does it use\?$/,
-      'Find the UTF-8 size in bytes of $1 ASCII letters at 1 byte each and $2 Chinese $3 at 3 bytes each.',
-      'A UTF-8 label contains only these characters.\n$1 ASCII letters at 1 byte each\n$2 Chinese $3 at 3 bytes each\nHow many bytes does the label use?',
+      'Calculate the size in bytes of a UTF-8 label containing only $1 ASCII letters at 1 byte each and $2 Chinese $3 at 3 bytes each.',
+      'A UTF-8 label contains only the following characters.\n$1 ASCII letters at 1 byte each\n$2 Chinese $3 at 3 bytes each\nCalculate the size of the label in bytes.',
       'Multiply each group’s character count by its bytes per character.\nAdd the two byte totals.'],
     [/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
-      'Pack $1 ASCII codes of 7 bits each. Only the last byte may have unused bits. How many bytes?',
-      'There are $1 ASCII codes of 7 bits each.\nPack the codes without gaps. Only the last byte may have unused bits.\nHow many whole bytes are needed?',
+      'A file contains $1 packed 7-bit ASCII codes. Only the last byte may contain unused bits. Calculate the file size in bytes.',
+      'A file contains $1 ASCII codes of 7 bits each.\nThe codes are stored without gaps. Only the final byte may contain unused bits.\nCalculate the file size in bytes.',
       'Find the total bit count before padding.\nDivide by eight and round up if any bits remain.'],
 
     // Images
     [/^A bitmap uses (\d+) colours\. What is the minimum fixed colour depth\?$/,
-      'Find the minimum fixed bit depth for a $1-colour bitmap.',
-      'A bitmap has $1 colours.\nEvery pixel uses the same number of bits.\nWhat is the minimum colour depth in bits per pixel?',
+      'State the minimum colour depth in bits per pixel for a bitmap with $1 colours.',
+      'A bitmap uses $1 colours. Each pixel uses the same number of bits.\nCalculate the minimum number of bits needed to store one pixel.',
       'Start with one bit and double the number of codes for each extra bit.\nStop as soon as every colour has its own code.'],
     [/^A vector file has a header of (\d+) bytes and (\d+) circles\. Each circle stores x, y and radius \((\d+) B each\) and a 3-byte RGB fill\. How many bytes does the file use\?$/,
-      'A vector file has a $1-byte header and $2 circles. Each stores x, y and radius ($3 B each) plus a 3-byte RGB fill. Find the total bytes.',
-      'The vector file has a $1-byte header and $2 circles.\nFor each circle, x, y and radius each take $3 B.\nEach circle also has a 3-byte RGB fill.\nHow many bytes does the file use?',
+      'A vector file has a $1-byte header and $2 circles. Each circle stores x, y and radius ($3 B each) and a 3-byte RGB fill. Calculate the file size in bytes.',
+      'A vector file contains a $1-byte header and $2 circles.\nFor each circle, x, y and radius each use $3 B. The RGB fill uses 3 bytes per circle.\nCalculate the total file size in bytes.',
       'Add the three number fields and the fill to size one circle.\nMultiply by the circle count and add the header once.'],
     [/^An uncompressed icon is 8 × (\d+) pixels at (\d+) (bits?) per pixel\. The header takes (\d+) bytes\. Find the file size in bytes, assuming no padding\.$/,
-      'An uncompressed 8 × $1 icon uses $2 $3 per pixel and a $4-byte header. Find its size in bytes with no padding.',
-      'The uncompressed icon has 8 × $1 pixels.\nEach pixel uses $2 $3.\nThe file has a $4-byte header and no padding.\nHow many bytes does the file use?',
+      'An uncompressed 8 × $1 pixel icon uses $2 $3 per pixel and a $4-byte header. Calculate its file size in bytes without padding.',
+      'An uncompressed icon measures 8 × $1 pixels.\nEach pixel uses $2 $3. The file has a $4-byte header and no padding.\nCalculate the file size in bytes.',
       'Multiply the pixel count by the bits per pixel.\nConvert the result to bytes before adding the header.'],
     [/^A file of (\d+) bytes contains only a header of (\d+) bytes and an uncompressed icon measuring 8 × (\d+) pixels\. Find its fixed colour depth, assuming no padding\.$/,
-      'A $1-byte file holds only a $2-byte header and an uncompressed 8 × $3 icon. Without padding, how many fixed bits per pixel?',
-      'The entire file is $1 bytes.\nIt contains only a $2-byte header and an 8 × $3 pixel icon.\nThere is no compression or padding.\nFind the fixed colour depth in bits per pixel.',
+      'A $1-byte file contains only a $2-byte header and an uncompressed 8 × $3 pixel icon. There is no padding. Calculate the colour depth in bits per pixel.',
+      'The file size of a bitmap is $1 bytes.\nThe file contains only a $2-byte header and an 8 × $3 pixel icon. There is no compression or padding.\nCalculate the colour depth in bits per pixel.',
       'Subtract the header and convert the remaining bytes to bits.\nDivide by the total number of pixels.'],
 
     // Sound
     [/^Each sound sample uses (\d+) bits\. How many amplitude levels are possible\?$/,
-      'How many amplitude levels can a $1-bit sound sample represent?',
-      'A sound sample records the signal level at one instant.\nEach sample uses $1 bits.\nHow many different amplitude levels can it represent?',
+      'Calculate the number of amplitude levels that a $1-bit sound sample can represent.',
+      'Each sample of a sound uses $1 bits.\nCalculate the number of different amplitude levels that can be represented.',
       'Count the possible bit patterns, including all zeros.\nEach pattern represents one amplitude level.'],
     [/^A recorder has two channels, left and right\. It samples each at (\d+) kHz for (\d+) ms\. How many samples are on the left channel\?$/,
-      'Two channels are sampled at $1 kHz each for $2 ms. How many samples are on the left channel alone?',
-      'A recorder has two channels, left and right.\nIt samples each channel at $1 kHz for $2 ms.\nHow many samples does it record on the left channel?',
+      'A recorder samples each of two channels at $1 kHz for $2 ms. Calculate the number of samples taken on the left channel.',
+      'A sound recording has two channels, left and right.\nThe sampling rate for each channel is $1 kHz. The duration is $2 ms.\nCalculate the number of samples taken on the left channel.',
       'Express the rate as samples per millisecond on one channel.\nMultiply by the number of milliseconds.'],
     [/^A sound clip lasts (\d+) ms and has two channels\. Each channel is sampled at (\d+) kHz \(\2 samples per ms\) using (\d+) bits per sample\. How many bytes of uncompressed audio are needed for both channels in total\?$/,
-      'A $1 ms clip has two channels at $2 kHz each ($2 samples per ms per channel) and $3 bits per sample. How many uncompressed audio bytes in total?',
-      'A clip lasts $1 ms and has two channels.\nEach channel is sampled at $2 kHz ($2 samples per ms).\nEach sample takes $3 bits.\nHow many bytes of uncompressed audio do both channels need in total?',
+      'A $1 ms recording has two channels sampled at $2 kHz ($2 samples per ms) per channel and $3 bits per sample. Calculate the uncompressed size of both channels in bytes.',
+      'A recording lasts $1 ms and has two channels.\nEach channel is sampled at $2 kHz ($2 samples per ms). The sampling resolution is $3 bits per sample.\nCalculate the total size of the uncompressed data for both channels in bytes.',
       'Find the sample count for one channel and double it.\nMultiply by bits per sample, then convert the total to bytes.'],
     [/^A recording has one channel and contains (\d+) kB of uncompressed audio at (\d+) kHz and (\d+) bits per sample\. How long is it in seconds\? Use 1 kB = 1000 bytes\.$/,
-      'A $1 kB uncompressed clip has one channel at $2 kHz and $3 bits per sample. Find its length in seconds. Use 1 kB = 1000 bytes.',
-      'One channel contains $1 kB of uncompressed audio.\nIt uses $2 kHz and $3 bits per sample.\nUse 1 kB = 1000 bytes.\nHow many seconds does the clip last?',
+      'A recording has one channel with $1 kB of uncompressed audio at $2 kHz and $3 bits per sample. Use 1 kB = 1000 bytes. Calculate the duration in seconds.',
+      'A recording has one channel containing $1 kB of uncompressed sound data.\nThe sampling rate is $2 kHz and the sampling resolution is $3 bits. Use 1 kB = 1000 bytes.\nCalculate the duration of the recording in seconds.',
       'Find the number of bytes recorded in one second at this rate.\nDivide the total bytes by the bytes per second.'],
     [/^Encode the row ([BW]+) using run-length encoding\. Each run stores a 1-byte count and a 1-byte colour\. How many bytes are needed\?$/,
-      'Encode $1 with RLE. Each run needs 1 byte for count and 1 byte for colour. How many bytes in total?',
-      'Read the row from left to right.\n$1\nRun-length encoding stores a 1-byte count and a 1-byte colour per run.\nHow many bytes are needed?',
+      'The row $1 is compressed using run-length encoding. Each run stores a 1-byte count and a 1-byte colour. Calculate the size in bytes.',
+      'The following row of pixels is compressed using run-length encoding.\n$1\nEach run stores a 1-byte count and a 1-byte colour.\nCalculate the size of the compressed row in bytes.',
       'Mark a boundary wherever the colour changes.\nCount the runs and include both fields for every run.'],
     [/^A row has (\d+) identical pixels\. One RLE byte stores a colour and a count from 1 to 15\. What is the minimum size in bytes\?$/,
-      'Encode $1 identical pixels. Each RLE byte holds a colour and a count from 1 to 15. Find the fewest bytes.',
-      'A row contains $1 identical pixels.\nEach RLE byte stores both colour and count.\nThe count ranges from 1 to 15.\nWhat is the minimum size in bytes?',
+      'A row contains $1 identical pixels. Each byte stores a colour and a count from 1 to 15. Calculate the minimum size of the encoded row in bytes.',
+      'A row contains $1 identical pixels.\nRun-length encoding stores the colour and a count from 1 to 15 in each byte.\nCalculate the minimum number of bytes required.',
       'Fill each run to the maximum count when possible.\nAllow one more byte if any pixels remain.'],
     [/^A word of (\d+) bytes occurs (\d+) times\. Replace each occurrence with a 1-byte code\. Store the word and its code once in a dictionary\. How many bytes are saved\?$/,
-      'A $1-byte word appears $2 times. Use a 1-byte code each time. Store the word and code once in a dictionary. How many bytes are saved?',
-      'A $1-byte word occurs $2 times.\nReplace every copy with a 1-byte code.\nStore one dictionary entry containing the word and code.\nHow many bytes are saved overall?',
+      'A $1-byte word occurs $2 times. A 1-byte code replaces each occurrence. The dictionary stores the word and its code once. Calculate the number of bytes saved.',
+      'A word of $1 bytes occurs $2 times in a file.\nEach occurrence is replaced by a 1-byte code. The dictionary contains one copy of the word and its code.\nCalculate the total saving in bytes.',
       'Compare the original word copies with their replacement codes.\nDeduct the cost of the single dictionary entry from the saving.'],
     [/^Compression reduces a file from (\d+) bytes to (\d+) bytes\. What percentage of the original size is saved\?$/,
-      'A $1-byte file compresses to $2 bytes. What percentage of the original size is saved?',
-      'Before compression the file uses $1 bytes.\nAfter compression it uses $2 bytes.\nWhat percentage of the original size was saved?',
+      'A file of $1 bytes is compressed to $2 bytes. Calculate the percentage reduction in file size.',
+      'Before compression a file contains $1 bytes.\nAfter compression it contains $2 bytes.\nCalculate the percentage reduction in file size.',
       'Subtract the compressed size from the original size.\nDivide the saving by the original size and express it as a percentage.']
   ];
 
@@ -6990,6 +7115,7 @@ window.StudioRemixView=(()=>{
     if(typeof custom==='string'&&custom.trim())item.prompt=custom.trim();
     terms(add(panel,'h2','case-prompt remix-copy'),item.prompt);
     const form=add(panel,'form','remix-answer');
+    window.ExamLayout?.working(form,item);
     const field=add(form,'label','field');
     const input=add(field,'input','');
     input.setAttribute('aria-label','Your answer');
@@ -7280,7 +7406,8 @@ window.StudioLibrary=(()=>{
           add(meta,'strong','',topics[row.kind]);
           const badge=corrected?'Corrected':labels[status];
           add(meta,'small','library-'+status,badge+(row.skill!==undefined?' · Rewrite':''));
-          add(copy,'span','studio-question-prompt',row.item.prompt);
+          const prompt=add(copy,'span','studio-question-prompt',row.item.prompt);
+          window.ExamLayout?.preview(prompt);
           if(lead)add(item,'span','library-action',status==='retry'?'Retry':'Try');
           else add(item,'i','lab-chevron').setAttribute('aria-hidden','true');
           return item;
@@ -7387,6 +7514,10 @@ window.QuestionStudio=(()=>{
   }
   function mount(host,api){
     const {add,button,sketch,state,open,exit,target,source,save,day,marks,drafts,topics,cloud}=api;
+    function showQuestion(parent,tag,cls,text){
+      const node=add(parent,tag,cls,text);
+      window.ExamLayout?.preview(node);
+    }
     const panel=add(host,'section','lesson case-panel studio-panel');
     const {mine,plays}=log.list(state);
     const listName=source==='feed'?'Class practice':source==='mine'?'My questions':
@@ -7464,7 +7595,8 @@ window.QuestionStudio=(()=>{
             const cell=add(archived?history:active,'div','studio-submission');
             const detail=add(cell,'div','');
             add(detail,'small','',states[decision]+' · '+title(row));
-            add(detail,'strong','',wording||(custom?'Your wording':row.item.prompt));
+            if(wording||custom)add(detail,'strong','',wording||'Your wording');
+            else showQuestion(detail,'strong','',row.item.prompt);
             if(decision==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+id,'mine'));
             if(archived&&wording&&row.skill!==undefined){
               button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording));
@@ -7482,7 +7614,7 @@ window.QuestionStudio=(()=>{
       if(!mine.length&&!cloud)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
       for(const id of mine){
         const row=codes.parse(id),b=button(panel,'studio-list-item','',()=>manage(id));
-        add(b,'strong','',title(row));add(b,'span','',row.item.prompt);
+        add(b,'strong','',title(row));showQuestion(b,'span','',row.item.prompt);
       }
     }
     function copyDraft(row){
@@ -7495,7 +7627,7 @@ window.QuestionStudio=(()=>{
       if(!current)return start();
       move();bar('Studio','',base);
       add(panel,'h2','case-prompt','You have a draft for this topic');
-      add(panel,'p','studio-preview',codes.tools[row.kind].make(current.a,current.b).prompt);
+      showQuestion(panel,'p','studio-preview',codes.tools[row.kind].make(current.a,current.b).prompt);
       button(panel,'primary','Continue draft',()=>open('#studio/build/'+row.kind));
       button(panel,'lab-link','Replace draft with this question',start);
     }
@@ -7506,7 +7638,7 @@ window.QuestionStudio=(()=>{
       const text=add(intro,'div','');
       add(text,'h2','','Question ready');
       add(text,'p','',title(row));
-      add(panel,'p','studio-preview remix-copy',row.item.prompt);
+      showQuestion(panel,'p','studio-preview remix-copy',row.item.prompt);
       if(row.picks)add(panel,'p','studio-options',codes.options(row).map(n=>format(row.item,n)).join('   ·   '));
       const details=add(panel,'details','studio-reason');
       add(details,'summary','','Answer and working');
@@ -7584,7 +7716,7 @@ window.QuestionStudio=(()=>{
         const titleText=right?(prev?.missed||attempt?'Corrected':'Correct'):'Check the reasoning';
         const h=add(panel,'h2','case-prompt',titleText);
         h.tabIndex=-1;h.focus({preventScroll:true});
-        add(panel,'p','studio-preview remix-copy',item.prompt);
+        showQuestion(panel,'p','studio-preview remix-copy',item.prompt);
         const box=add(panel,'div','case-solution');
         if(!right&&selected!==undefined){
           add(box,'p','case-incorrect','You chose '+format(item,selected)+'.');
@@ -7614,7 +7746,7 @@ window.QuestionStudio=(()=>{
         const top=bar(listName,'Question Studio',exit);
         marks.mount(top,{kind:'studio',id},{compact:true,label:title(row)});
         add(panel,'p','eyebrow',row.post?'Teacher approved · '+title(row):title(row));
-        add(panel,'h2','case-prompt',item.prompt);
+        showQuestion(panel,'h2','case-prompt',item.prompt);
         const details=add(panel,'details','studio-reason');
         add(details,'summary','','Hint');add(details,'p','',item.hint);
         const values=codes.options(row,attempt);
@@ -8263,9 +8395,9 @@ window.TopicBoard=(()=>{
       const stage=add(root,'div','topic-board-stage');
       const task=add(stage,'div','topic-board-task');
       const question=add(task,'h1','topic-board-prompt',item.prompt);
+      window.ExamLayout?.preview(question);
       question.tabIndex=-1;
-      if(topic.id==='floating'&&item.code?.startsWith('Mantissa')&&window.ExamLayout)
-        window.ExamLayout.example(task,item.code,add);
+      if(item.code&&window.ExamLayout)window.ExamLayout.example(task,item.code,add,'topic-board-code');
       else if(item.code)add(task,'pre','topic-board-code',item.code);
       const choices=add(stage,'div','topic-board-choices');
       choices.setAttribute('role','group');
@@ -8284,7 +8416,8 @@ window.TopicBoard=(()=>{
         option.setAttribute('aria-pressed','false');
         option.setAttribute('aria-keyshortcuts',letters[i]);
         add(option,'span','topic-board-letter',letters[i]);
-        add(option,'span','topic-board-value',value);
+        const text=add(option,'span','topic-board-value',value);
+        window.ExamLayout?.option(text,item.prompt);
         return option;
       });
       function select(i){
@@ -8593,9 +8726,10 @@ window.RecapRound=(()=>{
       add(meta,'span','',(retry?'Retry ':'')+(position+1)+' of '+total);
       segments[slot].className='current';
       const prompt=add(stage,'h2','case-prompt',item.prompt);
+      window.ExamLayout?.preview(prompt);
       prompt.tabIndex=-1;
       if(item.code){
-        if(item.id==='floating'&&window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
+        if(window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
         else add(stage,'pre','recap-round-code',item.code);
       }
       const hint=retry?add(stage,'div','recap-round-tip'):null;
@@ -8605,7 +8739,7 @@ window.RecapRound=(()=>{
       }
       const form=add(stage,'form','case-form');
       const group=add(form,'fieldset','case-choices');
-      add(group,'legend','case-read','Choose one answer');
+      add(group,'legend','exam-legend','Tick (✓) one box.');
       const options=add(group,'div','case-options');
       // Rotate every answer on the second attempt. Keep the original indices
       // for scoring, even when several items cover the same topic.
@@ -8618,9 +8752,9 @@ window.RecapRound=(()=>{
         radio.value=String(i);
         radio.required=true;
         radio.onchange=()=>{if(radio.checked)check.disabled=false;};
-        add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
+        add(label,'span','case-token exam-tick').setAttribute('aria-hidden','true');
         const text=add(label,'span','case-choice-text',item.choices[choice]);
-        if(item.id==='floating'&&/mantissa/i.test(item.prompt))window.ExamLayout?.decorate(text,'float');
+        window.ExamLayout?.option(text,item.prompt);
         return radio;
       });
       const check=add(form,'button','primary','Check answer');
@@ -8645,8 +8779,12 @@ window.RecapRound=(()=>{
         const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
         feedback.tabIndex=-1;
         add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
-        if(!correct)add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
-        add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        if(!correct){
+          const pick=add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
+          window.ExamLayout?.option(pick,item.prompt);
+        }
+        const key=add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        window.ExamLayout?.option(key,item.prompt);
         add(feedback,'p','recap-round-why',item.why);
         const next=position+1<total;
         if(next||(!retry&&missed.length)){
@@ -8869,10 +9007,12 @@ window.TopicReview=(()=>{
       if(q){
         const why=add(row,'details','topic-original');
         add(why,'summary','','Question and explanation');
-        add(why,'p','',q.prompt);
+        const prompt=add(why,'p','',q.prompt);
+        window.ExamLayout?.preview(prompt);
         if(q.code&&window.ExamLayout)window.ExamLayout.example(why,q.code,add);
         else if(q.code)add(why,'pre','recap-round-code',q.code);
-        add(why,'strong','','Answer · '+q.choices[q.answer]);
+        const key=add(why,'strong','','Answer · '+q.choices[q.answer]);
+        window.ExamLayout?.option(key,q.prompt);
         add(why,'p','solution',q.why);
         if(!item.correct)button(why,'small-btn','Topic practice',()=>open(item.id));
       }
@@ -9450,7 +9590,8 @@ window.OOPPractice=(()=>{
     const prompt=add(grid,'article','oop-brief');
     add(prompt,'div','eyebrow','Task '+(pos+1)+' / '+tasks.length+' · '+task.skill);
     add(prompt,'h1','',task.title);
-    add(prompt,'p','',task.brief);
+    const brief=add(prompt,'p','',task.brief);
+    window.ExamLayout?.written(brief);
     const steps=add(prompt,'ol','');
     for(const instruction of task.requirements)add(steps,'li','',instruction);
     add(prompt,'strong','', 'Example');
@@ -9551,10 +9692,19 @@ window.AnswerEditors=(()=>{
   }
   const contributor='Jenny Jia · Class of 2028';
   // UI attribution only. Keep student records, reports and exports independent.
+  function contributorAvatar(size){
+    const img=document.createElement('img');
+    img.alt='';img.className='sd-avatar';img.width=img.height=size;
+    img.onerror=()=>img.remove();
+    img.src='./jenny-jia.webp';
+    return img;
+  }
   function credit(host,feature){
-    const line=el(host,'small','sd-credit',feature+' by ');
-    el(line,'strong','','Jenny Jia');
-    line.append(' · Class of 2028');
+    const line=el(host,'small','sd-credit');
+    line.append(contributorAvatar(24));
+    const label=el(line,'span','',feature+' by ');
+    el(label,'strong','','Jenny Jia');
+    label.append(' · Class of 2028');
     return line;
   }
   function plain(area){
@@ -9792,11 +9942,12 @@ window.AnswerEditors=(()=>{
   function preview(host,q){
     host.replaceChildren();
     const card=el(host,'div','sd-sample');
-    el(card,'p','wk-text',q);
+    const prompt=el(card,'p','wk-text',q);
+    window.ExamLayout?.written(prompt);
     const area=window.Weekly.field(card,'Your answer','textarea','',4000);
     area.rows=5;weekly(card,area,q);
   }
-  return {contributor,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
+  return {contributor,contributorAvatar,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
 })();
 
 ;
@@ -12328,6 +12479,7 @@ window.NetworkExplain=(()=>{
       heading.textContent=skill(id);
       add(sheet,'div','explain-meta','EXPLAIN IT  ·  EXAMPLE '+(index+1)+'  /  2');
       const title=add(sheet,'h2','',q.prompt);
+      window.ExamLayout?.preview(title);
       title.id='explain-title';
       title.tabIndex=-1;
       const field=add(sheet,'label','explain-field');
@@ -12625,6 +12777,7 @@ window.RepairCoach=((data)=>{
     const body=add(wrap,'div','repair-inner');
     const prompt=add(body,'p','repair-prompt');
     if(terms)terms(prompt,q.prompt);
+    else if(window.ExamLayout)window.ExamLayout.render(prompt,q.prompt);
     else prompt.textContent=q.prompt;
     const long=q.options.some(option=>option.length>25);
     const choices=add(body,'div',long?'repair-choices repair-choices-long':'repair-choices');
@@ -12637,11 +12790,13 @@ window.RepairCoach=((data)=>{
       const right=i===q.key;
       for(const [j,el] of controls.entries()){
         el.disabled=true;
+        if(j===i)el.classList.add('is-picked');
         if(j===q.key)el.classList.add('is-answer');
         else if(!right)el.classList.add('is-miss');
       }
       caption.textContent='Quick check complete';
-      add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      const key=add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      window.ExamLayout?.option(key,q.prompt);
       const reason=add(note,'p');
       if(terms)terms(reason,q.why);
       else reason.textContent=q.why;
@@ -12649,9 +12804,7 @@ window.RepairCoach=((data)=>{
       note.focus({preventScroll:true});
       note.scrollIntoView({block:'nearest'});
     }));
-    for(const option of controls){
-      if(/^[01]{4,}(?: [01]{4})*$/.test(option.textContent))window.ExamLayout?.decorate(option,'binary');
-    }
+    for(const option of controls)window.ExamLayout?.option(option,q.prompt);
   }
 
   function compare(block,item,answer,helpers){

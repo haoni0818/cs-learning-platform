@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ApMl4Vmva2wVaSL/CK8nM2pXcvyxh2q20cpSRJYG4rU='; style-src 'sha256-AamAxBxo5DEwXA+R1I43aSmJjvaOOx/AJeFBdcvsQa0='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/TXOPn70jxn2K1bMmxWgFqGsPv9ioV5AjRxMxnlcPm4='; style-src 'sha256-1FAPHjh1X7QEJH48IZPr/HuhsnMB2C2XK/2z2huKfBE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -244,6 +244,157 @@ input.exam-input::placeholder {font:normal 16px system-ui,sans-serif;letter-spac
   .repair-compare:has(.repair-word){grid-template-columns:minmax(0,1fr)}
   .repair-compare .repair-value+.repair-value{border-left:0;padding-left:0}
 }
+
+/* The paper uses the same reading order for the stem, data, working and answer. */
+.question h2.exam-task,.case-stage h2.exam-task,.case-prompt.exam-task,.hw-prompt.exam-task {
+  font-size:clamp(18px,2.25vw,21px);
+  font-weight:500;
+  letter-spacing:normal;
+  line-height:1.5;
+  text-wrap:pretty;
+  margin-bottom:1em;
+}
+.exam-task:not(:has(.exam-operand,.exam-row,.exam-addition)) {white-space:pre-line}
+.exam-stem .exam-row {white-space:pre;max-width:100%}
+.exam-addition {
+  display:grid;
+  grid-template-columns:auto auto;
+  width:fit-content;
+  margin:.75em auto;
+  font:500 1.08em/1.55 ui-monospace,Consolas,monospace;
+  column-gap:.24em;
+  text-align:right;
+}
+.exam-addition .exam-word {grid-column:2;letter-spacing:.32em}
+.exam-addition .exam-word:last-child {border-bottom:1.5px solid currentColor}
+.exam-listing,.exam-normalise {
+  display:block;
+  font:500 .94em/1.55 ui-monospace,Consolas,monospace;
+  white-space:pre;
+  max-width:100%;
+  overflow-x:auto;
+  tab-size:4;
+  font-variant-numeric:tabular-nums;
+}
+.exam-working {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:.35em;
+  margin:0 0 1em;
+  color:var(--ink,#173a36);
+  font:500 14px/1.5 system-ui,sans-serif;
+  text-align:left;
+}
+.exam-working span {font-size:13px;color:var(--muted,#46615b)}
+.exam-working textarea {
+  min-width:0;
+  width:100%;
+  grid-column:1 / -1;
+  box-sizing:border-box;
+  resize:vertical;
+  border:0;
+  border-radius:0;
+  padding:0 3px;
+  background:repeating-linear-gradient(transparent 0 calc(1.8em - 1px),#a4b8b3 calc(1.8em - 1px) 1.8em);
+  color:inherit;
+  font:400 16px/1.8 ui-monospace,Consolas,monospace;
+}
+.exam-working textarea:focus-visible {outline:2px solid var(--leaf,#086c55);outline-offset:3px}
+/* Square ticks stand for one exclusive choice. Keep the native radio group
+   and its keyboard behaviour. Classroom votes still use letter shortcuts. */
+.network-options .network-legend,.case-choices .exam-legend {
+  position:static;
+  clip-path:none;
+  width:auto;
+  height:auto;
+  overflow:visible;
+  margin:0 0 .5em;
+  padding:0;
+  font:500 16px/1.45 system-ui,sans-serif;
+}
+.network-options,.recap-round .case-options {gap:3px}
+.network-options .network-choice,.recap-round .case-options .case-option {
+  min-height:46px;
+  padding:9px 8px;
+  border:1px solid transparent;
+  border-radius:4px;
+  box-shadow:none;
+  gap:14px;
+}
+.network-options .network-choice:has(input:checked),.recap-round .case-option:has(input:checked) {
+  background:#edf7f4;
+  box-shadow:none;
+}
+.network-choice .exam-tick,.case-option .exam-tick {
+  display:grid;
+  place-items:center;
+  flex:0 0 22px;
+  width:22px;
+  height:22px;
+  border:1px solid currentColor;
+  border-radius:0;
+  color:inherit;
+  background:transparent;
+}
+.network-choice input:checked+.exam-tick,.case-option:has(input:checked) .exam-tick {
+  color:var(--ink,#173a36);
+  background:transparent;
+}
+input:checked+.exam-tick::after {
+  content:"";
+  width:7px;
+  height:14px;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.network-choice .network-text {min-width:0}
+@media(max-width:450px){
+  .exam-stem .exam-row {font-size:clamp(12px,4vw,16px)}
+  .repair-inner .exam-cells>span {width:1.2em}
+  .exam-fields .exam-cells>span {width:clamp(.95em,4.2vw,1.45em)}
+}
+table.exam-data {
+  margin:1em auto;
+  border-collapse:collapse;
+  width:min(100%,25em);
+  font:500 16px/1.45 system-ui,sans-serif;
+  color:inherit;
+  text-align:center;
+}
+table.exam-data caption {text-align:left;padding-bottom:.65em}
+table.exam-data :is(td,th) {border:1px solid currentColor;padding:.46em .24em;text-align:center}
+table.exam-data th {font-weight:650}
+table.exam-map {font:500 17px/1.5 ui-monospace,monospace;table-layout:fixed}
+table.exam-map th {border:none}
+table.exam-map th:first-child {position:relative}
+table.exam-map th span {position:absolute;bottom:2%;left:18%}
+table.exam-map th span+span {top:0;right:6%;bottom:auto;left:auto}
+table.exam-map thead th:first-child:after {content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 49%,currentColor 50%,transparent 51%)}
+.topic-board-task .exam-data {font-size:clamp(16px,2vw,26px)}
+.exam-word.exam-wide {font-size:min(1em,4.2vw);letter-spacing:.07em}
+.case-choices.reasons .case-option {border:none;box-shadow:none;border-radius:4px}
+.repair-inner .repair-choices {display:flex;flex-direction:column;gap:4px}
+.repair-choices .repair-option {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
+  border:1px solid transparent;
+  border-radius:4px;
+  padding:9px;
+  text-align:left;
+  box-shadow:none;
+}
+.repair-choices .repair-option::before {
+  content:"";
+  display:grid;
+  place-items:center;
+  flex:0 0 20px;
+  height:20px;
+  border:1px solid currentColor;
+}
+.repair-choices .repair-option.is-picked::before {content:"✓"}
 .class-focus{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
@@ -533,10 +684,10 @@ button.qr-withdrawn:hover{background:#fff2e8}
 .p3-round .answerbar .show{min-width:207px}
 .p3-round .kmapbox{width:min(100%,408px);margin:0 auto;text-align:center}
 .p3-round .kgrid{position:relative;display:grid;grid-template-columns:1.06fr repeat(4,1fr);grid-template-rows:40px 62px 62px;font:600 20px/1.25 ui-monospace,Consolas,monospace;color:#1c3a50}
-.p3-round .kgrid .axis{color:#647c8e;font-size:15px}.p3-round .axis,.p3-round .kcell{display:grid;place-items:center}
-.p3-round .kcell{margin:1.5px;background:#f1f5f8;border-radius:8px;border:1px solid #dde7ed;min-width:0;font:600 21px/1 ui-monospace,Consolas,monospace}
-.p3-round .kcell.set,.p3-round .kcell[aria-pressed=true],.p3-round .bitButton[aria-pressed=true]{background:#d7f4e9;color:#096951;border-color:#9cdbcb}
-.p3-round .kcell:hover[aria-pressed=false]{background:#e5f2f1;border-color:#9dcabe}
+.p3-round .kgrid .axis{color:#193746;font-size:15px}.p3-round .axis,.p3-round .kcell{display:grid;place-items:center}
+.p3-round .kgrid .kcell{margin:0;background:white;border-radius:0;border:1px solid #617582;box-shadow:none;min-width:0;font:600 21px/1 ui-monospace,Consolas,monospace}
+.p3-round .kgrid .kcell.set,.p3-round .kgrid .kcell[aria-pressed=true],.p3-round .bitButton[aria-pressed=true]{background:#d7f4e9;color:#096951;border-color:#9cdbcb}
+.p3-round .kgrid .kcell:hover[aria-pressed=false]{background:#e5f2f1;border-color:#9dcabe}
 .p3-round .outline{position:absolute;inset:0;border:2.5px solid #12836d;pointer-events:none;border-radius:13px;z-index:1}
 .p3-round .outline.horizontal{grid-column:2/6;grid-row:3/4}.p3-round .outline.vertical{grid-column:4/5;grid-row:2/4;border-color:#7959bc;inset:3px 4px;border-width:3px;border-radius:16px}
 .p3-round .outline.one{grid-column:4/5;grid-row:3/4}
@@ -579,9 +730,6 @@ button.qr-withdrawn:hover{background:#fff2e8}
 .p3-round .solvalues{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
 .p3-round .solvalues div{font:600 14px/1.6 "Segoe UI",Arial;background:#e0f1ea;color:#125f50;border-radius:6px;padding:4px 9px;white-space:pre-wrap}
 .p3-round .solacts{margin-top:16px}
-.p3-round .tokens{display:flex;gap:5px;margin:13px 0 18px}
-.p3-round .tokens span{display:grid;place-items:center;flex:1;min-height:42px;font:600 17px ui-monospace,Consolas,monospace;border-radius:7px;border:1px solid #d7e1e7;background:#f5f8fa}
-.p3-round .tokens span.active{background:#57468e;color:white;border-color:#57468e}.p3-round .tokens span.done{background:var(--mint);color:#0c624f;border-color:#c2e7dc}
 .p3-round .traceboard{border:1px solid var(--hair);padding:14px 19px;border-radius:10px;margin:14px 0 16px}
 .p3-round .tracearea{gap:12%;min-height:200px}.p3-round .traceinfo{min-width:135px;width:45%;display:grid;justify-items:start;gap:9px}.p3-round .traceinfo input{max-width:180px}
 .p3-round .traceinfo .opbig{min-width:53px;text-align:center;margin:0}
@@ -648,8 +796,6 @@ button.qr-withdrawn:hover{background:#fff2e8}
  .p3-round .stackval small{font-size:10px;right:auto;left:3px;top:-17px}
  .p3-round .traceinfo{width:55%;min-width:0}
  .p3-round .traceinfo button{padding:5px;font-size:12px}
- .p3-round .tokens{gap:2px}
- .p3-round .tokens span{font-size:14px;min-width:0;min-height:34px}
  .p3-round td,.p3-round th{padding:6px;min-width:24px;font-size:13px}
  .p3-round button.bitButton{padding:4px 10px}
  .p3-round .example,.p3-round .code,.p3-round pre.en{font-size:13px}
@@ -671,6 +817,28 @@ button.qr-withdrawn:hover{background:#fff2e8}
 .p3-round .p3-symbol[data-art="writecode"]{font:700 19px/1 ui-monospace,monospace;color:#3768a3}
 .p3-round .p3-report{margin:20px 0 0;padding:16px;border:1px solid #d3e6df;background:#f7fbf9;border-radius:12px;display:grid;gap:7px;justify-items:start}
 .p3-round .p3-report [role=status]:empty{display:none}
+
+/* Q6(c) and Q5(b), 9618/32/M/J/24. Keep interactive targets large. */
+.p3-round .kgrid .map-corner{position:relative;display:block;font-family:Arial,sans-serif}
+.p3-round .map-corner:after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 49%,#617582 50%,transparent 51%)}
+.p3-round .map-corner span{position:absolute;bottom:4%;left:22%}
+.p3-round .map-corner span+span{bottom:auto;left:auto;top:4%;right:12%}
+.p3-round .map-expression{margin:1em auto;text-align:center;font:500 18px/1.9 Arial,sans-serif}
+.p3-round .map-term{display:inline-block;white-space:pre;letter-spacing:.02em}
+.p3-round .map-not{text-decoration:overline}
+.p3-round .rpn-expression{white-space:pre-wrap;font:500 17px/1.6 ui-monospace,monospace}
+.p3-round .rpn-history{display:grid;grid-template-columns:repeat(auto-fit,minmax(32px,1fr));gap:10px 6px;margin:12px auto;max-width:100%}
+.p3-round .rpn-column{display:grid;font:500 15px/1.65 ui-monospace,monospace;text-align:center}
+.p3-round .rpn-column b{font:inherit;margin-bottom:4px}
+.p3-round .rpn-column.current b{background:#145c4d;color:white;font-weight:bold}
+.p3-round .rpn-column span{border:1px solid #617582;border-bottom:0;min-height:1.65em}
+.p3-round .rpn-column span:last-child{border-bottom:1px solid #617582}
+
+@media(max-width:520px) {
+  .p3-round .rpn-history{grid-template-columns:repeat(auto-fit,minmax(30px,1fr))}
+  .p3-round .rpn-column{font-size:14px;line-height:1.45}
+  .p3-round .rpn-column span{min-height:1.45em}
+}
 .evidence,.ev-message{font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;color:#102d43;padding:15px 0 4px;min-width:0;max-width:100%;font-variant-numeric:tabular-nums}
 .evidence *{box-sizing:border-box}
 .ev-panel,#p3-insights{min-width:0}
@@ -951,7 +1119,7 @@ button.qr-withdrawn:hover{background:#fff2e8}
 .sd-dock{display:inline-flex;align-items:center;position:relative;font-size:14px;line-height:1.48;color:var(--ink,#173a36)}
 .sd-dock [hidden],.pp-sheet [hidden],.wk-field[hidden]{display:none!important}
 .sd-dock button,.sd-help button,.wk .sd-dock button{font:inherit;font-weight:600;padding:7px 11px;min-height:34px;border-radius:9px;color:var(--leaf,#096a55);background:var(--pale,#e6f5ee);border:0;cursor:pointer}
-.sd-dock .sd-toggle:before,.sd-notes strong:before{display:inline-block;content:"";width:13px;height:15px;border:1.7px solid currentColor;border-radius:3px;margin:0 9px -3px 0;background:linear-gradient(90deg,transparent 24%,currentColor 25% 32%,transparent 33%)}
+.sd-dock .sd-toggle:before,.sd-notes .sd-row>strong:before{display:inline-block;content:"";width:13px;height:15px;border:1.7px solid currentColor;border-radius:3px;margin:0 9px -3px 0;background:linear-gradient(90deg,transparent 24%,currentColor 25% 32%,transparent 33%)}
 .sd-dock .sd-notes{position:fixed;z-index:100;top:80px;right:20px;width:min(330px,calc(100vw - 24px));padding:20px;background:white;border-radius:18px;box-shadow:0 12px 48px #18392e21;border:1px solid var(--line,#d9e6df);max-height:calc(100dvh - 100px);overflow:auto;text-align:left}
 .sd-row,.sd-cats{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;margin-bottom:14px}
 .sd-notes strong{font-size:18px}
@@ -1021,8 +1189,11 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
 .sd-closed{grid-column:1/-1}
 .sd-private{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;cursor:pointer}
 .sd-private input{width:18px;height:18px;accent-color:var(--leaf,#096a55);flex:none}
-.sd-credit,.wk .sd-credit,.library .sd-credit{display:block;color:#45645f;font:400 13px/1.45 system-ui,sans-serif;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
-.sd-credit strong,.wk .sd-credit strong,.library .sd-credit strong{display:inline;color:#056852;font-size:inherit;font-weight:680}
+.sd-avatar{display:block;flex:none;object-fit:cover;border-radius:50%;outline:1px solid #173a361a;outline-offset:-1px}
+.worked .sd-contributor{display:flex;align-items:center;gap:12px;text-wrap:balance}
+.sd-credit,.wk .sd-credit,.library .sd-credit{display:flex;align-items:center;gap:7px;color:#45645f;font:400 13px/1.45 system-ui,sans-serif;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
+.sd-credit>span{text-wrap:balance}
+.sd-credit strong,.wk .sd-credit strong,.library .sd-credit strong{display:inline;color:#056852;font-size:inherit;font-weight:680;white-space:nowrap}
 .paper-gate .sd-credit,.sd-notes .sd-credit{border-top:1px solid var(--line,#d9e6df);padding-top:12px;margin-top:14px}
 .sd-dock{gap:9px;flex-wrap:wrap;max-width:100%}
 .sd-dock>.sd-credit,.wk .sd-dock>.sd-credit,.library .sd-dock>.sd-credit{font-size:12px}
@@ -1374,7 +1545,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=df023bdc1318"></script>
+<script src="./cloud.js?v=564867bb44b1"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -2169,7 +2340,7 @@ window.StudioBits=(()=>{
       {value:15*high+b,label:'Use base fifteen',
         why:'F has value 15. Counting zero as well gives 16 different digits and a place weight of 16.'});
     return {
-      prompt:'What is the unsigned denary value of the hexadecimal byte '+word+'?',
+      prompt:'Convert the hexadecimal byte '+word+' into unsigned denary.',
       answer,unit:'',hint:'The left digit counts groups of sixteen. The right digit counts units.',
       why:key+'The place weights are 16 and 1, so '+high+' × 16 + '+b+' = '+answer+'.',
       traps
@@ -2189,7 +2360,7 @@ window.StudioBits=(()=>{
       {value:-low,label:'Use sign and magnitude',
         why:'Treating the leading 1 as a minus sign gives −'+low+'. In two’s complement it has the place value −128.'};
     return {
-      prompt:'Read '+word+' as an 8-bit two’s complement number. What is its denary value?',
+      prompt:'Convert the 8-bit two’s complement integer '+word+' into denary.',
       answer,unit:'',hint:'Use a negative weight for the leftmost bit and positive weights for the other bits.',
       why,traps:[
         {value:low+128,label:'Read as unsigned',
@@ -2206,7 +2377,7 @@ window.StudioBits=(()=>{
     const letter=b?letters[a].toLowerCase():letters[a],other=b?letters[a]:letters[a].toLowerCase();
     const answer=base+offset;
     return {
-      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order. What is the denary code for '+(b?'lowercase ':'uppercase ')+letter+'?',
+      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order.\nGive the denary ASCII code for the '+(b?'lower-case ':'upper-case ')+'letter '+letter+'.',
       answer,unit:'',hint:'Count moves from the first letter of the same case. The starting letter is zero moves away.',
       why:letter+' is '+offset+(offset===1?' step':' steps')+' after '+start+'. Add the offset to the starting code. '+base+' + '+offset+' = '+answer+'.',
       traps:[
@@ -2250,7 +2421,7 @@ window.StudioMedia=(()=>{
     const depthRule=depth===1?'One bit gives two codes.':
       `${depth} bits give ${2**depth} codes. One fewer bit gives only ${2**(depth-1)}.`;
     return {
-      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette. How many bytes of packed pixel data are needed?`,
+      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette.\nCalculate the size of the packed pixel data in bytes.`,
       answer:bits/8,unit:'bytes',
       hint:'Find the fewest bits that give enough colour codes. Count all pixels before converting to bytes.',
       why:`${depthRule} ${w} × ${h} × ${depth} ÷ 8 = ${bits/8} bytes.`,
@@ -2269,7 +2440,7 @@ window.StudioMedia=(()=>{
   ],(a,b)=>{
     const rate=rates[a],depth=depths[b],kbits=rate*2*depth;
     return {
-      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. How many kB of packed, uncompressed sample data are needed? Use 1 kB = 1,000 bytes.`,
+      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. Use 1 kB = 1,000 bytes.\nCalculate the size of the packed, uncompressed sample data in kB.`,
       answer:kbits/8,unit:'kB',
       hint:'Count the samples in both seconds. Multiply by the bits per sample, then convert to bytes.',
       why:`${rate} kHz gives ${rate},000 samples per second. ${rate} × 2 × ${depth} = ${kbits} kilobits. ${kbits} ÷ 8 = ${kbits/8} kB.`,
@@ -2291,7 +2462,7 @@ window.StudioMedia=(()=>{
     const pairs=groups.map(g=>g.length+g[0]).join(' ');
     const join=merge?`The ${second[0]} symbols at the join form one run.`:'The symbols differ at the join, so a new run starts.';
     return {
-      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol. How many bytes does the encoded row use?`,
+      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol.\nCalculate the size of the encoded row in bytes.`,
       answer:2*runs,unit:'bytes',
       hint:'Check the two symbols at the join. Start a new run only when the symbol changes.',
       why:`${join} ${row} becomes ${pairs}. ${runs} runs × 2 = ${2*runs} bytes.`,
@@ -2315,108 +2486,108 @@ window.StudioRemix=(()=>{
   const versions=[
     // Number systems
     [/^How many more bytes are in (\d+) KiB than in \1 kB\?$/,
-      'How many extra bytes in $1 KiB over $1 kB?',
-      'Compare $1 KiB with $1 kB.\nHow many extra bytes does the KiB amount hold?',
+      'Calculate the difference, in bytes, between $1 KiB and $1 kB.',
+      'Two files have sizes of $1 KiB and $1 kB.\nCalculate how many more bytes the first file contains.',
       'Find the difference in bytes for one unit of each kind.\nMultiply that difference by the number of units.'],
     [/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
-      'Write denary $1 in unsigned 8-bit binary. Keep leading zeros.',
-      'Start with denary $1.\nConvert it to unsigned binary.\nUse all 8 bits, including leading zeros.',
+      'Convert the denary integer $1 to unsigned 8-bit binary.',
+      'An unsigned integer is stored using 8 bits.\nGive the binary representation of the denary integer $1.',
       'Start at the largest place value that fits in one byte.\nWork left to right, halving the place value each time.'],
     [/^Convert the binary byte ([01]{8}) to exactly two hexadecimal digits\.$/,
-      'Write binary $1 as exactly two hexadecimal digits.',
-      'Read this binary byte.\n$1\nWrite two hexadecimal digits, keeping any leading zero.',
+      'Convert the positive binary integer $1 into two hexadecimal digits.',
+      'Convert the following unsigned binary integer into hexadecimal. Give two digits.\n$1',
       'Split the byte into two equal groups.\nConvert each group to one hex digit, starting on the left.'],
     [/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d{2}) in 8 bits\.$/,
-      'Encode denary $1 in 8 bits using 8421 BCD.',
-      'A display shows the denary number $1.\nIt uses 8421 binary coded decimal (BCD).\nWhich 8 bits does it store?',
+      'Convert the denary number $1 to 8-bit Binary Coded Decimal (8421 BCD).',
+      'A display uses 8421 Binary Coded Decimal (BCD).\nGive the 8-bit representation of the denary number $1.',
       'Separate the tens from the units.\nEncode each digit in four bits and put the tens first.'],
 
     // Signed integers
     [/^Represent denary (-\d+) in 8-bit one's complement\.$/,
-      "Use 8-bit one's complement for denary $1.",
-      "The denary value is $1.\nUse one's complement.\nWrite the full 8-bit pattern.",
+      'Convert the denary integer $1 into 8-bit one’s complement.',
+      'An integer is stored using 8-bit one’s complement.\nGive the binary representation of the denary integer $1.',
       'Write the positive magnitude as an eight-bit number.\nFlip each bit, including any leading zeros.'],
     [/^Represent denary (-\d+) in 8-bit two's complement\.$/,
-      "Use 8-bit two's complement for denary $1.",
-      "The denary value is $1.\nUse two's complement.\nWrite the full 8-bit pattern.",
+      'Convert the denary integer $1 into 8-bit two’s complement.',
+      'An integer is stored using 8-bit two’s complement.\nGive the binary representation of the denary integer $1.',
       'Write the positive magnitude in eight bits and flip every bit.\nAdd one, keeping the result to eight bits.'],
     [/^An 8-bit two's complement register holds ([01]{8})\. State its signed denary value\.$/,
-      "Read $1 as 8-bit two's complement. Give its signed denary value.",
-      "A register holds $1.\nIt uses 8-bit two's complement.\nWhat signed denary value is stored?",
+      'Convert the 8-bit two’s complement integer $1 into denary.',
+      'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.',
       'Give the leftmost bit a negative weight.\nAdd the positive weights of the other bits that are set.'],
     [/^An 8-bit two's complement adder adds (\+\d+) and (\+\d+) and keeps the low 8 bits\. What signed denary value is stored\?$/,
-      "Add $1 and $2 in 8-bit two's complement. Read the low 8 bits as signed denary.",
-      "An 8-bit two's complement adder adds $1 and $2.\nKeep only the low 8 bits.\nWhat signed denary value do these bits represent?",
+      'Add $1 and $2 using 8-bit two’s complement. Give the signed denary value of the least significant 8 bits.',
+      'The denary integers $1 and $2 are added using 8-bit two’s complement.\nOnly the least significant 8 bits are stored.\nGive the signed denary value stored.',
       'Write the sum in binary and keep its rightmost byte.\nRead the leading bit of that byte with a negative weight.'],
 
     // Character encoding
     [/^Capital ([A-Z]) has ASCII code (\d+) in denary\. Capital letters have consecutive codes in alphabetical order\. Write the 7-bit ASCII code for capital ([A-Z])\.$/,
-      'Capital $1 is ASCII $2 in denary. Capitals have consecutive codes in alphabetical order. Give capital $3 in 7-bit ASCII.',
-      'The denary ASCII code for capital $1 is $2.\nCapital letters have consecutive codes in alphabetical order.\nFind the code for capital $3.\nWrite the result as a 7-bit binary number.',
+      'The ASCII code for $1 is denary $2. Capital letters have consecutive codes in alphabetical order. Give the 7-bit ASCII code for $3.',
+      'Capital letters have consecutive ASCII codes in alphabetical order.\nThe code for $1 is denary $2.\nGive the code for $3 as a 7-bit binary number.',
       'Count the moves from the first capital letter to the second.\nAdd the moves to the given code, then convert it to binary.'],
     [/^Lowercase a has ASCII code 97 in denary\. Lowercase letters have consecutive codes in alphabetical order\. Which lowercase letter has denary ASCII code (\d+)\?$/,
-      'Lowercase a is ASCII 97 in denary. Lowercase codes follow alphabetic order with no gaps. Which lowercase letter has code $1?',
-      'Start with lowercase a at denary ASCII code 97.\nLowercase letters have consecutive codes in alphabetical order.\nThe target code is $1 in denary.\nWhich lowercase letter is it?',
+      'The ASCII code for a is denary 97. Lower-case letters have consecutive codes in alphabetical order. Identify the letter with denary code $1.',
+      'Lower-case letters have consecutive ASCII codes in alphabetical order.\nThe code for a is denary 97.\nIdentify the letter with denary code $1.',
       'Subtract the starting code from the target code.\nMove that many letters forward from lowercase a.'],
     [/^A UTF-8 label contains only (\d+) ASCII letters \(1 byte each\) and (\d+) Chinese (characters?) \(3 bytes each\)\. How many bytes does it use\?$/,
-      'Find the UTF-8 size in bytes of $1 ASCII letters at 1 byte each and $2 Chinese $3 at 3 bytes each.',
-      'A UTF-8 label contains only these characters.\n$1 ASCII letters at 1 byte each\n$2 Chinese $3 at 3 bytes each\nHow many bytes does the label use?',
+      'Calculate the size in bytes of a UTF-8 label containing only $1 ASCII letters at 1 byte each and $2 Chinese $3 at 3 bytes each.',
+      'A UTF-8 label contains only the following characters.\n$1 ASCII letters at 1 byte each\n$2 Chinese $3 at 3 bytes each\nCalculate the size of the label in bytes.',
       'Multiply each group’s character count by its bytes per character.\nAdd the two byte totals.'],
     [/^Pack (\d+) 7-bit ASCII codes together\. Only the last byte may have unused bits\. How many whole bytes are needed\?$/,
-      'Pack $1 ASCII codes of 7 bits each. Only the last byte may have unused bits. How many bytes?',
-      'There are $1 ASCII codes of 7 bits each.\nPack the codes without gaps. Only the last byte may have unused bits.\nHow many whole bytes are needed?',
+      'A file contains $1 packed 7-bit ASCII codes. Only the last byte may contain unused bits. Calculate the file size in bytes.',
+      'A file contains $1 ASCII codes of 7 bits each.\nThe codes are stored without gaps. Only the final byte may contain unused bits.\nCalculate the file size in bytes.',
       'Find the total bit count before padding.\nDivide by eight and round up if any bits remain.'],
 
     // Images
     [/^A bitmap uses (\d+) colours\. What is the minimum fixed colour depth\?$/,
-      'Find the minimum fixed bit depth for a $1-colour bitmap.',
-      'A bitmap has $1 colours.\nEvery pixel uses the same number of bits.\nWhat is the minimum colour depth in bits per pixel?',
+      'State the minimum colour depth in bits per pixel for a bitmap with $1 colours.',
+      'A bitmap uses $1 colours. Each pixel uses the same number of bits.\nCalculate the minimum number of bits needed to store one pixel.',
       'Start with one bit and double the number of codes for each extra bit.\nStop as soon as every colour has its own code.'],
     [/^A vector file has a header of (\d+) bytes and (\d+) circles\. Each circle stores x, y and radius \((\d+) B each\) and a 3-byte RGB fill\. How many bytes does the file use\?$/,
-      'A vector file has a $1-byte header and $2 circles. Each stores x, y and radius ($3 B each) plus a 3-byte RGB fill. Find the total bytes.',
-      'The vector file has a $1-byte header and $2 circles.\nFor each circle, x, y and radius each take $3 B.\nEach circle also has a 3-byte RGB fill.\nHow many bytes does the file use?',
+      'A vector file has a $1-byte header and $2 circles. Each circle stores x, y and radius ($3 B each) and a 3-byte RGB fill. Calculate the file size in bytes.',
+      'A vector file contains a $1-byte header and $2 circles.\nFor each circle, x, y and radius each use $3 B. The RGB fill uses 3 bytes per circle.\nCalculate the total file size in bytes.',
       'Add the three number fields and the fill to size one circle.\nMultiply by the circle count and add the header once.'],
     [/^An uncompressed icon is 8 × (\d+) pixels at (\d+) (bits?) per pixel\. The header takes (\d+) bytes\. Find the file size in bytes, assuming no padding\.$/,
-      'An uncompressed 8 × $1 icon uses $2 $3 per pixel and a $4-byte header. Find its size in bytes with no padding.',
-      'The uncompressed icon has 8 × $1 pixels.\nEach pixel uses $2 $3.\nThe file has a $4-byte header and no padding.\nHow many bytes does the file use?',
+      'An uncompressed 8 × $1 pixel icon uses $2 $3 per pixel and a $4-byte header. Calculate its file size in bytes without padding.',
+      'An uncompressed icon measures 8 × $1 pixels.\nEach pixel uses $2 $3. The file has a $4-byte header and no padding.\nCalculate the file size in bytes.',
       'Multiply the pixel count by the bits per pixel.\nConvert the result to bytes before adding the header.'],
     [/^A file of (\d+) bytes contains only a header of (\d+) bytes and an uncompressed icon measuring 8 × (\d+) pixels\. Find its fixed colour depth, assuming no padding\.$/,
-      'A $1-byte file holds only a $2-byte header and an uncompressed 8 × $3 icon. Without padding, how many fixed bits per pixel?',
-      'The entire file is $1 bytes.\nIt contains only a $2-byte header and an 8 × $3 pixel icon.\nThere is no compression or padding.\nFind the fixed colour depth in bits per pixel.',
+      'A $1-byte file contains only a $2-byte header and an uncompressed 8 × $3 pixel icon. There is no padding. Calculate the colour depth in bits per pixel.',
+      'The file size of a bitmap is $1 bytes.\nThe file contains only a $2-byte header and an 8 × $3 pixel icon. There is no compression or padding.\nCalculate the colour depth in bits per pixel.',
       'Subtract the header and convert the remaining bytes to bits.\nDivide by the total number of pixels.'],
 
     // Sound
     [/^Each sound sample uses (\d+) bits\. How many amplitude levels are possible\?$/,
-      'How many amplitude levels can a $1-bit sound sample represent?',
-      'A sound sample records the signal level at one instant.\nEach sample uses $1 bits.\nHow many different amplitude levels can it represent?',
+      'Calculate the number of amplitude levels that a $1-bit sound sample can represent.',
+      'Each sample of a sound uses $1 bits.\nCalculate the number of different amplitude levels that can be represented.',
       'Count the possible bit patterns, including all zeros.\nEach pattern represents one amplitude level.'],
     [/^A recorder has two channels, left and right\. It samples each at (\d+) kHz for (\d+) ms\. How many samples are on the left channel\?$/,
-      'Two channels are sampled at $1 kHz each for $2 ms. How many samples are on the left channel alone?',
-      'A recorder has two channels, left and right.\nIt samples each channel at $1 kHz for $2 ms.\nHow many samples does it record on the left channel?',
+      'A recorder samples each of two channels at $1 kHz for $2 ms. Calculate the number of samples taken on the left channel.',
+      'A sound recording has two channels, left and right.\nThe sampling rate for each channel is $1 kHz. The duration is $2 ms.\nCalculate the number of samples taken on the left channel.',
       'Express the rate as samples per millisecond on one channel.\nMultiply by the number of milliseconds.'],
     [/^A sound clip lasts (\d+) ms and has two channels\. Each channel is sampled at (\d+) kHz \(\2 samples per ms\) using (\d+) bits per sample\. How many bytes of uncompressed audio are needed for both channels in total\?$/,
-      'A $1 ms clip has two channels at $2 kHz each ($2 samples per ms per channel) and $3 bits per sample. How many uncompressed audio bytes in total?',
-      'A clip lasts $1 ms and has two channels.\nEach channel is sampled at $2 kHz ($2 samples per ms).\nEach sample takes $3 bits.\nHow many bytes of uncompressed audio do both channels need in total?',
+      'A $1 ms recording has two channels sampled at $2 kHz ($2 samples per ms) per channel and $3 bits per sample. Calculate the uncompressed size of both channels in bytes.',
+      'A recording lasts $1 ms and has two channels.\nEach channel is sampled at $2 kHz ($2 samples per ms). The sampling resolution is $3 bits per sample.\nCalculate the total size of the uncompressed data for both channels in bytes.',
       'Find the sample count for one channel and double it.\nMultiply by bits per sample, then convert the total to bytes.'],
     [/^A recording has one channel and contains (\d+) kB of uncompressed audio at (\d+) kHz and (\d+) bits per sample\. How long is it in seconds\? Use 1 kB = 1000 bytes\.$/,
-      'A $1 kB uncompressed clip has one channel at $2 kHz and $3 bits per sample. Find its length in seconds. Use 1 kB = 1000 bytes.',
-      'One channel contains $1 kB of uncompressed audio.\nIt uses $2 kHz and $3 bits per sample.\nUse 1 kB = 1000 bytes.\nHow many seconds does the clip last?',
+      'A recording has one channel with $1 kB of uncompressed audio at $2 kHz and $3 bits per sample. Use 1 kB = 1000 bytes. Calculate the duration in seconds.',
+      'A recording has one channel containing $1 kB of uncompressed sound data.\nThe sampling rate is $2 kHz and the sampling resolution is $3 bits. Use 1 kB = 1000 bytes.\nCalculate the duration of the recording in seconds.',
       'Find the number of bytes recorded in one second at this rate.\nDivide the total bytes by the bytes per second.'],
     [/^Encode the row ([BW]+) using run-length encoding\. Each run stores a 1-byte count and a 1-byte colour\. How many bytes are needed\?$/,
-      'Encode $1 with RLE. Each run needs 1 byte for count and 1 byte for colour. How many bytes in total?',
-      'Read the row from left to right.\n$1\nRun-length encoding stores a 1-byte count and a 1-byte colour per run.\nHow many bytes are needed?',
+      'The row $1 is compressed using run-length encoding. Each run stores a 1-byte count and a 1-byte colour. Calculate the size in bytes.',
+      'The following row of pixels is compressed using run-length encoding.\n$1\nEach run stores a 1-byte count and a 1-byte colour.\nCalculate the size of the compressed row in bytes.',
       'Mark a boundary wherever the colour changes.\nCount the runs and include both fields for every run.'],
     [/^A row has (\d+) identical pixels\. One RLE byte stores a colour and a count from 1 to 15\. What is the minimum size in bytes\?$/,
-      'Encode $1 identical pixels. Each RLE byte holds a colour and a count from 1 to 15. Find the fewest bytes.',
-      'A row contains $1 identical pixels.\nEach RLE byte stores both colour and count.\nThe count ranges from 1 to 15.\nWhat is the minimum size in bytes?',
+      'A row contains $1 identical pixels. Each byte stores a colour and a count from 1 to 15. Calculate the minimum size of the encoded row in bytes.',
+      'A row contains $1 identical pixels.\nRun-length encoding stores the colour and a count from 1 to 15 in each byte.\nCalculate the minimum number of bytes required.',
       'Fill each run to the maximum count when possible.\nAllow one more byte if any pixels remain.'],
     [/^A word of (\d+) bytes occurs (\d+) times\. Replace each occurrence with a 1-byte code\. Store the word and its code once in a dictionary\. How many bytes are saved\?$/,
-      'A $1-byte word appears $2 times. Use a 1-byte code each time. Store the word and code once in a dictionary. How many bytes are saved?',
-      'A $1-byte word occurs $2 times.\nReplace every copy with a 1-byte code.\nStore one dictionary entry containing the word and code.\nHow many bytes are saved overall?',
+      'A $1-byte word occurs $2 times. A 1-byte code replaces each occurrence. The dictionary stores the word and its code once. Calculate the number of bytes saved.',
+      'A word of $1 bytes occurs $2 times in a file.\nEach occurrence is replaced by a 1-byte code. The dictionary contains one copy of the word and its code.\nCalculate the total saving in bytes.',
       'Compare the original word copies with their replacement codes.\nDeduct the cost of the single dictionary entry from the saving.'],
     [/^Compression reduces a file from (\d+) bytes to (\d+) bytes\. What percentage of the original size is saved\?$/,
-      'A $1-byte file compresses to $2 bytes. What percentage of the original size is saved?',
-      'Before compression the file uses $1 bytes.\nAfter compression it uses $2 bytes.\nWhat percentage of the original size was saved?',
+      'A file of $1 bytes is compressed to $2 bytes. Calculate the percentage reduction in file size.',
+      'Before compression a file contains $1 bytes.\nAfter compression it contains $2 bytes.\nCalculate the percentage reduction in file size.',
       'Subtract the compressed size from the original size.\nDivide the saving by the original size and express it as a percentage.']
   ];
 
@@ -2558,12 +2729,17 @@ window.StudioTeacher=(()=>{
   function field(parent,label,value,cls=''){
     const box=add(parent,'div','qr-field '+cls);
     add(box,'strong','',label);
-    add(box,'p','',value);
+    return add(box,'p','',value);
   }
   function preview(parent,{original,item,prompt,options}){
     const group=add(parent,'div',original?'qr-pair':'');
-    if(original)field(group,'Original question',original.prompt);
-    field(group,original?'Proposed question':'New question',prompt,'qr-proposal');
+    if(original){
+      const source=field(group,'Original question',original.prompt);
+      window.ExamLayout?.preview(source);
+    }
+    const proposal=field(group,original?'Proposed question':'New question',prompt,'qr-proposal');
+    if(prompt===item.prompt)window.ExamLayout?.preview(proposal);
+    else window.ExamLayout?.decorate(proposal);
     const suffix=!item.unit||item.unit==='denary'?'':item.unit==='%'?'%':
       ['hex','binary','letter'].includes(item.format)?' · '+item.unit:' '+item.unit;
     if(options){
@@ -2571,7 +2747,8 @@ window.StudioTeacher=(()=>{
       list.type='A';
       for(const value of options)add(list,'li','',value+suffix);
     }
-    field(parent,'Answer',item.answer+suffix,'qr-answer');
+    const answer=field(parent,'Answer',item.answer+suffix,'qr-answer');
+    window.ExamLayout?.answer(answer,item);
     field(parent,'Explanation',item.explanation??item.why);
     if(item.hint)field(parent,'Hint',item.hint);
   }
@@ -2619,7 +2796,10 @@ window.StudioTeacher=(()=>{
       }
       const entry=unpack(row);
       add(info,'strong','',entry?(entry.original?'Rewrite':'New')+' · '+entry.title:'Unavailable question');
-      if(entry)add(info,'span','qr-excerpt',entry.prompt);
+      if(entry){
+        const excerpt=add(info,'span','qr-excerpt',entry.prompt);
+        window.ExamLayout?.decorate(excerpt);
+      }
       const date=Number.isFinite(Date.parse(row.received))?Reader.time(row.received).slice(0,16)+' Shanghai':'Time unavailable';
       add(info,'small','',date);
       if(!waiting||score.count)add(info,'small',row.state==='approved'&&score.low?'qr-low':'',score.text);
@@ -5232,7 +5412,9 @@ window.P3Practice = (() => {
    const [values,rowLabel,pairLabel]=c.plot[0];
    const labels=['00','01','11','10'];
    const box=div(host,'kmapbox');const m=div(box,'kgrid');
-   div(m,'axis','A  ╲  BC');for(let x of labels)div(m,'axis',x);
+   const corner=div(m,'axis map-corner');
+   put(corner,'span','','A');put(corner,'span','','BC');
+   for(const x of labels)div(m,'axis',x);
    for(let i=0;i<8;i++){
     const a=i>>2,b=i%4; if(!b)div(m,'axis',String(a));
     if(interactive){
@@ -5300,9 +5482,26 @@ window.P3Practice = (() => {
     }text(564,63,String(pos),14);
    }
   }
+  // Print the supplied minterms as a sum of products. Read only the
+  // question, never the grid used to check the student's answer.
+  function expression(host,source){
+   if(!/^ABC\s*∈\s*\{\s*[01]{3}(?:,\s*[01]{3})*\s*\}$/.test(source))return false;
+   const formula=div(host,'map-expression','F = ');
+   formula.setAttribute('role','img');
+   formula.setAttribute('aria-label','F is 1 for '+source);
+   source.match(/[01]{3}/g).forEach((bits,i)=>{
+    const term=put(formula,'span','map-term',i?' + ':'');
+    for(let j=0;j<3;j++){
+     if(j)term.append('.');
+     put(term,'span',bits[j]==='0'?'map-not':'','ABC'[j]);
+    }
+   });
+   return true;
+  }
   function picture(host,c,answer=false){
    const v=c.visual;
-   if(!answer&&c.code)put(host,'pre','example',c.code);
+   if(!answer&&c.code&&!(v==='kmap'&&expression(host,c.code)))put(host,'pre','example',c.code);
+   if(!answer&&v==='rpn')put(host,'pre','rpn-expression',c.plot[0].join('  '));
    if(!answer&&c.table){
     if(v==='bits')window.ExamLayout.fields(host,c.table.slice(1));
     else grid(host,c.table,v);
@@ -5350,6 +5549,21 @@ window.P3Practice = (() => {
    }
    return rows;
   }
+  // 9618/32/M/J/24 Q5(b). Each column is the stack after one token,
+  // filled from the bottom. Future columns contain no solution values.
+  function stackHistory(host,rows,done){
+   const pane=div(host,'rpn-history');
+   const height=Math.max(5,...rows.map(r=>r.after.length));
+   pane.setAttribute('role','group');
+   pane.setAttribute('aria-label','Stack after each token');
+   rows.forEach(({token,after},i)=>{
+    const column=div(pane,'rpn-column'+(i===done?' current':''));
+    column.setAttribute('role','img');
+    column.setAttribute('aria-label','Token '+(i+1)+', '+token+(i<done?', bottom to top '+after.join(', '):', blank'));
+    put(column,'b','',token);
+    for(let j=height-1;j>=0;j--)put(column,'span','',i<done?after[j]??'':'');
+   });
+  }
   function tracePlay(host,w,rpnTokens,complete,observe){
    const traceRows=trace(rpnTokens);
    const frame=div(host,'traceboard');
@@ -5357,7 +5571,7 @@ window.P3Practice = (() => {
     wipe(frame);const i=w.step||0,ended=i===traceRows.length,row=traceRows[i],items=ended?traceRows[i-1].after:row.before;
     const nav=div(frame,'flex apart');div(nav,'eyebrow',ended?'COMPLETE':'TOKEN '+(i+1)+' / '+rpnTokens.length);
     btn(nav,'Restart',()=>{if(w.step)w.missed=true;w.step=0;w.rpn='';w.hint='';paint()},'link');
-    const chain=div(frame,'tokens');rpnTokens.forEach((t,j)=>put(chain,'span',i===j?'active':i>j?'done':'',t));
+    stackHistory(frame,traceRows,i);
     const stage=div(frame,'tracearea');stackDiagram(stage,items);
     let info=div(stage,'traceinfo');
     if(ended){
@@ -5377,7 +5591,7 @@ window.P3Practice = (() => {
      w.step=i+1;w.hint=row.op||'Push '+row.token;w.rpn='';paint();
     };
     if(row.op){
-     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value to push';input.setAttribute('aria-label','Value to push');
+     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value';input.setAttribute('aria-label','Value to push');
      input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter')advance()};
     }
     let controls=div(info,'flex wrap');btn(controls,row.op?'Check & push':'Push  →',()=>advance(),'primary');
@@ -5403,14 +5617,19 @@ window.P3Practice = (() => {
      t.push([...bits,n%2,n>>1]);
     }grid(host,t);
    }
-   if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
+   if(c.visual==='rpn'){
+    const rows=trace(c.plot[0]);
+    stackHistory(host,rows,rows.length);
+    grid(host,[['Token','Action'],...rows.map(x=>[x.token,x.op||'Push '+x.token])]);
+   }
    if(c.inputs.length) {
     const answers=div(host,'solvalues');
     if(c.visual==='bits'&&c.inputs[0][0]==='Mantissa')
       window.ExamLayout.fields(answers,[c.inputs.map(row=>row[1].split('|')[0])]);
     else for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
    }
-   put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+   const model=put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+   if(c.visual!=='writecode')window.ExamLayout?.decorate(model);
   }
   function truth(host,w,save){
    const rows=[['A','B','Cin','Sum','Carry']];
@@ -5429,7 +5648,8 @@ window.P3Practice = (() => {
   }
   function exercise(body,c,complete,store,previous) {
     put(body,'h2','',c.title);
-    put(body,'p','prompt',c.q);
+    const prompt=put(body,'p','prompt',c.q);
+    window.ExamLayout?.written(prompt);
     const v=c.visual;
     const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
     let missed=previous,seen=false,logged='',retried=false;
@@ -5584,7 +5804,8 @@ window.P3Teacher=(()=>{
       div(content,'eyebrow',c.unit+'  /  '+c.key);
       put(content,'h2','',c.title||c.q);
       if(c.title){
-        put(content,'p','prompt',c.q);
+        const prompt=put(content,'p','prompt',c.q);
+        window.ExamLayout?.written(prompt);
         picture(content,c);
         solution(div(content,'solution'),c);
       }else{
@@ -7292,10 +7513,19 @@ window.AnswerEditors=(()=>{
   }
   const contributor='Jenny Jia · Class of 2028';
   // UI attribution only. Keep student records, reports and exports independent.
+  function contributorAvatar(size){
+    const img=document.createElement('img');
+    img.alt='';img.className='sd-avatar';img.width=img.height=size;
+    img.onerror=()=>img.remove();
+    img.src='data:image/webp;base64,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';
+    return img;
+  }
   function credit(host,feature){
-    const line=el(host,'small','sd-credit',feature+' by ');
-    el(line,'strong','','Jenny Jia');
-    line.append(' · Class of 2028');
+    const line=el(host,'small','sd-credit');
+    line.append(contributorAvatar(24));
+    const label=el(line,'span','',feature+' by ');
+    el(label,'strong','','Jenny Jia');
+    label.append(' · Class of 2028');
     return line;
   }
   function plain(area){
@@ -7533,11 +7763,12 @@ window.AnswerEditors=(()=>{
   function preview(host,q){
     host.replaceChildren();
     const card=el(host,'div','sd-sample');
-    el(card,'p','wk-text',q);
+    const prompt=el(card,'p','wk-text',q);
+    window.ExamLayout?.written(prompt);
     const area=window.Weekly.field(card,'Your answer','textarea','',4000);
     area.rows=5;weekly(card,area,q);
   }
-  return {contributor,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
+  return {contributor,contributorAvatar,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
 })();
 
 'use strict';
@@ -7554,6 +7785,22 @@ window.ExamLayout=(()=>{
     // The two signed conversions have different original placements.
     if(typeof text!=='string')return '';
     const question=text
+      .replace(/^How many bytes does a file of exactly (\d+) KiB contain\?$/, 'Convert $1 KiB into bytes.')
+      .replace(/^A file (?:takes up|occupies) (\d+) KiB\. How many bytes (?:does it contain|is that)\?$/,
+        'A file has a size of $1 KiB.\nCalculate the size of the file in bytes.')
+      .replace(/^Write the binary byte ([01]{4} [01]{4}) as two hexadecimal digits\. The hex digit A means 10\.$/,
+        (_,n)=>'The hexadecimal digit A represents denary 10.\n'+hex(n))
+      .replace(/^A four-bit two’s complement register holds ([01]{4})\. What signed denary value does it store\?$/,
+        'A register contains the following four-bit two’s complement integer.\n$1\nConvert this integer into denary.')
+      .replace(/^A (4|four)-bit two’s complement adder adds ([01]{4}) and ([01]{4})\. Does (?:signed )?overflow occur\?( Justify your answer\.)?$/,
+        (_,width,a,b,justify)=>'The following '+width+'-bit two’s complement integers are added.\n'+
+          a+'\n+ '+b+'\nState whether overflow occurs.'+(justify||''))
+      .replace(/^Represent −(\d+) in 8-bit (one|two)’s complement\.$/,
+        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^The row ([BW]+) is compressed using run-length encoding\. (Each run stores .+) Calculate the size in bytes\.$/,
+        'The following row of pixels is compressed using run-length encoding.\n$1\n$2\nCalculate the size in bytes.')
+      .replace(/^Join ([ABC]+) and ([ABC]+) into one row with no gap\. (Run-length encoding uses .+)\n(.+)$/,
+        'The following two sequences are joined with no gap.\n$1   $2\n$3\n$4')
       .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
       .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
       .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
@@ -7617,6 +7864,8 @@ window.ExamLayout=(()=>{
     node.className='bit-word exam-word';
     node.setAttribute('role','img');
     node.setAttribute('aria-label',compact(raw).split('').join(' '));
+    if(mode==='cells'||mode==='groups')raw=compact(raw);
+    if(compact(raw).length>=16)node.classList.add('exam-wide');
     if(mode==='cells'){
       node.classList.add('exam-cells');
       for(const digit of raw){
@@ -7643,7 +7892,9 @@ window.ExamLayout=(()=>{
     const source=host.textContent;
     if(!kind&&!binaryContext.test(source)&&!/^\s*(?:[01]{7,8}|[01]{12})\s*$/.test(source)&&!/(?:\b[01]{4} ){1,4}[01]{4}\b/.test(source))return;
     const floating=kind==='float'||/mantissa|exponent/i.test(source);
-    const register=/^A register contains the following 8-bit/.test(source);
+    const register=/^A register contains the following (?:8|four)-bit/.test(source);
+    // An IPv6 address, denary quantity, instruction literal or code listing is never a bit field.
+    if(/^(?:PRE|CODE|INPUT|TEXTAREA)$/.test(host.tagName))return;
     for(const node of [...host.childNodes]){
       if(node.nodeType!==3)continue;
       const text=node.data,doc=host.ownerDocument;
@@ -7651,15 +7902,18 @@ window.ExamLayout=(()=>{
       const fragment=doc.createDocumentFragment();
       for(const match of text.matchAll(pattern)){
         const raw=match[0],i=match.index,before=text.slice(0,i);
+        const after=text.slice(i+raw.length);
+        if(/:[a-f\d]*$/i.test(before)&&/^[a-f\d]*:/i.test(after)||/(?:[a-f\d]{1,4}:){2,}$/i.test(before))continue;
         if(raw.includes('.')&&!floating)continue;
-        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&kind!=='binary')continue;
-        if(/^\s*(?:bytes?|kB|KiB|MB|Hz|pixels?|seconds?|ms)\b/i.test(text.slice(i+raw.length)))continue;
+        if(raw.length===4&&!/BCD|nibble|four bits|four-bit|complement|hexadecimal| gives | represents /i.test(source)&&!['binary','register','memory','bcd'].includes(kind))continue;
+        if(/^\s*(?:bytes?|[kmgt]i?B|[kmg]?Hz|pixels?|seconds?|ms|colours|samples|bits? per second)\b/i.test(after))continue;
+        if(/(?:denary|base 10|[=×÷])\s*$/i.test(before)&&raw.length===4&&!floating&&kind!=='binary')continue;
         if(/[\d.]\.$/.test(before)||/^\.\d/.test(text.slice(i+raw.length)))continue;
-        // Whitespace in source material remains significant. Add four-bit
-        // gaps only in explicit BCD workings or grouped code-point examples.
-        const grouped=/^(?:[01]{4}){2,5}$/.test(raw)&&
-          (kind==='bcd'||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
-        const bits=word(doc,raw,register?'cells':grouped?'groups':'');
+        // Preserve printed groups. Only add new gaps in explicit working,
+        // memory data columns and the referenced Unicode examples.
+        const grouped=/^(?:[01]{4}){2,5}$/.test(compact(raw))&&
+          (kind==='bcd'||kind==='memory'||raw.includes(' ')||source.includes('gives BCD '+raw)||/\bUnicode\b/i.test(source));
+        const bits=word(doc,raw,register||kind==='register'?'cells':grouped?'groups':'');
         if(before.endsWith('\n')&&!text.slice(i+raw.length).split('\n')[0].trim())bits.classList.add('exam-operand');
         fragment.append(before.slice(from),bits);
         from=i+raw.length;
@@ -7668,13 +7922,30 @@ window.ExamLayout=(()=>{
     }
   }
   function render(host,text,writer){
-    const pair=host.tagName==='H2'&&/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text);
-    const printed=pair&&host.parentNode?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
-    const pixels=printed.match(/^The following row of pixels is compressed.*\n([BW]+)\n/);
-    if(pixels)host.classList.add('exam-pixels');
-    if(printed!==text)host.classList.add('exam-stem');
+    const pair=/^A floating-point value has binary mantissa (0\.[01]+) and exponent ([01]+), both in two’s complement\. What is its denary value\?$/.exec(text)||
+      /^A floating-point number has mantissa (0\.[01]+) in binary and exponent ([01]+) in three-bit two’s complement\. What is its denary value\?$/.exec(text);
+    const full=pair&&host.parentNode&&!['SPAN','BUTTON','STRONG'].includes(host.tagName);
+    const printed=full?'Both the mantissa and the exponent use two’s complement. Calculate the denary value of this floating-point number.':stem(text);
+    const pixels=printed.match(/^The following (?:row of pixels|two sequences).*\n([BW]+|[ABC]+   [ABC]+)\n/);
+    const sum=printed.match(/\n([01]{4,16})\n\+ ([01]{4,16})\n/);
+    host.classList.toggle('exam-stem',printed!==text||/^(?:A register contains the following |Convert the following unsigned binary integer)/.test(printed));
+    if(host.matches('h1,h2,.hw-prompt,.repair-prompt,.recap-prompt,.studio-preview,.remix-copy,.recall-prompt,.lab-question'))host.classList.add('exam-task');
     if(writer)writer(host,printed);
     else host.textContent=printed;
+    if(sum){
+      // Use the given operands only. A denary addition must not reveal the conversion.
+      const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(sum[0]));
+      if(row){
+        const data=row.splitText(row.data.indexOf(sum[0]));
+        data.splitText(sum[0].length);
+        const doc=host.ownerDocument,stack=doc.createElement('span');
+        stack.className='exam-addition';
+        const sign=doc.createElement('span');
+        sign.textContent='+';
+        stack.append(word(doc,sum[1]),sign,word(doc,sum[2]));
+        data.replaceWith(stack);
+      }
+    }
     if(pixels){
       const row=[...host.childNodes].find(n=>n.nodeType===3&&n.data.includes(pixels[1]));
       if(row){
@@ -7686,7 +7957,45 @@ window.ExamLayout=(()=>{
       }
     }
     decorate(host);
-    if(pair&&host.parentNode)fields(host.parentNode,[pair.slice(1)]);
+    if(full)fields(host.parentNode,[pair.slice(1)]);
+  }
+  // Render existing labels in previews without reading or rewriting saved work.
+  function preview(host){
+    render(host,host.textContent);
+    return host;
+  }
+  function option(host,prompt){
+    decorate(host,/mantissa|exponent/i.test(prompt)?'float':/^[01]{4,}(?: [01]{4})*$/.test(host.textContent)?'binary':'');
+    return host;
+  }
+  // These lines are scratch space, with no name or storage handler. Only the
+  // original final-answer control goes through the checker.
+  function working(form,item){
+    if(item.format!=='denary'||!/\bCalculate\b/.test(stem(item.prompt)))return;
+    const doc=form.ownerDocument,label=doc.createElement('label');
+    label.className='exam-working';
+    label.append('Working');
+    const note=doc.createElement('span');
+    note.textContent='Optional · not saved';
+    const space=doc.createElement('textarea');
+    space.rows=2;space.autocomplete='off';space.spellcheck=false;
+    space.maxLength=1200;
+    label.append(note,space);form.before(label);
+  }
+  // Teacher-authored questions retain their exact text and line breaks. Keep
+  // code separate so literals, indentation and line numbers cannot be regrouped.
+  function written(host){
+    const text=host.textContent;
+    const listing=/(?:^|\n)(?=(?:DECLARE |FOR |WHILE |REPEAT\b|PROCEDURE |FUNCTION |class \w+[:(]|def \w+\(|\w+ ← ))/.exec(text);
+    if(!listing){decorate(host);return;}
+    const start=listing.index+listing[0].length;
+    const tail=text.slice(start).search(/\n(?=(?:State|Give|Calculate|Show|Write|Identify|Explain|Describe|What) )/);
+    const end=tail<0?text.length:start+tail;
+    const code=host.ownerDocument.createElement('code');
+    code.className='exam-listing';
+    code.textContent=text.slice(start,end);
+    host.replaceChildren(text.slice(0,start),code,text.slice(end));
+    decorate(host);
   }
   function input(el,width){
     el.classList.add('exam-input');
@@ -7718,12 +8027,47 @@ window.ExamLayout=(()=>{
     }
     host.append(table);
   }
-  function example(host,text,add){
+  // Convert only recognised formats with a full, rectangular set of rows.
+  // The paper may label the vertical axis A or C. Keep its actual order.
+  function dataTable(host,text){
+    const lines=text.split('\n'),start=/^Head = \d+$/.test(lines[0])?1:0;
+    const name=lines[start]||'';
+    const map=/^[AC] +00 +01 +11 +10$/.test(name);
+    if(!map&&!/^(?:Index  +(?:Data|Team|1)|Job  +Arrival|Page  +Frame|Node  +(?:g|Previous))/.test(name))return false;
+    const note=lines.at(-1)==='– means empty';
+    const rows=lines.slice(start,note?-1:undefined).map(row=>row.trim().split(/ {2,}/));
+    if(rows.length<2||rows.some(row=>row.length!==rows[0].length))return false;
+    const doc=host.ownerDocument,table=doc.createElement('table');
+    table.className='exam-data'+(map?' exam-map':'');
+    if(start)table.createCaption().textContent=lines[0];
+    const head=table.createTHead(),body=table.createTBody();
+    rows.forEach((row,r)=>{
+      const tr=(r?body:head).insertRow();
+      row.forEach((value,i)=>{
+        const cell=doc.createElement(!r||!i?'th':'td');
+        if(!r||!i)cell.scope=r?'row':'col';
+        if(map&&!r&&!i){
+          const pair=value==='A'?'BC':'AB';
+          cell.setAttribute('aria-label','Rows '+value+', columns '+pair);
+          for(const label of [value,pair]){
+            const span=doc.createElement('span');span.textContent=label;cell.append(span);
+          }
+        }else cell.textContent=value;
+        tr.append(cell);
+      });
+    });
+    host.append(table);
+    if(note)host.append(lines.at(-1));
+    return true;
+  }
+  function example(host,text,add,cls='recap-round-code'){
+    if(dataTable(host,text))return;
     const match=/^Mantissa +([01]\.[01]+)\nExponent +([01]+)$/.exec(text);
     if(match)return fields(host,[match.slice(1)]);
-    add(host,'pre','recap-round-code',text);
+    const code=add(host,'pre',cls,text);
+    if(/^Before +[01]\.[01]+/.test(text))code.classList.add('exam-normalise');
   }
-  return Object.freeze({stem,render,decorate,answer,input,fields,example});
+  return Object.freeze({stem,render,preview,option,written,decorate,answer,input,fields,example,working});
 })();
 
 'use strict';
@@ -7792,9 +8136,8 @@ window.Weekly=(()=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;
     if(label!=='')node.textContent=String(label);
-    if(tag==='p' && /^wk-(text|project-prompt)/.test(cls) &&
-       /complement|BCD|binary integer|binary value/i.test(node.textContent))
-      window.ExamLayout?.decorate(node);
+    if(tag==='p' && /^wk-(text|project-prompt)\b/.test(cls))
+      window.ExamLayout?.written(node);
     host.append(node);return node;
   }
   function action(host,label,run,primary=false){
@@ -9832,7 +10175,7 @@ window.WeeklyTeacher=(()=>{
       item.cards.split('\n').forEach((line,i)=>{
         const [prompt,guide]=line.split('|');
         add(checks,'strong','wk-kicker',Object.values(label)[i]);
-        add(checks,'p','',prompt.trim());
+        add(checks,'p','wk-text',prompt.trim());
         add(checks,'p','wk-sub',guide.trim());
       });
       const plan=add(preview,'div','wk-plan');
