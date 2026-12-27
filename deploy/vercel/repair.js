@@ -43,7 +43,7 @@ window.RepairCoach=((data)=>{
     return valid(id,index,code)?data.guides[code]:checks[id];
   }
   function display(item,value){
-    if(item.format==='binary'&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
+    if(item.format==='binary'&&/\bBCD\b/.test(item.prompt)&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');
     if(item.format!=='denary'||!item.unit||item.unit==='denary')return value;
     return value+(item.unit==='%'?'':' ')+item.unit;
   }
@@ -80,6 +80,9 @@ window.RepairCoach=((data)=>{
       note.focus({preventScroll:true});
       note.scrollIntoView({block:'nearest'});
     }));
+    for(const option of controls){
+      if(/^[01]{4,}(?: [01]{4})*$/.test(option.textContent))window.ExamLayout?.decorate(option,'binary');
+    }
   }
 
   function compare(block,item,answer,helpers){
@@ -99,7 +102,7 @@ window.RepairCoach=((data)=>{
       }
       const word=add(cell,'strong','repair-word');
       for(const [i,digit] of Array.from(value).entries()){
-        if(i&&i%4===0&&value.length%4===0)word.append(' ');
+        if(i&&i%4===0&&item.format==='binary'&&/\bBCD\b/.test(item.prompt))word.append(' ');
         if(answer[i]===item.answer[i])word.append(digit);
         else add(word,'mark','',digit);
       }
@@ -112,7 +115,10 @@ window.RepairCoach=((data)=>{
     if(!q)return false;
     block.classList.add('repair-feedback');
     if(answer!==undefined)compare(block,item,answer,helpers);
-    else add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+    else {
+      const value=add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+      window.ExamLayout?.answer(value,item);
+    }
     if(q.tip&&answer!==undefined)add(block,'p','repair-tip',q.tip);
     terms(add(block,'p','repair-working'),item.explanation);
     step(block,q,helpers,answer===undefined&&q.title?'Quick check · '+q.title:'');

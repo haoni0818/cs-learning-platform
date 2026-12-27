@@ -41,8 +41,9 @@ def render():
     script = '\n'.join(["(() => { 'use strict';", f'const qrSize = {SIZE};',
                          'const qrCodes = '+json.dumps(codes, separators=(',', ':'))+';',
                          *((ASSETS / name).read_text('utf-8') for name in
-                           ('warmup.js', 'board.js', 'board-route.js')), '})();'])
+                           ('exam-layout.js', 'warmup.js', 'board.js', 'board-route.js')), '})();'])
     style = (ASSETS / 'board.css').read_text('utf-8') + '\n' + (ASSETS / 'board-route.css').read_text('utf-8')
+    style += '\n' + (ASSETS / 'exam-layout.css').read_text('utf-8')
     if '</script' in script.lower() or '</style' in style.lower():
         raise ValueError('Unexpected inline markup')
     return f"""<!doctype html>

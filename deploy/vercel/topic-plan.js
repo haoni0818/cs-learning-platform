@@ -10,11 +10,12 @@ window.TopicPlan = (() => {
     if (!natural(topic) || topic >= topics?.length || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
     const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
-    const remaining = ids.filter(id => !passed || !Object.hasOwn(passed,id) || passed[id] !== true);
+    const remaining = ids.filter(id => (!passed || !Object.hasOwn(passed,id) || passed[id] !== true) &&
+      !window.GuestRecall?.mastered?.(state,id));
     return {topic,name:unit.name,passed:ids.length-remaining.length,total:ids.length,remaining,resume:false,key:'focus'};
   }
 
-  function resumable(session, topics, topic, today, focus) {
+  function resumable(session, topics, topic, today, focus, state) {
     if (!session || session.cards || session.optional || session.title === 'Review' ||
         !natural(session.day) || session.day > today) return false;
     if (focus && session.scheduled?.length) return false;
@@ -23,9 +24,13 @@ window.TopicPlan = (() => {
         !ids.every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
         !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
-    // A standard unit always starts with all its skills. Older optional
-    // retries used the same slot with just the missed questions.
-    if (!focus && (ids.length !== topics[topic].skills.length || ids.some((id,i) => id !== 4*topic+i))) return false;
+    // A unit can now omit skills that were already mastered at launch.
+    // Optional retries are rejected above.
+    if (!focus && ids.some((id,i) => i>0 && id<=ids[i-1])) return false;
+    if (!focus && topics[topic].skills.some((_,i)=>{
+      const id=topic*4+i;
+      return !ids.includes(id)&&!window.GuestRecall.mastered?.(state,id);
+    })) return false;
     // A feedback screen must retain the exact prompt it was marked against.
     if (results.length > pos) {
       const items = topics[topic].skills[ids[pos]%4]?.items;
@@ -62,7 +67,7 @@ window.TopicPlan = (() => {
       if (!entry?.remaining.length) continue;
       const key = 'skills-'+topic;
       const session = state?.sessions?.[key];
-      if (resumable(session,topics,topic,today,false) && unanswered(session,entry.remaining)) {
+      if (resumable(session,topics,topic,today,false,state) && unanswered(session,entry.remaining)) {
         entry.key = key;
         entry.resume = true;
       }

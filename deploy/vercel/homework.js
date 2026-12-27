@@ -174,6 +174,7 @@ window.GuestHomework = (() => {
       input.setAttribute('autocorrect','off');
       if (!/signed|hex/i.test(q.format)) input.inputMode = 'numeric';
       input.setAttribute('aria-describedby','hw-format hw-error');
+      if(/^\d+ bits$/.test(q.format))window.ExamLayout?.input(input,q.answer.length);
       input.value = answers[q.id];
       add(field,'span','',q.format).id = 'hw-format';
       const msg = add(form,'p','hw-error');
@@ -301,10 +302,12 @@ window.GuestHomework = (() => {
       ctx.terms(add(parent,'p','hw-original'),q.prompt);
       const pair = box(parent,'hw-comparison');
       add(pair,'span','','Your answer');
-      add(pair,'strong','hw-answer',raw);
+      const value=add(pair,'strong','hw-answer',raw);
+      window.ExamLayout?.answer(value,q);
       if (!correct) {
         add(pair,'span','','Correct answer');
-        add(pair,'strong','hw-answer',q.answer);
+        const value=add(pair,'strong','hw-answer',q.answer);
+        window.ExamLayout?.answer(value,q);
         const pattern=window.AnswerPatterns?.diagnose(q.id,raw);
         if(pattern)ctx.terms(add(parent,'p','hw-coach'),pattern.student);
       }

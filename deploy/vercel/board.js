@@ -23,21 +23,12 @@ window.ClassBoard = (() => {
     host.prepend(svg);
   }
 
-  // Keep each register on one line and preserve leading zeros in every group.
-  function notation(host,text) {
-    const bits=/\b[01]{4}(?: ?[01]{4}){1,2}\b/g;
-    let pos=0;
-    for (const match of text.matchAll(bits)) {
-      host.append(text.slice(pos,match.index));
-      const code=add(host,'span','board-bits');
-      const groups=match[0].replaceAll(' ','').match(/.{4}/g);
-      groups.forEach((group,i)=>{
-        if (i) code.append(' ');
-        add(code,'span','',group);
-      });
-      pos=match.index+match[0].length;
+  function notation(host,text,kind){
+    if(kind==='prompt')window.ExamLayout.render(host,text);
+    else{
+      host.textContent=text;
+      window.ExamLayout.decorate(host,kind);
     }
-    host.append(text.slice(pos));
   }
 
   function share(host,link,qr) {
@@ -99,7 +90,7 @@ window.ClassBoard = (() => {
     add(meta,'span','',topic);
     const title=add(question,'h1');
     title.tabIndex=-1;
-    notation(title,item.prompt);
+    notation(title,item.prompt,'prompt');
     if (!share(main,link,qr)) main.classList.add('board-no-qr');
 
     const solution=add(page,'section','board-solution');
@@ -133,7 +124,7 @@ window.ClassBoard = (() => {
         add(solution,'span','board-label','Answer');
         const answer=add(solution,'strong','board-answer');
         const unit=item.format==='denary' && item.unit && item.unit!=='denary'?' '+item.unit:'';
-        notation(answer,String(item.answer).replace(/^-/,'−')+unit);
+        notation(answer,String(item.answer).replace(/^-/,'−')+unit,item.format==='binary'?'binary':'');
         notation(add(solution,'p'),item.explanation);
       } else if (n) {
         add(solution,'span','board-label','Step '+n+' of '+steps.length);

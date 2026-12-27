@@ -94,7 +94,8 @@ window.SavedShelf = (() => {
         content.onclick=()=>open(item.ref);
         const tag=add(content,'span','shelf-meta',item.type+' · '+item.topic);
         tag.title=item.topic;
-        add(content,'span','shelf-preview',item.prompt);
+        const preview=add(content,'span','shelf-preview',item.prompt);
+        if(['practice','follow'].includes(item.ref.kind))window.ExamLayout?.render(preview,item.prompt);
         const label=add(content,'span','shelf-go',item.action);
         label.setAttribute('aria-hidden','true');
         content.setAttribute('aria-label',item.action+' · '+tag.textContent+' · '+item.prompt);

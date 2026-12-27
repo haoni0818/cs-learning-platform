@@ -27,7 +27,8 @@ window.WeekInsight = (() => {
       const card = Number.isInteger(id) && id>=0 && !!topics[Math.floor(id/10)]?.cards[id%10];
       days.push({day,daily,card});
       const log = state.logs?.[day];
-      if (!daily || !Array.isArray(log) || log.length!==3 || new Set(log.map(r=>r?.id)).size!==3 ||
+      if (!daily || !Array.isArray(log) || !log.length || log.length>3 ||
+          (log.length<3 && log[0]?.total!==log.length) || new Set(log.map(r=>r?.id)).size!==log.length ||
           !log.every(r=>skillName(r,topics))) continue;
       rounds++;
       for (const row of log) {
@@ -44,12 +45,12 @@ window.WeekInsight = (() => {
     const right = attempts.filter(r=>r.correct);
     const solo = right.filter(r=>r.hintUsed===false).length;
     const helped = right.filter(r=>r.hintUsed===true).length;
-    return {days,active:days.filter(d=>d.daily||d.card).length,rounds,
+    return {days,active:days.filter(d=>d.daily||d.card).length,rounds,attempts:attempts.length,
       missing:days.filter(d=>d.daily).length-rounds,correct:right.length,solo,helped,
       unknown:right.length-solo-helped,gain};
   }
 
-  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion}) {
+  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change}) {
     const first = upcoming?.find(row=>Number.isInteger(row.due));
     if (daily && !state.days.includes(today)) {
       return {label:state.sessions?.daily?.day===today?'Continue daily three':'Start daily three',go:daily};
@@ -64,8 +65,11 @@ window.WeekInsight = (() => {
     // the selected track, preserving absolute topic IDs on return.
     const inTrack = i => window.GuestNetworks?.inChapter?.(state,i) ??
       (i<6 ? 1 : i<15 ? 2 : 3) === (state.chapter || 1);
-    const topic = topics.findIndex((t,i)=>inTrack(i) && t.skills.some((_,j)=>!state.passed?.[i*4+j]));
-    const index = topic<0 ? Math.max(0,topics.findIndex((_,i)=>inTrack(i))) : topic;
+    const topic = topics.findIndex((t,i)=>inTrack(i) && t.skills.some((_,j)=>!state.passed?.[i*4+j]&&
+      !window.GuestRecall?.mastered?.(state,i*4+j)));
+    const active=topics.findIndex((t,i)=>inTrack(i)&&t.skills.some((_,j)=>!window.GuestRecall?.mastered?.(state,i*4+j)));
+    if (active<0 && change) return {label:'Choose a topic',go:change};
+    const index = topic<0 ? Math.max(0,active) : topic;
     return {label:'Practise '+topics[index].name,go:()=>practice(index)};
   }
 
@@ -127,8 +131,8 @@ window.WeekInsight = (() => {
     add(garden,'p','','One goal to sprout. Two to bloom.');
     if (info.rounds) {
       const score=add(body,'div','insight-score');
-      add(score,'strong','','Daily three');
-      add(score,'strong','',info.correct+' / '+info.rounds*3+' correct');
+      add(score,'strong','',info.attempts===info.rounds*3?'Daily three':'Daily practice');
+      add(score,'strong','',info.correct+' / '+info.attempts+' correct');
       const detail=[];
       if (info.solo) detail.push(info.solo+(info.solo===1?' without a hint':' without hints'));
       if (info.helped) detail.push(info.helped+(info.helped===1?' with a hint':' with hints'));

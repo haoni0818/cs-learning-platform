@@ -215,6 +215,7 @@ def render():
         (assets / "topic-catalog.js").read_text("utf-8"),
         (assets / "teacher-topics.js").read_text("utf-8"),
         (assets / "answer-editors.js").read_text("utf-8"),
+        (assets / "exam-layout.js").read_text("utf-8"),
         (assets / "weekly.js").read_text("utf-8"),
         (assets / "weekly-python.js").read_text("utf-8"),
         (assets / "weekly-process.js").read_text("utf-8"),
@@ -228,7 +229,8 @@ def render():
         (assets / "weekly-teacher.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
-    style = (reader.CSS + CSS + (assets / "class-focus.css").read_text("utf-8")
+    style = (reader.CSS + CSS + (assets / "exam-layout.css").read_text("utf-8")
+             + (assets / "class-focus.css").read_text("utf-8")
              + (assets / "studio-teacher.css").read_text("utf-8")
              + (assets / "g12-teacher.css").read_text("utf-8")
              + (assets / "g12-insights.css").read_text("utf-8")

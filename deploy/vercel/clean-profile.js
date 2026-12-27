@@ -67,6 +67,7 @@ window.CleanProfile = (() => {
     for (const r of values) {
       if (!map(r) || !validId(r.id) || !int(r.index,size(r.id)) || !bool(r.correct)) return;
       const row = {id:r.id,index:r.index,correct:r.correct,scheduled:r.scheduled===true};
+      if (!rows.length && values.length<3 && r.total===values.length) row.total=values.length;
       if (bool(r.hintUsed)) row.hintUsed = r.hintUsed;
       rows.push(row);
     }
@@ -87,7 +88,10 @@ window.CleanProfile = (() => {
     if (key.startsWith('skills-') && !ids.every(id=>skill(id) && key==='skills-'+Math.floor(id/4))) return;
     if (key.startsWith('cards-') && !ids.every(id=>key==='cards-'+Math.floor(id/10))) return;
     if (saved && ids.length!==1) return;
-    if (key === 'daily' && ids.length !== 3) return;
+    if (key === 'daily' && ids.length !== 3) {
+      if (ids.length>3 || raw.target!==ids.length) return;
+      title='Daily practice';
+    }
     const scheduled = saved ? [] : ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
     if (!saved && raw.title === 'Review') title = 'Review';
     else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
@@ -98,6 +102,7 @@ window.CleanProfile = (() => {
       title = topics[topic];
     }
     const clean = {day:raw.day,ids,cards,pos:raw.pos,results,title,scheduled,optional};
+    if (key==='daily' && ids.length<3) clean.target=ids.length;
     if (cards) return clean;
     const current = ids[raw.pos];
     if (current !== undefined && int(raw.item,size(current))) clean.item = raw.item;
@@ -189,10 +194,13 @@ window.CleanProfile = (() => {
       clean.days = [...new Set(state.days.slice(-90).filter(day))];
       for (const d of clean.days.slice(-7)) {
         const rows = history(own(state.logs,d),validId);
-        if (rows?.length === 3) clean.logs[d] = rows;
+        if (rows?.length===3 || (rows?.length && rows[0].total===rows.length)) clean.logs[d] = rows;
       }
     }
     for (const id of skills) {
+      const wins = own(state.skillWins,id);
+      if (Array.isArray(wins) && wins.length<=3 && new Set(wins).size===wins.length &&
+          wins.every(i=>int(i,size(id)))) (clean.skillWins ??= {})[id] = wins.slice();
       const recent = own(state.recent,id), tries = own(state.tries,id), r = own(state.reviews,id);
       if (own(state.passed,id) === true) clean.passed[id] = true;
       if (int(recent,size(id))) clean.recent[id] = recent;

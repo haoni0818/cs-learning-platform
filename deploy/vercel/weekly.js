@@ -64,6 +64,9 @@ window.Weekly=(()=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;
     if(label!=='')node.textContent=String(label);
+    if(tag==='p' && /^wk-(text|project-prompt)/.test(cls) &&
+       /complement|BCD|binary integer|binary value/i.test(node.textContent))
+      window.ExamLayout?.decorate(node);
     host.append(node);return node;
   }
   function action(host,label,run,primary=false){

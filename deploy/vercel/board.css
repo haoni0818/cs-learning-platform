@@ -92,18 +92,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2986
   padding:.17em .55em;
   font-size:.9em;
 }
-.board-bits{
-  font:650 .94em/1.45 ui-monospace,"Cascadia Mono",Consolas,monospace;
-  letter-spacing:.015em;
-  white-space:nowrap;
-  color:var(--board-green);
-}
-.board-question .board-bits span{
-  background:#fff0c6;
-  color:#49360e;
-  border-radius:.18em;
-  padding:0 .10em;
-}
+.board-question .exam-word{color:var(--board-green)}
 .board-share,.board-share-actions{
   display:flex;
   flex-direction:column;

@@ -44,7 +44,11 @@ window.StudioRound=(()=>{
       const prompt=document.createElement('p');
       prompt.className='studio-round-prompt';
       prompt.setAttribute('aria-live','polite');
-      prompt.textContent=selected.prompt;
+      function showPrompt(text){
+        if(window.ExamLayout)window.ExamLayout.render(prompt,text);
+        else prompt.textContent=text;
+      }
+      showPrompt(selected.prompt);
       if(rows.length>1){
         const pick=add(body,'select','select');
         pick.setAttribute('aria-label','Question from this round');
@@ -56,7 +60,7 @@ window.StudioRound=(()=>{
         pick.onchange=()=>{
           const row=rows[pick.selectedIndex];
           if(!row)return;
-          selected=row;prompt.textContent=row.prompt;
+          selected=row;showPrompt(row.prompt);
         };
       }
       body.append(prompt);

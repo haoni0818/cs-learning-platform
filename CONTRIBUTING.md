@@ -30,6 +30,10 @@ python scripts/build_guest_offline.py --out ../cs-practice.html
 
 On Windows you can use `py -3.13` in place of `python`. On macOS or Linux you can use `python3.13`. For the latest student and teacher views with four sample questions, see [Try it locally](README.md#try-it-locally). The default preview creates a temporary database. A restart creates a new sample class. The full bank stays with the school.
 
+## Write a question
+
+Use the [9618 question and layout guide](docs/EXAM_STYLE.md). Check the actual page of a matching paper, record its variant, year and question part, and keep your data original. Compare the printed and mobile versions before proposing a new template. In particular, binary grouping depends on the representation and the paper.
+
 ## Choose one small change
 
 | If you want to improve… | Start with | Check |

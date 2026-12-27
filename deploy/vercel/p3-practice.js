@@ -110,7 +110,10 @@ window.P3Practice = (() => {
   function picture(host,c,answer=false){
    const v=c.visual;
    if(!answer&&c.code)put(host,'pre','example',c.code);
-   if(!answer&&c.table)grid(host,c.table,v);
+   if(!answer&&c.table){
+    if(v==='bits')window.ExamLayout.fields(host,c.table.slice(1));
+    else grid(host,c.table,v);
+   }
    if(!answer&&v==='adder')adder(host);
    if(!answer&&v==='rail')railroad(host);
    if(!answer&&v==='hash')grid(host,[['Slot',0,1,2,3,4,5,6,7,8,9],['Key',...Array(10).fill('·')]],'tight');
@@ -210,7 +213,9 @@ window.P3Practice = (() => {
    if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
    if(c.inputs.length) {
     const answers=div(host,'solvalues');
-    for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
+    if(c.visual==='bits'&&c.inputs[0][0]==='Mantissa')
+      window.ExamLayout.fields(answers,[c.inputs.map(row=>row[1].split('|')[0])]);
+    else for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
    }
    put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
   }
@@ -234,12 +239,13 @@ window.P3Practice = (() => {
     put(body,'p','prompt',c.q);
     const v=c.visual;
     const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
-    let missed=previous,seen=false,logged='';
+    let missed=previous,seen=false,logged='',retried=false;
     function observe(result){
       if(result==='shown')seen=true;
       if(seen)result='shown';
-      if(logged!==result&&store(result))logged=result;
+      if(logged!==result&&store(result,independent(result)))logged=result;
     }
+    const independent=result=>!retried&&!seen&&(result==='first'||result==='corrected');
    const markList=[];
    let msg,sol;
    function save(){
@@ -253,10 +259,11 @@ window.P3Practice = (() => {
    if(v==='truth'){div(body,'hint','Tap a value to change it.');truth(body,w,save)}
    if(c.inputs.length){
     let form=div(body,'fields');
-    c.inputs.forEach(([label,_],j)=>{
+    c.inputs.forEach(([label,expected],j)=>{
      const l=put(form,'label','',label);
      const inp=put(l,'input');inp.value=w.values[j];inp.setAttribute('aria-label',label);
      inp.spellcheck=false;inp.maxLength=220;inp.placeholder='…';
+     if(v==='bits'&&['Mantissa','Exponent'].includes(label))window.ExamLayout.input(inp,expected.length);
      inp.oninput=()=>{w.values[j]=inp.value;save()};
      inp.onkeydown=ev=>{if(ev.key==='Enter')check()};
      markList.push(inp);
@@ -270,6 +277,7 @@ window.P3Practice = (() => {
    sol=div(body,'solution');sol.hidden=true;
     const auto=!!c.inputs.length||v==='truth'||v==='rpn';
     function reveal(result) {
+      if(result==='corrected')retried=true;
       if (result==='first'&&missed) result='corrected';
       observe(result);
       if (seen && result!=='self') result='shown';
@@ -280,7 +288,7 @@ window.P3Practice = (() => {
       solution(sol,c);
       const acts=div(sol,'flex wrap solacts');
       if (result!=='shown') btn(acts,'Review again',()=>complete('again'));
-      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result),'primary');
+      btn(acts,result==='shown'?'Save for review':result==='self'?'I checked my work':'Continue',()=>complete(result,independent(result)),'primary');
       sol.scrollIntoView({block:'nearest'});
     }
    function check(){
@@ -308,8 +316,8 @@ window.P3Practice = (() => {
       errors ? 'Recheck '+errors+' field'+(errors===1?'':'s')+'.' : '',
       v==='kmap' ? 'Columns run 00, 01, 11, 10.' : ''
     ].filter(Boolean).join(' ');
-    if(ok) reveal(missed?'corrected':'first');
-    else { missed=true;observe('miss');sol.hidden=true; }
+    if(ok) reveal('first');
+    else { missed=true;retried=true;observe('miss');sol.hidden=true; }
    }
    if(c.inputs.length||v==='truth')btn(commands,'Check answer',check,'primary');
    btn(commands,auto?'Show solution':'Compare with model answer',()=>{

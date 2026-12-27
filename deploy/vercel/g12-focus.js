@@ -24,7 +24,7 @@ window.G12Focus=(()=>{
     for(const [i,q] of window.G12Week.items.entries()){
       if(marks[q.id]===q.marks)continue;
       for(const id of related.get(q.id)||[]){
-        if(!free(id)||id===cardSkill)continue;
+        if(!free(id)||id===cardSkill||window.GuestRecall.mastered?.(state,id))continue;
         const prior=window.PaperFocus.recall(state,id,returnedDay,today);
         if(!prior||prior.status==='retained')continue;
         // A same-day study log has no time. It may predate the teacher's

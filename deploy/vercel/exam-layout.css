@@ -1,0 +1,96 @@
+/* Match the paper's bit boundaries. Digits have equal advances even in
+   headings that use a proportional font and negative tracking. */
+.exam-word, .case-word, .repair-value .repair-word, input.exam-input {
+  font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:.1em;
+  font-weight:550;
+  font-kerning:none;
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+.exam-word,.case-word,.repair-value .repair-word {
+  display:inline-block;
+  white-space:nowrap;
+  word-break:normal;
+  overflow-wrap:normal;
+  line-height:1.45;
+}
+.exam-word.exam-groups span+span {margin-inline-start:.43em}
+.exam-stem,.question h2.exam-stem,.board-question h1.exam-stem {white-space:normal}
+.question h2.exam-stem,.hw-prompt.exam-stem {
+  font-weight:550;
+  letter-spacing:normal;
+  line-height:1.5;
+  font-size:clamp(18px,2.6vw,22px);
+}
+.exam-stem .exam-operand {
+  display:block;
+  margin:.72em auto;
+  width:fit-content;
+  font-size:1.12em;
+  line-height:1.45;
+  letter-spacing:.125em;
+}
+.exam-word.exam-cells {
+  display:inline-flex;
+  align-items:stretch;
+  vertical-align:middle;
+  letter-spacing:normal;
+  border:1px solid currentColor;
+  border-inline-end:0;
+  font-weight:500;
+}
+.exam-word.exam-cells.exam-operand {display:flex}
+.exam-cells>span {
+  display:inline-grid;
+  place-items:center;
+  width:clamp(1.05em,5.4vw,1.65em);
+  line-height:1.75;
+  border-inline-end:1px solid currentColor;
+}
+.exam-stem .exam-cells>span {width:clamp(1.2em,7.6vw,1.7em)}
+.exam-convention {font-size:.95rem;line-height:1.45;margin:.6em 0}
+.question h2.exam-stem:not(:has(.exam-operand,.exam-row)) {white-space:pre-line}
+.exam-row {
+  display:block;
+  font:500 clamp(15px,4.5vw,18px)/1.8 ui-monospace,Consolas,monospace;
+  letter-spacing:normal;
+  text-align:center;
+  margin-block:.5em;
+}
+.mastered-skills {margin:18px 0;color:var(--leaf)}
+.mastered-skills summary {font-weight:650;cursor:pointer;padding:8px 0}
+.mastered-skills p {margin:6px 0 10px;font-size:15px;line-height:1.45}
+.mastered-skills button {margin:0 6px 8px 0;min-height:42px}
+table.exam-fields,.p3-round table.exam-fields {
+  border-collapse:separate;
+  border-spacing:0 .38em;
+  width:fit-content;
+  max-width:100%;
+  margin:.85em auto;
+  font-size:clamp(14px,3.5vw,18px);
+  text-align:center;
+}
+table.exam-fields :is(th,td),.p3-round table.exam-fields :is(th,td){
+  text-align:center;
+  background:transparent;
+  padding:0;
+  border:0;
+}
+table.exam-fields :is(th,td)+:is(th,td),.p3-round table.exam-fields :is(th,td)+:is(th,td) {padding-inline-start:1em}
+.field input.exam-input,.hw-field input.exam-input,.p3-round input.exam-input {letter-spacing:.12em;font-size:19px}
+input.exam-input::placeholder {font:normal 16px system-ui,sans-serif;letter-spacing:normal}
+.exam-input {min-width:0}
+.field:has(input.exam-input),.hw-field:has(input.exam-input) {min-width:0}
+.repair-value .repair-word {letter-spacing:.07em}
+@media(max-width:450px){
+  .field input::placeholder {font-size:16px}
+  .field.exam-long,.hw-field.exam-long {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .field.exam-long>span,.hw-field.exam-long>span {font-size:13px;padding-bottom:.55em}
+  .field.exam-long input.exam-input,.hw-field.exam-long input.exam-input {font-size:17px}
+  .exam-stem .exam-operand {font-size:1em}
+  .exam-word {font-size:min(1em,5.2vw)}
+  .repair-compare:has(.repair-word){grid-template-columns:minmax(0,1fr)}
+  .repair-compare .repair-value+.repair-value{border-left:0;padding-left:0}
+}

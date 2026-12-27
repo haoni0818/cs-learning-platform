@@ -69,8 +69,9 @@ window.TopicReview=(()=>{
         if(status==='See Mistakes')label.dataset.stage='Retry';
         else if(['Retry','Ready','Corrected','2 days correct'].includes(status))label.dataset.stage=status;
       }
-      button(card,'primary topic-start','Start review',()=>launch(selection));
-      add(view,'p','topic-note','Answer a different question in the topic correctly on two days without a retry. Then try another question a week later.');
+      if(selection.length)button(card,'primary topic-start','Start review',()=>launch(selection));
+      else add(card,'p','','No new or due topics. Choose one below to practise again.');
+      add(view,'p','topic-note','Get three different questions right on the first try to retire a topic from suggestions.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
@@ -200,7 +201,8 @@ window.TopicReview=(()=>{
         const why=add(row,'details','topic-original');
         add(why,'summary','','Question and explanation');
         add(why,'p','',q.prompt);
-        if(q.code)add(why,'pre','recap-round-code',q.code);
+        if(q.code&&window.ExamLayout)window.ExamLayout.example(why,q.code,add);
+        else if(q.code)add(why,'pre','recap-round-code',q.code);
         add(why,'strong','','Answer · '+q.choices[q.answer]);
         add(why,'p','solution',q.why);
         if(!item.correct)button(why,'small-btn','Topic practice',()=>open(item.id));

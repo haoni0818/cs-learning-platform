@@ -59,7 +59,9 @@ window.TopicBoard=(()=>{
       const task=add(stage,'div','topic-board-task');
       const question=add(task,'h1','topic-board-prompt',item.prompt);
       question.tabIndex=-1;
-      if(item.code)add(task,'pre','topic-board-code',item.code);
+      if(topic.id==='floating'&&item.code?.startsWith('Mantissa')&&window.ExamLayout)
+        window.ExamLayout.example(task,item.code,add);
+      else if(item.code)add(task,'pre','topic-board-code',item.code);
       const choices=add(stage,'div','topic-board-choices');
       choices.setAttribute('role','group');
       choices.setAttribute('aria-label','Optional class vote');

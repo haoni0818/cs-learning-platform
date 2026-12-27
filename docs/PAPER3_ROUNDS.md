@@ -10,9 +10,11 @@ On the teacher page, open Paper 3 quick rounds, import the complete JSON and opt
 
 The G12 Flashcards and Practice tabs offer rounds from the published selection. A focused round uses up to four cards from the selected unit followed by one problem. Smaller selections can have fewer steps. Practice only opens one exercise. Wrong answers, viewed solutions and Again ratings also appear in Mistakes. Withdrawal removes a question from these views on refresh or reopen. Its review record remains available for a later republication.
 
+**Next round** uses new and due items. A fixed auto-checked problem leaves the automatic queue once solved independently. **With cards** and **Practice only** still offer direct access. An incorrect attempt or solution reveal brings it back for review. Choosing a problem again leaves the original class report intact.
+
 ## Records and limits
 
-Only the allowlisted fields of paperRound entries can sync with the existing personal study record. Each record includes schedule dates, review stage, first and latest outcomes, and an optional flag for assistance. Early successful practice preserves the next review date. Denied saves roll back the new rating. Answers, typed code and stack contents are transient.
+Only the allowlisted fields of paperRound entries can sync with the existing personal study record. Each record includes schedule dates, review stage, first and latest outcomes, and optional flags for assistance and independent completion of a fixed exercise. Early successful practice preserves the next review date. Denied saves roll back the new rating. Answers, typed code and stack contents are transient.
 
 The first-try figure covers attempted auto-checked items only. It excludes self-ratings and open responses. This is a study aid. The client is under student control and these records cannot establish authorship or independent exam performance. There is no new teacher permission to read personal progress.
 

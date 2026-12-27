@@ -27,7 +27,7 @@ window.GoalRecap = (() => {
       input.spellcheck = false;
       input.autocapitalize = 'off';
       input.setAttribute('autocorrect','off');
-      if (row.item.format==='binary') input.inputMode = 'numeric';
+      if (row.item.format==='binary') window.ExamLayout?.input(input,row.item.answer.length);
       if (row.item.unit) add(field,'span','',row.item.unit);
     }
     const submit=add(form,'button','primary','Check');
@@ -105,7 +105,8 @@ window.GoalRecap = (() => {
     add(solution,'summary','','Solution');
     const box = add(solution,'div','worked');
     const unit = item.format==='denary' && item.unit && item.unit!=='denary' ? ' '+item.unit : '';
-    add(box,'strong','',item.answer+unit);
+    const value=add(box,'strong','',item.answer+unit);
+    window.ExamLayout?.answer(value,item);
     terms(add(box,'p'),item.explanation);
     if(!correct)options.quickCheck?.(box,row);
     solution.open = correct || fixed;
@@ -161,7 +162,7 @@ window.GoalRecap = (() => {
   function questions(body,options,close) {
     const {rows,corrected,focus} = options;
     const caption = add(body,'div','recap-caption');
-    add(caption,'strong','','Daily three');
+    add(caption,'strong','',rows?.length<3?'Daily practice':'Daily three');
     if (!rows?.length) {
       add(caption,'span','','Completed');
       add(body,'p','recap-note','Questions were not saved for this check-in.');

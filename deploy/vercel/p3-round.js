@@ -27,10 +27,11 @@ window.P3Round = (() => {
         (r.stage===0)!==['again','miss','shown'].includes(r.last))continue;
       rows[key]={day:r.day,due:r.due,stage:r.stage,initial:r.initial,last:r.last};
       if(key[0]==='d'&&r.assisted===true)rows[key].assisted=true;
+      if(key[0]==='d'&&r.solved===true&&['first','corrected'].includes(r.last))rows[key].solved=true;
     }
     return rows;
   }
-  function record(state,save,key,day,last){
+  function record(state,save,key,day,last,independent=false){
     const before=state.paperRound,rows=clean(before),prev=rows[key];
     if(prev&&day<prev.day)return false;
     if(last==='first'&&prev&&prev.initial!=='first')last='corrected';
@@ -40,6 +41,7 @@ window.P3Round = (() => {
     const at=early?prev.day:day;
     rows[key]={day:at,due:at+intervals[stage],stage,initial:prev?.initial||last,last};
     if(prev?.assisted||last==='shown')rows[key].assisted=true;
+    if(key[0]==='d'&&independent&&['first','corrected'].includes(last))rows[key].solved=true;
     if(!Object.hasOwn(clean(rows),key))return false;
     state.paperRound=rows;
     try{
@@ -57,7 +59,16 @@ window.P3Round = (() => {
       const r=rows[c.key];
       return !r?1:r.due<=today?0:2;
     };
-    const queue=items.filter(c=>(!chapter||c.src.startsWith(chapter))&&(!retry||rows[c.key]?.stage===0));
+    // An exercise key is a single fixed question, not a bank of variants.
+    // Do not repeat that exact solution to manufacture evidence of transfer.
+    const queue=items.filter(c=>{
+      const r=rows[c.key];
+      if(chapter&&!c.src.startsWith(chapter))return false;
+      if(retry)return r?.stage===0;
+      if(target||!r)return true;
+      if(r.due>today)return false;
+      return flash(c)||!(r.solved||r.last==='first');
+    });
     const due=(a,b)=>rank(a)-rank(b)||(rows[a.key]?.due||0)-(rows[b.key]?.due||0);
     queue.sort(due);
     let cards=queue.filter(flash);
@@ -139,7 +150,7 @@ window.P3Round = (() => {
       const left=div(line,'');
       div(left,'eyebrow',report?'PAPER 3  /  REVIEW':'PAPER 3  /  QUICK ROUND');
       const next=plan(items,rows(),today(),'', '',!!report);
-      put(left,'h2','',report?retry+' to revisit':caption(next));
+      put(left,'h2','',report?retry+' to revisit':caption(next)||'Caught up for now');
       div(left,'hint','Based on flashcards by Zhao Jiachen');
       btn(line,report?'Review now':'Choose round',()=>load(true),'primary');
       if(preview)dashboard(tile);
@@ -173,8 +184,12 @@ window.P3Round = (() => {
         let list=plan(items,rows(),today(),id,chapter,retry);
         if(onlyTask)list=list.filter(c=>!flash(c));
         if(list.length)run(list);
+        else notice.textContent='No new or due questions here. Choose a specific problem below to practise again.';
       };
-      btn(choices,'Next round  →',()=>choose(),'primary');
+      const notice=div(pane,'hint');
+      notice.setAttribute('role','status');
+      if(plan(items,r,today()).length)btn(choices,'Next round  →',()=>choose(),'primary');
+      else notice.textContent='Caught up for now. You can still choose a specific problem.';
       if(pending().length)btn(choices,'Review mistakes',()=>choose('','',true));
       div(pane,'eyebrow subhead','FOCUSED ROUNDS');
       const tools=div(pane,'p3-focus');
@@ -259,8 +274,9 @@ window.P3Round = (() => {
             div(row,'',x.item.title||x.item.q);
             div(row,(x.stage?'tea':'coral'),labels[x.last]);
           }
-          const days=Math.min(...done.map(x=>x.due-today()));
+          const days=Math.min(...done.filter(x=>!x.solved&&x.last!=='first').map(x=>x.due-today()));
           div(body,'hint subhead',misses.length?'Items marked for review are ready to practise again.':
+            !Number.isFinite(days)?'Solved independently. You can still choose this problem in Practice only.':
             days===1?'Your next scheduled review is tomorrow.':'Your next scheduled review is in '+days+' days.');
           showReport(body);
           const controls=div(body,'flex wrap subhead');
@@ -269,9 +285,9 @@ window.P3Round = (() => {
           return;
         }
         const warn=div(body,'coral');warn.setAttribute('role','status');
-        function store(result){
+        function store(result,independent=false){
           if(!live()||page!==dialog||!body.isConnected)return false;
-          const saved=record(state,save,c.key,today(),result);
+          const saved=record(state,save,c.key,today(),result,independent);
           if(!flash(c)&&tracker){
             tracker.see(result,saved);
             if(saved&&result==='miss'&&!reportRow)status.textContent='Try again before viewing the solution to record a correction. Closing now records the miss.';
@@ -281,8 +297,8 @@ window.P3Round = (() => {
           warn.textContent='Progress was not saved. Check your connection and retry.';
           return false;
         }
-        function complete(result){
-          if(!store(result))return;
+        function complete(result,independent=false){
+          if(!store(result,independent))return;
           done.push({item:c,...state.paperRound[c.key]});paint();
         }
         if(flash(c)){

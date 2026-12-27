@@ -30,7 +30,7 @@ window.PaperFocus=(()=>{
     return last;
   }
 
-  // The whole three-answer round must be usable, including any other
+  // The whole assigned round must be usable, including any other
   // chapter or homework transfer in the same round. Partial sessions,
   // retries and flashcards cannot establish an independent daily answer.
   const validDay=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
@@ -45,8 +45,9 @@ window.PaperFocus=(()=>{
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
   }
   function complete(rows){
-    return Array.isArray(rows)&&rows.length===3&&[...rows].every(validRow)&&
-      new Set(rows.map(r=>r.id)).size===3;
+    return Array.isArray(rows)&&rows.length>0&&rows.length<=3&&
+      (rows.length===3||rows[0]?.total===rows.length)&&[...rows].every(validRow)&&
+      new Set(rows.map(r=>r.id)).size===rows.length;
   }
 
   // A check-in has a Shanghai date, not a time. A round on the day marks

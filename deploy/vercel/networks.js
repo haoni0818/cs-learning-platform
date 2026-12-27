@@ -103,7 +103,8 @@ window.GuestNetworks=((topics)=>{
       input.type='radio';input.name='network';input.value=String(i);
       const tag=add(label,'span','network-letter','ABC'[i]);
       tag.setAttribute('aria-hidden','true');
-      add(label,'span','network-text',text);
+      const option=add(label,'span','network-text',text);
+      if(/mantissa|complement/i.test(item.prompt))window.ExamLayout?.decorate(option,'float');
     });
     return set;
   }

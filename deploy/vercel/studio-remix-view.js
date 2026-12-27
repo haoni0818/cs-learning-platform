@@ -110,7 +110,8 @@ window.StudioRemixView=(()=>{
       terms(add(card,'p','remix-copy'),text);
       add(card,'strong','','Hint');
       terms(add(card,'p','remix-copy'),version.hint);
-      add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      const value=add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
+      window.ExamLayout?.answer(value,original);
       const confirm=add(preview,'label','remix-confirm');
       const box=add(confirm,'input','');
       box.type='checkbox';
@@ -202,7 +203,7 @@ window.StudioRemixView=(()=>{
     input.maxLength=32;
     input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;
     input.setAttribute('autocorrect','off');
-    if(original.format==='binary')input.inputMode='numeric';
+    if(original.format==='binary')window.ExamLayout?.input(input,original.answer.length);
     if(original.unit)add(field,'span','',original.unit);
     const error=add(form,'p','error');
     error.setAttribute('role','alert');

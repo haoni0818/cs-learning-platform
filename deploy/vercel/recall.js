@@ -103,6 +103,50 @@
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
 
+  // A skill is a particular operation within a topic, not the whole topic.
+  // Store only distinct variant numbers, never responses or a derived grade.
+  const target = 3;
+  function wins(state, id) {
+    if (!skill(id)) return [];
+    const ids = state?.skillWins?.[id];
+    if (ids !== undefined) {
+      return Array.isArray(ids) && ids.length<=target && new Set(ids).size===ids.length &&
+        ids.every(i=>variant(id,i)) ? ids.slice() : [];
+    }
+    // A legacy check-in, pass flag or visit count cannot prove mastery.
+    // Only take a legacy rotation when every distinct item is accounted
+    // for by an independently passed stage, with no extra assisted tries.
+    const review = entry(state,id);
+    const passed = verified(review);
+    const used = passed ? rotation(id,review) : [];
+    return used.length===passed ? used : [];
+  }
+  const mastered = (state,id) => wins(state,id).length===target;
+
+  function assess(state,id,index,correct,assisted) {
+    if (!map(state) || !skill(id) || !variant(id,index) || typeof correct!=='boolean') return;
+    const prior = wins(state,id);
+    if (correct && (assisted!==false || prior.includes(index) || prior.length===target)) return;
+    if (!map(state.skillWins)) state.skillWins = {};
+    state.skillWins[id] = correct ? prior.concat(index) : [];
+  }
+
+  // Keep the chapter's rotation as the tie-break. Spread practice across
+  // topics and prefer less attempted skills before another numerical variant.
+  function mix(state,cycle,day,reserved=[],skip) {
+    const ids = reserved.slice();
+    const log=state.logs?.[day-1];
+    const yesterday = new Set(Array.isArray(log) ? log.map(r=>r?.id) : []);
+    const pool = [...new Set(cycle)].filter(id=>skill(id) && id!==skip && !ids.includes(id) && !mastered(state,id));
+    const attempts = id=>natural(state.tries?.[id]) ? state.tries[id] : 0;
+    const repeated = id=>ids.some(n=>Math.floor(n/4)===Math.floor(id/4));
+    while (pool.length && ids.length<3) {
+      pool.sort((a,b)=>repeated(a)-repeated(b) || yesterday.has(a)-yesterday.has(b) || attempts(a)-attempts(b));
+      ids.push(pool.shift());
+    }
+    return ids;
+  }
+
   function pick(state, id, day, count) {
     if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
@@ -121,6 +165,9 @@
       if (!fresh.length) return used.find(i=>choices.includes(i));
       choices = fresh;
     }
+    const passed = wins(state,id);
+    const untested = choices.filter(i=>!passed.includes(i));
+    if (untested.length) choices = untested;
     return choices[(day + id + (natural(tries) ? tries : 0)) % choices.length];
   }
 
@@ -156,7 +203,8 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, get networks(){return networks();}});
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,
+    assess, wins, mastered, mix, target, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.

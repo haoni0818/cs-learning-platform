@@ -1,0 +1,37 @@
+# Writing 9618 practice
+
+Match each new question to a specific paper, sitting and part. Look at the printed page. Text extraction can lose column alignment, cell borders, gaps and leading zeros. Record the reference next to the template or in this guide. Use original data and wording for public practice. Keep scans, answer keys from private assessments and student work out of the public build.
+
+Use the same operation, command word, answer format and amount of working as the reference. Where a short drill asks for one part of a longer problem, make that scope clear. Give the units, bit widths and conventions needed to answer it. Leave solution steps for a hint or the feedback. When the source uses a diagram, trace table, register or map, show the structure. Keep diagrams and answer controls aligned on a phone. Keep the source question intact for assigned papers.
+
+## Printed layout references
+
+The examples below describe particular pages. Two variants in the same sitting can use different spacing for the same width.
+
+| Question or representation | Paper and printed page | Layout to follow |
+| --- | --- | --- |
+| Unicode values | 9618/11/M/J/26 Q1(a)(i), p. 2 and 9618/11/M/J/25 Q3(b)(ii), p. 6 | Groups of four in the binary values. Preserve the full width and any leading zeros. |
+| Memory contents | 9618/13/O/N/25 Q6, pp. 10–11 | Two groups of four in the data column. The binary literal in the instruction key stays intact. |
+| Binary to hexadecimal | 9618/13/O/N/22 Q9(a)(i), p. 17 and 9618/11/M/J/23 Q3(d)(iii), p. 9 | One continuous byte. The first paper centres the operand below the instruction. The second places it inline. The conversion into two nibbles belongs in the working. |
+| BCD to denary | 9618/12/O/N/23 Q3(b)(ii), p. 6 and 9618/12/M/J/26 Q5(a), p. 10 | Continuous digits in the given number or table. The explanation may separate each four-bit decimal digit. |
+| Signed conversion | 9618/11/M/J/26 Q1(b), p. 3 and 9618/13/M/J/26 Q6(c), p. 12 | Continuous inline operand. 9618/11/O/N/25 Q1(a)(iii), p. 2 centres a continuous 12-bit value on its own line. |
+| Denary to binary | 9618/12/M/J/25 Q2(a), p. 4, 9618/11/M/J/22 Q1(b), p. 2 and 9618/12/M/J/23 Q4(b), p. 9 | Specify the representation and width. Preserve leading zeros. The short practice field checks the requested final value. |
+| Register, mask or shift | 9618/12/O/N/21 Q4, p. 6, 9618/12/M/J/25 p. 16 and 9618/11/M/J/26 Q3(b)(ii), p. 9 | One cell per bit in a displayed register. Separate instructions from the contents. |
+| Binary arithmetic | 9618/01/SP/21 Q1(c–d), p. 2 and 9618/11/M/J/23 Q3(d)(v), p. 9 | Align each bit vertically with the bit of equal weight and leave room for working. |
+| Floating point | 9618/32/M/J/25 Q2, p. 3 and 9618/03/SP/21 pp. 2–3 | Two labelled fields with individual cells. Use the actual mantissa and exponent widths. State the point convention and keep it out of the bit count. |
+| Bitmap size | 9618/13/M/J/24 Q2(a), p. 3 | Give the dimensions and depth, then ask for a calculation with a specified unit. |
+
+Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.
+
+## Practice behaviour
+
+- The public bank uses a stable skill ID for each operation. Three different examples correct without hints retire that skill from new mixed rounds. Existing verified review evidence can count. Opening a solution, repeating a credited example or rating a card adds no credit. A miss in a newly checked practice question reopens that skill. Students can also open **Mastered skills** themselves.
+- A short daily round records its actual size. A day without suitable questions earns no automatic check-in. Already started rounds, submitted papers, assigned follow-ups and their corrections retain their original identifiers.
+- Topic review counts three distinct first-try successes per topic. A teacher selection or a manual selection remains available.
+- Paper 3 quick rounds have fixed problems. An independently solved problem leaves automatic selection. The student can still select the problem. The other problems in that unit remain available. Open responses and self-rated cards keep their review schedules.
+
+## Checks before release
+
+1. Inspect a reference and the rendered prompt side by side. Check operands, signs, units, grouping, labels and answer width. Recompute the answer and check the distractors separately.
+2. Run the guest exam practice, repair, review and Paper 3 round tests. The automated checks cover all Chapter 1 generated prompts and the Week 1 conversion examples. They check command words and numerical integrity. A subject review still needs the relevant paper and mark scheme.
+3. Run the browser scenario in the local Firebase emulators using the setup in [WEEKLY.md](WEEKLY.md) with `python -B scripts/check_exam_practice_browser.py`. It covers 320, 390 and 1024 px widths, completion with one or two questions, a saved login, the projector, and independently chosen practice. Use synthetic records.

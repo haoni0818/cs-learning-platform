@@ -17,6 +17,9 @@ window.ReviewSets=(()=>{
         (!row.missed&&row.result!=='first'))continue;
       const {index,day,result,step,missed}=row;
       rows[id]={index,day,result,step,missed};
+      if(result==='first'&&Array.isArray(row.wins)&&row.wins.length<=3&&
+         new Set(row.wins).size===row.wins.length&&row.wins.includes(index)&&
+         row.wins.every(i=>Number.isInteger(i)&&i>=0&&i<items.length))rows[id].wins=row.wins.slice();
       if(missed&&Number.isInteger(row.lastMiss)&&row.lastMiss>=0&&row.lastMiss<items.length){
         rows[id].lastMiss=row.lastMiss;
       }
@@ -48,6 +51,10 @@ window.ReviewSets=(()=>{
       const progress=prev&&prev.day<=day?prev.step:0;
       const step=!r.first?0:progress&&prev.day<day&&prev.index!==r.index?2:Math.max(1,progress);
       next[r.id]={index:r.index,day,result,step,missed:!r.first||!!prev?.missed};
+      if(r.first){
+        const wins=prev?.result==='first'&&prev.day<=day?prev.wins||[prev.index]:[];
+        next[r.id].wins=[...wins.filter(i=>i!==r.index),r.index].slice(-3);
+      }
       if(!r.first)next[r.id].lastMiss=r.index;
       else if(prev?.lastMiss!==undefined)next[r.id].lastMiss=prev.lastMiss;
       if(next[r.id].missed){
@@ -79,6 +86,7 @@ window.ReviewSets=(()=>{
   function status(row,day){
     if(!row)return 'New';
     if(row.pending?.length)return 'See Mistakes';
+    if(row.wins?.length===3)return 'Mastered';
     if(row.result==='retry')return 'Retry';
     if(row.step===2&&row.day+7<=day)return 'Week check';
     if(row.step===2)return '2 days correct';
@@ -95,7 +103,10 @@ window.ReviewSets=(()=>{
       if(r.step===2&&r.day+7<=day)return 2;
       return r.step===2?5:4;
     }
-    return bank.slice().sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
+    return bank.filter(t=>{
+      const r=rows[t.id];
+      return !r||r.result==='retry'||(r.wins?.length!==3&&r.day+(r.step===2?7:1)<=day);
+    }).sort((a,b)=>priority(rows[a.id])-priority(rows[b.id])||
       (rows[a.id]?.day??0)-(rows[b.id]?.day??0)).slice(0,3);
   }
   function ready(state,day,course){
@@ -103,7 +114,7 @@ window.ReviewSets=(()=>{
     const rows=clean(state);
     const due=bank.filter(t=>{
       const row=rows[t.id];
-      return row&&row.day+(row.step===2?7:1)<=day;
+      return row&&row.wins?.length!==3&&row.day+(row.step===2?7:1)<=day;
     });
     if(!due.length)return null;
     const batch=select(due,rows,day);
@@ -115,6 +126,7 @@ window.ReviewSets=(()=>{
       label:batch.length===1?'Revisit '+first.name:'Revisit '+batch.length+' topics'};
   }
   function outcome(before,after,items,day){
+    if(items.some(t=>after[t.id]?.wins?.length===3))return 'Three different questions correct on the first try. Mastered topics leave suggestions.';
     const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
     const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
     if(kept.length)return kept.length===1?'Correct a week later · '+kept[0].topic:

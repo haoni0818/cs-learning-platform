@@ -96,7 +96,10 @@ window.RecapRound=(()=>{
       segments[slot].className='current';
       const prompt=add(stage,'h2','case-prompt',item.prompt);
       prompt.tabIndex=-1;
-      if(item.code)add(stage,'pre','recap-round-code',item.code);
+      if(item.code){
+        if(item.id==='floating'&&window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
+        else add(stage,'pre','recap-round-code',item.code);
+      }
       const hint=retry?add(stage,'div','recap-round-tip'):null;
       if(hint){
         add(hint,'strong','','Tip');
@@ -118,7 +121,8 @@ window.RecapRound=(()=>{
         radio.required=true;
         radio.onchange=()=>{if(radio.checked)check.disabled=false;};
         add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
-        add(label,'span','case-choice-text',item.choices[choice]);
+        const text=add(label,'span','case-choice-text',item.choices[choice]);
+        if(item.id==='floating'&&/mantissa/i.test(item.prompt))window.ExamLayout?.decorate(text,'float');
         return radio;
       });
       const check=add(form,'button','primary','Check answer');

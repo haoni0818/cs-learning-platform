@@ -76,7 +76,7 @@ window.WarmupView=(()=>{
       input.name='answer';input.autocomplete='off';input.spellcheck=false;
       input.autocapitalize='off';input.placeholder='Your answer';input.maxLength=32;
       input.setAttribute('aria-label','Your answer');
-      if(item.format==='binary')input.inputMode='numeric';
+      if(item.format==='binary')window.ExamLayout?.input(input,item.answer.length);
       if(item.unit)add(field,'span','',item.unit);
     }
     const error=add(form,'p','error');
@@ -121,7 +121,10 @@ window.WarmupView=(()=>{
           coach.compare(feedback,item,answer,{add});
           const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
           if(tip)add(feedback,'p','repair-tip',tip);
-        }else add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
+        }else {
+          const value=add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
+          window.ExamLayout?.answer(value,item);
+        }
         terms(add(feedback,'p'),item.explanation);
       }
       if(result!==null)add(feedback,'small','review-note',

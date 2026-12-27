@@ -111,7 +111,7 @@ def build(out, student_origin=None):
     files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
-    modules = ("web/school-ui/term-help.js", "deploy/vercel/week-one.js",
+    modules = ("deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
@@ -180,7 +180,7 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/networks.css"), _file("deploy/vercel/oop.css"),
                                     _file("deploy/vercel/paper-pack.css"), _file("deploy/vercel/desk.css"),
                                     _file("deploy/vercel/paper-compare.css"),
-                                    _file("deploy/vercel/network-explain.css")))
+                                    _file("deploy/vercel/network-explain.css"), _file("deploy/vercel/exam-layout.css")))
     template = files["index.html"].decode("utf-8")
     if template.count(LOGIN) != 1:
         raise ValueError(f"Expected exactly one {LOGIN} in index.html")

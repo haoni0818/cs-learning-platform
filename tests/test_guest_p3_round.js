@@ -111,3 +111,32 @@ test('offline codes encode only stable positions and reject a different revision
   assert.throws(()=>t.selectionKeys(code.replace('P3R1','P3R2')));
   assert.throws(()=>t.selectionKeys(code.slice(0,-1)));
 });
+
+test('automatic rounds avoid premature cards and repeats of independently solved fixed problems',()=>{
+  const {P3Round:r}=setup(),state={};
+  const task=items[5],card=items[0],available=items[6];
+  r.record(state,()=>true,task.key,20,'first',true);
+  r.record(state,()=>true,card.key,20,'known');
+  const next=(day,target='')=>plain(r.plan([task,card],r.clean(state.paperRound),day,target));
+  assert.deepEqual(next(20),[]);
+  assert.deepEqual(next(21),[card]);
+  assert.deepEqual(next(21,task.key),[card,task]);
+  assert.deepEqual(plain(r.plan([task,card,available],state.paperRound,20)),[available]);
+  r.record(state,()=>true,task.key,21,'miss');
+  assert.deepEqual(next(22),[card,task]);
+  r.record(state,()=>true,task.key,22,'corrected',false);
+  assert(next(70).some(t=>t.key===task.key));
+  r.record(state,()=>true,task.key,70,'corrected',true);
+  assert.deepEqual(next(100),[card]);
+  assert.equal(state.paperRound[task.key].initial,'first');
+});
+
+test('self-checks and reveals do not prove a fixed question was solved',()=>{
+  const {P3Round:r}=setup();
+  for(const mark of ['shown','again','self','miss']){
+    const task=items[5],s={};
+    r.record(s,()=>true,task.key,20,mark,true);
+    assert.deepEqual(plain(r.plan([task],s.paperRound,20)),[]);
+    assert.deepEqual(plain(r.plan([task],s.paperRound,30)),[task]);
+  }
+});
