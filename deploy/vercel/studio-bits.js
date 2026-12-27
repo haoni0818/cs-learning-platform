@@ -35,7 +35,7 @@ window.StudioBits=(()=>{
       {value:15*high+b,label:'Use base fifteen',
         why:'F has value 15. Counting zero as well gives 16 different digits and a place weight of 16.'});
     return {
-      prompt:'What is the unsigned denary value of the hexadecimal byte '+word+'?',
+      prompt:'Convert the hexadecimal byte '+word+' into unsigned denary.',
       answer,unit:'',hint:'The left digit counts groups of sixteen. The right digit counts units.',
       why:key+'The place weights are 16 and 1, so '+high+' × 16 + '+b+' = '+answer+'.',
       traps
@@ -55,7 +55,7 @@ window.StudioBits=(()=>{
       {value:-low,label:'Use sign and magnitude',
         why:'Treating the leading 1 as a minus sign gives −'+low+'. In two’s complement it has the place value −128.'};
     return {
-      prompt:'Read '+word+' as an 8-bit two’s complement number. What is its denary value?',
+      prompt:'Convert the 8-bit two’s complement integer '+word+' into denary.',
       answer,unit:'',hint:'Use a negative weight for the leftmost bit and positive weights for the other bits.',
       why,traps:[
         {value:low+128,label:'Read as unsigned',
@@ -72,7 +72,7 @@ window.StudioBits=(()=>{
     const letter=b?letters[a].toLowerCase():letters[a],other=b?letters[a]:letters[a].toLowerCase();
     const answer=base+offset;
     return {
-      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order. What is the denary code for '+(b?'lowercase ':'uppercase ')+letter+'?',
+      prompt:'In ASCII, A has code 65 and a has code 97. Within each case, letters have consecutive codes in alphabetical order.\nGive the denary ASCII code for the '+(b?'lower-case ':'upper-case ')+'letter '+letter+'.',
       answer,unit:'',hint:'Count moves from the first letter of the same case. The starting letter is zero moves away.',
       why:letter+' is '+offset+(offset===1?' step':' steps')+' after '+start+'. Add the offset to the starting code. '+base+' + '+offset+' = '+answer+'.',
       traps:[

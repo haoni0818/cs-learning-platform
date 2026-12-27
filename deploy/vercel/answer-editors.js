@@ -8,10 +8,19 @@ window.AnswerEditors=(()=>{
   }
   const contributor='Jenny Jia · Class of 2028';
   // UI attribution only. Keep student records, reports and exports independent.
+  function contributorAvatar(size){
+    const img=document.createElement('img');
+    img.alt='';img.className='sd-avatar';img.width=img.height=size;
+    img.onerror=()=>img.remove();
+    img.src='./jenny-jia.webp';
+    return img;
+  }
   function credit(host,feature){
-    const line=el(host,'small','sd-credit',feature+' by ');
-    el(line,'strong','','Jenny Jia');
-    line.append(' · Class of 2028');
+    const line=el(host,'small','sd-credit');
+    line.append(contributorAvatar(24));
+    const label=el(line,'span','',feature+' by ');
+    el(label,'strong','','Jenny Jia');
+    label.append(' · Class of 2028');
     return line;
   }
   function plain(area){
@@ -249,9 +258,10 @@ window.AnswerEditors=(()=>{
   function preview(host,q){
     host.replaceChildren();
     const card=el(host,'div','sd-sample');
-    el(card,'p','wk-text',q);
+    const prompt=el(card,'p','wk-text',q);
+    window.ExamLayout?.written(prompt);
     const area=window.Weekly.field(card,'Your answer','textarea','',4000);
     area.rows=5;weekly(card,area,q);
   }
-  return {contributor,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
+  return {contributor,contributorAvatar,credit,plain,code,indentation,replace,linkBoard,blanks,weekly,preview,readBlanks,matchable};
 })();

@@ -212,7 +212,7 @@ window.CasePractice=(()=>{
   function choose(host,{question,choices,kind,cta,submit}){
     const form=add(host,'form','case-form');
     const group=add(form,'fieldset','case-choices '+kind);
-    add(group,'legend','',question);
+    add(group,'legend','',question==='Choose one answer'?'Tick (✓) one box.':question);
     const list=add(group,'div','case-options');
     let selected;
     choices.forEach((text,index)=>{
@@ -226,7 +226,7 @@ window.CasePractice=(()=>{
         confirm.disabled=false;
       };
       const mark=kind==='steps'?(index===3?'':index+1):kind==='marks'?index:'ABC'[index];
-      const token=add(opt,'span','case-token',mark);
+      const token=kind==='reasons'?add(opt,'span','case-token exam-tick'):add(opt,'span','case-token',mark);
       token.setAttribute('aria-hidden','true');
       if(kind==='steps'&&index===3){
         const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -295,7 +295,8 @@ window.CasePractice=(()=>{
     notation(add(solution,'p',''),item.why);
     const details=add(host,'details','case-revisit');
     add(details,'summary','','See the original question');
-    add(details,'p','',item.prompt);
+    const prompt=add(details,'p','',item.prompt);
+    window.ExamLayout?.preview(prompt);
     lines(details,item,mode==='beat',true);
     const note=!persistent?'':(perfect?count+' / '+size(mode)+' cases solved':'Saved in Mistakes · Retry when ready');
     if(note)add(host,'p','case-stats',note);

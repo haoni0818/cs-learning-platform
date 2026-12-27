@@ -59,6 +59,10 @@ window.QuestionStudio=(()=>{
   }
   function mount(host,api){
     const {add,button,sketch,state,open,exit,target,source,save,day,marks,drafts,topics,cloud}=api;
+    function showQuestion(parent,tag,cls,text){
+      const node=add(parent,tag,cls,text);
+      window.ExamLayout?.preview(node);
+    }
     const panel=add(host,'section','lesson case-panel studio-panel');
     const {mine,plays}=log.list(state);
     const listName=source==='feed'?'Class practice':source==='mine'?'My questions':
@@ -136,7 +140,8 @@ window.QuestionStudio=(()=>{
             const cell=add(archived?history:active,'div','studio-submission');
             const detail=add(cell,'div','');
             add(detail,'small','',states[decision]+' · '+title(row));
-            add(detail,'strong','',wording||(custom?'Your wording':row.item.prompt));
+            if(wording||custom)add(detail,'strong','',wording||'Your wording');
+            else showQuestion(detail,'strong','',row.item.prompt);
             if(decision==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+id,'mine'));
             if(archived&&wording&&row.skill!==undefined){
               button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording));
@@ -154,7 +159,7 @@ window.QuestionStudio=(()=>{
       if(!mine.length&&!cloud)add(panel,'p','studio-preview','Your questions will appear here once you have tested them.');
       for(const id of mine){
         const row=codes.parse(id),b=button(panel,'studio-list-item','',()=>manage(id));
-        add(b,'strong','',title(row));add(b,'span','',row.item.prompt);
+        add(b,'strong','',title(row));showQuestion(b,'span','',row.item.prompt);
       }
     }
     function copyDraft(row){
@@ -167,7 +172,7 @@ window.QuestionStudio=(()=>{
       if(!current)return start();
       move();bar('Studio','',base);
       add(panel,'h2','case-prompt','You have a draft for this topic');
-      add(panel,'p','studio-preview',codes.tools[row.kind].make(current.a,current.b).prompt);
+      showQuestion(panel,'p','studio-preview',codes.tools[row.kind].make(current.a,current.b).prompt);
       button(panel,'primary','Continue draft',()=>open('#studio/build/'+row.kind));
       button(panel,'lab-link','Replace draft with this question',start);
     }
@@ -178,7 +183,7 @@ window.QuestionStudio=(()=>{
       const text=add(intro,'div','');
       add(text,'h2','','Question ready');
       add(text,'p','',title(row));
-      add(panel,'p','studio-preview remix-copy',row.item.prompt);
+      showQuestion(panel,'p','studio-preview remix-copy',row.item.prompt);
       if(row.picks)add(panel,'p','studio-options',codes.options(row).map(n=>format(row.item,n)).join('   ·   '));
       const details=add(panel,'details','studio-reason');
       add(details,'summary','','Answer and working');
@@ -256,7 +261,7 @@ window.QuestionStudio=(()=>{
         const titleText=right?(prev?.missed||attempt?'Corrected':'Correct'):'Check the reasoning';
         const h=add(panel,'h2','case-prompt',titleText);
         h.tabIndex=-1;h.focus({preventScroll:true});
-        add(panel,'p','studio-preview remix-copy',item.prompt);
+        showQuestion(panel,'p','studio-preview remix-copy',item.prompt);
         const box=add(panel,'div','case-solution');
         if(!right&&selected!==undefined){
           add(box,'p','case-incorrect','You chose '+format(item,selected)+'.');
@@ -286,7 +291,7 @@ window.QuestionStudio=(()=>{
         const top=bar(listName,'Question Studio',exit);
         marks.mount(top,{kind:'studio',id},{compact:true,label:title(row)});
         add(panel,'p','eyebrow',row.post?'Teacher approved · '+title(row):title(row));
-        add(panel,'h2','case-prompt',item.prompt);
+        showQuestion(panel,'h2','case-prompt',item.prompt);
         const details=add(panel,'details','studio-reason');
         add(details,'summary','','Hint');add(details,'p','',item.hint);
         const values=codes.options(row,attempt);

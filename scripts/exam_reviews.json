@@ -1,0 +1,121 @@
+{
+  "daily": {
+    "layout_references": [
+      "9618/01/SP/21 Q1(a)",
+      "9618/12/M/J/25 Q2(a)",
+      "9618/13/O/N/22 Q9(a)(i)",
+      "9618/11/M/J/23 Q3(d)(ii)",
+      "9618/11/M/J/26 Q3(b)(ii)",
+      "9618/11/M/J/25 Q3(b)(ii)",
+      "9618/13/M/J/24 Q2(a)",
+      "9618/12/M/J/26 Q4(b)",
+      "9618/11/M/J/23 Q2(c)(ii)"
+    ],
+    "sha256": "bc84a1c7329b0c4d2db1958160ceb29278d36326f8fae876f8ddf00816bbcb24"
+  },
+  "choice": {
+    "layout_references": [
+      "9618/12/M/J/26 Q1(a)",
+      "9618/13/M/J/26 Q6(d)",
+      "9618/32/M/J/25 Q2(b)",
+      "9618/32/O/N/25 Q11"
+    ],
+    "sha256": "b875eb82cbd70f712b83ff6d67f8a840206dc8bd55781b1d15719dbf4eb8e844"
+  },
+  "Paper 3 pack": {
+    "layout_references": [
+      "9618/32/M/J/24 Q5(b)",
+      "9618/32/M/J/24 Q6(c)(i)",
+      "9618/32/M/J/25 Q2(a)",
+      "9618/32/M/J/25 Q2(b)"
+    ],
+    "sha256": "d798cd4a708ef762bf04d83f7e10877ecf05951edd6d7df3d5379113decb91fa"
+  },
+  "warm-ups": {
+    "layout_references": [
+      "9618/13/M/J/24 Q1(a)",
+      "9618/13/O/N/22 Q9(a)(i)",
+      "9618/12/O/N/23 Q3(b)(ii)",
+      "9618/12/M/J/25 Q2(a)",
+      "9618/11/M/J/26 Q1(b)",
+      "9618/11/O/N/25 Q1(a)(iii)"
+    ],
+    "sha256": "26c70868b45342a41a52fa1318ee6e9261f141619b9aebf4af8563f86297c6fc"
+  },
+  "studio": {
+    "layout_references": [
+      "9618/11/M/J/23 Q3(d)(iii)",
+      "9618/12/M/J/25 Q2(b)(i)",
+      "9618/13/M/J/24 Q2(a)",
+      "9618/11/M/J/25 Q3(b)(iii)",
+      "9618/12/M/J/26 Q4(b)",
+      "9618/13/M/J/24 Q2(b)(ii)"
+    ],
+    "sha256": "dbaef6467cb791dd5a43221b15a0f22285a3aa6c275237b8b0d76995fcac50c8"
+  },
+  "corrections": {
+    "layout_references": [
+      "9618/01/SP/21 Q1(c)(i)",
+      "9618/11/M/J/23 Q3(d)(v)",
+      "9618/13/M/J/26 Q6(d)",
+      "9618/12/M/J/26 Q1(a)"
+    ],
+    "sha256": "9903f6b100bfbc743296e50334ffec9a8508fad8b78d8ce3a9b3499cd9b3869f"
+  },
+  "media labs": {
+    "layout_references": [
+      "9618/13/M/J/25 Q1(a)(ii)",
+      "9618/12/M/J/26 Q4(b)"
+    ],
+    "sha256": "bedfa928cea12d851b5f362813dce9cd041211c94327500af85b5dd3c0957821"
+  },
+  "topic review": {
+    "layout_references": [
+      "9618/12/M/J/26 Q1(a)",
+      "9618/32/M/J/24 Q6(c)(i)",
+      "9618/32/M/J/24 Q5(b)",
+      "9618/32/M/J/25 Q2(b)",
+      "9618/32/M/J/25 Q11(a)",
+      "9618/32/M/J/24 Q8(a)"
+    ],
+    "sha256": "01de8cfad33b8bbd654603eaf0d1de919c198d908262d436190dab8b693caa18"
+  },
+  "short answers": {
+    "layout_references": [
+      "9618/32/M/J/24 Q10",
+      "9618/32/O/N/25 Q11",
+      "9618/32/M/J/25 Q12(a)"
+    ],
+    "sha256": "18dd9d01f8c2e3183b4e5da25787b130f8983176be864f17bf21932fb53196c4"
+  },
+  "weekly": {
+    "layout_references": [
+      "9618/13/M/J/24 Q2(a)",
+      "9618/12/M/J/25 Q2(b)(i)",
+      "9618/32/M/J/24 Q8(a)",
+      "9618/32/M/J/25 Q11(a)",
+      "9618/32/O/N/25 Q12(a)"
+    ],
+    "sha256": "189f0a43af58d23ada29721991382504fa2693d9629022a73ec56e8103ac04dd"
+  },
+  "programming": {
+    "layout_references": [
+      "9618/43/M/J/21 Q3(a)",
+      "9618/32/M/J/24 Q8(a)",
+      "9618/32/M/J/25 Q12(a)"
+    ],
+    "sha256": "0f24a6742b19a29be1135f369dbc767c3052e9df8a07c121211227d8fa4a7037"
+  },
+  "printed questions": {
+    "layout_references": [
+      "9618/13/M/J/26 Q6(c)",
+      "9618/13/O/N/25 Q6",
+      "9618/11/M/J/26 Q1(a)(i)",
+      "9618/11/M/J/23 Q3(d)(v)",
+      "9618/32/M/J/24 Q5(b)",
+      "9618/32/M/J/24 Q6(c)(i)",
+      "9618/32/M/J/25 Q2(b)"
+    ],
+    "sha256": "2b64b8b1ac0bd29a5549242e9ff558f3aa051a065f4cb17fbadaf1ff5f9e6968"
+  }
+}

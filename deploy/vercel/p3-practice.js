@@ -39,7 +39,9 @@ window.P3Practice = (() => {
    const [values,rowLabel,pairLabel]=c.plot[0];
    const labels=['00','01','11','10'];
    const box=div(host,'kmapbox');const m=div(box,'kgrid');
-   div(m,'axis','A  ╲  BC');for(let x of labels)div(m,'axis',x);
+   const corner=div(m,'axis map-corner');
+   put(corner,'span','','A');put(corner,'span','','BC');
+   for(const x of labels)div(m,'axis',x);
    for(let i=0;i<8;i++){
     const a=i>>2,b=i%4; if(!b)div(m,'axis',String(a));
     if(interactive){
@@ -107,9 +109,26 @@ window.P3Practice = (() => {
     }text(564,63,String(pos),14);
    }
   }
+  // Print the supplied minterms as a sum of products. Read only the
+  // question, never the grid used to check the student's answer.
+  function expression(host,source){
+   if(!/^ABC\s*∈\s*\{\s*[01]{3}(?:,\s*[01]{3})*\s*\}$/.test(source))return false;
+   const formula=div(host,'map-expression','F = ');
+   formula.setAttribute('role','img');
+   formula.setAttribute('aria-label','F is 1 for '+source);
+   source.match(/[01]{3}/g).forEach((bits,i)=>{
+    const term=put(formula,'span','map-term',i?' + ':'');
+    for(let j=0;j<3;j++){
+     if(j)term.append('.');
+     put(term,'span',bits[j]==='0'?'map-not':'','ABC'[j]);
+    }
+   });
+   return true;
+  }
   function picture(host,c,answer=false){
    const v=c.visual;
-   if(!answer&&c.code)put(host,'pre','example',c.code);
+   if(!answer&&c.code&&!(v==='kmap'&&expression(host,c.code)))put(host,'pre','example',c.code);
+   if(!answer&&v==='rpn')put(host,'pre','rpn-expression',c.plot[0].join('  '));
    if(!answer&&c.table){
     if(v==='bits')window.ExamLayout.fields(host,c.table.slice(1));
     else grid(host,c.table,v);
@@ -157,6 +176,21 @@ window.P3Practice = (() => {
    }
    return rows;
   }
+  // 9618/32/M/J/24 Q5(b). Each column is the stack after one token,
+  // filled from the bottom. Future columns contain no solution values.
+  function stackHistory(host,rows,done){
+   const pane=div(host,'rpn-history');
+   const height=Math.max(5,...rows.map(r=>r.after.length));
+   pane.setAttribute('role','group');
+   pane.setAttribute('aria-label','Stack after each token');
+   rows.forEach(({token,after},i)=>{
+    const column=div(pane,'rpn-column'+(i===done?' current':''));
+    column.setAttribute('role','img');
+    column.setAttribute('aria-label','Token '+(i+1)+', '+token+(i<done?', bottom to top '+after.join(', '):', blank'));
+    put(column,'b','',token);
+    for(let j=height-1;j>=0;j--)put(column,'span','',i<done?after[j]??'':'');
+   });
+  }
   function tracePlay(host,w,rpnTokens,complete,observe){
    const traceRows=trace(rpnTokens);
    const frame=div(host,'traceboard');
@@ -164,7 +198,7 @@ window.P3Practice = (() => {
     wipe(frame);const i=w.step||0,ended=i===traceRows.length,row=traceRows[i],items=ended?traceRows[i-1].after:row.before;
     const nav=div(frame,'flex apart');div(nav,'eyebrow',ended?'COMPLETE':'TOKEN '+(i+1)+' / '+rpnTokens.length);
     btn(nav,'Restart',()=>{if(w.step)w.missed=true;w.step=0;w.rpn='';w.hint='';paint()},'link');
-    const chain=div(frame,'tokens');rpnTokens.forEach((t,j)=>put(chain,'span',i===j?'active':i>j?'done':'',t));
+    stackHistory(frame,traceRows,i);
     const stage=div(frame,'tracearea');stackDiagram(stage,items);
     let info=div(stage,'traceinfo');
     if(ended){
@@ -184,7 +218,7 @@ window.P3Practice = (() => {
      w.step=i+1;w.hint=row.op||'Push '+row.token;w.rpn='';paint();
     };
     if(row.op){
-     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value to push';input.setAttribute('aria-label','Value to push');
+     input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value';input.setAttribute('aria-label','Value to push');
      input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter')advance()};
     }
     let controls=div(info,'flex wrap');btn(controls,row.op?'Check & push':'Push  →',()=>advance(),'primary');
@@ -210,14 +244,19 @@ window.P3Practice = (() => {
      t.push([...bits,n%2,n>>1]);
     }grid(host,t);
    }
-   if(c.visual==='rpn')grid(host,[['Token','Action','Stack  ·  bottom → top'],...trace(c.plot[0]).map(x=>[x.token,x.op||'Push '+x.token,x.after.join(' , ')])]);
+   if(c.visual==='rpn'){
+    const rows=trace(c.plot[0]);
+    stackHistory(host,rows,rows.length);
+    grid(host,[['Token','Action'],...rows.map(x=>[x.token,x.op||'Push '+x.token])]);
+   }
    if(c.inputs.length) {
     const answers=div(host,'solvalues');
     if(c.visual==='bits'&&c.inputs[0][0]==='Mantissa')
       window.ExamLayout.fields(answers,[c.inputs.map(row=>row[1].split('|')[0])]);
     else for(let [name,correct] of c.inputs)div(answers,'',name+'   '+correct.split('|')[0]);
    }
-   put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+   const model=put(host,c.visual==='writecode'?'pre':'p','en small',c.a);
+   if(c.visual!=='writecode')window.ExamLayout?.decorate(model);
   }
   function truth(host,w,save){
    const rows=[['A','B','Cin','Sum','Carry']];
@@ -236,7 +275,8 @@ window.P3Practice = (() => {
   }
   function exercise(body,c,complete,store,previous) {
     put(body,'h2','',c.title);
-    put(body,'p','prompt',c.q);
+    const prompt=put(body,'p','prompt',c.q);
+    window.ExamLayout?.written(prompt);
     const v=c.visual;
     const w={values:c.inputs.map(()=>''),bits:Array(v==='truth'?16:8).fill('0'),step:0};
     let missed=previous,seen=false,logged='',retried=false;

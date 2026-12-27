@@ -58,9 +58,9 @@ window.TopicBoard=(()=>{
       const stage=add(root,'div','topic-board-stage');
       const task=add(stage,'div','topic-board-task');
       const question=add(task,'h1','topic-board-prompt',item.prompt);
+      window.ExamLayout?.preview(question);
       question.tabIndex=-1;
-      if(topic.id==='floating'&&item.code?.startsWith('Mantissa')&&window.ExamLayout)
-        window.ExamLayout.example(task,item.code,add);
+      if(item.code&&window.ExamLayout)window.ExamLayout.example(task,item.code,add,'topic-board-code');
       else if(item.code)add(task,'pre','topic-board-code',item.code);
       const choices=add(stage,'div','topic-board-choices');
       choices.setAttribute('role','group');
@@ -79,7 +79,8 @@ window.TopicBoard=(()=>{
         option.setAttribute('aria-pressed','false');
         option.setAttribute('aria-keyshortcuts',letters[i]);
         add(option,'span','topic-board-letter',letters[i]);
-        add(option,'span','topic-board-value',value);
+        const text=add(option,'span','topic-board-value',value);
+        window.ExamLayout?.option(text,item.prompt);
         return option;
       });
       function select(i){

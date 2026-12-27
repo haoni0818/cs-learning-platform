@@ -1962,6 +1962,7 @@
     if(choice){
       a=networks.choices(form,item,add).querySelector('input');
     }else{
+      window.ExamLayout.working(form,item);
       const field=add(form,'label','field');
       a=add(field,'input');a.name='answer';a.maxLength=32;
       a.autocomplete='off';a.setAttribute('autocorrect','off');a.autocapitalize='off';a.spellcheck=false;

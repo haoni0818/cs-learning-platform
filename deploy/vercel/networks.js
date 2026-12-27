@@ -96,15 +96,15 @@ window.GuestNetworks=((topics)=>{
   function choices(form,item,add){
     form.classList.add('network-form');
     const set=add(form,'fieldset','network-options');
-    add(set,'legend','network-legend','Choose one answer');
+    add(set,'legend','network-legend','Tick (✓) one box.');
     item.options.forEach((text,i)=>{
       const label=add(set,'label','network-choice');
       const input=add(label,'input');
       input.type='radio';input.name='network';input.value=String(i);
-      const tag=add(label,'span','network-letter','ABC'[i]);
+      const tag=add(label,'span','network-letter exam-tick');
       tag.setAttribute('aria-hidden','true');
       const option=add(label,'span','network-text',text);
-      if(/mantissa|complement/i.test(item.prompt))window.ExamLayout?.decorate(option,'float');
+      window.ExamLayout?.option(option,item.prompt);
     });
     return set;
   }
@@ -120,12 +120,14 @@ window.GuestNetworks=((topics)=>{
       if(item.check)host.classList.add('repair-feedback');
       if(answer!==undefined){
         add(host,'small','network-picked','Your answer');
-        add(host,'p','network-miss',answer);
+        const picked=add(host,'p','network-miss',answer);
+        window.ExamLayout?.option(picked,item.prompt);
         const reason=item.tips?.[item.options.indexOf(answer)];
         if(reason)terms(add(host,'p','network-tip'),reason);
       }
       add(host,'small','network-key','Correct answer');
-      add(host,'strong','network-answer',item.answer);
+      const correct=add(host,'strong','network-answer',item.answer);
+      window.ExamLayout?.option(correct,item.prompt);
     }
     terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});

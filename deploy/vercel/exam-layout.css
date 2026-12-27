@@ -94,3 +94,154 @@ input.exam-input::placeholder {font:normal 16px system-ui,sans-serif;letter-spac
   .repair-compare:has(.repair-word){grid-template-columns:minmax(0,1fr)}
   .repair-compare .repair-value+.repair-value{border-left:0;padding-left:0}
 }
+
+/* The paper uses the same reading order for the stem, data, working and answer. */
+.question h2.exam-task,.case-stage h2.exam-task,.case-prompt.exam-task,.hw-prompt.exam-task {
+  font-size:clamp(18px,2.25vw,21px);
+  font-weight:500;
+  letter-spacing:normal;
+  line-height:1.5;
+  text-wrap:pretty;
+  margin-bottom:1em;
+}
+.exam-task:not(:has(.exam-operand,.exam-row,.exam-addition)) {white-space:pre-line}
+.exam-stem .exam-row {white-space:pre;max-width:100%}
+.exam-addition {
+  display:grid;
+  grid-template-columns:auto auto;
+  width:fit-content;
+  margin:.75em auto;
+  font:500 1.08em/1.55 ui-monospace,Consolas,monospace;
+  column-gap:.24em;
+  text-align:right;
+}
+.exam-addition .exam-word {grid-column:2;letter-spacing:.32em}
+.exam-addition .exam-word:last-child {border-bottom:1.5px solid currentColor}
+.exam-listing,.exam-normalise {
+  display:block;
+  font:500 .94em/1.55 ui-monospace,Consolas,monospace;
+  white-space:pre;
+  max-width:100%;
+  overflow-x:auto;
+  tab-size:4;
+  font-variant-numeric:tabular-nums;
+}
+.exam-working {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:.35em;
+  margin:0 0 1em;
+  color:var(--ink,#173a36);
+  font:500 14px/1.5 system-ui,sans-serif;
+  text-align:left;
+}
+.exam-working span {font-size:13px;color:var(--muted,#46615b)}
+.exam-working textarea {
+  min-width:0;
+  width:100%;
+  grid-column:1 / -1;
+  box-sizing:border-box;
+  resize:vertical;
+  border:0;
+  border-radius:0;
+  padding:0 3px;
+  background:repeating-linear-gradient(transparent 0 calc(1.8em - 1px),#a4b8b3 calc(1.8em - 1px) 1.8em);
+  color:inherit;
+  font:400 16px/1.8 ui-monospace,Consolas,monospace;
+}
+.exam-working textarea:focus-visible {outline:2px solid var(--leaf,#086c55);outline-offset:3px}
+/* Square ticks stand for one exclusive choice. Keep the native radio group
+   and its keyboard behaviour. Classroom votes still use letter shortcuts. */
+.network-options .network-legend,.case-choices .exam-legend {
+  position:static;
+  clip-path:none;
+  width:auto;
+  height:auto;
+  overflow:visible;
+  margin:0 0 .5em;
+  padding:0;
+  font:500 16px/1.45 system-ui,sans-serif;
+}
+.network-options,.recap-round .case-options {gap:3px}
+.network-options .network-choice,.recap-round .case-options .case-option {
+  min-height:46px;
+  padding:9px 8px;
+  border:1px solid transparent;
+  border-radius:4px;
+  box-shadow:none;
+  gap:14px;
+}
+.network-options .network-choice:has(input:checked),.recap-round .case-option:has(input:checked) {
+  background:#edf7f4;
+  box-shadow:none;
+}
+.network-choice .exam-tick,.case-option .exam-tick {
+  display:grid;
+  place-items:center;
+  flex:0 0 22px;
+  width:22px;
+  height:22px;
+  border:1px solid currentColor;
+  border-radius:0;
+  color:inherit;
+  background:transparent;
+}
+.network-choice input:checked+.exam-tick,.case-option:has(input:checked) .exam-tick {
+  color:var(--ink,#173a36);
+  background:transparent;
+}
+input:checked+.exam-tick::after {
+  content:"";
+  width:7px;
+  height:14px;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.network-choice .network-text {min-width:0}
+@media(max-width:450px){
+  .exam-stem .exam-row {font-size:clamp(12px,4vw,16px)}
+  .repair-inner .exam-cells>span {width:1.2em}
+  .exam-fields .exam-cells>span {width:clamp(.95em,4.2vw,1.45em)}
+}
+table.exam-data {
+  margin:1em auto;
+  border-collapse:collapse;
+  width:min(100%,25em);
+  font:500 16px/1.45 system-ui,sans-serif;
+  color:inherit;
+  text-align:center;
+}
+table.exam-data caption {text-align:left;padding-bottom:.65em}
+table.exam-data :is(td,th) {border:1px solid currentColor;padding:.46em .24em;text-align:center}
+table.exam-data th {font-weight:650}
+table.exam-map {font:500 17px/1.5 ui-monospace,monospace;table-layout:fixed}
+table.exam-map th {border:none}
+table.exam-map th:first-child {position:relative}
+table.exam-map th span {position:absolute;bottom:2%;left:18%}
+table.exam-map th span+span {top:0;right:6%;bottom:auto;left:auto}
+table.exam-map thead th:first-child:after {content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 49%,currentColor 50%,transparent 51%)}
+.topic-board-task .exam-data {font-size:clamp(16px,2vw,26px)}
+.exam-word.exam-wide {font-size:min(1em,4.2vw);letter-spacing:.07em}
+.case-choices.reasons .case-option {border:none;box-shadow:none;border-radius:4px}
+.repair-inner .repair-choices {display:flex;flex-direction:column;gap:4px}
+.repair-choices .repair-option {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
+  border:1px solid transparent;
+  border-radius:4px;
+  padding:9px;
+  text-align:left;
+  box-shadow:none;
+}
+.repair-choices .repair-option::before {
+  content:"";
+  display:grid;
+  place-items:center;
+  flex:0 0 20px;
+  height:20px;
+  border:1px solid currentColor;
+}
+.repair-choices .repair-option.is-picked::before {content:"✓"}

@@ -95,9 +95,10 @@ window.RecapRound=(()=>{
       add(meta,'span','',(retry?'Retry ':'')+(position+1)+' of '+total);
       segments[slot].className='current';
       const prompt=add(stage,'h2','case-prompt',item.prompt);
+      window.ExamLayout?.preview(prompt);
       prompt.tabIndex=-1;
       if(item.code){
-        if(item.id==='floating'&&window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
+        if(window.ExamLayout)window.ExamLayout.example(stage,item.code,add);
         else add(stage,'pre','recap-round-code',item.code);
       }
       const hint=retry?add(stage,'div','recap-round-tip'):null;
@@ -107,7 +108,7 @@ window.RecapRound=(()=>{
       }
       const form=add(stage,'form','case-form');
       const group=add(form,'fieldset','case-choices');
-      add(group,'legend','case-read','Choose one answer');
+      add(group,'legend','exam-legend','Tick (✓) one box.');
       const options=add(group,'div','case-options');
       // Rotate every answer on the second attempt. Keep the original indices
       // for scoring, even when several items cover the same topic.
@@ -120,9 +121,9 @@ window.RecapRound=(()=>{
         radio.value=String(i);
         radio.required=true;
         radio.onchange=()=>{if(radio.checked)check.disabled=false;};
-        add(label,'span','case-token','ABC'[i]).setAttribute('aria-hidden','true');
+        add(label,'span','case-token exam-tick').setAttribute('aria-hidden','true');
         const text=add(label,'span','case-choice-text',item.choices[choice]);
-        if(item.id==='floating'&&/mantissa/i.test(item.prompt))window.ExamLayout?.decorate(text,'float');
+        window.ExamLayout?.option(text,item.prompt);
         return radio;
       });
       const check=add(form,'button','primary','Check answer');
@@ -147,8 +148,12 @@ window.RecapRound=(()=>{
         const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
         feedback.tabIndex=-1;
         add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
-        if(!correct)add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
-        add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        if(!correct){
+          const pick=add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
+          window.ExamLayout?.option(pick,item.prompt);
+        }
+        const key=add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
+        window.ExamLayout?.option(key,item.prompt);
         add(feedback,'p','recap-round-why',item.why);
         const next=position+1<total;
         if(next||(!retry&&missed.length)){

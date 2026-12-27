@@ -120,7 +120,8 @@ window.StudioLibrary=(()=>{
           add(meta,'strong','',topics[row.kind]);
           const badge=corrected?'Corrected':labels[status];
           add(meta,'small','library-'+status,badge+(row.skill!==undefined?' · Rewrite':''));
-          add(copy,'span','studio-question-prompt',row.item.prompt);
+          const prompt=add(copy,'span','studio-question-prompt',row.item.prompt);
+          window.ExamLayout?.preview(prompt);
           if(lead)add(item,'span','library-action',status==='retry'?'Retry':'Try');
           else add(item,'i','lab-chevron').setAttribute('aria-hidden','true');
           return item;

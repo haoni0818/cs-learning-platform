@@ -26,7 +26,7 @@ window.StudioMedia=(()=>{
     const depthRule=depth===1?'One bit gives two codes.':
       `${depth} bits give ${2**depth} codes. One fewer bit gives only ${2**(depth-1)}.`;
     return {
-      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette. How many bytes of packed pixel data are needed?`,
+      prompt:`A ${w} × ${h} bitmap has a palette of ${n} colours. Use the fewest bits per pixel that can index the whole palette.\nCalculate the size of the packed pixel data in bytes.`,
       answer:bits/8,unit:'bytes',
       hint:'Find the fewest bits that give enough colour codes. Count all pixels before converting to bytes.',
       why:`${depthRule} ${w} × ${h} × ${depth} ÷ 8 = ${bits/8} bytes.`,
@@ -45,7 +45,7 @@ window.StudioMedia=(()=>{
   ],(a,b)=>{
     const rate=rates[a],depth=depths[b],kbits=rate*2*depth;
     return {
-      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. How many kB of packed, uncompressed sample data are needed? Use 1 kB = 1,000 bytes.`,
+      prompt:`A 2-second clip has 1 channel sampled at ${rate} kHz and ${depth} bits per sample. Use 1 kB = 1,000 bytes.\nCalculate the size of the packed, uncompressed sample data in kB.`,
       answer:kbits/8,unit:'kB',
       hint:'Count the samples in both seconds. Multiply by the bits per sample, then convert to bytes.',
       why:`${rate} kHz gives ${rate},000 samples per second. ${rate} × 2 × ${depth} = ${kbits} kilobits. ${kbits} ÷ 8 = ${kbits/8} kB.`,
@@ -67,7 +67,7 @@ window.StudioMedia=(()=>{
     const pairs=groups.map(g=>g.length+g[0]).join(' ');
     const join=merge?`The ${second[0]} symbols at the join form one run.`:'The symbols differ at the join, so a new run starts.';
     return {
-      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol. How many bytes does the encoded row use?`,
+      prompt:`Join ${first} and ${second} into one row with no gap. Run-length encoding uses one byte for the count and one for the symbol.\nCalculate the size of the encoded row in bytes.`,
       answer:2*runs,unit:'bytes',
       hint:'Check the two symbols at the join. Start a new run only when the symbol changes.',
       why:`${join} ${row} becomes ${pairs}. ${runs} runs × 2 = ${2*runs} bytes.`,

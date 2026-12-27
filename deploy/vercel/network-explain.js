@@ -199,6 +199,7 @@ window.NetworkExplain=(()=>{
       heading.textContent=skill(id);
       add(sheet,'div','explain-meta','EXPLAIN IT  ·  EXAMPLE '+(index+1)+'  /  2');
       const title=add(sheet,'h2','',q.prompt);
+      window.ExamLayout?.preview(title);
       title.id='explain-title';
       title.tabIndex=-1;
       const field=add(sheet,'label','explain-field');

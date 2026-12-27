@@ -61,6 +61,7 @@ window.StudioEditor=(()=>{
           for(const text of values)add(parts,'span','studio-value',text);
         }
         prompt.textContent=family.make(d.a,d.b).prompt;
+        window.ExamLayout?.preview(prompt);
       }
       family.fields.forEach(({name,values},i)=>{
         const key=i?'b':'a';
@@ -89,7 +90,9 @@ window.StudioEditor=(()=>{
       add(key,'span','','Correct answer');add(key,'strong','',format(item,item.answer));
       const reveal=add(body,'details','studio-reason');
       add(reveal,'summary','','Check the working');
-      add(reveal,'p','',item.prompt);add(reveal,'p','',item.why);
+      const prompt=add(reveal,'p','',item.prompt);
+      window.ExamLayout?.preview(prompt);
+      add(reveal,'p','',item.why);
       const list=add(body,'div','studio-traps');
       const [min,max]=codes.bounds[d.kind];
       const other=add(body,'form','studio-custom');
@@ -147,6 +150,7 @@ window.StudioEditor=(()=>{
       const {item}=row;
       const values=codes.options(row);
       const question=add(body,'p','studio-preview',item.prompt);
+      window.ExamLayout?.preview(question);
       const shelf=window.StudioLog.list(state).mine;
       if(!shelf.includes(id)&&shelf.length===window.StudioLog.mineLimit){
         add(body,'p','studio-warning','My questions is full. Remove a saved design to make room. Your draft stays in this tab.');

@@ -200,10 +200,12 @@ window.TopicReview=(()=>{
       if(q){
         const why=add(row,'details','topic-original');
         add(why,'summary','','Question and explanation');
-        add(why,'p','',q.prompt);
+        const prompt=add(why,'p','',q.prompt);
+        window.ExamLayout?.preview(prompt);
         if(q.code&&window.ExamLayout)window.ExamLayout.example(why,q.code,add);
         else if(q.code)add(why,'pre','recap-round-code',q.code);
-        add(why,'strong','','Answer · '+q.choices[q.answer]);
+        const key=add(why,'strong','','Answer · '+q.choices[q.answer]);
+        window.ExamLayout?.option(key,q.prompt);
         add(why,'p','solution',q.why);
         if(!item.correct)button(why,'small-btn','Topic practice',()=>open(item.id));
       }

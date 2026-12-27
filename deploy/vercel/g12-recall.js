@@ -228,6 +228,7 @@ window.G12Recall=(()=>{
       updateTrack();
       const prompt=add(sheet,'p','recall-prompt',item.prompt);
       prompt.id='recall-prompt';
+      window.ExamLayout?.written(prompt);
       if(item.code){
         const code=add(sheet,'pre','',item.code);
         code.tabIndex=0;

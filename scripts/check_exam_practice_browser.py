@@ -107,6 +107,24 @@ def check(base, new_page):
     assert read()['skillWins']['0'] == [] and read()['skillWins']['1'] == [0, 1, 2]
     assert read()['reviews']['0']['due'] == today + 1
 
+    # Keep these synthetic prompts separate from the login and history scenarios.
+    probe = new_page(320)
+    probe.goto(base + '/#skill/14')
+    probe.wait_for_selector('.question h2')
+    working = probe.locator('.exam-working textarea')
+    expect(working).to_be_visible()
+    assert working.evaluate('el => !el.form && !el.name')
+    catalog = Path(__file__).with_name('check_exam_catalog.js').read_text('utf-8')
+    for width in (320, 1024):
+        probe.set_viewport_size(dict(width=width, height=780))
+        result = probe.evaluate(catalog)
+        assert not result['bad'], result
+        assert result['kmap'] >= 2 and result['sum'] >= 2 and result['tabs'] >= 10, result
+        assert all(result['groups'].get(group) for group in
+                   ('main', 'rewrite', 'studio', 'choice', 'check', 'weekly', 'case', 'review')), result
+        print('Verified', sum(result['groups'].values()), 'practice renders at', width, 'px')
+    probe.close()
+
     # Render the actual floating-point components with synthetic data.
     for width in [320, 390, 1024]:
         p.set_viewport_size(dict(width=width, height=740))

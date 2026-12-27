@@ -81,7 +81,8 @@ window.OOPPractice=(()=>{
     const prompt=add(grid,'article','oop-brief');
     add(prompt,'div','eyebrow','Task '+(pos+1)+' / '+tasks.length+' · '+task.skill);
     add(prompt,'h1','',task.title);
-    add(prompt,'p','',task.brief);
+    const brief=add(prompt,'p','',task.brief);
+    window.ExamLayout?.written(brief);
     const steps=add(prompt,'ol','');
     for(const instruction of task.requirements)add(steps,'li','',instruction);
     add(prompt,'strong','', 'Example');

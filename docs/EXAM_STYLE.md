@@ -20,6 +20,9 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Binary arithmetic | 9618/01/SP/21 Q1(c–d), p. 2 and 9618/11/M/J/23 Q3(d)(v), p. 9 | Align each bit vertically with the bit of equal weight and leave room for working. |
 | Floating point | 9618/32/M/J/25 Q2, p. 3 and 9618/03/SP/21 pp. 2–3 | Two labelled fields with individual cells. Use the actual mantissa and exponent widths. State the point convention and keep it out of the bit count. |
 | Bitmap size | 9618/13/M/J/24 Q2(a), p. 3 | Give the dimensions and depth, then ask for a calculation with a specified unit. |
+| Tick boxes | 9618/12/M/J/26 Q1(a), p. 2 and 9618/13/M/J/26 Q6(d), p. 12 | Align the options with their tick boxes. State how many to select. Keep keyboard support and the single-choice constraint where applicable. |
+| Reverse Polish notation | 9618/32/M/J/24 Q5(b), p. 6 | Place a stack column below each token. Fill from the bottom up and keep future steps empty. On narrow screens continue with the next token on a new row. |
+| Karnaugh map | 9618/32/M/J/24 Q6(c)(i), p. 8 | Show the Boolean expression, axis names and Gray code headings. Use the variable order of the problem. Keep the solution separate. |
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.
 
@@ -35,3 +38,12 @@ Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit 
 1. Inspect a reference and the rendered prompt side by side. Check operands, signs, units, grouping, labels and answer width. Recompute the answer and check the distractors separately.
 2. Run the guest exam practice, repair, review and Paper 3 round tests. The automated checks cover all Chapter 1 generated prompts and the Week 1 conversion examples. They check command words and numerical integrity. A subject review still needs the relevant paper and mark scheme.
 3. Run the browser scenario in the local Firebase emulators using the setup in [WEEKLY.md](WEEKLY.md) with `python -B scripts/check_exam_practice_browser.py`. It covers 320, 390 and 1024 px widths, completion with one or two questions, a saved login, the projector, and independently chosen practice. Use synthetic records.
+4. The same scenario renders the daily, Studio, choice, follow-up, warm-up, correction and review sets at 320 and 1024 px. Include new question types in `scripts/check_exam_catalog.js`. Check that an answer, completed stack or filled-in map stays hidden until the relevant step.
+
+## Recording a review
+
+The class build runs `scripts.exam_review.verify` before writing the site. It compares the daily and choice banks by value, the approved Paper 3 manifest by fingerprint, and the files in `SOURCES` by content. It stops on a changed group, a missing group or an invalid paper reference. No student or teacher account is needed.
+
+1. Register new question modules in `SOURCES` in `scripts/exam_review.py`. For generators outside the listed modules include their output in `fingerprints()`. Use the shared layout helpers in all views, including review and teacher previews. Preserve question IDs, stored answers and original wording on assigned papers.
+2. Run `python -B -m scripts.exam_review` to see which groups changed. Inspect the changed items against the printed sources using the checks above. Keep public examples original and use the existing Paper 3 review and withdrawal process for that collection.
+3. After review, update only the relevant groups in `scripts/exam_reviews.json`. Include the matching references, for example `9618/32/M/J/24 Q5(b)`, and the reviewed digest. Run `python -B -m unittest tests.test_exam_review tests.test_class_pages`. The check detects changes and missing references. A reviewer still needs to compare the rendered pages and verify the answers.

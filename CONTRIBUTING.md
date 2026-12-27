@@ -34,6 +34,8 @@ On Windows you can use `py -3.13` in place of `python`. On macOS or Linux you ca
 
 Use the [9618 question and layout guide](docs/EXAM_STYLE.md). Check the actual page of a matching paper, record its variant, year and question part, and keep your data original. Compare the printed and mobile versions before proposing a new template. In particular, binary grouping depends on the representation and the paper.
 
+Register any new authored question source in `scripts/exam_review.py`. The class build checks the reviewed source fingerprints and paper references in `scripts/exam_reviews.json`. Include the relevant references and the results of your checks in the pull request.
+
 ## Choose one small change
 
 | If you want to improve… | Start with | Check |

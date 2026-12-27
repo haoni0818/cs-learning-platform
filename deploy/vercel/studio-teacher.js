@@ -57,12 +57,17 @@ window.StudioTeacher=(()=>{
   function field(parent,label,value,cls=''){
     const box=add(parent,'div','qr-field '+cls);
     add(box,'strong','',label);
-    add(box,'p','',value);
+    return add(box,'p','',value);
   }
   function preview(parent,{original,item,prompt,options}){
     const group=add(parent,'div',original?'qr-pair':'');
-    if(original)field(group,'Original question',original.prompt);
-    field(group,original?'Proposed question':'New question',prompt,'qr-proposal');
+    if(original){
+      const source=field(group,'Original question',original.prompt);
+      window.ExamLayout?.preview(source);
+    }
+    const proposal=field(group,original?'Proposed question':'New question',prompt,'qr-proposal');
+    if(prompt===item.prompt)window.ExamLayout?.preview(proposal);
+    else window.ExamLayout?.decorate(proposal);
     const suffix=!item.unit||item.unit==='denary'?'':item.unit==='%'?'%':
       ['hex','binary','letter'].includes(item.format)?' · '+item.unit:' '+item.unit;
     if(options){
@@ -70,7 +75,8 @@ window.StudioTeacher=(()=>{
       list.type='A';
       for(const value of options)add(list,'li','',value+suffix);
     }
-    field(parent,'Answer',item.answer+suffix,'qr-answer');
+    const answer=field(parent,'Answer',item.answer+suffix,'qr-answer');
+    window.ExamLayout?.answer(answer,item);
     field(parent,'Explanation',item.explanation??item.why);
     if(item.hint)field(parent,'Hint',item.hint);
   }
@@ -118,7 +124,10 @@ window.StudioTeacher=(()=>{
       }
       const entry=unpack(row);
       add(info,'strong','',entry?(entry.original?'Rewrite':'New')+' · '+entry.title:'Unavailable question');
-      if(entry)add(info,'span','qr-excerpt',entry.prompt);
+      if(entry){
+        const excerpt=add(info,'span','qr-excerpt',entry.prompt);
+        window.ExamLayout?.decorate(excerpt);
+      }
       const date=Number.isFinite(Date.parse(row.received))?Reader.time(row.received).slice(0,16)+' Shanghai':'Time unavailable';
       add(info,'small','',date);
       if(!waiting||score.count)add(info,'small',row.state==='approved'&&score.low?'qr-low':'',score.text);

@@ -60,7 +60,8 @@ window.P3Teacher=(()=>{
       div(content,'eyebrow',c.unit+'  /  '+c.key);
       put(content,'h2','',c.title||c.q);
       if(c.title){
-        put(content,'p','prompt',c.q);
+        const prompt=put(content,'p','prompt',c.q);
+        window.ExamLayout?.written(prompt);
         picture(content,c);
         solution(div(content,'solution'),c);
       }else{

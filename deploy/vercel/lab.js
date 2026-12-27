@@ -221,7 +221,8 @@ window.CSLab=(()=>{
       [...progress.children].forEach((e,i)=>e.classList.toggle('lit',n>i));
       add(stage,'p','eyebrow',n<3?['1 of 3 · Predict','2 of 3 · Compare','3 of 3 · Quick check'][n]:'Lab result');
       if(step==='predict'){
-        add(stage,'h2','case-prompt',item.prompt);
+        const prompt=add(stage,'h2','case-prompt',item.prompt);
+        window.ExamLayout?.preview(prompt);
         media.mount(stage,id>1,api)(item.start);
         window.CasePractice.choose(stage,{question:'Your prediction',choices:item.choices,kind:'reasons',cta:'Test my prediction',submit:value=>{
           if(!update(state,id,'predict',value,day(),save))return false;
@@ -231,7 +232,8 @@ window.CSLab=(()=>{
       }else if(step==='compare'){
         compare(stage,id,api,()=>draw('check'));
       }else if(step==='check'){
-        add(stage,'h2','case-prompt',question);
+        const prompt=add(stage,'h2','case-prompt',question);
+        window.ExamLayout?.preview(prompt);
         window.CasePractice.choose(stage,{question:'Choose one answer',choices,kind:'reasons',cta:'Check answer',submit:value=>{
           if(!update(state,id,'finish',value===key,day(),save))return false;
           draw('result',value);return true;
@@ -243,7 +245,8 @@ window.CSLab=(()=>{
         const summary=add(verdict,'div','');
         add(summary,'h2','',row.correct?(row.missed?'Corrected':done(state)===4?'All four labs solved!':'Lab solved'):'One more look');
         add(summary,'p','',persistent?row.correct?done(state)+' / 4 labs solved':'Saved in Mistakes':'Progress is temporary');
-        add(stage,'p','lab-question',question);
+        const prompt=add(stage,'p','lab-question',question);
+        window.ExamLayout?.preview(prompt);
         const solution=add(stage,'div','case-solution');
         if(!row.correct&&selected!==undefined)add(solution,'p','case-incorrect','You chose “'+choices[selected]+'”');
         add(solution,'strong','case-best',choices[key]);

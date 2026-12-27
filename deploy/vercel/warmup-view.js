@@ -71,6 +71,7 @@ window.WarmupView=(()=>{
       form.autocomplete='off';
       input=networks.choices(form,item,add).querySelector('input');
     }else{
+      window.ExamLayout?.working(form,item);
       const field=add(form,'label','field');
       input=add(field,'input');
       input.name='answer';input.autocomplete='off';input.spellcheck=false;

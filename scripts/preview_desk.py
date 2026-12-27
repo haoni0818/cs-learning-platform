@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent))
 from scripts.build_class_pages import PROJECT,build
+from scripts.build_vercel import inline_avatar
 
 assets=here.parent/'deploy'/'vercel'
 mock=(here/'desk-preview.js').read_text('utf8')
@@ -57,7 +58,7 @@ def student(site):
     recall=recall[:start]+"      const bundle=Uint8Array.from(atob('"+runtime+"'),c=>c.charCodeAt(0)).buffer;\n"+recall[end:]
     recall=re.sub(r"host\.src='\./python-runner\.html[^']+';","host.srcdoc=new TextDecoder().decode(Uint8Array.from(atob('"+runner+"'),c=>c.charCodeAt(0)));",recall)
     html=html.replace('</footer>', '<a download="python-notices.txt" href="data:text/plain;base64,'+notices+'">Python notices</a></footer>')
-    content=bank+script('window.GuestArt='+json.dumps(art)+';')+script(recall)+script(mock)+script(js)
+    content=bank+script('window.GuestArt='+json.dumps(art)+';')+script(inline_avatar(recall))+script(mock)+script(js)
     return html.replace('</body>',content+'</body>')
 def teacher(site):
     base=(site/'teacher.html').read_text()

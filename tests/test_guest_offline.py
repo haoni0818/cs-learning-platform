@@ -32,6 +32,8 @@ class OfflineGuest(unittest.TestCase):
             self.assertNotIn("park-sample.html", html)
             self.assertNotIn("python-runner.html", html)
             self.assertNotIn("python-0295.bin", html)
+            self.assertIn("data:image/webp;base64,", html)
+            self.assertNotIn("./jenny-jia.webp", html)
             self.assertNotIn("window.PythonPractice=", html)
             self.assertNotIn("Class sign in", html)
             self.assertNotIn("<script src=", html)

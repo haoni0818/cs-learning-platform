@@ -214,7 +214,7 @@ window.WeeklyTeacher=(()=>{
       item.cards.split('\n').forEach((line,i)=>{
         const [prompt,guide]=line.split('|');
         add(checks,'strong','wk-kicker',Object.values(label)[i]);
-        add(checks,'p','',prompt.trim());
+        add(checks,'p','wk-text',prompt.trim());
         add(checks,'p','wk-sub',guide.trim());
       });
       const plan=add(preview,'div','wk-plan');

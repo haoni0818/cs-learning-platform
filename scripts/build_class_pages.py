@@ -9,7 +9,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import build_class_board, build_cloud_teacher, build_pages, paper_card_pack, p3_round_pack
+from scripts import build_class_board, build_cloud_teacher, build_pages, exam_review, paper_card_pack, p3_round_pack
 
 PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html'}
 PROJECT = 'cs9618-feedback-7i6ef1'
@@ -21,6 +21,7 @@ def build(out, config):
     if set(config) != {'project', 'key'} or config['project'] != PROJECT or not re.fullmatch(
             r'AIza[0-9a-zA-Z_-]{35}', config['key']):
         raise ValueError('Expected only the class project ID and public Firebase Web API key')
+    exam_review.verify()
     source = build_pages.ROOT / 'deploy/vercel'
     public = (source / 'cloud.js').read_text('utf-8')
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])

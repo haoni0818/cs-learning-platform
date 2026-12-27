@@ -56,6 +56,7 @@ window.RepairCoach=((data)=>{
     const body=add(wrap,'div','repair-inner');
     const prompt=add(body,'p','repair-prompt');
     if(terms)terms(prompt,q.prompt);
+    else if(window.ExamLayout)window.ExamLayout.render(prompt,q.prompt);
     else prompt.textContent=q.prompt;
     const long=q.options.some(option=>option.length>25);
     const choices=add(body,'div',long?'repair-choices repair-choices-long':'repair-choices');
@@ -68,11 +69,13 @@ window.RepairCoach=((data)=>{
       const right=i===q.key;
       for(const [j,el] of controls.entries()){
         el.disabled=true;
+        if(j===i)el.classList.add('is-picked');
         if(j===q.key)el.classList.add('is-answer');
         else if(!right)el.classList.add('is-miss');
       }
       caption.textContent='Quick check complete';
-      add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      const key=add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      window.ExamLayout?.option(key,q.prompt);
       const reason=add(note,'p');
       if(terms)terms(reason,q.why);
       else reason.textContent=q.why;
@@ -80,9 +83,7 @@ window.RepairCoach=((data)=>{
       note.focus({preventScroll:true});
       note.scrollIntoView({block:'nearest'});
     }));
-    for(const option of controls){
-      if(/^[01]{4,}(?: [01]{4})*$/.test(option.textContent))window.ExamLayout?.decorate(option,'binary');
-    }
+    for(const option of controls)window.ExamLayout?.option(option,q.prompt);
   }
 
   function compare(block,item,answer,helpers){

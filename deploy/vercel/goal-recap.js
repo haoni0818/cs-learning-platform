@@ -19,6 +19,7 @@ window.GoalRecap = (() => {
     if(choice){
       input=window.GuestNetworks.choices(form,row.item,add).querySelector('input');
     }else{
+      window.ExamLayout?.working(form,row.item);
       const field = add(form,'label','field');
       input = add(field,'input');
       input.placeholder = 'Try again';
