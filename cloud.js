@@ -162,7 +162,12 @@ window.ClassCloud=(()=>{
     const reply=await request(rest+':commit','POST',{writes},await token(a));
     return {payload,revision,version,stamp:reply.writeResults[0].updateTime};
   }
+  const previewStudent=a=>a?.role==='student'&&a.preview===true;
+  function requireContributor(a){
+    if(previewStudent(a))throw Error('Test accounts cannot send questions or ratings to the class.');
+  }
   async function rate(id,activity,stars,comment){
+    requireContributor(account);
     // No profile identifier, raw answer, score, history or page URL in this document.
     if(!account&&(!anonymous||anonymous.renew<Date.now())){
       const r=await request(auth+'signUp?key='+key,'POST',{returnSecureToken:true});
@@ -408,6 +413,7 @@ window.ClassCloud=(()=>{
         throw changed();
       const next=credentials(result,a.code,'student');
       next.course=a.course;
+      if(previewStudent(a))next.preview=true;
       next.until=a.until;
       if(persisted===a){
         try{remember(next);}
@@ -425,6 +431,7 @@ window.ClassCloud=(()=>{
   }
   async function propose(recipe,wording=''){
     const a=studioMember('student');
+    requireContributor(a);
     if(!validProposal(recipe,wording))throw Error('Check the question and remove any contact details.');
     const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     const fields={owner:str(a.uid),recipe:str(recipe),wording:str(wording),state:str('pending')};
@@ -511,6 +518,7 @@ window.ClassCloud=(()=>{
   }
   async function vote(key,stars){
     const a=studioMember('student');
+    requireContributor(a);
     if(!studioId(key)||!starsOK(stars))throw Error('Choose 1 to 5 stars for a published question.');
     const fields={question:str(key),stars:num(stars)};
     const write={update:{name:documents+'/studioVotes/'+a.uid+'_'+key,fields},updateTransforms:transform};
@@ -1311,6 +1319,7 @@ window.ClassCloud=(()=>{
       }finally{clearTimeout(timer);}
     };
   }
+  const weeklyHeads=new WeakMap();
   const weekly=// Inlined inside ClassCloud. Keep account, token and raw user IDs private.
 // An adapter belongs to the session that created it, never to a later login.
 function weekly(course){
@@ -1349,6 +1358,7 @@ function weekly(course){
   }
   async function commitRows(writes,pair=false){
     guard();
+    weeklyHeads.delete(a);
     try{
       const response=await classRequest(a,':commit','POST',{writes});
       const first=response.writeResults?.[0];
@@ -1364,7 +1374,7 @@ function weekly(course){
       guard();
       if([409,412].includes(e.status)||['FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))fail('conflict');
       throw e;
-    }
+    }finally{weeklyHeads.delete(a);}
   }
   function parseSheet(doc){
     const f=doc.fields;
@@ -1378,6 +1388,14 @@ function weekly(course){
     policy:str(s.policy),open:{booleanValue:s.open},questions:strings(s.questions),maxima:{arrayValue:{values:s.maxima.map(num)}}});
   async function sheets(){
     return (await many(root)).map(parseSheet).sort(W.byWeek);
+  }
+  // A link only carries a school year and week number. Resolve it inside
+  // the signed-in grade, without loading every task or any teacher prompts.
+  async function sheet(key){
+    student();
+    need(typeof key==='string'&&/^20\d\d-w(?:[2-9]|[1-4]\d|5[0-3])$/.test(key));
+    const d=await one(root+'/'+key);
+    return d?parseSheet(d):null;
   }
   async function publish(s,cards){
     teacher();need(W.valid(s)&&s.open&&W.validPrompts(s,cards));
@@ -1466,9 +1484,10 @@ function weekly(course){
   const group='classWeeks/'+course;
   const taskKey=(uid,t)=>t.sheet+'_'+docKey(uid,t.version)+'_'+t.stage;
   const taskPath=(uid,t)=>group+'/retests/'+taskKey(uid,t);
-  async function tasks(field,value){
+  async function tasks(field,value,projection){
     const structuredQuery={from:[{collectionId:'retests'}],
       where:{fieldFilter:{field:{fieldPath:field},op:'EQUAL',value:str(value)}}};
+    if(projection)structuredQuery.select={fields:projection.map(fieldPath=>({fieldPath}))};
     const response=await classRequest(a,'/'+group+':runQuery','POST',{structuredQuery});
     guard();need(Array.isArray(response));
     return response.flatMap(row=>row.document?[row.document]:[]);
@@ -1494,6 +1513,101 @@ function weekly(course){
     student();
     const rows=await tasks('uid',a.uid);
     return rows.map(d=>readTask(d,a.uid)).sort((x,y)=>Date.parse(y.received)-Date.parse(x.received));
+  }
+  async function assigned(t){
+    student();
+    need(typeof t.sheet==='string'&&/^20\d\d-w(?:[2-9]|[1-4]\d|5[0-3])$/.test(t.sheet)&&
+      versionOK(t.version)&&W.delayed(t.stage));
+    const d=await one(taskPath(a.uid,t));
+    return d?readTask(d,a.uid):null;
+  }
+  // The home screen only needs the assignment title and a few receipt
+  // fields. Keep prompts, code, replies, comments and scores in the editor.
+  async function summary(s){
+    student();need(s.course===course&&W.header(s));
+    const base=root+'/'+W.key(s)+'/';
+    async function header(collection,n){
+      const key=collection==='drafts'?a.uid:docKey(a.uid,n);
+      const doc=await one(base+collection+'/'+key+'?mask.fieldPaths=version&mask.fieldPaths=received');
+      if(!doc)return null;
+      const version=Number(doc.fields.version.integerValue);
+      need(id(doc)===key&&versionOK(version)&&(!n||version===n));
+      return {version,received:received(doc)};
+    }
+    const draft=await header('drafts');
+    let last=null;
+    if(draft){
+      if(draft.version>1){
+        last=await header('versions',draft.version-1);
+        need(last);
+      }
+    }else{
+      for(let n=1;n<=10;n++){
+        const row=await header('versions',n);
+        if(!row)break;
+        last=row;
+      }
+    }
+    const feedback=last?await header('returns',last.version):null;
+    student();
+    return {version:last?.version||0,received:last?.received,draft:draft?.version||0,feedback:!!feedback};
+  }
+  async function agenda(fresh=false){
+    student();
+    const cached=weeklyHeads.get(a);
+    if(!fresh&&cached&&Date.now()<cached.until){
+      const value=await cached.value;
+      student();return value;
+    }
+    async function latest(){
+      const docs=await many(root,['title','week','year','open','due']);
+      const headers=docs.map(d=>{
+        const f=d.fields;
+        const s={course,title:f.title.stringValue,week:Number(f.week.integerValue),year:Number(f.year.integerValue),
+          open:f.open.booleanValue,due:f.due.stringValue};
+        need(W.header(s)&&id(d)===W.key(s));return s;
+      }).sort(W.byWeek);
+      if(!headers.length)return {sheets:[],count:0,pending:[]};
+      const pending=async()=>{
+        const rows=await tasks('uid',a.uid,['uid','sheet','state','stage','question','version','received']);
+        return rows.flatMap(d=>{
+          const f=d.fields;
+          if(f.state?.stringValue!=='sent')return [];
+          const t={sheet:f.sheet.stringValue,version:Number(f.version.integerValue),stage:f.stage.stringValue,
+            question:Number(f.question.integerValue),received:received(d)};
+          const sheet=headers.find(s=>W.key(s)===t.sheet);
+          need(sheet&&f.uid.stringValue===a.uid&&id(d)===taskKey(a.uid,t)&&versionOK(t.version)&&
+            W.delayed(t.stage)&&Number.isInteger(t.question)&&t.question>=0&&t.question<8);
+          return [{...t,title:W.titleOf(sheet)}];
+        }).sort((x,y)=>Date.parse(x.received)-Date.parse(y.received));
+      };
+      // Bound automatic receipt reads. Older weeks remain accessible through
+      // All weeks. An outstanding check can refer to any week.
+      const today=W.day(new Date().toISOString());
+      const open=headers.filter(s=>s.open);
+      const upcoming=open.filter(s=>s.due&&s.due>=today).sort((a,b)=>a.due.localeCompare(b.due)||W.byWeek(a,b));
+      if(upcoming.length&&open.indexOf(upcoming[0])>=3)open[2]=upcoming[0];
+      const visible=open.length?open.slice(0,3):headers.slice(0,1);
+      const [sheets,checks]=await Promise.all([
+        Promise.all(visible.map(async s=>{
+          try{return {...s,status:await summary(s)};}
+          catch{student();return {...s,status:null};}
+        })),
+        pending().catch(()=>{student();return null;})
+      ]);
+      return {sheets,count:headers.length,pending:checks};
+    }
+    const entry={value:latest(),until:Date.now()+60000};
+    weeklyHeads.set(a,entry);
+    try{
+      const result=await entry.value;
+      student();
+      if(!result.pending||result.sheets.some(s=>!s.status))entry.until=0;
+      return result;
+    }catch(e){
+      if(weeklyHeads.get(a)===entry)weeklyHeads.delete(a);
+      throw e;
+    }
   }
   function changeTask(uid,t,fields,clock='received'){
     need(W.validTask(t)&&t.stamp);
@@ -1631,7 +1745,7 @@ function weekly(course){
     if(check&&data.variant)fields.variant=str(data.variant);
     return commitRows([write(target,{uid:str(uid),version:num(n),...fields},stamp)]);
   }
-  return Object.freeze({sheets,publish,collect,work,roster,inbox,issue,answerTask,closeTask,shareSolution,
+  return Object.freeze({sheets,sheet,publish,collect,work,roster,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
     report:s=>roster(s,true),
     save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
     submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),
@@ -1640,7 +1754,7 @@ function weekly(course){
 };
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get includesTest(){return account?.role==='teacher'&&includeTest;},
-    get previewStudent(){return account?.role==='student'&&account.preview===true;},
+    get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
     assist:localAssistant(),

@@ -6964,7 +6964,7 @@ window.StudioRemixView=(()=>{
     form.autocomplete='off';
     const editor=add(form,'div','remix-editor');
     const label=add(editor,'label','remix-label');
-    add(label,'span','','Rewrite the question for your teacher');
+    add(label,'span','',api.cloud?.previewStudent?'Rewrite the question for practice':'Rewrite the question for your teacher');
     const input=add(label,'textarea','');
     input.rows=5;
     input.maxLength=360;
@@ -7031,6 +7031,12 @@ window.StudioRemixView=(()=>{
       terms(add(card,'p','remix-copy'),version.hint);
       const value=add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
       window.ExamLayout?.answer(value,original);
+      if(api.cloud?.previewStudent){
+        add(preview,'p','remix-note','Test account · This wording stays in the editor. You can preview it here without sending it to your teacher.');
+        button(preview,'lab-link','Edit wording',()=>editAgain());
+        title.focus();
+        return;
+      }
       const confirm=add(preview,'label','remix-confirm');
       const box=add(confirm,'input','');
       box.type='checkbox';
@@ -7214,6 +7220,10 @@ window.StudioClass=(()=>{
     if(!cloud){
       message.textContent='Sign in with a class account to send a question for teacher review.';return;
     }
+    if(cloud.previewStudent){
+      message.textContent='Saved in My questions. Test accounts cannot send questions for teacher review.';
+      return;
+    }
     message.textContent='Checking review status…';
     try{
       const own=await cloud.myProposals();
@@ -7264,13 +7274,18 @@ window.StudioClass=(()=>{
     add(box,'strong','',question);
     const levels=window.RoundRating.stars(box,question,rate,record.stars);
     for(const b of levels.buttons){b.removeAttribute('aria-haspopup');b.title=b.getAttribute('aria-label');}
-    const note=add(box,'small','',row.post?'Your teacher sees the rating.':'Saved in your profile.');
+    const privateRating=cloud?.previewStudent;
+    const note=add(box,'small','',privateRating?'Ratings stay in your test profile.':
+      row.post?'Your teacher sees the rating.':'Saved in your profile.');
     note.setAttribute('role','status');
     async function rate(n){
       if(!log.update(state,'rate',row.id,n,day(),save)){
         note.textContent='Could not save your rating. Please try again.';return;
       }
       levels.select(n);
+      if(privateRating){
+        note.textContent='Saved only in your test profile.';return;
+      }
       note.textContent='Saved in your profile.';
       if(!row.post||!cloud)return;
       levels.buttons.forEach(b=>b.disabled=true);
@@ -7561,7 +7576,9 @@ window.QuestionStudio=(()=>{
         if(draft)add(text,'small','','Continue draft · Step '+(draft.step+1));
         add(b,'i','lab-chevron').setAttribute('aria-hidden','true');
       }
-      add(panel,'p','studio-help','To improve a question you answered, use the link below your round rating.');
+      add(panel,'p','studio-help',cloud?.previewStudent?
+        'Test account · You can practise and design questions privately.':
+        'To improve a question you answered, use the link below your round rating.');
     }
     function missing(text){
       move();bar(listName,'Question Studio',exit);
@@ -7571,7 +7588,10 @@ window.QuestionStudio=(()=>{
     function library(){
       bar('Studio','',base);
       add(panel,'h2','case-prompt','My questions');
-      if(cloud){
+      if(cloud?.previewStudent){
+        add(panel,'p','studio-help',mine.length?'Your designs stay in your test profile.':
+          'Test a design to keep it here. Test accounts cannot send questions for review.');
+      }else if(cloud){
         const queue=add(panel,'section','studio-inbox');
         const status=add(queue,'p','','Checking teacher reviews…');
         status.setAttribute('role','status');
@@ -10446,6 +10466,34 @@ window.PaperCompare=(()=>{
 ;
 'use strict';
 
+// Live Week 1 accepts later revisions. This is a receipt display only.
+// Never use the device clock, the draft time or the date of a teacher return.
+window.WeekOneStudent=(()=>{
+  const due='Due Wed 30 Dec · 23:59 Shanghai';
+  const end=Date.parse('2026-12-31T00:00:00+08:00');
+  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',
+    month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const time=iso=>typeof iso==='string'&&/(?:Z|[+-]\d\d:\d\d)$/.test(iso)?Date.parse(iso):NaN;
+  function receipt(iso){
+    const ms=time(iso);
+    if(!Number.isFinite(ms))return 'Received · Server time unavailable';
+    return 'Received '+fmt.format(ms)+' Shanghai · '+(ms<end?'On time':'Late');
+  }
+  function notice(course,rows){
+    if(!['g11','g12'].includes(course)||!rows?.length)return '';
+    if(rows.some((v,i)=>v.version!==i+1||!Number.isFinite(time(v.received))))
+      return 'The deadline check needs a complete receipt history. Ask your teacher to check it.';
+    if(time(rows.at(-1).received)<end)return '';
+    const prior=rows.filter(v=>time(v.received)<end).at(-1);
+    if(prior)return 'V'+prior.version+' still counts as on time. V'+rows.at(-1).version+' is a later revision.';
+    return rows.length>1?'All submitted versions arrived after the deadline.':'';
+  }
+  return Object.freeze({due,receipt,notice});
+})();
+
+;
+'use strict';
+
 // Private question images live in this view only. Neither the class profile
 // synchroniser nor the Week 1 submission code receives any part of a pack.
 window.PaperPack=(()=>{
@@ -10840,7 +10888,8 @@ window.PaperPack=(()=>{
     overview.hidden=true;
     const desk=window.StudyDesk;
     const expired=()=>!!desk&&desk.closed(due);
-    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':'Due Wed 30 Dec · 23:59 Shanghai');
+    const weekOne=cloud&&!due&&window.WeekOneStudent;
+    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':weekOne?.due||'Due Wed 30 Dec · 23:59 Shanghai');
 
     const error=add(root,'p','pp-error');
     error.setAttribute('role','alert');
@@ -11531,6 +11580,8 @@ window.PaperPack=(()=>{
         entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
       const version=(book.latest()?.version||0)+1;
       if(due)add(page,'p','pp-note','Due '+due+' at 23:59 Shanghai. You can resubmit until then. Your latest non-empty synced draft will be submitted automatically.');
+      if(cloud&&weekOne&&answered&&(!previous||changed))
+        add(page,'p','pp-note','Only submitted versions count. Late submissions are accepted and marked late.');
       const intro=add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
         'This saves a version on this device. Download it and send it privately to your teacher.');
@@ -11735,6 +11786,7 @@ window.PaperPack=(()=>{
       returnTimer=setTimeout(check,60000);
     }
     function receiptTime(row){
+      if(cloud&&weekOne)return weekOne.receipt(received.get(row.version));
       const at=receivedAt(received.get(row.version));
       return !cloud?formatTime(row.submitted):at?'Received '+at:'Received · Server time unavailable';
     }
@@ -11743,8 +11795,14 @@ window.PaperPack=(()=>{
       const marked=feedback.get(last.version);
       reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
+      if(cloud&&weekOne&&marked)add(page,'p','pp-note',receiptTime(last));
       add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
         receiptTime(last)+' · '+last.version+' of '+maxVersions+' versions');
+      if(cloud&&weekOne){
+        const rows=Array.from({length:last.version},(_,i)=>({version:i+1,received:received.get(i+1)}));
+        const note=weekOne.notice('g11',rows);
+        if(note)add(page,'p','pp-note pp-deadline-history',note);
+      }
       if(cloud&&book.editing)add(page,'p','pp-outstanding','Your local edits have not been submitted.');
       if(marked)returnedSummary(marked);
       else if(cloud){

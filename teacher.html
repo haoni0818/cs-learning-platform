@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LGHKhAwx5YtGNYZMMmyfFz+lInc2QKMSeFmt7zWGNho='; style-src 'sha256-1FAPHjh1X7QEJH48IZPr/HuhsnMB2C2XK/2z2huKfBE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5cftKWWRROmQUbJgodRaxjNqQm5u4j+57/LNKAztTjc='; style-src 'sha256-QxdX0BB24IGFgk55YHhugg4WVmu3NAkc0/OWTVqleA0='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1211,6 +1211,28 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
 .wk-entry,.wk-bar,.wk-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
 .wk-entry,.wk-bar{justify-content:space-between}
 .wk-entry{margin-top:16px;border-radius:16px;padding:14px 18px;border:1px solid #c9dfd4;background:white}
+.wk-home{margin:14px 0;min-width:0;border-radius:20px;background:#fff;border:1px solid #cadfd6}
+.wk-home>.week-entry{border:0;margin:0}
+.wk-home .week-due-note{font-size:13px;margin:4px 0 0}
+.wk-next{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);margin:0 30px;padding:6px 0}
+.wk-next[hidden]{display:none}
+.wk-next button{background:none;border:0;box-shadow:none;min-height:44px;color:var(--leaf);font-size:14px}
+.wk-next button:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
+.wk-next-lead{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-width:0;padding:7px 0}
+.wk-next-copy{display:grid;min-width:0;gap:3px;line-height:1.4}
+.wk-next-copy strong{font-size:16px;overflow-wrap:anywhere;color:var(--ink)}
+.wk-next-copy>span{font-weight:530}
+.wk-next-arrow{font-size:24px;line-height:1;font-weight:500}
+.wk-next-all{padding:4px 0 4px 16px;white-space:nowrap;border-radius:0}
+.wk-next .wk-next-all{border-inline-start:1px solid var(--line)}
+.wk-next-lead:hover strong,.wk-next-all:hover{text-decoration:underline}
+.wk-next:has(.wk-next-warn){flex-wrap:wrap;row-gap:0}
+.wk-next-warn{flex:1 0 100%;color:#8b3d11;font-size:13px;margin:4px 0}
+.wk-box .wk-receipt{margin:6px 0 9px;font-size:14px;color:#51665e}
+.wk-box .wk-receipt:empty{display:none}
+.wk-box .wk-ready{color:#12664c;font-weight:650}
+@media(max-width:740px){.wk-next{margin:0 18px;gap:12px}.wk-next-copy strong{font-size:15px}.wk-next button{font-size:13px}}
+@media(max-width:420px){.wk-next-all{padding-left:12px}.wk-next-lead{gap:4px}}
 .wk h1{font-size:clamp(1.55rem,3vw,2rem);line-height:1.18;margin:16px 0 8px}
 .wk h2,.wk h3{line-height:1.32;margin:12px 0 8px;color:#153e32}
 .wk h2{font-size:1.24rem}.wk h3{font-size:1.04rem}
@@ -1545,7 +1567,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=b761d254f35d"></script>
+<script src="./cloud.js?v=ee6155242d64"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -8104,8 +8126,9 @@ window.Weekly=(()=>{
   const text=(s,n,blank=false)=>typeof s==='string'&&s.length<=n&&(blank||!!s.trim())&&
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s);
   const each=(s,rows,test)=>Array.isArray(rows)&&rows.length===s.questions.length&&Array.from(rows).every(test);
-  const valid=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
-    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean'&&
+  const header=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
+    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean';
+  const valid=s=>header(s)&&
     typeof s.policy==='string'&&Object.hasOwn(policies,s.policy)&&Array.isArray(s.questions)&&
     s.questions.length>=1&&s.questions.length<=8&&Array.from(s.questions).every(q=>text(q,1800))&&
     each(s,s.maxima,m=>Number.isInteger(m)&&m>=1&&m<=100);
@@ -8185,7 +8208,7 @@ window.Weekly=(()=>{
       return {kind:'code'};
     return {kind:'text'};
   }
-  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,header,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();
 
@@ -10042,6 +10065,20 @@ window.WeeklyTeacher=(()=>{
         action(bar,'Submissions & checks',()=>open(s),true);
         action(bar,'Class review',()=>open(s,null,true));
         action(bar,'Learning report',()=>open(s,null,'report'));
+        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&location.hostname==='haoni0818.github.io'){
+          const link=new URL('./',location.href);
+          link.hash='weekly/'+s.course+'/'+W.key(s);
+          const copy=action(bar,'Copy student link',async()=>{
+            try{
+              await navigator.clipboard.writeText(link.href);
+              if(active(token))report('Link copied. Students sign in with their own '+s.course.toUpperCase()+' account.');
+            }catch{
+              if(!active(token))return;
+              const address=field(card,'Student link','input',link.href);
+              address.readOnly=true;address.select();copy.hidden=true;
+            }
+          });
+        }
         action(bar,s.open?'Close collection':'Reopen collection',()=>{
           if(!window.confirm((s.open?'Stop new drafts and submissions for ':'Accept drafts and submissions again for ')+
             W.titleOf(s)+'? Existing work stays available.'))return;

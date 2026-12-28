@@ -1137,8 +1137,9 @@ window.Weekly=(()=>{
   const text=(s,n,blank=false)=>typeof s==='string'&&s.length<=n&&(blank||!!s.trim())&&
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s);
   const each=(s,rows,test)=>Array.isArray(rows)&&rows.length===s.questions.length&&Array.from(rows).every(test);
-  const valid=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
-    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean'&&
+  const header=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
+    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean';
+  const valid=s=>header(s)&&
     typeof s.policy==='string'&&Object.hasOwn(policies,s.policy)&&Array.isArray(s.questions)&&
     s.questions.length>=1&&s.questions.length<=8&&Array.from(s.questions).every(q=>text(q,1800))&&
     each(s,s.maxima,m=>Number.isInteger(m)&&m>=1&&m<=100);
@@ -1218,7 +1219,7 @@ window.Weekly=(()=>{
       return {kind:'code'};
     return {kind:'text'};
   }
-  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,header,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();
 ;
@@ -2014,7 +2015,74 @@ window.WeeklyStudent=(()=>{
     action(row,'Week 2 onwards →',open);
   }
 
-  function mount(app,back,initialKey){
+  const dueDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'Asia/Shanghai'});
+  function detail(s,status){
+    if(!status)return 'Open to check your submission';
+    const {draft,version,feedback}=status;
+    const received=version?'V'+version+' received':'';
+    if(!s.open)return ['Closed',received||'No submission',feedback?'Feedback ready':''].filter(Boolean).join(' · ');
+    if(draft)return [received,'V'+draft+' draft · Not submitted'].filter(Boolean).join(' · ');
+    if(version)return received+(feedback?' · Feedback ready':' · Awaiting feedback');
+    return 'Not submitted';
+  }
+  function pick(sheets,today){
+    // Unfinished work first. Among similarly urgent weeks, prioritise a
+    // current deadline over older assignments still accepting late work.
+    function priority(s){
+      const pending=s.open&&s.status&&(s.status.draft||!s.status.version);
+      if(pending)return s.due&&s.due<today?2:0;
+      if(!s.status)return 3;
+      return s.status.feedback?4:5;
+    }
+    return [...sheets].sort((a,b)=>priority(a)-priority(b)||
+      (priority(a)===0?(a.due||'9999').localeCompare(b.due||'9999'):0)||W.byWeek(a,b))[0];
+  }
+  // This footer belongs to the homework card, not the daily goal count.
+  function today(host,open){
+    if(!cloud?.weekly)return;
+    const api=cloud.weekly(course());
+    if(!api.agenda)return;
+    const row=add(host,'div','wk-next');
+    row.hidden=true;
+    let request=0;
+    async function update(fresh=false){
+      const token=++request;
+      let data;
+      try{data=await api.agenda(fresh);}
+      catch{/* The Week 1 controls remain usable during a connection issue. */}
+      if(!row.isConnected||token!==request)return;
+      row.replaceChildren();row.hidden=data?.count===0;
+      if(row.hidden)return;
+      if(!data){
+        action(row,'Check weekly assignments →',()=>open());
+        return;
+      }
+      const check=data.pending?.[0],s=pick(data.sheets,W.day(new Date().toISOString()));
+      const lead=action(row,'',()=>check?open(null,check):open(W.key(s)));
+      lead.className='wk-next-lead';
+      const body=add(lead,'span','wk-next-copy');
+      const name=check?check.title:W.titleOf(s);
+      add(body,'strong','',name);
+      let label;
+      if(check){
+        label='Open check · '+W.taskTitle(check)+(data.pending.length>1?' · '+(data.pending.length-1)+' more':'');
+      }else{
+        const {status}=s;
+        const pending=status&&s.open&&(!status.version||status.draft);
+        const deadline=pending&&s.due?' · Due '+dueDate.format(new Date(s.due+'T00:00:00+08:00')):'';
+        label=(pending?(status.draft?'Continue V'+status.draft+' draft · Not submitted':'Start assignment'):
+          detail(s,status))+deadline;
+      }
+      add(body,'span','',label);
+      add(lead,'span','wk-next-arrow','›').setAttribute('aria-hidden','true');
+      action(row,'All weeks',()=>open()).className='wk-next-all';
+      if(data.pending===null)add(row,'span','wk-next-warn','Checks unavailable. Open All weeks to retry.');
+    }
+    update();
+    return update;
+  }
+
+  function mount(app,back,initialKey,initialCheck,locate){
     stop();
     const api=cloud.weekly(course());
     const panel=add(app,'section','wk wk-student');
@@ -2039,19 +2107,63 @@ window.WeeklyStudent=(()=>{
       const note=status(panel);
       note('Checking your class…');
       try{
+        const key=initialKey,check=initialCheck;
+        if(key&&key!=='wrong-class'&&api.sheet){
+          const selected=await api.sheet(key);
+          if(!active(token))return;
+          if(selected){initialKey=null;return load(selected);}
+        }
+        if(check&&api.assigned){
+          const [s,t]=await Promise.all([api.sheet(check.sheet),api.assigned(check)]);
+          if(!active(token))return;
+          if(s&&t?.state==='sent'&&t.question<s.questions.length){
+            initialCheck=null;return openCheck(s,t);
+          }
+        }
         const all=await api.sheets();
         if(!active(token))return;
-        const selected=initialKey&&all.find(s=>W.key(s)===initialKey);
-        initialKey=null;
+        initialKey=initialCheck=null;
+        const selected=key&&all.find(s=>W.key(s)===key);
         if(selected)return load(selected);
-        note(all.length?'Select a week to see your private draft, receipts and feedback.':'No new weeks yet. You can find Week 1 on Today.');
-        if(all.length)checks(token,add(panel,'div'),all);
+        if(!key)locate?.(null);
+        note(key?'This assignment is unavailable for your class. Check the link and student account.':
+          all.length?'Select a week to see your private draft, receipts and feedback.':'No new weeks yet. You can find Week 1 on Today.',!!key);
+        if(all.length)checks(token,add(panel,'div'),all,check);
+        const cards=[];
         for(const s of all){
           const card=add(panel,'article','wk-box');
           add(card,'span','wk-kicker',s.year+' · '+state(s));
           add(card,'h2','',W.titleOf(s));
           add(card,'p','wk-sub',info(s));
+          if(api.summary&&!cloud.demo){
+            const state=add(card,'p','wk-receipt','Checking receipt…');
+            cards.push({s,state});
+          }
           action(card,closed(s)?'View previous work':'Open assignment →',()=>load(s),!closed(s));
+        }
+        // Keep the list immediately navigable, even if one receipt fails.
+        // Read only a small batch until the learner asks for older results.
+        async function more(){
+          const batch=cards.splice(0,5);
+          await Promise.all(batch.map(async({s,state})=>{
+            let status;
+            try{status=await api.summary(s);}catch{}
+            if(!active(token))return;
+            state.textContent=detail(s,status);
+            if(status?.draft||status?.feedback)state.className+=' wk-ready';
+          }));
+        }
+        if(cards.length){
+          for(const c of cards.slice(5))c.state.textContent='';
+          more();
+          if(cards.length){
+            const next=action(panel,'Check older receipts',async()=>{
+              next.disabled=true;
+              await more();
+              if(!active(token))return;
+              next.disabled=false;next.hidden=!cards.length;
+            });
+          }
         }
       }catch{
         if(active(token))note('Could not load weekly assignments. Week 1 is still available on Today.',true);
@@ -2060,7 +2172,7 @@ window.WeeklyStudent=(()=>{
     }
     // Keep check retrieval independent. An unavailable inbox must not
     // block the homework list, drafts or existing receipts.
-    async function checks(token,slot,sheets){
+    async function checks(token,slot,sheets,requested){
       const note=status(slot);note('Checking for new questions…');
       try{
         const rows=await api.inbox();
@@ -2069,6 +2181,12 @@ window.WeeklyStudent=(()=>{
         if(rows.some(t=>!index.has(t.sheet)))throw Error('Refresh weeks');
         const pending=rows.filter(t=>t.state==='sent'),sent=rows.filter(t=>t.state==='answered');
         slot.replaceChildren();
+        if(requested){
+          const match=pending.find(t=>t.sheet===requested.sheet&&t.stage===requested.stage&&t.version===requested.version&&
+            t.question<index.get(t.sheet).questions.length);
+          if(match)return openCheck(index.get(match.sheet),match);
+          add(slot,'p','wk-sub','That check is no longer waiting for an answer.');
+        }
         if(pending.length){
           const box=add(slot,'section','wk-notice wk-inbox');
           add(box,'strong','wk-kicker','INDEPENDENT CHECKS · '+pending.length+' TO DO');
@@ -2191,6 +2309,7 @@ window.WeeklyStudent=(()=>{
       return token;
     }
     async function load(s){
+      locate?.(W.key(s));
       const token=header(s),note=status(panel);
       note('Checking drafts and receipts…');
       try{
@@ -2510,7 +2629,7 @@ window.WeeklyStudent=(()=>{
     }
     list();
   }
-  return Object.freeze({mount,entry,prepareLeave,stop});
+  return Object.freeze({mount,entry,today,prepareLeave,stop});
 })();
 ;
 'use strict';
@@ -4694,8 +4813,10 @@ window.G12Homework=(()=>{
   const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
   const deadline=Date.parse('2026-12-31T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const due='Due Wed 30 Dec · 23:59 Shanghai';
-  const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
+  const weekOne=window.WeekOneStudent;
+  const due=weekOne?.due||'Due Wed 30 Dec · 23:59 Shanghai';
+  const received=v=>weekOne?'V'+v.version+' · '+weekOne.receipt(v.received):
+    'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
   const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
@@ -4753,7 +4874,7 @@ window.G12Homework=(()=>{
           target={version,resume:true};
         }else if(editing){
           status.textContent=version?'V'+(version+1)+' not submitted':'Not submitted';
-          description.textContent=version?'V'+version+' received · Draft saved to account':'Draft saved · '+due;
+          description.textContent=version?'V'+version+' received · '+due:'Private draft · '+due;
           go.textContent='Continue →';
         }else if(version){
           status.textContent=graded===version?score(result):'Submitted';
@@ -4983,6 +5104,8 @@ window.G12Homework=(()=>{
       if(v){
         const receipt=add(panel,'div','library-received');
         add(receipt,'strong','',received(v));
+        const timing=weekOne?.notice('g12',versions);
+        if(timing)add(receipt,'p','library-prompt',timing);
         if(v.feedback){
           add(receipt,'p','library-prompt','Teacher feedback · '+score(v.feedback)+'\n'+v.feedback.comment);
           const previous=previousReturn(v);
@@ -4995,7 +5118,7 @@ window.G12Homework=(()=>{
           if(locked)watchReceipt(v);
         }
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
-      }else desc('Use your account only. Leave names and contact details out of your answers.');
+      }else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
       const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
       const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
@@ -5073,6 +5196,7 @@ window.G12Homework=(()=>{
         }))});
         if(ready===items.length&&!same()){
           if(omissions)add(preview,'p','hw-omissions','Check missing parts · '+omissions);
+          if(weekOne)add(preview,'p','library-note','Only submitted versions count. Late submissions are accepted and marked late.');
           const confirm=add(preview,'div','library-actions');
           action(confirm,'Confirm submission · V'+(versions.length+1),submit);
           button(confirm,'hw-link','Keep editing',()=>{preview.open=false;bar.scrollIntoView({block:'nearest'});});
@@ -6703,7 +6827,7 @@ window.P3Round = (() => {
     window.G12Homework?.stop();
     window.PaperCardShelf?.stop();
     window.P3Round?.stop();
-    refreshPapers=homePaper=null;
+    refreshPapers=refreshWeeks=homePaper=null;
     document.querySelector('dialog.warmup-panel[open]')?.close();
     window.LabMedia.stop();
     window.OOPPractice?.stop();
@@ -7439,7 +7563,7 @@ window.P3Round = (() => {
       });
     }
   }
-  let refreshPapers=null,homePaper=null;
+  let refreshPapers=null,refreshWeeks=null,homePaper=null;
   function offerExample(host,q,options){
     if(!profiles.cloud||!window.ClassCloud?.g12)return;
     return window.G12Recall?.offer(host,q,{...options,state,save,today:day,add,button});
@@ -7456,19 +7580,26 @@ window.P3Round = (() => {
       if(await window.G12Homework.prepareLeave()&&window.G12Homework.active)openWeekly();
     });
   }
-  function openWeekly(){
+  function openWeekly(key=null,check=null){
     clear();reset.hidden=true;homeworkOpen=true;session=null;
-    enterHomework('#weekly',false);
+    const grade=window.ClassCloud.g12?'g12':'g11';
+    const routeFor=id=>id?'#weekly/'+grade+'/'+id:'#weekly';
+    if(key!=='wrong-class')enterHomework(routeFor(key),false);
     document.title='Weekly assignments · CS Learning';
-    window.WeeklyStudent.mount(app,()=>leaveHomework(false));
+    window.WeeklyStudent.mount(app,()=>leaveHomework(false),key,check,id=>{
+      if(homeworkOpen&&location.hash.startsWith('#weekly')&&location.hash!==routeFor(id))
+        history.replaceState(history.state,'',routeFor(id));
+    });
   }
   function homeworkEntry(){
-    if(profiles.cloud&&window.WeeklyStudent)window.WeeklyStudent.entry(app,openWeekly);
+    const signed=profiles.cloud&&window.WeeklyStudent?.today;
+    const holder=signed?add(app,'div','wk-home'):app;
     if(window.G12Homework&&(window.ClassCloud?.g12||!profiles.cloud&&state.chapter===3)){
-      refreshPapers=window.G12Homework.tile(app,{add,button,open:openG12});
+      refreshPapers=window.G12Homework.tile(holder,{add,button,open:openG12});
+      if(signed)refreshWeeks=window.WeeklyStudent.today(holder,openWeekly);
       return;
     }
-    const row=add(app,'section','week-entry');
+    const row=add(holder,'section','week-entry');
     const info=add(row,'div','week-info');
     const title=add(info,'div','week-label');
     add(title,'strong','','G11 homework · Week 1');
@@ -7478,9 +7609,13 @@ window.P3Round = (() => {
     let resume='draft';
     const action=button(row,'small-btn','Open homework →',()=>openPapers(false,null,resume));
     if(!profiles.cloud||!window.ClassCloud?.paperStatus)return;
+    if(signed)refreshWeeks=window.WeeklyStudent.today(holder,openWeekly);
+    const due=window.WeekOneStudent?.due;
+    const reminder=due&&add(info,'p','week-due-note',due);
     const page=homePaper={};
     const labels=(status,message,cta,attention=false)=>{
       badge.textContent=status;line.textContent=message;action.textContent=cta+' →';
+      if(reminder)reminder.hidden=!attention&&!!page.summary?.version;
       row.classList.toggle('week-draft',attention);
     };
     function present(summary){
@@ -7510,7 +7645,7 @@ window.P3Round = (() => {
         const next=draft?draft.resume==null?'Review draft':'Continue · Q'+(draft.resume+1):'Continue · Q'+local.question;
         const progress=draft?draft.edited.length+' of '+gaps.length+' revised':'Draft on this device';
         labels(version?'V'+(version+1)+' not submitted':'Not submitted',version?'V'+version+' received · '+progress:
-          'Draft on this device · '+local.answered+' of 8 answered',next,true);
+          'Draft on this device · '+local.answered+' of 8 started',next,true);
         return;
       }
       if(summary.draftVersion===version+1&&version<10){
@@ -7522,9 +7657,9 @@ window.P3Round = (() => {
       if(!version){
         labels('52 marks','8 full questions · 9618 Paper 1','Open homework');return;
       }
-      const time=window.PaperPack.receivedAt(received);
-      const result=!gaps?time||'Awaiting feedback':gaps.length?gaps.length+' to review':'Full marks';
-      labels(gaps?total+' / 52':'Submitted','V'+version+' received · '+result,gaps?'View feedback':'View submission');
+      const time=window.WeekOneStudent?.receipt(received)||'Received · '+(window.PaperPack.receivedAt(received)||'Awaiting feedback');
+      const result=!gaps?'':gaps.length?' · '+gaps.length+' to review':' · Full marks';
+      labels(gaps?total+' / 52':'Submitted','V'+version+' · '+time+result,gaps?'View feedback':'View submission');
     }
     const update=refreshPapers=async(fresh=false)=>{
       if(!row.isConnected)return;
@@ -8770,7 +8905,7 @@ window.P3Round = (() => {
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=b761d254f35d',{cache:'no-cache'});
+        const res=await fetch('./bank.json?v=ee6155242d64',{cache:'no-cache'});
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -8836,12 +8971,14 @@ window.P3Round = (() => {
     if(previewOnly&&(!skillPath()||!topics.length)){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
-    if(location.hash==='#weekly'&&window.WeeklyStudent){
-      if(profiles.cloud)openWeekly();
+    const weeklyLink=/^#weekly\/(g11|g12)\/(20\d\d-w(?:[2-9]|[1-4]\d|5[0-3]))$/.exec(location.hash);
+    if((location.hash==='#weekly'||weeklyLink)&&window.WeeklyStudent){
+      const grade=window.ClassCloud.g12?'g12':'g11';
+      if(profiles.cloud)openWeekly(!weeklyLink?null:grade===weeklyLink[1]?weeklyLink[2]:'wrong-class');
       else{
         clear();session=null;reset.hidden=true;homeworkOpen=true;
         const panel=add(app,'section','hw-panel');
-        add(panel,'h1','','Weekly assignments');
+        add(panel,'h1','',weeklyLink?weeklyLink[1].toUpperCase()+' · Week '+weeklyLink[2].split('-w')[1]:'Weekly assignments');
         button(panel,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
         button(panel,'exit','‹ Today',()=>leaveHomework(false));
       }
@@ -8957,7 +9094,7 @@ window.P3Round = (() => {
   document.addEventListener('visibilitychange',()=>{
     if(topics&&!previewOnly&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
       if(renderedDay!==day())home();
-      else refreshPapers?.();
+      else{refreshPapers?.();refreshWeeks?.(true);}
     }
   });
   init();
