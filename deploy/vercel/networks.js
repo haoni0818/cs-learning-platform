@@ -3,7 +3,28 @@
 // Chapters share the old four-slot skill numbering. Each network topic
 // leaves its fourth position unused. Card IDs use a separate base of ten.
 window.GuestNetworks=((topics)=>{
-  const titles=['Information representation','Communication','G12 review'];
+  // Values 1, 2 and 3 are persisted course keys. Key 3 has always meant
+  // G12. New AS topics follow the full G12 bank so its saved IDs stay put.
+  const courses=[
+    {key:1,label:'Chapter 1',title:'Information representation',first:0,end:6},
+    {key:2,label:'Chapter 2',title:'Communication',first:6,end:15},
+    {key:3,label:'G12',title:'G12 review',first:15,end:Math.min(24,6+topics.length)}
+  ];
+  const added=[];
+  function append(bank,key,title,first){
+    if(!bank)return;
+    if(first!==6+topics.length||bank.topics.length!==6||bank.links.length!==6)throw Error('Invalid AS bank order');
+    added.push(...bank.links);
+    topics=topics.concat(bank.topics);
+    courses.push({key,label:'Chapter '+(key-1),title,first,end:first+6});
+  }
+  append(window.ASHardwareBank,4,'Hardware',24);
+  append(window.ASProcessorBank,5,'Processor fundamentals',30);
+  const course=key=>courses.find(c=>c.key===(key||1));
+  const labelFor=key=>course(key)?.label;
+  const hashFor=key=>key===3?'#g12':'#chapter-'+(key>=4?key-1:key||1);
+  const fromHash=hash=>courses.find(c=>hashFor(c.key)===hash)?.key;
+  const displayOrder=courses.filter(c=>c.key!==3).concat(courses[2]);
   const sketches=[
     'M12 4h8v7h-8zM4 21h8v7H4zM20 21h8v7h-8zM16 11v5M8 21v-5h16v5',
     'M4 5h24v8H4zM4 19h24v8H4zM8 9h1M8 23h1M20 9h4M20 23h4',
@@ -22,19 +43,38 @@ window.GuestNetworks=((topics)=>{
     'M4 5h6v6H4zM4 21h6v6H4zM22 13h6v6h-6zM10 8l12 8-12 8',
     'M16 3 4 9v14l12 6 12-6V9zM4 9l12 6 12-6M16 15v14M10 6l12 6',
     'M11 4h10v7H11zM16 11v5M7 21v-5h18v5M3 21h8v7H3zM21 21h8v7h-8z',
-    'M5 4h22v24H5zM10 10h4M18 10h4M10 16h4M18 16h4M10 22h4M18 22h4'
+    'M5 4h22v24H5zM10 10h4M18 10h4M10 16h4M18 16h4M10 22h4M18 22h4',
+    'M4 9h24v13H4zM9 13v5m5-5v5m5-5v5m5-5v5M8 22v3m6-3v3m6-3v3m6-3v3',
+    'M5 6h22v20H5zM9 10h14v7H9zM10 22h1m5 0h6',
+    'M4 5h24v17H4zM16 22v5m-6 0h12M9 14h12l-4-4m4 4-4 4',
+    'M10 27h12M16 27V15M11 11a5 5 0 1 1 10 0 5 5 0 1 1-10 0M4 8q-2 4 0 8M28 8q2 4 0 8',
+    'M4 11h6M4 21h6M10 7h5a9 9 0 0 1 0 18h-5zM24 16h5',
+    'M4 5h8v6H4zM4 21h8v6H4zM20 13h8v6h-8zM12 8h4v16h-4M16 16h4',
+    'M7 7h18v18H7zM12 12h8v8h-8zM12 3v4m8-4v4m-8 18v4m8-4v4M3 12h4m-4 8h4m18-8h4m-4 8h4',
+    'M5 10h22l-5-5m5 5-5 5M27 22H5l5 5m-5-5 5-5',
+    'M7 13a10 10 0 1 1 2 11M6 6v8h8M16 10v6l4 3',
+    'M4 5h24v22H4zM9 12l4 4-4 4M16 20h6',
+    'M6 5h20v22H6zM11 11h10m-10 5h6m-6 5h10',
+    'M4 8h24v16H4zM10 8v16m6-16v16m6-16v16M8 4h15l-3-3'
   ];
   // Link cards to skills only when they practise the same distinction.
   const transfer=[
     [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
     [0,1,2,1],[0,1,2,2],[0,1,1,2],[0,1,1,1],
     ...topics.slice(9,15).map(()=>[0,1,2,0]),
-    [0,1,2,0], [0,1,2,1], [0,1,2,0] // Python, declarative, assembly
+    [0,1,2,0], [0,1,2,1], [0,1,2,0], // Python, declarative, assembly
+    ...added
   ].slice(0,topics.length);
   const links=new Map();
   transfer.forEach((row,i)=>row.forEach((skill,j)=>links.set(60+10*i+j,24+4*i+skill)));
   const skills=topics.flatMap((t,i)=>t.skills.map((_,j)=>24+4*i+j));
-  const inChapter=(state,i)=>state.chapter===3?i>=15&&i<6+topics.length:state.chapter===2?i>=6&&i<15:i<6;
+  function inChapter(state,i){
+    const c=course(state.chapter);
+    return !!c&&i>=c.first&&i<c.end;
+  }
+  function roundLabel(ids){
+    return courses.find(c=>ids.every(id=>inChapter({chapter:c.key},Number.isInteger(id)?Math.floor(id/4):0)))?.label||'Mixed topics';
+  }
 
   function cycle(state,day,extra){
     const pool=skills.filter(id=>inChapter(state,Math.floor(id/4)));
@@ -58,11 +98,11 @@ window.GuestNetworks=((topics)=>{
     const current=state.chapter||1;
     const line=add(host,'div','course-line');
     add(line,'span','eyebrow','9618 Computer Science');
-    const label=current===3?'G12':'Chapter '+current;
+    const label=labelFor(current);
     const change=button(line,'chapter-select',label,open);
     change.setAttribute('aria-haspopup','dialog');
     change.setAttribute('aria-label','Choose course, currently '+label);
-    add(host,'h1','',titles[current-1]);
+    add(host,'h1','',course(current).title);
     function open(){
       const dlg=add(document.body,'dialog','chapter-dialog');
       const top=add(dlg,'div','chapter-header');
@@ -70,19 +110,18 @@ window.GuestNetworks=((topics)=>{
       title.id='chapter-heading';
       dlg.setAttribute('aria-labelledby',title.id);
       button(top,'exit','Cancel',()=>dlg.close());
-      const completed=[0,0,0];
-      for(let i=0;i<topics.length+6;i++)completed[i>=15?2:i>=6?1:0]+=count('passed',i);
-      titles.forEach((name,index)=>{
-        const n=index+1;
+      displayOrder.forEach(({key:n,title:name,label,first,end})=>{
+        let completed=0;
+        for(let i=first;i<end;i++)completed+=count('passed',i);
         const b=button(dlg,'chapter-row','',()=>{
           dlg.close();
           if(current!==n)choose(n);
         });
         b.dataset.chapter=n;
         const copy=add(b,'span','');
-        add(copy,'small','',n===3?'G12 · A Level':'G11 · Chapter '+n);
+        add(copy,'small','',n===3?'G12 · A Level':'G11 · '+label);
         add(copy,'strong','',n===3?'Paper 3 & programming':name);
-        add(copy,'span','chapter-score',completed[index]+' / '+[24,27,skills.length-27][index]+' skills passed');
+        add(copy,'span','chapter-score',completed+' / '+(end-first)*(first===0?4:3)+' skills passed');
         if(n===current){
           b.setAttribute('aria-current','true');b.autofocus=true;
           lineIcon(add(b,'span','chapter-tick'),'check');
@@ -132,5 +171,5 @@ window.GuestNetworks=((topics)=>{
     terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain});
+  return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel});
 })(/*NETWORK_TOPICS*/[]);

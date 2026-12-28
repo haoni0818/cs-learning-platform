@@ -21,23 +21,34 @@ window.TopicReview=(()=>{
       const rows=engine.clean(state),items=engine.questions(selection,rows);
       clear();
       const round=current;
+      const extra=items.some(q=>q.id.endsWith('-extra'));
       let finished=false,stamp,outcome;
-      const share=cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async results=>{
+      const share=!extra&&cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async results=>{
         if(!alive()||round!==current)throw Error('This round is no longer open.');
         if(stamp!==day())throw Object.assign(Error('Day changed.'),{code:'round-closed'});
         const report=results.map(r=>({id:r.id,result:r.first?'first':r.correct?'corrected':'retry'}));
         await cloud.shareTopics(stamp,report);
       }:undefined;
-      window.RecapRound.mount(root,{add,button,items,title:'Topic review',share,
+      window.RecapRound.mount(root,{add,button,items,title:extra?'Extra practice':'Topic review',share,
         backLabel:fromToday?'Back to Today':undefined,
         outcome:()=>outcome,
+        onCompleteActions:extra?undefined:(host,results)=>{
+          const next=engine.followUp(results);
+          if(!next.length)return;
+          const label=next.length===1?'Try another question on '+next[0].name:'Try '+next.length+' more questions';
+          button(host,'lab-link topic-extra',label,()=>{
+            if(alive()&&round===current)launch(next);
+          });
+        },
         exit:()=>{if(round===current){if(fromToday)exit();else show();}},
         finish:results=>{
           if(finished||!alive()||round!==current)return false;
           finished=true;
           stamp=day();
           if(!engine.record(state,items,results,stamp,save))return false;
-          outcome=engine.outcome(rows,engine.clean(state),items,stamp);
+          outcome=!extra?engine.outcome(rows,engine.clean(state),items,stamp):
+            results.some(r=>!r.correct)?'Open Mistakes to retry the questions you missed.':
+              'Extra practice complete. Your usual review schedule stays the same.';
           return true;
         }
       });

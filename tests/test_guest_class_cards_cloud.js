@@ -24,7 +24,7 @@ async function fixture(role='student',course='g12'){
   async function fetch(url,options){
     const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
     if(url.includes('accounts:signInWithPassword?'))return reply({localId:uid,idToken:'mock-token'});
-    if(url.endsWith('/members/'+uid))return reply({fields:{role:str(role),course:str(course),code:str(code)}});
+    if(url.split('?')[0].endsWith('/members/'+uid))return reply({fields:{role:str(role),course:str(course),code:str(code)}});
     assert.equal(options.headers.Authorization,'Bearer mock-token');
     calls.push({path:url.split('/documents').at(-1),method:options.method,body:options.body&&JSON.parse(options.body)});
     assert.ok(replies.length,'Unexpected request');

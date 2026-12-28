@@ -264,3 +264,43 @@ test('a Mistakes retry opens the exact queue question without crediting or shari
   one('primary').onclick();
   assert.equal(exits,1);
 });
+
+for(const g12 of [false,true])test((g12?'G12':'G11')+' extra practice targets the miss, keeps the original report and supports exact corrections',()=>{
+  const {panel,one,window,add,button,check,next}=fixture();
+  window.scrollTo=()=>{};
+  for(const name of ['recap-g11','recap-g12','review-sets','review-view']){
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'),{window});
+  }
+  const bank=g12?window.RecapG12:window.RecapG11;
+  const more=g12?window.RecapExtraG12:window.RecapExtraG11;
+  const [a,b]=bank,extra=more[1],engine=window.ReviewSets;
+  const state={},cloud={code:'demo',g12,shareTopics(){throw Error('No automatic sharing');}};
+  const options={state,add,button,cloud,day:()=>23,save:()=>true,exit(){}};
+  panel.replaceChildren();
+  window.TopicReview.mount(panel,{...options,fromToday:true,followUp:[a.id,b.id]});
+  const answer=(q,correct)=>check(q.choices[(q.answer+(correct?0:1))%3]);
+  answer(a.items[0],true);next();
+  answer(b.items[0],false);next();
+  answer(b.items[0],true);
+  assert.ok(one('recap-share-button'));
+  const original=JSON.stringify(state.topicRounds[b.id]);
+  const extension=one('topic-extra');
+  extension.onclick();
+  assert.equal(one('case-prompt').textContent,extra.items[0].prompt);
+  answer(extra.items[0],false);next();
+  answer(extra.items[0],false);
+  assert.equal(one('recap-share-button'),undefined);
+  assert.equal(one('topic-extra'),undefined);
+  assert.equal(JSON.stringify(state.topicRounds[b.id]),original);
+  assert.equal(state.topicRounds[extra.id].result,'retry');
+  const miss=engine.misses(state).find(x=>x.id===extra.id);
+  assert.equal(miss.question.prompt,extra.items[0].prompt);
+  panel.replaceChildren();
+  window.TopicReview.mount(panel,{...options,fromBook:true,topic:miss});
+  assert.equal(one('case-prompt').textContent,extra.items[0].prompt);
+  answer(extra.items[0],true);
+  assert.equal(state.topicRounds[extra.id].result,'corrected');
+  assert.equal(JSON.stringify(state.topicRounds[b.id]),original);
+  assert.equal(one('recap-share-button'),undefined);
+  assert.equal(one('topic-extra'),undefined);
+});

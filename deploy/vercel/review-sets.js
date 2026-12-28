@@ -3,7 +3,18 @@
 // Only the results of new questions belong in a learning profile. A teacher's
 // suggestions are kept separately for the current signed-in tab.
 window.ReviewSets=(()=>{
-  const all=()=>[...window.RecapG11,...window.RecapG12];
+  // Keep the four G11 and five G12 review-code slots unchanged. An extra
+  // question has its own topic progress and can be revisited from Mistakes.
+  const extensions=()=>[...(window.RecapExtraG11||[]),...(window.RecapExtraG12||[])];
+  const all=()=>[...window.RecapG11,...window.RecapG12,...extensions()];
+  function followUp(results){
+    const missed=results.filter(r=>!r.first);
+    const bank=extensions();
+    return (missed.length?missed:results).flatMap(({id,index})=>{
+      const topic=bank.find(t=>t.id===id+'-extra');
+      return topic?[{...topic,start:index%topic.items.length}]:[];
+    });
+  }
   const validDay=n=>Number.isSafeInteger(n)&&n>=0&&n<3000000;
   const own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:undefined;
   function clean(state){
@@ -146,7 +157,8 @@ window.ReviewSets=(()=>{
   function misses(state){
     const rows=clean(state);
     return all().filter(t=>rows[t.id]?.missed)
-      .flatMap(({id,name,items})=>{
+      .flatMap(({id,name:label,items})=>{
+        const name=id.endsWith('-extra')?label+' · Extra practice':label;
         const {pending,lastMiss,index,result}=rows[id];
         if(pending?.length)return pending.map(i=>({id,name,index:i,question:items[i],correct:false}));
         const i=lastMiss??(result==='corrected'?index:undefined);
@@ -154,5 +166,5 @@ window.ReviewSets=(()=>{
       })
       .sort((a,b)=>a.correct-b.correct);
   }
-  return Object.freeze({all,clean,record,retry,questions,status,select,ready,outcome,misses});
+  return Object.freeze({all,clean,record,retry,questions,status,select,ready,outcome,misses,followUp});
 })();

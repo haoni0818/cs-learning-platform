@@ -216,6 +216,10 @@ Each account has at most one document in `dailyStatus`. It stores the latest Sha
 
 ## Practice feedback
 
+Choose **Chapter 3** (Hardware) or **Chapter 4** (Processor fundamentals) from the course menu. Each has six topics, eighteen skills with four original examples each, and twenty-four linked flashcards. The new links are `#chapter-3` and `#chapter-4`. Preserve the existing G12 course key 3 and all saved question indices. The new AS course keys are 4 and 5. Challenges use a single supplied hint for these two chapters.
+
+**Paper 4 · Python** at `#paper-4` includes insertion sort, recursive search, linked lists, binary trees, hashing and file handling alongside the OOP practice. Code runs in the browser. File exercises use example data in memory. A practice result is separate from a homework submission.
+
 **Daily corrections** are optional. Once both goals are complete, the results screen offers the same guided retry as Today for outstanding questions from this course. The progress counter tracks the actual missed examples. The dialog opens over the results page so a student can return to an unfinished rating. A successful correction updates the mistake book. The first score, check-in, grade and next scheduled review stay unchanged.
 
 **G12** includes 72 Paper 3 questions and 36 programming questions. Each incorrect option has a short explanation. Expand **Try one quick check** for a related two-choice problem. Find that check again in the solution from the daily recap or Mistakes. The new checks use the same viewer as Chapter 2. Only the current response selects the specific feedback. Reloading a graded prompt shows the correct answer and its explanation without guessing which option was selected.
@@ -227,6 +231,8 @@ The class and guest bundles compile feedback from the same numbered examples as 
 Daily three, Practice and their retries may keep a validated feedback code in the student's private mistake history. Treat codes as learning records because a code and an item ID may identify the numerical response. No typed answer is added to the practice history. A subsequent wrong attempt replaces the previous category. The study client can read profiles without codes. Codes are excluded from homework exports, class posts and ratings. Studio rewrites use the source item for feedback and retain their separate history.
 
 ## Topic review
+
+After a normal round, **Try more questions** offers a different example on each missed topic, or the same topics if all first attempts were correct. Each course has eight additional sets of four questions. Their independent identifiers keep retries in Mistakes without replacing the original teacher report. The extra round is optional.
 
 [Topic review](https://haoni0818.github.io/cs-learning-platform/?v=99#review) uses a public bank of original, three-option questions. Keep the order of the topics and their questions stable across releases. A practice round selects up to three topics. It gives missed items one supported retry and records results only at the end. A new round rotates to the next variant. First-try successes on different questions within a topic on different days earn the two-day indicator. A miss restarts it.
 
@@ -348,6 +354,10 @@ Use the [current release file list](../scripts/build_vercel.py). Keep `park-samp
 Once IT approves an HTTPS **student** origin and access controls, build a new release with the optional `--student-origin https://class.school.edu` flag, substituting the approved address. The only integration is a direct **Class sign in** link to the school login page. It does not forward query parameters or guest history. The school app runs on its own origin. See [school deployment](../deploy/STUDENT-HOST.md) for database, Redis, application containers, HTTPS and private teacher access.
 
 ## Verify a release
+
+The class build versions each public script, stylesheet and JSON bank by its own bytes. Keep the preload and fetch URL identical. Release verification checks both the live bytes and the URLs in the page. Signed-in records and protected questions never enter this public cache.
+
+Account membership reads request only the role, random code, course and preview flag. Keep roster mappings and imported school files local. Contributor attribution is separate from class membership. The homework history reader batches exact student-owned document paths, checks each returned version and retains only a count to plan subsequent requests. No class-wide permission is needed.
 
 - Open the public address on a phone. Start the Daily three, answer a question, reload, resume and finish. Check that a reload keeps the weekly check-in.
 - Try the three character encoding cards and five image cards. Confirm a self-rating leaves the practice score unchanged.

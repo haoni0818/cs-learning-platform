@@ -12,6 +12,65 @@ const modules = ['week-one','recall','clean-profile','goal-sync','cloud-progress
 const stalled = () => new Promise(() => {});
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+async function signIn({candidates=[],progress=200,pending=false,course='g11'}={}){
+  const storage=new Map(),calls=[],ui={open:true},code='CS-AAAAAAAA';
+  if(pending)storage.set('cs-pending:/:'+code,'pending');
+  let release;
+  const gate=new Promise(done=>{release=done;});
+  const window={StudentLogin:{mount(options){ui.login=options.login;},status(){}},addEventListener(){},
+    ProfileImport:{async choose(){ui.offered=true;return null;}}};
+  const context=vm.createContext({window,URL,AbortController,setTimeout,clearTimeout,
+    document:{querySelector:()=>ui,getElementById:()=>ui,addEventListener(){}},
+    location:{href:'https://example.invalid/',reload(){ui.reload=true;}},
+    sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+    async fetch(url,options){
+      const reply=(doc,status=200)=>({ok:status===200,status,json:async()=>doc});
+      if(url.includes('signInWithPassword'))return reply({localId:'fixture',idToken:'test'});
+      assert.equal(options.headers.Authorization,'Bearer test');
+      const path=url.split('/documents').at(-1);
+      if(path==='/members/fixture?mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview')return reply({fields:{role:{stringValue:'student'},
+        course:{stringValue:course},code:{stringValue:code}}});
+      calls.push(path);
+      if(path==='/studentPreferences/fixture')return reply({});
+      if(path==='/progress/fixture?mask.fieldPaths=revision'){
+        await gate;
+        return reply({fields:{revision:{integerValue:'1'}}},progress);
+      }
+      assert.equal(path,'/progress/fixture');
+      return reply({},403);
+    }});
+  for(const name of ['cloud','student-password','cloud-progress'])
+    vm.runInContext(readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8'),context);
+  const open=()=>window.CloudProgress.open({candidates:()=>candidates});
+  await open();
+  return {open,ui,calls,release,login:()=>ui.login(code,'fixture')};
+}
+
+test('login skips progress until reload without an eligible guest import and still checks access on reload',async()=>{
+  for(const options of [{},{pending:true,candidates:[{}]},{course:'g12',candidates:[{state:{homework:{}}}]}]){
+    const tab=await signIn(options);
+    await tab.login();
+    assert.deepEqual(tab.calls,['/studentPreferences/fixture']);
+    assert.ok(tab.ui.reload&&!tab.ui.offered);
+    await assert.rejects(tab.open(),{status:403});
+    assert.equal(tab.calls.at(-1),'/progress/fixture');
+  }
+});
+
+test('the import check overlaps preferences, reads only revision and fails closed',async()=>{
+  const candidates=[{state:{days:[1],tries:{},cards:{}}}];
+  for(const progress of [200,403]){
+    const tab=await signIn({candidates,progress}),login=tab.login();
+    await settle();
+    assert.deepEqual(tab.calls,['/progress/fixture?mask.fieldPaths=revision','/studentPreferences/fixture']);
+    tab.release();
+    if(progress===403)await assert.rejects(login,/Unable to open/);
+    else await login;
+    assert.equal(!!tab.ui.reload,progress===200);
+    assert.ok(!tab.ui.offered);
+  }
+});
+
 async function open(server, storage=new Map(), code='student') {
   const app = {inert:false}, events = {};
   const document = {

@@ -137,6 +137,8 @@ window.CleanProfile = (() => {
     const skills = [...Array(24).keys(),...(networks?.skills || [])];
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
     if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
+    const chapter=own(state,'chapter');
+    if ([4,5].includes(chapter) && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;

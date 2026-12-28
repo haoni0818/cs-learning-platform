@@ -56,10 +56,13 @@ window.ChallengePicker = (() => {
     answers.setAttribute('aria-label','Answer choices');
     const hints=add(body,'fieldset','pick-hints');
     add(hints,'legend','','Choose a hint');
+    const fixedHint=add(body,'p','pick-fixed-hint');
+    const radios=[];
     let pos=Math.floor(Math.random()*choices.length),style=0,revision=0;
     const texts=[0,1].map(n=>{
       const label=add(hints,'label');
       const radio=add(label,'input');
+      radios.push(radio);
       radio.type='radio';
       radio.name='challenge-hint';
       radio.value=String(n);
@@ -103,10 +106,18 @@ window.ChallengePicker = (() => {
       answers.hidden=row.item.format!=='choice';
       // A skill name can give away the concept the recipient must identify.
       title.textContent=answers.hidden?row.name:topics[Math.floor(skill/4)].name;
+      prompt.replaceChildren();
       terms(prompt,row.item.prompt);
       answers.replaceChildren();
       if(!answers.hidden)for(const option of row.item.options)add(answers,'li','',option);
-      texts.forEach((node,n)=>{node.textContent=question(n).hint;});
+      const alternative=question(1);
+      hints.hidden=!alternative;
+      fixedHint.hidden=!!alternative;
+      fixedHint.textContent=alternative?'':'Hint · '+row.hint;
+      if(!alternative)style=0;
+      texts[0].textContent=row.hint;
+      texts[1].textContent=alternative?.hint||'';
+      radios.forEach((radio,i)=>{radio.checked=i===style;radio.disabled=!alternative;});
       resetCopy();
     }
     swap.onclick=()=>{

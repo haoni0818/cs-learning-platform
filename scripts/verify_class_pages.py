@@ -6,13 +6,12 @@ from contextlib import closing
 from hashlib import sha256
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
-import re
 import sys
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_class_pages import PUBLISHED
+from scripts.build_class_pages import PUBLISHED, asset_url
 
 
 FILES = PUBLISHED - {'.nojekyll'}
@@ -42,16 +41,15 @@ def compare(build, name, query=''):
 
 
 def verify(build):
-    # Only the already published, strictly formatted version can reach a URL.
+    # Construct the expected query from the local bytes of each public asset.
     home = compare(build, 'index.html').decode('utf-8')
-    match = re.search(r'src="\./recall\.js(\?v=[0-9a-f]{12})"', home)
-    if not match or any(f'"./{name}{match[1]}"' not in home for name in ASSETS):
+    versions = {name: asset_url(build, name) for name in ASSETS | {'bank.json'}}
+    if any(f'"{url}"' not in home for url in versions.values()):
         raise ValueError('index.html: missing or inconsistent asset versions')
-    version = match[1]
     runner = '?v=' + sha256((build / 'python-runner.html').read_bytes()).hexdigest()[:12]
 
     def check(name):
-        query = version if name in ASSETS | {'bank.json'} else ''
+        query = versions[name].removeprefix('./' + name) if name in versions else ''
         if name == 'park-sample.html':
             query = '?example=1'
         if name == 'python-runner.html':
@@ -59,14 +57,14 @@ def verify(build):
         body = compare(build, name, query)
         if name == 'recall.js' and f'./python-runner.html{runner}'.encode() not in body:
             raise ValueError('recall.js: inconsistent Python checker version')
-        if name == 'teacher.html' and f'src="./cloud.js{version}"'.encode() not in body:
+        if name == 'teacher.html' and f'src="{versions["cloud.js"]}"'.encode() not in body:
             raise ValueError('teacher.html: inconsistent cloud.js version')
-        if name == 'study.js' and f"fetch('./bank.json{version}'".encode() not in body:
+        if name == 'study.js' and f"fetch('{versions['bank.json']}'".encode() not in body:
             raise ValueError('study.js: inconsistent bank.json version')
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(check, sorted(FILES - {'index.html'})))
-    print(f'Verified {len(FILES)} live files including the root URL and assets {version}')
+    print(f'Verified {len(FILES)} live files including the root URL and all content-versioned assets')
 
 
 if __name__ == '__main__':

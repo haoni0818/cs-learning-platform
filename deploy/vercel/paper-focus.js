@@ -13,7 +13,7 @@ window.PaperFocus=(()=>{
   const skill=id=>Number.isInteger(id)&&id>=0&&id<24;
   // G12 uses the same seven-day evidence rules and example rotation.
   // Keep G11 teacher choices limited to the original Chapter 1 skills.
-  const reviewable=id=>skill(id)||(id>=84&&window.GuestRecall?.networks?.skills.includes(id));
+  const reviewable=id=>skill(id)||(id>=84&&id<96&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;

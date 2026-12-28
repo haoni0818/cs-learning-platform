@@ -6,7 +6,7 @@ window.G12Focus=(()=>{
     ['book',[84,85]],['log',[86]],['clauses',[88]],['rules',[89,90]],
     ['trace',[93,92]],['program',[94]]
   ]);
-  const enabled=id=>Number.isInteger(id)&&id>=60&&window.GuestRecall.networks?.skills.includes(id);
+  const enabled=id=>Number.isInteger(id)&&id>=60&&id<96&&window.GuestRecall.networks?.skills.includes(id);
   const eligible=(record,today)=>{
     const {version,graded,marks,returnedDay}=record||{};
     return Number.isInteger(version)&&version>=1&&version<=10&&graded===version&&

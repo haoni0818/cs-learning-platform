@@ -35,12 +35,14 @@ function marks(isDraft=false,v=1){
     fields:{uid:str(uid),version:num(v),items:{mapValue:{fields:Object.fromEntries(rows)}}}};
 }
 const packNames=[root+pack,...Object.keys(items).map(id=>root+pack+'/items/'+id)];
+const studentNames=['handins','feedback'].flatMap(group=>Array.from({length:10},(_,i)=>root+key(group,i+1)));
 const readOnly=c=>c.method==='GET'||(c.method==='POST'&&c.path===':batchGet'&&
-  c.body.documents.every(d=>packNames.includes(d))&&!c.body.writes);
+  c.body.documents.every(d=>packNames.includes(d)||studentNames.includes(d))&&!c.body.writes);
 const png='data:image/png;base64,iVBORw0KGgo';
 function fixture(withPack=false,createImageBitmap){
   const window={},calls=[],queue=[],draftReads=[];
   const scans={revision:stamp,denied:false,unsupported:false,transform:rows=>rows,webp:{}};
+  const history={unsupported:false,transform:rows=>rows};
   function document(name,mask){
     const id=name.split('/').at(-1),updateTime=id===first?scans.revision:stamp;
     const fields=name===root+pack?{format:str('cs-paper-pack-v1'),title:str('Example'),
@@ -64,6 +66,19 @@ function fixture(withPack=false,createImageBitmap){
     if(url===base+accountPath||url===base+draftHeader){
       const {data,status}=draftReads.shift()||{data:{},status:404};
       return reply(await data,status);
+    }
+    if(url===base+':batchGet'&&studentNames.includes(calls.at(-1).body.documents[0])){
+      if(history.unsupported)return reply({},405);
+      const {documents}=calls.at(-1).body,rows=[];
+      for(const name of documents){
+        if(name.includes('/handins/')&&rows.at(-1)?.missing){rows.push({missing:name});continue;}
+        assert.ok(studentNames.includes(name)&&queue.length);
+        const {data,status}=queue.shift(),doc=await data;
+        if(status===404)rows.push({missing:name});
+        else if(status===200)rows.push({found:{name,...doc}});
+        else return reply({},status);
+      }
+      return reply(history.transform(rows.reverse()));
     }
     if(withPack&&url===base+':batchGet'){
       if(scans.denied||scans.unsupported)return reply({},scans.denied?403:405);
@@ -94,7 +109,7 @@ function fixture(withPack=false,createImageBitmap){
     for(const documents of [docs,drafts,published])enqueue({documents});
     return cloud.readPapers();
   }
-  return {cloud,login,enqueue,enqueueDraft,calls,roster,scans};
+  return {cloud,login,enqueue,enqueueDraft,calls,roster,scans,history};
 }
 
 test('a paper opens in one batch, rechecks every permission and only reloads changed scans',async()=>{
@@ -212,10 +227,12 @@ test('only the student can read their latest status, without fetching answers, d
   enqueue(marks(false,2));
   const summary={version:2,received,total:50,returnedDay:Math.floor((Date.parse(stamp)+28800000)/86400000),gaps:[{id:first,mark:7,max:9}]};
   for(const row of await Promise.all([cloud.paperStatus(),cloud.paperStatus()]))assert.deepEqual(plain(row),summary);
-  assert.deepEqual(calls.map(c=>c.path),[...[1,2,3].map(v=>key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received'),
+  assert.deepEqual(calls.map(c=>c.path),[':batchGet',draftHeader,':batchGet',
     key('feedback',2)+'?mask.fieldPaths=uid&mask.fieldPaths=version'+
-      Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join(''),draftHeader]);
-  assert.ok(calls.every(c=>c.method==='GET'));
+      Object.keys(items).flatMap(k=>['mark','skill'].map(f=>'&mask.fieldPaths=items.%60'+k+'%60.'+f)).join('')]);
+  for(const i of [0,2])assert.deepEqual(calls[i].body,{documents:studentNames.slice(i,i+2),
+    mask:{fieldPaths:['uid','version','received']}});
+  assert.ok(calls.every(readOnly));
   cloud.logout();
   await login('student');
   enqueue({},404);
@@ -229,7 +246,7 @@ test('pending feedback, invalid receipt or mark references and sign-out are dist
   enqueue(receipt(1));enqueue({},404);enqueue({},404);
   assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received});
   for(const bad of [receipt(2),receipt(1,'peer')]){
-    await login('student');enqueue(bad);
+    await login('student');enqueue(bad);enqueue({},404);
     await assert.rejects(cloud.paperStatus(),/receipt/i);
   }
   await login('student');
@@ -242,6 +259,38 @@ test('pending feedback, invalid receipt or mark references and sign-out are dist
   await new Promise(resolve=>setImmediate(resolve));
   cloud.logout();finish({});
   await assert.rejects(pending);
+});
+
+test('receipt reads reject gaps, duplicates and lost rows, and GET fallback keeps the same masks',async()=>{
+  const {cloud,login,enqueue,calls,history}=fixture();
+  await login('student');
+  for(const transform of [rows=>rows.slice(1),rows=>[rows[1],rows[1]],
+    ()=>[{missing:studentNames[0]},{found:receipt(2)}]]){
+    history.transform=transform;
+    enqueue(receipt(1));enqueue({},404);
+    await assert.rejects(cloud.paperStatus(true),/receipt/i);
+  }
+  history.unsupported=true;
+  enqueue(receipt(1));enqueue({},404);enqueue({},404);
+  assert.equal((await cloud.paperStatus(true)).version,1);
+  assert.deepEqual(calls.filter(c=>c.path.includes('/handins/')).map(c=>c.path),[1,2].map(v=>
+    key('handins',v)+'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received'));
+});
+
+test('a long history reopens in one receipt read and one feedback read without caching either body',async()=>{
+  const {cloud,login,enqueue,calls}=fixture(true);
+  await login('student');
+  for(const firstOpen of [true,false]){
+    calls.length=0;
+    for(let n=1;n<=10;n++)enqueue(receipt(n));
+    for(let n=1;n<=10;n++)if(n===10&&!firstOpen)enqueue(marks(false,n));else enqueue({},404);
+    const copy=await cloud.paperWork().load();
+    assert.equal(copy.versions.length,10);
+    assert.equal(copy.feedback.length,firstOpen?0:1);
+    const batches=calls.filter(c=>c.body?.documents?.some(d=>studentNames.includes(d)));
+    assert.equal(batches.length,firstOpen?6:2);
+    assert.deepEqual(batches.flatMap(c=>c.body.documents),studentNames);
+  }
 });
 
 test('explicit refresh can see another tab’s new receipt without downloading answers or using the local clock',async()=>{

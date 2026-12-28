@@ -156,14 +156,20 @@ window.CloudProgress=(()=>{
       mount('',async(code,password)=>{
         try{
           await api.studentLogin(code,password);
-          const existing=await api.snapshot();
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
-          await window.StudentPassword?.offer(value=>value===password);
+          // Only a potential local import needs an existence check now.
+          // The reloaded tab always authorises its own full progress read.
+          const options=sessionStorage.getItem(pendingKey())?[]:
+            local.candidates().filter(o=>!api.g12||!o.state.homework);
+          const [existing,reminder]=await Promise.all([
+            options.length?api.snapshot({revisionOnly:true}):null,
+            window.StudentPassword?.needed?.()
+          ]);
+          if(!document.querySelector('#profiles').open)throw Error('Cancelled');
+          await window.StudentPassword?.offer(value=>value===password,reminder);
           password=null;
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
-          if(!existing&&!sessionStorage.getItem(pendingKey())){
-            // A legacy G11 submission cannot become a G12 hand-in.
-            const options=local.candidates().filter(o=>!api.g12||!o.state.homework);
+          if(options.length&&!existing&&!sessionStorage.getItem(pendingKey())){
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
@@ -177,7 +183,7 @@ window.CloudProgress=(()=>{
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
             }));
-            const id=candidates.length?await window.ProfileImport.choose({code,candidates}):null;
+            const id=await window.ProfileImport.choose({code,candidates});
             const chosen=id&&options.find(o=>o.id===id);
             if(id&&!chosen)throw Error('Cancelled');
             if(chosen&&!chosen.unchanged())throw Error('Profile changed. Sign in again.');
@@ -185,10 +191,8 @@ window.CloudProgress=(()=>{
             // device wins the first write, the transaction refuses to replace it.
             // Visiting from a new browser alone must not close the import
             // opportunity on the device where the student actually practised.
-            if(candidates.length){
-              const start=chosen?chosen.state:fresh();
-              pending(encode(api.g12?{...start,chapter:3}:start));
-            }
+            const start=chosen?chosen.state:fresh();
+            pending(encode(api.g12?{...start,chapter:3}:start));
           }
           api.persist();
           location.reload();

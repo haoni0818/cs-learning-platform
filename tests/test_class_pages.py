@@ -32,8 +32,12 @@ class ClassPages(unittest.TestCase):
             teacher = (target / 'teacher.html').read_text('utf8')
             version, = re.findall(r'src="\./cloud.js\?v=([a-f0-9]{12})"',html)
             self.assertIn(f'src="./cloud.js?v={version}"', teacher)
-            self.assertIn(f"fetch('./bank.json?v={version}')",(target/'study.js').read_text('utf8'))
-            self.assertIn(f'href="./bank.json?v={version}" as="fetch" crossorigin="anonymous"', html)
+            for name in ('bank.json','recall.js','study.css','study.js','cloud.js'):
+                digest=sha256((target/name).read_bytes()).hexdigest()[:12]
+                self.assertIn(f'"./{name}?v={digest}"',html)
+            bank=release.asset_url(target,'bank.json')
+            self.assertIn(f"fetch('{bank}')",(target/'study.js').read_text('utf8'))
+            self.assertIn(f'href="{bank}" as="fetch" crossorigin="anonymous"',html)
             self.assertIn('href="./meadow.svg" as="image"', html)
             self.assertLess(html.index('rel="preload"'), html.index('<script'))
             runner = sha256((target/'python-runner.html').read_bytes()).hexdigest()[:12]

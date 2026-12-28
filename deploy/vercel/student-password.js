@@ -79,13 +79,14 @@ window.StudentPassword=(()=>{
       panel.showModal();title.tabIndex=-1;title.focus({preventScroll:true});
     });
   }
-  async function offer(samePassword){
+  async function needed(){
     // An unavailable preference cannot lock students out of existing work.
-    let needed;
-    try{needed=await cloud.passwordPromptNeeded();}catch{return;}
-    if(!needed||!document.getElementById('profiles')?.open)return;
+    try{return await cloud.passwordPromptNeeded();}catch{return false;}
+  }
+  async function offer(samePassword,show){
+    if(!(show??await needed())||!document.getElementById('profiles')?.open)return;
     await edit(samePassword);
     try{await cloud.dismissPasswordPrompt();}catch{}
   }
-  return Object.freeze({offer,change:()=>edit(null)});
+  return Object.freeze({needed,offer,change:()=>edit(null)});
 })();

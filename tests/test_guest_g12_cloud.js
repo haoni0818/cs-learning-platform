@@ -16,7 +16,7 @@ async function fixture(course='g12',role='student',query='',preview=false){
   async function fetch(url,options){
     const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
     if(url.includes('accounts:signInWithPassword?'))return reply({localId:uid,idToken:'fixture'});
-    if(url.endsWith('/members/'+uid))return reply({fields:{role:str(role),code:str(code),course:str(course),preview:{booleanValue:preview}}});
+    if(url.split('?')[0].endsWith('/members/'+uid))return reply({fields:{role:str(role),code:str(code),course:str(course),preview:{booleanValue:preview}}});
     calls.push({url:url.split('/documents').at(-1),body:options.body&&JSON.parse(options.body)});
     if(!replies.length)throw Error('Unexpected call');
     const data=replies.shift();

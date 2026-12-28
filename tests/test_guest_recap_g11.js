@@ -8,6 +8,36 @@ const bank=structuredClone(window.RecapG11);
 const questions=Object.fromEntries(bank.map(t=>[t.id,t.items]));
 const correct=q=>q.choices[q.answer];
 
+test('the optional Paper 2 bank has separate IDs and four new, bounded variants per topic',()=>{
+  const extras=structuredClone(window.RecapExtraG11);
+  const prompts=new Set(bank.flatMap(t=>t.items.map(q=>q.prompt)));
+  assert.equal(extras.length,bank.length);
+  for(const [i,t] of extras.entries()){
+    assert.deepEqual([t.id,t.name,t.chapter],[bank[i].id+'-extra',bank[i].name,bank[i].chapter]);
+    assert.equal(bank[i].items.length,4);
+    assert.equal(t.items.length,4);
+    assert.equal(new Set(t.items.map(q=>q.answer)).size,3);
+    for(const q of t.items){
+      assert.ok(!prompts.has(q.prompt));
+      prompts.add(q.prompt);
+      assert.equal(q.choices.length,3);
+      assert.equal(new Set(q.choices).size,3);
+      assert.ok(Number.isInteger(q.answer)&&correct(q));
+      assert.ok(q.tip.trim()&&q.why.trim()&&q.tip!==q.why);
+      if(q.code)assert.ok(q.code.split('\n').every(line=>line.length<=36),q.prompt);
+    }
+  }
+  const answers=Object.fromEntries(extras.map(t=>[t.id,t.items.map(correct)]));
+  assert.deepEqual(answers['trace-extra'],['2, 5, 9','5, 1','2','5']);
+  assert.deepEqual(answers['parameters-extra'],['5, 3','4, 4','CALL Inc(Score[3])','RETURN N * 6']);
+  assert.deepEqual(answers['records-extra'],['DECLARE Code : STRING','READFILE F, Stock[I].Name','OPENFILE F FOR APPEND','West']);
+  assert.deepEqual(answers['testing-extra'],['9 and 10','Return the integer 5','0','"B4X"']);
+  assert.deepEqual(answers['linked-extra'],['Q, R, P','Link[5] ← Head\nHead ← 5','Link[4] ← Link[1]','-1']);
+  assert.deepEqual(answers['queue-extra'].slice(0,3),['M, N','0','2']);
+  assert.deepEqual(answers['array-extra'],['6','2 TO 4','5','Slot[2] ← Slot[3]']);
+  assert.deepEqual(answers['stack-extra'],['B','V ← S[TOS]\nTOS ← TOS - 1','TOS = 4','Map']);
+});
+
 test('G11 recap keeps stable topic order, unique stems and three distinct choices',()=>{
   assert.deepEqual(bank.map(t=>t.id),['array','stack','queue','linked','records','trace','parameters','testing']);
   assert.deepEqual(bank.map(t=>t.chapter),[10,10,10,10,10,9,11,12]);

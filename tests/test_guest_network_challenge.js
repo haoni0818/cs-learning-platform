@@ -110,3 +110,29 @@ test('the preview shows unmarked options in the recipient’s order after every 
   const legacy = window.ChallengePicker.open({topics,skill:0,exclude:0,terms});
   assert.equal(legacy.find('pick-options').hidden,true);
 });
+
+test('AS challenges with one hint remain usable after swapping and omit the sender',async()=>{
+  const window={},document={body:new Node('body'),createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t)};
+  let copied;
+  const navigator={clipboard:{writeText:async link=>{copied=link;}}};
+  for(const script of ['as-hardware-bank','as-processor-bank','challenge','challenge-picker']){
+    vm.runInNewContext(source(script),{window,document,navigator});
+  }
+  vm.runInNewContext(source('networks').replace('/*NETWORK_TOPICS*/[]','Array.from({length:18},()=>({skills:[{},{},{}]}))'),{window});
+  const topics=first.concat(window.GuestNetworks.topics);
+  for(const skill of [96,118,120,142]){
+    const dialog=window.ChallengePicker.open({topics,skill,exclude:0,terms:(node,text)=>{node.textContent=text;}});
+    assert.equal(dialog.find('pick-hints').hidden,true);
+    assert.equal(window.PeerQuestion.url({skill,index:1,style:1}),null);
+    const seen=new Set();
+    for(let i=0;i<3;i++){
+      await dialog.find('pick-copy').onclick();
+      const q=window.PeerQuestion.parse(topics,new URL(copied).hash);
+      assert.equal(copied,base+'#challenge/'+(skill<120?3:4)+'/'+skill+'/'+q.index+'/0');
+      assert.ok(dialog.find('pick-fixed-hint').textContent.endsWith(q.item.hint));
+      seen.add(q.index);
+      dialog.find('pick-swap').onclick();
+    }
+    assert.equal(seen.size,3);
+  }
+});

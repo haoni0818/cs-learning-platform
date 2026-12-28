@@ -17,6 +17,12 @@ CONNECT = ('https://identitytoolkit.googleapis.com https://firestore.googleapis.
            'https://securetoken.googleapis.com')
 
 
+def asset_url(site, name):
+    # A teacher-only edit must not invalidate the student question bank.
+    fingerprint = sha256((site / name).read_bytes()).hexdigest()[:12]
+    return f'./{name}?v={fingerprint}'
+
+
 def build(out, config):
     if set(config) != {'project', 'key'} or config['project'] != PROJECT or not re.fullmatch(
             r'AIza[0-9a-zA-Z_-]{35}', config['key']):
@@ -44,26 +50,25 @@ def build(out, config):
     html = index.read_text('utf-8')
     client = (site / 'study.js').read_text('utf-8')
     original = re.search(r'recall\.js\?v=([a-f0-9]{12})', html)[1]
-    version = sha256((original + public + code + styles + teacher).encode()).hexdigest()[:12]
     html = build_pages._replace(html, "connect-src 'self'", "connect-src 'self' " + CONNECT)
     html = build_pages._replace(html, '<script src="./study.js',
                                 '<script src="./cloud.js?v=' + original + '" defer></script>\n<script src="./study.js')
-    html = html.replace('?v=' + original, '?v=' + version)
-    # Start public practice data and the default Today illustration before
-    # the deferred scripts run. Only the content-versioned bank is cacheable.
-    bank = f'./bank.json?v={version}'
+    # Fingerprint only static public files. Authenticated reads bypass this path.
+    bank = asset_url(site, 'bank.json')
     html = build_pages._replace(html, '<script src="./recall.js',
                                 f'<link rel="preload" href="{bank}" as="fetch" crossorigin="anonymous">\n'
                                 '<link rel="preload" href="./meadow.svg" as="image" fetchpriority="low">\n'
                                 '<script src="./recall.js')
     client = build_pages._replace(client, "fetch('./bank.json?v=" + original + "',{cache:'no-cache'})",
                                   f"fetch('{bank}')")
-    teacher = build_pages._replace(teacher, '"./cloud.js"', '"./cloud.js?v=' + version + '"')
     (site / 'cloud.js').write_bytes(public.encode())
+    (site / 'study.js').write_bytes((code + ';\n' + client).encode())
+    (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
+    for name in ('recall.js', 'study.css', 'study.js', 'cloud.js'):
+        html = build_pages._replace(html, f'"./{name}?v={original}"', f'"{asset_url(site, name)}"')
+    teacher = build_pages._replace(teacher, '"./cloud.js"', '"' + asset_url(site, 'cloud.js') + '"')
     (site / 'teacher.html').write_bytes(teacher.encode())
     (site / 'board.html').write_bytes(board.encode())
-    (site / 'study.js').write_bytes((code + ';\n' + client.replace('?v=' + original, '?v=' + version)).encode())
-    (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
     index.write_bytes(html.encode())
     if {p.name for p in site.iterdir()} != PUBLISHED:
         raise ValueError('Unexpected public files')

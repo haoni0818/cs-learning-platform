@@ -5,6 +5,11 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),path=require('node:path'),fs=require('node:fs');
 const read=name=>fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8');
 const source=read('study');
+const w={};
+for(const name of ['as-hardware-bank','as-processor-bank'])vm.runInNewContext(read(name),{window:w});
+vm.runInNewContext(read('networks').replace('/*NETWORK_TOPICS*/[]','Array.from({length:18},()=>({skills:[{},{},{}]}))'),{window:w});
+const networks=w.GuestNetworks;
+const openTab=source.match(/^  function openTab\(id\)\{[\s\S]*?^  \}/m)[0];
 const choose=source.match(/^  function chooseChapter\(number\)\{[\s\S]*?^  \}/m)[0];
 const route=source.match(/^  function route\(\)\{[\s\S]*?^  \}/m)[0];
 const copy=state=>JSON.parse(JSON.stringify(state));
@@ -12,12 +17,12 @@ const fresh=()=>({days:[],cards:{},sessions:{},tries:{},passed:{}});
 
 function picker(profiles,state,mode='skills',entry={}){
   const location={hash:entry.hash};
-  const context=vm.createContext({profiles,state,mode,persistent:true,
+  const context=vm.createContext({profiles,state,mode,networks,persistent:true,
     save:()=>profiles.save(state),home(){},app:{querySelector(){}},
     topics:true,previewOnly:false,skillPath:()=>false,boardPath:()=>false,cases:{parse(){}},window:{},location,
     document:{querySelector(){},body:{classList:{toggle(){}}}},
     history:{state:entry.state,replaceState(data,title,hash){this.state=data;location.hash=hash;}}});
-  vm.runInContext(choose+'\n'+route,context);
+  vm.runInContext(choose+'\n'+route+'\n'+openTab,context);
   return context;
 }
 function reload(tab,profiles,state){
@@ -56,11 +61,18 @@ test('chapter browsing on an empty account keeps first sign-in import available 
   const server={head:null,writes:0};
   const {profiles,session}=await account(server);
   const tab=picker(profiles,fresh());
-  for(const [n,hash] of [[2,'#chapter-2'],[3,'#g12'],[1,'#chapter-1']]){
+  for(const [n,hash] of [[2,'#chapter-2'],[4,'#chapter-3'],[5,'#chapter-4'],[3,'#g12'],[1,'#chapter-1']]){
     tab.chooseChapter(n);
     assert.equal(tab.location.hash,hash);
     assert.equal(tab.state.chapter||1,n);
     assert.equal(reload(tab,profiles,fresh()).state.chapter||1,n);
+    const cards=picker(profiles,tab.state);
+    cards.openTab('cards');
+    assert.equal(cards.location.hash,'#flashcards');
+    assert.equal(reload(cards,profiles,fresh()).state.chapter||1,n);
+    cards.openTab('skills');
+    assert.equal(cards.location.hash,'#practice');
+    assert.equal(reload(cards,profiles,fresh()).state.chapter||1,n);
     await profiles.flush();
     assert.equal(profiles.peek(),null);
     assert.equal(session.size,0);
@@ -69,6 +81,17 @@ test('chapter browsing on an empty account keeps first sign-in import available 
   const second=await account(server,false);
   await second.login.login('fixture','synthetic');
   assert.equal(second.login.offers[0].id,'local');
+});
+
+test('extra rounds stay in the selected course and identify paused work from another course',()=>{
+  for(const [chapter,label,first,last] of [[2,'Chapter 2',24,60],[3,'G12',60,96],[4,'Chapter 3',96,120],[5,'Chapter 4',120,144]]){
+    const ids=networks.cycle({chapter},123,true);
+    assert.equal(new Set(ids).size,(last-first)*3/4);
+    assert.ok(ids.every(id=>id>=first&&id<last&&id%4!==3));
+    assert.equal(networks.roundLabel(ids),label);
+  }
+  assert.equal(networks.roundLabel([2,3]),'Chapter 1');
+  assert.equal(networks.roundLabel([86,96]),'Mixed topics');
 });
 
 test('a flashcard chapter survives reload and travels with the first real rating',async()=>{

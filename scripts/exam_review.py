@@ -21,9 +21,10 @@ SOURCES = {
     'corrections': ('repair-bits', 'repair-media', 'beat-cases', 'exam-cases'),
     'media labs': ('lab-lessons',),
     'topic review': ('recap-g11', 'recap-g12'),
+    'AS hardware and processors': ('as-hardware-bank', 'as-processor-bank'),
     'short answers': ('g12-recall-assembly', 'g12-recall-logic', 'g12-recall-oop'),
     'weekly': ('weekly-bank', 'weekly-variants', 'weekly-examples'),
-    'programming': ('oop-tasks', 'weekly-python', 'weekly-code-bank'),
+    'programming': ('oop-tasks', 'p4-algorithms', 'weekly-python', 'weekly-code-bank'),
 }
 
 

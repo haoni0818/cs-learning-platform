@@ -145,7 +145,7 @@ def build(out, student_origin=None):
                "deploy/vercel/topic-catalog.js", "deploy/vercel/topic-board.js",
                "deploy/vercel/review-sets.js", "deploy/vercel/recap-round.js",
                "deploy/vercel/review-view.js",
-               "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js",
+               "deploy/vercel/python-client.js", "deploy/vercel/oop-tasks.js", "deploy/vercel/p4-algorithms.js",
                "deploy/vercel/code-coach.js", "deploy/vercel/oop.js",
                "deploy/vercel/answer-editors.js", "deploy/vercel/desk.js", "deploy/vercel/paper-focus.js", "deploy/vercel/paper-compare.js",
                "deploy/vercel/week-one-student.js", "deploy/vercel/paper-pack.js",
@@ -165,7 +165,9 @@ def build(out, student_origin=None):
     if network.count(slot) != 1:
         raise ValueError("Expected one network topic slot")
     content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    files["recall.js"] = b"\n;\n".join([network.replace(slot, content), files["recall.js"], *map(_file, modules),
+    files["recall.js"] = b"\n;\n".join([_file("deploy/vercel/as-hardware-bank.js"),
+                                        _file("deploy/vercel/as-processor-bank.js"),
+                                        network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])

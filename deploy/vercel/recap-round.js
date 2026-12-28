@@ -1,7 +1,7 @@
 'use strict';
 
 window.RecapRound=(()=>{
-  function mount(panel,{add,button,items,exit,finish,title,share,outcome,backLabel='Back to review',correction=false}){
+  function mount(panel,{add,button,items,exit,finish,title,share,outcome,onCompleteActions,backLabel='Back to review',correction=false}){
     panel.replaceChildren();
     const root=add(panel,'div','recap-round');
     let closed=false,completed=false;
@@ -81,6 +81,7 @@ window.RecapRound=(()=>{
         if(typeof message==='string'&&message.trim())add(block,'p','recap-round-outcome',message.trim());
       }
       button(stage,'primary',backLabel,leave);
+      if(saved&&!correction)onCompleteActions?.(stage,copyResults());
       if(!correction&&saved&&typeof share==='function')offerShare();
     }
 

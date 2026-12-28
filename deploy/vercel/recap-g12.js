@@ -276,3 +276,154 @@ window.RecapG12=[
     }
   ]}
 ];
+
+// Optional transfer questions. The original positions are used by existing
+// review codes and by saved retries. Keep this rotation independent.
+window.RecapExtraG12=(()=>{
+  function q(prompt,choices,answer,tip,why,code){
+    return {prompt,choices,answer,tip,why,...(code?{code}:{})};
+  }
+  const extra={
+    gates:[
+      q('Columns give AB and rows give C. Which simplified term covers all four 1s?',
+        ['NOT A','NOT B','C'],1,'Treat the two outside columns as neighbours. Which bit stays fixed?',
+        'AB is 00 or 10, so B is always 0. Both values of A and C occur. The single term is NOT B.',
+        'C   00  01  11  10\n0    1   0   0   1\n1    1   0   0   1'),
+      q('In this K-map, the columns represent AB. Which cell can pair with the 1 at AB = 01, C = 0?',
+        ['AB = 11, C = 1','AB = 00, C = 0','AB = 11, C = 0'],2,
+        'A pair must contain two 1s in adjacent cells. Diagonals do not count.',
+        'In row 0, columns 01 and 11 differ only in A. The 1 in row 1, column 11 is diagonal to the specified cell.',
+        'C   00  01  11  10\n0    0   1   1   0\n1    0   0   1   0'),
+      q('A full adder receives A = 1, B = 0 and carry-in = 1. What are its two outputs?',
+        ['Sum 0, carry-out 1','Sum 1, carry-out 0','Sum 1, carry-out 1'],0,
+        'Add all three input bits. The right bit of the result is the sum.',
+        'The total is binary 10. The low bit is 0 and the bit carried to the next column is 1.'),
+      q('Use De Morgan’s law to rewrite NOT (A OR B). Which expression is equivalent?',
+        ['(NOT A) OR (NOT B)','(NOT A) AND (NOT B)','A AND B'],1,
+        'Check the input pair 01. The original expression gives 0.',
+        'The OR result is 0 only for 00. Inverting the OR gives 1 only when both inputs are 0.')
+    ],
+    processor:[
+      q('A program and its data are fetched in the same clock cycle over separate buses. Which feature enables this?',
+        ['A longer instruction word','A larger clock period','Independent instruction and data paths'],2,
+        'Count the transfers that must happen at the same time.',
+        'Independent paths let the instruction fetch and a data access proceed together without competing for one bus.'),
+      q('Three cores run different programs on different data at the same time. Which architecture describes this?',
+        ['MIMD','SIMD','SISD'],0,'Count the independent instruction streams first.',
+        'Each core follows its own instructions on its own data. Both counts are multiple, giving MIMD.'),
+      q('A processor accepts an interrupt. Why does it save the current status register?',
+        ['To empty the ready queue','To restore flags used by the interrupted code','To fetch the next keyboard character'],1,
+        'Think about a conditional branch after the handler returns.',
+        'A handler may change comparison flags. Restoring the saved status preserves the meaning of a later conditional branch.'),
+      q('A teacher needs to run two incompatible operating systems together on one physical computer. What would a virtual machine provide?',
+        ['An additional physical processor','A second physical memory bus','An isolated guest environment with virtual hardware'],2,
+        'Separate the hardware seen by the guest from the hardware installed in the computer.',
+        'The guest sees its own virtual devices and can run a different OS while sharing the physical host.')
+    ],
+    scheduling:[
+      q('One CPU uses round robin with a time slice of two units. At time 0 the ready queue is P, Q, R. Each needs five units. Who runs from time 4 to 6? Ignore switch time.',
+        ['R','P','Q'],0,'Move each unfinished process to the back after its slice.',
+        'P runs from 0 to 2 and Q from 2 to 4. R then takes the CPU before P gets a second turn.'),
+      q('The only running process asks for disk input and cannot proceed until it arrives. Which transition happens immediately?',
+        ['Running to ready','Blocked to ready','Running to blocked'],2,
+        'Can this process do more work if the CPU becomes available now?',
+        'The process still needs the disk result, so it is blocked. It becomes ready when the input completes.'),
+      q('The scheduler always selects the job with the shortest remaining time. P starts at time 0. Which job runs immediately after Q arrives?',
+        ['P, with 2 units left','Q, with 1 unit left','P, with 4 units left'],1,
+        'Subtract the time P has already used before comparing jobs.',
+        'P has used two of its four units. Q needs only one, so the scheduler pre-empts P.',
+        'Job  Arrival  CPU time\nP    0        4\nQ    2        1'),
+      q('A running job still has work when its time slice expires. What lets the kernel regain control?',
+        ['A timer interrupt','A page table entry','A compiler warning'],0,
+        'Which event can occur without a request from the running program?',
+        'A timer generates an interrupt. The kernel can save the current state and dispatch another ready process.')
+    ],
+    paging:[
+      q('Page 3 is in RAM. An instruction reads page 3, offset 5. Which physical location is accessed?',
+        ['Frame 3, offset 1','Frame 5, offset 3','Frame 1, offset 5'],2,
+        'Use the page number to select the row. The position inside the page is unchanged.',
+        'The page table maps page 3 to frame 1. Byte 5 within the page is still byte 5 within the frame.',
+        'Page  Frame\n2     3\n3     1\n4     2'),
+      q('RAM holds three pages. The page loaded earliest is X, followed by Y and Z. X was read again a moment ago. Which page will first-in first-out replace?',
+        ['Z','X','Y'],1,'Distinguish the loading order from the reading order.',
+        'FIFO uses the original arrival order. Reading X again does not change when it entered RAM.'),
+      q('A program is split into variable-sized logical units for its code, stack and data. Which technique is described?',
+        ['Segmentation','Fixed-size paging','Round robin'],0,
+        'Does every unit have to be the same length?',
+        'Segments correspond to logical parts of a program and may differ in size. A paging system uses fixed-size pages.'),
+      q('An operating system reduces the number of active processes. The page fault rate drops sharply. Why might this happen?',
+        ['Page sizes become zero','Every disk operation now takes less time','More of each active process can remain in RAM'],2,
+        'Consider how many processes are competing for the same frames.',
+        'With fewer competing processes, frequently used pages are less likely to be evicted and immediately needed again.')
+    ],
+    translation:[
+      q('Which operation is performed first in this reverse Polish notation expression?',
+        ['b + c','a × b','c − d'],0,'Read from left to right until you reach the first operator.',
+        'The + removes c and b from the stack. The later multiplication combines a with their sum.',
+        'a b c + * d -'),
+      q('A stack contains 9 at the bottom and 4 at the top. The next RPN token is subtraction. What remains?',
+        ['−5','5','13'],1,'The first value popped is the right operand.',
+        'The evaluator pops 4 and then 9, so it computes 9 − 4.'),
+      q('A compiler recognises the characters in a source file and groups them into identifiers, numbers and operators. Which stage is this?',
+        ['Code generation','Syntax analysis','Lexical analysis'],2,
+        'Grammatical structure is checked after tokens have been produced.',
+        'Lexical analysis groups characters into tokens. Syntax analysis later checks the arrangement of those tokens.'),
+      q('An integer variable is assigned a string. Both the tokens and the grammar are valid. The language forbids this assignment. Which check detects it?',
+        ['Semantic type checking','Removing whitespace','Matching brackets'],0,
+        'The compiler needs information about the declared variable.',
+        'The assignment has a valid form. Comparing the types reveals that its meaning violates the language rules.')
+    ],
+    pathfinding:[
+      q('A* selects the smallest g + h. Here g is the cost so far and h estimates the remaining cost. Which node wins even though it has the greatest g?',
+        ['P','Q','R'],1,'Calculate one total per row. A small g alone is insufficient.',
+        'The totals for P, Q and R are 7, 5 and 6. Q has the lowest estimated total.',
+        'Node  g  h\nP     1  6\nQ     4  1\nR     3  3'),
+      q('Dijkstra’s algorithm has recorded distance 7 to V via A. It reaches B at cost 3. Edge B to V costs 2. What should the entry for V become?',
+        ['Distance 2, via B','Distance 5, via A','Distance 5, via B'],2,
+        'A shorter route changes two fields in the entry.',
+        'Via B the total is 3 + 2 = 5. Record the improved distance and replace the predecessor with B.'),
+      q('A graph has non-negative edge costs. Dijkstra’s algorithm has three unvisited nodes with tentative distances X = 6, Y = 3 and Z = 4. Which becomes permanent next?',
+        ['Y','Z','X'],0,'Select the smallest known distance from the start.',
+        'Y has cost 3. With non-negative edges, going through X or Z cannot give Y a cost below 3.'),
+      q('An A* estimate must never exceed the true remaining cost. The cheapest route from P to the goal costs 5. Which estimate breaks the rule?',
+        ['0','6','5'],1,'Equal to the cost is allowed.',
+        'Six exceeds five. Both zero and five are valid lower bounds on this remaining cost.')
+    ],
+    learning:[
+      q('A system estimates the exact delivery time in minutes from earlier journeys with measured times. Which output task fits?',
+        ['Clustering','Classification into route types','Regression'],2,
+        'Decide whether the required output is a category or a numerical quantity.',
+        'Regression predicts a numerical value, such as a journey time. The measured times provide target values.'),
+      q('A dataset has no labels. An algorithm puts similar recordings together using their measured features. What is the learning category?',
+        ['Unsupervised learning','Supervised learning','Reinforcement learning'],0,
+        'Are known target outputs or rewards supplied?',
+        'The algorithm discovers groups from similarities without labelled examples or feedback rewards.'),
+      q('A neural network predicts a label for a training example. The correct label is known. What is the purpose of backpropagation?',
+        ['To sort examples alphabetically','To find how weights contributed to the error','To remove the output layer'],1,
+        'Think about how information travels back from the output.',
+        'Backpropagation computes how the loss changes with each weight. The training algorithm uses these gradients to update the weights.'),
+      q('A robot learns by trying routes. It receives a reward for reaching an exit and a penalty for a collision. Which change shows what it has learned?',
+        ['Every route is given a fixed target label','All collisions are deleted from the data','It favours actions with higher expected total reward'],2,
+        'Rewards can reflect the later consequences of a choice.',
+        'Reinforcement learning improves the policy for choosing actions using feedback from outcomes over time.')
+    ],
+    floating:[
+      q('Both fields use two’s complement. The point follows the mantissa sign bit. Which denary value is represented?',
+        ['1.5','0.75','3'],0,'The exponent is +1. Start with the fractional value of the mantissa.',
+        'The mantissa is 0.5 + 0.25 = 0.75. Multiplying by two gives 1.5.',
+        'Mantissa   0.110\nExponent   001'),
+      q('The signed mantissa is already normalised. Which denary value is represented? Both fields use two’s complement, with the point after the mantissa sign bit.',
+        ['−1.5','−0.375','+0.375'],1,'The sign bit contributes −1 to the mantissa. The exponent 111 means −1.',
+        'The mantissa is −1 + 0.25 = −0.75. An exponent of −1 halves that value.',
+        'Mantissa   1.010\nExponent   111'),
+      q('A positive mantissa changes from 0.0100 to 0.1000 during normalisation. The initial denary exponent is +2. Which exponent preserves the value?',
+        ['+3','+2','+1'],2,'The mantissa has doubled. How must its scale factor change?',
+        'Halve the scale factor by decreasing the exponent by one. Both 0.25 × 4 and 0.5 × 2 equal 1.'),
+      q('A fixed-length floating-point format moves two bits from the mantissa to the exponent. What is the usual trade-off?',
+        ['Greater range and lower precision','Greater precision and smaller range','Greater range and greater precision'],0,
+        'One field controls the scale and the other holds significant bits.',
+        'More exponent bits allow a wider range of scales. Fewer mantissa bits retain less detail at a given scale.')
+    ]
+  };
+  return window.RecapG12.map(({id,name,chapter})=>({id:id+'-extra',name,chapter,items:extra[id]}));
+})();

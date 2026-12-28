@@ -6,6 +6,7 @@ window.NextReview=(()=>{
   const count=(n,word)=>n+' '+word+(n===1?'':'s');
   const byDay=(a,b)=>a.due-b.due;
   function choices(state,today){
+    if(state.chapter>=4)return [];
     // A retry becomes an extra suggestion the next study day. Same-day
     // attempts can still be retried directly from the mistake book.
     if(state.chapter===2||state.chapter===3){

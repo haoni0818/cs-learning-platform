@@ -120,3 +120,44 @@ test('learning scenarios and signed floating-point examples have the intended an
   assert.deepEqual(Array.from(normalised.choices).filter(s=>s.startsWith('1.0')),[key(normalised)]);
   assert.equal(0.25*2**3,0.5*2**Number(key(adjust)));
 });
+
+test('extra practice preserves the G12 topic mapping and offers fresh answerable checks',()=>{
+  const seen=new Set(topics.flatMap(t=>t.items.map(q=>q.prompt)));
+  assert.equal(window.RecapExtraG12.length,topics.length);
+  for(const [i,t] of window.RecapExtraG12.entries()){
+    assert.equal(t.id,topics[i].id+'-extra');
+    assert.equal(t.name,topics[i].name);
+    assert.equal(t.chapter,topics[i].chapter);
+    assert.equal(t.items.length,4);
+    assert.equal(new Set(t.items.map(q=>q.answer)).size,3);
+    for(const q of t.items){
+      assert.ok(!seen.has(q.prompt),q.prompt);
+      seen.add(q.prompt);
+      assert.ok(key(q)&&q.tip&&q.why&&q.why!==q.tip);
+      assert.equal(new Set(q.choices).size,3);
+    }
+  }
+});
+
+test('extra K-map and signed floating-point keys follow the supplied data',()=>{
+  const extra=id=>window.RecapExtraG12.find(t=>t.id===id+'-extra').items;
+  const [wrap,pair]=extra('gates');
+  const columns=q=>q.code.split('\n')[0].split(/\s+/).slice(1);
+  for(const [, ...values] of rows(wrap)){
+    assert.deepEqual(values,columns(wrap).map(ab=>ab[1]==='0'?'1':'0'));
+  }
+  assert.equal(key(wrap),'NOT B');
+  const neighbours=[];
+  for(const [c,...values] of rows(pair))columns(pair).forEach((ab,i)=>{
+    const distance=[...ab+c].filter((bit,j)=>bit!=='010'[j]).length;
+    if(values[i]==='1'&&distance===1)neighbours.push('AB = '+ab+', C = '+c);
+  });
+  assert.deepEqual(neighbours,[key(pair)]);
+  const [pos,neg,adjust]=extra('floating');
+  for(const q of [pos,neg]){
+    const [m,e]=q.code.split('\n').map(s=>s.split(/\s+/)[1].replace('.',''));
+    const signed=bits=>parseInt(bits,2)-Number(bits[0])*2**bits.length;
+    assert.equal(Number(key(q).replace('−','-')),signed(m)*2**(signed(e)-m.length+1));
+  }
+  assert.equal(0.25*2**2,0.5*2**Number(key(adjust)));
+});

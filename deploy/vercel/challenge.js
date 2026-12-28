@@ -259,7 +259,7 @@ window.PeerQuestion = (() => {
   const text = value => typeof value==='string' && value.trim().length>0;
   const size = skill => skill>=24 ? 4 : skill===0 || skill===16 ? 9 : 16;
   const allowed = (skill,index,style) =>
-    valid(skill,96) && valid(index,size(skill)) && valid(style,2) &&
+    valid(skill,144) && valid(index,size(skill)) && valid(style,skill>=96?1:2) &&
     (skill<24 || (skill%4<3 && window.GuestNetworks?.skills?.includes(skill)));
 
   function choice(item) {
@@ -295,12 +295,12 @@ window.PeerQuestion = (() => {
     if (!challenge) return null;
     const {skill,index,style} = challenge;
     if (!allowed(skill,index,style)) return null;
-    return site+prefix+(skill<24 ? '1/' : '2/')+skill+'/'+index+'/'+style;
+    return site+prefix+(skill<24?'1/':skill<96?'2/':skill<120?'3/':'4/')+skill+'/'+index+'/'+style;
   }
 
   function parse(topics,hash) {
     if (typeof hash!=='string' || !hash.startsWith(prefix)) return null;
-    const parts = /^[12]\/([0-9]{1,2})\/([0-9]{1,2})\/([01])$/.exec(hash.slice(prefix.length));
+    const parts = /^[1-4]\/([0-9]{1,3})\/([0-9]{1,2})\/([01])$/.exec(hash.slice(prefix.length));
     if (!parts) return null;
     const question = get(topics,Number(parts[1]),Number(parts[2]),Number(parts[3]));
     // The generated URL also pins each skill to its own bank prefix.

@@ -18,7 +18,7 @@
     });
   }
   // The bank can load after this module. Only known releases have stable IDs.
-  const banks = new Map([9,15,18].map(n=>[n,extension(n)]));
+  const banks = new Map([9,15,18,24,30].map(n=>[n,extension(n)]));
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));

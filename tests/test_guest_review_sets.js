@@ -158,3 +158,24 @@ test('older topic summaries invite a recheck only when the original result is un
   assert.equal(copy.topicRounds.records.step,0);
   assert.equal(e.retry(copy,'records',1,true,()=>true),false);
 });
+
+test('extra variants rotate independently and survive a profile round trip without altering the teacher-code sequence',()=>{
+  const {engine:e,CleanProfile,RecapG11,RecapG12}=sets();
+  for(const t of [...RecapG11,...RecapG12]){
+    const state={topicRounds:{[t.id]:{index:3,day:2,result:'first',step:1,missed:false}}};
+    const base=plain(state.topicRounds);
+    const pick=e.followUp([{id:t.id,index:3,first:true}]);
+    assert.equal(pick.length,1);
+    const id=t.id+'-extra';
+    const qs=e.questions(pick,e.clean(state)),index=qs[0].index;
+    assert.equal(qs[0].id,id);
+    assert(e.record(state,qs,[{id,index,correct:false,first:false}],3,()=>true));
+    const fresh=CleanProfile.copy(state);
+    assert.deepEqual(plain(fresh.topicRounds[t.id]),base[t.id]);
+    assert.equal(e.misses(fresh)[0].question.prompt,qs[0].prompt);
+    assert.equal(e.questions([t],e.clean(fresh))[0].index,4%t.items.length);
+    assert.notEqual(e.questions(pick,e.clean(fresh))[0].index,index);
+    assert(e.retry(fresh,id,index,true,()=>true));
+    assert.equal(e.misses(fresh)[0].correct,true);
+  }
+});

@@ -3,6 +3,12 @@
 // program, output, or errors to shared progress or the feedback payload.
 window.OOPPractice=(()=>{
   const tasks=window.OOPTasks;
+  const groups=new Map();
+  for(const task of tasks){
+    const group=task.group||'Object-oriented programming';
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(task);
+  }
   let running;
   const stop=()=>{running?.abort();running=null;};
   // Keep editing, selection and IME input in a native textarea. The mirror
@@ -40,15 +46,14 @@ window.OOPPractice=(()=>{
   function tile(host,{add,button,storageKey,open}){
     const {read}=library(storageKey);
     const done=tasks.filter(t=>read(t).best===t.tests.length);
-    const next=tasks.find(t=>!done.includes(t));
     const row=add(host,'section','python-tile');
     const picture=add(row,'span','python-glyph','>_');
     picture.setAttribute('aria-hidden','true');
     const words=add(row,'div','');
     add(words,'small','','Paper 4 · Python');
-    add(words,'h2','','Object-oriented programming');
-    add(words,'p','',done.length+' / '+tasks.length+' complete'+(next?' · '+next.skill:''));
-    button(row,'secondary',done.length?'Continue':'Start coding',()=>open(next?.id||tasks[0].id));
+    add(words,'h2','',groups.size>1?'OOP, algorithms and files':'Object-oriented programming');
+    add(words,'p','',done.length+' / '+tasks.length+' complete on this device');
+    button(row,'secondary','Choose a task',()=>open());
   }
   function render(host,id,{add,button,storageKey,open,back}){
     stop();
@@ -59,19 +64,22 @@ window.OOPPractice=(()=>{
     button(top,'exit','‹ G12',back);
     add(top,'strong','','Paper 4 · Python');
     if(!task){
-      add(top,'span','','OOP');
-      add(panel,'h1','','Object-oriented programming');
-      add(panel,'p','oop-note','Choose an exercise. Your drafts and results stay on this device.');
-      const list=add(panel,'div','oop-list');
-      tasks.forEach((t,i)=>{
-        const row=button(list,'oop-row','',()=>open(t.id));
-        const {source,best}=read(t);
-        add(row,'span','oop-number',String(i+1).padStart(2,'0'));
-        const name=add(row,'span','');
-        add(name,'strong','',t.title);
-        add(name,'small','',t.skill);
-        add(row,'span','oop-progress',best===t.tests.length?'Passed':best?best+' / '+t.tests.length:source===t.starter?'Start':'Resume');
-      });
+      add(panel,'h1','','Python practice');
+      add(panel,'p','oop-note','Choose any task. Your drafts and results stay on this device.');
+      const paths=add(panel,'div','oop-paths');
+      for(const [group,items] of groups){
+        const list=add(paths,'section','oop-list');
+        add(list,'h2','',group);
+        for(const t of items){
+          const row=button(list,'oop-row','',()=>open(t.id));
+          const {source,best}=read(t);
+          add(row,'span','oop-number',String(tasks.indexOf(t)+1).padStart(2,'0'));
+          const name=add(row,'span','');
+          add(name,'strong','',t.title);
+          add(name,'small','',t.skill);
+          add(row,'span','oop-progress',best===t.tests.length?'Passed':best?best+' / '+t.tests.length:source===t.starter?'Start':'Resume');
+        }
+      }
       return;
     }
     const pos=tasks.indexOf(task);
@@ -146,8 +154,13 @@ window.OOPPractice=(()=>{
     const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
       current.best=Math.max(current.best,passed);update();
       if(passed===task.tests.length){
+        if(task.follow){
+          const transfer=add(report,'details','oop-hint');
+          add(transfer,'summary','',task.follow[0]);
+          add(transfer,'p','',task.follow[1]);
+        }
         const next=tasks[pos+1];
-        button(summary,'small-btn',next?'Next task':'All tasks',()=>open(next?.id));
+        button(summary,'small-btn',next?'Next task':'Choose another task',()=>open(next?.id));
       }
     }});
     async function run(mark){

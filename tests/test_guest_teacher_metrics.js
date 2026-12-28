@@ -71,7 +71,7 @@ test('optional report dates use only the existing masked requests and keep test 
   const fetch=async(url,options)=>{
     const response=data=>({ok:true,json:async()=>data});
     if(url.includes('signInWithPassword'))return response({localId:'fixture',idToken:'session'});
-    if(url.endsWith('/members/fixture'))return response({fields:{role:str('teacher'),code:str('CS-FFFFFFFF')}});
+    if(url.split('?')[0].endsWith('/members/fixture'))return response({fields:{role:str('teacher'),code:str('CS-FFFFFFFF')}});
     const path=new URL(url);
     assert.equal(options.method,'GET');
     calls.push(path.pathname.split('/').at(-1));
@@ -103,8 +103,10 @@ test('optional report dates use only the existing masked requests and keep test 
 
 test('class charts exclude test accounts even when the teacher has enabled test submissions',async()=>{
   const target={TopicCatalog:window.TopicCatalog};
+  let rosterReads=0;
   const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
   const fetch=async url=>{
+    if(new URL(url).pathname.endsWith('/members'))rosterReads++;
     const paths={
       members:{documents:['one','demo'].map((id,i)=>({name:'members/'+id,fields:{
         code:str(goals[i].code),role:str('student'),preview:{booleanValue:i===1}}}))},
@@ -124,7 +126,12 @@ test('class charts exclude test accounts even when the teacher has enabled test 
   await api.teacherLogin('CS-FFFFFFFF','fixture');
   assert.equal((await api.readGoals()).length,2);
   assert.equal((await api.readTopicShares()).length,1);
-  const m=summary({goals:await api.readGoals({dates:true,classOnly:true}),shares:await api.readTopicShares({classOnly:true})});
+  assert.equal(rosterReads,2);
+  const [regular,shares,all]=await Promise.all([api.readGoals({dates:true,classOnly:true}),
+    api.readTopicShares({classOnly:true}),api.readGoals()]);
+  assert.equal(rosterReads,4); // One enrolled roster plus the separately authorised preview-inclusive read.
+  assert.equal(all.length,2);
+  const m=summary({goals:regular,shares});
   assert.deepEqual([m.size,m.any,m.shared],[1,0,0]);
   assert.equal(api.includesTest,true);
 });
