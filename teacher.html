@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/TXOPn70jxn2K1bMmxWgFqGsPv9ioV5AjRxMxnlcPm4='; style-src 'sha256-1FAPHjh1X7QEJH48IZPr/HuhsnMB2C2XK/2z2huKfBE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LGHKhAwx5YtGNYZMMmyfFz+lInc2QKMSeFmt7zWGNho='; style-src 'sha256-1FAPHjh1X7QEJH48IZPr/HuhsnMB2C2XK/2z2huKfBE='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1545,7 +1545,7 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
   </details>
 </section>
 </main>
-<script src="./cloud.js?v=564867bb44b1"></script>
+<script src="./cloud.js?v=b761d254f35d"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -10911,6 +10911,7 @@ window.WeeklyTeacher=(()=>{
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        if (cloud.includesTest) el('class-heading').textContent = 'Class homework · Test accounts included';
         window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();

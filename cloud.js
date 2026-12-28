@@ -7,6 +7,9 @@ window.ClassCloud=(()=>{
   const rest='https://firestore.googleapis.com/v1/'+documents;
   const auth='https://identitytoolkit.googleapis.com/v1/accounts:';
   const tab='cs-session:'+project+':'+new URL('./',location.href).pathname;
+  // This is a display filter for an authenticated teacher. The URL never
+  // grants a role or selects a different student's session.
+  const includeTest=new URL(location.href).searchParams.get('includeTest')==='1';
   let account=null,anonymous=null,renewal=null,roundReports=null;
   // These references are never serialised. Restoring a session cannot
   // recreate the one-time opportunity to change a first-login password.
@@ -76,6 +79,7 @@ window.ClassCloud=(()=>{
       const record=await request(rest+'/members/'+a.uid,'GET',undefined,a.token);
       if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
       a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
+      if(role==='student'&&record.fields.preview?.booleanValue===true)a.preview=true;
       roundReports?.stop();roundReports=null;
       account=a;
       persisted=null;
@@ -170,6 +174,8 @@ window.ClassCloud=(()=>{
   }
   async function list(a,collection,fields=[]){
     const rows=[];let page;
+    const classList=collection==='members'&&a.role==='teacher'&&!includeTest;
+    if(classList&&fields.length)fields=[...fields,'preview'];
     const mask=fields.map(field=>'&mask.fieldPaths='+encodeURIComponent(field)).join('');
     do{
       if(account!==a)throw Error('Signed out');
@@ -178,7 +184,7 @@ window.ClassCloud=(()=>{
       rows.push(...data.documents||[]);
       page=data.nextPageToken;
     }while(page);
-    return rows;
+    return classList?rows.filter(row=>row.fields?.preview?.booleanValue!==true):rows;
   }
   // A check-in reports a completion day only. No student can read this
   // collection. A field mask leaves the other device's goal untouched.
@@ -1633,6 +1639,8 @@ function weekly(course){
     assess:(s,code,n,data,stamp)=>review(s,code,n,data,stamp,true)});
 };
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
+    get includesTest(){return account?.role==='teacher'&&includeTest;},
+    get previewStudent(){return account?.role==='student'&&account.preview===true;},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
     assist:localAssistant(),
