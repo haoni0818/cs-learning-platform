@@ -82,7 +82,8 @@ window.ClassCloud=(()=>{
       const reply=await request(auth+'signInWithPassword?key='+key,'POST',
         {email:code.toLowerCase()+'@class.invalid',password,returnSecureToken:true});
       const a=credentials(reply,code,role);
-      const record=await request(rest+'/members/'+a.uid,'GET',undefined,a.token);
+      const fields='?mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview';
+      const record=await request(rest+'/members/'+a.uid+fields,'GET',undefined,a.token);
       if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
       a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
       if(role==='student'&&record.fields.preview?.booleanValue===true)a.preview=true;
@@ -144,13 +145,16 @@ window.ClassCloud=(()=>{
     if(!previous)sessionStorage.setItem(key,code);
     return picks;
   }
-  async function snapshot(){
-    const a=account;
-    const t=await token(a);
+  async function snapshot({revisionOnly=false}={}){
+    const a=classMember('student');
+    const path='/progress/'+a.uid+(revisionOnly?'?mask.fieldPaths=revision':'');
     let doc;
-    try{doc=await request(rest+'/progress/'+a.uid,'GET',undefined,t);}
-    catch(e){if(e.status===404)return null;throw e;}
-    return {payload:doc.fields.payload.stringValue,revision:Number(doc.fields.revision.integerValue),
+    try{doc=await classRequest(a,path,'GET');}
+    catch(e){if(a===account&&e.status===404)return null;throw e;}
+    const revision=Number(doc.fields.revision.integerValue);
+    if(!Number.isSafeInteger(revision)||revision<1)throw Error('Invalid progress revision.');
+    if(revisionOnly)return {revision};
+    return {payload:doc.fields.payload.stringValue,revision,
       version:Number(doc.fields.version.integerValue),stamp:doc.updateTime};
   }
   // Compare-and-set the progress snapshot and create its receipt atomically.
@@ -186,11 +190,25 @@ window.ClassCloud=(()=>{
       stars:num(stars),comment:str(comment)}},currentDocument:{exists:false},updateTransforms:transform};
     await request(rest+':commit','POST',{writes:[write]},await token(account||anonymous));
   }
+  // A dashboard opens multiple reports together. Share only an in-flight
+  // roster read for this session, with the same test-account visibility.
+  const rosterReads=new WeakMap();
   async function list(a,collection,fields=[],classOnly=false){
+    const classList=collection==='members'&&a.role==='teacher'&&(!includeTest||classOnly===true);
+    if(collection!=='members'||a.role!=='teacher'||!fields.length)
+      return listPages(a,collection,fields,classList);
+    const current=rosterReads.get(a);
+    if(current&&current.classList===classList&&fields.every(k=>current.fields.includes(k)))
+      return current.task;
+    const entry={classList,fields,task:listPages(a,collection,fields,classList)};
+    rosterReads.set(a,entry);
+    try{return await entry.task;}
+    finally{if(rosterReads.get(a)===entry)rosterReads.delete(a);}
+  }
+  async function listPages(a,collection,fields,classList){
     const rows=[];let page;
     // Analytics always use the enrolled class, including on a page where
     // the teacher has opted into viewing test submissions for marking.
-    const classList=collection==='members'&&a.role==='teacher'&&(!includeTest||classOnly===true);
     if(classList&&fields.length&&!fields.includes('preview'))fields=[...fields,'preview'];
     const mask=fields.map(field=>'&mask.fieldPaths='+encodeURIComponent(field)).join('');
     do{
@@ -205,6 +223,7 @@ window.ClassCloud=(()=>{
   // Each signed-in student can read their own latest goal days. A field
   // mask preserves the other device's goal. No practice answers travel here.
   const shanghaiDay=()=>Math.floor((Date.now()+28800000)/86400000);
+  const reportedGoal=new WeakMap();
   async function writeGoals(day,daily,card){
     const a=classMember('student');
     if(day!==shanghaiDay()||typeof daily!=='boolean'||typeof card!=='boolean'||(!daily&&!card))
@@ -219,7 +238,13 @@ window.ClassCloud=(()=>{
     // Record a normal day as soon as the two goals meet, even if signed in
     // on two different devices. GoalSync can retry an interrupted second step.
     if(day>=attendanceStart&&day===shanghaiDay()){
-      if(daily&&card||await goalsOn(a,day))await attendanceEntry(a,day,day);
+      // Two confirmed writes from this session already cover both goals.
+      // Other devices still use the online status read. In either case the
+      // attendance commit itself is checked against both goals by Rules.
+      const prior=reportedGoal.get(a);
+      reportedGoal.set(a,{day,daily,card});
+      const pair=prior?.day===day&&(prior.daily&&card||prior.card&&daily);
+      if(daily&&card||pair||await goalsOn(a,day))await attendanceEntry(a,day,day);
     }
   }
   const goalRequests=new WeakMap();
@@ -291,10 +316,14 @@ window.ClassCloud=(()=>{
       throw Error('Check the make-up history.');
     return days;
   }
+  const creditedDay=new WeakMap();
   async function attendanceEntry(a,today,day,proof){
     const monday=mondayOf(today),path=attendancePath(monday);
     const reading=day===undefined,makeup=!reading&&day!==today;
-    const response=days=>({today,monday,startsAt:attendanceStart,days});
+    const response=days=>{
+      if(days.some(row=>row.day===today))creditedDay.set(a,today);
+      return {today,monday,startsAt:attendanceStart,days};
+    };
     if(today<attendanceStart){
       if(reading)return response([]);
       throw Error('The weekly goal has not started.');
@@ -308,12 +337,15 @@ window.ClassCloud=(()=>{
     // receipt and recompute the remaining allowance before retrying.
     let conflict;
     for(let attempt=0;attempt<3;attempt++){
-      const doc=await ownDoc(a,path);
+      // Always authorise the week's read. While today's credit is unknown,
+      // check legacy goal completion in parallel, never on a make-up.
+      const [doc,complete]=await Promise.all([ownDoc(a,path),
+        reading&&creditedDay.get(a)!==today?goalsOn(a,today):null]);
       if(conflict&&doc?.updateTime===conflict.stamp)throw conflict.error;
       const days=attendanceDays(doc,monday,today);
       if(a!==account||today!==shanghaiDay())throw Error('Refresh this week.');
       if(days.some(r=>r.day===target))return response(days);
-      if(reading&&!await goalsOn(a,today))return response(days);
+      if(reading&&!(complete??await goalsOn(a,today)))return response(days);
       const rounds=[...(doc?.fields?.rounds?.arrayValue?.values||[])];
       if(makeup){
         if(!days.some(r=>r.day===today))throw Error('Complete both goals today first.');
@@ -414,7 +446,9 @@ window.ClassCloud=(()=>{
   async function readClass(){
     const a=account;
     if(a?.role!=='teacher')throw Error('Sign in as a teacher.');
-    const [members,papers,reviews]=await Promise.all(['members','handins','ratings'].map(c=>list(a,c)));
+    const [members,papers,reviews]=await Promise.all([
+      list(a,'members',['role','course','code']),list(a,'handins'),list(a,'ratings')
+    ]);
     if(a!==account)throw Error('Signed out');
     const byUid=new Map(members.filter(m=>m.fields.role.stringValue==='student'&&m.fields.course?.stringValue!=='g12').map(m=>[id(m),m.fields.code.stringValue]));
     const roster=[...byUid.values()].sort();
@@ -857,23 +891,70 @@ window.ClassCloud=(()=>{
     try{return await fetchQuestions(a,cache);}
     catch(error){paperImages.delete(a);throw error;}
   }
-  async function studentPaper(a,version,header=false){
-    try{
-      const mask=header?'?mask.fieldPaths=uid&mask.fieldPaths=version&mask.fieldPaths=received':'';
-      const doc=await classRequest(a,paperPath+'/handins/'+a.uid+'_'+version+mask,'GET');
-      if(doc.fields.uid.stringValue!==a.uid||Number(doc.fields.version.integerValue)!==version)
-        throw Error('Unable to verify receipt.');
-      const received=paperTime(doc.fields.received);
-      return header?{version,received}:paperReceipt(doc,received);
-    }catch(e){if(e.status===404&&a===account)return null;throw e;}
+  const paperCount=new WeakMap();
+  const receiptFields=['uid','version','received'];
+  // Only the signed-in student's exact paths are allowed. Firestore can
+  // return found and missing entries in any order, including absent marks.
+  async function paperVersions(a,collection,start,count,fields){
+    const paths=Array.from({length:count},(_,i)=>paperPath+'/'+collection+'/'+a.uid+'_'+(start+i));
+    const direct=async path=>{
+      const mask=fields?'?'+fields.map(k=>'mask.fieldPaths='+k).join('&'):'';
+      try{
+        const doc=await classRequest(a,path+mask,'GET');
+        if(doc.name!==documents+path)throw Error('Unexpected receipt reference.');
+        return doc;
+      }catch(error){if(error.status===404&&account===a)return null;throw error;}
+    };
+    if(count===1)return [await direct(paths[0])];
+    const names=paths.map(path=>documents+path);
+    const body={documents:names};
+    if(fields)body.mask={fieldPaths:fields};
+    let rows;
+    try{rows=await classRequest(a,':batchGet','POST',body);}
+    catch(error){
+      if(![400,403,404,405,413,415,501].includes(error.status)||account!==a)throw error;
+      // A denied batch can also mean the student's access was revoked.
+      // Check the first document before fanning out to the remaining ones.
+      if(error.status===403)return [await direct(paths[0]),...await Promise.all(paths.slice(1).map(direct))];
+      return Promise.all(paths.map(direct));
+    }
+    const waiting=new Set(names),found=new Map();
+    if(!Array.isArray(rows))throw Error('Incomplete receipt history.');
+    for(const row of rows){
+      const name=row?.found?.name??row?.missing;
+      if(!waiting.delete(name)||!!row.found===!!row.missing)throw Error('Unexpected receipt reference.');
+      found.set(name,row.found||null);
+    }
+    if(waiting.size)throw Error('Incomplete receipt history.');
+    return names.map(name=>found.get(name));
+  }
+  function studentReceipt(a,doc,version,header){
+    if(doc.fields.uid.stringValue!==a.uid||Number(doc.fields.version.integerValue)!==version)
+      throw Error('Unable to verify receipt.');
+    const received=paperTime(doc.fields.received);
+    return header?{version,received}:paperReceipt(doc,received);
+  }
+  async function studentPaper(a,version){
+    const [doc]=await paperVersions(a,'handins',version,1);
+    return doc?studentReceipt(a,doc,version,false):null;
   }
   async function receipts(a,header=false){
-    const rows=[];
-    for(let v=1;v<=10;v++){
-      const row=await studentPaper(a,v,header);
-      if(!row)break;
-      rows.push(row);
+    const rows=[],known=paperCount.get(a);
+    // Receipts are immutable. Probe at most one extra slot past the first
+    // gap. A known length sizes the next fresh read, never supplies a row.
+    while(rows.length<10){
+      const start=rows.length+1,count=Math.min(11-start,start===1?(known??1)+1:2);
+      const batch=await paperVersions(a,'handins',start,count,header?receiptFields:null);
+      for(let i=0;i<batch.length;i++){
+        const doc=batch[i],version=start+i;
+        if(!doc)continue;
+        if(version!==rows.length+1)throw Error('Unable to verify receipt.');
+        rows.push(studentReceipt(a,doc,version,header));
+      }
+      if(batch.includes(null))break;
     }
+    if(rows.length<(known??0))throw Error('Incomplete receipt history.');
+    paperCount.set(a,Math.max(rows.length,paperCount.get(a)||0));
     return rows;
   }
   const scoreMask='?'+['uid','version',...paperIds.flatMap(k=>['mark','skill'].map(f=>'items.`'+k+'`.'+f))]
@@ -902,11 +983,14 @@ window.ClassCloud=(()=>{
       throw Error('Check your answers and try again.');
   }
   const paperFields=answers=>({mapValue:{fields:Object.fromEntries(paperIds.map(k=>[k,str(answers[k])]))}});
-  async function studentDraft(a,base,header=false){
+  async function draftDocument(a,header){
     const path=studentDraftPath(a);
-    let doc;
-    try{doc=await classRequest(a,path+(header?'?mask.fieldPaths=version':''),'GET');}
+    try{return await classRequest(a,path+(header?'?mask.fieldPaths=version':''),'GET');}
     catch(e){if(e.status===404&&a===account)return null;throw e;}
+  }
+  function parseDraft(a,doc,base,header){
+    if(!doc)return null;
+    const path=studentDraftPath(a);
     const f=doc.fields,version=Number(f.version.integerValue);
     if(doc.name!==documents+path||version!==base+1||version>10)throw draftChanged();
     if(header)return version;
@@ -918,6 +1002,22 @@ window.ClassCloud=(()=>{
     // Preserve Firestore's microseconds for the next compare-and-set.
     return {base,current,answers,stamp:doc.updateTime};
   }
+  async function studentDraft(a,base){
+    return parseDraft(a,await draftDocument(a,false),base,false);
+  }
+  async function paperHistory(a,header){
+    const history=receipts(a,header);
+    const draft=header&&paperCount.get(a)===10?null:Promise.all([history,draftDocument(a,header)]).then(([rows,doc])=>
+      parseDraft(a,doc,rows.length,header));
+    const feedback=history.then(async rows=>{
+      if(header)return rows.length?returnedMarks(a,rows.length,true):null;
+      if(!rows.length)return [];
+      const docs=await paperVersions(a,'feedback',1,rows.length);
+      return docs.map((doc,i)=>paperMarks(doc,a.uid,i+1));
+    });
+    const [rows,details]=await Promise.all([history,Promise.allSettled([feedback,draft])]);
+    return {rows,details};
+  }
   // Today and Mistakes need only the latest receipt, draft number and score summary.
   // Never fetch paper images, comments or the student's answers here.
   async function paperStatus(fresh=false){
@@ -925,13 +1025,11 @@ window.ClassCloud=(()=>{
     if(a.course==='g12')throw Error('Use your G11 account.');
     let cached=paperOverview.get(a);
     if(fresh===true||!cached||Date.now()>=cached.until){
-      const value=receipts(a,true).then(async rows=>{
+      const value=paperHistory(a,true).then(({rows,details:[marks,copy]})=>{
         const v=rows.length;
-        const [feedback,draftVersion]=await Promise.all([
-          v?returnedMarks(a,v,true):null,v<10?studentDraft(a,v,true).catch(()=>null):null
-        ]);
-        const summary=overview(v,feedback,rows.at(-1)?.received);
-        if(draftVersion)summary.draftVersion=draftVersion;
+        if(marks.status==='rejected')throw marks.reason;
+        const summary=overview(v,marks.value,rows.at(-1)?.received);
+        if(copy.value)summary.draftVersion=copy.value;
         return summary;
       });
       cached={value,until:Date.now()+60000};
@@ -955,11 +1053,7 @@ window.ClassCloud=(()=>{
     let stamp,latest=0;
     const load=async()=>{
       stamp=undefined;
-      const [pack,{rows,details:[marks,copy]}]=await Promise.all([
-        questions(a),receipts(a).then(async rows=>({rows,details:await Promise.allSettled([
-          Promise.all(rows.map(v=>returnedMarks(a,v.version))),studentDraft(a,rows.length)
-        ])}))
-      ]);
+      const [pack,{rows,details:[marks,copy]}]=await Promise.all([questions(a),paperHistory(a,false)]);
       // Preserve the strict version schema used by the local archive and exports.
       const received={};
       const versions=rows.map(({version,submitted,answers,received:stamp})=>{
@@ -1050,6 +1144,7 @@ window.ClassCloud=(()=>{
         received=found.received;
       }finally{paperOverview.delete(a);}
       latest=version;stamp=null;
+      paperCount.set(a,Math.max(version,paperCount.get(a)||0));
       return {received};
     }
     async function checkReturn(version){

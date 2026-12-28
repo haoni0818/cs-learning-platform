@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ekq7VOGctfJSXAT6WNYkWDN1V2q97FZTKcwr7/Ekiu0='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-P4wlAPu9E6KCbkvq2of3wPKzHlXWHC7N94KAQ6tf674='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1806,7 +1806,7 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
   </div>
 </section>
 </main>
-<script src="./cloud.js?v=d80fe9a508f0"></script>
+<script src="./cloud.js?v=3bf58ed1fc18"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -3157,7 +3157,7 @@ window.PaperFocus=(()=>{
   const skill=id=>Number.isInteger(id)&&id>=0&&id<24;
   // G12 uses the same seven-day evidence rules and example rotation.
   // Keep G11 teacher choices limited to the original Chapter 1 skills.
-  const reviewable=id=>skill(id)||(id>=84&&window.GuestRecall?.networks?.skills.includes(id));
+  const reviewable=id=>skill(id)||(id>=84&&id<96&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;
@@ -4955,7 +4955,7 @@ window.G12Focus=(()=>{
     ['book',[84,85]],['log',[86]],['clauses',[88]],['rules',[89,90]],
     ['trace',[93,92]],['program',[94]]
   ]);
-  const enabled=id=>Number.isInteger(id)&&id>=60&&window.GuestRecall.networks?.skills.includes(id);
+  const enabled=id=>Number.isInteger(id)&&id>=60&&id<96&&window.GuestRecall.networks?.skills.includes(id);
   const eligible=(record,today)=>{
     const {version,graded,marks,returnedDay}=record||{};
     return Number.isInteger(version)&&version>=1&&version<=10&&graded===version&&

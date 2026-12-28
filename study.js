@@ -238,6 +238,8 @@ window.CleanProfile = (() => {
     const skills = [...Array(24).keys(),...(networks?.skills || [])];
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
     if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
+    const chapter=own(state,'chapter');
+    if ([4,5].includes(chapter) && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
@@ -683,15 +685,16 @@ window.StudentPassword=(()=>{
       panel.showModal();title.tabIndex=-1;title.focus({preventScroll:true});
     });
   }
-  async function offer(samePassword){
+  async function needed(){
     // An unavailable preference cannot lock students out of existing work.
-    let needed;
-    try{needed=await cloud.passwordPromptNeeded();}catch{return;}
-    if(!needed||!document.getElementById('profiles')?.open)return;
+    try{return await cloud.passwordPromptNeeded();}catch{return false;}
+  }
+  async function offer(samePassword,show){
+    if(!(show??await needed())||!document.getElementById('profiles')?.open)return;
     await edit(samePassword);
     try{await cloud.dismissPasswordPrompt();}catch{}
   }
-  return Object.freeze({offer,change:()=>edit(null)});
+  return Object.freeze({needed,offer,change:()=>edit(null)});
 })();
 ;
 'use strict';
@@ -1277,14 +1280,20 @@ window.CloudProgress=(()=>{
       mount('',async(code,password)=>{
         try{
           await api.studentLogin(code,password);
-          const existing=await api.snapshot();
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
-          await window.StudentPassword?.offer(value=>value===password);
+          // Only a potential local import needs an existence check now.
+          // The reloaded tab always authorises its own full progress read.
+          const options=sessionStorage.getItem(pendingKey())?[]:
+            local.candidates().filter(o=>!api.g12||!o.state.homework);
+          const [existing,reminder]=await Promise.all([
+            options.length?api.snapshot({revisionOnly:true}):null,
+            window.StudentPassword?.needed?.()
+          ]);
+          if(!document.querySelector('#profiles').open)throw Error('Cancelled');
+          await window.StudentPassword?.offer(value=>value===password,reminder);
           password=null;
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
-          if(!existing&&!sessionStorage.getItem(pendingKey())){
-            // A legacy G11 submission cannot become a G12 hand-in.
-            const options=local.candidates().filter(o=>!api.g12||!o.state.homework);
+          if(options.length&&!existing&&!sessionStorage.getItem(pendingKey())){
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
               attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0),
@@ -1298,7 +1307,7 @@ window.CloudProgress=(()=>{
               cases:Object.values(state.reasoning||{}).reduce((sum,rows)=>sum+Object.keys(rows).length,0),
               unfinished:Object.keys(state.reasoningPending||{}).length
             }));
-            const id=candidates.length?await window.ProfileImport.choose({code,candidates}):null;
+            const id=await window.ProfileImport.choose({code,candidates});
             const chosen=id&&options.find(o=>o.id===id);
             if(id&&!chosen)throw Error('Cancelled');
             if(chosen&&!chosen.unchanged())throw Error('Profile changed. Sign in again.');
@@ -1306,10 +1315,8 @@ window.CloudProgress=(()=>{
             // device wins the first write, the transaction refuses to replace it.
             // Visiting from a new browser alone must not close the import
             // opportunity on the device where the student actually practised.
-            if(candidates.length){
-              const start=chosen?chosen.state:fresh();
-              pending(encode(api.g12?{...start,chapter:3}:start));
-            }
+            const start=chosen?chosen.state:fresh();
+            pending(encode(api.g12?{...start,chapter:3}:start));
           }
           api.persist();
           location.reload();
@@ -3029,7 +3036,7 @@ window.G12Focus=(()=>{
     ['book',[84,85]],['log',[86]],['clauses',[88]],['rules',[89,90]],
     ['trace',[93,92]],['program',[94]]
   ]);
-  const enabled=id=>Number.isInteger(id)&&id>=60&&window.GuestRecall.networks?.skills.includes(id);
+  const enabled=id=>Number.isInteger(id)&&id>=60&&id<96&&window.GuestRecall.networks?.skills.includes(id);
   const eligible=(record,today)=>{
     const {version,graded,marks,returnedDay}=record||{};
     return Number.isInteger(version)&&version>=1&&version<=10&&graded===version&&
@@ -7109,7 +7116,7 @@ window.P3Round = (() => {
       const data=JSON.parse(profiles.read());
       if(data&&Array.isArray(data.days)&&['passed','cards','tries','sessions'].every(k=>data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k]))){
         state=data;
-        if(![2,3].includes(state.chapter))delete state.chapter;
+        if(!Number.isInteger(state.chapter)||state.chapter<2||!networks.labelFor(state.chapter))delete state.chapter;
         if(!state.recent||typeof state.recent!=='object')state.recent={};
         if(!state.logs||typeof state.logs!=='object')state.logs={};
         state.goalCards=window.GuestCards.calendar(state,day());
@@ -7362,7 +7369,9 @@ window.P3Round = (() => {
     mode=id;
     const dest=id==='cards'?'#flashcards':id==='mistakes'?'#mistakes':id==='saved'?'#saved':'#practice';
     // Do not add a history entry for each tab or change a file's pathname.
-    try{history.replaceState(history.state,'',dest);}catch{}
+    const entry=profiles.cloud&&profiles.peek?.()==null
+      ?{...history.state,browseChapter:state.chapter||1}:history.state;
+    try{history.replaceState(entry,'',dest);}catch{}
   }
   function choosePractice(){
     openTab('skills');home();
@@ -7656,7 +7665,7 @@ window.P3Round = (() => {
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
-  const codePrompts=new Set(networks.topics.slice(15).flatMap(topic=>
+  const codePrompts=new Set([...networks.topics.slice(15,18),...networks.topics.slice(27,29)].flatMap(topic=>
     topic.skills.flatMap(s=>s.items.flatMap(q=>[q.prompt,q.check?.prompt]))).filter(Boolean));
   function terms(owner,txt){
     if(codePrompts.has(txt)&&txt.includes('\n')){
@@ -7771,13 +7780,13 @@ window.P3Round = (() => {
   }
   function leaveHomework(book){
     const chapter=profiles.cloud&&history.state?.homeworkChapter;
-    if(chapter===2||chapter===3)state.chapter=chapter;
+    if(chapter>=2&&networks.labelFor(chapter))state.chapter=chapter;
     else if(chapter===1)delete state.chapter;
     if(book||profiles.cloud&&history.state?.fromMistakes){
       history.replaceState(null,'','#mistakes');return backToMistakes();
     }
     mode='skills';
-    const hash=state.chapter===3?'#g12':state.chapter===2?'#chapter-2':window.ClassCloud?.g12?'#chapter-1':'#today';
+    const hash=state.chapter?networks.hashFor(state.chapter):window.ClassCloud?.g12?'#chapter-1':'#today';
     try{history.replaceState(null,'',hash);}catch{}
     home();
   }
@@ -7961,7 +7970,7 @@ window.P3Round = (() => {
   // Keep lesson evidence separate from the grade. A dated attempt can only
   // describe this skill, never the student's performance on a whole paper.
   function paperCheck(host,skill,returnedDay,place){
-    const programming=window.ClassCloud?.g12&&skill>=84;
+    const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
     const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
     if(!profiles.cloud||!name)return;
     const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today);
@@ -8371,7 +8380,7 @@ window.P3Round = (() => {
     if(focus){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
   const guideKey=()=>key+':guide:'+profiles.id;
-  const trackName=id=>id>=60?'G12':id>=24?'Ch. 2':'Ch. 1';
+  const trackName=id=>id>=120?'Ch. 4':id>=96?'Ch. 3':id>=60?'G12':id>=24?'Ch. 2':'Ch. 1';
   const profileKey=()=>key+':'+(profiles.cloud?'account':'guest')+':'+profiles.id;
   function openPython(id){
     const dest='#paper-4'+(id?'/'+id:'');
@@ -8380,23 +8389,23 @@ window.P3Round = (() => {
       try{history.pushState(null,'',dest);}catch{}
     }
     clear();reset.hidden=true;session=null;homeworkOpen=false;
-    document.title='Paper 4 · Python OOP';
+    document.title='Paper 4 · Python';
     window.OOPPractice.render(app,id,{add,button,storageKey:profileKey(),open:openPython,back:()=>{
       try{history.replaceState(null,'','#g12');}catch{}
       mode='skills';home();
     }});
   }
   function chooseChapter(number){
-    if(number===2||number===3)state.chapter=number;else delete state.chapter;
+    if(number>=2&&networks.labelFor(number))state.chapter=number;else delete state.chapter;
     if(state.guide==='daily')delete state.guide;
     // The first cloud write ends the offer to import work from another
     // browser. Keep a new account's choice in browser history until activity.
     const browsing=profiles.cloud&&profiles.peek?.()==null;
     if(persistent&&!browsing)save();
     mode=mode==='cards'?'cards':'skills';
-    const chapter=number===3?'#g12':number===2?'#chapter-2':'#chapter-1';
+    const chapter=networks.hashFor(number);
     const hash=mode==='cards'?'#flashcards':browsing?chapter:'#today';
-    const entry=browsing&&mode==='cards'?{flashcardChapter:number}:null;
+    const entry=browsing&&mode==='cards'?{browseChapter:number}:null;
     try{history.replaceState(entry,'',hash);}catch{}
     home();
     app.querySelector('.chapter-select')?.focus({preventScroll:true});
@@ -8429,7 +8438,7 @@ window.P3Round = (() => {
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
-    document.title=(state.chapter===3?'G12':state.chapter===2?'Chapter 2':'Chapter 1')+' · CS Learning';
+    document.title=networks.labelFor(state.chapter)+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
       if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
@@ -8546,9 +8555,11 @@ window.P3Round = (() => {
         });
       }
     }
-    const extraSize=done&&(state.sessions.extra?.ids.length||skillPlan(today,true).ids.length);
+    const pausedExtra=state.sessions.extra;
+    const extraSize=done&&(pausedExtra?.ids.length||skillPlan(today,true).ids.length);
     if(extraSize){
-      const extra=button(app,'more-practice',state.sessions.extra?'Resume extra practice':
+      const source=pausedExtra&&!pausedExtra.ids.every(currentSkill)?networks.roundLabel(pausedExtra.ids):'';
+      const extra=button(app,'more-practice',pausedExtra?'Resume extra practice'+(source?' · '+source:''):
         extraSize===3?'Try three mixed questions':'Try '+extraSize+' more question'+(extraSize===1?'':'s'),()=>start('extra'));
       if(state.chapter===2)extra.classList.add('network-mixed');
     }
@@ -8715,7 +8726,7 @@ window.P3Round = (() => {
     if(state.sessions[key]){
       const paused=state.sessions[key];
       if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
-          paused.ids.some(id=>id>=84&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
+          paused.ids.some(id=>id>=84&&id<96&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
       session=state.sessions[key];slot=key;
       if(key!=='daily'||session.day===today){show();return;}
       delete state.sessions.daily;
@@ -8896,7 +8907,7 @@ window.P3Round = (() => {
     const focus=slot==='daily'&&personalPicks.get(session);
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
-    if(id>=84)question.classList.add('program-question');
+    if(id>=84&&id<96)question.classList.add('program-question');
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
     const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
@@ -9261,7 +9272,7 @@ window.P3Round = (() => {
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=d80fe9a508f0');
+        const res=await fetch('./bank.json?v=22a9bd79f9af');
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }
@@ -9375,9 +9386,10 @@ window.P3Round = (() => {
       app.querySelector('.head')?.scrollIntoView({block:'start'});
       return;
     }
-    if(location.hash==='#chapter-2'||location.hash==='#chapter-1'){
+    const linked=networks.fromHash(location.hash);
+    if(linked){
       // Viewing a chapter link alone must never consume an account import.
-      if(location.hash==='#chapter-2')state.chapter=2;else delete state.chapter;
+      if(linked===1)delete state.chapter;else state.chapter=linked;
       mode='skills';home();return;
     }
     if(location.hash==='#review')return openReview();
@@ -9411,9 +9423,9 @@ window.P3Round = (() => {
       home();return;
     }
     mode=location.hash==='#flashcards'?'cards':location.hash==='#mistakes'?'mistakes':location.hash==='#saved'?'saved':'skills';
-    if(mode==='cards'&&profiles.cloud&&profiles.peek?.()==null){
-      const chapter=history.state?.flashcardChapter;
-      if(chapter===2||chapter===3)state.chapter=chapter;
+    if(['#flashcards','#practice','#saved','#mistakes'].includes(location.hash)&&profiles.cloud&&profiles.peek?.()==null){
+      const chapter=history.state?.browseChapter??(mode==='cards'?history.state?.flashcardChapter:undefined);
+      if(chapter>=2&&networks.labelFor(chapter))state.chapter=chapter;
       else if(chapter===1)delete state.chapter;
     }
     home();
