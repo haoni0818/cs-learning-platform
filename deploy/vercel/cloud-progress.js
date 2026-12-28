@@ -6,11 +6,23 @@ window.CloudProgress=(()=>{
   const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
-  let sending=null,checking=false,refresh,expired=false,goals;
+  let sending=null,checking=false,refresh,expired=false,goals,ended=false;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
   const dirty=()=>current!==null&&(sending!==null||current!==head?.payload);
+  // The cloud layer has already revoked this tab. Hide account details
+  // immediately and retain any unacknowledged snapshot for the same code.
+  window.addEventListener?.('cs-session-ended',event=>{
+    if(event.detail?.role!=='student'||ended)return;
+    ended=expired=true;
+    clearTimeout(timer);current=null;
+    document.body?.replaceChildren();
+    window.WeeklyStudent?.stop();
+    window.PaperPack?.stop();
+    window.G12Homework?.stop?.();
+    location.reload();
+  });
   function pending(payload){
     // A second answer may arrive before the first write is acknowledged.
     // Remember the exact in-flight snapshot only while it differs from the
@@ -91,6 +103,12 @@ window.CloudProgress=(()=>{
       return true;
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
+  async function signOut(){
+    if(ended)return;
+    ended=expired=true;
+    try{await api.logout('student');}
+    finally{location.reload();}
+  }
   async function leave(){
     if(window.WeeklyStudent?.prepareLeave()===false)return;
     if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave(true))return;
@@ -104,15 +122,14 @@ window.CloudProgress=(()=>{
     window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);
-    api.logout();location.reload();
+    return signOut();
   }
   function retry(){
     if(expired){
       // The tab already holds the pending snapshot under the account code.
       // A guest or a different signed-in student cannot load it via this UI.
       clearTimeout(timer);current=null;
-      api.logout();location.reload();
-      return;
+      return signOut();
     }
     if(blocked){
       if(!dirty()||window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
@@ -124,7 +141,30 @@ window.CloudProgress=(()=>{
     return drain();
   }
   function mount(code,login){
-    window.StudentLogin.mount({code,login,logout:leave,retry});
+    window.StudentLogin.mount({code,login,logout:leave,retry,classSite:api.classSite,
+      canRemember:api.canRemember===true,remembered:api.remembered===true});
+  }
+  async function connected(read,signOut){
+    for(;;){
+      try{return await read();}
+      catch(error){
+        // A rejected account or an invalid profile must never be treated
+        // as an intermittent connection or silently converted to a guest.
+        const network=error?.code==='restore-unavailable'||
+          ['TypeError','AbortError','TimeoutError','NetworkError'].includes(error?.name)||
+          [408,429].includes(error?.status)||error?.status>=500;
+        if(ended||!network||!window.StudentLogin.retryConnection)throw error;
+        if(!await window.StudentLogin.retryConnection(signOut))throw Error('Cancelled');
+      }
+    }
+  }
+  function signOutWhileOpening(){
+    // A failed restore may leave the saved credentials intact without
+    // exposing the account code. Signing out is always an explicit action.
+    if(!api.code)return signOut();
+    if(sessionStorage.getItem(pendingKey())&&
+      !window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
+    return leave();
   }
   async function refreshVisible(){
     // Recheck a clean tab once when the student returns. Never replace an
@@ -151,9 +191,14 @@ window.CloudProgress=(()=>{
     }finally{checking=false;}
   }
   async function open(local,fresh){
-    const code=api.resume();
+    const ready=window.StudentLogin.checking?.();
+    let code;
+    try{
+      code=await connected(()=>api.restore?api.restore('student'):api.resume(),signOutWhileOpening);
+      if(code)head=await connected(()=>api.snapshot(),signOutWhileOpening);
+    }finally{ready?.();}
     if(!code){
-      mount('',async(code,password)=>{
+      mount('',async(code,password,remember=false)=>{
         try{
           await api.studentLogin(code,password);
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
@@ -162,7 +207,7 @@ window.CloudProgress=(()=>{
           const options=sessionStorage.getItem(pendingKey())?[]:
             local.candidates().filter(o=>!api.g12||!o.state.homework);
           const [existing,reminder]=await Promise.all([
-            options.length?api.snapshot({revisionOnly:true}):null,
+            options.length?connected(()=>api.snapshot({revisionOnly:true})):null,
             window.StudentPassword?.needed?.()
           ]);
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
@@ -194,17 +239,18 @@ window.CloudProgress=(()=>{
             const start=chosen?chosen.state:fresh();
             pending(encode(api.g12?{...start,chapter:3}:start));
           }
-          api.persist();
+          const keep=remember===true&&api.canRemember===true;
+          const saved=await api.persist(keep);
+          if(keep&&saved===false)window.alert?.('This browser could only keep you signed in for this tab.');
           location.reload();
         }catch(e){
-          api.logout();
+          if(api.code)await api.logout();
           if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
           throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
         }
       });
       return local;
     }
-    head=await api.snapshot();
     const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
     const same=copy?.revision===(head?.revision||0);
     if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){

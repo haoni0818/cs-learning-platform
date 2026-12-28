@@ -25,7 +25,10 @@ async function signIn({candidates=[],progress=200,pending=false,course='g11'}={}
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     async fetch(url,options){
       const reply=(doc,status=200)=>({ok:status===200,status,json:async()=>doc});
-      if(url.includes('signInWithPassword'))return reply({localId:'fixture',idToken:'test'});
+      if(url.includes('signInWithPassword'))return reply({localId:'fixture',idToken:'test',refreshToken:'test-refresh'});
+      if(url.startsWith('https://securetoken.googleapis.com/'))return reply({
+        user_id:'fixture',id_token:'test',refresh_token:'next-refresh',expires_in:'3600'
+      });
       assert.equal(options.headers.Authorization,'Bearer test');
       const path=url.split('/documents').at(-1);
       if(path==='/members/fixture?mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview')return reply({fields:{role:{stringValue:'student'},
@@ -71,9 +74,10 @@ test('the import check overlaps preferences, reads only revision and fails close
   }
 });
 
-async function open(server, storage=new Map(), code='student') {
+async function open(server, storage=new Map(), code='student', setup={}) {
   const app = {inert:false}, events = {};
   const document = {
+    body:{replaceChildren(){app.cleared=true;}},
     querySelector:() => app, addEventListener:(type,fn) => { events[type]=fn; },
   };
   const sessionStorage = {
@@ -97,15 +101,79 @@ async function open(server, storage=new Map(), code='student') {
       if (server.pause==='after') return stalled();
       return {...server.head};
     },
+    ...setup.api,
   };
-  const window = {ClassCloud:api,StudentLogin:{mount(ctx){ app.controls=ctx; },status(){}},addEventListener(){}};
+  const window = {ClassCloud:api,StudentLogin:{mount(ctx){ app.controls=ctx; },status(){},retryConnection:setup.retry},
+    addEventListener(type,fn){events[type]=fn;}};
   const location = {href:'https://example.invalid/',reload(){ app.reloaded=true; }};
   const context = vm.createContext({window,document,sessionStorage,URL,location,
     setTimeout(){},clearTimeout(){}});
   for (const src of modules) vm.runInContext(src,context);
-  const account = await window.CloudProgress.open({});
-  return {account,app,api,window,storage,visible:events.visibilitychange};
+  const account = await window.CloudProgress.open({candidates:()=>[]});
+  return {account,app,api,window,storage,events,visible:events.visibilitychange};
 }
+
+test('only explicit consent on an eligible host enables a remembered student login',async()=>{
+  for(const [canRemember,remember,expected] of [[true,undefined,false],[true,true,true],[true,'true',false],[false,true,false]]){
+    const calls=[];
+    const {app}=await open({},new Map(),null,{api:{
+      canRemember,async restore(role){assert.equal(role,'student');return '';},
+      async studentLogin(code){this.code=code;},persist(flag){calls.push(flag);}
+    }});
+    assert.equal(app.controls.canRemember,canRemember);
+    app.open=true;
+    await app.controls.login('fixture','test-password',remember);
+    assert.deepEqual(calls,[expected]);
+    assert.equal(app.reloaded,true);
+  }
+});
+
+test('restore and snapshot retry in place without clearing a pending tab or offering a new import',async()=>{
+  const payload=JSON.stringify({days:[202]}),key='cs-pending:/:student';
+  const initial=JSON.stringify({revision:0,payload});
+  const storage=new Map([[key,initial]]),server={};
+  let restores=0,reads=0,retries=0;
+  const result=await open(server,storage,'student',{api:{
+    remembered:true,
+    async restore(role){
+      assert.equal(role,'student');
+      if(++restores===1)throw TypeError('Offline');
+      return this.code;
+    },
+    async snapshot(){
+      if(++reads===1)throw Object.assign(Error('Unavailable'),{status:503});
+      return null;
+    },
+    logout(){assert.fail('must not sign out on a connection error');}
+  },retry:async signOut=>{
+    assert.equal(typeof signOut,'function');
+    assert.equal(storage.get(key),initial);
+    retries++;
+    return true;
+  }});
+  assert.equal(retries,2);
+  assert.equal(result.app.controls.remembered,true);
+  assert.equal(result.app.controls.login,undefined);
+  await result.account.flush();
+  assert.deepEqual(JSON.parse(server.head.payload).days,[202]);
+  assert.equal(storage.size,0);
+});
+
+test('an external student sign-out clears the view and retains unsynced work only for that account',async()=>{
+  const tab=await open({});
+  tab.account.save({days:[203]});
+  const ended=tab.events['cs-session-ended'];
+  ended({detail:{role:'teacher'}});
+  assert.equal(tab.app.cleared,undefined);
+  tab.api.code=null;
+  ended({detail:{role:'student'}});
+  assert.ok(tab.app.cleared&&tab.app.reloaded);
+  assert.equal(tab.account.save({days:[204]}),false);
+  assert.equal((await open({},tab.storage,'another')).account.read(),null);
+  const resumed=await open({},tab.storage);
+  await resumed.account.flush();
+  assert.deepEqual(JSON.parse(resumed.account.read()).days,[203]);
+});
 
 test('report only new signed-in goals after confirmed progress, never an imported goal or a raw answer',async()=>{
   const server={},storage=new Map(),today=Math.floor((Date.now()+28800000)/86400000);
@@ -258,7 +326,7 @@ test('expired sessions recover pending progress only on the same signed-in accou
   await assert.rejects(tab.account.flush(),/sign in again/);
   assert.equal(tab.app.hidden,true);
   assert.equal(tab.app.reloaded,undefined);
-  tab.app.controls.retry();
+  await tab.app.controls.retry();
   assert.equal(tab.app.reloaded,true);
   assert.equal(tab.api.code,null);
   const other = await open({},tab.storage,'another');

@@ -14,6 +14,10 @@ header strong{font-size:1.07rem}
 .signin label{display:block;margin-top:16px;font-weight:620;font-size:.92rem}
 .signin input{display:block;width:100%;min-height:48px;margin-top:6px;border-radius:10px;
   border:1px solid #bacfc3;color:#183b32;background:white;padding:10px 12px;font:inherit;font-size:1rem}
+.signin .remember{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.signin .remember input{width:18px;height:18px;min-height:0;flex:none;margin:2px 0 0;accent-color:#096854}
+.signin .remember small{display:block;font-size:.85rem;font-weight:400;color:#4f665c}
+.signin a{display:block;margin-top:16px;text-align:center;font-size:.9rem;color:#096854}
 .signin button{width:100%;padding:13px;margin:22px 0 0;background:#096854;color:white;border-color:#096854}
 .signin button:hover{background:#075744}
 .signin p[role=status]:not(:empty){margin:12px 0 0}
@@ -83,15 +87,23 @@ PAGE = """<!doctype html>
 <header><strong>CS Learning · Teacher</strong><button type="button" id="sign-out" hidden>Sign out</button></header>
 <form class="panel signin" id="signin-form" method="post" aria-labelledby="signin-heading">
   <h1 id="signin-heading">Teacher sign in</h1>
-  <p>See class progress, review homework and plan your next lesson.</p>
-  <label>Teacher code
-    <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
-  </label>
-  <label>Password
-    <input id="teacher-password" type="password" autocomplete="current-password" required>
-  </label>
-  <button id="teacher-login" type="submit" disabled>Sign in</button>
+  <div id="teacher-fields" hidden>
+    <p>By default, this tab stays signed in for up to 12 hours. Sign out on shared devices.</p>
+    <label>Teacher code
+      <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
+    </label>
+    <label>Password
+      <input id="teacher-password" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="remember" id="teacher-remember-option" hidden>
+      <input id="teacher-remember" type="checkbox" autocomplete="off">
+      <span>Keep me signed in for 30 days<small>Only on your own device.</small></span>
+    </label>
+    <button id="teacher-login" type="submit" disabled>Sign in</button>
+    <a id="teacher-class-site" referrerpolicy="no-referrer" hidden>Use the class site for 30-day sign-in</a>
+  </div>
   <p id="signin-status" role="status"></p>
+  <button id="teacher-retry" type="button" hidden>Retry</button>
   <noscript>Enable JavaScript to sign in.</noscript>
 </form>
 <section id="dashboard" hidden aria-labelledby="class-heading">

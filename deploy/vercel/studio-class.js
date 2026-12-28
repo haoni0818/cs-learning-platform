@@ -88,7 +88,7 @@ window.StudioClass=(()=>{
       // current approved version, including any teacher-reviewed wording.
       const row=codes.parse(id);
       if(!row?.post)return;
-      const url='https://haoni0818.github.io/cs-learning-platform/#studio/class/'+row.post;
+      const url=(window.ClassCloud?.classSite||'https://haoni0818.github.io/cs-learning-platform/')+'#studio/class/'+row.post;
       try{await navigator.clipboard.writeText(url);buttonCopy.textContent='Link copied';}
       catch{
         field.value=url;field.hidden=false;field.focus();field.select();

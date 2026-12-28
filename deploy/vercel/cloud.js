@@ -6,7 +6,18 @@ window.ClassCloud=(()=>{
   const documents='projects/'+project+'/databases/(default)/documents';
   const rest='https://firestore.googleapis.com/v1/'+documents;
   const auth='https://identitytoolkit.googleapis.com/v1/accounts:';
+  const exchangeURL='https://securetoken.googleapis.com/v1/token?key='+key;
   const tab='cs-session:'+project+':'+new URL('./',location.href).pathname;
+  const tabLife=12*3600000,deviceLife=30*86400000;
+  const tabKey=role=>role==='teacher'?tab+':teacher':tab;
+  const marker=role=>tab+':active:'+role;
+  const site=new URL(location.href),dedicated='https://'+project+'.web.app';
+  // Storage is origin-wide, even when the site lives in a subdirectory.
+  // Never persist a refresh credential on a shared GitHub Pages origin.
+  const canRemember=(()=>{
+    if(site.origin!==dedicated)return false;
+    try{return !!(globalThis.localStorage&&globalThis.indexedDB&&globalThis.crypto?.subtle&&crypto.randomUUID);}catch{return false;}
+  })();
   // This is a display filter for an authenticated teacher. The URL never
   // grants a role or selects a different student's session.
   const includeTest=new URL(location.href).searchParams.get('includeTest')==='1';
@@ -25,19 +36,21 @@ window.ClassCloud=(()=>{
   async function request(url,method='GET',body,token,keepalive=false){
     const headers={};
     if(token)headers.Authorization='Bearer '+token;
-    if(body!==undefined)headers['Content-Type']='application/json';
+    const form=url===exchangeURL&&typeof URLSearchParams==='function';
+    if(body!==undefined)headers['Content-Type']=form?'application/x-www-form-urlencoded':'application/json';
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),18000);
     try{
       const r=await fetch(url,{method,headers,keepalive,credentials:'omit',cache:'no-store',redirect:'error',
-        referrerPolicy:'no-referrer',signal:controller.signal,body:body===undefined?undefined:JSON.stringify(body)});
+        referrerPolicy:'no-referrer',signal:controller.signal,
+        body:form?new URLSearchParams(body).toString():JSON.stringify(body)});
       if(!r.ok){
         const e=new Error('Request failed');
         e.status=r.status;
         if(r.status===400||r.status===409){
           const failure=(await r.json()).error;
           e.reason=failure?.status;
-          if(url.startsWith(auth)&&typeof failure?.message==='string')
+          if((url.startsWith(auth)||url===exchangeURL)&&typeof failure?.message==='string')
             e.authReason=/^([A-Z_]+)(?:\s*:|$)/.exec(failure.message)?.[1];
         }
         throw e;
@@ -45,80 +58,283 @@ window.ClassCloud=(()=>{
       return await r.json();
     }finally{clearTimeout(timer);}
   }
+  let epoch=0,restoring=null,expiry;
+  const ended=()=>Object.assign(Error('Please sign in again.'),{expired:true});
   function credentials(reply,code,role){
-    return {uid:reply.localId,token:reply.idToken,refresh:reply.refreshToken,code,role,
-      renew:Date.now()+3300000,until:Date.now()+12*3600000};
+    const issued=Date.now();
+    return {uid:reply.localId,token:reply.idToken,refresh:reply.refreshToken,code,role,issued,
+      renew:issued+3300000,until:issued+tabLife};
+  }
+  function selected(role){
+    try{return localStorage.getItem(marker(role));}catch{return null;}
+  }
+  const matches=a=>!a.sid||selected(a.role)===a.sid;
+  const active=a=>a===account||a===restoring;
+  // A random, non-secret selector synchronises tabs. Only the dedicated
+  // origin stores a device credential. The refresh token stays out of web
+  // storage, and the per-record key cannot be exported. This is not an XSS
+  // boundary: scripts on the dedicated origin must still be trusted.
+  function vault(operation,sid,value){
+    return new Promise((resolve,reject)=>{
+      if(!canRemember)return reject(Error('Device storage unavailable.'));
+      const open=indexedDB.open(tab+':credentials',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('sessions');
+      open.onerror=open.onblocked=()=>reject(Error('Device storage unavailable.'));
+      open.onsuccess=()=>{
+        const db=open.result;
+        try{
+          const tx=db.transaction('sessions',operation==='get'?'readonly':'readwrite');
+          const store=tx.objectStore('sessions');
+          const req=operation==='put'?store.put(value,sid):store[operation](sid);
+          tx.oncomplete=()=>resolve(req.result);
+          tx.onabort=tx.onerror=()=>reject(Error('Device storage unavailable.'));
+        }catch(error){reject(error);}
+        finally{db.close();}
+      };
+    });
+  }
+  const removeVault=sid=>sid?.startsWith('device:')&&canRemember?
+    vault('delete',sid).catch(()=>{}):undefined;
+  async function seal(a){
+    const {role,uid,code,issued,until,refresh,sid}=a;
+    const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const plain=new TextEncoder().encode(JSON.stringify({role,uid,code,issued,until,refresh,sid}));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
+    await vault('put',sid,{data,iv,key});
+  }
+  async function unseal(sid){
+    const item=await vault('get',sid);
+    if(!item)throw ended();
+    try{
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:item.iv},item.key,item.data);
+      const saved=JSON.parse(new TextDecoder().decode(plain));
+      if(saved.sid!==sid)throw ended();
+      return saved;
+    }catch{throw ended();}
   }
   function remember(a){
-    if(a.role==='student')sessionStorage.setItem(tab,JSON.stringify(a));
+    if(a.device)return seal(a);
+    sessionStorage.setItem(tabKey(a.role),JSON.stringify(a));
   }
-  function persist(){
-    if(account?.role!=='student')return;
+  function watchExpiry(){
+    clearTimeout(expiry);
+    if(!account||!window.setTimeout)return;
+    const remaining=account.until-Date.now();
+    if(remaining<=0||!matches(account)){expire(account);return;}
+    expiry=window.setTimeout(watchExpiry,Math.min(remaining,2147483647));
+  }
+  function use(a){
+    account=persisted=a;
+    if(a.role==='student'&&a.course==='g12'&&window.P3Pairs)roundReports??=startRoundReports(a.uid);
+    watchExpiry();
+  }
+  function activate(a){
+    const previous=selected(a.role);
+    if(a.sid)localStorage.setItem(marker(a.role),a.sid);
+    if(previous!==a.sid)removeVault(previous);
+    persisted=a;
+    watchExpiry();
+  }
+  function saveTab(a){
+    a.device=false;a.until=a.issued+tabLife;
+    try{
+      if(globalThis.localStorage&&globalThis.crypto?.randomUUID)a.sid='tab:'+crypto.randomUUID();
+    }catch{}
+    remember(a);
+    try{activate(a);}catch{
+      delete a.sid;
+      remember(a);persisted=a;
+    }
+  }
+  async function saveDevice(a){
+    const sid='device:'+crypto.randomUUID();
+    const saved={...a,device:true,sid,until:a.issued+deviceLife};
+    try{
+      await seal(saved);
+      if(a!==account)throw ended();
+      sessionStorage.removeItem(tabKey(a.role));
+      Object.assign(a,saved);
+      activate(a);
+      return true;
+    }catch(error){
+      await removeVault(sid);
+      if(a!==account)throw ended();
+      delete a.sid;saveTab(a);return false;
+    }
+  }
+  function persist(rememberDevice=false){
+    const a=account;
+    if(!a||Date.now()>=a.until)throw ended();
     freshLogin=null;
-    remember(account);
-    persisted=account;
+    if(persisted===a)return !!a.device===(rememberDevice===true);
+    if(rememberDevice===true&&canRemember&&a.refresh)return saveDevice(a);
+    saveTab(a);
+    return rememberDevice!==true;
   }
-  async function token(a){
-    if(!a||Date.now()>a.until){paperImages.delete(a);throw Error('Please sign in again.');}
-    if(Date.now()<a.renew)return a.token;
+  // Leaving a page clears its active UI and in-memory privileges. Only an
+  // explicit sign-out or confirmed invalidation destroys the stored session.
+  function suspend(){
+    epoch++;
+    clearTimeout(expiry);
+    roundReports?.stop();roundReports=null;
+    paperImages.delete(account);
+    freshLogin=null;persisted=null;restoring=null;
+    account=null;anonymous=null;
+  }
+  function discard(role,sid){
+    if(!['teacher','student'].includes(role))return;
+    try{
+      sessionStorage.removeItem(tabKey(role));
+      if(role==='student')sessionStorage.removeItem(tab+':review');
+    }catch{}
+    if(sid&&selected(role)===sid)try{localStorage.removeItem(marker(role));}catch{}
+    return removeVault(sid);
+  }
+  function logout(role){
+    const a=account||restoring;
+    role=role||a?.role;
+    if(a&&a.role!==role)return;
+    const saved=persisted||restoring;
+    suspend();
+    if(a&&!saved)return; // An aborted sign-in cannot erase another tab's session.
+    return discard(role,saved?.sid??(!a&&role?selected(role):null));
+  }
+  function expire(a){
+    if(!active(a))return;
+    const notify=a===account;
+    logout(a.role);
+    if(notify&&window.dispatchEvent)
+      window.dispatchEvent(new CustomEvent('cs-session-ended',{detail:{role:a.role}}));
+  }
+  window.addEventListener?.('storage',event=>{
+    const a=account||restoring;
+    if(a?.sid&&(event.key===null||event.key===marker(a.role))&&!matches(a))expire(a);
+  });
+  window.addEventListener?.('pageshow',watchExpiry);
+  function validSaved(a,role,device){
+    const limit=device?deviceLife:tabLife;
+    return !!a&&a.role===role&&/^[a-zA-Z0-9_-]{1,128}$/.test(a.uid||'')&&
+      /^CS-[A-F0-9]{8}$/.test(a.code||'')&&Number.isFinite(a.issued)&&a.issued<=Date.now()&&
+      Number.isFinite(a.until)&&a.until<=a.issued+limit&&a.until>Date.now()&&
+      (device?typeof a.refresh==='string'&&!!a.refresh:!a.device&&typeof a.token==='string'&&!!a.token)&&matches(a);
+  }
+  function readTab(role){
+    try{
+      const key=tabKey(role),a=JSON.parse(sessionStorage.getItem(key));
+      if(!a)return null;
+      a.issued??=a.until-tabLife; // Old student tab records.
+      if(validSaved(a,role,false))return a;
+      sessionStorage.removeItem(key);
+      if(role==='student'){
+        sessionStorage.removeItem(tab+':review');
+        if(a.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
+      }
+    }catch{}
+    return null;
+  }
+  function resume(){
+    // Synchronous legacy callers can only restore a current student tab.
+    const a=readTab('student');
+    if(!a)return '';
+    suspend();use(a);return a.code;
+  }
+  async function verifyMember(a){
+    const fields='?mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview';
+    const record=await request(rest+'/members/'+a.uid+fields,'GET',undefined,a.token);
+    if(record.fields?.role?.stringValue!==a.role||record.fields?.code?.stringValue!==a.code)throw ended();
+    a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
+    delete a.preview;
+    if(a.role==='student'&&record.fields.preview?.booleanValue===true)a.preview=true;
+  }
+  async function renew(a){
+    if(!active(a)||!matches(a)||!a.refresh||Date.now()>=a.until)throw ended();
+    const refresh=a.device?(await unseal(a.sid)).refresh:a.refresh;
+    const r=await request(exchangeURL,'POST',{grant_type:'refresh_token',refresh_token:refresh});
+    if(!active(a)||!matches(a)||r.user_id!==a.uid||!r.id_token||!r.refresh_token||
+      Date.now()>=a.until)throw ended();
+    a.token=r.id_token;a.refresh=r.refresh_token;
+    a.renew=Date.now()+Math.max(1000,Math.min(3300000,(Number(r.expires_in)||3600)*1000-60000));
+    // Save a rotated credential even if the following member read is offline.
+    if(a===persisted||a===restoring)await remember(a);
+    if(!active(a)||!matches(a))throw ended();
+    return a.token;
+  }
+  const invalidSession=e=>e.expired||[401,403,404].includes(e.status)||
+    ['INVALID_REFRESH_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND','INVALID_GRANT',
+      'INVALID_USER_TOKEN','INVALID_ID_TOKEN','MISSING_REFRESH_TOKEN'].includes(e.authReason);
+  function exchange(a){
+    // Two remembered tabs must not rotate the same refresh token at once.
+    const locks=globalThis.navigator?.locks;
+    return a.device&&locks?locks.request(tab+':refresh:'+a.role,()=>renew(a)):renew(a);
+  }
+  async function token(a,rejected){
+    if(!a||Date.now()>=a.until||!matches(a)){
+      if(a)expire(a);
+      throw ended();
+    }
+    if(a.token!==rejected&&Date.now()<a.renew)return a.token;
     if(renewal?.user===a)return renewal.task;
-    const task=(async()=>{
-      const r=await request('https://securetoken.googleapis.com/v1/token?key='+key,'POST',
-        {grant_type:'refresh_token',refresh_token:a.refresh});
-      if(a!==account||r.user_id!==a.uid)throw Error('Please sign in again.');
-      a.token=r.id_token;a.refresh=r.refresh_token;a.renew=Date.now()+3300000;
-      if(persisted===a)remember(a);
-      return a.token;
-    })();
+    const task=exchange(a);
     renewal={user:a,task};
     try{return await task;}
-    catch(error){paperImages.delete(a);throw error;}
-    finally{if(renewal?.task===task)renewal=null;}
+    catch(error){
+      paperImages.delete(a);
+      if(invalidSession(error)){expire(a);throw ended();}
+      throw error;
+    }finally{if(renewal?.task===task)renewal=null;}
+  }
+  async function restore(role='student'){
+    if(!['student','teacher'].includes(role))return '';
+    suspend();
+    const ticket=++epoch;
+    let a=readTab(role);
+    const sid=selected(role);
+    try{
+      if(!a&&canRemember&&sid?.startsWith('device:')){
+        a=await unseal(sid);
+        if(!validSaved(a,role,true))throw ended();
+        a.device=true;
+      }
+      if(!a||ticket!==epoch)return '';
+      restoring=a;
+      // A fresh Firebase token detects revoked credentials even while a
+      // previously issued ID token could still be accepted by Firestore.
+      if(a.refresh)await exchange(a);
+      else if(Date.now()>=a.renew)throw ended();
+      if(ticket!==epoch||!matches(a))return '';
+      await verifyMember(a);
+      if(ticket!==epoch||!matches(a))return '';
+      if(Date.now()>=a.until)throw ended();
+      use(a);return a.code;
+    }catch(error){
+      if(ticket!==epoch)return '';
+      if(invalidSession(error)){
+        await discard(role,a?.sid||sid);
+        return '';
+      }
+      throw Object.assign(Error('Could not restore this session. Check your connection and try again.'),
+        {name:error.name,status:error.status,code:'restore-unavailable'});
+    }finally{if(restoring===a)restoring=null;}
   }
   async function login(code,password,role){
     code=code.toUpperCase().trim();
     if(!/^CS-[A-F0-9]{8}$/.test(code)||!password)throw Error('Check your code and password.');
+    const ticket=++epoch;
+    restoring=null;
     try{
       const reply=await request(auth+'signInWithPassword?key='+key,'POST',
         {email:code.toLowerCase()+'@class.invalid',password,returnSecureToken:true});
       const a=credentials(reply,code,role);
-      const fields='?mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview';
-      const record=await request(rest+'/members/'+a.uid+fields,'GET',undefined,a.token);
-      if(record.fields.role.stringValue!==role||record.fields.code.stringValue!==code)throw Error();
-      a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
-      if(role==='student'&&record.fields.preview?.booleanValue===true)a.preview=true;
-      roundReports?.stop();roundReports=null;
-      paperImages.delete(account);
+      await verifyMember(a);
+      if(ticket!==epoch)throw ended();
+      suspend();
       account=a;
-      persisted=null;
       freshLogin=role==='student'?{user:a,until:Date.now()+5*60000}:null;
     }catch(e){
-      throw Error(e.status===400||e.status===403||e.status===404||e.message===''
+      throw Error(e.status===400||e.status===403||e.status===404||e.message===''||e.expired
         ?'Check your code, password and sign-in page.':'Could not sign in. Check your connection and try again.');
     }
-  }
-  function logout(){
-    roundReports?.stop();roundReports=null;
-    paperImages.delete(account);
-    if(account?.role==='student')try{sessionStorage.removeItem(tab);sessionStorage.removeItem(tab+':review');}catch{}
-    freshLogin=null;persisted=null;
-    account=null;anonymous=null;
-  }
-  function resume(){
-    freshLogin=null;
-    try{
-      const a=JSON.parse(sessionStorage.getItem(tab));
-      if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){
-        paperImages.delete(account);
-        account=persisted=a;
-        if(a.course==='g12'&&window.P3Pairs)roundReports??=startRoundReports(a.uid);
-        return a.code;
-      }
-      if(a?.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
-      if(a)sessionStorage.removeItem(tab);
-      sessionStorage.removeItem(tab+':review');
-    }catch{}
-    return '';
   }
   // A review code selects public topics. Its checksum catches a code handed
   // to the wrong student. It grants no access and never travels in a request.
@@ -172,7 +388,7 @@ window.ClassCloud=(()=>{
         fields:{uid:str(a.uid),version:num(version),submitted:str(receipt.submitted),answers:{mapValue:{fields:answers}}}},
         updateTransforms:transform,currentDocument:{exists:false}});
     }
-    const reply=await request(rest+':commit','POST',{writes},await token(a));
+    const reply=await classRequest(a,':commit','POST',{writes});
     return {payload,revision,version,stamp:reply.writeResults[0].updateTime};
   }
   const previewStudent=a=>a?.role==='student'&&a.preview===true;
@@ -188,7 +404,8 @@ window.ClassCloud=(()=>{
     }
     const write={update:{name:documents+'/ratings/'+id,fields:{activity:str(activity),
       stars:num(stars),comment:str(comment)}},currentDocument:{exists:false},updateTransforms:transform};
-    await request(rest+':commit','POST',{writes:[write]},await token(account||anonymous));
+    if(account)await classRequest(account,':commit','POST',{writes:[write]});
+    else await request(rest+':commit','POST',{writes:[write]},await token(anonymous));
   }
   // A dashboard opens multiple reports together. Share only an in-flight
   // roster read for this session, with the same test-account visibility.
@@ -214,7 +431,7 @@ window.ClassCloud=(()=>{
     do{
       if(account!==a)throw Error('Signed out');
       const query='?pageSize=250'+mask+(page?'&pageToken='+encodeURIComponent(page):'');
-      const data=await request(rest+'/'+collection+query,'GET',undefined,await token(a));
+      const data=await classRequest(a,'/'+collection+query,'GET');
       rows.push(...data.documents||[]);
       page=data.nextPageToken;
     }while(page);
@@ -498,13 +715,19 @@ window.ClassCloud=(()=>{
     if(a.role==='student'&&a.course==='g12')throw Error('Use your G11 account for Question Studio.');
     return a;
   }
-  async function classRequest(a,path,method,body,keepalive=false){
-    const bearer=await token(a);
+  async function classRequest(a,path,method,body,keepalive=false,rejected){
+    const bearer=await token(a,rejected);
     if(account!==a)throw Error('Signed out');
     let result;
     try{result=await request(rest+path,method,body,bearer,keepalive);}
     catch(error){
       if(error.status===401||error.status===403)paperImages.delete(a);
+      // A 401 is a definite rejection. Never replay uncertain writes or
+      // treat a normal Rules denial (e.g. a stale draft) as a bad token.
+      if(error.status===401&&!rejected&&a===account&&a.refresh)
+        return classRequest(a,path,method,body,keepalive,bearer);
+      if(persisted===a&&(error.status===401||error.status===403&&method==='GET'&&
+        (path==='/progress/'+a.uid||path.startsWith('/members?'))))expire(a);
       throw error;
     }
     if(account!==a)throw Error('Signed out');
@@ -594,12 +817,18 @@ window.ClassCloud=(()=>{
       const next=credentials(result,a.code,'student');
       next.course=a.course;
       if(previewStudent(a))next.preview=true;
-      next.until=a.until;
+      next.until=a.until;next.issued=a.issued;
+      next.device=a.device;next.sid=a.sid;
       if(persisted===a){
-        try{remember(next);}
+        try{
+          if(!matches(a))throw changed();
+          await remember(next);
+          if(a!==account||!matches(a))throw changed();
+        }
         catch{
           // The Auth change succeeded. Never leave an old token for reload.
-          logout();throw changed();
+          if(a===account)logout();
+          throw changed();
         }
         persisted=next;
       }
@@ -1697,12 +1926,14 @@ window.ClassCloud=(()=>{
     get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
-    assist:localAssistant(),classSite:'https://haoni0818.github.io/cs-learning-platform/',
+    assist:localAssistant(),classSite:site.origin===dedicated||site.hostname==='haoni0818.github.io'&&
+      /^cs9618-feedback-[a-z0-9]+$/.test(project)?dedicated+'/':'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),losslessImage,
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
-    resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
+    canRemember,get remembered(){return !!account?.device;},
+    resume,restore,persist,suspend,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
     attendance,checkIn,readAttendance,
     rate,get code(){return account?.code;}});
 })();

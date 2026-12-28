@@ -1,15 +1,18 @@
 'use strict';
 
-// Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
-// and transport. No credential or class snapshot is written to browser storage.
+// Only ClassCloud handles authentication and transport. The dashboard keeps
+// class snapshots in memory and rechecks teacher access before displaying them.
 (() => {
   const el = id => document.getElementById(id);
   const cloud = window.ClassCloud;
   const form = el('signin-form'), login = el('teacher-login'), password = el('teacher-password');
   const code = el('teacher-code'), message = el('signin-status'), dashboard = el('dashboard');
+  const fields = el('teacher-fields'), retry = el('teacher-retry');
+  const remember = el('teacher-remember');
   const refresh = el('refresh-class'), logout = el('sign-out'), checked = el('class-status');
   const interval = 90000;
   let epoch = 0, signedIn = false, reading = false, timer = null, dueAt = 0;
+  let tabWarning = '';
   let previous = null, lastCheck = '', idleAfter = 0, interaction = 0, report = '';
   const canPoll = () => signedIn && !dashboard.hidden && !document.hidden &&
     globalThis.navigator?.onLine !== false;
@@ -31,7 +34,7 @@
     const reason = pauseReason();
     const suffix = reason ? 'Auto-refresh paused · ' + reason + '. Use Refresh class to check now.' :
       'Checks every 90 seconds while idle';
-    const text = report + ' · ' + suffix;
+    const text = tabWarning + report + ' · ' + suffix;
     if (checked.textContent !== text) checked.textContent = text;
   }
   const inspecting = () => Date.now() < idleAfter || !!pauseReason();
@@ -86,23 +89,45 @@
       el(id).replaceChildren();
     }
   }
-  function sessionEnd(note = '', error = false) {
+  function showLogin(note = '', error = false) {
+    logout.hidden = retry.hidden = true;
+    form.reset();
+    password.value = code.value = '';
+    remember.checked = remember.disabled = false;
+    el('teacher-remember-option').hidden = cloud.canRemember !== true;
+    form.hidden = fields.hidden = false;
+    login.disabled = code.disabled = password.disabled = false;
+    message.className = error ? 'wrong' : '';
+    message.textContent = note;
+  }
+  function showOpening(note, failed = false) {
+    fields.hidden = true;
+    login.disabled = code.disabled = password.disabled = true;
+    logout.hidden = !signedIn && !failed;
+    retry.hidden = !failed;
+    message.className = failed ? 'wrong' : '';
+    message.textContent = note;
+  }
+  function sessionEnd(note = '', error = false, action = 'logout') {
     // Invalidate a pending read before touching the UI or the auth adapter.
-    epoch++;
+    const ticket = ++epoch;
     signedIn = false;
     pauseTimer();
     reading = false;
     previous = null;
-    report = lastCheck = '';
+    tabWarning = report = lastCheck = '';
     resetScreen();
-    logout.hidden = true;
-    form.reset();
-    password.value = code.value = '';
-    form.hidden = false;
-    login.disabled = code.disabled = password.disabled = false;
-    message.className = error ? 'wrong' : '';
-    message.textContent = note;
-    try { cloud.logout(); } catch { login.disabled = true; message.textContent = 'Reload to sign in again.'; }
+    showLogin(note, error);
+    const failed = () => {
+      if (ticket !== epoch) return;
+      login.disabled = true;
+      message.className = 'wrong';
+      message.textContent = 'Could not finish signing out. Reload and try again.';
+    };
+    try {
+      if (action === 'suspend') cloud.suspend?.();
+      if (action === 'logout') cloud.logout('teacher')?.catch(failed);
+    } catch { failed(); }
   }
   function showCodes(id, label, codes) {
     const host = el(id);
@@ -200,6 +225,7 @@
       // The role has been verified. Start the summary reads now, but keep all
       // reports and marking controls hidden until the class check succeeds.
       const opening = dashboard.hidden;
+      if (opening) showOpening('Loading class…');
       const summary = opening ? window.TeacherDashboard?.prepare?.() : null;
       let snapshot;
       try { snapshot = await cloud.readClass(); }
@@ -207,9 +233,10 @@
         if (ticket !== epoch) return;
         const lostAccess = [400,401,403].includes(err?.status) ||
           ['Please sign in again.','Signed out','Sign in as a teacher.'].includes(err?.message);
-        if (lostAccess || previous === null) {
-          sessionEnd(lostAccess ? 'Please sign in again.' :
-            'Could not load the class. Check your connection and sign in again.', true);
+        if (lostAccess) {
+          sessionEnd('Please sign in again.', true);
+        } else if (opening) {
+          showOpening('Could not load the class. Check your connection and retry.', true);
         } else {
           report = 'Refresh unavailable.' + (lastCheck ? ' Showing the class as of ' + lastCheck + ' Shanghai.' : '');
         }
@@ -266,13 +293,31 @@
       }
     }
   }
+  async function restore() {
+    if (!cloud.restore) return showLogin();
+    const ticket = ++epoch;
+    showOpening('Checking your teacher session…');
+    try {
+      const account = await cloud.restore('teacher');
+      if (ticket !== epoch) return;
+      if (!account) return showLogin();
+      signedIn = true;
+      await loadClass(ticket);
+    } catch {
+      if (ticket === epoch) showOpening('Could not verify your session. Check your connection and retry.', true);
+    }
+  }
+  retry.onclick = () => {
+    if (!retry.hidden) return signedIn ? loadClass(epoch) : restore();
+  };
   form.onsubmit = async e => {
     e.preventDefault();
     if (login.disabled || signedIn) return;
     const account = code.value.trim().toUpperCase();
     if (!account || !password.value) return;
+    const keep = cloud.canRemember === true && remember.checked === true;
     const ticket = ++epoch;
-    login.disabled = code.disabled = password.disabled = true;
+    login.disabled = code.disabled = password.disabled = remember.disabled = true;
     message.className = '';
     message.textContent = 'Signing in…';
     try {
@@ -280,13 +325,19 @@
       password.value = '';
       await ready;
       if (ticket !== epoch) return;
+      let warning = '';
+      try {
+        const saved = await cloud.persist?.(keep);
+        if (saved === false) warning = '30-day sign-in unavailable. This tab stays signed in for up to 12 hours. ';
+      } catch { warning = 'Sign in again after reloading. '; }
+      if (ticket !== epoch) return;
+      tabWarning = warning;
       signedIn = true;
       code.value = '';
-      logout.hidden = false;
-      message.textContent = 'Loading class…';
       await loadClass(ticket);
-    } catch {
-      if (ticket === epoch) sessionEnd('Sign-in failed. Check your teacher code and password.', true);
+    } catch (err) {
+      if (ticket === epoch) sessionEnd(err?.message === 'Could not sign in. Check your connection and try again.'
+        ? err.message : 'Sign-in failed. Check your teacher code and password.', true);
     }
   };
   refresh.onclick = () => {
@@ -299,11 +350,28 @@
     sessionEnd('Signed out.');
     code.focus();
   };
-  // Do not leave a rendered class in the back/forward cache.
-  window.addEventListener('pagehide', () => sessionEnd());
   if (window.top !== window.self || !cloud ||
       !['teacherLogin','readClass','logout'].every(key => typeof cloud[key] === 'function')) {
     message.textContent = 'Open the teacher page directly and reload to sign in.';
     code.disabled = password.disabled = true;
-  } else login.disabled = false;
+    return;
+  }
+  if (window.location?.origin === 'https://haoni0818.github.io' && cloud.classSite) {
+    const destination = new URL('teacher.html', cloud.classSite);
+    if (destination.protocol === 'https:' && destination.hostname.endsWith('.web.app')) {
+      const site = el('teacher-class-site');
+      site.href = destination.href;
+      site.hidden = false;
+    }
+  }
+  // Never leave class data in the back/forward cache. Recheck the account
+  // before showing the class on a browser back/forward navigation too.
+  window.addEventListener('pagehide', () => sessionEnd('', false, 'suspend'));
+  window.addEventListener('pageshow', event => { if (event.persisted) return restore(); });
+  window.addEventListener('cs-session-ended', event => {
+    if (event.detail?.role !== 'teacher') return;
+    sessionEnd('Please sign in again.', true, 'ended');
+    window.location?.reload?.();
+  });
+  restore();
 })();

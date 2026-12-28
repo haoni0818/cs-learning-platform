@@ -82,13 +82,33 @@ window.StudentLogin = (() => {
       show.title = label;
     }
     reveal(false);
+    let remember;
+    if(ctx.canRemember){
+      const label = add(form, 'label', 'student-remember');
+      remember = add(label, 'input');
+      remember.id = 'student-remember';
+      remember.type = 'checkbox';
+      remember.autocomplete = 'off';
+      remember.checked = false;
+      const copy = add(label, 'span', '', 'Keep me signed in for 30 days');
+      add(copy, 'small', '', 'Only on your personal device.');
+    }
     const warning = add(form, 'div', 'student-login-error');
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(main, 'p', 'student-note', 'Your teacher sees goals completed after sign-in. Copying local progress is optional.');
+    add(main, 'p', 'student-note', 'Your teacher sees completed goals. Copying local progress is optional.');
     const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
     icon(openLocal, 'M9 5 16 12 9 19');
+    let transfer;
+    if (location.origin === 'https://haoni0818.github.io' && /^https:\/\/[a-z0-9-]+\.web\.app\/$/.test(ctx.classSite)) {
+      transfer = add(main, 'p', 'student-transfer');
+      const link = add(transfer, 'a', '', 'Use the class site for 30-day sign-in.');
+      link.href = ctx.classSite;
+      link.rel = 'noreferrer';
+      link.referrerPolicy = 'no-referrer';
+      add(transfer, 'span', '', 'Guest progress stays here.');
+    }
 
     // Keep the existing switcher, active code, create button and click handlers.
     const local = add(panel, 'section', 'student-body student-local');
@@ -96,6 +116,7 @@ window.StudentLogin = (() => {
     local.append(...existing);
     function switchView(profiles) {
       hidePassword();
+      if (remember) remember.checked = false;
       warning.textContent = '';
       heading.textContent = profiles ? 'Local profiles' : 'Student sign in';
       main.hidden = profiles;
@@ -110,6 +131,8 @@ window.StudentLogin = (() => {
     }
     function busy(pending) {
       openLocal.disabled = pending;
+      if (transfer) transfer.inert = pending;
+      if (remember) remember.disabled = pending;
       code.disabled = password.disabled = show.disabled = submit.disabled = pending;
       submit.textContent = pending ? 'Signing in…' : 'Sign in';
       form.setAttribute('aria-busy', String(pending));
@@ -136,7 +159,7 @@ window.StudentLogin = (() => {
       warning.textContent = '';
       busy(true);
       try {
-        const result = ctx.login(code.value, password.value);
+        const result = ctx.login(code.value, password.value, remember?.checked === true);
         hidePassword();
         await result;
       } catch (error) {
@@ -147,6 +170,46 @@ window.StudentLogin = (() => {
         password.focus();
       }
     };
+  }
+
+  // Keep the local profile switcher inactive until the account check finishes.
+  function checking() {
+    const launch = document.querySelector('#profile');
+    const {disabled, textContent} = launch;
+    launch.disabled = true;
+    launch.textContent = 'Checking…';
+    return () => {
+      launch.disabled = disabled;
+      launch.textContent = textContent;
+    };
+  }
+
+  // Wait for a connection without opening a guest profile or displaying any
+  // cached work. During an initial login the student may instead cancel it.
+  function retryConnection(signOut) {
+    return new Promise(resolve => {
+      const panel = add(document.body, 'dialog', 'student-account student-reconnect');
+      const body = add(panel, 'div', 'student-body');
+      add(body, 'h2', '', 'Check your connection').id = 'student-reconnect-heading';
+      panel.setAttribute('aria-labelledby', 'student-reconnect-heading');
+      add(body, 'p', 'student-note', 'We couldn’t reach your account. Keep this tab open to retry automatically when you’re online.');
+      const retry = button(body, 'primary', 'Retry', reconnect);
+      retry.autofocus = true;
+      button(body, 'student-signout', signOut ? 'Sign out' : 'Cancel', signOut || (() => finish(false)));
+      function reconnect() { finish(true); }
+      function finish(retry) {
+        window.removeEventListener('online', reconnect);
+        panel.close();
+        panel.remove();
+        resolve(retry);
+      }
+      panel.oncancel = event => {
+        event.preventDefault();
+        if (!signOut) finish(false);
+      };
+      panel.showModal();
+      window.addEventListener('online', reconnect);
+    });
   }
 
   function status(message, isError = false) {
@@ -168,6 +231,7 @@ window.StudentLogin = (() => {
     const body = add(panel, 'div', 'student-body');
     const profile = add(body, 'section', 'student-sync');
     add(profile, 'strong', '', ctx.code);
+    add(profile, 'span', '', ctx.remembered ? 'Remembered on this device' : 'Signed in for this tab only');
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
@@ -212,5 +276,5 @@ window.StudentLogin = (() => {
     else guest(launch, ctx);
   }
 
-  return Object.freeze({mount, status});
+  return Object.freeze({mount, status, checking, retryConnection});
 })();

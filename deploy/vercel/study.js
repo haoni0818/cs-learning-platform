@@ -2345,12 +2345,12 @@
     }catch{
       topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
       button(app,'primary','Retry',()=>location.reload());
-      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{
+      if(window.ClassCloud?.code)button(app,'exit','Sign out',async()=>{
         const code=window.ClassCloud.code;
         if(window.G12Homework?.hasPending?.(code)&&
           !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
         window.G12Homework?.clearPending?.(code);
-        window.ClassCloud.logout();location.reload();
+        await window.ClassCloud.logout('student');location.reload();
       });
     }
   }
