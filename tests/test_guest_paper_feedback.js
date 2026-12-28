@@ -17,10 +17,10 @@ const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
   [ids[0]]:{mark:4,comment:''},[ids[1]]:{mark:2,comment:'<img> Check your units.'},
 }});
 
-async function mount(data,options={},store=new Map()){
+async function mount(data,options={},store=new Map(),adapter){
   const events={};
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
-  const window={addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
+  const window={ClassCloud:adapter,addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
   class Observer{observe(){}disconnect(){}}
   class Element{
     children=[];style={};clientWidth=0;isConnected=true;
@@ -45,6 +45,27 @@ async function mount(data,options={},store=new Map()){
   await tick();
   return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage};
 }
+
+test('only cloud images use VP8L and private JSON stays PNG-only even with a signed-in adapter',async()=>{
+  const url='data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
+  const mixed=structuredClone(pack);
+  mixed.items[0].images=[url];
+  let calls=0;
+  const adapter={losslessImage(src){
+    assert.equal(src,url);calls++;
+    return {width:1,height:1,blob:new Blob([Buffer.from(src.split(',')[1],'base64')],{type:'image/webp'})};
+  }};
+  const {get,window,store}=await mount({pack:mixed,versions:[]},{},new Map(),adapter);
+  const answer=get('.pp-answer');
+  answer.value='Keep this draft';answer.oninput();
+  assert.throws(()=>window.PaperPack.parsePack(mixed,true));
+  assert.equal(calls,1);
+  const saved=JSON.stringify([...store]);
+  assert.match(saved,/Keep this draft/);
+  assert.doesNotMatch(saved,/image\/(png|webp)/);
+  const reopened=await mount({pack,versions:[]},{},store);
+  assert.equal(reopened.get('.pp-answer').value,'Keep this draft');
+});
 
 test('G11 keeps an earlier on-time receipt visible after marking a later revision',async()=>{
   const last={...returned(),version:2};

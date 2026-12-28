@@ -317,6 +317,12 @@
         }});
     }
   }
+  function validImage(url){
+    if(typeof url!=='string')return false;
+    if(url.startsWith('data:image/webp;base64,'))
+      return cloud.losslessImage?.(url)?.blob?.type==='image/webp';
+    return url.length<2800000&&/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(url);
+  }
   async function questions(){
     const ticket=++request;
     const menu=el('paper-question'),ids=selected.code?Object.keys(rows.get(selected.code)[0].answers):[];
@@ -354,7 +360,7 @@
           new Set(items.map(q=>q.id)).size!==items.length ||
           !items.every(q=>(ids.length?ids.includes(q.id):questionId(q.id)) && Number.isInteger(q.marks) && q.marks>0 && q.marks<=100 &&
             Array.isArray(q.images) && q.images.length && q.images.length<=12 &&
-            q.images.every(s=>typeof s==='string' && s.length<2800000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(s))))throw Error();
+            q.images.every(validImage)))throw Error();
       pack=items;
     }catch(err){
       if(ticket!==request||dashboard.hidden||expired(err))return;

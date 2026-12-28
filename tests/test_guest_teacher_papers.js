@@ -67,6 +67,26 @@ test('original receipts load separately from images and a fresh receipt leaves a
   assert.equal(reads,1);
 });
 
+test('a mixed class pack uses the strict cloud decoder and keeps marking available if it fails',async()=>{
+  const mixed=structuredClone(pack);
+  const webp='data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
+  mixed.items[0].images=[webp];
+  const cloud={readPapers:async()=>records,paperQuestions:async()=>mixed,losslessImage(url){
+    if(url!==webp)throw Error('Invalid VP8L');
+    return {width:1,height:1,blob:{type:'image/webp'}};
+  }};
+  const ui=mount(cloud);
+  await ui.check();ui.inspect();await tick();
+  assert.equal(ui.get('paper-image').children[1].children[0].src,webp);
+  ui.change('paper-question',two);
+  assert.equal(ui.get('paper-image').children[1].children[0].src,png);
+  mixed.items[0].images=[webp+'x'];
+  const bad=mount(cloud);
+  await bad.check();bad.inspect();await tick();
+  assert.equal(bad.get('paper-image').children[0].textContent,'Retry images');
+  assert.equal(bad.get('paper-answer').textContent,'<em>v2</em>');
+});
+
 test('invalid histories do not count as waiting and a bad image source leaves answers available',async()=>{
   const data=structuredClone(records);
   data.homework.push({profile:roster[1],versions:[version(2)]});

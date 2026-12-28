@@ -38,14 +38,15 @@ const packNames=[root+pack,...Object.keys(items).map(id=>root+pack+'/items/'+id)
 const readOnly=c=>c.method==='GET'||(c.method==='POST'&&c.path===':batchGet'&&
   c.body.documents.every(d=>packNames.includes(d))&&!c.body.writes);
 const png='data:image/png;base64,iVBORw0KGgo';
-function fixture(withPack=false){
+function fixture(withPack=false,createImageBitmap){
   const window={},calls=[],queue=[],draftReads=[];
-  const scans={revision:stamp,denied:false,unsupported:false,transform:rows=>rows};
-  function document(name,full){
+  const scans={revision:stamp,denied:false,unsupported:false,transform:rows=>rows,webp:{}};
+  function document(name,mask){
     const id=name.split('/').at(-1),updateTime=id===first?scans.revision:stamp;
     const fields=name===root+pack?{format:str('cs-paper-pack-v1'),title:str('Example'),
       ids:{arrayValue:{values:Object.keys(items).map(str)}}}:{id:str(id),marks:num(cloud.paperMaxima[id])};
-    if(full&&name!==root+pack)fields.images={arrayValue:{values:[str(png+updateTime)]}};
+    if(mask.includes('images')&&name!==root+pack)fields.images={arrayValue:{values:[str(png+updateTime)]}};
+    if(mask.includes('webp')&&scans.webp[id])fields.webp={bytesValue:scans.webp[id]};
     return {name,fields,updateTime};
   }
   const enqueue=(data,status=200)=>queue.push({data,status});
@@ -67,17 +68,18 @@ function fixture(withPack=false){
     if(withPack&&url===base+':batchGet'){
       if(scans.denied||scans.unsupported)return reply({},scans.denied?403:405);
       const {documents,mask}=calls.at(-1).body;
-      const rows=documents.map(name=>({found:document(name,mask.fieldPaths.includes('images'))}));
+      const rows=documents.map(name=>({found:document(name,mask.fieldPaths)}));
       return reply(scans.transform(rows.reverse()));
     }
-    if(withPack&&packNames.includes(root+calls.at(-1).path))
-      return scans.denied?reply({},403):reply(document(root+calls.at(-1).path,true));
+    const name=root+calls.at(-1).path.split('?')[0];
+    if(withPack&&packNames.includes(name))
+      return scans.denied?reply({},403):reply(document(name,new URL(url).searchParams.getAll('mask.fieldPaths')));
     assert.ok(queue.length,'Unexpected Firestore request');
     const {data,status}=queue.shift();
     return reply(await data,status);
   }
   vm.runInNewContext(client,{window,fetch,location:{href:'https://example.invalid/'},URL,AbortController,
-    setTimeout,clearTimeout,sessionStorage:{removeItem(){}}});
+    setTimeout,clearTimeout,atob,btoa,Blob,createImageBitmap,sessionStorage:{removeItem(){}}});
   const cloud=window.ClassCloud;
   async function login(role,course='g11'){
     enqueue({fields:{role:str(role),code:str(profile),course:str(course)}});
@@ -138,8 +140,63 @@ test('incomplete or revoked paper access never returns a saved scan and fallback
   assert.ok(calls.at(-1).body.mask.fieldPaths.includes('images'));
   scans.unsupported=true;
   assert.equal((await cloud.paperQuestions()).items.length,8);
-  assert.deepEqual(calls.slice(-9).map(c=>root+c.path),packNames);
+  assert.deepEqual(calls.slice(-9).map(c=>root+c.path.split('?')[0]),packNames);
+  assert.ok(calls.slice(-8).every(c=>c.path.includes('mask.fieldPaths=images')&&!c.path.includes('webp')));
   assert.ok(calls.every(readOnly));
+});
+
+// Header fixtures for a simulated decoder. No real question pixels.
+const webpPrefix='data:image/webp;base64,';
+function compact(width,height){
+  const bytes=Buffer.alloc(28);
+  bytes.write('RIFF');bytes.writeUInt32LE(20,4);bytes.write('WEBPVP8L',8);
+  bytes.writeUInt32LE(8,16);bytes[20]=47;
+  bytes.writeUInt32LE((width-1)|((height-1)<<14),21);
+  return bytes;
+}
+
+test('compact images are decoded and closed once, with PNG requested only for affected questions',async()=>{
+  const closed=[];
+  const {cloud,login,calls,scans}=fixture(true,async blob=>{
+    const bits=Buffer.from(await blob.arrayBuffer()).readUInt32LE(21);
+    const width=1+(bits&16383),height=1+(bits>>>14);
+    if(height===1320)throw Error('Unsupported');
+    return {width,height:height===3138?100:height,close(){closed.push(height);}};
+  });
+  const ids=Object.keys(items);
+  const sizes=[[1429,1756],null,[1325,1593],[10,10],[1325,1306],[1325,1320],[1429,3138],[1429,3494]];
+  sizes.forEach((size,i)=>{if(size)scans.webp[ids[i]]=compact(...size).toString('base64');});
+  scans.webp[ids[4]]='invalid';
+  await login('teacher');
+  const pack=await cloud.paperQuestions();
+  assert.equal(calls.length,2);
+  assert.ok(calls[0].body.mask.fieldPaths.includes('webp')&&!calls[0].body.mask.fieldPaths.includes('images'));
+  assert.deepEqual(calls[1].body.documents,[2,4,5,6,7].map(i=>packNames[i]));
+  assert.ok(calls[1].body.mask.fieldPaths.includes('images')&&!calls[1].body.mask.fieldPaths.includes('webp'));
+  assert.deepEqual(plain(pack.items.map(q=>q.images)),ids.map((k,i)=>
+    [[0,2,7].includes(i)?webpPrefix+scans.webp[k]:png+stamp]));
+  assert.deepEqual(plain(await cloud.paperQuestions()),plain(pack));
+  assert.deepEqual(closed,[1756,1593,3138,3494]);
+  assert.equal(calls.length,3);
+  assert.ok(!calls[2].body.mask.fieldPaths.some(key=>['images','webp'].includes(key)));
+  scans.revision=later;
+  delete scans.webp[first];
+  assert.deepEqual(plain((await cloud.paperQuestions()).items[0].images),[png+later]);
+  assert.deepEqual(calls.slice(-2).map(r=>r.body.documents),[[packNames[1]],[packNames[1]]]);
+  assert.ok(calls.every(readOnly));
+});
+
+test('the lossless reader admits one bounded VP8L chunk with no extension or trailing data',()=>{
+  const {cloud}=fixture();
+  const parse=buf=>cloud.losslessImage(webpPrefix+buf.toString('base64'));
+  const {width,height,blob}=parse(compact(1429,1756));
+  assert.deepEqual([width,height,blob.type],[1429,1756,'image/webp']);
+  for(const [offset,value] of [[0,0],[4,12],[15,88],[16,6],[20,0],[24,32]]){
+    const buf=compact(1429,1756);buf[offset]=value;
+    assert.throws(()=>parse(buf));
+  }
+  assert.throws(()=>parse(compact(4000,4001)));
+  assert.throws(()=>parse(Buffer.alloc(310000)));
 });
 
 test('only the student can read their latest status, without fetching answers, draft text or prior feedback',async()=>{
