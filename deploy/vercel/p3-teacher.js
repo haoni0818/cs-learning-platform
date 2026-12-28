@@ -102,7 +102,7 @@ window.P3Teacher=(()=>{
     const panel=div(host,'p3-round p3-editor');
     let active=true,loaded=false,reading=false,writing=false,stamp,current=[],draft=[],apply;
     const alive=()=>active&&panel.isConnected;
-    div(panel,'hint','Source cards by the class. This selection is separate from the original cards.');
+    div(panel,'hint','Source cards by Zhao Jiachen. This selection is separate from the original cards.');
     const status=div(panel,'p3-status');
     status.setAttribute('role','status');
     const controls=put(panel,'fieldset');

@@ -1,6 +1,6 @@
 # G12 Paper 3 quick rounds
 
-The optional classroom feature uses a separate selection of short prompts and practice questions derived from the class’s original flashcards. The existing PR1 cards, review decisions and due dates keep their own IDs and document.
+The optional classroom feature uses a separate selection of short prompts and practice questions derived from Zhao Jiachen’s original flashcards. The existing PR1 cards, review decisions and due dates keep their own IDs and document.
 
 ## Teacher workflow
 

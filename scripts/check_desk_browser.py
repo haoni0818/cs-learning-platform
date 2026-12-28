@@ -8,15 +8,28 @@ from scripts import check_weekly_browser as ui
 from scripts import check_homework_browser as paper
 from scripts.provision_paper_homework import PACK, QUESTIONS
 
-CREDIT = "Class contributors"
+CREDIT = "Jenny Jia · Class of 2028"
 PRIVATE = "Only in this notebook"
+
+
+def check_avatar(container, size=24):
+    avatar = container.locator("img.sd-avatar")
+    expect(avatar).to_have_count(1)
+    expect(avatar).to_have_attribute("alt", "")
+    assert avatar.evaluate("""async img => {
+        await img.decode();
+        const box = img.getBoundingClientRect();
+        return [box.width, box.height, getComputedStyle(img).borderRadius, img.naturalWidth > 0];
+    }""") == [size, size, "50%", True]
 
 
 def check_notes(page):
     expect(page.locator(".sd-dock > .sd-credit")).to_contain_text(CREDIT)
+    check_avatar(page.locator(".sd-dock > .sd-credit"))
     ui.click(page, "My notes")
     notes = page.locator(".sd-notes")
     expect(notes.locator(".sd-credit")).to_contain_text(CREDIT)
+    check_avatar(notes)
     notes.get_by_label("Note title").fill("Revision")
     notes.get_by_label("Note text").fill(PRIVATE)
     ui.click(notes, "Mistakes")
@@ -38,9 +51,15 @@ def exercise(base, new_page):
     paper.size(p, 360)
     p.goto(base + "/#homework")
     expect(p.locator(".paper-gate .sd-credit")).to_contain_text(CREDIT)
+    check_avatar(p.locator(".paper-gate"))
     ui.click(p, "Contributors")
-    expect(p.locator("dialog[open]")).to_contain_text("380 Paper 3 flashcards")
-    expect(p.locator("dialog[open] img, dialog[open] a")).to_have_count(0)
+    expect(p.locator("dialog[open]")).to_contain_text(CREDIT)
+    check_avatar(p.locator("dialog[open]"), 48)
+    expect(p.locator("dialog[open] strong").filter(has_text=CREDIT).locator("img")).to_be_visible()
+    expect(p.locator("dialog[open]")).to_contain_text("Zhao Jiachen · @ElizabethZHAO")
+    expect(p.locator("dialog[open]")).to_contain_text("380 Paper 3 flashcard drafts")
+    expect(p.locator("dialog[open]").get_by_role("link", name="View pull request #1 ↗")).to_have_attribute(
+        "href", "https://github.com/haoni0818/cs-learning-platform/pull/1")
     ui.click(p, "Close contributors")
     ui.sign_in(p, base, j, route="homework")
     p.wait_for_selector(".pp-view canvas[data-ready]")
@@ -89,7 +108,7 @@ def exercise(base, new_page):
     teacher.fill("#teacher-password", t["password"])
     teacher.click("#teacher-login")
     ui.homework_page(teacher)
-    expect(teacher.locator("#paper-card-teacher .pct-credit")).to_contain_text("Original drafts by the class")
+    expect(teacher.locator("#paper-card-teacher .pct-credit")).to_contain_text("Original drafts by Zhao Jiachen")
     for course, selector, student in [("g11", "#paper-deadlines", j), ("g12", "#g12-teacher .receipt-check", s)]:
         teacher.locator("#class-course").select_option(course)
         check = teacher.locator(selector)
@@ -105,6 +124,7 @@ def exercise(base, new_page):
     expect(tools).to_contain_text("G11 · Weekly assignments")
     ui.click(tools, "New assignment")
     expect(tools.locator(".sd-credit")).to_contain_text(CREDIT)
+    check_avatar(tools.locator(".sd-credit"))
     ui.click(tools, "Add question")
     prompts = ["One byte contains ___ bits. A nibble contains ___ bits.",
                "Match each label to a description.\nQueue | LIFO\nStack | FIFO",
@@ -166,7 +186,7 @@ def exercise(base, new_page):
     expect(work).to_contain_text("Submitted to your teacher")
     receipt = ui.request(sheet + "/versions/" + j["uid"] + "_1", t["token"])
     assert receipt["fields"]["answers"] == doc["fields"]["answers"]
-    assert CREDIT not in str(receipt) and PRIVATE not in str(receipt)
+    assert "Jenny Jia" not in str(receipt) and PRIVATE not in str(receipt)
     ui.click(tools, "Learning report")
     expect(tools.locator(".wk-learning .sd-credit")).to_contain_text(CREDIT)
     print("Teacher preview, weekly editors, mobile layout, private autosave, receipt and report credits passed")
