@@ -2,6 +2,14 @@
 
 This feature belongs to the account-enabled class site. The Week 1 paper pack, Library systems, practice profiles and their original links keep their existing data and rules. The new assignments accept text and code. The first two questions of G12 Week 1 already support Python checks. From Week 2 the teacher can also assign runnable Python questions with the same local runner. Week 1 answers, drafts and marks remain separate.
 
+## Find a week
+
+Teachers can open **Weekly assignments**, choose the grade and publish a week. In **All weeks**, use **Copy student link** beside the assignment. The link on the class site contains only the grade and week. Students still need to sign in to that grade. Publishing a site update never publishes an assignment.
+
+Students can open **Today** to continue a draft, check a submission or answer a follow-up. A pending teacher check takes priority, even for an older week. A draft stays private until you submit it. **All weeks** shows the other assignments. Select **Check older receipts** to load another five weeks of status.
+
+Today checks receipt headers for up to three open weeks, including the nearest upcoming deadline, or the most recent closed week when none are open. It reads no weekly answers, marks, comments or check prompts. The account keeps this summary in memory for up to one minute and drops it on a write. The Week 1 controls remain available if the weekly check fails.
+
 ## Report on a class
 
 Open **Weekly assignments** and select **Learning report** beside a week, or use **Period report**, select weeks in one grade and choose **Generate report**. The report opens in English. Use **Chinese** to switch the briefing. The one-page PDF and aggregate CSV use English. PDF and CSV exports contain no account codes, names, teacher-entered titles, prompts, replies or free text. Small groups can still be recognisable. Keep the report within the intended school audience.

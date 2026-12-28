@@ -47,9 +47,10 @@ function fixture(){
   vm.runInNewContext(client,context);
   const cloud=window.ClassCloud;
   function enqueue(response,status=200){queue.push({response,status});}
-  async function login(role,course){
+  async function login(role,course,preview=false){
     const fields={role:str(role),code:str(code)};
     if(course)fields.course=str(course);
+    if(preview)fields.preview={booleanValue:true};
     enqueue({fields});
     await cloud[role+'Login'](code,'mock');
     calls.length=0;
@@ -89,6 +90,28 @@ test('G12 students cannot read, publish or vote in G11 Studio, even with an othe
     ()=>cloud.vote(first,5)])await assert.rejects(fn,/G11/);
   for(const fn of [()=>cloud.reviewQueue(),()=>cloud.decide(draft,'approved')])await assert.rejects(fn,/Sign in/);
   assert.deepEqual(calls,[]);
+});
+
+test('test accounts can read their class questions but cannot contribute to live queues or ratings',async()=>{
+  const {cloud,login,calls,enqueue}=fixture();
+  for(const course of ['g12','g11']){
+    await login('student',course,true);
+    assert.equal(cloud.previewStudent,true);
+    await assert.rejects(cloud.rate(second,'daily',1,'Preview'),/Test accounts/);
+    for(const op of [()=>cloud.propose(recipe,wording),()=>cloud.propose(recipe),()=>cloud.vote(first,5)]){
+      await assert.rejects(op,course==='g12'?/G11/:/Test accounts/);
+    }
+    assert.deepEqual(calls,[]);
+  }
+  const doc=submitted();
+  doc.fields.published={timestampValue:received};
+  enqueue({documents:[doc]});
+  assert.equal((await cloud.classQuestions())[0].wording,wording);
+  assert.equal(calls.length,1);
+  await login('student','g11');
+  assert.equal(cloud.previewStudent,false);
+  enqueue({});
+  assert.equal(await cloud.propose(recipe),first);
 });
 
 test('the two bounded recipe versions allow a rewritten question only for a remix',async()=>{

@@ -7,7 +7,7 @@ const source=['studio-remix','studio-remix-view'].map(name=>
 const prompt='How many more bytes are in 4 KiB than in 4 kB?';
 const revised='How many extra bytes does 4 KiB have compared with 4 kB?';
 
-function fixture({skill=0,style=0,initialWording,guest=false}={}){
+function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=false}={}){
   const element=(tag,cls='',text='')=>({
     tag,className:cls,textContent:text,isConnected:true,children:[],classList:{add(){}},
     append(child){child.parent=this;this.children.push(child);},
@@ -31,7 +31,7 @@ function fixture({skill=0,style=0,initialWording,guest=false}={}){
   const topics=[];
   topics[Math.floor(skill/4)]={skills:[]};
   topics[Math.floor(skill/4)].skills[skill%4]={name:'Size',items:[item]};
-  const api={skill,index:0,topics,initialWording,style,add,button,terms:(n,v)=>{n.textContent=v;},
+  const api={skill,index:0,topics,initialWording,style,add,button,cloud:{previewStudent},terms:(n,v)=>{n.textContent=v;},
     share:s=>shared.push(s),viewSubmissions:()=>views.push(true),
     suggest:guest?undefined:async(text,choice)=>{calls.push([text,choice]);return api.result;},result:true};
   window.StudioRemixView.edit(panel,api);
@@ -77,6 +77,18 @@ test('custom preview checks the original answer and selected hint without sharin
   assert.equal(action('Send for teacher review'),undefined);
   action('My questions').onclick();
   assert.deepEqual(views,[true]);
+});
+
+test('a test student can preview and revise custom wording without a send control',async()=>{
+  const {action,get,input,preview,submit,calls}=fixture({previewStudent:true});
+  preview(revised);
+  assert.match(get('remix-key').textContent,/96 bytes/);
+  assert.ok(get('remix-proof').children.some(n=>n.textContent.includes('Test account')));
+  assert.equal(action('Send for teacher review'),undefined);
+  await submit();
+  assert.deepEqual(calls,[]);
+  action('Edit wording').onclick();
+  assert.equal(input.value,revised);
 });
 
 test('rewording cannot bypass privacy checks, omit givens or send a stale preview',async()=>{

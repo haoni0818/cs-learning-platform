@@ -293,11 +293,12 @@ test('a delayed teacher list cannot repaint a dashboard after sign-out',async()=
 
 async function preview(t,review=false,bank=false){
   const {spawnSync}=require('node:child_process');
-  const source=spawnSync(process.env.PYTHON||'python3',['-B','-c','from scripts.preview_weekly import page;print(page(class_review='+(review?'True':'False')+',question_bank='+(bank?'True':'False')+'))'],
+  const source=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-B','-X','utf8','-c','from scripts.preview_weekly import page;print(page(class_review='+(review?'True':'False')+',question_bank='+(bank?'True':'False')+'))'],
     {cwd:path.join(__dirname,'..'),encoding:'utf8'});
   if(source.error?.code==='ENOENT')return t.skip('Needs Python to assemble the preview');
   assert.equal(source.status,0,source.stderr);
-  const page=source.stdout;
+  // Browsers normalise CRLF before applying inline script and style hashes.
+  const page=source.stdout.replaceAll('\r\n','\n');
   assert.match(page,/connect-src 'none'/);
   assert.doesNotMatch(page,/https?:\/\/|\bfetch\b|localStorage|sessionStorage|<script src|<iframe/);
   for(const tag of ['style','script']){
@@ -454,6 +455,82 @@ async function prepared(db){
   return {s,code,read:getVersion,age,question,teacher:teacher.api,learner:pupil.api};
 }
 const oneReply={answer:'123 bytes',working:'Divide bits by 8.',help:'none',stuck:false};
+test('Today requests only headers, rechecks after a draft or a submission and keeps answers out',async()=>{
+  const db=fixture(),{s,pupil,teacher}=await lesson(db);
+  const seen=[],fetch=pupil.ctx.fetch;
+  pupil.ctx.fetch=(url,options)=>{seen.push([new URL(url),options.body]);return fetch(url,options);};
+  const first=await pupil.api.agenda();
+  assert.equal(first.count,1);
+  assert.equal(first.sheets[0].status.version,0);
+  assert.equal(first.sheets[0].status.draft,0);
+  assert.ok(!JSON.stringify(first).includes('Convert bytes'));
+  const n=seen.length;
+  await pupil.cloud.weekly('g11').agenda();
+  assert.equal(seen.length,n);
+  for(const [url,body] of seen){
+    if(body){
+      const query=JSON.parse(body).structuredQuery;
+      assert.deepEqual(query.select.fields.map(x=>x.fieldPath),['uid','sheet','state','stage','question','version','received']);
+      assert.equal(query.where.fieldFilter.value.stringValue,db.members[0].uid);
+    }else assert.deepEqual(url.searchParams.getAll('mask.fieldPaths'),url.pathname.endsWith('/sheets')?
+      ['title','week','year','open','due']:['version','received']);
+  }
+  const saved=await pupil.api.save(s,1,answers,null);
+  const next=await pupil.api.agenda();
+  assert.equal(next.sheets[0].status.draft,1);
+  assert.ok(!JSON.stringify(next).includes(answers[0]));
+  await pupil.api.submit(s,1,answers,saved.stamp,help);
+  assert.equal((await pupil.api.agenda()).sheets[0].status.version,1);
+  await teacher.api.roster(s);
+  await teacher.api.returnWork(s,db.members[0].code,1,{marks:[2,4],comment:'Private'});
+  const graded=await pupil.api.agenda(true);
+  assert.equal(graded.sheets[0].status.feedback,true);
+  assert.ok(!JSON.stringify(graded).includes('Private'));
+  await assert.rejects(teacher.api.agenda());
+  pupil.cloud.logout();
+  await assert.rejects(pupil.api.agenda());
+});
+test('the class site copies only the public URL, grade and week for the learner',async()=>{
+  const db=fixture();
+  await lesson(db);
+  const teacher=await ui(db,3);
+  assert.ok(!teacher.contains('Copy student link'));
+  teacher.ctx.location=new URL('https://haoni0818.github.io/cs-learning-platform/teacher.html?includeTest=1#local');
+  let copied;
+  teacher.ctx.navigator={clipboard:{writeText:async value=>{copied=value;}}};
+  await teacher.click('All weeks');
+  await teacher.click('Copy student link');
+  assert.equal(copied,'https://haoni0818.github.io/cs-learning-platform/#weekly/g11/2026-w2');
+});
+test('opening a weekly link looks up only the requested sheet in the signed-in course',async()=>{
+  const db=fixture(),{s,pupil,teacher}=await lesson(db);
+  const k=pupil.W.key(s);
+  await teacher.cloud.weekly('g12').publish({...sample('g12'),title:'Other class'},cards);
+  const start=db.log.length;
+  assert.equal((await pupil.api.sheet(k)).title,'Example');
+  await assert.rejects(pupil.api.sheet('../g12/sheets/'+k));
+  assert.deepEqual(db.log.slice(start),['GET classWeeks/g11/sheets/'+k]);
+  const view=await ui(db,0),calls=[];
+  view.window.WeeklyStudent.today(view.root,(...args)=>calls.push(args));await settle();
+  assert.ok(view.contains('Start assignment'));
+  view.nodes('button').find(b=>b.className==='wk-next-lead').click();
+  assert.deepEqual(calls,[[k]]);
+});
+test('Today opens a specific pending check, with no prompt or reply cached in the home screen data',async()=>{
+  const db=fixture(),{s,code,read,age,question,teacher,learner}=await prepared(db);
+  age(3);const v=await read(),item=question(v,'day2');
+  await teacher.issue(s,code,v,'day2',item);
+  const data=await learner.agenda();
+  assert.equal(data.pending.length,1);
+  assert.equal(data.pending[0].question,1);
+  assert.equal(data.pending[0].prompt,undefined);
+  const t=await learner.assigned(data.pending[0]);
+  assert.equal(t.prompt,item.prompt);
+  assert.equal((await (await client(db,1)).api.agenda()).pending.length,0);
+  await learner.answerTask(t,oneReply);
+  assert.equal((await learner.agenda()).pending.length,0);
+  assert.equal((await learner.assigned(data.pending[0])).state,'answered');
+});
 test('a delayed check is private to its recipient, scoped to one version and answered exactly once',async()=>{
   const db=fixture(),{s,code,read,age,question,teacher,learner}=await prepared(db);
   const student2=(await client(db,1)).api,senior=(await client(db,2)).api;
@@ -919,11 +996,11 @@ for(const [grade,index,keys] of [['g11',0,['signed1','transfer1','loop1','stack1
 
 async function codingPreview(t,report=false){
   const {spawnSync}=require('node:child_process');
-  const source=spawnSync(process.env.PYTHON||'python3',['-B','-c','from scripts.preview_weekly_python import page;print(page(report='+(report?'True':'False')+'))'],
+  const source=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-B','-X','utf8','-c','from scripts.preview_weekly_python import page;print(page(report='+(report?'True':'False')+'))'],
     {cwd:path.join(__dirname,'..'),encoding:'utf8',maxBuffer:12*1024*1024});
   if(source.error?.code==='ENOENT')return t.skip('Needs Python to assemble the preview');
   assert.equal(source.status,0,source.stderr);
-  const html=source.stdout;
+  const html=source.stdout.replaceAll('\r\n','\n');
   const hash=payload=>require('node:crypto').createHash('sha256').update(payload).digest('base64');
   const code=html.split('<script>')[1].split('</script>')[0];
   const runtime=Buffer.from(html.match(/id="python-data">([^<]+)/)[1],'base64');

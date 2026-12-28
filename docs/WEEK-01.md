@@ -6,6 +6,8 @@
 
 ## For students
 
+The Week 1 deadline for both grades is **30 December 2026 at 23:59 Shanghai time**. Submit manually. The receipt uses the server time. A later revision can be marked late while your earlier on-time version still counts. Saving a private draft never submits it.
+
 1. Open **Homework** and sign in with your G11 account. The same link takes G12 accounts to Library systems. The original questions are available only to this class.
 2. Use the zoom controls to read a question. Label each part in your answer. Leave out your name and contact details. Your answers save in this browser even after sign-out. Use a private device. See [Switch devices](#switch-devices) to take a draft home.
 3. Use **All questions** at any time to jump to an answer. After question 8, choose **Review answers**. Check the total marks for unanswered questions. Open the first blank or tick the checkbox to leave questions blank on purpose. Select **Submit version 1**. Wait for **Submitted** and check the version and receipt time in Shanghai. If you see **Check status**, reopen Homework to confirm what arrived before trying again.
@@ -13,8 +15,8 @@
 
 ### Switch devices
 
-1. Sign in to G11 Homework. Open **Save to account** under your answer, then select **Save private draft**. Wait for **Saved to account**. Only your student account can open this copy. Your teacher receives work when you submit.
-2. Changed an answer since saving? Select **Update account copy** and save again before switching. Typing continues to save on this device only. To move your place without changing answers, open **Saved to account** and choose **Save this position**.
+1. Sign in to G11 Homework. Choose **Save to account** under your answer. Wait for **Saved to account**. Only your student account can open this copy. Your teacher receives work when you submit.
+2. Changed an answer since saving? Select **Update account draft** before switching devices. You can also open **Saved to account** and enable **Auto-save edits to this account while this paper is open**. Otherwise, edits save on this device. To move your place without changing answers, choose **Save this position**.
 3. On the second device, use the same sign-in and choose **Continue draft** on Today. If the two drafts differ, review the suggested answers and choose between **This device** and **Account** where both changed. **Use answers on this device** applies the selections locally. Save them to your account again before switching back.
 4. To keep work only on this device, open the account copy options, choose **Remove account copy** and confirm. This leaves existing browser drafts on other devices intact. A successful submission also removes the private account copy.
 

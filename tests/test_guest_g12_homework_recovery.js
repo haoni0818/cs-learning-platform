@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {readFileSync}=require('node:fs');
-const modules=['oop-tasks','g12-week','g12-pending','g12-homework'].map(name=>
+const modules=['oop-tasks','g12-week','g12-pending','week-one-student','g12-homework'].map(name=>
   readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -47,6 +47,28 @@ async function fixture(store=new Map(),server={versions:[]},code='CS-AAAAAAAA',p
   await settle();
   return {store,server,window,api,get,find,edit,events,code};
 }
+
+test('G12 history uses the same Shanghai deadline as the teacher and does not treat a saved draft as delivered',async()=>{
+  const {window}=await fixture();
+  const answers=Object.fromEntries(window.G12Week.items.map(q=>[q.id,'One']));
+  const versions=['2026-12-30T15:59:59.999Z','2026-12-30T16:00:00.000Z'].map((received,i)=>
+    ({version:i+1,answers,received}));
+  const server={versions,draft:{answers,version:3,stamp:'other'}};
+  const app=await fixture(new Map(),server);
+  assert.ok(app.get('V1 still counts as on time. V2 is a later revision.'));
+  assert.ok(app.get('Your edits will become V3 only after you submit again.'));
+  assert.match(app.find('summary').at(-1).textContent,/23:59:59 Shanghai · On time/);
+  assert.match(app.find('summary').at(-2).textContent,/00:00:00 Shanghai · Late/);
+  assert.equal(server.writes,undefined);
+  const ctx={window:{}};
+  vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/week-one-receipts.js','utf8'),ctx);
+  for(const course of ['g11','g12']){
+    const summary=ctx.window.WeekOneReceipts.summary(course,[{code:'fixture',versions}]);
+    assert.match(summary.onTime[0],/V1 .*Later revision V2/);
+    assert.match(window.WeekOneStudent.notice(course,versions),/V1 still counts as on time.*V2/);
+    assert.equal(window.WeekOneStudent.notice(course,[]),'');
+  }
+});
 
 test('interruption before autosave stores only touched answers, isolated by account and site',async()=>{
   const first=await fixture();

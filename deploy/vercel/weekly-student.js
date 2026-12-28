@@ -20,7 +20,74 @@ window.WeeklyStudent=(()=>{
     action(row,'Week 2 onwards →',open);
   }
 
-  function mount(app,back,initialKey){
+  const dueDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'Asia/Shanghai'});
+  function detail(s,status){
+    if(!status)return 'Open to check your submission';
+    const {draft,version,feedback}=status;
+    const received=version?'V'+version+' received':'';
+    if(!s.open)return ['Closed',received||'No submission',feedback?'Feedback ready':''].filter(Boolean).join(' · ');
+    if(draft)return [received,'V'+draft+' draft · Not submitted'].filter(Boolean).join(' · ');
+    if(version)return received+(feedback?' · Feedback ready':' · Awaiting feedback');
+    return 'Not submitted';
+  }
+  function pick(sheets,today){
+    // Unfinished work first. Among similarly urgent weeks, prioritise a
+    // current deadline over older assignments still accepting late work.
+    function priority(s){
+      const pending=s.open&&s.status&&(s.status.draft||!s.status.version);
+      if(pending)return s.due&&s.due<today?2:0;
+      if(!s.status)return 3;
+      return s.status.feedback?4:5;
+    }
+    return [...sheets].sort((a,b)=>priority(a)-priority(b)||
+      (priority(a)===0?(a.due||'9999').localeCompare(b.due||'9999'):0)||W.byWeek(a,b))[0];
+  }
+  // This footer belongs to the homework card, not the daily goal count.
+  function today(host,open){
+    if(!cloud?.weekly)return;
+    const api=cloud.weekly(course());
+    if(!api.agenda)return;
+    const row=add(host,'div','wk-next');
+    row.hidden=true;
+    let request=0;
+    async function update(fresh=false){
+      const token=++request;
+      let data;
+      try{data=await api.agenda(fresh);}
+      catch{/* The Week 1 controls remain usable during a connection issue. */}
+      if(!row.isConnected||token!==request)return;
+      row.replaceChildren();row.hidden=data?.count===0;
+      if(row.hidden)return;
+      if(!data){
+        action(row,'Check weekly assignments →',()=>open());
+        return;
+      }
+      const check=data.pending?.[0],s=pick(data.sheets,W.day(new Date().toISOString()));
+      const lead=action(row,'',()=>check?open(null,check):open(W.key(s)));
+      lead.className='wk-next-lead';
+      const body=add(lead,'span','wk-next-copy');
+      const name=check?check.title:W.titleOf(s);
+      add(body,'strong','',name);
+      let label;
+      if(check){
+        label='Open check · '+W.taskTitle(check)+(data.pending.length>1?' · '+(data.pending.length-1)+' more':'');
+      }else{
+        const {status}=s;
+        const pending=status&&s.open&&(!status.version||status.draft);
+        const deadline=pending&&s.due?' · Due '+dueDate.format(new Date(s.due+'T00:00:00+08:00')):'';
+        label=(pending?(status.draft?'Continue V'+status.draft+' draft · Not submitted':'Start assignment'):
+          detail(s,status))+deadline;
+      }
+      add(body,'span','',label);
+      add(lead,'span','wk-next-arrow','›').setAttribute('aria-hidden','true');
+      action(row,'All weeks',()=>open()).className='wk-next-all';
+      if(data.pending===null)add(row,'span','wk-next-warn','Checks unavailable. Open All weeks to retry.');
+    }
+    update();
+    return update;
+  }
+
+  function mount(app,back,initialKey,initialCheck,locate){
     stop();
     const api=cloud.weekly(course());
     const panel=add(app,'section','wk wk-student');
@@ -45,19 +112,63 @@ window.WeeklyStudent=(()=>{
       const note=status(panel);
       note('Checking your class…');
       try{
+        const key=initialKey,check=initialCheck;
+        if(key&&key!=='wrong-class'&&api.sheet){
+          const selected=await api.sheet(key);
+          if(!active(token))return;
+          if(selected){initialKey=null;return load(selected);}
+        }
+        if(check&&api.assigned){
+          const [s,t]=await Promise.all([api.sheet(check.sheet),api.assigned(check)]);
+          if(!active(token))return;
+          if(s&&t?.state==='sent'&&t.question<s.questions.length){
+            initialCheck=null;return openCheck(s,t);
+          }
+        }
         const all=await api.sheets();
         if(!active(token))return;
-        const selected=initialKey&&all.find(s=>W.key(s)===initialKey);
-        initialKey=null;
+        initialKey=initialCheck=null;
+        const selected=key&&all.find(s=>W.key(s)===key);
         if(selected)return load(selected);
-        note(all.length?'Select a week to see your private draft, receipts and feedback.':'No new weeks yet. You can find Week 1 on Today.');
-        if(all.length)checks(token,add(panel,'div'),all);
+        if(!key)locate?.(null);
+        note(key?'This assignment is unavailable for your class. Check the link and student account.':
+          all.length?'Select a week to see your private draft, receipts and feedback.':'No new weeks yet. You can find Week 1 on Today.',!!key);
+        if(all.length)checks(token,add(panel,'div'),all,check);
+        const cards=[];
         for(const s of all){
           const card=add(panel,'article','wk-box');
           add(card,'span','wk-kicker',s.year+' · '+state(s));
           add(card,'h2','',W.titleOf(s));
           add(card,'p','wk-sub',info(s));
+          if(api.summary&&!cloud.demo){
+            const state=add(card,'p','wk-receipt','Checking receipt…');
+            cards.push({s,state});
+          }
           action(card,closed(s)?'View previous work':'Open assignment →',()=>load(s),!closed(s));
+        }
+        // Keep the list immediately navigable, even if one receipt fails.
+        // Read only a small batch until the learner asks for older results.
+        async function more(){
+          const batch=cards.splice(0,5);
+          await Promise.all(batch.map(async({s,state})=>{
+            let status;
+            try{status=await api.summary(s);}catch{}
+            if(!active(token))return;
+            state.textContent=detail(s,status);
+            if(status?.draft||status?.feedback)state.className+=' wk-ready';
+          }));
+        }
+        if(cards.length){
+          for(const c of cards.slice(5))c.state.textContent='';
+          more();
+          if(cards.length){
+            const next=action(panel,'Check older receipts',async()=>{
+              next.disabled=true;
+              await more();
+              if(!active(token))return;
+              next.disabled=false;next.hidden=!cards.length;
+            });
+          }
         }
       }catch{
         if(active(token))note('Could not load weekly assignments. Week 1 is still available on Today.',true);
@@ -66,7 +177,7 @@ window.WeeklyStudent=(()=>{
     }
     // Keep check retrieval independent. An unavailable inbox must not
     // block the homework list, drafts or existing receipts.
-    async function checks(token,slot,sheets){
+    async function checks(token,slot,sheets,requested){
       const note=status(slot);note('Checking for new questions…');
       try{
         const rows=await api.inbox();
@@ -75,6 +186,12 @@ window.WeeklyStudent=(()=>{
         if(rows.some(t=>!index.has(t.sheet)))throw Error('Refresh weeks');
         const pending=rows.filter(t=>t.state==='sent'),sent=rows.filter(t=>t.state==='answered');
         slot.replaceChildren();
+        if(requested){
+          const match=pending.find(t=>t.sheet===requested.sheet&&t.stage===requested.stage&&t.version===requested.version&&
+            t.question<index.get(t.sheet).questions.length);
+          if(match)return openCheck(index.get(match.sheet),match);
+          add(slot,'p','wk-sub','That check is no longer waiting for an answer.');
+        }
         if(pending.length){
           const box=add(slot,'section','wk-notice wk-inbox');
           add(box,'strong','wk-kicker','INDEPENDENT CHECKS · '+pending.length+' TO DO');
@@ -197,6 +314,7 @@ window.WeeklyStudent=(()=>{
       return token;
     }
     async function load(s){
+      locate?.(W.key(s));
       const token=header(s),note=status(panel);
       note('Checking drafts and receipts…');
       try{
@@ -516,5 +634,5 @@ window.WeeklyStudent=(()=>{
     }
     list();
   }
-  return Object.freeze({mount,entry,prepareLeave,stop});
+  return Object.freeze({mount,entry,today,prepareLeave,stop});
 })();

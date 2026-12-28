@@ -81,6 +81,20 @@ window.WeeklyTeacher=(()=>{
         action(bar,'Submissions & checks',()=>open(s),true);
         action(bar,'Class review',()=>open(s,null,true));
         action(bar,'Learning report',()=>open(s,null,'report'));
+        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&location.hostname==='haoni0818.github.io'){
+          const link=new URL('./',location.href);
+          link.hash='weekly/'+s.course+'/'+W.key(s);
+          const copy=action(bar,'Copy student link',async()=>{
+            try{
+              await navigator.clipboard.writeText(link.href);
+              if(active(token))report('Link copied. Students sign in with their own '+s.course.toUpperCase()+' account.');
+            }catch{
+              if(!active(token))return;
+              const address=field(card,'Student link','input',link.href);
+              address.readOnly=true;address.select();copy.hidden=true;
+            }
+          });
+        }
         action(bar,s.open?'Close collection':'Reopen collection',()=>{
           if(!window.confirm((s.open?'Stop new drafts and submissions for ':'Accept drafts and submissions again for ')+
             W.titleOf(s)+'? Existing work stays available.'))return;

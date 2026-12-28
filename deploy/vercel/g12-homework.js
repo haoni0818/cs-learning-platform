@@ -5,8 +5,10 @@ window.G12Homework=(()=>{
   const missing=(q,text)=>window.HomeworkParts?.missing(q.id,text)||[];
   const deadline=Date.parse('2026-12-31T00:00:00+08:00');
   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const due='Due Wed 30 Dec · 23:59 Shanghai';
-  const received=v=>'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
+  const weekOne=window.WeekOneStudent;
+  const due=weekOne?.due||'Due Wed 30 Dec · 23:59 Shanghai';
+  const received=v=>weekOne?'V'+v.version+' · '+weekOne.receipt(v.received):
+    'V'+v.version+' received · '+date.format(new Date(v.received))+' Shanghai'+(Date.parse(v.received)>=deadline?' · Late':'');
   const score=f=>Object.values(f.marks).reduce((a,v)=>a+v,0)+' / '+week.total;
   const blank=()=>Object.fromEntries(items.map(q=>[q.id,q.starter||'']));
   const count=a=>items.filter(q=>!week.validate(q.id,a[q.id])).length;
@@ -64,7 +66,7 @@ window.G12Homework=(()=>{
           target={version,resume:true};
         }else if(editing){
           status.textContent=version?'V'+(version+1)+' not submitted':'Not submitted';
-          description.textContent=version?'V'+version+' received · Draft saved to account':'Draft saved · '+due;
+          description.textContent=version?'V'+version+' received · '+due:'Private draft · '+due;
           go.textContent='Continue →';
         }else if(version){
           status.textContent=graded===version?score(result):'Submitted';
@@ -294,6 +296,8 @@ window.G12Homework=(()=>{
       if(v){
         const receipt=add(panel,'div','library-received');
         add(receipt,'strong','',received(v));
+        const timing=weekOne?.notice('g12',versions);
+        if(timing)add(receipt,'p','library-prompt',timing);
         if(v.feedback){
           add(receipt,'p','library-prompt','Teacher feedback · '+score(v.feedback)+'\n'+v.feedback.comment);
           const previous=previousReturn(v);
@@ -306,7 +310,7 @@ window.G12Homework=(()=>{
           if(locked)watchReceipt(v);
         }
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
-      }else desc('Use your account only. Leave names and contact details out of your answers.');
+      }else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
       const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
       const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
@@ -384,6 +388,7 @@ window.G12Homework=(()=>{
         }))});
         if(ready===items.length&&!same()){
           if(omissions)add(preview,'p','hw-omissions','Check missing parts · '+omissions);
+          if(weekOne)add(preview,'p','library-note','Only submitted versions count. Late submissions are accepted and marked late.');
           const confirm=add(preview,'div','library-actions');
           action(confirm,'Confirm submission · V'+(versions.length+1),submit);
           button(confirm,'hw-link','Keep editing',()=>{preview.open=false;bar.scrollIntoView({block:'nearest'});});

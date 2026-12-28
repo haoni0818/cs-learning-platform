@@ -37,3 +37,29 @@ test('malformed references cannot replace a graded question',()=>{
   assert.equal(group.resolve({...edit,recipe:edit.recipe+'@'+other.id}),null);
   assert.equal(group.resolve({...edit,wording:'a'.repeat(361)}),null);
 });
+
+test('test students keep private designs and can rehearse ratings without contacting the teacher',async()=>{
+  const state={},row=group.resolve(edit),nodes=[],writes=[];
+  function add(parent,tag,cls,textContent){
+    const node={tag,textContent,setAttribute(){},isConnected:true};
+    nodes.push(node);
+    return node;
+  }
+  let rate;
+  const cloud={previewStudent:true,vote:async()=>writes.push('vote'),myProposals:async()=>writes.push('queue')};
+  const api={cloud,add,state,save:()=>true,day:()=>123};
+  await group.request({},row,api);
+  assert.match(nodes[0].textContent,/Test accounts/);
+  assert.ok(log.update(state,'play',row.id,true,123,api.save));
+  window.RoundRating={stars:(host,title,onRate)=>{
+    rate=onRate;return {buttons:[],select(){}};
+  }};
+  try{
+    group.clarity({},row,api);
+    assert.match(nodes.at(-1).textContent,/test profile/);
+    await rate(4);
+    assert.equal(log.list(state).plays[0].stars,4);
+    assert.match(nodes.at(-1).textContent,/Saved only/);
+    assert.deepEqual(writes,[]);
+  }finally{delete window.RoundRating;}
+});

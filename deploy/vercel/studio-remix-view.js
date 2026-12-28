@@ -45,7 +45,7 @@ window.StudioRemixView=(()=>{
     form.autocomplete='off';
     const editor=add(form,'div','remix-editor');
     const label=add(editor,'label','remix-label');
-    add(label,'span','','Rewrite the question for your teacher');
+    add(label,'span','',api.cloud?.previewStudent?'Rewrite the question for practice':'Rewrite the question for your teacher');
     const input=add(label,'textarea','');
     input.rows=5;
     input.maxLength=360;
@@ -112,6 +112,12 @@ window.StudioRemixView=(()=>{
       terms(add(card,'p','remix-copy'),version.hint);
       const value=add(preview,'p','remix-key','Original answer · '+original.answer+' '+original.unit);
       window.ExamLayout?.answer(value,original);
+      if(api.cloud?.previewStudent){
+        add(preview,'p','remix-note','Test account · This wording stays in the editor. You can preview it here without sending it to your teacher.');
+        button(preview,'lab-link','Edit wording',()=>editAgain());
+        title.focus();
+        return;
+      }
       const confirm=add(preview,'label','remix-confirm');
       const box=add(confirm,'input','');
       box.type='checkbox';

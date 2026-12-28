@@ -15,7 +15,9 @@ Open the cloned directory in Codex. A suggested brief for the next session is be
 
 > Continue the v0.99 public trial and the separate v0.65 school service from the existing source. Read HANDOFF.md first. Work in parallel where useful. Focus on the student experience and a simple mobile layout with one clear next action. Use synthetic data and start home_preview.py for school previews. Check Today, both chapter paths, flashcards, the mistake book and Class practice. Keep checks focused and avoid repeated full suites or load tests. Keep school identity approval and IT deployment in place. Keep real student data private. Only publish reviewed code and public assets to the existing GitHub repository and Pages site under the project owner’s instructions. Keep new hosting and paid APIs disabled.
 
-## Working branch · Weekly assignments
+## Weekly assignments on the class site
+
+On Today, signed-in learners can open a published week or a pending check. A copied student link contains the grade and week only. Keep the direct route and the All weeks fallback working on refresh. The local Auth and Firestore emulator checks cover both grades, including a returned revision and a day 7 check. Use synthetic accounts for rehearsals. A test account can try homework but cannot send anonymous ratings, contribute a question or vote in the class feed.
 
 [Weekly assignments](docs/WEEKLY.md) adds separate text assignments with per-question AI disclosures, version-specific feedback and individual checks after two and seven days. Teachers can send a new question, compare the learner’s working and return a worked example with optional private practice. G12 teachers can also assign 13 Python exercises from Week 2, using the same local checker as Week 1. The question bank offers eight G11 and eight G12 topics with editable assignments, teacher guides and projection before any learner submits. Class review groups the latest observed needs and provides anonymous worked examples for projection. The preview uses fictional data. Run the Firestore emulator checks before a class rollout.
 

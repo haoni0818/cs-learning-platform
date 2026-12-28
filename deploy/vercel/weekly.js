@@ -32,8 +32,9 @@ window.Weekly=(()=>{
   const text=(s,n,blank=false)=>typeof s==='string'&&s.length<=n&&(blank||!!s.trim())&&
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s);
   const each=(s,rows,test)=>Array.isArray(rows)&&rows.length===s.questions.length&&Array.from(rows).every(test);
-  const valid=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
-    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean'&&
+  const header=s=>s&&Number.isInteger(s.year)&&s.year>=2025&&s.year<2100&&Number.isInteger(s.week)&&s.week>=2&&
+    s.week<=53&&text(s.title,90)&&validDate(s.due)&&typeof s.open==='boolean';
+  const valid=s=>header(s)&&
     typeof s.policy==='string'&&Object.hasOwn(policies,s.policy)&&Array.isArray(s.questions)&&
     s.questions.length>=1&&s.questions.length<=8&&Array.from(s.questions).every(q=>text(q,1800))&&
     each(s,s.maxima,m=>Number.isInteger(m)&&m>=1&&m<=100);
@@ -113,6 +114,6 @@ window.Weekly=(()=>{
       return {kind:'code'};
     return {kind:'text'};
   }
-  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,valid,validPrompts,
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,header,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();

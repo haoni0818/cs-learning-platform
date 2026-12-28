@@ -338,6 +338,14 @@ service cloud.firestore {
       }
     }
 
+    // Ratings and Studio posts cannot be separated by learner in a report.
+    // Read the protected membership flag even for an old signed-in tab.
+    // Anonymous guests without membership can still leave a round rating.
+    function previewMember() {
+      let member = /databases/$(database)/documents/members/$(request.auth.uid);
+      return exists(member) && get(member).data.get('preview', false) == true;
+    }
+
     // No account field, account code in comments or client-supplied score metadata.
     function validRating(data) {
       return data.keys().hasOnly(['activity', 'stars', 'comment', 'received'])
@@ -353,7 +361,7 @@ service cloud.firestore {
       allow get, list: if roleIs('teacher');
       allow create: if request.auth != null
         && (request.auth.token.firebase.sign_in_provider == 'anonymous' || roleIs('student'))
-        && id.matches('^[0-9a-f]{32}$') && validRating(request.resource.data);
+        && !previewMember() && id.matches('^[0-9a-f]{32}$') && validRating(request.resource.data);
     }
 
     // The Studio submission is private. Only an approved copy is readable
@@ -399,7 +407,7 @@ service cloud.firestore {
     match /studioSubmissions/{id} {
       // A student query must constrain owner to the caller's account.
       allow get, list: if roleIs('teacher') || (studentIn('g11') && self(resource.data.owner));
-      allow create: if studentIn('g11') && newStudioSubmission(id, request.resource.data);
+      allow create: if studentIn('g11') && !previewMember() && newStudioSubmission(id, request.resource.data);
       allow update: if roleIs('teacher') && studioTransition(id, resource.data, request.resource.data);
     }
 
@@ -433,7 +441,7 @@ service cloud.firestore {
 
     match /studioVotes/{doc} {
       allow get, list: if roleIs('teacher');
-      allow create, update: if studentIn('g11') && validStudioVote(doc, request.resource.data);
+      allow create, update: if studentIn('g11') && !previewMember() && validStudioVote(doc, request.resource.data);
     }
 
     // Library systems. A saved draft is private and tied to exactly one

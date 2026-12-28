@@ -394,7 +394,8 @@ window.PaperPack=(()=>{
     overview.hidden=true;
     const desk=window.StudyDesk;
     const expired=()=>!!desk&&desk.closed(due);
-    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':'Due Wed 30 Dec · 23:59 Shanghai');
+    const weekOne=cloud&&!due&&window.WeekOneStudent;
+    const dueLabel=cloud&&add(head,'span','sd-due',due?'Due '+due+' at 23:59 Shanghai':weekOne?.due||'Due Wed 30 Dec · 23:59 Shanghai');
 
     const error=add(root,'p','pp-error');
     error.setAttribute('role','alert');
@@ -1085,6 +1086,8 @@ window.PaperPack=(()=>{
         entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
       const version=(book.latest()?.version||0)+1;
       if(due)add(page,'p','pp-note','Due '+due+' at 23:59 Shanghai. You can resubmit until then. Your latest non-empty synced draft will be submitted automatically.');
+      if(cloud&&weekOne&&answered&&(!previous||changed))
+        add(page,'p','pp-note','Only submitted versions count. Late submissions are accepted and marked late.');
       const intro=add(page,'p','pp-intro',previous&&!changed?'Edit an answer to submit another version.':cloud?
         'Submit your answers to your teacher. Your draft stays on this device until confirmed.':
         'This saves a version on this device. Download it and send it privately to your teacher.');
@@ -1289,6 +1292,7 @@ window.PaperPack=(()=>{
       returnTimer=setTimeout(check,60000);
     }
     function receiptTime(row){
+      if(cloud&&weekOne)return weekOne.receipt(received.get(row.version));
       const at=receivedAt(received.get(row.version));
       return !cloud?formatTime(row.submitted):at?'Received '+at:'Received · Server time unavailable';
     }
@@ -1297,8 +1301,14 @@ window.PaperPack=(()=>{
       const marked=feedback.get(last.version);
       reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
+      if(cloud&&weekOne&&marked)add(page,'p','pp-note',receiptTime(last));
       add(page,'p','pp-note',marked?'Returned '+formatTime(marked.stamp):
         receiptTime(last)+' · '+last.version+' of '+maxVersions+' versions');
+      if(cloud&&weekOne){
+        const rows=Array.from({length:last.version},(_,i)=>({version:i+1,received:received.get(i+1)}));
+        const note=weekOne.notice('g11',rows);
+        if(note)add(page,'p','pp-note pp-deadline-history',note);
+      }
       if(cloud&&book.editing)add(page,'p','pp-outstanding','Your local edits have not been submitted.');
       if(marked)returnedSummary(marked);
       else if(cloud){

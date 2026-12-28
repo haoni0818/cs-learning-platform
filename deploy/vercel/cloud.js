@@ -162,7 +162,12 @@ window.ClassCloud=(()=>{
     const reply=await request(rest+':commit','POST',{writes},await token(a));
     return {payload,revision,version,stamp:reply.writeResults[0].updateTime};
   }
+  const previewStudent=a=>a?.role==='student'&&a.preview===true;
+  function requireContributor(a){
+    if(previewStudent(a))throw Error('Test accounts cannot send questions or ratings to the class.');
+  }
   async function rate(id,activity,stars,comment){
+    requireContributor(account);
     // No profile identifier, raw answer, score, history or page URL in this document.
     if(!account&&(!anonymous||anonymous.renew<Date.now())){
       const r=await request(auth+'signUp?key='+key,'POST',{returnSecureToken:true});
@@ -408,6 +413,7 @@ window.ClassCloud=(()=>{
         throw changed();
       const next=credentials(result,a.code,'student');
       next.course=a.course;
+      if(previewStudent(a))next.preview=true;
       next.until=a.until;
       if(persisted===a){
         try{remember(next);}
@@ -425,6 +431,7 @@ window.ClassCloud=(()=>{
   }
   async function propose(recipe,wording=''){
     const a=studioMember('student');
+    requireContributor(a);
     if(!validProposal(recipe,wording))throw Error('Check the question and remove any contact details.');
     const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     const fields={owner:str(a.uid),recipe:str(recipe),wording:str(wording),state:str('pending')};
@@ -511,6 +518,7 @@ window.ClassCloud=(()=>{
   }
   async function vote(key,stars){
     const a=studioMember('student');
+    requireContributor(a);
     if(!studioId(key)||!starsOK(stars))throw Error('Choose 1 to 5 stars for a published question.');
     const fields={question:str(key),stars:num(stars)};
     const write={update:{name:documents+'/studioVotes/'+a.uid+'_'+key,fields},updateTransforms:transform};
@@ -1311,10 +1319,11 @@ window.ClassCloud=(()=>{
       }finally{clearTimeout(timer);}
     };
   }
+  const weeklyHeads=new WeakMap();
   const weekly=/*CLASS_WEEKS*/null;
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get includesTest(){return account?.role==='teacher'&&includeTest;},
-    get previewStudent(){return account?.role==='student'&&account.preview===true;},
+    get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
     assist:localAssistant(),

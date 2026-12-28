@@ -78,6 +78,20 @@ test('only student preferences use the server time and duplicate dismissals are 
   assert.equal(calls.length,0);
 });
 
+test('changing a test password preserves the preview flag across reloads',async()=>{
+  const {api,queue,calls,load}=fixture();
+  queue.push(reply('initial'),{fields:{code:{stringValue:code},role:{stringValue:'student'},preview:{booleanValue:true}}},reply('new'));
+  await api.studentLogin(code,oldSecret);
+  await api.changePassword(null,newSecret);
+  assert.equal(api.previewStudent,true);
+  api.persist();
+  const next=load();
+  assert.equal(next.resume(),code);
+  assert.equal(next.previewStudent,true);
+  await assert.rejects(next.vote('a'.repeat(32),3),/Test accounts/);
+  assert.equal(calls.length,3);
+});
+
 test('fresh login replaces tokens in memory, without consuming the guest import window or saving secrets',async()=>{
   const {api,queue,calls,signIn,stored}=fixture();
   await signIn();

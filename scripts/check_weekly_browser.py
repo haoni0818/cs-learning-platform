@@ -179,9 +179,14 @@ def follow_up(tools, student, learner):
     expect(current.locator("summary").first).to_contain_text("After 7 days")
     click(current, "Send to student")
     expect(tools).to_contain_text("Question sent.")
-    student.reload()
-    click(student, "Open check →")
     work = student.locator(".wk-student")
+    click(work, "‹ All weeks")
+    expect(work.locator(".wk-receipt")).to_contain_text("Feedback ready")
+    expect(work.get_by_role("button", name="Open check →")).to_be_visible()
+    click(work, "‹ Today")
+    check = student.locator(".wk-next-lead")
+    expect(check).to_contain_text("Open check")
+    check.click()
     expect(work.locator(".wk-prompt")).to_contain_text("after a removal")
     expect(work.locator(".wk-prompt")).not_to_contain_text("front = 0 and count = 1")
     work.get_by_label("Your answer").fill("front=0, count=1")
@@ -242,7 +247,7 @@ def period_report(page, tools):
     exports(page, tools, 2)
     page.remove_listener("response", capture)
     # Inspect the actual server responses to the report's masked queries.
-    allowed = {"members": {"role", "course"}, "versions": {"uid", "version", "received", "help", "process"},
+    allowed = {"members": {"role", "course", "preview"}, "versions": {"uid", "version", "received", "help", "process"},
                "returns": {"uid", "version", "marks"}, "checks": {"uid", "question", "stage", "version",
                                                                     "received", "variant", "focus", "outcome"}}
     seen = set()
@@ -270,6 +275,14 @@ def written(tools, page, base, junior):
     expect(work).to_contain_text("Submitted to your teacher")
     version = DOCS + "/classWeeks/g11/sheets/2026-w2/versions/" + junior["uid"] + "_1"
     assert "process" not in request(version, junior["token"])["fields"]
+    click(work, "‹ All weeks")
+    expect(work.locator(".wk-receipt")).to_contain_text("V1 received")
+    click(work, "‹ Today")
+    lead = page.locator(".wk-next-lead")
+    expect(lead).to_contain_text("V1 received")
+    lead.click()
+    expect(work).to_contain_text("Submitted to your teacher")
+    assert urlsplit(page.url).fragment == "weekly/g11/2026-w2"
     click(tools, "Learning report")
     expect(tools.locator(".wk-learning")).to_contain_text("Received 1 / Expected 1")
     print("G11 written answers submitted on a narrow screen without sharing a summary")
@@ -280,6 +293,11 @@ def exercise(base, new_page):
     learner = account("CS-BBBBBBBB", "g12")
     junior = account("CS-CCCCCCCC", "g11")
     peer = account("CS-DDDDDDDD", "g12")
+    # These two sign-ins must stay out of normal class report denominators.
+    for code, course in (("CS-FAFAFAFA", "g12"), ("CS-CACACACA", "g11")):
+        test_user = account(code, course)
+        fixture("/members/" + test_user["uid"] + "?updateMask.fieldPaths=preview",
+                {"preview": {"booleanValue": True}})
     t = new_page()
     t.goto(base + "/teacher.html")
     t.fill("#teacher-code", teacher["code"])
@@ -303,8 +321,8 @@ def exercise(base, new_page):
     click(tools, "Return feedback")
     expect(tools).to_contain_text("Feedback returned")
     s.reload()
-    click(s, "Open assignment →")
     expect(s.locator(".wk-student")).to_contain_text(COMMENT)
+    assert urlsplit(s.url).fragment == "weekly/g12/2026-w2"
     print("Teacher recorded support, returned marks and feedback, student reloaded receipt")
     follow_up(tools, s, learner)
     click(tools, "Learning report")

@@ -106,7 +106,9 @@ window.QuestionStudio=(()=>{
         if(draft)add(text,'small','','Continue draft · Step '+(draft.step+1));
         add(b,'i','lab-chevron').setAttribute('aria-hidden','true');
       }
-      add(panel,'p','studio-help','To improve a question you answered, use the link below your round rating.');
+      add(panel,'p','studio-help',cloud?.previewStudent?
+        'Test account · You can practise and design questions privately.':
+        'To improve a question you answered, use the link below your round rating.');
     }
     function missing(text){
       move();bar(listName,'Question Studio',exit);
@@ -116,7 +118,10 @@ window.QuestionStudio=(()=>{
     function library(){
       bar('Studio','',base);
       add(panel,'h2','case-prompt','My questions');
-      if(cloud){
+      if(cloud?.previewStudent){
+        add(panel,'p','studio-help',mine.length?'Your designs stay in your test profile.':
+          'Test a design to keep it here. Test accounts cannot send questions for review.');
+      }else if(cloud){
         const queue=add(panel,'section','studio-inbox');
         const status=add(queue,'p','','Checking teacher reviews…');
         status.setAttribute('role','status');

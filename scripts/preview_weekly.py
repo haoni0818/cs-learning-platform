@@ -110,6 +110,7 @@ let db=original;
 const documents='demo/documents',str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
 const id=doc=>doc.name.split('/').at(-1);
 const transform=[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}];
+const weeklyHeads=new WeakMap();
 let account=db.members[3];
 const classMember=()=>account;
 const list=async(a,path)=>db.list(path);

@@ -51,6 +51,10 @@ window.StudioClass=(()=>{
     if(!cloud){
       message.textContent='Sign in with a class account to send a question for teacher review.';return;
     }
+    if(cloud.previewStudent){
+      message.textContent='Saved in My questions. Test accounts cannot send questions for teacher review.';
+      return;
+    }
     message.textContent='Checking review status…';
     try{
       const own=await cloud.myProposals();
@@ -101,13 +105,18 @@ window.StudioClass=(()=>{
     add(box,'strong','',question);
     const levels=window.RoundRating.stars(box,question,rate,record.stars);
     for(const b of levels.buttons){b.removeAttribute('aria-haspopup');b.title=b.getAttribute('aria-label');}
-    const note=add(box,'small','',row.post?'Your teacher sees the rating.':'Saved in your profile.');
+    const privateRating=cloud?.previewStudent;
+    const note=add(box,'small','',privateRating?'Ratings stay in your test profile.':
+      row.post?'Your teacher sees the rating.':'Saved in your profile.');
     note.setAttribute('role','status');
     async function rate(n){
       if(!log.update(state,'rate',row.id,n,day(),save)){
         note.textContent='Could not save your rating. Please try again.';return;
       }
       levels.select(n);
+      if(privateRating){
+        note.textContent='Saved only in your test profile.';return;
+      }
       note.textContent='Saved in your profile.';
       if(!row.post||!cloud)return;
       levels.buttons.forEach(b=>b.disabled=true);

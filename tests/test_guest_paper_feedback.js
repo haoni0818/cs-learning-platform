@@ -7,6 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const source=readFileSync(path.join(__dirname,'../deploy/vercel/paper-pack.js'),'utf8');
 const focusSource=readFileSync(path.join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8');
+const receiptSource=readFileSync(path.join(__dirname,'../deploy/vercel/week-one-student.js'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ids=['9618_s24_13_q1','9618_w22_32_q2'];
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -36,6 +37,7 @@ async function mount(data,options={},store=new Map()){
   const host=new Element('main');
   const createImageBitmap=async()=>({width:1,height:1,close(){}});
   vm.runInNewContext(focusSource,{window});
+  vm.runInNewContext(receiptSource,{window});
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
@@ -43,6 +45,19 @@ async function mount(data,options={},store=new Map()){
   await tick();
   return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage};
 }
+
+test('G11 keeps an earlier on-time receipt visible after marking a later revision',async()=>{
+  const last={...returned(),version:2};
+  const data={pack,versions:[version(1),version(2)],feedback:[last],
+    received:{1:'2026-12-30T15:59:59.999Z',2:'2026-12-30T16:00:00.000Z'}};
+  const {get}=await mount(data);
+  assert.match(get('.pp-deadline-history').textContent,/V1 still counts as on time.*V2/);
+  const notes=get('.pp-sheet').querySelectorAll('.pp-note').map(el=>el.textContent);
+  assert.ok(notes.some(s=>/31 Dec.*00:00:00 Shanghai · Late/.test(s)));
+  delete data.received[1];
+  const {get:again}=await mount(data);
+  assert.match(again('.pp-deadline-history').textContent,/complete receipt history/);
+});
 
 test('a failed draft save can cancel navigation and sign-out until storage recovers',async()=>{
   const {get,window,localStorage,events}=await mount({pack,versions:[],feedback:[]});

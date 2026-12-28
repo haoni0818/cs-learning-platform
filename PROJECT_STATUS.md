@@ -1,6 +1,6 @@
 # CS Learning Platform · Project status
 
-**Working branch** · [Weekly assignments from Week 2](docs/WEEKLY.md) supports G11 and G12 written work, G12 Python checks, per-question AI disclosures, voluntary learning summaries and teacher-led follow-ups. [Class reports](docs/WEEKLY.md#report-on-a-class) compare revisions and independent explanations. The v0.99 links below still describe the existing release.
+**[Weekly assignments](docs/WEEKLY.md)** appear on [Today](https://haoni0818.github.io/cs-learning-platform/#today) after your teacher publishes them. Continue a draft, see which version arrived or open a follow-up question. Teachers can copy a student link from **All weeks** and use [class reports](docs/WEEKLY.md#report-on-a-class) to compare revisions and independent explanations. Test accounts are excluded from class totals by default.
 
 **Public trial v0.99** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Instructions](docs/WEEK-01.md)
 
@@ -8,7 +8,7 @@
 
 **[Retry today's mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#today)** after both goals. Work through one missed question at a time and return to your results. Your first score stays visible. For [G12 review](https://haoni0818.github.io/cs-learning-platform/?v=99#g12), all 108 multiple-choice questions now explain the option you picked and offer a short follow-up in a new setting.
 
-**[Class homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework)** opens your G11 or G12 assignment after sign-in. You can switch revision chapters without losing it. Today shows which version reached your teacher and whether a newer draft still needs submitting. For G11, choose **Save to account** and then **Save private draft** to continue on another device. Use **All questions** to jump to any answer or find the marks left blank.
+**[Class homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework)** opens your G11 or G12 assignment after sign-in. You can switch revision chapters without losing it. Today shows which version reached your teacher and whether a newer draft still needs submitting. For G11, choose **Save to account** and wait for **Saved to account** to continue on another device. Submit the version separately to send it to your teacher. Use **All questions** to jump to any answer or find the marks left blank.
 
 After both goals, [Today](https://haoni0818.github.io/cs-learning-platform/?v=99#today) and [Your week](https://haoni0818.github.io/cs-learning-platform/?v=99#week) can suggest one optional review from the current course. Revisit an earlier short answer, return to a Chapter 1 case or lab, or pick up due flashcards. [How review works](docs/VERCEL.md#optional-review)
 
