@@ -1008,6 +1008,111 @@ window.ClassCloud=(()=>{
       width>12000||height>12000||width*height>16000000)throw invalid();
     return {width,height,blob:new Blob([bytes],{type:'image/webp'})};
   }
+  // The bank is separate from the public drills and from assignment
+  // submissions. Only the small catalogue's lock flags live in this view.
+  function pastPapers(){
+    const a=classMember(),root='/paperBanks/9618-v1';
+    const invalid=()=>Error('Invalid past paper data.');
+    const validId=id=>typeof id==='string'&&/^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$/.test(id);
+    const text=s=>typeof s==='string'&&s.trim().length>0&&!/[\x00-\x1f\x7f-\x9f]/.test(s);
+    const fields=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
+      Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
+    const lockedIds=new Set(paperIds);
+    let catalogue=null;
+    function live(){
+      if(account!==a)throw Error('Signed out');
+    }
+    function check(id,solution=false){
+      live();
+      if(!validId(id)||catalogue&&!catalogue.has(id))throw invalid();
+      if(solution&&a.role==='student'&&lockedIds.has(id))
+        throw Error('See your returned homework for this marking scheme.');
+    }
+    async function read(path,question=false){
+      live();
+      const doc=await classRequest(a,path,'GET'),f=doc.fields;
+      if(doc.name!==documents+path||!fields(f,question?['data','locked']:['data'])||
+        !fields(f.data,['stringValue'])||question&&(!fields(f.locked,['booleanValue'])||
+          typeof f.locked.booleanValue!=='boolean'))throw invalid();
+      const raw=f.data.stringValue;
+      if(typeof raw!=='string'||raw.length>950000||new TextEncoder().encode(raw).length>950000)throw invalid();
+      try{return {data:JSON.parse(raw),locked:f.locked?.booleanValue};}
+      catch{throw invalid();}
+    }
+    async function list(){
+      const {data}=await read(root);
+      if(!Array.isArray(data)||data.length!==970)throw invalid();
+      const next=new Set();
+      for(const row of data){
+        if(!fields(row,['id','marks','topic','chapters','tags','locked'])||
+          !validId(row.id)||next.has(row.id)||!Number.isInteger(row.marks)||row.marks<1||row.marks>100||
+          !text(row.topic)||!Array.isArray(row.chapters)||!row.chapters.length||
+          !row.chapters.every(n=>Number.isInteger(n)&&n>=1&&n<=20)||
+          !Array.isArray(row.tags)||!row.tags.every(text)||typeof row.locked!=='boolean')throw invalid();
+        next.add(row.id);
+      }
+      live();catalogue=next;
+      for(const row of data){
+        if(row.locked)lockedIds.add(row.id);
+        else row.locked=lockedIds.has(row.id);
+      }
+      return data;
+    }
+    function pages(images){
+      if(!Array.isArray(images)||!images.length)throw invalid();
+      for(const url of images)losslessImage(url,760000);
+      return images;
+    }
+    async function question(id){
+      check(id);
+      const {data,locked}=await read(root+'/questions/'+id,true);
+      if(!fields(data,['images','files'])||!Array.isArray(data.files)||data.files.length>7)throw invalid();
+      const seen=new Set();
+      for(const file of data.files){
+        if(!fields(file,['name','base64'])||typeof file.name!=='string'||file.name.length>80||
+          !/^[A-Za-z0-9_ -]+\.txt$/i.test(file.name)||seen.has(file.name.toLowerCase())||
+          typeof file.base64!=='string'||file.base64.length>12000||btoa(atob(file.base64))!==file.base64)
+          throw invalid();
+        seen.add(file.name.toLowerCase());
+      }
+      pages(data.images);
+      live();
+      if(locked)lockedIds.add(id);
+      return data;
+    }
+    async function attempt(id){
+      check(id,true);
+      if(a.role!=='student')throw Error('Use a student account.');
+      const path=root+'/attempts/'+a.uid+'/questions/'+id;
+      const write={update:{name:documents+path,fields:{}},currentDocument:{exists:false},updateTransforms:transform};
+      try{
+        const result=await classRequest(a,':commit','POST',{writes:[write]});
+        if(!result.writeResults?.[0]?.updateTime)throw Error('Missing practice receipt.');
+      }catch(error){
+        // Already attempted on another device, or the acknowledgement was
+        // lost. Verify the exact receipt online without changing its time.
+        live();
+        const doc=await classRequest(a,path,'GET');
+        if(doc.name!==documents+path||!fields(doc.fields,['received'])||!paperTime(doc.fields.received))throw error;
+      }
+      live();
+    }
+    async function scheme(id){
+      check(id,true);
+      async function chunk(index,count){
+        const {data}=await read(root+'/schemes/'+id+'/chunks/'+index);
+        if(!fields(data,['images','index','count'])||data.index!==index||!Number.isInteger(data.count)||
+          data.count<1||data.count>12||count!==undefined&&data.count!==count)throw invalid();
+        pages(data.images);
+        return data;
+      }
+      const first=await chunk(1);
+      const rest=await Promise.all(Array.from({length:first.count-1},(_,i)=>chunk(i+2,first.count)));
+      live();
+      return {images:[...first.images,...rest.flatMap(c=>c.images)]};
+    }
+    return Object.freeze({list,question,attempt,scheme});
+  }
   async function compactImage(k,encoded){
     if(typeof encoded!=='string')return null;
     const url=webpPrefix+encoded;
@@ -2502,7 +2607,7 @@ function weekly(course){
     assist:localAssistant(),classSite:onClassSite||site.hostname==='haoni0818.github.io'&&
       /^cs9618-feedback-[a-z0-9]+$/.test(project)?dedicated+'/':'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
-    paperQuestions:()=>questions(classMember('teacher')),paperScheme,schemeImage,losslessImage,
+    paperQuestions:()=>questions(classMember('teacher')),paperScheme,schemeImage,losslessImage,pastPapers,
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},
