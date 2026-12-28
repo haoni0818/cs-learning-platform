@@ -177,10 +177,12 @@ window.ClassCloud=(()=>{
       stars:num(stars),comment:str(comment)}},currentDocument:{exists:false},updateTransforms:transform};
     await request(rest+':commit','POST',{writes:[write]},await token(account||anonymous));
   }
-  async function list(a,collection,fields=[]){
+  async function list(a,collection,fields=[],classOnly=false){
     const rows=[];let page;
-    const classList=collection==='members'&&a.role==='teacher'&&!includeTest;
-    if(classList&&fields.length)fields=[...fields,'preview'];
+    // Analytics always use the enrolled class, including on a page where
+    // the teacher has opted into viewing test submissions for marking.
+    const classList=collection==='members'&&a.role==='teacher'&&(!includeTest||classOnly===true);
+    if(classList&&fields.length&&!fields.includes('preview'))fields=[...fields,'preview'];
     const mask=fields.map(field=>'&mask.fieldPaths='+encodeURIComponent(field)).join('');
     do{
       if(account!==a)throw Error('Signed out');
@@ -206,12 +208,16 @@ window.ClassCloud=(()=>{
     const result=await classRequest(a,':commit','POST',{writes:[row]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Check-in unavailable.');
   }
-  async function readGoals(){
+  async function readGoals({dates=false,classOnly=false}={}){
     const a=classMember('teacher');
-    const [members,reports]=await Promise.all([list(a,'members',['role','course','code']),
+    const [members,reports]=await Promise.all([list(a,'members',['role','course','code'],classOnly),
       list(a,'dailyStatus',['daily','card'])]);
     if(a!==account)throw Error('Signed out');
-    const day=String(shanghaiDay());
+    const day=shanghaiDay();
+    // Each field stores a single latest check-in. Keep older dates only
+    // for a caller showing the last report, never as an attendance history.
+    const latest=value=>typeof value==='string'&&/^[1-9]\d{0,6}$/.test(value)&&Number(value)<=day?
+      Number(value):null;
     const byUser=new Map(reports.map(doc=>[id(doc),doc.fields]));
     const roster=[],seen=new Set();
     for(const member of members){
@@ -222,7 +228,10 @@ window.ClassCloud=(()=>{
         throw Error('Invalid class roster.');
       seen.add(code);
       const current=byUser.get(id(member));
-      roster.push({code,course,daily:current?.daily?.integerValue===day,card:current?.card?.integerValue===day});
+      const dailyDay=latest(current?.daily?.integerValue),cardDay=latest(current?.card?.integerValue);
+      const row={code,course,daily:dailyDay===day,card:cardDay===day};
+      if(dates===true)Object.assign(row,{dailyDay,cardDay});
+      roster.push(row);
     }
     return roster.sort((a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code));
   }
@@ -244,9 +253,9 @@ window.ClassCloud=(()=>{
     const result=await classRequest(a,':commit','POST',{writes:[write]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Sharing was not confirmed.');
   }
-  async function readTopicShares(){
+  async function readTopicShares({classOnly=false}={}){
     const a=classMember('teacher'),catalog=window.TopicCatalog;
-    const [members,reports]=await Promise.all([list(a,'members',['role','course']),
+    const [members,reports]=await Promise.all([list(a,'members',['role','course'],classOnly),
       list(a,'topicShares',[...catalog.g11,...catalog.g12].map(t=>t.id))]);
     if(account!==a)throw Error('Signed out');
     const courses=new Map();
@@ -1299,14 +1308,14 @@ window.ClassCloud=(()=>{
     if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'||location.pathname!=='/teacher.html'||
        !/^#assist=[\w-]{43}$/.test(location.hash))return;
     const capability=location.hash.slice(8);
-    history.replaceState(null,'',location.pathname);
+    history.replaceState(null,'',location.pathname+(includeTest?'?includeTest=1':''));
     return async (action,body)=>{
       const a=classMember('teacher');
       if(action!=='preview'&&action!=='grade')throw Error('Unknown action.');
       const auth=await token(a);
       if(account!==a)throw Error('Signed out');
       const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),50000);
+      const timer=setTimeout(()=>controller.abort(),action==='grade'?110000:50000);
       try{
         const r=await fetch('/assist/'+action,{method:'POST',cache:'no-store',credentials:'omit',
           redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
@@ -1388,6 +1397,12 @@ function weekly(course){
     policy:str(s.policy),open:{booleanValue:s.open},questions:strings(s.questions),maxima:{arrayValue:{values:s.maxima.map(num)}}});
   async function sheets(){
     return (await many(root)).map(parseSheet).sort(W.byWeek);
+  }
+  function sheetHeader(d){
+    const f=d.fields;
+    const s={course,title:f.title.stringValue,week:Number(f.week.integerValue),year:Number(f.year.integerValue),
+      open:f.open.booleanValue,due:f.due.stringValue};
+    need(W.header(s)&&id(d)===W.key(s));return s;
   }
   // A link only carries a school year and week number. Resolve it inside
   // the signed-in grade, without loading every task or any teacher prompts.
@@ -1561,12 +1576,7 @@ function weekly(course){
     }
     async function latest(){
       const docs=await many(root,['title','week','year','open','due']);
-      const headers=docs.map(d=>{
-        const f=d.fields;
-        const s={course,title:f.title.stringValue,week:Number(f.week.integerValue),year:Number(f.year.integerValue),
-          open:f.open.booleanValue,due:f.due.stringValue};
-        need(W.header(s)&&id(d)===W.key(s));return s;
-      }).sort(W.byWeek);
+      const headers=docs.map(sheetHeader).sort(W.byWeek);
       if(!headers.length)return {sheets:[],count:0,pending:[]};
       const pending=async()=>{
         const rows=await tasks('uid',a.uid,['uid','sheet','state','stage','question','version','received']);
@@ -1677,6 +1687,94 @@ function weekly(course){
     return {...t,stamp:saved.stamp,solution,...(practice?{practice}:{})};
   }
 
+  // Read only the in-class observation on each latest receipt. A delayed
+  // retest is a different measure, even if it was completed more recently.
+  async function initialChecks(base,latest,count){
+    try{
+      const requested=new Map(Array.from(latest,([uid,n])=>
+        [documents+'/'+base+'/checks/'+docKey(uid,n)+'_now',uid]));
+      const rows=await classRequest(a,':batchGet','POST',{
+        documents:[...requested.keys()],mask:{fieldPaths:['uid','version','stage','outcome','question']}
+      });
+      teacher();
+      const observations=new Map();
+      for(const row of rows){
+        const name=row.found?.name||row.missing,uid=requested.get(name);
+        need(requested.delete(name));
+        if(!row.found)continue;
+        const f=row.found.fields,outcome=f.outcome.stringValue,index=f.question.integerValue;
+        need(f.uid.stringValue===uid&&Number(f.version.integerValue)===latest.get(uid)&&
+          f.stage.stringValue==='now'&&/^[0-7]$/.test(index)&&Number(index)<count&&
+          ['shown','support','unchecked'].includes(outcome));
+        if(outcome!=='unchecked')observations.set(uid,outcome==='shown');
+      }
+      need(requested.size===0);
+      return observations;
+    }catch{
+      // A failed read leaves the observation chart blank. Independent marks
+      // and submission rates remain available. Never swallow a sign-out.
+      teacher();return null;
+    }
+  }
+
+  // A trend needs only the most recent receipt per learner and any marks
+  // returned for that exact version. Leave the work and marking drafts out.
+  async function scoreSeries(){
+    teacher();
+    const users=await many('members',['role','course','code','preview']);
+    const roster=new Map();
+    for(const m of users){
+      const f=m.fields;
+      if(f.preview?.booleanValue===true||f.role.stringValue!=='student'||(f.course?.stringValue??'g11')!==course)continue;
+      const code=f.code.stringValue;
+      need(/^CS-[A-Z0-9]{8}$/.test(code));roster.set(id(m),code);
+    }
+    const codes=[...roster.values()].sort();
+    need(new Set(codes).size===codes.length);
+    let sheets;
+    try{
+      const docs=await many(root,['title','week','year','open','due','maxima']);
+      sheets=docs.map(d=>({...sheetHeader(d),field:d.fields.maxima})).sort(W.byWeek).slice(0,8).reverse();
+    }catch{teacher();return {codes,weeks:null};}
+    const weeks=await Promise.all(sheets.map(async({field,...s})=>{
+      try{
+        const maxima=read(field,'integerValue').map(Number);
+        need(maxima.length>0&&maxima.length<=8&&maxima.every(n=>Number.isInteger(n)&&n>0&&n<=100));
+        const base=root+'/'+W.key(s);
+        const docs=await many(base+'/versions',['uid','version']);
+        const latest=new Map();
+        for(const d of docs){
+          const uid=d.fields.uid.stringValue,n=Number(d.fields.version.integerValue);
+          if(!roster.has(uid))continue;
+          need(versionOK(n)&&id(d)===docKey(uid,n));
+          latest.set(uid,Math.max(n,latest.get(uid)||0));
+        }
+        // No responses means no marks to read. A newer ungraded submission
+        // must never inherit a published mark on an earlier version.
+        const [rows,checks]=latest.size?await Promise.all([
+          many(base+'/returns',['uid','version','marks']),initialChecks(base,latest,maxima.length)
+        ]):[[],new Map()];
+        const published=new Map(rows.map(d=>[id(d),d]));
+        const received=Array.from(latest,([uid,version])=>{
+          const f=published.get(docKey(uid,version))?.fields;
+          let mark=null;
+          if(f){
+            need(f.uid.stringValue===uid&&Number(f.version.integerValue)===version);
+            const marks=read(f.marks,'integerValue').map(Number);
+            need(marks.length===maxima.length&&marks.every((m,i)=>Number.isInteger(m)&&m>=0&&m<=maxima[i]));
+            mark=marks.reduce((a,b)=>a+b,0);
+          }
+          return {code:roster.get(uid),version,mark,demonstrated:checks?.get(uid)??null};
+        });
+        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null};
+      }catch{
+        // A single unavailable week is a gap in the chart, never a zero.
+        teacher();return {...s,unavailable:true};
+      }
+    }));
+    teacher();return {codes,weeks};
+  }
+
   async function roster(s,summaryOnly=false){
     teacher();
     const base=path(s);
@@ -1745,7 +1843,7 @@ function weekly(course){
     if(check&&data.variant)fields.variant=str(data.variant);
     return commitRows([write(target,{uid:str(uid),version:num(n),...fields},stamp)]);
   }
-  return Object.freeze({sheets,sheet,publish,collect,work,roster,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
+  return Object.freeze({sheets,sheet,publish,collect,work,roster,scoreSeries,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
     report:s=>roster(s,true),
     save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
     submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),
@@ -1757,7 +1855,7 @@ function weekly(course){
     get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
-    assist:localAssistant(),
+    assist:localAssistant(),classSite:'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
