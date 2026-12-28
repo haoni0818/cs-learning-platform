@@ -294,6 +294,9 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       update(s);select.focus({preventScroll:true});
     });
     remove.id='paper-remove-copies';
+    const reference=window.PaperScheme&&add(host,'div');
+    if(reference)reference.className='ps-reference';
+    let scheme;
     const bar=add(host,'div');bar.className='mark-row';
     const select=add(add(bar,'label','Mark out of '+q.marks),'select');select.id='paper-mark';
     add(select,'option','Unmarked').value='';
@@ -305,8 +308,8 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     });
     jump.id='paper-next-mark';
     const note=add(add(host,'label','Comment for student (optional)'),'textarea');
-    note.id='paper-comment';note.maxLength=400;note.rows=2;note.autocomplete='off';note.spellcheck=false;
-    note.placeholder='Give one next step. Leave out names.';
+    note.id='paper-comment';note.maxLength=400;note.rows=3;note.autocomplete='off';note.spellcheck=false;
+    note.placeholder=id.split('_').at(-1).toUpperCase()+'(a) 0/1 — Explain the missing point and show a correction. One part per line. Leave out names.';
     const suggestion=add(host,'label','Daily practice (optional)');
     const skill=add(suggestion,'select');
     skill.id='paper-skill';
@@ -380,6 +383,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       const row=s.items[id];
       select.value=String(row.mark ?? '');
       if(note.value!==row.comment)note.value=row.comment;
+      try{scheme?.update(row.comment);}catch{scheme=null;reference.replaceChildren();}
       suggestion.hidden=!partial(row.mark,q.marks) || !groups.length;
       skill.value=String(row.skill ?? '');
       progress.textContent=count+' of 8 marked';
@@ -440,6 +444,12 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       });
     }
     active={sheet:s,host,draw};
+    if(reference){
+      try{
+        scheme=window.PaperScheme.mount(reference,{id,version:v.version,max:q.marks,teacher:true,
+          active:()=>active?.draw===draw&&!s.invalid&&sheets.get(k)===s});
+      }catch{reference.replaceChildren();}
+    }
     draw();
     const editable=()=>active?.draw===draw && !s.busy && !s.invalid && !s.conflict && !staleCopy(s,delta);
     refreshAI=window.PaperAssist?.mount(assist,{

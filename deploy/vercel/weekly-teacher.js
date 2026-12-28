@@ -82,9 +82,9 @@ window.WeeklyTeacher=(()=>{
         action(bar,'Class review',()=>open(s,null,true));
         action(bar,'Learning report',()=>open(s,null,'report'));
         const local=typeof window.ClassCloud.assist==='function';
-        const classOrigin=typeof location!=='undefined'&&location.origin+'/'===window.ClassCloud.classSite;
+        const classOrigin=typeof location!=='undefined'&&(location.origin+'/'===window.ClassCloud.classSite||window.ClassCloud.canRemember);
         if(!window.ClassCloud.demo&&typeof location!=='undefined'&&(location.hostname==='haoni0818.github.io'||classOrigin||local)){
-          const link=local?new URL(window.ClassCloud.classSite):new URL('./',location.href);
+          const link=local||classOrigin?new URL(window.ClassCloud.classSite):new URL('./',location.href);
           link.hash='weekly/'+s.course+'/'+W.key(s);
           const copy=action(bar,'Copy student link',async()=>{
             try{

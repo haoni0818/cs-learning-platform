@@ -160,6 +160,40 @@ def _tokens(usage, key):
     return count if type(count) is int and count >= 0 else 0
 
 
+def _part_comment(qid, points, corrections, material, names, summary):
+    """Keep every lost submark visible, using only screened student-facing advice."""
+    missed = [p for p in points if p["awarded"] < p["max"]]
+    if not missed:
+        return summary
+    question = qid.rsplit("_", 1)[-1].upper()
+    width = lambda s: len(s.encode("utf-16-le")) // 2
+    lines = []
+    for p in missed:
+        part = p["part"]
+        label = f'{question}{part} {p["awarded"]}/{p["max"]} — '
+        advice = " ".join(corrections[part].split())
+        try:
+            if (not advice or _redact(advice, names) != advice or
+                    _safe_feedback(advice, material, None, p["awarded"]) != advice):
+                advice = ""
+        except SensitiveText:
+            advice = ""
+        lines.append((label, advice))
+    # Never cut a conversion, sign or a final instruction in half. Allow
+    # longer corrections to use space left over from shorter ones.
+    brief = "Check this part in the mark scheme."
+    available = 401 - sum(width(label) + 1 for label, _ in lines)
+    chosen = [brief] * len(lines)
+    for i in sorted(range(len(lines)), key=lambda i: width(lines[i][1])):
+        advice = lines[i][1]
+        if advice and width(advice) <= available - (len(lines) - 1) * width(brief):
+            chosen[i] = advice
+            available -= width(advice) - width(brief)
+    result = "\n".join(label + text for (label, _), text in zip(lines, chosen))
+    _require(width(result) <= 400)
+    return result
+
+
 # Ask for one judgement per part before any overall feedback. The model is
 # never asked for a paper total. Only individually verified credits add up.
 _INSTRUCTIONS = """Assess this Cambridge 9618 submission against its question, mark scheme and figures.
@@ -172,13 +206,17 @@ leading zeroes required by the question. A different digit earns zero even if th
 Leave both literal fields empty for other parts. Do not guess. For missing parts use unanswered
 with empty literals, zero marks and no mark points. Never invent a quote for a missing response.
 Give a short private rationale describing the comparison or the demonstrated and missing steps.
+For each part losing credit, write correction in plain English directly to the student.
+Name the exact omission or error, then show a correct replacement, calculation or worked step.
+Use at most 60 characters if several parts lost marks, otherwise up to 160. For full credit use "".
+Do not repeat the question number, score, private rationale, names, quotes, links or rubric wording.
 Use full only for every mark, partial only for some, incorrect for zero and uncertain if unassessable.
 List one mark_points entry per earned mark, with a unique short criterion, awarded=1 and an exact
 contiguous quote from that part. No quotes from the question or scheme. Never credit placeholders.
 The part's awarded must equal its number of earned points. Include no points for zero.
 Finish with student_feedback in concise English under 300 characters. State specific strengths
 and one next step for the missed part. For full credit give an extension and use try_variant.
-Never include scores, answers, private material, rubric text, contacts or links in feedback."""
+Never include scores, answers, private material, rubric text, contacts or links in student_feedback."""
 
 _NEGATIVE = re.compile(
     r"\b(?:incorrect\w*|wrong\w*|mismatch\w*|mistake\w*|missing|missed|omitted|"
@@ -233,6 +271,7 @@ class _PaperAssessor(StudentAssessor):
             "expected_literal": {"type": "string"},
             "observed_literal": {"type": "string"},
             "rationale": {"type": "string"},
+            "correction": {"type": "string"},
             "status": {"type": "string", "enum": ["full", "partial", "incorrect", "unanswered", "uncertain"]},
             "mark_points": points,
             "awarded": {"type": "integer", "minimum": 0, "maximum": max(parts.values())},
@@ -258,10 +297,10 @@ class _PaperAssessor(StudentAssessor):
         parts, rows = record["parts"], draft["decisions"]
         _require(isinstance(rows, list) and len(rows) == len(parts))
         labels = sections(record["answer"], parts)
-        reasons, credits = {}, []
+        reasons, credits, corrections = {}, [], {}
         for row in rows:
             _require(isinstance(row, dict) and set(row) == {
-                "part", "expected_literal", "observed_literal", "rationale", "status", "mark_points", "awarded"})
+                "part", "expected_literal", "observed_literal", "rationale", "correction", "status", "mark_points", "awarded"})
             part, score, status = row["part"], row["awarded"], row["status"]
             _require(part in parts and part not in reasons and type(score) is int)
             _require((status == "full" and score == parts[part]) or
@@ -276,6 +315,8 @@ class _PaperAssessor(StudentAssessor):
                 _require(type(point["awarded"]) is int and point["awarded"] == 1)
                 credits.append({**point, "part": part})
             reasons[part] = reason.strip()
+            _require(isinstance(row["correction"], str))
+            corrections[part] = row["correction"]
         feedback = draft["student_feedback"]
         _require(_valid_text(feedback, 1200))
         _require(len(credits) != record["max_marks"] or not _negative(feedback))
@@ -285,6 +326,7 @@ class _PaperAssessor(StudentAssessor):
         }, repairs)
         if verified["validation_code"] == "ok":
             verified["reasons"] = reasons
+            verified["corrections"] = corrections
         return verified
 
 
@@ -329,7 +371,8 @@ def grade(qid, clean_answer, names=()):
         _require(agrees(record, points))
         usage = response.get("usage")
         return {"mark": learner["score"], "points": points, "model": model,
-                "comment": _comment(learner["feedback"], checked.get("study_tip"), names),
+                "comment": _part_comment(qid, points, checked["corrections"], material, names,
+                                         _comment(learner["feedback"], checked.get("study_tip"), names)),
                 "usage": {"input": _tokens(usage, "input_tokens"), "output": _tokens(usage, "output_tokens")}}
     except ProviderError as error:
         safe = {"quota", "rate_limited", "unconfigured", "unavailable"}

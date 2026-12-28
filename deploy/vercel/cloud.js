@@ -11,11 +11,13 @@ window.ClassCloud=(()=>{
   const tabLife=12*3600000,deviceLife=30*86400000;
   const tabKey=role=>role==='teacher'?tab+':teacher':tab;
   const marker=role=>tab+':active:'+role;
-  const site=new URL(location.href),dedicated='https://'+project+'.web.app';
+  const site=new URL(location.href),projectOrigin='https://'+project+'.web.app';
+  const dedicated=project==='cs9618-feedback-7i6ef1'?'https://learn9618.web.app':projectOrigin;
+  const onClassSite=site.origin===dedicated||site.origin===projectOrigin;
   // Storage is origin-wide, even when the site lives in a subdirectory.
   // Never persist a refresh credential on a shared GitHub Pages origin.
   const canRemember=(()=>{
-    if(site.origin!==dedicated)return false;
+    if(!onClassSite)return false;
     try{return !!(globalThis.localStorage&&globalThis.indexedDB&&globalThis.crypto?.subtle&&crypto.randomUUID);}catch{return false;}
   })();
   // This is a display filter for an authenticated teacher. The URL never
@@ -990,9 +992,9 @@ window.ClassCloud=(()=>{
     '9618_s26_13_q6':[1429,3138],'9618_w25_11_q1':[1429,3494]
   };
   const webpPrefix='data:image/webp;base64,';
-  function losslessImage(url){
+  function losslessImage(url,limit=400000){
     const invalid=()=>Error('Invalid lossless question image.');
-    if(typeof url!=='string'||url.length>400000||!url.startsWith(webpPrefix))throw invalid();
+    if(typeof url!=='string'||url.length>limit||!url.startsWith(webpPrefix))throw invalid();
     const encoded=url.slice(webpPrefix.length),binary=atob(encoded);
     // One VP8L chunk only. No animation, profile, metadata or trailing data.
     if(binary.length<26||btoa(binary)!==encoded||binary.slice(0,4)!=='RIFF'||
@@ -1119,6 +1121,57 @@ window.ClassCloud=(()=>{
     paperImages.set(a,cache);
     try{return await fetchQuestions(a,cache);}
     catch(error){paperImages.delete(a);throw error;}
+  }
+  function schemeImage(url){
+    const prefix='data:image/png;base64,',invalid=()=>Error('Invalid solution image.');
+    if(typeof url!=='string'||url.length>800000)throw invalid();
+    if(url.startsWith(webpPrefix)){losslessImage(url,800000);return true;}
+    if(!url.startsWith(prefix+'iVBORw0KGgo'))throw invalid();
+    const data=url.slice(prefix.length),raw=atob(data);
+    const uint=pos=>((raw.charCodeAt(pos)*256+raw.charCodeAt(pos+1))*256+
+      raw.charCodeAt(pos+2))*256+raw.charCodeAt(pos+3);
+    const w=uint(16),h=uint(20);
+    if(raw.length<57||btoa(raw)!==data||uint(8)!==13||raw.slice(12,16)!=='IHDR'||
+      !w||!h||w>12000||h>12000||w*h>16000000)throw invalid();
+    let pixels=0;
+    for(let pos=33;pos+12<=raw.length;){
+      const length=uint(pos),chunk=raw.slice(pos+4,pos+8);
+      pos+=length+12;
+      if(chunk==='IDAT')pixels+=length;
+      else if(chunk==='IEND'&&length===0&&pixels&&pos===raw.length)return true;
+      else if(!['PLTE','tRNS','pHYs','sRGB','cHRM','gAMA'].includes(chunk)||pixels)throw invalid();
+    }
+    throw invalid();
+  }
+  // Always re-authorise the exact item online. A teacher's working copy
+  // and a grade from another submission are never an unlock signal.
+  async function paperScheme(questionId,version){
+    const a=classMember(),invalid=()=>Error('Invalid marking scheme.');
+    if((a.role==='student'&&a.course!=='g11')||!paperIds.includes(questionId)||
+      (typeof version!=='string'&&!Number.isInteger(version))||!/^([1-9]|10)$/.test(version))throw invalid();
+    const path=paperPath+'/schemes/'+version+'/items/'+questionId;
+    const doc=await classRequest(a,path,'GET'),f=doc.fields;
+    const raw=f?.parts?.stringValue,list=f?.images?.arrayValue;
+    if(doc.name!==documents+path||f?.id?.stringValue!==questionId||Object.keys(f).length!==3||
+      typeof raw!=='string'||raw.length>350000||!list||typeof list!=='object'||Array.isArray(list))throw invalid();
+    let parts;
+    try{parts=JSON.parse(raw);}catch{throw invalid();}
+    const max=paperMaxima[questionId];
+    const text=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(v);
+    if(!Array.isArray(parts)||!parts.length||parts.length>max||parts.some(p=>!p||Object.keys(p).length!==4||
+      !text(p.part,64)||!p.part.trim()||!Number.isInteger(p.max)||p.max<1||
+      !text(p.answer,16000)||!text(p.criteria,16000)||!(p.answer.trim()||p.criteria.trim()))||
+      parts.reduce((sum,p)=>sum+p.max,0)!==max)throw invalid();
+    const values=list.values===undefined?[]:list.values;
+    if(!Array.isArray(values)||values.length>6)throw invalid();
+    let total=0;
+    const images=values.map(v=>{
+      const url=v?.stringValue;
+      if(typeof url!=='string'||url.length>800000||(total+=url.length)>940000)throw invalid();
+      schemeImage(url);
+      return url;
+    });
+    return {parts,images};
   }
   const paperCount=new WeakMap();
   const receiptFields=['uid','version','received'];
@@ -1926,10 +1979,10 @@ window.ClassCloud=(()=>{
     get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
-    assist:localAssistant(),classSite:site.origin===dedicated||site.hostname==='haoni0818.github.io'&&
+    assist:localAssistant(),classSite:onClassSite||site.hostname==='haoni0818.github.io'&&
       /^cs9618-feedback-[a-z0-9]+$/.test(project)?dedicated+'/':'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
-    paperQuestions:()=>questions(classMember('teacher')),losslessImage,
+    paperQuestions:()=>questions(classMember('teacher')),paperScheme,schemeImage,losslessImage,
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},

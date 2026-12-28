@@ -7,7 +7,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_class_pages import PROJECT, PUBLISHED
+from scripts.build_class_pages import PROJECT, PUBLISHED, SITE
 from scripts.verify_class_pages import FILES, LIMIT, verify
 
 
@@ -36,8 +36,8 @@ def prepare(build, out):
     for pattern, lifetime in [('**/*.@(css|js|json|svg|webp)', 3600), ('/python-0295.bin', 2592000)]:
         headers.append({'source': pattern, 'headers': [
             {'key': 'Cache-Control', 'value': f'public,max-age={lifetime}'}]})
-    config = {'hosting': {'site': PROJECT, 'public': 'public', 'headers': headers,
-                          'ignore': ['**/.*', '**/node_modules/**']}}
+    config = {'hosting': [{'site': site, 'public': 'public', 'headers': headers,
+                           'ignore': ['**/.*', '**/node_modules/**']} for site in [SITE, PROJECT]]}
     (out / 'firebase.json').write_text(json.dumps(config, indent=2)+'\n', encoding='utf-8')
 
 

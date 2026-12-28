@@ -333,7 +333,7 @@
         const [,series,paper,no]=id.split('_');
         const label='9618/'+paper+' · '+series.toUpperCase()+' · '+no.toUpperCase();
         const title=selected.group?(menu.children.length+1)+' / '+items.length+' · '+series.toUpperCase()+
-          '/'+paper+' '+no.toUpperCase():label;
+          '/'+paper+' '+no.toUpperCase():'Item '+(menu.children.length+1)+' · '+label;
         add(menu,'option',title+(marks?' · '+marks+(marks===1?' mark':' marks'):'')).value=id;
       }
       // Only choose a starting question when opening a revision from the
@@ -351,7 +351,12 @@
     if(selected.group){
       menu.disabled=true;
       el('paper-group-list').textContent='Loading original questions…';
-    }else options(ids.map(id=>({id})));
+    }else {
+      // Firestore map keys need not follow the assignment order.
+      const order=Object.keys(cloud.paperMaxima||{});
+      if(ids.every(id=>order.includes(id)))ids.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+      options(ids.map(id=>({id})));
+    }
     try{
       const data=await cloud.paperQuestions();
       if(ticket!==request||dashboard.hidden)return;

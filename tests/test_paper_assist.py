@@ -28,6 +28,7 @@ def sha(blob):
 
 def decision(part, score, quote, status, reason, expected="", observed=""):
     return {"part": part, "awarded": score, "rationale": reason, "status": status,
+            "correction": "" if status=="full" else "The byte count omits a row. Multiply by two rows.",
             "expected_literal": expected, "observed_literal": observed,
             "mark_points": [{"criterion": "value", "awarded": 1, "quote": quote}] if score else []}
 
@@ -140,6 +141,8 @@ class PaperAssistTests(unittest.TestCase):
                          [("(a)", 1, 1), ("(b)", 0, 3)])
         self.assertIn("2³ = 8", result["points"][0]["feedback"])
         self.assertIn("Number of bytes", result["points"][1]["feedback"])
+        self.assertEqual(result["comment"],"Q9(b) 0/3 — The byte count omits a row. Multiply by two rows.")
+        self.assertNotIn("Number of bytes does not match",result["comment"])
         self.assertNotIn("suggested_score", request["text"]["format"]["schema"]["properties"])
 
     def test_independent_decisions_reject_literal_mismatch_and_contradictory_feedback(self):
@@ -174,6 +177,18 @@ class PaperAssistTests(unittest.TestCase):
             self.assertEqual(result["mark"], 0)
             self.assertLessEqual(len(result["comment"]), 400)
             self.assertNotIn(comment, result["comment"])
+
+    def test_each_loss_keeps_its_label_and_unsafe_corrections_stay_private(self):
+        for sensitive in ("Example Author", RUBRIC, "A" * 450):
+            a = decision("(a)", 0, "", "incorrect", "Missing exponent.")
+            a["correction"] = sensitive
+            b = decision("(b)", 0, "", "incorrect", "Missing row.")
+            self.post.return_value = envelope([b,a], "Read each label.")
+            result = grade(QID, ANSWER, ["Example Author"])
+            self.assertIn("Q9(a) 0/1", result["comment"])
+            self.assertIn("Q9(b) 0/3 — The byte count", result["comment"])
+            self.assertNotIn(sensitive, result["comment"])
+            self.assertLessEqual(len(result["comment"]),400)
 
     def test_one_provider_attempt_and_safe_failure(self):
         self.post.side_effect = ProviderError("quota")

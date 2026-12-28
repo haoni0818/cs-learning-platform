@@ -13,6 +13,7 @@ from scripts import build_class_board, build_cloud_teacher, build_pages, exam_re
 
 PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html'}
 PROJECT = 'cs9618-feedback-7i6ef1'
+SITE = 'learn9618'
 CONNECT = ('https://identitytoolkit.googleapis.com https://firestore.googleapis.com '
            'https://securetoken.googleapis.com')
 
@@ -36,13 +37,13 @@ def build(out, config):
     modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
                'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
-               'homework-parts', 'paper-parts', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
+               'homework-parts', 'paper-parts', 'paper-scheme', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
                'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'p3-practice', 'p3-pairs', 'p3-round', 'contributors']
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
                        for name in ('student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
-                                    'g12-recall', 'paper-card-shelf', 'p3-round', 'weekly', 'homework-workspace'))
+                                    'g12-recall', 'paper-card-shelf', 'paper-scheme', 'p3-round', 'weekly', 'homework-workspace'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
     index = build_pages.build(out)
@@ -50,7 +51,7 @@ def build(out, config):
     html = index.read_text('utf-8')
     client = (site / 'study.js').read_text('utf-8')
     original = re.search(r'recall\.js\?v=([a-f0-9]{12})', html)[1]
-    html = build_pages._replace(html, "connect-src 'self'", "connect-src 'self' " + CONNECT)
+    html = build_pages._replace(html, "connect-src 'self'", "img-src 'self' data:; connect-src 'self' " + CONNECT)
     html = build_pages._replace(html, '<script src="./study.js',
                                 '<script src="./cloud.js?v=' + original + '" defer></script>\n<script src="./study.js')
     # Fingerprint only static public files. Authenticated reads bypass this path.

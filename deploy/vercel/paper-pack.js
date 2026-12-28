@@ -1184,7 +1184,7 @@ window.PaperPack=(()=>{
       select.setAttribute('aria-label','Review another question');
       pack.items.forEach((q,i)=>{
         const points=result.items[q.id].mark;
-        const option=add(select,'option','','Q'+(i+1)+' · '+points+'/'+q.marks+
+        const option=add(select,'option','','Item '+(i+1)+' · '+q.id.split('_').at(-1).toUpperCase()+' · '+points+'/'+q.marks+
           (points===q.marks?' · Full marks':path?.edited.includes(i)?' · Draft edited':' · Review'));
         option.value=String(i);
       });
@@ -1193,11 +1193,18 @@ window.PaperPack=(()=>{
       feedbackImage(item);
       const panel=add(page,'section','pp-response pp-feedback');
       const line=add(panel,'div','pp-bar pp-result'+(partial?' pp-partial':''));
-      add(line,'strong','','Q'+(index+1)+' · '+mark+' / '+item.marks);
+      add(line,'strong','','Item '+(index+1)+' · '+mark+' / '+item.marks);
       add(line,'span','',!partial?'Full marks':revised?'Draft edited':'To review');
       const earlier=earlierReturn(version);
       if(earlier)changeNote(panel,mark-earlier.items[item.id].mark,earlier.version);
-      teacherNote(panel,item,version);
+      let scheme;
+      if(cloud&&!due&&window.PaperScheme){
+        try{
+          scheme=window.PaperScheme.mount(panel,{id:item.id,version,max:item.marks,returned:result,
+            active:()=>available()&&feedback.get(version)===result});
+        }catch{ /* Keep the returned comment readable if this optional view fails. */ }
+      }
+      if(!scheme)teacherNote(panel,item,version);
       if(revised){
         add(panel,'strong','pp-submitted-label','Your draft · Not submitted');
         add(panel,'pre','pp-submitted-answer',book.answers[item.id]);

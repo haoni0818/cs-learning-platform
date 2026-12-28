@@ -343,6 +343,20 @@ service cloud.firestore {
         allow get: if qid in paperIds() && paperReader(pack);
       }
 
+      // A draft or a return on another attempt cannot reveal a solution.
+      // These documents are provisioned privately, never written by clients.
+      match /schemes/{version}/items/{qid} {
+        function returned() {
+          let key = request.auth.uid + '_' + version;
+          let feedback = /databases/$(database)/documents/paperPacks/$(pack)/feedback/$(key);
+          return exists(feedback) && get(feedback).data.uid == request.auth.uid
+            && get(feedback).data.version == int(version);
+        }
+        allow get: if qid in paperIds() && version.matches('^([1-9]|10)$')
+          && (paperRole(pack, 'teacher') ||
+              (paperRole(pack, 'student') && studentIn('g11') && returned()));
+      }
+
       // Saving a private copy is optional. Only its owner can retrieve it.
       // A draft belongs to exactly the next unsubmitted version of the pack.
       match /studentDrafts/{uid} {

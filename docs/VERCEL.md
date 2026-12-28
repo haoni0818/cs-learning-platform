@@ -1,6 +1,14 @@
 # Public trial v0.99 and guest builds
 
-[Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=99#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes)
+[Student sign in](https://learn9618.web.app/) · [Teacher sign in](https://learn9618.web.app/teacher.html) · [Week 1 homework](https://learn9618.web.app/#homework) · [Flashcards](https://learn9618.web.app/#flashcards) · [Mistakes](https://learn9618.web.app/#mistakes)
+
+## Classroom entry and sign-in
+
+Share **learn9618.web.app** with students. The dedicated site and GitHub Pages use the same Firebase accounts, submissions and feedback. Guest work and unsynced drafts belong to the original browser and origin. Save an account copy there before switching. The sites do not transfer local files, login secrets or unsent work between origins.
+
+The default session lasts up to 12 hours in the current tab. Students and teachers on the dedicated site can opt in to **Keep me signed in for 30 days** on a personal device. This fixed browser deadline starts at sign-in. Authentication tokens still need renewal and online membership checks. A revoked account, a password change, clearing site data or unavailable browser storage can require an earlier sign-in. Sign out on shared devices. Role-specific storage keeps teacher access independent of the student view. Treat every script on a dedicated origin as trusted code.
+
+For G11 original papers, **Item** identifies the homework position and **Q** the printed paper number. Use one line per deduction, for example `Q2(b) 1/2 — The unit is missing. Give the value in bytes.` The teacher view previews how the student will see it. Expand **Mark scheme** for the answer and marking criteria by part. Expand **Original mark scheme** for the source pages. The browser requests a specific paper item and version from Firestore. The frozen audience, membership, role and the student's own returned version are checked by rules. A draft does not grant access. Keep all marking material outside both static bundles. Returning a result is an explicit teacher action.
 
 ## GitHub Pages trial
 
@@ -354,6 +362,8 @@ Use the [current release file list](../scripts/build_vercel.py). Keep `park-samp
 Once IT approves an HTTPS **student** origin and access controls, build a new release with the optional `--student-origin https://class.school.edu` flag, substituting the approved address. The only integration is a direct **Class sign in** link to the school login page. It does not forward query parameters or guest history. The school app runs on its own origin. See [school deployment](../deploy/STUDENT-HOST.md) for database, Redis, application containers, HTTPS and private teacher access.
 
 ## Verify a release
+
+After publishing the reviewed class build to Pages, run `python -B scripts/prepare_class_hosting.py --build BUILD --out STAGE` with a new directory outside this repository. This checks all public files against the live release before creating a hosting configuration. Deploy only Hosting from STAGE to the existing class project and run `python -B scripts/verify_class_pages.py --build BUILD --hosting`. The short URL and previous project URL share the same public files. Never deploy the repository root, private materials or account files.
 
 The class build versions each public script, stylesheet and JSON bank by its own bytes. Keep the preload and fetch URL identical. Release verification checks both the live bytes and the URLs in the page. Signed-in records and protected questions never enter this public cache.
 

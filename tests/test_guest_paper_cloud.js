@@ -214,6 +214,42 @@ test('the lossless reader admits one bounded VP8L chunk with no extension or tra
   assert.throws(()=>parse(Buffer.alloc(310000)));
 });
 
+test('the marking scheme is read afresh from the exact item and version, never from a class list',async()=>{
+  const {cloud,login,enqueue,calls}=fixture();
+  const path=pack+'/schemes/10/items/'+first;
+  const parts=[{part:'(a)',max:7,answer:'Example',criteria:''},{part:'(b)(iii)',max:2,answer:'',criteria:'Example'}];
+  const images=['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4xUAAAAASUVORK5CYII=',
+    webpPrefix+compact(10,20).toString('base64')];
+  const fields={id:str(first),parts:str(JSON.stringify(parts)),images:{arrayValue:{values:images.map(str)}}};
+  for(const url of images)assert.equal(cloud.schemeImage(url),true);
+  assert.throws(()=>cloud.schemeImage('data:image/svg+xml,<svg/>'));
+  const doc={name:root+path,fields};
+  await assert.rejects(cloud.paperScheme(first,10));
+  await login('student','g12');
+  await assert.rejects(cloud.paperScheme(first,10));
+  assert.equal(calls.length,0);
+  for(const role of ['student','teacher']){
+    await login(role);
+    for(const version of ['01','1.0',0,11,'../1',null,[1]])await assert.rejects(cloud.paperScheme(first,version));
+    await assert.rejects(cloud.paperScheme('another',1));
+    assert.equal(calls.length,0);
+    enqueue(doc);
+    assert.deepEqual(plain(await cloud.paperScheme(first,10)),{parts,images});
+    enqueue({...doc,fields:{...fields,images:{arrayValue:{}}}});
+    assert.deepEqual(plain(await cloud.paperScheme(first,'10')),{parts,images:[]});
+    enqueue({},403);
+    await assert.rejects(cloud.paperScheme(first,10),{status:403});
+    assert.deepEqual(calls.map(c=>[c.method,c.path]),Array.from({length:3},()=>['GET',path]));
+  }
+  for(const change of [{id:str('other')},{extra:str('no')},{parts:str('{')},
+    {parts:str(JSON.stringify([{...parts[0],max:8}]))},
+    ...[['data:image/svg+xml,<svg/>'],['data:image/png;base64,bad'],Array(7).fill(images[0])].map(values=>
+      ({images:{arrayValue:{values:values.map(str)}}}))]){
+    enqueue({...doc,fields:{...fields,...change}});
+    await assert.rejects(cloud.paperScheme(first,10));
+  }
+});
+
 test('only the student can read their latest status, without fetching answers, draft text or prior feedback',async()=>{
   const {cloud,login,enqueue,calls}=fixture();
   await assert.rejects(cloud.paperStatus(),/Sign in/);

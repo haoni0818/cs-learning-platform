@@ -11,7 +11,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_class_pages import PROJECT, PUBLISHED, asset_url
+from scripts.build_class_pages import SITE, PUBLISHED, asset_url
 
 
 FILES = PUBLISHED - {'.nojekyll'}
@@ -25,7 +25,7 @@ def compare(build, name, query='', *, hosting=False):
         raise ValueError(f'{name}: missing or invalid build file')
     expected = path.read_bytes()
     target = ('/' if hosting else '/cs-learning-platform/') + ('' if name == 'index.html' else name) + query
-    host = f'{PROJECT}.web.app' if hosting else 'haoni0818.github.io'
+    host = f'{SITE}.web.app' if hosting else 'haoni0818.github.io'
     # No redirects, credentials, request body or local paths.
     try:
         with closing(HTTPSConnection(host, timeout=20)) as connection:
