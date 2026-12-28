@@ -11,6 +11,10 @@ window.ClassCloud=(()=>{
   // grants a role or selects a different student's session.
   const includeTest=new URL(location.href).searchParams.get('includeTest')==='1';
   let account=null,anonymous=null,renewal=null,roundReports=null;
+  // Never attach scans to the credentials saved by remember(). Each new
+  // login (even to the same account) gets a distinct in-memory cache key.
+  const paperImages=new WeakMap();
+  globalThis.addEventListener?.('pagehide',()=>paperImages.delete(account));
   // These references are never serialised. Restoring a session cannot
   // recreate the one-time opportunity to change a first-login password.
   let freshLogin=null,persisted=null,changing=null;
@@ -55,7 +59,7 @@ window.ClassCloud=(()=>{
     persisted=account;
   }
   async function token(a){
-    if(!a||Date.now()>a.until)throw Error('Please sign in again.');
+    if(!a||Date.now()>a.until){paperImages.delete(a);throw Error('Please sign in again.');}
     if(Date.now()<a.renew)return a.token;
     if(renewal?.user===a)return renewal.task;
     const task=(async()=>{
@@ -67,7 +71,9 @@ window.ClassCloud=(()=>{
       return a.token;
     })();
     renewal={user:a,task};
-    try{return await task;}finally{if(renewal?.task===task)renewal=null;}
+    try{return await task;}
+    catch(error){paperImages.delete(a);throw error;}
+    finally{if(renewal?.task===task)renewal=null;}
   }
   async function login(code,password,role){
     code=code.toUpperCase().trim();
@@ -81,6 +87,7 @@ window.ClassCloud=(()=>{
       a.course=record.fields.course?.stringValue==='g12'?'g12':'g11';
       if(role==='student'&&record.fields.preview?.booleanValue===true)a.preview=true;
       roundReports?.stop();roundReports=null;
+      paperImages.delete(account);
       account=a;
       persisted=null;
       freshLogin=role==='student'?{user:a,until:Date.now()+5*60000}:null;
@@ -91,6 +98,7 @@ window.ClassCloud=(()=>{
   }
   function logout(){
     roundReports?.stop();roundReports=null;
+    paperImages.delete(account);
     if(account?.role==='student')try{sessionStorage.removeItem(tab);sessionStorage.removeItem(tab+':review');}catch{}
     freshLogin=null;persisted=null;
     account=null;anonymous=null;
@@ -100,6 +108,7 @@ window.ClassCloud=(()=>{
     try{
       const a=JSON.parse(sessionStorage.getItem(tab));
       if(a?.role==='student'&&a.uid&&a.until>Date.now()&&a.token){
+        paperImages.delete(account);
         account=persisted=a;
         if(a.course==='g12'&&window.P3Pairs)roundReports??=startRoundReports(a.uid);
         return a.code;
@@ -193,8 +202,8 @@ window.ClassCloud=(()=>{
     }while(page);
     return classList?rows.filter(row=>row.fields?.preview?.booleanValue!==true):rows;
   }
-  // A check-in reports a completion day only. No student can read this
-  // collection. A field mask leaves the other device's goal untouched.
+  // Each signed-in student can read their own latest goal days. A field
+  // mask preserves the other device's goal. No practice answers travel here.
   const shanghaiDay=()=>Math.floor((Date.now()+28800000)/86400000);
   async function writeGoals(day,daily,card){
     const a=classMember('student');
@@ -207,11 +216,27 @@ window.ClassCloud=(()=>{
     const row={update:{name,fields},updateMask:{fieldPaths:Object.keys(fields)}};
     const result=await classRequest(a,':commit','POST',{writes:[row]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Check-in unavailable.');
+    // Record a normal day as soon as the two goals meet, even if signed in
+    // on two different devices. GoalSync can retry an interrupted second step.
+    if(day>=attendanceStart&&day===shanghaiDay()){
+      if(daily&&card||await goalsOn(a,day))await attendanceEntry(a,day,day);
+    }
+  }
+  const goalRequests=new WeakMap();
+  async function goalDocs(a,classOnly){
+    // A dashboard refresh can request both summaries together. Share the
+    // in-flight reads for this sign-in, never a later roster snapshot.
+    if(classOnly&&goalRequests.has(a))return goalRequests.get(a);
+    const pending=Promise.all([list(a,'members',['role','course','code'],classOnly),
+      list(a,'dailyStatus',['daily','card'])]);
+    if(!classOnly)return pending;
+    goalRequests.set(a,pending);
+    try{return await pending;}
+    finally{goalRequests.delete(a);}
   }
   async function readGoals({dates=false,classOnly=false}={}){
     const a=classMember('teacher');
-    const [members,reports]=await Promise.all([list(a,'members',['role','course','code'],classOnly),
-      list(a,'dailyStatus',['daily','card'])]);
+    const [members,reports]=await goalDocs(a,classOnly===true);
     if(a!==account)throw Error('Signed out');
     const day=shanghaiDay();
     // Each field stores a single latest check-in. Keep older dates only
@@ -234,6 +259,113 @@ window.ClassCloud=(()=>{
       roster.push(row);
     }
     return roster.sort((a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code));
+  }
+  // Weekly attendance starts on Monday 28 December 2026 in Shanghai. Server
+  // rules validate the clock and require immutable, append-only day entries.
+  const attendanceStart=20815;
+  const mondayOf=day=>day-(day+3)%7;
+  const attendancePath=week=>'attendanceWeeks/'+week+'/records';
+  async function ownDoc(a,path){
+    try{return await classRequest(a,'/'+path+'/'+a.uid,'GET');}
+    catch(e){if(a===account&&e.status===404)return null;throw e;}
+  }
+  function bothGoals(fields,day){
+    return fields?.daily?.integerValue===String(day)&&fields?.card?.integerValue===String(day);
+  }
+  async function goalsOn(a,day){
+    return bothGoals((await ownDoc(a,'dailyStatus'))?.fields,day);
+  }
+  function attendanceDays(doc,week,today){
+    if(!doc)return [];
+    const fields=doc.fields?.days?.mapValue?.fields;
+    if(!fields||typeof fields!=='object')throw Error('Check the weekly record.');
+    const days=Object.entries(fields).map(([key,value])=>{
+      const day=Number(key.slice(1)),completedDay=Number(value?.integerValue);
+      if(!Number.isInteger(day)||key!=='d'+day||day<week||day>=week+7||
+        !Number.isInteger(completedDay)||completedDay<day||completedDay>day+2||
+        completedDay>=week+7||completedDay>today)throw Error('Check the credited dates.');
+      return {day,kind:day===completedDay?'normal':'makeup',completedDay};
+    }).sort((a,b)=>a.day-b.day);
+    const makeup=days.filter(r=>r.kind==='makeup');
+    if(!days.length||makeup.length>2||makeup.some(r=>!days.some(d=>d.day===r.completedDay&&d.kind==='normal')))
+      throw Error('Check the make-up history.');
+    return days;
+  }
+  async function attendanceEntry(a,today,day,proof){
+    const monday=mondayOf(today),path=attendancePath(monday);
+    const reading=day===undefined,makeup=!reading&&day!==today;
+    const response=days=>({today,monday,startsAt:attendanceStart,days});
+    if(today<attendanceStart){
+      if(reading)return response([]);
+      throw Error('The weekly goal has not started.');
+    }
+    if(makeup&&(!Number.isInteger(day)||day<monday||day>=today||day<today-2||
+      proof?.daily!==3||proof.card!==1||typeof proof.round!=='string'||!/^[a-f0-9]{32}$/.test(proof.round)))
+      throw Error('Finish a new round for an eligible missed day.');
+    if(!makeup&&proof!=null)throw Error('A make-up must be for a missed day.');
+    const target=reading?today:day;
+    // Compare-and-set the weekly document. On conflict, verify the winning
+    // receipt and recompute the remaining allowance before retrying.
+    let conflict;
+    for(let attempt=0;attempt<3;attempt++){
+      const doc=await ownDoc(a,path);
+      if(conflict&&doc?.updateTime===conflict.stamp)throw conflict.error;
+      const days=attendanceDays(doc,monday,today);
+      if(a!==account||today!==shanghaiDay())throw Error('Refresh this week.');
+      if(days.some(r=>r.day===target))return response(days);
+      if(reading&&!await goalsOn(a,today))return response(days);
+      const rounds=[...(doc?.fields?.rounds?.arrayValue?.values||[])];
+      if(makeup){
+        if(!days.some(r=>r.day===today))throw Error('Complete both goals today first.');
+        if(rounds.length>=2||rounds.some(row=>row.mapValue.fields.round.stringValue===proof.round))
+          throw Error('Check the remaining make-ups for this week.');
+        rounds.push({mapValue:{fields:{day:num(day),round:str(proof.round),daily:num(3),card:num(1)}}});
+      }
+      const entries={...doc?.fields?.days?.mapValue?.fields,['d'+target]:num(today)};
+      const fields={week:num(monday),day:num(target),days:{mapValue:{fields:entries}},rounds:{arrayValue:{values:rounds}}};
+      const write={update:{name:documents+'/'+path+'/'+a.uid,fields},
+        currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}};
+      try{
+        const result=await classRequest(a,':commit','POST',{writes:[write]});
+        if(!result.writeResults?.[0]?.updateTime)throw Error('No weekly receipt.');
+        return response(attendanceDays({fields},monday,today));
+      }catch(e){
+        // Rules can reject an already-credited date before checking the
+        // precondition. Retry only if a concurrent commit changed the record.
+        if(![403,409,412].includes(e.status)&&!['FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))throw e;
+        conflict={stamp:doc?.updateTime,error:e};
+      }
+    }
+    throw Error('Weekly record changed. Check your progress again.');
+  }
+  const attendance=async()=>attendanceEntry(classMember('student'),shanghaiDay());
+  const checkIn=async(day,proof)=>attendanceEntry(classMember('student'),shanghaiDay(),day,proof);
+  async function readAttendance({course,week=mondayOf(shanghaiDay())}={}){
+    const a=classMember('teacher'),today=shanghaiDay();
+    if(!['g11','g12'].includes(course)||!Number.isInteger(week)||week!==mondayOf(week)||
+        week<attendanceStart||week>today)throw Error('Choose a valid class and week.');
+    const current=week===mondayOf(today);
+    const [[members,reports],records]=await Promise.all([
+      current?goalDocs(a,true):Promise.all([list(a,'members',['role','course','code'],true),[]]),
+      list(a,attendancePath(week),['days'])
+    ]);
+    if(a!==account)throw Error('Signed out');
+    const complete=new Set(reports.filter(r=>bothGoals(r.fields,today)).map(id));
+    const byUid=new Map(records.map(d=>[id(d),d])),seen=new Set(),rows=[];
+    for(const m of members){
+      const f=m.fields;
+      if(f?.role?.stringValue!=='student'||(f.course?.stringValue??'g11')!==course)continue;
+      const code=f.code?.stringValue,uid=id(m);
+      if(!/^CS-[A-F0-9]{8}$/.test(code)||seen.has(code))throw Error('Invalid class roster.');
+      seen.add(code);
+      const days=attendanceDays(byUid.get(uid),week,today);
+      // Older clients reported today's two goals. Show that day, never
+      // reconstruct a previous week from the current status or a profile.
+      if(current&&complete.has(uid)&&!days.some(r=>r.day===today))
+        days.push({day:today,kind:'normal',completedDay:today});
+      rows.push({code,course,days});
+    }
+    return {today,week,startsAt:attendanceStart,rows:rows.sort((x,y)=>x.code.localeCompare(y.code))};
   }
   // Only a manual share sends public topic IDs, latest outcomes and the
   // Shanghai day. Never read a student's progress to populate a class view.
@@ -335,7 +467,12 @@ window.ClassCloud=(()=>{
   async function classRequest(a,path,method,body,keepalive=false){
     const bearer=await token(a);
     if(account!==a)throw Error('Signed out');
-    const result=await request(rest+path,method,body,bearer,keepalive);
+    let result;
+    try{result=await request(rest+path,method,body,bearer,keepalive);}
+    catch(error){
+      if(error.status===401||error.status===403)paperImages.delete(a);
+      throw error;
+    }
     if(account!==a)throw Error('Signed out');
     return result;
   }
@@ -432,6 +569,7 @@ window.ClassCloud=(()=>{
         }
         persisted=next;
       }
+      paperImages.delete(a);
       account=next;
       return true;
     }finally{
@@ -580,17 +718,77 @@ window.ClassCloud=(()=>{
     const iso=time(value);
     return iso.slice(0,19)===value.slice(0,19)?iso:null;
   }
-  async function questions(a){
-    const meta=(await classRequest(a,paperPath,'GET')).fields;
+  const imagePath=k=>paperPath+'/items/'+k;
+  async function paperBatch(a,paths,headersOnly){
+    const names=new Set(paths.map(path=>documents+path));
+    const fieldPaths=['format','title','ids','id','marks'];
+    if(!headersOnly)fieldPaths.push('images');
+    const rows=await classRequest(a,':batchGet','POST',{documents:[...names],mask:{fieldPaths}});
+    // Firestore can return these in any order. A missing, duplicated or
+    // unrecognised row must never be filled from a previously opened pack.
+    const found=new Map();
+    if(!Array.isArray(rows))throw Error('Incomplete question set.');
+    for(const row of rows){
+      const doc=row?.found;
+      if(!doc||!names.delete(doc.name)||!Number.isFinite(Date.parse(doc.updateTime)))
+        throw Error('Incomplete question set.');
+      found.set(doc.name.slice(documents.length),doc);
+    }
+    if(names.size)throw Error('Incomplete question set.');
+    return found;
+  }
+  async function fetchQuestions(a,cache){
+    const paths=[paperPath,...paperIds.map(imagePath)];
+    let docs;
+    try{
+      // Always re-authorise all nine documents online. On a repeat open
+      // only transfer the small fields and compare exact server versions.
+      docs=await paperBatch(a,paths,!!cache.images);
+      if(cache.images){
+        const changed=paths.slice(1).filter(path=>cache.images.get(path)?.stamp!==docs.get(path).updateTime);
+        if(changed.length){
+          const updated=await paperBatch(a,changed,false);
+          for(const [path,doc] of updated)docs.set(path,doc);
+        }
+      }
+    }catch(error){
+      if(![400,403,404,405,413,415,501].includes(error.status)||account!==a)throw error;
+      // The batch can exceed a rules access-call limit. Fall back to
+      // authorised individual reads only, first verifying the manifest.
+      paperImages.delete(a);
+      const get=async path=>{
+        const doc=await classRequest(a,path,'GET');
+        if(doc.name!==documents+path)throw Error('Unexpected paper reference.');
+        return [path,doc];
+      };
+      docs=new Map([await get(paperPath),...await Promise.all(paths.slice(1).map(get))]);
+      cache.images=null;
+    }
+    const meta=docs.get(paperPath).fields;
     const ids=meta.ids.arrayValue.values.map(x=>x.stringValue);
-    if(ids.length!==paperIds.length||new Set(ids).size!==paperIds.length||ids.some(k=>!paperIds.includes(k)))
+    if(meta.format.stringValue!=='cs-paper-pack-v1'||ids.length!==paperIds.length||
+       new Set(ids).size!==paperIds.length||ids.some(k=>!paperIds.includes(k)))
       throw Error('Unexpected paper reference.');
-    const items=await Promise.all(ids.map(async k=>{
-      const f=(await classRequest(a,paperPath+'/items/'+k,'GET')).fields;
-      if(f.id.stringValue!==k)throw Error('Paper order has changed.');
-      return {id:k,marks:Number(f.marks.integerValue),images:f.images.arrayValue.values.map(x=>x.stringValue)};
-    }));
+    const images=new Map();
+    const items=ids.map(k=>{
+      const path=imagePath(k),{fields:f,updateTime:stamp}=docs.get(path);
+      if(f.id.stringValue!==k||Number(f.marks.integerValue)!==paperMaxima[k])throw Error('Paper order has changed.');
+      const prior=cache.images?.get(path),values=f.images?.arrayValue?.values;
+      const image=prior&&prior.stamp===stamp?prior.image:values?.length===1&&values[0].stringValue;
+      if(typeof image!=='string'||!image.startsWith('data:image/png;base64,iVBORw0KGgo')||image.length>400000)
+        throw Error('Invalid question image.');
+      images.set(path,{stamp,image});
+      return {id:k,marks:paperMaxima[k],images:[image]};
+    });
+    if(account!==a)throw Error('Signed out');
+    cache.images=images;
     return {format:meta.format.stringValue,title:meta.title.stringValue,items};
+  }
+  async function questions(a){
+    const cache=paperImages.get(a)||{};
+    paperImages.set(a,cache);
+    try{return await fetchQuestions(a,cache);}
+    catch(error){paperImages.delete(a);throw error;}
   }
   async function studentPaper(a,version,header=false){
     try{
@@ -690,7 +888,11 @@ window.ClassCloud=(()=>{
     let stamp,latest=0;
     const load=async()=>{
       stamp=undefined;
-      const [pack,rows]=await Promise.all([questions(a),receipts(a)]);
+      const [pack,{rows,details:[marks,copy]}]=await Promise.all([
+        questions(a),receipts(a).then(async rows=>({rows,details:await Promise.allSettled([
+          Promise.all(rows.map(v=>returnedMarks(a,v.version))),studentDraft(a,rows.length)
+        ])}))
+      ]);
       // Preserve the strict version schema used by the local archive and exports.
       const received={};
       const versions=rows.map(({version,submitted,answers,received:stamp})=>{
@@ -698,9 +900,6 @@ window.ClassCloud=(()=>{
         return {version,submitted,answers};
       });
       const n=versions.length;
-      const [marks,copy]=await Promise.allSettled([
-        Promise.all(versions.map(v=>returnedMarks(a,v.version))),studentDraft(a,n)
-      ]);
       if(account!==a)throw Error('Signed out');
       const feedbackUnavailable=marks.status==='rejected',draftUnavailable=copy.status==='rejected';
       const feedback=feedbackUnavailable?[]:marks.value.filter(Boolean);
@@ -835,17 +1034,15 @@ window.ClassCloud=(()=>{
     const name=(kind,v=version)=>documents+paperPath+'/'+kind+'/'+uid+'_'+v;
     const draft=name('markDrafts'),feedback=name('feedback');
     const source=previous&&name('feedback',previous.version);
-    // Lock both records, even when one doesn't exist. A second teacher tab must
-    // not silently erase a new draft or republish stale grades over a correction.
+    // Use the Web SDK's optimistic pattern. A teacher ID token can read
+    // snapshots and commit preconditions, but cannot begin a server lock.
     const conflict=()=>Object.assign(Error('The marking has changed. Reload to compare.'),{code:'conflict'});
-    let transaction;
     try{
       const rows=await classRequest(a,':batchGet','POST',{
-        documents:source?[draft,feedback,source]:[draft,feedback],newTransaction:{readWrite:{}}
+        documents:source?[draft,feedback,source]:[draft,feedback]
       });
-      transaction=rows.find(row=>row.transaction)?.transaction;
       const records=new Map(rows.map(row=>[row.found?.name||row.missing,row.found]));
-      if(!transaction||!records.has(draft)||!records.has(feedback))throw Error('Cannot verify marks.');
+      if(!records.has(draft)||!records.has(feedback))throw Error('Cannot verify marks.');
       // Carrying a mark is a teacher choice. Check the version it came
       // from in the same transaction so a correction cannot race this save.
       if(source&&records.get(source)?.updateTime!==previous.stamp)throw conflict();
@@ -857,12 +1054,15 @@ window.ClassCloud=(()=>{
       const writes=[{update:{name:target,fields},currentDocument:stamp?{updateTime:stamp}:{exists:false},
         updateTransforms:transform}];
       if(publish&&draftStamp)writes.push({delete:draft,currentDocument:{updateTime:draftStamp}});
-      const result=await classRequest(a,':commit','POST',{transaction,writes});
-      transaction=null;
+      // Bind every read, including absence, to this single atomic commit.
+      // The update and optional delete already guard their own documents.
+      else if(publish)writes.push({verify:draft,currentDocument:{exists:false}});
+      else writes.push({verify:feedback,currentDocument:feedbackStamp?{updateTime:feedbackStamp}:{exists:false}});
+      if(source)writes.push({verify:source,currentDocument:{updateTime:previous.stamp}});
+      const result=await classRequest(a,':commit','POST',{writes});
       const saved=paperMarks({name:target,fields,updateTime:result.writeResults[0].updateTime},uid,version,!publish);
       return publish?{draft:null,feedback:saved}:{draft:saved,feedback:current};
     }catch(e){
-      if(transaction&&account===a)classRequest(a,':rollback','POST',{transaction}).catch(()=>{});
       if(e.status===409||['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))throw conflict();
       throw e;
     }
@@ -1861,5 +2061,6 @@ function weekly(course){
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
+    attendance,checkIn,readAttendance,
     rate,get code(){return account?.code;}});
 })();

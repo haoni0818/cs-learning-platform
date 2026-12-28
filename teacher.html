@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CNttR1yU3ClacJzWnHdU7s6ukAUR5eIDzqYGLix8bdY='; style-src 'sha256-ze+WcqWY9t7gjJB2ckN3tylSHXEw0yJSjOE9Ppys+eU='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fhVvgfASSUoy0RPw4H5FvBJUx2wPRAMqsHOO1B297Qs='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1554,9 +1554,48 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
 .td-table .td-num{font-weight:650}
 .td-table .td-done,.td-done{font-weight:600;color:#08735f}
 .td-table .td-pending{color:#995b0c;font-weight:600}
+.ta-compact{display:block;font-size:12px;color:#6c52a6}
+.ta-report .ta-zone{display:block;font-size:12px;font-weight:450;letter-spacing:normal;margin-top:3px}
+.ta-report .td-row{align-items:flex-start}
+.ta-nav,.ta-totals,.ta-key,.ta-key>span{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ta-nav button{display:grid;place-items:center;font-size:13px;min-width:40px;min-height:40px;padding:4px 10px}
+.ta-nav button[aria-label]:before{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0}
+.ta-nav .ta-prev:before{transform:translateX(2px) rotate(-135deg)}
+.ta-nav .ta-next:before{transform:translateX(-2px) rotate(45deg)}
+.ta-inline{display:none}
+.ta-nav button:disabled{opacity:.36}
+.ta-totals{font-size:14px;gap:8px 18px;margin:0 0 16px;color:var(--td-muted)}
+.ta-totals strong{color:var(--td-ink)}
+.ta-calendar{border-collapse:collapse;width:100%;font-size:14px}
+.ta-calendar th,.ta-calendar td{text-align:center;padding:12px 3px;border-bottom:1px solid var(--td-border);font-weight:500;font-size:14px;line-height:1.34;color:var(--td-ink)}
+.ta-calendar th:first-child,.ta-calendar th:last-child,.ta-calendar .ta-makes{text-align:left;padding-inline:8px}
+.ta-calendar thead th{background:#f5f8f8;font-size:13px;color:var(--td-muted);font-weight:650}
+.ta-calendar thead th:first-child{border-radius:9px 0 0 9px}
+.ta-calendar thead th:last-child{border-radius:0 9px 9px 0}
+.ta-calendar th.ta-current{background:var(--td-bg);color:var(--td-teal)}
+.ta-day.ta-current{background:#f7fbf9}
+.ta-day{min-width:43px}
+.ta-calendar .student-link{min-height:27px}
+.ta-name{white-space:nowrap}
+.ta-calendar small{font-size:12px;display:block;font-weight:450;color:var(--td-muted);margin-top:2px}
+.ta-makes small{max-width:16em}
+.ta-calendar .ta-used{color:#6c52a6}
+.ta-mark{width:36px;height:30px;box-sizing:border-box;border-radius:8px;display:inline-grid;place-items:center;background:#f0f4f4;color:#61757a;vertical-align:middle;font-size:13px}
+.ta-normal{background:#ddf4e9;color:#087156}
+.ta-normal svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ta-makeup{background:#efe9ff;color:#604399;font-size:12px;font-weight:650}
+.ta-future{background:transparent;border:1px dashed #c8d4d2}
+.ta-inactive{background:none}
+.ta-key{gap:9px 16px;margin:16px 0 0;font-size:13px;color:var(--td-muted)}
+.ta-key .ta-mark{height:24px;width:32px;font-size:11px}
 #class-tools .ai-entry{margin:12px 0}
 .ai-entry .mark-row{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:1140px){
+ .ta-calendar td,.ta-calendar th{padding-inline:2px;font-size:13px}
+ .ta-calendar small,.ta-calendar thead th{font-size:11px}
+ .ta-calendar .ta-mark{width:32px;font-size:11px}
+ .ta-calendar .ta-makes small{max-width:10em}
+ .ta-day{min-width:38px}
  #dashboard{grid-template-columns:196px minmax(0,1fr)}
  #class-sidebar{padding:21px 11px 16px}
  #class-content{padding:28px 22px 42px}
@@ -1574,11 +1613,31 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
  .td-picker{margin:0;justify-self:start}
  .td-picker span,.td-group,.td-online{display:none}
  .td-picker select{min-height:40px;padding:8px}
- .td-nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 -5px}
+ .td-nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -5px}
  .td-nav button{white-space:nowrap;gap:8px;padding:10px 12px;font-size:14px;flex:none}
  #class-content{padding:22px}
 }
 @media(max-width:740px){
+ .ta-calendar,.ta-calendar tbody{display:block}
+ .ta-calendar thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .ta-calendar tbody tr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px 4px;padding:12px 0;border-bottom:1px solid var(--td-border)}
+ .ta-calendar tbody tr:first-child{border-top:1px solid var(--td-border)}
+ .ta-calendar tbody tr>*{padding:0!important;border:0;min-width:0}
+ .ta-calendar .ta-name{grid-column:1/5}
+ .ta-calendar .ta-goal{grid-row:1;grid-column:5/-1;text-align:right}
+ .ta-calendar .ta-day:before{content:attr(data-day);color:var(--td-muted);display:block;font-size:11px;margin-bottom:4px}
+ .ta-calendar .ta-day.ta-current:before{font-weight:700;color:var(--td-teal)}
+ .ta-calendar .ta-day.ta-current{background:none}
+ .ta-calendar .ta-mark{width:100%;max-width:50px}
+ .ta-calendar .ta-makes{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:3px}
+ .ta-calendar .ta-makes strong{font-size:12px;font-weight:500}
+ .ta-inline{display:inline}
+ .ta-calendar .ta-makes small{max-width:none;font-size:12px;margin-top:0}
+ .ta-key{font-size:12px}
+ .ta-totals{gap:3px 16px;font-size:13px}
+ .ta-compact{display:inline-block;margin-left:6px}
+ .td-table .ta-week-cell{grid-column:1/-1}
+ .ta-nav button{min-height:44px;min-width:44px}
  #class-sidebar{grid-template-columns:auto minmax(0,1fr) auto auto}
  .td-brand strong{display:none}
  .td-bottom{grid-column:4}
@@ -1747,7 +1806,7 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
   </div>
 </section>
 </main>
-<script src="./cloud.js?v=2c8fdb3da1fc"></script>
+<script src="./cloud.js?v=534459235649"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -7508,7 +7567,7 @@ window.TeacherGoals = (() => {
     return node;
   };
   const stamp = add(panel, 'p', '', 'goals-date');
-  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. Check-ins do not count as attendance.');
+  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. See Check-ins for weekly goals and make-ups.');
   const note = add(panel, 'p');
   note.setAttribute('role', 'status');
   const grid = add(panel, 'div', '', 'goals-grid');
@@ -11186,17 +11245,209 @@ window.TeacherHomeworkSeries=(()=>{
 
 'use strict';
 
+// Only confirmed dates enter the register. The legacy last-report fields
+// cannot reconstruct a history of check-ins or make-ups.
+window.TeacherAttendance=(()=>{
+  const settings=Object.freeze({target:5,pilot:false});
+  const cap=2,days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const monday=day=>day-(day+3)%7;
+  const valid=n=>Number.isSafeInteger(n)&&n>0&&n<3000000;
+  const weekday=day=>days[day-monday(day)];
+  const date=(day,year=false)=>new Date(day*86400000).toLocaleDateString('en-GB',
+    {day:'numeric',month:'short',year:year?'numeric':undefined,timeZone:'UTC'});
+  function requireValid(ok){if(!ok)throw Error('Check-in report unavailable.');}
+  function summary(report,course,week){
+    const {today,startsAt}=report;
+    requireValid(['g11','g12'].includes(course)&&valid(today)&&valid(week)&&valid(startsAt)&&
+      report.week===week&&monday(week)===week&&week<=today&&Array.isArray(report.rows));
+    const byCode=new Map();
+    for(const r of report.rows){
+      if(r.course!==course||r.preview===true)continue;
+      requireValid(typeof r.code==='string'&&/^CS-[A-Z0-9]{8}$/.test(r.code)&&!byCode.has(r.code)&&Array.isArray(r.days));
+      const receipts=new Map();
+      let madeUp=0;
+      for(const {day,kind,completedDay} of r.days){
+        requireValid(valid(day)&&valid(completedDay)&&monday(day)===week&&monday(completedDay)===week&&
+          day>=startsAt&&completedDay<=today&&!receipts.has(day));
+        if(kind==='makeup'){
+          madeUp++;
+          requireValid(completedDay>day&&completedDay-day<=2&&madeUp<=cap);
+        }else requireValid(kind==='normal'&&day===completedDay);
+        receipts.set(day,{day,kind,completedDay});
+      }
+      for(const r of receipts.values())if(r.kind==='makeup')requireValid(receipts.get(r.completedDay)?.kind==='normal');
+      const dates=days.map((_,i)=>{
+        const day=week+i;
+        return receipts.get(day)||{day,kind:day<startsAt?'inactive':day>today?'future':day===today?'today':'empty'};
+      });
+      const onTime=receipts.size-madeUp;
+      const eligible=dates.filter(d=>d.kind==='empty'&&today<week+7&&today-d.day<=2&&madeUp<cap).map(d=>d.day);
+      byCode.set(r.code,{code:r.code,dates,onTime,madeUp,eligible,doneToday:receipts.has(today),
+        count:receipts.size,remaining:Math.max(0,settings.target-receipts.size)});
+    }
+    const rows=[...byCode.values()].sort((a,b)=>a.code.localeCompare(b.code));
+    return {week,today,startsAt,rows,byCode,met:rows.filter(r=>!r.remaining).length,
+      makes:rows.reduce((sum,r)=>sum+r.madeUp,0)};
+  }
+  async function read(course,week=monday(window.TeacherMetrics.today())){
+    const result=await window.ClassCloud.readAttendance({course,week,classOnly:true});
+    return summary(result,course,week);
+  }
+  function add(parent,tag,name,text){
+    const el=document.createElement(tag);
+    if(name)el.className=name;
+    if(text!=null)el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+  function button(parent,cls,label,action){
+    const b=add(parent,'button',cls,label);
+    b.type='button';b.onclick=action;return b;
+  }
+  function compact(cell,row){
+    if(!row){add(cell,'span','td-quiet','—');return;}
+    add(cell,'span',row.remaining?'td-num':'td-done',row.count+' / '+settings.target);
+    if(row.madeUp)add(cell,'small','ta-compact',row.madeUp+' made up');
+  }
+  function mark(host,kind,text){
+    const n=add(host,'span','ta-mark ta-'+kind,text);
+    n.setAttribute('aria-hidden','true');
+    if(kind==='normal'){
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+      svg.setAttribute('viewBox','0 0 20 20');
+      const p=document.createElementNS(ns,'path');
+      p.setAttribute('d','M4 10l4 4 8-8');svg.append(p);n.append(svg);
+    }
+  }
+  function calendarCell(row,d,today){
+    const cell=add(row,'td','ta-day'+(d.day===today?' ta-current':''));
+    const made=d.kind==='makeup',actual=made?weekday(d.completedDay):'';
+    const key={normal:'On time',makeup:'Made up on '+actual+(made?' '+date(d.completedDay):''),
+      future:'Upcoming',today:'No report yet',empty:'No report',inactive:'Before tracking began'};
+    const desc=weekday(d.day)+' '+date(d.day)+' · '+key[d.kind];
+    cell.title=desc;cell.setAttribute('aria-label',desc);
+    cell.dataset.day=weekday(d.day);
+    const text=made?actual:d.kind==='empty'||d.kind==='today'?'—':d.kind==='inactive'?'·':'';
+    mark(cell,d.kind,text);
+  }
+  function grid(card,record,code,choose){
+    const {week,today,startsAt}=record;
+    const rows=code?record.rows.filter(row=>row.code===code):record.rows;
+    if(!rows.length){
+      add(card,'p','td-hint',code?'No register for this student.':'No students in this class.');
+      return;
+    }
+    const done=today>week+6;
+    if(!code){
+      const line=add(card,'div','ta-totals');
+      add(line,'strong','',record.met+' / '+rows.length+' reached '+settings.target+' days');
+      add(line,'span','',record.makes+' make-up'+(record.makes===1?'':'s')+' recorded');
+    }
+    const table=add(card,'table','ta-calendar');
+    table.setAttribute('aria-label','Weekly check-ins · '+date(week,true));
+    const head=add(add(table,'thead'),'tr');
+    add(head,'th','','Student').scope='col';
+    for(let i=0;i<7;i++){
+      const day=week+i;
+      const th=add(head,'th',day===today?'ta-current':'',days[i]);
+      th.scope='col';
+      add(th,'small','',day===today?'Today':date(day));
+    }
+    add(head,'th','','Goal').scope='col';
+    add(head,'th','','Make-ups').scope='col';
+    const body=add(table,'tbody');
+    for(const r of rows){
+      const tr=add(body,'tr');
+      const name=add(tr,'th','ta-name');
+      name.scope='row';
+      if(code)add(name,'strong','',r.code);
+      else button(name,'student-link',r.code,()=>choose(r.code));
+      add(name,'small','',r.onTime+' on time');
+      for(const d of r.dates)calendarCell(tr,d,today);
+      const goal=add(tr,'td','ta-goal');
+      add(goal,'strong',!r.remaining?'td-done':'',r.count+' / '+settings.target);
+      add(goal,'small','',!r.remaining?'Goal met':done?'Recorded':r.remaining+' to go');
+      const makes=add(tr,'td','ta-makes');
+      const used=add(makes,'strong',r.madeUp?'ta-used':'',r.madeUp+' / '+cap);
+      add(used,'span','ta-inline',' make-ups');
+      used.append(' used');
+      if(r.eligible.length){
+        const condition=r.doneToday?'Open':'After today’s goals';
+        add(makes,'small','',condition+' · '+r.eligible.map(weekday).join(', '));
+      }
+    }
+    const key=add(card,'div','ta-key');
+    const labels=[['normal','','On time'],['makeup','Wed','Made up on the day shown'],['empty','—','No report']];
+    if(week+6>today)labels.push(['future','','Upcoming']);
+    if(week<startsAt)labels.push(['inactive','·','Before tracking']);
+    for(const [kind,text,title] of labels){
+      const item=add(key,'span');mark(item,kind,text);add(item,'span','',title);
+    }
+    add(card,'p','td-hint','Each day requires one flashcard and daily practice. After both, students can make up the previous two days within this week, up to two in total. Unsynced work may be missing.');
+  }
+  function mount(host,{report,course,code,choose,view}){
+    const card=add(host,'section','td-box ta-report');
+    const header=add(card,'div','td-row');
+    const title=add(header,'h2','','Weekly check-ins');
+    if(!report){
+      add(card,'p','td-hint','Weekly reports unavailable. Refresh class to try again.');
+      return;
+    }
+    const current=report.week;
+    if(current+6<report.startsAt){
+      add(card,'p','td-hint','Weekly reports begin '+date(report.startsAt,true)+'.');
+      return;
+    }
+    const nav=add(header,'div','ta-nav');
+    const body=add(card,'div');
+    const back=button(nav,'ta-prev','',()=>show((view.week??current)-7));
+    back.setAttribute('aria-label','Previous week');
+    const now=button(nav,'','This week',()=>show(current));
+    const next=button(nav,'ta-next','',()=>show((view.week??current)+7));
+    next.setAttribute('aria-label','Next week');
+    async function show(week){
+      if(week<monday(report.startsAt)||week>current)return;
+      view.week=week===current?null:week;
+      body.replaceChildren();
+      const thisWeek=week===current;
+      back.disabled=week<=monday(report.startsAt);
+      now.hidden=thisWeek;next.disabled=thisWeek;
+      title.textContent=date(week)+' – '+date(week+6,true);
+      if(code)title.textContent='Check-ins · '+title.textContent;
+      add(title,'small','ta-zone','Shanghai'+(settings.pilot?' · Pilot':''));
+      let record=thisWeek?report:view.recent?.week===week?view.recent:null;
+      if(!record){
+        const note=add(body,'p','td-hint','Reading check-ins…');
+        note.setAttribute('role','status');
+        try{record=await read(course,week);}
+        catch{
+          if(note.isConnected)note.textContent='Could not check this week. Refresh class to try again.';
+          return;
+        }
+        if(!note.isConnected||view.week!==week)return;
+        note.remove();view.recent=record;
+      }
+      grid(body,record,code,choose);
+    }
+    show(view.week??current);
+  }
+  return Object.freeze({read,summary,monday,mount,compact,settings});
+})();
+
+'use strict';
+
 // Teacher-only. The reports hold current receipts and opt-in summaries in
 // memory. No account, course selection or learner link is put in the URL.
 window.TeacherDashboard=(()=>{
   const el=id=>document.getElementById(id);
   const side=el('class-sidebar'),reports=el('class-reports'),tools=el('class-tools');
-  const M=window.TeacherMetrics,H=window.TeacherHomeworkSeries;
-  const labels={overview:'Overview',students:'Students',homework:'Homework',daily:'Daily practice',
+  const M=window.TeacherMetrics,H=window.TeacherHomeworkSeries,A=window.TeacherAttendance;
+  const labels={overview:'Overview',students:'Students',attendance:'Check-ins',homework:'Homework',daily:'Daily practice',
     cards:'Flashcards',topics:'Topic review',community:'Community',reports:'Teaching tools'};
   const paths={
     brand:'M3 5h4c3 0 5 1 5 3 0-2 2-3 5-3h4v14h-4c-3 0-5 1-5 2 0-1-2-2-5-2H3zM12 8v13',
     overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    attendance:'M4 5h16v16H4zM4 9h16M8 3v4m8-4v4M9 15l2 2 4-4',
     students:'M15 20v-1a6 6 0 0 0-12 0v1 M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 4a3.5 3.5 0 0 1 0 6 M18 14q4 1 4 6',
     homework:'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 12h8M8 16h5',
     daily:'M13 2 4 14h7l-1 8 10-13h-8z',
@@ -11240,9 +11491,10 @@ window.TeacherDashboard=(()=>{
   const live=()=>started&&!el('dashboard').hidden;
   let started=false,generation=0,course='g11',page='overview',person=null,scope,nav,tab='first',data,loading=false;
   let checkedAt=0,metric='rate',selectedWeek=null;
+  let register={},firstRosters=null;
   function reset(){
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
-    page='overview';tab='first';metric='rate';
+    page='overview';tab='first';metric='rate';register={};firstRosters=null;
     if(!side)return;
     side.classList.remove('td-expanded');
     const logout=el('sign-out');
@@ -11263,7 +11515,7 @@ window.TeacherDashboard=(()=>{
     for(const v of ['g11','g12'])add(scope,'option','',v.toUpperCase()+' · 9618').value=v;
     scope.onchange=()=>{
       if(locked()){scope.value=course;return;}
-      course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;
+      course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
       if(tab==='legacy')tab='first';
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
       refresh();draw(true);
@@ -11283,8 +11535,9 @@ window.TeacherDashboard=(()=>{
     if(window.ClassCloud.assist)add(footer,'div','td-online','Local AI marking ready');
     const logout=el('sign-out');logout.textContent='';icon(logout,'logout');add(logout,'span','','Sign out');footer.append(logout);
     if(location.hash==='#p3-insights')page='reports';
-    if(location.hash==='#paper-card-teacher'){course='g12';scope.value=course;page='cards';}
-    if(location.hash==='#p3-round-teacher'){course='g12';scope.value=course;page='daily';}
+    scope.value=course=initialGrade();
+    if(location.hash==='#paper-card-teacher')page='cards';
+    if(location.hash==='#p3-round-teacher')page='daily';
     loading=true;
     draw(true);
   }
@@ -11298,29 +11551,56 @@ window.TeacherDashboard=(()=>{
     side.querySelector('.td-toggle').setAttribute('aria-expanded','false');
     const last=page;
     page=next;person=code;selectedWeek=week;
+    if(next!=='attendance'&&!(next==='students'&&code))register={};
     if(page==='homework'){
       tab=week&&week.week!==1?'weekly':'first';
       if(window.WeeklyTeacher?.editing())tab='weekly';
     }
     draw(true);
-    if((last==='homework'&&!window.WeeklyTeacher?.editing())||Date.now()-checkedAt>90000)refresh();
+    if(!loading&&((last==='homework'&&!window.WeeklyTeacher?.editing())||Date.now()-checkedAt>90000||data?.base.today!==M.today()))refresh();
     el('class-heading').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
+  function initialGrade(){
+    return ['#paper-card-teacher','#p3-round-teacher'].includes(location.hash)?'g12':'g11';
+  }
+  function prepare(grade=initialGrade()){
+    const cloud=window.ClassCloud;
+    // No DOM writes or shared state. Failed sign-in checks can discard this
+    // batch, including any late failures, without publishing a report.
+    const ready=Promise.allSettled([
+      async()=>cloud.readGoals({dates:true,classOnly:true}),
+      async()=>cloud.readTopicShares({classOnly:true}),
+      async()=>A?.read(grade)
+    ].map(read=>read()));
+    return {grade,ready};
+  }
   // No timer of its own. Honour the existing dashboard's pause and sign-out
   // rules. Skip repeated history reads until manual refresh or the next poll.
-  async function refresh(automatic=false){
-    if(!live()||automatic&&(loading||Date.now()-checkedAt<240000))return;
-    const token=++generation,grade=course,cloud=window.ClassCloud;
+  async function refresh(automatic=false,opening=null){
+    if(!live()||automatic&&(loading||Date.now()-checkedAt<240000&&data?.base.today===M.today()))return;
+    if(opening)firstRosters=opening.rosters;
+    const token=++generation,grade=course,current=()=>live()&&token===generation;
     loading=true;
     try{
-      const [g,s,w]=await Promise.allSettled([cloud.readGoals({dates:true,classOnly:true}),
-        cloud.readTopicShares({classOnly:true}),H.load({course:grade})]);
-      if(!live()||token!==generation)return;
-      const goals=g.value||null,weeks=w.value||null;
-      const fallback=Object.keys(weeks?.[0]?.byCode||{}).map(code=>({code,course:grade,card:false,daily:false}));
+      const batch=opening?.summary?.grade===grade?opening.summary:prepare(grade);
+      // Week 1 is derived from the marking roster for this grade only.
+      const history=Promise.resolve(firstRosters?.[grade])
+        .then(()=>current()?H.load({course:grade}):null).catch(()=>null);
+      const [g,s,a]=await batch.ready;
+      if(!current())return;
+      const goals=g.value||null;
+      if(!data&&goals){
+        const args={course:grade,goals,shares:s.value||null};
+        data={args,weeks:null,pending:true,goals:true,base:M.summary(args),attendance:a.value};
+        draw(false);
+      }
+      const weeks=await history;
+      if(!current())return;
+      const codes=weeks?.[0]?Object.keys(weeks[0].byCode):a.value?.rows.map(r=>r.code)||[];
+      const fallback=codes.map(code=>({code,course:grade,card:false,daily:false}));
       const args={course:grade,goals:goals||fallback,shares:s.value||null};
-      data={args,weeks,goals:!!goals,base:M.summary(args)};
+      data={args,weeks,goals:!!goals,base:M.summary(args),attendance:a.value};
       checkedAt=Date.now();
     }catch{
       if(live()&&token===generation)data=null;
@@ -11378,9 +11658,10 @@ window.TeacherDashboard=(()=>{
   function counters(m,last){
     const row=add(reports,'div','td-stats');
     const goals=data.goals?m.size:0;
+    const note=last?'Week '+last.week:data.pending?'Loading…':'No receipt data';
     for(const [id,label,value,help,dest] of [
-      ['homework','Submitted',ratio(last?.submitted,last?.expected),last?'Week '+last.week:'No receipt data','homework'],
-      ['pending','To mark',last?last.submitted-last.graded:'—',last?'Week '+last.week:'No receipt data','homework'],
+      ['homework','Submitted',ratio(last?.submitted,last?.expected),note,'homework'],
+      ['pending','To mark',last?last.submitted-last.graded:'—',note,'homework'],
       ['daily','Daily three',ratio(m.daily,goals),'Reported today','daily'],
       ['cards','Flashcards',ratio(m.card,goals),'Reported today','cards']
     ]){
@@ -11450,6 +11731,7 @@ window.TeacherDashboard=(()=>{
     const list=rows.filter(r=>!r.unavailable);
     const card=section(host,person?'Score history':list.length>1?'Homework trend':'Homework',
       person?null:'View',()=>go('homework',null,list.at(-1)));
+    if(data.pending)return hint(card,'Loading homework…');
     if(!list.length)return hint(card,'Homework data unavailable. Refresh class to try again.');
     if(list.length===1)return singleWeek(card,list[0]);
     const hasScores=list.some(w=>w.graded),hasChecks=list.some(w=>w.checked);
@@ -11522,12 +11804,12 @@ window.TeacherDashboard=(()=>{
     const isHome=page==='overview',daily=page==='daily',cards=page==='cards';
     const selected=cards?'card':'daily';
     const card=section(reports,isHome?'Students':cards||daily?'Latest check-in':'Class list',
-      isHome?'All students':null,()=>go('students'));
+      !daily&&!cards&&A?'Check-ins':null,()=>go('attendance'));
     if(!m.size)return hint(card,'No student reports available.');
     const list=rows.filter(w=>!w.unavailable);
     const last=list.at(-1);
     const names=cards||daily?['Student','Latest report','Status today']:
-      ['Student',last?'Week '+last.week:'Homework','Mean score','Daily three','Flashcards'];
+      ['Student',last?'Week '+last.week:'Homework','Mean score','Daily three','Flashcards',...(A?['This week']:[])];
     const body=table(card,names);
     for(const r of m.rows){
       const tr=add(body,'tr');pupil(tr,r.code);
@@ -11542,6 +11824,7 @@ window.TeacherDashboard=(()=>{
           !latest?'—':latest.graded?latest.mark+' / '+latest.max:latest.submitted?'To mark':'Waiting');
         add(tr,'td','td-num',marks.length?pct(100*marks.reduce((a,v)=>a+v.mark/v.max,0)/marks.length):'—');
         dayCell(tr,r.dailyDay,m);dayCell(tr,r.cardDay,m);
+        if(A)A.compact(add(tr,'td','ta-week-cell'),data.attendance?.byCode.get(r.code));
       }
     }
     hint(card,!(daily||cards)?'Mean of returned weekly percentages in this view. Select a student to inspect their work.':
@@ -11607,7 +11890,7 @@ window.TeacherDashboard=(()=>{
   function render(changed){
     if(!live())return;
     if(person&&data&&!data.base.roster.some(r=>r.code===person))person=null;
-    const name=person|| (page==='overview'?'Class overview':labels[page]);
+    const name=person|| (page==='overview'?'Class overview':page==='attendance'?'Weekly check-ins':labels[page]);
     el('class-heading').textContent=name;
     const size=data?.base.size;
     el('class-eyebrow').textContent=course.toUpperCase()+'  /  Cambridge 9618'+(size?'  /  '+word(size,'student'):'');
@@ -11626,17 +11909,24 @@ window.TeacherDashboard=(()=>{
       return;
     }
     const m=person?M.summary({...data.args,code:person}):data.base;
+    const registerView=()=>A?.mount(reports,{report:data.attendance,course,code:person,view:register,
+      choose:code=>go('attendance',code)});
+    if(page==='attendance'&&!person)return registerView();
     const rows=person?H.filter(data.weeks||[],person,course):data.weeks||[];
     const list=rows.filter(w=>!w.unavailable);
-    if(!data.weeks||rows.some(w=>w.unavailable))hint(reports,'Some homework records are unavailable. Refresh class to check again.');
+    if(!data.pending&&(!data.weeks||rows.some(w=>w.unavailable)))hint(reports,'Some homework records are unavailable. Refresh class to check again.');
     if(!data.goals)hint(reports,'Daily reports unavailable. Refresh class to check again.');
     if(page==='overview'||person){
-      if(person)button(reports,'td-link td-back','All students',()=>go('students'),'back');
+      if(person)button(reports,'td-link td-back',page==='attendance'?'Class check-ins':'All students',()=>go(page),'back');
       else counters(m,list.at(-1));
+      if(person&&page==='attendance')registerView();
       const charts=add(reports,'div','td-charts');
       history(charts,rows);
       if(person)goals(charts,m);else performance(charts,m);
-      if(person)assignments(reports,list);else studentList(m,rows);
+      if(person){
+        if(page!=='attendance')registerView();
+        if(!data.pending)assignments(reports,list);
+      }else studentList(m,rows);
     }else if(page==='students')studentList(m,rows);
     else if(page==='topics'){
       if(m.shared)performance(reports,m);
@@ -11650,7 +11940,7 @@ window.TeacherDashboard=(()=>{
       studentList(m,rows);
     }
   }
-  return Object.freeze({start,refresh,reset});
+  return Object.freeze({start,prepare,refresh,reset});
 })();
 
 'use strict';
@@ -11852,6 +12142,10 @@ window.TeacherDashboard=(()=>{
       checked.textContent = 'Loading class…';
     }
     try {
+      // The role has been verified. Start the summary reads now, but keep all
+      // reports and marking controls hidden until the class check succeeds.
+      const opening = dashboard.hidden;
+      const summary = opening ? window.TeacherDashboard?.prepare?.() : null;
       let snapshot;
       try { snapshot = await cloud.readClass(); }
       catch (err) {
@@ -11891,12 +12185,14 @@ window.TeacherDashboard=(()=>{
       if (!automatic) window.StudioTeacher?.refresh();
       // Each list has a separate server receipt. A refresh of the archive
       // alone must never claim both class rosters have just been checked.
-      const results = await Promise.all([
-        window.PaperTeacher?.refresh(applicable),
-        window.G12Teacher?.refresh(automatic, applicable),
-      ]);
+      const rosters = {
+        g11: window.PaperTeacher?.refresh(applicable),
+        g12: window.G12Teacher?.refresh(automatic, applicable),
+      };
+      if (opening) window.TeacherDashboard?.refresh(false, {summary, rosters});
+      const results = await Promise.all(Object.values(rosters));
       if (!applicable()) return;
-      window.TeacherDashboard?.refresh(automatic);
+      if (!opening) window.TeacherDashboard?.refresh(automatic);
       if (results.includes(false)) {
         report = 'Class check incomplete. Use Refresh class to try again.';
       } else {
