@@ -3930,6 +3930,148 @@ window.PaperParts=(()=>{
 ;
 'use strict';
 
+// One view per question. The adapter checks permissions again on each read.
+// Never send a student's answer, mark or comment to the scheme endpoint.
+window.PaperScheme=(()=>{
+  function add(parent,tag,cls,text){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(text!=null)node.textContent=text;
+    parent.append(node);
+    return node;
+  }
+  const marks=n=>n+(n===1?' mark':' marks');
+  function feedback(host,comment,teacher){
+    host.replaceChildren();
+    if(!comment.trim())return;
+    // Only format explicit submarks. Older free-text feedback stays verbatim.
+    const lines=comment.split(/\r\n?|\n/).map(text=>{
+      const match=/^\s*((?:Q\d{1,2})?(?:\s*\([a-z0-9]{1,4}\)){1,3})\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*[-–—:]\s*(.+)$/i.exec(text);
+      if(!match||!Number(match[3])||Number(match[2])>Number(match[3]))return {text};
+      return {part:match[1],score:Number(match[2]),max:Number(match[3]),text:match[4]};
+    });
+    if(!lines.some(row=>row.part)){
+      if(teacher)return; // The editable field already shows this text.
+      add(host,'strong','','Teacher comment');
+      add(host,'p','',comment);
+      return;
+    }
+    add(host,'strong','',teacher?'Teacher feedback · Student view':'Teacher feedback');
+    for(const {part,score,max,text} of lines){
+      if(!part){if(text.trim())add(host,'p','',text);continue;}
+      const line=add(host,'div','ps-point'+(score<max?' ps-lost':''));
+      add(line,'strong','',part+' · '+score+'/'+max);
+      add(line,'span','',score<max?marks(max-score)+' lost':'Full marks');
+      add(line,'p','',text);
+    }
+  }
+
+  function validImage(url){
+    // Keep binary, dimension and static-image checks identical to the adapter.
+    return typeof url==='string'&&url.length<=800000&&
+      (url.startsWith('data:image/png;base64,')||url.startsWith('data:image/webp;base64,'))&&
+      window.ClassCloud.schemeImage(url)===true;
+  }
+  function validPart(p){
+    return p&&typeof p.part==='string'&&p.part.trim()&&p.part.length<=64&&
+      Number.isInteger(p.max)&&p.max>0&&p.max<=100&&
+      [p.answer,p.criteria].every(t=>typeof t==='string'&&t.length<=16000)&&
+      (p.answer.trim()||p.criteria.trim());
+  }
+  function pages(parent,images,onError){
+    if(!Array.isArray(images)||images.length>6||!images.every(validImage))throw Error();
+    if(!images.length)return;
+    const original=add(parent,'details','ps-original');
+    add(original,'summary','','Original mark scheme'+(images.length>1?' · '+images.length+' pages':''));
+    original.ontoggle=()=>{
+      if(!original.open)return;
+      original.ontoggle=null;
+      const zoom=add(original,'button','ps-button','Enlarge pages');
+      zoom.type='button';
+      const frame=add(original,'div','ps-pages');
+      frame.tabIndex=0;
+      zoom.onclick=()=>{
+        const wide=frame.classList.toggle('ps-wide');
+        zoom.textContent=wide?'Fit pages':'Enlarge pages';
+      };
+      for(const [i,url] of images.entries()){
+        const img=add(frame,'img');
+        img.alt='Original mark scheme · Page '+(i+1);
+        img.onerror=onError;
+        img.src=url;
+      }
+    };
+  }
+  function guide(host,{id,version,max,active}){
+    const panel=add(host,'details','ps-guide');
+    add(panel,'summary','','Mark scheme · '+id.split('_').at(-1).toUpperCase());
+    const body=add(panel,'div','ps-content');
+    let busy=false,loaded=false;
+    const live=()=>panel.isConnected&&active();
+    function fail(target,message){
+      target.replaceChildren();
+      add(target,'p','',message).setAttribute('role','status');
+      const retry=add(target,'button','ps-button','Retry');
+      retry.type='button';
+      retry.onclick=()=>{if(retry.isConnected){loaded=false;return load();}};
+    }
+    async function load(){
+      if(!panel.open||busy||loaded||!live())return;
+      busy=true;
+      body.replaceChildren();
+      add(body,'p','','Loading mark scheme…').setAttribute('role','status');
+      try{
+        const {parts,images=[]}=await window.ClassCloud.paperScheme(id,version);
+        if(!live())return;
+        if(!Array.isArray(parts)||!parts.length||parts.length>64||!parts.every(validPart)||
+            parts.reduce((n,p)=>n+p.max,0)!==max)throw Error();
+        body.replaceChildren();
+        for(const part of parts){
+          const box=add(body,'div','ps-part');
+          add(box,'strong','',part.part+' · '+marks(part.max));
+          if(part.answer.trim()){
+            add(box,'small','','Answer guide');
+            add(box,'p','',part.answer);
+          }
+          if(part.criteria.trim()){
+            add(box,'small','','Marking criteria');
+            add(box,'p','',part.criteria);
+          }
+        }
+        const scans=add(body,'div');
+        const unavailable=()=>{
+          if(live()&&scans.isConnected)fail(scans,'The original mark scheme could not be displayed.');
+        };
+        try{pages(scans,images,unavailable);}catch{unavailable();}
+        loaded=true;
+      }catch{
+        if(live())fail(body,'The mark scheme could not be loaded.');
+      }finally{busy=false;}
+    }
+    panel.ontoggle=load;
+  }
+  function mount(parent,options){
+    const {id,version,max,teacher=false,returned,active}=options;
+    if(!Number.isInteger(version)||version<1||version>10||!/^9618_[msw]\d\d_1[123]_q[1-9]\d?$/.test(id)||
+        !Number.isInteger(max)||max<1||!active())return;
+    if(!teacher&&(returned?.version!==version||typeof returned.items?.[id]?.comment!=='string'))return;
+    const host=add(parent,'div','paper-scheme');
+    const notes=add(host,'div','ps-notes'+(teacher?'':' pp-teacher-note'));
+    let previous;
+    function update(comment){
+      if(previous===comment)return;
+      feedback(notes,comment,teacher);
+      previous=comment;
+    }
+    if(!teacher)update(returned.items[id].comment);
+    if(typeof window.ClassCloud?.paperScheme==='function')guide(host,options);
+    return {update};
+  }
+  return Object.freeze({mount});
+})();
+;
+'use strict';
+
 window.HomeworkWorkspace=(()=>{
   const parts=window.HomeworkParts;
   const marks=n=>n+(Number(n)===1?' mark':' marks');
