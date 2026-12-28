@@ -27,7 +27,7 @@ def build(out, config):
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
     public = build_pages._replace(public, '/*CLASS_WEEKS*/null',
                                   (source / 'weekly-cloud.js').read_text('utf-8').strip())
-    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'cloud-progress',
+    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
                'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'homework-parts', 'paper-parts', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
@@ -35,7 +35,7 @@ def build(out, config):
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
-                       for name in ('student-login', 'student-password', 'import-profile', 'g12-homework',
+                       for name in ('student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
                                     'g12-recall', 'paper-card-shelf', 'p3-round', 'weekly', 'homework-workspace'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
@@ -49,6 +49,15 @@ def build(out, config):
     html = build_pages._replace(html, '<script src="./study.js',
                                 '<script src="./cloud.js?v=' + original + '" defer></script>\n<script src="./study.js')
     html = html.replace('?v=' + original, '?v=' + version)
+    # Start public practice data and the default Today illustration before
+    # the deferred scripts run. Only the content-versioned bank is cacheable.
+    bank = f'./bank.json?v={version}'
+    html = build_pages._replace(html, '<script src="./recall.js',
+                                f'<link rel="preload" href="{bank}" as="fetch" crossorigin="anonymous">\n'
+                                '<link rel="preload" href="./meadow.svg" as="image" fetchpriority="low">\n'
+                                '<script src="./recall.js')
+    client = build_pages._replace(client, "fetch('./bank.json?v=" + original + "',{cache:'no-cache'})",
+                                  f"fetch('{bank}')")
     teacher = build_pages._replace(teacher, '"./cloud.js"', '"./cloud.js?v=' + version + '"')
     (site / 'cloud.js').write_bytes(public.encode())
     (site / 'teacher.html').write_bytes(teacher.encode())

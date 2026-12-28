@@ -6,9 +6,11 @@ window.GoalSync=(()=>{
   const day=()=>Math.floor((Date.now()+28800000)/86400000);
   const flags=(state,d)=>Number(state?.days?.includes(d)===true)+
     (Number.isInteger(state?.goalCards?.[d])?2:0);
+  let syncing=()=>false;
   function start(api,key,confirmed){
     const account=api.code;
     let stamp=day(),pending=0,busy=false,stopped=false,timer;
+    syncing=()=>!stopped&&stamp===day()&&api.code===account&&!!pending;
     try{
       const old=JSON.parse(sessionStorage.getItem(key));
       if(old?.day===stamp&&[1,2,3].includes(old.flags))pending=old.flags;
@@ -46,7 +48,7 @@ window.GoalSync=(()=>{
       catch{} // A missing report must never undo a saved lesson or assignment.
       finally{busy=false;}
       if(stopped||api.code!==account)return;
-      if(ok&&d===stamp){pending&=~send;persist();}
+      if(ok&&d===stamp){pending&=~send;persist();window.WeeklyGoal?.refresh();}
       if(pending){
         if(ok)flush();
         else timer=setTimeout(flush,60000);
@@ -54,8 +56,9 @@ window.GoalSync=(()=>{
     }
     function stop(){
       stopped=true;clearTimeout(timer);pending=0;persist();
+      if(api.code===account)window.WeeklyGoal?.forget?.();
     }
     return Object.freeze({capture,flush,stop});
   }
-  return Object.freeze({start});
+  return Object.freeze({start,pending:()=>syncing()});
 })();

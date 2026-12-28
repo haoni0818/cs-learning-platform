@@ -46,12 +46,25 @@ const el = key => fields[key] ??= node();
 const document = {getElementById:el, createElement:node};
 el('dashboard').hidden = true;
 let receipts, reads=0, revoked=0, delayed;
+let primed=0, shown=0;
+const summary={ready:Promise.resolve([])};
+window.TeacherDashboard={
+  prepare(){assert.ok(el('dashboard').hidden);primed++;return summary;},
+  start(){assert.ok(!el('dashboard').hidden);},reset(){},
+  refresh(auto,opening){
+    assert.equal(auto,false);
+    assert.equal(opening.summary,summary);
+    assert.deepEqual(Object.keys(opening.rosters),['g11','g12']);
+    shown++;
+  }
+};
 const Review = {draw(value) {receipts=value;}, reset() {Reader.clear(); receipts=null;}};
 window.ClassCloud = {
   async teacherLogin(user, password) {
     if (user!=='TEST' || password!=='synthetic') throw Error('private error');
   },
   async readClass() {
+    assert.equal(primed,1);
     if (++reads>1) return new Promise(resolve=>{delayed=resolve;});
     return snapshot;
   },
@@ -75,9 +88,11 @@ async function login(pass) {
 (async()=>{
   await login('invalid');
   assert.equal(reads,0);
+  assert.equal(primed,0);
   assert.ok(el('dashboard').hidden);
   assert.ok(!el('signin-status').textContent.includes('private'));
   await login('synthetic');
+  assert.equal(shown,1);
   assert.equal(el('teacher-password').value,'');
   assert.ok(!el('dashboard').hidden);
   assert.equal(el('submitted-count').textContent,'1 of 7 submitted');
@@ -97,6 +112,7 @@ async function login(pass) {
   assert.deepEqual(Reader.feedback(),[]);
   assert.equal(revoked,2);
   assert.equal(receipts,null);
+  assert.deepEqual([primed,shown],[1,1]);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """
         script = "\n".join((fixture, (assets / "week-one.js").read_text("utf-8"),

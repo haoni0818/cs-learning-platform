@@ -18,9 +18,9 @@ The eight [earlier short exercises](WEEK-01.md) and practice keys are public. Ke
 
 ### Original paper feedback
 
-Deploy the matching Firestore rules first. Under the restricted Week 1 pack, only the approved teacher can read or write private marking drafts. Returning marks checks both the draft and the previous publication in a transaction. All eight marks must be present and within the original paper maxima. The student's own feedback is readable by exact submission version only. The public build contains no answers to the full papers, private feedback, or student records.
+Deploy the matching Firestore rules first. Under the restricted Week 1 pack, only the approved teacher can read or write private marking drafts. One atomic commit checks the versions of both the draft and the previous publication when saving or returning marks. All eight marks must be present and within the original paper maxima for a return. The student's own feedback is readable by exact submission version only. The public build contains no answers to the full papers, private feedback, or student records.
 
-When saving marks copied from an earlier return, the transaction checks its version and update time too. A correction on another device requires a fresh comparison. Once saved, the new draft belongs to the teacher and remains independent of the older return. These checks use existing document permissions.
+When saving marks copied from an earlier return, the commit checks its version and update time too. A correction on another device requires a fresh comparison. Once saved, the new draft belongs to the teacher and remains independent of the older return. These checks use existing document permissions.
 
 The workstation keeps verified suggestions in memory on the current marking sheet. It drops request tickets from the saved result. Changing questions during a request stops the rest of the batch and lets the teacher reopen the completed suggestion. Signing out clears access to the sheet.
 
@@ -200,11 +200,15 @@ For multiple choice and Chapter 1 exercises, **Practise now** selects a differen
 
 ## Daily goals for teachers
 
+Open **Check-ins** for the selected class. The week runs from Monday to Sunday in Shanghai. Each student needs five days with daily practice and one rated card. After both goals, a separate set of three questions and one card can make up a missed date within the previous two days of this week. The weekly limit is two. A make-up does not alter the original streak, answers or grades.
+
+Starting 28 December 2026, each confirmed date in `attendanceWeeks/{monday}/records/{uid}` maps to its actual completion date. A make-up also stores a unique round ID and task counts. The server checks dates and append-only limits. Task completion is self-reported. Students can get their own report and teachers can list reports. Test accounts are excluded from the class view. Older activity is never imported to fill gaps. Use the [emulator rehearsal](../scripts/check_attendance_rules.mjs) to check rollover, access, retries and concurrent updates.
+
 Sign in on the [teacher dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) and expand **Daily goals**. It checks the two goals independently for each student, using Shanghai dates. With the panel open and the tab visible, the list refreshes every 90 seconds. Closing the panel clears the displayed roster. **No report** includes offline practice, local or imported work, older clients, and check-ins still waiting to sync. These self-reports should never determine grades or attendance.
 
 For signed-in students, a new goal queues a separate update after the corresponding account save succeeds. The client retries a failed report in the same tab, subject to login and the Shanghai date. A failed check-in cannot block homework submission. Guests, imported activity, existing snapshots and public projections do not generate check-ins.
 
-Each account has at most one document in `dailyStatus`. It stores up to two integers, the most recent Shanghai day number reported for each goal. The dashboard shows only today's flags. Current membership supplies the class and code. Neither answers, activity history nor personal details are added to this document. Only teachers can read the collection. Students may update their own fields to the current server day and cannot remove fields. The teacher cannot read `progress`. Deploy the matching rules before the client. [Synthetic cases](../tests/daily_goal_cases.js) exercise the rule boundary, including the day change and preservation of the other goal.
+Each account has at most one document in `dailyStatus`. It stores the latest Shanghai day number for each of two goals. Current membership supplies the class and code. Only teachers can list the collection. Students can read their own entry to recover a pending check-in and update their own fields to the current server day. They cannot remove fields. The teacher cannot read `progress`. Deploy the matching rules before the client. [Synthetic cases](../tests/daily_goal_cases.js) exercise the rule boundary, including the day change and preservation of the other goal.
 
 ## Practice feedback
 

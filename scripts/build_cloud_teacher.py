@@ -235,6 +235,7 @@ def render():
         (assets / "weekly-teacher.js").read_text("utf-8"),
         (assets / "teacher-metrics.js").read_text("utf-8"),
         (assets / "teacher-homework-series.js").read_text("utf-8"),
+        (assets / "teacher-attendance.js").read_text("utf-8"),
         (assets / "teacher-dashboard.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))

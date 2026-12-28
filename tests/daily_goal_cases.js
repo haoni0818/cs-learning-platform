@@ -24,7 +24,7 @@ for(const uid of ['old','junior','senior','teacher','other','unknown',null]){
   const eligible=['old','junior','senior'].includes(uid);
   test('create '+uid,eligible,uid,'create',own,only);
   test('change '+uid,eligible,uid,'update',own,both,only);
-  test('read '+uid,uid==='teacher',uid,'get',path,null,both);
+  test('read '+uid,uid==='teacher'||uid==='junior',uid,'get',path,null,both);
   test('list '+uid,uid==='teacher',uid,'list',path,null,both);
   test('delete '+uid,false,uid,'delete',path,null,both);
 }

@@ -1,5 +1,9 @@
 # CS Learning Platform · Project status
 
+**Weekly check-ins** · [Teachers](https://haoni0818.github.io/cs-learning-platform/teacher.html) can select **Check-ins** for a class and week, then check each student's five-day target, on-time days and make-up dates. Reports start on 28 December 2026, Shanghai time. Missing reports may reflect a sync delay. The platform does not deduct marks or lock homework.
+
+**Page loading** · The class site starts fetching the public practice bank and default landscape while scripts load. The restricted Week 1 pack batches its reads. Reopening the pack in the same session requires online permission and version checks before reusing any unchanged images.
+
 **[Weekly assignments](docs/WEEKLY.md)** appear on [Today](https://haoni0818.github.io/cs-learning-platform/#today) after your teacher publishes them. Continue a draft, see which version arrived or open a follow-up question. Teachers can copy a student link from **All weeks** and use [class reports](docs/WEEKLY.md#report-on-a-class) to compare revisions and independent explanations. Test accounts are excluded from class totals by default.
 
 **Public trial v0.99** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Instructions](docs/WEEK-01.md)

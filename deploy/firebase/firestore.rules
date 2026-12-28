@@ -44,9 +44,60 @@ service cloud.firestore {
           && (!('daily' in data) || daily is int && daily > 0)
           && (!('card' in data) || card is int && card > 0);
       }
-      allow get, list: if roleIs('teacher');
+      // A student's exact read recovers a completed day after a device
+      // switch or an interrupted weekly check-in. Never enumerate classmates.
+      allow get: if roleIs('teacher') ||
+        (self(uid) && (studentIn('g11') || studentIn('g12')));
+      allow list: if roleIs('teacher');
       allow create: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid({});
       allow update: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid(resource.data);
+    }
+
+    // Each week is an append-only set of credited dates. A value equal to
+    // the date means normal completion. A later value is the make-up date.
+    // The server clock controls both fields, including the Shanghai boundary.
+    match /attendanceWeeks/{week}/records/{uid} {
+      function owner() {
+        return self(uid) && (studentIn('g11') || studentIn('g12'));
+      }
+      function goalsDone(day) {
+        let goals = getAfter(/databases/$(database)/documents/dailyStatus/$(uid)).data;
+        return goals.daily == day && goals.card == day;
+      }
+      // A distinct round receipt is required for each make-up. This is a
+      // client completion report, not a grade or proof of correct answers.
+      function makeup(data, oldDays, oldRounds, today) {
+        let n = oldRounds.size();
+        let row = data.rounds[n];
+        return data.day < today && data.day >= today - 2
+          && oldDays.get('d' + string(today), 0) == today
+          && n < 2 && row is map && row.keys().hasOnly(['day','round','daily','card'])
+          && row.day is int && row.day == data.day
+          && row.daily is int && row.daily == 3 && row.card is int && row.card == 1
+          && row.round is string && row.round.matches('^[a-f0-9]{32}$')
+          && (n == 0 || oldRounds[0].round != row.round)
+          && data.rounds == oldRounds.concat([row]);
+      }
+      function append(oldDays, oldRounds) {
+        let data = request.resource.data;
+        let now = request.time.toMillis() + 28800000;
+        let key = 'd' + string(data.day);
+        let today = data.days[key];
+        return data.keys().hasOnly(['week','day','days','rounds'])
+          && data.week is int && data.week >= 20815 && data.week < 3000000
+          && week == string(data.week) && data.week % 7 == 4
+          && data.day is int && data.day >= data.week && data.day < data.week + 7
+          && today is int && today >= data.week && today < data.week + 7
+          && today * 86400000 <= now && now < (today + 1) * 86400000
+          && data.days is map && data.rounds is list
+          && !(key in oldDays) && data.days.diff(oldDays).affectedKeys().hasOnly([key])
+          && ((data.day == today && data.rounds == oldRounds && goalsDone(today)) ||
+              (data.day < today && makeup(data, oldDays, oldRounds, today)));
+      }
+      allow get: if owner() || roleIs('teacher');
+      allow list: if roleIs('teacher');
+      allow create: if owner() && append({}, []);
+      allow update: if owner() && append(resource.data.days, resource.data.rounds);
     }
 
     // Only an explicitly shared round goes here. One entry per public topic

@@ -1,0 +1,255 @@
+'use strict';
+
+// A weekly receipt is separate from the personal daily log and streak.
+// Only the signed-in account may request one, and only the server confirms it.
+window.WeeklyGoal=(()=>{
+  const settings=Object.freeze({target:5,pilot:false});
+  const day=()=>Math.floor((Date.now()+28800000)/86400000);
+  const date=d=>new Date(d*86400000);
+  const label=(d,full=false)=>date(d).toLocaleDateString('en-GB',{
+    timeZone:'UTC',weekday:'short',...(full?{day:'numeric',month:'short'}:{})
+  });
+  const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+  function eligibility(snapshot){
+    const {today,monday,days,startsAt}=snapshot;
+    const start=Math.max(monday,startsAt??monday);
+    const completed=new Map(days.map(item=>[item.day,item]));
+    const used=days.filter(r=>r.kind==='makeup').length;
+    const normal=completed.get(today)?.kind==='normal';
+    const missing=[today-2,today-1].filter(d=>d>=start&&!completed.has(d));
+    return {normal,used,completed,missing,options:normal&&used<2?missing:[]};
+  }
+
+  // Reserve distinct pools for today and each of the two possible catch-ups.
+  // A midweek reload, another tab or a changed attempt count cannot move the
+  // same card or a skill into a second catch-up on that day.
+  function plan(state,topics,today,target){
+    const group=today-target;
+    if(!Number.isInteger(group)||group<0||group>2)return;
+    const cards=[],pool=[];
+    topics.forEach((topic,i)=>{
+      if(!window.GuestNetworks.inChapter(state,i))return;
+      topic.cards.forEach((_,j)=>cards.push(10*i+j));
+      topic.skills.forEach((_,j)=>pool.push(4*i+j));
+    });
+    const slice=items=>items.filter((_,i)=>(i+today)%3===group);
+    const used=new Set((state.logs?.[today]||[]).map(r=>r.id));
+    const rotate=list=>list.length?list.slice(today%list.length).concat(list.slice(0,today%list.length)):[];
+    const skills=rotate(slice(pool)).filter(id=>!used.has(id));
+    const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected)?1:0;
+    skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
+    const ids=[];
+    const take=fn=>{
+      const id=skills.find(id=>!ids.includes(id)&&fn(id));
+      if(id!==undefined)ids.push(id);
+    };
+    if(state.chapter===3){take(id=>id<84);take(id=>id>=84);}
+    while(ids.length<3&&ids.length<skills.length)take(()=>true);
+    const avoid=new Set(ids.flatMap(id=>window.GoalCard.cardsFor(id)));
+    const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);
+    choices.sort((a,b)=>Number(avoid.has(a))-Number(avoid.has(b))||
+      Number(state.cardReviews?.[a]?.day===today)-Number(state.cardReviews?.[b]?.day===today)||
+      Number(state.cards?.[b]===false)-Number(state.cards?.[a]===false));
+    const card=choices[0];
+    if(ids.length!==3||card===undefined)return;
+    const variants={};
+    for(const id of ids){
+      const bank=topics[Math.floor(id/4)].skills[id%4].items;
+      const index=window.GuestRecall.pick(state,id,today,bank.length);
+      if(!bank[index])return;
+      variants[id]=index;
+    }
+    return {card,ids,variants};
+  }
+
+  // Retain only a finished round's receipt key in this tab so a lost reply
+  // can be retried without another lesson. No answers or profile data.
+  const storageKey=api=>'cs-weekly-receipt:'+location.pathname+':'+api.code;
+  let pending=null,view=null;
+  function pendingFor(api){
+    const key=storageKey(api);
+    if(pending?.key===key&&pending.today===day())return pending;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(key));
+      if(saved?.today===day()&&Number.isInteger(saved.target)&&saved.target>=day()-2&&
+          saved.target<=day()&&/^[0-9a-f]{32}$/.test(saved.round))
+        return pending={key,today:saved.today,target:saved.target,round:saved.round};
+      sessionStorage.removeItem(key);
+    }catch{}
+    return null;
+  }
+  function drop(receipt){
+    if(!receipt||pending!==receipt)return;
+    pending=null;
+    try{sessionStorage.removeItem(receipt.key);}catch{}
+  }
+  function send(api,receipt){
+    if(receipt.busy)return receipt.busy;
+    const {today,target,round,key}=receipt;
+    receipt.busy=(async()=>{
+      if(today!==day()||!api.code||key!==storageKey(api))throw Error();
+      let snapshot;
+      try{
+        if(target===today){
+          await api.writeGoals(today,true,true);
+          snapshot=await api.attendance();
+        }else snapshot=await api.checkIn(target,{daily:3,card:1,round});
+      }catch{
+        // The commit may have reached the server even if its reply did not.
+        if(today!==day()||!api.code||key!==storageKey(api))throw Error();
+        snapshot=await api.attendance();
+      }
+      if(!api.code||key!==storageKey(api)||!snapshot.days.some(d=>d.day===target))throw Error();
+      drop(receipt);return snapshot;
+    })().finally(()=>{receipt.busy=null;});
+    return receipt.busy;
+  }
+  function complete(round){
+    const api=window.ClassCloud;
+    if(!api?.code||round.account!==api.code||round.today!==day())return;
+    if(round.save)return;
+    const {today,target}=round;
+    const receipt=pending={key:storageKey(api),today,target,round:nonce()};
+    try{sessionStorage.setItem(receipt.key,JSON.stringify({today,target,round:receipt.round}));}catch{}
+    // The third answer has already been checked. Start saving immediately,
+    // even if the student leaves the explanation without opening results.
+    round.save=send(api,receipt).catch(()=>null);
+  }
+  async function result(container,round,{add,button,home}){
+    const api=window.ClassCloud;
+    const active=()=>container.isConnected&&api?.code===round.account;
+    const status=add(container,'p','week-saving','Saving check-in…');
+    status.setAttribute('role','status');
+    const retry=button(container,'secondary','Retry check-in',async()=>{
+      if(!active())return;
+      const saved=pendingFor(api);
+      if(saved?.target!==round.target)return home();
+      retry.disabled=true;status.textContent='Checking your account…';
+      await present(send(api,saved).catch(()=>null));
+    });
+    retry.hidden=true;
+    button(container,'primary','Back to today',home);
+    async function present(saving){
+      const data=await saving;
+      if(!active())return;
+      const expired=day()!==round.today;
+      retry.disabled=false;retry.hidden=!!data||expired;
+      status.textContent=data?label(round.target,true)+' saved · '+data.days.length+' / '+settings.target+' days this week'+
+        (round.target===round.today?'':' · Streak unchanged'):
+        expired?'A new day has started. Check your week on Today.':'Receipt not confirmed. Retry or return to Today to check.';
+    }
+    await present(round.save);
+  }
+  // Go through the ordinary flashcard and question players in a separate
+  // session. Clear the visible reference whenever that view is unmounted.
+  function refresh(){return view?.isLive()?view.update():undefined;}
+  function stop(){view=null;}
+  function forget(){
+    stop();
+    if(window.ClassCloud?.code)drop(pendingFor(window.ClassCloud));
+  }
+  function mount(week,{today,state,topics,add,button,openDay,home,lineIcon,begin,available}){
+    const api=window.ClassCloud;
+    if(!api?.code||typeof api.attendance!=='function'||!week)return;
+    const account=api.code;
+    let generation=0;
+    const isLive=()=>view===here&&week.isConnected&&api.code===account;
+    const here=view={update,isLive};
+    week.classList.add('weekly-goal');
+    week.setAttribute('aria-label','This week · Monday to Sunday in Shanghai');
+    const summary=week.querySelector('.goal-run span');
+    if(summary?.textContent==='Last 7 days'){
+      summary.textContent='My progress';
+      summary.parentNode.setAttribute('aria-label','View your last 7 days');
+    }
+    const info=add(week,'div','weekly-info');
+    const title=add(info,'strong','weekly-total','This week');
+    const note=add(info,'span','weekly-message','Checking your attendance…');
+    note.setAttribute('role','status');
+    const strip=week.querySelector('.goal-dates');
+    strip.replaceChildren();
+    const actions=add(week,'div','weekly-actions');
+    function show(data){
+      if(!isLive())return;
+      const {normal,used,completed,missing,options}=eligibility(data);
+      week.querySelector('.weekly-help')?.remove();
+      const n=completed.size;
+      title.textContent=(settings.pilot?'Weekly pilot':'This week')+' · '+n+'/'+settings.target+' days';
+      title.classList.toggle('weekly-done',n>=settings.target);
+      strip.replaceChildren();actions.replaceChildren();
+      for(let i=0;i<7;i++){
+        const d=data.monday+i;
+        const receipt=completed.get(d);
+        const made=receipt?.kind==='makeup';
+        const hasLog=state.days.includes(d)||Number.isInteger(state.goalCards?.[d]);
+        const stamp=add(strip,hasLog?'button':'div','goal-day');
+        if(d===today)stamp.setAttribute('aria-current','date');
+        const status=made?'Made up on '+label(receipt.completedDay,true):receipt?'Checked in':
+          d>today?'Upcoming':d<data.startsAt?'Before the start':hasLog?'Practice recorded':'No check-in';
+        stamp.title=label(d,true)+' · '+status;
+        stamp.setAttribute('aria-label',stamp.title+(hasLog?'. View practice':''));
+        if(hasLog){stamp.type='button';stamp.onclick=()=>openDay(d);stamp.setAttribute('aria-haspopup','dialog');}
+        else stamp.setAttribute('role','img');
+        add(stamp,'span','goal-weekday',d===today?'Today':label(d));
+        const mark=add(stamp,'span','goal-stamp '+(made?'weekly-made':receipt?'full':hasLog?'partial':'empty'));
+        if(receipt)lineIcon(mark,made?'retry':'check');
+        else mark.textContent=date(d).getUTCDate();
+      }
+      const waiting=pendingFor(api);
+      if(waiting&&(completed.has(waiting.target)||waiting.target<today&&used>=2))drop(waiting);
+      else if(waiting){
+        note.textContent='Your '+label(waiting.target)+' check-in needs confirmation.';
+        button(actions,'weekly-make','Retry save',async e=>{
+          e.currentTarget.disabled=true;
+          try{show(await send(api,waiting));}catch{update();}
+        });
+        return;
+      }
+      if(today<data.startsAt){
+        note.textContent='Starts '+label(data.startsAt,true);return;
+      }
+      const local=state.days.includes(today)&&Number.isInteger(state.goalCards?.[today]);
+      note.textContent=!normal?'Complete both daily goals to check in.':
+        n>=settings.target?'Weekly goal reached.':used?'Made up '+used+' / 2 · Streak unchanged.':'Checked in today.';
+      const launch=d=>{
+        if(!isLive()||day()!==today)return home();
+        const content=plan(state,topics,today,d);
+        if(!content){note.textContent='Change chapter to find another practice set.';return;}
+        begin({...content,target:d,today,account,title:d===today?'Check in today':'Make up '+label(d)});
+      };
+      if(normal&&options.length){
+        for(const d of options)button(actions,'weekly-make','Make up '+label(d),()=>launch(d));
+      }else if(!normal&&local&&window.GoalSync?.pending()){
+        note.textContent='Waiting for today’s check-in to sync…';
+      }else if(!normal&&(local||!available)){
+        note.textContent=local?'Today’s check-in is not confirmed.':'Complete a fresh set for today.';
+        button(actions,'weekly-make','Check in with a new set',()=>launch(today));
+      }else if(!normal&&used<2&&missing.length){
+        note.textContent='Finish today’s goals to unlock catch-up.';
+      }
+      if(used<2&&missing.length){
+        const help=add(week,'details','weekly-help');
+        add(help,'summary','','How catch-up works');
+        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your streak stays the same.');
+      }
+    }
+    async function update(){
+      const token=++generation;
+      if(!isLive())return;
+      try{
+        if(day()!==today)return home();
+        const data=await api.attendance();
+        if(!isLive()||generation!==token)return;
+        if(day()!==today)return home();
+        if(data.today!==today)throw Error('Clock mismatch');
+        show(data);
+      }catch{
+        if(!isLive()||generation!==token)return;
+        note.textContent='Check-ins unavailable. Your practice still works.';
+        actions.replaceChildren();button(actions,'weekly-make','Retry',update);
+      }
+    }
+    update();
+  }
+  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result});
+})();

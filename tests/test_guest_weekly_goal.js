@@ -1,0 +1,125 @@
+'use strict';
+
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const {readFileSync}=require('node:fs');
+const path=require('node:path'),vm=require('node:vm');
+const crypto=require('node:crypto').webcrypto;
+const monday=20815,today=monday+3;
+const topics=Array.from({length:24},(_,i)=>({
+  cards:Array([4,4,3,5,4,4][i]??4).fill({}),
+  skills:Array.from({length:i<6?4:3},()=>({items:Array(4).fill({})})),
+}));
+const code='test',normal=day=>({day,kind:'normal',completedDay:day});
+function fixture(){
+  const storage=new Map(),api={code};
+  const window={ClassCloud:api};
+  class Clock extends Date{static now(){return today*86400000;}}
+  const context=vm.createContext({window,Date:Clock,crypto,location:{pathname:'/class/'},sessionStorage:{
+    getItem:key=>storage.get(key)??null,setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key),
+  }});
+  for(const name of ['networks','recall','card-plan','weekly-goal']){
+    const text=readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
+    vm.runInContext(text.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics.slice(6))),context);
+  }
+  return {api,storage,...window.WeeklyGoal};
+}
+
+test('only after a normal day, within this week and the two-day window, with two credits per week',()=>{
+  const {eligibility}=fixture();
+  const days=[],options=(day,startsAt=monday)=>Array.from(eligibility({today:day,monday,startsAt,days}).options);
+  assert.deepEqual(options(today),[]);
+  days.push(normal(today));
+  assert.deepEqual(options(today),[today-2,today-1]);
+  assert.deepEqual(options(today,today-1),[today-1]);
+  days.push({day:today-1,kind:'makeup',completedDay:today});
+  assert.deepEqual(options(today),[today-2]);
+  days.push({day:today-2,kind:'makeup',completedDay:today},normal(monday+6));
+  assert.deepEqual(options(monday+6),[]);
+  days.splice(0,days.length,normal(monday));
+  assert.deepEqual(options(monday),[]);
+  days.splice(0,1,normal(monday+1));
+  assert.deepEqual(options(monday+1),[monday]);
+});
+
+test('each track draws two disjoint rounds, excluding today’s real card and questions',()=>{
+  const {plan}=fixture();
+  for(const chapter of [1,2,3]){
+    const first=[0,0,6,15][chapter],limit=[0,6,15,24][chapter];
+    const state={chapter,logs:{[today]:[0,1,2].map(n=>({id:4*first+n}))},goalCards:{[today]:10*first}};
+    const ids=new Set(state.logs[today].map(a=>a.id)),cards=new Set([10*first]);
+    const before=JSON.stringify(state);
+    for(const target of [today-1,today-2]){
+      const round=plan(state,topics,today,target);
+      assert.ok(round.card>=first*10&&round.card<limit*10&&!cards.has(round.card));
+      cards.add(round.card);
+      assert.equal(round.ids.length,3);
+      for(const id of round.ids){
+        assert.ok(id>=first*4&&id<limit*4&&!ids.has(id));
+        assert.ok(topics[Math.floor(id/4)].skills[id%4].items[round.variants[id]]);
+        ids.add(id);
+      }
+      if(chapter===3)assert.ok(round.ids.some(id=>id>=84)&&round.ids.some(id=>id<84));
+    }
+    assert.equal(plan(state,topics,today,today-3),undefined);
+    assert.equal(JSON.stringify(state),before);
+  }
+});
+
+test('a lost response is verified once, two make-ups have different receipts and neither writes daily goals',async()=>{
+  const {api,storage,complete}=fixture();
+  const receipts=[normal(today)],proofs=[];
+  api.checkIn=async(day,proof)=>{
+    proofs.push(proof);
+    receipts.push({day,kind:'makeup',completedDay:today});
+    throw Error('reply lost');
+  };
+  api.attendance=async()=>({days:receipts});
+  for(const target of [today-2,today-1]){
+    const round={today,target,account:code};
+    complete(round);complete(round);
+    assert.equal((await round.save).days.at(-1).day,target);
+    assert.equal(storage.size,0);
+  }
+  assert.equal(proofs.length,2);
+  for(const p of proofs){
+    assert.equal(p.daily,3);
+    assert.equal(p.card,1);
+    assert.match(p.round,/^[0-9a-f]{32}$/);
+  }
+  assert.notEqual(proofs[0].round,proofs[1].round);
+});
+
+test('unfinished confirmation never counts as a receipt, and retry reuses the round ID',async()=>{
+  const {api,storage,complete,result,forget}=fixture();
+  let online=false;
+  const attempts=[];
+  api.checkIn=async(day,proof)=>{
+    attempts.push(proof.round);
+    if(!online)throw Error('offline');
+    return {days:[normal(today),{day,kind:'makeup',completedDay:today}]};
+  };
+  api.attendance=async()=>({days:[normal(today)]});
+  const round={today,target:today-1,account:code};
+  complete(round);
+  assert.equal(await round.save,null);
+  assert.equal(storage.size,1);
+  const status={setAttribute(){}},buttons=[];
+  await result({isConnected:true},round,{add:()=>status,button:(host,cls,text,action)=>{
+    const button={action};buttons.push(button);return button;
+  }});
+  assert.equal(buttons[0].hidden,false);
+  online=true;await buttons[0].action();
+  assert.equal(buttons[0].hidden,true);
+  assert.equal(attempts.length,2);
+  assert.equal(attempts[0],attempts[1]);
+  assert.equal(storage.size,0);
+  online=false;
+  const next={today,target:today-2,account:code};
+  complete(next);await next.save;
+  forget();
+  assert.equal(storage.size,0);
+  complete({today:today-1,target:today-2,account:code});
+  complete({today,target:today-2,account:'other'});
+  assert.equal(attempts.length,3);
+});

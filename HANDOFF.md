@@ -4,6 +4,8 @@ The source and its history are public. Start with [the contribution guide](CONTR
 
 ## Get the code
 
+For weekly check-ins, deploy the matching [Firestore rules](deploy/firebase/firestore.rules) before the class bundle. See the [report and privacy notes](docs/VERCEL.md#daily-goals-for-teachers). The [local emulator rehearsal](scripts/check_attendance_rules.mjs) uses synthetic accounts only.
+
 In GitHub Desktop, sign in to the same GitHub account and choose **File → Clone Repository**. Select `cs-learning-platform` and switch to `main`. Alternatively, run the following commands.
 
 ```shell

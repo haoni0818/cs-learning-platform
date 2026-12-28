@@ -129,6 +129,7 @@
   }
   function clear(){
     dailyReview=reviewList=null;
+    window.WeeklyGoal?.stop();
     window.NetworkExplain.stop();
     window.G12Recall?.stop();
     window.WeeklyStudent?.stop();
@@ -596,7 +597,7 @@
     const prompt=add(article,'h2');
     terms(prompt,card.front);
     const turn=add(article,'div','memory-turn');
-    const help=add(turn,'p','','Think of your answer first.');
+    const help=add(turn,'p','',session.catchUp?'Review this card, then answer three questions.':'Think of your answer first.');
     const flip=button(turn,'primary','Show answer',()=>{
       turn.replaceChildren();article.classList.add('turned');
       const back=add(turn,'div','memory-back');
@@ -608,6 +609,7 @@
       for(const [known,text] of [[false,'Again'],[true,'Got it']]){
         button(row,known?'primary':'secondary',text,()=>{
           if(!row.isConnected)return;
+          if(session.catchUp&&session.day!==day())return home();
           if(!rateCard(id,known)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
@@ -1220,7 +1222,8 @@
     const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
     svg.setAttribute('class','line-icon');
-    path.setAttribute('d',shape==='check'?'M4 12L9.4 17.5 20 6.5':'M4 12H20M13 5L20 12 13 19');
+    path.setAttribute('d',shape==='check'?'M4 12L9.4 17.5 20 6.5':shape==='retry'?
+      'M4 10a8 8 0 1 1 1 7M4 4v6h6':'M4 12H20M13 5L20 12 13 19');
     svg.append(path);owner.append(svg);
   }
   // A memory check counts for honest effort, including Again. Merely
@@ -1437,6 +1440,19 @@
     home();
     app.querySelector('.chapter-select')?.focus({preventScroll:true});
   }
+  function checkInWeek(today,available){
+    window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
+    if(profiles.cloud)window.WeeklyGoal?.mount(app.querySelector('.goal-week'),{
+      today,state,topics,add,button,openDay,home,lineIcon,available,
+      begin(catchUp){
+        // Never replace a paused Daily three or store a catch-up under a
+        // previous date. The receipt for that date is separate from practice.
+        slot='catchUp';
+        session={catchUp,day:today,title:catchUp.title,cards:true,ids:[catchUp.card],pos:0,results:[],optional:true};
+        show();
+      }
+    });
+  }
   function home(focus=false){
     clear();session=null;homeworkOpen=false;fromGoalReview=false;
     earnedNow=null;
@@ -1455,13 +1471,16 @@
     document.title=(state.chapter===3?'G12':state.chapter===2?'Chapter 2':'Chapter 1')+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
+      if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
       homeworkEntry();
       return;
     }
     const refreshPlan=goals(today,done,planToday);
+    const signedWeek=profiles.cloud&&window.WeeklyGoal;
+    if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
     if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),open:openPython});
-    window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
+    if(!signedWeek)checkInWeek(today,true);
     const plan=cardPlan(today);
     const head=add(app,'div','head');
     const choices=add(head,'div','tabs');
@@ -1887,15 +1906,17 @@
     const panel=add(app,'section','lesson');
     const top=add(panel,'div','session');
     const fromBook=slot==='cardMistake'||slot==='single';
-    const fromDeck=!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
+    const fromDeck=!session.catchUp&&!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
     const peer=slot==='challenge';
     const saved=slot==='saved';
     button(top,'exit',saved?'‹ Saved':fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',
       saved?backToSaved:peer?leaveChallenge:fromBook?backToMistakes:fromDeck?backToDeck:home);
-    add(top,'strong','',session.cards?(slot==='cardReview'?'Card review':'Recall') :session.title);
+    add(top,'strong','',session.cards&&!session.catchUp?(slot==='cardReview'?'Card review':'Recall') :session.title);
     const {ids,pos,cards,results}=session;
-    add(top,'span','',(pos+Number(pos<ids.length))+' / '+ids.length);
-    const progress=add(panel,'progress');progress.max=ids.length;progress.value=results.length;
+    add(top,'span','',session.catchUp?(cards?1:Math.min(4,pos+2))+' / 4':(pos+Number(pos<ids.length))+' / '+ids.length);
+    const progress=add(panel,'progress');
+    progress.max=session.catchUp?4:ids.length;
+    progress.value=results.length+Number(!!session.catchUp&&!cards);
     progress.setAttribute('aria-label','Answered');
     if(pos===ids.length){finish(panel);return;}
     const id=ids[pos];
@@ -1917,7 +1938,7 @@
     if(id>=84)question.classList.add('program-question');
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
-    const assessed=!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
+    const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
     if(session.item===undefined&&(scheduled||slot==='daily'||assessed))session.hintUsed=false;
     if(session.item===undefined&&session.variants?.[id]!==undefined)session.item=session.variants[id];
     if(follow&&session.item===undefined){
@@ -1980,7 +2001,7 @@
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
       const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
-      if(right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
+      if(!session.catchUp&&right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
       if(right||follow)b.focus();
       else{
         // Keep the comparison in view. Focusing Continue could scroll the
@@ -2045,6 +2066,10 @@
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
+      if(session.catchUp&&session.day!==today){
+        msg.textContent='A new day has started. Check your week on Today.';
+        button(msg,'exit','Back to today',home);return;
+      }
       if(slot==='daily'&&session.day!==today){
         msg.textContent='A new day has started. Open today’s three to check in.';
         button(msg,'exit','Start today’s three',()=>{delete state.sessions.daily;save();start('daily');});
@@ -2071,7 +2096,8 @@
         session.reviewed=true;
         if(state.reviewHints)delete state.reviewHints[id];
       }
-      if(slot==='daily'){
+      const daily=slot==='daily'||session.catchUp?.target===today;
+      if(daily){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
         if(!pos&&session.target)session.history[pos].total=session.target;
@@ -2079,9 +2105,9 @@
       }
       if(slot!=='daily'&&!follow&&!peer&&Number.isInteger(id))(session.variants??={})[id]=index;
       results.push(correct);
-      progress.value=results.length;
+      progress.value=results.length+Number(!!session.catchUp);
       if(results.length===ids.length){
-        if(slot==='daily'&&!state.days.includes(today)){
+        if(daily&&!state.days.includes(today)){
           state.days=[...state.days,today].slice(-90);
           trimRecaps();
           if(session.history.filter(Boolean).length===ids.length)state.logs[today]=session.history;
@@ -2090,10 +2116,18 @@
       }
       rememberScenes(prior);
       save();form.remove();feedback(answer,code);
+      if(session.catchUp&&results.length===3)window.WeeklyGoal.complete(session.catchUp);
     };
     if(!choice&&matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
   }
   function advance(){
+    if(session.catchUp&&session.cards){
+      const {catchUp}=session;
+      if(catchUp.today!==day()||!session.results.length)return home();
+      session={catchUp,day:catchUp.today,title:catchUp.title,ids:catchUp.ids,variants:catchUp.variants,
+        cards:false,pos:0,results:[],optional:true};
+      save();show();return;
+    }
     if(slot==='apply'){
       delete state.sessions.apply;save();
       return fromGoalReview?backToToday():backToDeck();
@@ -2105,6 +2139,14 @@
   }
   function finish(panel){
     const {ids,results,cards}=session;
+    if(session.catchUp){
+      const end=add(panel,'article','end');
+      art(end,'summit');
+      add(end,'h2','',session.title+' · Complete');
+      add(end,'p','',results.filter(Boolean).length+' of 3 correct · Flashcard reviewed');
+      window.WeeklyGoal.result(end,session.catchUp,{add,button,home});
+      return;
+    }
     const unlock=slot==='daily'&&state.guide==='daily'&&state.days.length===1&&
       ids.every(id=>Number.isInteger(session.variants?.[id]))&&!assignmentState()?.draft&&!latestVersion();
     if(slot==='daily'&&state.guide==='daily')delete state.guide;
@@ -2447,7 +2489,7 @@
   document.addEventListener('visibilitychange',()=>{
     if(topics&&!previewOnly&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
       if(renderedDay!==day())home();
-      else{refreshPapers?.();refreshWeeks?.(true);}
+      else{refreshPapers?.();refreshWeeks?.(true);window.WeeklyGoal?.refresh();}
     }
   });
   init();

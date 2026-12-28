@@ -197,6 +197,10 @@
       checked.textContent = 'Loading class…';
     }
     try {
+      // The role has been verified. Start the summary reads now, but keep all
+      // reports and marking controls hidden until the class check succeeds.
+      const opening = dashboard.hidden;
+      const summary = opening ? window.TeacherDashboard?.prepare?.() : null;
       let snapshot;
       try { snapshot = await cloud.readClass(); }
       catch (err) {
@@ -236,12 +240,14 @@
       if (!automatic) window.StudioTeacher?.refresh();
       // Each list has a separate server receipt. A refresh of the archive
       // alone must never claim both class rosters have just been checked.
-      const results = await Promise.all([
-        window.PaperTeacher?.refresh(applicable),
-        window.G12Teacher?.refresh(automatic, applicable),
-      ]);
+      const rosters = {
+        g11: window.PaperTeacher?.refresh(applicable),
+        g12: window.G12Teacher?.refresh(automatic, applicable),
+      };
+      if (opening) window.TeacherDashboard?.refresh(false, {summary, rosters});
+      const results = await Promise.all(Object.values(rosters));
       if (!applicable()) return;
-      window.TeacherDashboard?.refresh(automatic);
+      if (!opening) window.TeacherDashboard?.refresh(automatic);
       if (results.includes(false)) {
         report = 'Class check incomplete. Use Refresh class to try again.';
       } else {

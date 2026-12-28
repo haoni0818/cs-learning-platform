@@ -11,7 +11,7 @@ window.TeacherGoals = (() => {
     return node;
   };
   const stamp = add(panel, 'p', '', 'goals-date');
-  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. Check-ins do not count as attendance.');
+  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. See Check-ins for weekly goals and make-ups.');
   const note = add(panel, 'p');
   note.setAttribute('role', 'status');
   const grid = add(panel, 'div', '', 'goals-grid');

@@ -1,5 +1,7 @@
 # CS Learning Platform · v0.99 public trial
 
+**[This week](https://haoni0818.github.io/cs-learning-platform/#today)** · Sign in and finish daily practice plus one rated flashcard on five days each week. After today's goals, you can catch up on either of the previous two days in the same week. Each make-up takes a fresh card and three questions. Two make-ups per week count towards your goal and leave your streak unchanged.
+
 **[Weekly assignments](docs/WEEKLY.md)** appear on [Today](https://haoni0818.github.io/cs-learning-platform/#today) after your teacher publishes them. Continue a draft, see which version arrived or open a follow-up question. Teachers can copy a student link from **All weeks** and use [class reports](docs/WEEKLY.md#report-on-a-class) to compare revisions and independent explanations. Test accounts are excluded from class totals by default.
 
 [**Today’s goals**](https://haoni0818.github.io/cs-learning-platform/?v=99#today) · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Practice](https://haoni0818.github.io/cs-learning-platform/?v=99#practice) · [Flashcards](https://haoni0818.github.io/cs-learning-platform/?v=99#flashcards) · [Mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#mistakes) · [Class park](https://haoni0818.github.io/cs-learning-platform/park-sample.html?example=1)
