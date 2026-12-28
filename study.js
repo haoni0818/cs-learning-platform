@@ -471,13 +471,33 @@ window.StudentLogin = (() => {
       show.title = label;
     }
     reveal(false);
+    let remember;
+    if(ctx.canRemember){
+      const label = add(form, 'label', 'student-remember');
+      remember = add(label, 'input');
+      remember.id = 'student-remember';
+      remember.type = 'checkbox';
+      remember.autocomplete = 'off';
+      remember.checked = false;
+      const copy = add(label, 'span', '', 'Keep me signed in for 30 days');
+      add(copy, 'small', '', 'Only on your personal device.');
+    }
     const warning = add(form, 'div', 'student-login-error');
     warning.setAttribute('role', 'alert');
     const submit = add(form, 'button', 'primary', 'Sign in');
     submit.type = 'submit';
-    add(main, 'p', 'student-note', 'Your teacher sees goals completed after sign-in. Copying local progress is optional.');
+    add(main, 'p', 'student-note', 'Your teacher sees completed goals. Copying local progress is optional.');
     const openLocal = button(main, 'student-open-local', 'Local profiles', () => switchView(true));
     icon(openLocal, 'M9 5 16 12 9 19');
+    let transfer;
+    if (location.origin === 'https://haoni0818.github.io' && /^https:\/\/[a-z0-9-]+\.web\.app\/$/.test(ctx.classSite)) {
+      transfer = add(main, 'p', 'student-transfer');
+      const link = add(transfer, 'a', '', 'Use the class site for 30-day sign-in.');
+      link.href = ctx.classSite;
+      link.rel = 'noreferrer';
+      link.referrerPolicy = 'no-referrer';
+      add(transfer, 'span', '', 'Guest progress stays here.');
+    }
 
     // Keep the existing switcher, active code, create button and click handlers.
     const local = add(panel, 'section', 'student-body student-local');
@@ -485,6 +505,7 @@ window.StudentLogin = (() => {
     local.append(...existing);
     function switchView(profiles) {
       hidePassword();
+      if (remember) remember.checked = false;
       warning.textContent = '';
       heading.textContent = profiles ? 'Local profiles' : 'Student sign in';
       main.hidden = profiles;
@@ -499,6 +520,8 @@ window.StudentLogin = (() => {
     }
     function busy(pending) {
       openLocal.disabled = pending;
+      if (transfer) transfer.inert = pending;
+      if (remember) remember.disabled = pending;
       code.disabled = password.disabled = show.disabled = submit.disabled = pending;
       submit.textContent = pending ? 'Signing in…' : 'Sign in';
       form.setAttribute('aria-busy', String(pending));
@@ -525,7 +548,7 @@ window.StudentLogin = (() => {
       warning.textContent = '';
       busy(true);
       try {
-        const result = ctx.login(code.value, password.value);
+        const result = ctx.login(code.value, password.value, remember?.checked === true);
         hidePassword();
         await result;
       } catch (error) {
@@ -536,6 +559,46 @@ window.StudentLogin = (() => {
         password.focus();
       }
     };
+  }
+
+  // Keep the local profile switcher inactive until the account check finishes.
+  function checking() {
+    const launch = document.querySelector('#profile');
+    const {disabled, textContent} = launch;
+    launch.disabled = true;
+    launch.textContent = 'Checking…';
+    return () => {
+      launch.disabled = disabled;
+      launch.textContent = textContent;
+    };
+  }
+
+  // Wait for a connection without opening a guest profile or displaying any
+  // cached work. During an initial login the student may instead cancel it.
+  function retryConnection(signOut) {
+    return new Promise(resolve => {
+      const panel = add(document.body, 'dialog', 'student-account student-reconnect');
+      const body = add(panel, 'div', 'student-body');
+      add(body, 'h2', '', 'Check your connection').id = 'student-reconnect-heading';
+      panel.setAttribute('aria-labelledby', 'student-reconnect-heading');
+      add(body, 'p', 'student-note', 'We couldn’t reach your account. Keep this tab open to retry automatically when you’re online.');
+      const retry = button(body, 'primary', 'Retry', reconnect);
+      retry.autofocus = true;
+      button(body, 'student-signout', signOut ? 'Sign out' : 'Cancel', signOut || (() => finish(false)));
+      function reconnect() { finish(true); }
+      function finish(retry) {
+        window.removeEventListener('online', reconnect);
+        panel.close();
+        panel.remove();
+        resolve(retry);
+      }
+      panel.oncancel = event => {
+        event.preventDefault();
+        if (!signOut) finish(false);
+      };
+      panel.showModal();
+      window.addEventListener('online', reconnect);
+    });
   }
 
   function status(message, isError = false) {
@@ -557,6 +620,7 @@ window.StudentLogin = (() => {
     const body = add(panel, 'div', 'student-body');
     const profile = add(body, 'section', 'student-sync');
     add(profile, 'strong', '', ctx.code);
+    add(profile, 'span', '', ctx.remembered ? 'Remembered on this device' : 'Signed in for this tab only');
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
@@ -601,7 +665,7 @@ window.StudentLogin = (() => {
     else guest(launch, ctx);
   }
 
-  return Object.freeze({mount, status});
+  return Object.freeze({mount, status, checking, retryConnection});
 })();
 ;
 'use strict';
@@ -1130,11 +1194,23 @@ window.CloudProgress=(()=>{
   const display=(msg,warning=false)=>window.StudentLogin.status(msg,warning);
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
-  let sending=null,checking=false,refresh,expired=false,goals;
+  let sending=null,checking=false,refresh,expired=false,goals,ended=false;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
   const dirty=()=>current!==null&&(sending!==null||current!==head?.payload);
+  // The cloud layer has already revoked this tab. Hide account details
+  // immediately and retain any unacknowledged snapshot for the same code.
+  window.addEventListener?.('cs-session-ended',event=>{
+    if(event.detail?.role!=='student'||ended)return;
+    ended=expired=true;
+    clearTimeout(timer);current=null;
+    document.body?.replaceChildren();
+    window.WeeklyStudent?.stop();
+    window.PaperPack?.stop();
+    window.G12Homework?.stop?.();
+    location.reload();
+  });
   function pending(payload){
     // A second answer may arrive before the first write is acknowledged.
     // Remember the exact in-flight snapshot only while it differs from the
@@ -1215,6 +1291,12 @@ window.CloudProgress=(()=>{
       return true;
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
+  async function signOut(){
+    if(ended)return;
+    ended=expired=true;
+    try{await api.logout('student');}
+    finally{location.reload();}
+  }
   async function leave(){
     if(window.WeeklyStudent?.prepareLeave()===false)return;
     if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave(true))return;
@@ -1228,15 +1310,14 @@ window.CloudProgress=(()=>{
     window.PaperPack?.stop();
     window.G12Homework?.stop?.();
     window.G12Homework?.clearPending?.(api.code);
-    api.logout();location.reload();
+    return signOut();
   }
   function retry(){
     if(expired){
       // The tab already holds the pending snapshot under the account code.
       // A guest or a different signed-in student cannot load it via this UI.
       clearTimeout(timer);current=null;
-      api.logout();location.reload();
-      return;
+      return signOut();
     }
     if(blocked){
       if(!dirty()||window.confirm('Discard unsynced changes in this tab and load the latest account copy?')){
@@ -1248,7 +1329,30 @@ window.CloudProgress=(()=>{
     return drain();
   }
   function mount(code,login){
-    window.StudentLogin.mount({code,login,logout:leave,retry});
+    window.StudentLogin.mount({code,login,logout:leave,retry,classSite:api.classSite,
+      canRemember:api.canRemember===true,remembered:api.remembered===true});
+  }
+  async function connected(read,signOut){
+    for(;;){
+      try{return await read();}
+      catch(error){
+        // A rejected account or an invalid profile must never be treated
+        // as an intermittent connection or silently converted to a guest.
+        const network=error?.code==='restore-unavailable'||
+          ['TypeError','AbortError','TimeoutError','NetworkError'].includes(error?.name)||
+          [408,429].includes(error?.status)||error?.status>=500;
+        if(ended||!network||!window.StudentLogin.retryConnection)throw error;
+        if(!await window.StudentLogin.retryConnection(signOut))throw Error('Cancelled');
+      }
+    }
+  }
+  function signOutWhileOpening(){
+    // A failed restore may leave the saved credentials intact without
+    // exposing the account code. Signing out is always an explicit action.
+    if(!api.code)return signOut();
+    if(sessionStorage.getItem(pendingKey())&&
+      !window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
+    return leave();
   }
   async function refreshVisible(){
     // Recheck a clean tab once when the student returns. Never replace an
@@ -1275,9 +1379,14 @@ window.CloudProgress=(()=>{
     }finally{checking=false;}
   }
   async function open(local,fresh){
-    const code=api.resume();
+    const ready=window.StudentLogin.checking?.();
+    let code;
+    try{
+      code=await connected(()=>api.restore?api.restore('student'):api.resume(),signOutWhileOpening);
+      if(code)head=await connected(()=>api.snapshot(),signOutWhileOpening);
+    }finally{ready?.();}
     if(!code){
-      mount('',async(code,password)=>{
+      mount('',async(code,password,remember=false)=>{
         try{
           await api.studentLogin(code,password);
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
@@ -1286,7 +1395,7 @@ window.CloudProgress=(()=>{
           const options=sessionStorage.getItem(pendingKey())?[]:
             local.candidates().filter(o=>!api.g12||!o.state.homework);
           const [existing,reminder]=await Promise.all([
-            options.length?api.snapshot({revisionOnly:true}):null,
+            options.length?connected(()=>api.snapshot({revisionOnly:true})):null,
             window.StudentPassword?.needed?.()
           ]);
           if(!document.querySelector('#profiles').open)throw Error('Cancelled');
@@ -1318,17 +1427,18 @@ window.CloudProgress=(()=>{
             const start=chosen?chosen.state:fresh();
             pending(encode(api.g12?{...start,chapter:3}:start));
           }
-          api.persist();
+          const keep=remember===true&&api.canRemember===true;
+          const saved=await api.persist(keep);
+          if(keep&&saved===false)window.alert?.('This browser could only keep you signed in for this tab.');
           location.reload();
         }catch(e){
-          api.logout();
+          if(api.code)await api.logout();
           if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
           throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
         }
       });
       return local;
     }
-    head=await api.snapshot();
     const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
     const same=copy?.revision===(head?.revision||0);
     if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){
@@ -9313,12 +9423,12 @@ window.P3Round = (() => {
     }catch{
       topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
       button(app,'primary','Retry',()=>location.reload());
-      if(window.ClassCloud?.code)button(app,'exit','Sign out',()=>{
+      if(window.ClassCloud?.code)button(app,'exit','Sign out',async()=>{
         const code=window.ClassCloud.code;
         if(window.G12Homework?.hasPending?.(code)&&
           !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
         window.G12Homework?.clearPending?.(code);
-        window.ClassCloud.logout();location.reload();
+        await window.ClassCloud.logout('student');location.reload();
       });
     }
   }

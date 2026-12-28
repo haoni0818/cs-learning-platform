@@ -2754,14 +2754,23 @@ table.exam-map thead th:first-child:after {content:"";position:absolute;inset:0;
 .student-password-field{position:relative}
 #student-password{padding-right:48px}
 .student-eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.student-remember{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;cursor:pointer;font-size:14px;font-weight:600;line-height:1.35}
+.student-remember input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--leaf)}
+.student-remember small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.student-reconnect .student-body{padding-top:var(--student-gutter)}
+.student-reconnect .primary{width:100%}
 .student-login-error:not(:empty){color:#a23918;font-size:14px;overflow-wrap:anywhere;line-height:1.38}
 .student-login .student-login-error:not(:empty){margin-top:10px}
 .student-login .primary{margin:18px 0 3px}
+.student-remember ~ .primary{margin-top:12px}
 .student-login button:disabled,.student-retry:disabled,.student-open-local:disabled{cursor:wait;opacity:.7}
 #profiles .student-note,.student-account .student-note{font-size:14px;margin:12px 0 14px;line-height:1.45}
 #profiles .student-note{text-align:center}
 .student-open-local{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;border-top:1px solid var(--line);padding-top:7px;color:var(--leaf);font-size:15px;min-height:51px}
 .student-open-local .student-icon{width:17px;height:17px}
+#profiles .student-transfer{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+.student-transfer a{color:var(--leaf);text-underline-offset:3px}
+.student-transfer span{display:block}
 .student-local .profile-list{max-height:none;overflow:visible}
 .student-local .create-profile,.student-change-password,.student-signout{width:100%;color:var(--leaf)}
 #profiles .student-local>p:first-child{margin:0 0 13px}
@@ -2788,6 +2797,7 @@ table.exam-map thead th:first-child:after {content:"";position:absolute;inset:0;
   .student-body{padding-block:4px 8px}
   .student-dialog .profile-title,.student-account .profile-title{padding-block:5px 3px}
   .student-login .student-label{margin-bottom:3px}
+  .student-remember{margin-top:6px}
   #student-code{margin-bottom:9px}
   .student-login .primary{margin-top:12px}
   #profiles .student-note,.student-account .student-note{margin:8px 0}

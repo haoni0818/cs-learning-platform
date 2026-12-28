@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-P4wlAPu9E6KCbkvq2of3wPKzHlXWHC7N94KAQ6tf674='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-aYTJCrTvZ1K0+bNYvyMa3RrAV/d7B0MMuJTYOzUtuMM='; style-src 'sha256-60GLXcoIpGULTuq6T2d/o1eZK724dxLOpZuJpvEbTpw='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -104,6 +104,10 @@ header strong{font-size:1.07rem}
 .signin label{display:block;margin-top:16px;font-weight:620;font-size:.92rem}
 .signin input{display:block;width:100%;min-height:48px;margin-top:6px;border-radius:10px;
   border:1px solid #bacfc3;color:#183b32;background:white;padding:10px 12px;font:inherit;font-size:1rem}
+.signin .remember{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.signin .remember input{width:18px;height:18px;min-height:0;flex:none;margin:2px 0 0;accent-color:#096854}
+.signin .remember small{display:block;font-size:.85rem;font-weight:400;color:#4f665c}
+.signin a{display:block;margin-top:16px;text-align:center;font-size:.9rem;color:#096854}
 .signin button{width:100%;padding:13px;margin:22px 0 0;background:#096854;color:white;border-color:#096854}
 .signin button:hover{background:#075744}
 .signin p[role=status]:not(:empty){margin:12px 0 0}
@@ -1698,15 +1702,23 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
 <header><strong>CS Learning · Teacher</strong><button type="button" id="sign-out" hidden>Sign out</button></header>
 <form class="panel signin" id="signin-form" method="post" aria-labelledby="signin-heading">
   <h1 id="signin-heading">Teacher sign in</h1>
-  <p>See class progress, review homework and plan your next lesson.</p>
-  <label>Teacher code
-    <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
-  </label>
-  <label>Password
-    <input id="teacher-password" type="password" autocomplete="current-password" required>
-  </label>
-  <button id="teacher-login" type="submit" disabled>Sign in</button>
+  <div id="teacher-fields" hidden>
+    <p>By default, this tab stays signed in for up to 12 hours. Sign out on shared devices.</p>
+    <label>Teacher code
+      <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
+    </label>
+    <label>Password
+      <input id="teacher-password" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="remember" id="teacher-remember-option" hidden>
+      <input id="teacher-remember" type="checkbox" autocomplete="off">
+      <span>Keep me signed in for 30 days<small>Only on your own device.</small></span>
+    </label>
+    <button id="teacher-login" type="submit" disabled>Sign in</button>
+    <a id="teacher-class-site" referrerpolicy="no-referrer" hidden>Use the class site for 30-day sign-in</a>
+  </div>
   <p id="signin-status" role="status"></p>
+  <button id="teacher-retry" type="button" hidden>Retry</button>
   <noscript>Enable JavaScript to sign in.</noscript>
 </form>
 <section id="dashboard" hidden aria-labelledby="class-heading">
@@ -1806,7 +1818,7 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
   </div>
 </section>
 </main>
-<script src="./cloud.js?v=3bf58ed1fc18"></script>
+<script src="./cloud.js?v=106247cbe0f9"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -10398,7 +10410,8 @@ window.WeeklyTeacher=(()=>{
         action(bar,'Class review',()=>open(s,null,true));
         action(bar,'Learning report',()=>open(s,null,'report'));
         const local=typeof window.ClassCloud.assist==='function';
-        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&(location.hostname==='haoni0818.github.io'||local)){
+        const classOrigin=typeof location!=='undefined'&&location.origin+'/'===window.ClassCloud.classSite;
+        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&(location.hostname==='haoni0818.github.io'||classOrigin||local)){
           const link=local?new URL(window.ClassCloud.classSite):new URL('./',location.href);
           link.hash='weekly/'+s.course+'/'+W.key(s);
           const copy=action(bar,'Copy student link',async()=>{
@@ -11951,16 +11964,19 @@ window.TeacherDashboard=(()=>{
 
 'use strict';
 
-// Embedded with the Week 1 reader. Only the ClassCloud adapter handles auth
-// and transport. No credential or class snapshot is written to browser storage.
+// Only ClassCloud handles authentication and transport. The dashboard keeps
+// class snapshots in memory and rechecks teacher access before displaying them.
 (() => {
   const el = id => document.getElementById(id);
   const cloud = window.ClassCloud;
   const form = el('signin-form'), login = el('teacher-login'), password = el('teacher-password');
   const code = el('teacher-code'), message = el('signin-status'), dashboard = el('dashboard');
+  const fields = el('teacher-fields'), retry = el('teacher-retry');
+  const remember = el('teacher-remember');
   const refresh = el('refresh-class'), logout = el('sign-out'), checked = el('class-status');
   const interval = 90000;
   let epoch = 0, signedIn = false, reading = false, timer = null, dueAt = 0;
+  let tabWarning = '';
   let previous = null, lastCheck = '', idleAfter = 0, interaction = 0, report = '';
   const canPoll = () => signedIn && !dashboard.hidden && !document.hidden &&
     globalThis.navigator?.onLine !== false;
@@ -11982,7 +11998,7 @@ window.TeacherDashboard=(()=>{
     const reason = pauseReason();
     const suffix = reason ? 'Auto-refresh paused · ' + reason + '. Use Refresh class to check now.' :
       'Checks every 90 seconds while idle';
-    const text = report + ' · ' + suffix;
+    const text = tabWarning + report + ' · ' + suffix;
     if (checked.textContent !== text) checked.textContent = text;
   }
   const inspecting = () => Date.now() < idleAfter || !!pauseReason();
@@ -12037,23 +12053,45 @@ window.TeacherDashboard=(()=>{
       el(id).replaceChildren();
     }
   }
-  function sessionEnd(note = '', error = false) {
+  function showLogin(note = '', error = false) {
+    logout.hidden = retry.hidden = true;
+    form.reset();
+    password.value = code.value = '';
+    remember.checked = remember.disabled = false;
+    el('teacher-remember-option').hidden = cloud.canRemember !== true;
+    form.hidden = fields.hidden = false;
+    login.disabled = code.disabled = password.disabled = false;
+    message.className = error ? 'wrong' : '';
+    message.textContent = note;
+  }
+  function showOpening(note, failed = false) {
+    fields.hidden = true;
+    login.disabled = code.disabled = password.disabled = true;
+    logout.hidden = !signedIn && !failed;
+    retry.hidden = !failed;
+    message.className = failed ? 'wrong' : '';
+    message.textContent = note;
+  }
+  function sessionEnd(note = '', error = false, action = 'logout') {
     // Invalidate a pending read before touching the UI or the auth adapter.
-    epoch++;
+    const ticket = ++epoch;
     signedIn = false;
     pauseTimer();
     reading = false;
     previous = null;
-    report = lastCheck = '';
+    tabWarning = report = lastCheck = '';
     resetScreen();
-    logout.hidden = true;
-    form.reset();
-    password.value = code.value = '';
-    form.hidden = false;
-    login.disabled = code.disabled = password.disabled = false;
-    message.className = error ? 'wrong' : '';
-    message.textContent = note;
-    try { cloud.logout(); } catch { login.disabled = true; message.textContent = 'Reload to sign in again.'; }
+    showLogin(note, error);
+    const failed = () => {
+      if (ticket !== epoch) return;
+      login.disabled = true;
+      message.className = 'wrong';
+      message.textContent = 'Could not finish signing out. Reload and try again.';
+    };
+    try {
+      if (action === 'suspend') cloud.suspend?.();
+      if (action === 'logout') cloud.logout('teacher')?.catch(failed);
+    } catch { failed(); }
   }
   function showCodes(id, label, codes) {
     const host = el(id);
@@ -12151,6 +12189,7 @@ window.TeacherDashboard=(()=>{
       // The role has been verified. Start the summary reads now, but keep all
       // reports and marking controls hidden until the class check succeeds.
       const opening = dashboard.hidden;
+      if (opening) showOpening('Loading class…');
       const summary = opening ? window.TeacherDashboard?.prepare?.() : null;
       let snapshot;
       try { snapshot = await cloud.readClass(); }
@@ -12158,9 +12197,10 @@ window.TeacherDashboard=(()=>{
         if (ticket !== epoch) return;
         const lostAccess = [400,401,403].includes(err?.status) ||
           ['Please sign in again.','Signed out','Sign in as a teacher.'].includes(err?.message);
-        if (lostAccess || previous === null) {
-          sessionEnd(lostAccess ? 'Please sign in again.' :
-            'Could not load the class. Check your connection and sign in again.', true);
+        if (lostAccess) {
+          sessionEnd('Please sign in again.', true);
+        } else if (opening) {
+          showOpening('Could not load the class. Check your connection and retry.', true);
         } else {
           report = 'Refresh unavailable.' + (lastCheck ? ' Showing the class as of ' + lastCheck + ' Shanghai.' : '');
         }
@@ -12217,13 +12257,31 @@ window.TeacherDashboard=(()=>{
       }
     }
   }
+  async function restore() {
+    if (!cloud.restore) return showLogin();
+    const ticket = ++epoch;
+    showOpening('Checking your teacher session…');
+    try {
+      const account = await cloud.restore('teacher');
+      if (ticket !== epoch) return;
+      if (!account) return showLogin();
+      signedIn = true;
+      await loadClass(ticket);
+    } catch {
+      if (ticket === epoch) showOpening('Could not verify your session. Check your connection and retry.', true);
+    }
+  }
+  retry.onclick = () => {
+    if (!retry.hidden) return signedIn ? loadClass(epoch) : restore();
+  };
   form.onsubmit = async e => {
     e.preventDefault();
     if (login.disabled || signedIn) return;
     const account = code.value.trim().toUpperCase();
     if (!account || !password.value) return;
+    const keep = cloud.canRemember === true && remember.checked === true;
     const ticket = ++epoch;
-    login.disabled = code.disabled = password.disabled = true;
+    login.disabled = code.disabled = password.disabled = remember.disabled = true;
     message.className = '';
     message.textContent = 'Signing in…';
     try {
@@ -12231,13 +12289,19 @@ window.TeacherDashboard=(()=>{
       password.value = '';
       await ready;
       if (ticket !== epoch) return;
+      let warning = '';
+      try {
+        const saved = await cloud.persist?.(keep);
+        if (saved === false) warning = '30-day sign-in unavailable. This tab stays signed in for up to 12 hours. ';
+      } catch { warning = 'Sign in again after reloading. '; }
+      if (ticket !== epoch) return;
+      tabWarning = warning;
       signedIn = true;
       code.value = '';
-      logout.hidden = false;
-      message.textContent = 'Loading class…';
       await loadClass(ticket);
-    } catch {
-      if (ticket === epoch) sessionEnd('Sign-in failed. Check your teacher code and password.', true);
+    } catch (err) {
+      if (ticket === epoch) sessionEnd(err?.message === 'Could not sign in. Check your connection and try again.'
+        ? err.message : 'Sign-in failed. Check your teacher code and password.', true);
     }
   };
   refresh.onclick = () => {
@@ -12250,13 +12314,30 @@ window.TeacherDashboard=(()=>{
     sessionEnd('Signed out.');
     code.focus();
   };
-  // Do not leave a rendered class in the back/forward cache.
-  window.addEventListener('pagehide', () => sessionEnd());
   if (window.top !== window.self || !cloud ||
       !['teacherLogin','readClass','logout'].every(key => typeof cloud[key] === 'function')) {
     message.textContent = 'Open the teacher page directly and reload to sign in.';
     code.disabled = password.disabled = true;
-  } else login.disabled = false;
+    return;
+  }
+  if (window.location?.origin === 'https://haoni0818.github.io' && cloud.classSite) {
+    const destination = new URL('teacher.html', cloud.classSite);
+    if (destination.protocol === 'https:' && destination.hostname.endsWith('.web.app')) {
+      const site = el('teacher-class-site');
+      site.href = destination.href;
+      site.hidden = false;
+    }
+  }
+  // Never leave class data in the back/forward cache. Recheck the account
+  // before showing the class on a browser back/forward navigation too.
+  window.addEventListener('pagehide', () => sessionEnd('', false, 'suspend'));
+  window.addEventListener('pageshow', event => { if (event.persisted) return restore(); });
+  window.addEventListener('cs-session-ended', event => {
+    if (event.detail?.role !== 'teacher') return;
+    sessionEnd('Please sign in again.', true, 'ended');
+    window.location?.reload?.();
+  });
+  restore();
 })();
 
 })();</script>
