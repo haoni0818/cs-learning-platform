@@ -20,6 +20,13 @@ window.GuestNetworks=((topics)=>{
   }
   append(window.ASHardwareBank,4,'Hardware',24);
   append(window.ASProcessorBank,5,'Processor fundamentals',30);
+  for(const bank of window.G11Extension||[]){
+    const first=6+topics.length;
+    if(first<36||bank.key!==courses.length+1)throw Error('Invalid revision bank order');
+    added.push(...bank.links);
+    topics=topics.concat(bank.topics);
+    courses.push({key:bank.key,label:'Chapter '+(bank.key-1),title:bank.title,first,end:6+topics.length});
+  }
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
   const hashFor=key=>key===3?'#g12':'#chapter-'+(key>=4?key-1:key||1);
@@ -57,6 +64,9 @@ window.GuestNetworks=((topics)=>{
     'M6 5h20v22H6zM11 11h10m-10 5h6m-6 5h10',
     'M4 8h24v16H4zM10 8v16m6-16v16m6-16v16M8 4h15l-3-3'
   ];
+  const symbols=[12,13,9,17,16,11,27,26];
+  for(const bank of window.G11Extension||[])
+    for(const t of bank.topics)sketches.push(sketches[symbols[bank.key-6]]);
   // Link cards to skills only when they practise the same distinction.
   const transfer=[
     [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
@@ -171,5 +181,5 @@ window.GuestNetworks=((topics)=>{
     terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel});
 })(/*NETWORK_TOPICS*/[]);

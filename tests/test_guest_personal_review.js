@@ -5,7 +5,8 @@ const vm=require('node:vm');
 const {readFileSync}=require('node:fs');
 const window={};
 const topics=Array.from({length:18},()=>({skills:[{},{},{}]}));
-for(const name of ['as-hardware-bank','as-processor-bank','networks','recall','card-plan','paper-focus','personal-review',
+for(const name of ['g11-theory','g11-algorithms','g11-extension','g11-daily',
+                   'as-hardware-bank','as-processor-bank','networks','recall','card-plan','paper-focus','personal-review',
                    'week-one','clean-profile','recap-g11','recap-g12','review-sets','review-view','next-review']){
   const src=readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8');
   vm.runInNewContext(src.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics)),{window});
@@ -257,4 +258,56 @@ test('a G12 Chapter 19 gap can launch a single ADT check without sharing a cross
   assert.equal(pick(),null);
   assert.equal(restored.chapter,3);
   assert.deepEqual(Array.from(restored.days),[today]);
+});
+
+test('extended AS links use the registered course, survive sync and ignore incidental English keywords',()=>{
+  const gaps=[
+    [5,'Choose an interpreter for this trial.',2,1,'Interpreter'],
+    [6,'The format check should rule out misplaced digits.',2,2,'Format check'],
+    [7,'Specify rights under the open-source licence.',0,0,'Open-source software'],
+    [8,'Use GROUP BY to obtain separate totals.',3,1,'GROUP BY'],
+    [9,'Decomposition breaks a problem into parts.',0,1,'Decomposition'],
+    [10,'Check the next pointer in this linked list.',1,2,'Linked list pointers'],
+    [11,'Use BYREF so the caller sees the change.',1,1,'Parameters and return values'],
+    [12,'The abnormal test value must be outside the limits.',2,2,'Abnormal value'],
+    [12,'Set a breakpoint inside the loop to inspect each update.',3,1,'Debugging a loop']
+  ];
+  for(const [chapter,loss,t,j,title] of gaps){
+    const state={chapter:chapter+1,pastScores:{[question]:[1,3]}};
+    const id=4*(window.GuestNetworks.course(chapter+1).first+t)+j;
+    assert.equal(mark(state,loss,[chapter]),title);
+    const restored=window.CleanProfile.copy(state);
+    assert.equal(restored.pastFocus[question][3],id);
+    assert.equal(restored.chapter,chapter+1);
+    assert.equal(plan.focus(restored,today,[id]).id,id);
+    assert.equal(plan.focus({...restored,chapter:3},today,[id]),null);
+  }
+  for(const chapter of [8,9,11]){
+    const state={chapter:chapter+1};
+    mark(state,'Explain where and why this does not work for all inputs or update the example.',[chapter]);
+    assert.equal(state.pastFocus,undefined);
+  }
+});
+
+test('a signed-in G11 plan targets the scheduled chapter without overwriting a different practice chapter',()=>{
+  window.ClassCloud={code:'synthetic',g12:false};
+  window.G11Plan={current:()=>({chapter:11,start:today,end:today+6,week:15})};
+  try{
+    const state={chapter:2};
+    assert.equal(mark(state,'Use a BYREF parameter.',[11]),'Parameters and return values');
+    const {scope}=window.G11Daily.current(state,today,true);
+    const course=window.GuestNetworks.course(12),skill=(course.first+1)*4+1;
+    const ids=[course.first*4,skill-1,course.first*4+8];
+    assert.deepEqual(choose(state,[skill],[24,28,32]),[24,28,32]);
+    assert.deepEqual(choose(scope,[skill],ids),[ids[0],skill,ids[2]]);
+    assert.equal(state.chapter,2);
+    assert.equal(window.ReviewSets.ready(state,today,'g11').item.topics[0],'parameters');
+    log(state,today,skill,false);
+    assert.equal(window.ReviewSets.ready(state,today,'g11'),null);
+    const legacy={pastFocus:{[question]:[today,1,3,1006]}};
+    assert.equal(window.ReviewSets.ready(legacy,today,'g11').item.topics[0],'parameters');
+  }finally{
+    delete window.ClassCloud;
+    delete window.G11Plan;
+  }
 });

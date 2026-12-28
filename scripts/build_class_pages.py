@@ -37,7 +37,7 @@ def build(out, config, *, school_marking=False):
                                       (source / 'practice-assist.js').read_text('utf-8').strip())
     public = build_pages._replace(public, '/*CLASS_WEEKS*/null',
                                   (source / 'weekly-cloud.js').read_text('utf-8').strip())
-    modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
+    modules = ['g11-plan', 'g11-daily', 'g11-revision', 'clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
                'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'homework-parts', 'paper-parts', 'paper-scheme', 'past-papers', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
@@ -45,7 +45,7 @@ def build(out, config, *, school_marking=False):
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
-                       for name in ('student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
+                       for name in ('g11-revision', 'student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
                                     'g12-recall', 'paper-card-shelf', 'paper-scheme', 'past-papers', 'p3-round', 'weekly', 'homework-workspace'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()

@@ -33,9 +33,17 @@ window.WeeklyGoal=(()=>{
       topic.skills.forEach((_,j)=>pool.push(4*i+j));
     });
     const slice=items=>items.filter((_,i)=>(i+today)%3===group);
-    const used=new Set((state.logs?.[today]||[]).map(r=>r.id));
+    const log=state.logs?.[today]||[];
+    const used=new Set(log.map(r=>r.id));
     const rotate=list=>list.length?list.slice(today%list.length).concat(list.slice(0,today%list.length)):[];
-    const skills=rotate(slice(pool)).filter(id=>!used.has(id));
+    // A short AS chapter may have only six skills. Partition its two
+    // make-ups into different triples, using fresh skills first. If a skill
+    // from today's lesson is unavoidable, select a different example below.
+    const compact=state.chapter>=6&&pool.length>=6&&pool.length<18;
+    const first=group===2?3:0;
+    const skills=compact?
+      rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b))).slice(first,first+3):
+      rotate(slice(pool)).filter(id=>!used.has(id));
     const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected)?1:0;
     skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
     const ids=[];
@@ -55,7 +63,8 @@ window.WeeklyGoal=(()=>{
     const variants={};
     for(const id of ids){
       const bank=topics[Math.floor(id/4)].skills[id%4].items;
-      const index=window.GuestRecall.pick(state,id,today,bank.length);
+      let index=window.GuestRecall.pick(state,id,today,bank.length);
+      if(compact&&Number.isInteger(index)&&log.some(r=>r.id===id&&r.index===index))index=(index+1)%bank.length;
       if(!bank[index])return;
       variants[id]=index;
     }

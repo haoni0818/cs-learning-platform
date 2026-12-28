@@ -1,0 +1,25 @@
+.rev-week{margin:0 clamp(16px,3vw,30px);border-top:1px solid #dce9e2;font-size:.94rem;color:#24453e}
+.rev-week summary,.rev-source summary{cursor:pointer;padding:13px 0;font-weight:650;color:#07674f;line-height:1.45}
+.rev-inside{padding:0 0 14px;max-width:70ch;line-height:1.5}
+.rev-inside p{margin:0 0 8px}
+.rev-spread{padding-left:22px;margin-block:10px}
+.rev-source{margin:8px 0;min-width:0}
+.rev-source img{display:block;width:100%;height:auto;max-width:900px;margin:8px auto}
+.rev-plan{font-size:1rem;line-height:1.5;color:#183c33;min-width:0;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.rev-top,.rev-nav{display:flex;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.rev-plan .rev-top h2{margin:0;font-size:1.23rem}
+.rev-top span,.rev-note{font-size:.91rem;color:#536f68}
+.rev-index,.rev-detail{min-width:0;padding:clamp(16px,3vw,24px);background:white;border:1px solid #d6e3de;border-radius:18px}
+.rev-index select{display:block;max-width:100%;width:100%;min-width:0;font:inherit;padding:11px 8px;color:#173a31;background:#f6f9f7;border:1px solid #c3d7ce;border-radius:10px;margin:14px 0 4px}
+.rev-plan .rev-action,.rev-week .rev-action{font:inherit;font-weight:620;cursor:pointer;min-height:42px;background:transparent;border:0;color:#096a52;box-shadow:none;text-align:left;padding:7px 0}
+.rev-plan .rev-action:disabled{opacity:.45;cursor:default}
+.rev-plan .rev-primary{padding:11px 17px;background:#08654e;border-radius:10px;color:white}
+.rev-detail h3{font-size:1.42rem;margin:6px 0}
+.rev-detail p{margin:6px 0 10px;max-width:74ch}
+.rev-ref{display:flex;flex-wrap:wrap;align-items:center;gap:2px 18px;margin:18px 0}
+.rev-ref strong{width:100%}
+.rev-ref span,.rev-ref .rev-action{font-size:.93rem;font-variant-numeric:tabular-nums}
+.rev-cap{color:#07674f;font-size:.84rem;font-weight:650}
+.rev-checks{border-top:1px solid #dce9e2;padding:12px 0;margin:14px 0 6px}
+.rev-checks p{display:grid;grid-template-columns:4.6em auto;gap:8px;font-size:.95rem}
+.rev-checks b{color:#48675d}

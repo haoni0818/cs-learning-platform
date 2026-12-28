@@ -167,6 +167,9 @@ def build(out, student_origin=None):
     content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     files["recall.js"] = b"\n;\n".join([_file("deploy/vercel/as-hardware-bank.js"),
                                         _file("deploy/vercel/as-processor-bank.js"),
+                                        _file("deploy/vercel/g11-theory.js"),
+                                        _file("deploy/vercel/g11-algorithms.js"),
+                                        _file("deploy/vercel/g11-extension.js"),
                                         network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),

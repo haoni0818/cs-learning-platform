@@ -336,6 +336,7 @@ window.WeeklyStudent=(()=>{
         s.questions.forEach((q,i)=>{
           add(box,'h3','','Q'+(i+1)+(f?' · '+f.marks[i]+' / '+s.maxima[i]:''));
           add(box,'p','wk-text',q);
+          window.G11Revision?.original(box,s,i);
           add(box,'pre','wk-answer',v.answers[i]);
           add(box,'p','wk-sub','You reported · '+(W.uses[v.help[i]]||'Not declared'));
           if(v.process)add(box,'p','wk-sub','Shared summary · '+P.describe(P.decode(v.process[i]),window.WeeklyPython.match(s.course,q)));
@@ -371,6 +372,7 @@ window.WeeklyStudent=(()=>{
           add(box,'h2','',draft?'Private draft · Not submitted':'No submission');
           s.questions.forEach((q,i)=>{
             add(box,'p','wk-text','Q'+(i+1)+'   '+q);
+            window.G11Revision?.original(box,s,i);
             if(draft)add(box,'pre','wk-answer',draft.answers[i]||'No answer');
           });
         }
@@ -423,6 +425,7 @@ window.WeeklyStudent=(()=>{
         const card=add(panel,'section','wk-box');
         add(card,'h2','','Q'+(i+1)+' · '+s.maxima[i]+(s.maxima[i]===1?' mark':' marks'));
         add(card,'p','wk-text',q);
+        window.G11Revision?.original(card,s,i);
         const task=tasks[i],coding=runnable(i);
         if(task){
           if(task.note)add(card,'p','wk-sub',task.note);

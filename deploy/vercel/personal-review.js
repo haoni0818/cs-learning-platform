@@ -85,6 +85,68 @@ window.PersonalReview=(()=>{
       [89,/\bclause|rule (head|body)/],[90,/query|unif(y|ication)|backtracking/],[88,/predicate|\bfacts?\b/],
       ...structures,trace,parameters]
   };
+  // New AS courses are appended to the registry. Resolve each three-option
+  // group relative to its own chapter, never a guessed global offset.
+  // Bare conjunctions and SQL keywords in ordinary English are not evidence.
+  const extension={
+    5:[
+      [/memory management|allocat.*\bram\b/,/process (management|scheduling)|time slic/,/file management|directory entr/],
+      [/defragment|disk fragmentation/,/\bback ?ups?\b/,/file compression|compression utility/],
+      [/\bcompil(er|ers|ation)\b/,/interpret(er|ation)/,/\bassembler\b/],
+      [/break ?point/,/single step|step through/,/watch (window|list)|variable watch/]
+    ],
+    6:[
+      [/data privacy|privacy of data/,/data security|security of data/,/data integrity|integrity of (the )?data/],
+      [/firewall/,/anti ?(malware|virus)|virus scanner/,/encrypt|ciphertext/],
+      [/range check|check the range/,/length check|check the length/,/format check|pattern check/],
+      [/visual (check|verification)|compare by eye/,/double (data )?entry|enter.*twice/,/check ?sum/]
+    ],
+    7:[
+      [/open source/,/freeware/,/shareware/],
+      [/copyright/,/software licen[cs]|licen[cs]e (terms|agreement)/,/code of (conduct|ethics)|professional (body|ethics)/],
+      [/\bbias(ed)?\b|unfair (outcome|decision)/,/privacy|personal information/,/accountability|responsibility for.*decision/]
+    ],
+    8:[
+      [/primary key/,/foreign key|referential integrity/,/candidate key|alternate key/],
+      [/one to one|1 to 1/,/one to many|1 to (many|m)/,/many to many|junction table/],
+      [/repeating group|atomic value|first normal form|\b1nf\b/,/partial depend|second normal form|\b2nf\b/,/transitive depend|third normal form|\b3nf\b/],
+      [/where (clause|condition|filter)|filter (the )?(records|rows)|clause where/,/group by|grouping (the )?(rows|records)/,/order by|sort (the )?(rows|records)/],
+      [/insert into|insert (a )?(new )?row/,/update (statement|query|command)|set clause/,/delete from|delete (statement|query|command)/],
+      [/data dictionary|metadata/,/query process(or|ing)/,/access (control|rights)|user privilege/]
+    ],
+    9:[
+      [/abstraction|irrelevant detail/,/decompos|subproblems/,/stepwise refinement/],
+      [/for loop|count controlled|counter controlled/,/while loop|pre condition loop|pre test/,/repeat (until|loop)|post condition loop|post test/],
+      [/matchcount|matching count|count (the )?(matches|matching)/,/matchtotal|total of.*match|sum.*matching/,/largestmatch|largest match|maximum.*matching/]
+    ],
+    10:[
+      [/record (type|field|structure)|field of (a |the )?record/,/integer array|array of integers/,/array of records/],
+      [/start ?pointer|head pointer|head of (the )?(linked )?list/,/free ?pointer|free list/,/next ?pointer|link pointer|next node|linked list/],
+      [/dequeue|first in first out|\bfifo\b/,/\bpop\b|top of (the )?stack|queue front/,/\b(push|enqueue|lifo)\b|stack pointer|queue rear|last in first out/],
+      [/readfile|read (a |the )?(line|record) from/,/writefile|write (a |the )?(line|record) to/,/\beof\b|end of file/],
+      [/copy.*(old|existing) (key|item|record)/,/insert.*(sorted|ordered) file|sorted file insertion/,/append after.*(end|eof)/]
+    ],
+    11:[
+      [/length function|string length|length of (the |a )?string/,/left function|first (four|4) characters/,/mid function|substring|middle characters/],
+      [/\bbyval\b|pass(ed|ing)? by value/,/\bbyref\b|pass(ed|ing)? by reference/,/function (return|result)|return (a |the )?value/],
+      [/(logical|boolean) and\b|\band operator|both conditions.*true/,/(logical|boolean) or\b|\bor operator|either condition.*true/,
+        /logical not|not operator|negat(e|ing) (the )?condition/]
+    ],
+    12:[
+      [/structure chart|module hierarchy/,/identifier table/,/pseudocode (statement|design|notation)/],
+      [/test stub|\bstubs?\b/,/black box/,/white box/],
+      [/\bnormal (test |interior )?(data|value)/,/extreme (test |valid )?(data|value)|boundary (value|testing)/,/abnormal (test )?(data|value)|invalid test data/],
+      [/(break ?point|pause|watch|inspect).*(before (the )?(first |while )?loop|initial value|before the first test)/,
+        /(break ?point|watch|inspect|pause).*(each|every|inside|loop body)|(inside|within) the loop.*(break ?point|watch|inspect)/,
+        /(break ?point|pause|watch|inspect).*(after (the )?(while )?loop|final (value|result)|loop ends)/]
+    ]
+  };
+  for(const [chapter,groups] of Object.entries(extension)){
+    const course=window.GuestNetworks?.course?.(Number(chapter)+1);
+    if(!course||course.end-course.first!==groups.length)continue;
+    const daily=groups.flatMap((row,i)=>row.map((pattern,j)=>[4*(course.first+i)+j,pattern]));
+    operations[chapter]=daily.concat(operations[chapter]||[]);
+  }
   // Both courses teach assembly but they use different short exercises.
   const assembly={133:92,134:92,136:93,137:94};
   const skillName=id=>(id<24?window.PaperFocus?.name(id):window.GuestNetworks?.topics?.[topic(id)-6]?.skills?.[id%4]?.name)||'';
@@ -119,14 +181,18 @@ window.PersonalReview=(()=>{
       for(const gap of gaps){
         const text=words([gap.loss,gap.fix].filter(s=>typeof s==='string').map(s=>s.slice(0,1200)).join(' '));
         const namesSkill=id=>{
+          if(id>=144)return false;
           const name=words(skillName(id));
           return name&&(' '+text+' ').includes(' '+name+' ');
         };
-        const match=rules.find(([id])=>namesSkill(id)||(assembly[id]&&namesSkill(assembly[id])))||
-          rules.find(([,pattern])=>pattern.test(text));
-        if(!match)continue;
-        targets.add(match[0]);
-        if(assembly[match[0]])targets.add(assembly[match[0]]);
+        const direct=rules.find(([id])=>namesSkill(id)||(assembly[id]&&namesSkill(assembly[id])))||
+          rules.find(([id,pattern])=>!topics[id]&&pattern.test(text));
+        if(direct){
+          targets.add(direct[0]);
+          if(assembly[direct[0]])targets.add(assembly[direct[0]]);
+        }
+        const optional=rules.find(([id,pattern])=>topics[id]&&pattern.test(text));
+        if(optional)targets.add(optional[0]);
         if(targets.size>=2)break;
       }
     }
@@ -134,8 +200,9 @@ window.PersonalReview=(()=>{
     if(ids.length)state.pastFocus=clean({[id]:[today,score,max,...ids],...recent});
     else if(Object.keys(recent).length)state.pastFocus=recent;
     else delete state.pastFocus;
-    const next=ids.find(i=>current(state,i)&&!window.GuestRecall.mastered(state,i));
-    return next===undefined?'':skillName(next);
+    const scope=window.G11Daily?.current?.(state,today,!!window.ClassCloud?.code)?.scope||state;
+    const next=ids.find(i=>current(scope,i)&&!window.GuestRecall.mastered(state,i));
+    return next===undefined?'':skillName(next).replace(/\s*·\s*[123]$/,'');
   }
 
   function paperGaps(state,today){
@@ -150,7 +217,7 @@ window.PersonalReview=(()=>{
         for(let d=today;d>=date;d--){
           const rows=state.logs?.[d];
           if(!state.days?.includes(d)||!window.PaperFocus.complete(rows))continue;
-          const r=rows.find(r=>r.id===id);
+          const r=rows.find(r=>r.id===id||topics[id]&&r.id===ids[0]);
           if(r&&(d>=today-1||r.correct&&r.hintUsed===false)){cleared=true;break;}
         }
         if(cleared)continue;

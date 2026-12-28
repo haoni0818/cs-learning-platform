@@ -55,12 +55,19 @@ window.TeacherDashboard=(()=>{
   const word=(n,noun)=>n+' '+noun+(n===1?'':'s');
   const live=()=>started&&!el('dashboard').hidden;
   let started=false,generation=0,course='g11',page='overview',person=null,scope,nav,tab='first',data,loading=false;
-  let checkedAt=0,metric='rate',selectedWeek=null;
+  let checkedAt=0,metric='rate',selectedWeek=null,planQuestion=null;
   let register={},firstRosters=null;
+  const hasPlan=()=>course==='g11'&&!!window.G11Revision;
+  const inPlan=()=>hasPlan()&&page==='homework'&&tab==='revision';
+  function syncRoute(){
+    const hash=inPlan()?'#revision':page==='papers'?'#past-papers':'';
+    if(location.hash===hash||!hash&&!['#revision','#past-papers'].includes(location.hash))return;
+    try{window.history.replaceState(null,'',hash||location.pathname+location.search);}catch{}
+  }
   function reset(){
     window.PastPapers?.stop();
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
-    page='overview';tab='first';metric='rate';register={};firstRosters=null;
+    page='overview';tab='first';metric='rate';register={};firstRosters=null;planQuestion=null;
     if(!side)return;
     side.classList.remove('td-expanded');
     const logout=el('sign-out');
@@ -82,7 +89,8 @@ window.TeacherDashboard=(()=>{
     scope.onchange=()=>{
       if(locked()){scope.value=course;return;}
       course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
-      if(tab==='legacy')tab='first';
+      if(tab==='legacy'||tab==='revision')tab='first';
+      planQuestion=null;syncRoute();
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
       refresh();draw(true);
     };
@@ -105,33 +113,43 @@ window.TeacherDashboard=(()=>{
     if(location.hash==='#paper-card-teacher')page='cards';
     if(location.hash==='#p3-round-teacher')page='daily';
     if(location.hash==='#past-papers'&&window.PastPapers)page='papers';
+    if(location.hash==='#revision'&&hasPlan()){page='homework';tab='revision';}
     loading=true;
     draw(true);
   }
   function locked(){
     if(!window.WeeklyTeacher?.editing()&&!window.G12Teacher?.editing()&&!window.PaperTeacher?.editing())return false;
-    el('class-status').textContent='Finish or save your marking before changing class.';
+    el('class-status').textContent='Finish or discard your current edits before changing views.';
     return true;
   }
-  function go(next,code=null,week=null){
-    if((next==='papers'||page==='papers')&&next!==page){
-      if(locked())return;
-      try{history.replaceState(null,'',next==='papers'?'#past-papers':location.pathname+location.search);}catch{}
+  function go(next,code=null,week=null,{revision=false,question=null}={}){
+    if((revision||question)&&!hasPlan())return;
+    if((revision||inPlan()||next==='papers'||page==='papers'||page==='homework'&&next!==page)&&locked()){
+      syncRoute();return;
     }
     side.classList.remove('td-expanded');
     side.querySelector('.td-toggle').setAttribute('aria-expanded','false');
     const last=page;
+    if(last==='papers'&&next==='papers'&&planQuestion!==question)window.PastPapers?.stop();
+    planQuestion=question;
     page=next;person=code;selectedWeek=week;
     if(next!=='attendance'&&!(next==='students'&&code))register={};
     if(page==='homework'){
-      tab=week&&week.week!==1?'weekly':'first';
+      tab=revision?'revision':week&&week.week!==1?'weekly':'first';
       if(window.WeeklyTeacher?.editing())tab='weekly';
     }
+    syncRoute();
     draw(true);
     if(!loading&&((last==='homework'&&!window.WeeklyTeacher?.editing())||Date.now()-checkedAt>90000||data?.base.today!==M.today()))refresh();
     el('class-heading').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
+  function openPlan(){go('homework',null,null,{revision:true});}
+  window.addEventListener('hashchange',()=>{
+    if(!live()||location.hash!=='#revision')return;
+    if(!hasPlan())syncRoute();
+    else if(!inPlan())openPlan();
+  });
   function initialGrade(){
     return ['#paper-card-teacher','#p3-round-teacher'].includes(location.hash)?'g12':'g11';
   }
@@ -191,19 +209,22 @@ window.TeacherDashboard=(()=>{
     for(const n of tools.children)n.classList.remove('active-tool');
     if(page==='papers'&&window.PastPapers){
       showTool('past-papers-teacher');
-      window.PastPapers.mount(el('past-papers-teacher'),{teacher:true,course,back:()=>go('overview')});
+      window.PastPapers.mount(el('past-papers-teacher'),{teacher:true,course,focusId:planQuestion,
+        back:planQuestion?openPlan:()=>go('overview')});
     }else window.PastPapers?.stop();
     if(page==='homework'){
       if(tab==='weekly'){
         const api=window.WeeklyTeacher;
         if(api&&!api.editing()&&(selectedWeek||api.grade&&api.grade!==course)){
           api.reset();el('weekly-teacher').open=true;
-          api.start(course,selectedWeek?{key:selectedWeek.key}:undefined);
+          const entry=selectedWeek?{key:selectedWeek.key}:undefined;
+          if(course==='g11'&&selectedWeek?.revision)entry.revision=selectedWeek.revision;
+          api.start(course,entry);
           selectedWeek=null;
         }
         showTool('weekly-teacher',true);
       }else if(tab==='legacy')showTool('adapted-practice',true);
-      else{
+      else if(!inPlan()){
         showTool(course==='g11'?'teacher-papers':'g12-teacher');
         const box=el('g12-teacher')?.querySelector('details');
         if(course==='g12'&&box)box.open=true;
@@ -433,10 +454,26 @@ window.TeacherDashboard=(()=>{
   }
   function tabs(rows){
     const bar=add(reports,'div','td-tabs');
-    for(const [id,title] of [['first','Week 1'],['weekly','Weekly assignments'],['legacy','Practice archive']]){
-      if(id==='legacy'&&course!=='g11')continue;
-      const b=button(bar,'',title,()=>{tab=id;selectedWeek=null;draw(true);});
+    for(const [id,title] of [['first','Week 1'],['revision','Revision plan'],['weekly','Weekly assignments'],['legacy','Practice archive']]){
+      if(id==='legacy'&&course!=='g11'||id==='revision'&&!hasPlan())continue;
+      const b=button(bar,'',title,()=>{
+        if(tab===id||locked())return;
+        tab=id;selectedWeek=null;syncRoute();draw(true);
+      });
       b.dataset.tab=id;b.setAttribute('aria-pressed',String(id===tab));
+    }
+    if(inPlan()){
+      // The plan needs only published week identifiers. The weekly editor
+      // rechecks all sheets before offering a draft, including older weeks
+      // outside the dashboard's recent history.
+      window.G11Revision.teacher(reports,{
+        existing:rows.map(({key,year,week})=>({key,year,week})),
+        compose:n=>{
+          if(!inPlan()||!window.G11Plan?.draft(n))return;
+          go('homework',null,{key:'2026-w'+n,week:n,revision:n});
+        },
+        open:id=>{if(inPlan()&&window.PastPapers)go('papers',null,null,{question:id});}
+      });
     }
     if(tab==='weekly'&&rows.length>1){
       const panel=add(reports,'details','td-box td-history');
@@ -473,7 +510,10 @@ window.TeacherDashboard=(()=>{
     if(changed)toolView();
     reports.replaceChildren();
     reports.dataset.loaded=loading?'no':'yes';
-    if(page==='papers')return;
+    if(page==='papers'){
+      if(planQuestion&&hasPlan())button(reports,'td-link td-back','Back to revision plan',openPlan,'back');
+      return;
+    }
     if(page==='homework'){tabs(data?.weeks||[]);return;}
     if(page==='community'||page==='reports'){
       hint(reports,page==='community'?'Review class contributions and anonymous ratings across both grades.':

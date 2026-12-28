@@ -215,6 +215,9 @@ def render():
         (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "paper-scheme.js").read_text("utf-8"),
         (assets / "past-papers.js").read_text("utf-8"),
+        (assets / "g11-teacher-checks.js").read_text("utf-8"),
+        (assets / "g11-plan.js").read_text("utf-8"),
+        (assets / "g11-revision.js").read_text("utf-8"),
         (assets / "teacher-marking.js").read_text("utf-8"),
         (assets / "teacher-group.js").read_text("utf-8"),
         (assets / "oop-tasks.js").read_text("utf-8"),
@@ -271,6 +274,7 @@ def render():
              + (assets / "teacher-assist.css").read_text("utf-8")
              + (assets / "paper-scheme.css").read_text("utf-8")
              + (assets / "past-papers.css").read_text("utf-8")
+             + (assets / "g11-revision.css").read_text("utf-8")
              + (assets / "teacher-dashboard.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")

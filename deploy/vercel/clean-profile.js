@@ -138,7 +138,7 @@ window.CleanProfile = (() => {
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
     if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
     const chapter=own(state,'chapter');
-    if ([4,5].includes(chapter) && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
+    if (Number.isInteger(chapter) && chapter>=4 && chapter<=13 && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
     // Self-assessments carry only the question ID and most recent score.
     // Never copy a response, a file name or the marking material.
     const past=own(state,'pastScores');

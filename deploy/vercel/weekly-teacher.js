@@ -67,6 +67,10 @@ window.WeeklyTeacher=(()=>{
       if(entry?.bank)return browse(all);
       const selected=entry&&all.find(s=>W.key(s)===entry.key);
       if(selected)return open(selected,entry.code,entry.review);
+      if(course==='g11'&&entry?.revision){
+        const plan=window.G11Plan?.draft(entry.revision);
+        if(plan&&W.key(plan)===entry.key)return compose(all,'',plan);
+      }
       note(all.length?'Choose a week to view submissions or change collection.':'No weekly sheets yet. Start with an editable Week 2 example.');
       action(bar,'New assignment',()=>compose(all),true);
       if(course==='g12')action(bar,'Python tasks',()=>pythonTasks(all));
@@ -256,8 +260,8 @@ window.WeeklyTeacher=(()=>{
     }
     pick(selected||keys[0]);
   }
-  function compose(all,first=''){
-    const token=screen(),example=first?null:sample(course);
+  function compose(all,first='',plan=null){
+    const token=screen(),example=first?null:plan||sample(course);
     add(host,'h2','','New '+course.toUpperCase()+' assignment');
     window.AnswerEditors?.credit(host,'Student answer preview');
     add(host,'p','wk-sub','Edit each question and set its marks. If you change a question, check its private follow-ups too.');
@@ -271,6 +275,10 @@ window.WeeklyTeacher=(()=>{
     const title=field(host,'Title','input',first?W.focuses[course][first]||C.get(course,first).title:example.title,90);
     const options=add(host,'div','wk-grid');
     const due=field(options,'Due date · 23:59 Shanghai (optional)','input');due.type='date';
+    if(plan){
+      year.value=String(plan.year);week.value=String(plan.week);due.value=plan.due;
+      add(host,'p','wk-notice','Formative practice. Keep each paper reference on its own first line to display the original. These items remain available in Past papers.');
+    }
     const rules=select(options,'AI use',policy,'hints');
     const explanation=add(host,'p','wk-sub',W.policies[rules.value]);
     rules.onchange=()=>{explanation.textContent=W.policies[rules.value];dirty=true;};
@@ -315,7 +323,10 @@ window.WeeklyTeacher=(()=>{
       item(preset.prompt,preset.cards,preset.marks);
     }
     if(first)fromBank(first);
-    else example.questions.forEach((q,i)=>item(q,example.cards[i],course==='g12'?[5,4][i]:[2,3][i]));
+    else example.questions.forEach((q,i)=>{
+      item(q,example.cards[i],plan?plan.maxima[i]:course==='g12'?[5,4][i]:[2,3][i]);
+      if(plan)window.G11Revision?.original(rows[i].box,plan,i);
+    });
     const picker=add(host,'div','wk-bar wk-picker');
     const labels=Object.fromEntries(B.topics(course).map(k=>[k,W.focuses[course][k]]));
     for(const item of C.list(course)){
@@ -365,6 +376,10 @@ window.WeeklyTeacher=(()=>{
         open:true,policy:rules.value,maxima:rows.map(r=>Number(r.marks.value)),questions:rows.map(r=>r.q.value.trim())};
       const cards=rows.map(r=>r.prompts.value.trim());
       if(!W.valid(s))return note('Enter a school year, week 2–53, title, valid date, questions and whole marks from 1 to 100.',true);
+      if(course==='g11'&&s.questions.some((text,i)=>{
+        const ref=window.G11Plan?.source(text);
+        return ref&&ref.marks!==s.maxima[i];
+      }))return note('Check each original question against its printed mark total.',true);
       if(!W.validPrompts(s,cards))return note('Choose at least one question. Give three follow-up lines for each chosen question.',true);
       if(all.some(a=>W.key(a)===W.key(s)))return note('This week already exists. Choose another week.',true);
       if(!window.confirm('Publish '+W.titleOf(s)+' to '+course.toUpperCase()+' for '+s.year+'?'))return;
@@ -512,7 +527,10 @@ window.WeeklyTeacher=(()=>{
       switchView(review);
       const preview=add(records,'details','wk-box');
       add(preview,'summary','','Review assigned questions');
-      s.questions.forEach((q,i)=>add(preview,'p','wk-text','Q'+(i+1)+' · '+q));
+      s.questions.forEach((q,i)=>{
+        add(preview,'p','wk-text','Q'+(i+1)+' · '+q);
+        window.G11Revision?.original(preview,s,i);
+      });
     }catch{
       if(active(token))note('Could not load this class. Refresh to verify the submissions.',true);
     }

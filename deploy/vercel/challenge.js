@@ -259,7 +259,7 @@ window.PeerQuestion = (() => {
   const text = value => typeof value==='string' && value.trim().length>0;
   const size = skill => skill>=24 ? 4 : skill===0 || skill===16 ? 9 : 16;
   const allowed = (skill,index,style) =>
-    valid(skill,144) && valid(index,size(skill)) && valid(style,skill>=96?1:2) &&
+    valid(skill,window.G11Extension?4*(6+window.GuestNetworks.topics.length):144) && valid(index,size(skill)) && valid(style,skill>=96?1:2) &&
     (skill<24 || (skill%4<3 && window.GuestNetworks?.skills?.includes(skill)));
 
   function choice(item) {
