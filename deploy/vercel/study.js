@@ -130,6 +130,7 @@
   function clear(){
     dailyReview=reviewList=null;
     window.WeeklyGoal?.stop();
+    window.PastPapers?.stop();
     window.NetworkExplain.stop();
     window.G12Recall?.stop();
     window.WeeklyStudent?.stop();
@@ -408,6 +409,53 @@
   function choosePractice(){
     openTab('skills');home();
     app.querySelector('.grid .unit')?.focus();
+  }
+  const pastMisses=()=>Object.values(state.pastScores||{}).filter(([score,max])=>score<max).length;
+  function openBank(focusId=null,from='today'){
+    clear();session=null;homeworkOpen=true;reset.hidden=true;
+    document.title='Past papers · CS Learning';
+    const path=id=>'#past-papers'+(id?'/'+id:'');
+    const entry={bankFrom:from,bankChapter:state.chapter||1};
+    const routeTo=id=>{
+      if(id&&!/^9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?$/.test(id))return;
+      try{history.replaceState(entry,'',path(id));}catch{}
+    };
+    routeTo(focusId);
+    if(!profiles.cloud){
+      const panel=add(app,'section','hw-panel');
+      add(panel,'h1','','Past papers');
+      add(panel,'p','','Sign in with your class account to practise Papers 1–4 and check your answers.');
+      button(panel,'primary','Sign in to open past papers',()=>document.getElementById('profile').click());
+      button(panel,'exit','‹ Today',backToToday);
+      return;
+    }
+    window.PastPapers.mount(app,{
+      course:window.ClassCloud.g12?'g12':'g11',teacher:false,focusId,
+      history:state.pastScores||{},retryOnly:from==='mistakes',onQuestion:routeTo,
+      homework:window.ClassCloud.g12?null:()=>openPapers(),
+      back(){
+        if(from==='mistakes')return backToMistakes();
+        if(from==='today')return backToToday();
+        openTab('skills');home();
+        app.querySelector('.past-entry')?.focus();
+      },
+      save(id,score,max){
+        if(!persistent||!profiles.cloud||!Number.isInteger(score)||score<0||
+            !Number.isInteger(max)||max<1||max>75||score>max||
+            !/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id))return false;
+        const before=state.pastScores;
+        state.pastScores={...before,[id]:[score,max]};
+        if(save())return true;
+        state.pastScores=before;
+        return false;
+      }
+    });
+  }
+  function bankLink(host,from){
+    if(!window.PastPapers||!window.ClassCloud?.pastPapers)return;
+    const b=button(host,'past-entry','',()=>openBank(null,from));
+    add(b,'strong','','Past papers');
+    add(b,'span','',from==='mistakes'?pastMisses()+' to revisit':'Papers 1–4 · 970 questions');
   }
   function openReview(topic,followUp){
     const fromToday=!!followUp||location.hash==='#review'&&history.state?.fromToday===true;
@@ -1475,6 +1523,7 @@
       showGuide(step,focus===true);
       if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
       homeworkEntry();
+      bankLink(app,'today');
       return;
     }
     const refreshPlan=goals(today,done,planToday);
@@ -1533,7 +1582,7 @@
       const n=book.filter(r=>r.status!=='kept'&&!r.corrected).length+work.filter(needsWork).length+
         cards.filter(id=>!state.cards[id]).length+warmups.filter(r=>!r.corrected).length+
         decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
-        authored.filter(r=>!r.correct).length+reviewed.filter(r=>!r.correct).length;
+        authored.filter(r=>!r.correct).length+reviewed.filter(r=>!r.correct).length+pastMisses();
       const total=add(head,'span','total',n+' to revisit');
       showMistakes(book,work,cards,warmups,decisions,experiments,authored,reviewed,total,n);return;
     }
@@ -1541,6 +1590,7 @@
     const total=topics.reduce((a,t,i)=>a+(currentTopic(i)?t[mode].length:0),0);
     const counter=add(head,'span','total',n+' / '+total+' '+(mode==='skills'?'passed':'recalled'));
     if(mode==='cards')return decks(plan);
+    bankLink(app,'practice');
     if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12)
       window.P3Round?.mount(app,{state,save,today:day});
     if(!state.chapter){
@@ -1797,6 +1847,7 @@
       button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
     }
     paperMistakes(wrap,total,n);
+    if(pastMisses())bankLink(wrap,'mistakes');
     personalIssues(wrap,work,cards);
     review.mistakes(wrap,reviewed,{add,button,open:openReview});
     cases.mistakes(wrap,decisions,openCase);
@@ -1816,7 +1867,7 @@
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length)return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length||pastMisses())return;
       const empty=add(wrap,'div','empty-book');
       if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length||window.NetworkExplain.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
@@ -2370,6 +2421,15 @@
     if(previewOnly&&(!skillPath()||!topics.length)){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
+    const bank=/^#past-papers(?:\/(9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
+    if(bank&&window.PastPapers){
+      const source=history.state?.bankFrom;
+      const chapter=history.state?.bankChapter;
+      if(profiles.cloud&&profiles.peek?.()==null&&chapter&&networks.labelFor(chapter)){
+        if(chapter===1)delete state.chapter;else state.chapter=chapter;
+      }
+      return openBank(bank[1],['mistakes','practice'].includes(source)?source:'today');
+    }
     const weeklyLink=/^#weekly\/(g11|g12)\/(20\d\d-w(?:[2-9]|[1-4]\d|5[0-3]))$/.exec(location.hash);
     if((location.hash==='#weekly'||weeklyLink)&&window.WeeklyStudent){
       const grade=window.ClassCloud.g12?'g12':'g11';

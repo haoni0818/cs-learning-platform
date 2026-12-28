@@ -20,6 +20,7 @@ window.CloudProgress=(()=>{
     document.body?.replaceChildren();
     window.WeeklyStudent?.stop();
     window.PaperPack?.stop();
+    window.PastPapers?.stop();
     window.G12Homework?.stop?.();
     location.reload();
   });

@@ -116,6 +116,7 @@ PAGE = """<!doctype html>
   <p id="class-status"></p>
   <div id="class-reports"></div>
   <div id="class-tools">
+    <section id="past-papers-teacher" aria-label="Past papers"></section>
   <details class="panel" id="p3-insights"><summary>Learning analytics · Week 1 and G12 Paper 3</summary></details>
   <details class="panel wk-panel" id="weekly-teacher">
     <summary>Weekly assignments · Week 2 onwards</summary>
@@ -213,6 +214,7 @@ def render():
         (assets / "teacher-insights.js").read_text("utf-8"),
         (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "paper-scheme.js").read_text("utf-8"),
+        (assets / "past-papers.js").read_text("utf-8"),
         (assets / "teacher-marking.js").read_text("utf-8"),
         (assets / "teacher-group.js").read_text("utf-8"),
         (assets / "oop-tasks.js").read_text("utf-8"),
@@ -268,6 +270,7 @@ def render():
              + (assets / "weekly.css").read_text("utf-8")
              + (assets / "teacher-assist.css").read_text("utf-8")
              + (assets / "paper-scheme.css").read_text("utf-8")
+             + (assets / "past-papers.css").read_text("utf-8")
              + (assets / "teacher-dashboard.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")

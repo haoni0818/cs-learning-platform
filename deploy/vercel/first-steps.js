@@ -7,7 +7,7 @@ window.FirstSteps = (() => {
   function phase(state, hash) {
     if (state.chapter>1 || !['','#today'].includes(hash) ||
         state.guide === 'skip' || state.days.length) return null;
-    if (state.homework?.draft || state.homework?.versions?.length) return null;
+    if (state.homework?.draft || state.homework?.versions?.length || Object.keys(state.pastScores||{}).length) return null;
     if (state.reasoning||state.reasoningPending||state.labs||state.studio||state.g12Recall||state.networkChecks) return null;
     if (state.guide === 'daily' && typeof state.cards[cardId] === 'boolean') {
       if (Object.keys(state.cards).length > 1 || Object.keys(state.sessions||{}).some(k=>k!=='daily')) return null;

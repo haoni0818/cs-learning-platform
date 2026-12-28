@@ -41,6 +41,17 @@ function original() {
   return state;
 }
 
+test('past paper practice syncs only bounded score pairs and never includes answers', () => {
+  const valid = {'9618_s23_33_q12':[0,10],'9618_w22_41_q2':[31,31]};
+  const state = {...original(),pastScores:{...valid,
+    '9618_s26_11_q1':[1,3,'private answer'],'9618_w23_12_q3':[3,2],
+    '9618_s25_22_q4':[-1,6],'9618_s24_13_q1':[0,0],invalid:[2,2],
+    '9618_s21_31_q2':{answer:'private answer'},'9618_s25_42_q1':[12,76],
+  }};
+  assert.deepEqual(copy(state).pastScores,valid);
+  assert.deepEqual(copy(copy(state)).pastScores,valid);
+});
+
 test('real card, review, follow-up, draft and unfinished sessions survive without sharing references', () => {
   const state = original();
   const expected = JSON.parse(JSON.stringify(state));

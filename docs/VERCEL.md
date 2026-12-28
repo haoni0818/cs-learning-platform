@@ -10,6 +10,14 @@ The default session lasts up to 12 hours in the current tab. Students and teache
 
 For G11 original papers, **Item** identifies the homework position and **Q** the printed paper number. Use one line per deduction, for example `Q2(b) 1/2 — The unit is missing. Give the value in bytes.` The teacher view previews how the student will see it. Expand **Mark scheme** for the answer and marking criteria by part. Expand **Original mark scheme** for the source pages. The browser requests a specific paper item and version from Firestore. The frozen audience, membership, role and the student's own returned version are checked by rules. A draft does not grant access. Keep all marking material outside both static bundles. Returning a result is an explicit teacher action.
 
+## Past papers
+
+Signed-in G11 and G12 students can open [Practice → Past papers](https://learn9618.web.app/#past-papers) across both years. [Teachers](https://learn9618.web.app/teacher.html#past-papers) can open the mark schemes directly. The collection covers 130 papers from June 2021 through June 2026, with 270 Paper 1, 251 Paper 2, 353 Paper 3 and 96 Paper 4 questions. Filter by chapter, paper or year, or search by reference. Chapter labels are mostly automatic. Download the supplied Paper 4 files from the question where available.
+
+For ordinary practice, enter an answer before opening the mark scheme. The draft stays in the current page. The server records the first attempt time. Self-assessment saves the latest mark and maximum against the question ID in account progress. A score below full marks adds a question to **Mistakes** until the student scores full marks. The eight protected homework questions keep their existing release controls. Students access those schemes through their own returned homework.
+
+The catalogue, original question images, mark schemes and data files live in restricted Firestore documents under `paperBanks/9618-v1`. Keep all source material and the import file out of Git and both site builds. Run `scripts/provision_past_papers.mjs` on the private workstation to validate the prepared bank before provisioning. Check access rules with `scripts/check_guest_bank_rules.mjs` in the emulator.
+
 ## GitHub Pages trial
 
 GitHub Pages serves static files. The trial uses Firebase Authentication and Cloud Firestore Standard edition in Singapore. Seven G11 students and two G12 students have random account codes and a teacher signs in separately. The school service stays on v0.65, schema 34, with its own infrastructure and access controls.

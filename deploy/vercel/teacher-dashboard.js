@@ -7,7 +7,7 @@ window.TeacherDashboard=(()=>{
   const side=el('class-sidebar'),reports=el('class-reports'),tools=el('class-tools');
   const M=window.TeacherMetrics,H=window.TeacherHomeworkSeries,A=window.TeacherAttendance;
   const labels={overview:'Overview',students:'Students',attendance:'Check-ins',homework:'Homework',daily:'Daily practice',
-    cards:'Flashcards',topics:'Topic review',community:'Community',reports:'Teaching tools'};
+    cards:'Flashcards',topics:'Topic review',papers:'Past papers',community:'Community',reports:'Teaching tools'};
   const paths={
     brand:'M3 5h4c3 0 5 1 5 3 0-2 2-3 5-3h4v14h-4c-3 0-5 1-5 2 0-1-2-2-5-2H3zM12 8v13',
     overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -17,6 +17,7 @@ window.TeacherDashboard=(()=>{
     daily:'M13 2 4 14h7l-1 8 10-13h-8z',
     cards:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
     topics:'M3 20v-6h4v6z M10 20V9h4v11z M17 20V4h4v16z',
+    papers:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5',
     community:'M3 4h18v13H10l-6 4v-4H3zM8 9h8M8 13h5',
     reports:'m3 20 5-5 3 3-5 4H3zM9 14 19 4a2.12 2.12 0 1 1 3 3L12 17M7 2v8M3 6h8',
     arrow:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',
@@ -57,6 +58,7 @@ window.TeacherDashboard=(()=>{
   let checkedAt=0,metric='rate',selectedWeek=null;
   let register={},firstRosters=null;
   function reset(){
+    window.PastPapers?.stop();
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
     page='overview';tab='first';metric='rate';register={};firstRosters=null;
     if(!side)return;
@@ -102,6 +104,7 @@ window.TeacherDashboard=(()=>{
     scope.value=course=initialGrade();
     if(location.hash==='#paper-card-teacher')page='cards';
     if(location.hash==='#p3-round-teacher')page='daily';
+    if(location.hash==='#past-papers'&&window.PastPapers)page='papers';
     loading=true;
     draw(true);
   }
@@ -111,6 +114,10 @@ window.TeacherDashboard=(()=>{
     return true;
   }
   function go(next,code=null,week=null){
+    if((next==='papers'||page==='papers')&&next!==page){
+      if(locked())return;
+      try{history.replaceState(null,'',next==='papers'?'#past-papers':location.pathname+location.search);}catch{}
+    }
     side.classList.remove('td-expanded');
     side.querySelector('.td-toggle').setAttribute('aria-expanded','false');
     const last=page;
@@ -182,6 +189,10 @@ window.TeacherDashboard=(()=>{
   }
   function toolView(){
     for(const n of tools.children)n.classList.remove('active-tool');
+    if(page==='papers'&&window.PastPapers){
+      showTool('past-papers-teacher');
+      window.PastPapers.mount(el('past-papers-teacher'),{teacher:true,course,back:()=>go('overview')});
+    }else window.PastPapers?.stop();
     if(page==='homework'){
       if(tab==='weekly'){
         const api=window.WeeklyTeacher;
@@ -462,6 +473,7 @@ window.TeacherDashboard=(()=>{
     if(changed)toolView();
     reports.replaceChildren();
     reports.dataset.loaded=loading?'no':'yes';
+    if(page==='papers')return;
     if(page==='homework'){tabs(data?.weeks||[]);return;}
     if(page==='community'||page==='reports'){
       hint(reports,page==='community'?'Review class contributions and anonymous ratings across both grades.':

@@ -371,3 +371,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .goal-words small{font-size:12px}
  .goal-icon{height:34px;width:34px}
 }
+.past-entry{box-sizing:border-box;width:100%;display:flex;align-items:center;gap:.28rem .8rem;flex-wrap:wrap;padding:13px 40px 13px 16px;position:relative;text-align:left;border:1px solid #d4e4dd;background:#fff;color:#126050;border-radius:14px;margin:12px 0 18px;font-size:16px}
+.past-entry:hover{background:#f3faf6;border-color:#7bb29c}
+.past-entry span{font-weight:500;font-size:14px;color:#526861}
+.past-entry::after{content:"";position:absolute;right:19px;top:50%;width:7px;height:7px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:translateY(-50%) rotate(45deg)}

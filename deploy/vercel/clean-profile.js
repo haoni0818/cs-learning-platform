@@ -139,6 +139,21 @@ window.CleanProfile = (() => {
     if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
     const chapter=own(state,'chapter');
     if ([4,5].includes(chapter) && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
+    // Self-assessments carry only the question ID and most recent score.
+    // Never copy a response, a file name or the marking material.
+    const past=own(state,'pastScores');
+    if(map(past)){
+      const scores={};
+      let count=0;
+      for(const id of Object.keys(past)){
+        if(!/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id))continue;
+        const pair=past[id];
+        if(!Array.isArray(pair)||pair.length!==2||!int(pair[1],76)||!pair[1]||!int(pair[0],pair[1]+1))continue;
+        scores[id]=[pair[0],pair[1]];
+        if(++count===970)break;
+      }
+      if(count)clean.pastScores=scores;
+    }
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);
     if (marks?.length) clean.marks = marks;
