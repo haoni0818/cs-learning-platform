@@ -8,6 +8,178 @@ window.PersonalReview=(()=>{
     (id<24||window.GuestRecall.networks?.skills.includes(id))&&
     (window.GuestNetworks?.inChapter(state,topic(id))??id<24);
 
+  // Match only the operation in a missed part. A broad tag on a mixed paper
+  // cannot tell us which part a student missed. These are stable practice
+  // skill IDs, not paper question numbers or course-selector values.
+  // Topic review has its own question format. Reserve a separate range for
+  // those links so they never enter a scored daily session or card rotation.
+  const topics={1000:'array',1001:'stack',1002:'queue',1003:'linked',
+    1004:'records',1005:'trace',1006:'parameters',1007:'testing'};
+  const structures=[
+    [1003,/linked list|free list|next node|link pointer/],
+    [1002,/\b(queue|queues|dequeue|enqueue|fifo)\b|first in first out/],
+    [1001,/\b(push|pop|lifo)\b|last in first out|stack (pointer|top|index|adt)|top of (the )?stack/],
+    [1004,/record (field|type|structure)|field of (the |a )?record/],
+    [1000,/array (index|indices|bound|subscript)|index (of |into )?(the )?array|out of bounds|off by one/]
+  ];
+  const trace=[1005,/trace table|trac(e|ing) (the |a )?(algorithm|loop)|loop (counter|bound|condition)|dry run/];
+  const parameters=[1006,/\b(byref|byval|parameters?)\b|pass(ed|ing)? by (value|reference)|return value/];
+  const operations={
+    1:[
+      [3,/\bbcd\b|binary coded decimal/],[7,/\boverflow\b/],
+      [4,/ones? complement/],[5,/twos? complement/],[6,/signed (binary|integer|value)/],
+      [2,/hexadecimal|\bhex\b/],[1,/\b(denary|decimal) (value )?(to|into) binary|convert .* (into|to) binary/],
+      [8,/uppercase|upper case/],[9,/\bascii\b|character code/],[10,/utf 8|utf8/],[11,/\bpadding\b/],
+      [12,/minimum (colour|color|bit) depth/],[13,/vector (file|image|graphic)/],
+      [14,/bitmap|image (file )?size|pixels? .*(height|width|bits)/],[15,/(colour|color) depth/],
+      [16,/quantis|quantiz|amplitude levels/],[18,/audio (file )?size|sound (file )?size|two channels?|stereo/],
+      [19,/recording (length|time|duration)|duration of (the )?(recording|clip)/],
+      [17,/sampling (frequency|rate)|sample rate|number of samples|samples per channel/],
+      [21,/maximum run/],[20,/run length|\brle\b/],[22,/dictionary/],[23,/space saved|compression ratio/],
+      [0,/\b(kibi|mebi|gibi)byte|\b(kib|mib|gib)\b/]
+    ],
+    2:[
+      [24,/\blan\b|\bwan\b|local area network|wide area network/],[25,/shared? resources/],[26,/internet service provider|\bisp\b/],
+      [29,/peer to peer|\bp2p\b/],[30,/(thin|thick) client/],[28,/client server|client .*server/],
+      [32,/bus topology/],[33,/(star|hybrid) topology/],[34,/mesh topology/],
+      [36,/mac address|forward.*frame/],[37,/network interface|\bnic\b/],[38,/\brouter|routing (table|(a )?packet)/],
+      [40,/copper|fibre|fiber/],[41,/wireless access|wi fi/],[42,/satellite|microwave/],
+      [46,/backoff|back off|jam signal|collision recovery/],[44,/carrier sens|csma/],[45,/collision/],
+      [50,/subnet|\bcidr\b/],[49,/(private|public) ip/],[48,/\bipv[46]\b|ip address/],
+      [52,/(private|public|hybrid) cloud/],[53,/cloud .*scal|scal.*cloud/],[54,/cloud .*availability/],
+      [57,/\bdns\b|domain name|\burl\b/],[58,/streaming|buffering/],[56,/world wide web/]
+    ],
+    3:[
+      [97,/\bsram\b|\bdram\b|(dynamic|static) ram/],[98,/\be{0,2}prom\b|rom technology/],[96,/\bram\b|\brom\b|volatile memory/],
+      [100,/hard disk|magnetic disk|\bhdd\b/],[101,/solid state|\bssd\b|flash memory/],[102,/optical (disc|disk|storage)/],
+      [104,/microphone|speaker/],[105,/laser print|3d print/],[106,/touch ?screen|virtual reality/],
+      [108,/embedded system/],[110,/control loop|feedback loop/],[109,/sensor|actuator/],
+      [113,/\bnand\b|\bnor\b|\bxnor\b/],[114,/\bxor\b|exclusive or/],[118,/truth table/],
+      [116,/intermediate (output|value)/],[117,/logic (circuit|expression)/],[112,/gate symbol/]
+    ],
+    4:[
+      [120,/stored program|von neumann/],[128,/fetch (decode |and )?execute|fetch cycle/],
+      [129,/register transfer/],[130,/interrupt/],[121,/\b(pc|mar|mdr|cir|mbr)\b|program counter/],
+      [122,/control unit|\balu\b/],[124,/(address|data|control) bus|bus width/],[125,/clock speed|cache size/],
+      [126,/\b(hdmi|usb)\b/],[132,/two pass|symbol table/],[134,/(relative|indexed) addressing/],
+      [133,/(indirect|direct|immediate) addressing/],[137,/\b(jpe|jpn|jmp|cmp)\b|conditional (jump|branch)/],
+      [136,/\b(ldd|ldi|ldx|ldr|sto|acc)\b|accumulator/],[138,/\b(out|in) instruction\b/],
+      [140,/logical shift/],[141,/arithmetic shift|cyclic shift|rotate/],[142,/bitmask|mask/]
+    ],
+    9:[trace,...structures],10:[...structures,parameters,trace],11:[parameters,trace,...structures],
+    12:[[1007,/test (data|case|stub)|boundary (value|testing)|white box|black box/]],
+    13:[[62,/float(ing)? point|mantissa|exponent/],[61,/file (organisation|organization|access)|serial file|sequential file/],
+      [60,/user defined|enumerated|composite type|record type|pointer type/]],
+    14:[[66,/(packet|circuit) switch/],[65,/tcp ip|transport layer|internet layer|link layer/],
+      [64,/\b(http|ftp|smtp|pop3|imap|dns)\b|application (layer|protocol)/]],
+    15:[[68,/pipelining|pipeline|\brisc\b|\bcisc\b/],[69,/parallel process|virtual machine|\b(simd|mimd|sisd|misd)\b/],
+      [70,/boolean|logic (circuit|gate)|truth table|karnaugh|flip flop|de morgan/]],
+    16:[[72,/scheduling|round robin|process state/],[73,/virtual memory|page fault|paging|segmentation/],
+      [74,/translat|compiler|interpreter|lexical|syntax|postfix|reverse polish|\brpn\b/]],
+    17:[[77,/certificate|signature/],[78,/\b(tls|ssl|https)\b/],[76,/encrypt|decrypt|public key|private key/]],
+    18:[[80,/dijkstra|heuristic|shortest path|a star|pathfinding/],[82,/neuron|neural network|activation function/],
+      [81,/supervised|reinforcement learning|training data/]],
+    19:[...structures,trace,parameters],
+    20:[[86,/setter|set method/],[85,/getter|private attribute|encapsulation|accessor/],
+      [84,/constructor|\binit\b|instantiate|class definition|instance attribute/],
+      [89,/\bclause|rule (head|body)/],[90,/query|unif(y|ication)|backtracking/],[88,/predicate|\bfacts?\b/],
+      ...structures,trace,parameters]
+  };
+  // Both courses teach assembly but they use different short exercises.
+  const assembly={133:92,134:92,136:93,137:94};
+  const skillName=id=>(id<24?window.PaperFocus?.name(id):window.GuestNetworks?.topics?.[topic(id)-6]?.skills?.[id%4]?.name)||'';
+  const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const ref=id=>typeof id==='string'&&/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id);
+  const day=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
+  const mark=(score,max)=>Number.isInteger(score)&&Number.isInteger(max)&&score>=0&&score<=max&&max>0&&max<=75;
+  const skills=new Set(Object.values(operations).flat().map(([id])=>id).concat(Object.values(assembly)));
+  function clean(value){
+    if(!value||typeof value!=='object'||Array.isArray(value))return;
+    const rows=[];
+    for(const [id,row] of Object.entries(value)){
+      if(!ref(id)||!Array.isArray(row)||row.length<4||row.length>5)continue;
+      const [date,score,max,...ids]=row;
+      if(!day(date)||!mark(score,max)||score===max||!ids.every(i=>skills.has(i))||new Set(ids).size!==ids.length)continue;
+      rows.push([id,[date,score,max,...ids]]);
+    }
+    if(rows.length)return Object.fromEntries(rows.sort((a,b)=>b[1][0]-a[1][0]).slice(0,24));
+  }
+  // The synced profile carries the last seven days of completed rounds.
+  // An older signal could outlive the record of a successful response.
+  const horizon=7;
+  function note(state,id,today,score,max,meta,result){
+    if(!ref(id)||!day(today)||!mark(score,max))return '';
+    const recent=clean(state.pastFocus)||{};
+    for(const key in recent)if(key===id||today-recent[key][0]>=horizon||recent[key][0]>today)delete recent[key];
+    const targets=new Set();
+    if(score<max&&result?.score===score&&result.max===max&&Array.isArray(result.parts)&&Array.isArray(meta?.chapters)){
+      const rules=meta.chapters.filter(Number.isInteger).flatMap(n=>operations[n]||[]);
+      const gaps=result.parts.filter(p=>mark(p?.score,p?.max)&&p.score<p.max)
+        .sort((a,b)=>(b.max-b.score)-(a.max-a.score));
+      for(const gap of gaps){
+        const text=words([gap.loss,gap.fix].filter(s=>typeof s==='string').map(s=>s.slice(0,1200)).join(' '));
+        const namesSkill=id=>{
+          const name=words(skillName(id));
+          return name&&(' '+text+' ').includes(' '+name+' ');
+        };
+        const match=rules.find(([id])=>namesSkill(id)||(assembly[id]&&namesSkill(assembly[id])))||
+          rules.find(([,pattern])=>pattern.test(text));
+        if(!match)continue;
+        targets.add(match[0]);
+        if(assembly[match[0]])targets.add(assembly[match[0]]);
+        if(targets.size>=2)break;
+      }
+    }
+    const ids=[...targets].slice(0,2);
+    if(ids.length)state.pastFocus=clean({[id]:[today,score,max,...ids],...recent});
+    else if(Object.keys(recent).length)state.pastFocus=recent;
+    else delete state.pastFocus;
+    const next=ids.find(i=>current(state,i)&&!window.GuestRecall.mastered(state,i));
+    return next===undefined?'':skillName(next);
+  }
+
+  function paperGaps(state,today){
+    const result=new Map();
+    for(const [ref,[date,score,max,...ids]] of Object.entries(clean(state.pastFocus)||{})){
+      const age=today-date;
+      if(age<0||age>=horizon)continue;
+      for(const id of ids){
+        // Retire a suggestion after independent recall. Never repeat it
+        // tomorrow just because a second paper tested the same operation.
+        let cleared=false;
+        for(let d=today;d>=date;d--){
+          const rows=state.logs?.[d];
+          if(!state.days?.includes(d)||!window.PaperFocus.complete(rows))continue;
+          const r=rows.find(r=>r.id===id);
+          if(r&&(d>=today-1||r.correct&&r.hintUsed===false)){cleared=true;break;}
+        }
+        if(cleared)continue;
+        const priority=3+(1-score/max)*(1-age/horizon)*(id===ids[0]?1:0.8);
+        const [,series,paper,q]=ref.toUpperCase().split('_');
+        const reason='Review '+series+'/'+paper+' '+q;
+        if(!result.has(id)||result.get(id).priority<priority)result.set(id,{id,priority,reason,day:date});
+      }
+    }
+    return result;
+  }
+
+  // Reuse the existing optional slot only after daily goals and priority
+  // reviews. A fresh question never counts as an extra check-in.
+  function topicReview(state,today,rows){
+    const gaps=[...paperGaps(state,today).values()].sort((a,b)=>b.priority-a.priority);
+    for(const gap of gaps){
+      const id=topics[gap.id];
+      if(!id)continue;
+      const item=window.RecapG11?.find(t=>t.id===id);
+      const prior=rows[id];
+      if(!item||prior&&(prior.day>=gap.day||prior.wins?.length===3||prior.pending?.length||
+        prior.day+(prior.step===2?7:1)>today))continue;
+      return {type:'topic',due:today,item:{id:'paper/'+id+'/'+gap.day,topics:[id]},
+        name:gap.reason,label:'Practise '+item.name};
+    }
+    return null;
+  }
+
   function misses(state,id,optional=false){
     const rows=state.skillMisses?.[id];
     if(!Array.isArray(rows))return 0;
@@ -50,13 +222,17 @@ window.PersonalReview=(()=>{
   function suggestions(state,today,pool){
     const last=recent(state,today),recall=window.GuestRecall;
     const active=new Set(recall.queue(state,today).filter(r=>r.status!=='kept').map(r=>r.id));
-    const options=[];
+    const options=[],gaps=paperGaps(state,today);
     for(const id of pool){
       if(!current(state,id)||active.has(id)||recall.mastered(state,id))continue;
       const cards=window.GoalCard.cardsFor(id);
       if(cards.includes(state.goalCards?.[today]))continue;
       const attempt=last.get(id);
       if(attempt?.day===today)continue;
+      if(gaps.has(id)){
+        options.push(gaps.get(id));
+        continue;
+      }
       if(attempt?.helped){
         options.push({id,reason:'Used a hint',priority:3,day:attempt.day});
         continue;
@@ -104,5 +280,5 @@ window.PersonalReview=(()=>{
     const choice=first?scheduled(state,today,first):suggestions(state,today,ids)[0];
     return choice?{id:choice.id,reason:choice.reason}:null;
   }
-  return Object.freeze({order,personalise,focus});
+  return Object.freeze({order,personalise,focus,clean,note,topicReview});
 })();

@@ -24,7 +24,7 @@ def asset_url(site, name):
     return f'./{name}?v={fingerprint}'
 
 
-def build(out, config):
+def build(out, config, *, school_marking=False):
     if set(config) != {'project', 'key'} or config['project'] != PROJECT or not re.fullmatch(
             r'AIza[0-9a-zA-Z_-]{35}', config['key']):
         raise ValueError('Expected only the class project ID and public Firebase Web API key')
@@ -32,6 +32,9 @@ def build(out, config):
     source = build_pages.ROOT / 'deploy/vercel'
     public = (source / 'cloud.js').read_text('utf-8')
     public = public.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', config['key'])
+    if school_marking:
+        public = build_pages._replace(public, '/*SCHOOL_MARKING*/null',
+                                      (source / 'practice-assist.js').read_text('utf-8').strip())
     public = build_pages._replace(public, '/*CLASS_WEEKS*/null',
                                   (source / 'weekly-cloud.js').read_text('utf-8').strip())
     modules = ['clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',

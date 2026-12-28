@@ -153,6 +153,15 @@ window.CleanProfile = (() => {
         if(++count===970)break;
       }
       if(count)clean.pastScores=scores;
+      // Keep only dated numeric skill links for a matching score. Feedback,
+      // students' free text and the marking material stay out of the profile.
+      const focus=window.PersonalReview?.clean?.(own(state,'pastFocus'));
+      if(focus){
+        for(const [id,[,score,max]] of Object.entries(focus)){
+          if(scores[id]?.[0]!==score||scores[id]?.[1]!==max)delete focus[id];
+        }
+        if(Object.keys(focus).length)clean.pastFocus=focus;
+      }
     }
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);

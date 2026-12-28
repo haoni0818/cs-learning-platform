@@ -177,6 +177,14 @@ window.TopicReview=(()=>{
       if(fromToday&&followUp?.length){
         const list=followUp.map(id=>bank.find(t=>t.id===id));
         if(list.every(Boolean)&&list.length<=3)return launch(list);
+        // Chapter 19 also tests foundational ADTs. Only a current personal
+        // suggestion may open a single cross-course item. The report and
+        // teacher-code paths remain scoped to the signed-in class bank.
+        if(bank===window.RecapG12&&followUp.length===1){
+          const next=engine.ready(state,day(),'g12')?.item.topics;
+          const t=window.RecapG11.find(t=>t.id===followUp[0]);
+          if(t&&next?.length===1&&next[0]===t.id)return launch([t]);
+        }
       }
       if(cloud)try{
         const ids=await cloud.reviewCode();

@@ -439,14 +439,16 @@
         openTab('skills');home();
         app.querySelector('.past-entry')?.focus();
       },
-      save(id,score,max){
+      save(id,score,max,result=null,meta=null){
         if(!persistent||!profiles.cloud||!Number.isInteger(score)||score<0||
             !Number.isInteger(max)||max<1||max>75||score>max||
             !/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id))return false;
-        const before=state.pastScores;
+        const before=state.pastScores,focus=state.pastFocus;
         state.pastScores={...before,[id]:[score,max]};
-        if(save())return true;
+        const skill=window.PersonalReview?.note(state,id,day(),score,max,meta,result);
+        if(save())return skill||true;
         state.pastScores=before;
+        state.pastFocus=focus;
         return false;
       }
     });

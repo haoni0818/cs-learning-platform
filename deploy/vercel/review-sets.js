@@ -127,7 +127,7 @@ window.ReviewSets=(()=>{
       const row=rows[t.id];
       return row&&row.wins?.length!==3&&row.day+(row.step===2?7:1)<=day;
     });
-    if(!due.length)return null;
+    if(!due.length)return window.PersonalReview?.topicReview?.(state,day,rows)??null;
     const batch=select(due,rows,day);
     const first=batch[0];
     const dates=batch.map(t=>rows[t.id].day+(rows[t.id].step===2?7:1));

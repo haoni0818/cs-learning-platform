@@ -1111,7 +1111,9 @@ window.ClassCloud=(()=>{
       live();
       return {images:[...first.images,...rest.flatMap(c=>c.images)]};
     }
-    return Object.freeze({list,question,attempt,scheme});
+    const marking=/*SCHOOL_MARKING*/null;
+    const ai=a.role==='student'&&marking?marking({a,token,check,live}):{};
+    return Object.freeze({list,question,attempt,scheme,...ai});
   }
   async function compactImage(k,encoded){
     if(typeof encoded!=='string')return null;
