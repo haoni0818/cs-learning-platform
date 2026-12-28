@@ -221,6 +221,7 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        if (cloud.includesTest) el('class-heading').textContent = 'Class homework · Test accounts included';
         window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();

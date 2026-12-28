@@ -88,5 +88,5 @@ test('The teacher gets anonymous counts from recent valid shares, never a studen
     {course:'g12',topics:{processor:{day:today,result:'retry'}}}
   ]);
   assert.deepEqual(calls.map(c=>c.url.pathname.split('/').pop()),['members','topicShares']);
-  assert.deepEqual(calls[0].url.searchParams.getAll('mask.fieldPaths'),['role','course']);
+  assert.deepEqual(calls[0].url.searchParams.getAll('mask.fieldPaths'),['role','course','preview']);
 });

@@ -11,23 +11,40 @@ const str=stringValue=>({stringValue});
 const answers={book:'first',log:'second',clauses:'third',rules:'fourth',trace:'fifth',program:'sixth'};
 const fields={uid:str(uid),version:{integerValue:'1'},answers:{mapValue:{fields:
   Object.fromEntries(Object.entries(answers).map(([k,v])=>[k,str(v)]))}},received:{timestampValue:stamp}};
-async function fixture(course='g12',role='student'){
+async function fixture(course='g12',role='student',query='',preview=false){
   const replies=[],calls=[],window={G12Week:{items:Object.keys(answers).map(id=>({id}))}};
   async function fetch(url,options){
     const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
     if(url.includes('accounts:signInWithPassword?'))return reply({localId:uid,idToken:'fixture'});
-    if(url.endsWith('/members/'+uid))return reply({fields:{role:str(role),code:str(code),course:str(course)}});
+    if(url.endsWith('/members/'+uid))return reply({fields:{role:str(role),code:str(code),course:str(course),preview:{booleanValue:preview}}});
     calls.push({url:url.split('/documents').at(-1),body:options.body&&JSON.parse(options.body)});
     if(!replies.length)throw Error('Unexpected call');
     const data=replies.shift();
     return typeof data==='number'?reply({},data):reply(data);
   }
-  vm.runInNewContext(client,{window,fetch,location:{href:'https://example.invalid/'},URL,AbortController,
+  vm.runInNewContext(client,{window,fetch,location:{href:'https://example.invalid/'+query},URL,AbortController,
     setTimeout,clearTimeout,sessionStorage:{removeItem(){}}});
   const api=window.ClassCloud;
   await api[role+'Login'](code,'fixture');
   return {api,calls,replies};
 }
+test('only teachers can opt into a roster that includes test work',async()=>{
+  const testStudent={name:'members/'+uid,fields:{role:str('student'),course:str('g12'),code:str(code),preview:{booleanValue:true}}};
+  const enrolled={name:'members/regular',fields:{role:str('student'),course:str('g12'),code:str('CS-BBBBBBBB')}};
+  for(const show of [false,true]){
+    const {api,calls,replies}=await fixture('g11','teacher',show?'?includeTest=1':'');
+    replies.push({documents:[enrolled,testStudent]},{documents:[{name:'versions/'+uid+'_1',fields,updateTime:stamp}]},{},{});
+    const rows=await api.g12Roster();
+    assert.equal(api.includesTest,show);
+    assert.equal(rows.length,show?2:1);
+    assert.equal(rows.filter(row=>row.versions.length).length,show?1:0);
+    if(!show)assert.match(calls[0].url,/mask.fieldPaths=preview/);
+  }
+  const {api}=await fixture('g12','student','?includeTest=1',true);
+  assert.equal(api.includesTest,false);
+  assert.equal(api.previewStudent,true);
+  await assert.rejects(api.g12Roster());
+});
 test('course membership selects the homework, independently of the chapter',async()=>{
   const {api,calls}=await fixture('g11');
   assert.equal(api.g12,false);

@@ -2095,7 +2095,9 @@
     if(!unlock)roundActions(end,missed);
     const activity=slot==='daily'?'daily':'practice';
     const ratingId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-    window.RoundRating.mount(end,{activity,cloud:!!window.ClassCloud,submit:async(stars,comment)=>{
+    // These ratings are anonymous, so a test entry could never be separated
+    // from genuine class feedback once submitted.
+    if(!window.ClassCloud?.previewStudent)window.RoundRating.mount(end,{activity,cloud:!!window.ClassCloud,submit:async(stars,comment)=>{
       if(window.ClassCloud)return window.ClassCloud.rate(ratingId,activity,stars,comment);
       const original=state.ratings||[];
       const date=new Date(day()*86400000).toISOString().slice(0,10);

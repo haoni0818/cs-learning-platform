@@ -320,7 +320,7 @@ test('teacher joins drafts and feedback to the exact roster receipt and rejects 
   assert.deepEqual(plain(joined),{roster:[profile,'CS-BBBBBBBB'],homework:[{profile,versions:[
     {...row(1),feedback:{version:1,items,stamp}},{...row(2),draft:{version:2,items:partial,stamp}}
   ]}]});
-  assert.match(calls[0].path,/^\/members\?.*mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course$/);
+  assert.match(calls[0].path,/^\/members\?.*mask.fieldPaths=role&mask.fieldPaths=code&mask.fieldPaths=course&mask.fieldPaths=preview$/);
   await assert.rejects(roster([],[],[],profile),/Duplicate/);
   await assert.rejects(roster([{...receipt(1),name:root+key('handins',2)}]),/Invalid submission/);
 });
