@@ -9261,7 +9261,7 @@ window.P3Round = (() => {
       const offline=document.getElementById('offline-bank');
       if(offline)topics=JSON.parse(offline.textContent).topics;
       else{
-        const res=await fetch('./bank.json?v=534459235649');
+        const res=await fetch('./bank.json?v=d80fe9a508f0');
         if(!res.ok)throw Error();
         topics=(await res.json()).topics;
       }

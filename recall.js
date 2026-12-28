@@ -10669,6 +10669,12 @@ window.PaperPack=(()=>{
   }
 
   function parsePack(input) {
+    return readPack(input,false);
+  }
+
+  // Only the authenticated class adapter can supply a lossless transport
+  // variant. Private files and the public parsePack API stay PNG-only.
+  function readPack(input,fromCloud) {
     valid(keys(input,['format','title','items']) && input.format==='cs-paper-pack-v1');
     const {title,items}=input;
     valid(typeof title==='string' && title.trim()===title &&
@@ -10683,7 +10689,13 @@ window.PaperPack=(()=>{
       valid(Number.isInteger(marks) && marks>0 && marks<=100);
       valid(Array.isArray(images) && images.length===1);
       seen.add(id);
-      return {id,marks,...png(images[0])};
+      const url=images[0];
+      if(fromCloud&&typeof url==='string'&&url.startsWith('data:image/webp;base64,')){
+        const {width,height,blob}=window.ClassCloud.losslessImage(url);
+        valid(blob.type==='image/webp');
+        return {id,marks,width,height,blob};
+      }
+      return {id,marks,...png(url)};
     });
     return {title,items:questions};
   }
@@ -11083,6 +11095,9 @@ window.PaperPack=(()=>{
       // A corrupt later question must not leave an unusable assignment.
       for(const item of data.items){
         if(!anchor.isConnected)return;
+        // The cloud adapter already decoded each WebP and chose a PNG
+        // fallback where necessary. The displayed page is checked again.
+        if(item.blob.type==='image/webp')continue;
         (await decode(item)).close();
       }
       if(!anchor.isConnected)return;
@@ -11178,7 +11193,7 @@ window.PaperPack=(()=>{
           valid(Array.isArray(result?.versions));
           draftUnavailable=!!result.draftUnavailable;
           automatic=result.automatic||[];
-          await open(parsePack(result.pack),result.versions,status,result.feedback,result.feedbackUnavailable,result.received,result.accountDraft);
+          await open(readPack(result.pack,true),result.versions,status,result.feedback,result.feedbackUnavailable,result.received,result.accountDraft);
         }catch{
           if(!status.isConnected)return;
           status.textContent='Could not open the class paper. Check your sign-in and connection, then try again.';

@@ -719,10 +719,49 @@ window.ClassCloud=(()=>{
     return iso.slice(0,19)===value.slice(0,19)?iso:null;
   }
   const imagePath=k=>paperPath+'/items/'+k;
-  async function paperBatch(a,paths,headersOnly){
+  // PaperParts uses the original pixel coordinates for each answer area.
+  const paperSizes={
+    '9618_s24_13_q1':[1429,1756],'9618_w22_13_q9':[1325,984],
+    '9618_w23_12_q3':[1325,1593],'9618_s25_12_q2':[1429,1738],
+    '9618_s22_11_q1':[1325,1306],'9618_s23_12_q4':[1325,1320],
+    '9618_s26_13_q6':[1429,3138],'9618_w25_11_q1':[1429,3494]
+  };
+  const webpPrefix='data:image/webp;base64,';
+  function losslessImage(url){
+    const invalid=()=>Error('Invalid lossless question image.');
+    if(typeof url!=='string'||url.length>400000||!url.startsWith(webpPrefix))throw invalid();
+    const encoded=url.slice(webpPrefix.length),binary=atob(encoded);
+    // One VP8L chunk only. No animation, profile, metadata or trailing data.
+    if(binary.length<26||btoa(binary)!==encoded||binary.slice(0,4)!=='RIFF'||
+      binary.slice(8,16)!=='WEBPVP8L'||binary.charCodeAt(20)!==47)throw invalid();
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+    const view=new DataView(bytes.buffer),size=view.getUint32(16,true),bits=view.getUint32(21,true);
+    const width=1+(bits&16383),height=1+((bits>>>14)&16383);
+    if(view.getUint32(4,true)!==bytes.length-8||size<6||size+20+size%2!==bytes.length||
+      (size%2&&bytes[bytes.length-1]!==0)||(bits>>>29)!==0||
+      width>12000||height>12000||width*height>16000000)throw invalid();
+    return {width,height,blob:new Blob([bytes],{type:'image/webp'})};
+  }
+  async function compactImage(k,encoded){
+    if(typeof encoded!=='string')return null;
+    const url=webpPrefix+encoded;
+    try{
+      const {width,height,blob}=losslessImage(url),[w,h]=paperSizes[k];
+      if(width!==w||height!==h)return null;
+      const bitmap=await createImageBitmap(blob);
+      try{return bitmap.width===w&&bitmap.height===h?url:null;}
+      finally{bitmap.close();}
+    }catch{return null;}
+  }
+  function checkPaperItem(k,fields){
+    if(fields?.id?.stringValue!==k||Number(fields?.marks?.integerValue)!==paperMaxima[k])
+      throw Error('Paper order has changed.');
+  }
+  async function paperBatch(a,paths,field){
     const names=new Set(paths.map(path=>documents+path));
     const fieldPaths=['format','title','ids','id','marks'];
-    if(!headersOnly)fieldPaths.push('images');
+    if(field)fieldPaths.push(field);
     const rows=await classRequest(a,':batchGet','POST',{documents:[...names],mask:{fieldPaths}});
     // Firestore can return these in any order. A missing, duplicated or
     // unrecognised row must never be filled from a previously opened pack.
@@ -732,23 +771,47 @@ window.ClassCloud=(()=>{
       const doc=row?.found;
       if(!doc||!names.delete(doc.name)||!Number.isFinite(Date.parse(doc.updateTime)))
         throw Error('Incomplete question set.');
-      found.set(doc.name.slice(documents.length),doc);
+      const path=doc.name.slice(documents.length);
+      if(path!==paperPath)checkPaperItem(id(doc),doc.fields);
+      found.set(path,doc);
     }
     if(names.size)throw Error('Incomplete question set.');
     return found;
   }
   async function fetchQuestions(a,cache){
     const paths=[paperPath,...paperIds.map(imagePath)];
+    const field=typeof createImageBitmap==='function'?'webp':'images';
+    const images=new Map();
     let docs;
     try{
       // Always re-authorise all nine documents online. On a repeat open
       // only transfer the small fields and compare exact server versions.
-      docs=await paperBatch(a,paths,!!cache.images);
+      docs=await paperBatch(a,paths,cache.images?null:field);
       if(cache.images){
         const changed=paths.slice(1).filter(path=>cache.images.get(path)?.stamp!==docs.get(path).updateTime);
         if(changed.length){
-          const updated=await paperBatch(a,changed,false);
+          const updated=await paperBatch(a,changed,field);
           for(const [path,doc] of updated)docs.set(path,doc);
+        }
+      }
+      if(field==='webp'){
+        const missing=[];
+        // Decode one scan at a time so a phone never holds eight full
+        // bitmaps. A missing or unusable alternative needs only its own PNG.
+        for(const k of paperIds){
+          if(account!==a)throw Error('Signed out');
+          const path=imagePath(k),doc=docs.get(path);
+          if(cache.images?.get(path)?.stamp===doc.updateTime)continue;
+          const image=await compactImage(k,doc.fields?.webp?.bytesValue);
+          if(image)images.set(path,{stamp:doc.updateTime,image});
+          else missing.push(path);
+        }
+        if(missing.length){
+          const originals=await paperBatch(a,missing,'images');
+          for(const [path,doc] of originals){
+            if(docs.get(path).updateTime!==doc.updateTime)throw Error('The paper changed. Reopen it.');
+            docs.set(path,doc);
+          }
         }
       }
     }catch(error){
@@ -756,9 +819,12 @@ window.ClassCloud=(()=>{
       // The batch can exceed a rules access-call limit. Fall back to
       // authorised individual reads only, first verifying the manifest.
       paperImages.delete(a);
+      images.clear();
       const get=async path=>{
-        const doc=await classRequest(a,path,'GET');
+        const mask=path===paperPath?'':'?mask.fieldPaths=id&mask.fieldPaths=marks&mask.fieldPaths=images';
+        const doc=await classRequest(a,path+mask,'GET');
         if(doc.name!==documents+path)throw Error('Unexpected paper reference.');
+        if(path!==paperPath)checkPaperItem(id(doc),doc.fields);
         return [path,doc];
       };
       docs=new Map([await get(paperPath),...await Promise.all(paths.slice(1).map(get))]);
@@ -769,16 +835,17 @@ window.ClassCloud=(()=>{
     if(meta.format.stringValue!=='cs-paper-pack-v1'||ids.length!==paperIds.length||
        new Set(ids).size!==paperIds.length||ids.some(k=>!paperIds.includes(k)))
       throw Error('Unexpected paper reference.');
-    const images=new Map();
     const items=ids.map(k=>{
       const path=imagePath(k),{fields:f,updateTime:stamp}=docs.get(path);
-      if(f.id.stringValue!==k||Number(f.marks.integerValue)!==paperMaxima[k])throw Error('Paper order has changed.');
-      const prior=cache.images?.get(path),values=f.images?.arrayValue?.values;
-      const image=prior&&prior.stamp===stamp?prior.image:values?.length===1&&values[0].stringValue;
-      if(typeof image!=='string'||!image.startsWith('data:image/png;base64,iVBORw0KGgo')||image.length>400000)
-        throw Error('Invalid question image.');
-      images.set(path,{stamp,image});
-      return {id:k,marks:paperMaxima[k],images:[image]};
+      const prior=images.get(path)||cache.images?.get(path);
+      if(prior&&prior.stamp===stamp)images.set(path,prior);
+      else{
+        const values=f.images?.arrayValue?.values,image=values?.length===1&&values[0].stringValue;
+        if(typeof image!=='string'||!image.startsWith('data:image/png;base64,iVBORw0KGgo')||image.length>400000)
+          throw Error('Invalid question image.');
+        images.set(path,{stamp,image});
+      }
+      return {id:k,marks:paperMaxima[k],images:[images.get(path).image]};
     });
     if(account!==a)throw Error('Signed out');
     cache.images=images;
@@ -2057,7 +2124,7 @@ function weekly(course){
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
     assist:localAssistant(),classSite:'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
-    paperQuestions:()=>questions(classMember('teacher')),
+    paperQuestions:()=>questions(classMember('teacher')),losslessImage,
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     resume,persist,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,

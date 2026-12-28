@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fhVvgfASSUoy0RPw4H5FvBJUx2wPRAMqsHOO1B297Qs='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ekq7VOGctfJSXAT6WNYkWDN1V2q97FZTKcwr7/Ekiu0='; style-src 'sha256-nF6bsS4TM6UYmcnU50GM9izXHYkxrEO/v5EsJwMSh24='; img-src data:; connect-src https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://securetoken.googleapis.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1806,7 +1806,7 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
   </div>
 </section>
 </main>
-<script src="./cloud.js?v=534459235649"></script>
+<script src="./cloud.js?v=d80fe9a508f0"></script>
 <script>(() => { 'use strict';
 'use strict';
 
@@ -7478,6 +7478,12 @@ window.PaperCardTeacher=(()=>{
         }});
     }
   }
+  function validImage(url){
+    if(typeof url!=='string')return false;
+    if(url.startsWith('data:image/webp;base64,'))
+      return cloud.losslessImage?.(url)?.blob?.type==='image/webp';
+    return url.length<2800000&&/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(url);
+  }
   async function questions(){
     const ticket=++request;
     const menu=el('paper-question'),ids=selected.code?Object.keys(rows.get(selected.code)[0].answers):[];
@@ -7515,7 +7521,7 @@ window.PaperCardTeacher=(()=>{
           new Set(items.map(q=>q.id)).size!==items.length ||
           !items.every(q=>(ids.length?ids.includes(q.id):questionId(q.id)) && Number.isInteger(q.marks) && q.marks>0 && q.marks<=100 &&
             Array.isArray(q.images) && q.images.length && q.images.length<=12 &&
-            q.images.every(s=>typeof s==='string' && s.length<2800000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(s))))throw Error();
+            q.images.every(validImage)))throw Error();
       pack=items;
     }catch(err){
       if(ticket!==request||dashboard.hidden||expired(err))return;
