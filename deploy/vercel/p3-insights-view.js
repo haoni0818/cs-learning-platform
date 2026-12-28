@@ -43,7 +43,7 @@ window.P3InsightsView=(()=>{
     function key(x,y,c,label){rect(x,y-6,13,13,c,3);text(label,x+21,y,16,grey,550)}
     const date=dayLabel(s.today),prefix=mode==='week'?'G11 + G12':'G12  /  PAPER 3';
     const period=mode==='week'||mode==='bank'?date:(s.start?dayLabel(s.start)+' – ':t('截至 ','Through '))+date;
-    const foot=mode==='bank'?t('统计范围为 G12 Paper 3 整套快练。原始闪卡由 Zhao Jiachen 贡献。','Full G12 Paper 3 practice pack. Original flashcards contributed by Zhao Jiachen.'):
+    const foot=mode==='bank'?t('统计范围为 G12 Paper 3 整套快练。原始闪卡由班级成员贡献。','Full G12 Paper 3 practice pack. Original flashcards contributed by the class.'):
       kind==='demo'?t('模拟数据仅供演示，不能作为学生表现。','Synthetic records for demonstrations only.'):
       kind==='snapshot'?t('数据来源为 Firebase Authentication 和 Firestore 的班级汇总。','Based on aggregate Firebase Authentication and Firestore records.'):
       t('来源为 Firestore 教师端汇总，日期按上海时间计算。','Based on Firestore class totals. Dates use Shanghai time.');

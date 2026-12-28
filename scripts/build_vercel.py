@@ -4,7 +4,6 @@ The answers are intentionally public. Never use this bundle as evidence for mark
 No school API, student files, environment secrets or past-paper bank are needed.
 """
 import argparse
-from base64 import b64encode
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -23,8 +22,7 @@ from scripts import guest_python
 from starter_cards import CONCEPT_CARDS
 
 
-AVATAR = "jenny-jia.webp"
-SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json", AVATAR)
+SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json")
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 SCENES = ("coast.svg", "grove.svg", "starlight.svg")
 PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json"))
@@ -94,14 +92,6 @@ def _file(relative):
     if path.resolve(strict=True) != path or not path.is_file():
         raise ValueError(f"Expected a regular source file at {relative}")
     return path.read_bytes()
-
-
-def inline_avatar(script):
-    """Keep the teacher and offline pages self-contained under their existing CSP."""
-    url = "./" + AVATAR
-    if script.count(url) != 1:
-        raise ValueError("Expected a single contributor avatar URL")
-    return script.replace(url, "data:image/webp;base64," + b64encode(_file("deploy/vercel/" + AVATAR)).decode("ascii"))
 
 
 def pin_python_runner(script, frame):

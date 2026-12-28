@@ -74,7 +74,7 @@ footer{color:#526a76;font-size:13px;margin:19px auto;line-height:1.8}
 <details class="box" id="report"><summary>查看试刷记录 <small>只统计这个浏览器里的练习</small></summary>
 <p>首次核对正确、改后答对、查看解法和自行核对分开显示。开放题不计入自动判对。每题保留首次和最近一次结果，标记是否用过提示或解法，不保存输入的文本。</p>
 <div class="p3-round" id="log"></div></details>
-<footer>根据 Zhao Jiachen 的 Paper 3 闪卡整理。题库包含 305 张短卡和 55 道常规练习。<br>本页无需登录，断网可用。记录保存在当前浏览器。换设备前请复制选题码。</footer>
+<footer>根据班级成员的 Paper 3 闪卡整理。题库包含 305 张短卡和 55 道常规练习。<br>本页无需登录，断网可用。记录保存在当前浏览器。换设备前请复制选题码。</footer>
 </main>
 <script type="application/json" id="pack">'''+compact(source).replace('<','\\u003c')+'''</script>
 <script>

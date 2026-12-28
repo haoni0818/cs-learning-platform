@@ -37,7 +37,7 @@ function fixture(){
     if(!settings.cards)throw Error('offline');
     return {cards:settings.cards};
   }};
-  const window={ClassCloud:cloud,PaperCardPack:{author:'Zhao Jiachen'}};
+  const window={ClassCloud:cloud,PaperCardPack:{author:'the class'}};
   vm.runInNewContext(source,{window,document,Date:{now:()=>settings.clock},
     MutationObserver:class{observe(){} disconnect(){}}});
   function mount(mistakes=false){
@@ -74,14 +74,14 @@ test('only a current G12 learner can open a non-empty publication',async()=>{
 test('the shelf and review dialog credit the writer without persisting a name',async()=>{
   const f=fixture();
   f.mount();await tick();
-  assert.equal(f.find('paper-card-credit').text,'Cards by Zhao Jiachen');
+  assert.equal(f.find('paper-card-credit').text,'Cards by the class');
   f.click('paper-shelf-open');
   const panel=f.find('paper-shelf-dialog');
-  assert.equal(panel.children.filter(c=>c.text==='Cards by Zhao Jiachen').length,1);
+  assert.equal(panel.children.filter(c=>c.text==='Cards by the class').length,1);
   f.click('Show answer');f.click('Again');
-  assert.doesNotMatch(JSON.stringify(f.state),/Zhao|Jiachen/);
+  assert.doesNotMatch(JSON.stringify(f.state),/the class/);
   f.stop();f.mount(true);await tick();
-  assert.equal(f.find('paper-card-credit').text,'Cards by Zhao Jiachen');
+  assert.equal(f.find('paper-card-credit').text,'Cards by the class');
 });
 
 test('due cards come first, a paused round resumes, and ratings leave daily goals unchanged',async()=>{

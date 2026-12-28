@@ -19,7 +19,7 @@ const pack = browser.PaperCardPack;
 
 test('A teacher imports the whole revision. The shelf can read a subset or a withdrawal.', async () => {
   const imported = await pack.load('\ufeff'+JSON.stringify({cards:cards.slice().reverse(),commit}));
-  assert.equal(pack.author,'Zhao Jiachen');
+  assert.equal(pack.author,'the class');
   assert.ok(!JSON.stringify(imported.cards).includes(pack.author));
   assert.equal(JSON.stringify(imported.cards),JSON.stringify(cards));
   assert.ok(Object.isFrozen(imported.cards[0]));

@@ -220,7 +220,7 @@ def render():
         (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "topic-catalog.js").read_text("utf-8"),
         (assets / "teacher-topics.js").read_text("utf-8"),
-        build_vercel.inline_avatar((assets / "answer-editors.js").read_text("utf-8")),
+        (assets / "answer-editors.js").read_text("utf-8"),
         (assets / "exam-layout.js").read_text("utf-8"),
         (assets / "weekly.js").read_text("utf-8"),
         (assets / "weekly-python.js").read_text("utf-8"),

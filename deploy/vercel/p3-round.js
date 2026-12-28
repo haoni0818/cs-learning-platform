@@ -151,7 +151,7 @@ window.P3Round = (() => {
       div(left,'eyebrow',report?'PAPER 3  /  REVIEW':'PAPER 3  /  QUICK ROUND');
       const next=plan(items,rows(),today(),'', '',!!report);
       put(left,'h2','',report?retry+' to revisit':caption(next)||'Caught up for now');
-      div(left,'hint','Based on flashcards by Zhao Jiachen');
+      div(left,'hint','Based on flashcards by the class');
       btn(line,report?'Review now':'Choose round',()=>load(true),'primary');
       if(preview)dashboard(tile);
     }

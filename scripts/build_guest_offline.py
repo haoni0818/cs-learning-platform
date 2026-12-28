@@ -54,7 +54,7 @@ def _render(bundle):
     for scene in build_vercel.SCENES:
         name = Path(scene).stem
         art[name] = icon(name)
-    recall = build_vercel.inline_avatar(read("recall.js"))
+    recall = read("recall.js")
     # Python requires a separate sandboxed frame and an on-demand runtime.
     # Keep both out of the legacy one-file export with its network ban.
     for name in ("python-client.js", "oop-tasks.js", "oop.js"):

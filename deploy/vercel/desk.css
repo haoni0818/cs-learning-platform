@@ -71,8 +71,6 @@ textarea.sd-code,.wk textarea.sd-code{font:16px/1.5 Consolas,ui-monospace,monosp
 .sd-closed{grid-column:1/-1}
 .sd-private{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;cursor:pointer}
 .sd-private input{width:18px;height:18px;accent-color:var(--leaf,#096a55);flex:none}
-.sd-avatar{display:block;flex:none;object-fit:cover;border-radius:50%;outline:1px solid #173a361a;outline-offset:-1px}
-.worked .sd-contributor{display:flex;align-items:center;gap:12px;text-wrap:balance}
 .sd-credit,.wk .sd-credit,.library .sd-credit{display:flex;align-items:center;gap:7px;color:#45645f;font:400 13px/1.45 system-ui,sans-serif;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
 .sd-credit>span{text-wrap:balance}
 .sd-credit strong,.wk .sd-credit strong,.library .sd-credit strong{display:inline;color:#056852;font-size:inherit;font-weight:680;white-space:nowrap}
