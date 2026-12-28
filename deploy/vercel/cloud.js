@@ -177,10 +177,12 @@ window.ClassCloud=(()=>{
       stars:num(stars),comment:str(comment)}},currentDocument:{exists:false},updateTransforms:transform};
     await request(rest+':commit','POST',{writes:[write]},await token(account||anonymous));
   }
-  async function list(a,collection,fields=[]){
+  async function list(a,collection,fields=[],classOnly=false){
     const rows=[];let page;
-    const classList=collection==='members'&&a.role==='teacher'&&!includeTest;
-    if(classList&&fields.length)fields=[...fields,'preview'];
+    // Analytics always use the enrolled class, including on a page where
+    // the teacher has opted into viewing test submissions for marking.
+    const classList=collection==='members'&&a.role==='teacher'&&(!includeTest||classOnly===true);
+    if(classList&&fields.length&&!fields.includes('preview'))fields=[...fields,'preview'];
     const mask=fields.map(field=>'&mask.fieldPaths='+encodeURIComponent(field)).join('');
     do{
       if(account!==a)throw Error('Signed out');
@@ -206,12 +208,16 @@ window.ClassCloud=(()=>{
     const result=await classRequest(a,':commit','POST',{writes:[row]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Check-in unavailable.');
   }
-  async function readGoals(){
+  async function readGoals({dates=false,classOnly=false}={}){
     const a=classMember('teacher');
-    const [members,reports]=await Promise.all([list(a,'members',['role','course','code']),
+    const [members,reports]=await Promise.all([list(a,'members',['role','course','code'],classOnly),
       list(a,'dailyStatus',['daily','card'])]);
     if(a!==account)throw Error('Signed out');
-    const day=String(shanghaiDay());
+    const day=shanghaiDay();
+    // Each field stores a single latest check-in. Keep older dates only
+    // for a caller showing the last report, never as an attendance history.
+    const latest=value=>typeof value==='string'&&/^[1-9]\d{0,6}$/.test(value)&&Number(value)<=day?
+      Number(value):null;
     const byUser=new Map(reports.map(doc=>[id(doc),doc.fields]));
     const roster=[],seen=new Set();
     for(const member of members){
@@ -222,7 +228,10 @@ window.ClassCloud=(()=>{
         throw Error('Invalid class roster.');
       seen.add(code);
       const current=byUser.get(id(member));
-      roster.push({code,course,daily:current?.daily?.integerValue===day,card:current?.card?.integerValue===day});
+      const dailyDay=latest(current?.daily?.integerValue),cardDay=latest(current?.card?.integerValue);
+      const row={code,course,daily:dailyDay===day,card:cardDay===day};
+      if(dates===true)Object.assign(row,{dailyDay,cardDay});
+      roster.push(row);
     }
     return roster.sort((a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code));
   }
@@ -244,9 +253,9 @@ window.ClassCloud=(()=>{
     const result=await classRequest(a,':commit','POST',{writes:[write]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Sharing was not confirmed.');
   }
-  async function readTopicShares(){
+  async function readTopicShares({classOnly=false}={}){
     const a=classMember('teacher'),catalog=window.TopicCatalog;
-    const [members,reports]=await Promise.all([list(a,'members',['role','course']),
+    const [members,reports]=await Promise.all([list(a,'members',['role','course'],classOnly),
       list(a,'topicShares',[...catalog.g11,...catalog.g12].map(t=>t.id))]);
     if(account!==a)throw Error('Signed out');
     const courses=new Map();
@@ -1299,14 +1308,14 @@ window.ClassCloud=(()=>{
     if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'||location.pathname!=='/teacher.html'||
        !/^#assist=[\w-]{43}$/.test(location.hash))return;
     const capability=location.hash.slice(8);
-    history.replaceState(null,'',location.pathname);
+    history.replaceState(null,'',location.pathname+(includeTest?'?includeTest=1':''));
     return async (action,body)=>{
       const a=classMember('teacher');
       if(action!=='preview'&&action!=='grade')throw Error('Unknown action.');
       const auth=await token(a);
       if(account!==a)throw Error('Signed out');
       const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),50000);
+      const timer=setTimeout(()=>controller.abort(),action==='grade'?110000:50000);
       try{
         const r=await fetch('/assist/'+action,{method:'POST',cache:'no-store',credentials:'omit',
           redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
@@ -1326,7 +1335,7 @@ window.ClassCloud=(()=>{
     get previewStudent(){return previewStudent(account);},
     get g12(){return account?.role==='student'&&account.course==='g12';},
     g12Work,g12Roster,g12Mark,g12SaveMarkingDraft,paperCards,publishPaperCards,paperRound,publishRound,recordP3Check,readP3Insights,
-    assist:localAssistant(),
+    assist:localAssistant(),classSite:'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),
     validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,

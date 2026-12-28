@@ -152,5 +152,5 @@
     return {id:id ?? ids[0], reason:'Recall practice'};
   }
 
-  root.GoalCard = Object.freeze({pick,resume,application});
+  root.GoalCard = Object.freeze({pick,resume,application,cardsFor:id=>[...(concepts[id]||[])]});
 })(window);

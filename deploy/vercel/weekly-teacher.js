@@ -28,7 +28,7 @@ window.WeeklyTeacher=(()=>{
   function screen(browsing=false){
     page++;host.replaceChildren();dirty=busy=false;
     const bar=add(host,'div','wk-bar'),tabs=add(bar,'div','wk-buttons');
-    for(const grade of ['g11','g12']){
+    if(!window.TeacherDashboard)for(const grade of ['g11','g12']){
       const btn=action(tabs,grade.toUpperCase(),()=>{if(leave())list(grade,browsing?{bank:true}:null);});
       btn.setAttribute('aria-pressed',String(grade===course));
     }
@@ -81,8 +81,9 @@ window.WeeklyTeacher=(()=>{
         action(bar,'Submissions & checks',()=>open(s),true);
         action(bar,'Class review',()=>open(s,null,true));
         action(bar,'Learning report',()=>open(s,null,'report'));
-        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&location.hostname==='haoni0818.github.io'){
-          const link=new URL('./',location.href);
+        const local=typeof window.ClassCloud.assist==='function';
+        if(!window.ClassCloud.demo&&typeof location!=='undefined'&&(location.hostname==='haoni0818.github.io'||local)){
+          const link=local?new URL(window.ClassCloud.classSite):new URL('./',location.href);
           link.hash='weekly/'+s.course+'/'+W.key(s);
           const copy=action(bar,'Copy student link',async()=>{
             try{
@@ -701,6 +702,9 @@ window.WeeklyTeacher=(()=>{
   function marking(viewer,s,code,v,token,summary){
     add(viewer,'h3','','Teacher feedback');
     add(viewer,'p','wk-sub','AI use is self-reported for each answer. Score the work separately.');
+    const aiHost=!v.feedback&&window.PaperAssist&&add(viewer,'div');
+    const questions=[];
+    let refreshAI;
     const inputs=s.questions.map((question,i)=>{
       const box=add(viewer,'section','wk-box');
       add(box,'strong','','Q'+(i+1)+' · '+s.maxima[i]+(s.maxima[i]===1?' mark':' marks'));
@@ -708,6 +712,9 @@ window.WeeklyTeacher=(()=>{
       const key=B.match(s,i);
       const rubric=C.match(s,i)||(key&&B.get(s.course,key));
       if(rubric)guide(box,rubric);
+      if(aiHost)questions.push({id:'q'+(i+1),number:i+1,marks:s.maxima[i],answer:v.answers[i],
+        material:rubric&&rubric.marks===s.maxima[i]?{course:s.course,question,marks:s.maxima[i],
+          guide:[rubric.answer,rubric.why].filter(Boolean).join('\n')}:null});
       add(box,'pre','wk-answer',v.answers[i]);
       add(box,'p','wk-sub','Student reported · '+(W.uses[v.help[i]]||'Not declared'));
       if(v.process){
@@ -721,12 +728,35 @@ window.WeeklyTeacher=(()=>{
       const options={'':'Choose a mark'};
       for(let n=0;n<=s.maxima[i];n++)options[n]=n+' / '+s.maxima[i];
       const mark=select(box,'Q'+(i+1)+' mark',options,String(v.feedback?.marks[i]??''));
-      mark.onchange=()=>{dirty=true;};
+      mark.onchange=()=>{dirty=true;refreshAI?.();};
       return mark;
     });
     const feedback=field(viewer,'Comment for the student','textarea',v.feedback?.comment||'',900);
     feedback.rows=3;feedback.oninput=()=>{dirty=true;};
     const note=status(viewer);
+    const canSuggest=()=>active(token)&&!busy&&!v.feedback&&aiHost.isConnected;
+    if(aiHost)refreshAI=window.PaperAssist.mountClass?.(aiHost,{
+      sheet:v,version:v.version,questions,active:canSuggest,
+      read(q){
+        const value=inputs[q.number-1].value;
+        return {mark:value===''?null:Number(value),comment:''};
+      },
+      apply(q,mark,text){
+        const input=inputs[q.number-1];
+        if(!canSuggest()||input.value!=='')return false;
+        input.value=String(mark);dirty=true;
+        if(text){
+          const line='Q'+q.number+' · '+text;
+          const next=feedback.value+(feedback.value?'\n':'')+line;
+          if(!feedback.value.split('\n').includes(line)){
+            if(next.length<=900)feedback.value=next;
+            else note('Mark added. The comment box is full. Review the remaining suggestions before returning.',true);
+          }
+        }
+        refreshAI?.();
+        return true;
+      }
+    });
     const send=action(viewer,v.feedback?'Update feedback':'Return feedback',()=>{
       const marks=inputs.map(box=>box.value===''?null:Number(box.value));
       const data={marks,comment:feedback.value.trim()};
@@ -734,6 +764,7 @@ window.WeeklyTeacher=(()=>{
       if(!window.confirm('Return '+W.score(s,data)+' and your comment to '+code+' for V'+v.version+'?'))return;
       run(token,note,()=>api.returnWork(s,code,v.version,data,v.feedback?.stamp),result=>{
         v.feedback={...data,...result};dirty=false;summary();
+        if(aiHost)aiHost.hidden=true;
         note('Feedback returned · '+W.score(s,data));send.textContent='Update feedback';
       });
     },true);

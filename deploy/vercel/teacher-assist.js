@@ -33,11 +33,12 @@ window.PaperAssist=(()=>{
   };
   const errorMessage=e=>Object.hasOwn(errors,e?.code)?errors[e.code]:errors.unavailable;
   const invalid=()=>{throw Object.assign(Error(),{code:'unverified'});};
+  const answerLimit=q=>q.material?.course==='g12'&&!q.material.guide?6000:4000;
   function verifyPreview(q,row){
     if(row?.id!==q.id)invalid();
     if(row.blocked===true)return {blocked:true,answer:''};
     const parts=row.parts;
-    if(row.blocked!==false||typeof row.redacted!=='boolean'||!safe(row.answer,4000)||!row.answer.trim()||
+    if(row.blocked!==false||typeof row.redacted!=='boolean'||!safe(row.answer,answerLimit(q))||!row.answer.trim()||
        !safe(row.ticket,512)||!row.ticket||!safe(row.model,100)||!row.model||
        row.max!==q.marks||!Number.isInteger(row.images)||row.images<0||
        !parts||typeof parts!=='object'||Array.isArray(parts)||
@@ -48,7 +49,7 @@ window.PaperAssist=(()=>{
   function verifyGrade(q,preview,value){
     const {points,mark,comment}=value||{},seen=new Set();
     if(!Array.isArray(points)||points.length!==Object.keys(preview.parts).length||
-       !Number.isInteger(mark)||mark<0||mark>q.marks||!safe(comment,400))invalid();
+       !Number.isInteger(mark)||mark<0||mark>q.marks||!safe(comment,q.material?300:400))invalid();
     let score=0;
     for(const p of points){
       if(typeof p?.part!=='string'||seen.has(p.part)||!Object.hasOwn(preview.parts,p.part)||
@@ -70,8 +71,9 @@ window.PaperAssist=(()=>{
   const owned=r=>sessions.get(r.items)===r.session&&r.ownsSheet();
   const editable=r=>owned(r)&&(!r.editable||r.editable());
   const saved=r=>r.session.seen.get(r.q.id);
+  const currentItem=r=>r.read?r.read():r.items[r.q.id];
   function empty(r){
-    const item=r.items[r.q.id];
+    const item=currentItem(r);
     return item?.mark===null&&item.comment===''&&item.skill===undefined&&
       typeof r.answer==='string'&&r.answer.trim().length>0;
   }
@@ -84,7 +86,7 @@ window.PaperAssist=(()=>{
     add(entry,'summary','AI marking');
     const cloud=window.ClassCloud;
     if(typeof cloud?.assist!=='function'){
-      add(entry,'p','On the teacher computer, open CS Teacher AI.cmd and sign in there. AI marking is available only in that window.');
+      add(entry,'p','On the teacher computer, open CS Teacher AI.cmd and sign in. Select this submission there to preview answers before sending them to OpenAI.');
       return;
     }
     const comparison=Array.isArray(changedIds)&&Number.isInteger(comparedVersion)&&comparedVersion>0&&comparedVersion<version;
@@ -126,6 +128,49 @@ window.PaperAssist=(()=>{
     const parent=host.parentElement;
     parent.oninput=parent.onchange=refresh;
     refresh();
+    return refresh;
+  }
+
+  // Class work has different marking controls but uses the same local-only
+  // preview, confirmation and evidence dialog as the original papers.
+  function mountClass(host,{sheet,version,questions,read,apply,active}){
+    const cloud=window.ClassCloud;
+    if(cloud?.demo||!host||!Array.isArray(questions)||!questions.length)return;
+    const entry=add(host,'details',undefined,'ai-entry');
+    add(entry,'summary','AI marking');
+    if(typeof cloud?.assist!=='function'){
+      add(entry,'p','On the teacher computer, open CS Teacher AI.cmd and sign in. Select this submission there to preview answers before sending them to OpenAI.');
+      return;
+    }
+    const available=()=>entry.isConnected&&active();
+    const supported=questions.filter(q=>q.material);
+    if(!supported.length){
+      add(entry,'p','These questions have no matching marking guide. Mark them manually.');
+      return;
+    }
+    const session=sessionFor(sheet,version);
+    const choices=supported.map(q=>({
+      q,items:sheet,session,ownsSheet:available,label:'Q'+q.number,answer:q.answer,
+      changed:q.changed!==false,read:()=>read(q),apply:(mark,comment)=>apply(q,mark,comment)
+    }));
+    const how=add(entry,'p');
+    const bar=add(entry,'div',undefined,'mark-row');
+    const dialog=reviewDialog(entry,{cloud,active:available,refresh,title:'Version '+version});
+    const check=button(bar,'class-ai-check','',()=>dialog.open(choices.filter(eligible)));
+    const recall=button(bar,'class-ai-recall','Review suggestions',()=>dialog.open(choices.filter(saved),true));
+    if(session.requesting)session.onFinish=refresh;
+    function refresh(){
+      const n=choices.filter(eligible).length,k=choices.filter(saved).length;
+      check.hidden=!n;check.disabled=!n||session.requesting||!dialog.ready();
+      check.textContent='Preview '+count(n,'answer');
+      recall.hidden=!k;recall.disabled=!k||session.requesting||!dialog.ready();
+      recall.textContent='Review suggestions ('+k+')';
+      how.textContent=(n?'Check for personal details before sending. Suggestions fill your draft only.':
+        k?'Review these suggestions again without a new request.':'No new answers to preview.')+
+        ' Skips blanks, existing marks and unchanged answers with prior feedback.'+
+        (supported.length<questions.length?' Mark questions without matching guides manually.':'');
+    }
+    entry.ontoggle=refresh;refresh();
     return refresh;
   }
 
@@ -241,7 +286,7 @@ window.PaperAssist=(()=>{
           const tag=add(label,'small',v.edited?'Edited':v.blocked?'Blocked':!v.ticket?'Check again':
             v.redacted?'Details removed':'Checked locally');
           const text=r.text=add(card,'textarea',undefined,'ai-preview');
-          text.rows=3;text.maxLength=4000;text.value=v.answer;text.spellcheck=false;text.autocomplete='off';
+          text.rows=3;text.maxLength=answerLimit(r.q);text.value=v.answer;text.spellcheck=false;text.autocomplete='off';
           text.setAttribute('aria-label',r.label+' answer for OpenAI');
           if(v.blocked){
             text.placeholder='Type a version without personal details to check again.';
@@ -277,7 +322,8 @@ window.PaperAssist=(()=>{
         busy=true;status.textContent='Checking answers on this computer…';
         for(const node of modal.querySelectorAll('textarea,input,.ai-controls button'))node.disabled=true;
         try{
-          const payload=targets.map(r=>({id:r.q.id,answer:first?r.answer:r.text.value,...(group?{slot:r.slot}:{})}));
+          const payload=targets.map(r=>({id:r.q.id,answer:first?r.answer:r.text.value,
+            ...(group?{slot:r.slot}:{}),...(r.read?{material:r.q.material}:{})}));
           const result=await cloud.assist('preview',{rows:payload});
           if(!live())return;
           if(!Array.isArray(result?.rows)||result.rows.length!==targets.length)invalid();
@@ -372,7 +418,7 @@ window.PaperAssist=(()=>{
         if(restoring){
           cancel.hidden=true;
           for(const r of batch){
-            const marked=r.items[r.q.id];
+            const marked=currentItem(r);
             r.applied=marked.mark===r.result.mark&&marked.comment===r.result.comment;
             resultCard(r,draw);
           }
@@ -420,5 +466,5 @@ window.PaperAssist=(()=>{
     }
     return {open,ready,available};
   }
-  return Object.freeze({mount,mountGroup});
+  return Object.freeze({mount,mountGroup,mountClass});
 })();

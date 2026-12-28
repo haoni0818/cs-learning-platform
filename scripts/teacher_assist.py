@@ -23,8 +23,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx
+import class_assist
 from openai_settings import _windows_secret, api_key
-from paper_assist import AssistError, preview, grade
+from paper_assist import AssistError, _model, preview, grade
 from scripts.build_class_pages import PROJECT
 from scripts.build_cloud_teacher import render
 
@@ -63,6 +64,7 @@ class Ticket:
     text: str
     expires: float
     model: str
+    task: class_assist.Task | None = None
 
 
 def _preview_rows(body):
@@ -72,6 +74,8 @@ def _preview_rows(body):
         raise AssistError('invalid')
     by_question = isinstance(rows[0], dict) and 'slot' in rows[0]
     fields = {'id', 'answer', 'slot'} if by_question else {'id', 'answer'}
+    if not by_question and isinstance(rows[0], dict) and 'material' in rows[0]:
+        fields.add('material')
     seen = set()
     for row in rows:
         if not isinstance(row, dict) or set(row) != fields or not isinstance(row['id'], str):
@@ -90,12 +94,15 @@ def _preview_rows(body):
 
 class Desk:
     """One teacher workstation. Keep only screened text, briefly, in memory."""
-    def __init__(self, names, *, now=time.monotonic):
+    def __init__(self, names, *, now=time.monotonic, whole_class=False, guides=None, max_calls=56):
         self.names = tuple(names)
         self.now = now
         self.tickets = {}
         self.lock = Lock()
         self.calls = 0
+        self.whole_class = whole_class
+        self.guides = guides or {}
+        self.max_calls = max_calls
 
     def expire(self):
         with self.lock:
@@ -107,15 +114,27 @@ class Desk:
         self.expire()
         if action == 'preview':
             answers, pending = [], {}
+            kind = None
             for r in _preview_rows(body):
                 qid = r['id']
-                checked = preview(qid, r['answer'], self.names)
+                item = None
+                if 'material' in r:
+                    item = class_assist.task(qid, r['material'], self.guides)
+                    course = r['material']['course']
+                    if course != 'g11' and not self.whole_class:
+                        raise AssistError('materials')
+                    if kind and kind != (course, item.library):
+                        raise AssistError('invalid')
+                    kind = course, item.library
+                    checked = class_assist.preview(item, r['answer'], self.names)
+                else:
+                    checked = preview(qid, r['answer'], self.names)
                 result = dict(checked, id=qid)
                 if 'slot' in r:
                     result['slot'] = r['slot']
                 if not checked['blocked']:
                     key = secrets.token_urlsafe(32)
-                    pending[key] = Ticket(uid, qid, checked['answer'], self.now()+TICKET_SECONDS, checked['model'])
+                    pending[key] = Ticket(uid, qid, checked['answer'], self.now()+TICKET_SECONDS, checked['model'], item)
                     result['ticket'] = key
                 answers.append(result)
             with self.lock:
@@ -129,14 +148,17 @@ class Desk:
             entry = self.tickets.get(body['ticket'])
             if not entry or entry.uid != uid or entry.expires <= self.now():
                 raise AssistError('expired')
-            if self.calls >= 56:
+            if entry.model != _model():
+                del self.tickets[body['ticket']]
+                raise AssistError('expired')
+            if self.calls >= self.max_calls:
                 raise AssistError('rate_limited')
             # Consume before the model call. A timeout cannot double-charge
             # through an automatic retry, double-click or stale browser tab.
             del self.tickets[body['ticket']]
             self.calls += 1
-        if entry.model != (os.getenv('OPENAI_GRADING_MODEL', '').strip() or 'gpt-4.1-mini'):
-            raise AssistError('expired')
+        if entry.task is not None:
+            return class_assist.grade(entry.task, entry.text, self.names)
         return grade(entry.qid, entry.text, self.names)
 
 
@@ -147,6 +169,9 @@ def assets(web_config):
         raise ValueError('Missing public class configuration')
     js = (ROOT/'deploy/vercel/cloud.js').read_text('utf-8')
     js = js.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', data['key'])
+    if js.count('/*CLASS_WEEKS*/null') != 1:
+        raise ValueError('Missing weekly client')
+    js = js.replace('/*CLASS_WEEKS*/null', (ROOT/'deploy/vercel/weekly-cloud.js').read_text('utf-8').strip())
     html = render().replace('connect-src https:', "connect-src 'self' https:", 1)
     # Keep ordinary study links on the public site. No identifier is attached.
     return {'/teacher.html': ('text/html', html.encode()), '/cloud.js': ('text/javascript', js.encode())}
@@ -235,13 +260,34 @@ class Server(ThreadingHTTPServer):
         pass
 
 
+def name_filter(path):
+    """Use an explicit class list of protected terms or the older G11 file."""
+    data = json.loads(_windows_secret(path))
+    whole_class = isinstance(data, list)
+    if whole_class:
+        names = data
+    elif isinstance(data, dict) and isinstance(data.get('students'), dict) and len(data['students']) == 7:
+        names = list(data['students'])
+    else:
+        raise ValueError('Missing filter')
+    if any(not isinstance(v, str) or not 2 <= len(v.strip()) <= 128 for v in names):
+        raise ValueError('Invalid name')
+    if whole_class and len({v.strip().casefold() for v in names}) < 9:
+        raise ValueError('Incomplete filter')
+    return tuple(names), whole_class
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     local = ROOT.parent.parent/'work/local-access'
     parser.add_argument('--web-config', type=Path, default=local/'class-firebase-web.json')
     parser.add_argument('--catalog', type=Path, default=ROOT.parent/'校内数据/catalog.sqlite3')
     parser.add_argument('--protected-key', type=Path, default=local/'openai-project.dpapi')
-    parser.add_argument('--protected-roster', type=Path, default=local/'g11.dpapi')
+    protected = local/'class-filter.dpapi'
+    parser.add_argument('--protected-roster', type=Path, default=protected if protected.exists() else local/'g11.dpapi')
+    parser.add_argument('--library-guide', type=Path, default=local/'library-guide.md')
+    parser.add_argument('--max-calls', type=int, choices=range(1, 57), metavar='1-56', default=56)
+    parser.add_argument('--include-test', action='store_true')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     os.environ['SCHOOL_OPENAI_DPAPI_FILE'] = str(args.protected_key.resolve())
@@ -249,11 +295,17 @@ def main():
     if not api_key():
         sys.exit('OpenAI key unavailable. Use the secure setup on the teacher computer.')
     try:
-        names = tuple(json.loads(_windows_secret(args.protected_roster))['students'].keys())
-        if len(names) != 7 or any(not isinstance(v, str) or len(v.strip()) < 2 for v in names):
-            raise ValueError()
+        names, whole_class = name_filter(args.protected_roster)
     except (KeyError, ValueError, AttributeError, OSError):
         sys.exit('Local name filter unavailable. Check the protected class settings.')
+    guides = {}
+    if whole_class:
+        try:
+            guides = class_assist.library_guides(args.library_guide)
+        except AssistError:
+            print('G12 Week 1 AI disabled. The local marking guide did not match.')
+    else:
+        print('G11 assistance only. The G12 name filter is missing.')
     try:
         files = assets(args.web_config)
     except (OSError, ValueError, TypeError):
@@ -262,11 +314,15 @@ def main():
         from scripts.provision_paper_homework import QUESTIONS
         for qid in QUESTIONS:
             preview(qid, 'A synthetic answer', names)
-        print('Ready. Eight marking schemes, local name screening and key configuration checked.')
+        print('Ready. Eight G11 marking schemes, local name screening and key configuration checked.')
+        if guides:
+            print('Six G12 marking guides verified.')
         return
-    with Server(Desk(names), files) as server:
+    desk = Desk(names, whole_class=whole_class, guides=guides, max_calls=args.max_calls)
+    with Server(desk, files) as server:
         print('Teacher AI is running on this computer. Close this window when finished.')
-        if not webbrowser.open('http://' + server.host + '/teacher.html#assist=' + server.capability, new=2):
+        query = '?includeTest=1' if args.include_test else ''
+        if not webbrowser.open('http://' + server.host + '/teacher.html' + query + '#assist=' + server.capability, new=2):
             sys.exit('Could not launch the default browser.')
         try:
             server.serve_forever()

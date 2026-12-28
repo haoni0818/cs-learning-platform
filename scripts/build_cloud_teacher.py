@@ -83,7 +83,7 @@ PAGE = """<!doctype html>
 <header><strong>CS Learning · Teacher</strong><button type="button" id="sign-out" hidden>Sign out</button></header>
 <form class="panel signin" id="signin-form" method="post" aria-labelledby="signin-heading">
   <h1 id="signin-heading">Teacher sign in</h1>
-  <p>Review class submissions and activity feedback.</p>
+  <p>See class progress, review homework and plan your next lesson.</p>
   <label>Teacher code
     <input id="teacher-code" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="64" required>
   </label>
@@ -95,11 +95,15 @@ PAGE = """<!doctype html>
   <noscript>Enable JavaScript to sign in.</noscript>
 </form>
 <section id="dashboard" hidden aria-labelledby="class-heading">
-  <div class="bar">
-    <h1 id="class-heading" tabindex="-1">Class homework</h1>
+  <aside id="class-sidebar" aria-label="Class navigation"></aside>
+  <div id="class-content">
+  <div class="bar class-title">
+    <div><p id="class-eyebrow"></p><h1 id="class-heading" tabindex="-1">Class overview</h1></div>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <div id="class-reports"></div>
+  <div id="class-tools">
   <details class="panel" id="p3-insights"><summary>Learning analytics · Week 1 and G12 Paper 3</summary></details>
   <details class="panel wk-panel" id="weekly-teacher">
     <summary>Weekly assignments · Week 2 onwards</summary>
@@ -170,6 +174,8 @@ PAGE = """<!doctype html>
   <section class="panel" id="details" hidden></section>
 """ + _HEADING + _ADAPTED + """
   </details>
+  </div>
+  </div>
 </section>
 </main>
 <script src="./cloud.js"></script>
@@ -227,6 +233,9 @@ def render():
         (assets / "weekly-report.js").read_text("utf-8"),
         (assets / "weekly-brief.js").read_text("utf-8"),
         (assets / "weekly-teacher.js").read_text("utf-8"),
+        (assets / "teacher-metrics.js").read_text("utf-8"),
+        (assets / "teacher-homework-series.js").read_text("utf-8"),
+        (assets / "teacher-dashboard.js").read_text("utf-8"),
         (assets / "teacher.js").read_text("utf-8"), "})();",
     ))
     style = (reader.CSS + CSS + (assets / "exam-layout.css").read_text("utf-8")
@@ -243,7 +252,8 @@ def render():
              + (assets / "teacher-group.css").read_text("utf-8")
              + (assets / "desk.css").read_text("utf-8")
              + (assets / "weekly.css").read_text("utf-8")
-             + (assets / "teacher-assist.css").read_text("utf-8"))
+             + (assets / "teacher-assist.css").read_text("utf-8")
+             + (assets / "teacher-dashboard.css").read_text("utf-8"))
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("Unexpected inline markup")
     return (PAGE.replace("__CSS_HASH__", reader.digest(style)).replace("__JS_HASH__", reader.digest(script))

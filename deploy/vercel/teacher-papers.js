@@ -16,7 +16,7 @@
   const marking=typeof cloud.savePaperMarks==='function' && typeof createPaperMarking==='function'
     ? createPaperMarking({cloud,add,expired,load:()=>load(),changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
   const modes=marking&&typeof createPaperGroup==='function'?el('paper-modes'):null;
-  let group=null,rosterSize=0;
+  let group=null,rosterSize=0,trendRoster=null;
 
   function setMode(byQuestion){
     if(!modes)return;
@@ -73,7 +73,7 @@
     marking?.reset();
     insights?.reset();
     window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
-    epoch++;rows.clear();rosterSize=0;close();accounts.replaceChildren();
+    epoch++;rows.clear();rosterSize=0;trendRoster=null;close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
   }
@@ -120,6 +120,7 @@
   }
   function present({ready,missing,invalid,total}){
     rows=ready;
+    trendRoster=invalid.length?null:[...ready.keys(),...missing];
     rosterSize=total;
     window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',[
       ...Array.from(ready,([code,versions])=>({code,versions})),
@@ -172,6 +173,7 @@
       return true;
     }catch(err){
       if(ticket!==epoch||dashboard.hidden||expired(err)||!applicable())return false;
+      trendRoster=null;
       status.className='wrong';
       window.WeekOneReceipts?.render(el('paper-deadlines'),'g11',null);
       status.textContent=(count.textContent?'Showing the previous receipts. ':'')+'Could not check original papers. Use Refresh class to retry.';
@@ -375,7 +377,14 @@
 
   // Status text also changes on focus and selection. Fetch only from an
   // explicit class read so a pause message cannot itself trigger a read.
-  window.PaperTeacher=Object.freeze({refresh:load,reset,editing:()=>!!marking?.unsaved()});
+  function trend(){
+    return trendRoster&&trendRoster.map(code=>{
+      const v=rows.get(code)?.at(-1);
+      const marks=v?.feedback?Object.fromEntries(Object.entries(v.feedback.items).map(([k,item])=>[k,item.mark])):null;
+      return {code,version:v?.version||0,marks};
+    });
+  }
+  window.PaperTeacher=Object.freeze({refresh:load,reset,trend,editing:()=>!!marking?.unsaved()});
   el('sign-out').addEventListener('click',e=>{
     if(e?.isTrusted && marking?.unsaved() && !window.confirm('Sign out and discard unsaved marks?')){
       e.preventDefault();e.stopImmediatePropagation();return;

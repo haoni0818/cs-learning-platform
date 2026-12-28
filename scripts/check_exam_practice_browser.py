@@ -42,6 +42,30 @@ def check(base, new_page):
         if os.getenv('EXAM_SCREENSHOTS'):
             p.screenshot(path=str(Path(os.environ['EXAM_SCREENSHOTS']) / (which+'.png')))
 
+    # A due mistake uses a new example. The hint path stays at the current
+    # stage and the results screen must match the next Shanghai review day.
+    for hinted in (False, True):
+        data = state(2)
+        data['reviews']['2'] = dict(day=today-1, stage=0, due=today, sourceItem=0, lastItem=0)
+        data['skillMisses'] = {'2': [dict(index=0, corrected=False, via=1)]}
+        load(data)
+        daily = p.locator('[data-goal=daily]')
+        expect(daily).to_contain_text('Binary to hex · Missed question')
+        daily.click()
+        expect(p.locator('.review-context')).to_contain_text('Missed question')
+        index = read()['sessions']['daily']['item']
+        assert index != 0
+        if hinted:
+            p.locator('.question summary').click()
+        p.get_by_label('Your answer', exact=True).fill(bank[0]['skills'][2]['items'][index]['answer'])
+        ui.click(p, 'Check answer')
+        ui.click(p, 'See results')
+        expect(p.locator('.check-finish')).to_contain_text(
+            'Correct with a hint' if hinted else 'Recalled without a hint')
+        assert read()['reviews']['2']['due'] == today + (1 if hinted else 3)
+        p.reload()
+        expect(daily).to_contain_text('1 / 1')
+
     # Re-enter a topic with just one skill left. A hint cannot earn a win.
     data = state(1)
     load(data)

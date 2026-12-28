@@ -4,7 +4,9 @@
 
 **Public trial v0.99** · [Week 1 homework](https://haoni0818.github.io/cs-learning-platform/?v=99#homework) · [Teacher sign in](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99) · [Instructions](docs/WEEK-01.md)
 
-**[Teacher dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html?v=99)** shows **Daily goals** for signed-in G11 and G12 students. **No report** can mean a sync delay or local practice. Under G12, open **Class review** to find a question to revisit and launch a [public practice example](https://haoni0818.github.io/cs-learning-platform/?v=99#skill/89) in a separate tab.
+**[Teacher dashboard](https://haoni0818.github.io/cs-learning-platform/teacher.html)** opens on the class overview. Pick G11 or G12, compare weekly scores and hand-ins, then select a student for their report. [In-class checks](docs/WEEKLY.md#report-on-a-class) show how many students could explain their answers independently. **Homework** opens the marking tools. [Optional AI marking](docs/WEEK-01.md#optional-openai-marking) uses the configured teacher computer.
+
+**Personal review** works inside Daily three. Alongside scheduled practice, one slot can revisit a mistake, an earlier hint or a flashcard you wanted to see again. The recommendation uses existing learning records on the device. The teacher sees reported goal completions, with no access to your private practice through the chart.
 
 **[Retry today's mistakes](https://haoni0818.github.io/cs-learning-platform/?v=99#today)** after both goals. Work through one missed question at a time and return to your results. Your first score stays visible. For [G12 review](https://haoni0818.github.io/cs-learning-platform/?v=99#g12), all 108 multiple-choice questions now explain the option you picked and offer a short follow-up in a new setting.
 

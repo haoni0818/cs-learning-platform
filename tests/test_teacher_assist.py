@@ -14,7 +14,7 @@ class LocalApprovalTests(unittest.TestCase):
         self.time = 1200
         self.desk = helper.Desk(['Fictional Learner'], now=lambda: self.time)
         self.pre = self.enterContext(patch.object(helper, 'preview', return_value={
-            'answer': 'filtered', 'model': 'gpt-4.1-mini', 'redacted': True, 'blocked': False}))
+            'answer': 'filtered', 'model': 'gpt-6.3-astra', 'redacted': True, 'blocked': False}))
         self.send = self.enterContext(patch.object(helper, 'grade', return_value={'mark': 1}))
         self.enterContext(patch.dict(helper.os.environ, OPENAI_GRADING_MODEL=''))
 
@@ -46,6 +46,16 @@ class LocalApprovalTests(unittest.TestCase):
         self.pre.return_value = {'blocked': True, 'answer': ''}
         masked = self.desk.process('t', 'preview', {'rows': [{'id': 'q', 'answer': 'raw'}]})
         self.assertNotIn('ticket', masked['rows'][0])
+        self.send.assert_not_called()
+
+    def test_switching_model_revokes_the_preview_without_spending_a_call(self):
+        approved = self.prepare()
+        with patch.dict(helper.os.environ, OPENAI_GRADING_MODEL='gpt-4.1-mini'):
+            with self.assertRaisesRegex(helper.AssistError, 'expired'):
+                self.desk.process('t', 'grade', approved)
+        with self.assertRaisesRegex(helper.AssistError, 'expired'):
+            self.desk.process('t', 'grade', approved)
+        self.assertEqual(self.desk.calls, 0)
         self.send.assert_not_called()
 
     def test_one_question_keeps_slots_local_and_grades_only_the_approved_answer(self):

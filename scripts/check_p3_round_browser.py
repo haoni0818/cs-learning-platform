@@ -32,6 +32,8 @@ def scenario(base, new_page):
             P3Insights.topics[t.key]?.[0]===t.unit && items.some(c=>c.unit===t.unit&&P3Pairs.matches(t.key,c.key)));
     }""", bank)
     desk = teacher.locator('#p3-round-teacher')
+    expect(teacher.locator('#class-course')).to_have_value('g12')
+    expect(desk).to_be_visible()
     expect(desk.locator('.p3-status')).to_contain_text('0 published')
     desk.locator('input[type=file]').set_input_files(pack)
     expect(desk.locator('.p3-status')).to_contain_text('360 verified')
@@ -221,8 +223,11 @@ def insights(teacher, student, modal, t, s, other):
     assert item == ui.request(ui.DOCS+key,'owner')
     print('Automatic report and reconnect after Finish verified. First miss and independent correction preserved. Extra fields, overwrites and student reads denied.')
 
+    teacher.locator('[data-section="reports"]').click()
     panel = teacher.locator('#p3-insights')
-    panel.locator('summary').first.click()
+    expect(panel).to_be_visible()
+    if not panel.evaluate("el => el.open"):
+        panel.locator('summary').first.click()
     expect(panel.locator('.ev-summary strong')).to_have_count(2)
     for grade in panel.locator('.ev-summary strong').all():
         expect(grade).to_contain_text('1 / 1')

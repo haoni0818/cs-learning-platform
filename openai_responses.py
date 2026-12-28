@@ -19,6 +19,7 @@ from openai_settings import DEFAULT_TEXT_MODEL
 URL = "https://api.openai.com/v1/responses"
 REQUEST_BYTES = 65536
 RESPONSE_BYTES = 131072
+ASTRA_MODEL = "gpt-6.3-astra"
 
 
 class ProviderError(Exception):
@@ -109,9 +110,30 @@ def _check_grading_images(payload, content):
             raise ProviderError("invalid_request") from None
 
 
+def _teacher_astra(payload):
+    """Only the two local examiner formats opt in to a larger reasoning budget."""
+    if (payload["model"] != ASTRA_MODEL or payload.get("reasoning") != {"effort": "medium"}
+            or payload["max_output_tokens"] < 3000 or len(payload["input"]) != 1
+            or payload["input"][0]["role"] != "user"):
+        return False
+    fmt = payload.get("text", {}).get("format", {})
+    schema = fmt.get("schema")
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(properties, dict) or not isinstance(properties.get("decisions"), dict):
+        return False
+    if fmt.get("name") == "class_mark_points":
+        return (set(properties) == {"decisions", "comment"}
+                and properties["decisions"].get("type") == "object")
+    # The shared practice grader also uses practice_marks_v2, but its schema has
+    # a total and a list of mark points instead of independent part decisions.
+    return (fmt.get("name") == "practice_marks_v2"
+            and set(properties) == {"decisions", "study_tip", "student_feedback"}
+            and properties["decisions"].get("type") == "array")
+
+
 def validate_payload(payload):
     fields = {"model", "input", "instructions", "store", "max_output_tokens", "text"}
-    if not isinstance(payload, dict) or set(payload) - fields or payload.get("store") is not False:
+    if not isinstance(payload, dict) or set(payload) - fields - {"reasoning"} or payload.get("store") is not False:
         raise ProviderError("invalid_request")
     if not isinstance(payload.get("model"), str) or not payload["model"].strip():
         raise ProviderError("invalid_request")
@@ -136,6 +158,8 @@ def validate_payload(payload):
             raise ProviderError("invalid_request")
         if text["format"].get("type") != "json_schema" or text["format"].get("strict") is not True:
             raise ProviderError("invalid_request")
+    if "reasoning" in payload and not _teacher_astra(payload):
+        raise ProviderError("invalid_request")
     # Only structured grading requests include a schema in the text field.
     if payload["model"] == "gpt-6-luna":
         effort = "low" if "text" in payload else "none"
@@ -169,9 +193,10 @@ async def post_response(client, payload, *, key=None):
     if not isinstance(key, str) or not key.strip() or not key.isascii() or any(c.isspace() for c in key):
         raise ProviderError("unconfigured")
     try:
-        async with asyncio.timeout(22), client.stream(
+        timeout = 90 if _teacher_astra(payload) else 20
+        async with asyncio.timeout(timeout + 2), client.stream(
             "POST", URL, headers={"Authorization": "Bearer " + key}, json=payload,
-            follow_redirects=False, timeout=20
+            follow_redirects=False, timeout=timeout
         ) as response:
             status = response.status_code
             raw = bytearray()

@@ -12,6 +12,12 @@ Today checks receipt headers for up to three open weeks, including the nearest u
 
 ## Report on a class
 
+The teacher page starts on **Overview**. Choose a grade on the left. **Scores** uses the latest returned mark for each current student and week. An unmarked revision removes that student's previous score from the current mean until you return new marks. **Submissions** counts learners who have submitted at least once. The chart covers Week 1 and up to eight recent weeks. The student list averages each learner's available weekly percentages equally.
+
+**Mastery** appears when an independent explanation was observed. It shows the percentage who demonstrated the method among those checked in class on that exact latest submission. A dash means no observation. A checked learner who needed support counts in the denominator. The day 2 and day 7 checks stay in the learning report. A small or targeted sample may not represent the whole class.
+
+Select a student code for a personal score history and latest check-ins. **Daily practice** and **Flashcards** show the last completion date reported for each goal. **Topic review** uses anonymous voluntary shares from the last seven days. It cannot identify an individual learner. Test accounts are excluded from these charts, including when you open marking tools with test submissions enabled.
+
 Open **Weekly assignments** and select **Learning report** beside a week, or use **Period report**, select weeks in one grade and choose **Generate report**. The report opens in English. Use **Chinese** to switch the briefing. The one-page PDF and aggregate CSV use English. PDF and CSV exports contain no account codes, names, teacher-entered titles, prompts, replies or free text. Small groups can still be recognisable. Keep the report within the intended school audience.
 
 Use the offline rehearsal to practise with invented data.

@@ -92,6 +92,19 @@ def click(scope, label):
     scope.get_by_role("button", name=label, exact=True).click()
 
 
+def homework_page(teacher):
+    teacher.locator('[data-section="homework"]').click()
+    expect(teacher.locator("#class-course")).to_have_value("g11")
+    expect(teacher.locator("#teacher-papers")).to_be_visible()
+
+
+def weekly_page(teacher):
+    teacher.locator('[data-tab="weekly"]').click()
+    tools = teacher.locator("#weekly-tools")
+    expect(tools).to_be_visible()
+    return tools
+
+
 def sign_in(page, base, user, first=True, route="weekly"):
     page.goto(base + "/#" + route)
     click(page, "Sign in to open homework")
@@ -262,7 +275,8 @@ def period_report(page, tools):
 
 
 def written(tools, page, base, junior):
-    click(tools, "G11")
+    tools.page.locator("#class-course").select_option("g11")
+    expect(tools).to_contain_text("G11 · Weekly assignments")
     click(tools, "New assignment")
     publish(tools, "G11")
     request(DOCS + SHEET, junior["token"], status=403)
@@ -303,9 +317,10 @@ def exercise(base, new_page):
     t.fill("#teacher-code", teacher["code"])
     t.fill("#teacher-password", teacher["password"])
     t.click("#teacher-login")
-    t.locator("#weekly-teacher > summary").click()
-    tools = t.locator("#weekly-tools")
-    click(tools, "G12")
+    homework_page(t)
+    tools = weekly_page(t)
+    t.locator("#class-course").select_option("g12")
+    expect(tools).to_contain_text("G12 · Weekly assignments")
     click(tools, "Python tasks")
     click(tools, "Start assignment")
     publish(tools, "G12")

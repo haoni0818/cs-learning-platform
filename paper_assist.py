@@ -15,7 +15,7 @@ import unicodedata
 from bank_grading import grading_context
 from graded_feedback import StudentAssessor, _safe_feedback
 from marking_policy import denies_credit, evidence_excerpt, guidance, sections
-from openai_responses import (IDENTIFIERS, ProviderError, SensitiveText, SyntheticTransport,
+from openai_responses import (ASTRA_MODEL, IDENTIFIERS, ProviderError, SensitiveText, SyntheticTransport,
                               ensure_deidentified, screen_local_names, validate_payload)
 from paper_literal import agrees
 from question_bank import Catalog, publication_fingerprint
@@ -33,10 +33,17 @@ class AssistError(Exception):
 
 
 def _model():
-    model = os.environ.get("OPENAI_GRADING_MODEL", "").strip() or "gpt-4.1-mini"
+    model = os.environ.get("OPENAI_GRADING_MODEL", "").strip() or ASTRA_MODEL
     if not re.fullmatch(r"(?:gpt-[0-9]|o[1-9])[A-Za-z0-9._-]{0,64}", model):
         raise AssistError("unconfigured")
     return model
+
+
+def teacher_budget(model, output):
+    """Reserve reasoning tokens for Astra only. Keep the original caps on overrides."""
+    if model == ASTRA_MODEL:
+        return {"reasoning": {"effort": "medium"}, "max_output_tokens": min(4096, max(3000, output + 1900))}
+    return {"max_output_tokens": output}
 
 
 def _materials(qid):
@@ -242,7 +249,7 @@ class _PaperAssessor(StudentAssessor):
         budget = 220 + 145 * len(parts) + 85 * record["max_marks"]
         if record.get("images"):
             budget += 140
-        body["max_output_tokens"] = min(2200, max(680, budget))
+        body.update(teacher_budget(body["model"], min(2200, max(680, budget))))
         validate_payload(body)
         return body
 

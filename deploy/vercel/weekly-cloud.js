@@ -67,6 +67,12 @@ function weekly(course){
   async function sheets(){
     return (await many(root)).map(parseSheet).sort(W.byWeek);
   }
+  function sheetHeader(d){
+    const f=d.fields;
+    const s={course,title:f.title.stringValue,week:Number(f.week.integerValue),year:Number(f.year.integerValue),
+      open:f.open.booleanValue,due:f.due.stringValue};
+    need(W.header(s)&&id(d)===W.key(s));return s;
+  }
   // A link only carries a school year and week number. Resolve it inside
   // the signed-in grade, without loading every task or any teacher prompts.
   async function sheet(key){
@@ -239,12 +245,7 @@ function weekly(course){
     }
     async function latest(){
       const docs=await many(root,['title','week','year','open','due']);
-      const headers=docs.map(d=>{
-        const f=d.fields;
-        const s={course,title:f.title.stringValue,week:Number(f.week.integerValue),year:Number(f.year.integerValue),
-          open:f.open.booleanValue,due:f.due.stringValue};
-        need(W.header(s)&&id(d)===W.key(s));return s;
-      }).sort(W.byWeek);
+      const headers=docs.map(sheetHeader).sort(W.byWeek);
       if(!headers.length)return {sheets:[],count:0,pending:[]};
       const pending=async()=>{
         const rows=await tasks('uid',a.uid,['uid','sheet','state','stage','question','version','received']);
@@ -355,6 +356,94 @@ function weekly(course){
     return {...t,stamp:saved.stamp,solution,...(practice?{practice}:{})};
   }
 
+  // Read only the in-class observation on each latest receipt. A delayed
+  // retest is a different measure, even if it was completed more recently.
+  async function initialChecks(base,latest,count){
+    try{
+      const requested=new Map(Array.from(latest,([uid,n])=>
+        [documents+'/'+base+'/checks/'+docKey(uid,n)+'_now',uid]));
+      const rows=await classRequest(a,':batchGet','POST',{
+        documents:[...requested.keys()],mask:{fieldPaths:['uid','version','stage','outcome','question']}
+      });
+      teacher();
+      const observations=new Map();
+      for(const row of rows){
+        const name=row.found?.name||row.missing,uid=requested.get(name);
+        need(requested.delete(name));
+        if(!row.found)continue;
+        const f=row.found.fields,outcome=f.outcome.stringValue,index=f.question.integerValue;
+        need(f.uid.stringValue===uid&&Number(f.version.integerValue)===latest.get(uid)&&
+          f.stage.stringValue==='now'&&/^[0-7]$/.test(index)&&Number(index)<count&&
+          ['shown','support','unchecked'].includes(outcome));
+        if(outcome!=='unchecked')observations.set(uid,outcome==='shown');
+      }
+      need(requested.size===0);
+      return observations;
+    }catch{
+      // A failed read leaves the observation chart blank. Independent marks
+      // and submission rates remain available. Never swallow a sign-out.
+      teacher();return null;
+    }
+  }
+
+  // A trend needs only the most recent receipt per learner and any marks
+  // returned for that exact version. Leave the work and marking drafts out.
+  async function scoreSeries(){
+    teacher();
+    const users=await many('members',['role','course','code','preview']);
+    const roster=new Map();
+    for(const m of users){
+      const f=m.fields;
+      if(f.preview?.booleanValue===true||f.role.stringValue!=='student'||(f.course?.stringValue??'g11')!==course)continue;
+      const code=f.code.stringValue;
+      need(/^CS-[A-Z0-9]{8}$/.test(code));roster.set(id(m),code);
+    }
+    const codes=[...roster.values()].sort();
+    need(new Set(codes).size===codes.length);
+    let sheets;
+    try{
+      const docs=await many(root,['title','week','year','open','due','maxima']);
+      sheets=docs.map(d=>({...sheetHeader(d),field:d.fields.maxima})).sort(W.byWeek).slice(0,8).reverse();
+    }catch{teacher();return {codes,weeks:null};}
+    const weeks=await Promise.all(sheets.map(async({field,...s})=>{
+      try{
+        const maxima=read(field,'integerValue').map(Number);
+        need(maxima.length>0&&maxima.length<=8&&maxima.every(n=>Number.isInteger(n)&&n>0&&n<=100));
+        const base=root+'/'+W.key(s);
+        const docs=await many(base+'/versions',['uid','version']);
+        const latest=new Map();
+        for(const d of docs){
+          const uid=d.fields.uid.stringValue,n=Number(d.fields.version.integerValue);
+          if(!roster.has(uid))continue;
+          need(versionOK(n)&&id(d)===docKey(uid,n));
+          latest.set(uid,Math.max(n,latest.get(uid)||0));
+        }
+        // No responses means no marks to read. A newer ungraded submission
+        // must never inherit a published mark on an earlier version.
+        const [rows,checks]=latest.size?await Promise.all([
+          many(base+'/returns',['uid','version','marks']),initialChecks(base,latest,maxima.length)
+        ]):[[],new Map()];
+        const published=new Map(rows.map(d=>[id(d),d]));
+        const received=Array.from(latest,([uid,version])=>{
+          const f=published.get(docKey(uid,version))?.fields;
+          let mark=null;
+          if(f){
+            need(f.uid.stringValue===uid&&Number(f.version.integerValue)===version);
+            const marks=read(f.marks,'integerValue').map(Number);
+            need(marks.length===maxima.length&&marks.every((m,i)=>Number.isInteger(m)&&m>=0&&m<=maxima[i]));
+            mark=marks.reduce((a,b)=>a+b,0);
+          }
+          return {code:roster.get(uid),version,mark,demonstrated:checks?.get(uid)??null};
+        });
+        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null};
+      }catch{
+        // A single unavailable week is a gap in the chart, never a zero.
+        teacher();return {...s,unavailable:true};
+      }
+    }));
+    teacher();return {codes,weeks};
+  }
+
   async function roster(s,summaryOnly=false){
     teacher();
     const base=path(s);
@@ -423,7 +512,7 @@ function weekly(course){
     if(check&&data.variant)fields.variant=str(data.variant);
     return commitRows([write(target,{uid:str(uid),version:num(n),...fields},stamp)]);
   }
-  return Object.freeze({sheets,sheet,publish,collect,work,roster,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
+  return Object.freeze({sheets,sheet,publish,collect,work,roster,scoreSeries,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
     report:s=>roster(s,true),
     save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
     submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),

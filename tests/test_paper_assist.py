@@ -91,7 +91,7 @@ class PaperAssistTests(unittest.TestCase):
                 self.assertTrue(result["redacted"])
                 self.assertFalse(result["blocked"])
                 self.assertEqual(result["answer"].strip(), ANSWER)
-                self.assertEqual(result["model"], "gpt-4.1-mini")
+                self.assertEqual(result["model"], "gpt-6.3-astra")
                 self.assertEqual((result["max"], result["images"], result["parts"]), (4, 1, PARTS))
                 self.error("blocked", QID, raw, names)
         self.post.assert_not_called()
@@ -124,6 +124,9 @@ class PaperAssistTests(unittest.TestCase):
         self.assertFalse(client.trust_env)
         self.assertFalse(client.follow_redirects)
         self.assertIs(request["store"], False)
+        self.assertEqual(request["model"], "gpt-6.3-astra")
+        self.assertEqual(request["reasoning"], {"effort": "medium"})
+        self.assertTrue(3000 <= request["max_output_tokens"] <= 4096)
         self.assertTrue(request["text"]["format"]["strict"])
         text, image = request["input"][0]["content"]
         self.assertEqual(json.loads(text["text"]), dict(answer=clean, prompt="Prompt", rubric=RUBRIC,
@@ -178,3 +181,5 @@ class PaperAssistTests(unittest.TestCase):
             self.error("quota", QID, ANSWER)
         self.post.assert_awaited_once()
         self.assertEqual(self.post.await_args.args[1]["model"], "gpt-6-luna")
+        self.assertNotIn("reasoning", self.post.await_args.args[1])
+        self.assertLessEqual(self.post.await_args.args[1]["max_output_tokens"], 2200)

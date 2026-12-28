@@ -68,6 +68,7 @@
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.TeacherDashboard?.reset();
     window.WeeklyTeacher?.reset();
     window.TeacherGoals?.reset();
     window.TeacherTopics?.reset();
@@ -221,7 +222,7 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
-        if (cloud.includesTest) el('class-heading').textContent = 'Class homework · Test accounts included';
+        window.TeacherDashboard?.start();
         window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();
         window.TeacherTopics?.start();
@@ -240,6 +241,7 @@
         window.G12Teacher?.refresh(automatic, applicable),
       ]);
       if (!applicable()) return;
+      window.TeacherDashboard?.refresh(automatic);
       if (results.includes(false)) {
         report = 'Class check incomplete. Use Refresh class to try again.';
       } else {

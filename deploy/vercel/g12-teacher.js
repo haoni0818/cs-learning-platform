@@ -324,6 +324,7 @@ window.G12Teacher = (() => {
     const editors = new Map();
     const refreshReuse = !old && !conflict && !v.feedback && previous?.feedback
       ? reuseMarks(v, previous, draft, editors, update) : null;
+    const aiHost = !old && !conflict && !v.feedback ? add(view, 'div') : null;
 
     for (const [i, q] of week.items.entries()) {
       const section = add(view, 'section', undefined, 'g12-item');
@@ -368,9 +369,33 @@ window.G12Teacher = (() => {
     send.hidden = old || conflict;
     const note = add(view, 'p', '', 'g12-note');
     note.setAttribute('role', 'status');
+    const canSuggest = () => ready && !saving && !v.feedback && view.contains(aiHost) &&
+      current?.code === code && current.version === v.version;
+    const refreshAI = aiHost && window.PaperAssist?.mountClass?.(aiHost, {
+      sheet:v, version:v.version, active:canSuggest,
+      questions:week.items.map((q, i) => ({
+        id:q.id, number:i+1, marks:q.marks, answer:v.answers[q.id],
+        changed:!previous?.feedback || previous.answers[q.id] !== v.answers[q.id],
+        material:{course:'g12', question:q.prompt+'\n\n'+q.code, marks:q.marks, guide:''}
+      })),
+      read:q => ({mark:draft.marks[q.id] ?? null, comment:noteFor(draft, q)}),
+      apply(q, mark, text) {
+        if (!canSuggest() || draft.marks[q.id] !== undefined || noteFor(draft, q) || text.length > noteLimit) return false;
+        const editor = editors.get(q.id);
+        editor.mark.value = String(mark);
+        draft.marks[q.id] = mark;
+        if (text) {
+          draft.notes[q.id] = text;
+          editor.showNote(text);
+        }
+        update();
+        return true;
+      }
+    });
 
     function update() {
       refreshReuse?.();
+      refreshAI?.();
       if (same(draft, saved)) edits.delete(id);
       else edits.set(id, draft);
       const changed = edits.has(id);
@@ -472,5 +497,12 @@ window.G12Teacher = (() => {
   window.addEventListener('beforeunload', e => {
     if (edits.size) { e.preventDefault(); e.returnValue = true; }
   });
-  return Object.freeze({refresh, reset, editing, reviewing});
+  function trend() {
+    if (!ready) return null;
+    return rows.map(({code, versions}) => {
+      const v = versions.at(-1);
+      return {code, version:v?.version || 0, marks:v?.feedback ? {...v.feedback.marks} : null};
+    });
+  }
+  return Object.freeze({refresh, reset, editing, reviewing, trend});
 })();

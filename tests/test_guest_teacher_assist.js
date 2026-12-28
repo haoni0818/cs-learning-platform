@@ -62,8 +62,50 @@ function fixture({hosted=false,grade=async()=>valid,changedIds,preview=rows=>row
   mount(items);
   const click=async id=>{get('paper-ai-'+id).onclick();await tick();};
   const confirm=()=>{const box=get('paper-ai-consent');box.checked=true;box.onchange();};
-  return {dashboard,window,nodes,get,select,actions,applied,click,confirm,items,mount,entry,group};
+  return {host,dashboard,window,nodes,get,select,actions,applied,click,confirm,items,mount,entry,group};
 }
+
+test('weekly and library suggestions fill only empty draft fields after explicit review',async()=>{
+  for(const library of [false,true]){
+    const {host,window,get,click,confirm,actions,select}=fixture();
+    const material={course:library?'g12':'g11',question:'Checked task',guide:library?'':'Teacher guide',marks:2};
+    const build=(id,number,props)=>({id,number,marks:2,material,answer:'Answer '+number,...props});
+    const questions=[build(library?'book':'q1',1),build(library?'log':'q2',2),
+      build('q3',3,{changed:false}),build('q4',4,{material:null}),build('q5',5,{answer:'  '}),
+      build('q6',6),build('q7',7)];
+    const draft=Object.fromEntries(questions.map(q=>[q.id,{mark:null,comment:''}]));
+    draft.q6.mark=0;draft.q7.comment='Teacher comment';
+    const writes=[];
+    window.ClassCloud.g12Mark=window.ClassCloud.g12SaveMarkingDraft=()=>writes.push('write');
+    const sheet={privateData:'Never sent'};
+    const mount=(version=1)=>{
+      host.replaceChildren();
+      window.PaperAssist.mountClass(host,{sheet,version,questions,active:()=>true,read:q=>draft[q.id],
+        apply(q,mark,comment){draft[q.id]={mark,comment};return true;}});
+    };
+    mount();
+    get('class-ai-check').onclick();await tick();
+    assert.deepEqual(actions,[['preview',{rows:questions.slice(0,2).map(({id,answer})=>({id,answer,material}))}]]);
+    await click('submit');assert.equal(actions.length,1);
+    confirm();await click('submit');
+    assert.equal(actions.length,3);
+    assert.equal(draft[questions[0].id].mark,null);
+    assert.equal(select('ai-use').length,2);
+    draft[questions[1].id].comment='Teacher correction';
+    await click('apply');
+    assert.deepEqual(draft[questions[0].id],{mark:1,comment:valid.comment});
+    assert.deepEqual(draft[questions[1].id],{mark:null,comment:'Teacher correction'});
+    assert.equal(draft.q6.mark,0);assert.equal(draft.q7.comment,'Teacher comment');
+    assert.deepEqual(writes,[]);
+    get('paper-ai-dialog').onclose();mount();
+    get('class-ai-recall').onclick();await tick();
+    assert.equal(actions.length,3);
+    assert.equal(select('ai-use').length,2);
+    assert.ok(select('ai-use').every(n=>n.disabled));
+    get('paper-ai-dialog').onclose();mount(2);
+    assert.equal(get('class-ai-recall').hidden,true);
+  }
+});
 
 test('hosted teachers get local launch instructions only',()=>{
   const {nodes,actions,group,entry}=fixture({hosted:true});

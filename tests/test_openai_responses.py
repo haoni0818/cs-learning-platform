@@ -14,6 +14,31 @@ def tutor_payload():
 
 
 class ResponsesTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_the_local_astra_marker_can_supply_medium_effort_and_get_a_longer_timeout(self):
+        from class_assist import Task, _payload
+        task = Task("kib1", "Question", "Synthetic guide", ("Method", "Result"))
+        grade = _payload(task, "Answer", "gpt-6.3-astra")
+        tutor = {**tutor_payload(), "model": "gpt-6.3-astra"}
+        seen = []
+
+        async def inspect_request(request):
+            seen.append((json.loads(request.content).get("reasoning"), request.extensions["timeout"]["read"]))
+            return httpx.Response(200, json={"status": "completed"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(inspect_request)) as client:
+            for request in (grade, tutor):
+                await post_response(client, request, key="synthetic-key")
+        self.assertEqual(seen, [({"effort": "medium"}, 90), (None, 20)])
+        other = {**grade["text"]["format"], "name": "practice_marks_v2"}
+        for change in ({"model": "gpt-4.1-mini"}, {"reasoning": {"effort": "high"}},
+                       {"reasoning": {"effort": "medium", "summary": "auto"}},
+                       {"text": {"format": other}}, {"max_output_tokens": 2999},
+                       {"max_output_tokens": 4097}, {"input": grade["input"] * 2}):
+            with self.assertRaises(ProviderError):
+                validate_payload({**grade, **change})
+        with self.assertRaises(ProviderError):
+            validate_payload({**tutor, "reasoning": grade["reasoning"], "max_output_tokens": 3000})
+
     async def test_effort_is_controlled_by_the_server_for_known_models(self):
         seen = []
         async def inspect_request(request):

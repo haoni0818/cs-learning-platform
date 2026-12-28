@@ -32,7 +32,7 @@ window.G12Homework=(()=>{
   function stop(){dispose?.();dispose=guard=null;}
   const gaps=marks=>marks?items.filter(q=>marks[q.id]<q.marks):[];
   const questionNumber=q=>'Q'+(items.indexOf(q)+1);
-  function tile(app,{add,button,open}){
+  function tile(app,{add,button,open,onOverview}){
     const card=add(app,'section','week-entry library-tile'),info=add(card,'div','week-info');
     const line=add(info,'div','week-label');
     add(line,'strong','','G12 homework · Week 1');
@@ -44,18 +44,25 @@ window.G12Homework=(()=>{
     // Guests can find the assignment while browsing G12. Its details stay
     // behind the same class sign-in prompt as the direct homework link.
     if(!window.ClassCloud?.g12)return;
+    const account=window.ClassCloud.code;
+    let request=0;
     async function refresh(){
-      if(hasPending(window.ClassCloud.code)){
+      const current=++request;
+      const active=()=>card.isConnected&&request===current&&window.ClassCloud?.code===account;
+      if(!active())return;
+      if(hasPending(account)){
         target=null;
         card.classList.add('week-draft');
         status.textContent='Unsynced';
         go.textContent='Review draft →';
         description.textContent='Check your edits in this tab before closing it.';
+        onOverview?.(null);
         return;
       }
+      let summary=null;
       try{
         const result=await window.ClassCloud.g12Work().overview();
-        if(!card.isConnected)return;
+        if(!active())return;
         const {version,editing,graded,marks}=result,missed=gaps(marks);
         target=null;
         card.classList.toggle('week-draft',!!editing);
@@ -75,12 +82,14 @@ window.G12Homework=(()=>{
         }else{
           status.textContent='30 marks';description.textContent=due;go.textContent='Open homework →';
         }
+        summary=result;
       }catch{
-        if(!card.isConnected)return;
+        if(!active())return;
         card.classList.add('week-draft');
         target=null;status.textContent='Check status';go.textContent='Open homework →';
         description.textContent='Open homework to check your latest version.';
       }
+      onOverview?.(summary);
     }
     refresh();
     return refresh;

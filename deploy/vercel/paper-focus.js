@@ -144,5 +144,5 @@ window.PaperFocus=(()=>{
     }
     return first;
   }
-  return Object.freeze({groups,name,choose,slot,recall,example});
+  return Object.freeze({groups,name,choose,slot,recall,example,complete});
 })();
