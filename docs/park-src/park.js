@@ -5,6 +5,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createProps} from './props.js';
+import {layout,sites as displaySites} from './display-sites.mjs';
 import models from './models.js';
 const TAU=2*Math.PI;
 const {sin,cos,pow,abs,sqrt,exp}=Math;
@@ -262,7 +263,7 @@ function meadowObjects(scene){
  const tent=group(scene);
  add(tent,'tent_detailedOpen',0,0,1.72,0,0,{colorRed:'#ff9251'});flatten(tent);
  for(const [key,obj,x,z,angle] of [
-  ['lights',props.lights,-1.8,-2.06,.07],['bench',props.bench,-2.39,.66,.32],['kite',props.kite,.36,-2.67,-.14],['flowers',flowers,-3.63,1.76,0],['boat',boat,bank(2.34),2.34,1.02],
+  ['lights',props.lights,-.54,-1.75,-.023],['bench',props.bench,-2.39,.66,.32],['kite',props.kite,.36,-2.67,-.14],['flowers',flowers,-3.63,1.76,0],['boat',boat,bank(2.34),2.34,1.02],
   ['books',props.books,.42,.67,-.46],['tent',tent,-4.87,-1.81,.19],['swing',props.swing,6.15,-1.95,-.47],['picnic',props.picnic,.16,2.74,.12],['cherry',cherry,-4.22,.05,.4]
  ]){
   const outer=group(scene,x,key==='boat'?-.15:.018,z);outer.add(obj);outer.rotation.y=angle;items[key]=outer;outer.visible=false;
@@ -293,10 +294,32 @@ async function init(){
  controls.minAzimuthAngle=-1;controls.maxAzimuthAngle=1;
  let center=new T.Vector3(-.12,1.04,-.74),newTarget=center.clone(),camRadius=15;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let followLayout=true;
+ controls.addEventListener('start',()=>{followLayout=false;});
  function home(){
-  controls.target.copy(center);newTarget.copy(center);camera.position.copy(center).add(new T.Vector3(.09,.438,.948).normalize().multiplyScalar(camRadius));controls.update();
+  followLayout=true;
+  const back=new T.Vector3(.09,.438,.948).normalize();
+  const right=new T.Vector3().crossVectors(camera.up,back).normalize();
+  const up=new T.Vector3().crossVectors(back,right);
+  const slope=Math.tan(camera.fov*Math.PI/360)*.92;
+  // The foreground exhibits can fall below the frame on a wide screen.
+  // Fit their floor corners once, without interrupting a manual orbit.
+  const plots=galleries.plots();
+  center.z=-.74+Math.max(0,...plots.map(({root})=>root.position.z-3))*.5;
+  let distance=camRadius;
+  for(const {root,extent} of plots){
+   const radius=extent*root.scale.x;
+   for(const x of [-radius,radius])for(const z of [-radius,radius]){
+    const point=root.position.clone().sub(center).add(new T.Vector3(x,0,z));
+    const span=Math.max(abs(point.dot(right))/camera.aspect,abs(point.dot(up)));
+    distance=Math.max(distance,point.dot(back)+span/slope);
+   }
+  }
+  controls.maxDistance=distance*1.35;
+  controls.target.copy(center);newTarget.copy(center);camera.position.copy(center).addScaledVector(back,distance);controls.update();
  }
  function zoom(d){
+   followLayout=false;
    const v=camera.position.clone().sub(controls.target);
    camera.position.copy(controls.target).add(v.multiplyScalar(d));controls.update();
  }
@@ -329,12 +352,12 @@ async function init(){
  }
 
  let proposed='';
- const galleries=exhibition(scene,()=>{render.shadowMap.needsUpdate=true;},target=>{
+ const galleries=exhibition(scene,items,()=>{render.shadowMap.needsUpdate=true;},target=>{
    if(!target){home();return;}
    newTarget.copy(target).add(new T.Vector3(0,1.12,0));
    controls.target.copy(newTarget);
    camera.position.copy(newTarget).add(new T.Vector3(.81,1.34,5.32));controls.update();
- });
+ },()=>{if(followLayout)home();});
  size();new ResizeObserver(size).observe(wrap);
  function display(state,idea){
    const list=state.items.map(s=>s.object);
@@ -343,6 +366,7 @@ async function init(){
     if(on&&!o.visible){o.scale.setScalar(reduce?1:.01);o.userData.start=t;}
     o.visible=on;
    });
+   galleries.arrange();
    if(idea&&idea!==proposed){
     const n=items[idea];
     newTarget.copy(center).lerp(n.position,.36);newTarget.y=idea==='kite'||idea==='cherry'?1.27:.56;
@@ -394,16 +418,37 @@ async function init(){
 import sample from './sample.js';
 import {curate} from './curate.js';
 const teacherMode=location.pathname==='/park'&&new URLSearchParams(location.search).get('view')==='teacher';
-function exhibition(scene,repaint,focus){
- const positions=[[.64,1.17],[-3.72,1.58],[.21,-2.68],[5.99,-2.1],[-4.9,-1.65],[-.32,3.68],[5.92,1.34]];
+function exhibition(scene,items,repaint,focus,frame){
  let local=null,serial=0;
  const placed=new Map();
- function put(model,slot,scale){
-   const [x,z]=positions[slot];
-   const root=model.root;
+ // Measure props before their entrance animation. Allow for the brief 8%
+ // overshoot, plus the moving kite, boat and seat. No per-frame packing.
+ const props=Object.entries(items).map(([key,obj])=>{
+   const box=new T.Box3().setFromObject(obj,true);
+   const extra=({kite:.68,boat:.2,swing:.18})[key]||0;
+   return {obj,box:box.expandByScalar(.1+extra+.08*box.getSize(new T.Vector3()).length())};
+ });
+ let obstacles=[];
+ function position({root,slot,extent}){
+   const {x,z,scale}=layout(slot,extent,obstacles);
    root.position.set(x,.03,z);root.scale.setScalar(scale);
+ }
+ function arrange(){
+   obstacles=props.filter(p=>p.obj.visible).map(p=>p.box);
+   placed.forEach(position);
+   if(placed.size&&!local)frame();
+ }
+ function put(model,slot){
+   const {root}=model;
    root.rotation.y=slot%2?.35:-.21;
+   // Imported models are centred on their unrotated bounds. Account for
+   // rotation and asymmetry rather than scaling just the longest side.
+   const {min,max}=new T.Box3().setFromObject(root,true);
+   const extent=Math.max(-min.x,max.x,-min.z,max.z);
+   const item={...model,slot,extent};
+   position(item);
    scene.add(root);repaint();
+   return item;
  }
  function clear(){
    serial++;
@@ -416,9 +461,7 @@ function exhibition(scene,repaint,focus){
    try{
     const model=await loadExhibit(file);
     if(n!==serial){model.dispose();throw new Error('Preview closed.');}
-    local=model;
-    const empty=positions.findIndex((_,index)=>![...placed.values()].some(o=>o.slot===index));
-    put(model,empty<0?0:empty,.88);focus(model.root.position);
+    local=put(model,null);focus(model.root.position);
     $('remove').hidden=teacherMode;
     $('hint').textContent='Private preview · Drag to rotate the view. Nothing has been published.';
    }catch(e){$('hint').textContent='Choose a valid, self-contained GLB model up to 40 MiB.';throw e;}
@@ -444,18 +487,20 @@ function exhibition(scene,repaint,focus){
    if(new URLSearchParams(location.search).has('example'))showSample();
  }
  async function sync(list,headers){
+   let changed=false;
    for(const [id,m] of placed){
     if(list.some(x=>x.id===id&&x.slot===m.slot))continue;
-    m.root.removeFromParent();m.dispose();placed.delete(id);repaint();
+    m.root.removeFromParent();m.dispose();placed.delete(id);changed=true;repaint();
    }
    for(const {id,slot} of list){
-    if(placed.has(id)||!Number.isInteger(slot)||!positions[slot])continue;
+    if(placed.has(id)||!Number.isInteger(slot)||!displaySites[slot])continue;
     const res=await fetch('/v1/park/exhibits/'+encodeURIComponent(id),{headers,cache:'no-store',mode:'same-origin',redirect:'error'});
     if(!res.ok||Number(res.headers.get('content-length'))>12*1024*1024)throw Error();
-    const model=await loadExhibit(await res.blob());put(model,slot,.72);placed.set(id,{...model,slot});
+    const model=await loadExhibit(await res.blob());placed.set(id,put(model,slot));changed=true;
    }
+   if(changed&&!local)frame();
  }
- return {preview,clear,sync,active:()=>!!local};
+ return {preview,clear,sync,arrange,plots:()=>local?[...placed.values(),local]:[...placed.values()],active:()=>!!local};
 }
 
 async function pilot(display,gallery){

@@ -19,13 +19,17 @@ const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
 
 async function mount(data,options={},store=new Map(),adapter){
   const events={};
-  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],
+    getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const downloads=[];
   const window={ClassCloud:adapter,addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
   class Observer{observe(){}disconnect(){}}
   class Element{
     children=[];style={};clientWidth=0;isConnected=true;
     constructor(tag,cls='',text=''){this.tag=tag;this.classes=cls.split(' ');this.textContent=text;}
     focus(){} setAttribute(){} scrollIntoView(){} getBoundingClientRect(){return {top:0};}
+    click(){if(this.tag==='a')downloads.push({name:this.download,file:this.href});}
+    remove(){}
     replaceChildren(){this.children=[];}
     querySelectorAll(s){
       return this.children.flatMap(n=>[...(s===n.tag||n.classes.includes(s.slice(1))&&s.startsWith('.')?[n]:[]),...n.querySelectorAll(s)]);
@@ -39,12 +43,124 @@ async function mount(data,options={},store=new Map(),adapter){
   vm.runInNewContext(focusSource,{window});
   vm.runInNewContext(receiptSource,{window});
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
+    document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
   window.PaperPack.render(host,{add,button,cloud,profile:'CS-AAAAAAAA',storageKey:'test',...options});
   await tick();
-  return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage};
+  return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage,downloads};
 }
+
+async function interrupted(checkReceipt,error='timeout'){
+  const sent=[],data={pack,versions:[]};
+  const cloud={load:async()=>structuredClone(data),checkReceipt,submit:async row=>{
+    sent.push(structuredClone(row));
+    if(sent.length===1)throw Object.assign(Error('private upstream detail'),typeof error==='string'?{code:error}:error);
+    return {received:'2026-12-28T01:00:00.000Z'};
+  }};
+  const ui=await mount(null,{cloud});
+  for(const value of ['first\n    indented','second']){
+    const box=ui.get('.pp-answer');
+    box.value=value;box.oninput();ui.click('.primary');
+  }
+  await ui.click('.primary');
+  assert.equal(ui.get('.pp-heading').textContent,'Submission not confirmed');
+  assert.doesNotMatch(ui.get('.pp-intro').textContent,/private upstream/);
+  return {...ui,sent,data,cloud};
+}
+
+test('Week 1 verifies the original receipt once and preserves a later edit in a different tab',async()=>{
+  const checked=[];
+  let finish;
+  const {get,click,store,sent,window}=await interrupted(row=>{
+    checked.push(structuredClone(row));return new Promise(resolve=>{finish=resolve;});
+  });
+  const waiting=click('.pp-check-receipt');
+  await click('.pp-check-receipt');
+  assert.equal(window.PaperPack.prepareLeave(),false);
+  assert.deepEqual(checked,sent);
+  assert.equal(sent.length,1);
+  const [key,text]=[...store][0],other=JSON.parse(text);
+  other.draft.answers[ids[0]]='later edit';
+  store.set(key,JSON.stringify(other));
+  finish({received:'2026-12-28T01:00:00.000Z'});await waiting;
+  assert.equal(get('.pp-heading').textContent,'Submitted · Version 1');
+  assert.match(get('.pp-sheet').querySelector('.pp-note').textContent,/28 Dec.*09:00:00 Shanghai/);
+  assert.equal(get('.pp-history').querySelector('pre').textContent,'first\n    indented');
+  assert.equal(store.get(key),JSON.stringify(other));
+});
+
+test('a missing receipt restores the original review without resubmitting until explicitly requested',async()=>{
+  const results=[{},null];
+  const {get,click,store,sent}=await interrupted(async()=>results.shift());
+  await click('.pp-check-receipt');
+  assert.equal(get('.primary').textContent,'Check receipt');
+  await click('.pp-check-receipt');
+  assert.equal(get('.pp-heading').textContent,'Review answers');
+  assert.match(get('.pp-intro').textContent,/No receipt found/);
+  assert.equal(get('.primary').textContent,'Submit version 1');
+  assert.equal(sent.length,1);
+  assert.equal(store.size,1);
+  await click('.primary');
+  assert.equal(sent.length,2);
+  assert.equal(sent[1].version,1);
+  assert.deepEqual(sent[1].answers,sent[0].answers);
+  assert.equal(store.size,0);
+});
+
+test('a failed status check or failed reopen offers a private answer copy without writing again',async()=>{
+  const offline=async()=>{throw Object.assign(Error('private upstream detail'),{code:'network'});};
+  const ui=await interrupted(offline);
+  const saved=new Map(ui.store);
+  await ui.click('.pp-check-receipt');
+  assert.equal(ui.get('.primary').textContent,'Check receipt');
+  const adapter={paperMaxima:Object.fromEntries(ids.map(id=>[id,4]))};
+  const reopening={cloud:{load:offline}};
+  const reopened=await mount(null,reopening,ui.store,adapter);
+  for(const view of [ui,reopened]){
+    view.click('.pp-download-answers');
+    const [{name,file}]=view.downloads;
+    assert.equal(name,'G11-Week-1-answers.txt');
+    const text=await file.text();
+    assert.match(text,/No submission receipt/);
+    assert.match(text,/Q1 · 9618_s24_13_q1\nfirst\n    indented/);
+    assert.match(text,/Q2 · 9618_w22_32_q2\nsecond/);
+    assert.doesNotMatch(text,/CS-AAAAAAAA|data:image|private upstream|submitted|profile/);
+  }
+  const other=await mount(null,{...reopening,profile:'CS-BBBBBBBB'},ui.store,adapter);
+  assert.equal(other.get('.pp-download-answers'),undefined);
+  assert.equal(ui.sent.length,1);
+  assert.deepEqual(ui.store,saved);
+});
+
+test('a conflicting receipt leads to comparison and an expired account never resubmits',async()=>{
+  const ui=await interrupted(async()=>{throw Object.assign(Error(),{code:'conflict'});});
+  await ui.click('.pp-check-receipt');
+  assert.equal(ui.get('.primary').textContent,'Reopen paper');
+  ui.data.versions=[version(1)];
+  ui.click('.primary');await tick();
+  assert.equal(ui.get('.pp-heading').textContent,'Choose which answers to keep');
+  assert.equal(ui.sent.length,1);
+  const expired=await interrupted(async()=>assert.fail('signed out'),'session');
+  assert.equal(expired.get('.pp-check-receipt').hidden,true);
+  assert.match(expired.get('.pp-intro').textContent,/Sign in again/);
+  assert.ok(expired.get('.pp-download-answers'));
+});
+
+test('the recovery reference keeps safe status codes and drops account or server text',async()=>{
+  const problems=[{code:'network',receiptCode:'network'},{code:'timeout',receiptCode:'https://private.invalid/CS-AAAAAAAA'}];
+  const ui=await interrupted(async()=>{throw problems.shift();},{code:'invalid',sendCode:'400',receiptCode:'404'});
+  const reference=()=>ui.get('.pp-receipt-status').textContent;
+  assert.equal(reference(),'Send 400 · No receipt');
+  assert.match(ui.get('.pp-intro').textContent,/validation.*teacher/);
+  await ui.click('.pp-check-receipt');
+  assert.equal(reference(),'Send 400 · Receipt network');
+  assert.match(ui.get('.pp-intro').textContent,/connection failed/);
+  await ui.click('.pp-check-receipt');
+  assert.equal(reference(),'Send 400 · Receipt timeout');
+  assert.match(ui.get('.pp-intro').textContent,/timed out/);
+  assert.equal(ui.sent.length,1);
+});
 
 test('only cloud images use VP8L and private JSON stays PNG-only even with a signed-in adapter',async()=>{
   const url='data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';

@@ -391,7 +391,12 @@ test('a new receipt uses the server transform and a lost one must match every an
   assert.deepEqual(write.updateTransforms,[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}]);
   assert.deepEqual(write.currentDocument,{exists:false});
   enqueue({writeResults:[{updateTime:submitted}]});
-  assert.deepEqual(plain(await work.submit({version:2,answers,submitted})),{received:null});
+  const confirmed=receipt(2);
+  confirmed.fields.submitted=num(Date.parse(submitted));
+  confirmed.fields.answers.mapValue.fields=Object.fromEntries(Object.keys(items).map(k=>[k,str(answers[k])]));
+  enqueue(confirmed);
+  assert.deepEqual(plain(await work.submit({version:2,answers,submitted})),{received});
+  assert.equal(calls.at(-1).path,key('handins',2));
   const actual=receipt(3);
   actual.fields.answers.mapValue.fields=Object.fromEntries(Object.keys(items).map(k=>[k,str(answers[k])]));
   const lost=()=>{enqueue({},503);enqueue(actual);return work.submit({version:3,answers,submitted});};
@@ -406,6 +411,99 @@ test('a new receipt uses the server transform and a lost one must match every an
 const responses=Object.fromEntries(Object.keys(items).map(k=>[k,k===first?'A first line':'']));
 const pending={base:0,current:first,answers:responses};
 const upload={version:1,submitted:received,answers:responses};
+function exactReceipt(version=1){
+  const doc=receipt(version);
+  doc.fields.answers.mapValue.fields=Object.fromEntries(Object.entries(responses).map(([k,v])=>[k,str(v)]));
+  return doc;
+}
+
+test('an uncertain submit can be checked read-only and updates the version and status exactly once',async()=>{
+  const {cloud,login,enqueue,calls,enqueueDraft}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue({},404);enqueueDraft(accountCopy());
+  await work.load();
+  calls.length=0;
+  enqueue({writeResults:[{updateTime:stamp}]});enqueue({},503);
+  await assert.rejects(work.submit(upload,stamp),{code:'unavailable',stage:'receipt',sendCode:'unavailable',receiptCode:'503'});
+  enqueue({},404);
+  assert.equal(await work.checkReceipt(upload),null);
+  enqueue(exactReceipt());
+  assert.deepEqual(plain(await work.checkReceipt(upload)),{received});
+  assert.deepEqual(calls.map(c=>c.method),['POST','GET','GET','GET']);
+  assert.ok(calls.slice(1).every(c=>c.path===key('handins')&&!c.body));
+  await assert.rejects(work.submit(upload,stamp),{code:'conflict'});
+  enqueue(exactReceipt());enqueue({},404);enqueue({},404);
+  assert.deepEqual(plain(await cloud.paperStatus()),{version:1,received});
+  enqueue({writeResults:[{updateTime:later}]});
+  assert.equal((await work.saveDraft({...pending,base:1},null)).stamp,later);
+  enqueue(exactReceipt());
+  await work.checkReceipt(upload);
+  await assert.rejects(work.submit({...upload,version:2},null),{code:'conflict'});
+});
+
+test('receipt lookup rejects foreign, partial or modified receipts and survives a confirmed miss',async()=>{
+  const {cloud,login,enqueue,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue({},404);await work.load();calls.length=0;
+  for(const change of [
+    d=>d.name+='-other',d=>d.fields.uid=str('other'),d=>d.fields.version=num(2),
+    d=>d.fields.submitted=num(Date.parse(received)+1),
+    d=>d.fields.answers.mapValue.fields[first]=str('different'),
+    d=>delete d.fields.answers.mapValue.fields[first],d=>d.fields.answers.mapValue.fields.extra=str('extra')
+  ]){
+    const doc=exactReceipt();change(doc);enqueue(doc);
+    await assert.rejects(work.checkReceipt(upload),{code:'conflict',receiptCode:'conflict'});
+  }
+  const absent=exactReceipt();delete absent.fields.received;enqueue(absent);
+  await assert.rejects(work.checkReceipt(upload),{code:'unavailable'});
+  const n=calls.length;
+  for(const value of [{version:11},{version:'../other'},{submitted:'bad'},{answers:{}}])
+    await assert.rejects(work.checkReceipt({...upload,...value}),{code:'invalid'});
+  assert.equal(calls.length,n);
+  enqueue({},404);
+  assert.equal(await work.checkReceipt(upload),null);
+  assert.ok(calls.every(c=>c.method==='GET'&&c.path===key('handins')));
+  enqueue({writeResults:[{updateTime:stamp,transformResults:[{timestampValue:stamp}]}]});
+  assert.deepEqual(plain(await work.submit(upload)),{received});
+  assert.equal(calls.filter(c=>c.method==='POST').length,1);
+});
+
+test('failed checks never disclose transport details or infer a missing receipt from a session change',async()=>{
+  const {cloud,login,enqueue,calls}=fixture(true);
+  await login('student');
+  const work=cloud.paperWork();
+  enqueue({},404);await work.load();
+  for(const [status,code] of [[403,'permission'],[429,'quota'],[503,'unavailable'],[401,'session']]){
+    enqueue({error:{message:'private data'}},status);
+    await assert.rejects(work.checkReceipt(upload),e=>e.code===code&&e.stage==='receipt'&&e.status===status&&e.receiptCode===String(status)&&
+      !String(e).includes('private data')&&!JSON.stringify(e).includes(uid));
+  }
+  for(const [name,code] of [['AbortError','timeout'],['TypeError','network']]){
+    const interrupted={then(resolve,reject){reject(Object.assign(Error('private data'),{name}));}};
+    enqueue(interrupted);enqueue({},404);
+    await assert.rejects(work.submit(upload),{code,stage:'submit',sendCode:code,receiptCode:'404'});
+    enqueue(interrupted);
+    await assert.rejects(work.checkReceipt(upload),{code,stage:'receipt',receiptCode:code});
+    enqueue({},429);enqueue(interrupted);
+    await assert.rejects(work.submit(upload),{code,stage:'receipt',sendCode:'429',receiptCode:code});
+  }
+  enqueue({error:{status:'INVALID_ARGUMENT',message:'private data'}},400);enqueue({},404);
+  await assert.rejects(work.submit(upload),{code:'invalid',stage:'submit',sendCode:'400',receiptCode:'404'});
+  enqueue({error:{message:'private data'}},400);enqueue({error:{message:'private data'}},503);
+  await assert.rejects(work.submit(upload),e=>e.sendCode==='400'&&e.receiptCode==='503'&&
+    !String(e).includes('private data')&&!JSON.stringify(e).includes('private data'));
+  enqueue({},409);enqueue({},404);
+  await assert.rejects(work.submit(upload),{code:'conflict',sendCode:'409',receiptCode:'404'});
+  enqueue({},503);enqueue(receipt(1));
+  await assert.rejects(work.submit(upload),{code:'conflict',sendCode:'503',receiptCode:'conflict'});
+  await login('student');
+  await assert.rejects(work.checkReceipt(upload),{code:'session'});
+  await assert.rejects(work.submit(upload),{code:'session'});
+  assert.equal(calls.length,0);
+});
+
 function accountCopy(version=1,updateTime=stamp){
   const fields=Object.fromEntries(Object.entries(responses).map(([k,v])=>[k,str(v)]));
   return {name:root+accountPath,updateTime,fields:{version:num(version),current:str(first),

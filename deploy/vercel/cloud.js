@@ -1323,10 +1323,6 @@ window.ClassCloud=(()=>{
     const received=paperTime(doc.fields.received);
     return header?{version,received}:paperReceipt(doc,received);
   }
-  async function studentPaper(a,version){
-    const [doc]=await paperVersions(a,'handins',version,1);
-    return doc?studentReceipt(a,doc,version,false):null;
-  }
   async function receipts(a,header=false){
     const rows=[],known=paperCount.get(a);
     // Receipts are immutable. Probe at most one extra slot past the first
@@ -1463,6 +1459,20 @@ window.ClassCloud=(()=>{
       }else paperOverview.delete(a);
       return {pack,versions,feedback,feedbackUnavailable,received,accountDraft,draftUnavailable};
     };
+    // Never forward server text, request URLs or account IDs to the UI.
+    function paperFailure(error,stage){
+      const status=error?.status;
+      const code=account!==a||error?.expired||status===401?'session':
+        status===403?'permission':status===429?'quota':
+        status===400||status===413?'invalid':
+        error?.name==='AbortError'||error?.name==='TimeoutError'?'timeout':
+        error?.name==='TypeError'?'network':'unavailable';
+      const failure=Object.assign(Error(code==='session'?'Please sign in again.':'Could not verify the submission.'),{code,stage});
+      if(Number.isInteger(status)&&status>=400&&status<600)failure.status=status;
+      if(stage==='submit'||stage==='receipt')
+        failure[stage==='submit'?'sendCode':'receiptCode']=failure.status?String(failure.status):code;
+      return failure;
+    }
     function requireStamp(expected){
       if(account!==a)throw Error('Signed out');
       if(stamp===undefined||stamp!==expected||latest>=10)throw draftChanged();
@@ -1507,34 +1517,78 @@ window.ClassCloud=(()=>{
       stamp=null;
       return null;
     }
+    function candidate(version,submitted,answers){
+      if(!Number.isInteger(version)||version<1||version>10||typeof submitted!=='string'||
+        !(Date.parse(submitted)>0&&Date.parse(submitted)<253402300800000)||time(submitted)!==submitted)
+        throw paperFailure({status:400},'validation');
+      const copy={...answers};
+      try{checkPaperAnswers(copy);}catch{throw paperFailure({status:400},'validation');}
+      return copy;
+    }
+    function confirmed(version,received){
+      if(account!==a)throw paperFailure(null,'receipt');
+      // Never rewind a later version or clear its separate draft. Checking
+      // one receipt does not authorise edits without a verified initial load.
+      if(stamp!==undefined&&version===latest+1){latest=version;stamp=null;}
+      paperCount.set(a,Math.max(version,paperCount.get(a)||0));
+      paperOverview.delete(a);
+      return {received};
+    }
+    async function checkReceipt({version,submitted,answers}={}){
+      if(account!==a)throw paperFailure(null,'receipt');
+      answers=candidate(version,submitted,answers);
+      const path=paperPath+'/handins/'+a.uid+'_'+version;
+      let doc;
+      try{doc=await classRequest(a,path,'GET');}
+      catch(error){
+        if(account===a&&error?.status===404)return null;
+        throw paperFailure(error,'receipt');
+      }
+      if(account!==a)throw paperFailure(null,'receipt');
+      const f=doc?.fields,stored=f?.answers?.mapValue?.fields;
+      if(doc?.name!==documents+path||f?.uid?.stringValue!==a.uid||
+          f?.version?.integerValue!==String(version)||f?.submitted?.integerValue!==String(Date.parse(submitted))||
+          !stored||Object.keys(stored).length!==paperIds.length||
+          !paperIds.every(k=>stored[k]?.stringValue===answers[k]))
+        throw Object.assign(draftChanged(),{stage:'receipt',receiptCode:'conflict'});
+      const received=paperTime(f.received);
+      if(!received)throw paperFailure(null,'receipt');
+      return confirmed(version,received);
+    }
     async function submit({version,submitted,answers},expectedStamp=null){
+      if(account!==a)throw paperFailure(null,'submit');
       requireStamp(expectedStamp);
       if(version!==latest+1)throw draftChanged();
-      checkPaperAnswers(answers);
-      answers={...answers};
+      answers=candidate(version,submitted,answers);
       const fields={uid:str(a.uid),version:num(version),submitted:num(Date.parse(submitted)),answers:paperFields(answers)};
       const write={update:{name:documents+paperPath+'/handins/'+a.uid+'_'+version,fields},
         currentDocument:{exists:false},updateTransforms:transform};
       const writes=[write];
       if(expectedStamp)writes.push(discard(expectedStamp));
-      let received;
       try{
         const result=await classRequest(a,':commit','POST',{writes});
-        if(!result.writeResults?.[0]?.updateTime)throw Error('Missing receipt.');
-        received=paperTime(result.writeResults[0].transformResults?.[0]);
+        const first=result?.writeResults?.[0],received=paperTime(first?.transformResults?.[0]);
+        if(!received||!paperTime({timestampValue:first?.updateTime}))throw Error('Missing receipt.');
+        return confirmed(version,received);
       }catch(error){
         // A connection can drop after commit. Accept only this exact receipt,
         // never overwrite or acknowledge a newer version from another tab.
-        const found=await studentPaper(a,version);
-        if(!found||found.submitted!==submitted||!paperIds.every(k=>found.answers[k]===answers[k])){
-          if(found||[403,409,412].includes(error.status)||error.reason==='FAILED_PRECONDITION')throw draftChanged();
-          throw error;
+        const problem=paperFailure(error,'submit');
+        if(problem.code==='session')throw problem;
+        let found;
+        try{found=await checkReceipt({version,submitted,answers});}
+        catch(check){
+          const failure=check?.stage==='receipt'?check:paperFailure(check,'receipt');
+          failure.sendCode=problem.sendCode;
+          throw failure;
         }
-        received=found.received;
+        if(found)return found;
+        if([409,412].includes(error?.status)||error?.reason==='FAILED_PRECONDITION'||
+            error?.status===403&&expectedStamp)
+          throw Object.assign(draftChanged(),{sendCode:problem.sendCode,receiptCode:'404'});
+        problem.receiptCode='404';
+        throw problem;
       }finally{paperOverview.delete(a);}
-      latest=version;stamp=null;
-      paperCount.set(a,Math.max(version,paperCount.get(a)||0));
-      return {received};
     }
     async function checkReturn(version){
       if(!version||version!==latest)return null;
@@ -1542,7 +1596,7 @@ window.ClassCloud=(()=>{
       if(result)paperOverview.delete(a);
       return result;
     }
-    return {load,submit,checkReturn,saveDraft,removeDraft};
+    return {load,submit,checkReceipt,checkReturn,saveDraft,removeDraft};
   }
   async function readPapers(){
     const a=classMember('teacher');
