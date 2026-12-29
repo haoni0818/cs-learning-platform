@@ -1445,6 +1445,15 @@
       (c.reason==='From a missed question'?'Review':c.reason)+' · '+cardTopic(c.id).name;
     const memory=task('card','One flashcard',cardText(card),
       card.done,(done||!size)&&!card.done,()=>card.done?openDay(today,'card'):startGoalCard());
+    if(done&&window.EvidenceSignal){
+      // P0-6: finishing is Completed, not mastery; say which is which.
+      const signals=add(copy,'div','es-row');
+      window.EvidenceSignal.badge(signals,'completed',{label:'Daily three done'});
+      const firstTry=rows?rows.filter(r=>r.correct).length:0;
+      if(firstTry)window.EvidenceSignal.badge(signals,'independent',{label:firstTry+' correct first try'});
+      const fixed=rows?rows.filter(r=>!r.correct&&corrected(r)).length:0;
+      if(fixed)window.EvidenceSignal.badge(signals,'corrected',{label:fixed+' corrected — new question later'});
+    }
     if(count===2){
       dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
         note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,go:()=>daily.click()}):optionalReview(copy,today,daily);

@@ -331,6 +331,9 @@ window.Daily=(()=>{
     const first=path.steps.filter(s=>s.tries===1).length;
     node(summary,'strong','',first+' / 3 on the first try');
     const gains=node(summary,'span','',first===3?'':(3-first)+' corrected');
+    if(window.EvidenceSignal){window.EvidenceSignal.badge(summary,'completed',{label:'Daily three done'});
+      if(first)window.EvidenceSignal.badge(summary,'independent',{label:first+' correct first try'});
+      if(first<3)window.EvidenceSignal.badge(summary,'corrected',{label:(3-first)+' corrected — new question later'});}
     const plan=div(content,'dy-schedule');
     plan.setAttribute('role','status');
     if(first<3&&!loaded)node(plan,'p','dy-review-note','Loading your review dates…');
@@ -340,7 +343,9 @@ window.Daily=(()=>{
     for(const s of path.steps){
       const review=node(rows,'details');
       const summary=node(review,'summary');
-      icon(summary,'circle-check');node(summary,'b','',title(s.topic));
+      if(window.EvidenceSignal)window.EvidenceSignal.badge(summary,s.tries===1?'independent':'corrected',
+        {label:s.tries===1?'Correct first try':'Corrected'});
+      node(summary,'b','',title(s.topic));
       node(summary,'span','',s.tries===1?'First try':s.tries+' attempts');icon(summary,'chevron-down');
       node(review,'p','dy-original',s.prompt).lang='en';
       if(s.worked)node(review,'p','',s.worked);

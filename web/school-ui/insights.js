@@ -298,6 +298,7 @@ window.Insights=(()=>{
       pass:r=>['verified','retained'].includes(r.stage),history:r=>r.stage==='history'
     };
     const tags={'':'All',due:'Due',retry:'To correct',pending:'Unmarked',pass:'Passed',history:'Earlier work'};
+    window.EvidenceSignal?.legend(body);
     const bar=box(body,'ix-line ix-transfer-filters');
     const tools=box(bar,'ix-seg');
     for(const [key,title] of Object.entries(tags)){
