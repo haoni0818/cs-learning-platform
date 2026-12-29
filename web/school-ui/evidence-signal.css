@@ -1,0 +1,17 @@
+/* P0-6 four-signal badges: colour + shape + text, never colour alone.
+   All colours via variables (fallbacks only where a surface defines none). */
+:root{--es-completed-bg:#e8edf0;--es-completed-fg:#43525b;
+  --es-corrected-bg:#fdf0d5;--es-corrected-fg:#7a5410;
+  --es-independent-bg:#dcf2e3;--es-independent-fg:#0b5c36;
+  --es-delayed-bg:#0b5c36;--es-delayed-fg:#fff}
+.es-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;
+  font-size:.82rem;font-weight:700;line-height:1.5;white-space:nowrap}
+.es-icon{font-size:.9em}
+.es-completed{background:var(--es-completed-bg);color:var(--es-completed-fg)}
+.es-corrected{background:var(--es-corrected-bg);color:var(--es-corrected-fg);
+  box-shadow:inset 0 0 0 1px var(--es-corrected-fg)}
+.es-independent{background:var(--es-independent-bg);color:var(--es-independent-fg);
+  box-shadow:inset 0 0 0 1px var(--es-independent-fg)}
+.es-delayed{background:var(--es-delayed-bg);color:var(--es-delayed-fg)}
+.es-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.es-legend small{flex-basis:100%;color:var(--es-completed-fg)}

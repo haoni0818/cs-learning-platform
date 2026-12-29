@@ -266,7 +266,8 @@ window.Recall=(()=>{
           }else{
             const aside=box(line,'rc-aside');
             const date=node(aside,'span','rc-date');
-            if(status==='kept'){icon(date,'circle-check');date.append('3 reviews passed');}
+            if(status==='kept'){if(window.EvidenceSignal)window.EvidenceSignal.badge(date,'delayed',{label:'3 reviews passed'});
+              else{icon(date,'circle-check');date.append('3 reviews passed');}}
             else date.append(dateLabel(i.due_on,d.day));
             action=button(aside,'rc-play rc-extra','Practise',()=>play(i,{round:1}));
             action.setAttribute('aria-label','Practise · '+display(i.label));icon(action,'chevron-right');
