@@ -1,7 +1,7 @@
 'use strict';
 
 // A public class example has no connection to homework versions or check-ins.
-// A missed example can be corrected in the learner's own mistake book.
+// A missed example can be corrected in the learner's own Mistakes list.
 window.WarmupView=(()=>{
   function title(q){
     return q===6?'Reading positive values':q===7?'Reading negative values':window.WeekOne.items[q].topic;

@@ -454,7 +454,7 @@ window.PaperDrill=(()=>{
         if(tries>1){
           const line=add(note,'div','pd-scheduled');
           icon(line,'calendar-event');
-          add(line,'span','','Added to your mistake book. Try a similar question tomorrow.');
+          add(line,'span','','Added to Mistakes. Try a similar question tomorrow.');
         }
         if(choice)radios.find(b=>b.checked).parentElement.dataset.result='pass';
         go.type='button';

@@ -631,7 +631,7 @@ async function enterWorkspace(who) {
     else {
       el('study').hidden=false;
       if(home)Revision.basic();
-      if (!home) inform('Study history unavailable.');
+      if (!home) inform('History unavailable.');
     }
 
     el('timed-entry').onclick=()=>window.TimedPaper.open();
