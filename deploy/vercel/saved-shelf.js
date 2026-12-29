@@ -49,6 +49,9 @@ window.SavedShelf = (() => {
       b.onclick=()=>{
         if(!b.isConnected||!change(ref))return;
         update();
+        // One overlay at a time: a repeat toggle replaces the last toast
+        // instead of stacking fixed copies on top of each other.
+        document.querySelectorAll('.save-toast').forEach(el=>el.remove());
         const toast=add(host,'span','save-toast',
           has(ref)?'Saved — find it under the Saved tab':'Removed from Saved');
         toast.setAttribute('role','status');

@@ -156,3 +156,39 @@ test('a guest with only warm-up mistakes can import, correct and bookmark withou
   assert.equal('homework' in snapshot(),false);
   assert.equal(guest.read(),original);
 });
+
+test('the save toast is a fixed overlay and a repeat toggle replaces it', () => {
+  const css = readFileSync(path.join(__dirname,'../deploy/vercel/saved-shelf.css'),'utf8');
+  const rule = css.match(/\.save-toast\{([^}]*)\}/)[1];
+  // In flow it squeezed the question-kicker topic label into mid-word breaks.
+  assert.match(rule,/position:fixed/);
+  assert.match(rule,/pointer-events:none/);
+  assert.match(rule,/max-width:calc\(100vw - 32px\)/);
+
+  const created = [];
+  class El {
+    constructor(tag){this.tagName=tag;this.children=[];this.className='';this.textContent='';
+      this.isConnected=true;this.parent=null;this.attrs={};}
+    append(el){el.parent=this;this.children.push(el);return el;}
+    setAttribute(name,value){this.attrs[name]=value;}
+    remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this);
+      this.parent=null;this.isConnected=false;}
+  }
+  const document = {
+    createElement:tag=>{const el=new El(tag);created.push(el);return el;},
+    createElementNS:(ns,tag)=>{const el=new El(tag);created.push(el);return el;},
+    querySelectorAll:selector=>created.filter(el=>el.parent&&
+      el.className.split(' ').includes(selector.slice(1))),
+  };
+  const window = {};
+  const context = {window,document,setTimeout:()=>0};
+  for (const name of ['week-one','transfer','recall','warmup','marks','saved-shelf']) run(name,context);
+  const host = new El('div');
+  const button = window.SavedShelf.controls({},()=>true,()=>{}).mount(host,{kind:'card',id:2});
+  button.onclick();
+  button.onclick();
+  const toasts = host.children.filter(el=>el.className==='save-toast');
+  assert.equal(toasts.length,1);
+  assert.equal(toasts[0].textContent,'Removed from Saved');
+  assert.equal(toasts[0].attrs.role,'status');
+});
