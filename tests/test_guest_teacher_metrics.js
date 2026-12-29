@@ -23,6 +23,16 @@ const shares=[
   {course:'g11',topics:{queue:{day:today,result:'retry'},array:{day:today-7,result:'first'},
     stack:{day:today+1,result:'first'},gates:{day:today,result:'retry'},trace:{day:today,result:'unknown'}}}
 ];
+test('steps appear only for an unfinished daily round today and never earn attendance',()=>{
+  const steps={day:today,answered:2,total:3};
+  const partial=summary({goals:[{...goals[3],steps}]});
+  assert.equal(partial.rows[0].progress,'2 / 3');
+  assert.equal(partial.daily,0);
+  assert.equal(partial.any,0);
+  for(const row of [{...goals[0],steps},{...goals[3],steps:{...steps,day:today-1}},
+                    {...goals[3],steps:{...steps,answered:3}}])
+    assert.equal(summary({goals:[row]}).rows[0].progress,undefined);
+});
 test('check-in counts are per learner and dates remain latest-only after Shanghai midnight',()=>{
   assert.equal(window.TeacherMetrics.today(),today);
   const all=summary({goals});

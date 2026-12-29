@@ -117,7 +117,8 @@ window.OOPPractice=(()=>{
     const tools=add(editor,'div','oop-tools');
     const reset=button(tools,'','Reset',()=>{
       if(input.value===task.starter||!window.confirm('Replace your code with the starter? Your best score will stay.'))return;
-      coach.reset();input.value=task.starter;changed();input.focus();
+      coach.reset();input.value=task.starter;
+      input.dispatchEvent(new Event('input',{bubbles:true}));(window.PythonEditor?.get(input)||input).focus();
     });
     button(tools,'','Download .py',()=>{
       const a=add(tools,'a');
@@ -174,7 +175,8 @@ window.OOPPractice=(()=>{
         if(control.signal.aborted||!report.isConnected)return;
         coach.display(r,mark);
       }catch(error){
-        report.textContent=control.signal.aborted?'Stopped. Your draft is safe.':error.message;
+        if(!control.signal.aborted&&error.message.startsWith('Time limit'))coach.display({message:error.message});
+        else report.textContent=control.signal.aborted?'Stopped. Your draft is safe.':error.message;
       }finally{
         if(running===control)running=null;
         input.readOnly=false;reset.disabled=false;checkButton.disabled=false;runButton.textContent='Run';

@@ -1,0 +1,50 @@
+.reminder-open,.reminder-close,.reminder-heading,.reminder-row,.reminder-toggle,.reminder-schedule:not([hidden]){
+  display:flex;align-items:center;gap:8px
+}
+.reminder-open,.reminder-close{
+  color:var(--muted);justify-content:center;flex:none;min-width:44px;min-height:44px;border-radius:13px
+}
+.reminder-open{margin-inline-start:auto;padding:0 9px;font-size:14px;font-weight:600}
+.reminder-open svg,.reminder-close svg{
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none
+}
+.reminder-open:hover,.reminder-close:hover{background:var(--pale);color:var(--leaf)}
+.reminder-enabled{color:var(--leaf)}
+.reminder-enabled svg{fill:var(--pale)}
+.reminder-row,.reminder-heading,.reminder-toggle{justify-content:space-between}
+.reminder-row{
+  background:#e4f4ed;color:#105947;border-radius:12px;font-size:14px;padding:1px 4px 1px 14px;margin-top:9px
+}
+.reminder-row a{font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.reminder-sheet{
+  margin:auto;width:min(94vw,448px);padding:18px 23px 22px;max-height:90vh;max-height:90dvh;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#acc7bc transparent
+}
+.reminder-heading{margin-right:-8px}
+.reminder-heading h2{font-size:23px}
+.reminder-caption,.reminder-error{font-size:14px;color:var(--muted);line-height:1.5}
+.reminder-choices{margin-top:16px;border-bottom:1px solid var(--line)}
+.reminder-choices+.reminder-caption,.reminder-error:not(:empty){margin-top:14px}
+.reminder-error{color:#8c3611}
+.reminder-error:empty{display:none}
+.reminder-setting{border-top:1px solid var(--line);padding-block:6px}
+.reminder-toggle{min-height:44px;font-weight:660;cursor:pointer}
+.reminder-toggle input{width:21px;height:21px;margin:0;cursor:pointer;accent-color:var(--leaf)}
+.reminder-schedule:not([hidden]){flex-wrap:wrap;gap:6px 9px;margin-bottom:6px}
+.reminder-schedule :is(select,input){
+  font:inherit;font-size:16px;min-height:44px;max-width:100%;min-width:0;
+  border:1px solid #91b1a8;background:white;color:var(--ink);border-radius:10px;padding:6px 8px
+}
+.reminder-schedule select:focus-visible{outline:3px solid #2580b1;outline-offset:2px}
+.reminder-export{font-size:14px;font-weight:640;color:var(--leaf);padding-inline:3px}
+.reminder-export:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:530px){
+  .reminder-open span{display:none}
+  .reminder-sheet{padding:14px 18px 18px}
+  .reminder-schedule :is(select,input){flex:1 1 120px}
+}
+@media(max-width:360px){
+  .course-line:has(.reminder-open) .eyebrow{min-width:0}
+  .course-line:has(.reminder-open) .chapter-select{flex:none}
+  .reminder-sheet{padding-inline:13px}
+}

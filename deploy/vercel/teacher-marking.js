@@ -68,7 +68,16 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
   function differs(s,doc){
     return s.questions.some(({id})=>!same(s.items[id],doc?.items[id] || blank));
   }
+  function withFocus({id,marks},{mark,comment}){
+    const skill=window.PaperFocus?.recommend?.(id,mark,marks,comment);
+    return known(skill)&&partial(mark,marks)?{mark,comment,skill}:{mark,comment};
+  }
   function replaceRow(s,id,row){
+    const saved=latest(s.base)?.items[id];
+    // Respect legacy choices on unchanged/restored marks. A correction,
+    // including one to the comment alone, must shed any stale skill.
+    row=saved&&saved.mark===row.mark&&saved.comment===row.comment?
+      {...saved}:withFocus(s.questions.find(q=>q.id===id),row);
     if(s.copied && !same(s.items[id],row)){
       s.copied.ids.delete(id);
       if(!s.copied.ids.size)s.copied=null;
@@ -149,7 +158,13 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     if(sheets.get(k)!==s || s.busy || s.invalid || s.conflict ||
        !v || staleCopy(s,compareVersion(s.code,v,s.questions)) ||
        (publish?count!==8 || !canReturn(s):!s.dirty))return;
-    const suggested=new Set(Object.values(s.items).map(row=>row.skill).filter(known)).size;
+    const outgoing=itemsFor(s.questions,s.items);
+    // An older draft can predate automatic matching. Derive missing links
+    // only on the copy being returned, never by opening or syncing it.
+    if(publish)for(const q of s.questions){
+      if(outgoing[q.id].skill===undefined)outgoing[q.id]=withFocus(q,outgoing[q.id]);
+    }
+    const suggested=new Set(Object.values(outgoing).map(row=>row.skill).filter(known)).size;
     if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
         s.code+' · Version '+s.version+' · '+score+'/52?'+
         '\n'+s.questions.map((q,i)=>'Q'+(i+1)+' '+s.items[q.id].mark+'/'+q.marks).join(' · ')+
@@ -159,14 +174,14 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     s.busy=publish?'Returning marks…':'Saving private draft…';
     update(s);
     try{
-      const result=await cloud.savePaperMarks(s.code,s.version,itemsFor(s.questions,s.items),{
+      const result=await cloud.savePaperMarks(s.code,s.version,outgoing,{
         publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback),
         ...(s.copied?{previous:{version:s.copied.version,stamp:s.copied.stamp}}:{})
       });
       if(sheets.get(k)!==s)return;
       const saved={version:s.version,draft:result.draft,feedback:result.feedback};
       if(!valid(saved,s.questions) || !(publish?saved.feedback && !saved.draft:saved.draft) ||
-         differs(s,latest(saved)))throw Error();
+         s.questions.some(({id})=>!same(outgoing[id],latest(saved).items[id])))throw Error();
       copy(s,saved,!publish);
       committed(s.code,saved);
     }catch(err){
@@ -221,11 +236,10 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     // Corrections to returned grades and conflict resolution belong in
     // the individual review, where the teacher can see the full paper.
     const editable=()=>!checkRequired() && !s.busy && !s.base.feedback && !current().feedback;
-    function edit(mark,comment,skill){
-      if(!editable() || (mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks)) ||
-          typeof comment!=='string' || clean(comment)!==comment ||
-          (skill!==undefined && (!partial(mark,q.marks) || !known(skill))))return false;
-      replaceRow(s,id,skill===undefined?{mark,comment}:{mark,comment,skill});
+    function edit(mark,comment){
+      if(arguments.length!==2 || !editable() || (mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks)) ||
+          typeof comment!=='string' || clean(comment)!==comment)return false;
+      replaceRow(s,id,{mark,comment});
       update(s);
       return true;
     }
@@ -310,15 +324,6 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     const note=add(add(host,'label','Comment for student (optional)'),'textarea');
     note.id='paper-comment';note.maxLength=400;note.rows=3;note.autocomplete='off';note.spellcheck=false;
     note.placeholder=id.split('_').at(-1).toUpperCase()+'(a) 0/1 — Explain the missing point and show a correction. One part per line. Leave out names.';
-    const suggestion=add(host,'label','Daily practice (optional)');
-    const skill=add(suggestion,'select');
-    skill.id='paper-skill';
-    add(skill,'option','No recommendation').value='';
-    for(const [i,group] of groups.entries()){
-      const list=add(skill,'optgroup');
-      list.label=group.name;
-      group.skills.forEach((label,j)=>{add(list,'option',label).value=String(i*4+j);});
-    }
     const stats=add(host,'div');stats.className='mark-stats';
     const progress=add(stats,'span'),score=add(stats,'strong');
     const checklist=add(host,'details');checklist.id='paper-grade-check';
@@ -347,14 +352,11 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       const mark=select.value===''?null:Number(select.value);
       if(mark!==null && (!Number.isInteger(mark) || mark<0 || mark>q.marks))return;
       const dirty=s.dirty,priorMark=s.items[id].mark;
-      const row={mark,comment:clean(note.value)};
-      if(partial(mark,q.marks) && skill.value!=='' && known(Number(skill.value)))
-        row.skill=Number(skill.value);
-      replaceRow(s,id,row);
+      replaceRow(s,id,{mark,comment:clean(note.value)});
       draw();
       if(dirty!==s.dirty||priorMark!==mark)changed();
     }
-    select.onchange=note.oninput=skill.onchange=edit;
+    select.onchange=note.oninput=edit;
     function draw(){
       const live=versionsFor(code)?.[v.version-1];
       if(!live)return;
@@ -376,23 +378,20 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       remove.disabled=reuse.disabled;
       hint.className=stale?'wrong':'';
       hint.textContent=stale?'Earlier feedback changed. Remove the old copies before saving. Your edits will stay.':
-        s.copied?'Copied '+s.copied.ids.size+' from v'+s.copied.version+'. Check the comments and practice choices.':
-        n?'Includes comments and practice choices. Fills empty fields only.':'';
+        s.copied?'Copied '+s.copied.ids.size+' from v'+s.copied.version+'. Check the marks and comments.':
+        n?'Includes previous feedback. Fills empty fields only.':'';
       hint.hidden=!hint.textContent;
       const {count,score:points}=total(s);
       const row=s.items[id];
       select.value=String(row.mark ?? '');
       if(note.value!==row.comment)note.value=row.comment;
       try{scheme?.update(row.comment);}catch{scheme=null;reference.replaceChildren();}
-      suggestion.hidden=!partial(row.mark,q.marks) || !groups.length;
-      skill.value=String(row.skill ?? '');
       progress.textContent=count+' of 8 marked';
       score.textContent=points+' / 52';
       checklist.hidden=count!==8;
       if(!checklist.hidden)for(const drawRow of checklistRows)drawRow();
       jump.hidden=count===8 || count===7 && row.mark===null;
       select.disabled=note.disabled=Boolean(s.invalid || s.busy);
-      skill.disabled=select.disabled || suggestion.hidden;
       draft.disabled=select.disabled || s.conflict || !!stale || !s.dirty;
       publish.hidden=count<8;
       publish.disabled=select.disabled || s.conflict || !!stale || !canReturn(s);
@@ -417,7 +416,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
         const remote=saved?.items[id] || blank;
         if(!same(remote,s.items[id])){
           const [,series,paper,no]=id.split('_');
-          const practice=remote.skill!==undefined?skills[remote.skill]:s.items[id].skill!==undefined?'No recommendation':'';
+          const practice=known(remote.skill)?skills[remote.skill]:'';
           add(compare,'p',series.toUpperCase()+'/'+paper+' · '+no.toUpperCase()+' · '+(remote.mark===null?'Unmarked':remote.mark+'/'+marks)+
             (remote.comment?' · '+remote.comment:'')+(practice?' · '+practice:''));
         }
@@ -426,12 +425,15 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       button(choices,s.dirty?'Apply my edits':'Keep my copy',()=>{
         // Preserve newer scores or notes on fields the teacher never edited.
         if(s.dirty){
-          for(const {id,marks} of questions){
+          for(const question of questions){
+            const {id}=question;
             const before=latest(s.base)?.items[id] || blank,remote=saved?.items[id] || blank;
-            for(const field of ['mark','comment','skill']){
+            for(const field of ['mark','comment']){
               if(s.items[id][field]===before[field])s.items[id][field]=remote[field];
             }
-            if(s.items[id].skill===undefined || !partial(s.items[id].mark,marks))delete s.items[id].skill;
+            const merged=s.items[id];
+            s.items[id]=merged.mark===remote.mark&&merged.comment===remote.comment?
+              {...remote}:withFocus(question,merged);
           }
         }
         s.base=s.incoming;s.incoming=null;s.conflict=s.error=false;

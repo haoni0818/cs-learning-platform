@@ -32,6 +32,10 @@ http {
         "~^GET:/(?:[?]login=1(?:&session=(?:expired|changed))?)?$" public;
 @ROUTES@
     }
+    map "$request_method:$request_uri" $cache_control {
+        default "no-store";
+        "~^GET:/ui/bundle\.[a-f0-9]{12}\.(?:css|js)$" "public, max-age=31536000, immutable";
+    }
     map "$student_route:$cookie_cs_study" $need_login {
         default 0;
         "~^account:[A-Za-z0-9_-]{43}$" 0;
@@ -69,7 +73,7 @@ http {
         absolute_redirect off;
         add_header Strict-Transport-Security "max-age=86400" always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
-        add_header Cache-Control "no-store" always;
+        add_header Cache-Control $cache_control always;
         if ($ssl_server_name != "@HOST@") { return 421; }
         if ($http_host != "@AUTH@") { return 421; }
         if ($student_route = deny) { return 404; }

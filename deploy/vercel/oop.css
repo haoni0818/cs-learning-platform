@@ -49,6 +49,20 @@ main:has(.oop-space){width:min(95%,1170px)}
 .oop-tools :disabled{opacity:.55}
 .oop-note{margin:12px 4px}
 .oop-note a{text-decoration:underline}
+.py-rail{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#496b62;font-size:13px;min-height:36px}
+.oop-editor .py-rail{padding:0 14px;color:#b6d6ce;border-top:1px solid #335159}
+.py-rail [hidden]{display:none!important}
+.py-rail .py-suggest,.py-rail .py-issue{font:inherit;font-weight:600;min-height:36px;line-height:1.4;color:inherit;padding:6px 2px;text-align:left;border:0;background:none;box-shadow:none;border-radius:4px}
+.py-rail .py-suggest:hover,.py-rail .py-issue:hover{text-decoration:underline}
+.py-rail .py-issue{color:#953e16;overflow-wrap:anywhere;width:100%}
+.oop-editor .py-rail .py-issue{color:#ffcc97}
+.py-rail kbd{font:inherit;opacity:.86;font-size:12px;margin-left:10px;font-weight:400}
+.py-location{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+.py-original{display:none!important}
+.py-surface{height:clamp(270px,44vh,500px);min-width:0;overflow:hidden;border-radius:12px;background:#132e35}
+.oop-editor .py-surface{height:clamp(300px,49vh,530px);border-radius:0}
+.py-surface:focus-within{outline:2px solid #59b598;outline-offset:-2px}
+@media(max-width:540px),(pointer:coarse){.py-rail kbd{display:none}.py-rail .py-suggest,.py-rail .py-issue{min-height:44px}}
 .oop-report:not(:empty){margin-top:12px;border:1px solid var(--line);background:#fff;padding:18px;border-radius:16px;overflow-wrap:anywhere}
 .oop-report p{margin:5px 0}
 .code-coach{min-width:0;font-size:15px;line-height:1.48;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
@@ -73,6 +87,11 @@ main:has(.oop-space){width:min(95%,1170px)}
 .coach-actual{border-left:1px solid var(--line)}
 .coach-actual dt,.coach-more>summary{color:#93451c}
 .code-coach .coach-message{white-space:pre-wrap;color:#874318}
+.code-coach pre.coach-console{display:block;max-height:min(40vh,340px);max-width:100%;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;background:#102c33;color:#c4f3db;border:0;border-radius:12px;padding:14px 16px;margin:10px 0 4px;font:14px/1.55 Consolas,"SFMono-Regular",monospace;tab-size:4;scrollbar-color:#72958f transparent;scrollbar-width:thin}
+.coach-console .coach-error{color:#ffccac}
+.code-coach .coach-explain{margin:6px 0 0}
+.code-coach .coach-explain summary{font-size:14px;font-weight:650;color:#096450;cursor:pointer;padding:9px 0;width:fit-content}
+.code-coach .coach-explain .coach-hint{margin:0 0 6px;background:#edf7f2;padding:12px 14px;border-radius:10px}
 .code-coach .coach-hint{color:#425e56;margin:9px 0}
 .code-coach details{margin:0;font-size:14px}
 .code-coach summary{padding:9px 0}

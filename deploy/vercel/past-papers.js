@@ -1,7 +1,8 @@
 'use strict';
 
 // The catalogue contains metadata only. Original pages and mark schemes
-// are fetched for the current question. Answers stay in this view's memory.
+// are fetched for the current question. Only an explicit AI submission
+// sends the draft to the marking service. Self-marking never sends it.
 window.PastPapers=(()=>{
   const size=10;
   const natural=(a,b)=>a.localeCompare(b,'en',{numeric:true});
@@ -20,7 +21,21 @@ window.PastPapers=(()=>{
     b.onclick=fn;
     return b;
   }
+  const chapterReviews=/*PAPER_CHAPTERS*/{};
+  function reviewedPaper(row){
+    // Ignore revised source records and all homework, even in the teacher view.
+    if(!Object.hasOwn(chapterReviews,row.id)||row.locked!==false||
+        Object.hasOwn(window.ClassCloud.paperMaxima||{},row.id))return row;
+    const {marks,fromChapters,chapters,topic,removeTags,addTags}=chapterReviews[row.id];
+    if(row.marks!==marks||!row.topic.startsWith('Chapter '+fromChapters[0]+' · ')||
+        row.chapters.length!==fromChapters.length||!fromChapters.every((c,i)=>row.chapters[i]===c)||
+        !removeTags.every(tag=>row.tags.includes(tag)))return row;
+    const tags=row.tags.filter(tag=>!removeTags.includes(tag));
+    for(const tag of addTags)if(!tags.includes(tag))tags.push(tag);
+    return {...row,topic,chapters:[...chapters],tags};
+  }
   function item(row,teacher,course){
+    row=reviewedPaper(row);
     const {id,marks,topic,chapters,tags}=row;
     if(!/^9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?$/.test(id)||!Number.isInteger(marks)||marks<1||marks>100||
         typeof topic!=='string'||!Array.isArray(chapters)||!Array.isArray(tags))throw Error();
@@ -31,7 +46,7 @@ window.PastPapers=(()=>{
     const local=(Number(paper)<30)===(course!=='g12');
     const index=words([source,id,topic,...tags,...chapters.map(c=>'Chapter '+c),'P'+paper[0],
       'Paper '+paper[0],summer?'Jun':'October November'].join(' '));
-    return {id,topic,marks,series,paper,source,season,index,chapters,locked,
+    return {id,topic,marks,series,paper,source,season,index,chapters,locked,meta:row,
       order:(local?'0':'1')+(9999-Number(year))+(summer?'1':'0')+paper+q.slice(1).padStart(2,'0')};
   }
   function download(host,files){
@@ -53,7 +68,7 @@ window.PastPapers=(()=>{
       });
     }
   }
-  function pages(host,images,title,failed){
+  function pages(host,images,title,failed,questionId){
     if(!Array.isArray(images)||!images.length)throw Error();
     const sizes=images.map(url=>{
       if(typeof url!=='string'||url.length>760000||!url.startsWith('data:image/webp;base64,'))throw Error();
@@ -66,7 +81,11 @@ window.PastPapers=(()=>{
     frame.setAttribute('role','region');
     frame.setAttribute('aria-label',title);
     for(const [i,url] of images.entries()){
-      const image=add(frame,'img');
+      // Two reviewed scans append an unrelated question below the table.
+      // Keep the original dimensions for saved pins and text coordinates.
+      const trim=(questionId==='9618_s21_11_q8'||questionId==='9618_s21_13_q8')&&
+        images.length===1&&sizes[i].width===1327&&sizes[i].height===2845;
+      const image=add(trim?add(frame,'div','past-trim'):frame,'img');
       image.alt=title+' · Page '+(i+1)+' of '+images.length;
       image.width=sizes[i].width;image.height=sizes[i].height;
       if(i)image.loading='lazy';
@@ -75,6 +94,221 @@ window.PastPapers=(()=>{
       image.src=url;
     }
     return frame;
+  }
+
+  // One editable text draft, with optional page-relative anchors. Coordinates
+  // and controls never become part of the answer or the marking request.
+  function writing(frame,tools,q,answer,draft,active){
+    if(!frame.querySelectorAll||!answer.setRangeText)return;
+    const pages=[...frame.querySelectorAll('img')];
+    const work=frame.closest('.past-work');
+    const bar=add(frame.parentNode,'div','past-writing');
+    frame.before(bar);
+    const note=add(bar,'span');
+    note.setAttribute('role','status');
+    const mode=button(bar,'past-link','',()=>{
+      if(locked())return;
+      draft.plain=!draft.plain;
+      moving=null;
+      refresh();
+      if(draft.plain)answer.focus();
+    });
+    const marks=draft.positions??=[];
+    const nodes=new Map(),sheets=[],layers=[];
+    let value=answer.value,moving=null;
+    const extra=add(frame.parentNode,'div','past-unplaced');
+    add(extra,'strong','','Also in your answer');
+    const other=add(extra,'pre');
+    function unplaced(){
+      let from=0,copy='';
+      for(const m of marks.filter(m=>m.start!=null).sort((a,b)=>a.start-b.start)){
+        copy+=value.slice(from,m.start);from=m.end;
+      }
+      other.textContent=copy+value.slice(from);
+      extra.hidden=!other.textContent.trim();
+    }
+    const locked=()=>!active()||answer.readOnly||answer.disabled||frame.hidden||!!answer.closest('[hidden]');
+    function refresh(){
+      const off=locked();
+      bar.hidden=off;
+      work.classList.toggle('past-on-page',!off&&!draft.plain);
+      frame.classList.toggle('past-write',!off&&!draft.plain);
+      for(const el of nodes.values())el.hidden=off||!!draft.plain;
+      mode.textContent=draft.plain?'Write on paper':'Plain text';
+      note.textContent=draft.plain?'Type in Your answer.':moving?'Tap the new position on the paper.':
+        'Tap a blank space to write. Add a part label if needed.';
+      unplaced();
+    }
+    function place(m){
+      const el=nodes.get(m);
+      if(el.parentNode!==sheets[m.page])sheets[m.page].append(el);
+      el.style.left='clamp(0px, '+m.x*100+'%, 100% - min(218px, 94%))';
+      el.style.setProperty('--pin-y',m.y*100+'%');
+    }
+    function remove(m){
+      if(moving===m)moving=null;
+      nodes.get(m).remove();nodes.delete(m);
+      marks.splice(marks.indexOf(m),1);
+    }
+    // Manual edits stay authoritative. Shift unaffected anchors and detach
+    // only intersected ones rather than rebuilding text from stale fields.
+    answer.addEventListener('input',()=>{
+      const text=answer.value;
+      if(text===value)return;
+      const delta=text.length-value.length;
+      let left=0,end=value.length;
+      while(left<Math.min(text.length,end)&&value[left]===text[left])left++;
+      while(end>left&&end+delta>left&&value[end-1]===text[end+delta-1])end--;
+      let detached=false;
+      for(const m of [...marks]){
+        if(m.start==null)continue;
+        if(m.end<=left)continue;
+        if(m.start>=end){m.start+=delta;m.end+=delta;continue;}
+        remove(m);detached=true;
+      }
+      value=text;
+      refresh();
+      if(detached)note.textContent='Edited lines are now in Your answer only.';
+    });
+    function write(m,part,body){
+      if(locked()||draft.plain||value!==answer.value||!nodes.has(m))return false;
+      const start=m.start??value.length,end=m.end??start;
+      const prefix=m.prefix??(start&&!value.endsWith('\n')?'\n':'');
+      const text=body.trim()?prefix+(part.trim()?part.trim()+' ':'')+body:'';
+      const delta=text.length-(end-start);
+      if(value.length+delta>answer.maxLength){
+        note.textContent='Answer limit reached. Shorten your text first.';
+        return false;
+      }
+      m.part=part;m.body=body;
+      nodes.get(m).dataset.part=part.trim();
+      if(!text&&m.start==null)return true;
+      answer.setRangeText(text,start,end,'preserve');
+      for(const other of marks)if(other!==m&&other.start!=null&&other.start>=end){
+        other.start+=delta;other.end+=delta;
+      }
+      m.start=text?start:null;m.end=text?start+text.length:null;m.prefix=text?prefix:null;
+      value=answer.value;
+      answer.dispatchEvent(new Event('input',{bubbles:true}));
+      unplaced();
+      return true;
+    }
+    function mount(m){
+      const el=add(sheets[m.page],'div','past-pin');
+      nodes.set(m,el);
+      el.dataset.part=m.part.trim();
+      const head=add(el,'div','past-pin-tools');
+      head.onpointerdown=e=>{if(e.target.tagName==='BUTTON')e.preventDefault();};
+      const part=add(head,'input');
+      part.placeholder='(a)';part.maxLength=20;part.value=m.part;
+      part.setAttribute('aria-label','Part label (optional)');
+      const move=button(head,'past-link','Move',()=>{
+        if(locked())return;
+        moving=moving===m?null:m;
+        refresh();
+      });
+      move.setAttribute('aria-label','Move answer to another spot');
+      button(head,'past-link','Delete',()=>{
+        if(write(m,'','')){remove(m);refresh();}
+      });
+      const body=add(el,'textarea');
+      body.rows=1;body.value=m.body;body.placeholder='Type here';
+      body.setAttribute('aria-label','Answer on paper');
+      body.oninput=part.oninput=()=>{
+        if(!write(m,part.value,body.value)){part.value=m.part;body.value=m.body;}
+      };
+      body.onkeydown=e=>{if(e.key==='Escape')body.blur();};
+      place(m);
+      return body;
+    }
+    for(const [page,image] of pages.entries()){
+      const sheet=add(image.parentNode,'div','past-sheet');
+      sheets.push(sheet);sheet.append(image);
+      layers.push(add(sheet,'div','past-ink'));
+      image.draggable=false;
+      image.onclick=e=>{
+        if(locked()||draft.plain)return;
+        const rect=image.getBoundingClientRect();
+        const position={page,x:(e.clientX-rect.left)/rect.width,y:(e.clientY-rect.top)/rect.height};
+        if(moving){
+          Object.assign(moving,position);
+          place(moving);
+          nodes.get(moving).scrollIntoView({block:'nearest',inline:'nearest'});
+          moving=null;refresh();return;
+        }
+        for(const m of [...marks])if(!m.body.trim())remove(m);
+        const m={...position,body:'',part:''};
+        marks.push(m);
+        const field=mount(m);
+        field.focus({preventScroll:true});
+        nodes.get(m).scrollIntoView({block:'nearest',inline:'nearest'});
+      };
+    }
+    for(const m of marks)mount(m);
+    const observer=new MutationObserver(refresh);
+    for(const target of [frame,answer,answer.closest('.past-compose')])if(target)
+      observer.observe(target,{attributes:true,attributeFilter:['hidden','readonly','disabled']});
+    refresh();
+    window.ConceptBook?.paper({frame,host:tools,item:{id:q.id},layers});
+  }
+
+  const markingErrors=Object.freeze({
+    privacy:'Remove names, contact details and account codes before submitting.',
+    offline:'The school marking service is unavailable. You can self-mark now or try again later.',
+    limit:'Today’s AI allowance has been used. You can still self-mark.',
+    busy:'An answer is already being marked. Try again in a moment.',
+    timeout:'Marking is taking longer than expected. Check Last AI feedback later.',
+    invalid:'A reliable score was not available. Check your work against the mark scheme.'
+  });
+  function checkedMark(mark,q){
+    const text=value=>typeof value==='string'&&value.trim().length>0;
+    const valid=p=>p&&Number.isInteger(p.max)&&p.max>0&&Number.isInteger(p.score)&&p.score>=0&&p.score<=p.max;
+    const invalid=()=>Object.assign(Error(),{code:'invalid'});
+    if(!valid(mark)||mark.max!==q.marks||!text(mark.advice)||
+        !Array.isArray(mark.parts)||!mark.parts.length||mark.parts.length>mark.max)throw invalid();
+    const labels=new Set();
+    let score=0,total=0;
+    for(const p of mark.parts){
+      if(!valid(p)||!text(p.part)||labels.has(p.part)||p.score&&!text(p.credit)||
+          p.score<p.max&&(!text(p.loss)||!text(p.fix)))throw invalid();
+      labels.add(p.part);
+      score+=p.score;
+      total+=p.max;
+    }
+    if(score!==mark.score||total!==mark.max)throw invalid();
+    return mark;
+  }
+
+  function breakdown(host,mark){
+    const tips=add(host,'div','past-advice');
+    add(tips,'strong','','Next step');
+    add(tips,'p','',mark.advice);
+    const parts=add(host,'div','past-breakdown');
+    let firstLoss=true;
+    for(const p of mark.parts){
+      const lost=p.max-p.score;
+      const detail=add(parts,'details',lost?'past-lost':'');
+      detail.open=!!lost&&firstLoss;
+      if(lost)firstLoss=false;
+      const line=add(detail,'summary');
+      add(line,'span','',p.part+' · '+p.score+'/'+p.max);
+      add(line,'small','',lost?points(lost)+' lost':'Full marks');
+      if(p.score){
+        add(detail,'strong','','Credit');
+        add(detail,'p','',p.credit);
+      }
+      if(lost){
+        add(detail,'strong','','Why you lost '+points(lost));
+        add(detail,'p','',p.loss);
+        add(detail,'strong','','How to write it');
+        const code=/^(?:[ \t]*(?:def |class |with open\(|for .+ in |while .+:|from \w+ import |if .+:|DECLARE |PROCEDURE |FUNCTION |\w+\s*(?:=|←)\s*[^=]))/m.exec(p.fix);
+        if(code&&p.fix.includes('\n')){
+          const intro=p.fix.slice(0,code.index).trim();
+          if(intro)add(detail,'p','past-fix',intro);
+          add(detail,'pre','past-code',p.fix.slice(code.index));
+        }else add(detail,'p','past-fix',p.fix);
+      }
+    }
   }
 
   let current;
@@ -214,7 +448,7 @@ window.PastPapers=(()=>{
           const frame=question.hidden?reference:question;
           zoom.textContent=frame.classList.toggle('past-wide')?'Fit width':'Enlarge';
         });
-        const question=pages(reader,images,'Original question',unavailable);
+        const question=pages(reader,images,'Original question',unavailable,q.id);
         function show(marking){
           original.setAttribute('aria-pressed',String(!marking));
           scheme?.setAttribute('aria-pressed',String(marking));
@@ -226,6 +460,16 @@ window.PastPapers=(()=>{
         download(reader,files);
         const response=add(content,'div','past-response');
         if(q.locked){
+          // Homework locks protect the answer key and submission route.
+          // Students can still read and select the original question text.
+          if(!teacher&&window.ConceptBook?.paper&&question.querySelectorAll){
+            const layers=[...question.querySelectorAll('img')].map(image=>{
+              const sheet=add(image.parentNode,'div','past-sheet');
+              sheet.append(image);
+              return add(sheet,'div','past-ink');
+            });
+            window.ConceptBook.paper({frame:question,host:tools,item:{id:q.id},layers});
+          }
           add(response,'strong','','G11 homework');
           add(response,'p','past-sub',homework?'Open Homework to submit this question and review returned marks.':
             'This mark scheme is reserved for returned G11 homework.');
@@ -234,56 +478,252 @@ window.PastPapers=(()=>{
         }
         const draft=drafts.get(q.id)||{answer:'',checked:false};
         drafts.set(q.id,draft);
-        let answer;
+        const assisted=!teacher&&typeof api.mark==='function';
+        const hints=!teacher&&typeof api.hint==='function';
+        const compose=add(response,'div','past-compose');
+        let answer,manual,last,hint,hintText,waiting=false;
         if(!teacher){
-          const label=add(response,'label','past-answer','Your answer');
+          const label=add(compose,hints?'div':'label','past-answer',hints?'':'Your answer');
+          if(hints){
+            const head=add(label,'div','past-hint-head');
+            add(head,'label','','Your answer').setAttribute('for','past-answer-text');
+            hint=button(head,'past-link','Get a hint',requestHint);
+            hint.setAttribute('aria-controls','past-hint');
+          }
           answer=add(label,'textarea');
           answer.rows=8;answer.autocomplete='off';answer.spellcheck=false;
           answer.maxLength=12000;answer.value=draft.answer;
-          answer.placeholder='Include part labels and working.';
-          answer.oninput=()=>{draft.answer=answer.value;check.disabled=!draft.answer.trim();};
-          add(response,'p','past-sub','Your answer stays on this page. Only your practice check and self-mark are saved.');
+          writing(question,tools,q,answer,draft,active);
+          answer.placeholder=q.paper[0]==='4'?'Label each part and paste your code with indentation.':
+            'Label each part, e.g. (a)(i), and show your working.';
+          answer.oninput=()=>{draft.answer=answer.value;controls();};
+          if(hints){
+            answer.id='past-answer-text';
+            hintText=add(label,'p','past-hint');
+            hintText.id='past-hint';hintText.hidden=true;
+            hintText.setAttribute('role','status');
+          }
+          const uses=assisted&&hints?'a hint or AI marking':hints?'a hint':'AI marking';
+          add(compose,'p','past-sub',assisted||hints?
+            'Omit personal details. When you ask for '+uses+', the school service screens your draft before sending it to OpenAI.'+
+            (hints?' One hint per question per day.':' Self-marking keeps the text here.'):
+            'Your answer stays on this page. Only your practice check and self-mark are saved.');
         }
-        const check=button(response,'past-action',teacher?'View mark scheme':'Check against mark scheme',reveal);
-        check.disabled=!teacher&&!draft.answer.trim();
-        const status=add(response,'p','past-sub');
+        const check=button(compose,'past-action',teacher?'View mark scheme':assisted?'Submit for AI marking':'Check against mark scheme',assisted?submit:reveal);
+        const status=add(compose,'p','past-sub');
         status.setAttribute('role','status');
+        if(assisted){
+          const more=add(compose,'div','past-options');
+          manual=button(more,'past-link','Self-mark instead',reveal);
+          if(typeof api.lastMark==='function')last=button(more,'past-link','Last AI feedback',previous);
+        }
         const grading=add(response,'div','past-grading');
+        const next=index>=0&&filtered[index+1];
+        const addNext=()=>{if(next)button(grading,'past-link','Next question ›',()=>open(next));};
+        // Follow the same Shanghai school day as the daily practice calendar.
+        const today=()=>Math.floor((Date.now()+8*3600000)/86400000);
+        function controls(){
+          const empty=!teacher&&!draft.answer.trim();
+          check.disabled=empty||waiting;
+          if(answer)answer.readOnly=waiting;
+          if(manual)manual.disabled=empty||waiting&&!draft.job;
+          if(last)last.disabled=waiting;
+          if(hint){
+            const cached=draft.hint?.day===today();
+            hint.hidden=empty&&!cached&&!draft.asking;
+            hint.disabled=waiting||!!draft.asking;
+            hint.textContent=draft.asking?'Getting hint…':cached?(hintText.hidden?'Show hint':'Hide hint'):'Get a hint';
+            hint.setAttribute('aria-expanded',String(!hintText.hidden));
+          }
+        }
+        controls();
+        async function requestHint(){
+          if(!active()||waiting||compose.hidden||hint.disabled||hint.hidden)return;
+          if(draft.hint?.day===today()){
+            hintText.textContent=draft.hint.text;
+            hintText.hidden=!hintText.hidden;
+            controls();return;
+          }
+          if(!draft.answer.trim())return;
+          const text=draft.answer;
+          const task=draft.asking={day:today(),work:(async()=>api.hint(q.id,text))()};
+          return followHint(task);
+        }
+        async function followHint(task){
+          hintText.hidden=true;controls();
+          try{
+            const text=await task.work;
+            if(!active()||draft.asking!==task)return;
+            if(typeof text!=='string'||!text.trim())throw Error();
+            draft.hint={day:task.day,text};
+            hintText.textContent=text;
+          }catch(error){
+            if(!active()||draft.asking!==task)return;
+            hintText.textContent=error?.code==='privacy'?'Remove personal details before requesting a hint.':
+              error?.code==='limit'?'Today’s hint allowance has been used.':
+              'A hint is unavailable. You can keep working or try again later.';
+          }finally{
+            if(active()&&draft.asking===task){
+              draft.asking=null;hintText.hidden=false;controls();
+            }
+          }
+        }
+        if(hints&&draft.asking)followHint(draft.asking);
+        // Share one receipt across AI and self-marking, including a switch while
+        // the first request is in flight. Only the explicit AI path gets text.
+        async function receipt(){
+          if(teacher||draft.checked)return;
+          if(!draft.receipt)draft.receipt=api.attempt(q.id);
+          try{await draft.receipt;draft.checked=true;}
+          finally{draft.receipt=null;}
+        }
+        async function showScheme(failed){
+          if(!reference){
+            const data=await api.scheme(q.id);
+            if(!active())return;
+            reference=pages(reader,data.images,'Mark scheme',()=>{
+              if(!active())return;
+              show(false);scheme?.remove();scheme=null;
+              reference?.remove();reference=null;
+              failed();
+            });
+            scheme=button(tabs,'past-link','Mark scheme',()=>show(true));
+          }
+          show(true);
+          scheme.focus({preventScroll:true});
+          tools.scrollIntoView({block:'nearest'});
+        }
         function schemeError(){
           if(!active())return;
-          show(false);scheme?.remove();scheme=null;
-          reference?.remove();reference=null;
           grading.replaceChildren();
-          if(answer)answer.readOnly=false;
-          check.hidden=false;check.disabled=false;
-          check.textContent='Retry';
+          waiting=false;controls();check.hidden=false;
+          if(manual)manual.hidden=false;
+          if(last)last.hidden=false;
+          if(!assisted)check.textContent='Retry';
           status.textContent='Could not open the mark scheme. Please try again.';
         }
         async function reveal(){
-          if(!active()||check.disabled||check.hidden||!teacher&&!draft.answer.trim())return;
-          check.disabled=true;
-          if(answer)answer.readOnly=true;
+          if(!active()||(manual||check).disabled||check.hidden||!teacher&&!draft.answer.trim())return;
+          draft.job=null;
+          waiting=true;controls();
           status.textContent='Opening mark scheme…';
           try{
-            if(!teacher&&!draft.checked){
-              await api.attempt(q.id);
-              if(!active())return;
-              draft.checked=true;
-            }
-            const data=await api.scheme(q.id);
+            await receipt();
             if(!active())return;
-            reference=pages(reader,data.images,'Mark scheme',schemeError);
-            scheme=button(tabs,'past-link','Mark scheme',()=>show(true));
+            await showScheme(schemeError);
+            if(!active())return;
             check.hidden=true;
+            if(manual)manual.hidden=true;
+            if(last)last.hidden=true;
             status.textContent='';
-            show(true);
             if(!teacher)grade(grading,q,active);
-            const next=index>=0&&filtered[index+1];
-            if(next)button(grading,'past-link','Next question ›',()=>open(next));
-            scheme.focus({preventScroll:true});
-            tools.scrollIntoView({block:'nearest'});
+            addNext();
           }catch{schemeError();}
         }
+        function errorText(error){
+          if(error?.code==='timeout'&&!last)return 'Marking timed out. You can self-mark now or try again later.';
+          return Object.hasOwn(markingErrors,error?.code)?markingErrors[error.code]:
+            'AI feedback is unavailable. You can self-mark or try again later.';
+        }
+        function submit(){
+          if(!active()||waiting||compose.hidden||!draft.answer.trim())return;
+          if(draft.result&&draft.result.answer===draft.answer)return review(draft.result.mark,true);
+          const job=draft.job={answer:draft.answer,message:'Submitting your answer…'};
+          job.work=(async()=>{
+            await receipt();
+            if(current!==view||!root.isConnected||draft.job!==job)return;
+            job.message='Checking your work against the mark scheme…';
+            job.update?.();
+            return api.mark(q.id,job.answer,message=>{
+              if(draft.job!==job||typeof message!=='string')return;
+              job.message=message;
+              job.update?.();
+            });
+          })();
+          return follow(job);
+        }
+        async function follow(job){
+          waiting=true;controls();
+          check.textContent='Marking…';
+          const relevant=()=>active()&&draft.job===job;
+          job.update=()=>{if(relevant())status.textContent=job.message;};
+          job.update();
+          try{
+            const mark=await job.work;
+            if(!relevant())return;
+            draft.result={answer:job.answer,mark:checkedMark(mark,q)};
+            review(mark,false);
+          }catch(error){
+            if(relevant())status.textContent=errorText(error);
+          }finally{
+            if(relevant()){
+              draft.job=null;waiting=false;controls();
+              check.textContent='Submit for AI marking';
+            }
+          }
+        }
+        async function previous(){
+          if(!active()||waiting||compose.hidden)return;
+          waiting=true;controls();
+          status.textContent='Finding your last feedback…';
+          try{
+            const mark=await api.lastMark(q.id);
+            if(!active())return;
+            if(mark)review(checkedMark(mark,q),true);
+            else status.textContent='No AI feedback yet for this question.';
+          }catch(error){
+            if(active())status.textContent=errorText(error);
+          }finally{
+            if(active()){waiting=false;controls();}
+          }
+        }
+        function review(mark,historical){
+          compose.hidden=true;
+          status.textContent='';
+          grading.replaceChildren();
+          const top=add(grading,'div','past-result');
+          top.tabIndex=-1;
+          add(top,'strong','',historical?'Last AI feedback':'AI practice mark');
+          add(top,'b','',mark.score+' / '+mark.max);
+          if(q.paper[0]==='4')add(grading,'p','past-sub','Text and code reviewed only. Programs are not run. Check any screenshot marks against the scheme.');
+          const message=add(grading,'p','past-sub');
+          message.setAttribute('role','status');
+          const prior=scores.get(q.id);
+          const commit=button(grading,'past-action',prior!=null?'Replace saved '+prior+'/'+q.marks+' with this mark':'Save this mark',()=>{
+            if(!active()||!commit.isConnected||commit.hidden)return;
+            try{
+              const skill=save(q.id,mark.score,q.marks,mark,q.meta);
+              if(!skill)throw Error();
+              scores.set(q.id,mark.score);
+              commit.hidden=true;
+              message.textContent=mark.score<q.marks?'Saved to Mistakes.':'Full marks saved.';
+              if(typeof skill==='string')add(message,'span','past-daily','Added to your Daily three review pool · '+skill);
+            }catch{
+              message.textContent='Mark not saved. Your feedback is still available here.';
+              commit.textContent='Retry saving';
+            }
+          });
+          if(!historical)commit.onclick();
+          else if(prior===mark.score)commit.hidden=true;
+          else message.textContent='Reviewing earlier feedback. Your current mark is unchanged.';
+          const links=add(grading,'div','past-options');
+          const viewScheme=button(links,'past-link','View mark scheme',async()=>{
+            if(!active()||viewScheme.disabled)return;
+            viewScheme.disabled=true;
+            const failed=()=>{viewScheme.textContent='Retry mark scheme';};
+            try{await showScheme(failed);}catch{failed();}
+            finally{viewScheme.disabled=false;}
+          });
+          button(links,'past-link',historical?'Back to answer':'Revise answer',()=>{
+            grading.replaceChildren();compose.hidden=false;
+            show(false);answer.focus();
+          });
+          breakdown(grading,mark);
+          addNext();
+          top.focus({preventScroll:true});
+          top.scrollIntoView({block:'nearest'});
+        }
+        if(assisted&&draft.job)follow(draft.job);
       }catch{unavailable();}
     }
     function grade(host,q,active){

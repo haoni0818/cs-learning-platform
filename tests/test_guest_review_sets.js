@@ -12,7 +12,7 @@ function session(course='g11',uid='synthetic-user'){
   const key='cs-session:__PUBLIC_PROJECT__:/';
   const bag=new Map([[key,JSON.stringify({role:'student',token:'fixture',until:Date.now()+60000,code:'CS-'+'C'.repeat(8),uid,course})]]);
   const sessionStorage={getItem:k=>bag.get(k),setItem:(k,v)=>bag.set(k,v),removeItem:k=>bag.delete(k)};
-  const ctx={window:{},URL,location:new URL('https://fixture.invalid/#review'),crypto:crypto.webcrypto,TextEncoder,sessionStorage};
+  const ctx={window:{},URL,location:new URL('https://fixture.invalid/#review'),crypto:crypto.webcrypto,TextEncoder,sessionStorage,clearTimeout};
   load(ctx,'cloud');
   const api=ctx.window.ClassCloud;
   api.resume();

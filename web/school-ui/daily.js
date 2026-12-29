@@ -276,7 +276,7 @@ window.Daily=(()=>{
     focusAnswer();modal.scrollTop=0;
   }
   // A replacement prompt can test another skill. Only the server knows which
-  // attempts entered the mistake book and when each one is due.
+  // attempts entered Mistakes and when each one is due.
   function reviewPlan(host,data,active){
     const items=data.reviews;
     const dateLabel=d=>{
@@ -287,7 +287,7 @@ window.Daily=(()=>{
     };
     const sameDay=items.every(i=>i.due_on===items[0].due_on);
     const group=node(host,'fieldset','dy-review-plan');
-    const heading=node(group,'legend','','In your mistake book');
+    const heading=node(group,'legend','','In Mistakes');
     heading.prepend(icon(heading,'calendar-event'));
     if(sameDay)node(group,'p','dy-review-day',dateLabel(items[0].due_on));
     const choices=div(group,'dy-skill-list');
@@ -315,7 +315,7 @@ window.Daily=(()=>{
     node(group,'p','dy-review-note','Extra practice won’t change your marks or review date.');
     const actions=div(group,'dy-review-actions');
     btn(actions,'Try one more',()=>visit(true));
-    btn(actions,'Open mistake book',()=>visit(false),'dy-text');
+    btn(actions,'Open Mistakes',()=>visit(false),'dy-text');
   }
   async function finish(loaded){
     const mark=++cursor;
@@ -331,6 +331,7 @@ window.Daily=(()=>{
     const first=path.steps.filter(s=>s.tries===1).length;
     node(summary,'strong','',first+' / 3 on the first try');
     const gains=node(summary,'span','',first===3?'':(3-first)+' corrected');
+    window.EvidenceSignal?.dailySummary(summary,{firstTry:first,corrected:3-first});
     const plan=div(content,'dy-schedule');
     plan.setAttribute('role','status');
     if(first<3&&!loaded)node(plan,'p','dy-review-note','Loading your review dates…');
@@ -340,7 +341,9 @@ window.Daily=(()=>{
     for(const s of path.steps){
       const review=node(rows,'details');
       const summary=node(review,'summary');
-      icon(summary,'circle-check');node(summary,'b','',title(s.topic));
+      if(window.EvidenceSignal)window.EvidenceSignal.badge(summary,s.tries===1?'independent':'corrected',
+        {label:s.tries===1?'Correct first try':'Corrected'});
+      node(summary,'b','',title(s.topic));
       node(summary,'span','',s.tries===1?'First try':s.tries+' attempts');icon(summary,'chevron-down');
       node(review,'p','dy-original',s.prompt).lang='en';
       if(s.worked)node(review,'p','',s.worked);
@@ -367,7 +370,7 @@ window.Daily=(()=>{
     const done=btn(footer,'Done',()=>modal.close());
     modal.scrollTop=0;
     api('/v1/study-growth?view=checkin').then(g=>{
-      if(active()&&g.done&&g.day===path.day)tally.textContent='Checked in · '+g.streak+'-day streak';
+      if(active()&&g.done&&g.day===path.day)tally.textContent='Checked in · '+g.last28+' of last 28 days';
     }).catch(()=>{});
     // POST receipts omit live review dates and paper permissions. A reopened
     // challenge already has the current guided response from reload().

@@ -33,9 +33,17 @@ window.WeeklyGoal=(()=>{
       topic.skills.forEach((_,j)=>pool.push(4*i+j));
     });
     const slice=items=>items.filter((_,i)=>(i+today)%3===group);
-    const used=new Set((state.logs?.[today]||[]).map(r=>r.id));
+    const log=state.logs?.[today]||[];
+    const used=new Set(log.map(r=>r.id));
     const rotate=list=>list.length?list.slice(today%list.length).concat(list.slice(0,today%list.length)):[];
-    const skills=rotate(slice(pool)).filter(id=>!used.has(id));
+    // A short AS chapter may have only six skills. Partition its two
+    // make-ups into different triples, using fresh skills first. If a skill
+    // from today's lesson is unavoidable, select a different example below.
+    const compact=state.chapter>=6&&pool.length>=6&&pool.length<18;
+    const first=group===2?3:0;
+    const skills=compact?
+      rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b))).slice(first,first+3):
+      rotate(slice(pool)).filter(id=>!used.has(id));
     const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected)?1:0;
     skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
     const ids=[];
@@ -43,7 +51,10 @@ window.WeeklyGoal=(()=>{
       const id=skills.find(id=>!ids.includes(id)&&fn(id));
       if(id!==undefined)ids.push(id);
     };
-    if(state.chapter===3){take(id=>id<84);take(id=>id>=84);}
+    if(state.chapter===3){
+      const programming=id=>window.GuestNetworks?.isProgramming?.(Math.floor(id/4))??id>=84;
+      take(id=>!programming(id));take(programming);
+    }
     while(ids.length<3&&ids.length<skills.length)take(()=>true);
     const avoid=new Set(ids.flatMap(id=>window.GoalCard.cardsFor(id)));
     const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);
@@ -55,7 +66,8 @@ window.WeeklyGoal=(()=>{
     const variants={};
     for(const id of ids){
       const bank=topics[Math.floor(id/4)].skills[id%4].items;
-      const index=window.GuestRecall.pick(state,id,today,bank.length);
+      let index=window.GuestRecall.pick(state,id,today,bank.length);
+      if(compact&&Number.isInteger(index)&&log.some(r=>r.id===id&&r.index===index))index=(index+1)%bank.length;
       if(!bank[index])return;
       variants[id]=index;
     }
@@ -159,7 +171,7 @@ window.WeeklyGoal=(()=>{
     week.setAttribute('aria-label','This week · Monday to Sunday in Shanghai');
     const summary=week.querySelector('.goal-run span');
     if(summary?.textContent==='Last 7 days'){
-      summary.textContent='My progress';
+      summary.textContent='Progress';
       summary.parentNode.setAttribute('aria-label','View your last 7 days');
     }
     const info=add(week,'div','weekly-info');
@@ -230,7 +242,7 @@ window.WeeklyGoal=(()=>{
       if(used<2&&missing.length){
         const help=add(week,'details','weekly-help');
         add(help,'summary','','How catch-up works');
-        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your streak stays the same.');
+        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your study days all still count.');
       }
     }
     async function update(){

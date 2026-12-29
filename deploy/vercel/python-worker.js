@@ -14,10 +14,15 @@ self.onmessage=async({data})=>{
     };
     const py=await loadPyodide({indexURL:base,packageBaseUrl:base,lockFileContents:data.lock,fullStdLib:false});
     assets.clear();
-    self.postMessage({kind:'start'});
-    py.globals.set('_payload',JSON.stringify(data.job));
-    const result=JSON.parse(py.runPython(/*PROGRAM*/null));
-    self.postMessage({kind:'done',result});
+    self.onmessage=({data:job})=>{
+      self.onmessage=null;
+      try{
+        py.globals.set('_payload',JSON.stringify(job));
+        const result=JSON.parse(py.runPython(/*PROGRAM*/null));
+        self.postMessage({kind:'done',result});
+      }catch{self.postMessage({kind:'failed'});}
+    };
+    self.postMessage({kind:'ready'});
   }catch{
     self.postMessage({kind:'failed'});
   }

@@ -4,6 +4,7 @@ from http.client import HTTPResponse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -134,7 +135,10 @@ def trial(tmp, nginx, openssl, api):
             elif code!=101:
                 reply.read()
             if port==public and code==200:
-                require(reply.getheader('Cache-Control')=='no-store','Caching enabled')
+                bundle=bool(re.fullmatch(r'/ui/bundle\.[a-f0-9]{12}\.(?:css|js)',path))
+                require(reply.getheader('Cache-Control')==
+                        ('public, max-age=31536000, immutable' if bundle else 'no-store'),
+                        'Caching enabled')
                 require(reply.getheader('Strict-Transport-Security'),'HSTS missing')
                 if path.startswith('/v1/auth/'):
                     require('Secure; HttpOnly; SameSite=Strict' in reply.getheader('Set-Cookie',''),'Cookie changed')

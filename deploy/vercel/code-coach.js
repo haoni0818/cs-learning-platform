@@ -12,8 +12,22 @@ window.CodeCoach=(()=>{
       return 'Check the punctuation on this line and the end of the line above it.';
     }
     if(/^NameError: name 'self'/.test(message))return 'Inside an instance method, put self first in the parameter list. Check that the statement is indented inside the method.';
+    if(/^NameError: name 'Type'/.test(message))return 'Python is case-sensitive. To inspect a value, write type(value) with a lowercase t. If Type is your own method, call it on the instance that defines it.';
+    if(/^NameError/.test(message))return 'Find the first assignment to this name. Check its spelling, capitalisation and whether the line runs before this use.';
+    if(/^UnboundLocalError/.test(message))return 'Trace the path through each branch. Does every path assign this local variable before you read it?';
+    if(/^IndexError/.test(message))return 'Print the index and the length just before the failing line. A list with n items has non-negative indices 0 through n − 1.';
+    if(/^KeyError/.test(message))return 'Check the key against the dictionary keys. A number and the text containing that number are different keys.';
+    if(/^ZeroDivisionError/.test(message))return 'Check the divisor just before the calculation. Can an empty collection or an uninitialised count make it zero?';
+    if(/^ValueError/.test(message))return 'Check the value passed into the operation. For example, int() needs digits in a valid integer format.';
+    if(/^RecursionError/.test(message))return 'Find the base case. Trace two calls and check that their arguments move closer to it.';
+    if(/^AssertionError/.test(message))return 'Write down the expected value and compare it with what your expression actually produced.';
+    if(/^AttributeError: 'NoneType'/.test(message))return 'Check where the object came from. A method that ends without return gives you None, even if it changed the object.';
     if(/^AttributeError/.test(message))return 'Compare the spelling and underscores with the constructor. Has this object received the attribute before the method uses it?';
     if(/^TypeError: .*positional argument/.test(message))return 'Compare the call with the method header. Python supplies the first argument when you call a method on an instance.';
+    if(/^TypeError: .*not callable/.test(message))return 'Check the name before the parentheses. It may hold a value instead of a function or method.';
+    if(/^TypeError/.test(message))return 'Check the types of both values on this line. A digit inside quotes is a string, even if it prints like a number.';
+    if(/^NotImplementedError/.test(message))return 'Find the unfinished method in the starter and trace one example by hand before writing its body.';
+    if(/^Time limit/.test(message))return 'Trace the stop condition. Make sure the loop variable changes on every path, including before continue.';
     return '';
   }
   function compare(rows,previous){
@@ -22,7 +36,24 @@ window.CodeCoach=(()=>{
     const lost=previous?rows.filter((r,i)=>!r.ok&&previous[i]).length:0;
     return {passed,fixed,lost,first:rows.findIndex(r=>!r.ok)};
   }
-  // In both editors, indent a selection as a block. In particular, pressing
+  // All Python surfaces keep a working native input even when the optional
+  // local parser is unavailable. Never send source to a completion service.
+  let loading;
+  function enhance(input,check){
+    if(!input.ownerDocument)return;
+    window.PythonPractice?.register?.(input);
+    if(window.PythonEditor){window.PythonEditor.attach(input,check);return;}
+    if(!/^https?:$/.test(window.location?.protocol))return;
+    if(!loading)loading=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='./python-editor.js';
+      script.onload=()=>resolve(window.PythonEditor);
+      script.onerror=()=>{loading=null;resolve(null);};
+      document.head.append(script);
+    });
+    loading.then(api=>{if(input.isConnected)api?.attach(input,check);});
+  }
+  // In all editors, indent a selection as a block. In particular, pressing
   // Tab after following a line link must never replace the selected method.
   function bindEditor(input,check){
     let leave=false;
@@ -52,7 +83,7 @@ window.CodeCoach=(()=>{
       if(text!==block)replace(text,first,stop,true);
     }
     input.onkeydown=e=>{
-      if(e.isComposing||input.readOnly)return;
+      if(e.defaultPrevented||e.isComposing||input.readOnly||input.disabled)return;
       const exiting=leave;leave=e.key==='Escape';
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();check();return;}
       if(e.altKey||e.ctrlKey||e.metaKey)return;
@@ -71,13 +102,19 @@ window.CodeCoach=(()=>{
     };
     input.title='Tab to indent · Shift+Tab to unindent · Esc then Tab to leave · Ctrl/⌘+Enter to check';
     input.setAttribute('aria-description',input.title);
-    return ()=>indent();
+    enhance(input,check);
+    return ()=>{
+      const editor=window.PythonEditor?.get(input);
+      if(editor)editor.indent();else indent();
+    };
   }
   function lineLink(input,button,host,n){
     if(!Number.isInteger(n)||n<1||n>input.value.split('\n').length)return;
     const jump=button(host,'coach-line','Line '+n,()=>{
       const text=input.value.split('\n');
       const start=text.slice(0,n-1).reduce((sum,s)=>sum+s.length+1,0);
+      const editor=window.PythonEditor?.get(input);
+      if(editor)return editor.go(start,start+text[n-1].length);
       input.focus({preventScroll:true});
       input.setSelectionRange(start,start+text[n-1].length);
       if(input.wrap==='off'){
@@ -93,13 +130,33 @@ window.CodeCoach=(()=>{
   function create({input,report,task,add,button,homework=false,onPassed}){
     let previous=null;
     const line=(host,n)=>lineLink(input,button,host,n);
+    function hint(host,text){
+      if(!text)return;
+      const panel=add(host,'details','coach-explain');
+      add(panel,'summary','','Show hint');
+      add(panel,'p','coach-hint',text);
+    }
+    function consoleText(host,output,trace){
+      const terminal=add(host,'pre','coach-console');
+      terminal.setAttribute('aria-label','Python console');
+      if(output)add(terminal,'span','',output+(trace&&!output.endsWith('\n')?'\n':''));
+      if(trace){
+        add(terminal,'span','coach-error',trace);
+        // A long printout should never push the exception below the viewport.
+        const reveal=()=>{terminal.scrollTop=terminal.scrollHeight;};
+        const closed=terminal.closest?.('details:not([open])');
+        if(closed)closed.addEventListener('toggle',reveal,{once:true});
+        else reveal();
+      }
+    }
     function detail(host,row,test){
       const intro=add(host,'div','coach-title');
       add(intro,'strong','',test.name);
       line(intro,row.line);
       const evidence=row.evidence;
       const msg=(row.message||'').replace(/^AssertionError: /,'');
-      if(evidence&&['call','expected','actual'].every(k=>typeof evidence[k]==='string')){
+      if(row.trace)consoleText(host,'',row.trace);
+      else if(evidence&&['call','expected','actual'].every(k=>typeof evidence[k]==='string')){
         const box=add(host,'div','coach-evidence');
         const setup=typeof evidence.setup==='string'?evidence.setup:'';
         const short=setup&&setup.length<=64&&!setup.includes('\n');
@@ -117,18 +174,19 @@ window.CodeCoach=(()=>{
         }
         if(!setup&&msg&&msg!=='AssertionError')add(host,'p','coach-context',msg);
       }else if(msg&&msg!=='AssertionError')add(host,'p','coach-message',msg);
-      add(host,'p','coach-hint',advice(msg)||test.hint);
+      hint(host,advice(msg)||test.hint);
     }
     function display(result,mark=true){
       report.replaceChildren();
       const root=add(report,'div','code-coach');
       if(result.message){
         const title=add(root,'div','coach-title');
-        add(title,'strong','','Check your code');
+        add(title,'strong','','Python console');
         line(title,result.line);
-        add(root,'p','coach-message',result.message);
-        const tip=advice(result.message);
-        if(tip)add(root,'p','coach-hint',tip);
+        consoleText(root,result.output,result.trace||result.message);
+        hint(root,advice(result.message)||(result.trace?
+          'Start with the last line of the traceback. Follow the line number to the failing statement and check the values used there.':''));
+        return;
       }else if(mark){
         const rows=result.rows;
         if(!Array.isArray(rows)||rows.length!==task.tests.length||rows.some(row=>typeof row?.ok!=='boolean')){
@@ -163,8 +221,8 @@ window.CodeCoach=(()=>{
         if(mark){
           const output=add(root,'details','coach-list');
           add(output,'summary','','Printed output');
-          add(output,'pre','oop-output',result.output);
-        }else add(root,'pre','oop-output',result.output);
+          consoleText(output,result.output);
+        }else consoleText(root,result.output);
       }else if(!mark&&!result.message)add(root,'p','','No output. Use print() to inspect values or Check code to run the tests.');
     }
     return {display,reset(){previous=null;report.replaceChildren();}};

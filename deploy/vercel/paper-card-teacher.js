@@ -112,6 +112,11 @@ window.PaperCardTeacher=(()=>{
     const topic=add(card,'small');
     const front=add(card,'h3',undefined,'pct-front');
     const back=add(card,'p',undefined,'pct-back');
+    const reference=add(card,'small');
+    const original=add(card,'details');
+    add(original,'summary','Compare original draft');
+    const originalText=add(original,'p',undefined,'pct-back');
+    const exam=c=>pack?.exam?.(c)??c;
     const aside=add(pane,'aside');
     const visible=add(aside,'strong');
     const choices=add(aside,'div',undefined,'pct-choices');
@@ -160,7 +165,7 @@ window.PaperCardTeacher=(()=>{
         (length.value==='all'||(length.value==='long'?c.back.length>240:c.topic.length>64))&&
         (state==='all'||(state==='live'?live.has(c.id):state==='withdraw'?withdrawn.has(c.id):
           (decision(c.id)||'pending')===state))&&
-        (!word||[c.id,c.topic,c.front,c.back].some(v=>v.toLowerCase().includes(word))));
+        (!word||[c.id,c.topic,c.front,c.back,...Object.values(exam(c))].some(v=>v.toLowerCase().includes(word))));
     }
     function summary(){
       const n=additions().length;
@@ -188,7 +193,12 @@ window.PaperCardTeacher=(()=>{
       const i=jump.selectedIndex;
       total.textContent='Card '+(i+1)+' of '+jump.options.length+' in this selection';
       prev.disabled=i===0;next.disabled=i===jump.options.length-1;
-      topic.textContent=c.topic;front.textContent=c.front;back.textContent=c.back;
+      const shown=exam(c);
+      topic.textContent=c.topic;front.textContent=shown.front;back.textContent=shown.back;
+      original.hidden=reference.hidden=!shown.source;
+      reference.textContent=shown.source?'Exam answer · '+shown.source:'';
+      original.open=false;
+      originalText.textContent=shown.source?c.front+'\n\n'+c.back:'';
       visible.textContent=withdrawn.has(c.id)?'Pending withdrawal':live.has(c.id)?'Published':
         ({accept:'Ready to publish',edit:'Needs edits',skip:'Skipped'})[decision(c.id)]||'Pending';
       choices.hidden=noteLabel.hidden=!drafts;
@@ -204,7 +214,7 @@ window.PaperCardTeacher=(()=>{
       summary();
       const list=matches();
       jump.replaceChildren();
-      for(const c of list)add(jump,'option',c.id+' · '+c.front).value=c.id;
+      for(const c of list)add(jump,'option',c.id+' · '+exam(c).front).value=c.id;
       show(list.some(c=>c.id===selected)?selected:list[0]?.id);
     }
     function move(delta){

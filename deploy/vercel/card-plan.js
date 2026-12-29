@@ -136,7 +136,20 @@
       if (state.chapter === 3 && topics.length >= 24 && firstVisits.length) {
         // Introduce a programming concept between Paper 3 topics. Only
         // change new-card order after all review and transfer priorities.
-        const order = [15,21,16,17,22,18,19,23,20];
+        const legacy = [15,21,16,17,22,18,19,23,20];
+        const exam = topics.flatMap((topic,i)=>topic.examChapter>=13 ? [i] : []);
+        // Keep the relative order of the original decks. Interleave new
+        // decks so neither the second Chapter 18 set nor 19/20 has to wait
+        // for every original card to be seen.
+        const order = legacy.slice(0,2);
+        const coding=exam.filter(i=>topics[i].examChapter>=19);
+        const theory=exam.filter(i=>topics[i].examChapter<19);
+        for(let i=2;i<legacy.length;i++){
+          const next=(i===3||i===6?coding:theory).shift();
+          if(next!==undefined)order.push(next);
+          order.push(legacy[i]);
+        }
+        order.push(...theory,...coding);
         const start = order.indexOf(previous) + 1;
         for (let i=0; i<order.length; i++) {
           const topic = order[(start+i)%order.length];

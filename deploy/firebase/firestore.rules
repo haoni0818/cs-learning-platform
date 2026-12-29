@@ -53,6 +53,29 @@ service cloud.firestore {
       allow update: if self(uid) && (studentIn('g11') || studentIn('g12')) && valid(resource.data);
     }
 
+    // Progress is a count, never an answer, attendance credit or grade.
+    // Finishing uses dailyStatus. A late partial cannot earn a check-in.
+    match /dailySteps/{uid} {
+      function validStep() {
+        let row = request.resource.data;
+        let now = request.time.toMillis() + 28800000;
+        return self(uid) && (studentIn('g11') || studentIn('g12'))
+          && row.keys().hasOnly(['day','answered','total'])
+          && row.keys().hasAll(['day','answered','total'])
+          && row.day is int && row.day > 0 && row.day < 3000000
+          && row.day * 86400000 <= now && now < (row.day + 1) * 86400000
+          && row.total is int && row.total >= 2 && row.total <= 3
+          && row.answered is int && row.answered > 0 && row.answered < row.total;
+      }
+      allow get: if roleIs('teacher') || (self(uid) && (studentIn('g11') || studentIn('g12')));
+      allow list: if roleIs('teacher');
+      allow create: if validStep();
+      allow update: if validStep() && (resource.data.day < request.resource.data.day ||
+        (resource.data.day == request.resource.data.day &&
+         resource.data.total == request.resource.data.total &&
+         resource.data.answered <= request.resource.data.answered));
+    }
+
     // Each week is an append-only set of credited dates. A value equal to
     // the date means normal completion. A later value is the make-up date.
     // The server clock controls both fields, including the Shanghai boundary.
@@ -274,6 +297,12 @@ service cloud.firestore {
       match /questions/{qid} {
         allow get: if reader() && validId(qid);
       }
+      // Question text and coordinates only. Use the same per-question gate
+      // as the image, never grant student writes, lists or access to schemes.
+      match /textLayers/{qid} {
+        allow get: if reader() && validId(qid)
+          && exists(/databases/$(database)/documents/paperBanks/$(release)/questions/$(qid));
+      }
       // This private receipt only records that the learner chose to check
       // an attempt. No answers or scores, and no class list of attempts.
       match /attempts/{uid}/questions/{qid} {
@@ -448,6 +477,82 @@ service cloud.firestore {
     function previewMember() {
       let member = /databases/$(database)/documents/members/$(request.auth.uid);
       return exists(member) && get(member).data.get('preview', false) == true;
+    }
+
+    // Public within a single class only. A typed GitHub handle is a claim,
+    // never evidence of ownership. A teacher can confirm the exact claim.
+    match /classGardens/{grade} {
+      function gardener() {
+        return grade in ['g11','g12'] && studentIn(grade) && !previewMember();
+      }
+      function audience() {
+        return grade in ['g11','g12'] && (roleIs('teacher') || gardener());
+      }
+      function gardenObject(item) {
+        return item in ['cherry','lights','boat','picnic','swing','tent','kite','books'];
+      }
+      function gardenHandle(value) {
+        return value is string && value.size() <= 39
+          && value.matches('^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$')
+          && !value.matches('.*[Cc][Ss]-[A-Za-z0-9]{8}.*');
+      }
+
+      match /profiles/{uid} {
+        // A first claim must create its plot in the same commit. Subsequent
+        // edits may change the profile, but never relinquish or swap a plot.
+        function linked(item, previous) {
+          let plot = /databases/$(database)/documents/classGardens/$(grade)/plots/$(item);
+          return (previous == item || (previous == '' && !exists(plot)))
+            && existsAfter(plot) && getAfter(plot).data.owner == uid;
+        }
+        function profile(data, previous) {
+          let fields = ['nickname','avatar','github','object'];
+          return data.keys().hasOnly(fields) && data.keys().hasAll(fields)
+            && data.nickname is string && data.nickname.matches('^[A-Za-z0-9一-鿿_ -]{0,24}$')
+            && !data.nickname.matches('^ .*|.* $')
+            && !data.nickname.matches('.*[Cc][Ss]-[A-Za-z0-9]{8}.*')
+            && data.avatar in ['fern','daisy','acorn','berry','sun','moon','kite','boat']
+            && (data.github == '' || gardenHandle(data.github))
+            && ((data.object == '' && previous == '') ||
+              (gardenObject(data.object) && linked(data.object, previous)));
+        }
+        allow get, list: if audience();
+        allow create: if self(uid) && gardener() && profile(request.resource.data, '');
+        allow update: if self(uid) && gardener() && profile(request.resource.data, resource.data.object);
+      }
+
+      match /plots/{item} {
+        function claim(data) {
+          let profile = /databases/$(database)/documents/classGardens/$(grade)/profiles/$(request.auth.uid);
+          return data.keys().hasOnly(['owner']) && 'owner' in data && self(data.owner)
+            && (!exists(profile) || get(profile).data.object == '')
+            && existsAfter(profile) && getAfter(profile).data.object == item;
+        }
+        allow get, list: if audience();
+        allow create: if gardener() && gardenObject(item) && claim(request.resource.data);
+      }
+
+      match /verified/{uid} {
+        function verifier() {
+          return grade in ['g11','g12'] && roleIs('teacher')
+            && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('preview',false) == false;
+        }
+        function enrolled(member) {
+          return member.get('role','') == 'student' && member.get('preview',false) == false
+            && member.get('course','g11') == grade;
+        }
+        function confirmed(data) {
+          let member = /databases/$(database)/documents/members/$(uid);
+          let profile = /databases/$(database)/documents/classGardens/$(grade)/profiles/$(uid);
+          return data.keys().hasOnly(['github']) && 'github' in data && gardenHandle(data.github)
+            && exists(member) && enrolled(get(member).data)
+            && exists(profile) && get(profile).data.get('github','') == data.github;
+        }
+        allow get, list: if audience();
+        allow create, update: if verifier() && confirmed(request.resource.data);
+        // Revocation must remain possible after a learner leaves the class.
+        allow delete: if verifier();
+      }
     }
 
     // No account field, account code in comments or client-supplied score metadata.

@@ -31,6 +31,25 @@ class Rules(unittest.TestCase):
         self.assertEqual(summary(3,1,0)["streak"], 2)
         self.assertEqual(summary(0)["today_xp"], 2)
 
+    def test_rolling_consistency_crosses_month_leap_and_gap(self):
+        # Wednesday 2028-03-01; the 28-day window reaches back to 2028-02-03.
+        today = date(2028, 3, 1)
+        days = [today, date(2028, 2, 29), date(2028, 2, 3), date(2028, 2, 2),
+                today+timedelta(days=2)]
+        cal = growth.calendar(days, today)
+        self.assertEqual((cal["last28"], cal["week_done"], cal["total_days"]), (3, 2, 4))
+        self.assertEqual(cal["week_goal"], 5)
+        # Returning after a gap: rolling count and history survive, no reset.
+        back = growth.calendar([date(2028, 2, 20), date(2028, 2, 22)], today)
+        self.assertEqual((back["last28"], back["streak"], back["days_since_last"]), (2, 0, 8))
+        # A make-up activity row for yesterday counts like any study day.
+        made_up = growth.calendar([date(2028, 2, 28), date(2028, 2, 29)], today)
+        self.assertEqual((made_up["last28"], made_up["week_done"]), (2, 2))
+        summary = growth._summary([
+            dict(day=d, xp=2, practiced=0, improved=0, reviewed=1)
+            for d in (today, date(2028, 2, 29), date(2028, 2, 2))], today)
+        self.assertEqual((summary["last28"], summary["week_done"], summary["total_days"]), (2, 2, 3))
+
     def test_due_dates_and_early_review(self):
         today = date(2026,1,1)
         self.assertEqual(growth._iso(today), "2026-01-01T00:00:00+08:00")
@@ -98,13 +117,14 @@ class GrowthInPostgres(unittest.IsolatedAsyncioTestCase):
         for value in ("Private", "9618_", "ch1-", "learner", "tenant", '"answer"', '"body"', '"prompt"'):
             self.assertNotIn(value, res.text)
         week = res.json()
-        self.assertEqual(set(week), {"xp","today_xp","daily_limit","streak","badges",
+        self.assertEqual(set(week), {"xp","today_xp","daily_limit","streak","badges","last28","week_done",
+                                     "week_goal","total_days",
                                      "days","week_xp","active_days","due_review","due_new"})
         self.assertEqual(len(week["days"]), 7)
         for d in week["days"]:
             self.assertEqual(set(d), {"day","xp","questions","improved","daily","cards"})
         full = await self.get(who)
-        for field in ("xp","today_xp","daily_limit","streak","badges"):
+        for field in ("xp","today_xp","daily_limit","streak","badges","last28","week_done","total_days"):
             self.assertEqual(week[field], full[field])
         self.assertEqual(week["due_new"],sum(c["due_at"] is None for c in full["cards"]))
         self.assertEqual(week["due_review"],sum(c["due_at"] is not None and c["due"] for c in full["cards"]))

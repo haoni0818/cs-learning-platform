@@ -61,12 +61,13 @@ test('a correct independent check leads to the original question only on request
   assert.equal(focused(),get('input'));
   assert.equal(get('.warmup-edit'),undefined);
   submit('0b0000 0101');
-  assert.equal(focused(),get('.warmup-edit'));
-  assert.equal(focused().textContent,'Edit Q4');
-  assert.ok(focused().cls.includes('primary'));
+  assert.equal(focused(),get('.feedback'));
+  assert.equal(get('.fb-answer').textContent,binary.answer);
+  assert.equal(get('.warmup-edit').textContent,'Edit Q4');
+  assert.ok(get('.warmup-edit').cls.includes('primary'));
   assert.deepEqual(calls,[]);
   assert.deepEqual(state,{});
-  focused().onclick();
+  get('.warmup-edit').onclick();
   assert.deepEqual(calls,['edit']);
 });
 test('a mistake compares the actual digits and a hint keeps a fresh question first',()=>{
@@ -74,12 +75,13 @@ test('a mistake compares the actual digits and a hint keeps a fresh question fir
     const {get,submit,focused,calls,state,nodes}=mount();
     if(hint)get('summary').onclick();
     submit(hint?'00000101':'0b0000 0111');
-    assert.deepEqual(nodes.filter(n=>n.tag==='mark').map(n=>n.textContent),hint?[]:['1','0']);
+    assert.deepEqual(nodes.filter(n=>n.tag==='mark').map(n=>n.textContent),hint?[]:['0','1']);
+    if(!hint)assert.deepEqual(get('.repair-compare').children.map(n=>n.children[0].textContent),['Correct answer','Your answer']);
     assert.ok(nodes.some(n=>n.textContent===binary.explanation));
-    assert.equal(focused(),get('.warmup-more'));
-    assert.ok(focused().cls.includes('primary'));
+    assert.equal(focused(),get('.feedback'));
+    assert.ok(get('.warmup-more').cls.includes('primary'));
     assert.ok(get('.warmup-edit').cls.includes('exit'));
-    focused().onclick();
+    get('.warmup-more').onclick();
     assert.deepEqual(calls,[2]);
     assert.deepEqual(state,{});
   }
@@ -88,19 +90,21 @@ test('a single available prompt never offers itself as another example',()=>{
   const {get,submit,focused}=mount({items:pair.slice(0,2)});
   submit('11111111');
   assert.equal(get('.warmup-more'),undefined);
-  assert.equal(focused(),get('.warmup-edit'));
+  assert.equal(focused(),get('.feedback'));
+  assert.ok(get('.warmup-edit').cls.includes('primary'));
 });
 test('a public example cannot open a paper and existing warm-up misses retain their behavior',()=>{
   const link=mount({preview:true});
   link.submit('00000101');
   assert.equal(link.get('.warmup-edit'),undefined);
-  link.focused().onclick();
+  assert.equal(link.focused(),link.get('.feedback'));
+  link.nodes.find(n=>n.textContent==='Try another example').onclick();
   assert.deepEqual(link.calls,[1]);
   const standard=mount({revise:false,skill:false});
   standard.submit('11111111');
-  assert.equal(standard.focused().textContent,'Done');
+  assert.equal(standard.focused(),standard.get('.feedback'));
   assert.equal(standard.state.warmupMisses[0],false);
-  standard.focused().onclick();
+  standard.nodes.find(n=>n.textContent==='Done').onclick();
   assert.deepEqual(standard.calls,['mark','save','close']);
 });
 const choice={format:'choice',prompt:'Which keyword defines a class in Python?',options:['def','class','if'],
@@ -127,6 +131,8 @@ test('projected choices stay unmarked until checked, explain the selected miss a
   assert.equal(get('.network-tip').textContent,choice.tips[2]);
   assert.equal(get('.network-answer').textContent,choice.answer);
   assert.equal(get('.network-why').textContent,choice.explanation);
+  assert.ok(nodes.indexOf(get('.network-answer'))<nodes.indexOf(get('.network-miss')));
+  assert.ok(nodes.indexOf(get('.network-why'))<nodes.indexOf(get('.network-miss')));
   get('.repair-option').onclick();
   assert.ok(nodes.some(n=>n.textContent===choice.check.why));
   assert.deepEqual(calls,[]);
@@ -139,7 +145,8 @@ test('a correct projected choice stays legible on the board after the options di
   get('summary').onclick();
   submit(1);
   assert.equal(get('form').isConnected,false);
-  assert.equal(get('.network-feedback').querySelector('strong').textContent,'Correct with a hint · class');
+  assert.equal(get('.network-key').textContent,'Correct with a hint');
+  assert.equal(get('.network-answer').textContent,'class');
   assert.equal(get('.network-why').textContent,choice.explanation);
   assert.equal(get('.repair-step'),undefined);
   assert.equal(get('.warmup-edit'),undefined);

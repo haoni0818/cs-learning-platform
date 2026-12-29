@@ -191,7 +191,7 @@ window.StudyMap=(()=>{
     if(!root||!q||!bank?.has(q.question_id))return;
     const strip=el('sm-context');
     strip.replaceChildren();
-    const back=button(strip,onBack?backLabel:fromMedals?'Paper badges':fromProgress?'My progress':fromParts?'Part review':'Topic map',()=>{
+    const back=button(strip,onBack?backLabel:fromMedals?'Paper badges':fromProgress?'Progress':fromParts?'Part review':'Topic map',()=>{
       if(el('navigator').inert)return;
       if(onBack){onBack();return;}
       if(fromMedals){window.Community.achievements(topic);return;}

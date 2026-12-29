@@ -16,19 +16,54 @@ h1,h2,p{margin:0}h1{font:normal clamp(38px,4.3vw,68px)/1.2 Georgia,serif;letter-
 #edit{padding-top:2px}#examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#examples button{font-size:13px;border:1px solid #d6dac6;border-radius:11px;padding:5px 10px}#examples button:hover{background:#e8efd5}summary{cursor:pointer;font-size:13px;font-weight:650;margin-top:11px;color:#617458}
 #message{color:#9a4e2d;font-size:14px;margin-top:5px}footer{border-top:1px solid #deded2;margin-top:10px;padding-top:14px;font-size:12px;gap:13px;flex-wrap:wrap}footer a{color:inherit}footer button{font-size:13px;padding:0 5px}.acts{min-height:66px}.acts strong{font:normal 25px Georgia,serif}.acts .bar{background:none;box-shadow:none;border:0}.acts small{display:block;color:#666d5b}.tip{font-size:13px;margin-top:11px}#recent{max-width:65vw}#count{padding:8px 13px;border:1px solid #fbffeb9a;border-radius:22px;font-size:13px;background:#34443559;font-weight:600}
 #back,.studio,#pick,#remove{font:600 13px/1.45 'Segoe UI',sans-serif;color:#306749}.studio{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin:8px 0}#sample{padding:0;text-align:left;color:#1c684d}#sample:hover{text-decoration:underline}#pick{cursor:pointer;text-decoration:underline;text-underline-offset:4px}#pick:hover,#remove:hover{color:#102f26}#hint{font-weight:400;color:#65725e}#input::placeholder{color:#7a8177}#continue{margin-left:auto}#continue,#back{text-decoration:none}#back:hover{text-decoration:underline}
+#board[data-tour] #earned,#board[data-tour] #thanks>div:first-child,#board[data-tour] #preview>div:first-child{display:none}
+#tour-author{font-size:14px;color:#41684a;font-weight:700;overflow-wrap:anywhere}
+#board[data-tour] .acts{justify-content:flex-end;flex-wrap:wrap;gap:12px}
+#tour-controls,#tour-pages,#tour-view{display:flex;align-items:center;gap:8px}
+#tour-controls{font-size:14px;gap:14px;flex-wrap:wrap}
+#tour-pages{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#tour-controls button{min-width:44px;min-height:44px;border-radius:13px;background:#fffefa;border:1px solid #cecebf}
+#tour-controls button:hover{background:#e8efd5;border-color:#afc59b}
+#tour-view{padding:0 14px}
+#tour-pages button{display:grid;place-items:center}
+#tour-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#board[data-tour] #next{background:none;color:#306749;padding:10px 6px;font-size:14px}
+#board[data-tour] #next:hover{text-decoration:underline}
+@media(max-width:880px){#board[data-tour]{display:block}#board[data-tour] .acts{justify-content:flex-start;min-height:0}#board[data-tour] .explain{margin-bottom:14px}}
 [hidden]{display:none!important}
 @media(max-width:850px){main{padding:0 15px 14px}header{height:59px}header>div{gap:6px}header>div:first-child{font-size:16px}#world{height:min(52vh,104vw);min-height:310px;border-radius:19px}.cap{top:15px;left:16px;right:15px}.sub{font-size:10px;letter-spacing:1.5px}h1{font-size:30px;letter-spacing:-1px}#count{font-size:11px;padding:5px 9px}.board{display:block;padding:17px 1px 9px}.explain{font-size:13px;margin-bottom:13px}#earned{font-size:13px}.tools{bottom:12px;right:12px;gap:4px}.tools button{width:34px;height:34px;font-size:20px}.switch{gap:5px}select{font-size:13px;padding:6px}.bar input{font-size:15px}.primary{padding:12px 15px}.acts{flex-wrap:wrap;gap:5px}.acts strong{font-size:21px}.acts .bar{padding:0}footer{gap:9px}#recent{max-width:100%}}
+#seat{max-width:min(33vw,220px);text-overflow:ellipsis}
 @media(max-width:550px){#mode{display:none}}
+@media(max-width:375px){header{gap:6px}header>div:first-child{font-size:14px;white-space:nowrap}header svg{display:none}}
+#park-avatar{float:left;margin:1px 10px 0 0;line-height:0}
+#park-avatar:empty{display:none}
+#seat{max-width:min(42vw,310px);text-overflow:ellipsis}
+#board[data-room] #preview>div:first-child{display:block}
+#board[data-room] #thanks>div:first-child{display:block}
+#board[data-room] #thanks>div:first-child strong{display:none}
+#board[data-room] #thanks>div:first-child small{max-width:260px;overflow-wrap:anywhere}
+@media(max-width:620px){#board[data-room] #thanks>div:first-child{display:none}#seat{max-width:46vw}}
 </style>
 <main>
 <header><div><svg viewBox="0 0 40 40"><path fill="#226547" d="M5 35Q3 3 36 5Q37 36 5 35"/><path fill="none" stroke="#dff2a1" stroke-width="3" stroke-linecap="round" d="M6 34 26 15M16 24V14M17 24H27"/></svg>CS Learning</div><div class="switch"><a href="/#chapter1" hidden id="back">← Chapter 1</a><span id="mode">Preview</span><select id="seat" hidden aria-label="Preview as student"></select></div></header>
 <div id="world"><canvas id="garden" aria-label="Explore our shared class park. Drag to look around and scroll to zoom."></canvas><div class="cap"><div><div class="sub">G11 &nbsp;/&nbsp; Computer science</div><h1>Our class park</h1></div><span id="count"></span></div>
 <div class="tools"><button id="reset" title="Reset view" aria-label="Reset view">⟲</button><button id="farther" title="Zoom out" aria-label="Zoom out">−</button><button id="closer" title="Zoom in" aria-label="Zoom in">+</button></div><div id="loading">Growing the park…</div></div>
-<div class="board" id="board"><div><div id="earned"></div><h2>What would you add?</h2><p class="explain">Each chapter earns you one addition to a place your whole class shares.</p></div>
+<div class="board" id="board"><div><div id="earned"></div><div aria-live="polite" aria-atomic="true"><div id="tour-author" hidden></div><h2>What would you add?</h2><p class="explain">Each chapter earns you one addition to a place your whole class shares.</p></div></div>
 <div><form id="edit" hidden><div class="bar"><input id="input" required aria-label="Describe one addition" autocomplete="off" maxlength="160" placeholder="Plant a cherry blossom tree"><button class="primary">Preview →</button></div>
 <details id="ideas"><summary>Explore available ideas</summary><div id="examples"></div></details></form>
 <div id="preview" class="acts" hidden><div><small>Only you can see this preview</small><strong id="what"></strong></div><div class="bar"><button id="cancel">Edit</button><button id="publish" class="primary">Add to park</button></div></div>
-<div id="thanks" class="acts" hidden><div><strong>Your addition is here.</strong><small>Everyone in this class can see it.</small></div><button class="primary" id="next">Try another seat</button></div>
+<div id="thanks" class="acts" hidden><div><strong>Your addition is here.</strong><small>Everyone in this class can see it.</small></div>
+<div id="tour-controls" hidden>
+  <div id="tour-pages" role="group" aria-label="Student additions" hidden>
+    <button type="button" id="tour-prev" aria-label="Previous addition"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12.5 5-5 5 5 5"/></svg></button>
+    <span id="tour-index"></span>
+    <button type="button" id="tour-next" aria-label="Next addition"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7.5 5 5 5-5 5"/></svg></button>
+  </div>
+  <button type="button" id="tour-view" aria-controls="garden">
+    <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><path d="M10 1v4m0 10v4M1 10h4m10 0h4"/></svg>
+    <span>Show in park</span>
+  </button>
+</div><button class="primary" id="next">Try another seat</button></div>
 <p id="message" role="status"></p>
 </div></div>
 <div id="review"></div><div class="studio"><button id="sample" type="button">See a sample creation</button><label for="model" id="pick">Preview a GLB model</label><input type="file" hidden id="model" accept=".glb,model/gltf-binary"><button hidden id="remove">Remove preview</button><span id="hint" role="status"></span></div><footer><span id="recent"></span><button id="undo" hidden>Undo my last addition</button><span><span id="where">Simulated class · Local matching · </span>Art adapted from <a href="https://kenney.nl/assets/nature-kit" target="_blank" rel="noreferrer">Kenney</a></span></footer></main>

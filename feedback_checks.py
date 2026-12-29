@@ -43,7 +43,16 @@ def _losses(qid, fingerprint, maximum, score, parts):
     except (ValueError, OSError):
         return None
     caps = context["parts"]
-    scores = part_marks.validated(json.loads(parts) if parts else None, caps, score)
+    if parts is None:
+        # Only an officially unsplit question can be targeted from the total.
+        # An overall score for a multipart question retains the v1 fallback.
+        return {None: (score, maximum)} if caps == {} else {}
+    try:
+        scores = part_marks.validated(json.loads(parts), caps, score)
+    except (TypeError, ValueError):
+        return None
+    if not scores:
+        return None
     return {key:(value, caps[key]) for key, value in scores.items() if value < caps[key]}
 
 

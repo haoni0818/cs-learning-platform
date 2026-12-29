@@ -150,9 +150,9 @@ window.DailyHistory=(()=>{
         const copy=add(link,'span');
         const related=item.status==='passed'&&item.attempts===1;
         const schedule=reviewText(r,today);
-        add(copy,'strong','',related?'Related review':'Mistake book');
+        add(copy,'strong','',related?'Related review':'Mistakes');
         add(copy,'small','',schedule);
-        link.setAttribute('aria-label',(related?'Related review · ':'')+'Open mistake book · '+skill+' · '+schedule);
+        link.setAttribute('aria-label',(related?'Related review · ':'')+'Open Mistakes · '+skill+' · '+schedule);
         icon(link,'chevron-right');
       }else if(item.review_unavailable)add(article,'p','dh-locked','Review schedule unavailable.');
     }

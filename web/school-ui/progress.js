@@ -162,9 +162,10 @@ window.SkillProgress=(()=>{
       const r=skill.review;
       if(r){
         const extra=r.status==='kept'?'3 reviews passed':r.status==='due'?'Review due':r.due_on?'Next review '+date(r.due_on):'';
-        add(text,'small','',(r.source==='daily'?'Daily three':'Mistake book')+' · '+extra);
+        add(text,'small','',(r.source==='daily'?'Daily three':'Mistakes')+' · '+extra);
       }
-      add(line,'span','gp-state gp-'+skill.state,checkedName[skill.state]);
+      if(window.EvidenceSignal)window.EvidenceSignal.badge(line,window.EvidenceSignal.fromState(skill.state),{label:checkedName[skill.state]});
+      else add(line,'span','gp-state gp-'+skill.state,checkedName[skill.state]);
       const check=window.QuickCheck&&skill.check;
       if(check){
         const caption={pending:'Start teacher follow-up',passed:'Follow-up correct · View',missed:'Follow-up missed · Review'}[check.status];
@@ -213,6 +214,7 @@ window.SkillProgress=(()=>{
       chip.append(n+' '+title);
     }
     if(!key.children.length)add(key,'small','','Open a topic to see the skills in each set.');
+    window.EvidenceSignal?.legend(chapter);
     for(const t of activity.topics)topicDetails(chapter,t,expanded,network);
     const mixed=div(chapter,'gp-mixed');
     icon(mixed,m.finished?'circle-check':m.unlocked?'flag':'lock');
@@ -325,7 +327,7 @@ window.SkillProgress=(()=>{
     const infoOpen=root.querySelector('.gp-info')?.open;
     root.replaceChildren();
     const top=div(root,'gp-progress-top');
-    add(top,'h2','','My progress');
+    add(top,'h2','','Progress');
     button(top,'gp-badges','Paper badges',()=>window.Community.achievements());
     if(data.activity){
       showNext(root,data.activity);

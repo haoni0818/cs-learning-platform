@@ -117,3 +117,153 @@ test('invalid sources never render and a late receipt cannot reveal the mark sch
   assert.deepEqual(ui.calls,[['question',first]]);
   assert.equal(ui.get('past-bank'),undefined);
 });
+
+const feedback={score:2,max:4,parts:[
+  {part:'Q1(a)',score:2,max:2,credit:'Both symbols are correct.',loss:'',fix:''},
+  {part:'Q1(b)',score:0,max:2,credit:'',loss:'The unit is missing.',fix:'Give the value in bytes.'}
+],advice:'Check the units before submitting.'};
+function type(ui,text){
+  const answer=ui.get('textarea');
+  answer.value=text;answer.oninput();
+}
+
+test('AI marking is explicit, saves one validated result with topic metadata and loads the MS only on request',async()=>{
+  const ui=await mount({focusId:first,save(...args){ui.calls.push(['save',...args]);return 'File size';}},{
+    async mark(id,answer,onStatus){
+      onStatus('Checking part (a)…');
+      ui.calls.push(['mark',id,answer]);
+      return feedback;
+    }
+  });
+  assert.ok(ui.all().some(n=>n.textContent?.includes('OpenAI')));
+  type(ui,'   ');
+  assert.ok(ui.get('past-action').disabled);
+  type(ui,'(a) A, B');
+  assert.deepEqual(ui.calls,[['question',first]]);
+  await ui.click('Submit for AI marking');
+  assert.deepEqual(ui.calls,[['question',first],['attempt',first],['mark',first,'(a) A, B'],['save',first,2,4,feedback,items[0]]]);
+  assert.equal(ui.get('past-daily').textContent,'Added to your Daily three review pool · File size');
+  assert.equal(ui.get('past-lost').open,true);
+  assert.equal(ui.get('details').open,false);
+  for(const txt of ['2 / 4','Q1(b) · 0/2','2 marks lost',feedback.parts[1].loss,feedback.parts[1].fix,feedback.advice])
+    assert.ok(ui.all().some(n=>n.textContent===txt),txt);
+  await ui.click('View mark scheme');
+  assert.deepEqual(ui.calls.at(-1),['scheme',first]);
+  await ui.click('Revise answer');
+  assert.equal(ui.get('textarea').value,'(a) A, B');
+  await ui.click('Submit for AI marking');
+  assert.equal(ui.calls.filter(([action])=>action==='mark'||action==='save').length,2);
+});
+
+test('a student may bypass AI, including while waiting, without a late AI score replacing a self-mark',async()=>{
+  for(const submit of [false,true]){
+    let finish,pending;
+    const ui=await mount({focusId:first},{
+      mark(id,answer,progress){
+        progress('Queued for marking…');
+        return new Promise(resolve=>{finish=resolve;});
+      }
+    });
+    type(ui,'A private response');
+    if(submit){
+      pending=ui.get('past-action').onclick();await flush();
+      assert.ok(ui.get('textarea').readOnly);
+      assert.ok(ui.all().some(n=>n.textContent==='Queued for marking…'));
+    }
+    await ui.click('Self-mark instead');
+    const field=ui.get('past-self').children[0];
+    field.value='1';field.onchange();await ui.click('Save mark');
+    if(submit){finish(feedback);await pending;}
+    else assert.equal(finish,undefined);
+    assert.equal(ui.get('past-result'),undefined);
+    assert.deepEqual(ui.calls,[['question',first],['attempt',first],['scheme',first],['save',first,1,4]]);
+  }
+});
+
+test('previous feedback cannot overwrite the current mark without an explicit choice',async()=>{
+  const ui=await mount({focusId:first,history:{[first]:[4,4]}},{mark:async()=>feedback,lastMark:async()=>feedback});
+  type(ui,'New draft');
+  await ui.click('Last AI feedback');
+  assert.deepEqual(ui.calls,[['question',first]]);
+  await ui.click('Back to answer');
+  assert.equal(ui.get('textarea').value,'New draft');
+  await ui.click('Last AI feedback');
+  await ui.click('Replace saved 4/4 with this mark');
+  assert.deepEqual(ui.calls.at(-1),['save',first,2,4,feedback,items[0]]);
+});
+
+test('invalid marks and service errors never save, expose diagnostic data or discard drafts',async()=>{
+  for(const result of [{...feedback,score:4},{...feedback,parts:[]},'offline','privacy','limit']){
+    const ui=await mount({focusId:first},{mark:async()=>{
+      if(typeof result==='string')throw Object.assign(Error('sensitive'),{code:result});
+      return result;
+    }});
+    type(ui,'Sample');
+    await ui.click('Submit for AI marking');
+    assert.equal(ui.get('past-result'),undefined);
+    assert.equal(ui.get('textarea').value,'Sample');
+    assert.equal(ui.get('textarea').readOnly,false);
+    assert.equal(ui.all().some(n=>n.textContent?.includes('sensitive')),false);
+    assert.deepEqual(ui.calls,[['question',first],['attempt',first]]);
+    await ui.click('Self-mark instead');
+    assert.ok(ui.get('past-self'));
+  }
+});
+
+test('AI controls are restricted to practice and pending feedback never appears after sign-out',async()=>{
+  let finish;
+  const adapter={mark:()=>new Promise(resolve=>{finish=resolve;}),lastMark:async()=>feedback,hint:async()=>'A clue'};
+  for(const options of [{focusId:first,teacher:true},{focusId:locked}]){
+    const ui=await mount(options,adapter);
+    assert.equal(ui.get('past-options'),undefined);
+    assert.equal(ui.get('past-hint'),undefined);
+    assert.equal(ui.get('textarea'),undefined);
+  }
+  const ui=await mount({focusId:first},adapter);
+  type(ui,'Sample');
+  const pending=ui.get('past-action').onclick();await flush();
+  ui.events['cs-session-ended']({detail:{role:'student'}});
+  finish(feedback);await pending;
+  assert.deepEqual(ui.calls,[['question',first],['attempt',first]]);
+  assert.equal(ui.get('past-bank'),undefined);
+});
+
+test('one explicit hint keeps later edits, never opens the MS and can be reopened without paying again',async()=>{
+  let finish;
+  const ui=await mount({focusId:first},{mark:async()=>feedback,hint(id,text){
+    ui.calls.push(['hint',id,text]);
+    return new Promise(resolve=>{finish=resolve;});
+  }});
+  const hint=ui.all().find(n=>n.textContent==='Get a hint');
+  assert.ok(hint.hidden);
+  type(ui,'  ');assert.ok(hint.hidden);
+  type(ui,'First draft');
+  assert.equal(hint.hidden,false);
+  assert.deepEqual(ui.calls,[['question',first]]);
+  const pending=hint.onclick();
+  assert.ok(hint.disabled);
+  await hint.onclick();
+  assert.equal(ui.get('textarea').readOnly,false);
+  type(ui,'Edited during the request');
+  finish('Think about units.');await pending;
+  assert.equal(ui.get('past-hint').textContent,'Think about units.');
+  assert.equal(ui.get('textarea').value,'Edited during the request');
+  await ui.click('Hide hint');
+  assert.ok(ui.get('past-hint').hidden);
+  await ui.click('‹ All questions');
+  await ui.get('past-row').onclick();
+  await ui.click('Show hint');
+  assert.equal(ui.get('past-hint').textContent,'Think about units.');
+  assert.deepEqual(ui.calls,[['question',first],['hint',first,'First draft'],['question',first]]);
+});
+
+test('hint failures keep the draft private and submission available',async()=>{
+  const ui=await mount({focusId:first},{mark:async()=>feedback,
+    hint:async()=>{throw Object.assign(Error('sensitive'),{code:'privacy'});}});
+  type(ui,'Sample answer');
+  await ui.click('Get a hint');
+  assert.match(ui.get('past-hint').textContent,/Remove personal details/);
+  assert.equal(ui.get('textarea').value,'Sample answer');
+  assert.equal(ui.get('past-action').disabled,false);
+  assert.deepEqual(ui.calls,[['question',first]]);
+});

@@ -47,6 +47,24 @@ window.RepairCoach=((data)=>{
     if(item.format!=='denary'||!item.unit||item.unit==='denary')return value;
     return value+(item.unit==='%'?'':' ')+item.unit;
   }
+  // Land at the answer, even when a long explanation or optional exercise
+  // would put the Continue button a full screen below it.
+  function focusFeedback(block){
+    block.tabIndex=-1;
+    block.focus({preventScroll:true});
+    const height=window.visualViewport?.height||window.innerHeight;
+    block.scrollIntoView({block:block.offsetHeight>height*.8?'start':'nearest'});
+  }
+  function solution(block,item,{right,used,answer},{add,terms}){
+    add(block,'strong','',right?(used?'Correct with a hint':'Correct'):'Correct answer');
+    const key=add(block,'p','fb-answer',display(item,item.answer));
+    window.ExamLayout?.answer(key,item);
+    terms(add(block,'p','fb-why'),item.explanation);
+    if(!right&&answer!==undefined) {
+      const miss=add(block,'p','fb-picked','Your answer: '+display(item,answer));
+      window.ExamLayout?.answer(miss,item);
+    }
+  }
 
   // This is an optional, separate question. It never calls the grading,
   // saving or navigation handlers for the original attempt.
@@ -74,14 +92,12 @@ window.RepairCoach=((data)=>{
         else if(!right)el.classList.add('is-miss');
       }
       caption.textContent='Quick check complete';
-      const key=add(note,'strong','',right?'Correct':'Answer · '+q.options[q.key]);
+      const key=add(note,'strong','fb-answer',(right?'Correct · ':'Correct answer · ')+q.options[q.key]);
       window.ExamLayout?.option(key,q.prompt);
-      const reason=add(note,'p');
+      const reason=add(note,'p','fb-why');
       if(terms)terms(reason,q.why);
       else reason.textContent=q.why;
-      note.tabIndex=-1;
-      note.focus({preventScroll:true});
-      note.scrollIntoView({block:'nearest'});
+      focusFeedback(note);
     }));
     for(const option of controls)window.ExamLayout?.option(option,q.prompt);
   }
@@ -95,7 +111,7 @@ window.RepairCoach=((data)=>{
       strip.setAttribute('role','group');
       strip.setAttribute('aria-label','Different digits from the left · '+positions.map(i=>i+1).join(', '));
     }
-    for(const [label,value] of [['Your answer',answer],['Correct answer',item.answer]]){
+    for(const [label,value] of [['Correct answer',item.answer],['Your answer',answer]]){
       const cell=add(strip,'div','repair-value');
       add(cell,'span','',label);
       if(!digits){
@@ -117,11 +133,11 @@ window.RepairCoach=((data)=>{
     block.classList.add('repair-feedback');
     if(answer!==undefined)compare(block,item,answer,helpers);
     else {
-      const value=add(block,'strong','repair-answer','Correct answer · '+display(item,item.answer));
+      const value=add(block,'strong','repair-answer fb-answer','Correct answer · '+display(item,item.answer));
       window.ExamLayout?.answer(value,item);
     }
     if(q.tip&&answer!==undefined)add(block,'p','repair-tip',q.tip);
-    terms(add(block,'p','repair-working'),item.explanation);
+    terms(add(block,'p','repair-working fb-why'),item.explanation);
     step(block,q,helpers,answer===undefined&&q.title?'Quick check · '+q.title:'');
     return true;
   }
@@ -130,5 +146,5 @@ window.RepairCoach=((data)=>{
     if(!q)return;
     step(host,q,helpers,q.title?'Quick check · '+q.title:'');
   }
-  return Object.freeze({normalise,match,valid,exercise,display,compare,feedback,revisit,step});
+  return Object.freeze({normalise,match,valid,exercise,display,compare,feedback,revisit,step,solution,focusFeedback});
 })(/*CHAPTER_ONE_COACHING*/null);

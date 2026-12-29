@@ -110,7 +110,7 @@ window.PaperPack=(()=>{
   // Read only the signed-in student's existing local class-paper archive.
   // Never create a second draft, send the answers, or use a similarly named
   // guest file as evidence of progress. Question order comes from the pack.
-  function draftInfo(profile,storageKey,expected){
+  function localDraft(profile,storageKey,expected){
     if(!code.test(profile)||!storageKey||!expected?.length)return null;
     const prefix=storageKey+':paper-v1:';
     const start=prefix+JSON.stringify([profile,true]).slice(0,-1)+',';
@@ -128,10 +128,16 @@ window.PaperPack=(()=>{
         if(d===null)continue;
         if(!validDraft(d,ids)||result)throw Error();
         const answered=ids.filter(id=>attempted(d.answers[id])).length;
-        if(answered||d.base)result={base:d.base,question:ids.indexOf(d.current)+1,answered};
+        if(answered||d.base)result={ids,draft:d,answered};
       }
       return result;
     }catch{return {unavailable:true};}
+  }
+  function draftInfo(profile,storageKey,expected){
+    const copy=localDraft(profile,storageKey,expected);
+    if(!copy?.draft)return copy;
+    const {ids,draft,answered}=copy;
+    return {base:draft.base,question:ids.indexOf(draft.current)+1,answered};
   }
 
   function archive(pack,{profile,storageKey,cloud},versions=[],accountDraft=null) {
@@ -164,6 +170,7 @@ window.PaperPack=(()=>{
         // Confirmed class versions come from the teacher service. Only the
         // current draft is retained locally, under a separate storage key.
         inspect({versions,draft:null});work.versions=versions;
+        if(accountDraft)valid(validCopy(accountDraft));
         if(work.draft?.base<versions.length && same(work.draft.answers,latest()?.answers)){
           work.draft=null;
           // A response may have been lost after the server received this
@@ -173,7 +180,6 @@ window.PaperPack=(()=>{
       }
       valid(!work.draft||work.draft.base<=work.versions.length);
       if(cloud&&accountDraft){
-        valid(validCopy(accountDraft));
         remote=accountDraft;
         if(!work.draft||!work.draft.base&&!ids.some(id=>work.draft.answers[id].trim())){
           // Open in memory. A student reading a draft on another device need
@@ -215,7 +221,7 @@ window.PaperPack=(()=>{
       rememberOrigin();
     }
     async function syncCopy(remove=false,background=false){
-      valid(!pending&&!stale()&&!compare()&&cloud,'Compare your drafts first.');
+      valid(!pending&&!unconfirmed&&!stale()&&!compare()&&cloud,'Compare your drafts first.');
       unchanged();
       const d=work.draft;
       pending=background?'background':true;
@@ -274,12 +280,34 @@ window.PaperPack=(()=>{
     }
     function draft(current,answers){
       valid(!stale(),'Compare your draft with the latest version before editing.');
-      valid((!pending||pending==='background')&&!compare(),'Compare your drafts before editing.');
+      valid(!unconfirmed&&(!pending||pending==='background')&&!compare(),'Compare your drafts before editing.');
       valid(check(answers),'Use plain text, up to 4,000 characters per answer.');
       writeDraft(current,answers);
     }
-    let pending=false;
+    let pending=false,unconfirmed=null;
+    function confirmed(row){
+      work={versions:[...work.versions,row],draft:null};
+      remote=unconfirmed=null;
+      // Never erase a draft edited in a second tab while awaiting confirmation.
+      try{
+        unchanged();localStorage.removeItem(key);previous=null;localStorage.removeItem(origin);
+      }catch{/* The server receipt still stands if local cleanup is unavailable. */}
+    }
+    async function checkReceipt(){
+      valid(!pending&&unconfirmed&&cloud?.checkReceipt,'Reopen the paper to check your submission.');
+      pending=true;
+      try{
+        // Match the original version, device time and every answer. Only a
+        // verified missing record allows a fresh, student-initiated attempt.
+        const receipt=await cloud.checkReceipt(unconfirmed);
+        if(receipt===null){unconfirmed=null;return null;}
+        valid(timestamp(receipt?.received));
+        confirmed(unconfirmed);
+        return receipt;
+      }finally{pending=false;}
+    }
     async function submit(){
+      valid(!unconfirmed,'Check your receipt before trying again.');
       valid(!stale(),'Compare your draft with the latest version before submitting.');
       valid(!compare(),'Compare your drafts before submitting.');
       const answers=work.draft?.answers;
@@ -288,22 +316,24 @@ window.PaperPack=(()=>{
       valid(!same(answers,latest()?.answers),'Change an answer to submit a new version.');
       valid(work.versions.length<maxVersions,'The limit of 10 versions has been reached.');
       const row={version:work.versions.length+1,submitted:new Date().toISOString(),answers:{...answers}};
-      const next={versions:[...work.versions,row],draft:null};
-      if(!cloud)return save(next);
-      unchanged();pending=true;
+      if(!cloud)return save({versions:[...work.versions,row],draft:null});
+      // A revision opened directly from an account draft may still be in
+      // memory only. Keep a device copy before making the hand-in request.
+      if(cloud.checkReceipt&&!same(JSON.parse(previous)?.draft?.answers,answers))save(work);
+      else unchanged();
+      pending=true;
       let receipt;
       try{
         receipt=await cloud.submit(row,remote?.stamp??null);
-        if(receipt===false)throw Error();
+        if(receipt===false||cloud.checkReceipt&&!timestamp(receipt?.received))throw Error();
       }catch(e){
+        if(cloud.checkReceipt)unconfirmed=row;
         if(e?.code==='conflict')throw e;
-        throw Error('Submission not confirmed. Your draft stays on this device. Check your connection and reopen this paper before trying again.');
+        if(!cloud.checkReceipt)throw Error('Submission not confirmed. Your draft stays on this device. Check your connection and reopen this paper before trying again.');
+        throw Object.assign(Error('Submission not confirmed. Check the receipt before trying again.'),
+          {code:'unconfirmed',reason:e?.code,sendCode:e?.sendCode,receiptCode:e?.receiptCode});
       }finally{pending=false;}
-      work=next;remote=null;
-      // Never erase a draft edited in a second tab while awaiting confirmation.
-      try{
-        unchanged();localStorage.removeItem(key);previous=null;localStorage.removeItem(origin);
-      }catch{/* The server receipt still stands if local cleanup is unavailable. */}
+      confirmed(row);
       return receipt;
     }
     function exportFile(){
@@ -313,7 +343,11 @@ window.PaperPack=(()=>{
       return {format:'cs-paper-submission-v1',profile,title:pack.title,versions};
     }
     return {
-      draft,submit,exportFile,latest,rebase,syncCopy,applyCopy,
+      draft,submit,checkReceipt,exportFile,latest,rebase,syncCopy,applyCopy,
+      get savedHere(){
+        try{unchanged();return !!work.draft&&!!previous;}
+        catch{return false;}
+      },
       get comparison(){
         if(!compare()||stale())return null;
         return {local:{current:work.draft.current,answers:{...work.draft.answers}},remote,
@@ -594,7 +628,11 @@ window.PaperPack=(()=>{
           if(!status.isConnected)return;
           status.textContent='Could not open the class paper. Check your sign-in and connection, then try again.';
           button(page,'primary','Try again',start);
-          button(page,'pp-link','Use a private file instead',()=>{cloud=null;start();});
+          const copy=!due&&localDraft(profile,storageKey,Object.keys(window.ClassCloud?.paperMaxima||{}));
+          if(copy?.draft){
+            add(page,'p','pp-note','This device has a draft. Downloading it does not submit your answers.');
+            backup(page,copy.ids,copy.draft.answers);
+          }else button(page,'pp-link','Use a private file instead',()=>{cloud=null;start();});
         }
         return;
       }
@@ -911,7 +949,7 @@ window.PaperPack=(()=>{
         if(!box.isConnected||!book||expired()||sending||draftUnavailable)return;
         if(!remove&&book.copy.matches&&book.copy.current===pack.items[current].id)return update();
         sending=leave.disabled=true;
-        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
+        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea.hw-ink:not(:disabled)')];
         controls.forEach(b=>b.disabled=true);
         const area=page.querySelector('.pp-answer'),parts=page.querySelector('.hw-paper-parts');
         if(area)area.readOnly=true;
@@ -1048,8 +1086,9 @@ window.PaperPack=(()=>{
       if(!save(current))return;
       showReview();
     }
-    function showReview(){
+    function showReview(message){
       heading('Review answers');
+      if(message)add(page,'p','pp-intro',message).setAttribute('role','status');
       const answered=pack.items.filter(q=>attempted(answers[q.id])).length;
       const previous=book.latest();
       const changed=previous?pack.items.filter(q=>answers[q.id]!==previous.answers[q.id]).length:0;
@@ -1097,8 +1136,9 @@ window.PaperPack=(()=>{
           'Check '+missing.join(' '):
           previous?(revised?'Changed':'Unchanged'):'Edit');
       });
-      if(answered)window.HomeworkWorkspace?.preview({panel:page,add,
+      const preview=answered&&window.HomeworkWorkspace?.preview({panel:page,add,
         entries:pack.items.map((q,i)=>({title:'Q'+(i+1)+' · '+q.marks+' marks',text:answers[q.id]}))});
+      if(preview&&cloud&&!due&&!draftUnavailable)backup(preview,pack.items.map(q=>q.id),answers);
       const version=(book.latest()?.version||0)+1;
       if(due)add(page,'p','pp-note','Due '+due+' at 23:59 Shanghai. You can resubmit until then. Your latest non-empty synced draft will be submitted automatically.');
       if(cloud&&weekOne&&answered&&(!previous||changed))
@@ -1125,12 +1165,12 @@ window.PaperPack=(()=>{
           if(again||syncing)await sync();
           valid(!expired()&&!draftUnavailable,'Check the deadline and the draft saved to your account.');
           const confirmation=await book.submit();
-          syncLabel.textContent='';
-          if(timestamp(confirmation?.received))received.set(version,confirmation.received);
-          rebased=false;
-          if(submit.isConnected){reportProgress();receipt();}
+          if(submit.isConnected)showReceipt(version,confirmation);
         }catch(e){
           if(!submit.isConnected)return;
+          if(cloud&&!due&&(e?.code==='unconfirmed'||e?.code==='conflict')){
+            return recovery(version,e);
+          }
           actions.forEach(el=>el.disabled=false);
           submit.textContent='Submit version '+version;
           if(e?.code==='conflict'){
@@ -1144,18 +1184,94 @@ window.PaperPack=(()=>{
       const canSubmit=answered&&(!previous||changed);
       submit.disabled=!canSubmit||!!confirmBlanks;
       transfer(page,{submit,intro:canSubmit?intro:null});
+      if(cloud&&!due&&draftUnavailable&&answered)backup(page,pack.items.map(q=>q.id),answers);
       if(book.latest())button(page,'pp-link','View saved submissions',receipt);
+    }
+    function showReceipt(version,confirmation){
+      syncLabel.textContent='';
+      if(timestamp(confirmation?.received))received.set(version,confirmation.received);
+      rebased=false;
+      receipt();
+    }
+    function recovery(version,failure){
+      heading('Submission not confirmed');
+      syncLabel.textContent='';
+      const local=book;
+      const status=add(page,'p','pp-intro');
+      status.setAttribute('role','status');
+      const controls=add(page,'div','pp-bar pp-actions');
+      const action=button(controls,'primary pp-check-receipt','Check receipt',check);
+      backup(controls,pack.items.map(q=>q.id),local.answers);
+      const saved=add(page,'p','pp-note');
+      const reference=add(page,'p','pp-note pp-receipt-status');
+      const safe=value=>typeof value==='string'&&/^(?:[45][0-9]{2}|timeout|network|session|invalid|unavailable|conflict|permission|quota)$/.test(value)?value:'';
+      const issue=safe(failure.reason)||safe(failure.code);
+      const sent=safe(failure.sendCode)||issue||'unavailable';
+      const messages={
+        session:'Sign in again with the same account, then reopen this paper to check version '+version+'.',
+        permission:'Your account could not access this submission. Ask your teacher to check your access.',
+        changed:'No receipt found for version '+version+'. Reopen the paper to see the current draft.',
+        conflict:'Your account has a different draft or submission. Reopen the paper to compare your answers.',
+        quota:'The service is busy. Wait a moment, then check the receipt for version '+version+'.',
+        invalid:'The submission or receipt failed validation. Check the receipt. If this continues, show the status below to your teacher.',
+        unavailable:'The receipt service is unavailable. Try checking again in a moment.',
+        network:'The connection failed. Reconnect, then check the receipt for version '+version+'.',
+        timeout:'The request timed out. Check the receipt for version '+version+' before trying again.'
+      };
+      function explain(code,receiptCode){
+        reference.textContent='Send '+sent+(receiptCode==='404'?' · No receipt':receiptCode?' · Receipt '+receiptCode:'');
+        const kept=local.savedHere;
+        saved.textContent=kept?'Your draft is saved on this device. Downloading a copy does not submit it.':
+          'The saved draft may have changed. Download these answers before leaving this page.';
+        const blocked=code==='session'||code==='permission';
+        const reopen=code==='conflict'||code==='changed'||!cloud.checkReceipt;
+        action.hidden=blocked;
+        action.textContent=reopen?'Reopen paper':'Check receipt';
+        action.onclick=reopen?()=>{if(!sending){resume='draft';start();}}:check;
+        status.textContent=messages[code]||(reopen?'Reopen this paper to check for version '+version+'.':
+          'Version '+version+' may have reached your teacher. Checking the receipt will not send your answers again.');
+      }
+      async function check(){
+        if(sending||action.hidden||book!==local||!action.isConnected)return;
+        sending=leave.disabled=action.disabled=true;
+        action.textContent='Checking…';
+        error.textContent='';
+        try{
+          const confirmation=await local.checkReceipt();
+          if(book!==local||!action.isConnected)return;
+          if(confirmation)return showReceipt(version,confirmation);
+          if(!local.savedHere)return explain('changed','404');
+          showReview('No receipt found for version '+version+'. Review your answers and submit again when ready.');
+        }catch(e){
+          if(book===local&&action.isConnected)explain(safe(e?.code)||'invalid',safe(e?.receiptCode)||safe(e?.code)||'invalid');
+        }finally{sending=leave.disabled=action.disabled=false;}
+      }
+      explain(issue,safe(failure.receiptCode));
+    }
+    function saveFile(file,name){
+      const a=add(document.body,'a');
+      const url=URL.createObjectURL(file);
+      a.href=url;
+      a.download=name;
+      a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+    // Plain text for the student's own device. No account code, questions,
+    // feedback or images. A draft copy must never look like a receipt.
+    function backup(host,ids,copy){
+      button(host,'pp-link pp-download-answers','Download answers (.txt)',()=>{
+        try{
+          const text=['G11 Week 1 · Draft copy · No submission receipt',
+            ...ids.map((id,i)=>'Q'+(i+1)+' · '+id+'\n'+copy[id])].join('\n\n');
+          saveFile(new Blob([text],{type:'text/plain;charset=utf-8'}),'G11-Week-1-answers.txt');
+        }catch{showError(Error('Could not download your answers. Check that downloads are allowed.'));}
+      });
     }
     function download(){
       try{
         const data=book.exportFile();
         const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-        const a=add(document.body,'a');
-        const url=URL.createObjectURL(file);
-        a.href=url;
-        a.download=data.profile+'-paper-v'+data.versions.length+'.json';
-        a.click();a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        saveFile(file,data.profile+'-paper-v'+data.versions.length+'.json');
       }catch(e){showError(e);}
     }
     function earlierReturn(version){

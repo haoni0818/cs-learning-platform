@@ -26,6 +26,8 @@ window.CardTrail=(()=>{
     add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+tags[n.kind]+' · Ch. '+params.chapter);
     add(copy,'h2','',n.topic?label(n.topic):n.count?'Mixed review':'All done for today!');
     add(copy,'p','',window.CSEnglish?.text(n.reason)??n.reason);
+    if(g.deferred&&window.DueQueue)add(copy,'p','co-sub',window.DueQueue.deferralCopy(
+      g.deferred,g.deferred_from?Date.parse(g.deferred_from)/86400000:null));
     if(n.count){
       const b=button(copy,'co-dark',()=>start('next',null,null,null,params.chapter));
       icon(b,'bolt');b.append(verbs[n.kind]+' · '+n.count+(n.count===1?' card':' cards'));

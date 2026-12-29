@@ -160,18 +160,30 @@ def _tokens(usage, key):
     return count if type(count) is int and count >= 0 else 0
 
 
-def _part_comment(qid, points, corrections, material, names, summary):
+def _part_comment(qid, points, corrections, material, names, summary, answer=""):
     """Keep every lost submark visible, using only screened student-facing advice."""
     missed = [p for p in points if p["awarded"] < p["max"]]
     if not missed:
         return summary
     question = qid.rsplit("_", 1)[-1].upper()
     width = lambda s: len(s.encode("utf-16-le")) // 2
+    submitted = sections(answer, material.get("parts", {}))
     lines = []
     for p in missed:
         part = p["part"]
         label = f'{question}{part} {p["awarded"]}/{p["max"]} — '
         advice = " ".join(corrections[part].split())
+        # A correct application with a justification from a different
+        # alternative is a common misconception. Never change the score.
+        written = submitted.get(part, "")
+        if (qid in {"9618_w23_12_q3", "9618_s25_12_q2"} and part == "(c)"
+                and (p["awarded"], p["max"]) == (1, 2)
+                and re.search(r"\bcal?culator\b", written, re.I)
+                and re.search(r"\baccuracy\b", written, re.I)
+                and re.search(r"\bdisplay\w*\b", written, re.I)
+                and not re.search(r"digit|individual|separate|convert|conversion|group|nibble|4\s*bit|four|bank|money", written, re.I)):
+            advice = ('Calculator earns the application point. "Accuracy" does not explain the display. '
+                      'Each four-bit BCD group represents one digit, so the screen can show each digit separately.')
         try:
             if (not advice or _redact(advice, names) != advice or
                     _safe_feedback(advice, material, None, p["awarded"]) != advice):
@@ -207,9 +219,14 @@ Leave both literal fields empty for other parts. Do not guess. For missing parts
 with empty literals, zero marks and no mark points. Never invent a quote for a missing response.
 Give a short private rationale describing the comparison or the demonstrated and missing steps.
 For each part losing credit, write correction in plain English directly to the student.
-Name the exact omission or error, then show a correct replacement, calculation or worked step.
-Use at most 60 characters if several parts lost marks, otherwise up to 160. For full credit use "".
-Do not repeat the question number, score, private rationale, names, quotes, links or rubric wording.
+Identify the exact weak technical term, incorrect value or missing relationship. Explain why
+it fails here and give a short replacement sentence, calculation or worked step that earns credit.
+For partial credit name what was accepted first. Distinguish an application from its reason:
+never combine the application from one alternative with the benefit from another. Do not penalise
+spelling or grammar if meaning is clear. Paraphrases earn credit without exact keywords.
+If quoting a technical term, use only the student's exact words from this part. Never invent a
+quote or reproduce personal details. Use at most 70 characters per correction for multiple losses
+or 220 for one. For full credit use "". Omit question numbers, scores, private notes and rubric text.
 Use full only for every mark, partial only for some, incorrect for zero and uncertain if unassessable.
 List one mark_points entry per earned mark, with a unique short criterion, awarded=1 and an exact
 contiguous quote from that part. No quotes from the question or scheme. Never credit placeholders.
@@ -372,7 +389,7 @@ def grade(qid, clean_answer, names=()):
         usage = response.get("usage")
         return {"mark": learner["score"], "points": points, "model": model,
                 "comment": _part_comment(qid, points, checked["corrections"], material, names,
-                                         _comment(learner["feedback"], checked.get("study_tip"), names)),
+                                         _comment(learner["feedback"], checked.get("study_tip"), names), clean_answer),
                 "usage": {"input": _tokens(usage, "input_tokens"), "output": _tokens(usage, "output_tokens")}}
     except ProviderError as error:
         safe = {"quota", "rate_limited", "unconfigured", "unavailable"}

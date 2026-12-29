@@ -19,6 +19,7 @@ from redis.exceptions import RedisError
 
 from production_store import SCHEMA_VERSION, db_url
 from production_bank import make_bank_router, published_image_available
+import paper_chapters
 from bank_grading import release_text
 from reading_layout import question_pages
 from attempt_updates import AttemptUpdates
@@ -64,6 +65,8 @@ import learning_links
 import student_path
 import skill_progress
 import exam_badges
+import school_assets
+import metrics
 
 ROOT = Path(__file__).parent
 RATE = """local n=redis.call('INCR',KEYS[1])
@@ -232,6 +235,7 @@ app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
 app.include_router(exam_badges.routes(student,budget))
+app.include_router(metrics.routes(student,teacher,budget))
 
 
 @app.get('/v1/study-links')
@@ -265,9 +269,10 @@ async def index(request:Request):
     page=ROOT/'web'/'school.html'
     headers={'Content-Security-Policy':
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
-        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        'Cache-Control':'no-cache'}
     if getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1':
-        html=page.read_text(encoding='utf8')
+        html=school_assets.render(page.read_text(encoding='utf8'))
         if getattr(request.state,'park_pilot',False):
             html=html.replace('</head>', '<meta name="park-pilot" content="1">\n</head>', 1)
         if getattr(request.state,'class_examples',False):
@@ -275,7 +280,7 @@ async def index(request:Request):
         start=html.index('<form id="student-login">')
         end=html.index('</form>',start)+len('</form>')
         return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">Opening your workspace…</p>'+html[end:],headers=headers)
-    return FileResponse(page,headers=headers)
+    return HTMLResponse(school_assets.render(page.read_text(encoding='utf8')),headers=headers)
     
 @app.get('/school.js')
 async def javascript():
@@ -283,6 +288,11 @@ async def javascript():
 
 @app.get('/ui/{asset}')
 async def ui_asset(asset: str):
+    bundle=school_assets.lookup(asset)
+    if bundle is not None:
+        kind=asset.rsplit('.',1)[1]
+        return Response(bundle,media_type='text/css' if kind=='css' else 'text/javascript',
+                        headers={'Cache-Control':school_assets.IMMUTABLE})
     types = {
         'tabler.min.css': 'text/css', 'icons.css': 'text/css',
         'tabler-icons.woff2': 'font/woff2', 'workspace.css': 'text/css',
@@ -324,13 +334,14 @@ async def ui_asset(asset: str):
         'quick-check.js':'text/javascript','quick-check.css':'text/css',
         'lesson-path.js':'text/javascript','lesson-path.css':'text/css',
         'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
-        'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
+        'due-queue.js':'text/javascript','recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
         'chapter-run.js':'text/javascript','chapter-run.css':'text/css','chapter-flag.svg':'image/svg+xml',
         'network-run.js':'text/javascript','network-run.css':'text/css','signal-hill.svg':'image/svg+xml',
         'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',
         'peer-checkpoint.js':'text/javascript','peer-checkpoint.css':'text/css','checkpoint.svg':'image/svg+xml',
         'parts.js':'text/javascript', 'parts.css':'text/css',
         'paper-filter.js':'text/javascript','paper-filter.css':'text/css',
+        'route-titles.js':'text/javascript',
     }
     if asset not in types:
         raise HTTPException(404)
@@ -375,10 +386,10 @@ async def sign_out(request:Request,response:Response,identity=Depends(authentica
 async def questions(request:Request, after:str=Query('',max_length=120),limit:int=Query(25,ge=1,le=100),
                     paper:int|None=Query(None,ge=1,le=4),task_type:str|None=Query(None,max_length=100),
                     identity=Depends(principal)):
-    rows=await request.app.state.pool.fetch("""SELECT id,topic,task_type,paper,max_marks FROM school_questions
+    rows=await request.app.state.pool.fetch("""SELECT id,topic,task_type,paper,max_marks,fingerprint FROM school_questions
         WHERE id>$1 AND ($2::smallint IS NULL OR paper=$2) AND ($3::text IS NULL OR task_type=$3)
         ORDER BY id LIMIT $4""",after,paper,task_type,limit+1)
-    return {'items':[dict(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
+    return {'items':[paper_chapters.public_row(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
 
 @app.get('/v1/questions/{question_id}')
 async def question(question_id:str,request:Request,identity=Depends(principal),reading:bool=False):
@@ -388,7 +399,7 @@ async def question(question_id:str,request:Request,identity=Depends(principal),r
         FROM school_questions WHERE id=$1""",question_id)
     if not row:
         raise HTTPException(404,'Unknown question')
-    result = dict(row)
+    result = paper_chapters.public_row(row)
     # Preserve the established prompt API. Reading mode sends one representation
     # only, and never includes the teacher rubric or any other question.
     pages = (await asyncio.to_thread(question_pages,question_id,row["fingerprint"],row["max_marks"])
@@ -400,7 +411,7 @@ async def question(question_id:str,request:Request,identity=Depends(principal),r
         fixed=await asyncio.to_thread(release_text,question_id,row["fingerprint"],row["max_marks"])
         if fixed:
             result["prompt"]=fixed["prompt"]
-    result['has_image'] = await published_image_available(question_id, result.pop('fingerprint'), result['has_image'], result['full_bank'])
+    result['has_image'] = await published_image_available(question_id, row['fingerprint'], result['has_image'], result['full_bank'])
     return result
 
 class StrictBody(BaseModel):

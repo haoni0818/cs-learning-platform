@@ -547,7 +547,8 @@ window.G12Homework=(()=>{
             }catch(e){
               if(controller!==control||!live())return;
               if(!control.signal.aborted)checks.set(q.id,'unavailable');
-              show(control.signal.aborted?'Stopped':e.message);
+              if(!control.signal.aborted&&e.message.startsWith('Time limit'))coach.display({message:e.message});
+              else show(control.signal.aborted?'Stopped':e.message);
             }
             finally{
               if(controller===control)controller=null;

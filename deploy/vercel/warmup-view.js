@@ -1,7 +1,7 @@
 'use strict';
 
 // A public class example has no connection to homework versions or check-ins.
-// A missed example can be corrected in the learner's own mistake book.
+// A missed example can be corrected in the learner's own Mistakes list.
 window.WarmupView=(()=>{
   function title(q){
     return q===6?'Reading positive values':q===7?'Reading negative values':window.WeekOne.items[q].topic;
@@ -115,19 +115,12 @@ window.WarmupView=(()=>{
       feedback.setAttribute('role','status');
       if(choice){
         networks.explain(feedback,item,raw,right,helped,{add,button,terms});
-        // The options have gone away, so keep the answer on the board.
-        if(right)feedback.querySelector('strong').append(' · '+raw);
-      }else{
-        if(answer!==undefined){
-          coach.compare(feedback,item,answer,{add});
-          const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
-          if(tip)add(feedback,'p','repair-tip',tip);
-        }else {
-          const value=add(feedback,'strong','',right?(helped?'Correct with a hint':'Correct'):'Answer · '+coach.display(item,item.answer));
-          window.ExamLayout?.answer(value,item);
-        }
-        terms(add(feedback,'p'),item.explanation);
-      }
+      }else if(answer!==undefined){
+        coach.compare(feedback,item,answer,{add});
+        const tip=code&&coach.exercise(q,originalIndex,code)?.tip;
+        if(tip)add(feedback,'p','repair-tip',tip);
+        terms(add(feedback,'p','fb-why'),item.explanation);
+      }else coach.solution(feedback,item,{right,used:helped,answer:raw},{add,terms});
       if(result!==null)add(feedback,'small','review-note',
         result?(right?'Corrected in Mistakes':'Saved to Mistakes'):'Practice only · Changes could not be saved.');
       if(revising){
@@ -140,23 +133,15 @@ window.WarmupView=(()=>{
         const retry=['warmup-more','Try another example',()=>change(other)];
         const actions=other===undefined?[edit]:right&&!helped?[edit,retry]:[retry,edit];
         for(const [i,[cls,label,act]] of actions.entries()){
-          const action=button(question,(i?'exit ':'primary ')+cls,label,()=>{
+          button(question,(i?'exit ':'primary ')+cls,label,()=>{
             if(question.isConnected)act();
           });
-          if(!i){
-            action.focus({preventScroll:true});
-            action.scrollIntoView({block:'nearest'});
-          }
         }
-        return;
+      }else{
+        if(!preview)button(question,'primary','Done',close);
+        button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
       }
-      const done=preview?null:button(question,'primary','Done',close);
-      const more=button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
-      // Start at the explanation, before any optional quick check.
-      if(choice)feedback.tabIndex=-1;
-      const next=choice?feedback:done??more;
-      next.focus({preventScroll:true});
-      next.scrollIntoView({block:'nearest'});
+      coach.focusFeedback(feedback);
     };
     prompt.focus({preventScroll:true});
     host.scrollTop=0;

@@ -5,9 +5,11 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createProps} from './props.js';
+import {createTour} from './tour.js';
+import {layout,sites as displaySites} from './display-sites.mjs';
 import models from './models.js';
 const TAU=2*Math.PI;
-const {sin,cos,pow,abs,sqrt,exp}=Math;
+const {sin,cos,pow,abs,sqrt}=Math;
 let r=2077;
 const rand=()=>((r=(r*1664525+1013904223)>>>0)/4294967296);
 const pick=arr=>arr[Math.floor(rand()*arr.length)];
@@ -262,7 +264,7 @@ function meadowObjects(scene){
  const tent=group(scene);
  add(tent,'tent_detailedOpen',0,0,1.72,0,0,{colorRed:'#ff9251'});flatten(tent);
  for(const [key,obj,x,z,angle] of [
-  ['lights',props.lights,-1.8,-2.06,.07],['bench',props.bench,-2.39,.66,.32],['kite',props.kite,.36,-2.67,-.14],['flowers',flowers,-3.63,1.76,0],['boat',boat,bank(2.34),2.34,1.02],
+  ['lights',props.lights,-.54,-1.75,-.023],['bench',props.bench,-2.39,.66,.32],['kite',props.kite,.36,-2.67,-.14],['flowers',flowers,-3.63,1.76,0],['boat',boat,bank(2.34),2.34,1.02],
   ['books',props.books,.42,.67,-.46],['tent',tent,-4.87,-1.81,.19],['swing',props.swing,6.15,-1.95,-.47],['picnic',props.picnic,.16,2.74,.12],['cherry',cherry,-4.22,.05,.4]
  ]){
   const outer=group(scene,x,key==='boat'?-.15:.018,z);outer.add(obj);outer.rotation.y=angle;items[key]=outer;outer.visible=false;
@@ -271,6 +273,21 @@ function meadowObjects(scene){
 }
 const names={cherry:'Cherry tree',kite:'Kite',lights:'Fairy lights',swing:'Swing',boat:'Canoe',picnic:'Picnic',books:'Little library',flowers:'Wildflowers',bench:'Bench',tent:'Tent'};
 const $=s=>document.getElementById(s);
+// A single camera-facing pin. Its tip follows the selected model while
+// orbiting, and its size stays legible at the same scale on touch screens.
+function createPin(){
+ const art=document.createElement('canvas');art.width=art.height=96;
+ const ctx=art.getContext('2d');
+ ctx.beginPath();ctx.moveTo(48,90);ctx.bezierCurveTo(-64,-20,160,-20,48,90);
+ ctx.fillStyle='#fffdf2';ctx.fill();
+ ctx.strokeStyle='#24523f';ctx.lineWidth=5;ctx.stroke();
+ ctx.beginPath();ctx.arc(48,39,15,0,TAU);ctx.fillStyle='#226547';ctx.fill();
+ const map=new T.CanvasTexture(art);map.colorSpace=T.SRGBColorSpace;
+ const marker=new T.Sprite(new T.SpriteMaterial({map,sizeAttenuation:false,
+  depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
+ marker.center.set(.5,0);marker.renderOrder=100;marker.visible=false;
+ return marker;
+}
 async function init(){
  await load();
  const canvas=$('garden'), wrap=$('world');
@@ -287,20 +304,88 @@ async function init(){
  const water=terrain(scene);populate(scene);
  studioLight(render,scene);scene.environmentIntensity=.16;
  const {items,tick}=meadowObjects(scene);
+ // Capture full-size geometry once, before any entrance animation.
+ const bounds=new Map(Object.entries(items).map(([key,o])=>[key,new T.Box3().setFromObject(o,true)]));
+ const marker=createPin();scene.add(marker);
  const controls=new OrbitControls(camera,canvas);
- controls.enableDamping=true;controls.dampingFactor=.085;controls.rotateSpeed=.53;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ controls.enableDamping=!motion.matches;controls.dampingFactor=.085;controls.rotateSpeed=.53;
+ motion.addEventListener('change',()=>{controls.enableDamping=!motion.matches;});
  controls.enablePan=false;controls.minPolarAngle=.42;controls.maxPolarAngle=1.33;
  controls.minAzimuthAngle=-1;controls.maxAzimuthAngle=1;
- let center=new T.Vector3(-.12,1.04,-.74),newTarget=center.clone(),camRadius=15;
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- function home(){
-  controls.target.copy(center);newTarget.copy(center);camera.position.copy(center).add(new T.Vector3(.09,.438,.948).normalize().multiplyScalar(camRadius));controls.update();
+ const center=new T.Vector3(-.12,1.04,-.74);
+ let camRadius=15,followLayout=true,flight=null,focused='';
+ function stopFlight(){followLayout=false;flight=null;}
+ controls.addEventListener('start',stopFlight);
+ function frame(target,eye,animate){
+  followLayout=true;flight=null;
+  if(animate&&!motion.matches){
+   flight={at:performance.now(),from:controls.target.clone(),start:camera.position.clone(),target,eye};
+  }else{
+   controls.target.copy(target);camera.position.copy(eye);controls.update();
+  }
+ }
+ function clearPin(){
+  focused='';marker.visible=false;delete canvas.dataset.focusObject;
+  controls.minDistance=4.5;
+ }
+ function home(animate=false){
+  clearPin();
+  const back=new T.Vector3(.09,.438,.948).normalize();
+  const right=new T.Vector3().crossVectors(camera.up,back).normalize();
+  const up=new T.Vector3().crossVectors(back,right);
+  const slope=Math.tan(camera.fov*Math.PI/360)*.92;
+  // The foreground exhibits can fall below the frame on a wide screen.
+  // Fit their floor corners once, without interrupting a manual orbit.
+  const plots=galleries.plots();
+  center.z=-.74+Math.max(0,...plots.map(({root})=>root.position.z-3))*.5;
+  let distance=camRadius;
+  for(const {root,extent} of plots){
+   const radius=extent*root.scale.x;
+   for(const x of [-radius,radius])for(const z of [-radius,radius]){
+    const point=root.position.clone().sub(center).add(new T.Vector3(x,0,z));
+    const span=Math.max(abs(point.dot(right))/camera.aspect,abs(point.dot(up)));
+    distance=Math.max(distance,point.dot(back)+span/slope);
+   }
+  }
+  controls.maxDistance=distance*1.35;
+  frame(center,center.clone().addScaledVector(back,distance),animate);
+ }
+ function focus(key,animate=true){
+  const item=items[key],box=bounds.get(key);
+  if(!box||!item.visible){home(animate);return;}
+  focused=key;canvas.dataset.focusObject=key;
+  const target=box.getCenter(new T.Vector3());
+  // The kite's tether reaches the ground. Show the sail, not the peg.
+  if(key==='kite')target.set(item.position.x+1.06,box.max.y-.61,item.position.z);
+  marker.position.copy(target);marker.position.y=box.max.y+.09;
+  marker.visible=true;
+  const angle={bench:[.64,.64,1],flowers:[.5,1.95,1],boat:[-.55,.94,1],
+    picnic:[.35,1.22,1],swing:[-.52,.59,1],books:[-.4,.38,1],tent:[1.4,1.25,1]}[key];
+  const back=new T.Vector3(...(angle||[.08,.43,1])).normalize();
+  const right=new T.Vector3().crossVectors(camera.up,back).normalize();
+  const up=new T.Vector3().crossVectors(back,right);
+  const slope=Math.tan(camera.fov*Math.PI/360);
+  let distance=3.65;
+  if(key!=='kite'){
+   const {min,max}=box;
+   for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
+    const p=new T.Vector3(x,y,z).sub(target);
+    const span=Math.max(abs(p.dot(right))/camera.aspect/.78,abs(p.dot(up))/.69);
+    distance=Math.max(distance,p.dot(back)+span/slope);
+   }
+  }
+  // Leave room for the title and marker on narrow screens.
+  target.addScaledVector(up,distance*slope*(camera.aspect<1.35?.16:.055));
+  controls.minDistance=2.5;controls.maxDistance=Math.max(distance,camRadius)*1.35;
+  frame(target,target.clone().addScaledVector(back,distance),animate);
  }
  function zoom(d){
+   stopFlight();
    const v=camera.position.clone().sub(controls.target);
    camera.position.copy(controls.target).add(v.multiplyScalar(d));controls.update();
  }
- $('reset').onclick=home;$('closer').onclick=()=>zoom(.8);$('farther').onclick=()=>zoom(1.25);
+ $('reset').onclick=()=>home(true);$('closer').onclick=()=>zoom(.8);$('farther').onclick=()=>zoom(1.25);
  const motes=new T.BufferGeometry(),specks=[];
  for(let i=0;i<119;i++)specks.push(rand()*19-10,rand()*7,rand()*13-7);
  motes.setAttribute('position',new T.Float32BufferAttribute(specks,3));
@@ -314,7 +399,7 @@ async function init(){
  const petal=new T.InstancedMesh(new T.OctahedronGeometry(.044),clay('#ffd8cd'),49),pin=new T.Object3D();
  scene.add(petal);
  let frames=0;
- let ratio=1.2,quality=1.38,stamp=-10,t=0,last=0,lastShadow=-100,ticks=0,fpsAt=0;
+ let ratio=1.2,quality=1.38,t=0,last=0,lastShadow=-100,ticks=0,fpsAt=0;
  function size(){
   const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
   ratio=Math.min(quality,Math.max(devicePixelRatio,1.16),Math.sqrt(2000000/(w*h)));
@@ -322,36 +407,39 @@ async function init(){
   if(canvas.width!==width||canvas.height!==height)render.setSize(width,height,false);
   camera.aspect=w/h;camera.updateProjectionMatrix();
   camRadius=Math.max(11.9,14.95/camera.aspect);
-  controls.minDistance=4.5;controls.maxDistance=camRadius*1.35;
-  if(!frames||!galleries.active())home();else controls.update();
+  marker.scale.setScalar(2*Math.tan(camera.fov*Math.PI/360)*30/h);
+  if(followLayout&&focused)focus(focused,false);
+  else if(followLayout&&!galleries.active())home();
+  else controls.update();
   render.shadowMap.needsUpdate=true;
   if(frames)render.render(scene,camera);
  }
 
  let proposed='';
- const galleries=exhibition(scene,()=>{render.shadowMap.needsUpdate=true;},target=>{
+ const galleries=exhibition(scene,items,bounds,()=>{render.shadowMap.needsUpdate=true;},(target,automatic)=>{
+   if(automatic&&focused)return;
    if(!target){home();return;}
-   newTarget.copy(target).add(new T.Vector3(0,1.12,0));
-   controls.target.copy(newTarget);
-   camera.position.copy(newTarget).add(new T.Vector3(.81,1.34,5.32));controls.update();
- });
+   clearPin();
+   const point=target.clone().add(new T.Vector3(0,1.12,0));
+   frame(point,point.clone().add(new T.Vector3(.81,1.34,5.32)),false);
+ },()=>{if(followLayout&&!focused)home();});
  size();new ResizeObserver(size).observe(wrap);
- function display(state,idea){
+ function display(state,idea,selected=''){
    const list=state.items.map(s=>s.object);
    Object.entries(items).forEach(([key,o])=>{
     const on=key===idea||list.includes(key);
-    if(on&&!o.visible){o.scale.setScalar(reduce?1:.01);o.userData.start=t;}
+    if(on&&!o.visible){o.scale.setScalar(motion.matches?1:.01);o.userData.start=t;}
     o.visible=on;
    });
-   if(idea&&idea!==proposed){
-    const n=items[idea];
-    newTarget.copy(center).lerp(n.position,.36);newTarget.y=idea==='kite'||idea==='cherry'?1.27:.56;
-    stamp=t;
-   }else if(!idea&&!galleries.active())newTarget.copy(center);
-   proposed=idea;render.shadowMap.needsUpdate=true;
+   galleries.arrange();
+   const requested=idea||selected||'';
+   if(requested!==proposed||focused&&!items[focused].visible)focus(requested);
+   proposed=requested;render.shadowMap.needsUpdate=true;
  }
+ display.focus=key=>{if(key)proposed=key;focus(key);};
  function paint(now){
   requestAnimationFrame(paint);
+  const reduce=motion.matches;
   if(document.hidden||now-last<(reduce?66:15))return;
   const dt=Math.min(.06,(now-last)/1000);last=now;t+=dt;
   const phase=reduce?.45:t;
@@ -366,10 +454,15 @@ async function init(){
   petal.instanceMatrix.needsUpdate=true;
   for(const o of Object.values(items)){
    if(!o.visible||o.scale.x===1)continue;
-   const k=Math.min(1,(t-o.userData.start)*1.57);
+   const k=reduce?1:Math.min(1,(t-o.userData.start)*1.57);
    o.scale.setScalar(k===1?1:Math.max(.01,1+2.45*pow(k-1,3)+1.45*pow(k-1,2)));render.shadowMap.needsUpdate=true;
   }
-  const d=newTarget.clone().sub(controls.target).multiplyScalar(reduce?1:1-exp(-dt*4.3));camera.position.add(d);controls.target.add(d);
+  if(flight){
+   const k=reduce?1:T.MathUtils.clamp((now-flight.at)/460,0,1),ease=k*k*(3-2*k);
+   controls.target.lerpVectors(flight.from,flight.target,ease);
+   camera.position.lerpVectors(flight.start,flight.eye,ease);
+   if(k===1)flight=null;
+  }
   controls.update();
   if(t-lastShadow>.11&&(items.kite.visible||items.boat.visible||items.swing.visible)){render.shadowMap.needsUpdate=true;lastShadow=t;}
   if(!frames++){$('loading').hidden=true;canvas.dataset.ready='1';}
@@ -394,31 +487,49 @@ async function init(){
 import sample from './sample.js';
 import {curate} from './curate.js';
 const teacherMode=location.pathname==='/park'&&new URLSearchParams(location.search).get('view')==='teacher';
-function exhibition(scene,repaint,focus){
- const positions=[[.64,1.17],[-3.72,1.58],[.21,-2.68],[5.99,-2.1],[-4.9,-1.65],[-.32,3.68],[5.92,1.34]];
+function exhibition(scene,items,bounds,repaint,focus,frame){
  let local=null,serial=0;
  const placed=new Map();
- function put(model,slot,scale){
-   const [x,z]=positions[slot];
-   const root=model.root;
+ // Measure props before their entrance animation. Allow for the brief 8%
+ // overshoot, plus the moving kite, boat and seat. No per-frame packing.
+ const props=Array.from(bounds,([key,box])=>{
+   const extra=({kite:.68,boat:.2,swing:.18})[key]||0;
+   return {obj:items[key],box:box.clone().expandByScalar(.1+extra+.08*box.getSize(new T.Vector3()).length())};
+ });
+ let obstacles=[];
+ function position({root,slot,extent}){
+   const {x,z,scale}=layout(slot,extent,obstacles);
    root.position.set(x,.03,z);root.scale.setScalar(scale);
+ }
+ function arrange(){
+   obstacles=props.filter(p=>p.obj.visible).map(p=>p.box);
+   placed.forEach(position);
+   if(placed.size&&!local)frame();
+ }
+ function put(model,slot){
+   const {root}=model;
    root.rotation.y=slot%2?.35:-.21;
+   // Imported models are centred on their unrotated bounds. Account for
+   // rotation and asymmetry rather than scaling just the longest side.
+   const {min,max}=new T.Box3().setFromObject(root,true);
+   const extent=Math.max(-min.x,max.x,-min.z,max.z);
+   const item={...model,slot,extent};
+   position(item);
    scene.add(root);repaint();
+   return item;
  }
  function clear(){
    serial++;
    if(local){local.root.removeFromParent();local.dispose();local=null;focus(null);repaint();}
    $('remove').hidden=true;$('hint').textContent='';
  }
- async function preview(file){
+ async function preview(file,automatic=false){
    clear();
    const n=serial;
    try{
     const model=await loadExhibit(file);
     if(n!==serial){model.dispose();throw new Error('Preview closed.');}
-    local=model;
-    const empty=positions.findIndex((_,index)=>![...placed.values()].some(o=>o.slot===index));
-    put(model,empty<0?0:empty,.88);focus(model.root.position);
+    local=put(model,null);focus(model.root.position,automatic);
     $('remove').hidden=teacherMode;
     $('hint').textContent='Private preview · Drag to rotate the view. Nothing has been published.';
    }catch(e){$('hint').textContent='Choose a valid, self-contained GLB model up to 40 MiB.';throw e;}
@@ -430,32 +541,34 @@ function exhibition(scene,repaint,focus){
    if(file)try{await preview(file);}catch{}
  };
  $('remove').onclick=clear;
- async function showSample(){
+ async function showSample(automatic=false){
    try{
     const raw=Uint8Array.from(atob(sample),c=>c.charCodeAt(0));
     const source=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
-    await preview(await new Response(source).blob());
+    await preview(await new Response(source).blob(),automatic);
     $('hint').textContent='Solstice · A brass garden orrery. Example only, no credits used.';
    }catch{$('hint').textContent='The example could not load. Try importing a local GLB.';}
  }
  if(teacherMode)$('sample').hidden=true;
  else {
-   $('sample').onclick=showSample;
-   if(new URLSearchParams(location.search).has('example'))showSample();
+   $('sample').onclick=()=>showSample();
+   if(new URLSearchParams(location.search).has('example'))showSample(true);
  }
  async function sync(list,headers){
+   let changed=false;
    for(const [id,m] of placed){
     if(list.some(x=>x.id===id&&x.slot===m.slot))continue;
-    m.root.removeFromParent();m.dispose();placed.delete(id);repaint();
+    m.root.removeFromParent();m.dispose();placed.delete(id);changed=true;repaint();
    }
    for(const {id,slot} of list){
-    if(placed.has(id)||!Number.isInteger(slot)||!positions[slot])continue;
+    if(placed.has(id)||!Number.isInteger(slot)||!displaySites[slot])continue;
     const res=await fetch('/v1/park/exhibits/'+encodeURIComponent(id),{headers,cache:'no-store',mode:'same-origin',redirect:'error'});
     if(!res.ok||Number(res.headers.get('content-length'))>12*1024*1024)throw Error();
-    const model=await loadExhibit(await res.blob());put(model,slot,.72);placed.set(id,{...model,slot});
+    const model=await loadExhibit(await res.blob());placed.set(id,put(model,slot));changed=true;
    }
+   if(changed&&!local)frame();
  }
- return {preview,clear,sync,active:()=>!!local};
+ return {preview,clear,sync,arrange,plots:()=>local?[...placed.values(),local]:[...placed.values()],active:()=>!!local};
 }
 
 async function pilot(display,gallery){
@@ -554,6 +667,7 @@ async function pilot(display,gallery){
  await sync();setInterval(sync,5500);document.addEventListener('visibilitychange',sync);
 }
 import {matchIdea} from './prompt.js';
+import {classRoom} from './room.js';
 async function interact(display){
  const seed=()=>({items:[{seat:1,object:'bench'},{seat:2,object:'flowers'}],revision:0,canUndo:false});
  let state=seed(),idea='',seat=3,waiting=false;
@@ -563,17 +677,28 @@ async function interact(display){
  let inFlight=false;
  let editor=$('input');
  const examples={cherry:'Plant a cherry blossom tree',lights:'Hang fairy lights along the path',boat:'Add a canoe to the stream',picnic:'Lay out a picnic blanket',swing:'Build a swing',tent:'Pitch a tent',kite:'Fly a kite',books:'Add a little library',flowers:'Add wildflowers',bench:'Put a bench beside the path'};
+ const joined=new URLSearchParams(location.search).get('room')==='1';
+ const room=joined&&window.parent!==window?window.parent.ClassGarden?.connect(window):null;
+ if(joined&&!room?.preview)return classRoom(display,names,examples,room);
+ const tour=createTour({names,focus:display.focus});
+ const count=room?.course==='g12'?2:7;
+ if(offline)document.querySelector('.cap .sub').textContent=(room?room.course.toUpperCase()+' / ':'')+'Sample park';
+ if(room){
+   $('back').textContent='← Back';
+   $('back').onclick=e=>{e.preventDefault();room.close();};
+   if(seat>count)seat=1;
+ }
  function say(s){msg.textContent=s;}
  function seen(){return state.items.map(x=>x.object);}
  function busy(){return state.items.some(x=>x.seat===seat);}
  function refresh(){
-   display(state,idea);
+   display(state,idea,tour.update(state.items,seat,idea));
    $('seat').value=seat;
-   $('count').textContent=state.items.length+' of 7 added';
+   $('count').textContent=state.items.length+' of '+count+' added';
    $('earned').textContent=busy()?'Chapter 1 · Contributed':'Chapter 1 · One addition earned';
    $('preview').hidden=!idea;$('edit').hidden=!!idea||busy();$('thanks').hidden=!busy();
    $('undo').hidden=!state.canUndo;
-   $('next').hidden=state.items.length>=7;
+   $('next').hidden=state.items.length>=count;
    $('what').textContent=idea?names[idea]:'';
    $('recent').textContent=state.items.map(s=>names[s.object]).join('  ·  ');
    $('examples').replaceChildren();
@@ -628,7 +753,7 @@ async function interact(display){
  $('next').onclick=()=>select([1,2,3,4,5,6,7].find(n=>!state.items.some(x=>x.seat===n))||seat);
  $('cancel').onclick=()=>{if(waiting)return;idea='';refresh();editor.focus({preventScroll:true});};
  $('edit').onsubmit=e=>{e.preventDefault();preview();};
- for(let i=1;i<=7;i++)$('seat').add(new Option('Student '+i,String(i)));
+ for(let i=1;i<=count;i++)$('seat').add(new Option('Student '+i,String(i)));
  $('mode').textContent=offline?'Offline preview':'Shared preview';
  refresh();await sync(true);
  if(!offline){setInterval(()=>sync(),2300);document.addEventListener('visibilitychange',()=>sync());}

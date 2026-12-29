@@ -64,6 +64,11 @@ body:has(#dashboard:not([hidden])) main>header{display:none}
 .td-history{padding:14px 20px}
 .td-history summary{cursor:pointer;font-weight:600;color:var(--td-teal)}
 .td-history[open] summary{margin-bottom:14px}
+.td-reminders .td-picker{border-top:1px solid var(--td-border);margin:16px 0 8px;padding-top:16px}
+.td-reminders .td-picker span{display:block;padding:0}
+.td-reminders .td-picker select{max-width:260px}
+.td-reminders .td-hint{overflow-wrap:anywhere}
+.td-reminders .td-link{margin-top:8px;min-height:40px;font-weight:600}
 .td-small,.td-value{font-family:inherit;font-size:13px;fill:var(--td-muted)}
 .td-value{font-weight:650;fill:var(--td-teal)}
 .td-big{font-size:26px;font-weight:700;fill:var(--td-ink);letter-spacing:-1px}

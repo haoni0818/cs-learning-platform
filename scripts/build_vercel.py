@@ -4,6 +4,7 @@ The answers are intentionally public. Never use this bundle as evidence for mark
 No school API, student files, environment secrets or past-paper bank are needed.
 """
 import argparse
+import gzip
 from base64 import b64encode
 from hashlib import sha256
 import json
@@ -16,6 +17,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import daily_quick
+import exam_points
 from scripts import build_study_preview as preview
 from scripts.guest_coaching import coaching
 from scripts.guest_advanced import public_topics
@@ -24,10 +26,10 @@ from starter_cards import CONCEPT_CARDS
 
 
 AVATAR = "jenny-jia.webp"
-SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json", AVATAR)
+SITE = ("index.html", "study.css", "recall.js", "study.js", "python-editor.js", "vercel.json", AVATAR)
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 SCENES = ("coast.svg", "grove.svg", "starlight.svg")
-PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json"))
+PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json", "pyright-1403.js"))
 LOGIN = "<!--STUDENT_LOGIN-->"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
@@ -113,15 +115,25 @@ def pin_python_runner(script, frame):
     return script.replace(runner, runner + b"?v=" + revision)
 
 
+def pin_python_editor(script, bundle):
+    editor = b"./python-editor.js"
+    if script.count(editor) != 1:
+        raise ValueError("Expected one on-demand editor URL")
+    revision = sha256(bundle).hexdigest()[:12].encode()
+    return script.replace(editor, editor + b"?v=" + revision)
+
+
 def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
     files.update(guest_python.runtime())
+    files["pyright-1403.js"] = gzip.decompress(_file("deploy/vercel/pyright-1403.js.gz"))
     files.update({name: _file(f"web/school-ui/{name}") for name in ART})
     files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
-    modules = ("deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "deploy/vercel/week-one.js",
+    modules = ("web/school-ui/metrics.js", "deploy/vercel/concept-book.js", "deploy/vercel/study-reminders.js",
+               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/due-queue.js", "web/school-ui/today-task.js", "web/school-ui/evidence-signal.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
@@ -165,14 +177,26 @@ def build(out, student_origin=None):
     if network.count(slot) != 1:
         raise ValueError("Expected one network topic slot")
     content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    points = _file("deploy/vercel/exam-points.js")
+    point_slot = b"/*EXAM_BANK*/null"
+    if points.count(point_slot) != 1:
+        raise ValueError("Expected one exam bank slot")
+    exam_points.links()  # Validate the same rows used for school feedback checks.
+    point_data = json.loads(exam_points.SOURCE.read_text("utf8"))
+    payload_points = json.dumps(point_data, ensure_ascii=False, separators=(",", ":")).encode()
     files["recall.js"] = b"\n;\n".join([_file("deploy/vercel/as-hardware-bank.js"),
                                         _file("deploy/vercel/as-processor-bank.js"),
+                                        _file("deploy/vercel/g11-theory.js"),
+                                        _file("deploy/vercel/g11-algorithms.js"),
+                                        _file("deploy/vercel/g11-extension.js"),
+                                        points.replace(point_slot, payload_points),
                                         network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
     files["recall.js"] = pin_python_runner(files["recall.js"], files["python-runner.html"])
-    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
+    files["recall.js"] = pin_python_editor(files["recall.js"], files["python-editor.js"])
+    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"), _file("web/school-ui/today-task.css"), _file("web/school-ui/evidence-signal.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
                                     _file("deploy/vercel/first-steps.css"), _file("deploy/vercel/scenes.css"),
@@ -181,6 +205,7 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/saved-shelf.css"),
                                     _file("deploy/vercel/week-insight.css"),
                                     _file("deploy/vercel/warmup-view.css"),
+                                    _file("deploy/vercel/concept-book.css"), _file("deploy/vercel/study-reminders.css"),
                                     _file("deploy/vercel/case-practice.css"),
                                     _file("deploy/vercel/lab.css"),
                                     _file("deploy/vercel/studio.css"),

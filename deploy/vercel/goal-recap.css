@@ -50,6 +50,10 @@
 .recap-retry .field span{font-size:13px}
 .recap-retry .primary{padding:8px 16px;font-size:15px;min-height:44px}
 .recap .recap-result{margin:12px 0 0;font-size:14px}
+.recap .recap-result:not(:empty){background:#fff3df;border-left:4px solid #b75b18;color:#723a0b;
+  border-radius:10px;padding:10px 13px;font-size:16px;line-height:1.5;font-weight:600}
+.recap .recap-result.is-fixed{background:#e3f5ed;border-color:#138266;color:#135542}
+.recap .recap-solution .worked>strong{font-size:18px;color:#0b5c47}
 .recap .recap-result:empty{margin:0}
 .recap-solution>summary{width:fit-content;padding:10px 0;font-size:14px}
 .recap .worked{margin:0 0 14px;padding:13px 15px;color:var(--ink);font-size:15px}

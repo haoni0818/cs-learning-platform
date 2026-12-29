@@ -245,26 +245,38 @@ window.NetworkExplain=(()=>{
           add(line,'span','',point);
           return box;
         });
-        if(stuck)complete(-1,stored);
-        else button(actions,'primary','Save self-check',()=>{
+        if(stuck)return complete(-1,stored);
+        button(actions,'primary','Save self-check',()=>{
           if(!live()||!actions.querySelector('.primary')||review.dataset.complete)return;
           const score=boxes.filter(box=>box.checked).length;
           if(!mark(score))return;
           complete(score,true);
         });
         caption.focus({preventScroll:true});
-        actions.scrollIntoView({block:'nearest'});
+        review.scrollIntoView({block:review.offsetHeight>sheet.clientHeight?'start':'nearest'});
       }
       function complete(score,stored){
         const review=sheet.querySelector('.explain-review');
         review.dataset.complete='true';
-        for(const box of review.querySelectorAll('input'))box.disabled=true;
+        review.querySelector('.explain-note')?.remove();
+        review.querySelector('h3').remove();
+        for(const box of review.querySelectorAll('input')){
+          box.disabled=true;
+          const line=box.closest('.explain-point');
+          if(box.checked)review.append(line);
+          else{
+            const missing=add(line,'strong','','Missing · ');
+            box.nextElementSibling.prepend(missing);
+          }
+        }
         const banner=add(review,'div','explain-result');
+        review.prepend(banner);
+        if(field.isConnected)review.after(field);
         banner.setAttribute('role','status');
+        banner.tabIndex=-1;
         if(score===2)banner.classList.add('full');
-        const count=score===-1?'Example viewed':score+' / 2 ideas';
-        const message=score===2?'Both ideas covered':count+(stored?' · Saved to Mistakes':'');
-        add(banner,'strong','',message);
+        add(banner,'strong','',score===2?'Both ideas covered':score===-1?'Two key ideas':score+' / 2 ideas covered');
+        if(score<2&&stored)add(banner,'span','','Saved to Mistakes');
         actions.replaceChildren();
         const next=source==='topic'?choose(state,topic(id),today(),item,seen):null;
         if(next){
@@ -279,8 +291,8 @@ window.NetworkExplain=(()=>{
           }
           button(actions,'primary',source==='book'?'Back to mistakes':'Done',()=>finish(true));
         }
-        actions.querySelector('.primary').focus({preventScroll:true});
-        actions.scrollIntoView({block:'nearest'});
+        banner.focus({preventScroll:true});
+        review.scrollIntoView({block:review.offsetHeight>sheet.clientHeight?'start':'nearest'});
       }
       sheet.scrollTop=0;
       title.focus({preventScroll:true});

@@ -182,10 +182,12 @@ window.CasePractice=(()=>{
   function response(host,mode,item,choice){
     const correct=answer(mode,item),yes=correct===choice;
     const bar=add(host,'div','case-verdict '+(choice===undefined?'':yes?'pass':'miss'));
-    const line=mode==='exam'?'Practice mark · '+label(mode,item,correct):
+    const line=mode==='exam'?'Sample answer · '+correct+' of '+item.points.length+' marks':
       item.error===null?'All steps are correct':'First error · Step '+(correct+1);
     add(bar,'strong','',line);
-    if(choice!==undefined)add(bar,'span','',yes?'You got it':'You chose '+label(mode,item,choice));
+    if(choice!==undefined)add(bar,'span','',yes?(mode==='exam'?'You marked it correctly':'Correct decision'):
+      mode==='exam'?'You awarded '+choice+(choice===1?' mark':' marks'):'You chose '+label(mode,item,choice));
+    return bar;
   }
 
   // Describe what to look for without revealing the allocation or the key.
@@ -261,45 +263,50 @@ window.CasePractice=(()=>{
     const entry=rows.find(r=>r.id===id);
     const perfect=entry.score===2;
     const count=solved(state,mode);
-    const headline=perfect?(count===size(mode)?'All 18 cases solved!':
-      entry.missed?'Case corrected':mode==='beat'?'Case solved':'Marks well judged'):'Review the reasoning';
-    const top=add(host,'div','case-result '+(perfect?'perfect':''));
-    picture(top,mode);
-    const title=add(top,'div','');
-    add(title,'h2','',headline);
-    add(title,'span','',entry.score+' / 2 decisions right'+
-      (entry.first!==entry.score?' · First try '+entry.first+' / 2':''));
-    if(!persistent)add(host,'small','case-stats','Practice only · Changes will not be saved.');
+    // Reopened cases only store an aggregate score. Never infer which
+    // decision was wrong when the student's actual choices are unavailable.
+    const correct=answer(mode,item);
+    const headline=perfect?(entry.missed?'Case corrected':'Both decisions correct'):
+      first===undefined?(entry.score?'One decision correct':'Review both decisions'):
+      first===correct?'Check your reasoning':mode==='exam'?'You gave '+first+'. The sample earns '+correct+'.':
+      item.error===null?'All steps are correct':'First mistake in step '+(correct+1);
+    const top=add(host,'div','case-result '+(perfect?'perfect':'review'));
+    const title=add(top,'h2','',headline);
+    const score=add(top,'div','case-score');
+    add(score,'span','','Your score');
+    add(score,'strong','',entry.score+' / 2');
+    title.setAttribute('aria-label',headline+'. Your score is '+entry.score+' out of 2.');
+    const solution=add(host,'section','case-solution');
+    add(solution,'strong','',second===item.key?'Your reasoning was right':'Correct reasoning');
+    notation(add(solution,'p','case-best'),item.options[item.key]);
+    notation(add(solution,'p',''),item.why);
+    if(second!==undefined&&second!==item.key){
+      const other=add(solution,'p','case-incorrect');
+      other.append('You chose “');notation(other,item.options[second]);other.append('”');
+    }
     response(host,mode,item,first);
     if(mode==='exam'){
       const guide=add(host,'div','case-rubric');
-      for(const p of item.points){
+      for(const p of [...item.points].sort((a,b)=>Number(a.line!==null)-Number(b.line!==null))){
         const earned=p.line!==null;
-        const row=add(guide,'div','case-point');
+        const row=add(guide,'div','case-point'+(earned?'':' case-gap'));
         add(row,'span',earned?'earned':'missing',earned?'+1':'0');
         const copy=add(row,'div','');
-        add(copy,'strong','',(earned?'Line '+(p.line+1)+' · ':'Missing · ')+p.label);
+        add(copy,'strong','',(earned?'Line '+(p.line+1)+' · ':'Missing from the sample · ')+p.label);
         add(copy,'p','',p.why);
       }
     }else{
       const line=item.error===null?'The method is sound.':item.steps[item.error];
       if(item.error!==null)notation(add(host,'p','case-fault'),line);
     }
-    const solution=add(host,'section','case-solution');
-    add(solution,'strong','',second===item.key?'Your reasoning was right':'Best explanation');
-    if(second!==undefined&&second!==item.key){
-      const other=add(solution,'p','case-incorrect');
-      other.append('You chose “');notation(other,item.options[second]);other.append('”');
-    }
-    notation(add(solution,'p','case-best'),item.options[item.key]);
-    notation(add(solution,'p',''),item.why);
     const details=add(host,'details','case-revisit');
     add(details,'summary','','See the original question');
     const prompt=add(details,'p','',item.prompt);
     window.ExamLayout?.preview(prompt);
     lines(details,item,mode==='beat',true);
-    const note=!persistent?'':(perfect?count+' / '+size(mode)+' cases solved':'Saved in Mistakes · Retry when ready');
-    if(note)add(host,'p','case-stats',note);
+    const note=!persistent?'Practice only · Changes will not be saved.':
+      perfect?count+' / '+size(mode)+' cases solved':'Saved in Mistakes · Retry when ready';
+    add(host,'p','case-stats',note+(entry.first!==entry.score?' · First try '+entry.first+' / 2':''));
     const following=next(state,mode,day(),id);
     if(following!==null&&source==='skills'){
       const resume=pending(state,mode,following)!==undefined;
@@ -343,6 +350,7 @@ window.CasePractice=(()=>{
         add(meta,'span','','Case '+(id+1)+' / '+size(mode));
         const prompt=add(stage,'h2','case-prompt');
         terms(prompt,item.prompt);
+        if(follow)stage.prepend(response(stage,mode,item,first));
         if(!beat||follow)lines(stage,item,beat,follow);
         if(!beat&&!follow){
           const tips=add(stage,'details','case-guide');
@@ -350,7 +358,6 @@ window.CasePractice=(()=>{
           const list=add(tips,'ul','');
           for(const point of criteria[id])add(list,'li','',point);
         }
-        if(follow)response(stage,mode,item,first);
         const question=follow?item.ask:beat?'Where is the first mistake?':'How many marks would you award?';
         const choices=follow?item.options:beat?[...item.steps,'All steps are correct']:
           Array.from({length:item.points.length+1},(_,i)=>i+(i===1?' mark':' marks'));
@@ -364,7 +371,7 @@ window.CasePractice=(()=>{
         if(!follow)add(stage,'p','case-stats',beat?'Simulated AI solution · It could be correct.':
           'Original example · Practice marking guide');
       }
-      const focus=stage.querySelector('h2');
+      const focus=stage.querySelector('.case-result h2, .case-verdict, h2');
       focus.tabIndex=-1;
       focus.focus({preventScroll:true});
       if(window.scrollY>panel.offsetTop)panel.scrollIntoView({block:'start',behavior:'instant'});

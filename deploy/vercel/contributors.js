@@ -32,8 +32,13 @@
     close.onclick = () => dialog.close();
     for (const {alias, handle, avatar, contribution, pr} of credits) {
       const item = add(dialog, 'section', '', 'worked');
+      const profile = handle && window.ClassGarden?.credit(handle);
       const title = add(item, 'strong', [alias, handle && '@' + handle].filter(Boolean).join(' · '), avatar && 'sd-contributor');
       if (avatar) title.prepend(avatar(48));
+      if (profile?.nickname) {
+        const badge=add(item,'div','Verified · '+profile.nickname,'sd-contributor');
+        badge.prepend(window.ClassProfile.avatar(profile.avatar,28));
+      }
       add(item, 'p', contribution);
       if (!Number.isSafeInteger(pr) || pr < 1) continue;
       const link = add(item, 'a', 'View pull request #' + pr + ' ↗', 'exit');

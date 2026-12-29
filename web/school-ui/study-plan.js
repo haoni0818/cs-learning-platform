@@ -50,7 +50,7 @@ window.StudyPlan=(()=>{
       history.replaceState({...history.state,csLesson:null,csHomework:null,csAssigned:null,csAttempt:null,csPaper:null,csAnswers:null},'', '#'+route);
     }
     active=key;
-    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'Study history',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',flashcards:'Flashcards',progress:'My progress',library:'Paper index',recall:'Mistake book'})[key]||greeting;
+    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'History',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',flashcards:'Flashcards',progress:'Progress',library:'Paper index',recall:'Mistakes'})[key]||greeting;
     for(const [name,pane] of Object.entries(panes)){
       pane.hidden=name!==key;
       if(buttons[name]){
@@ -213,8 +213,11 @@ window.StudyPlan=(()=>{
         path.setAttribute('fill',color);path.setAttribute('d',shape);svg.append(path);
       }
       mark.append(svg);
-      add(head,'strong','',d.streak?d.streak+'-day streak':'This week');
-      const state=add(head,'small','',d.done?'Checked in':'Practise to check in');
+      add(head,'strong','',d.total_days?
+        'This week '+d.week_done+'/'+d.week_goal+' · '+d.last28+' of last 28 days':'This week');
+      const state=add(head,'small','',d.done?'Checked in'+(d.streak>=2?' · '+d.streak+'-day run':''):
+        d.days_since_last>1&&d.last28?'One question today picks the rhythm back up — your history is kept':
+        'Practise to check in');
       state.dataset.done=String(d.done);
       const strip=div(bar,'sp-stamps');
       attendance.setAttribute('aria-label','Select a day to see your activity');
@@ -630,7 +633,7 @@ window.StudyPlan=(()=>{
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
-    button(heading(box,'Last 7 days'),'My progress','sp-link',()=>tab('progress'),'chevron-right');
+    button(heading(box,'Last 7 days'),'Progress','sp-link',()=>tab('progress'),'chevron-right');
     const line=div(box,'sp-line');
     const stat=(n,label)=>{
       const d=div(line,'');add(d,'strong','',n);add(d,'span','',label);
@@ -757,7 +760,7 @@ window.StudyPlan=(()=>{
         const jump=button(side,'','sp-box sp-share gp-jump',()=>tab('progress'));
         icon(div(jump,'sp-token'),'sparkles');
         const caption=div(jump,'sp-center');
-        add(caption,'strong','','My progress');
+        add(caption,'strong','','Progress');
         add(caption,'span','',stats.ready?stats.ready+' skills ready to check':stats.verified+stats.retained?'Passed: '+(stats.verified+stats.retained)+' · 7-day review: '+stats.retained+'':'View '+stats.total+' skills');
         icon(jump,'chevron-right');
       }
@@ -876,7 +879,7 @@ window.StudyPlan=(()=>{
     }
     if(path?.timed){
       const resume=button(queue,'','sp-resume-timed',()=>window.TimedPaper.open());
-      icon(resume,'clock');add(resume,'strong','','Resume timed paper');
+      icon(resume,'clock');add(resume,'strong','','Resume timed practice');
       add(resume,'span','',path.timed.title);icon(resume,'chevron-right');
     }
     const candidates=choices();
@@ -886,10 +889,39 @@ window.StudyPlan=(()=>{
     const {assigned,pending}=homeworkItems();
     const hasWork=!!quickTask||!!assigned.length;
     primary.dataset.work=String(hasWork);
-    goals(primary);
-    homeworkCard(primary,assigned,pending);
     const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind)&&
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
+    // P0-5: one main task first (docs/TODAY-TASK.md). Goals/homework cards
+    // below stay as detail; Self-study remains the folded "other choices".
+    if(window.TodayTask){
+      const host=div(queue,'sp-main-task');primary.before(host);
+      const list=[];
+      const hw=nextAssignment(assigned);
+      if(hw)list.push({kind:'homework',id:hw.question_id,
+        title:label({topic:hw.focus_topic||hw.topic||hw.title||'Homework'}),
+        reason:source(hw)||undefined,open:()=>start(hw)});
+      const fb=freshMarks()[0];
+      if(fb)list.push({kind:'followup',id:fb.question_id,
+        title:'Fix '+(fb.focus_topic||fb.title||title(fb.question_id)),
+        open:()=>homework(fb,'today')});
+      for(const q of others.filter(q=>['retry','spaced','transfer'].includes(q.kind)))
+        list.push({kind:'verification',id:q.question_id,title:label(q),
+          reason:q.focus||q.reason||undefined,open:()=>start(q)});
+      if(today&&!today.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
+        cta:today.completed?'Continue Daily three':undefined,
+        reason:'Today’s three short questions · '+(today.completed||0)+' of 3 done',
+        open:()=>window.Daily.open()});
+      const dueCards=path?.focus?.cards?.due||0;
+      if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
+        open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
+      const done=!list.length&&!!today?.finished;
+      window.TodayTask.render(host,window.TodayTask.plan({candidates:list,
+        context:{allDone:done,isNew:!path&&!today,
+          nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}}),
+        item=>item.open?.());
+    }
+    goals(primary);
+    homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.
     // The check-in strip stays mounted when the plan or homework changes.

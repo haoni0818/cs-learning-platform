@@ -21,14 +21,14 @@ window.ASProcessorBank=(()=>{
   }
 
   topic('CPU and registers',[0,1,1,2],[
-    ['Where does a Von Neumann computer store its program while it runs?',
-     'Instructions and data share main memory. The processor fetches the stored instructions and executes them.'],
-    ['What is the difference between the PC and the CIR?',
-     'The program counter (PC) holds the address of the next instruction to fetch. The current instruction register (CIR) holds the instruction being decoded.'],
-    ['What does the status register record?',
-     'It holds flags about processor state. For example, the zero flag can indicate that the last arithmetic result was zero.'],
-    ['What do the ALU and control unit do during an addition?',
-     'The control unit directs the operation and data transfers. The arithmetic and logic unit (ALU) performs the addition.']
+    ['How are instructions and data stored in a Von Neumann computer?',
+     'Program instructions and data share the same address space in main memory. The CPU fetches the instructions from this memory for execution.'],
+    ['What does the program counter (PC) hold, and how does this differ from the CIR?',
+     'The PC holds the address of the next instruction to fetch. The current instruction register (CIR) holds the instruction being decoded or executed.'],
+    ['What does the status register (SR) store, and when is the zero flag set?',
+     'The SR stores individual flag bits that indicate processor states or events. For example, an arithmetic result of zero sets the zero flag.'],
+    ['What roles do the control unit and ALU play when the CPU executes an ADD instruction?',
+     'The control unit decodes the opcode and sends control signals to coordinate data transfers. The arithmetic and logic unit (ALU) adds the operands.']
   ],
   skill('The stored program','0120',
     ['A program instruction is held in memory location 30. A number used by the program is at 31. Which feature of the Von Neumann model does this illustrate?',
@@ -98,14 +98,14 @@ window.ASProcessorBank=(()=>{
   ));
 
   topic('Buses, performance and ports',[0,1,1,2],[
-    ['What travels on each bus during a memory read?',
-     'The address bus selects a location. The control bus carries the read signal. The data bus returns the contents.'],
-    ['Why can a cache speed up repeated use of a small loop?',
-     'Frequently used instructions and data can be read from the fast cache, reducing slower accesses to main memory.'],
-    ['Why might doubling the number of cores have little effect on a program?',
-     'A sequence of dependent steps may need to run on one core. Extra cores help when work can run in parallel.'],
-    ['Which signals can HDMI and VGA carry to a display?',
-     'HDMI can carry digital video and audio together. VGA carries analogue video, so sound needs a separate connection.']
+    ['During a memory read, what travels on the address, control and data buses, and in which direction?',
+     'The address bus carries the MAR address to memory. The control bus carries the CPU read signal. The data bus returns the memory contents to the MDR.'],
+    ['Why can a small loop run faster on later iterations when the CPU has a cache?',
+     'Frequently used instructions and data are copied into fast cache memory. A cache hit avoids a slower RAM access, reducing the time the CPU waits.'],
+    ['When can extra processor cores speed up a task, and why might they make little difference?',
+     'Different cores can execute independent instruction sequences in parallel. If each step needs the previous result, those steps must run in sequence.'],
+    ['Why can HDMI simplify connecting a computer to a monitor with speakers compared with VGA?',
+     'HDMI carries digital video and audio in one cable. VGA carries analogue video only, so the monitor needs a separate connection for sound.']
   ],
   skill('Bus signals and width','1022',
     ['The CPU is about to read location 42. Which bus carries the value 42 to identify the location?',
@@ -175,14 +175,14 @@ window.ASProcessorBank=(()=>{
   ));
 
   topic('Fetch and interrupts',[0,1,2,2],[
-    ['What is the usual path of an instruction from main memory to the decoder?',
-     'The PC supplies the address to the MAR. Memory sends the instruction to the MDR, then it is copied to the CIR for decoding.'],
-    ['In register transfer notation, what does MAR ← [PC] mean?',
-     'Copy the contents of the program counter into the memory address register. Reading the PC leaves its value unchanged.'],
-    ['When does the standard fetch–execute model check for an interrupt?',
-     'After the current instruction finishes, before fetching the next one, the processor checks for an enabled interrupt.'],
-    ['How can a CPU return to the right place after servicing an interrupt?',
-     'It saves the return address and relevant processor state, runs the interrupt service routine, then restores the saved state.']
+    ['In the 9618 fetch cycle, how does an instruction reach the decoder, and what happens to the PC?',
+     'Copy the address from PC to MAR. Increment PC by 1. Read the instruction at that address into MDR. Copy it to CIR. The control unit decodes the opcode.'],
+    ['How do MAR ← [PC] and MDR ← [[MAR]] differ in register transfer notation?',
+     'MAR receives the address held in PC. MDR receives the contents of the memory location whose address is in MAR. The outer brackets mean a memory access.'],
+    ['When is the interrupt register checked, and how does priority affect the decision?',
+     'After execution and before the next fetch, the CPU checks pending interrupts. A higher-priority request can interrupt the current process. A lower one waits.'],
+    ['How does the CPU resume the interrupted process after accepting an interrupt?',
+     'It saves register contents, including the PC, on the stack. It calls the appropriate interrupt service routine (ISR), then restores the registers and resumes.']
   ],
   skill('The fetch–execute cycle','1200',
     ['At the start of a fetch, the program counter (PC) holds 24. What should be copied to the memory address register (MAR)?',
@@ -252,14 +252,14 @@ window.ASProcessorBank=(()=>{
   ));
 
   topic('Assembly and addressing',[0,1,2,2],[
-    ['What does a two-pass assembler do on its first and second passes?',
-     'Pass 1 records labels and their addresses in a symbol table. Pass 2 resolves references and translates instructions into machine code.'],
-    ['If memory location 7 holds 3, how do LDM #7 and LDD 7 differ?',
-     'LDM #7 puts the number 7 into ACC. LDD 7 reads location 7, so it puts 3 into ACC.'],
-    ['How does indexed addressing form the address used by LDX?',
-     'Add the contents of the index register (IX) to the address in the instruction. Load the value at the resulting address into ACC.'],
-    ['How is a relative branch target calculated?',
-     'Add the signed offset to the specified base, usually the current PC value. A negative offset can take execution back to an earlier address.']
+    ['How can a two-pass assembler translate a jump to a label defined later in the program?',
+     'Pass 1 records labels and addresses in a symbol table. Pass 2 looks up the target address and generates machine code for the jump.'],
+    ['Location 7 holds 3. What addressing mode and final ACC value do you get for LDM #7 and for LDD 7?',
+     'Immediate addressing uses the operand itself, so LDM #7 loads 7. Direct addressing uses the operand as an address, so LDD 7 loads the stored value 3.'],
+    ['How does LDX 20 use indexed addressing if IX holds 2 and location 22 holds 9?',
+     'Add the contents of the index register (IX) to the operand. The effective address is 20 + 2 = 22. Load the contents of location 22 into ACC, so ACC = 9.'],
+    ['A relative branch uses its own instruction address, 30, as the base. What target does offset −4 give?',
+     'Add the signed offset to the stated base address. Here the base is the address of the current instruction, so the target is 30 − 4 = 26.']
   ],
   skill('Two-pass assembly','0122',
     ['A source line contains ADD #2. What is the main job of an assembler when processing this instruction?',
@@ -329,14 +329,14 @@ window.ASProcessorBank=(()=>{
   ));
 
   topic('Tracing assembly',[0,0,1,2],[
-    ['What changes when STO 12 executes with ACC = 6?',
-     'Memory location 12 receives a copy of 6. The accumulator still holds 6.'],
-    ['After LDM #3 followed by MOV IX, which register holds 3?',
-     'Both ACC and IX hold 3. MOV IX copies the contents of ACC into the index register.'],
-    ['How do JPE and JPN use a comparison result?',
-     'JPE jumps if the values compared were equal. JPN jumps if they were unequal. JMP always jumps.'],
-    ['What does IN place in ACC when a user types a character?',
-     'IN puts the character’s ASCII code in ACC. OUT displays the character represented by the code in ACC.']
+    ['ACC holds 6 and memory location 12 holds 9. What does STO 12 change, and what stays the same?',
+     'STO copies the contents of ACC into the specified memory location. Location 12 now holds 6 instead of 9. ACC still holds 6.'],
+    ['What are the values of ACC and IX after LDM #3 followed by MOV IX?',
+     'LDM #3 loads the immediate value 3 into ACC. MOV IX copies that value into the index register. ACC = 3 and IX = 3.'],
+    ['After a comparison, when do JPE, JPN and JMP change the flow of execution?',
+     'JPE jumps if the values are equal. JPN jumps if they are unequal. If the condition fails, execution continues in sequence. JMP always jumps.'],
+    ['The ASCII code for A is 65. What happens if the user types A for IN, then the program executes OUT?',
+     'IN stores the ASCII value 65 in ACC. OUT displays the character represented by the code in ACC, so the screen shows A.']
   ],
   skill('Loads, arithmetic and stores','2101',
     ['Location 10 holds 3. What value is stored at location 11?\nLDM #4\nADD 10\nSTO 11',
@@ -406,14 +406,14 @@ window.ASProcessorBank=(()=>{
   ));
 
   topic('Shifts and masks',[0,1,2,2],[
-    ['What fills the vacant positions during a logical shift?',
-     'Zeros enter the vacant positions. Bits that leave the fixed-width register are discarded.'],
-    ['How does a cyclic right shift differ from an arithmetic right shift?',
-     'A cyclic shift moves the outgoing rightmost bit to the left. An arithmetic right shift copies the sign bit into the leftmost position.'],
-    ['How can AND test a single device status bit?',
-     'Use a mask with 1 only in the chosen position. The result is zero if that bit was clear and non-zero if it was set.'],
-    ['How do OR and XOR differ when the mask has just one 1?',
-     'OR forces the selected bit to 1. XOR toggles it. Both leave positions with a mask bit of 0 unchanged.']
+    ['What happens to the end bits when an 8-bit register is shifted logically left or right by one place?',
+     'A left shift discards the most significant bit and inserts 0 on the right. A right shift discards the least significant bit and inserts 0 on the left.'],
+    ['How do a cyclic and an arithmetic right shift by one bit differ for 10010110?',
+     'Cyclic shifts the last bit to the front, giving 01001011. Arithmetic discards the last bit and copies the sign bit into the leftmost position, giving 11001011.'],
+    ['Bit 0 is the rightmost bit. How can AND test whether bit 2 of an 8-bit device register is set?',
+     'Use AND B00000100 to clear all other bits. Compare the result with 0. A result of 4 means bit 2 was set. A result of 0 means it was clear.'],
+    ['Bit 0 is the rightmost bit. How do OR and XOR with the mask 00000100 affect a byte?',
+     'OR sets bit 2 to 1 even if it was already 1. XOR toggles bit 2 from 0 to 1 or from 1 to 0. Both leave all other bits unchanged.']
   ],
   skill('Logical shifts','2012',
     ['A register contains the following four-bit value.\n1011\nWhat remains after LSL #1?',

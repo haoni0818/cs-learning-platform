@@ -49,6 +49,10 @@ window.SavedShelf = (() => {
       b.onclick=()=>{
         if(!b.isConnected||!change(ref))return;
         update();
+        const toast=add(host,'span','save-toast',
+          has(ref)?'Saved — find it under the Saved tab':'Removed from Saved');
+        toast.setAttribute('role','status');
+        setTimeout(()=>toast.remove(),4000);
         after?.(ref);
       };
       return b;
@@ -84,7 +88,7 @@ window.SavedShelf = (() => {
       if(!visible.length){
         const empty=add(list,'div','shelf-empty');
         icon(empty);
-        add(empty,'strong','',kind==='all'?'Nothing saved yet':'No saved '+fields[kind].toLowerCase());
+        add(empty,'strong','',kind==='all'?'No bookmarks yet':'No saved '+fields[kind].toLowerCase());
         add(empty,'p','','Use the bookmark on a question, flashcard or lab to keep it here.');
       }
       for(const item of visible){

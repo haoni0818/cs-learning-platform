@@ -27,6 +27,80 @@ def rows(key, source):
 
 
 class Diagnostics(unittest.TestCase):
+    def test_type_builtin_and_user_method_are_distinct(self):
+        result = attempt("class Lamp:\n    def Type(self):\n        return 'LED'\nprint(type(3) is int, Lamp().Type())", [])
+        self.assertEqual(result["output"], "True LED\n")
+        self.assertIn("NameError", attempt("Type(3)", [])["message"])
+
+    def test_syntax_trace_shows_the_current_line_and_caret_without_host_frames(self):
+        source = "class Book:\r\n    def get_title(self)\r\n        pass\r\n"
+        result = attempt(source, [])
+        self.assertEqual(result["line"], 2)
+        lines = result["trace"].splitlines()
+        self.assertEqual(lines[:2], ['  File "solution.py", line 2', '    def get_title(self)'])
+        self.assertEqual(lines[2], ' ' * len(lines[1]) + '^')
+        self.assertEqual(lines[3], result["message"])
+        self.assertTrue(lines[3].startswith("SyntaxError:"))
+        self.assertNotIn("trace", attempt("import os", []))
+
+    def test_runtime_trace_preserves_order_output_and_the_innermost_line(self):
+        source = "def divide(n):\n    return 4 / n\n\ndef run():\n    divide(0)\nprint('start')\nrun()"
+        result = attempt(source, [])
+        self.assertEqual(result["output"], "start\n")
+        self.assertEqual(result["line"], 2)
+        self.assertEqual(result["trace"].splitlines(), [
+            "Traceback (most recent call last):",
+            '  File "solution.py", line 7, in <module>',
+            "    run()",
+            '  File "solution.py", line 5, in run',
+            "    divide(0)",
+            '  File "solution.py", line 2, in divide',
+            "    return 4 / n",
+            "ZeroDivisionError: division by zero",
+        ])
+
+    def test_checker_calls_hide_arguments_locals_and_non_solution_frames(self):
+        source = "def inner(value):\n    raise ValueError(value)\ndef outer(x):\n    inner(x)"
+        result = attempt(source, ["assert outer('test-only-value') == 1", "assert 1 == 2"])
+        failed, assertion = result["rows"]
+        self.assertFalse(failed["ok"])
+        self.assertEqual(failed["line"], 2)
+        self.assertEqual(failed["trace"].count('File "solution.py"'), 2)
+        self.assertIn('line 4, in outer', failed["trace"])
+        self.assertIn('line 2, in inner', failed["trace"])
+        self.assertNotIn("trace", assertion)
+        for private in ("checks.py", "test-only-value", "oop-check.py", "_checked_", "exec("):
+            self.assertNotIn(private, json.dumps(failed))
+
+    def test_error_reporting_does_not_invoke_student_formatters_or_emit_markup(self):
+        source = """\
+class Failure(Exception):
+    def __str__(self):
+        print("called str")
+        return "unexpected"
+    def __repr__(self):
+        print("called repr")
+        return "unexpected"
+"""
+        for line in ["raise Failure()", "raise ValueError(Failure())", "raise ValueError('<b>oops</b>')"]:
+            with self.subTest(line=line):
+                result = attempt(source + line, [])
+                self.assertEqual(result["output"], "")
+                self.assertNotIn("<b>", json.dumps(result))
+                self.assertIn('File "solution.py"', result["trace"])
+
+    def test_long_lines_and_deep_calls_are_bounded(self):
+        long_line = "x = '" + "x" * 8000 + "' +"
+        syntax = attempt(long_line, [])
+        self.assertIn("^", syntax["trace"])
+        self.assertLess(len(syntax["trace"]), 550)
+        recursive = attempt("def f(n):\n    if n:\n        return f(n - 1)\n    return 1 / n\nf(50)", [])
+        self.assertEqual(recursive["line"], 4)
+        self.assertEqual(recursive["trace"].count('File "solution.py"'), 5)
+        self.assertIn("earlier calls omitted", recursive["trace"])
+        self.assertLessEqual(len(recursive["trace"]), 1800)
+        self.assertTrue(recursive["trace"].endswith(recursive["message"]))
+
     def test_every_reference_passes_without_publishing_any_observed_values(self):
         for key, source in SOLUTIONS.items():
             with self.subTest(task=key):

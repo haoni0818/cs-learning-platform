@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 import chapter_run
+import due_queue
 import daily_items
 import daily_path
 import daily_quick
@@ -309,7 +310,21 @@ async def _read(db, tenant, learner, summary=False, warmup=False, networks=False
     items = [_entry(key,src,history.get(key),day) for key,src in sources.items()]
     counts = {name:sum(i["status"]==name for i in items) for name in ("due","waiting","kept")}
     upcoming = [i["due_on"] for i in items if i["status"]=="waiting"]
+    # P0-8 presentation cap: at most CAPS["mistake"] due verifications are
+    # presented today; the rest get a paced present_on date. due_on and
+    # stage are never moved, so intervals and badge evidence are unchanged.
+    # Extra practice stays available from the book (voluntary, uncapped).
+    due_items = [i for i in items if i["status"]=="due"]
+    pacing = due_queue.plan(
+        [dict(kind="mistake",due_on=i["due_on"],skill=(i["topic"],i["skill"]),item=i)
+         for i in due_items], day)
+    for entry in pacing["today"]:
+        entry["item"]["present_on"] = day
+    for entry in pacing["deferred"]:
+        entry["item"]["item"]["present_on"] = entry["present_on"]
     result = dict(day=day,next_on=min(upcoming,default=None),
+                  due_today=len(pacing["today"]),deferred=pacing["deferred_count"],
+                  deferred_from=pacing["next_on"],
                   reviewed_today=sum(r["review_day"]==day for r in history.values()),**counts)
     if warmup:
         result["warmup"] = _warmup(day, items, history)

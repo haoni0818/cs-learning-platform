@@ -30,15 +30,20 @@ venv/
 *.webm
 *.jsonl
 *.json
+!/bank_data/exam_points_v1.json
+!/bank_data/paper_chapters_v1.json
 # Local-only Firestore test configuration with no account or project credentials.
 !/deploy/firebase/weekly.emulator.json
 # Fixed QR bitmaps for the 32 public warm-up URLs only.
 !/deploy/vercel/board-codes.json
 # SHA-256 fingerprints of public PR #1 drafts, never the drafts or notes.
 !/scripts/paper_card_digests.json
+!/scripts/paper_card_exam.json
 !/scripts/p3_round_digests.json
 # Public layout references and question source fingerprints.
 !/scripts/exam_reviews.json
+!/scripts/python-editor/package.json
+!/scripts/python-editor/package-lock.json
 *.token
 *secret*
 *credential*
@@ -55,3 +60,4 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+web/bundles/

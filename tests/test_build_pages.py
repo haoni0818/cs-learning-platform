@@ -34,7 +34,7 @@ class Pages(unittest.TestCase):
                 ".nojekyll", "index.html", "notes.html", "park-sample.html", "study.css", "study.js",
                 "recall.js", "bank.json", "meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg",
                 "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
-                "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
+                "python-editor.js", "pyright-1403.js", "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
             })
             self.assertTrue(all(p.is_file() and not p.is_symlink() for p in out.iterdir()))
             self.assertEqual((out / ".nojekyll").read_bytes(), b"")
@@ -51,7 +51,7 @@ class Pages(unittest.TestCase):
                 self.assertIn("base-uri 'none'", policy)
                 self.assertIn("form-action 'none'", policy)
                 self.assertNotIn("Class sign in", page)
-                self.assertIn("./", parser.urls)
+                self.assertIn("./" if name == "index.html" else "./#today", parser.urls)
                 if name == "park-sample.html":
                     code = page.split("<script>", 1)[1].split("</script>", 1)[0]
                     digest = b64encode(sha256(code.encode()).digest()).decode("ascii")

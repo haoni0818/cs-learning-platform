@@ -23,14 +23,14 @@ window.ASHardwareBank=(()=>{
   }
 
   topic('Memory and components',[0,0,1,2],[
-    ['Why can a computer need both RAM and secondary storage?',
-     'RAM holds the programs and data in use. Secondary storage keeps files when power is off.'],
-    ['How does a buffer help when a computer sends data faster than a printer can print?',
-     'It temporarily holds the incoming data. The printer takes data from the buffer at its own rate.'],
-    ['Why is SRAM often used for cache and DRAM for main memory?',
-     'SRAM is fast and needs no periodic refresh. DRAM costs less per bit, so a larger main memory is affordable. Both are volatile.'],
-    ['How can PROM, EPROM and EEPROM be erased?',
-     'PROM is programmed once. EPROM can be erased with ultraviolet light. EEPROM is erased electrically.']
+    ['Why do running programs use RAM while saved files use secondary storage?',
+     'RAM gives fast read/write access to active programs and data but is volatile. Secondary storage is non-volatile, so saved files survive power loss.'],
+    ['How does a buffer let a fast computer keep working while a slower printer prints?',
+     'The computer writes data quickly to temporary storage and can resume other work. The printer reads the buffered data at its own slower rate.'],
+    ['How do SRAM and DRAM cells differ, and why use SRAM for cache and DRAM for main memory?',
+     'SRAM uses fast flip-flops and needs no refresh. DRAM stores charge in capacitors that need refreshing, but costs less per bit. Both are volatile.'],
+    ['Which of PROM, EPROM and EEPROM can be reprogrammed, and how are they erased?',
+     'PROM can be programmed only once. Ultraviolet light erases the whole EPROM. EEPROM can be erased electrically in the circuit, one part at a time.']
   ],
   skill('Working memory and stored data','1201',
     ['A photo editor loads a saved image. Where does it normally keep the working copy while you edit it?',
@@ -100,14 +100,14 @@ window.ASHardwareBank=(()=>{
   ));
 
   topic('Storage devices',[0,1,2,1],[
-    ['How does a hard disk drive reach a chosen sector?',
-     'An actuator moves a head to the required track. The platter rotates until the sector passes under the head.'],
-    ['How does flash memory retain a bit without power?',
-     'A cell traps electrical charge. A read circuit senses the cell’s electrical state to recover the stored value.'],
-    ['How does an optical disc player read data?',
-     'A laser shines onto a track. A light sensor detects variations in the reflected beam, which are decoded into bits.'],
-    ['Why can a flash drive access scattered data quickly?',
-     'Its controller selects memory cells electronically. There is no read head to move or platter to rotate.']
+    ['How does a hard disk drive locate and read a sector?',
+     'An arm positions the read/write head over a track. The platter spins the sector past the head. Changes in magnetic field produce an electrical signal.'],
+    ['How does a floating-gate flash cell retain a bit without power, and how is it read?',
+     'An insulated floating gate traps charge without power. A read voltage on the control gate lets the circuit test whether current flows and identify the bit.'],
+    ['How does an optical drive read data from a pressed CD?',
+     'The disc spins as a laser follows its spiral track. Pits and lands change the reflected light. A sensor detects the changes, which are decoded into bits.'],
+    ['Why can a flash drive read scattered blocks faster than a magnetic hard disk?',
+     'Flash selects blocks electronically. There is no moving head to seek a track and no wait for a rotating platter to bring each sector under the head.']
   ],
   skill('Magnetic hard disks','2100',
     ['A hard disk needs data on another track. What moves the read head to that track?',
@@ -177,14 +177,14 @@ window.ASHardwareBank=(()=>{
   ));
 
   topic('Input and output',[0,1,2,2],[
-    ['How do a microphone and a loudspeaker differ?',
-     'A microphone converts sound into an electrical signal. A loudspeaker converts a changing electrical signal into sound.'],
-    ['How does a laser printer fix the image onto paper?',
-     'A charged drum attracts toner in the required pattern. The toner transfers to paper and heated rollers fuse it in place.'],
-    ['How can one touchscreen provide both input and output?',
-     'The display shows images. The touch sensor reports where the user touches the surface.'],
-    ['Why does a virtual reality headset track head movement?',
-     'Sensors report changes in orientation. The computer updates the view so it follows the direction the user faces.']
+    ['How do a moving-coil microphone and a moving-coil loudspeaker convert energy?',
+     'Sound vibrates a diaphragm, moving a coil in a magnetic field and inducing a voltage. In a speaker, varying current moves a coil and cone, producing sound.'],
+    ['How does a laser printer form a toner image and fix it to paper?',
+     'A laser changes the charge pattern on a drum. Toner sticks to selected areas and transfers to paper. Heated rollers fuse the toner using heat and pressure.'],
+    ['How does a resistive touchscreen both display an image and detect a touch?',
+     'The screen displays an image. Pressure brings two conductive layers together, completing a circuit. The processor uses the voltages to locate the touch.'],
+    ['How does a virtual reality headset update the view as the user turns their head?',
+     'A gyroscope measures head rotation. A processor uses the direction and speed of the turn to update the image on the headset display.']
   ],
   skill('Sound input and output','1200',
     ['A singer starts a note in front of a microphone. Which part first vibrates in response to the sound waves?',
@@ -254,14 +254,14 @@ window.ASHardwareBank=(()=>{
   ));
 
   topic('Monitoring and control',[0,1,2,2],[
-    ['What makes a computer an embedded system?',
-     'It forms part of a larger device and performs a dedicated function, such as managing a washing cycle.'],
-    ['How do sensors and actuators differ?',
-     'A sensor measures a physical quantity. An actuator receives an output signal and causes a physical change.'],
-    ['How does automatic control go beyond monitoring?',
-     'Monitoring collects and reports readings. Automatic control uses the readings to change the process through an actuator.'],
-    ['Why does a control system take another reading after an action?',
-     'Feedback shows the effect of the action. The controller compares the new reading with its target and adjusts the output again.']
+    ['What features make a washing machine controller an embedded system?',
+     'It is built into the washing machine. Its processor, memory and inputs and outputs are dedicated to tasks such as controlling the wash cycle.'],
+    ['In automatic heating, how do a temperature sensor and a valve actuator differ?',
+     'The sensor measures temperature and sends a signal to the controller. The actuator converts a control signal into movement that opens or closes the valve.'],
+    ['Why is a temperature alarm monitoring, while a thermostat controlling a heater uses feedback?',
+     'The alarm only warns, so its output does not change the temperature. The thermostat switches the heater automatically, affecting the next sensor reading.'],
+    ['How does feedback keep a controlled temperature within a target range?',
+     'An actuator changes the temperature. A sensor measures the result. The controller compares it with the target range and adjusts the output again if needed.']
   ],
   skill('Embedded systems','0122',
     ['Which computer is an embedded system?',
@@ -334,14 +334,14 @@ window.ASHardwareBank=(()=>{
   // convention needed for that question, even when it is reviewed alone.
   const rowOrder='For AB = 00, 01, 10, 11 in that order, ';
   topic('Logic gates',[0,1,2,2],[
-    ['What does a triangle with one input and a little circle at the output represent?',
-     'A NOT gate. The circle indicates inversion. Input 0 gives output 1, and input 1 gives output 0.'],
-    ['How do the outputs of AND and NAND compare?',
-     'NAND inverts AND. With two inputs, AND gives 1 only for 11, while NAND gives 0 only for 11.'],
-    ['When does a two-input NOR gate output 1?',
-     'Only for 00. OR is 0 on that row, so inverting its output produces 1.'],
-    ['Which input pair distinguishes a two-input OR gate from XOR?',
-     '11. OR accepts one or both inputs high. XOR (EOR) accepts exactly one input high.']
+    ['Which gate has one input, a triangular symbol and a small output circle, and what does it do?',
+     'A NOT gate. The circle means inversion. An input of 0 gives 1, and an input of 1 gives 0.'],
+    ['For two inputs, when does AND output 1 and when does NAND output 0?',
+     'Both conditions occur only when both inputs are 1. For 00, 01 and 10, AND outputs 0 and NAND outputs 1. NAND inverts the AND result.'],
+    ['When does a two-input NOR gate output 1, and what happens for the other inputs?',
+     'NOR outputs 1 only when both inputs are 0. If either input or both inputs are 1, it outputs 0. This is the inverse of OR.'],
+    ['How do two-input OR and XOR differ, and which input pair gives different outputs?',
+     'OR gives 1 if at least one input is 1. XOR (EOR) gives 1 only if the inputs differ. For 11, OR gives 1 and XOR gives 0.']
   ],
   skill('Reading gate symbols','2101',
     ['A gate symbol is a triangle with one input and a small circle at its output. Its input is 0. Which gate and output are correct?',
@@ -411,14 +411,14 @@ window.ASHardwareBank=(()=>{
   ));
 
   topic('Logic circuits',[0,1,2,0],[
-    ['How can you trace a circuit that contains several gates?',
-     'Label the intermediate outputs. Work from the inputs towards the final gate, evaluating one gate at a time.'],
-    ['A lamp needs A on and B off. An on input is 1. What expression gives the lamp output?',
-     'A AND (NOT B). Invert B first, then feed that result and A into AND.'],
-    ['What expression is 1 on the row A = 0, B = 1 and nowhere else?',
-     '(NOT A) AND B. Invert each input that must be 0, then combine the required conditions with AND.'],
-    ['How many input rows are needed for a circuit with three independent binary inputs?',
-     'Eight. Each of the four combinations of the first two inputs must be tried with the third input at both 0 and 1.']
+    ['How can you complete a truth table for a circuit with several gates?',
+     'List every input combination once. Add a column for each intermediate output. For each row, work from the inputs through the gates to the final output.'],
+    ['A lamp must be on only for A on and B off. On is 1. Which expression and gates implement this?',
+     'X = A AND (NOT B). Feed B into NOT, then feed A and the inverted B into AND. The lamp lights for A = 1 and B = 0 only.'],
+    ['Which expression outputs 1 only for A = 0 and B = 1, and why?',
+     'X = (NOT A) AND B. Invert A because it must be 0. Keep B unchanged because it must be 1. AND requires both conditions to hold together.'],
+    ['How many rows must a complete truth table have for three independent binary inputs, and why?',
+     'There are 2³ = 8 rows. Each input has two possible values. Write every combination once, from 000 to 111, including leading zeros.']
   ],
   skill('Tracing intermediate outputs','2012',
     ['A = 1, B = 0, C = 1. A circuit sets P = A AND B, then X = P OR C. What are P and X?',

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from as_cards import BY_ID, TOPICS
 from starter_cards import CONCEPT_CARDS
 import card_studio
+import due_queue
 import community
 import class_relay
 import learning_links
@@ -151,9 +152,16 @@ class Deck:
                 for t,stats in self.builtins.items()]
         shared=[dict(topic=t,**overview(ids,self.state,self.today)) for t,ids in self.shared.items()]
         kind,topic,reason,keys=self.recommendation(reasons)
+        # P0-8: present at most CAPS["card"] due cards today; the rest are
+        # paced to later days in presentation only (due dates untouched).
+        pacing=due_queue.plan(
+            [dict(kind="card",due_on=self.state[q]["due_on"],skill=q) for q in self.due],
+            self.today)
         return dict(day=self.today,topics=topics,shared=shared,
                     summary=overview(BY_ID,self.state,self.today),
-                    due=len(self.due),new=len(self.names)-sum(key in self.state for key in self.names),
+                    due=len(self.due),due_today=len(pacing["today"]),
+                    deferred=pacing["deferred_count"],deferred_from=pacing["next_on"],
+                    new=len(self.names)-sum(key in self.state for key in self.names),
                     next=dict(kind=kind,topic=topic,reason=reason,count=len(keys)))
 
 

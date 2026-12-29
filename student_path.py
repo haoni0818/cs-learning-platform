@@ -10,6 +10,7 @@ import daily_items
 import diagnostics
 import followups
 import learning_links
+import paper_chapters
 import part_evidence
 from learning_progress import PASS_PERCENT, SCORED_ATTEMPTS_SQL
 import practice_sets
@@ -311,7 +312,7 @@ class _Queue:
 
 async def practice_records(db, tenant, learner):
     """Use the same grade precedence and exact part validation for all recommendations."""
-    bank = {r["id"]:r for r in await db.fetch(BANK)}
+    bank = {r["id"]:paper_chapters.path_row(r) for r in await db.fetch(BANK)}
     attempts = {r["question_id"]:r for r in await db.fetch(ATTEMPTS,tenant,learner,PASS_PERCENT)}
     history = await db.fetch(HISTORY,tenant,learner)
     memory = await db.fetch(MEMORY,tenant,learner)

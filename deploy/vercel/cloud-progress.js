@@ -11,6 +11,17 @@ window.CloudProgress=(()=>{
   const encode=value=>JSON.stringify(clean(value));
   const latest=()=>head?.version||0;
   const dirty=()=>current!==null&&(sending!==null||current!==head?.payload);
+  const reporting=()=>!!window.GoalSync?.pending();
+  let retryCount=0,unconfirmed=false;
+  // Progress and dailyStatus are separate receipts. The second can still
+  // fail after the first succeeds, including while another edit is saving.
+  function progressStatus(ok){
+    if(ok!==undefined)unconfirmed=!ok;
+    if(ended||expired||blocked||dirty())return;
+    if(!reporting())display('Synced with your account');
+    else if(unconfirmed)display('Progress saved. Your daily report is still pending. We’ll retry automatically while this tab stays open.',true);
+    else display('Confirming your daily report…');
+  }
   // The cloud layer has already revoked this tab. Hide account details
   // immediately and retain any unacknowledged snapshot for the same code.
   window.addEventListener?.('cs-session-ended',event=>{
@@ -74,7 +85,8 @@ window.CloudProgress=(()=>{
         if(dirty())pending(current);
         else sessionStorage.removeItem(pendingKey());
       }
-      display('Synced with your account');
+      retryCount=0;
+      progressStatus();
     })();
     try{await busy;}
     catch(e){
@@ -85,22 +97,46 @@ window.CloudProgress=(()=>{
         throw e;
       }
       if(blocked)document.querySelector('#app').inert=true;
+      // A brief failed request does not necessarily fire an online event.
+      // Keep the same compare-and-set revision and never retry a conflict.
+      const retryable=!blocked&&!expired&&dirty()&&e.message!=='Inconsistent history'&&
+        (!e.status||e.status>=500||[408,429].includes(e.status));
+      if(retryable){
+        const delay=[2000,8000,20000][retryCount]??60000;
+        retryCount++;
+        clearTimeout(timer);
+        timer=setTimeout(()=>drain().catch(()=>{}),delay);
+      }
       display(blocked?'New work on another device. Reload the cloud copy before editing.':
+        retryable?'Progress is pending. We’ll retry automatically while this tab stays open.':
         'Not synced yet. Keep this tab open and retry.',true);
       throw e;
     }finally{busy=null;}
+  }
+  // Commit checked answers and rated cards right away. Keep the short
+  // debounce for navigation, hints and draft edits that change no outcome.
+  function answered(before,after){
+    if(Object.entries(after.sessions).some(([id,round])=>
+      round.results.length>(before?.sessions?.[id]?.results.length||0)))return true;
+    return ['tries','cardReviews','paperCards','paperRound','g12Recall'].some(key=>
+      JSON.stringify(after[key]??{})!==JSON.stringify(before?.[key]??{}));
   }
   function save(state){
     if(blocked||expired)return false;
     try{
       const value=encode(state);
       if(current===value)return true;
-      const previous=current;
+      const before=current?JSON.parse(current):null,after=JSON.parse(value);
       pending(value);
-      if(goals)goals.capture(previous?JSON.parse(previous):null,JSON.parse(value));
+      const report=goals?.capture(before,after);
       display('Syncing…');clearTimeout(timer);
-      const immediate=(state.homework?.versions?.length||0)>latest();
-      timer=setTimeout(()=>drain().catch(()=>{}),immediate?0:500);
+      if(report||answered(before,after)){
+        retryCount=0;
+        drain().catch(()=>{});
+      }else{
+        const immediate=(state.homework?.versions?.length||0)>latest();
+        timer=setTimeout(()=>drain().catch(()=>{}),immediate?0:500);
+      }
       return true;
     }catch{display('Could not save in this tab. Check browser storage.',true);return false;}
   }
@@ -115,7 +151,7 @@ window.CloudProgress=(()=>{
     if(window.G12Homework?.active&&!await window.G12Homework.prepareLeave(true))return;
     if(window.G12Homework?.hasPending?.(api.code)&&
         !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
-    if(dirty()&&!window.confirm('This tab has unsynced changes. Sign out and discard these changes?'))return;
+    if((dirty()||reporting())&&!window.confirm('This tab has unsynced changes or daily check-ins. Sign out and discard them?'))return;
     if(window.PaperPack?.prepareLeave?.()===false)return;
     clearTimeout(timer);sessionStorage.removeItem(pendingKey());current=null;
     goals?.stop();
@@ -139,6 +175,7 @@ window.CloudProgress=(()=>{
       }
       return;
     }
+    if(!dirty()&&reporting())return goals.flush();
     return drain();
   }
   function mount(code,login){
@@ -270,9 +307,9 @@ window.CloudProgress=(()=>{
       current=safe;
     }
     mount(code);
-    goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null);
+    goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null,progressStatus);
     if(!dirty()){
-      display('Synced with your account');
+      progressStatus();
       goals?.flush();
     }
     else if(blocked){
@@ -281,9 +318,10 @@ window.CloudProgress=(()=>{
     }
     else drain().catch(()=>{});
     window.addEventListener('online',()=>{if(dirty())drain().catch(()=>{});else goals?.flush();});
-    window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true;}});
+    window.addEventListener('beforeunload',e=>{if(dirty()||reporting()){e.preventDefault();e.returnValue=true;}});
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&dirty())drain().catch(()=>{});
+      if(dirty())drain().catch(()=>{});
+      else if(reporting())goals.flush();
       else if(!document.hidden)refreshVisible();
     });
     return {id:code,cloud:true,save,read:()=>current,peek:()=>current,stale:()=>false,

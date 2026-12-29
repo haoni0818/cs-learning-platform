@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import bank_grading
 from openai_responses import ProviderError
-from paper_assist import AssistError, grade, preview
+from paper_assist import AssistError, grade, preview, _part_comment
 from question_bank import Catalog, publication_fingerprint
 
 
@@ -20,6 +20,20 @@ ANSWER = "(a) 2³ = 8\n(b) Four bytes"
 PARTS = {"(a)": 1, "(b)": 3}
 RUBRIC = "Fictional private criterion reserved for the teacher."
 PNG = b"\x89PNG\r\n\x1a\nsynthetic"
+
+
+class TargetedComments(unittest.TestCase):
+    def test_display_benefit_is_application_specific_and_never_changes_a_mark(self):
+        context = {"parts": {"(c)": 2}, "rubric": RUBRIC}
+        points = [{"part": "(c)", "awarded": 1, "max": 2}]
+        def comment(text):
+            return _part_comment("9618_w23_12_q3", points, {"(c)": "Explain the conversion."},
+                                 context, (), "", "(c) " + text)
+        self.assertIn('Q3(c) 1/2', comment("Calculator display for accuracy"))
+        self.assertIn('four-bit BCD group', comment("Calculator display for accuracy"))
+        self.assertNotIn('four-bit', comment("Calculator display converts one digit at a time."))
+        self.assertNotIn('Calculator', comment("A bank needs accuracy."))
+        self.assertEqual(points[0]["awarded"], 1)
 
 
 def sha(blob):

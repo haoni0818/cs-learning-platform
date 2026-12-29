@@ -106,10 +106,16 @@ def check(base, new_page):
                 snap('skill'+str(skill))
             ui.click(p, 'Check answer')
             expect(p.locator('.mastery-note')).to_contain_text('Mastered')
+            result = p.locator('.question .feedback.yes')
+            expect(result).to_be_focused()
+            key_answer = result.locator('.fb-answer')
+            expect(key_answer).to_be_in_viewport()
+            expect(result.locator('.fb-why')).to_be_visible()
             if skill == 3:
-                expect(p.locator('.feedback .exam-groups>span')).to_have_count(2)
+                # The explanation can repeat the BCD pattern below the key.
+                expect(key_answer.locator('.exam-groups>span')).to_have_count(2)
             if skill == 8:
-                assert len(p.locator('.feedback .exam-word').first.inner_text()) == 7
+                assert len(key_answer.locator('.exam-word').inner_text()) == 7
             fits(p.locator('.question'))
             after = read()
             assert len(after['skillWins'][str(skill)]) == 3 and after['days'] == [today]

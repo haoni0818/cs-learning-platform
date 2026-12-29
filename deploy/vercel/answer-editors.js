@@ -169,29 +169,79 @@ window.AnswerEditors=(()=>{
       return true;
     });
   }
-  function linkBoard(host,area,left,right,height,labels=false){
+  // A split answer owns its own pairs and serialisation. The original
+  // single-match editor continues to read and write the full text field.
+  function linkBoard(host,area,left,right,height,labels=false,multi=null){
     const links=new Map(),nodes=[],svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 1000 '+height);svg.setAttribute('preserveAspectRatio','none');
+    svg.setAttribute('aria-hidden','true');
     host.append(svg);let selected=null;
+    const colours=['#00846a','#7763c9','#c07d20','#2878b6'];
+    const locked=()=>area.disabled||area.readOnly||multi?.locked();
+    function wire(i,end,z){
+      const a=left[i],x=a.x+a.w,y=a.y+a.h/2;
+      const path=document.createElementNS(svg.namespaceURI,'path');
+      const bend=Math.min(108,Math.max(0,(end-x)/2));
+      path.setAttribute('d','M'+x+' '+y+' C'+(x+bend)+' '+y+' '+(end-bend)+' '+z+' '+end+' '+z);
+      path.setAttribute('stroke',colours[i%4]);svg.append(path);
+      return path;
+    }
     function redraw(){
+      const pairs=multi?multi.pairs():[...links];
       svg.replaceChildren();
-      for(const [i,j] of links){
-        const a=left[i],b=right[j],x=a.x+a.w,y=a.y+a.h/2,z=b.y+b.h/2;
-        const path=document.createElementNS(svg.namespaceURI,'path');
-        path.setAttribute('d','M'+x+' '+y+' C'+(x+108)+' '+y+' '+(b.x-108)+' '+z+' '+b.x+' '+z);
-        path.setAttribute('stroke',['#00846a','#7763c9','#c07d20','#2878b6'][i%4]);svg.append(path);
+      for(const [i,j] of pairs){
+        const b=right[j];
+        wire(i,b.x,b.y+b.h/2);
       }
       for(const {side,i,b} of nodes){
         b.classList.toggle('sd-active',selected===i&&!side);
-        const k=side?[...links.keys()].find(key=>links.get(key)===i):i;
-        b.classList.toggle('sd-connected',links.has(k));
-        b.style.setProperty('--cord',['#00846a','#7763c9','#c07d20','#2878b6'][k%4]||'#00846a');
+        if(!side)b.setAttribute('aria-pressed',String(selected===i));
+        const pair=pairs.find(p=>p[side]===i);
+        b.classList.toggle('sd-connected',!!pair);
+        b.style.setProperty('--cord',colours[(pair?.[0]??i)%4]);
       }
+      multi?.render(pairs,selected);
+    }
+    function dragFrom(b,i){
+      let preview,dragged=false;
+      b.onpointerdown=e=>{
+        if(e.pointerType!=='mouse'||e.button!==0||locked())return;
+        dragged=false;
+        b.setPointerCapture(e.pointerId);
+      };
+      b.onpointermove=e=>{
+        if(!b.hasPointerCapture(e.pointerId)||e.pointerType!=='mouse')return;
+        if(!dragged&&document.elementFromPoint(e.clientX,e.clientY)===b)return;
+        dragged=true;
+        const rect=svg.getBoundingClientRect();
+        preview?.remove();
+        preview=wire(i,(e.clientX-rect.left)*1000/rect.width,(e.clientY-rect.top)*height/rect.height);
+        preview.setAttribute('stroke-dasharray','7 5');
+      };
+      b.onlostpointercapture=()=>{preview?.remove();preview=null;};
+      b.onpointerup=e=>{
+        if(e.pointerType!=='mouse'||!b.hasPointerCapture(e.pointerId)||locked())return;
+        const target=document.elementFromPoint(e.clientX,e.clientY);
+        const hit=nodes.find(n=>n.side&&n.b===target);
+        if(hit){dragged=true;selected=null;multi.toggle(i,hit.i);}
+      };
+      // Pointer capture dispatches a click on the starting box after a drag.
+      b.addEventListener('click',e=>{
+        if(dragged&&e.detail)e.stopImmediatePropagation();
+        dragged=false;
+      },true);
     }
     for(const [side,boxes] of [left,right].entries())boxes.forEach((box,i)=>{
       const label=side?String(i+1):String.fromCharCode(65+i);
       const b=button(host,labels?box.label:'',()=>{
-        if(area.disabled||area.readOnly)return;
+        if(locked())return;
+        if(multi){
+          if(!side){selected=selected===i?null:i;return redraw();}
+          if(selected!==null){
+            const from=selected;selected=null;multi.toggle(from,i);
+          }
+          return;
+        }
         if(!side&&selected!==i){selected=i;return redraw();}
         if(selected===null){
           selected=[...links.keys()].find(k=>links.get(k)===i)??null;return redraw();
@@ -201,14 +251,16 @@ window.AnswerEditors=(()=>{
         selected=null;redraw();
         replace(area,[...links].sort((a,b)=>a[0]-b[0]).map(([a,b])=>String.fromCharCode(65+a)+' → '+(b+1)).join('\n'));
       },'sd-port '+(side?'sd-right':'sd-left'));
-      b.setAttribute('aria-label',(side?'Right ':'Left ')+label+(box.label?' '+box.label:''));
+      b.setAttribute('aria-label',multi?(side?'Right R':'Left L')+(i+1):(side?'Right ':'Left ')+label+(box.label?' '+box.label:''));
+      if(multi&&!side)dragFrom(b,i);
       place(b,box,height);nodes.push({side,i,b});
     });
-    for(const m of area.value.matchAll(/^([A-Z]) → (\d+)$/gm)){
+    if(!multi)for(const m of area.value.matchAll(/^([A-Z]) → (\d+)$/gm)){
       const a=m[1].charCodeAt(0)-65,b=Number(m[2])-1;
       if(left[a]&&right[b])links.set(a,b);
     }
     redraw();
+    return {redraw};
   }
   function place(node,b,h){
     Object.assign(node.style,{left:b.x/10+'%',top:b.y/h*100+'%',width:b.w/10+'%',height:b.h/h*100+'%'});

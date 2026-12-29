@@ -6,6 +6,8 @@
 !/demo_questions.json
 !/bank_data/
 !/bank_data/practice_screenshots_v1.json
+!/bank_data/exam_points_v1.json
+!/bank_data/paper_chapters_v1.json
 !/web/
 !/web/school*
 !/web/school-ui/**

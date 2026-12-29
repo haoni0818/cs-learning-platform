@@ -250,6 +250,7 @@ window.G12Recall=(()=>{
       input.setAttribute('autocorrect','off');input.enterKeyHint='go';
       const result=add(form,'div','recall-result');
       result.setAttribute('role','status');
+      result.tabIndex=-1;
       const actions=add(form,'div','recall-actions');
       const alert=add(form,'p','recall-warning');
       alert.setAttribute('role','status');
@@ -261,8 +262,8 @@ window.G12Recall=(()=>{
         result.replaceChildren();
         result.dataset.kind=kind;
         add(result,'strong','',heading);
-        if(answer)add(result,'code','',answer);
-        add(result,'p','',text);
+        if(answer)add(result,'code','fb-answer',answer);
+        add(result,'p','fb-why',text);
       }
       function remember(outcome){
         if(!live())return;
@@ -275,21 +276,21 @@ window.G12Recall=(()=>{
         complete=true;
         input.readOnly=true;
         const kept=remember(correct?(helped?'assisted':'first'):'solution');
-        message(correct?'Correct':'Worked example',item.explain,correct?'right':'answer',correct?null:item.answer);
+        message(correct?'Correct':'Worked example',item.explain,correct?'right':'answer',item.answer);
         if(!correct&&kept)add(result,'small','','You can retry this example in Mistakes.');
         actions.replaceChildren();
         const more=queue&&pos+1<queue.length;
         if(!queue)button(actions,'recall-help','Another example',()=>show(index));
         const text=standalone?'Done':queue?(more?'Next example':'Back to mistakes'):
           (review?'Review Q':'Back to Q')+number;
-        const back=button(actions,'primary',text,()=>{
+        button(actions,'primary',text,()=>{
           if(more)return show(undefined,pos+1);
           const go=review&&live();
           finish(!go,true);
           if(go)review();
         });
-        back.focus({preventScroll:true});
-        actions.scrollIntoView({block:'nearest'});
+        result.focus({preventScroll:true});
+        result.scrollIntoView({block:result.offsetHeight>sheet.clientHeight?'start':'nearest'});
       }
       function help(){
         if(complete||!live())return;
@@ -298,7 +299,7 @@ window.G12Recall=(()=>{
         message('Hint',item.hint,'hint');
         hint.textContent='Show answer';
         input.focus({preventScroll:true});
-        actions.scrollIntoView({block:'nearest'});
+        result.scrollIntoView({block:'nearest'});
       }
       form.onsubmit=e=>{
         e.preventDefault();
@@ -312,7 +313,7 @@ window.G12Recall=(()=>{
         hint.textContent='Show answer';
         check.textContent='Try again';
         input.focus({preventScroll:true});
-        actions.scrollIntoView({block:'nearest'});
+        result.scrollIntoView({block:'nearest'});
       };
       sheet.scrollTop=0;
       title.focus({preventScroll:true});

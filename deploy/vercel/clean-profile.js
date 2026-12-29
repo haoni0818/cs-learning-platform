@@ -15,7 +15,7 @@ window.CleanProfile = (() => {
   const firstCards = cardSizes.flatMap((n,i)=>Array.from({length:n},(_,j)=>10*i+j));
   const card = id => firstCards.includes(id) || window.GuestRecall?.networks?.cards.includes(id);
   const skill = id => int(id,24) || window.GuestRecall?.networks?.skills.includes(id);
-  const size = id => skill(id) ? (id>=24 ? 4 : id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
+  const size = id => skill(id) ? (id>=24 ? (window.GuestNetworks?.variantCount?.(id)??4) : id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
   const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
 
   function homework(source,week) {
@@ -138,7 +138,7 @@ window.CleanProfile = (() => {
     if (networks && own(state,'chapter')===2) clean.chapter = 2;
     if (networks?.paper3 && own(state,'chapter')===3) clean.chapter = 3;
     const chapter=own(state,'chapter');
-    if ([4,5].includes(chapter) && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
+    if (Number.isInteger(chapter) && chapter>=4 && chapter<=13 && networks && window.GuestNetworks.labelFor?.(chapter)) clean.chapter=chapter;
     // Self-assessments carry only the question ID and most recent score.
     // Never copy a response, a file name or the marking material.
     const past=own(state,'pastScores');
@@ -153,6 +153,15 @@ window.CleanProfile = (() => {
         if(++count===970)break;
       }
       if(count)clean.pastScores=scores;
+      // Keep only dated numeric skill links for a matching score. Feedback,
+      // students' free text and the marking material stay out of the profile.
+      const focus=window.PersonalReview?.clean?.(own(state,'pastFocus'));
+      if(focus){
+        for(const [id,[,score,max]] of Object.entries(focus)){
+          if(scores[id]?.[0]!==score||scores[id]?.[1]!==max)delete focus[id];
+        }
+        if(Object.keys(focus).length)clean.pastFocus=focus;
+      }
     }
     if (['daily','skip'].includes(own(state,'guide'))) clean.guide = state.guide;
     const marks = window.StudyMarks?.list(state);

@@ -6,10 +6,13 @@ Keep v1 keys, templates and seed convention stable for saved receipts.
 """
 from dataclasses import dataclass
 from functools import cache
+from hashlib import sha256
+import json
 from random import Random
 
 import daily_items
 import daily_quick
+import exam_points
 import learning_links
 import network_items
 import network_papers
@@ -309,6 +312,9 @@ class _Check:
     label: str
     drill: paper_drills.Drill | network_papers.Drill | None = None
     skill: str = ""
+    point_id: int | None = None
+    cap: int | None = None
+    variants: tuple[tuple[str, ...], ...] = ()
 
 
 def _label(skill):
@@ -349,6 +355,20 @@ def _index():
                 if part in linked:
                     suffix = q + part.replace("(", "-").replace(")", "") + "-" + skill
                     add(qid, suffix, _Check(chapter, part, _label(skill), skill=skill))
+
+    # A new link has one scope only. A mark on the whole question must
+    # never silently turn into a claim about one of its children.
+    for qid, part, point_id, cap in exam_points.links():
+        point = exam_points.get(point_id)
+        variants = exam_points.variants(qid, part)
+        if not variants:
+            continue
+        # A receipt for a retired version must not replay a different check.
+        version = sha256(json.dumps(variants, separators=(",", ":")).encode()).hexdigest()[:16]
+        suffix = part.replace("(", "-").replace(")", "") if part else "-whole"
+        key = f"f2-{qid}{suffix}-{point_id}-{cap}-{version}"
+        checks[key] = _Check(point.chapter, part, point.label, point_id=point_id, cap=cap, variants=variants)
+        by_question.setdefault(qid, []).append(key)
     return checks, by_question
 
 
@@ -358,28 +378,35 @@ def available(question_id: str) -> bool:
 
 
 def choose(question_id, part_scores, seed) -> str | None:
-    """Receive validated {part: (score, cap)} pairs or {} for an overall mark."""
+    """None marks a verified unsplit question. {} is a total with unknown losses."""
     if not available(question_id) or not isinstance(part_scores, dict) or type(seed) is not str:
+        return None
+    if None in part_scores and len(part_scores) != 1:
         return None
     lost = {}
     for part, pair in part_scores.items():
         if (not isinstance(pair, (list, tuple)) or len(pair) != 2
-                or any(type(n) is not int for n in pair) or not 0 <= pair[0] <= pair[1]):
+                or any(type(n) is not int for n in pair) or not 0 <= pair[0] <= pair[1] or pair[1] <= 0):
             return None
         if pair[0] < pair[1]:
             lost[part] = pair[1] - pair[0]
+    if part_scores and not lost:
+        return None
     checks, by_question = _index()
     candidates = {}
     for key in by_question[question_id]:
         entry = checks[key]
-        if part_scores:
+        if entry.point_id is not None:
+            if entry.part not in lost or entry.cap != part_scores[entry.part][1]:
+                continue
+        elif part_scores and None not in part_scores:
             if not key.startswith("f1-part-") or entry.part not in lost:
                 continue
         elif not key.startswith("f1-related-"):
             continue
         # A larger verified loss takes priority. Prefer an exact paper
         # variant for ties and where only a total mark was published.
-        candidates[key] = (lost.get(entry.part, 0), entry.drill is not None)
+        candidates[key] = (lost.get(entry.part, 0), entry.drill is not None, entry.point_id is None)
     if not candidates:
         return None
     best = max(candidates.values())
@@ -394,7 +421,7 @@ def _get(key):
 
 def describe(check_key):
     entry = _get(check_key)
-    related = check_key.startswith("f1-related-")
+    related = entry.part is None or check_key.startswith("f1-related-")
     return dict(chapter=entry.chapter, label=entry.label, part=None if related else entry.part, related=related)
 
 
@@ -452,6 +479,12 @@ def make(check_key: str, seed: str, try_no: int) -> daily_items.Item:
     entry = _get(check_key)
     if type(seed) is not str or type(try_no) is not int or try_no < 1:
         raise ValueError("Invalid practice seed or number.")
+    if entry.point_id is not None:
+        # The seed includes attempt and teacher revision. Keep both prompt
+        # and option order fixed across retries on this publication.
+        rng = Random(f"feedback-v2:{check_key}:{seed}")
+        stem, correct, b, c, hint, why = rng.choice(entry.variants)
+        return _choice(stem, correct, (b, c), hint, why, rng)
     salt = f"feedback-v1:{check_key}:{try_no}:{seed}"
     rng = Random(salt)
     if entry.drill:

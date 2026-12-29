@@ -16,11 +16,11 @@
       ['M12 4Q12 2 16 2Q20 2 20 4H22V9H10V4Z','white'],
       ['M10 18L14 22L22 14']
     ]],
-    ['practice','Papers',[
+    ['practice','Past papers',[
       ['M9 3H20L26 9V26Q26 29 23 29H9Q6 29 6 26V6Q6 3 9 3Z','sand'],
       ['M19 4V10H25M11 15H21M11 20H16'],['M18 24 21 27 29 18']
     ]],
-    ['feed','Feed',[
+    ['feed','Community',[
       ['M15 10H25Q30 10 30 15V20Q30 24 26 24V29L20 24H15Q11 24 11 20V15Q11 10 15 10Z','sand'],
       ['M7 4H18Q23 4 23 9V14Q23 18 18 18H12L5 23V18Q2 17 2 14V9Q2 4 7 4Z','mint'],
       ['M8 10H17M8 14H14']
@@ -29,9 +29,9 @@
       ['M5 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0M23 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0','ink']
     ]]
   ];
-  const labels={cards:'Flashcards',progress:'My progress',tasks:'Homework',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
-    library:'Paper index',records:'Study history',history:'My feedback',materials:'Resources',
-    timed:'Timed paper',feed:'Class feed',creator:'Studio',logout:'Sign out',paperfilter:'Past papers filter'};
+  const labels={cards:'Flashcards',progress:'Progress',tasks:'Homework',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
+    library:'Paper index',records:'History',history:'My answers',materials:'Resources',
+    timed:'Timed practice',feed:'Community',creator:'Studio',logout:'Sign out',paperfilter:'Past papers filter'};
   function node(parent,tag,style,text){
     const item=document.createElement(tag);
     item.className=style;

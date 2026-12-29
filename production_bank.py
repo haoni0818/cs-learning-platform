@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from question_bank import Catalog
+import paper_chapters
 from bank_grading import release_text
 from scan_cache import accepts_webp, read_webp
 from student_memory_exchange import TOPIC
@@ -60,7 +61,13 @@ def configured_catalog():
 
 async def query_bank(method, *args, **kwargs):
     def read():
-        return getattr(configured_catalog(), method)(*args, **kwargs)
+        bank = configured_catalog()
+        result = getattr(bank, method)(*args, **kwargs)
+        if method == "list_questions":
+            return [paper_chapters.teacher_row(bank, row) for row in result]
+        if method == "get_question":
+            return paper_chapters.teacher_row(bank, result)
+        return result
     try:
         return await run_in_threadpool(read)
     except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError):

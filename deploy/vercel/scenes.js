@@ -10,12 +10,12 @@ window.StudyScenes = (() => {
   function progress(state,today) {
     const days = [...new Set([...(state.days || []), ...Object.keys(window.GuestCards.calendar(state,today)).map(Number)])]
       .filter(d=>Number.isSafeInteger(d) && d>=0 && d<=today).sort((a,b)=>a-b);
-    let best = 0, count = 0;
-    for (const [i,day] of days.entries()) {
-      count = day===days[i-1]+1 ? count+1 : 1;
-      best = Math.max(best,count);
-    }
+    // P0-7: scenes unlock on cumulative study days, not a consecutive run,
+    // so a gap can never take progress away. `run` keeps its stored shape
+    // (0/3/7) for import compatibility; users who unlocked under the old
+    // streak rule keep their scene via the previous.run floor below.
     const previous = state.scenes;
+    let best = days.length;
     if ([3,7].includes(previous?.run)) best = Math.max(best,previous.run);
     const run = best>=7 ? 7 : best>=3 ? 3 : 0;
     const complete = Array.from({length:6},(_,i)=>i).some(i=>
@@ -26,7 +26,7 @@ window.StudyScenes = (() => {
     const seen = earned.filter(id=>id!=='meadow' &&
       (id===choice || (Array.isArray(previous?.seen) && previous.seen.includes(id))));
     const fresh = earned.filter(id=>id!=='meadow'&&!seen.includes(id));
-    const current = window.GoalWeek.streak(today,days,[]);
+    const current = days.length;
     return {choice,current,earned,fresh,record:earned.length>1 ? {choice,run,seen} : null};
   }
 
@@ -91,7 +91,7 @@ window.StudyScenes = (() => {
       const mark=add(picture,'span','scene-mark');
       icon(mark,locked?'lock':'tick');
       add(tile,'strong','',titles[id]);
-      const status=locked?(id==='coast'?'Finish one topic':steps[id]+'-day streak'):active?'In use':'Available';
+      const status=locked?(id==='coast'?'Finish one topic':steps[id]+' study days in total'):active?'In use':'Available';
       add(tile,'small','',status);
       if (locked)tile.setAttribute('aria-label',titles[id]+' locked · '+status);
     }
@@ -113,7 +113,7 @@ window.StudyScenes = (() => {
     if (next) {
       const run=add(dlg,'div','scene-streak');
       add(run,'strong','',view.current+' / '+steps[next]+' days');
-      add(run,'span','','Finish either daily goal each day for '+titles[next]+'.');
+      add(run,'span','','Finish either daily goal on '+steps[next]+' different days for '+titles[next]+' — gaps do not reset this.');
     }
     dlg.onclose=()=>dlg.remove();
     dlg.showModal();

@@ -17,6 +17,29 @@ window.GoalWeek = (() => {
     return length;
   }
 
+  // Rolling consistency (P0-7): the headline rhythm is how many of the last
+  // 28 Shanghai days had study, plus this week's progress toward the 5-day
+  // goal. A gap lowers the rolling count gradually instead of resetting a
+  // streak to zero, and make-up days count exactly like any study day
+  // because they are already recorded in `days`/`cardDays`. The consecutive
+  // run is kept only as secondary detail. Day numbers are Shanghai calendar
+  // days, so plain integer arithmetic is exact across month/year/leap edges.
+  function consistency(today,days,cardDays) {
+    const active = new Set([...days,...cardDays]
+      .filter(d=>Number.isSafeInteger(d) && d>=0 && d<=today));
+    // Day 0 (1970-01-01) was a Thursday; Monday is offset 0 here.
+    const monday = today-((today+3)%7);
+    let last28 = 0, weekDone = 0, lastDay = null;
+    for (const d of active) {
+      if (d>today-28) last28++;
+      if (d>=monday) weekDone++;
+      if (lastDay===null || d>lastDay) lastDay = d;
+    }
+    return {last28,weekDone,weekGoal:5,totalDays:active.size,
+      run:streak(today,[...active],[]),doneToday:active.has(today),
+      daysSinceLast:lastDay===null ? null : today-lastDay};
+  }
+
   function add(parent,tag,cls,label) {
     const node = document.createElement(tag);
     node.className = cls;
@@ -47,13 +70,15 @@ window.GoalWeek = (() => {
 
   function render(host,{today,days,cardDays,openDay,scenes,openWeek}) {
     const daily = new Set(days),cards = new Set(cardDays);
-    const length = streak(today,days,cardDays);
+    const rhythm = consistency(today,days,cardDays);
     const week = add(host,'section','goal-week');
-    week.setAttribute('aria-label','Last 7 days of daily goals');
+    week.setAttribute('aria-label','Your study rhythm: this week and the last 28 days');
     const summary = add(week,'div','goal-week-summary');
     const heading = add(summary,openWeek?'button':'strong',openWeek?'goal-run open-week':'goal-run');
-    if (length) icon(heading,'flame');
-    add(heading,'span','',length>=90 ? '90+ day streak' : length ? length+'-day streak' : 'Last 7 days');
+    if (rhythm.weekDone) icon(heading,'flame');
+    add(heading,'span','',rhythm.totalDays ?
+      'This week '+rhythm.weekDone+'/'+rhythm.weekGoal+' · '+rhythm.last28+' of last 28 days' :
+      'Last 7 days');
     if (openWeek) {
       heading.type = 'button';
       heading.title = 'View your week';
@@ -62,7 +87,12 @@ window.GoalWeek = (() => {
       heading.onclick = openWeek;
     }
     if(scenes) scenes(summary);
-    else add(summary,'span','goal-rule',length ? 'Either goal counts' : 'Either goal starts a streak');
+    else add(summary,'span','goal-rule',
+      // Returning after a gap: name what is kept, never a reset to zero.
+      !rhythm.doneToday && rhythm.daysSinceLast>1 && rhythm.last28 ?
+        'One question today picks the rhythm back up — your history is kept' :
+      rhythm.run>=2 ? rhythm.run+'-day run · either goal counts' :
+      rhythm.totalDays ? 'Either goal counts' : 'Either goal starts your rhythm');
     const strip = add(week,'div','goal-dates');
     for (let d=today-6; d<=today; d++) {
       const count = Number(daily.has(d))+Number(cards.has(d));
@@ -88,5 +118,5 @@ window.GoalWeek = (() => {
       else mark.textContent = stamp.getUTCDate();
     }
   }
-  return Object.freeze({render,streak});
+  return Object.freeze({render,streak,consistency});
 })();

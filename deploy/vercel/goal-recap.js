@@ -58,6 +58,8 @@ window.GoalRecap = (() => {
         form.remove();
         note.textContent = 'Correct. Your score and review dates stay the same.';
         note.classList.add('is-fixed');
+        const worked=detail.querySelector('.recap-solution');
+        if(worked)worked.open=true;
         offer?.(detail,row.id,row.index);
         if (onFixed) {
           onFixed(note);

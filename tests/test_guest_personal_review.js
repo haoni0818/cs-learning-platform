@@ -5,7 +5,9 @@ const vm=require('node:vm');
 const {readFileSync}=require('node:fs');
 const window={};
 const topics=Array.from({length:18},()=>({skills:[{},{},{}]}));
-for(const name of ['networks','recall','card-plan','paper-focus','personal-review']){
+for(const name of ['g11-theory','g11-algorithms','g11-extension','g11-daily',
+                   'as-hardware-bank','as-processor-bank','networks','recall','card-plan','paper-focus','personal-review',
+                   'week-one','clean-profile','recap-g11','recap-g12','review-sets','review-view','next-review']){
   const src=readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8');
   vm.runInNewContext(src.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics)),{window});
 }
@@ -114,4 +116,198 @@ test('protect G12 Paper 3 and programming, active sessions and skills between re
   assert.deepEqual(choose(state,[92],ids),ids);
   for(const index of [0,1,2])questions.assess(state,92,index,true,false);
   assert.equal(plan.focus(state,today+1,[92]),null);
+});
+
+const question='9618_s25_12_q7';
+const mark=(state,loss,chapters=[1],date=today,id=question)=>plan.note(state,id,date,1,3,
+  {chapters,tags:['Networks','Data representation']},
+  {score:1,max:3,parts:[{score:1,max:1,credit:'Correct use of BCD.'},{score:0,max:2,loss,fix:'Use the correct operation.'}]});
+
+test('a missed subpart selects one matching skill, respects the daily plan and retires after independent recall',()=>{
+  const state={recent:{5:2}};
+  assert.equal(mark(state,'The two’s complement conversion omitted the final addition.'),'Two’s complement');
+  const original=JSON.stringify(state);
+  assert.deepEqual(choose(state,[3,5,9]),[0,5,8]);
+  assert.deepEqual({...plan.focus(state,today,[0,5,8])},{id:5,reason:'Review S25/12 Q7'});
+  assert.notEqual(questions.pick(state,5,today,16),2);
+  assert.deepEqual(choose(state,[5],[0,4,8],{pick:4}),[0,4,8]);
+  assert.deepEqual(choose(state,[5],[0,4,8],{due:[0,8]}),[0,4,8]);
+  assert.deepEqual(choose({...state,sessions:{daily:{day:today}}},[5]),[0,4,8]);
+  assert.deepEqual(choose({...state,days:[today]},[5]),[0,4,8]);
+  assert.deepEqual(choose({...state,chapter:2},[5],[28,32,36]),[28,32,36]);
+  assert.deepEqual(choose({...state,goalCards:{[today]:10}},[5]),[0,4,8]);
+  assert.equal(plan.focus(state,today+7,[5]),null);
+  assert.equal(JSON.stringify(state),original);
+  log(state,today+1,5,false);
+  assert.equal(plan.focus(state,today+4,[5]),null);
+  plan.note(state,question,today+4,3,3);
+  assert.equal(state.pastFocus,undefined);
+});
+
+test('G12 alternation, membership of the selected bank, reviews and help history take precedence',()=>{
+  const state={chapter:3};
+  const ids=[60,84,64];
+  mark(state,'The rule body belongs after the head of the clause.',[20],today-2);
+  assert.deepEqual(choose(state,[89],ids),[60,89,64]);
+  assert.deepEqual(choose(state,[89],ids,{pick:84}),ids);
+  assert.deepEqual(choose(state,[89],ids,{due:[84]}),ids);
+  log(state,today-1,89,true);
+  assert.equal(plan.focus(state,today,[89]).reason,'Used a hint');
+  questions.record(state,89,2,today,false);
+  assert.equal(plan.focus(state,today,[89]),null);
+  assert.deepEqual(choose(state,[89],ids),ids);
+  mark(state,'The mantissa is not normalised.',[13]);
+  assert.deepEqual(choose(state,[62],ids),[62,84,64]);
+  mark(state,'Use indexed addressing.',[4]);
+  assert.deepEqual(choose(state,[92],ids),[60,92,64]);
+  mark(state,'The constructor initialises each instance.',[20]);
+  assert.equal(plan.focus(state,today,[84]).id,84);
+  for(const index of [1,2,3])questions.assess(state,84,index,true,false);
+  assert.equal(plan.focus(state,today,[84]),null);
+});
+
+test('no generic fallback for unrelated chapters or vague feedback, no stale mistakes after re-marking',()=>{
+  const state={chapter:2};
+  mark(state,'State how the subnet mask identifies the network.',[2]);
+  assert.equal(plan.focus(state,today,[50]).id,50);
+  mark(state,'That was incorrect.',[2]);
+  assert.equal(plan.focus(state,today,[50]),null);
+  mark(state,'State how the subnet mask identifies the network.',[1]);
+  assert.equal(state.pastFocus,undefined);
+  mark(state,'Mention the two’s complement sign bit.',[1],today+1);
+  assert.equal(plan.focus({...state,chapter:1},today,[5]),null);
+  plan.note(state,question,today,0,2,{chapters:[1]},{score:0,max:2,parts:[null]});
+  assert.equal(state.pastFocus,undefined);
+});
+
+test('AS hardware and processor chapter numbers differ from their saved course keys',()=>{
+  const state={chapter:4};
+  assert.equal(mark(state,'Distinguish SRAM from DRAM.',[3]),'SRAM and DRAM');
+  assert.deepEqual(choose(state,[97],[100,104,108]),[100,104,97]);
+  state.chapter=5;
+  assert.equal(mark(state,'Fetch–execute cycle not shown.',[4]),'The fetch–execute cycle');
+  assert.deepEqual(choose(state,[128],[120,124,132]),[120,124,128]);
+  assert.equal(mark(state,'Comparing processor performance requires more than one factor.',[4]),'Comparing processor performance');
+  assert.deepEqual(choose(state,[125],[120,124,132]),[120,125,132]);
+});
+
+test('account round trips keep only bounded numeric links for a matching score',()=>{
+  const state={pastScores:{[question]:[1,3]}};
+  mark(state,'Private text mentioning the bitmap file size.');
+  const clean=state=>JSON.parse(JSON.stringify(window.CleanProfile.copy(state)));
+  const restored=clean(state);
+  assert.deepEqual(restored.pastFocus,{[question]:[today,1,3,14]});
+  assert.equal(plan.focus(restored,today,[14]).id,14);
+  assert.deepEqual(clean(restored),restored);
+  state.pastScores[question]=[3,3];
+  assert.equal(clean(state).pastFocus,undefined);
+  for(const bad of [[100,1,3,5,'private'],[100,1,3,27],[100,1,3,500],[100,1,3,5,5],[100,5,3,5],[100,1,3],null]){
+    assert.equal(plan.clean({[question]:bad}),undefined);
+  }
+  const focus=Object.fromEntries(Array.from({length:30},(_,n)=>['9618_s25_11_q'+(n+1),[n,1,3,5]]));
+  assert.equal(Object.keys(plan.clean(focus)).length,24);
+  assert.equal(Object.keys(plan.clean(focus))[0],'9618_s25_11_q30');
+});
+
+test('Paper 2 short topics stay optional, with no extra daily item or change to the selected course',()=>{
+  const examples=[
+    [9,'The trace table skips an update.','trace'],[10,'Use the upper array bound.','array'],
+    [10,'Check the stack pointer after POP.','stack'],[10,'The queue front is incorrect.','queue'],
+    [10,'Change the next node in this linked list.','linked'],[10,'Use a record field.','records'],
+    [11,'The argument is passed by reference.','parameters'],[12,'Include boundary test data.','testing']
+  ];
+  const engine=window.ReviewSets;
+  for(const [chapter,text,id] of examples){
+    const state={chapter:4};
+    assert.equal(mark(state,text,[chapter],today,'9618_s25_21_q1'),'');
+    const snapshot=JSON.stringify(state);
+    assert.deepEqual(choose(state,[100,104,108],[100,104,108]),[100,104,108]);
+    const choice=engine.ready(state,today,'g11');
+    assert.equal(choice.type,'topic');
+    assert.deepEqual(Array.from(choice.item.topics),[id]);
+    assert.equal(JSON.stringify(state),snapshot);
+    const r={index:0,day:today-1,result:'first',step:1,missed:false,wins:[0]};
+    state.topicRounds={stack:r};
+    assert.equal(engine.ready(state,today,'g11').name,'Paper 2 · Topic review');
+    state.topicRounds={[id]:{...r,step:2,wins:[0,1,2]}};
+    assert.equal(engine.ready(state,today,'g11'),null);
+  }
+  const state={chapter:3};
+  mark(state,'A binary tree traversal has the children in reverse order.',[19]);
+  assert.equal(engine.ready(state,today,'g12'),null);
+});
+
+test('a G12 Chapter 19 gap can launch a single ADT check without sharing a cross-course report',()=>{
+  const state={chapter:3,days:[today],pastScores:{'9618_s25_31_q5':[1,3]}};
+  mark(state,'After the enqueue operation, update the circular queue pointer.',[19],today,'9618_s25_31_q5');
+  const restored=window.CleanProfile.copy(state);
+  const pick=()=>window.NextReview.pick({state:restored,today,course:'g12',deck:{ready:[]},skills:[]});
+  const choice=pick();
+  assert.equal(choice.item.topics[0],'queue');
+  let round;
+  window.RecapRound={mount:(host,opts)=>{round=opts;}};
+  window.scrollTo=()=>{};
+  const add=()=>({isConnected:true,replaceChildren(){}});
+  const cloud={g12:true,shareTopics(){throw Error('wrong course');}};
+  window.TopicReview.mount({},{state:restored,add,day:()=>today,save:()=>true,cloud,fromToday:true,
+    followUp:choice.item.topics});
+  assert.equal(round.items.length,1);
+  assert.equal(round.items[0].id,'queue');
+  assert.equal(round.share,undefined);
+  assert.ok(round.finish([{id:'queue',index:0,first:true,correct:true}]));
+  assert.equal(pick(),null);
+  assert.equal(restored.chapter,3);
+  assert.deepEqual(Array.from(restored.days),[today]);
+});
+
+test('extended AS links use the registered course, survive sync and ignore incidental English keywords',()=>{
+  const gaps=[
+    [5,'Choose an interpreter for this trial.',2,1,'Interpreter'],
+    [6,'The format check should rule out misplaced digits.',2,2,'Format check'],
+    [7,'Specify rights under the open-source licence.',0,0,'Open-source software'],
+    [8,'Use GROUP BY to obtain separate totals.',3,1,'GROUP BY'],
+    [9,'Decomposition breaks a problem into parts.',0,1,'Decomposition'],
+    [10,'Check the next pointer in this linked list.',1,2,'Linked list pointers'],
+    [11,'Use BYREF so the caller sees the change.',1,1,'Parameters and return values'],
+    [12,'The abnormal test value must be outside the limits.',2,2,'Abnormal value'],
+    [12,'Set a breakpoint inside the loop to inspect each update.',3,1,'Debugging a loop']
+  ];
+  for(const [chapter,loss,t,j,title] of gaps){
+    const state={chapter:chapter+1,pastScores:{[question]:[1,3]}};
+    const id=4*(window.GuestNetworks.course(chapter+1).first+t)+j;
+    assert.equal(mark(state,loss,[chapter]),title);
+    const restored=window.CleanProfile.copy(state);
+    assert.equal(restored.pastFocus[question][3],id);
+    assert.equal(restored.chapter,chapter+1);
+    assert.equal(plan.focus(restored,today,[id]).id,id);
+    assert.equal(plan.focus({...restored,chapter:3},today,[id]),null);
+  }
+  for(const chapter of [8,9,11]){
+    const state={chapter:chapter+1};
+    mark(state,'Explain where and why this does not work for all inputs or update the example.',[chapter]);
+    assert.equal(state.pastFocus,undefined);
+  }
+});
+
+test('a signed-in G11 plan targets the scheduled chapter without overwriting a different practice chapter',()=>{
+  window.ClassCloud={code:'synthetic',g12:false};
+  window.G11Plan={current:()=>({chapter:11,start:today,end:today+6,week:15})};
+  try{
+    const state={chapter:2};
+    assert.equal(mark(state,'Use a BYREF parameter.',[11]),'Parameters and return values');
+    const {scope}=window.G11Daily.current(state,today,true);
+    const course=window.GuestNetworks.course(12),skill=(course.first+1)*4+1;
+    const ids=[course.first*4,skill-1,course.first*4+8];
+    assert.deepEqual(choose(state,[skill],[24,28,32]),[24,28,32]);
+    assert.deepEqual(choose(scope,[skill],ids),[ids[0],skill,ids[2]]);
+    assert.equal(state.chapter,2);
+    assert.equal(window.ReviewSets.ready(state,today,'g11').item.topics[0],'parameters');
+    log(state,today,skill,false);
+    assert.equal(window.ReviewSets.ready(state,today,'g11'),null);
+    const legacy={pastFocus:{[question]:[today,1,3,1006]}};
+    assert.equal(window.ReviewSets.ready(legacy,today,'g11').item.topics[0],'parameters');
+  }finally{
+    delete window.ClassCloud;
+    delete window.G11Plan;
+  }
 });

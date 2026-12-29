@@ -8,7 +8,7 @@ const source=name=>readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'
 function tab(course,chapter,hash='#today'){
   const nodes=[],events=[],location={hash};
   const node=()=>({append(){},setAttribute(){},classList:{toggle(){}}});
-  const document={querySelector:s=>s.startsWith('#')?node():null,body:node(),
+  const document={querySelector:s=>s.startsWith('#')?node():null,querySelectorAll:()=>[],body:node(),
     addEventListener(){},createElement(tag){const n={...node(),tag};nodes.push(n);return n;}};
   const history={
     state:null,
@@ -16,7 +16,9 @@ function tab(course,chapter,hash='#today'){
     replaceState(entry,_,url){this.state=entry;location.hash=url;events.push('replace');}
   };
   const cloud={g12:course==='g12',paperWork(){assert.equal(course,'g11');return {};}};
-  const window={ClassCloud:cloud,LocalProfiles:{cloud:!!course},GuestNetworks:{topics:[],links:[]},
+  const window={ClassCloud:cloud,LocalProfiles:{cloud:!!course},
+    GuestNetworks:{topics:[],links:[],labelFor:c=>c>=2?'Chapter '+c:undefined,
+      hashFor:c=>c===3?'#g12':'#chapter-'+(c||1)},
     WeekOne:{items:[]},G12Week:{items:[],title:'Library systems'},G12Pending:{read(){}},addEventListener(){},
     PaperPack:{render(_,opts){window.view='g11';window.back=opts.back;}}};
   const sandbox=vm.createContext({window,document,history,location,chapter});

@@ -43,6 +43,18 @@ test('nested part labels preserve whitespace, empty fields and multi-line workin
     assert.deepEqual(Array.from(missing(q,raw)),[]);
   }
 });
+test('blank and table labels flag incomplete parts without reinterpreting older prose',()=>{
+  const q=items[0],parts=layout(q);
+  const values=['Blank 1: A\nBlank 3: C','B','C','Row 2: 8','D'];
+  assert.deepEqual(Array.from(missing(q,encode(parts,values))),['(a)','(d)(i)']);
+  values[0]='Blank 1: A\nBlank 2: B\nBlank 3: C\nBlank 4: D';
+  values[3]='Row 1: 7\nRow 2: 8\nRow 3: 16';
+  const raw=encode(parts,values);
+  assert.deepEqual(Array.from(missing(q,raw)),[]);
+  assert.deepEqual(Array.from(decode(parts,raw)),values);
+  values[0]='1) A 2) B 3) C 4) D';
+  assert.deepEqual(Array.from(missing(q,encode(parts,values))),[]);
+});
 test('multiple matches per row survive in a single answer string and incomplete rows are flagged',()=>{
   const q=items[6],parts=layout(q),values=['L1 -> R1, R6\nL3 -> R1','0','','Box 4 from the top'];
   assert.deepEqual(Array.from(decode(parts,encode(parts,values))),values);

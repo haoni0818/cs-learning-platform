@@ -432,8 +432,10 @@ window.SchoolNavigation = (() => {
     }
     if(!history.state?.csHomework&&el('sm-context').querySelector('.hw-heading'))el('sm-context').hidden=true;
     window.Revision?.leave();
-    el('practice-link').setAttribute('aria-current',open?'false':'page');
-    el('history-link').setAttribute('aria-current',open?'page':'false');
+    if(open)el('practice-link').removeAttribute('aria-current');
+    else el('practice-link').setAttribute('aria-current','page');
+    if(open)el('history-link').setAttribute('aria-current','page');
+    else el('history-link').removeAttribute('aria-current');
     el('study').classList.toggle('show-journal',open);
     el('desk').hidden = el('navigator').hidden = open;
     el('journal').hidden = !open;
@@ -508,8 +510,10 @@ window.SchoolNavigation = (() => {
     window.Revision?.leave();
     const destination=bank?'#bank':'#marking';
     if(location.hash!==destination)history.replaceState(history.state,'',destination);
-    el('queue-link').setAttribute('aria-current',bank?'false':'page');
-    el('bank-link').setAttribute('aria-current',bank?'page':'false');
+    if(bank)el('queue-link').removeAttribute('aria-current');
+    else el('queue-link').setAttribute('aria-current','page');
+    if(bank)el('bank-link').setAttribute('aria-current','page');
+    else el('bank-link').removeAttribute('aria-current');
     el('teacher-workspace').hidden=bank;
     el('bank-page').hidden=!bank;
     if (bank) el('catalogue').open=true;
