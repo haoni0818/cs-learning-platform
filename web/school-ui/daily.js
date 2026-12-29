@@ -370,7 +370,7 @@ window.Daily=(()=>{
     const done=btn(footer,'Done',()=>modal.close());
     modal.scrollTop=0;
     api('/v1/study-growth?view=checkin').then(g=>{
-      if(active()&&g.done&&g.day===path.day)tally.textContent='Checked in · '+g.streak+'-day streak';
+      if(active()&&g.done&&g.day===path.day)tally.textContent='Checked in · '+g.last28+' of last 28 days';
     }).catch(()=>{});
     // POST receipts omit live review dates and paper permissions. A reopened
     // challenge already has the current guided response from reload().

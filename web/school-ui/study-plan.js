@@ -213,8 +213,11 @@ window.StudyPlan=(()=>{
         path.setAttribute('fill',color);path.setAttribute('d',shape);svg.append(path);
       }
       mark.append(svg);
-      add(head,'strong','',d.streak?d.streak+'-day streak':'This week');
-      const state=add(head,'small','',d.done?'Checked in':'Practise to check in');
+      add(head,'strong','',d.total_days?
+        'This week '+d.week_done+'/'+d.week_goal+' · '+d.last28+' of last 28 days':'This week');
+      const state=add(head,'small','',d.done?'Checked in'+(d.streak>=2?' · '+d.streak+'-day run':''):
+        d.days_since_last>1&&d.last28?'One question today picks the rhythm back up — your history is kept':
+        'Practise to check in');
       state.dataset.done=String(d.done);
       const strip=div(bar,'sp-stamps');
       attendance.setAttribute('aria-label','Select a day to see your activity');

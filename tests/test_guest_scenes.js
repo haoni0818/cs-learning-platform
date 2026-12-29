@@ -22,7 +22,7 @@ function rate(state,day,known) {
   state.goalCards = GuestCards.calendar(state,day);
 }
 
-test('a question set or a rated card earns one day, with milestones at three and seven', () => {
+test('a question set or a rated card earns one day, with cumulative milestones at three and seven', () => {
   const state = {days:[20,20,21]};
   rate(state,20,true);
   assert.equal(view(state,21).current,2);
@@ -40,7 +40,7 @@ test('a question set or a rated card earns one day, with milestones at three and
   assert.equal(view(state,26).current,7);
   assert.deepEqual(view(copy(state),26).earned,['meadow','grove','starlight']);
   state.days.push(28);
-  assert.equal(view(state,28).current,1);
+  assert.equal(view(state,28).current,8); // cumulative: a gap never resets
 });
 
 test('future and malformed dates, an unrated card and a pending review cannot fill a gap', () => {
@@ -48,8 +48,10 @@ test('future and malformed dates, an unrated card and a pending review cannot fi
     sessions:{cardGoal:{day:40,ids:[0],results:[],pos:0}},reviews:{1:{day:39,due:40}}};
   assert.ok(GuestCards.record(state,3,43,false));
   for (const profile of [state,copy(state)]) {
-    assert.equal(view(profile,42).current,2);
-    assert.deepEqual(view(profile,42).earned,['meadow']);
+    // Three distinct valid days (39, 41, 42) unlock grove cumulatively;
+    // future/malformed entries add nothing.
+    assert.equal(view(profile,42).current,3);
+    assert.deepEqual(view(profile,42).earned,['meadow','grove']);
   }
 });
 

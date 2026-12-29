@@ -119,7 +119,7 @@
     tile.dataset.scene=id;
     art(add(tile,'span','scene-picture'),id);
     add(tile,'strong','',window.StudyScenes.titles[id]);
-    const reason=id==='coast'?'Topic complete':id==='grove'?'3-day streak':'7-day streak';
+    const reason=id==='coast'?'Topic complete':id==='grove'?'3 study days in total':'7 study days in total';
     const note=add(tile,'small','',reason+' · Unlocked');
     note.setAttribute('role','status');
     const apply=button(tile,'small-btn','Use scene',()=>{
@@ -2389,8 +2389,8 @@
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
-    const run=window.GoalWeek.streak(day(),state.days,cardDays());
-    const runLabel=run>=90?'90+ day streak':run+'-day streak';
+    const rhythm=window.GoalWeek.consistency(day(),state.days,cardDays());
+    const runLabel=rhythm.last28+' of last 28 days';
     add(end,'h2',unlock?'unlocked':'',unlock?'Weekly review unlocked!':
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
