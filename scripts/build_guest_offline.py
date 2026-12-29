@@ -78,8 +78,24 @@ def _render(bundle):
         if recall.count(module) != 1:
             raise ValueError("Unexpected Python module in public bundle")
         recall = recall.replace(module, "")
+    # teacher.html only exists in the class build. The entry is already
+    # guarded by window.ClassCloud, which the offline file never defines,
+    # but its literal href would trip the external-reference check below;
+    # stub it out like the Python modules above.
+    study = read("study.js")
+    teacher_entry = """  function teacherEntry(panel){
+    // teacher.html only exists in the class build; the guest bundle has no
+    // ClassCloud, so guests never see a dead link.
+    if(!window.ClassCloud)return;
+    const a=add(panel,'a','exit','Teacher sign in');
+    a.href='teacher.html';
+  }
+"""
+    if study.count(teacher_entry) != 1:
+        raise ValueError("Unexpected teacher entry in public bundle")
+    study = study.replace(teacher_entry, "  function teacherEntry(){}\n")
     script = ("window.GuestArt=" + json.dumps(art) + ";\n"
-              + recall + "\n" + read("study.js"))
+              + recall + "\n" + study)
     if "</style" in style.lower() or "</script" in script.lower() or "offline-bank" not in script:
         raise ValueError("The study client cannot be inlined safely")
     # Do not let a literal '<' in an exercise terminate the inert data block.

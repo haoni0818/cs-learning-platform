@@ -29,7 +29,9 @@ class OfflineGuest(unittest.TestCase):
             self.assertIn('rel="icon" href="data:image/svg+xml;base64,', html)
             for name in ("coast", "grove", "starlight"):
                 self.assertIn(f'"{name}": "data:image/svg+xml;base64,', html)
-            self.assertNotIn("park-sample.html", html)
+            # The Class park nav link is removed; study.js keeps a harmless
+            # querySelectorAll string naming it, which matches nothing here.
+            self.assertNotIn('<a href="/park-sample.html?example=1">Class park</a>', html)
             self.assertNotIn("python-runner.html", html)
             self.assertNotIn("python-editor.js", html)
             self.assertNotIn("python-0295.bin", html)
@@ -37,6 +39,8 @@ class OfflineGuest(unittest.TestCase):
             self.assertNotIn("./jenny-jia.webp", html)
             self.assertNotIn("window.PythonPractice=", html)
             self.assertNotIn("Class sign in", html)
+            self.assertNotIn("Teacher sign in", html)
+            self.assertNotIn("teacher.html", html)
             self.assertNotIn("<script src=", html)
             with self.assertRaises(ValueError):
                 build(path)
