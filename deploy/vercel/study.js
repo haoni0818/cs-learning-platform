@@ -1564,6 +1564,26 @@
       bankLink(app,'today');
       return;
     }
+    // P0-5: one main task first, same engine/rule table as the school
+    // surface (docs/TODAY-TASK.md). Goals and tabs below stay as detail.
+    if(window.TodayTask){
+      const list=[];
+      for(const row of personalDue(today).slice(0,window.TodayTask.DUE_CAP+2)){
+        const skill=skillFor(row.id);
+        if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,
+          open:()=>done?(openTab('mistakes'),home()):start('daily')});
+      }
+      if(!done&&planToday?.ids?.length)list.push({kind:'daily',id:'daily',
+        title:planToday.ids.length<3?'Daily practice':'Daily three',
+        open:()=>start('daily')});
+      const dueCards=cardPlan(today).ready.length;
+      if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
+        open:()=>reviewCards()});
+      const lastDay=state.days.length?Math.max(...state.days):null;
+      window.TodayTask.render(app,window.TodayTask.plan({candidates:list,context:{
+        allDone:done&&!list.length,isNew:!state.days.length&&!Object.keys(state.tries).length,
+        returning:lastDay!==null&&lastDay<today-1&&!done}}),item=>item.open?.());
+    }
     const refreshPlan=goals(today,done,planToday);
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);

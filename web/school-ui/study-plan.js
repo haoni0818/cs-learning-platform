@@ -886,10 +886,38 @@ window.StudyPlan=(()=>{
     const {assigned,pending}=homeworkItems();
     const hasWork=!!quickTask||!!assigned.length;
     primary.dataset.work=String(hasWork);
-    goals(primary);
-    homeworkCard(primary,assigned,pending);
     const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind)&&
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
+    // P0-5: one main task first (docs/TODAY-TASK.md). Goals/homework cards
+    // below stay as detail; Self-study remains the folded "other choices".
+    if(window.TodayTask){
+      const host=div(queue,'sp-main-task');primary.before(host);
+      const list=[];
+      const hw=nextAssignment(assigned);
+      if(hw)list.push({kind:'homework',id:hw.question_id,
+        title:label({topic:hw.focus_topic||hw.topic||hw.title||'Homework'}),
+        reason:source(hw)||undefined,open:()=>start(hw)});
+      const fb=freshMarks()[0];
+      if(fb)list.push({kind:'followup',id:fb.question_id,
+        title:'Fix '+(fb.focus_topic||fb.title||title(fb.question_id)),
+        open:()=>homework(fb,'today')});
+      for(const q of others.filter(q=>['retry','spaced','transfer'].includes(q.kind)))
+        list.push({kind:'verification',id:q.question_id,title:label(q),
+          reason:q.focus||q.reason||undefined,open:()=>start(q)});
+      if(today&&!today.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
+        reason:'Today’s three short questions · '+(today.completed||0)+' of 3 done',
+        open:()=>window.Daily.open()});
+      const dueCards=path?.focus?.cards?.due||0;
+      if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
+        open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
+      const done=!list.length&&!!today?.finished;
+      window.TodayTask.render(host,window.TodayTask.plan({candidates:list,
+        context:{allDone:done,isNew:!path&&!today,
+          nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}}),
+        item=>item.open?.());
+    }
+    goals(primary);
+    homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.
     // The check-in strip stays mounted when the plan or homework changes.

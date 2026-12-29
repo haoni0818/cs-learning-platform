@@ -132,7 +132,7 @@ def build(out, student_origin=None):
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
     modules = ("deploy/vercel/concept-book.js", "deploy/vercel/study-reminders.js",
-               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "deploy/vercel/week-one.js",
+               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/today-task.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
@@ -188,7 +188,7 @@ def build(out, student_origin=None):
                                         coach.replace(marker, payload)])
     files["recall.js"] = pin_python_runner(files["recall.js"], files["python-runner.html"])
     files["recall.js"] = pin_python_editor(files["recall.js"], files["python-editor.js"])
-    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
+    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"), _file("web/school-ui/today-task.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
                                     _file("deploy/vercel/first-steps.css"), _file("deploy/vercel/scenes.css"),
