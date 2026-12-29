@@ -94,6 +94,28 @@ test('both original homework rosters and weekly reports count receipts, never gr
   assert.equal(R.homework({...scope,today:week+2,report:failed}).status,'unavailable');
 });
 
+test('private Teams drafts combine both tasks once and never copy an identifier or a roster',()=>{
+  const R=setup().ReminderAudience;
+  const updated=goals.map(g=>g.code===a?g:{...g,card:true,daily:true,cardDay:today,dailyDay:today});
+  const extra={...report,due:'2027-01-03',title:'Do not include',byCode:{[a]:{submitted:false},[b]:{submitted:false}}};
+  const reports=[report,extra,report,{...extra,due:'2027-01-04',byCode:{[c]:{submitted:false}}}];
+  const drafts=R.drafts({...scope,codes:[a,b,c,a,d],goals:updated,reports});
+  assert.deepEqual(plain(drafts.map(x=>x.code)),[a,b]);
+  const [both,homework]=drafts.map(x=>x.message);
+  assert.equal(both.match(/#homework/g).length,1);
+  assert.match(both,/#today/);
+  assert.match(both,/due today and tomorrow/);
+  assert.doesNotMatch(homework,/#today/);
+  assert.match(homework,/due tomorrow/);
+  assert.doesNotMatch(both+homework,/CS-|Do not include|@/);
+  const partial=[{...updated[0],daily:true,dailyDay:today},...updated.slice(1)];
+  const [card]=R.drafts({...scope,goals:partial});
+  assert.match(card.message,/flashcard/);
+  assert.doesNotMatch(card.message,/Daily 3/);
+  assert.deepEqual(plain(R.drafts({...scope,goals:updated,attendance:null,reports:[null,{...extra,course:'g12'}]})),[]);
+  assert.deepEqual(plain(R.drafts({...scope,goals:updated,course:'g12',reports})),[]);
+});
+
 test('a teacher bundle without the G11 calendar keeps charts but excludes uncertain future work',async()=>{
   const w=setup();
   const sheet={year:2026,week:2,title:'Practice',open:true,due:'2027-01-07',total:8,received:[]};

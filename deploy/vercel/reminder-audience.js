@@ -100,5 +100,33 @@ window.ReminderAudience=(()=>{
       return code=>roster.has(code)?submitted.has(code):null;
     });
   }
-  return Object.freeze({daily,homework});
+  // One private draft per student per snapshot. The lookup code stays
+  // outside the message. Only include homework due today or tomorrow.
+  function drafts(options={}){
+    const {today,reports}=options;
+    const due=new Map(),checkIns=daily(options);
+    for(const code of checkIns.eligible){
+      const goal=options.goals.find(row=>row?.code===code&&row.course===options.course&&row.preview!==true);
+      due.set(code,{daily:[!goal.daily&&'Daily 3',!goal.card&&'a flashcard set'].filter(Boolean).join(' and ')});
+    }
+    for(const report of Array.isArray(reports)?reports:[]){
+      const deadline=date(report?.due);
+      if(deadline===null||deadline<today||deadline>today+1)continue;
+      for(const code of homework({...options,report}).eligible){
+        const tasks=due.get(code)||{};
+        tasks[deadline===today?'tonight':'tomorrow']=true;
+        due.set(code,tasks);
+      }
+    }
+    return Array.from(due,([code,tasks])=>{
+      const lines=['CS 9618 reminder'];
+      if(tasks.daily)lines.push('Finish today’s check-in with '+tasks.daily+' → https://learn9618.web.app/#today');
+      if(tasks.tonight||tasks.tomorrow){
+        const when=[tasks.tonight&&'today',tasks.tomorrow&&'tomorrow'].filter(Boolean).join(' and ');
+        lines.push('Submit your homework due '+when+' → https://learn9618.web.app/#homework');
+      }
+      return {code,message:lines.join('\n')};
+    });
+  }
+  return Object.freeze({daily,homework,drafts});
 })();

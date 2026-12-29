@@ -315,6 +315,38 @@ window.TeacherDashboard=(()=>{
       if(unverified)hint(body,'Assignments with missing dates or unverified receipts are excluded.');
       else if(!active)hint(body,'No homework is currently due.');
       hint(body,'Check-ins include make-ups toward five days. Homework counts once submitted, even after later edits.');
+      const drafts=R.drafts({...scope,goals:data.args.goals,attendance:data.attendance,reports:data.weeks});
+      if(!drafts.length)return;
+      const stale=()=>loading||!live()||M.today()!==today||course!==scope.course||Date.now()-checkedAt>300000;
+      const refreshHint='Refresh class before copying a reminder.';
+      if(stale())return hint(body,refreshHint);
+      const label=add(body,'label','td-picker');
+      add(label,'span','','Private Teams draft · '+drafts.length);
+      const picker=add(label,'select');
+      drafts.forEach(({code},i)=>{add(picker,'option','',code).value=String(i);});
+      const draft=add(body,'div');
+      const copy=button(body,'td-link','Copy message',async()=>{
+        if(!panel.isConnected||!panel.open||stale()){
+          status.textContent=refreshHint;
+          return;
+        }
+        const choice=picker.value;
+        let message;
+        try{
+          await navigator.clipboard.writeText(drafts[choice].message);
+          message='Copied. Check the recipient before pasting into a private Teams chat.';
+        }catch{message='Select and copy the text above.';}
+        if(choice===picker.value)status.textContent=message;
+      });
+      const status=hint(body,'');
+      status.setAttribute('role','status');
+      picker.onchange=()=>{
+        draft.replaceChildren();
+        for(const line of drafts[picker.value].message.split('\n'))add(draft,'p','td-hint',line);
+        copy.disabled=stale();
+        status.textContent=copy.disabled?refreshHint:'One draft per account. Only homework due today or tomorrow is included.';
+      };
+      picker.onchange();
     };
     panel.open=expanded;
   }
