@@ -83,7 +83,9 @@ def handler(default_db, port, gateway=None, identity=None):
                     return self.respond(200,{**gateway.runtime.report(),'tool_calling_enabled':gateway.tool_calling,'tool_activity':gateway.tool_stats.report()} if gateway else {'scope':'disabled','notes':['External model calls disabled in this mode. No provider usage measured.']})
                 if path=='/api/eval-summary' and self.role()=='teacher':
                     from eval_dashboard import summary
-                    return self.respond(200,summary())
+                    try:payload=summary()
+                    except (OSError,ValueError,KeyError,TypeError):return self.respond(503,{'error':'Evaluation summary unavailable'})
+                    return self.respond(200,payload)
                 if path=='/api/study-summary' and self.role()=='teacher':
                     return self.respond(200,study_planner.class_summary(db_path,self.roster))
                 if path=='/api/study-session' and self.role() in self.roster:

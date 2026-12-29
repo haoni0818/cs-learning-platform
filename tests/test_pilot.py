@@ -98,7 +98,14 @@ class PilotHTTP(unittest.TestCase):
         self.assertEqual(self.call('/api/activities/create',t,p)[0],400)
         status,a,_=self.call('/api/activities/create',t,{**p,'learner':'pupil-a'});self.assertEqual(status,201);self.assertEqual(self.call('/api/activities/start',s,{'id':a['id']})[0],200)
         self.assertEqual(self.call('/api/question-tutor',s,{'question_id':'demo-d1','message':'Help'})[0],403)
-        self.assertEqual(self.call('/api/eval-summary',s)[0],404);r=self.call('/api/eval-summary',t)[1];self.assertEqual(r['grading']['abstained'],11);self.assertEqual(r['evidence_scope'],'synthetic_offline')
+        self.assertEqual(self.call('/api/eval-summary',s)[0],404)
+        code,r,_=self.call('/api/eval-summary',t)
+        if (ROOT/'eval_data'/'offline_v019.json').exists():
+            self.assertEqual(code,200);self.assertEqual(r['grading']['abstained'],11);self.assertEqual(r['evidence_scope'],'synthetic_offline')
+        else:self.assertEqual((code,r),(503,{'error':'Evaluation summary unavailable'}))
+        from unittest.mock import patch
+        with patch('eval_dashboard.summary',side_effect=FileNotFoundError):self.assertEqual(self.call('/api/eval-summary',t)[:2],(503,{'error':'Evaluation summary unavailable'}))
+        with patch('eval_dashboard.summary',return_value={'ok':True}):self.assertEqual(self.call('/api/eval-summary',t)[:2],(200,{'ok':True}))
     def test_logout_and_disable(self):
         token=self.login('pupil-a');self.assertEqual(self.call('/api/logout',token,{})[0],200);self.assertIsNone(self.call('/api/view',token)[1]['role'])
         token=self.login('pupil-a');self.ident.disable('pupil-a');self.assertIsNone(self.call('/api/view',token)[1]['role'])

@@ -30,6 +30,8 @@ venv/
 *.webm
 *.jsonl
 *.json
+# Fixed synthetic offline baseline only; no classroom data.
+!/eval_data/offline_v019.json
 !/bank_data/exam_points_v1.json
 !/bank_data/paper_chapters_v1.json
 # Local-only Firestore test configuration with no account or project credentials.
