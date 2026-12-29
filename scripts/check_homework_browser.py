@@ -52,6 +52,17 @@ def step(page, number):
     expect(page.locator(".hw-steps [aria-current]")).to_have_text(str(number))
 
 
+def toggle_pair(page, left, right):
+    board = page.locator(".hw-scan-keys")
+    board.locator(".sd-left").nth(left-1).click()
+    board.locator(".sd-right").nth(right-1).click()
+
+
+def expect_pairs(page, count):
+    expect(page.locator(".hw-scan-keys svg path")).to_have_count(count)
+    expect(page.locator(".hw-match input:checked")).to_have_count(count)
+
+
 def paper(page, base, new_page):
     user = ui.account("CS-AAAABBBB", "g11")
     seed_paper(page, user)
@@ -90,14 +101,43 @@ def paper(page, base, new_page):
     step(page, 7)
     size(page, 390)
     page.wait_for_selector(".pp-view canvas[data-ready]")
-    expect(page.locator(".hw-scan-keys span")).to_have_count(14)
+    board = page.locator(".hw-scan-keys")
+    expect(board.locator("span")).to_have_count(14)
+    expect(board.locator(".sd-left")).to_have_count(4)
+    expect(board.locator(".sd-right")).to_have_count(6)
     ui.click(page, "View part (d)")
     assert page.locator(".pp-view").evaluate("el=>el.scrollTop > el.scrollHeight*0.5")
     ui.click(page, "View part (a)")
     page.locator(".pp-answer-line label").click()
-    expect(page.locator(".hw-match :checked")).to_have_count(0)
-    for opt in ("L1 to R6", "L1 to R1", "L4 to R4"):
-        page.get_by_label(opt, exact=True).check()
+    expect_pairs(page, 0)
+    expect(page.locator(".hw-match")).to_be_hidden()
+    board.locator(".sd-left").nth(1).drag_to(board.locator(".sd-right").nth(2))
+    expect_pairs(page, 1)
+    expect(area).to_have_value("(a) L2 -> R3")
+    expect(board.locator(".sd-left[aria-pressed=true]")).to_have_count(0)
+    ui.click(page, "Remove L2 to R3")
+    expect_pairs(page, 0)
+    expect(area).to_have_value("")
+    toggle_pair(page, 1, 6)
+    toggle_pair(page, 1, 1)
+    expect_pairs(page, 2)
+    expect(area).to_have_value("(a) L1 -> R1, R6")
+    # A right box may be shared. Removing one line must preserve the others.
+    toggle_pair(page, 4, 6)
+    expect_pairs(page, 3)
+    expect(area).to_have_value("(a) L1 -> R1, R6\nL4 -> R6")
+    toggle_pair(page, 1, 6)
+    expect_pairs(page, 2)
+    expect(area).to_have_value("(a) L1 -> R1\nL4 -> R6")
+    # Edits in the alternative grid must redraw the same on-paper board.
+    page.locator(".hw-match-grid summary").click()
+    expect(page.get_by_label("L4 to R6", exact=True)).to_be_checked()
+    page.get_by_label("L4 to R6", exact=True).uncheck()
+    page.get_by_label("L4 to R4", exact=True).check()
+    page.get_by_label("L1 to R6", exact=True).check()
+    expect_pairs(page, 3)
+    expect(area).to_have_value("(a) L1 -> R1, R6\nL4 -> R4")
+    page.locator(".hw-match-grid summary").click()
     page.get_by_label("Box 2", exact=True).check()
     ui.click(page, "Clear choice")
     expect(page.locator(".hw-choice :checked")).to_have_count(0)
@@ -107,7 +147,7 @@ def paper(page, base, new_page):
     ui.click(page, "Plain text")
     expect(area).to_have_value("(a) L1 -> R1, R6\nL4 -> R4\n(d) Box 3 from the top")
     ui.click(page, "By part")
-    expect(page.locator(".hw-match :checked")).to_have_count(3)
+    expect_pairs(page, 3)
     expect(page.get_by_label("Box 3", exact=True)).to_be_checked()
     page.locator(".hw-paper-group textarea").first.fill("Step one\n  Step two")
     step(page, 8)
@@ -122,7 +162,9 @@ def paper(page, base, new_page):
     ui.sign_in(other, base, user, first=False, route="homework")
     expect(other.locator("#pp-answer")).to_have_value("(d)(i) Working")
     step(other, 7)
-    expect(other.locator(".hw-match :checked")).to_have_count(3)
+    expect_pairs(other, 3)
+    expect(other.locator("#pp-answer")).to_have_value(
+        "(a) L1 -> R1, R6\nL4 -> R4\n(b) Step one\n  Step two\n(d) Box 3 from the top")
     expect(other.locator(".hw-paper-group textarea").first).to_have_value("Step one\n  Step two")
     expect(other.get_by_label("Box 3", exact=True)).to_be_checked()
     step(other, 8)

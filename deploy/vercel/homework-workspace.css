@@ -164,6 +164,24 @@ body:has(.hw-question-head) header nav{min-height:58px}
 .hw-paper-source .pp-view{position:relative}
 .hw-scan-keys{position:absolute;top:0;left:0;aspect-ratio:1429/3138;pointer-events:none;user-select:none;container-type:inline-size}
 .hw-scan-keys span{position:absolute;transform:translate(-50%,-50%);background:#066755;color:white;border-radius:4px;font-weight:700;font-size:clamp(9px,2.4cqw,18px);padding:1px 2px;line-height:1.15}
+.hw-wire svg path{stroke-linecap:round;stroke-width:clamp(2px,.42cqw,4px);vector-effect:non-scaling-stroke}
+.hw-wire.sd-layer button.sd-port{border-radius:2px;box-shadow:none;cursor:pointer;touch-action:manipulation}
+.hw-wire .sd-port:before{content:"";position:absolute;inset-block:-1.06cqw}
+.hw-wire .sd-left:before{left:-6.5cqw;right:-1.4cqw}
+.hw-wire .sd-right:before{left:-1.4cqw;right:-6.5cqw}
+@media (hover:none){.hw-wire .sd-port:hover:not(.sd-active,:focus-visible){outline:none}}
+.hw-wire.sd-layer button.sd-port:is(:focus-visible,.sd-active){outline:2px solid var(--cord);background:#00846a12}
+.hw-wire .sd-port:after{box-sizing:border-box;min-width:7px;min-height:7px}
+.hw-wire .sd-left:after{right:0;transform:translate(50%,-50%)}
+.hw-wire .sd-right:after{left:0;transform:translate(-50%,-50%)}
+.hw-links .pp-note{margin:4px 0 6px}
+.hw-link-status{color:var(--leaf);font-size:13px;font-weight:600;line-height:1.5}
+.hw-link-list{display:flex;gap:6px;flex-wrap:wrap}
+.hw-link-list:not(:empty){margin-top:8px}
+.hw-link-list button.hw-unlink{padding:6px 10px;min-height:36px;border-radius:9px;background:#e8f5ef;color:var(--leaf);font-size:14px;font-weight:600}
+.hw-link-list button.hw-unlink:hover{background:#d5ecdf}
+.hw-match-grid summary{cursor:pointer;width:fit-content;color:var(--leaf);font-size:14px;font-weight:600;padding:9px 0}
+.hw-match-grid+.sd-credit{margin-top:2px}
 .hw-match{width:100%;border-collapse:collapse;table-layout:fixed;margin:10px 0;font-size:13px;text-align:center;background:#fafdfc}
 .hw-match :is(th,td){padding:0;border:1px solid var(--line)}
 .hw-match th{height:30px;color:var(--leaf);background:#eaf5f2}

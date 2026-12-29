@@ -92,25 +92,28 @@ window.PaperParts=(()=>{
       !values[i].trim()||(kind==='match'&&values[i].split('\n').length<4)?[tag]:[]);
   }
 
-  // The letters indicate positions, not correctness. Position markers sit
-  // outside the printed boxes and move with the paper when zooming.
+  // Box centres on the reviewed 1429 x 3138 scan, in printed order.
+  const leftY=[327,454,580,707],rightY=[201,327,454,580,707,833];
   function markers(frame,canvas,add){
     const layer=add(frame,'div','hw-scan-keys');
-    layer.setAttribute('aria-hidden','true');
     const place=(prefix,x,ys)=>ys.forEach((y,i)=>{
       const tag=add(layer,'span','',prefix+(i+1));
+      tag.setAttribute('aria-hidden','true');
       tag.style.left=x/1429*100+'%';
       tag.style.top=y/3138*100+'%';
     });
-    place('L',129,[328,454,581,708]);
-    place('R',770,[201,328,454,581,707,833]);
+    place('L',129,leftY);
+    place('R',1299,rightY);
     place('',186,[2119,2177,2236,2295]);
     layer.style.width=canvas.style.width;
+    return layer;
   }
-  function matrix(host,text,add){
+  function matrix(host,text,add,button,layer,area){
     const selected=matches(text);
-    add(host,'p','pp-note','For each left box, select all matching right boxes. Both lists run from top to bottom.');
-    const table=add(host,'table','hw-match');
+    const editors=window.AnswerEditors;
+    const grid=add(host,'details','hw-match-grid');
+    add(grid,'summary','','Use checkbox grid');
+    const table=add(grid,'table','hw-match');
     table.setAttribute('aria-label','Match left and right boxes');
     const titles=add(add(table,'thead'),'tr');
     add(titles,'td','','');
@@ -127,6 +130,47 @@ window.PaperParts=(()=>{
         cells.push(box);
       }
       inputs.push(cells);
+    }
+    if(editors?.linkBoard){
+      const wire=add(layer,'div','sd-layer hw-wire');
+      wire.setAttribute('role','group');
+      wire.setAttribute('aria-label','Part (a). Select a left box and then a right box. Repeat a pair to remove it.');
+      const panel=add(host,'div','hw-links');
+      grid.before(panel);
+      add(panel,'p','pp-note','Tap a left box on the paper, then a right box. You can connect each box more than once.');
+      const status=add(panel,'div','hw-link-status');
+      status.setAttribute('role','status');
+      const list=add(panel,'div','hw-link-list');
+      editors.credit?.(host,'Matching tool');
+      const locked=()=>area.disabled||area.readOnly||!wire.isConnected||host.closest('fieldset').disabled;
+      function toggle(i,j){
+        if(locked())return;
+        const cell=inputs[i][j];
+        cell.checked=!cell.checked;
+        cell.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      // The accessible grid is the single source of truth, including for
+      // old drafts. Every edit goes through the same guarded input event.
+      const scale=1000/1429;
+      const boxes=(x,w,ys)=>ys.map(y=>({x:x*scale,y:(y-47)*scale,w:w*scale,h:94*scale}));
+      const board=editors.linkBoard(wire,area,boxes(173,339,leftY),boxes(814,441,rightY),3138*scale,false,{
+        locked,toggle,
+        pairs:()=>inputs.flatMap((row,i)=>row.flatMap((cell,j)=>cell.checked?[[i,j]]:[])),
+        render(pairs,from){
+          status.textContent=from!==null?'L'+(from+1)+' selected. Choose a right box.':
+            pairs.length?'Repeat a pair or tap × to remove a line.':'No connections yet.';
+          list.replaceChildren();
+          for(const [i,j] of pairs){
+            const a='L'+(i+1),b='R'+(j+1);
+            const remove=button(list,'hw-unlink',a+' → '+b+' ×',()=>toggle(i,j));
+            remove.setAttribute('aria-label','Remove '+a+' to '+b);
+          }
+        }
+      });
+      table.addEventListener('input',board.redraw);
+    }else{
+      grid.open=true;
+      add(host,'p','pp-note','For each left box, select all matching right boxes.');
     }
     return ()=>inputs.map((row,i)=>{
       const chosen=row.flatMap((box,j)=>box.checked?['R'+(j+1)]:[]);
@@ -170,7 +214,7 @@ window.PaperParts=(()=>{
       });
       link.setAttribute('aria-label','View part '+tag);
     }
-    if(parts[0][4]==='match')markers(frame,canvas,add);
+    const layer=parts[0][4]==='match'?markers(frame,canvas,add):null;
     const box=add(area.parentNode,'fieldset','hw-paper-parts');
     box.setAttribute('aria-label','Answer by part');
     const top=add(area.parentNode,'div','hw-paper-mode');
@@ -182,6 +226,7 @@ window.PaperParts=(()=>{
       else plain();
     });
     function plain(){
+      layer?.querySelector('.hw-wire')?.remove();
       box.hidden=true;area.hidden=toolsRow.hidden=false;
       label.htmlFor=area.id;
       toggle.textContent='By part';
@@ -202,8 +247,8 @@ window.PaperParts=(()=>{
         add(title,'strong','',tag);
         add(title,'span','',name);
         add(title,'small','',points+(points===1?' mark':' marks'));
+        if(kind==='match')return matrix(group,values[i],add,button,layer,area);
         group.addEventListener('focusin',()=>reveal(i));
-        if(kind==='match')return matrix(group,values[i],add);
         if(kind==='choice')return choice(group,values[i],add,button);
         const field=add(group,'textarea');
         field.rows=kind||1;field.value=values[i];
@@ -216,10 +261,11 @@ window.PaperParts=(()=>{
       else label.removeAttribute('for');
       box.oninput=()=>{
         const next=readers.map(read=>read());
-        area.value=encode(parts,next);
+        const encoded=encode(parts,next);
+        area.value=encoded;
         area.dispatchEvent(new Event('input',{bubbles:true}));
         const restored=decode(parts,area.value);
-        if(!restored||next.some((value,i)=>value.trim()&&value!==restored[i])){
+        if(area.value!==encoded||!restored||next.some((value,i)=>value.trim()&&value!==restored[i])){
           plain();
           area.focus();
         }
