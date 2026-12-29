@@ -297,6 +297,12 @@ service cloud.firestore {
       match /questions/{qid} {
         allow get: if reader() && validId(qid);
       }
+      // Question text and coordinates only. Use the same per-question gate
+      // as the image, never grant student writes, lists or access to schemes.
+      match /textLayers/{qid} {
+        allow get: if reader() && validId(qid)
+          && exists(/databases/$(database)/documents/paperBanks/$(release)/questions/$(qid));
+      }
       // This private receipt only records that the learner chose to check
       // an attempt. No answers or scores, and no class list of attempts.
       match /attempts/{uid}/questions/{qid} {

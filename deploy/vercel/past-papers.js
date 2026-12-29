@@ -54,7 +54,7 @@ window.PastPapers=(()=>{
       });
     }
   }
-  function pages(host,images,title,failed){
+  function pages(host,images,title,failed,questionId){
     if(!Array.isArray(images)||!images.length)throw Error();
     const sizes=images.map(url=>{
       if(typeof url!=='string'||url.length>760000||!url.startsWith('data:image/webp;base64,'))throw Error();
@@ -67,7 +67,11 @@ window.PastPapers=(()=>{
     frame.setAttribute('role','region');
     frame.setAttribute('aria-label',title);
     for(const [i,url] of images.entries()){
-      const image=add(frame,'img');
+      // Two reviewed scans append an unrelated question below the table.
+      // Keep the original dimensions for saved pins and text coordinates.
+      const trim=(questionId==='9618_s21_11_q8'||questionId==='9618_s21_13_q8')&&
+        images.length===1&&sizes[i].width===1327&&sizes[i].height===2845;
+      const image=add(trim?add(frame,'div','past-trim'):frame,'img');
       image.alt=title+' · Page '+(i+1)+' of '+images.length;
       image.width=sizes[i].width;image.height=sizes[i].height;
       if(i)image.loading='lazy';
@@ -204,7 +208,7 @@ window.PastPapers=(()=>{
       return body;
     }
     for(const [page,image] of pages.entries()){
-      const sheet=add(frame,'div','past-sheet');
+      const sheet=add(image.parentNode,'div','past-sheet');
       sheets.push(sheet);sheet.append(image);
       layers.push(add(sheet,'div','past-ink'));
       image.draggable=false;
@@ -430,7 +434,7 @@ window.PastPapers=(()=>{
           const frame=question.hidden?reference:question;
           zoom.textContent=frame.classList.toggle('past-wide')?'Fit width':'Enlarge';
         });
-        const question=pages(reader,images,'Original question',unavailable);
+        const question=pages(reader,images,'Original question',unavailable,q.id);
         function show(marking){
           original.setAttribute('aria-pressed',String(!marking));
           scheme?.setAttribute('aria-pressed',String(marking));
@@ -442,6 +446,16 @@ window.PastPapers=(()=>{
         download(reader,files);
         const response=add(content,'div','past-response');
         if(q.locked){
+          // Homework locks protect the answer key and submission route.
+          // Students can still read and select the original question text.
+          if(!teacher&&window.ConceptBook?.paper&&question.querySelectorAll){
+            const layers=[...question.querySelectorAll('img')].map(image=>{
+              const sheet=add(image.parentNode,'div','past-sheet');
+              sheet.append(image);
+              return add(sheet,'div','past-ink');
+            });
+            window.ConceptBook.paper({frame:question,host:tools,item:{id:q.id},layers});
+          }
           add(response,'strong','','G11 homework');
           add(response,'p','past-sub',homework?'Open Homework to submit this question and review returned marks.':
             'This mark scheme is reserved for returned G11 homework.');

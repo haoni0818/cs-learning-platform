@@ -51,6 +51,9 @@
 .past-sheet{position:relative;width:100%}
 .past-sheet+.past-sheet{border-top:1px solid var(--past-line)}
 .past-wide .past-sheet{width:190%}
+.past-trim{aspect-ratio:1327/720;min-height:0;overflow:clip;width:100%}
+.past-wide .past-trim{width:190%}
+.past-pages.past-wide .past-trim :is(.past-sheet,img){width:100%}
 .past-pages.past-wide .past-sheet img{width:100%}
 .past-ink{position:absolute;inset:0;pointer-events:none;z-index:2}
 .past-reader:has(.past-writing[hidden]) :is(.cb-tool,.past-ink){display:none}

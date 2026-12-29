@@ -11,7 +11,8 @@ window.TeacherHomeworkSeries=(()=>{
   // checked latest receipts, joined to the current, non-test roster.
   function firstWeek(course,codes){
     const junior=course==='g11';
-    const header={year:2026,week:1,title:junior?'Original past papers':'Library systems'};
+    const header={year:2026,week:1,title:junior?'Original past papers':'Library systems',
+      open:true,due:window.WeekOneReceipts?.dueFor?.(course)};
     try{
       const current=(junior?window.PaperTeacher:window.G12Teacher).trend();
       if(!current)return {...header,unavailable:true};
@@ -59,8 +60,12 @@ window.TeacherHomeworkSeries=(()=>{
     const weekly=weeks??[{year:null,week:null,title:'Weekly assignments',unavailable:true}];
     const sheets=[firstWeek(course,codes),...weekly];
     return sheets.map(s=>{
-      const {year,week,title,total=null,unavailable=false,checksUnavailable=false}=s;
+      const {year,week,title,open,due,total=null,unavailable=false,checksUnavailable=false}=s;
       const key=week?year+'-w'+week:null;
+      // Numbering alone does not identify a scheduled revision assignment.
+      const plan=course==='g11'&&year===2026&&window.G11Plan?.weeks?.[week-1];
+      const startsAt=plan&&plan.due===due&&(week===1||plan.title===title)?
+        window.G11Plan.iso(plan.start):s.startsAt;
       const receipts=new Map((s.received||[]).map(v=>[v.code,v]));
       const byCode=Object.fromEntries(codes.map(code=>{
         const v=receipts.get(code);
@@ -68,7 +73,7 @@ window.TeacherHomeworkSeries=(()=>{
         const demonstrated=!unavailable&&!checksUnavailable&&typeof v?.demonstrated==='boolean'?v.demonstrated:null;
         return [code,{submitted,graded,mark:v?.mark??null,max:total,demonstrated}];
       }));
-      return totals({course,key,year,week,title,total,unavailable,checksUnavailable},byCode);
+      return totals({course,key,year,week,title,open,due,startsAt,total,unavailable,checksUnavailable},byCode);
     }).sort((a,b)=>(a.year??Infinity)-(b.year??Infinity)||a.week-b.week);
   }
 

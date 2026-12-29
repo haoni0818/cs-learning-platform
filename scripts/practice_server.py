@@ -57,7 +57,25 @@ def attach_recall(assets, source):
     sheet = raw.decode('utf-8').replace(
         "location.hash='ch'+choose.value", "history.replaceState(null,'','#ch'+choose.value)")
     sheet = sheet.replace('<nav>', '<nav><a href="./">← Practice</a>', 1)
+    # The reviewed file is read-only. Add a cross-reference next to the
+    # signed-number rules without modifying the source or its checksum.
+    marker = '<div class="pair"><dt>Character sets</dt>'
+    if sheet.count(marker) != 1:
+        raise ValueError('Expected one Chapter 1 character sets entry.')
+    shifts = (
+        '<div class="pair"><dt>Logical and arithmetic shifts</dt><dd>'
+        'Both right shifts discard bits at the right end. '
+        '<span class="shift-pair"><span><strong>Logical right shift</strong> fills each gap on the left with 0.</span>'
+        '<span><strong>Arithmetic right shift</strong> copies the original sign bit into each gap.</span></span>'
+        'Both left shifts discard bits on the left and fill with zeros on the right. '
+        'A cyclic shift wraps bits to the opposite end. '
+        '<a href="./notes.html#shifts">Compare shifts (4.3)</a></dd></div>'
+    )
+    sheet = sheet.replace(marker, shifts + marker, 1)
     sheet = sheet.replace('</style>', 'nav a{color:#096451;font-weight:600;white-space:nowrap}'
+                          '.shift-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));'
+                          'gap:6px 16px;margin:6px 0}.shift-pair strong,#ch1 .pair a{color:var(--accent)}'
+                          '@media print{#ch1 .pair{padding:4px 0}#ch1 .pair a{display:none}.shift-pair{margin:0}}'
                           '@media(max-width:620px){nav a{font-size:14px}nav button{font-size:14px;padding:6px}}'
                           '#ch1[hidden]~.examples{display:none}@media print{.examples{display:none}}'
                           '</style>', 1)

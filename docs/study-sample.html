@@ -19,6 +19,21 @@ h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
 span{margin-right:10px;color:#237860;font-size:14px;font-variant-numeric:tabular-nums}
 p{margin:0;color:#425d55}
 b{display:block;font-size:15px;font-weight:660;margin-top:12px;font-variant-numeric:tabular-nums;color:#125944}
+.shift-note{grid-column:1/-1;background:#fff;border-radius:18px;border:1px solid #92c4b3;padding:20px 24px;scroll-margin:12px}
+.shift-note h2{font-size:21px}
+.shift-note h2 span{display:block;margin-bottom:3px;font-weight:600;font-size:13px}
+.shift-note dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;margin:14px 0}
+.shift-note dl div{background:#eff5f6;border-radius:12px;padding:12px 15px}
+.shift-note dl div+div{background:#e3f5ed}
+.shift-note dt{font-weight:700}
+.shift-note dd{margin:4px 0 0}
+.shift-note code{white-space:nowrap;font:600 1em/1.5 Consolas,monospace}
+.shift-note dd code{display:block;font-size:19px;letter-spacing:.065em;margin-top:3px}
+.shift-note mark{background:#ffe19a;color:#462c02;border-radius:3px}
+.shift-note strong{color:#125944}
+.shift-note p+p{margin-top:8px}
+@media(max-width:650px){.shift-note{padding:16px}.shift-note dd code{font-size:17px}}
+@media print{.shift-note{break-inside:avoid}}
 footer{font-size:13px;padding:24px 0;color:#526e63}
 @media(max-width:650px){section{grid-template-columns:1fr}article{padding:18px}body{padding:0 16px}}
 @media print{body{background:white;padding:0;font-size:12pt}header a{display:none}article{break-inside:avoid}}
@@ -33,14 +48,49 @@ footer{font-size:13px;padding:24px 0;color:#526e63}
 <p class="kicker">Cambridge 9618 · Chapter 1 revision</p>
 <h1>Information representation</h1>
 <section aria-label="Six quick reminders">
-  <article><h2><span>01</span>Storage units</h2><p>One kB holds 1,000 bytes. One KiB holds 1,024. A 1,010-byte file fits in only one of them.</p><b>1 KiB leaves 14 bytes free.</b></article>
-  <article><h2><span>02</span>Signed numbers</h2><p>In eight-bit two’s complement the first bit has weight −128. The other seven keep their usual positive weights.</p><b>10000101₂ = −128 + 4 + 1 = −123</b></article>
-  <article><h2><span>03</span>Character encoding</h2><p>UTF-8 uses different numbers of bytes for different characters. Each letter in AB uses one byte. € uses three.</p><b>AB€ takes 1 + 1 + 3 = 5 bytes.</b></article>
-  <article><h2><span>04</span>Bitmap images</h2><p>A 4 × 4 bitmap has 16 pixels. At two bits per pixel, the pixel data takes 32 bits before any header.</p><b>32 bits ÷ 8 = 4 bytes</b></article>
-  <article><h2><span>05</span>Digital sound</h2><p>A sample rate of 2 kHz means 2,000 samples per second for each channel. Two milliseconds is 0.002 seconds.</p><b>2,000 × 0.002 = 4 samples per channel</b></article>
-  <article><h2><span>06</span>Run-length encoding</h2><p>Count consecutive symbols. A new run starts each time the symbol changes, even if it appeared earlier.</p><b>GGGPPGG → 3G 2P 2G</b></article>
+  <article>
+    <h2><span>01</span>Storage units</h2>
+    <p>Decimal prefixes use powers of 10. Binary prefixes use powers of 2. Compare the same step in each system.</p>
+    <b>1 kB = 10³ bytes = 1,000 bytes<br>1 KiB = 2¹⁰ bytes = 1,024 bytes</b>
+  </article>
+  <article>
+    <h2><span>02</span>Signed numbers</h2>
+    <p>In eight-bit two’s complement, the leftmost bit has weight −128. Show the carries when adding. Overflow occurs if the result falls outside −128 to +127.</p>
+    <b>10000101₂ = −128 + 4 + 1 = −123</b>
+  </article>
+  <aside id="shifts" class="shift-note" aria-labelledby="shift-title">
+    <h2 id="shift-title"><span>1.1 Data representation · 4.3 Bit manipulation</span>Logical and arithmetic shifts</h2>
+    <p>Shift <code>10110000</code> two places to the right. Both methods discard the two rightmost bits. What fills the gaps on the left?</p>
+    <dl>
+      <div><dt>Logical right shift</dt><dd>Fill each gap with a zero.<code><mark>00</mark>101100</code></dd></div>
+      <div><dt>Arithmetic right shift</dt><dd>Copy the original sign bit into each gap.<code><mark>11</mark>101100</code></dd></div>
+    </dl>
+    <p>In two’s complement, −80 becomes −20 with an arithmetic right shift. Zero fill gives +44. If the original sign bit is 0, both results match.</p>
+    <p>Both <strong>left shifts</strong> discard bits from the left and fill the right with zeros. Each place doubles the value if the result fits.</p>
+    <p>In a <strong>cyclic shift</strong>, bits leaving one end return at the other. Rotate <code>10110000</code> left once to get <code>0110000<mark>1</mark></code>.</p>
+  </aside>
+  <article>
+    <h2><span>03</span>Character encoding</h2>
+    <p>ASCII uses 7 bits. Extended ASCII uses 8. Unicode assigns code points to characters across many languages. UTF-8 stores each code point in one to four bytes.</p>
+    <b>In UTF-8, AB€ takes 1 + 1 + 3 = 5 bytes.</b>
+  </article>
+  <article>
+    <h2><span>04</span>Bitmap images</h2>
+    <p>Raw bytes per frame = width × height in pixels × bytes per pixel. Divide the colour depth by 8 only if given in bits. For a silent clip, multiply by the frame count.</p>
+    <b>4 × 4 pixels × 2 bytes × 3 frames = 96 bytes</b>
+  </article>
+  <article>
+    <h2><span>05</span>Digital sound</h2>
+    <p>A higher sampling rate captures faster changes. More bits per sample give finer amplitude levels and reduce quantisation error. Count every channel.</p>
+    <b>2,000 samples/s × 0.002 s × 8 bits × 2 channels = 64 bits</b>
+  </article>
+  <article>
+    <h2><span>06</span>Run-length encoding</h2>
+    <p>Store each run of identical symbols as a count and a symbol. This is lossless because the original sequence can be rebuilt exactly. Short runs can increase file size.</p>
+    <b>GGGPPGG → 3G 2P 2G</b>
+  </article>
 </section>
 </main>
-<footer>Offline study sheet · No accounts or saved progress</footer>
+<footer>Cambridge 9618 · Paper 1 · Information representation</footer>
 </body>
 </html>

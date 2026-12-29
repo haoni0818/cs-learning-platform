@@ -31,6 +31,22 @@ class PublicStudy(unittest.TestCase):
             self.assertNotIn("STUDENT_LOGIN", html)
             self.assertNotIn("Class sign in", html)
             self.assertIn("park-sample.html?example=1", (out / "notes.html").read_text("utf-8"))
+            notes = (out / "notes.html").read_text("utf-8")
+            self.assertEqual(notes.count('<article>'), 6)
+            shifts = notes.split('id="shifts"', 1)[1].split('</aside>', 1)[0]
+            self.assertLess(notes.index('Signed numbers'), notes.index('id="shifts"'))
+            self.assertLess(notes.index('id="shifts"'), notes.index('Character encoding'))
+            self.assertIn('4.3 Bit manipulation', shifts)
+            self.assertIn('discard the two rightmost bits', shifts)
+            self.assertIn('original sign bit', shifts)
+            comparison = shifts.split('<dl>', 1)[1].split('</dl>', 1)[0]
+            logical, arithmetic = comparison.split('<div>')[1:]
+            self.assertIn('Logical right shift', logical)
+            self.assertIn('<mark>00</mark>101100', logical)
+            self.assertIn('Arithmetic right shift', arithmetic)
+            self.assertIn('<mark>11</mark>101100', arithmetic)
+            self.assertIn('cyclic shift', shifts)
+            self.assertIn('0110000<mark>1</mark>', shifts)
             self.assertIn("script-src 'sha256-", (out / "park-sample.html").read_text("utf-8"))
             self.assertFalse(json.loads((out / "vercel.json").read_text("utf-8"))["cleanUrls"])
             data = json.loads((out / "bank.json").read_text("utf-8"))

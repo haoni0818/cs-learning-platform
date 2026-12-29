@@ -271,6 +271,53 @@ window.TeacherDashboard=(()=>{
       add(b,'strong','',value);add(b,'small','',help);
     }
   }
+  function reminderPreview(expanded){
+    const R=window.ReminderAudience;
+    if(!R||loading||data.pending)return;
+    const panel=add(reports,'details','td-box td-history td-reminders');
+    add(panel,'summary','','Preview reminders');
+    const body=add(panel,'div');
+    panel.ontoggle=()=>{
+      body.replaceChildren();
+      if(!panel.open||!panel.isConnected||!live()||page!=='overview'||person)return;
+      const today=M.today();
+      if(loading||!data?.goals||data.args.course!==course||data.base.today!==today||!data.base.rows.length){
+        hint(body,'Current class list unavailable. Use Refresh class to try again.');
+        return;
+      }
+      // The source is readGoals(classOnly), never the synthetic fallback
+      // used for displaying charts when a class read fails.
+      const scope={course,today,codes:data.base.rows.map(r=>r.code)};
+      const stamp=new Date(checkedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Shanghai',
+        hour:'2-digit',minute:'2-digit'});
+      hint(body,course.toUpperCase()+' · '+asDate(today)+' · Last full refresh at '+stamp+
+        ' Shanghai. No messages are sent. Use Refresh class to check for new submissions.');
+      function show(title,result){
+        const row=add(body,'p');
+        add(row,'strong','',title+' · ');
+        if(result.status!=='ready'){
+          add(row,'span','','Records unavailable');
+          return;
+        }
+        add(row,'span','',result.eligible.join(' · ')||'No candidates');
+        if(result.unknown.length)add(row,'span','td-hint',' · '+result.unknown.length+' unverified and excluded');
+      }
+      const daily=R.daily({...scope,goals:data.args.goals,attendance:data.attendance});
+      if(daily.status!=='not-started')show('Check-in still due',daily);
+      let active=0,unverified=!data.weeks;
+      for(const report of data.weeks||[]){
+        const result=R.homework({...scope,report});
+        if(result.status==='unavailable'){unverified=true;continue;}
+        if(result.status!=='ready')continue;
+        active++;
+        show('Week '+report.week+' · Due '+report.due,result);
+      }
+      if(unverified)hint(body,'Assignments with missing dates or unverified receipts are excluded.');
+      else if(!active)hint(body,'No homework is currently due.');
+      hint(body,'Check-ins include make-ups toward five days. Homework counts once submitted, even after later edits.');
+    };
+    panel.open=expanded;
+  }
   function legend(host,key,title){
     const n=add(host,'span','td-key '+key,title);
     return n;
@@ -590,6 +637,7 @@ window.TeacherDashboard=(()=>{
     el('class-eyebrow').textContent=course.toUpperCase()+'  /  Cambridge 9618'+(size?'  /  '+word(size,'student'):'');
     for(const n of nav.querySelectorAll('button'))n.setAttribute('aria-current',n.dataset.section===page?'page':'false');
     if(changed)toolView();
+    const remindersOpen=!changed&&!!reports.querySelector('.td-reminders[open]');
     reports.replaceChildren();
     reports.dataset.loaded=loading?'no':'yes';
     if(page==='papers'){
@@ -617,7 +665,10 @@ window.TeacherDashboard=(()=>{
     if(!data.goals)hint(reports,'Daily reports unavailable. Refresh class to check again.');
     if(page==='overview'||person){
       if(person)button(reports,'td-link td-back',page==='attendance'?'Class check-ins':'All students',()=>go(page),'back');
-      else counters(m,list.at(-1));
+      else{
+        counters(m,list.at(-1));
+        reminderPreview(remindersOpen);
+      }
       if(person&&page==='attendance')registerView();
       const charts=add(reports,'div','td-charts');
       history(charts,rows);

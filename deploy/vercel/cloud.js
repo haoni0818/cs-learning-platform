@@ -1231,6 +1231,30 @@ window.ClassCloud=(()=>{
       if(locked)lockedIds.add(id);
       return data;
     }
+    // Load the question-only layer separately. A missing layer or an older
+    // client must never prevent a student from opening or answering a paper.
+    async function textLayer(id){
+      check(id);
+      const path=root+'/textLayers/'+id;
+      const doc=await classRequest(a,path,'GET');
+      live();
+      const raw=doc?.fields?.textLayer?.stringValue;
+      if(doc?.name!==documents+path||!fields(doc.fields,['textLayer'])||
+         typeof raw!=='string'||raw.length>950000)throw invalid();
+      const layers=JSON.parse(raw);
+      if(!Array.isArray(layers)||!layers.length||layers.length>32)throw invalid();
+      for(const p of layers){
+        if(!fields(p,['w','h','words'])||![p.w,p.h].every(n=>Number.isInteger(n)&&n>0&&n<=12000)||
+           p.w*p.h>16000000||!Array.isArray(p.words)||!p.words.length||p.words.length>12000)throw invalid();
+        for(const word of p.words){
+          if(!Array.isArray(word)||word.length!==5)throw invalid();
+          const [l,t,r,b,s]=word;
+          if(![l,t,r,b].every(Number.isInteger)||l<0||l>=r||r>p.w||t<0||t>=b||b>p.h||
+             !text(s)||s.length>512)throw invalid();
+        }
+      }
+      return layers;
+    }
     async function attempt(id){
       check(id,true);
       if(a.role!=='student')throw Error('Use a student account.');
@@ -1264,7 +1288,7 @@ window.ClassCloud=(()=>{
     }
     const marking=/*SCHOOL_MARKING*/null;
     const ai=a.role==='student'&&marking?marking({a,token,check,live}):{};
-    return Object.freeze({list,question,attempt,scheme,...ai});
+    return Object.freeze({list,question,textLayer,attempt,scheme,...ai});
   }
   async function compactImage(k,encoded){
     if(typeof encoded!=='string')return null;

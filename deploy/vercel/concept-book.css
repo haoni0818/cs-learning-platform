@@ -28,9 +28,19 @@ button.cb-tool[aria-pressed=true],button.cb-book:hover,button.cb-tool:hover{colo
 .cb-row strong{background:linear-gradient(transparent 48%,#fff1bd 48%);justify-self:start}
 .cb-row small{color:var(--muted)}
 .cb-row span{white-space:pre-wrap;font-size:15px}
-.cb-regions,.cb-regions>.cb-draw{position:absolute;inset:0;pointer-events:none;user-select:none}
-.cb-regions{z-index:5}
+.cb-regions,.cb-words{position:absolute;inset:0;pointer-events:none}
+.cb-regions{container-type:inline-size}
+.cb-words,.cb-word{-webkit-user-select:text;user-select:text}
+.cb-word{position:absolute;display:block;white-space:pre;font:400 1em/1 Arial;transform-origin:left top;color:transparent!important;-webkit-text-fill-color:transparent;text-shadow:none;letter-spacing:0;cursor:text;pointer-events:auto}
+.cb-word::selection{background:#ffc62a88;color:transparent}
+.cb-words.cb-selecting{z-index:6;outline:2px solid #16826a;outline-offset:-2px}
+.cb-regions:has(.cb-selecting){z-index:6}
+.cb-word:hover{background:#ffcf4526}
+.cb-tip{flex-basis:100%;font:500 14px/1.4 system-ui,sans-serif;color:#22564b;text-align:left}
+.cb-dialog .cb-quote{display:block;line-height:1.5;white-space:normal;overflow-wrap:anywhere;margin:4px 0 8px;color:#304c47}
+.cb-quote mark{color:#413409;background:#ffec99;border-radius:3px;padding:1px 2px}
+.cb-original{margin:8px 0 14px;max-height:26vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:white;padding:8px 0;mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent)}
+.cb-original canvas{display:block;width:100%;height:auto}
+.cb-original p.cb-note{padding:10px;margin:0}
 .term-help-note .cb-glossary{display:block;color:#075b4a;min-height:36px;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
-.cb-regions>.cb-draw:not([hidden]){pointer-events:auto;cursor:crosshair;touch-action:none;z-index:1;outline:2px solid #d19d27;outline-offset:-2px}
 .cb-region{position:absolute;pointer-events:none;border-radius:3px;background:#ffd54e55;box-shadow:inset 0 -2px #b88614bd}
-.cb-region.cb-drawing{outline:2px solid #a57108}

@@ -19,7 +19,9 @@ window.ConceptBook=(()=>{
   const termOK=s=>typeof s==='string'&&s.length<=96&&clean(s)!==''&&!sensitive(s);
   const validBox=b=>Array.isArray(b)&&b.length===4&&b.every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&b[2]>b[0]&&b[3]>b[1];
   const valid=r=>r&&typeof r.id==='string'&&r.id.length<=48&&termOK(r.term)&&typeof r.note==='string'&&
-    r.note.length<=480&&!sensitive(r.note)&&(!r.paper&&!r.box||validPaper(r.paper)&&validBox(r.box)&&Number.isInteger(r.page)&&r.page>=0);
+    r.note.length<=480&&!sensitive(r.note)&&(!r.paper&&!r.box||validPaper(r.paper)&&validBox(r.box)&&Number.isInteger(r.page)&&r.page>=0)&&
+    (!r.lines||Array.isArray(r.lines)&&r.lines.length<=96&&r.lines.every(validBox))&&
+    (!r.quote||termOK(r.quote))&&[r.before,r.after].every(s=>s===undefined||typeof s==='string'&&s.length<=160&&!sensitive(s));
   const papers=new Set(),colour='cb-concept';
   let app,profile,owner,rows=[],popup,dialog,observer,scheduled,warning,pattern;
   const key=()=>{
@@ -42,6 +44,47 @@ window.ConceptBook=(()=>{
     return '9618/'+paper+' · '+(series[0]==='s'?'Jun':'Nov')+' 20'+series.slice(1)+' · '+q.toUpperCase();
   }
   function sourceName(row){return sheet(row.paper)+(row.page?' · Page '+row.page:'');}
+  function quotation(host,row){
+    if(!row.quote)return;
+    const excerpt=el(host,'span','cb-quote');
+    if(row.before)el(excerpt,'span','',row.before+' ');
+    el(excerpt,'mark','',row.quote);
+    if(row.after)el(excerpt,'span','',' '+row.after);
+  }
+  // Render only the original image, never the student's annotations. A
+  // previous region-only note is still recoverable from its old coordinates.
+  async function original(host,row){
+    const id=owner,slot=el(host,'div','cb-original');
+    const current=()=>slot.isConnected&&id===key()&&id===owner;
+    const status=el(slot,'p','cb-note','Opening original…');
+    try{
+      const n=Math.max(0,row.page-1);
+      let source=[...papers].find(p=>p.frame.isConnected&&p.qid===row.paper)?.images[n];
+      if(!source){
+        const question=await window.ClassCloud.pastPapers().question(row.paper);
+        if(!current())return;
+        source=new Image();source.src=question.images[n];
+      }
+      if(source.decode)await source.decode();
+      if(!current())return;
+      const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
+      const [l,t,r,b]=row.box;
+      const width=Math.min(w,Math.max(520,w*.47,(r-l)*w+120));
+      const height=Math.min(h,Math.max(68,(b-t)*h+38));
+      const left=Math.max(0,Math.min(w-width,(l+r)*w/2-width/2));
+      const top=Math.max(0,Math.min(h-height,(t+b)*h/2-height/2));
+      const crop=el(slot,'canvas');
+      crop.width=Math.ceil(width);crop.height=Math.ceil(height);
+      crop.setAttribute('role','img');crop.setAttribute('aria-label','Original excerpt · '+(row.quote||row.term));
+      const c=crop.getContext('2d');
+      c.drawImage(source,left,top,width,height,0,0,width,height);
+      c.globalCompositeOperation='multiply';c.fillStyle='#ffe284';
+      for(const [x,y,u,v] of row.lines||[row.box])c.fillRect(x*w-left,y*h-top,(u-x)*w,(v-y)*h);
+      status.remove();
+    }catch{
+      if(current())status.textContent='Original image unavailable. Open this paper while signed in to view it.';
+    }
+  }
   function hide(){popup?.remove();popup=null;}
   function close(){
     const old=dialog;dialog=null;
@@ -67,7 +110,7 @@ window.ConceptBook=(()=>{
   function list(){
     refresh();
     const body=panel('Concept book');
-    el(body,'p','cb-note','Saved only on this device. Select text in a question or use Highlight on a paper.');
+    el(body,'p','cb-note','Select words in a question to save them here. Saved only on this device.');
     const search=el(body,'input','cb-search');
     search.type='search';search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
     search.hidden=rows.length<5;
@@ -76,10 +119,12 @@ window.ConceptBook=(()=>{
       holder.replaceChildren();
       const filter=clean(search.value).toLowerCase();
       for(const row of rows){
-        if(!(row.term+' '+row.note+' '+(row.paper?sourceName(row):'')).toLowerCase().includes(filter))continue;
+        if(![row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').toLowerCase().includes(filter))continue;
         const b=action(holder,'',()=>edit(row,true),'cb-row');
         el(b,'strong','',row.term);
         if(row.paper)el(b,'small','',sourceName(row));
+        quotation(b,row);
+        if(row.paper&&!row.quote)el(b,'small','','Open to see the highlighted area');
         if(row.note)el(b,'span','',row.note);
         b.setAttribute('aria-label','Edit '+row.term+(row.paper?' · '+sourceName(row):''));
       }
@@ -94,6 +139,8 @@ window.ConceptBook=(()=>{
     if(!id||key()!==id)return refresh();
     const body=panel(row.id?'Edit concept':'Save concept');
     if(row.paper)el(body,'p','cb-note',sourceName(row));
+    quotation(body,row);
+    if(row.paper)original(body,row);
     const form=el(body,'form','cb-form');
     const term=el(el(form,'label','','Concept'),'input');
     term.autocomplete='off';term.placeholder='Name the concept';term.maxLength=96;term.required=true;term.value=row.term||'';
@@ -137,7 +184,8 @@ window.ConceptBook=(()=>{
     action(controls,'Cancel',back);
     el(controls,'button','cb-save','Save').type='submit';
     form.onsubmit=e=>{e.preventDefault();commit(false);};
-    (term.value?note:term).focus({preventScroll:true});
+    // On phones the keyboard would cover the excerpt before it can be read.
+    (term.value?controls.querySelector('.cb-save'):term).focus({preventScroll:true});
   }
   function notice(){
     hide();
@@ -159,7 +207,10 @@ window.ConceptBook=(()=>{
     const s=getSelection();
     if(popup?.classList.contains('cb-notice')&&s?.isCollapsed)return;
     if(!s||s.isCollapsed||s.rangeCount!==1)return hide();
-    const r=s.getRangeAt(0),root=approved(r.startContainer);
+    const r=s.getRangeAt(0);
+    const layer=r.startContainer.parentElement?.closest('.cb-words');
+    if(layer&&layer===r.endContainer.parentElement?.closest('.cb-words'))return layer.onRange?.(r,s);
+    const root=approved(r.startContainer);
     if(!root||root!==approved(r.endContainer)||[...root.querySelectorAll(block)].some(n=>r.intersectsNode(n)))return hide();
     const term=clean(r.toString()),id=key();
     if(!termOK(term)||!id)return hide();
@@ -167,11 +218,14 @@ window.ConceptBook=(()=>{
     if(!a.width||a.bottom<0||a.top>innerHeight)return hide();
     if(owner!==id)refresh();
     hide();
-    const old=rows.find(x=>x.term.toLowerCase()===term.toLowerCase());
+    const old=rows.find(x=>!x.paper&&x.term.toLowerCase()===term.toLowerCase());
     const chip=action(root.closest('dialog[open]')||document.body,old?'Edit concept':'Save concept',()=>{
       if(key()!==id||!root.isConnected)return hide();
       s.removeAllRanges();
-      edit(old||{term});
+      const context=(node,start,end)=>node.nodeType===3?clean(node.data.slice(start,end)):'';
+      const before=context(r.startContainer,Math.max(0,r.startOffset-60),r.startOffset);
+      const after=context(r.endContainer,r.endOffset,r.endOffset+60);
+      edit(old||{term,quote:term,...(!sensitive(before+after)?{before,after}:{})});
     },'cb-ui cb-popup');
     popup=chip;
     chip.onpointerdown=e=>e.preventDefault();
@@ -272,70 +326,151 @@ window.ConceptBook=(()=>{
   function place(el,[l,t,r,b]){
     Object.assign(el.style,{left:l*100+'%',top:t*100+'%',width:(r-l)*100+'%',height:(b-t)*100+'%'});
   }
-  function paper({frame,layer,layers,item,host}){
+  const union=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];
+  function excerpt(p,page,paper,start,end){
+    const {w,h,words}=p;
+    const join=group=>group.map(word=>word[4]).join(' ').replace(/\s+([.,;:!?])/g,'$1');
+    const selected=words.slice(start,end+1);
+    const quote=clean(join(selected));
+    const term=quote.replace(/^[“‘"(]+|[”’".,;:!?]+$/gu,'').replace(/\)$/,s=>quote.includes('(')?s:'');
+    if(!termOK(term)||!termOK(quote))return;
+    const lines=[];
+    for(const [x,y,r,b] of selected){
+      const box=[x/w,y/h,r/w,b/h],old=lines.at(-1);
+      if(old&&Math.min(old[3],box[3])-Math.max(old[1],box[1])>(b-y)*.35/h&&
+        (box[0]-old[2])*w<2*(b-y))lines[lines.length-1]=union(old,box);
+      else lines.push(box);
+    }
+    const safe=s=>sensitive(s)||s.length>160?'':s;
+    // Stop at a printed answer gap or unrelated table cell. Omitting a
+    // blank must not turn a fill-in question into an apparent statement.
+    const gap=(a,b)=>b[1]-a[3]>Math.max(a[3]-a[1],b[3]-b[1])||
+      b[0]-a[2]>1.8*Math.max(a[3]-a[1],b[3]-b[1]);
+    let left=start,right=end;
+    while(left>0&&start-left<7&&!gap(words[left-1],words[left]))left--;
+    while(right+1<words.length&&right-end<8&&!gap(words[right],words[right+1]))right++;
+    const before=safe((left&&left<start?'… ':'')+join(words.slice(left,start)));
+    const after=safe(join(words.slice(end+1,right+1))+(right+1<words.length?' …':''));
+    return {term,quote,before,after,paper,page,lines,box:lines.reduce(union)};
+  }
+  function paper({frame,canvas,layer,layers,item,host}){
     if(!validPaper(item.id)||!key()||!(layer||layers?.length))return;
     if(owner!==key())refresh();
     const id=owner;
-    const tool=action(host,'Highlight',()=>activate(!active),'cb-ui cb-tool');
+    const images=canvas?[canvas]:[...frame.querySelectorAll('img')];
+    const current=()=>id===key()&&id===owner&&frame.isConnected&&papers.has(view);
+    let active=false,ready=false,pending=false,anchor=null;
     const sheets=(layers||[layer]).map((target,i)=>{
       const marks=el(target,'div','cb-ui cb-regions');
-      const area=el(marks,'div','cb-draw');
-      const page=layers?i+1:0;
-      function point(e){
-        const rect=area.getBoundingClientRect();
-        const clamp=n=>Math.max(0,Math.min(1,n));
-        return [clamp((e.clientX-rect.left)/rect.width),clamp((e.clientY-rect.top)/rect.height)];
-      }
-      function box(e){
-        const [x,y]=point(e);
-        return [Math.min(x,drag.x),Math.min(y,drag.y),Math.max(x,drag.x),Math.max(y,drag.y)];
-      }
-      area.onpointerdown=e=>{
-        if(!active||drag||e.button!==0||key()!==id)return;
-        e.preventDefault();
-        const [x,y]=point(e);
-        drag={x,y,pointer:e.pointerId};
-        area.setPointerCapture(e.pointerId);
-        preview=el(area,'div','cb-region cb-drawing');
-        place(preview,box(e));
-      };
-      area.onpointermove=e=>{if(drag?.pointer===e.pointerId)place(preview,box(e));};
-      area.onpointerup=e=>{
-        if(drag?.pointer!==e.pointerId)return;
-        const coords=box(e),[l,t,r,b]=coords;
-        activate(false);
-        if(id!==key()||!frame.isConnected)return;
-        if((r-l)*marks.clientWidth<5||(b-t)*marks.clientHeight<4)return;
-        edit({paper:item.id,box:coords,page});
-      };
-      area.onlostpointercapture=()=>{if(drag)activate(false);};
-      area.onpointercancel=()=>activate(false);
-      return {area,marks,page};
+      const area=el(marks,'div','cb-words');
+      return {area,marks,page:layers?i+1:0};
     });
-    let active=false,drag,preview;
+    const tool=action(host,'Loading text…',()=>ready?activate(!active):load(),'cb-ui cb-tool');
+    const tip=el(host,'span','cb-ui cb-tip');
+    tip.setAttribute('role','status');tip.hidden=true;
     function activate(on){
-      active=on&&owner===id&&key()===id;
-      for(const {area} of sheets)area.hidden=!active;
+      active=on;anchor=null;
+      for(const {area} of sheets)area.classList.toggle('cb-selecting',active);
       tool.setAttribute('aria-pressed',String(active));
-      tool.textContent=active?'Cancel highlight':'Highlight';
-      tool.title=active?'Drag a box around the concept.':'Highlight part of the paper';
-      preview?.remove();preview=drag=null;
+      tip.hidden=!active;
+      tip.textContent=active?'Tap a word, or tap the first and last words of a phrase.':'';
+      if(ready){
+        tool.textContent=active?'Done selecting':'Select text';
+        tool.title=active?'Tap the first and last word of a phrase.':'Drag across words, or tap a word. Select text to tap both ends of a phrase.';
+      }
+      if(popup?.classList.contains('cb-popup'))hide();
     }
     function draw(){
-      activate(false);
       for(const {marks,page} of sheets){
         marks.querySelectorAll('.cb-region').forEach(x=>x.remove());
         if(id!==owner)continue;
-        for(const row of rows)if(row.paper===item.id&&row.page===page){
-          const region=el(marks,'div','cb-region');
-          region.setAttribute('aria-hidden','true');
-          place(region,row.box);
+        for(const row of rows)if(row.paper===item.id&&Math.max(1,row.page)===Math.max(1,page)){
+          for(const box of row.lines||[row.box]){
+            const region=el(marks,'div','cb-region');
+            region.setAttribute('aria-hidden','true');
+            place(region,box);
+          }
         }
       }
     }
-    const view={frame,draw,cancel:()=>activate(false)};
-    papers.add(view);draw();
-    return ()=>{papers.delete(view);for(const {marks} of sheets)marks.remove();tool.remove();};
+    function mount({area,page},p){
+      // Keep the original typography visible. Native text sits exactly over
+      // its PDF word boxes, in reading order, even after a paper zoom.
+      const measure=document.createElement('canvas').getContext('2d');
+      measure.font='100px Arial';
+      const fragment=document.createDocumentFragment();
+      for(const [i,[x,y,r,b,s]] of p.words.entries()){
+        const span=el(fragment,'span','cb-word',s+' ');
+        span.dataset.i=String(i);
+        span.style.left=x/p.w*100+'%';span.style.top=y/p.h*100+'%';
+        span.style.fontSize=(b-y)/p.w*100+'cqw';
+        span.style.transform='scaleX('+((r-x)*100/Math.max(1,measure.measureText(s).width)/(b-y))+')';
+      }
+      area.replaceChildren(fragment);
+      function show(first,last){
+        if(!current()||dialog)return;
+        const start=Math.min(first,last),end=Math.max(first,last);
+        if(!area.children[start]||!area.children[end])return;
+        const rect=area.children[last].getBoundingClientRect();
+        if(rect.bottom<0||rect.top>innerHeight)return;
+        const row=excerpt(p,page,item.id,start,end);
+        const saved=row&&rows.find(x=>x.paper===item.id&&x.quote===row.quote&&
+          Math.max(1,x.page)===Math.max(1,page)&&x.box.every((v,i)=>Math.abs(v-row.box[i])<.001));
+        hide();
+        const chip=popup=action(frame.closest('dialog[open]')||document.body,
+          !row?'Select a shorter phrase':saved?'Edit concept':'Save concept',()=>{
+            if(!current()||!row)return hide();
+            getSelection()?.removeAllRanges();
+            activate(false);edit(saved||row);
+          },'cb-ui cb-popup');
+        chip.onpointerdown=e=>e.preventDefault();
+        chip.style.left=Math.max(8,Math.min(innerWidth-chip.offsetWidth-8,rect.left+(rect.width-chip.offsetWidth)/2))+'px';
+        chip.style.top=Math.max(8,Math.min(innerHeight-chip.offsetHeight-8,rect.top>chip.offsetHeight+16?
+          rect.top-chip.offsetHeight-8:rect.bottom+8))+'px';
+      }
+      area.onRange=r=>{
+        const a=r.startContainer.parentElement,b=r.endContainer.parentElement;
+        if(!a?.matches('.cb-word')||!b?.matches('.cb-word'))return hide();
+        let first=Number(a.dataset.i),last=Number(b.dataset.i);
+        if(first<last&&r.startOffset>=r.startContainer.length-1)first++;
+        if(first<last&&r.endOffset===0)last--;
+        show(first,last);
+      };
+      area.onclick=e=>{
+        const hit=e.target.closest('.cb-word');
+        if(!hit||!current())return;
+        const s=getSelection();
+        if(!s||!s.isCollapsed&&s.type==='Range'&&area.contains(s.anchorNode)&&
+          area.contains(s.focusNode)&&s.anchorNode!==s.focusNode)return;
+        const i=Number(hit.dataset.i);
+        const first=active&&anchor?.area===area?anchor.i:i;
+        anchor=active&&!anchor?{area,i}:null;
+        const r=new Range();
+        r.setStart(area.children[Math.min(first,i)].firstChild,0);
+        const end=area.children[Math.max(first,i)].firstChild;
+        r.setEnd(end,end.length);
+        s.removeAllRanges();s.addRange(r);
+        show(first,i);
+      };
+    }
+    async function load(){
+      if(pending)return;
+      pending=true;tool.disabled=true;tool.textContent='Loading text…';
+      try{
+        const data=await window.ClassCloud.pastPapers().textLayer(item.id);
+        if(!current())return;
+        if(data.length!==sheets.length||data.some((p,i)=>p.w!==(canvas?item.width:Number(images[i].getAttribute('width')))||
+          p.h!==(canvas?item.height:Number(images[i].getAttribute('height')))))throw Error();
+        for(const [i,sheet] of sheets.entries())mount(sheet,data[i]);
+        ready=true;activate(false);
+      }catch{
+        if(!current())return;
+        tool.textContent='Retry text';tool.title='Text unavailable. You can keep answering and retry when connected.';
+      }finally{pending=false;tool.disabled=false;}
+    }
+    const view={frame,images,qid:item.id,draw,cancel:()=>activate(false)};
+    papers.add(view);draw();load();
+    return ()=>{papers.delete(view);for(const {marks} of sheets)marks.remove();tool.remove();tip.remove();};
   }
   return Object.freeze({init,button,paper,refresh,hasEntries});
 })();

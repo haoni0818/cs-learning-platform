@@ -40,5 +40,5 @@ window.WeekOneReceipts=(()=>{
       for(const line of counts[key].sort())add('p',line);
     }
   }
-  return {render,summary};
+  return {render,summary,dueFor:course=>dates[course]};
 })();
