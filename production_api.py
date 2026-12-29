@@ -330,7 +330,7 @@ async def ui_asset(asset: str):
         'quick-check.js':'text/javascript','quick-check.css':'text/css',
         'lesson-path.js':'text/javascript','lesson-path.css':'text/css',
         'mobile-nav.js':'text/javascript','mobile-nav.css':'text/css',
-        'recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
+        'due-queue.js':'text/javascript','recall.js':'text/javascript','recall.css':'text/css','recall-book.svg':'image/svg+xml',
         'chapter-run.js':'text/javascript','chapter-run.css':'text/css','chapter-flag.svg':'image/svg+xml',
         'network-run.js':'text/javascript','network-run.css':'text/css','signal-hill.svg':'image/svg+xml',
         'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',

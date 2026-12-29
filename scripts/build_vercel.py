@@ -137,7 +137,7 @@ def build(out, student_origin=None):
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
-               "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
+               "web/school-ui/due-queue.js", "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
                "deploy/vercel/first-steps.js", "deploy/vercel/topic-plan.js",
                "deploy/vercel/scenes.js", "deploy/vercel/challenge.js",
                "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js",

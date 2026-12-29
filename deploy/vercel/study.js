@@ -1690,6 +1690,14 @@
         decisions.filter(r=>!r.corrected).length+experiments.filter(r=>!r.correct).length+
         authored.filter(r=>!r.correct).length+reviewed.filter(r=>!r.correct).length+pastMisses();
       const total=add(head,'span','total',n+' to revisit');
+      // P0-8: only today's capped verifications are presented as due; the
+      // rest are paced to later days and named, never silently hidden.
+      const pacing=window.DueQueue?.plan(book.filter(r=>r.status==='due')
+        .map(r=>({kind:'mistake',due:r.due,skill:r.id,id:r.id})),today);
+      if(pacing?.deferredCount){
+        const note=add(head,'span','total',window.DueQueue.deferralCopy(pacing.deferredCount,pacing.nextOn));
+        note.setAttribute('role','status');
+      }
       showMistakes(book,work,cards,warmups,decisions,experiments,authored,reviewed,total,n);return;
     }
     const n=topics.reduce((a,_,i)=>a+(currentTopic(i)?count(mode==='skills'?'passed':'cards',i):0),0);
