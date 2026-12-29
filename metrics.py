@@ -1,0 +1,324 @@
+"""Privacy-restrained aggregate metrics for the P0 acceptance dashboard.
+
+Design rules (see docs/METRICS.md):
+- Collection is OFF unless CS_METRICS_ENABLED=1, and must stay off until the
+  teacher/school privacy review approves real collection.
+- Events carry only a type, a calendar day and small enum/count/bucket
+  fields from the allowlist below. No student identifier, name, answer text
+  or question content is ever accepted; unknown fields are rejected, not
+  stripped, so a buggy client fails loudly instead of leaking.
+- Nothing per-student is stored. Validated events are folded immediately
+  into weekly aggregate counters; the counters file is the only state.
+- Dashboard ratios with a denominator below MIN_SAMPLE are suppressed
+  (the existing small-sample rule: groups under 3 are not shown).
+"""
+import json
+import os
+import statistics
+import threading
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+MIN_SAMPLE = 3
+TASK_TYPES = ("daily", "correction", "delayed_check", "flashcards", "homework", "other")
+LAGS = ("next_day", "day_7", "later")
+GAP_BUCKETS = ("3_6", "7_13", "14_plus")
+# (upper bound seconds, label, midpoint used for the median estimate)
+TTFA_BUCKETS = ((10, "0-10s", 5), (30, "10-30s", 20), (60, "30-60s", 45),
+                (180, "60-180s", 120), (3601, "180s+", 240))
+
+# Allowlisted fields per event. Values are validators returning the stored
+# dimension string/number, or raising ValueError.
+def _enum(options):
+    def check(value):
+        if value not in options:
+            raise ValueError(f"expected one of {options}")
+        return value
+    return check
+
+def _int_between(low, high):
+    def check(value):
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValueError(f"expected int {low}..{high}")
+        return value
+    return check
+
+def _ttfa_bucket(seconds):
+    seconds = _int_between(0, 3600)(seconds)
+    return next(label for bound, label, _ in TTFA_BUCKETS if seconds < bound)
+
+def _bool(value):
+    if not isinstance(value, bool):
+        raise ValueError("expected bool")
+    return value
+
+def _non_negative_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 10000:
+        raise ValueError("expected number 0..10000")
+    return float(value)
+
+EVENT_FIELDS = {
+    "today_view": {},
+    "primary_task_click": {"task_type": _enum(TASK_TYPES)},
+    "first_action": {"seconds": _ttfa_bucket},
+    "daily_complete": {"first_try_correct": _int_between(0, 10)},
+    "feedback_open": {},
+    "correction_start": {},
+    "correction_complete": {},
+    "delayed_check_result": {"lag": _enum(LAGS), "outcome": _enum(("success", "fail"))},
+    "return_after_gap": {"gap_bucket": _enum(GAP_BUCKETS), "returned": _bool},
+    # Class-level snapshot only: a median and a headcount, never a roster.
+    "due_backlog_snapshot": {"backlog_median": _non_negative_number,
+                             "active_students": _int_between(0, 100000)},
+}
+OPTIONAL_FIELDS = {"due_backlog_snapshot": {"active_students"}}
+FORBIDDEN_FIELDS = frozenset({
+    "student_id", "student", "learner_id", "learner", "user_id", "name",
+    "email", "answer", "answer_text", "question_id", "question", "content",
+    "score", "grade", "class_id", "tenant_id", "subject_id", "device_id",
+    "session_id", "ip", "user_agent", "timestamp", "free_text", "note",
+})
+
+
+def today_shanghai():
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+
+
+def week_key(day):
+    iso = day.isocalendar()
+    return f"{iso.year}-W{iso.week:02d}"
+
+
+def validate_event(event, *, default_day=None):
+    """Return a sanitised {type, day, fields} or raise ValueError.
+
+    Rejects (never silently strips) unknown or forbidden fields.
+    """
+    if not isinstance(event, dict):
+        raise ValueError("event must be an object")
+    kind = event.get("type")
+    if kind not in EVENT_FIELDS:
+        raise ValueError(f"unknown event type {kind!r}")
+    allowed = set(EVENT_FIELDS[kind]) | {"type", "day"}
+    extra = set(event) - allowed
+    if extra:
+        raise ValueError(f"fields not allowed for {kind}: {sorted(extra)}")
+    required = set(EVENT_FIELDS[kind]) - OPTIONAL_FIELDS.get(kind, set())
+    missing = required - set(event)
+    if missing:
+        raise ValueError(f"missing fields for {kind}: {sorted(missing)}")
+    raw_day = event.get("day")
+    if raw_day is None:
+        day = default_day or today_shanghai()
+    elif isinstance(raw_day, str):
+        day = date.fromisoformat(raw_day)  # calendar day only, no clock time
+    else:
+        raise ValueError("day must be an ISO date string")
+    fields = {name: check(event[name]) for name, check in EVENT_FIELDS[kind].items()
+              if name in event}
+    return {"type": kind, "day": day, "fields": fields}
+
+
+def backlog_median(counts):
+    """Class median backlog (teacher guardrail), never a personal ranking.
+
+    Same semantics as P0-8 due_queue.backlog_median; duplicated here so
+    this branch stands alone on main. Deduplicate when both land.
+    """
+    values = [c for c in counts if isinstance(c, (int, float)) and not isinstance(c, bool)]
+    return statistics.median(values) if values else None
+
+
+class Counters:
+    """Weekly aggregate counters; the only persisted metrics state."""
+
+    def __init__(self, data=None):
+        self.data = dict(data or {})
+        self._lock = threading.Lock()
+
+    def _add(self, week, key, amount=1):
+        slot = f"{week}|{key}"
+        self.data[slot] = self.data.get(slot, 0) + amount
+
+    def record(self, event):
+        """Fold one validated event into counters. Returns nothing stored raw."""
+        week = week_key(event["day"])
+        kind, fields = event["type"], event["fields"]
+        with self._lock:
+            self._add(week, f"count:{kind}")
+            if kind == "primary_task_click":
+                self._add(week, f"task:{fields['task_type']}")
+            elif kind == "first_action":
+                self._add(week, f"ttfa:{fields['seconds']}")
+            elif kind == "daily_complete":
+                self._add(week, "daily_first_try_sum", fields["first_try_correct"])
+            elif kind == "delayed_check_result":
+                self._add(week, f"delayed:{fields['lag']}:{fields['outcome']}")
+            elif kind == "return_after_gap":
+                self._add(week, f"gap:{fields['gap_bucket']}:{'returned' if fields['returned'] else 'absent'}")
+            elif kind == "due_backlog_snapshot":
+                self._add(week, "backlog_median_sum", fields["backlog_median"])
+                self._add(week, "backlog_snapshots")
+                if "active_students" in fields:
+                    slot = f"{week}|active_students_max"
+                    self.data[slot] = max(self.data.get(slot, 0), fields["active_students"])
+
+    def get(self, week, key, default=0):
+        return self.data.get(f"{week}|{key}", default)
+
+    def weeks(self):
+        return sorted({slot.split("|", 1)[0] for slot in self.data})
+
+    def to_json(self):
+        return json.dumps({"version": 1, "counters": self.data}, sort_keys=True)
+
+    @classmethod
+    def from_json(cls, text):
+        payload = json.loads(text)
+        if payload.get("version") != 1 or not isinstance(payload.get("counters"), dict):
+            raise ValueError("unsupported metrics counters file")
+        return cls({str(k): v for k, v in payload["counters"].items()
+                    if isinstance(v, (int, float)) and not isinstance(v, bool)})
+
+
+def _ratio(numerator, denominator):
+    """Suppressed (None) below the small-sample floor."""
+    if denominator < MIN_SAMPLE:
+        return None
+    return round(numerator / denominator, 4)
+
+
+def _ttfa_median(counters, week):
+    total = counters.get(week, "count:first_action")
+    if total < MIN_SAMPLE:
+        return None
+    seen = 0
+    for _, label, midpoint in TTFA_BUCKETS:
+        seen += counters.get(week, f"ttfa:{label}")
+        if seen * 2 >= total:
+            return {"bucket": label, "approx_seconds": midpoint, "samples": total}
+    return None
+
+
+def dashboard(counters, redesign_week=None):
+    """One row per ISO week. Ratios are aggregate funnel ratios: events are
+    anonymous, so e.g. correction conversion is starts/opens for the week,
+    not a per-student linkage. That is the privacy trade-off, by design."""
+    rows = []
+    for week in counters.weeks():
+        get = lambda key: counters.get(week, key)  # noqa: E731
+        delayed_success = sum(get(f"delayed:{lag}:success") for lag in LAGS)
+        delayed_total = sum(get(f"delayed:{lag}:{outcome}")
+                            for lag in LAGS for outcome in ("success", "fail"))
+        day7_success = get("delayed:day_7:success")
+        day7_total = day7_success + get("delayed:day_7:fail")
+        next_day_success = get("delayed:next_day:success")
+        next_day_total = next_day_success + get("delayed:next_day:fail")
+        gap_returned = sum(get(f"gap:{bucket}:returned") for bucket in GAP_BUCKETS)
+        gap_total = gap_returned + sum(get(f"gap:{bucket}:absent") for bucket in GAP_BUCKETS)
+        active = get("active_students_max")
+        snapshots = get("backlog_snapshots")
+        rows.append({
+            "week": week,
+            "period": ("baseline" if redesign_week and week < redesign_week
+                       else "post_redesign" if redesign_week else "unlabelled"),
+            # North star: delayed independent wins per active student.
+            "north_star_delayed_wins_per_active_student":
+                round(delayed_success / active, 4) if active >= MIN_SAMPLE else None,
+            "active_students": active if active >= MIN_SAMPLE else None,
+            "time_to_first_action_median": _ttfa_median(counters, week),
+            "daily_completion_rate": _ratio(get("count:daily_complete"), get("count:today_view")),
+            "feedback_to_correction_rate": _ratio(get("count:correction_start"), get("count:feedback_open")),
+            "correction_completion_rate": _ratio(get("count:correction_complete"), get("count:correction_start")),
+            "next_day_new_question_success_rate": _ratio(next_day_success, next_day_total),
+            "day_7_success_rate": _ratio(day7_success, day7_total),
+            "delayed_success_rate": _ratio(delayed_success, delayed_total),
+            "return_after_gap_rate": _ratio(gap_returned, gap_total),
+            "backlog_median": (round(get("backlog_median_sum") / snapshots, 2)
+                               if snapshots and active >= MIN_SAMPLE else None),
+            "primary_task_mix": {task: get(f"task:{task}") for task in TASK_TYPES
+                                 if get(f"task:{task}")},
+            "counts": {kind: get(f"count:{kind}") for kind in EVENT_FIELDS},
+            "suppression": f"ratios with denominator < {MIN_SAMPLE} are null",
+        })
+    return {"weeks": rows, "redesign_week": redesign_week,
+            "note": "Aggregate anonymous counters only; no per-student data exists to show."}
+
+
+def enabled(env=None):
+    return (env or os.environ).get("CS_METRICS_ENABLED") == "1"
+
+
+def store_path(env=None):
+    return (env or os.environ).get("CS_METRICS_STORE") or None
+
+
+class FileStore:
+    """Counters JSON on disk (school server only). Delete file = delete data."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.counters = (Counters.from_json(self.path.read_text())
+                         if self.path.exists() else Counters())
+
+    def record_many(self, events):
+        for event in events:
+            self.counters.record(event)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(self.counters.to_json())
+        tmp.replace(self.path)
+
+
+def routes(student, teacher, budget):
+    """POST anonymous aggregate events (students); GET dashboard (teachers).
+
+    The authenticated identity is used only for authorisation and rate
+    limiting; it is never written into counters or logs by this module.
+    """
+    from fastapi import APIRouter, Depends, HTTPException, Request
+
+    router = APIRouter()
+    state = {"store": None}
+
+    def store():
+        if state["store"] is None:
+            path = store_path()
+            state["store"] = FileStore(path) if path else _MemoryStore()
+        return state["store"]
+
+    @router.post("/v1/metrics/events", status_code=202)
+    async def ingest(request: Request, who=Depends(student)):
+        await budget(request, who, "metrics-events", 120)
+        if not enabled():
+            return {"enabled": False, "recorded": 0}
+        try:
+            payload = await request.json()
+            raw = payload["events"]
+            if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+                raise ValueError("events must be a list of 1..20")
+            events = [validate_event(item) for item in raw]
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(422, "Invalid metrics event fields")
+        store().record_many(events)
+        return {"enabled": True, "recorded": len(events)}
+
+    @router.get("/v1/teacher/metrics")
+    async def report(request: Request, who=Depends(teacher)):
+        await budget(request, who, "metrics-report", 60)
+        redesign = request.query_params.get("redesign_week")
+        if redesign and (len(redesign) != 8 or redesign[4:6] != "-W"):
+            raise HTTPException(422, "redesign_week must look like 2027-W03")
+        return {"enabled": enabled(), **dashboard(store().counters, redesign)}
+
+    return router
+
+
+class _MemoryStore:
+    def __init__(self):
+        self.counters = Counters()
+
+    def record_many(self, events):
+        for event in events:
+            self.counters.record(event)
