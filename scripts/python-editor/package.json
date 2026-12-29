@@ -1,0 +1,24 @@
+{
+  "name": "cs-learning-python-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node ../check_python_editor.cjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/lsp-client": "6.3.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
+    "browser-basedpyright": "1.40.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}

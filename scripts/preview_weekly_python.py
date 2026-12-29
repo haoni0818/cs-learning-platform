@@ -45,8 +45,8 @@ def client():
     if digest(host) not in frame:
         raise ValueError("Unrecognised Python host")
     raw = (ASSETS / "python-client.js").read_text("utf8")
-    begin = raw.index("      const file=await fetch(")
-    end = raw.index("      if(bundle.byteLength", begin)
+    begin = raw.index("        const file=await fetch(")
+    end = raw.index("        if(bundle.byteLength", begin)
     raw = (raw[:begin] +
            """      const data=document.getElementById('python-data').textContent;
       const bundle=Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;

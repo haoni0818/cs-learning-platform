@@ -25,7 +25,7 @@ class PublicStudy(unittest.TestCase):
                 "index.html", "notes.html", "park-sample.html", "study.css", "recall.js", "study.js",
                 "vercel.json", "bank.json", "meadow.svg", "cards.svg", "sprout.svg",
                 "bit-stack.svg", "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
-                "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
+                "python-editor.js", "pyright-1403.js", "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
             })
             html = index.read_text("utf-8")
             self.assertNotIn("STUDENT_LOGIN", html)

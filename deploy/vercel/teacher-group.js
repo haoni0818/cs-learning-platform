@@ -33,6 +33,9 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
     if(returned)message('Marks already returned. Use By student to review or correct a returned mark.');
     return;
   }
+  // The original scheme belongs to this question. Show it once, separate
+  // from the anonymised answer cards and the collapsible question image.
+  window.PaperScheme?.mount(list,{id,version:entries[0].version,max:q.marks,teacher:true,active});
   function button(host,text,action){
     const b=add(host,'button',text);b.type='button';b.onclick=action;return b;
   }
@@ -56,7 +59,6 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
   review.id='paper-group-review';
   const notice=add(actions,'p');notice.id='paper-group-notice';notice.setAttribute('role','status');
   const compare=add(actions,'p');compare.id='paper-group-consistency';compare.setAttribute('role','status');
-  const names=window.PaperFocus?.groups||[];
   const clearRow=row=>row.mark===null&&!row.comment&&row.skill===undefined;
   let saving=false,report='',refreshAI;
   const editors=entries.map(entry=>{
@@ -93,25 +95,16 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
     comment.className='pg-comment';comment.rows=2;comment.maxLength=400;
     comment.placeholder='Give one next step. Leave out names.';
     comment.spellcheck=false;comment.autocomplete='off';
-    const suggest=add(extra,'label','Daily practice');
-    const skill=add(suggest,'select');skill.className='pg-skill';
-    add(skill,'option','No recommendation').value='';
-    for(const [i,group] of names.entries()){
-      const section=add(skill,'optgroup');section.label=group.name;
-      group.skills.forEach((name,j)=>{add(section,'option',name).value=String(i*4+j);});
-    }
     const paper=button(foot,'Open paper',entry.open);
     paper.setAttribute('aria-label','Open paper for '+entry.label+' and show student code');
     const read=()=>{
       if(!active()||saving)return;
       const value=mark.value===''?null:Number(mark.value);
-      const tagged=value!==null&&value<q.marks&&skill.value!=='';
       report='';
-      entry.edit(value,comment.value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,'').slice(0,400),
-        tagged?Number(skill.value):undefined);
+      entry.edit(value,comment.value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,'').slice(0,400));
       refresh();
     };
-    mark.onchange=skill.onchange=comment.oninput=read;
+    mark.onchange=comment.oninput=read;
     return ()=>{
       const row=entry.items[id],editable=entry.editable();
       const pending=entry.status();
@@ -121,9 +114,7 @@ function createPaperGroup({add,marking,pack,id,rows,order,maxima,active,goToPape
       status.className=(!editable||pending==='Save failed')&&!saving?'wrong':'';
       if(comment.value!==row.comment)comment.value=row.comment;
       mark.value=row.mark===null?'':String(row.mark);
-      skill.value=row.skill===undefined?'':String(row.skill);
-      suggest.hidden=row.mark===null||row.mark===q.marks;
-      mark.disabled=comment.disabled=skill.disabled=saving||!editable;
+      mark.disabled=comment.disabled=saving||!editable;
       reuse.hidden=entry.changed||!editable||!clearRow(row);
       paper.disabled=reuse.disabled=saving;
       toggle.textContent=row.skill!==undefined?'Feedback · '+window.PaperFocus.name(row.skill):

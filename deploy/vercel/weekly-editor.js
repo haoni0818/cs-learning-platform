@@ -44,7 +44,7 @@ window.WeeklyEditor=(()=>{
     explain.hidden=true;
     function finish(){input.disabled=true;check.disabled=explain.disabled=true;bar.hidden=true;}
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check.click();}};
-    input.focus();
+    (window.PythonEditor?.get(input)||input).focus();
   }
 
   function create(active){
@@ -71,7 +71,10 @@ window.WeeklyEditor=(()=>{
       const cancel=action(bar,'Stop',stop);
       const insert=task&&action(bar,'Insert starter',()=>{
         if(!active()||saving||input.value.trim())return;
-        input.value=task.starter;input.oninput();input.focus();
+        input.value=task.starter;
+        if(input.dispatchEvent&&input.ownerDocument)input.dispatchEvent(new Event('input',{bubbles:true}));
+        else input.oninput();
+        (window.PythonEditor?.get(input)||input).focus();
       });
       const indent=coach&&action(bar,'Indent',coach.bindEditor(input,()=>run(!!task)));
       const support=add(tools,'div','wk-buttons wk-help');
@@ -112,7 +115,7 @@ window.WeeklyEditor=(()=>{
         const source=input.value;
         if(!source.trim()){
           report.textContent=task?'Write some Python or insert the starter.':'Write some Python first.';
-          input.focus();return;
+          (window.PythonEditor?.get(input)||input).focus();return;
         }
         if(!output||!window.PythonPractice?.run||typeof AbortController==='undefined'){
           report.textContent='Python is unavailable in this view. Your code can still be saved and submitted.';return;
@@ -135,7 +138,10 @@ window.WeeklyEditor=(()=>{
             add(report,'p','wk-sub','Now try Trace one case. Explain the result without running the program.');
           }
           report.scrollIntoView({block:'nearest'});
-        }catch(e){notify(e?.message||'Python could not run. Try again.');}
+        }catch(e){
+          if(live()&&e?.message?.startsWith('Time limit'))output.display({message:e.message},mark);
+          else notify(e?.message||'Python could not run. Try again.');
+        }
         finally{if(running===job){running=null;sync();}}
       }
       return edited;

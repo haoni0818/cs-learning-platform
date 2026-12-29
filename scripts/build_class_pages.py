@@ -41,16 +41,19 @@ def build(out, config, *, school_marking=False):
                'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'homework-parts', 'paper-parts', 'paper-scheme', 'past-papers', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
-               'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'p3-practice', 'p3-pairs', 'p3-round', 'contributors']
+               'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'p3-practice', 'p3-pairs', 'p3-round', 'class-profile', 'class-garden', 'contributors']
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
                        for name in ('g11-revision', 'student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
-                                    'g12-recall', 'paper-card-shelf', 'paper-scheme', 'past-papers', 'p3-round', 'weekly', 'homework-workspace'))
+                                    'g12-recall', 'paper-card-shelf', 'paper-scheme', 'past-papers', 'p3-round', 'weekly', 'homework-workspace', 'class-profile', 'class-garden'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
     index = build_pages.build(out)
     site = index.parent
+    notes = site / 'notes.html'
+    notes.write_bytes(build_pages._replace(notes.read_text('utf-8'), 'href="./park-sample.html?example=1"',
+                                           'href="./#class-park"').encode())
     html = index.read_text('utf-8')
     client = (site / 'study.js').read_text('utf-8')
     original = re.search(r'recall\.js\?v=([a-f0-9]{12})', html)[1]

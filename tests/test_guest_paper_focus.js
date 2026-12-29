@@ -18,7 +18,7 @@ const mix=[2,3,4];
 const daily=(day,hintUsed)=>clean.copy({days:[day],logs:{[day]:[0,1,2].map(id=>
   ({id,index:1,correct:true,hintUsed,scheduled:false}))}});
 
-test('teacher menu labels cover the same 24 skill IDs as the Chapter 1 bank',()=>{
+test('practice labels cover the same 24 skill IDs as the Chapter 1 bank',()=>{
   const block=source('scripts/build_vercel.py').split('TOPICS = (')[1].split('\n)')[0];
   const groups=block.split('\n').filter(line=>line.includes('"')).map(line=>{
     const [,name,...skills]=Array.from(line.matchAll(/"([^"]+)"/g),m=>m[1]);
@@ -29,7 +29,49 @@ test('teacher menu labels cover the same 24 skill IDs as the Chapter 1 bank',()=
   for(const value of [24,-1,1.5,null,undefined,'0'])assert.equal(plan.name(value),'');
 });
 
-test('only teacher-selected partial marks for the current week can influence a fresh Chapter 1 round',()=>{
+test('the exact printed question and missed part select the most costly directly practisable skill',()=>{
+  const cases=[
+    ['s24_13_q1',8,9,'Q1(a) 3/4 — Review.',0],
+    ['s24_13_q1',8,9,'(a) 4/4 — Correct.\n(c) 0/1 — Review.',7],
+    ['w22_13_q9',3,4,'Q9(a)(i) 0/1',2],
+    ['w23_12_q3',5,6,'Q3 (b) (i) 0 / 1: Review.',5],
+    ['s25_12_q2',6,7,'Q2(b)(i) 0/1',6],
+    ['s25_12_q2',6,7,'Q2(a) 1/2 — Missing binary answer.',1],
+    ['s22_11_q1',4,5,'Q1(b) 0/1',5],
+    ['s23_12_q4',5,6,'Q4(b) 1/2',4],
+    ['s26_13_q6',7,8,'Q6(c) 0/1',6],
+    ['w25_11_q1',4,7,'Q1(a)(ii) 0/1\nQ1(b)(ii) 0/2',7],
+    ['w25_11_q1',6,7,'Q1(a)(ii) 0/1',3],
+    ['s24_13_q1',3,9,'',0]
+  ];
+  for(const [id,mark,max,note,expected] of cases)
+    assert.equal(plan.recommend('9618_'+id,mark,max,note),expected,id);
+});
+
+test('no guesses from an ambiguous total, unrelated task, stale submark or wrong question',()=>{
+  for(const [id,mark,max,text] of [
+    ['s24_13_q1',8,9,'Review binary.'],['s24_13_q1',9,9,'Q1(a) 3/4'],
+    ['s24_13_q1',8,9,'Q1(d)(ii) 1/2'],['s24_13_q1',8,9,'Q1(a) 2/4'],
+    ['s24_13_q1',8,9,'Q1(a) 0/1'],['w22_13_q9',3,4,'Q2(a)(i) 0/1'],
+    ['s24_13_q1',7,9,'Q1(a) 3/4\nQ1(a) 3/4'],['s23_12_q4',5,6,'Q4(d) 0/1'],
+    ['s25_12_q2',6,7,'Q2(a) 1/2'],['s26_13_q6',7,8,'Q6(a) 3/4'],
+    ['s25_12_q2',6,7,'Q2(a) 1/2 — Binary is correct.'],
+    ['w25_11_q1',null,7,'Q1(b)(ii) 0/2'],['unknown',0,9,'Q1(a) 0/4']
+  ])assert.equal(plan.recommend('9618_'+id,mark,max,text),undefined,id);
+});
+
+test('older returns without a skill use only provable losses, without modifying past records',()=>{
+  const gap={id:'9618_s24_13_q1',mark:3,max:9};
+  const status={version:1,returnedDay:100,gaps:[gap]};
+  assert.equal(plan.choose(status,{},101,[2,3,4]),0);
+  assert.equal(Object.hasOwn(gap,'skill'),false);
+  gap.mark=8;
+  assert.equal(plan.choose(status,{},101,[2,3,4]),null);
+  gap.mark=3;gap.skill=7;
+  assert.equal(plan.choose(status,{},101,[2,3,4]),7);
+});
+
+test('only returned partial marks for the current week can influence a fresh Chapter 1 round',()=>{
   const status=returned(0);
   assert.equal(plan.choose(status,{},100,mix),0);
   assert.equal(plan.choose(status,{},106,mix),0);

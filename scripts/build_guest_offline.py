@@ -57,11 +57,14 @@ def _render(bundle):
     recall = build_vercel.inline_avatar(read("recall.js"))
     # Python requires a separate sandboxed frame and an on-demand runtime.
     # Keep both out of the legacy one-file export with its network ban.
-    for name in ("python-client.js", "oop-tasks.js", "p4-algorithms.js", "oop.js"):
+    for name in ("python-client.js", "oop-tasks.js", "p4-algorithms.js", "code-coach.js", "oop.js"):
         module = (build_vercel.preview.ROOT / "deploy/vercel" / name).read_text("utf-8")
         if name == "python-client.js":
             frame = (bundle / "python-runner.html").read_bytes()
             module = build_vercel.pin_python_runner(module.encode("utf-8"), frame).decode("utf-8")
+        if name == "code-coach.js":
+            editor = (bundle / "python-editor.js").read_bytes()
+            module = build_vercel.pin_python_editor(module.encode("utf-8"), editor).decode("utf-8")
         if recall.count(module) != 1:
             raise ValueError("Unexpected Python module in public bundle")
         recall = recall.replace(module, "")

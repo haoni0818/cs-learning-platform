@@ -9,8 +9,9 @@ const source=['paper-focus','teacher-insights','teacher-marking','teacher-group'
 const tick=()=>new Promise(r=>setImmediate(r));
 const roster=['CS-AAAAAAAA','CS-BBBBBBBB'];
 const iso=n=>'2027-01-01T00:00:0'+n+'.123456Z';
+const ids=['s24_13_q1','w22_13_q9','w23_12_q3','s25_12_q2','s22_11_q1','s23_12_q4','s26_13_q6','w25_11_q1'];
 const items=[9,4,6,7,5,6,8,7].map((marks,i)=>({
-  id:'9618_s24_13_q'+(i+1),marks,images:['data:image/png;base64,iVBORw0KGgoAAA=']
+  id:'9618_'+ids[i],marks,images:['data:image/png;base64,iVBORw0KGgoAAA=']
 }));
 const pack={format:'cs-paper-pack-v1',items};
 const version=n=>({version:n,submitted:iso(0),received:iso(0),answers:Object.fromEntries(items.map(q=>[q.id,'Answer']))});
@@ -83,7 +84,7 @@ test('question view keeps draft identities, flags exact disagreements and retrie
   assert.equal(get('paper-accounts').hidden,true);
   const {entries,active}=window.group;
   assert.equal(entries.length,2);
-  assert.equal(entries[0].edit(4,'Show working.',0),true);
+  assert.equal(entries[0].edit(4,'Show working.'),true);
   assert.equal(entries[1].edit(5,'Second.'),true);
   assert.match(get('paper-group-consistency').textContent,/A and B/);
   entries[1].edit(4,'Second.');
@@ -264,23 +265,22 @@ test('sign-out and role loss wipe edits and ignore a delayed write',async()=>{
   assert.equal(get('paper-view').children.length,0);
 });
 
-test('recommendations require a lost mark and contribute to class review only after an explicit return',async()=>{
+test('automatic practice links require a lost mark and reach class review only after an explicit return',async()=>{
   const {window,get,click,change,calls,events}=await mount();
   const label=()=>get('paper-insights').firstChild.children;
   const links=()=>get('paper-insights').children[1].children.find(node=>node.className==='paper-skills');
-  assert.equal(get('paper-skill').disabled,true);
-  assert.equal(get('paper-skill').children.length,7);
-  change('mark','0');change('skill','0');await click('save-marks');
+  assert.doesNotMatch(source.join('\n'),/paper-skill['"]|pg-skill|No recommendation|Daily practice \(optional\)/);
+  change('mark','8');change('comment','Q1(a) 3/4 — Check the units.');await click('save-marks');
   assert.equal(calls[0].items[items[0].id].skill,0);
   await events.refresh();
-  assert.equal(get('paper-skill').value,'0');
+  assert.equal(window.assist.items[items[0].id].skill,0);
   assert.equal(links(),undefined);
   change('mark','9');
-  assert.equal(get('paper-skill').disabled,true);
+  assert.equal(window.assist.items[items[0].id].skill,undefined);
   for(const [i,q] of items.entries()){
     change('question',q.id);
     change('mark',String(i===2?0:i===3?q.marks-1:q.marks));
-    if(i===2 || i===3)change('skill','0');
+    if(i===2)change('comment','Q3(a) 0/1 — Check unit prefixes.');
   }
   window.approve=true;
   await click('return-marks');
@@ -337,6 +337,40 @@ test('assistance can only populate empty answers in the active sheet without sav
   assert.equal(calls.length,1);
 });
 
+test('group and assisted edits change the practice target together, even after a corrected mark',async()=>{
+  const {entry,change,calls,window}=await mount();
+  const id=items[0].id;
+  assert.equal(window.assist.apply(id,8,'Q1(c) 0/1 — Review.'),true);
+  assert.equal(entry().items[id].skill,7);
+  assert.equal(entry().edit(8,'Q1(a) 3/4 — Review.'),true);
+  assert.equal(entry().items[id].skill,0);
+  change('comment','Q1(d)(ii) 1/2 — Review.');
+  assert.equal(entry().items[id].skill,undefined);
+  change('mark','9');
+  assert.equal(entry().items[id].skill,undefined);
+  assert.equal(calls.length,0);
+});
+
+test('opening an older draft preserves it exactly and derives missing practice links only on explicit return',async()=>{
+  const {data,events,open,window,calls,click,warned}=await mount();
+  const v=data.homework[0].versions.at(-1),id=items[0].id;
+  const rows=Object.fromEntries(items.map(q=>[q.id,{mark:q.marks,comment:''}]));
+  rows[id]={mark:8,comment:'Q1(c) 0/1 — Review.'};
+  rows[items[1].id]={mark:3,comment:'Earlier manual choice.',skill:3};
+  v.draft={version:v.version,stamp:iso(7),items:rows};
+  await events.refresh();await open(0);
+  assert.equal(warned(),false);
+  assert.equal(window.assist.items[id].skill,undefined);
+  await click('return-marks');
+  assert.equal(calls.length,0);
+  assert.equal(window.assist.items[id].skill,undefined);
+  window.approve=true;
+  await click('return-marks');
+  assert.deepEqual({...calls[0].items[id]},{...rows[id],skill:7});
+  assert.deepEqual({...calls[0].items[items[1].id]},rows[items[1].id]);
+  assert.equal(warned(),false);
+});
+
 function returned(v,n){
   const rows=Object.fromEntries(items.map((q,i)=>[q.id,i===0?
     {mark:0,skill:0,comment:'Check the units.'}:{mark:q.marks,comment:''}]));
@@ -355,9 +389,9 @@ test('question review shares the exact individual draft and saves no other learn
   assert.equal(await first.save(),false);
   change('comment','Keep my note');
   assert.equal(first.apply(1,'Replace this'),false);
-  assert.equal(first.edit(0,'Keep my note',0),true);
+  assert.equal(first.edit(0,'Keep my note'),true);
   assert.equal(get('paper-mark').value,'0');
-  assert.equal(get('paper-skill').value,'0');
+  assert.equal(first.items[items[0].id].skill,0);
   assert.equal(second.apply(3,'Add a step.'),true);
   assert.equal(second.apply(4,'Overwrite'),false);
   assert.equal(other.edit(8,'Separate'),true);

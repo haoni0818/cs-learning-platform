@@ -236,6 +236,12 @@ window.StudentLogin = (() => {
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
     add(body, 'p', 'student-note', 'Your teacher can see which daily goals you complete while signed in. Sign out before leaving a shared device.');
+    if(window.ClassGarden&&window.ClassCloud?.garden&&!window.ClassCloud.previewStudent){
+      button(body, 'primary edit-class-profile', 'Edit class profile', () => {
+        panel.close();
+        window.ClassGarden.edit();
+      });
+    }
     button(body, 'secondary student-change-password', 'Change password', () => {
       panel.close();
       window.StudentPassword.change();

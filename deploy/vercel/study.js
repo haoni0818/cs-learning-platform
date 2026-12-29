@@ -640,7 +640,7 @@
   }
   function linkNotes(topic){
     const notes=document.querySelector('[data-core-recall]');
-    if(notes)notes.href='./core-recall.html#ch'+networks.notesChapter(state.chapter,topic);
+    if(notes)notes.hash='#ch'+networks.notesChapter(state.chapter,topic);
   }
   function flashcard(panel,id){
     const card=concept(id);
@@ -2399,6 +2399,7 @@
       persistent=local.open(key);
       if(window.ClassCloud){
         profiles=await window.CloudProgress.open(local,fresh);
+        window.ClassGarden?.mount();
         if(profiles.cloud){
           persistent=true;
           storage.textContent='Student account · Sign out on shared devices';

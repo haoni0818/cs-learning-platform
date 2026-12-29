@@ -397,6 +397,141 @@ window.ClassCloud=(()=>{
   function requireContributor(a){
     if(previewStudent(a))throw Error('Test accounts cannot send questions or ratings to the class.');
   }
+  function garden(course=account?.course){
+    const a=classMember(),uid=a.uid,teacher=a.role==='teacher';
+    if(previewStudent(a)||!['g11','g12'].includes(course)||a.role==='student'&&a.course!==course)
+      throw Error('Use a student account in this class or a teacher account.');
+    const root='classGardens/'+course+'/',prefix=documents+'/'+root;
+    const blank={nickname:'',avatar:'fern',github:'',object:''};
+    const avatars=['fern','daisy','acorn','berry','sun','moon','kite','boat'];
+    const objects=['cherry','lights','boat','picnic','swing','tent','kite','books'];
+    const personal=['nickname','avatar','github'];
+    const accountCode=/cs-[a-z0-9]{8}/i;
+    const validHandle=s=>typeof s==='string'&&s.length<=39&&!accountCode.test(s)&&
+      (!s||/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(s));
+    const validProfile=p=>typeof p.nickname==='string'&&/^[A-Za-z0-9\u4e00-\u9fff_ -]{0,24}$/.test(p.nickname)&&
+      !accountCode.test(p.nickname)&&avatars.includes(p.avatar)&&validHandle(p.github)&&
+      (p.object===''||objects.includes(p.object));
+    const conflict=()=>Object.assign(Error('The park has changed. Refresh before trying again.'),{code:'conflict'});
+    function live(){
+      if(account!==a||!matches(a)||Date.now()>=a.until)throw ended();
+    }
+    // Keep the revision tied to the profile the editor actually saw. Neither
+    // the version nor a caller-supplied owner can enter the editable fields.
+    let cache;
+    function result(){
+      live();
+      return {profiles:Array.from(cache.rows,([id,p])=>{
+        // Keep a superseded binding visible to the teacher for revocation.
+        const handle=cache.verified.get(id)?.github||'';
+        const verified=teacher||handle===p.github?handle:'';
+        return teacher?{id,...p,verified,code:cache.codes.get(id)}:{id,...p,verified};
+      })};
+    }
+    async function read(){
+      live();
+      const previous=cache;
+      const [profiles,checks,members]=await Promise.all([
+        list(a,root+'profiles',Object.keys(blank)),list(a,root+'verified',['github']),
+        teacher?list(a,'members',['role','course','code'],true):[]
+      ]);
+      // Do not rewind the local revision when a poll finishes after a commit.
+      if(previous!==cache)return result();
+      const rows=new Map(),verified=new Map(),codes=new Map(),versions=new Map();
+      for(const doc of members){
+        const f=doc.fields,code=f?.code?.stringValue;
+        if(f?.role?.stringValue==='student'&&(f.course?.stringValue??'g11')===course&&code)
+          codes.set(id(doc),code);
+      }
+      for(const doc of profiles){
+        if(teacher&&!codes.has(id(doc)))continue;
+        const p=Object.fromEntries(Object.keys(blank).map(k=>[k,doc.fields?.[k]?.stringValue]));
+        if(!validProfile(p))continue;
+        rows.set(id(doc),p);
+        versions.set(id(doc),doc.updateTime);
+      }
+      for(const doc of checks){
+        const github=doc.fields?.github?.stringValue;
+        if(validHandle(github))verified.set(id(doc),{github,stamp:doc.updateTime});
+      }
+      cache={rows,verified,codes,versions};
+      return result();
+    }
+    async function commitPark(writes){
+      try{
+        const reply=await classRequest(a,':commit','POST',{writes});
+        const next=reply.writeResults?.[0]?.updateTime;
+        if(!reply.writeResults?.length||!next&&!writes[0].delete)
+          throw Error('Refresh the park to check whether this change was saved.');
+        return next;
+      }catch(e){
+        if([404,409,412].includes(e.status)||['FAILED_PRECONDITION','ALREADY_EXISTS','ABORTED'].includes(e.reason))
+          throw conflict();
+        throw e;
+      }
+    }
+    async function verify(student,github){
+      live();
+      if(!teacher)throw Error('Only teachers can verify GitHub usernames.');
+      if(typeof student!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(student)||!validHandle(github))
+        throw Error('Choose a class profile and its GitHub username.');
+      if(!cache)await read();
+      live();
+      const profile=cache.rows.get(student),prior=cache.verified.get(student);
+      const stamp=cache.versions.get(student);
+      if(!profile||prior&&!prior.stamp||!github&&!prior||github&&(!stamp||profile.github!==github))
+        throw conflict();
+      const name=prefix+'verified/'+student;
+      // Bind an approval to the exact profile reviewed and to the current
+      // verification record. A withdrawal targets the old binding alone.
+      const writes=github?[
+        {update:{name,fields:{github:str(github)}},currentDocument:prior?{updateTime:prior.stamp}:{exists:false}},
+        {verify:prefix+'profiles/'+student,currentDocument:{updateTime:stamp}}
+      ]:[{delete:name,currentDocument:{updateTime:prior.stamp}}];
+      const next=await commitPark(writes);
+      const verified=new Map(cache.verified);
+      if(github)verified.set(student,{github,stamp:next});
+      else verified.delete(student);
+      cache={...cache,verified};
+      return result();
+    }
+    async function write(changes){
+      live();
+      if(teacher)throw Error('Only students can edit their profile or place a park object.');
+      if(!cache)await read();
+      live();
+      const {rows}=cache,stamp=cache.versions.get(uid),prior=rows.get(uid),object=changes.object;
+      if(prior&&!stamp)throw conflict();
+      if(object&&(prior?.object||Array.from(rows.values()).some(p=>p.object===object)))throw conflict();
+      const updated={...(prior||blank),...changes};
+      const fields=Object.fromEntries(Object.entries(prior?changes:updated).map(([key,value])=>[key,str(value)]));
+      const profile={update:{name:prefix+'profiles/'+uid,fields},
+        currentDocument:prior?{updateTime:stamp}:{exists:false}};
+      if(prior)profile.updateMask={fieldPaths:Object.keys(changes)};
+      const writes=[profile];
+      // A placement is one atomic claim. A stale profile or an occupied plot
+      // fails the entire commit, including on simultaneous first placements.
+      if(object)writes.push({update:{name:prefix+'plots/'+object,fields:{owner:str(uid)}},
+        currentDocument:{exists:false}});
+      const next=await commitPark(writes);
+      cache={...cache,rows:new Map(cache.rows).set(uid,updated),versions:new Map(cache.versions).set(uid,next)};
+      return result();
+    }
+    async function save(input){
+      if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!personal.includes(k)))
+        throw Error('Only a nickname, avatar and GitHub username can be saved.');
+      const changes=Object.fromEntries(personal.filter(k=>Object.hasOwn(input,k)).map(k=>[k,input[k]]));
+      if(!Object.keys(changes).length||!validProfile({...blank,...changes}))
+        throw Error('Check your nickname, avatar and GitHub username.');
+      if(Object.hasOwn(changes,'nickname'))changes.nickname=changes.nickname.trim();
+      return write(changes);
+    }
+    async function place(object){
+      if(!objects.includes(object))throw Error('Choose an available park object.');
+      return write({object});
+    }
+    return Object.freeze({uid,course,read,save,place,verify});
+  }
   async function rate(id,activity,stars,comment){
     requireContributor(account);
     // No profile identifier, raw answer, score, history or page URL in this document.
@@ -443,6 +578,14 @@ window.ClassCloud=(()=>{
   // mask preserves the other device's goal. No practice answers travel here.
   const shanghaiDay=()=>Math.floor((Date.now()+28800000)/86400000);
   const reportedGoal=new WeakMap();
+  async function writeSteps(day,answered,total){
+    const a=classMember('student');
+    if(day!==shanghaiDay()||!Number.isInteger(answered)||![2,3].includes(total)||answered<1||answered>=total)
+      throw Error('Invalid daily progress.');
+    const name=documents+'/dailySteps/'+a.uid;
+    const fields={day:num(day),answered:num(answered),total:num(total)};
+    await classRequest(a,':commit','POST',{writes:[{update:{name,fields}}]});
+  }
   async function writeGoals(day,daily,card){
     const a=classMember('student');
     if(day!==shanghaiDay()||typeof daily!=='boolean'||typeof card!=='boolean'||(!daily&&!card))
@@ -478,9 +621,11 @@ window.ClassCloud=(()=>{
     try{return await pending;}
     finally{goalRequests.delete(a);}
   }
-  async function readGoals({dates=false,classOnly=false}={}){
+  async function readGoals({dates=false,classOnly=false,steps=false}={}){
     const a=classMember('teacher');
-    const [members,reports]=await goalDocs(a,classOnly===true);
+    const [[members,reports],partials]=await Promise.all([goalDocs(a,classOnly===true),
+      steps?list(a,'dailySteps',['day','answered','total']).catch(()=>[]):[]]);
+    const counts=new Map(partials.map(doc=>[id(doc),doc.fields]));
     if(a!==account)throw Error('Signed out');
     const day=shanghaiDay();
     // Each field stores a single latest check-in. Keep older dates only
@@ -499,6 +644,12 @@ window.ClassCloud=(()=>{
       const current=byUser.get(id(member));
       const dailyDay=latest(current?.daily?.integerValue),cardDay=latest(current?.card?.integerValue);
       const row={code,course,daily:dailyDay===day,card:cardDay===day};
+      const partial=counts.get(id(member));
+      if(!row.daily&&Number(partial?.day?.integerValue)===day){
+        const answered=Number(partial.answered?.integerValue),total=Number(partial.total?.integerValue);
+        if(Number.isInteger(answered)&&answered>0&&[2,3].includes(total)&&answered<total)
+          row.steps={day,answered,total};
+      }
       if(dates===true)Object.assign(row,{dailyDay,cardDay});
       roster.push(row);
     }
@@ -2148,6 +2299,6 @@ window.ClassCloud=(()=>{
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},
     resume,restore,persist,suspend,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
-    attendance,checkIn,readAttendance,
+    attendance,checkIn,readAttendance,garden,writeSteps,
     rate,get code(){return account?.code;}});
 })();

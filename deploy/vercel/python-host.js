@@ -29,8 +29,15 @@ if(self.origin==='null'&&parent!==self){
       url=URL.createObjectURL(code);
       worker=new Worker(url);
       worker.onerror=()=>finish({kind:'failed'});
-      worker.onmessage=e=>e.data.kind==='start'?port.postMessage(e.data):finish(e.data);
-      worker.postMessage({wasm,stdlib,lock,job:data.job},[bytes]);
+      worker.onmessage=e=>{
+        if(e.data.kind!=='ready')return finish(e.data);
+        port.onmessage=({data:job})=>{
+          port.onmessage=null;
+          worker.postMessage(job);
+        };
+        port.postMessage({kind:'ready'});
+      };
+      worker.postMessage({wasm,stdlib,lock},[bytes]);
     }catch{finish({kind:'failed'});}
   };
 }

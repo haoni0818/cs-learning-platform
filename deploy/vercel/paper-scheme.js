@@ -26,7 +26,10 @@ window.PaperScheme=(()=>{
       add(host,'p','',comment);
       return;
     }
-    add(host,'strong','',teacher?'Teacher feedback · Student view':'Teacher feedback');
+    if(teacher){
+      host=add(host,'details','ps-preview');
+      add(host,'summary','','Preview student feedback');
+    }else add(host,'strong','','Teacher feedback');
     for(const {part,score,max,text} of lines){
       if(!part){if(text.trim())add(host,'p','',text);continue;}
       const line=add(host,'div','ps-point'+(score<max?' ps-lost':''));
@@ -48,84 +51,101 @@ window.PaperScheme=(()=>{
       [p.answer,p.criteria].every(t=>typeof t==='string'&&t.length<=16000)&&
       (p.answer.trim()||p.criteria.trim());
   }
-  function pages(parent,images,onError){
-    if(!Array.isArray(images)||images.length>6||!images.every(validImage))throw Error();
-    if(!images.length)return;
-    const original=add(parent,'details','ps-original');
-    add(original,'summary','','Original mark scheme'+(images.length>1?' · '+images.length+' pages':''));
-    original.ontoggle=()=>{
-      if(!original.open)return;
-      original.ontoggle=null;
-      const zoom=add(original,'button','ps-button','Enlarge pages');
-      zoom.type='button';
-      const frame=add(original,'div','ps-pages');
-      frame.tabIndex=0;
-      zoom.onclick=()=>{
-        const wide=frame.classList.toggle('ps-wide');
-        zoom.textContent=wide?'Fit pages':'Enlarge pages';
-      };
-      for(const [i,url] of images.entries()){
-        const img=add(frame,'img');
-        img.alt='Original mark scheme · Page '+(i+1);
-        img.onerror=onError;
-        img.src=url;
-      }
-    };
+  function alternative(parent,parts){
+    const text=add(parent,'details','ps-alternative');
+    add(text,'summary','','View text alternative');
+    for(const part of parts){
+      const box=add(text,'div','ps-part');
+      add(box,'strong','',part.part+' · '+marks(part.max));
+      if(part.answer.trim())add(box,'p','',part.answer);
+      if(part.criteria.trim()&&part.criteria!==part.answer)add(box,'p','',part.criteria);
+    }
   }
   function guide(host,{id,version,max,active}){
-    const panel=add(host,'details','ps-guide');
-    add(panel,'summary','','Mark scheme · '+id.split('_').at(-1).toUpperCase());
-    const body=add(panel,'div','ps-content');
-    let busy=false,loaded=false;
+    const panel=add(host,'section','ps-guide');
+    const title='Original mark scheme · '+id.split('_').at(-1).toUpperCase();
     const live=()=>panel.isConnected&&active();
-    function fail(target,message){
-      target.replaceChildren();
-      add(target,'p','',message).setAttribute('role','status');
-      const retry=add(target,'button','ps-button','Retry');
-      retry.type='button';
-      retry.onclick=()=>{if(retry.isConnected){loaded=false;return load();}};
-    }
     async function load(){
-      if(!panel.open||busy||loaded||!live())return;
-      busy=true;
-      body.replaceChildren();
+      if(!live())return;
+      panel.replaceChildren();
+      const bar=add(panel,'div','ps-bar');
+      const heading=add(bar,'strong','',title);
+      const body=add(panel,'div','ps-content');
+      const notice=add(panel,'div','ps-notice');
       add(body,'p','','Loading mark scheme…').setAttribute('role','status');
+      function failed(message,parts){
+        if(!notice.isConnected||!live())return;
+        notice.replaceChildren();
+        add(notice,'p','',message).setAttribute('role','status');
+        const retry=add(notice,'button','ps-button','Retry');
+        retry.type='button';
+        retry.onclick=()=>{if(retry.isConnected)return load();};
+        if(parts)alternative(notice,parts);
+      }
+      let data;
       try{
-        const {parts,images=[]}=await window.ClassCloud.paperScheme(id,version);
+        data=await window.ClassCloud.paperScheme(id,version);
         if(!live())return;
+        const {parts}=data;
         if(!Array.isArray(parts)||!parts.length||parts.length>64||!parts.every(validPart)||
             parts.reduce((n,p)=>n+p.max,0)!==max)throw Error();
-        body.replaceChildren();
-        for(const part of parts){
-          const box=add(body,'div','ps-part');
-          add(box,'strong','',part.part+' · '+marks(part.max));
-          if(part.answer.trim()){
-            add(box,'small','','Answer guide');
-            add(box,'p','',part.answer);
-          }
-          if(part.criteria.trim()){
-            add(box,'small','','Marking criteria');
-            add(box,'p','',part.criteria);
-          }
-        }
-        const scans=add(body,'div');
-        const unavailable=()=>{
-          if(live()&&scans.isConnected)fail(scans,'The original mark scheme could not be displayed.');
-        };
-        try{pages(scans,images,unavailable);}catch{unavailable();}
-        loaded=true;
       }catch{
-        if(live())fail(body,'The mark scheme could not be loaded.');
-      }finally{busy=false;}
+        body.replaceChildren();
+        failed('The mark scheme could not be loaded.');
+        return;
+      }
+      const {images,parts}=data;
+      body.replaceChildren();
+      try{
+        if(!Array.isArray(images)||!images.length||images.length>6||!images.every(validImage))throw Error();
+      }catch{
+        failed('The original mark scheme could not be displayed.',parts);
+        return;
+      }
+      if(images.length>1)heading.textContent=title+' · '+images.length+' pages';
+      const zoom=add(bar,'button','ps-button','Enlarge');
+      zoom.type='button';
+      zoom.setAttribute('aria-pressed','false');
+      const frame=add(body,'div','ps-pages');
+      frame.tabIndex=0;
+      frame.setAttribute('role','region');
+      frame.setAttribute('aria-label',title);
+      zoom.onclick=()=>{
+        if(!live()||!frame.isConnected)return;
+        const ratio=frame.scrollTop/Math.max(1,frame.scrollHeight);
+        const wide=frame.classList.toggle('ps-wide');
+        zoom.textContent=wide?'Fit width':'Enlarge';
+        zoom.setAttribute('aria-pressed',String(wide));
+        frame.scrollTop=ratio*frame.scrollHeight;
+      };
+      let missing=0;
+      for(const [i,url] of images.entries()){
+        const page=add(frame,'div','ps-page');
+        const img=add(page,'img');
+        img.alt=title+' · Page '+(i+1)+' of '+images.length;
+        img.draggable=false;
+        img.onerror=()=>{
+          if(!live()||!img.isConnected)return;
+          page.replaceChildren();
+          add(page,'p','','Page '+(i+1)+' could not be displayed.');
+          if(++missing===images.length){
+            zoom.remove();
+            body.replaceChildren();
+            failed('The original mark scheme could not be displayed.',parts);
+          }else if(missing===1)failed('Some pages could not be displayed.',parts);
+        };
+        img.src=url;
+      }
     }
-    panel.ontoggle=load;
+    load();
   }
   function mount(parent,options){
     const {id,version,max,teacher=false,returned,active}=options;
     if(!Number.isInteger(version)||version<1||version>10||!/^9618_[msw]\d\d_1[123]_q[1-9]\d?$/.test(id)||
         !Number.isInteger(max)||max<1||!active())return;
-    if(!teacher&&(returned?.version!==version||typeof returned.items?.[id]?.comment!=='string'))return;
+    if(teacher!==true&&(returned?.version!==version||typeof returned.items?.[id]?.comment!=='string'))return;
     const host=add(parent,'div','paper-scheme');
+    if(typeof window.ClassCloud?.paperScheme==='function')guide(host,options);
     const notes=add(host,'div','ps-notes'+(teacher?'':' pp-teacher-note'));
     let previous;
     function update(comment){
@@ -134,7 +154,6 @@ window.PaperScheme=(()=>{
       previous=comment;
     }
     if(!teacher)update(returned.items[id].comment);
-    if(typeof window.ClassCloud?.paperScheme==='function')guide(host,options);
     return {update};
   }
   return Object.freeze({mount});

@@ -61,7 +61,10 @@ window.TeacherMetrics=(()=>{
       roster.push(member);
       if(code&&code!==r.code)continue;
       const dailyDay=checkIn(r,'daily',end),cardDay=checkIn(r,'card',end);
-      rows.push({...member,daily:dailyDay===end,card:cardDay===end,dailyDay,cardDay,
+      const s=r.steps;
+      const partial=dailyDay!==end&&s?.day===end&&[2,3].includes(s.total)&&Number.isInteger(s.answered)&&
+        s.answered>0&&s.answered<s.total?{progress:s.answered+' / '+s.total}:{};
+      rows.push({...member,...partial,daily:dailyDay===end,card:cardDay===end,dailyDay,cardDay,
         lastDay:Math.max(dailyDay??0,cardDay??0)||null});
     }
     const byCode=(a,b)=>a.course.localeCompare(b.course)||a.code.localeCompare(b.code);

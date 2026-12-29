@@ -40,6 +40,8 @@ venv/
 !/scripts/p3_round_digests.json
 # Public layout references and question source fingerprints.
 !/scripts/exam_reviews.json
+!/scripts/python-editor/package.json
+!/scripts/python-editor/package-lock.json
 *.token
 *secret*
 *credential*

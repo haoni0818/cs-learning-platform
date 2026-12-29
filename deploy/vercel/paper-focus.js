@@ -15,6 +15,54 @@ window.PaperFocus=(()=>{
   // Keep G11 teacher choices limited to the original Chapter 1 skills.
   const reviewable=id=>skill(id)||(id>=84&&id<96&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
+  // Week 1, indexed by the printed question and part, never by display order.
+  // Values are [marks, Daily 3 skill]. A missing second value means the
+  // exercise bank cannot test that task directly (e.g. describing BCD uses).
+  const parts={
+    '9618_s24_13_q1':{a:[4,0],b:[1],c:[1,7],di:[1],dii:[2]},
+    '9618_w22_13_q9':{ai:[1,2],aii:[1],b:[2]},
+    '9618_w23_12_q3':{a:[1,0],bi:[1,5],bii:[1,3],biii:[1],c:[2]},
+    '9618_s25_12_q2':{a:[2],bi:[1,6],bii:[2],c:[2]},
+    '9618_s22_11_q1':{a:[1,0],b:[1,5],c:[2],d:[1]},
+    '9618_s23_12_q4':{a:[1],b:[2,4],c:[2],d:[1]},
+    '9618_s26_13_q6':{a:[4],b:[2],c:[1,6],d:[1]},
+    '9618_w25_11_q1':{ai:[1,2],aii:[1,3],aiii:[2,6],bi:[1],bii:[2,7]}
+  };
+  function recommend(id,mark,max,comment=''){
+    if(typeof id!=='string'||!Object.hasOwn(parts,id)||!Number.isInteger(mark)||mark<0||mark>=max||
+       typeof comment!=='string'||comment.length>400)return;
+    const layout=parts[id];
+    if(Object.values(layout).reduce((n,[m])=>n+m,0)!==max)return;
+    const graded=new Map(),printed=id.split('_').at(-1);
+    let earned=0,missed=0;
+    for(const line of comment.split(/\r\n?|\n/)){
+      const match=/^\s*(q\d{1,2})?\s*\(([a-z])\)(?:\s*\((i{1,3})\))?\s+(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*[-–—:]\s*(.*))?\s*$/i.exec(line);
+      if(!match)continue;
+      const [,question,letter,numeral='',score,outOf,note='']=match;
+      const part=(letter+numeral).toLowerCase();
+      if(question&&question.toLowerCase()!==printed||graded.has(part)||
+         layout[part]?.[0]!==Number(outOf)||Number(score)>Number(outOf))return;
+      graded.set(part,{score:Number(score),note});
+      earned+=Number(score);missed+=Number(outOf)-Number(score);
+    }
+    if(earned>mark||missed>max-mark)return;
+    let best,loss=0;
+    for(const [part,[points,topic]] of Object.entries(layout)){
+      // Without a submark only count a loss that is mathematically certain:
+      // even awarding ALL remaining credit to this part would not fill it.
+      const row=graded.get(part),shortfall=points-(row?.score??(mark-earned));
+      if(shortfall<=loss)continue;
+      let target=topic;
+      if(id==='9618_s25_12_q2'&&part==='a'){
+        // Two independent outputs. One lost mark alone does not identify one.
+        const note=row?.note||'';
+        const binaryMiss=/\b(?:missing|wrong|incorrect)\s+(?:12-bit\s+)?binary\b|\bbinary(?:\s+answer)?\s+(?:is\s+|was\s+)?(?:missing|wrong|incorrect)\b/i.test(note);
+        if(shortfall===2||binaryMiss&&!/\bhex(?:adecimal)?\b/i.test(note))target=1;
+      }
+      if(skill(target)){best=target;loss=shortfall;}
+    }
+    return best;
+  }
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;
 
@@ -110,12 +158,14 @@ window.PaperFocus=(()=>{
         !Array.isArray(gaps)||!gaps.length||gaps.length>8||!state||(state.chapter||1)!==1||
         state.days?.includes(today)||state.sessions?.daily?.day===today||
         !Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3)return null;
-    // Only an explicit teacher choice on a partial mark carries meaning.
-    // A multi-part question's total alone cannot identify the missed skill.
+    // Use only skills on returned losses. A draft never changes a live round.
     const assigned=new Set();
     for(const gap of gaps){
-      if(skill(gap?.skill)&&Number.isInteger(gap.mark)&&Number.isInteger(gap.max)&&
-          gap.mark>=0&&gap.mark<gap.max)assigned.add(gap.skill);
+      if(!Number.isInteger(gap?.mark)||!Number.isInteger(gap.max)||gap.mark<0||gap.mark>=gap.max)continue;
+      // A pre-existing return may have no link. Only use deductions that
+      // its score alone proves, without fetching comments or changing history.
+      const target=Object.hasOwn(gap,'skill')?gap.skill:recommend(gap.id,gap.mark,gap.max);
+      if(skill(target))assigned.add(target);
     }
     const order=[...assigned],canInsert=slot(state,ids,due,blocked)>=0;
     let next=null,oldest=today;
@@ -144,5 +194,5 @@ window.PaperFocus=(()=>{
     }
     return first;
   }
-  return Object.freeze({groups,name,choose,slot,recall,example,complete});
+  return Object.freeze({groups,name,recommend,choose,slot,recall,example,complete});
 })();

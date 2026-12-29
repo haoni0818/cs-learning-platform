@@ -2,3 +2,6 @@
 *.wav binary
 *.woff2 binary
 *.glb binary
+*.gz binary
+# The bundled CodeMirror snippets contain literal indented blank lines.
+deploy/vercel/python-editor.js linguist-generated=true whitespace=-blank-at-eol

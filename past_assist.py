@@ -102,6 +102,10 @@ Leave both empty on other tasks or unanswered cells.
 For each part below full credit give loss explaining each specific error or omission and fix showing
 a correct replacement, calculation, code change or worked step. Include the precise topic name
 such as two's complement, colour depth, constructor or subnet mask. Do not just say to revise.
+Identify the specific ambiguous term or missing link. Explain which part already earns credit,
+why the remaining wording is insufficient, and give a short example of the improved wording.
+For an application and justification, require a reason matching that particular application.
+Accept equivalent wording. A missing keyword alone does not justify withholding a mark.
 Make each deduction traceable to the required behaviour. For code show a minimal indented
 correction on new lines and give an input that reveals the issue where useful.
 Use empty loss and fix for full credit. Keep each criterion under 65 characters, each loss under

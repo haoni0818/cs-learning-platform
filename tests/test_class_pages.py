@@ -41,6 +41,9 @@ class ClassPages(unittest.TestCase):
             self.assertIn('href="./meadow.svg" as="image"', html)
             self.assertLess(html.index('rel="preload"'), html.index('<script'))
             runner = sha256((target/'python-runner.html').read_bytes()).hexdigest()[:12]
+            editor = sha256((target/'python-editor.js').read_bytes()).hexdigest()[:12]
+            self.assertIn(f'python-editor.js?v={editor}',(target/'recall.js').read_text('utf8'))
+            self.assertNotIn('python-editor.js', (target/'index.html').read_text('utf8'))
             self.assertIn(f'python-runner.html?v={runner}',(target/'recall.js').read_text('utf8'))
             for page in (html, teacher):
                 self.assertIn(release.CONNECT, page)

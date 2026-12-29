@@ -2,13 +2,14 @@
 import ast
 import builtins
 import json
+import re
 
 
 # This restricts lesson features and gives friendly errors. The boundary is
 # the opaque iframe and its fresh worker, not a claim of sandboxing via AST.
 NAMES = """
 __build_class__ object super property staticmethod classmethod
-abs all any bool chr dict enumerate filter float int isinstance issubclass
+abs all any bool chr dict enumerate filter float int isinstance issubclass type
 len list map max min ord pow range reversed round set slice sorted str sum
 tuple zip Exception ValueError TypeError IndexError KeyError AssertionError
 NotImplementedError RuntimeError
@@ -16,20 +17,84 @@ NotImplementedError RuntimeError
 ALLOWED = {name: getattr(builtins, name) for name in NAMES}
 
 
-def error(exc):
-    line = getattr(exc, 'lineno', None)
-    tb = exc.__traceback__
-    while tb:
-        if tb.tb_frame.f_code.co_filename == "solution.py":
-            line = tb.tb_lineno
-        tb = tb.tb_next
-    try:
-        message = exc.msg if isinstance(exc, SyntaxError) else str(exc)
-    except BaseException:
-        message = ""
-    if type(line) is not int or line < 1:
-        line = None
-    return dict(line=line, message=(type(exc).__name__ + (": " + message if message else ""))[:320])
+def plain(text):
+    """Keep a source excerpt on one line, without markup or control codes."""
+    text = "".join(ch if ch.isprintable() else " " for ch in text)
+    return re.sub(r"<(?=[!/?a-zA-Z][^<>]*>)", r"\\x3c", text)
+
+
+def excerpt(text, offset=None):
+    # SyntaxError.offset is one-based in the original (indented) line.
+    expanded = text.expandtabs()
+    line = expanded.lstrip()
+    col = 0
+    if offset is not None:
+        pos = len(text[:max(0, offset - 1)].expandtabs())
+        col = max(0, min(len(line), pos - (len(expanded) - len(line))))
+    start = max(0, col - 110)
+    prefix = "…" if start else ""
+    snippet = line[start:start + 150]
+    row = "    " + prefix + plain(snippet)[:160] + ("…" if len(line) > start + 150 else "")
+    if offset is not None:
+        caret = len(prefix) + len(plain(snippet[:col - start])[:160])
+        row += "\n    " + " " * caret + "^"
+    return row
+
+
+def error(exc, source):
+    """Format only solution.py frames using this attempt's source.
+
+    Do not inspect locals, read files, format chained exceptions or invoke a
+    learner's __str__ or __repr__ while reporting an error.
+    """
+    kind = type(exc)
+    name = type.__getattribute__(kind, "__name__")
+    syntax = kind in (SyntaxError, IndentationError, TabError)
+    detail = ""
+    if syntax:
+        detail = exc.msg
+    elif vars(builtins).get(name) is kind:
+        args = BaseException.args.__get__(exc)
+        if len(args) <= 4 and all(type(a) in (str, int, bool, float, type(None)) for a in args):
+            try:
+                detail = str(exc)
+            except BaseException:
+                pass
+    message = plain((name + (": " + detail if detail else ""))[:320])[:320]
+    result = dict(line=None, message=message)
+    lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if syntax and exc.filename == "solution.py" and exc.lineno and 1 <= exc.lineno <= len(lines):
+        result["line"] = exc.lineno
+        trace = [f'  File "solution.py", line {exc.lineno}', excerpt(lines[exc.lineno - 1], exc.offset or 1)]
+    else:
+        frames, omitted = [], False
+        tb = BaseException.__traceback__.__get__(exc)
+        while tb:
+            code, n = tb.tb_frame.f_code, tb.tb_lineno
+            if code.co_filename == "solution.py" and n and 1 <= n <= len(lines):
+                if len(frames) == 5:
+                    frames.pop(0)
+                    omitted = True
+                frames.append((n, code.co_name[:56]))
+            tb = tb.tb_next
+        if not frames:
+            return result  # A task assertion is not an exception in the student's code.
+        result["line"] = frames[-1][0]
+        # An exception can contain an evaluated local value or a checker's
+        # argument. Keep explicit literal explanations, never echo such values.
+        failed = lines[result["line"] - 1]
+        if detail and detail not in failed and (
+            kind in (KeyError, ValueError, AssertionError) or re.search(r"\braise\b", failed)
+        ):
+            result["message"] = name[:320]
+        trace = ["Traceback (most recent call last):"]
+        if omitted:
+            trace.append("  … earlier calls omitted …")
+        for n, function in frames:
+            trace.extend([f'  File "solution.py", line {n}, in {function}', excerpt(lines[n - 1])])
+    trace.append(result["message"])
+    result["trace"] = "\n".join(trace)[:1800]
+    return result
 
 
 def bounded(text):
@@ -213,7 +278,7 @@ def check(job):
                 return dict(line=node.lineno, message="Use the public methods and private fields described in the task.")
         program = compile(tree, "solution.py", "exec")
     except BaseException as exc:
-        return error(exc)
+        return error(exc, raw)
     output = ""
 
     def emit(*args, sep=" ", end="\n", **kwargs):
@@ -228,7 +293,7 @@ def check(job):
         try:
             exec(program, env)
         except BaseException as exc:
-            return {**error(exc), "output": output}
+            return {**error(exc, raw), "output": output}
         if test:
             probes = []
             scope = dict(env, getattr=getattr, hasattr=hasattr, type=type, vars=vars)
@@ -240,7 +305,7 @@ def check(job):
                 exec(checks, scope)
                 rows.append(dict(ok=True))
             except BaseException as exc:
-                row = dict(ok=False, **error(exc))
+                row = dict(ok=False, **error(exc, raw))
                 explain(row, exc, probes, scope, tree, test)
                 rows.append(row)
     return dict(output=output, rows=rows)

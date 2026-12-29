@@ -4,6 +4,7 @@ The answers are intentionally public. Never use this bundle as evidence for mark
 No school API, student files, environment secrets or past-paper bank are needed.
 """
 import argparse
+import gzip
 from base64 import b64encode
 from hashlib import sha256
 import json
@@ -24,10 +25,10 @@ from starter_cards import CONCEPT_CARDS
 
 
 AVATAR = "jenny-jia.webp"
-SITE = ("index.html", "study.css", "recall.js", "study.js", "vercel.json", AVATAR)
+SITE = ("index.html", "study.css", "recall.js", "study.js", "python-editor.js", "vercel.json", AVATAR)
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 SCENES = ("coast.svg", "grove.svg", "starlight.svg")
-PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json"))
+PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json", "pyright-1403.js"))
 LOGIN = "<!--STUDENT_LOGIN-->"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
@@ -113,10 +114,19 @@ def pin_python_runner(script, frame):
     return script.replace(runner, runner + b"?v=" + revision)
 
 
+def pin_python_editor(script, bundle):
+    editor = b"./python-editor.js"
+    if script.count(editor) != 1:
+        raise ValueError("Expected one on-demand editor URL")
+    revision = sha256(bundle).hexdigest()[:12].encode()
+    return script.replace(editor, editor + b"?v=" + revision)
+
+
 def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
     files.update(guest_python.runtime())
+    files["pyright-1403.js"] = gzip.decompress(_file("deploy/vercel/pyright-1403.js.gz"))
     files.update({name: _file(f"web/school-ui/{name}") for name in ART})
     files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
@@ -175,6 +185,7 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
     files["recall.js"] = pin_python_runner(files["recall.js"], files["python-runner.html"])
+    files["recall.js"] = pin_python_editor(files["recall.js"], files["python-editor.js"])
     files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),

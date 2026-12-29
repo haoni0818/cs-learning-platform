@@ -31,6 +31,7 @@ class OfflineGuest(unittest.TestCase):
                 self.assertIn(f'"{name}": "data:image/svg+xml;base64,', html)
             self.assertNotIn("park-sample.html", html)
             self.assertNotIn("python-runner.html", html)
+            self.assertNotIn("python-editor.js", html)
             self.assertNotIn("python-0295.bin", html)
             self.assertIn("data:image/webp;base64,", html)
             self.assertNotIn("./jenny-jia.webp", html)

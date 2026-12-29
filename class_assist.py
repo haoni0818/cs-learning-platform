@@ -136,7 +136,9 @@ contiguous, verbatim excerpt from the submitted answer proving it. Include signs
 Never quote the question or guide as student evidence. Do not credit a stub, comment alone,
 or missing work. For lost marks quote the error where possible. Use an empty quote if absent.
 In each reason briefly explain the specific evidence or gap to the teacher in English.
-For student feedback give a short actionable next step, or a strength if complete.
+For student feedback name the exact unclear technical term, omitted step or faulty operation.
+Explain why it fails in this context and give a short improved phrase or code change. A correct
+paraphrase earns credit without specific keywords. For full credit name a strength.
 Use English, no scores, model answers, links, personal details or guide text."""
 
 
