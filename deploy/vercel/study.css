@@ -29,6 +29,10 @@ h2{font-size:26px;line-height:1.3}
 .primary:active{transform:translateY(2px);box-shadow:none}
 .secondary{background:#fff;border:1px solid var(--line)}
 .head,footer,.session{justify-content:space-between}
+/* Sign-in gates stack their actions so the back link can never slide
+   underneath the primary button on narrow screens. */
+.hw-panel{display:grid;gap:14px;justify-items:start;margin:34px 0}
+.hw-panel .exit{min-height:44px;padding:0 6px}
 .total,.sub,footer,.session,.loading{font-size:14px;color:var(--muted)}
 .today strong{color:var(--leaf);background:#fff;box-shadow:inset 0 0 0 2px #20997d}
 .number.done{background:var(--leaf);color:white}

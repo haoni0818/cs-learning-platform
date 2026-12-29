@@ -51,7 +51,7 @@ class Pages(unittest.TestCase):
                 self.assertIn("base-uri 'none'", policy)
                 self.assertIn("form-action 'none'", policy)
                 self.assertNotIn("Class sign in", page)
-                self.assertIn("./", parser.urls)
+                self.assertIn("./" if name == "index.html" else "./#today", parser.urls)
                 if name == "park-sample.html":
                     code = page.split("<script>", 1)[1].split("</script>", 1)[0]
                     digest = b64encode(sha256(code.encode()).digest()).decode("ascii")

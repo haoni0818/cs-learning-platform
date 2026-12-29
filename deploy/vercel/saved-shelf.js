@@ -49,6 +49,10 @@ window.SavedShelf = (() => {
       b.onclick=()=>{
         if(!b.isConnected||!change(ref))return;
         update();
+        const toast=add(host,'span','save-toast',
+          has(ref)?'Saved — find it under the Saved tab':'Removed from Saved');
+        toast.setAttribute('role','status');
+        setTimeout(()=>toast.remove(),4000);
         after?.(ref);
       };
       return b;
