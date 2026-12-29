@@ -91,7 +91,7 @@ window.QuickCheck=(()=>{
       if(answer)add(panel,'p','qc-given','Your answer · '+answer);
       add(panel,'p','qc-work',q.worked);
       add(body,'p','qc-detail','Your teacher can see the result. Your exam marks and check-in are unchanged.');
-      button(body,'qc-primary','View my progress',()=>{
+      button(body,'qc-primary','View Progress',()=>{
         close(true,true);
         window.SkillProgress.show(q.topic,'chapter');
       });

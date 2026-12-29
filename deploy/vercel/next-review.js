@@ -8,7 +8,7 @@ window.NextReview=(()=>{
   function choices(state,today){
     if(state.chapter>=4)return [];
     // A retry becomes an extra suggestion the next study day. Same-day
-    // attempts can still be retried directly from the mistake book.
+    // attempts can still be retried directly from Mistakes.
     if(state.chapter===2||state.chapter===3){
       const network=state.chapter===2;
       const item=(network?window.NetworkExplain:window.G12Recall)?.ready(state,today);

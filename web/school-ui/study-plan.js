@@ -50,7 +50,7 @@ window.StudyPlan=(()=>{
       history.replaceState({...history.state,csLesson:null,csHomework:null,csAssigned:null,csAttempt:null,csPaper:null,csAnswers:null},'', '#'+route);
     }
     active=key;
-    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'Study history',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',flashcards:'Flashcards',progress:'My progress',library:'Paper index',recall:'Mistake book'})[key]||greeting;
+    if(dashboardTitle)dashboardTitle.textContent=({tasks:'Homework',records:'History',chapter1:'Lesson paths',chapter2:'Lesson paths',map:'Topic map',flashcards:'Flashcards',progress:'Progress',library:'Paper index',recall:'Mistakes'})[key]||greeting;
     for(const [name,pane] of Object.entries(panes)){
       pane.hidden=name!==key;
       if(buttons[name]){
@@ -630,7 +630,7 @@ window.StudyPlan=(()=>{
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
-    button(heading(box,'Last 7 days'),'My progress','sp-link',()=>tab('progress'),'chevron-right');
+    button(heading(box,'Last 7 days'),'Progress','sp-link',()=>tab('progress'),'chevron-right');
     const line=div(box,'sp-line');
     const stat=(n,label)=>{
       const d=div(line,'');add(d,'strong','',n);add(d,'span','',label);
@@ -757,7 +757,7 @@ window.StudyPlan=(()=>{
         const jump=button(side,'','sp-box sp-share gp-jump',()=>tab('progress'));
         icon(div(jump,'sp-token'),'sparkles');
         const caption=div(jump,'sp-center');
-        add(caption,'strong','','My progress');
+        add(caption,'strong','','Progress');
         add(caption,'span','',stats.ready?stats.ready+' skills ready to check':stats.verified+stats.retained?'Passed: '+(stats.verified+stats.retained)+' · 7-day review: '+stats.retained+'':'View '+stats.total+' skills');
         icon(jump,'chevron-right');
       }
@@ -876,7 +876,7 @@ window.StudyPlan=(()=>{
     }
     if(path?.timed){
       const resume=button(queue,'','sp-resume-timed',()=>window.TimedPaper.open());
-      icon(resume,'clock');add(resume,'strong','','Resume timed paper');
+      icon(resume,'clock');add(resume,'strong','','Resume timed practice');
       add(resume,'span','',path.timed.title);icon(resume,'chevron-right');
     }
     const candidates=choices();

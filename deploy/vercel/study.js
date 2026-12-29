@@ -490,6 +490,7 @@
       }else revealBook();
     };
     clear();session=null;reset.hidden=true;homeworkOpen=false;
+    document.title='Topic review · CS Learning';
     try{history.replaceState({fromBook,fromToday},'','#review');}catch{}
     review.mount(app,{state,add,button,save,day,exit,fromBook,topic,fromToday,followUp,
       cloud:profiles.cloud?window.ClassCloud:null});
@@ -531,6 +532,7 @@
       (item||tile||app.querySelector('.tabs [aria-pressed=true]'))?.focus({preventScroll:true});
     };
     clear();session=null;reset.hidden=true;homeworkOpen=false;
+    document.title='Studio · CS Learning';
     remember(false);
     const drafts=window.StudioDrafts.drafts((profiles.cloud?'account:':'guest:')+profiles.id);
     const open=(next,from,view)=>openStudio(next,from,view,returnRound);
@@ -560,6 +562,7 @@
       (row||tile||app.querySelector('.tabs [aria-pressed=true]'))?.focus({preventScroll:true});
     };
     clear();session=null;reset.hidden=true;homeworkOpen=false;
+    document.title='CS Lab · CS Learning';
     remember(view);
     labs.render(app,{state,id,source,open:openLab,exit,view,initial,remember,add,button,marks:marks(),day,persistent,
       save:()=>!persistent||save()});
@@ -895,14 +898,14 @@
     clear();reset.hidden=true;homeworkOpen=true;session=null;
     const target=local?'#paper-file':'#homework';
     enterHomework(target,focus);
-    document.title='Week 1 · Original questions';
+    document.title='Homework · CS Learning';
     const back=()=>leaveHomework(focus);
     const classGate=!local&&!profiles.cloud&&!!window.G12Homework&&!!window.ClassCloud;
     if(!local&&!profiles.cloud){
       const panel=add(app,'section','hw-week');
       button(panel,'exit','‹ Today',back);
       const box=add(panel,'div','hw-panel paper-gate');
-      if(classGate)document.title='Week 1 · Class homework';
+      if(classGate)document.title='Homework · CS Learning';
       add(box,'div','eyebrow',classGate?'Week 1':'G11 · Week 1');
       add(box,'h1','',classGate?'Class homework':'Original past papers');
       if(classGate){
@@ -954,7 +957,7 @@
     if(!focus&&(history.state?.fromMistakes||history.state?.g12FromMistakes)&&window.ClassCloud?.g12){
       focus={book:true};
     }
-    document.title='G12 homework · Library systems';
+    document.title='Homework · CS Learning';
     window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>leaveHomework(focus?.book)});
     if(profiles.cloud&&!focus)window.WeeklyStudent?.entry(app,async()=>{
       if(await window.G12Homework.prepareLeave()&&window.G12Homework.active)openWeekly();
@@ -1509,7 +1512,7 @@
       try{history.pushState(null,'',dest);}catch{}
     }
     clear();reset.hidden=true;session=null;homeworkOpen=false;
-    document.title='Paper 4 · Python';
+    document.title='Paper 4 · CS Learning';
     window.OOPPractice.render(app,id,{add,button,storageKey:profileKey(),open:openPython,back:()=>{
       try{history.replaceState(null,'','#g12');}catch{}
       mode='skills';home();
@@ -1563,7 +1566,7 @@
       return state.days.includes(d)&&Number.isInteger(state.goalCards?.[d]);
     }});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
-    document.title=networks.labelFor(state.chapter)+' · CS Learning';
+    document.title=(({cards:'Flashcards',mistakes:'Mistakes',saved:'Saved'})[mode]||networks.labelFor(state.chapter))+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
       const head=add(app,'div','head');
@@ -1611,6 +1614,7 @@
         if(room<180)list.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
       });
       b.setAttribute('aria-pressed',mode===id);
+      if(mode===id)b.setAttribute('aria-current','page');
       b.dataset.tab=id;
       if(id==='cards'&&(plan.ready.length||plan.paused)){
         b.classList.add('has-cards');
@@ -2549,7 +2553,7 @@
     if(boardPath()){
       if(!previewOnly){location.reload();return;}
       document.body.classList.add('skill-preview');
-      document.title='Topic review · Class board';
+      document.title='Topic review · CS Learning';
       app.replaceChildren();reset.hidden=true;
       const id=/^#topic\/([a-z]+)$/.exec(location.hash)?.[1];
       window.TopicBoard.mount(app,{id,add,button,showList:location.hash==='#topic'});

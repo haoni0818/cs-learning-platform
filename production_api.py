@@ -336,6 +336,7 @@ async def ui_asset(asset: str):
         'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',
         'peer-checkpoint.js':'text/javascript','peer-checkpoint.css':'text/css','checkpoint.svg':'image/svg+xml',
         'parts.js':'text/javascript', 'parts.css':'text/css',
+        'route-titles.js':'text/javascript',
     }
     if asset not in types:
         raise HTTPException(404)

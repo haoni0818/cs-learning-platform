@@ -275,7 +275,7 @@ window.PaperDrill=(()=>{
     }else{
       icon(card,g.blocked?'clock':'file-search');
       add(card,'h3','',g.blocked?'Practice on hold':'No questions in this set');
-      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. A timed paper, assignment or pending mark can pause a drill.':'Choose another topic for now.');
+      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. A timed practice session, assignment or pending mark can pause a drill.':'Choose another topic for now.');
       button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
     }
     focus(s);
@@ -454,7 +454,7 @@ window.PaperDrill=(()=>{
         if(tries>1){
           const line=add(note,'div','pd-scheduled');
           icon(line,'calendar-event');
-          add(line,'span','','Added to your mistake book. Try a similar question tomorrow.');
+          add(line,'span','','Added to Mistakes. Try a similar question tomorrow.');
         }
         if(choice)radios.find(b=>b.checked).parentElement.dataset.result='pass';
         go.type='button';

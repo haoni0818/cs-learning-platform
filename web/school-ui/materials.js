@@ -38,6 +38,7 @@ window.Materials = (() => {
     clearInterval(timer);
     page.hidden=true;
     link.removeAttribute('aria-current');
+    window.RouteTitles?.apply();
   }
   function mount(staff) {
     if (page) return;
@@ -105,6 +106,8 @@ window.Materials = (() => {
       for (const b of nav.querySelectorAll('button')) b.removeAttribute('aria-current');
       page.hidden=false;
       link.setAttribute('aria-current','page');
+      // Resources is shown without writing a hash; set its route title.
+      window.RouteTitles?.apply('materials');
       page.scrollTop=0;
       if (!editing) load();
       clearInterval(timer);

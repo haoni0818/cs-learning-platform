@@ -276,7 +276,7 @@ window.Daily=(()=>{
     focusAnswer();modal.scrollTop=0;
   }
   // A replacement prompt can test another skill. Only the server knows which
-  // attempts entered the mistake book and when each one is due.
+  // attempts entered Mistakes and when each one is due.
   function reviewPlan(host,data,active){
     const items=data.reviews;
     const dateLabel=d=>{
@@ -287,7 +287,7 @@ window.Daily=(()=>{
     };
     const sameDay=items.every(i=>i.due_on===items[0].due_on);
     const group=node(host,'fieldset','dy-review-plan');
-    const heading=node(group,'legend','','In your mistake book');
+    const heading=node(group,'legend','','In Mistakes');
     heading.prepend(icon(heading,'calendar-event'));
     if(sameDay)node(group,'p','dy-review-day',dateLabel(items[0].due_on));
     const choices=div(group,'dy-skill-list');
@@ -315,7 +315,7 @@ window.Daily=(()=>{
     node(group,'p','dy-review-note','Extra practice won’t change your marks or review date.');
     const actions=div(group,'dy-review-actions');
     btn(actions,'Try one more',()=>visit(true));
-    btn(actions,'Open mistake book',()=>visit(false),'dy-text');
+    btn(actions,'Open Mistakes',()=>visit(false),'dy-text');
   }
   async function finish(loaded){
     const mark=++cursor;

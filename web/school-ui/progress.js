@@ -162,7 +162,7 @@ window.SkillProgress=(()=>{
       const r=skill.review;
       if(r){
         const extra=r.status==='kept'?'3 reviews passed':r.status==='due'?'Review due':r.due_on?'Next review '+date(r.due_on):'';
-        add(text,'small','',(r.source==='daily'?'Daily three':'Mistake book')+' · '+extra);
+        add(text,'small','',(r.source==='daily'?'Daily three':'Mistakes')+' · '+extra);
       }
       add(line,'span','gp-state gp-'+skill.state,checkedName[skill.state]);
       const check=window.QuickCheck&&skill.check;
@@ -325,7 +325,7 @@ window.SkillProgress=(()=>{
     const infoOpen=root.querySelector('.gp-info')?.open;
     root.replaceChildren();
     const top=div(root,'gp-progress-top');
-    add(top,'h2','','My progress');
+    add(top,'h2','','Progress');
     button(top,'gp-badges','Paper badges',()=>window.Community.achievements());
     if(data.activity){
       showNext(root,data.activity);

@@ -121,7 +121,7 @@ window.Community=(()=>{
     const shell=box(root,'co-shell'),head=box(shell,'co-head');
     const title=box(head,'');
     node(title,'div','co-kicker',staff?'TEACHER  /  MODERATION':'COMMUNITY');
-    node(title,'h1','',staff?'Moderation':'Class feed');
+    node(title,'h1','',staff?'Moderation':'Community');
     if(!staff)button(head,'Share',()=>{
       if(view==='relay'){
         const board=pane.querySelector('.rl-board');
@@ -223,7 +223,7 @@ window.Community=(()=>{
       root.classList.toggle('co-social',!personal);
       root.querySelector('.co-kicker').textContent=personal?'MY LEARNING':sampleClass?'COMMUNITY · SAMPLE CLASS':'COMMUNITY';
       root.querySelector('.co-head h1').textContent=
-        ({cards:'Flashcards',badges:'Achievements',checkpoint:'Exam check'})[view]||'Class feed';
+        ({cards:'Flashcards',badges:'Achievements',checkpoint:'Exam check'})[view]||'Community';
       root.querySelector('.co-head > button').hidden=personal;
       if(view==='feed'&&!scope&&!kind&&!offset){
         quest=document.createElement('div');quest.className='co-quest';tabs.after(quest);
@@ -366,7 +366,7 @@ window.Community=(()=>{
         // An open practice deck must also respect reports and withdrawals.
         if(topicDeck&&topicDeck.some(id=>!data.items.some(item=>item.id===id))){
           dialog.close();
-          message('The class feed has changed. Continue from the updated list.');
+          message('Community has changed. Continue from the updated list.');
         }else return;
       }
       if(silent&&quest)window.ClassQuest?.refresh?.();

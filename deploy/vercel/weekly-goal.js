@@ -171,7 +171,7 @@ window.WeeklyGoal=(()=>{
     week.setAttribute('aria-label','This week · Monday to Sunday in Shanghai');
     const summary=week.querySelector('.goal-run span');
     if(summary?.textContent==='Last 7 days'){
-      summary.textContent='My progress';
+      summary.textContent='Progress';
       summary.parentNode.setAttribute('aria-label','View your last 7 days');
     }
     const info=add(week,'div','weekly-info');

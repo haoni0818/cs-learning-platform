@@ -58,7 +58,7 @@ window.Recall=(()=>{
   function entry(p){
     const b=button(p,'rc-entry '+(p.id==='sp-records'?'rc-record-link':'rc-launch'),'',()=>go('recall'));
     art(b);const label=box(b,'rc-copy');
-    node(label,'strong','','Mistake book');node(label,'small');node(b,'b');icon(b,'chevron-right');drawEntry();
+    node(label,'strong','','Mistakes');node(label,'small');node(b,'b');icon(b,'chevron-right');drawEntry();
   }
   function mount(fn){
     go=fn;
@@ -173,7 +173,7 @@ window.Recall=(()=>{
     }
     const actions=box(panel,'rc-actions');
     button(actions,'rc-btn','Back to Today',()=>go('today'));
-    if(w.remaining>0)button(actions,'rc-continue','Mistake book · '+w.remaining+' more due',()=>load());
+    if(w.remaining>0)button(actions,'rc-continue','Mistakes · '+w.remaining+' more due',()=>load());
     focusTitle(title);
   }
   function corrections(net,day,only){
@@ -203,7 +203,7 @@ window.Recall=(()=>{
   function board(d,returnTo){
     header('Back to Today',()=>go('today'));
     const hero=box(root,'rc-hero'),copy=box(hero,'rc-copy');
-    node(copy,'small','rc-kicker','Mistake book');
+    node(copy,'small','rc-kicker','Mistakes');
     const first=d.items.find(i=>i.status==='due');
     const next=d.waiting?dateLabel(d.next_on,d.day):'';
     const net=d.networks;
