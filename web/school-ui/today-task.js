@@ -7,8 +7,8 @@
 //   4 Daily three     5 due flashcards     6 explore (only when idle)
 window.TodayTask=(()=>{
   const PRIORITY={homework:1,followup:2,verification:3,daily:4,cards:5,explore:6};
-  // Placeholder cap until P0-8 lands the real due-queue limit.
-  const DUE_CAP=3;
+  // P0-8 due-queue cap (due-queue.js loads before this module).
+  const DUE_CAP=(window.DueQueue&&window.DueQueue.CAPS.mistake)||3;
   const DEFAULTS={
     homework:{reason:'Your teacher set this — finish it before it is due.',eta:10,verify:'Marked by your teacher; corrections come back here.',cta:'Start homework'},
     followup:{reason:'Your teacher has marked this — fix the most important question first.',eta:5,verify:'A new question checks the same skill after you correct it.',cta:'Fix this question'},

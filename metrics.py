@@ -20,6 +20,8 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from due_queue import backlog_median  # noqa: F401  (re-exported, single implementation)
+
 MIN_SAMPLE = 3
 TASK_TYPES = ("daily", "correction", "delayed_check", "flashcards", "homework", "other")
 LAGS = ("next_day", "day_7", "later")
@@ -120,14 +122,6 @@ def validate_event(event, *, default_day=None):
     return {"type": kind, "day": day, "fields": fields}
 
 
-def backlog_median(counts):
-    """Class median backlog (teacher guardrail), never a personal ranking.
-
-    Same semantics as P0-8 due_queue.backlog_median; duplicated here so
-    this branch stands alone on main. Deduplicate when both land.
-    """
-    values = [c for c in counts if isinstance(c, (int, float)) and not isinstance(c, bool)]
-    return statistics.median(values) if values else None
 
 
 class Counters:

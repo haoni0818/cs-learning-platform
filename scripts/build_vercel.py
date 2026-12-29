@@ -133,11 +133,11 @@ def build(out, student_origin=None):
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
     modules = ("web/school-ui/metrics.js", "deploy/vercel/concept-book.js", "deploy/vercel/study-reminders.js",
-               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/today-task.js", "web/school-ui/evidence-signal.js", "deploy/vercel/week-one.js",
+               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/due-queue.js", "web/school-ui/today-task.js", "web/school-ui/evidence-signal.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
-               "web/school-ui/due-queue.js", "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
+               "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
                "deploy/vercel/first-steps.js", "deploy/vercel/topic-plan.js",
                "deploy/vercel/scenes.js", "deploy/vercel/challenge.js",
                "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js",
