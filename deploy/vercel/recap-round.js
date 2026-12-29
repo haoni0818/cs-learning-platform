@@ -149,13 +149,13 @@ window.RecapRound=(()=>{
         const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
         feedback.tabIndex=-1;
         add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
+        const key=add(feedback,'p','recap-round-answer fb-answer',(correct?'':'Correct answer · ')+item.choices[item.answer]);
+        window.ExamLayout?.option(key,item.prompt);
+        add(feedback,'p','recap-round-why fb-why',item.why);
         if(!correct){
           const pick=add(feedback,'p','recap-round-pick','You chose · '+item.choices[selected]);
           window.ExamLayout?.option(pick,item.prompt);
         }
-        const key=add(feedback,'p','recap-round-answer',(correct?'':'Answer · ')+item.choices[item.answer]);
-        window.ExamLayout?.option(key,item.prompt);
-        add(feedback,'p','recap-round-why',item.why);
         const next=position+1<total;
         if(next||(!retry&&missed.length)){
           const advance=button(stage,'primary',next?'Next question':'Retry missed questions',()=>{
@@ -165,7 +165,10 @@ window.RecapRound=(()=>{
             else show(0,true);
           });
         }else summary();
-        if(active())feedback.focus();
+        if(active()){
+          feedback.focus({preventScroll:true});
+          feedback.scrollIntoView?.({block:'nearest'});
+        }
       };
       prompt.focus();
     }

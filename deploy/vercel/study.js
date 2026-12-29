@@ -133,6 +133,7 @@
   }
   function clear(){
     dailyReview=reviewList=null;
+    window.StudyReminders?.stop();
     window.WeeklyGoal?.stop();
     window.PastPapers?.stop();
     window.NetworkExplain.stop();
@@ -1219,11 +1220,11 @@
       state.hwRetry[item.id]={version,correct,day:day()};save();
       form.remove();
       const result=add(area,'div','feedback '+(correct?'yes':'no'));
-      window.ExamLayout.answer(add(result,'strong','',correct?'Correct':'Answer · '+item.answer),item);
-      add(result,'p','',item.explanation);
+      coach.solution(result,item,{right:correct,answer:a.value},{add,terms});
       add(area,'p','unchanged','Your submitted answers are unchanged. Edit homework to submit a correction.');
-      button(area,'primary','Back to mistakes',()=>returnToBook(item.id)).focus({preventScroll:true});
+      button(area,'primary','Back to mistakes',()=>returnToBook(item.id));
       button(area,'exit','Open homework',openHomework);
+      coach.focusFeedback(result);
     };
   }
   function revealBook(){
@@ -1492,6 +1493,7 @@
   const guideKey=()=>key+':guide:'+profiles.id;
   const trackName=id=>networks.roundLabel([id]).replace(/^Chapter /,'Ch. ');
   const profileKey=()=>key+':'+(profiles.cloud?'account':'guest')+':'+profiles.id;
+  window.ConceptBook?.init({app,profile:profileKey});
   function openPython(id){
     const dest='#paper-4'+(id?'/'+id:'');
     state.chapter=3;
@@ -1548,10 +1550,15 @@
       !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
+    window.StudyReminders?.mount(heading,{profile:profileKey,day,complete:()=>{
+      const d=day();
+      return state.days.includes(d)&&Number.isInteger(state.goalCards?.[d]);
+    }});
     if(step)heading.querySelector('h1').textContent='Your first lesson';
     document.title=networks.labelFor(state.chapter)+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
+      if(window.ConceptBook?.hasEntries())window.ConceptBook.button(app);
       if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
       homeworkEntry();
       bankLink(app,'today');
@@ -1568,7 +1575,7 @@
     const choices=add(head,'div','tabs');
     const tabs=[['skills','Practice'],['cards','Flashcards'],['mistakes','Mistakes']];
     const saved=savedItems();
-    if(saved.length||mode==='saved'){
+    if(saved.length||mode==='saved'||window.ConceptBook?.hasEntries()){
       choices.classList.add('has-saved');
       tabs.push(['saved','Saved']);
     }
@@ -1590,9 +1597,11 @@
       }
     }
     if(mode==='saved'){
-      const total=add(head,'span','total',saved.length+' saved');
+      const tally=n=>n+(n===1?' bookmark':' bookmarks');
+      const total=add(head,'span','total',tally(saved.length));
+      window.ConceptBook?.button(app);
       window.SavedShelf.render(app,{items:saved.map(describeSaved),marks:marks(),open:openSaved,
-        update:()=>{total.textContent=savedItems().length+' saved';},
+        update:()=>{total.textContent=tally(savedItems().length);},
         filter:savedFilter,select:value=>{savedFilter=value;}});
       return;
     }
@@ -2019,6 +2028,8 @@
       if(!previous){
         question.hidden=false;
         counter.textContent=initial;
+        const feedback=question.querySelector('.feedback');
+        if(feedback)return coach.focusFeedback(feedback);
         back.focus({preventScroll:true});
         question.scrollIntoView({block:'nearest'});
         return;
@@ -2033,22 +2044,20 @@
       terms(title,item.prompt);
       const box=add(review,'div','feedback '+(row.correct?'yes':'no'));
       add(box,'strong','',row.correct?(row.hintUsed?'Correct with a hint':'Correct'):'Incorrect');
-      if(answer!==undefined&&!row.correct){
-        add(box,'p','','Your answer: '+coach.display(item,answer));
-        const tip=item.tips?.[item.options?.indexOf(answer)];
-        if(tip)terms(add(box,'p'),tip);
-      }
-      const key=add(box,'p','daily-key',(row.correct&&answer!==undefined?'Your answer: ':'Correct answer: ')+
+      const key=add(box,'p','daily-key fb-answer',(row.correct&&answer!==undefined?'Your answer: ':'Correct answer: ')+
         coach.display(item,row.correct&&answer!==undefined?answer:item.answer));
       if(item.format==='choice')window.ExamLayout.option(key,item.prompt);
       else window.ExamLayout.answer(key,item);
-      terms(add(box,'p'),item.explanation);
+      terms(add(box,'p','fb-why'),item.explanation);
+      if(answer!==undefined&&!row.correct){
+        add(box,'p','fb-picked','Your answer: '+coach.display(item,answer));
+        const tip=item.tips?.[item.options?.indexOf(answer)];
+        if(tip)terms(add(box,'p'),tip);
+      }
       const nav=add(review,'div','daily-nav');
       if(entry(i-1))button(nav,'exit','Previous',()=>view(i-1));
       button(nav,'primary','Next',()=>view(i+1));
-      title.tabIndex=-1;
-      title.focus({preventScroll:true});
-      review.scrollIntoView({block:'nearest'});
+      coach.focusFeedback(box);
     }
   }
   function show(){
@@ -2114,8 +2123,7 @@
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
       if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,button,terms});
       else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
-        window.ExamLayout.answer(add(block,'strong','',right?(session.hintUsed?'Correct with a hint':'Correct'):'The answer is '+item.answer+(item.format==='denary'&&item.unit&&item.unit!=='denary'?' '+item.unit:'')),item);
-        terms(add(block,'p'),item.explanation);
+        coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id);
       if(assessed&&right&&session.hintUsed===false){
@@ -2130,7 +2138,6 @@
           const reply=button(question,'primary','Challenge them back',()=>window.ChallengePicker.open({topics,skill:id,exclude:index,terms}));
           reply.setAttribute('aria-haspopup','dialog');
           button(question,'exit challenge-home','Back to today',leaveChallenge);
-          reply.focus();
         }else{
           button(question,'primary','Try another question',()=>{
             const choices=window.PeerQuestion.options(topics,id,index);
@@ -2138,10 +2145,10 @@
             if(!next)return leaveChallenge();
             try{history.replaceState(history.state,'',new URL(window.PeerQuestion.url(next)).hash);}catch{return leaveChallenge();}
             openChallenge();
-          }).focus();
+          });
           button(question,'exit challenge-home','Back to today',leaveChallenge);
         }
-        return;
+        return coach.focusFeedback(block);
       }
       if(existing&&session.reviewed){
         window.ReviewProgress.result(block,existing,{right,when,follow,used:session.hintUsed});
@@ -2153,13 +2160,7 @@
       const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
       dailyBack(b,question,counter);
       if(!session.catchUp&&right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
-      if(right||follow)b.focus();
-      else{
-        // Keep the comparison in view. Focusing Continue could scroll the
-        // answer and the optional check off the top of a small screen.
-        block.tabIndex=-1;block.focus({preventScroll:true});
-        block.scrollIntoView({block:'nearest'});
-      }
+      coach.focusFeedback(block);
     }
     if(results.length>pos){
       // An old session may have no coaching record. Never reconstruct or

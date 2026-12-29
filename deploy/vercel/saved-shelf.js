@@ -84,7 +84,7 @@ window.SavedShelf = (() => {
       if(!visible.length){
         const empty=add(list,'div','shelf-empty');
         icon(empty);
-        add(empty,'strong','',kind==='all'?'Nothing saved yet':'No saved '+fields[kind].toLowerCase());
+        add(empty,'strong','',kind==='all'?'No bookmarks yet':'No saved '+fields[kind].toLowerCase());
         add(empty,'p','','Use the bookmark on a question, flashcard or lab to keep it here.');
       }
       for(const item of visible){

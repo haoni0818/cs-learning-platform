@@ -55,6 +55,58 @@ window.PaperParts=(()=>{
       ['(b)(ii)',2,2284,'Name and describe the error',2]
     ]]
   };
+  // x, y, width, height in original scan pixels. Labels on split fields
+  // also identify their values in the existing plain-text submission.
+  const spaces={
+    '9618_s24_13_q1':[
+      [[474,57,348,45,'Blank 1'],[266,119,347,45,'Blank 2'],[496,181,348,45,'Blank 3'],[266,244,347,45,'Blank 4']],
+      [[231,394,1031,112]], [[231,581,1031,112]],
+      [[627,962,501,62,'Row 1'],[627,1033,501,61,'Row 2'],[627,1103,501,60,'Row 3']], [[290,1266,972,237]]
+    ],
+    '9618_w22_13_q9':[
+      [[380,251,583,50]], [[380,570,583,50]], [[349,695,957,113,'Benefit 1'],[349,820,957,112,'Benefit 2']]
+    ],
+    '9618_w23_12_q3':[
+      [[231,57,1031,112]], [[385,431,877,50]], [[385,743,877,50]], [[385,1055,877,50]],
+      [[371,1180,935,112,'Application'],[378,1305,928,237,'Justification']]
+    ],
+    '9618_s25_12_q2':[
+      [[319,144,987,50,'Binary'],[393,207,913,50,'Hexadecimal']], [[290,363,972,175]],
+      [[400,644,906,50,'Smallest'],[385,706,921,50,'Largest']],
+      [[371,862,935,50,'Application'],[378,924,928,113,'Justification']]
+    ],
+    '9618_s22_11_q1':[
+      [[231,119,1031,113]], [[334,306,972,113,'Working'],[326,431,553,50,'Answer']],
+      [[334,556,972,237,'Working'],[326,806,553,50,'Answer']], [[323,1165,283,65]]
+    ],
+    '9618_s23_12_q4':[
+      [[231,119,1031,50]], [[334,306,972,238,'Working'],[327,556,979,50,'Answer']],
+      [[334,774,972,238,'Working'],[327,1024,979,50,'Answer']], [[231,1250,1031,50]]
+    ],
+    '9618_s26_13_q6':[null, [[282,1566,958,188]], [[231,1818,1031,113]], null],
+    '9618_w25_11_q1':[
+      [[290,207,972,50]], [[290,487,972,50]], [[393,737,913,237,'Working'],[451,987,363,50,'Answer']],
+      [[592,1995,245,65]], [[290,2337,972,237]]
+    ]
+  };
+  function combine(fields,values){
+    if(fields.length===1)return values[0];
+    return fields.flatMap((field,j)=>values[j].trim()?[field[4]+': '+values[j]]:[]).join('\n');
+  }
+  function split(fields,value){
+    if(fields.length===1)return [value];
+    const values=fields.map(()=>'');
+    let current=-1;
+    if(value)for(const line of value.split('\n')){
+      const j=fields.findIndex(f=>line.startsWith(f[4]+': '));
+      if(j>=0){
+        if(j<=current)return null;
+        current=j;values[j]=line.slice(fields[j][4].length+2);
+      }else if(current<0)return null;
+      else values[current]+='\n'+line;
+    }
+    return combine(fields,values)===value?values:null;
+  }
   function layout(item){
     const spec=layouts[item.id];
     if(!spec||spec[0]!==item.width||spec[1]!==item.height||
@@ -88,14 +140,16 @@ window.PaperParts=(()=>{
   function missing(item,raw){
     const parts=layout(item),values=parts&&decode(parts,raw);
     if(!values||!raw.trim())return [];
-    return parts.flatMap(([tag,,,,kind],i)=>
-      !values[i].trim()||(kind==='match'&&values[i].split('\n').length<4)?[tag]:[]);
+    return parts.flatMap(([tag,,,,kind],i)=>{
+      const fields=spaces[item.id][i];
+      const incomplete=fields?.length>1&&split(fields,values[i])?.some(value=>!value.trim());
+      return !values[i].trim()||incomplete||(kind==='match'&&values[i].split('\n').length<4)?[tag]:[];
+    });
   }
 
   // Box centres on the reviewed 1429 x 3138 scan, in printed order.
-  const leftY=[327,454,580,707],rightY=[201,327,454,580,707,833];
-  function markers(frame,canvas,add){
-    const layer=add(frame,'div','hw-scan-keys');
+  const leftY=[327,454,580,707],rightY=[201,327,454,580,707,833],tickY=[2105,2167,2230,2292];
+  function markers(layer,add){
     const place=(prefix,x,ys)=>ys.forEach((y,i)=>{
       const tag=add(layer,'span','',prefix+(i+1));
       tag.setAttribute('aria-hidden','true');
@@ -104,9 +158,7 @@ window.PaperParts=(()=>{
     });
     place('L',129,leftY);
     place('R',1299,rightY);
-    place('',186,[2119,2177,2236,2295]);
-    layer.style.width=canvas.style.width;
-    return layer;
+    place('',186,tickY);
   }
   function matrix(host,text,add,button,layer,area){
     const selected=matches(text);
@@ -214,7 +266,28 @@ window.PaperParts=(()=>{
       });
       link.setAttribute('aria-label','View part '+tag);
     }
-    const layer=parts[0][4]==='match'?markers(frame,canvas,add):null;
+    const grid=frame.closest('.hw-paper-grid');
+    const layer=add(frame,'div','hw-scan-keys');
+    layer.style.width=canvas.style.width;
+    layer.style.aspectRatio=item.width+' / '+item.height;
+    if(parts[0][4]==='match')markers(layer,add);
+    const tools=add(jump,'div','hw-write-tools');
+    const mode=button(tools,'hw-toggle','By part',()=>{
+      if(grid.classList.contains('hw-on-paper')){
+        leavePaper();
+        hint.textContent='Answer each part below.';
+      }else build(true);
+    });
+    const instruction=add(frame.parentNode,'p','hw-write-help');
+    frame.before(instruction);
+    const notice=add(frame.parentNode,'div','hw-write-error');
+    notice.setAttribute('role','alert');
+    frame.before(notice);
+    const dispose=window.ConceptBook?.paper({frame,canvas,item,host:tools,layer});
+    if(dispose){
+      const previous=frame.dispose;
+      frame.dispose=()=>{dispose();previous?.();};
+    }
     const box=add(area.parentNode,'fieldset','hw-paper-parts');
     box.setAttribute('aria-label','Answer by part');
     const top=add(area.parentNode,'div','hw-paper-mode');
@@ -222,23 +295,34 @@ window.PaperParts=(()=>{
     area.after(box);
     const hint=add(top,'small','pp-note');
     const toggle=button(top,'hw-toggle','',()=>{
-      if(box.hidden)build();
+      if(box.hidden)build(false);
       else plain();
     });
+    function leavePaper(){
+      grid.classList.remove('hw-on-paper');
+      layer.querySelector('.hw-writes')?.remove();
+      mode.textContent='On paper';
+      instruction.hidden=true;
+      notice.textContent='';
+      label.textContent='Your answer';
+    }
     function plain(){
-      layer?.querySelector('.hw-wire')?.remove();
+      leavePaper();
+      layer.querySelector('.hw-wire')?.remove();
       box.hidden=true;area.hidden=toolsRow.hidden=false;
       label.htmlFor=area.id;
       toggle.textContent='By part';
-      toggle.hidden=!decode(parts,area.value);
+      mode.hidden=toggle.hidden=!decode(parts,area.value);
       hint.textContent=toggle.hidden?'Original text layout preserved.':'Label each part on a new line.';
     }
     area.addEventListener('input',()=>{if(box.hidden)plain();});
-    function build(){
+    function build(onPaper){
       const values=decode(parts,area.value);
       if(!values)return plain();
+      leavePaper();
+      layer.querySelector('.hw-wire')?.remove();
       box.replaceChildren();
-      box.hidden=toggle.hidden=false;area.hidden=toolsRow.hidden=true;
+      mode.hidden=box.hidden=toggle.hidden=false;area.hidden=toolsRow.hidden=true;
       toggle.textContent='Plain text';
       hint.textContent='Answer each part below.';
       const readers=parts.map(([tag,points,,name,kind],i)=>{
@@ -247,7 +331,10 @@ window.PaperParts=(()=>{
         add(title,'strong','',tag);
         add(title,'span','',name);
         add(title,'small','',points+(points===1?' mark':' marks'));
-        if(kind==='match')return matrix(group,values[i],add,button,layer,area);
+        if(kind==='match'){
+          group.classList.add('hw-matching');
+          return matrix(group,values[i],add,button,layer,area);
+        }
         group.addEventListener('focusin',()=>reveal(i));
         if(kind==='choice')return choice(group,values[i],add,button);
         const field=add(group,'textarea');
@@ -262,6 +349,12 @@ window.PaperParts=(()=>{
       box.oninput=()=>{
         const next=readers.map(read=>read());
         const encoded=encode(parts,next);
+        if(encoded.length>area.maxLength){
+          build(grid.classList.contains('hw-on-paper'));
+          notice.textContent='This question has a 4,000 character limit. The last edit was not saved.';
+          return;
+        }
+        notice.textContent='';
         area.value=encoded;
         area.dispatchEvent(new Event('input',{bubbles:true}));
         const restored=decode(parts,area.value);
@@ -270,8 +363,97 @@ window.PaperParts=(()=>{
           area.focus();
         }
       };
+      if(!onPaper)return;
+      const rects=spaces[item.id];
+      const entries=rects.map((fields,i)=>fields?split(fields,values[i]):[]);
+      if(entries.some(row=>!row)){
+        mode.hidden=true;
+        hint.textContent='Existing answer kept by part. The blanks could not be separated safely.';
+        return;
+      }
+      const writing=add(layer,'div','hw-writes');
+      const locked=()=>area.readOnly||area.disabled||box.disabled||!writing.isConnected;
+      grid.classList.add('hw-on-paper');
+      instruction.hidden=false;
+      instruction.textContent=parts[0][4]==='match'?
+        'Tap a left box, then a right box. Repeat to remove a line. Write or tick on page two.':
+        'Write in the shaded spaces. Tap a field to expand it.';
+      mode.textContent='By part';
+      hint.textContent='Writing on the paper';
+      label.textContent='Answer sheet';
+      label.removeAttribute('for');
+      const place=(node,x,y,w,h)=>{
+        node.style.setProperty('--x',x/item.width*100+'%');
+        node.style.setProperty('--y',y/item.height*100+'%');
+        node.style.setProperty('--w',w/item.width*100+'%');
+        node.style.setProperty('--h',h/item.height*100+'%');
+      };
+      for(const [i,[tag,,,name,kind]] of parts.entries()){
+        const group=box.children[i];
+        if(kind==='match')continue;
+        if(kind==='choice'){
+          const radios=[...group.querySelectorAll('input')];
+          const buttons=radios.map((radio,j)=>{
+            const tick=button(writing,'hw-paper-tick','',()=>{
+              if(locked())return;
+              radio.checked=!radio.checked;
+              radio.dispatchEvent(new Event('input',{bubbles:true}));
+              refresh();
+            });
+            tick.setAttribute('aria-label',tag+' Box '+(j+1));
+            place(tick,228,tickY[j]-27,54,54);
+            return tick;
+          });
+          function refresh(){
+            buttons.forEach((tick,j)=>tick.setAttribute('aria-pressed',String(radios[j].checked)));
+          }
+          refresh();
+          continue;
+        }
+        const field=group.querySelector('textarea');
+        const fields=rects[i];
+        const inputs=fields.map(([x,y,w,h,part],j)=>{
+          const input=add(writing,'textarea','hw-ink');
+          place(input,x,y,w,h);
+          input.setAttribute('aria-label',tag+' '+(part||name));
+          input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';
+          input.rows=1;
+          input.value=entries[i][j];
+          input.style.setProperty('--rule',100*h/item.width/Math.max(1,Math.round(h/60))+'cqw');
+          input.onbeforeinput=e=>{if(locked())e.preventDefault();};
+          function grow(){
+            input.style.removeProperty('--grow');
+            if(document.activeElement===input&&input.scrollHeight>input.clientHeight){
+              input.style.setProperty('--grow',Math.min(input.scrollHeight+3,frame.clientHeight*.65)+'px');
+            }
+          }
+          input.onfocus=grow;
+          input.onblur=()=>{
+            input.style.removeProperty('--grow');
+            input.scrollTop=0;
+            input.classList.toggle('hw-long',input.scrollHeight>input.clientHeight+1);
+          };
+          input.oninput=()=>{
+            if(locked()){input.value=entries[i][j];return;}
+            const values=inputs.map(node=>node.value);
+            const joined=combine(fields,values);
+            const restored=split(fields,joined);
+            // Never silently move pasted field labels into another blank.
+            if(!restored||restored.some((v,k)=>v.trim()!==values[k].trim())){
+              input.value=entries[i][j];
+              notice.textContent='Enter one blank at a time or use By part for a labelled answer.';
+              return;
+            }
+            entries[i][j]=input.value;
+            field.value=joined;
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+            grow();
+          };
+          return input;
+        });
+      }
     }
-    build();
+    build(true);
   }
   return Object.freeze({mount,layout,encode,decode,missing});
 })();

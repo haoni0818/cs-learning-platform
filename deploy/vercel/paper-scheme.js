@@ -145,8 +145,10 @@ window.PaperScheme=(()=>{
         !Number.isInteger(max)||max<1||!active())return;
     if(teacher!==true&&(returned?.version!==version||typeof returned.items?.[id]?.comment!=='string'))return;
     const host=add(parent,'div','paper-scheme');
-    if(typeof window.ClassCloud?.paperScheme==='function')guide(host,options);
+    const showGuide=typeof window.ClassCloud?.paperScheme==='function';
+    if(teacher&&showGuide)guide(host,options);
     const notes=add(host,'div','ps-notes'+(teacher?'':' pp-teacher-note'));
+    if(!teacher&&showGuide)guide(host,options);
     let previous;
     function update(comment){
       if(previous===comment)return;

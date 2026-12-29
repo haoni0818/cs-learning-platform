@@ -175,21 +175,18 @@ window.GuestNetworks=((topics)=>{
   }
   function explain(host,item,answer,right,used,{add,button,terms}){
     host.classList.add('network-feedback');
-    if(right)add(host,'strong','',used?'Correct with a hint':'Correct');
-    else{
-      if(item.check)host.classList.add('repair-feedback');
-      if(answer!==undefined){
-        add(host,'small','network-picked','Your answer');
-        const picked=add(host,'p','network-miss',answer);
-        window.ExamLayout?.option(picked,item.prompt);
-        const reason=item.tips?.[item.options.indexOf(answer)];
-        if(reason)terms(add(host,'p','network-tip'),reason);
-      }
-      add(host,'small','network-key','Correct answer');
-      const correct=add(host,'strong','network-answer',item.answer);
-      window.ExamLayout?.option(correct,item.prompt);
+    if(!right&&item.check)host.classList.add('repair-feedback');
+    add(host,'small','network-key',right?(used?'Correct with a hint':'Correct'):'Correct answer');
+    const correct=add(host,'strong','network-answer fb-answer',item.answer);
+    window.ExamLayout?.option(correct,item.prompt);
+    terms(add(host,'p','network-why fb-why'),item.explanation);
+    if(!right&&answer!==undefined){
+      add(host,'small','network-picked','Your answer');
+      const picked=add(host,'p','network-miss',answer);
+      window.ExamLayout?.option(picked,item.prompt);
+      const reason=item.tips?.[item.options.indexOf(answer)];
+      if(reason)terms(add(host,'p','network-tip'),reason);
     }
-    terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
   return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter});

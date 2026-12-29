@@ -231,16 +231,13 @@ window.StudioRemixView=(()=>{
       form.remove();
       const block=add(panel,'div','feedback '+(correct?'yes':'no'));
       block.setAttribute('role','status');
-      if(correct){
-        add(block,'strong','','Correct');
-        terms(add(block,'p','remix-copy'),item.explanation);
-      }else{
-        const coach=window.RepairCoach;
-        const answer=coach.normalise(original,raw);
-        const code=coach.match(skill,index,answer);
-        coach.feedback(block,{id:skill,index,item,answer,code},api);
-      }
+      const coach=window.RepairCoach;
+      const answer=correct?undefined:coach.normalise(original,raw);
+      const code=correct?undefined:coach.match(skill,index,answer);
+      if(correct||!coach.feedback(block,{id:skill,index,item,answer,code},api))
+        coach.solution(block,item,{right:correct,answer},api);
       finish(correct,item,raw,add(panel,'div','remix-finish'));
+      if(block.isConnected)coach.focusFeedback(block);
     };
   }
 

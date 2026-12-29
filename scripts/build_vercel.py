@@ -131,7 +131,8 @@ def build(out, student_origin=None):
     files.update({name: _file(f"deploy/vercel/{name}") for name in SCENES})
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
-    modules = ("deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "deploy/vercel/week-one.js",
+    modules = ("deploy/vercel/concept-book.js", "deploy/vercel/study-reminders.js",
+               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
@@ -195,6 +196,7 @@ def build(out, student_origin=None):
                                     _file("deploy/vercel/saved-shelf.css"),
                                     _file("deploy/vercel/week-insight.css"),
                                     _file("deploy/vercel/warmup-view.css"),
+                                    _file("deploy/vercel/concept-book.css"), _file("deploy/vercel/study-reminders.css"),
                                     _file("deploy/vercel/case-practice.css"),
                                     _file("deploy/vercel/lab.css"),
                                     _file("deploy/vercel/studio.css"),

@@ -245,12 +245,13 @@ window.CSLab=(()=>{
         const summary=add(verdict,'div','');
         add(summary,'h2','',row.correct?(row.missed?'Corrected':done(state)===4?'All four labs solved!':'Lab solved'):'One more look');
         add(summary,'p','',persistent?row.correct?done(state)+' / 4 labs solved':'Saved in Mistakes':'Progress is temporary');
-        const prompt=add(stage,'p','lab-question',question);
-        window.ExamLayout?.preview(prompt);
         const solution=add(stage,'div','case-solution');
-        if(!row.correct&&selected!==undefined)add(solution,'p','case-incorrect','You chose “'+choices[selected]+'”');
+        add(solution,'strong','',row.correct?'Your answer':'Correct answer');
         add(solution,'strong','case-best',choices[key]);
         add(solution,'p','',reason);
+        if(!row.correct&&selected!==undefined)add(solution,'p','case-incorrect','You chose “'+choices[selected]+'”');
+        const prompt=add(stage,'p','lab-question',question);
+        window.ExamLayout?.preview(prompt);
         const next=all(state).filter(r=>r.id!==id&&!r.correct);
         const suggestion=next.find(r=>r.prediction!==undefined)??next[0];
         if(source!=='skills')button(stage,'primary','Back to '+parent,exit);

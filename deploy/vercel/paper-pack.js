@@ -949,7 +949,7 @@ window.PaperPack=(()=>{
         if(!box.isConnected||!book||expired()||sending||draftUnavailable)return;
         if(!remove&&book.copy.matches&&book.copy.current===pack.items[current].id)return update();
         sending=leave.disabled=true;
-        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
+        const controls=[...page.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea.hw-ink:not(:disabled)')];
         controls.forEach(b=>b.disabled=true);
         const area=page.querySelector('.pp-answer'),parts=page.querySelector('.hw-paper-parts');
         if(area)area.readOnly=true;

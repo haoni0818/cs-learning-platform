@@ -78,6 +78,162 @@ window.PastPapers=(()=>{
     return frame;
   }
 
+  // One editable text draft, with optional page-relative anchors. Coordinates
+  // and controls never become part of the answer or the marking request.
+  function writing(frame,tools,q,answer,draft,active){
+    if(!frame.querySelectorAll||!answer.setRangeText)return;
+    const pages=[...frame.querySelectorAll('img')];
+    const work=frame.closest('.past-work');
+    const bar=add(frame.parentNode,'div','past-writing');
+    frame.before(bar);
+    const note=add(bar,'span');
+    note.setAttribute('role','status');
+    const mode=button(bar,'past-link','',()=>{
+      if(locked())return;
+      draft.plain=!draft.plain;
+      moving=null;
+      refresh();
+      if(draft.plain)answer.focus();
+    });
+    const marks=draft.positions??=[];
+    const nodes=new Map(),sheets=[],layers=[];
+    let value=answer.value,moving=null;
+    const extra=add(frame.parentNode,'div','past-unplaced');
+    add(extra,'strong','','Also in your answer');
+    const other=add(extra,'pre');
+    function unplaced(){
+      let from=0,copy='';
+      for(const m of marks.filter(m=>m.start!=null).sort((a,b)=>a.start-b.start)){
+        copy+=value.slice(from,m.start);from=m.end;
+      }
+      other.textContent=copy+value.slice(from);
+      extra.hidden=!other.textContent.trim();
+    }
+    const locked=()=>!active()||answer.readOnly||answer.disabled||frame.hidden||!!answer.closest('[hidden]');
+    function refresh(){
+      const off=locked();
+      bar.hidden=off;
+      work.classList.toggle('past-on-page',!off&&!draft.plain);
+      frame.classList.toggle('past-write',!off&&!draft.plain);
+      for(const el of nodes.values())el.hidden=off||!!draft.plain;
+      mode.textContent=draft.plain?'Write on paper':'Plain text';
+      note.textContent=draft.plain?'Type in Your answer.':moving?'Tap the new position on the paper.':
+        'Tap a blank space to write. Add a part label if needed.';
+      unplaced();
+    }
+    function place(m){
+      const el=nodes.get(m);
+      if(el.parentNode!==sheets[m.page])sheets[m.page].append(el);
+      el.style.left='clamp(0px, '+m.x*100+'%, 100% - min(218px, 94%))';
+      el.style.setProperty('--pin-y',m.y*100+'%');
+    }
+    function remove(m){
+      if(moving===m)moving=null;
+      nodes.get(m).remove();nodes.delete(m);
+      marks.splice(marks.indexOf(m),1);
+    }
+    // Manual edits stay authoritative. Shift unaffected anchors and detach
+    // only intersected ones rather than rebuilding text from stale fields.
+    answer.addEventListener('input',()=>{
+      const text=answer.value;
+      if(text===value)return;
+      const delta=text.length-value.length;
+      let left=0,end=value.length;
+      while(left<Math.min(text.length,end)&&value[left]===text[left])left++;
+      while(end>left&&end+delta>left&&value[end-1]===text[end+delta-1])end--;
+      let detached=false;
+      for(const m of [...marks]){
+        if(m.start==null)continue;
+        if(m.end<=left)continue;
+        if(m.start>=end){m.start+=delta;m.end+=delta;continue;}
+        remove(m);detached=true;
+      }
+      value=text;
+      refresh();
+      if(detached)note.textContent='Edited lines are now in Your answer only.';
+    });
+    function write(m,part,body){
+      if(locked()||draft.plain||value!==answer.value||!nodes.has(m))return false;
+      const start=m.start??value.length,end=m.end??start;
+      const prefix=m.prefix??(start&&!value.endsWith('\n')?'\n':'');
+      const text=body.trim()?prefix+(part.trim()?part.trim()+' ':'')+body:'';
+      const delta=text.length-(end-start);
+      if(value.length+delta>answer.maxLength){
+        note.textContent='Answer limit reached. Shorten your text first.';
+        return false;
+      }
+      m.part=part;m.body=body;
+      nodes.get(m).dataset.part=part.trim();
+      if(!text&&m.start==null)return true;
+      answer.setRangeText(text,start,end,'preserve');
+      for(const other of marks)if(other!==m&&other.start!=null&&other.start>=end){
+        other.start+=delta;other.end+=delta;
+      }
+      m.start=text?start:null;m.end=text?start+text.length:null;m.prefix=text?prefix:null;
+      value=answer.value;
+      answer.dispatchEvent(new Event('input',{bubbles:true}));
+      unplaced();
+      return true;
+    }
+    function mount(m){
+      const el=add(sheets[m.page],'div','past-pin');
+      nodes.set(m,el);
+      el.dataset.part=m.part.trim();
+      const head=add(el,'div','past-pin-tools');
+      head.onpointerdown=e=>{if(e.target.tagName==='BUTTON')e.preventDefault();};
+      const part=add(head,'input');
+      part.placeholder='(a)';part.maxLength=20;part.value=m.part;
+      part.setAttribute('aria-label','Part label (optional)');
+      const move=button(head,'past-link','Move',()=>{
+        if(locked())return;
+        moving=moving===m?null:m;
+        refresh();
+      });
+      move.setAttribute('aria-label','Move answer to another spot');
+      button(head,'past-link','Delete',()=>{
+        if(write(m,'','')){remove(m);refresh();}
+      });
+      const body=add(el,'textarea');
+      body.rows=1;body.value=m.body;body.placeholder='Type here';
+      body.setAttribute('aria-label','Answer on paper');
+      body.oninput=part.oninput=()=>{
+        if(!write(m,part.value,body.value)){part.value=m.part;body.value=m.body;}
+      };
+      body.onkeydown=e=>{if(e.key==='Escape')body.blur();};
+      place(m);
+      return body;
+    }
+    for(const [page,image] of pages.entries()){
+      const sheet=add(frame,'div','past-sheet');
+      sheets.push(sheet);sheet.append(image);
+      layers.push(add(sheet,'div','past-ink'));
+      image.draggable=false;
+      image.onclick=e=>{
+        if(locked()||draft.plain)return;
+        const rect=image.getBoundingClientRect();
+        const position={page,x:(e.clientX-rect.left)/rect.width,y:(e.clientY-rect.top)/rect.height};
+        if(moving){
+          Object.assign(moving,position);
+          place(moving);
+          nodes.get(moving).scrollIntoView({block:'nearest',inline:'nearest'});
+          moving=null;refresh();return;
+        }
+        for(const m of [...marks])if(!m.body.trim())remove(m);
+        const m={...position,body:'',part:''};
+        marks.push(m);
+        const field=mount(m);
+        field.focus({preventScroll:true});
+        nodes.get(m).scrollIntoView({block:'nearest',inline:'nearest'});
+      };
+    }
+    for(const m of marks)mount(m);
+    const observer=new MutationObserver(refresh);
+    for(const target of [frame,answer,answer.closest('.past-compose')])if(target)
+      observer.observe(target,{attributes:true,attributeFilter:['hidden','readonly','disabled']});
+    refresh();
+    window.ConceptBook?.paper({frame,host:tools,item:{id:q.id},layers});
+  }
+
   const markingErrors=Object.freeze({
     privacy:'Remove names, contact details and account codes before submitting.',
     offline:'The school marking service is unavailable. You can self-mark now or try again later.',
@@ -309,6 +465,7 @@ window.PastPapers=(()=>{
           answer=add(label,'textarea');
           answer.rows=8;answer.autocomplete='off';answer.spellcheck=false;
           answer.maxLength=12000;answer.value=draft.answer;
+          writing(question,tools,q,answer,draft,active);
           answer.placeholder=q.paper[0]==='4'?'Label each part and paste your code with indentation.':
             'Label each part, e.g. (a)(i), and show your working.';
           answer.oninput=()=>{draft.answer=answer.value;controls();};

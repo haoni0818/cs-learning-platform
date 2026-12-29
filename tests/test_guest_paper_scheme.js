@@ -113,7 +113,7 @@ test('invalid or remote images never get a source and cannot suppress valid text
   for(const url of ['https://example.invalid/scan',png+'AAAA','data:image/svg+xml;base64,PHN2Zy8+',webp+'AA']){
     const ui=mount({},async()=>({parts,images:[url]}));
     await settled();
-    assert.match(ui.text(),/could not be displayed.*View text alternative.*Give the units/);
+    assert.match(ui.text(),/Give the units.*could not be displayed.*View text alternative/);
     assert.equal(all(ui.root).some(e=>e.tag==='img'),false);
   }
 });

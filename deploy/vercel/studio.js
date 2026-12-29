@@ -266,15 +266,15 @@ window.QuestionStudio=(()=>{
         const titleText=right?(prev?.missed||attempt?'Corrected':'Correct'):'Check the reasoning';
         const h=add(panel,'h2','case-prompt',titleText);
         h.tabIndex=-1;h.focus({preventScroll:true});
-        showQuestion(panel,'p','studio-preview remix-copy',item.prompt);
         const box=add(panel,'div','case-solution');
+        add(box,'strong','case-best','Answer · '+(row.picks?format(item,item.answer):item.answer));
+        add(box,'p','',item.why||item.explanation);
         if(!right&&selected!==undefined){
           add(box,'p','case-incorrect','You chose '+format(item,selected)+'.');
           const feedback=line(item,selected);
           if(feedback)add(box,'p','',feedback.why);
         }
-        add(box,'strong','case-best','Answer · '+(row.picks?format(item,item.answer):item.answer));
-        add(box,'p','',item.why||item.explanation);
+        showQuestion(panel,'p','studio-preview remix-copy',item.prompt);
         actions(panel,right);
       }
       function ask(){

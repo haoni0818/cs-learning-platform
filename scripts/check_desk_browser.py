@@ -40,6 +40,28 @@ def check_notes(page):
     ui.click(notes, "Close notes")
 
 
+def highlight(page):
+    ui.click(page, "Highlight")
+    ui.click(page, "Cancel highlight")
+    expect(page.locator(".cb-draw")).to_be_hidden()
+    ui.click(page, "Highlight")
+    frame = page.locator(".pp-view")
+    frame.scroll_into_view_if_needed()
+    box = frame.bounding_box()
+    x, y = box["x"]+30, box["y"]+34
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x+105, y+22, steps=4)
+    page.mouse.up()
+    form = page.locator(".cb-form")
+    form.get_by_label("Concept", exact=True).fill("Number systems")
+    form.get_by_label("Note (optional)", exact=True).fill(PRIVATE)
+    ui.click(form, "Save")
+    expect(page.locator(".cb-region")).to_have_count(1)
+    expect(page.locator(".cb-draw")).to_be_hidden()
+    expect(page.locator("#pp-answer")).to_have_value("")
+
+
 def exercise(base, new_page):
     j = ui.account("CS-12ABCDEF", "g11")
     s = ui.account("CS-ABCDEF11", "g12")
@@ -68,6 +90,8 @@ def exercise(base, new_page):
     paper.size(p, 320)
     paper.step(p, 7)
     p.wait_for_selector(".pp-view canvas[data-ready]")
+    paper.on_paper(p, 2)
+    highlight(p)
     expect(p.locator(".hw-match input")).to_have_count(24)
     expect(p.locator(".hw-match-grid + .sd-credit")).to_contain_text(CREDIT)
     check_avatar(p.locator(".hw-match-grid + .sd-credit"))
@@ -82,17 +106,20 @@ def exercise(base, new_page):
     expect(p.locator(".pp-answer-line")).to_contain_text("Saved to account")
     p.locator(".pp-transfer summary").click()
     p.get_by_label("Auto-save edits", exact=False).check()
-    p.get_by_label("Box 3", exact=True).check()
+    ui.click(p, "(d) Box 3")
+    expect(p.locator(".hw-choice :checked")).to_have_count(1)
     expect(p.locator(".sd-sync")).to_contain_text("Saved to your account")
     draft = ui.DOCS + "/" + PACK + "/studentDrafts/" + j["uid"]
     copy = ui.request(draft, j["token"])
     fields = copy["fields"]
-    assert "atDeadline" not in fields and PRIVATE not in str(copy)
+    assert "atDeadline" not in fields and PRIVATE not in str(copy) and "Number systems" not in str(copy)
     assert fields["answers"]["mapValue"]["fields"][list(QUESTIONS)[6]]["stringValue"] == \
         "(a) L1 -> R4, R5\n(d) Box 3 from the top"
     ui.request(draft, t["token"], status=403)
     p.reload()
     paper.expect_pairs(p, 2)
+    expect(p.locator(".cb-region")).to_have_count(1)
+    expect(p.locator(".hw-paper-tick").nth(2)).to_have_attribute("aria-pressed", "true")
     expect(p.locator("#pp-answer")).to_have_value("(a) L1 -> R4, R5\n(d) Box 3 from the top")
     ui.click(p, "My notes")
     expect(p.get_by_label("Note text")).to_have_value(PRIVATE)
@@ -186,8 +213,9 @@ def exercise(base, new_page):
         ["[1] 8\n[2] 4", "A → 2\nB → 1", pseudo]
     ui.request(path, t["token"], status=403)
     ui.request(sheet + "/versions/" + j["uid"] + "_1", j["token"], status=404)
+    # The assignment route survives reload. No second trip through the list.
+    expect(w).to_have_url(base + "/#weekly/g11/2026-w2")
     w.reload()
-    ui.click(w, "Open assignment →")
     expect(code).to_have_value(pseudo)
     expect(work.locator(".sd-board path")).to_have_count(2)
     expect(work.locator(".sd-inline").last).to_have_value("4")

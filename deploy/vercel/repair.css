@@ -1,18 +1,18 @@
 .feedback.repair-feedback{
-  background:#fffaf1;border:1px solid #eadfc9;padding:17px 19px 0;
-  color:var(--ink);margin-bottom:18px;line-height:1.45;outline:0
+  padding:17px 19px 0;
+  margin-bottom:18px;line-height:1.45;outline:0
 }
 .question>h2{margin-bottom:16px}
 .question>.review-context{margin-top:-6px}
 .question>.repair-feedback{scroll-margin-bottom:80px}
 .repair-compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:12px}
-.repair-value{display:grid;align-content:start;gap:3px;color:#954411}
-.repair-value+ .repair-value{padding-left:17px;border-left:1px solid #e8dac0;color:var(--leaf)}
+.repair-value{display:grid;align-content:start;gap:3px;color:var(--leaf);min-width:0;overflow-wrap:anywhere}
+.repair-value+ .repair-value{padding-left:17px;border-left:1px solid #e8dac0;color:#954411}
 .repair-value span{font-size:13px;font-weight:610}
 .repair-value strong{font-size:clamp(17px,3vw,21px);font-weight:730;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .repair-value .repair-word{font-family:Consolas,ui-monospace,monospace;font-size:clamp(16px,3vw,20px);letter-spacing:0;line-height:1.55}
-.repair-word mark{color:inherit;background:#ffe2c7;border-bottom:2px solid currentColor}
-.repair-value+ .repair-value mark{background:#c9f0df}
+.repair-word mark{color:inherit;background:#c9f0df;border-bottom:2px solid currentColor}
+.repair-value+ .repair-value mark{background:#ffe2c7}
 .repair-answer{color:var(--leaf)}
 .repair-feedback .repair-working{font-size:15px;color:#435853;margin:6px 0 14px;line-height:1.5}
 .repair-feedback .repair-tip{font-size:16px;font-weight:610;color:#623b12}
@@ -26,7 +26,7 @@
 .network-feedback.repair-feedback .network-tip,.network-feedback.repair-feedback .network-why{
   font-size:15px;line-height:1.46;color:#394f49;margin:0 0 11px
 }
-.network-feedback.repair-feedback .network-tip{padding-bottom:11px;border-bottom:1px solid #eadfc9}
+.network-feedback .network-picked{padding-top:10px;border-top:1px solid #b674382e}
 .repair-step,.mistake .repair-step{margin:0;border-top:1px solid #183c391c;white-space:normal}
 .repair-step summary,.mistake .repair-step summary{
   list-style:none;display:flex;align-items:center;justify-content:space-between;
@@ -55,7 +55,7 @@
 .repair-option:disabled{cursor:default;opacity:1;box-shadow:none}
 .repair-option.is-answer{background:#d5f4e5;color:#09573e;border-color:#61ab8d}
 .repair-option.is-miss{background:#fff1e6;color:#913808;border-color:#de9872}
-.repair-note:not(:empty){margin-top:15px;font-size:15px;outline:0}
+.repair-note:not(:empty){margin-top:15px;font-size:15px;outline:0;padding:12px 14px;border-inline-start:4px solid var(--leaf);background:#f0f8f5;border-radius:8px}
 .repair-note strong{color:var(--leaf)}
 .repair-note p,.mistake .repair-note p{margin:3px 0 0;color:var(--ink);padding:0}
 @media(max-width:480px){
@@ -63,5 +63,9 @@
   .question>h2{font-size:20px;line-height:1.38}
   .repair-value+ .repair-value{padding-left:11px}
   .repair-compare{gap:9px}
+}
+@media(max-width:420px){
+  .repair-compare{grid-template-columns:1fr}
+  .repair-value+.repair-value{padding:8px 0 0;border-left:0;border-top:1px solid #e8dac0}
 }
 @media(forced-colors:active){.repair-option.is-answer{outline:3px solid Highlight}}
