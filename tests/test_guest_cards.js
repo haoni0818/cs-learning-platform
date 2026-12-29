@@ -89,3 +89,47 @@ test('invalid input, unsafe arithmetic and corrupted storage do not create revie
   assert.equal(entry(bad, 0).due, 2);
   assert.deepEqual(copy(queue(bad, -1)), []);
 });
+
+test('confidence picked before flipping is tallied against the self-rating only', () => {
+  const {recordConfidence, calibration, confidenceLevels} = browser.GuestCards;
+  assert.deepEqual(copy(confidenceLevels), ['guess', 'unsure', 'sure']);
+  const state = {};
+  assert.equal(calibration(state), null);
+  assert.ok(recordConfidence(state, 'sure', true));
+  assert.ok(recordConfidence(state, 'sure', false));
+  assert.ok(recordConfidence(state, 'guess', true));
+  assert.deepEqual(copy(calibration(state)), {guess:[1,1], sure:[2,1]});
+  // A tally is not scheduling or evidence: no card, review or day appears.
+  assert.deepEqual(Object.keys(state), ['cardConfidence']);
+  for (const level of ['certain', 'Sure', '', null, undefined, 2]) {
+    assert.equal(recordConfidence(state, level, true), false);
+  }
+  for (const known of [0, 1, 'true', null, undefined]) {
+    assert.equal(recordConfidence(state, 'sure', known), false);
+  }
+  assert.deepEqual(copy(calibration(state)), {guess:[1,1], sure:[2,1]});
+});
+
+test('corrupted confidence tallies are rejected as a unit and never trusted', () => {
+  const {recordConfidence, calibration} = browser.GuestCards;
+  for (const saved of [
+    {sure:[2,3]}, {sure:[-1,0]}, {sure:[1.5,1]}, {sure:['2',1]}, {sure:[2]},
+    {sure:[1000001,0]}, {sure:'private'},
+    {sure:[1,1], unsure:[0,1]}, 'sure', [1,1],
+  ]) {
+    assert.equal(calibration({cardConfidence:saved}), null, JSON.stringify(saved));
+  }
+  // Unknown levels from a newer client are ignored, not carried along.
+  assert.deepEqual(copy(calibration({cardConfidence:{other:[1,1], sure:[1,1]}})), {sure:[1,1]});
+  // An empty level carries no information and is dropped, not displayed.
+  assert.deepEqual(copy(calibration({cardConfidence:{guess:[0,0], sure:[3,2]}})), {sure:[3,2]});
+  assert.equal(calibration({cardConfidence:{guess:[0,0]}}), null);
+  // Recording over corrupted storage starts a clean tally instead of
+  // adding to numbers that cannot be trusted.
+  const state = {cardConfidence:{sure:[2,3]}};
+  assert.ok(recordConfidence(state, 'unsure', false));
+  assert.deepEqual(copy(calibration(state)), {unsure:[1,0]});
+  const full = {cardConfidence:{sure:[1000000,999999]}};
+  assert.equal(recordConfidence(full, 'sure', true), false);
+  assert.deepEqual(copy(calibration(full)), {sure:[1000000,999999]});
+});

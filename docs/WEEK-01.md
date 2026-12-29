@@ -36,7 +36,7 @@ Once your teacher returns marks, compare the total and each question with the la
 
 When you complete a daily goal while signed in, your teacher can see that you completed it today. This check-in shares no answers, scores or hint history. Practising as a guest and importing previous progress do not send a class check-in.
 
-On [Today](https://haoni0818.github.io/cs-learning-platform/?v=99#today), try your first flashcard. Think of an answer, choose **Show answer** and rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
+On [Today](https://haoni0818.github.io/cs-learning-platform/?v=99#today), try your first flashcard. Think of an answer, say how sure you are (**Guess**, **Unsure** or **Sure**) to see the answer, then rate your recall with **Again** or **Got it**. Both choices count. Follow **Start daily three** to answer three short questions and open your weekly review. You can also choose **Skip guide** or go straight to **Homework**.
 
 If you miss a question, look for **Try one quick check**. It gives you a different example of the same idea. After you finish both goals, choose **Retry** on the results screen to correct your original answers one at a time. Choose **Close** to take a break. Select **Daily three** on Today to pick up the remaining questions.
 

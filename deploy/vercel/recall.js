@@ -289,5 +289,35 @@
     return days;
   }
 
-  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar});
+  // Confidence is picked before the answer is shown, then paired with the
+  // self-rating. Only lifetime tallies are kept: no card IDs and no dates,
+  // and a tally never changes scheduling, marks or mastery evidence.
+  const confidenceLevels = Object.freeze(['guess', 'unsure', 'sure']);
+  const tally = value => Array.isArray(value) && value.length === 2 &&
+    natural(value[0]) && natural(value[1]) && value[1] <= value[0] && value[0] <= 1000000
+    ? [value[0], value[1]] : null;
+  function calibration(state) {
+    const saved = state?.cardConfidence;
+    if (!map(saved)) return null;
+    const rows = {};
+    for (const level of confidenceLevels) {
+      if (!Object.hasOwn(saved, level)) continue;
+      const row = tally(saved[level]);
+      if (!row) return null;
+      if (row[0]) rows[level] = row;
+    }
+    return Object.keys(rows).length ? rows : null;
+  }
+  function recordConfidence(state, level, known) {
+    if (!map(state) || !confidenceLevels.includes(level) || typeof known !== 'boolean') return false;
+    const rows = calibration(state) ?? {};
+    const [tried, recalled] = rows[level] ?? [0, 0];
+    if (tried >= 1000000) return false;
+    rows[level] = [tried + 1, recalled + Number(known)];
+    state.cardConfidence = rows;
+    return true;
+  }
+
+  root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar,
+    confidenceLevels, calibration, recordConfidence});
 })(typeof window === 'undefined' ? globalThis : window);
