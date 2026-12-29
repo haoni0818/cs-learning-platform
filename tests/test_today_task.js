@@ -98,3 +98,22 @@ test('main-task colours do not inherit the school --accent highlight',()=>{
   assert.ok(!/^\.tt-(cta|next-item)[{:\s]/m.test(css),css);
   assert.match(css,/\.tt-card \.tt-cta\{[^}]*background:var\(--tt-accent,#0b6e4f\)/);
 });
+test('a 40-item backlog defers 37 and the guest surface passes every due item',()=>{
+  const many=Array.from({length:40},(_,i)=>c('verification','v'+i));
+  const r=plan({candidates:many});
+  assert.equal(1+r.secondary.length,DUE_CAP);
+  assert.equal(r.deferred,40-DUE_CAP);
+  // Truncating candidates before plan() understated the deferred note
+  // ("2 more checks" for a 27-item Chapter 2 backlog); the guest caller
+  // must hand over the full due list and let plan() apply the cap.
+  const study=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
+  assert.ok(!/personalDue\(today\)\.slice\(/.test(study),study);
+  assert.match(study,/for\(const row of personalDue\(today\)\)\{/);
+});
+test('the mistakes pacing note wraps on narrow screens instead of overflowing',()=>{
+  const study=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
+  assert.match(study,/'total pacing-note'/);
+  const css=readFileSync(path.join(__dirname,'../deploy/vercel/study.css'),'utf8');
+  // display:block too: at <=369px .head .total is hidden, the note must not be.
+  assert.match(css,/\.head \.total\.pacing-note\{display:block;flex-basis:100%;white-space:normal/);
+});
