@@ -36,3 +36,11 @@ test('existing vocabularies map onto the four signals',()=>{
   assert.equal(fromState('whatever'),'completed');
   assert.deepEqual(Object.keys(STATES),['completed','corrected','independent','delayed']);
 });
+const {dailyBadges}=window.EvidenceSignal;
+test('daily summary badges: finishing is Completed, counts add signals',()=>{
+  assert.deepEqual(Array.from(dailyBadges({firstTry:1,corrected:0}),r=>r.state),
+    ['completed','independent']);
+  assert.deepEqual(Array.from(dailyBadges({firstTry:0,corrected:0}),r=>r.state),['completed']);
+  assert.deepEqual(Array.from(dailyBadges({firstTry:2,corrected:1}),r=>r.label),
+    ['Daily three done','2 correct first try','1 corrected — new question later']);
+});

@@ -331,9 +331,7 @@ window.Daily=(()=>{
     const first=path.steps.filter(s=>s.tries===1).length;
     node(summary,'strong','',first+' / 3 on the first try');
     const gains=node(summary,'span','',first===3?'':(3-first)+' corrected');
-    if(window.EvidenceSignal){window.EvidenceSignal.badge(summary,'completed',{label:'Daily three done'});
-      if(first)window.EvidenceSignal.badge(summary,'independent',{label:first+' correct first try'});
-      if(first<3)window.EvidenceSignal.badge(summary,'corrected',{label:(3-first)+' corrected — new question later'});}
+    window.EvidenceSignal?.dailySummary(summary,{firstTry:first,corrected:3-first});
     const plan=div(content,'dy-schedule');
     plan.setAttribute('role','status');
     if(first<3&&!loaded)node(plan,'p','dy-review-note','Loading your review dates…');

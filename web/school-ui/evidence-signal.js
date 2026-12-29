@@ -49,6 +49,24 @@ window.EvidenceSignal=(()=>{
     el.title=meta.explain;
     host.append(el);return el;
   }
+  // Daily end-of-round summary, one wording for both surfaces (the
+  // guest end page previously showed no badges at all). Counts are the
+  // caller's: firstTry = correct on the first attempt, corrected =
+  // missed then put right. Zero counts omit their badge; finishing
+  // itself is always only Completed.
+  function dailyBadges(counts={}){
+    const rows=[{state:'completed',label:'Daily three done'}];
+    if(counts.firstTry>0)rows.push({state:'independent',
+      label:counts.firstTry+' correct first try'});
+    if(counts.corrected>0)rows.push({state:'corrected',
+      label:counts.corrected+' corrected — new question later'});
+    return rows;
+  }
+  function dailySummary(host,counts){
+    const wrap=host.ownerDocument.createElement('div');wrap.className='es-row';
+    for(const row of dailyBadges(counts))badge(wrap,row.state,{label:row.label});
+    host.append(wrap);return wrap;
+  }
   function legend(host){
     const doc=host.ownerDocument;
     const wrap=doc.createElement('div');wrap.className='es-legend';
@@ -58,5 +76,5 @@ window.EvidenceSignal=(()=>{
     note.textContent='Completed is attendance, not mastery. Only a later new question proves it stuck.';
     wrap.append(note);host.append(wrap);return wrap;
   }
-  return {STATES,classify,fromState,badge,legend};
+  return {STATES,classify,fromState,badge,legend,dailyBadges,dailySummary};
 })();

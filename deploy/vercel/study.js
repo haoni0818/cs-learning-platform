@@ -1447,12 +1447,9 @@
       card.done,(done||!size)&&!card.done,()=>card.done?openDay(today,'card'):startGoalCard());
     if(done&&window.EvidenceSignal){
       // P0-6: finishing is Completed, not mastery; say which is which.
-      const signals=add(copy,'div','es-row');
-      window.EvidenceSignal.badge(signals,'completed',{label:'Daily three done'});
-      const firstTry=rows?rows.filter(r=>r.correct).length:0;
-      if(firstTry)window.EvidenceSignal.badge(signals,'independent',{label:firstTry+' correct first try'});
-      const fixed=rows?rows.filter(r=>!r.correct&&corrected(r)).length:0;
-      if(fixed)window.EvidenceSignal.badge(signals,'corrected',{label:fixed+' corrected — new question later'});
+      window.EvidenceSignal.dailySummary(copy,{
+        firstTry:rows?rows.filter(r=>r.correct).length:0,
+        corrected:rows?rows.filter(r=>!r.correct&&corrected(r)).length:0});
     }
     if(count===2){
       dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
@@ -2338,6 +2335,8 @@
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' · '+runLabel:session.optional?' · Schedule unchanged':''));
+    if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
+      {firstTry:ids.length-missed.length,corrected:0});
     const pick=teacherPicks.get(session);
     if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(slot==='daily'&&!pick){
