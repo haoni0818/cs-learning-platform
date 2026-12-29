@@ -23,6 +23,7 @@ SOURCES = {
     'topic review': ('recap-g11', 'recap-g12'),
     'AS hardware and processors': ('as-hardware-bank', 'as-processor-bank'),
     'AS chapters 5–12': ('g11-theory', 'g11-algorithms', 'g11-extension'),
+    'Chapter 2–20 exam points': ('exam-points',),
     'short answers': ('g12-recall-assembly', 'g12-recall-logic', 'g12-recall-oop'),
     'weekly': ('weekly-bank', 'weekly-variants', 'weekly-examples'),
     'programming': ('oop-tasks', 'p4-algorithms', 'weekly-python', 'weekly-code-bank'),

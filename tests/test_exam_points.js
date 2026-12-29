@@ -1,0 +1,177 @@
+'use strict';
+
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+
+// The production builder injects eighteen pre-existing network and G12
+// topics. Their contents do not affect the append-only IDs under test.
+function topic(i){
+  return {name:'Topic '+i,cards:Array(4).fill({}),
+    skills:Array.from({length:i<6?4:3},()=>({items:Array(4).fill({})}))};
+}
+const early=JSON.stringify(Array.from({length:18},(_,i)=>topic(i+6)));
+const window={ClassCloud:{g12:false}};
+for(const file of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
+  'exam-points','networks','recall','card-plan','week-one','transfer','follow-up','paper-focus',
+  'personal-review','weekly-goal','g11-plan','g11-daily']){
+  const text=fs.readFileSync(path.join(__dirname,'../deploy/vercel',file+'.js'),'utf8');
+  vm.runInNewContext(text.replace('/*NETWORK_TOPICS*/[]',early),{window},{filename:file+'.js'});
+}
+const {GuestNetworks:net,GuestRecall:recall,GoalCard:cards,GuestCards:deck,G11Daily:daily}=window;
+const topics=Array.from({length:6},(_,i)=>topic(i)).concat(net.topics);
+const fresh=()=>({days:[],goalCards:{},logs:{},tries:{},sessions:{},cards:{},passed:{}});
+const examSkills=net.skills.filter(id=>id>=272);
+const byId=(a,b)=>a-b;
+
+test('the 63 exam cards transfer to distinct skills with 189 complete choice items',()=>{
+  assert.equal(topics.length,88);
+  assert.equal(examSkills.length,63);
+  assert.equal(net.links.get(60),24);
+  assert.equal(net.links.get(210),84);
+  assert.equal(net.links.get(673),268);
+  assert.equal(net.variantCount(271),undefined);
+  assert.equal(net.variantCount(352),undefined);
+  const seen=new Set();
+  for(const [j,t] of window.ExamPoints.entries()){
+    const i=68+j,ch=t.examChapter;
+    assert.equal(topics[i],t);
+    assert.equal(ch,j<=16?j+2:j+1);
+    assert.equal(net.notesChapter(1,i),ch);
+    assert.equal(net.isProgramming(i),ch>=19);
+    assert(net.sketches[i-6]?.startsWith('M'));
+    assert.equal(t.cards.length,t.skills.length);
+    assert(t.skills.length>=2&&t.skills.length<=4);
+    const key=ch===2?2:ch>=13?3:ch+1;
+    for(let c=1;c<=13;c++)assert.equal(net.inChapter({chapter:c},i),c===key);
+    for(const [k,skill] of t.skills.entries()){
+      const id=4*i+k,card=10*i+k;
+      assert.equal(net.links.get(card),id);
+      assert.deepEqual([...cards.cardsFor(id)],[card]);
+      assert(t.cards[k].front.trim()&&t.cards[k].back.trim()&&skill.name.trim());
+      assert(deck.record(fresh(),card,100,true));
+      assert.equal(net.variantCount(id),3);
+      assert.equal(recall.pick(fresh(),id,10,4),null);
+      assert.equal(skill.items.map(item=>item.key).sort(byId).join(','),'0,1,2');
+      for(const item of skill.items){
+        assert.equal(item.format,'choice');
+        assert(item.prompt.trim()&&item.hint.trim()&&item.explanation.trim());
+        assert.equal(item.options.length,3);
+        assert.equal(new Set(item.options.map(v=>v.trim().toLowerCase())).size,3);
+        assert(item.options.every(v=>v.trim()));
+        assert.equal(item.options[item.key],item.answer);
+        seen.add(item.prompt.trim());
+      }
+    }
+    for(let k=t.skills.length;k<4;k++){
+      assert.equal(net.variantCount(4*i+k),undefined);
+      assert.equal(recall.pick(fresh(),4*i+k,100,3),null);
+      assert.equal(deck.record(fresh(),10*i+k,100,true),false);
+    }
+  }
+  assert.equal(seen.size,189);
+});
+
+test('regular and extra rotation include every eligible skill once and separate the G12 strands',()=>{
+  for(let chapter=2;chapter<=13;chapter++)for(const extra of [true,false]){
+    const state={...fresh(),chapter};
+    const ids=net.cycle(state,50,extra);
+    const all=net.skills.filter(id=>net.inChapter(state,Math.floor(id/4)));
+    assert.deepEqual([...ids].sort(byId),[...all]);
+    assert(ids[2]>=272);
+    assert.equal(net.roundLabel(ids),net.labelFor(chapter));
+    if(chapter===3){
+      assert(ids[0]>=60&&ids[0]<84);
+      assert(ids[1]>=84&&ids[1]<96);
+      const makeup=window.WeeklyGoal.plan(state,topics,50,49);
+      assert.equal(makeup.ids.length,3);
+      assert.equal(new Set(makeup.ids.map(id=>net.isProgramming(Math.floor(id/4)))).size,2);
+    }
+  }
+  const s={...fresh(),chapter:3},seen=new Set();
+  for(let d=50;d<180&&seen.size<18;d++){
+    const {id}=cards.pick(s,d,topics);
+    seen.add(Math.floor(id/10));
+    assert(deck.record(s,id,d,true));
+    s.goalCards[d]=id;
+  }
+  assert.deepEqual([...seen].sort(byId),[15,16,17,18,19,20,21,22,23,79,80,81,82,83,84,85,86,87]);
+});
+
+test('lower attempt counts cannot crowd programming or theory out of later G12 rounds',()=>{
+  const state={...fresh(),chapter:3};
+  const programming=id=>net.isProgramming(Math.floor(id/4));
+  for(let day=40;day<66;day++){
+    const pool=net.cycle(state,day);
+    const ids=net.mixG12(state,pool,day,[]);
+    assert.equal(new Set(ids).size,3);
+    assert.equal(new Set(ids.map(programming)).size,2);
+    assert(ids.some(id=>id>=272));
+    state.logs[day]=ids.map(id=>({id,index:0}));
+    for(const id of ids)state.tries[id]=(state.tries[id]||0)+1;
+  }
+  const pool=net.cycle(state,66);
+  const reserved=net.mixG12(state,pool,66,[60,64]);
+  assert.deepEqual([...reserved.slice(0,2)],[60,64]);
+  assert(programming(reserved[2]));
+  const onlyTheory=pool.filter(id=>!programming(id));
+  assert.equal(net.mixG12(state,onlyTheory,66,[]).length,3);
+});
+
+test('G11 weeks include all 37 new points without increasing daily workload or revealing pending answers',()=>{
+  const seen=new Set(),reviews=new Set();
+  for(const week of window.G11Plan.weeks){
+    if(!week.chapter)continue;
+    const state=fresh();
+    for(let d=week.start;d<=Math.min(week.end,week.start+4);d++){
+      const plan=daily.current(state,d,true);
+      const pool=plan.scope.chapter?net.cycle(plan.scope,d):Array.from({length:24},(_,i)=>i);
+      const ids=daily.mix(plan,d,pool,[]);
+      assert.equal(ids.length,3);
+      assert.equal(new Set(ids).size,3);
+      assert(ids.every(id=>net.inChapter(plan.scope,Math.floor(id/4))));
+      if(plan.point!==undefined){
+        assert.equal(ids[2],plan.point);
+        seen.add(plan.point);
+        const due=ids.slice(0,2);
+        assert.deepEqual([...daily.mix(plan,d,pool,due)].slice(0,2),[...due]);
+        assert(!daily.mix(plan,d,pool,[],plan.point).includes(plan.point));
+      }
+      const card=daily.card(plan,d,topics,ids);
+      assert(!ids.some(id=>cards.cardsFor(id).includes(card.id)));
+      if(card.id>=680)reviews.add(card.id);
+      for(const id of ids)state.tries[id]=(state.tries[id]||0)+1;
+      state.logs[d]=ids.map(id=>({id,index:0,correct:true}));
+      state.days.push(d);
+      assert(deck.record(state,card.id,d,true));
+      state.goalCards[d]=card.id;
+    }
+  }
+  const g11=examSkills.filter(id=>!net.inChapter({chapter:3},Math.floor(id/4)));
+  assert.equal(g11.length,37);
+  assert.deepEqual([...seen].sort(byId),[...g11]);
+  assert(reviews.size>0);
+});
+
+test('a miss gets both alternatives before the delayed source check, with no false mastery',()=>{
+  for(const id of examSkills){
+    const s=fresh(),source=id%3;
+    assert.equal(recall.record(s,id,3,100,false),false);
+    assert(recall.record(s,id,source,100,false,false,false));
+    const seen=new Set([source]);
+    for(const d of [101,104]){
+      const next=recall.pick(s,id,d,3);
+      assert(!seen.has(next));
+      seen.add(next);
+      recall.assess(s,id,next,true,false);
+      assert(recall.record(s,id,next,d,true,true,false));
+      assert(!recall.mastered(s,id));
+    }
+    assert.equal(seen.size,3);
+    const last=recall.pick(s,id,111,3);
+    assert.equal(last,source);
+    recall.assess(s,id,last,true,false);
+    assert(recall.record(s,id,last,111,true,true,false));
+    assert(recall.mastered(s,id));
+    assert.equal(recall.queue(s,111)[0].status,'kept');
+  }
+});

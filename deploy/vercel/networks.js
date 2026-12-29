@@ -1,7 +1,7 @@
 'use strict';
 
-// Chapters share the old four-slot skill numbering. Each network topic
-// leaves its fourth position unused. Card IDs use a separate base of ten.
+// Chapters share the old four-slot skill numbering. Unused positions
+// stay empty. Card IDs use a separate base of ten.
 window.GuestNetworks=((topics)=>{
   // Values 1, 2 and 3 are persisted course keys. Key 3 has always meant
   // G12. New AS topics follow the full G12 bank so its saved IDs stay put.
@@ -27,9 +27,30 @@ window.GuestNetworks=((topics)=>{
     topics=topics.concat(bank.topics);
     courses.push({key:bank.key,label:'Chapter '+(bank.key-1),title:bank.title,first,end:6+topics.length});
   }
+  // Keep the published ranges intact. Lesson plans and feedback mappings
+  // use those ranges, while new exam topics have their own persistent IDs.
+  const exams=window.ExamPoints||[];
+  const firstExam=6+topics.length;
+  const examKeys=[];
+  const examIds=new Map();
+  exams.forEach(({examChapter:chapter,cards,skills},i)=>{
+    const key=chapter>=13?3:chapter===2?2:chapter+1;
+    if(firstExam!==68||!Number.isInteger(chapter)||chapter<2||chapter>20||
+        !courses.some(c=>c.key===key)||skills.length<2||skills.length>4||cards.length!==skills.length)
+      throw Error('Invalid exam topic '+i);
+    examKeys.push(key);
+    if(!examIds.has(chapter))examIds.set(chapter,[]);
+    examIds.get(chapter).push(...skills.map((_,j)=>4*(firstExam+i)+j));
+    added.push(skills.map((_,j)=>j));
+  });
+  topics=topics.concat(exams);
+  const examSkills=chapter=>[...(examIds.get(chapter)||[])];
+  const variantCount=id=>Number.isInteger(id)?topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items?.length:undefined;
+  const isProgramming=i=>i>=21&&i<24||exams[i-firstExam]?.examChapter>=19;
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
   function notesChapter(key,topic){
+    if(Number.isInteger(topic)&&exams[topic-firstExam])return exams[topic-firstExam].examChapter;
     const current=Number.isInteger(topic)?courses.find(c=>topic>=c.first&&topic<c.end):course(key);
     if(!current)return 1;
     if(current.key===3){
@@ -78,6 +99,10 @@ window.GuestNetworks=((topics)=>{
   const symbols=[12,13,9,17,16,11,27,26];
   for(const bank of window.G11Extension||[])
     for(const t of bank.topics)sketches.push(sketches[symbols[bank.key-6]]);
+  exams.forEach(({examChapter:chapter},i)=>{
+    const icon=chapter<13?course(examKeys[i]).first-6:chapter<19?chapter-4:chapter===19?16:12;
+    sketches.push(sketches[icon]);
+  });
   // Link cards to skills only when they practise the same distinction.
   const transfer=[
     [0,0,0,0],[1,0,2,2],[0,1,2,1],[0,1,2,0],[0,0,2,2],
@@ -90,6 +115,7 @@ window.GuestNetworks=((topics)=>{
   transfer.forEach((row,i)=>row.forEach((skill,j)=>links.set(60+10*i+j,24+4*i+skill)));
   const skills=topics.flatMap((t,i)=>t.skills.map((_,j)=>24+4*i+j));
   function inChapter(state,i){
+    if(i>=firstExam)return Number.isInteger(i)&&examKeys[i-firstExam]===(state.chapter||1);
     const c=course(state.chapter);
     return !!c&&i>=c.first&&i<c.end;
   }
@@ -98,10 +124,26 @@ window.GuestNetworks=((topics)=>{
   }
 
   function cycle(state,day,extra){
-    const pool=skills.filter(id=>inChapter(state,Math.floor(id/4)));
+    const all=skills.filter(id=>inChapter(state,Math.floor(id/4)));
+    const pool=all.filter(id=>id<firstExam*4);
+    const points=all.filter(id=>id>=firstExam*4);
     const tries=id=>state.tries?.[id]||0;
-    const shuffled=ids=>ids.map((_,i)=>ids[(day*5+i*7)%ids.length]);
-    if(state.chapter!==3)return extra?shuffled(pool):pool.sort((a,b)=>tries(a)-tries(b)||a-b);
+    const shuffled=ids=>ids.map((_,i)=>ids[(day*5+i*(ids.length%7?7:1))%ids.length]);
+    function withExam(legacy){
+      if(!points.length)return legacy;
+      // Use one new point after two familiar skills. Leave the complete
+      // fallback pool available when a review has reserved a place.
+      const start=day%points.length;
+      const fresh=points.slice(start).concat(points.slice(0,start)).sort((a,b)=>tries(a)-tries(b));
+      const result=[];
+      let next=0;
+      for(const id of legacy){
+        result.push(id);
+        if(result.length%3===2&&next<fresh.length)result.push(fresh[next++]);
+      }
+      return result.concat(fresh.slice(next));
+    }
+    if(state.chapter!==3)return withExam(extra?shuffled(pool):pool.sort((a,b)=>tries(a)-tries(b)||a-b));
     // Rank the two strands independently so earlier Paper 3 attempts never
     // crowd out programming (or vice versa). Scheduled reviews take priority
     // over this rotation in the host's daily planner.
@@ -112,8 +154,23 @@ window.GuestNetworks=((topics)=>{
     }
     const paper=rank(pool.filter(id=>id<84),15,6);
     const code=rank(pool.filter(id=>id>=84),21,3);
-    if(!code.length)return paper;
-    return code.flatMap((id,i)=>[paper[2*i],id,paper[2*i+1]]);
+    if(!code.length)return withExam(paper);
+    return withExam(code.flatMap((id,i)=>[paper[2*i],id,paper[2*i+1]]));
+  }
+  function mixG12(state,pool,day,due,skip){
+    const {mix}=window.GuestRecall;
+    if(!exams.length)return mix(state,pool,day,due,skip);
+    // Global attempt counts would otherwise exhaust the smaller strand
+    // first. Rank within each strand while retaining scheduled checks.
+    let ids=due.slice();
+    function include(match){
+      if(ids.length>=3||ids.some(id=>Number.isInteger(id)&&match(id)))return;
+      ids=mix(state,pool.filter(match),day,ids,skip).slice(0,ids.length+1);
+    }
+    include(id=>!isProgramming(Math.floor(id/4)));
+    include(id=>isProgramming(Math.floor(id/4)));
+    include(id=>id>=firstExam*4);
+    return mix(state,pool,day,ids,skip);
   }
   function heading(host,state,{add,button,count,choose,lineIcon}){
     const current=state.chapter||1;
@@ -131,9 +188,12 @@ window.GuestNetworks=((topics)=>{
       title.id='chapter-heading';
       dlg.setAttribute('aria-labelledby',title.id);
       button(top,'exit','Cancel',()=>dlg.close());
-      displayOrder.forEach(({key:n,title:name,label,first,end})=>{
-        let completed=0;
-        for(let i=first;i<end;i++)completed+=count('passed',i);
+      displayOrder.forEach(({key:n,title:name,label})=>{
+        let completed=0,total=0;
+        for(let i=0;i<6+topics.length;i++)if(inChapter({chapter:n},i)){
+          completed+=count('passed',i);
+          total+=i<6?4:topics[i-6].skills.length;
+        }
         const b=button(dlg,'chapter-row','',()=>{
           dlg.close();
           if(current!==n)choose(n);
@@ -142,7 +202,7 @@ window.GuestNetworks=((topics)=>{
         const copy=add(b,'span','');
         add(copy,'small','',n===3?'G12 · A Level':'G11 · '+label);
         add(copy,'strong','',n===3?'Paper 3 & programming':name);
-        add(copy,'span','chapter-score',completed+' / '+(end-first)*(first===0?4:3)+' skills passed');
+        add(copy,'span','chapter-score',completed+' / '+total+' skills passed');
         if(n===current){
           b.setAttribute('aria-current','true');b.autofocus=true;
           lineIcon(add(b,'span','chapter-tick'),'check');
@@ -189,5 +249,5 @@ window.GuestNetworks=((topics)=>{
     }
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,isProgramming});
 })(/*NETWORK_TOPICS*/[]);

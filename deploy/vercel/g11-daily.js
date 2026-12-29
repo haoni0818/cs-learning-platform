@@ -49,6 +49,11 @@ window.G11Daily=(()=>{
     ['Two-pass assembly',132,136,137,134],
     ['Tracing bit operations',142,138,140,141]
   ];
+  // Skill positions within a chapter's exam deck, one per completed
+  // lesson. Keep CPU and assembly, database design and SQL, and ADTs and
+  // files in their own weeks. A blank slot keeps the original lesson.
+  const examLessons={4:{3:0},8:[0,1,2],10:[2]};
+  const laterLessons={4:{0:1,2:2,4:3},8:{2:3},10:[0,1]};
 
   function current(state,today,signedIn){
     if(!signedIn||!window.ClassCloud||window.ClassCloud.g12)return null;
@@ -92,7 +97,19 @@ window.G11Daily=(()=>{
         name=net.topics[topic-6]?.name||'';
       }
     }
-    return {scope,ids,chapter,week:plan.week,step,label:'Ch. '+chapter+(name?' · '+name:'')};
+    const points=net.examSkills?.(chapter)||[];
+    const later=chapter===4&&plan.week===6||chapter===8&&plan.week===11||chapter===10&&plan.week===14;
+    const order=later?laterLessons[chapter]:examLessons[chapter];
+    const pointAt=s=>points[order?order[s]:s];
+    const weekPoints=order?Object.values(order).map(n=>points[n]).filter(Number.isInteger):points;
+    const point=pointAt(step);
+    const include=step<5&&!custom?.length&&Number.isInteger(point)&&!ids.includes(point);
+    if(include)ids.splice(2,0,point);
+    const previous=pointAt(step-1);
+    const reviewed=Number.isInteger(previous)&&(state.days||[]).some(d=>d>=start&&d<today&&
+      Array.isArray(state.logs?.[d])&&state.logs[d].some(r=>r?.id===previous));
+    return {scope,ids,chapter,week:plan.week,step,weekPoints,point:include?point:undefined,recap:reviewed?previous:undefined,
+      label:'Ch. '+chapter+(name?' · '+name:'')};
   }
 
   function mix(plan,today,pool,due,skip){
@@ -102,8 +119,17 @@ window.G11Daily=(()=>{
     const card=scope.goalCards?.[today];
     const preferred=ids.filter(id=>pool.includes(id)&&
       (!Number.isInteger(card)||!window.GoalCard.cardsFor(id).includes(card)));
-    const first=window.GuestRecall.mix(scope,preferred,today,due,skip);
-    return window.GuestRecall.mix(scope,pool,today,first,skip);
+    const recall=window.GuestRecall;
+    const ordinary=preferred.filter(id=>id!==plan.point);
+    let first=recall.mix(scope,ordinary,today,due,skip);
+    if(due.length<3&&preferred.includes(plan.point)&&!first.includes(plan.point)){
+      const trial=recall.mix(scope,[plan.point],today,first.slice(0,2),skip);
+      if(trial.includes(plan.point))first=trial;
+    }
+    // Do not borrow another week's exam points if the lesson runs short.
+    const fallback=pool.filter(id=>!window.GuestNetworks.topics[Math.floor(id/4)-6]?.examChapter||
+      plan.weekPoints?.includes(id)&&!window.GoalCard.cardsFor(id).includes(card));
+    return recall.mix(scope,fallback,today,first,skip);
   }
 
   function card(plan,today,topics,pending){
@@ -115,7 +141,13 @@ window.G11Daily=(()=>{
     const recentKnown=standard.reason==='Due for review'&&
       window.GuestCards.entry(scope,standard.id)?.due>today-7;
     if(!ids.length||standard.reason!=='New card'&&!recentKnown)return standard;
-    const focus=new Set(ids.map(id=>Math.floor(id/4)));
+    // Revisit a point the student actually attempted on a previous day.
+    // Other cards in a shared deck may belong to next week's lesson.
+    if(Number.isInteger(plan.recap)&&!pending.includes(plan.recap)){
+      const [id]=planner.cardsFor(plan.recap);
+      if(id!==undefined&&typeof scope.cards?.[id]!=='boolean')return {id,reason:'From your last lesson'};
+    }
+    const focus=new Set(ids.filter(id=>id!==plan.point).map(id=>Math.floor(id/4)));
     const deck=topics.map((t,i)=>focus.has(i)?t:{cards:[]});
     const pick=planner.pick(scope,today,deck,pending);
     if(pick.reason==='Recall practice'||pick.id==null)return standard;

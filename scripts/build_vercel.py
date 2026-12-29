@@ -181,6 +181,7 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/g11-theory.js"),
                                         _file("deploy/vercel/g11-algorithms.js"),
                                         _file("deploy/vercel/g11-extension.js"),
+                                        _file("deploy/vercel/exam-points.js"),
                                         network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),

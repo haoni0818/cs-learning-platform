@@ -51,7 +51,10 @@ window.WeeklyGoal=(()=>{
       const id=skills.find(id=>!ids.includes(id)&&fn(id));
       if(id!==undefined)ids.push(id);
     };
-    if(state.chapter===3){take(id=>id<84);take(id=>id>=84);}
+    if(state.chapter===3){
+      const programming=id=>window.GuestNetworks?.isProgramming?.(Math.floor(id/4))??id>=84;
+      take(id=>!programming(id));take(programming);
+    }
     while(ids.length<3&&ids.length<skills.length)take(()=>true);
     const avoid=new Set(ids.flatMap(id=>window.GoalCard.cardsFor(id)));
     const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);

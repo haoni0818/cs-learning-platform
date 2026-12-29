@@ -608,14 +608,14 @@
   // numbers, saved topic indices or the order of existing Paper 3 skills.
   function topicList(container,render){
     const indices=topics.map((_,i)=>i).filter(currentTopic);
-    if(state.chapter!==3||!indices.some(i=>i>=21)){
+    if(state.chapter!==3||!indices.some(networks.isProgramming)){
       indices.forEach(i=>render(topics[i],i));
       return;
     }
     container.classList.add('g12-units');
     for(const [name,programming] of [['Programming',true],['Paper 3',false]]){
       add(container,'h2','strand',name);
-      for(const i of indices)if((i>=21)===programming)render(topics[i],i);
+      for(const i of indices)if(networks.isProgramming(i)===programming)render(topics[i],i);
       if(programming&&mode==='skills')reviewList=window.G12Recall?.shelf(container,{add,button,state,save,today:day,
         changed:()=>dailyReview?.()});
     }
@@ -757,7 +757,7 @@
   const assignmentState=()=>state.homework?.id===assignment.id?state.homework:null;
   const homeworkVersions=()=>assignmentState()?.versions||[];
   const latestVersion=()=>homeworkVersions().at(-1);
-  const codePrompts=new Set([...networks.topics.slice(15,18),...networks.topics.slice(27,29)].flatMap(topic=>
+  const codePrompts=new Set(networks.topics.filter((topic,i)=>networks.isProgramming(i+6)||i===27||i===28).flatMap(topic=>
     topic.skills.flatMap(s=>s.items.flatMap(q=>[q.prompt,q.check?.prompt]))).filter(Boolean));
   function terms(owner,txt){
     if(codePrompts.has(txt)&&txt.includes('\n')){
@@ -1769,7 +1769,8 @@
     const active=new Set(rows.filter(r=>r.status!=='kept').map(r=>r.id));
     // Never pad a shorter round with mastered or not-yet-due skills.
     const pool=cycle.filter(id=>!active.has(id));
-    const ids=planned?window.G11Daily.mix(planned,today,pool,due,work?.skill):recall.mix(state,pool,today,due,work?.skill);
+    const mix=scope.chapter===3?networks.mixG12:recall.mix;
+    const ids=planned?window.G11Daily.mix(planned,today,pool,due,work?.skill):mix(state,pool,today,due,work?.skill);
     if(!extra)for(const id of regular){
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
@@ -2038,7 +2039,7 @@
       question.hidden=true;
       counter.textContent=run.catchUp?(i+2)+' / 4':(i+1)+' / '+ids.length;
       review=add(question.parentNode,'article','question daily-history');
-      if(row.id>=84&&row.id<96)review.classList.add('program-question');
+      if(Number.isInteger(row.id)&&networks.isProgramming(Math.floor(row.id/4)))review.classList.add('program-question');
       add(review,'div','eyebrow','Question '+(i+1)+' · Review');
       const title=add(review,'h2');
       terms(title,item.prompt);
@@ -2094,7 +2095,7 @@
     const focus=slot==='daily'&&personalPicks.get(session);
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
-    if(id>=84&&id<96)question.classList.add('program-question');
+    if(Number.isInteger(id)&&networks.isProgramming(Math.floor(id/4)))question.classList.add('program-question');
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
     const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';

@@ -51,6 +51,11 @@
     "source": "9618 Pseudocode Guide 2026 p.28",
     "front": "ThisPet has type Pet. Instantiate it by passing “Milo” to the constructor."
   },
+  "p3-13-57": {
+    "source": "S24/31 Q4 · S24/32 Q7 · S26/32 Q4(c)",
+    "front": "How do sequential and direct access locate a record by key?",
+    "back": "Sequential access starts at the first record and compares keys in turn until a match or the end of the file. If the keys are in ascending order, stop early at the first larger key.\nDirect access obtains the address from an index or by hashing the key. Read that location and check the stored key. If a hash collision occurs, follow the collision resolution method."
+  },
   "p3-13-58": {
     "source": "S24/31 Q4(a)",
     "front": "How does sequential access find a record?",
@@ -81,6 +86,21 @@
   "p3-13-89": {
     "source": "S24/32 Q1(a) · W25/33 Q2(a)",
     "back": "More mantissa bits improve precision. At a fixed word length this leaves fewer exponent bits, reducing the range.\nMore exponent bits increase the range but leave fewer mantissa bits, reducing precision."
+  },
+  "p3-13-91": {
+    "source": "W23/31 Q1(b) · S26/33 Q5(b) · S26/32 Q3(b)",
+    "front": "How do rounding error, overflow and underflow differ in floating-point arithmetic?",
+    "back": "Rounding error occurs when the mantissa has too few bits to store a value exactly, so the stored value is an approximation.\nOverflow occurs when the result exceeds the largest positive value or falls below the most negative value.\nUnderflow occurs when a non-zero result is too close to zero to represent. The exponent required is too negative and the result may be stored as zero."
+  },
+  "p3-13-94": {
+    "source": "S26/33 Q5(b) · W25/33 Q2(b)",
+    "front": "How can you show that a floating-point calculation overflows?",
+    "back": "Calculate the result and show that it exceeds the largest positive value or falls below the most negative value. Alternatively, show that its required exponent exceeds the maximum. State that overflow occurs."
+  },
+  "p3-14-14": {
+    "source": "S25/31 Q3(a) · S25/33 Q4(a) · W22/31 Q2",
+    "front": "What does each TCP/IP layer do when an application sends data using TCP?",
+    "back": "Application protocols define how programs exchange data.\nAt the Transport layer, TCP divides data into segments, adds sequence numbers, controls flow and retransmits missing data.\nThe Internet layer adds source and destination IP addresses to form datagrams and routes them between networks.\nThe Link layer puts each datagram into a frame for the next hop. On Ethernet it uses MAC addresses."
   },
   "p3-14-16": {
     "source": "S24/31 Q2(b)",
@@ -128,16 +148,27 @@
   },
   "p3-15-25": {
     "source": "S26/33 Q4(b) · W23/32 Q10",
-    "back": "SIMD processors perform the same instruction simultaneously on different data streams. MISD processors perform different instructions independently on the same data stream."
+    "front": "Give one similarity and one difference between SIMD and MISD architectures.",
+    "back": "Both use parallel processing.\nSIMD processors apply the same instruction to different data streams simultaneously. MISD processors apply different instructions to the same data stream."
   },
   "p3-15-30": {
     "source": "S26/33 Q4(a)",
     "back": "Many processors are linked to form one powerful computer.\nThey work simultaneously on the same problem, each handling a separate part.\nThey communicate through an interconnection network or shared memory."
   },
+  "p3-15-37": {
+    "source": "S26/32 Q5 · S24/32 Q9 · S26/31 Q5",
+    "front": "How does a hosted virtual machine work? Give one benefit and one limitation.",
+    "back": "Software emulates computer hardware. The host OS controls the physical resources. A hypervisor creates the virtual machine and allocates resources to it. The guest OS runs inside the virtual machine and controls its virtual hardware.\nA guest can crash while the host continues running, so the guest can be restarted separately.\nSharing processor time and memory with other systems can slow the guest down."
+  },
   "p3-15-40": {
     "source": "S24/32 Q9(a)",
     "front": "Explain two benefits and two limitations of using virtual machines.",
     "back": "Compatibility: a suitable guest OS can run older software incompatible with the host OS.\nCost: several virtual machines share the same physical hardware, reducing purchases.\nPerformance: the guest competes for host processor time and memory, so it may run more slowly.\nComplexity: configuring and maintaining the virtual environment requires additional expertise."
+  },
+  "p3-15-65": {
+    "source": "S23/31 Q7 · S26/32 Q7(a) · S26/31 Q6(b)–(c)",
+    "front": "How do you simplify a sum of products using a Karnaugh map when a term omits a variable?",
+    "back": "Use Gray code order for the labels. Enter 1 in every cell that matches a product term. An omitted variable can be either 0 or 1, so include both possibilities. Write 0 in all remaining cells.\nCover the 1s with large rectangular groups of 1, 2, 4 or 8 cells, or the whole map if all cells are 1. Groups can overlap and wrap across edges.\nKeep only the variables that stay constant within each group. OR the resulting terms together."
   },
   "p3-15-76": {
     "source": "W22/32 Q8(a) · EMK 15.2 p.4",

@@ -5,28 +5,30 @@
 ((root) => {
   const intervals = [1, 3, 7];
   const natural = n => Number.isSafeInteger(n) && n >= 0;
-  // Keep the old strides, even though each additional topic only has three
-  // skills. Slot 4*i+3 is reserved and must never acquire a review.
+  // Keep unused slots in all existing topics reserved. New topics may use
+  // up to four skills, with one flashcard per exam point.
   const firstSkills = Array.from({length:24},(_,i)=>i);
-  function extension(length) {
+  function extension(length, registered) {
     const topics = Array.from({length},(_,i)=>i+6);
+    const groups=topics.map((i,j)=>Array.from({length:registered?.[j]?.skills?.length??3},(_,n)=>4*i+n));
     return Object.freeze({
       paper3:length>=15,
-      skills:Object.freeze(topics.flatMap(i=>[4*i,4*i+1,4*i+2])),
-      cards:Object.freeze(topics.flatMap(i=>[10*i,10*i+1,10*i+2,10*i+3])),
-      complete:passed=>topics.some(i=>[0,1,2].every(j=>passed?.[4*i+j]===true)),
+      skills:Object.freeze(groups.flat()),
+      cards:Object.freeze(topics.flatMap((i,j)=>Array.from({length:registered?.[j]?.cards?.length??4},(_,n)=>10*i+n))),
+      complete:passed=>groups.some(ids=>ids.length>0&&ids.every(id=>passed?.[id]===true)),
     });
   }
   // The bank can load after this module. Only known releases have stable IDs.
   const banks = new Map([9,15,18,24,30].map(n=>[n,extension(n)]));
   if(root.G11Extension&&root.GuestNetworks?.course?.(13)){
     const length=root.GuestNetworks.topics.length;
-    if(length===30+root.G11Extension.reduce((n,b)=>n+b.topics.length,0))banks.set(length,extension(length));
+    const base=30+root.G11Extension.reduce((n,b)=>n+b.topics.length,0);
+    if(length===base+(root.ExamPoints?.length||0))banks.set(length,extension(length,root.GuestNetworks.topics));
   }
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
-  const size = id => id>=24 ? 4 : id===0 || id===16 ? 9 : 16;
+  const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) : id===0 || id===16 ? 9 : 16;
   const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
@@ -156,6 +158,12 @@
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
+    // A three-item skill needs the original miss for the last independent
+    // pass. Only revisit it once both alternative applications have passed.
+    if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
+      const passed=wins(state,id);
+      if(passed.length===2&&!passed.includes(row.sourceItem))return row.sourceItem;
+    }
     // Last review, source and optional practice are separate exclusions.
     // For a restricted set keep at least one choice, in that priority order.
     for (const skip of [row?.lastItem, row?.sourceItem, state?.recent?.[id]]) {

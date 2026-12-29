@@ -426,7 +426,7 @@ window.G11Algorithms = {
           'An integer score may range from 0 to 10 inclusive. Which category describes the test value 7?',
           'What are normal test data and what outcome is expected?'],
         ['Boundary (extreme) data',
-          'Use the smallest and largest permitted values. Both are valid and should be accepted when the limits are inclusive.',
+          'Use the smallest and largest permitted values. Both are valid and should be accepted when the limits are inclusive. To test rejection, also try a value just outside each limit.',
           'Read whether the endpoints are included.',
           'The permitted integer range is 2 to 8 inclusive. Which category describes the test input 2?',
           'A code may contain between 3 and 6 letters inclusive. What kind of test uses exactly 6 letters?',

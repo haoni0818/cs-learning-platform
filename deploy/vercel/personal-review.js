@@ -250,7 +250,7 @@ window.PersonalReview=(()=>{
   function misses(state,id,optional=false){
     const rows=state.skillMisses?.[id];
     if(!Array.isArray(rows))return 0;
-    const limit=id>=24?4:id===0||id===16?9:16;
+    const limit=id>=24?(window.GuestNetworks?.variantCount?.(id)??4):id===0||id===16?9:16;
     return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&
       Number.isInteger(m.index)&&m.index>=0&&m.index<limit&&
       Number.isInteger(m.via)&&m.via>0&&m.via<16&&(!optional||(m.via&12))).map(m=>m.index)).size;
@@ -333,7 +333,8 @@ window.PersonalReview=(()=>{
       // Preserve the G12 mix of programming and Paper 3. Replace the same
       // topic first to avoid presenting two closely related prompts.
       const match=ids.find(other=>topic(other)===topic(id));
-      const replace=match??free.findLast(other=>(other>=84)===(id>=84));
+      const programming=n=>window.GuestNetworks?.isProgramming?.(topic(n))??n>=84;
+      const replace=match??free.findLast(other=>programming(other)===programming(id));
       if(!free.includes(replace))continue;
       ids[ids.indexOf(replace)]=id;
       return;
