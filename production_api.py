@@ -63,6 +63,7 @@ import learning_links
 import student_path
 import skill_progress
 import exam_badges
+import school_assets
 
 ROOT = Path(__file__).parent
 RATE = """local n=redis.call('INCR',KEYS[1])
@@ -264,9 +265,10 @@ async def index(request:Request):
     page=ROOT/'web'/'school.html'
     headers={'Content-Security-Policy':
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
-        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        'Cache-Control':'no-cache'}
     if getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1':
-        html=page.read_text(encoding='utf8')
+        html=school_assets.render(page.read_text(encoding='utf8'))
         if getattr(request.state,'park_pilot',False):
             html=html.replace('</head>', '<meta name="park-pilot" content="1">\n</head>', 1)
         if getattr(request.state,'class_examples',False):
@@ -274,7 +276,7 @@ async def index(request:Request):
         start=html.index('<form id="student-login">')
         end=html.index('</form>',start)+len('</form>')
         return HTMLResponse(html[:start]+'<p id="personal-entry" role="status">Opening your workspace…</p>'+html[end:],headers=headers)
-    return FileResponse(page,headers=headers)
+    return HTMLResponse(school_assets.render(page.read_text(encoding='utf8')),headers=headers)
     
 @app.get('/school.js')
 async def javascript():
@@ -282,6 +284,11 @@ async def javascript():
 
 @app.get('/ui/{asset}')
 async def ui_asset(asset: str):
+    bundle=school_assets.lookup(asset)
+    if bundle is not None:
+        kind=asset.rsplit('.',1)[1]
+        return Response(bundle,media_type='text/css' if kind=='css' else 'text/javascript',
+                        headers={'Cache-Control':school_assets.IMMUTABLE})
     types = {
         'tabler.min.css': 'text/css', 'icons.css': 'text/css',
         'tabler-icons.woff2': 'font/woff2', 'workspace.css': 'text/css',
