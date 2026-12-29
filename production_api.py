@@ -65,6 +65,7 @@ import student_path
 import skill_progress
 import exam_badges
 import school_assets
+import metrics
 
 ROOT = Path(__file__).parent
 RATE = """local n=redis.call('INCR',KEYS[1])
@@ -233,6 +234,7 @@ app.include_router(learning_impact.routes(teacher,budget))
 app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
 app.include_router(exam_badges.routes(student,budget))
+app.include_router(metrics.routes(student,teacher,budget))
 
 
 @app.get('/v1/study-links')
