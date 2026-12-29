@@ -428,7 +428,7 @@ window.Community=(()=>{
     node(cap,'span','co-sub','Today');node(cap,'b','',g.today_xp+' / '+g.daily_limit+' XP');
     meter(card,g.today_xp,g.daily_limit);
     const stats=box(card,'co-stats');
-    chip(stats,'Streak',g.streak+(g.streak===1?' day':' days'),'calendar-event');
+    chip(stats,'Last 28 days',(g.last28??g.streak)+' study days','calendar-event');
     const link=button(stats,'',()=>change('mine'),'co-stat co-recap-link','sparkles');
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');

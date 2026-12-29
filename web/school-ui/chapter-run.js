@@ -293,7 +293,7 @@ window.ChapterRun=(()=>{
     api('/v1/study-growth?view=checkin').then(d=>{
       if(!d.done||!stamp.isConnected||leaving)return;
       stamp.hidden=false;icon(stamp,'circle-check');
-      stamp.append('Checked in today · '+d.streak+'-day streak');
+      stamp.append('Checked in today · '+d.last28+' of last 28 days');
     }).catch(()=>{ /* The solved exercises remain accessible offline. */ });
     recap(sheet,data.steps,mixed);
     const links=box(sheet,'cr-links');

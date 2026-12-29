@@ -242,7 +242,7 @@ window.WeeklyGoal=(()=>{
       if(used<2&&missing.length){
         const help=add(week,'details','weekly-help');
         add(help,'summary','','How catch-up works');
-        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your streak stays the same.');
+        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your study days all still count.');
       }
     }
     async function update(){

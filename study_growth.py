@@ -128,6 +128,14 @@ def _summary(days, today):
         if day == today:
             today_xp = row["xp"]
     streak = run if last and (today-last).days <= 1 else 0
+    # P0-7 rolling consistency: headline rhythm is study days in the last 28
+    # Shanghai days plus this week's count; `streak` stays as detail only.
+    active = [row["day"] for row in days if row["xp"] > 0 and row["day"] <= today]
+    monday = today-timedelta(days=today.weekday())
+    rolling = dict(
+        last28=sum(today-timedelta(days=27) <= d <= today for d in active),
+        week_done=sum(monday <= d <= today for d in active),
+        week_goal=5, total_days=len(set(active)))
     goals = [
         ("First mark", "Get your first exam question marked", total["practiced"] >= 1),
         ("New best", "Beat your first mark on an exam question", total["improved"] >= 1),
@@ -135,7 +143,7 @@ def _summary(days, today):
         ("Three in a row", "Earn study XP three days in a row", longest >= 3),
         ("Ten down", "Earn marks on ten different exam questions", total["practiced"] >= 10),
     ]
-    return dict(**total, streak=streak, today_xp=today_xp, daily_limit=DAILY_LIMIT,
+    return dict(**total, **rolling, streak=streak, today_xp=today_xp, daily_limit=DAILY_LIMIT,
                 badges=[dict(name=n, description=d, earned=ok) for n,d,ok in goals])
 
 
@@ -182,7 +190,8 @@ async def _week(db, tenant, learner, *, today=None, due=None, daily_log=False):
     today = today or await db.fetchval(TODAY_SQL)
     totals = await db.fetch(WEEK_SQL, tenant, learner, DAILY_LIMIT, today)
     lifetime = _summary(totals, today)
-    result = {key:lifetime[key] for key in ("xp", "today_xp", "daily_limit", "streak", "badges")}
+    result = {key:lifetime[key] for key in ("xp", "today_xp", "daily_limit", "streak", "badges",
+                                            "last28", "week_done", "week_goal", "total_days")}
     if due is None:
         due = await db.fetchrow(DUE_SQL, tenant, learner, CARD_LIMIT, today, [card["id"] for card in CARDS])
     recent = {row["day"]:row for row in totals if row["day"] >= today-timedelta(days=6)}
@@ -258,14 +267,20 @@ CHECKIN_SQL = """
 
 
 def calendar(days,today):
-    seen=set(days)
+    seen={d for d in days if d<=today}
     end=today if today in seen else today-timedelta(days=1)
     streak=0
     while end-timedelta(days=streak) in seen:
         streak+=1
     monday=today-timedelta(days=today.weekday())
     week=[monday+timedelta(days=n) for n in range(7)]
+    # P0-7: rolling consistency headline; streak retained as secondary detail.
+    # Make-up days are ordinary activity rows here, so they count as-is.
     return dict(day=today,streak=streak,done=today in seen,
+                last28=sum(today-timedelta(days=27)<=d<=today for d in seen),
+                week_done=sum(monday<=d<=today for d in seen),week_goal=5,
+                total_days=len(seen),
+                days_since_last=(today-max(seen)).days if seen else None,
                 week=[dict(day=d,done=d<=today and d in seen) for d in week])
 
 

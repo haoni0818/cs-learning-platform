@@ -45,3 +45,35 @@ test('the seven Shanghai dates distinguish partial and full records and open the
   for (const day of strip.children.filter(el=>el.tag==='button')) day.onclick();
   assert.deepEqual(opened,[today-3,today-2,today-1]);
 });
+
+test('rolling consistency counts 28 Shanghai days, this week, and make-up days',() => {
+  const {consistency} = window.GoalWeek;
+  const day = (y,m,d)=>Date.UTC(y,m,d)/86400000;
+  // Cross-month + leap February: 2028-03-01 back 27 days reaches 2028-02-03.
+  const today = day(2028,2,1); // Wednesday
+  const r = consistency(today,[today,day(2028,1,29),day(2028,1,3),day(2028,1,2)],[day(2028,1,29),today+3]);
+  assert.equal(r.last28,3); // 1 Mar, 29 Feb, 3 Feb; 2 Feb is day 29 back, future ignored
+  assert.equal(r.weekDone,2); // Monday 28 Feb..today: 29 Feb and today
+  assert.equal(r.totalDays,4);
+  assert.equal(r.doneToday,true);
+  // Cross-year week: Sunday 2027-01-03, week starts Monday 2026-12-28.
+  const sun = day(2027,0,3);
+  assert.equal(consistency(sun,[day(2026,11,28),day(2026,11,27),sun],[]).weekDone,2);
+  // A make-up day recorded for yesterday counts like any study day.
+  const after = consistency(sun,[day(2026,11,30)],[day(2027,0,2)]);
+  assert.deepEqual([after.last28,after.weekDone,after.daysSinceLast,after.run],[2,2,1,1]);
+  // Returning after a gap keeps history instead of reporting a reset.
+  const back = consistency(sun+20,[sun-5,sun-3],[]);
+  assert.deepEqual([back.last28,back.run,back.daysSinceLast],[2,0,23]);
+});
+
+test('the headline is rolling consistency and a gap return never says zero',() => {
+  const today = Date.UTC(2027,0,20)/86400000;
+  const root = new Node('main');
+  render(root,{today,days:[today-10,today-8,today-6],cardDays:[],openDay(){}});
+  const texts = [];
+  (function walk(n){ if(n.textContent)texts.push(n.textContent); n.children.forEach(walk); })(root);
+  assert.ok(texts.some(t=>/This week 0\/5 · 3 of last 28 days/.test(t)),texts.join('|'));
+  assert.ok(texts.some(t=>/history is kept/.test(t)),texts.join('|'));
+  assert.ok(!texts.some(t=>/0-day|streak/.test(t)),texts.join('|'));
+});
