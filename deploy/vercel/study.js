@@ -54,6 +54,9 @@
   const nextExamples=new Map();
   const teacherPicks=new WeakMap();
   const personalPicks=new WeakMap();
+  // Typed answers stay in this tab. Saved profiles contain only question
+  // references and outcomes, which are enough to review after a reload.
+  const dailyAnswers=new WeakMap();
   let previewOnly=false;
   const skillPath=()=>location.hash.startsWith('#skill');
   const boardPath=()=>location.hash.startsWith('#topic');
@@ -1987,6 +1990,67 @@
     if(s.cardReview&&s.cardReview.day!==today)delete s.cardReview;
     if(!done&&!s.daily)return skillPlan(today,false);
   }
+  // Review moves a separate cursor. Keep the live question mounted so that
+  // radio selections, working, hints and unsubmitted text survive the trip.
+  function dailyBack(action,question,counter){
+    const run=session;
+    if((slot!=='daily'&&!run.catchUp)||!run.pos)return;
+    const {pos,ids,results}=run,initial=counter.textContent;
+    const answers=dailyAnswers.get(run);
+    function entry(i){
+      if(i<0||i>=pos)return;
+      const row=run.history?.[i]??answers?.[i];
+      if(!row||row.id!==ids[i]||row.correct!==results[i])return;
+      const item=skillFor(row.id)?.items[row.index];
+      if(!item)return;
+      const attempt=answers?.[i];
+      const answer=attempt?.id===row.id&&attempt.index===row.index?attempt.answer:undefined;
+      return {row,item,answer};
+    }
+    if(!entry(pos-1))return;
+    const bar=add(action.parentNode,'div','daily-nav');
+    const back=button(bar,'exit','Previous',()=>view(pos-1));
+    bar.append(action);
+    let review;
+    function view(i){
+      if(session!==run||!question.isConnected)return;
+      const previous=entry(i);
+      review?.remove();
+      if(!previous){
+        question.hidden=false;
+        counter.textContent=initial;
+        back.focus({preventScroll:true});
+        question.scrollIntoView({block:'nearest'});
+        return;
+      }
+      const {row,item,answer}=previous;
+      question.hidden=true;
+      counter.textContent=run.catchUp?(i+2)+' / 4':(i+1)+' / '+ids.length;
+      review=add(question.parentNode,'article','question daily-history');
+      if(row.id>=84&&row.id<96)review.classList.add('program-question');
+      add(review,'div','eyebrow','Question '+(i+1)+' · Review');
+      const title=add(review,'h2');
+      terms(title,item.prompt);
+      const box=add(review,'div','feedback '+(row.correct?'yes':'no'));
+      add(box,'strong','',row.correct?(row.hintUsed?'Correct with a hint':'Correct'):'Incorrect');
+      if(answer!==undefined&&!row.correct){
+        add(box,'p','','Your answer: '+coach.display(item,answer));
+        const tip=item.tips?.[item.options?.indexOf(answer)];
+        if(tip)terms(add(box,'p'),tip);
+      }
+      const key=add(box,'p','daily-key',(row.correct&&answer!==undefined?'Your answer: ':'Correct answer: ')+
+        coach.display(item,row.correct&&answer!==undefined?answer:item.answer));
+      if(item.format==='choice')window.ExamLayout.option(key,item.prompt);
+      else window.ExamLayout.answer(key,item);
+      terms(add(box,'p'),item.explanation);
+      const nav=add(review,'div','daily-nav');
+      if(entry(i-1))button(nav,'exit','Previous',()=>view(i-1));
+      button(nav,'primary','Next',()=>view(i+1));
+      title.tabIndex=-1;
+      title.focus({preventScroll:true});
+      review.scrollIntoView({block:'nearest'});
+    }
+  }
   function show(){
     clear();reset.hidden=true;
     const panel=add(app,'section','lesson');
@@ -1999,7 +2063,7 @@
       saved?backToSaved:peer?leaveChallenge:fromBook?backToMistakes:fromDeck?backToDeck:home);
     add(top,'strong','',session.cards&&!session.catchUp?(slot==='cardReview'?'Card review':'Recall') :session.title);
     const {ids,pos,cards,results}=session;
-    add(top,'span','',session.catchUp?(cards?1:Math.min(4,pos+2))+' / 4':(pos+Number(pos<ids.length))+' / '+ids.length);
+    const counter=add(top,'span','',session.catchUp?(cards?1:Math.min(4,pos+2))+' / 4':(pos+Number(pos<ids.length))+' / '+ids.length);
     const progress=add(panel,'progress');
     progress.max=session.catchUp?4:ids.length;
     progress.value=results.length+Number(!!session.catchUp&&!cards);
@@ -2087,6 +2151,7 @@
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
       const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
+      dailyBack(b,question,counter);
       if(!session.catchUp&&right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
       if(right||follow)b.focus();
       else{
@@ -2140,6 +2205,7 @@
     hint.addEventListener('toggle',()=>{if(hint.open)markHint();});
     const submit=add(form,'button','primary','Check answer');
     submit.type='submit';
+    dailyBack(submit,question,counter);
     if(choice){
       submit.disabled=true;
       form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');msg.textContent='';};
@@ -2183,6 +2249,10 @@
         if(state.reviewHints)delete state.reviewHints[id];
       }
       const daily=slot==='daily'||session.catchUp?.target===today;
+      if(slot==='daily'||session.catchUp){
+        if(!dailyAnswers.has(session))dailyAnswers.set(session,[]);
+        dailyAnswers.get(session)[pos]={id,index,answer,correct,hintUsed:session.hintUsed};
+      }
       if(daily){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};

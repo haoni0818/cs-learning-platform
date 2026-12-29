@@ -85,6 +85,12 @@ summary{font-weight:640;cursor:pointer;padding:9px 0}
 details{margin-bottom:18px}
 details p{color:var(--muted)}
 .lesson .primary,.lesson .secondary{width:100%;min-height:51px}
+.daily-nav{display:flex;align-items:center;gap:clamp(10px,3vw,20px)}
+.daily-nav .exit{flex:none;min-height:48px;padding:0 6px;font-weight:650}
+.daily-nav .primary{flex:1;min-width:0;padding-inline:10px}
+.daily-history .daily-key{font-weight:650}
+.daily-history h2:focus{outline:none}
+.lesson .question[hidden]{display:none}
 .pair{gap:12px}
 .end{text-align:center}
 .end img{width:min(240px,68%);margin-bottom:18px}
