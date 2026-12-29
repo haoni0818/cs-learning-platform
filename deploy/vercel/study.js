@@ -1600,7 +1600,10 @@
     // surface (docs/TODAY-TASK.md). Goals and tabs below stay as detail.
     if(window.TodayTask){
       const list=[];
-      for(const row of personalDue(today).slice(0,window.TodayTask.DUE_CAP+2)){
+      // Pass every due verification: TodayTask.plan applies the cap and
+      // counts the rest as deferred, so truncating here would understate
+      // the "more checks moved to later days" note on a large backlog.
+      for(const row of personalDue(today)){
         const skill=skillFor(row.id);
         if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,
           open:()=>done?(openTab('mistakes'),home()):start('daily')});
@@ -1697,7 +1700,7 @@
       const pacing=window.DueQueue?.plan(book.filter(r=>r.status==='due')
         .map(r=>({kind:'mistake',due:r.due,skill:r.id,id:r.id})),today);
       if(pacing?.deferredCount){
-        const note=add(head,'span','total',window.DueQueue.deferralCopy(pacing.deferredCount,pacing.nextOn));
+        const note=add(head,'span','total pacing-note',window.DueQueue.deferralCopy(pacing.deferredCount,pacing.nextOn));
         note.setAttribute('role','status');
       }
       showMistakes(book,work,cards,warmups,decisions,experiments,authored,reviewed,total,n);return;
