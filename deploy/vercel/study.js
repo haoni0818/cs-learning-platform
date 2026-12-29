@@ -430,7 +430,9 @@
       const panel=add(app,'section','hw-panel');
       add(panel,'h1','','Past papers');
       add(panel,'p','','Sign in with your class account to practise Papers 1–4 and check your answers.');
-      button(panel,'primary','Sign in to open past papers',()=>document.getElementById('profile').click());
+      // The guest bundle has no class sign-in; its profile button only opens
+      // local profiles, so guests never see a misleading sign-in button.
+      if(window.ClassCloud)button(panel,'primary','Sign in to open past papers',()=>document.getElementById('profile').click());
       teacherEntry(panel);
       button(panel,'exit','‹ Today',backToToday);
       return;
@@ -2614,7 +2616,9 @@
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     const bank=/^#past-papers(?:\/(9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
-    if(bank&&window.PastPapers){
+    // The guest bundle ships no PastPapers module; signed-out visitors still
+    // get openBank's sign-in panel instead of silently landing on Today.
+    if(bank&&(!profiles.cloud||window.PastPapers)){
       const source=history.state?.bankFrom;
       const chapter=history.state?.bankChapter;
       if(profiles.cloud&&profiles.peek?.()==null&&chapter&&networks.labelFor(chapter)){
