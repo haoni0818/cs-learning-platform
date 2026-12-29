@@ -124,6 +124,8 @@ For a local sample of the feed, add `--class-examples` to the home preview comma
 
 Open the [offline walkthrough](docs/ui-preview-v050.html) in a browser, or run the application from the repository root with Python 3.13 and Docker Desktop in Linux container mode.
 
+The school page loads hashed CSS/JS bundles by default; set `CS_SCHOOL_ASSETS=direct` to load each source file separately while debugging.
+
 ```powershell
 py -3.13 home_preview.py
 ```
