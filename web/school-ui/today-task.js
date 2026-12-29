@@ -43,6 +43,36 @@ window.TodayTask=(()=>{
     return {primary,secondary,deferred,state,
       nextVerify:context.nextVerify||null};
   }
+  // Daily lifecycle -> candidate, shared so the main card can never
+  // contradict the goals card below it (visual-verification fixes):
+  // a paused Daily is a Continue task even before any answer, and a
+  // finished Daily with uncorrected misses or the flashcard goal still
+  // open is not "today complete" — the card points at the next step.
+  // Input: {done, sessionSize, sessionAnswered, planSize, missedLeft,
+  // cardDone}. Returns {candidate|null, allDone} where allDone only
+  // means the Daily side is fully settled (caller also checks other
+  // candidate kinds before declaring the day done).
+  function dailyState(input={}){
+    const size=input.sessionSize||input.planSize||0;
+    const name=size&&size<3?'Daily practice':'Daily three';
+    if(!input.done){
+      if(input.sessionSize)return {allDone:false,candidate:{kind:'daily',id:'daily',
+        title:name,cta:'Continue '+name,
+        reason:(input.sessionAnswered||0)+' of '+input.sessionSize+
+          ' answered — pick up where you left off.'}};
+      if(input.planSize)return {allDone:false,candidate:{kind:'daily',id:'daily',title:name}};
+      return {allDone:false,candidate:null};
+    }
+    if(input.missedLeft>0)return {allDone:false,candidate:{kind:'daily',id:'retry',
+      title:'Retry '+input.missedLeft+' missed question'+(input.missedLeft===1?'':'s'),
+      cta:'Retry missed questions',etaMinutes:3,
+      reason:name+' is done — correcting the missed questions is the next step.',
+      verify:'Corrected skills return as new questions on later days.'}};
+    if(!input.cardDone)return {allDone:false,candidate:{kind:'cards',id:'goal-card',
+      title:'One flashcard',cta:'Review one card',
+      reason:name+' is done — one flashcard finishes today’s goals.'}};
+    return {allDone:true,candidate:null};
+  }
   const STATE_COPY={
     done:{title:'Today is complete',reason:'Everything due is done. Rest counts too.'},
     new:{title:'Start with one small thing',reason:'Your first task will appear here once practice is ready.'},
@@ -96,5 +126,5 @@ window.TodayTask=(()=>{
     }
     return card;
   }
-  return {plan,render,PRIORITY,DUE_CAP};
+  return {plan,render,dailyState,PRIORITY,DUE_CAP};
 })();

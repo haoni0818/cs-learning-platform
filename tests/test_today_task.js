@@ -50,3 +50,41 @@ test('caller copy overrides defaults; invalid kinds are ignored',()=>{
   assert.equal(r.primary.etaMinutes,4);
   assert.equal(r.secondary.length,0);
 });
+const {dailyState}=window.TodayTask;
+test('paused Daily is a Continue candidate even with zero answers',()=>{
+  const r=dailyState({done:false,sessionSize:3,sessionAnswered:0,planSize:0});
+  assert.equal(r.candidate.kind,'daily');
+  assert.equal(r.candidate.cta,'Continue Daily three');
+  assert.match(r.candidate.reason,/0 of 3 answered/);
+  const p=plan({candidates:[r.candidate],context:{isNew:true}});
+  assert.equal(p.state,'active');
+  assert.equal(p.primary.cta,'Continue Daily three');
+});
+test('paused Daily mid-round keeps answered count; small round named practice',()=>{
+  const r=dailyState({done:false,sessionSize:2,sessionAnswered:1});
+  assert.equal(r.candidate.title,'Daily practice');
+  assert.equal(r.candidate.cta,'Continue Daily practice');
+  assert.match(r.candidate.reason,/1 of 2 answered/);
+});
+test('fresh Daily plan still starts normally; nothing available is not done',()=>{
+  assert.equal(dailyState({done:false,planSize:3}).candidate.title,'Daily three');
+  const none=dailyState({done:false});assert.equal(none.allDone,false);assert.equal(none.candidate,null);
+});
+test('finished Daily with uncorrected misses points at retry, not complete',()=>{
+  const r=dailyState({done:true,missedLeft:2,cardDone:false});
+  assert.equal(r.allDone,false);
+  assert.equal(r.candidate.id,'retry');
+  assert.equal(r.candidate.title,'Retry 2 missed questions');
+  const p=plan({candidates:[r.candidate],context:{allDone:r.allDone}});
+  assert.notEqual(p.state,'done');
+});
+test('finished Daily with flashcard goal open points at the card',()=>{
+  const r=dailyState({done:true,missedLeft:0,cardDone:false});
+  assert.equal(r.allDone,false);
+  assert.equal(r.candidate.kind,'cards');
+  assert.equal(r.candidate.id,'goal-card');
+});
+test('only fully settled Daily side may declare allDone',()=>{
+  const r=dailyState({done:true,missedLeft:0,cardDone:true});
+  assert.equal(r.allDone,true);assert.equal(r.candidate,null);
+});

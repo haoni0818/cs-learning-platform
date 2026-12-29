@@ -905,6 +905,7 @@ window.StudyPlan=(()=>{
         list.push({kind:'verification',id:q.question_id,title:label(q),
           reason:q.focus||q.reason||undefined,open:()=>start(q)});
       if(today&&!today.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
+        cta:today.completed?'Continue Daily three':undefined,
         reason:'Today’s three short questions · '+(today.completed||0)+' of 3 done',
         open:()=>window.Daily.open()});
       const dueCards=path?.focus?.cards?.due||0;

@@ -1573,15 +1573,30 @@
         if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,
           open:()=>done?(openTab('mistakes'),home()):start('daily')});
       }
-      if(!done&&planToday?.ids?.length)list.push({kind:'daily',id:'daily',
-        title:planToday.ids.length<3?'Daily practice':'Daily three',
-        open:()=>start('daily')});
+      // Daily lifecycle via the shared helper so the main card matches
+      // the goals card: a paused Daily is Continue (prepareToday
+      // returns no plan while a session is paused), and a finished
+      // Daily with misses to retry or the flashcard goal open is not
+      // yet "today complete". missedLeft mirrors goals().
+      const paused=state.sessions.daily;
+      const rows=done&&recapRows(today);
+      const scope=plannedDay(today)?.scope||state;
+      const missedLeft=rows&&!paused&&!rows.some(row=>!inCourse(scope,row.id))?
+        rows.filter(row=>!row.correct&&!corrected(row)).length:0;
+      const daily=window.TodayTask.dailyState({done,
+        sessionSize:paused?.ids.length||0,sessionAnswered:paused?.results.length||0,
+        planSize:planToday?.ids?.length||0,missedLeft,
+        cardDone:todayCard(today).done});
+      if(daily.candidate)list.push({...daily.candidate,open:()=>
+        daily.candidate.id==='retry'?openDay(today,'fix'):
+        daily.candidate.id==='goal-card'?startGoalCard():start('daily')});
       const dueCards=cardPlan(today).ready.length;
       if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>reviewCards()});
       const lastDay=state.days.length?Math.max(...state.days):null;
       window.TodayTask.render(app,window.TodayTask.plan({candidates:list,context:{
-        allDone:done&&!list.length,isNew:!state.days.length&&!Object.keys(state.tries).length,
+        allDone:daily.allDone&&!list.length,
+        isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
         returning:lastDay!==null&&lastDay<today-1&&!done}}),item=>item.open?.());
     }
     const refreshPlan=goals(today,done,planToday);
