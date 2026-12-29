@@ -80,7 +80,13 @@ window.TodayTask=(()=>{
     returning:{prefix:'Welcome back — start here'},
     active:{prefix:'Now'},
   };
+  // P0-9 metrics (docs/METRICS.md): kind -> allowlisted task_type enum.
+  // CSMetrics is off by default; these calls send nothing until the
+  // privacy review enables collection.
+  const METRIC_TASK={homework:'homework',followup:'correction',
+    verification:'delayed_check',daily:'daily',cards:'flashcards',explore:'other'};
   function render(host,result,onOpen){
+    window.CSMetrics?.todayView();
     const doc=host.ownerDocument;
     const add=(p,tag,cls='',txt)=>{const n=doc.createElement(tag);n.className=cls;
       if(txt!=null)n.textContent=txt;p.append(n);return n;};
@@ -105,7 +111,8 @@ window.TodayTask=(()=>{
     const cta=add(card,'button','tt-cta',p.cta);
     cta.type='button';cta.dataset.kind=p.kind;
     if(p.id!=null)cta.dataset.task=p.id;
-    cta.onclick=()=>onOpen(p,cta);
+    cta.onclick=()=>{window.CSMetrics?.primaryTaskClick(METRIC_TASK[p.kind]||'other');
+      window.CSMetrics?.firstAction();onOpen(p,cta);};
     if(result.secondary.length){
       add(card,'h3','tt-next-head','After that');
       const list=add(card,'ul','tt-next');
@@ -117,7 +124,7 @@ window.TodayTask=(()=>{
         add(b,'strong','',item.title);
         add(b,'small','','About '+item.etaMinutes+' min');
         b.setAttribute('aria-label',item.title+'. '+item.reason);
-        b.onclick=()=>onOpen(item,b);
+        b.onclick=()=>{window.CSMetrics?.firstAction();onOpen(item,b);};
       }
     }
     if(result.deferred){

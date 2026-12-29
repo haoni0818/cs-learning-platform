@@ -88,3 +88,33 @@ test('only fully settled Daily side may declare allDone',()=>{
   const r=dailyState({done:true,missedLeft:0,cardDone:true});
   assert.equal(r.allDone,true);assert.equal(r.candidate,null);
 });
+
+// P0-9 wiring: render reports today_view; the main CTA reports the mapped
+// task_type plus first_action; secondary items report first_action only.
+test('render wires metrics call sites with mapped task types',()=>{
+  const calls=[];
+  const metricsWindow={CSMetrics:{
+    todayView:()=>calls.push(['today_view']),
+    primaryTaskClick:t=>calls.push(['primary_task_click',t]),
+    firstAction:()=>calls.push(['first_action']),
+  }};
+  vm.runInNewContext(readFileSync(path.join(__dirname,'../web/school-ui/today-task.js'),'utf8'),
+    {window:metricsWindow});
+  const el=()=>({children:[],dataset:{},className:'',textContent:'',
+    append(...kids){this.children.push(...kids);},
+    setAttribute(){}});
+  const doc={createElement:()=>el()};
+  const host=el();host.ownerDocument=doc;
+  const opened=[];
+  const result=metricsWindow.TodayTask.plan({candidates:[
+    {kind:'followup',title:'Fix it',id:'q1'},{kind:'cards',title:'Cards',id:'c1'}]});
+  const card=metricsWindow.TodayTask.render(host,result,item=>opened.push(item.kind));
+  assert.deepEqual(calls,[['today_view']]);
+  const find=(node,cls)=>node.className===cls?node:
+    node.children.map(k=>find(k,cls)).find(Boolean);
+  find(card,'tt-cta').onclick();
+  assert.deepEqual(calls,[['today_view'],['primary_task_click','correction'],['first_action']]);
+  find(card,'tt-next-item').onclick();
+  assert.deepEqual(calls.at(-1),['first_action']);
+  assert.deepEqual(opened,['followup','cards']);
+});

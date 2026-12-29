@@ -32,6 +32,27 @@ content, scores, device/session identifiers, timestamps finer than a day,
 free text. Private practice therefore cannot surface as personal-level data
 on the teacher side — there is no personal-level data to surface.
 
+## Call sites (wiring)
+
+Wired on both surfaces; every call is a no-op while collection is off.
+
+| Event | School surface | Public (guest) surface |
+|---|---|---|
+| `today_view` | `TodayTask.render` (shared module), once per page load | same shared module |
+| `primary_task_click` | main-task CTA in `TodayTask.render`; kind mapped to the `task_type` enum (`followup`→`correction`, `verification`→`delayed_check`, `cards`→`flashcards`, `explore`→`other`) | same |
+| `first_action` | first main-task or "After that" click after the Today render | same |
+| `daily_complete` | `daily.js`, on the answer that finishes the Daily (reopening a finished Daily does not recount) | `study.js`, when today first becomes complete |
+| `feedback_open` | expanding the teacher-feedback check (`feedback-check.js`), once per feedback item | opening the Daily recap dialog |
+| `correction_start` | first feedback-check submit per item | first retry submit per recap open |
+| `correction_complete` | feedback check passed | first successful retry per recap open |
+
+Not wired yet: `delayed_check_result`, `return_after_gap` and
+`due_backlog_snapshot` need a server-side/class-level source decision
+(lag definition, gap definition, headcount source) before any client
+call site is added. The correction-funnel definitions above are an
+aggregate approximation (starts/opens per week, not per student) and
+should be confirmed in the privacy review before enabling.
+
 ## How it is stored and shown
 
 - Events are folded immediately into **weekly aggregate counters**; raw

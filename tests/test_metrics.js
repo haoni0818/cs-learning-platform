@@ -44,4 +44,38 @@ assert.deepStrictEqual(events.map(e => e.type),
   ['today_view', 'primary_task_click', 'first_action', 'daily_complete']);
 assert.deepStrictEqual(Object.keys(events[3]).sort(), ['first_try_correct', 'type']);
 assert.ok(!JSON.stringify(events).includes('student_id'));
+
+// Wiring helpers: today_view dedupes per page load (Today re-renders
+// often); daily/correction completion flush immediately.
+({ api, sent } = load(true));
+assert.strictEqual(api.todayView(), true);
+assert.strictEqual(api.todayView(), false);
+assert.strictEqual(api.todayView(), false);
+api.feedbackOpen();
+api.correctionStart();
+assert.strictEqual(sent.length, 0);
+api.correctionComplete();
+assert.strictEqual(sent.length, 1);
+api.dailyComplete(2);
+assert.strictEqual(sent.length, 2);
+assert.deepStrictEqual(sent.flatMap(s => s.body.events.map(e => e.type)),
+  ['today_view', 'feedback_open', 'correction_start', 'correction_complete', 'daily_complete']);
+assert.strictEqual(sent[1].body.events[0].first_try_correct, 2);
+
+// Call sites exist on both surfaces, and nothing enables collection.
+const root = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+assert.ok(read('web/school-ui/today-task.js').includes('CSMetrics?.todayView()'));
+assert.ok(read('web/school-ui/today-task.js').includes('CSMetrics?.primaryTaskClick('));
+assert.ok(read('web/school-ui/daily.js').includes('CSMetrics?.dailyComplete('));
+assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.feedbackOpen()'));
+assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctionStart()'));
+assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctionComplete()'));
+assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.dailyComplete('));
+assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.feedbackOpen()'));
+for (const p of ['web/school.html', 'web/school-ui/today-task.js', 'web/school-ui/daily.js',
+  'web/school-ui/feedback-check.js', 'deploy/vercel/study.js', 'scripts/build_vercel.py']) {
+  assert.ok(!/CS_METRICS_ENABLED\s*=\s*true/.test(read(p)),
+    p + ' must not enable metrics collection');
+}
 console.log('test_metrics.js OK');

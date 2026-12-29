@@ -20,6 +20,7 @@
   };
   var queue = [];
   var todayShownAt = null;
+  var todayViewSent = false;
   var firstActionSent = false;
 
   function enabled() { return window.CS_METRICS_ENABLED === true; }
@@ -58,18 +59,34 @@
     track: track,
     flush: flush,
     todayView: function () {
-      todayShownAt = Date.now();
-      firstActionSent = false;
-      return track('today_view');
+      /* Today re-renders often (plan refreshes, tab returns); count one
+         view per page load so the funnel denominator is not inflated.
+         Timing for first_action starts at the first render. */
+      if (todayShownAt === null) todayShownAt = Date.now();
+      if (todayViewSent) return false;
+      todayViewSent = track('today_view');
+      return todayViewSent;
     },
     primaryTaskClick: function (taskType) {
       return track('primary_task_click', { task_type: taskType });
     },
     firstAction: function () {
       if (firstActionSent || todayShownAt === null) return false;
-      firstActionSent = true;
       var seconds = Math.max(0, Math.min(3600, Math.round((Date.now() - todayShownAt) / 1000)));
-      return track('first_action', { seconds: seconds });
+      firstActionSent = track('first_action', { seconds: seconds });
+      return firstActionSent;
+    },
+    dailyComplete: function (firstTryCorrect) {
+      var sent = track('daily_complete', { first_try_correct: firstTryCorrect });
+      if (sent) flush();
+      return sent;
+    },
+    feedbackOpen: function () { return track('feedback_open'); },
+    correctionStart: function () { return track('correction_start'); },
+    correctionComplete: function () {
+      var sent = track('correction_complete');
+      if (sent) flush();
+      return sent;
     },
     _queueLength: function () { return queue.length; }
   };
