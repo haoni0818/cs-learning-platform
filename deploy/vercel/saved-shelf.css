@@ -124,3 +124,4 @@
 @media(forced-colors:active){
   .save-mark[aria-pressed=true] svg{fill:ButtonText}
 }
+.save-toast{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;background:var(--pale);color:var(--leaf);font-size:14px;font-weight:650}

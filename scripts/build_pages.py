@@ -44,13 +44,13 @@ def _render(bundle):
     client = _replace(client, "const key='cs-guest-ch1-v1';",
                       "const key='cs-guest-ch1-v1:'+new URL('./',location.href).pathname;")
 
-    notes = _replace(read("notes.html"), "\n  CS Learning\n", '\n  <a href="./">← Practice</a>\n')
+    notes = _replace(read("notes.html"), "\n  CS Learning\n", '\n  <a href="./#today">← Today</a>\n')
     notes = _replace(notes, 'href="park-sample.html?', 'href="./park-sample.html?')
 
     # Preserve the reviewed scene and its exact script hash. park-sample.html
     # selects the in-memory demo. Its CSP permits only blob connections.
     park = _replace(read("park-sample.html"), 'href="/#chapter1" hidden id="back">← Chapter 1',
-                    'href="./" id="back">← Practice')
+                    'href="./#today" id="back">← Today')
     park = _replace(park, 'Each chapter earns you one addition to a place your whole class shares.',
                     'Try one addition per sample student. Reload to reset this preview.')
     park = _replace(park, 'Everyone in this class can see it.', 'Only visible in this tab.')

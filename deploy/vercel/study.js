@@ -431,6 +431,7 @@
       add(panel,'h1','','Past papers');
       add(panel,'p','','Sign in with your class account to practise Papers 1–4 and check your answers.');
       button(panel,'primary','Sign in to open past papers',()=>document.getElementById('profile').click());
+      teacherEntry(panel);
       button(panel,'exit','‹ Today',backToToday);
       return;
     }
@@ -457,6 +458,13 @@
         return false;
       }
     });
+  }
+  function teacherEntry(panel){
+    // teacher.html only exists in the class build; the guest bundle has no
+    // ClassCloud, so guests never see a dead link.
+    if(!window.ClassCloud)return;
+    const a=add(panel,'a','exit','Teacher sign in');
+    a.href='teacher.html';
   }
   function bankLink(host,from){
     if(!window.PastPapers||!window.ClassCloud?.pastPapers)return;
@@ -1558,6 +1566,19 @@
     document.title=networks.labelFor(state.chapter)+' · CS Learning';
     if(step){
       showGuide(step,focus===true);
+      const head=add(app,'div','head');
+      const choices=add(head,'div','tabs');
+      for(const [id,name] of [['skills','Practice'],['cards','Flashcards'],['mistakes','Mistakes']]){
+        const b=button(choices,'',name,()=>{
+          state.guide='skip';
+          if(!profiles.cloud||Object.keys(state.cards).length)save();
+          else try{sessionStorage.setItem(guideKey(),'skip');}catch{}
+          openTab(id);home();
+          app.querySelector('.tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        });
+        b.setAttribute('aria-pressed','false');
+        b.dataset.tab=id;
+      }
       if(window.ConceptBook?.hasEntries())window.ConceptBook.button(app);
       if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
       homeworkEntry();
@@ -2131,7 +2152,7 @@
         const n=recall.wins(state,id).length;
         if(n)add(block,'small','review-note mastery-note',n===recall.target?
           'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
-          n+' / '+recall.target+' different questions correct without hints');
+          'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
       }
       if(peer){
         if(!right)add(block,'small','review-note',persistent?'Added to Mistakes · Your score stays private.':'Practice only · No profile saved');
@@ -2496,7 +2517,19 @@
         state=fresh();read();home();window.scrollTo(0,y);
         return true;
       });
+      let restoreY=null;
+      if(!location.hash){
+        try{
+          const back=JSON.parse(sessionStorage.getItem('cs-return-route')||'null');
+          sessionStorage.removeItem('cs-return-route');
+          if(back&&/^#[a-z0-9\/-]*$/i.test(back.hash)){
+            history.replaceState(history.state,'',back.hash);
+            if(Number.isFinite(back.y))restoreY=back.y;
+          }
+        }catch{}
+      }
       route();
+      if(restoreY!==null)window.scrollTo(0,restoreY);
     }catch{
       topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
       button(app,'primary','Retry',()=>location.reload());
@@ -2543,6 +2576,7 @@
         const panel=add(app,'section','hw-panel');
         add(panel,'h1','',weeklyLink?weeklyLink[1].toUpperCase()+' · Week '+weeklyLink[2].split('-w')[1]:'Weekly assignments');
         button(panel,'primary','Sign in to open homework',()=>document.getElementById('profile').click());
+        teacherEntry(panel);
         button(panel,'exit','‹ Today',()=>leaveHomework(false));
       }
       return;
@@ -2627,6 +2661,12 @@
     home();
     if(mode==='mistakes'||mode==='saved')revealBook();
     if(mode==='cards'||location.hash==='#practice')app.querySelector('.head')?.scrollIntoView({block:'start'});
+  }
+  for(const a of document.querySelectorAll('nav a[href*="notes.html"],nav a[href*="park-sample.html"]')){
+    a.addEventListener('click',()=>{
+      try{sessionStorage.setItem('cs-return-route',
+        JSON.stringify({hash:location.hash||'#today',y:window.scrollY}));}catch{}
+    });
   }
   window.addEventListener('hashchange',async e=>{
     if(window.WeeklyStudent?.prepareLeave()===false||!window.PaperPack.prepareLeave()){
