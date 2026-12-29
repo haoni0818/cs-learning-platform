@@ -1,6 +1,6 @@
 """Bundle the school page assets without changing their order or content.
 
-web/school.html references 45 stylesheets and 45 deferred scripts; script
+web/school.html references dozens of stylesheets and deferred scripts; script
 order is the dependency graph (modules publish window.* globals), so bundles
 concatenate the exact files in the exact order the page lists them. The JS
 bundle is deliberately not split by role: one page serves students and
@@ -73,7 +73,7 @@ def bundle_cached(kind):
 
 
 def render(html=None):
-    """Page HTML with the 90 asset tags replaced by the two bundle tags."""
+    """Page HTML with every asset tag replaced by the two bundle tags."""
     if html is None:
         html = PAGE.read_text("utf8")
     if mode() == "direct":

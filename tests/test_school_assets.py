@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,12 +10,20 @@ import school_assets
 
 class SchoolAssets(unittest.TestCase):
     def test_collect_preserves_page_order(self):
+        # Counts are derived from the page, not hard-coded: later work
+        # legitimately adds assets (P0-4..P0-9 took this from 45/45 to
+        # 47/50), and the contract is order + completeness, not a number.
+        html = school_assets.PAGE.read_text("utf8")
+        page_css = re.findall(r'<link rel="stylesheet" href="(/[^"]+\.css)">', html)
+        page_js = re.findall(r'<script src="(/[^"]+\.js)" defer></script>', html)
         css, js = school_assets.collect()
-        self.assertEqual(len(css), 45)
-        self.assertEqual(len(js), 45)
+        self.assertEqual(css, page_css)
+        self.assertEqual(js, page_js)
+        self.assertTrue(css and js)
+        self.assertEqual(len(css), len(set(css)))
+        self.assertEqual(len(js), len(set(js)))
+        # Framework styles still load before the app styles that override them.
         self.assertEqual(css[:3], ["/ui/tabler.min.css", "/ui/icons.css", "/ui/workspace.css"])
-        self.assertEqual(js[:3], ["/school-catalog.js", "/ui/navigation.js", "/ui/review.js"])
-        self.assertEqual(js[-2:], ["/school.js", "/ui/mobile-nav.js"])
 
     def test_bundle_concatenates_sources_in_order(self):
         css, js = school_assets.collect()
