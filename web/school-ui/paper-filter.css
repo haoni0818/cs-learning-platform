@@ -4,7 +4,8 @@
   --pf-line:#dde6e1;--pf-muted:#5a6d67;--pf-gold:#f0b43c;--pf-soft:#f2f7f4;
   --pf-warm:#fff7e6;--pf-blue:#eaf3ff;
   color:var(--pf-ink);font:15px/1.5 var(--tblr-font-sans-serif);
-  max-width:1120px;margin:0 auto;padding:26px clamp(16px,3.2vw,36px) 72px;
+  height:100%;overflow-y:auto;scrollbar-gutter:stable;
+  padding:26px max(25px,calc((100vw - 1120px)/2)) 90px;
 }
 #paper-filter-page[hidden]{display:none}
 
