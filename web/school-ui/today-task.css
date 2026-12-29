@@ -2,21 +2,21 @@
 .tt-card{background:var(--tt-bg,var(--surface,#fff));border:1px solid var(--tt-border,var(--border,#d8e2dc));
   border-radius:16px;padding:20px;margin:0 0 16px;box-shadow:var(--tt-shadow,0 1px 4px rgb(0 0 0/.06))}
 .tt-kicker{margin:0 0 6px;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
-  color:var(--tt-accent,var(--accent,#0b6e4f))}
+  color:var(--tt-accent,#0b6e4f)}
 .tt-title{margin:0 0 8px;font-size:1.35rem;line-height:1.25;color:var(--tt-text,var(--text,#17251f))}
 .tt-reason{margin:0 0 10px;color:var(--tt-muted,var(--muted,#4b5a53))}
 .tt-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 14px;font-size:.9rem;color:var(--tt-muted,var(--muted,#4b5a53))}
 .tt-eta{font-weight:700}
-.tt-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;
+.tt-card .tt-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;
   padding:12px 22px;border:0;border-radius:12px;cursor:pointer;font:inherit;font-weight:700;
-  background:var(--tt-accent,var(--accent,#0b6e4f));color:var(--tt-on-accent,#fff)}
-.tt-cta:focus-visible,.tt-next-item:focus-visible{outline:3px solid var(--tt-focus,var(--accent,#0b6e4f));outline-offset:2px}
+  background:var(--tt-accent,#0b6e4f);color:var(--tt-on-accent,#fff)}
+.tt-card .tt-cta:focus-visible,.tt-card .tt-next-item:focus-visible{outline:3px solid var(--tt-focus,#0b6e4f);outline-offset:2px}
 .tt-next-head{margin:18px 0 8px;font-size:.95rem;color:var(--tt-text,var(--text,#17251f))}
 .tt-next{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.tt-next-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
+.tt-card .tt-next-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
   min-height:44px;padding:10px 14px;border:1px solid var(--tt-border,var(--border,#d8e2dc));
   border-radius:10px;background:transparent;cursor:pointer;font:inherit;text-align:left;
   color:var(--tt-text,var(--text,#17251f))}
-.tt-next-item small{color:var(--tt-muted,var(--muted,#4b5a53));white-space:nowrap}
+.tt-card .tt-next-item small{color:var(--tt-muted,var(--muted,#4b5a53));white-space:nowrap}
 .tt-deferred{margin:12px 0 0;font-size:.9rem;color:var(--tt-muted,var(--muted,#4b5a53))}
-@media (max-width:480px){.tt-card{padding:16px}.tt-cta{width:100%}}
+@media (max-width:480px){.tt-card{padding:16px}.tt-card .tt-cta{width:100%}}

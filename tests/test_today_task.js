@@ -88,3 +88,13 @@ test('only fully settled Daily side may declare allDone',()=>{
   const r=dailyState({done:true,missedLeft:0,cardDone:true});
   assert.equal(r.allDone,true);assert.equal(r.candidate,null);
 });
+test('main-task colours do not inherit the school --accent highlight',()=>{
+  // studio.css sets --accent to a pale lime for highlights; the CTA pairs its
+  // background with white text, so inheriting --accent made it unreadable on
+  // the school Today card. The guest bundle has no root --accent.
+  const css=readFileSync(path.join(__dirname,'../web/school-ui/today-task.css'),'utf8');
+  assert.ok(!css.includes('var(--accent'),css);
+  // .sp-today button reset (0-1-1) must not strip the CTA: scope under .tt-card.
+  assert.ok(!/^\.tt-(cta|next-item)[{:\s]/m.test(css),css);
+  assert.match(css,/\.tt-card \.tt-cta\{[^}]*background:var\(--tt-accent,#0b6e4f\)/);
+});
