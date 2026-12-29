@@ -124,4 +124,6 @@
 @media(forced-colors:active){
   .save-mark[aria-pressed=true] svg{fill:ButtonText}
 }
-.save-toast{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;background:var(--pale);color:var(--leaf);font-size:14px;font-weight:650}
+/* Fixed overlay: in-flow, the toast squeezed the topic label in the
+   question kicker into mid-word breaks on narrow screens. */
+.save-toast{position:fixed;z-index:10010;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100vw - 32px);min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--pale);color:var(--leaf);font-size:14px;font-weight:650;line-height:1.35;text-align:center;box-shadow:0 5px 18px #0f3b3940;pointer-events:none}
