@@ -1,0 +1,53 @@
+'use strict';
+
+// Daily presentation cap for due queues (P0-8), shared by the school and
+// public surfaces and by TodayTask (which should read CAPS.mistake instead
+// of its DUE_CAP placeholder). Presentation pacing only: due dates and
+// interval stages never move, nothing is dropped, and teacher-assigned or
+// follow-up items are always presented today without consuming the cap.
+// Defaults pending review: mistake verifications <= 3/day, flashcards
+// <= 10/day, counted separately from Daily three. Day numbers are Shanghai
+// calendar days, matching the rest of the client.
+window.DueQueue = (() => {
+  const CAPS = Object.freeze({mistake:3,card:10});
+
+  function plan(items,today,options={}) {
+    const caps = {...CAPS,...(options.caps||{})};
+    const ordered = [...items].sort((a,b)=>
+      Number(!(a.due<today && a.highFrequency)) - Number(!(b.due<today && b.highFrequency)) ||
+      Number(!a.teacher) - Number(!b.teacher) ||
+      (a.due ?? Infinity) - (b.due ?? Infinity) ||
+      (Number.isInteger(a.id) && Number.isInteger(b.id) ? a.id-b.id :
+        String(a.id ?? '').localeCompare(String(b.id ?? ''))));
+    if (options.extra) return {today:ordered,deferred:[],deferredCount:0,nextOn:null};
+    const perDay = new Map();
+    const presented = [], deferred = [];
+    for (const item of ordered) {
+      let day = today;
+      for (;;) {
+        if (!perDay.has(day)) perDay.set(day,{counts:{},skills:new Set()});
+        const slot = perDay.get(day);
+        const capped = !item.teacher && (slot.counts[item.kind]||0) >= (caps[item.kind] ?? 0);
+        if (capped || (item.skill != null && slot.skills.has(item.skill))) { day++; continue; }
+        slot.skills.add(item.skill);
+        if (!item.teacher) slot.counts[item.kind] = (slot.counts[item.kind]||0)+1;
+        break;
+      }
+      if (day===today) presented.push(item);
+      else deferred.push({item,presentOn:day});
+    }
+    return {today:presented,deferred,deferredCount:deferred.length,
+      nextOn:deferred.length ? Math.min(...deferred.map(d=>d.presentOn)) : null};
+  }
+
+  function deferralCopy(count,nextOn) {
+    if (!count) return '';
+    const when = nextOn==null ? ' over the next few days' :
+      ' from '+new Date(nextOn*86400000).toLocaleDateString('en-GB',
+        {day:'numeric',month:'short',timeZone:'UTC'});
+    return count+' more '+(count===1?'is':'are')+' paced'+when+
+      ' so today stays doable — nothing is overdue-penalised.';
+  }
+
+  return Object.freeze({CAPS,plan,deferralCopy});
+})();

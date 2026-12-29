@@ -44,7 +44,7 @@ window.Recall=(()=>{
     for(const b of document.querySelectorAll('.rc-entry')){
       const d=last;
       b.querySelector('small').textContent=!d?'Try a fresh question':
-        d.due?d.due+' due today':d.networks?.pending?d.networks.pending+' to correct':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
+        d.due?(d.due_today??d.due)+' due today'+(d.deferred?' · '+d.deferred+' paced to later days':''):d.networks?.pending?d.networks.pending+' to correct':d.waiting?dateLabel(d.next_on,d.day)+' · '+d.waiting+' upcoming':
         d.kept?'Reviewed · '+d.kept:d.networks?.corrected?d.networks.corrected+' corrected':'Collect missed questions';
       b.querySelector('b').textContent=d?.due?'Review':'View';
     }
@@ -173,7 +173,7 @@ window.Recall=(()=>{
     }
     const actions=box(panel,'rc-actions');
     button(actions,'rc-btn','Back to Today',()=>go('today'));
-    if(w.remaining>0)button(actions,'rc-continue','Mistake book · '+w.remaining+' more due',()=>load());
+    if(w.remaining>0)button(actions,'rc-continue','Mistake book · '+w.remaining+' more paced to later days',()=>load());
     focusTitle(title);
   }
   function corrections(net,day,only){
@@ -212,11 +212,13 @@ window.Recall=(()=>{
     const complete=d.kept&&!first&&!next&&!fix;
     const done=!first&&d.reviewed_today>0;
     hero.dataset.state=first||fix?'due':complete||done||netOnly?'done':next?'waiting':'empty';
-    const title=first?'Due today · '+d.due:fix?'Chapter 2 · Try again':
+    const title=first?'Due today · '+(d.due_today??d.due):fix?'Chapter 2 · Try again':
       netOnly?'Corrections complete':complete?'All mastered':done?'Done for today':
       next?'Next review · '+next:'Start practising';
     const heading=node(copy,'h2','',title);
-    const summary=first?'Try a new question on '+display(first.label)+'.':
+    const paced=d.deferred&&window.DueQueue?window.DueQueue.deferralCopy(d.deferred,
+      d.deferred_from?Date.parse(d.deferred_from)/86400000:null):'';
+    const summary=first?'Try a new question on '+display(first.label)+'.'+(paced?' '+paced:''):
       fix?fix.skill+' · '+fix.title:netOnly?'Revisit the explanations below or continue your lesson.':
       complete?'Three correct reviews in a row for every scheduled skill. Choose one for extra practice.':
       done?'Reviewed today · '+d.reviewed_today+'. '+(next?'Next review · '+next+'.':''):
@@ -260,7 +262,12 @@ window.Recall=(()=>{
           if(topic)node(name,'small','',topic);
           meter(c,i.stage);
           let action;
-          if(status==='due'){
+          if(status==='due'&&i.present_on&&i.present_on>d.day){
+            const aside=box(line,'rc-aside');
+            node(aside,'span','rc-date','Paced to '+dateLabel(i.present_on,d.day));
+            action=button(aside,'rc-play rc-extra','Practise anyway',()=>play(i));
+            action.setAttribute('aria-label','Practise anyway · '+display(i.label));icon(action,'chevron-right');
+          }else if(status==='due'){
             action=button(line,'rc-play','Review',()=>play(i));
             action.setAttribute('aria-label','Review · '+display(i.label));icon(action,'chevron-right');
           }else{
@@ -288,7 +295,7 @@ window.Recall=(()=>{
       }
       for(const [key,name] of Object.entries(tabs)){
         const b=button(nav,'rc-tab',name,()=>select(key));controls[key]=b;b.dataset.status=key;
-        node(b,'span','',d[key]);
+        node(b,'span','',key==='due'?(d.due_today??d.due):d[key]);
       }
       const pinned=returnTo&&d.items.find(i=>i.topic===returnTo.topic&&i.skill===returnTo.skill);
       select(pinned?.status||(d.due?'due':d.waiting?'waiting':'kept'),pinned);
