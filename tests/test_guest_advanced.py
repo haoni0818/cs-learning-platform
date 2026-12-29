@@ -61,10 +61,16 @@ class PublicAdvanced(unittest.TestCase):
             for skill in topic["skills"]:
                 for item in skill["items"]:
                     del item["tips"], item["check"]
+        # Pin the pre-revision exercise order independently of the new card wording.
+        exercises = [{k: v for k, v in topic.items() if k != "cards"} for topic in topics]
+        self.assertEqual(sha256(json.dumps(exercises).encode()).hexdigest(),
+                         "7641b419ff79f5162388ece1a8699329e84cb8c08966e315086c7fd2afd16828")
+        self.assertEqual(sha256(json.dumps(exercises[:15]).encode()).hexdigest(),
+                         "1b34584f4d0648bec7cea682f7136085cb3f3c4663f4e2423416a74e77047e85")
         self.assertEqual(sha256(json.dumps(topics).encode()).hexdigest(),
-                         "b0aaff8a6e15db4d8568f9e8ce3b5e83baf7b623222dd21ad5a22104e6a649be")
+                         "e16a412ba200fe33e24b44b09e2042c17bd21ef1f6fad789fc45279997c0c321")
         self.assertEqual(sha256(json.dumps(topics[:15]).encode()).hexdigest(),
-                         "aeaf03d5b640d073f126bd56c73be5bbb628ba23f69cf31683bedfdbde6028eb")
+                         "9b8f8a04f4beee629485c05eefe14a39bab9271dd98ccfe67e4e8e35883456ed")
         self.assertEqual([t["name"] for t in topics[15:]],
                          ["Python OOP", "Declarative programming", "Assembly language"])
         questions = [q["prompt"] for t in topics for s in t["skills"] for q in s["items"]]

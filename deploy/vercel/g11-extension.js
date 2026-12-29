@@ -6,14 +6,14 @@ window.G11Extension=(()=>{
   const titles=['System software','Security, privacy and data integrity','Ethics and ownership','Databases',
     'Algorithm design and problem-solving','Data types and structures','Programming','Software development'];
   const words=v=>typeof v==='string'&&v.trim();
-  function make({name,concepts,extra},n){
+  function make({name,concepts,extra,groupSkills=false},n){
     if(!words(name)||concepts.length!==3||extra.length!==2||!extra.every(words)||
        concepts.some(row=>![7,8].includes(row.length)||!row.every(words)||new Set(row.slice(3,7)).size!==4)||
        new Set(concepts.map(row=>row[0])).size!==3)throw Error('Invalid topic '+name);
     const cards=concepts.map(([term,back,,,,,,front])=>({front:front||'What is meant by “'+term+'”?',back}));
     cards.push({front:extra[0],back:extra[1]});
     const skills=concepts.map(([answer,explanation,hint,...items],index)=>({
-      name:concepts[index][7]?name+' · '+(index+1):answer,
+      name:groupSkills?name+' · '+(index+1):answer,
       items:items.slice(0,4).map((prompt,v)=>{
         const order=[0,1,2];
         let seed=97*n+31*v+index;

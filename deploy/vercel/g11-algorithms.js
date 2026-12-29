@@ -8,35 +8,37 @@ window.G11Algorithms = {
       name: 'Computational thinking',
       concepts: [
         ['Abstraction',
-          'Keep the details that matter for this task and leave out irrelevant ones.',
+          'Abstraction removes irrelevant details and retains the information needed to solve the problem. This simplifies the model and makes the solution easier to design.',
           'Consider why some information was left out.',
           'A train map keeps stations and connections but omits street names. Which skill is being used?',
           'A library reminder needs the due date and contact details. The designer omits book-cover colours. Which skill is this?',
           'A traffic model ignores car brands because only the number of vehicles matters. What does this illustrate?',
           'A timetable shows start times and rooms but hides teacher payroll data. Which skill selects the relevant details?'],
         ['Decomposition',
-          'Break a problem into smaller subproblems that can be tackled separately.',
+          'Divide the problem into smaller subproblems, such as updating stock and printing a stock report. Each can be developed and tested as a separate module.',
           'Look for distinct jobs that could be assigned to different people.',
           'A ticket system is split into seat booking, payment and ticket printing. Which skill is shown?',
           'Three teams each take one part of a game: movement, scoring or sound. How was the problem organised?',
           'A shop app is divided into stock control, order handling and delivery tracking. Which skill does this show?',
-          'A robot project separates sensing obstacles, choosing a route and steering into independent tasks. Which skill is used?'],
+          'A robot project separates sensing obstacles, choosing a route and steering into independent tasks. Which skill is used?',
+          'Explain how decomposition helps develop a stock control program.'],
         ['Stepwise refinement',
-          'Replace a general instruction with more precise steps until each step is clear enough to implement.',
+          'Start with a high-level task. Repeatedly divide each task into more detailed steps until each step can be coded directly.',
           'Look for successive versions of the same instruction.',
           '“Calculate mean” becomes “sum the values, count them, divide the sum by the count”. Which technique adds this detail?',
           'A designer rewrites “check PIN” as “read four digits, compare them with the stored value, return the result”. Which technique is used?',
           '“Print receipt” is rewritten in stages until the instructions specify every output line. Which technique is this?',
           '“Find the largest” is expanded into initialising a value, comparing each item and updating it. Which technique made the step precise?']
       ],
-      extra: ['What makes an algorithm precise enough to follow?',
-        'Each instruction has a clear meaning and the sequence finishes after a finite number of steps.']
+      extra: ['What is an algorithm?',
+        'An algorithm is a finite sequence of precise, unambiguous steps that solves a problem and terminates.']
     },
     {
       name: 'Choosing a loop',
+      groupSkills: true,
       concepts: [
         ['FOR',
-          'A count-controlled loop steps a counter through a specified range. An endpoint is included if the counter reaches it.',
+          'Use a count-controlled FOR loop when the number of iterations is known before the loop starts.',
           'Check whether the counter range is known in advance.',
           'A sensor must be read exactly five times. Which loop gives a counter and both limits in its header?',
           'A board has rows 1 to 8. Which loop directly visits each row once using those limits?',
@@ -44,7 +46,7 @@ window.G11Algorithms = {
           'The number of books N is known. Which loop can declare a counter range from 1 to N in one line?',
           'When is a FOR loop a natural choice?'],
         ['WHILE',
-          'A pre-condition loop tests before the body runs. If the condition starts false, the body runs zero times.',
+          'WHILE is a pre-condition loop. It tests the condition before each iteration, so the body is skipped if the condition is initially FALSE.',
           'Check whether the first operation might need to be skipped.',
           'A first value has already been read. Which loop can skip the body immediately if that value is STOP?',
           'An input file might be empty. Which condition-controlled loop can check for data before its first read?',
@@ -52,7 +54,7 @@ window.G11Algorithms = {
           'A queue might start empty. Which condition-controlled loop can skip all removals without an extra IF?',
           'Why might a WHILE loop execute zero times?'],
         ['REPEAT … UNTIL',
-          'A post-condition loop runs its body once before the first test. It stops when the UNTIL condition becomes true.',
+          'REPEAT … UNTIL is a post-condition loop. The body executes at least once. The condition is tested after each iteration and the loop ends when it is TRUE.',
           'Find the point at which the first test becomes possible.',
           'A menu must appear at least once and then repeat until Exit is chosen. Which loop tests at the end?',
           'A program must request one password before it can test validity. Which loop places the first test below the input?',
@@ -61,21 +63,22 @@ window.G11Algorithms = {
           'What stops a REPEAT … UNTIL loop?']
       ],
       extra: ['Which counter values occur in FOR i ← 2 TO 8 STEP 3?',
-        '2, 5 and 8. The endpoint is reached exactly, so the body runs three times.']
+        '2, 5, 8. Add 3 after each iteration. The next value is 11, which exceeds 8, so the body executes three times.']
     },
     {
       name: 'Reading an algorithm',
+      groupSkills: true,
       concepts: [
         ['MatchCount',
-          'A counter increases by one per match. Its value tells you how many items passed the test.',
+          'Initialise Count to 0. Execute Count ← Count + 1 each time the condition is TRUE to count the matching items.',
           'Watch what is added each time the test passes.',
           'N starts at 0. For every positive reading, N ← N + 1. Which name best describes N?',
           'An algorithm adds 1 to N for each score above 60. N starts at 0. Which identifier fits N?',
           'N starts at 0 and increases by one for every ticket marked paid. What is a meaningful name for N?',
           'Each time a code begins with A, N ← N + 1. N started at 0. Which name describes the result?',
-          'Which update makes a variable a counter?'],
+          'How do you count the items that meet a condition?'],
         ['MatchTotal',
-          'An accumulator adds the value of each matching item to a running total.',
+          'Initialise both to 0. An accumulator adds each matching value to the total. A counter adds 1 for each match.',
           'Compare adding one with adding the value itself.',
           'T starts at 0. For each paid order, T ← T + Price. Which identifier describes T?',
           'A program adds every passing score to S, which started at 0. Which name fits S?',
@@ -83,7 +86,7 @@ window.G11Algorithms = {
           'R starts at 0. Each completed journey adds its entire distance to R. Which variable name fits?',
           'How does an accumulator differ from a counter?'],
         ['LargestMatch',
-          'Keep the highest matching value seen so far. Replace it only when a larger matching value is found.',
+          'Initialise the maximum to the first valid input. For each later valid input, replace the maximum only if the new value is greater.',
           'Check when the stored value is replaced.',
           'X holds the first valid score. Each later valid score replaces X only if it is greater. Which name fits X?',
           'M starts with the first paid order price. Higher paid prices replace M. What does M represent?',
@@ -91,8 +94,8 @@ window.G11Algorithms = {
           'A qualifying height replaces H only when it exceeds H. H started with the first qualifying height. Which name fits H?',
           'How can you track a maximum if all valid inputs might be negative?']
       ],
-      extra: ['After completing a trace table, how can you describe the purpose of the algorithm?',
-        'Identify what the final value represents, which inputs contribute to it and how the result is used.']
+      extra: ['Count starts at 0. Each input greater than 0 adds 1 to Count. The final Count is output. State the purpose of the algorithm.',
+        'It counts and outputs the number of positive inputs. Zero and negative values do not increase the count.']
     }
   ],
   10: [
@@ -100,35 +103,39 @@ window.G11Algorithms = {
       name: 'Records and arrays',
       concepts: [
         ['A record',
-          'A record groups named fields for one entity. Its fields may have different data types.',
+          'A record is a composite data type that groups related, named fields under one identifier. The fields can have different data types.',
           'Count the entities and compare their field types.',
           'One parcel has a string code and a real mass. Which structure stores these as named fields of one item?',
           'One player needs a name, a score and a Boolean flag. Which structure gives these fields one shared identifier?',
           'A single event has a title and a date. Which structure lets you refer to Event.Title and Event.Day?',
-          'A program stores one product with a string description and an integer quantity. Which structure groups those two fields?'],
+          'A program stores one product with a string description and an integer quantity. Which structure groups those two fields?',
+          'What is a record?'],
         ['An array of integers',
-          'An integer array stores values of one type. Each value can be accessed by its index.',
+          'A fixed-size collection of integers stored under one identifier. An index identifies each element.',
           'Ask whether each position holds just one whole number.',
           'The only data needed are 12 monthly passenger counts. Which structure lets Month select one count directly?',
           'A game keeps only the whole-number scores of 20 rounds. Which structure supports Score[Round]?',
           'Seven lockers each have a number of spare keys. Which structure holds just these counts, indexed by locker?',
-          'A program stores the number of items sold per day. Which structure holds one whole number at each day index?'],
+          'A program stores the number of items sold per day. Which structure holds one whole number at each day index?',
+          'What is an array of integers?'],
         ['An array of records',
-          'Each array element is a complete record. Use an index to select the record, then a field name to select one value.',
+          'Each array element is a record of the same record type. Use an index to select a record and a field identifier to select its value, for example Student[2].Name.',
           'Look for repeated items, each with several named fields.',
           'Each of 50 books needs a title and a loan flag. Which structure lets the program read Books[3].OnLoan?',
           'A team stores a name and a whole-number score for every player. Which structure supports Players[i].Score?',
           'One weather reading contains a time and a temperature. Which structure stores 24 such readings by hour?',
-          'Each bus has a route code and a seat count. Which structure allows Fleet[2].Seats?']
+          'Each bus has a route code and a seat count. Which structure allows Fleet[2].Seats?',
+          'How is a field accessed in an array of records?']
       ],
       extra: ['How many elements are in ARRAY[3:7] OF INTEGER?',
-        'Five. Count both bounds, so the length is 7 − 3 + 1.']
+        '5 elements. The length is upper bound − lower bound + 1, so 7 − 3 + 1 = 5.']
     },
     {
       name: 'Linked list pointers',
+      groupSkills: true,
       concepts: [
         ['StartPointer',
-          'The start pointer identifies the first active node. It has a null value when the active list is empty.',
+          'The start pointer holds the index of the first active node. If it contains the null pointer, the list is empty.',
           'Find the entry point for a traversal of the active list.',
           'A search starts before any active node has been visited. Which pointer gives the first node index?',
           'A node has been inserted before the old first item. Which pointer must now identify the new first item?',
@@ -136,7 +143,7 @@ window.G11Algorithms = {
           'Which pointer should be tested for null to check whether the list contains no active nodes?',
           'Where does a traversal of a linked list begin?'],
         ['FreePointer',
-          'The free pointer identifies the first unused node. A null free pointer means there are no spare nodes.',
+          'It holds the index of the first node in the free list. A null free pointer indicates that no free node is available.',
           'Distinguish unused storage from the active chain.',
           'A list uses a linked chain of spare nodes. Which pointer locates the first slot available for insertion?',
           'An insertion needs an unused node. Which pointer being null means allocation must fail?',
@@ -144,7 +151,7 @@ window.G11Algorithms = {
           'The first spare node has been allocated. Which pointer must advance to the next spare slot?',
           'What does the free pointer identify?'],
         ['Next[p]',
-          'Next[p] stores the index of the node that follows node p. It is null when p is last in its chain.',
+          'Next[p] holds the index of the next node in the list. A null pointer marks the end of the list.',
           'Look for a link stored at an individual node.',
           'Traversal has reached active node p. Which value gives its immediate successor?',
           'A new node is inserted immediately after p. Which link in p must change to point to the new node?',
@@ -152,45 +159,47 @@ window.G11Algorithms = {
           'Which value should be null if active node p is the last node in the list?',
           'In a linked list using parallel arrays, what does Next[p] store?']
       ],
-      extra: ['How do you insert node n after p without losing the rest of the list?',
-        'Save the old link first with Next[n] ← Next[p]. Then set Next[p] ← n.']
+      extra: ['How do you take node n from the free list and insert it after an existing node p?',
+        'Check that a free node exists. Set n ← FreePointer and FreePointer ← Next[n]. Store the new data at n, then set Next[n] ← Next[p] before setting Next[p] ← n.']
     },
     {
       name: 'Stack and queue operations',
+      groupSkills: true,
       concepts: [
         ['A',
-          'A arrived first. It leaves a queue first, but it stays at the bottom of a stack until later items have gone.',
+          'A remains at the bottom. A stack is last in, first out (LIFO). The first two pops remove C and B, leaving A at the top.',
           'Track the order of arrival and the end used for removal.',
           'An empty queue receives A, B, C in that order. Which item leaves on the first dequeue?',
           'An empty stack receives A, B, C in that order. Two items are popped. Which item is now on top?',
           'A and then B join an empty queue. Before C joins, one item leaves. Which item left?',
           'Push A, then B onto an empty stack. Pop once. Which item would another pop return?',
-          'What happens to the first item placed on an empty stack?'],
+          'Push A, then B, then C onto an empty stack. Which item is on top after two pops, and why?'],
         ['B',
-          'B arrived second. In a three-item stack or queue, removing one end item exposes the middle one.',
+          'B is at the front. A queue is first in, first out (FIFO), so removing A advances the front pointer to B.',
           'Cross out each item as it is removed.',
           'Push A, B, C onto an empty stack in that order. Pop once. Which item is now on top?',
           'Enqueue A, B, C in that order. One item leaves the queue. Which item is now at the front?',
           'An empty queue receives A and B, then loses its front item. C joins. Which item leaves next?',
           'Push A, then B. Pop once before pushing C. Which item did the pop return?',
-          'Three items enter an empty queue. Which arrival is at the front after one removal?'],
+          'Enqueue A, then B, then C into an empty queue. Which item is at the front after one dequeue, and why?'],
         ['C',
-          'C arrived last. It is removed first from a stack, but earlier arrivals in a queue must leave before it.',
+          'C is at the rear. Enqueue adds an item at the rear, while dequeue removes the item at the front.',
           'Identify whether the structure removes the newest or oldest item.',
           'Push A, B, C in that order onto an empty stack. Which item does POP return?',
           'Enqueue A, B, C in that order. After two removals, which item remains in the queue?',
           'Push A and B onto a stack. Pop once, then push C. Which item is on top now?',
           'A queue receives A, then B. A leaves, then C joins. Which item is at the rear?',
-          'Which item is at the rear immediately after a successful enqueue?']
+          'Enqueue A, then B, then C into an empty queue. Which item is at the rear, and where is an item removed?']
       ],
       extra: ['Why can the next free position in a circular queue have a smaller index than the front?',
-        'The rear can wrap to the start of the array. Arrival order is preserved across the array boundary.']
+        'When the rear pointer reaches the upper bound, its next increment wraps to the lower bound. This reuses free positions while preserving FIFO order.']
     },
     {
       name: 'Text file operations',
+      groupSkills: true,
       concepts: [
         ['READFILE',
-          'READFILE takes the next line from a text file opened for reading and stores it in a variable.',
+          'READFILE FileName, Line reads the next line of an open text file into Line. The file must be opened FOR READ.',
           'Follow the direction in which the line travels.',
           'A text file is open for reading. Which command copies its next line into a variable?',
           'The program has checked that another line exists. Which command gets that line for processing?',
@@ -198,7 +207,7 @@ window.G11Algorithms = {
           'A file contains a colour on each line. Which command puts the next colour into ColourName?',
           'What does READFILE do?'],
         ['WRITEFILE',
-          'WRITEFILE sends a line to a text file opened for writing or appending.',
+          'WRITEFILE FileName, Line writes Line to a text file opened FOR WRITE or FOR APPEND.',
           'Decide which destination should receive the data.',
           'A program has built a results line. Which command sends it to an open output file?',
           'A log is already open in append mode. Which command adds the next message?',
@@ -206,7 +215,7 @@ window.G11Algorithms = {
           'A receipt has been assembled in a string. Which command saves it as a line in an open text file?',
           'What does WRITEFILE do?'],
         ['EOF',
-          'EOF is a Boolean function. It returns TRUE when there is no next record to read from the file.',
+          'EOF(FileName) returns TRUE when there is no more data to read. Use WHILE NOT EOF(FileName) to avoid reading past the last line.',
           'The program needs a condition without consuming a line.',
           'Which function checks whether an open text file has no more lines to read?',
           'A log may be empty. Which function can guard the first read without advancing the file position?',
@@ -215,13 +224,14 @@ window.G11Algorithms = {
           'What condition does EOF check?']
       ],
       extra: ['Why open an existing log FOR APPEND instead of FOR WRITE?',
-        'APPEND keeps the existing lines and adds new ones at the end. WRITE starts a new output file and can erase the previous contents.']
+        'APPEND preserves the existing contents and writes new lines at the end. Opening the file FOR WRITE clears any existing contents.']
     },
     {
       name: 'Sorted file insertion',
+      groupSkills: true,
       concepts: [
         ['Copy the old item first',
-          'For ascending order, an existing key smaller than the pending key must be copied before that pending key.',
+          'Write the old record to the output file. Leave the new record pending and compare its key with the next old key.',
           'Compare the two keys before deciding which one comes earlier.',
           'Insert 8 into an ascending file. The current old key is 5. What should the merge do next?',
           'A new ticket has key 6. The next unread ticket has key 4. To keep ascending order, what happens first?',
@@ -229,7 +239,7 @@ window.G11Algorithms = {
           'Old keys are 2, 5, 9 in order. Key 2 is already copied and 7 is waiting. What comes next?',
           'When inserting into an ascending file, what happens if the old key is smaller than the pending key?'],
         ['Write the new item first',
-          'When the first larger key is reached, write the pending item once, then preserve the old item and the rest of the file.',
+          'Write the new record once before the first record with a larger key. Then write that old record and copy all remaining records.',
           'Check whether copying the current item would skip the insertion point.',
           'Insert 4 into an ascending file. The current old key is 7 and the new item is still waiting. What comes next?',
           'An ascending file starts with 9. A new record has key 2. What is the first output action?',
@@ -237,7 +247,7 @@ window.G11Algorithms = {
           'An ascending list has one old item with key 5. A new item has key 4. Which action keeps the order?',
           'Where does a pending new item go when the first larger key is found?'],
         ['Append after reaching EOF',
-          'If no larger old key was found, write the pending item when the input ends. This also handles empty input.',
+          'After the read loop, if the new record is still pending, write it to the output file before closing both files. This also handles an empty input file.',
           'Check whether any old item remains to compare.',
           'The old file is empty. Which case must handle the waiting new item?',
           'All old keys were smaller than the new key and have been copied. Which insertion case still needs handling?',
@@ -246,15 +256,16 @@ window.G11Algorithms = {
           'How do you avoid losing a new record whose key is larger than every old key?']
       ],
       extra: ['Why keep an Inserted flag when copying a sorted file?',
-        'After writing the new item, set the flag so later comparisons cannot insert a duplicate.']
+        'Initialise Inserted to FALSE. Set it to TRUE when the new record is written. Only insert while it is FALSE, including the final check after the loop.']
     }
   ],
   11: [
     {
       name: 'Field validation',
+      groupSkills: true,
       concepts: [
         ['LENGTH(S)',
-          'LENGTH returns the total number of characters in S, including spaces. Compare this number with the required size.',
+          'LENGTH(S) returns the number of characters in S, including spaces. Check this before extracting fixed-length fields.',
           'Decide whether you need a count or some of the text.',
           'A password must have at least eight characters. Which expression supplies the number to compare with 8?',
           'An order code S must contain exactly seven characters. Which expression should be tested for equality with 7?',
@@ -262,7 +273,7 @@ window.G11Algorithms = {
           'A short message may have at most 20 characters. Which value should be compared with the limit?',
           'What does LENGTH(S) return?'],
         ['LEFT(S, 4)',
-          'LEFT(S, 4) extracts the first four characters. A separate check must confirm that they are all digits if required.',
+          'LEFT(S, 4) returns the first four characters of S as a string. This extraction alone does not check that they are digits.',
           'Look at where the required field starts.',
           'A stock code starts with four digits followed by letters. Which expression extracts the four-character prefix?',
           'S holds "BLUE17". Which expression returns "BLUE"?',
@@ -270,7 +281,7 @@ window.G11Algorithms = {
           'The first four characters of S contain a site code, followed by a room number. Which expression extracts the site code?',
           'What does LEFT(S, 4) extract?'],
         ['MID(S, 5, 3)',
-          'MID(S, 5, 3) starts at position 5 and takes three characters. Cambridge pseudocode numbers the first character 1.',
+          '5 is the starting position and 3 is the number of characters. Counting from 1, MID(S, 5, 3) returns characters 5, 6 and 7.',
           'Identify the starting position, then count how many characters to keep.',
           'A four-character product number is followed by a three-letter supplier code. Which expression extracts the supplier code?',
           'S holds "1234RED9". Using positions starting at 1, which expression returns "RED"?',
@@ -279,13 +290,14 @@ window.G11Algorithms = {
           'What do 5 and 3 mean in MID(S, 5, 3)?']
       ],
       extra: ['Why check that a field contains only digits before converting it to an integer?',
-        'A non-digit can make conversion fail. Check the characters first, then test the numeric range.']
+        'A non-digit may cause a conversion error. Check each character is a digit, then convert the field and check the permitted numeric range.']
     },
     {
       name: 'Parameters and return values',
+      groupSkills: true,
       concepts: [
         ['BYVAL parameter',
-          'The module receives a copy of the argument. Assigning a new value to the parameter leaves the caller’s variable unchanged.',
+          'A copy of the argument’s value is passed. Changing the local parameter leaves the original variable in the calling module unchanged.',
           'Think about whether edits must stay inside the module.',
           'A procedure needs a local copy of a count to reduce to zero while preserving the caller’s count. Which input is appropriate?',
           'A procedure temporarily edits a number for display. The original number must stay unchanged. Which parameter should it use?',
@@ -293,7 +305,7 @@ window.G11Algorithms = {
           'A procedure needs a price as input but must never alter the original through that parameter. Which passing mode fits?',
           'What happens when a procedure changes a BYVAL parameter?'],
         ['BYREF parameter',
-          'The parameter refers to the caller’s variable. Assigning to the parameter changes that variable in the caller.',
+          'A reference to the original variable is passed. Changing the parameter changes the same variable in the calling module.',
           'Look for a change that must survive the procedure call.',
           'A Reset procedure must directly set the caller’s counter to zero. Which parameter should it use?',
           'Swap must exchange the caller’s two values by assigning to its parameters. What kind of parameter is needed?',
@@ -301,7 +313,7 @@ window.G11Algorithms = {
           'A procedure must update the original balance through its parameter. Which kind of parameter is appropriate?',
           'What happens when a procedure changes a BYREF parameter?'],
         ['Function return value',
-          'A function supplies a result that can be used in an expression. RETURN sends that result back to the caller.',
+          'Declare the return type in the function header. RETURN sends a value of that type to the calling expression.',
           'Find what the caller receives from the whole expression.',
           'In Total ← Price(Item) + Tax, what supplies the number added to Tax?',
           'In IF IsValid(Code) THEN, what Boolean result controls the branch?',
@@ -310,13 +322,14 @@ window.G11Algorithms = {
           'How does a function supply a result for use in an expression?']
       ],
       extra: ['How can a procedure send a change back without being used in an expression?',
-        'Pass a variable by reference and let the procedure assign to that parameter.']
+        'Declare the parameter as BYREF and pass a variable. Assigning to that parameter updates the variable in the calling module.']
     },
     {
       name: 'Boolean conditions',
+      groupSkills: true,
       concepts: [
         ['AND',
-          'AND is true only when both conditions are true. Use it when every requirement must hold.',
+          'AND returns TRUE only if both conditions are TRUE. It returns FALSE in every other case.',
           'Check whether satisfying only one requirement would be enough.',
           'Accept an integer from 1 to 9 inclusive. Which operator completes N >= 1 ___ N <= 9?',
           'Allow a booking only if a seat is free and payment has cleared. Which operator joins the checks?',
@@ -324,7 +337,7 @@ window.G11Algorithms = {
           'A code must be four characters long and contain only digits. Which operator combines the two requirements?',
           'When does AND return TRUE?'],
         ['OR',
-          'OR is true if at least one condition is true, including when both conditions are true.',
+          'OR returns TRUE when either or both conditions are TRUE. It returns FALSE only when both are FALSE.',
           'Ask whether a single true condition can trigger the action.',
           'Reject values outside 1 to 9 inclusive. Which operator completes N < 1 ___ N > 9?',
           'The program stops if Cancel is pressed or the timer expires. Either event is enough. Which operator joins the tests?',
@@ -332,7 +345,7 @@ window.G11Algorithms = {
           'Retry if the code is too short or contains a forbidden character. Which operator allows either failure to trigger a retry?',
           'When does OR return TRUE?'],
         ['NOT',
-          'NOT reverses one Boolean value. It changes TRUE to FALSE and FALSE to TRUE.',
+          'NOT reverses the truth value of a condition. TRUE becomes FALSE and FALSE becomes TRUE.',
           'Count how many Boolean values the operator needs.',
           'Display a warning when Valid is FALSE. Which operator completes IF ___ Valid THEN?',
           'A loop should continue until Found becomes TRUE. Which operator completes WHILE ___ Found?',
@@ -340,8 +353,8 @@ window.G11Algorithms = {
           'EOF(File) returns TRUE when no more data remains. Which operator makes that expression TRUE while data remains?',
           'What does NOT do to a Boolean expression?']
       ],
-      extra: ['Why can N >= 1 OR N <= 9 accept every integer?',
-        'A number below 1 still satisfies the upper test, and a number above 9 still satisfies the lower test. Both bounds must hold.']
+      extra: ['Why does N >= 1 OR N <= 9 accept every integer? Correct the test to accept only 1 to 9 inclusive.',
+        'Every integer satisfies at least one of the two comparisons. To accept only integers from 1 to 9 inclusive, use N >= 1 AND N <= 9.']
     }
   ],
   12: [
@@ -349,21 +362,21 @@ window.G11Algorithms = {
       name: 'Design documents',
       concepts: [
         ['Structure chart',
-          'A structure chart shows a hierarchy of modules, which modules call others and how data or control is passed.',
+          'A structure chart shows the hierarchy of modules, which modules are called and the direction in which parameters and results are passed.',
           'Look for relationships between modules.',
           'A developer needs to see which modules are called by Main and what passes between them. Which design document helps?',
           'A designer draws a parent module above its three child modules. What kind of diagram is being made?',
           'A reviewer wants to check the direction of data passed between a caller and a submodule. Which diagram should they inspect?',
           'A team wants one diagram showing a module hierarchy and repeated calls to a child module. What should it draw?'],
         ['Identifier table',
-          'An identifier table lists the names, types and purposes of variables and other identifiers used by the program.',
+          'An identifier table records the name, data type and purpose of each identifier. It may also show scope, array size or the value of a constant.',
           'Decide whether the reader is looking up the meaning of a name.',
           'A new programmer needs the data type and purpose of TotalDue. Which design document lists these together?',
           'A team records that Attempts is an integer used to count unsuccessful entries. Which table documents this choice?',
           'A reviewer wants to check that every variable has a meaningful name and a suitable type. Which document should they use?',
           'A document has columns for variable name, data type and purpose. Which design document is it?'],
         ['Pseudocode',
-          'Pseudocode describes the steps of an algorithm using structured instructions without requiring a particular programming language.',
+          'Pseudocode expresses an algorithm as structured, language-independent instructions using sequence, selection and iteration.',
           'Look for the order of operations inside one module.',
           'A designer wants to specify exactly when a loop stops using language-independent instructions. Which format suits this?',
           'A module design includes IF, THEN, ELSE and ENDIF to describe its decisions. Which format is being used?',
@@ -371,27 +384,27 @@ window.G11Algorithms = {
           'A reviewer needs to check the sequence of assignments and comparisons inside a sorting routine. Which design document gives that detail?']
       ],
       extra: ['What does a curved repetition arrow on a structure chart indicate?',
-        'The indicated module calls are repeated under the control of the calling module.']
+        'It shows iteration. The calling module repeatedly executes the module calls covered by the arrow.']
     },
     {
       name: 'Testing a module',
       concepts: [
         ['Test stub',
-          'A test stub temporarily replaces a called module. It supplies a predictable response so its caller can be tested.',
+          'A test stub is a temporary dummy module that replaces a called module. It returns a known value or outputs a message to show that it was called.',
           'Check whether a missing component must be replaced.',
           'The delivery function is unfinished. A temporary version always returns a fee of 5 to test the checkout. What is this replacement?',
           'A login module cannot yet call the real account service. A temporary function always returns TRUE. What has been added?',
           'A missing procedure is replaced by one that displays the received arguments so the caller can be checked. What is the replacement?',
           'A game is tested using a substitute dice function that always returns 4. What is this temporary function called?'],
         ['Black-box testing',
-          'Black-box testing chooses inputs and expected outputs from the specification without relying on the internal code.',
+          'Design test inputs and expected outputs from the specification without examining the code. Compare actual outputs with expected outputs.',
           'Identify the source used to choose the test cases.',
           'A tester only sees a form and its requirements. They compare the actual response with the specified response. Which method is used?',
           'Without seeing the code, a tester tries valid and invalid passwords against the stated rules. Which approach is this?',
           'Test cases are chosen solely from the published input limits and required outputs. Which method is this?',
           'A tester checks a calculator using its user guide without looking at any program statements. Which approach is being used?'],
         ['White-box testing',
-          'White-box testing uses knowledge of the code to design tests, for example to exercise both outcomes of a decision.',
+          'Examine the program code and select test data to exercise each path, including both outcomes of decisions. Compare actual results with expected results.',
           'Find out whether the tester inspected the internal logic.',
           'A tester reads the source and chooses inputs that execute both branches of an IF. Which method is this?',
           'The program code is inspected to find a loop path that earlier tests missed. Which approach is being used?',
@@ -399,41 +412,45 @@ window.G11Algorithms = {
           'Test data are chosen after reviewing which program statements have never run. Which method uses that information?']
       ],
       extra: ['How can a test stub help locate a fault?',
-        'Give the caller a known result from the stub. If the caller still produces the wrong output, inspect the caller and its use of that result.']
+        'Replace the called module with a stub that returns a known value. If the output is still wrong, check how the calling module uses that value.']
     },
     {
       name: 'Test data',
       concepts: [
-        ['Normal interior value',
-          'An interior test uses a typical valid value strictly between the limits. The program should accept it.',
+        ['Normal data',
+          'A typical valid value within the permitted range. The program should accept it and produce the expected result.',
           'Look for a value that stays clear of both endpoints.',
           'An integer from 1 to 9 is accepted. Which category describes the test input 5?',
           'Valid lengths are 4 to 8 characters inclusive. How would you classify a six-character input?',
           'A booking allows 2 to 6 seats inclusive. What kind of test uses 4 seats?',
-          'An integer score may range from 0 to 10 inclusive. Which category describes the test value 7?'],
-        ['Extreme valid value',
-          'An extreme valid value is exactly the smallest or largest permitted value. It should still be accepted.',
+          'An integer score may range from 0 to 10 inclusive. Which category describes the test value 7?',
+          'What are normal test data and what outcome is expected?'],
+        ['Boundary (extreme) data',
+          'Use the smallest and largest permitted values. Both are valid and should be accepted when the limits are inclusive.',
           'Read whether the endpoints are included.',
           'The permitted integer range is 2 to 8 inclusive. Which category describes the test input 2?',
           'A code may contain between 3 and 6 letters inclusive. What kind of test uses exactly 6 letters?',
           'A player can choose 1 to 4 rounds inclusive. What category describes a choice of 4 rounds?',
-          'A score from 0 to 5 inclusive is valid. Which kind of test uses a score of 0?'],
+          'A score from 0 to 5 inclusive is valid. Which kind of test uses a score of 0?',
+          'Which boundary values should be accepted for an inclusive range?'],
         ['Abnormal value',
-          'Abnormal data break a stated rule. The program should reject them or handle them as specified.',
+          'Abnormal data fall outside the permitted range or break a validation rule. The program should reject them or report an error.',
           'Check whether the input satisfies every rule.',
           'The allowed integer range is 1 to 9 inclusive. Which category describes a test with 12?',
           'A booking accepts 2 to 6 seats inclusive. What category describes a request for zero seats?',
           'A valid code contains only digits. How would you classify the input "7A2"?',
-          'A rating must be a whole number from 1 to 5 inclusive. What kind of input is 2.5?']
+          'A rating must be a whole number from 1 to 5 inclusive. What kind of input is 2.5?',
+          'What are abnormal test data and what outcome is expected?']
       ],
       extra: ['Which integer values test both sides of an inclusive upper limit of 10?',
-        'Try 10 and 11. Expect 10 to be accepted and 11 to be rejected.']
+        '10 is a valid boundary value and should be accepted. 11 is abnormal and should be rejected.']
     },
     {
       name: 'Debugging a loop',
+      groupSkills: true,
       concepts: [
         ['Before the loop',
-          'Pause after initialisation but before the first condition test. Watch the starting values even if the loop runs zero times.',
+          'Set a breakpoint at the first WHILE condition and watch the initial values before the condition is evaluated. This point is reached even if the body is skipped.',
           'Decide whether any loop test or update should have happened yet.',
           'A WHILE loop never starts. Where should you pause to inspect Ready just before the first condition test?',
           'Total should start at zero. Where should you set a breakpoint to check the initial assignment before any loop test?',
@@ -441,7 +458,7 @@ window.G11Algorithms = {
           'A counter starts at 1. Where should you pause to confirm its starting value before the first loop condition is checked?',
           'Where can you inspect initial values even when a WHILE loop never runs?'],
         ['Inside the loop',
-          'Pause at a statement in the loop body to inspect the watched variables repeatedly. Step over an update to compare its effect.',
+          'Set a breakpoint on a statement executed on every iteration. Inspect the variable in a watch window, then single-step through the update.',
           'Check whether the same line must be reached on each pass.',
           'You need to inspect Total immediately after every addition. Where should the breakpoint go?',
           'A search skips an item. Where should you pause to see Index each time an item is compared?',
@@ -449,7 +466,7 @@ window.G11Algorithms = {
           'A file loop reads a new line on each pass. Where should you pause to inspect each line immediately after it is read?',
           'Where should a breakpoint go to inspect a variable on every pass?'],
         ['After the loop',
-          'Pause at the first statement following the loop to inspect final values once, before later code changes them.',
+          'Set a breakpoint on the first statement after ENDWHILE. Inspect the result before any later statement changes it.',
           'Decide whether all passes must already be complete.',
           'A total is printed once when the loop finishes. Where should you pause to inspect the final total just before printing?',
           'A search may run zero times. Where should you pause once to inspect Found after the search has finished?',
@@ -458,7 +475,7 @@ window.G11Algorithms = {
           'Where should a breakpoint go to check a final result once, even after zero iterations?']
       ],
       extra: ['How can you find the first update that makes a running total incorrect?',
-        'Set a breakpoint on the update and watch the total. Step through the assignment and compare the new value with the expected one.']
+        'Set a breakpoint on the update. Watch the total, execute the assignment by single stepping and compare the new total with the expected value on each iteration.']
     }
   ]
 };

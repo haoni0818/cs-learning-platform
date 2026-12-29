@@ -12,6 +12,29 @@ class ExamReview(unittest.TestCase):
     def test_current_sources_are_registered(self):
         exam_review.verify()
 
+    def test_new_exam_wording_requires_review_even_if_the_original_card_is_unchanged(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "exam.json"
+            edited = json.loads(exam_review.paper_card_pack.EXAM.read_text("utf-8"))
+            edited["p3-14-32"]["back"] = "Unreviewed revision"
+            source.write_text(json.dumps(edited), "utf-8")
+            with patch.object(exam_review.paper_card_pack, "EXAM", source):
+                with self.assertRaisesRegex(ValueError, "Paper 3 flashcard revisions"):
+                    exam_review.verify()
+
+    def test_as_revision_content_and_generator_are_both_reviewed(self):
+        group = 'AS chapters 5–12'
+        expected = {'g11-theory', 'g11-algorithms', 'g11-extension'}
+        self.assertEqual(set(exam_review.SOURCES[group]), expected)
+        actual = exam_review.fingerprints()
+        for name in expected:
+            module = exam_review.ROOT / 'deploy/vercel' / (name + '.js')
+            with self.subTest(source=name):
+                changed = {m: (module.parent / (m + '.js')).read_text('utf-8') for m in expected}
+                changed[name] += '\n// pending revision'
+                with self.assertRaisesRegex(ValueError, group):
+                    exam_review.verify({**actual, group: exam_review.digest(changed)})
+
     def test_changed_content_stops_release_before_write(self):
         changed = exam_review.fingerprints()
         changed['daily'] = exam_review.digest({'prompt': 'An unreviewed question'})

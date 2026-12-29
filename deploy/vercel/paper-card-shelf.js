@@ -255,8 +255,9 @@ window.PaperCardShelf=(()=>{
           if(!activeView()||!flip.isConnected)return;
           tools.replaceChildren();body.lastChild.remove();
           const reply=add(body,'section','paper-shelf-answer');
-          const marker=add(reply,'strong','','Answer');
+          const marker=add(reply,'strong','',card.source?'Exam answer':'Answer');
           answer(reply,card.back,add);
+          if(card.source)add(reply,'small','paper-shelf-note',card.source);
           function choice(label,known){
             const btn=button(tools,known?'primary':'secondary',label,()=>{
               if(!activeView()||!btn.isConnected)return;
@@ -304,8 +305,9 @@ window.PaperCardShelf=(()=>{
       refresh=false;
       wrap.setAttribute('aria-busy','true');
       try{
-        const {cards}=await cloud.paperCards();
+        const {cards:published}=await cloud.paperCards();
         if(!guard())return;
+        const cards=published.map(c=>window.PaperCardPack?.exam?.(c)??c);
         if(book){
           const target=requested&&cards.find(c=>c.id===requested&&needsRetry(c.id));
           mistakes(cards,requested);

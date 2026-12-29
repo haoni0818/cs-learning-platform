@@ -52,6 +52,12 @@ class ClassPages(unittest.TestCase):
             self.assertNotIn('window.CloudProgress=', (guest/'study.js').read_text('utf8'))
             manifest = json.loads((Path(__file__).parents[1] / 'scripts/paper_card_digests.json').read_text('utf8'))
             self.assertEqual(len(manifest['digests']), 380)
+            pack = release.paper_card_pack
+            self.assertEqual(manifest, pack.manifest(pack.read_cards()))
+            edits = json.loads((Path(__file__).parents[1] / 'scripts/paper_card_exam.json').read_text('utf8'))
+            self.assertTrue(edits)
+            self.assertLessEqual(set(edits), set(manifest['digests']))
+            reviewed = {**manifest, 'exam': edits}
             pins = release.p3_round_pack.manifest()
             self.assertEqual(sum(key.startswith('f') for key in pins), 305)
             self.assertEqual(sum(key.startswith('d') for key in pins), 55)
@@ -61,9 +67,14 @@ class ClassPages(unittest.TestCase):
                 self.assertNotIn('/*P3_INDEX*/', target_page)
                 self.assertNotIn('G12-Paper3-Pack.json', target_page)
             for page in (teacher, (target/'study.js').read_text('utf8')):
-                self.assertIn(json.dumps(manifest, separators=(',', ':')), page)
+                self.assertIn(json.dumps(reviewed, separators=(',', ':')), page)
                 self.assertNotIn('/*PAPER_CARD_MANIFEST*/null', page)
-            self.assertNotIn(manifest['commit'], (guest/'study.js').read_text('utf8'))
+            for asset in guest.iterdir():
+                if asset.suffix in {'.js', '.html', '.json'}:
+                    text = asset.read_text('utf8')
+                    self.assertNotIn(manifest['commit'], text)
+                    self.assertNotRegex(text, r'p3-1[3-7]-[0-9]{2}')
+                    self.assertNotIn(json.dumps(edits, separators=(',', ':')), text)
             self.assertFalse((guest/'cloud.js').exists())
             student = (target / 'study.js').read_text('utf8')
             cloud = (target / 'cloud.js').read_text('utf8')

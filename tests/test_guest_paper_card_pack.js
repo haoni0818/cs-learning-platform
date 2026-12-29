@@ -17,6 +17,32 @@ vm.runInNewContext(source('paper-card-pack').replace('/*PAPER_CARD_MANIFEST*/nul
   JSON.stringify({commit,digests})), {window:browser,crypto:crypto.webcrypto,btoa,TextEncoder});
 const pack = browser.PaperCardPack;
 
+test('Paper 3 exam wording leaves the original publication and IDs intact',()=>{
+  const exam=JSON.parse(readFileSync(__dirname+'/../scripts/paper_card_exam.json','utf8'));
+  const manifest=JSON.parse(readFileSync(__dirname+'/../scripts/paper_card_digests.json','utf8'));
+  const window={};
+  vm.runInNewContext(source('paper-card-pack').replace('/*PAPER_CARD_MANIFEST*/null',
+    JSON.stringify({...manifest,exam})),{window});
+  const p=window.PaperCardPack;
+  const original=id=>Object.freeze({id:'p3-'+id,topic:'Test',front:'Prompt',back:'Body'});
+  const show=id=>p.exam(original(id));
+  for(const key of Object.keys(exam)){
+    const row=original(key.slice(3)),view=p.exam(row);
+    assert.ok(p.ids.includes(key)&&view.source&&view.front&&view.back);
+    assert.equal(view.id,row.id);
+    assert.equal(row.back,'Body');
+    assert.equal(row.source,undefined);
+  }
+  for(const [id,end] of [['13-25','ENDTYPE'],['13-34','ENDCLASS'],['13-35','ENDFUNCTION']])
+    assert.equal(show(id).back,'Body\n'+end);
+  assert.match(show('14-32').back,/tracker/i);
+  assert.match(show('15-76').front,/NOR/);
+  assert.match(show('16-20').front,/8-unit.*3-unit/);
+  assert.match(show('17-38').back,/symmetric session keys/);
+  const unchanged=original('13-01');
+  assert.equal(p.exam(unchanged),unchanged);
+});
+
 test('A teacher imports the whole revision. The shelf can read a subset or a withdrawal.', async () => {
   const imported = await pack.load('\ufeff'+JSON.stringify({cards:cards.slice().reverse(),commit}));
   assert.equal(pack.author,'Zhao Jiachen');

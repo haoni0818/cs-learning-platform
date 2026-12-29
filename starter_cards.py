@@ -152,8 +152,8 @@ CARDS = [
 # school card ID. Keep the original prompts intact for saved work and relays.
 _CONCEPTS = {
     "ch1-01": (
-        "Why does 1 MiB hold more bytes than 1 MB?",
-        "A MiB contains 1,024 KiB of 1,024 bytes each. An MB contains 1,000 kB of 1,000 bytes each.",
+        "How do the binary prefix Mi and the decimal prefix M differ when measuring storage?",
+        "1 MiB = 2²⁰ bytes = 1,048,576 bytes. 1 MB = 10⁶ bytes = 1,000,000 bytes.",
     ),
     "ch1-02": (
         "Why can you add leading zeros to fill an unsigned binary byte?",
@@ -164,8 +164,8 @@ _CONCEPTS = {
         "Four bits give 16 patterns, one for each hex digit from 0 to F.",
     ),
     "ch1-04": (
-        "What does each group of four bits represent in standard BCD?",
-        "One decimal digit. Only the codes 0000 to 1001 are valid, even when two digits share a byte.",
+        "How is a denary number represented in binary coded decimal (BCD)?",
+        "Each denary digit is represented separately by its own four-bit binary code, from 0000 to 1001.",
     ),
     "ch1-05": (
         "How do you negate a positive value in one’s and two’s complement?",
@@ -180,72 +180,72 @@ _CONCEPTS = {
         "Invert the bits of B, add 1, then add the result to A. Keep only the original number of bits.",
     ),
     "ch1-08": (
-        "How can the signs reveal overflow in two’s complement addition?",
-        "Both inputs have the same sign, but the stored sum has the opposite sign.",
+        "What causes overflow in two’s complement addition and how can the signs reveal it?",
+        "The sum is outside the available range. Two inputs of the same sign give a result of opposite sign.",
     ),
     "ch1-09": (
-        "How can you find the ASCII code for any capital letter if you know the code for A?",
-        "The capitals A to Z have consecutive codes. Each step forward adds 1 to the code.",
+        "How is a word made up of capital letters stored using ASCII?",
+        "Each character has a unique binary code. The codes are stored in the same order as the characters.",
     ),
     "ch1-10": (
-        "Why can two extended ASCII systems display the same byte differently?",
-        "Different code pages can assign different characters to the same byte in the range 128 to 255.",
+        "How do standard ASCII and extended ASCII differ?",
+        "ASCII uses 7 bits for 128 characters. Extended ASCII code pages use 8 bits for 256 characters.",
     ),
     "ch1-11": (
-        "Why can two Unicode code points take up different amounts of space in UTF-8?",
-        "UTF-8 uses one to four bytes per code point. A takes one byte and the euro sign takes three.",
+        "Why use Unicode, for example UTF-8, in place of standard ASCII for multilingual text?",
+        "Unicode can use more bits than 7-bit ASCII, so it can represent characters from more languages.",
     ),
     "ch1-12": (
-        "How does one extra bit of colour depth affect the number of possible colours?",
-        "It doubles the number of colour codes per pixel. Each old code can now end in either 0 or 1.",
+        "What is colour depth and how does it limit the number of colours in a bitmap?",
+        "Colour depth is the number of bits per pixel. With n bits, up to 2ⁿ colours can be represented.",
     ),
     "ch1-13": (
         "Why can an uncompressed bitmap file be larger than its pixel data?",
         "The file also has a header that stores metadata such as image dimensions and colour depth.",
     ),
     "ch1-14": (
-        "Does zooming in on a saved bitmap make the file larger?",
-        "No. Zoom changes the view. The stored pixels and colour depth stay the same.",
+        "How does increasing the stored image resolution differ from zooming in on a bitmap?",
+        "More stored pixels allow finer detail and require more raw data. Zoom leaves the stored file intact.",
     ),
     "ch1-15": (
         "How does a vector drawing list describe a filled circle?",
         "It records the centre coordinates, radius and fill colour, plus any outline colour and width.",
     ),
     "ch1-16": (
-        "Why use vectors for a logo and a bitmap for a photograph?",
-        "A vector logo stays sharp when enlarged. A bitmap captures fine colour detail in a photograph.",
+        "Why use a vector graphic for a logo and a bitmap for a photograph?",
+        "Vector shapes scale without pixelation. A bitmap stores each pixel’s colour to show fine detail.",
     ),
     "ch1-17": (
-        "How does a recorder turn 1 channel of analogue sound into a sequence of binary samples?",
-        "Sample the amplitude at regular intervals. Quantise each sample and encode its level in binary.",
+        "How is analogue sound sampled and stored digitally?",
+        "Measure amplitude at regular intervals. Quantise to the nearest level and store its binary code.",
     ),
     "ch1-18": (
-        "A recording has 1 channel. What changes when you increase only the sampling rate?",
-        "The recorder takes more samples per second. The number of amplitude levels stays the same.",
+        "How does raising only the sampling rate affect the recording and its raw file size?",
+        "More samples per second capture the waveform more accurately and increase the raw file size.",
     ),
     "ch1-19": (
-        "A recording has 1 channel. How can increasing sample resolution improve it?",
-        "More bits per sample give more amplitude levels, so the recorder can round to a closer level.",
+        "How does greater sampling resolution improve the accuracy of a sound recording?",
+        "More bits per sample give more amplitude levels, reducing the rounding error in each sample.",
     ),
     "ch1-20": (
-        "Why do 2 channels need twice the raw data of 1 channel at the same rate, bit depth and duration?",
-        "Each channel stores a sample at each instant. Stereo has 2 channels and mono has 1.",
+        "How do you find raw sound size in bytes for a stereo recording with 2 channels?",
+        "Samples per second × bits per sample × duration in seconds × 2 channels ÷ 8.",
     ),
     "ch1-21": (
         "How does dictionary compression avoid storing a long word many times?",
         "The dictionary stores the word once. A short code points to that entry each time the word occurs.",
     ),
     "ch1-22": (
-        "When does run-length encoding (RLE) start a new count for a row of pixels?",
-        "Start a new pair if the next pixel has a different value or the current count is full.",
+        "How does run-length encoding (RLE) compress a row of pixels?",
+        "Identify consecutive pixels of the same colour. Store the colour once with a count of the pixels.",
     ),
     "ch1-23": (
         "Why can RLE make a row of alternating black and white pixels larger?",
         "Each run has just one pixel. Storing a count with every pixel adds extra data.",
     ),
     "ch1-24": (
-        "Why can lossy compression suit a podcast but not an executable program?",
-        "A podcast can omit less audible sounds. Losing one bit of an executable can change an instruction.",
+        "Why can a podcast use lossy compression while a program needs lossless compression?",
+        "Lossy compression discards some sound data permanently. A program must be restored bit for bit.",
     ),
 }
 

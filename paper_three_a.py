@@ -122,8 +122,8 @@ TOPICS = [
         ],
         cards=[
             (
-                "Why use an enumeration for a traffic light colour instead of a string?",
-                "The type can restrict a colour to a fixed list of names, such as Red, Amber and Green. An arbitrary string can include spelling errors.",
+                "What is an enumerated type and why use one for a traffic light colour?",
+                "An enumerated type is a user-defined, non-composite type with an ordered list of all permitted values. A traffic light colour can be restricted to Red, Amber or Green.",
             ),
             (
                 "How do serial and sequential files differ if records arrive with keys 8, 2 and 5?",
@@ -134,8 +134,8 @@ TOPICS = [
                 "Its first two bits differ. A positive mantissa starts 01 and a negative one starts 10. This avoids wasting bits on repeated sign digits.",
             ),
             (
-                "How does a class differ from a record when modelling a bank account?",
-                "Both can group fields such as balance and account number. A class also defines methods such as deposit. An individual account is an object of that class.",
+                "How does a class differ from an object when modelling bank accounts?",
+                "A class defines the attributes and methods of an account. Each account object is an instance of that class with its own attribute values. Many objects can be created from one class definition.",
             ),
         ],
     ),
@@ -256,16 +256,16 @@ TOPICS = [
         ],
         cards=[
             (
-                "Which email protocols send a message and synchronise a mailbox across devices?",
-                "SMTP sends and relays messages. IMAP keeps messages, folders and read flags on the server so devices can see the same mailbox.",
+                "Which protocols send email and allow a mailbox to be read on several devices?",
+                "SMTP sends email to a mail server and relays it between servers. IMAP lets devices access messages held on the mail server and synchronises changes across devices.",
             ),
             (
                 "Name the four layers of the TCP/IP stack from the sender’s application downwards.",
                 "Application, Transport, Internet, Link. For a web request these can use HTTP, TCP, IP and Ethernet respectively.",
             ),
             (
-                "Why can packets of one message arrive in a different order?",
-                "Packets can follow different routes and encounter different delays. Sequence numbers let a receiving protocol restore the original order.",
+                "Why can packets arrive out of order, and how can the original message be reconstructed?",
+                "Packets can take different routes and experience different delays. The receiver uses the sequence numbers in the packet headers to put the data back in order.",
             ),
             (
                 "Two computers are connected by a working cable. Why do they still need a common protocol?",
@@ -390,20 +390,20 @@ TOPICS = [
         ],
         cards=[
             (
-                "What is the main aim of pipelining in a processor?",
-                "Different instructions can occupy different stages at the same time. This increases the number of instructions completed per second when stalls are rare.",
+                "Explain how pipelining increases instruction throughput.",
+                "The processor overlaps stages of different instructions. While one instruction executes, the next can be decoded and another fetched. More instructions can be completed per unit time.",
             ),
             (
-                "How do SIMD and MIMD differ if both work on multiple data streams?",
-                "SIMD applies one instruction stream to many data streams. MIMD permits independent instruction streams, so processors can perform different tasks.",
+                "How do SIMD and MIMD use multiple processors?",
+                "SIMD processors execute the same instruction on different data simultaneously. In MIMD, processors can execute different instructions on different data simultaneously.",
             ),
             (
                 "What extra input does a full adder have compared with a half adder?",
                 "A full adder accepts a carry-in from the previous bit position as well as the two input bits. Both types produce a sum bit and a carry-out.",
             ),
             (
-                "How does a typical RISC instruction set differ from a typical CISC one?",
-                "RISC favours simple, often fixed-length instructions. CISC can include more complex instructions that combine several operations.",
+                "Compare typical RISC and CISC instruction sets.",
+                "RISC has fewer, simpler instructions, usually of fixed length. CISC has a larger set of more complex instructions, often of variable length.",
             ),
         ],
     ),

@@ -29,6 +29,17 @@ window.GuestNetworks=((topics)=>{
   }
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
+  function notesChapter(key,topic){
+    const current=Number.isInteger(topic)?courses.find(c=>topic>=c.first&&topic<c.end):course(key);
+    if(!current)return 1;
+    if(current.key===3){
+      // The six A Level topic groups start with Chapter 13. The remaining
+      // three are OOP, declarative programming and assembly in Chapter 20.
+      const unit=(topic??current.first)-current.first;
+      return unit<6?13+unit:20;
+    }
+    return current.key>=4?current.key-1:current.key;
+  }
   const hashFor=key=>key===3?'#g12':'#chapter-'+(key>=4?key-1:key||1);
   const fromHash=hash=>courses.find(c=>hashFor(c.key)===hash)?.key;
   const displayOrder=courses.filter(c=>c.key!==3).concat(courses[2]);
@@ -181,5 +192,5 @@ window.GuestNetworks=((topics)=>{
     terms(add(host,'p','network-why'),item.explanation);
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter});
 })(/*NETWORK_TOPICS*/[]);

@@ -638,8 +638,13 @@
       else add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
   }
+  function linkNotes(topic){
+    const notes=document.querySelector('[data-core-recall]');
+    if(notes)notes.href='./core-recall.html#ch'+networks.notesChapter(state.chapter,topic);
+  }
   function flashcard(panel,id){
     const card=concept(id);
+    linkNotes(Math.floor(id/10));
     const article=add(panel,'article','memory');
     article.dataset.colour=Math.floor(id/10)%3;
     const top=add(article,'div','memory-top');
@@ -1530,6 +1535,7 @@
     earnedNow=null;
     const today=day(),done=state.days.includes(today);
     renderedDay=today;
+    linkNotes();
     const rows=reviewRows();
     const planToday=prepareToday(today,done);
     if(state.guide==='daily'&&!state.sessions.daily&&!window.FirstSteps.phase(state,'#today'))delete state.guide;

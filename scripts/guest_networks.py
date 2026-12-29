@@ -11,6 +11,38 @@ from network_variants_b import EXTRA as LAST
 # Keep cards lighter than an exam calculation. Include any nonessential
 # numerical assumptions in the prompt and preserve the original card slots.
 _QUICK = {
+    (9, 2): (
+        "With no cached address or page, how does a browser use DNS to retrieve a web page?",
+        "The browser queries a DNS server with the domain name. DNS returns the matching IP address. The browser connects to that address and requests the page. The web server returns the page for the browser to display.",
+    ),
+    (7, 1): (
+        "Why does a home router have a private IPv4 address and a public IPv4 address?",
+        "The private address identifies it to devices on the LAN. The public address identifies it on the Internet. Address translation lets local devices share that public address.",
+    ),
+    (6, 2): (
+        "In shared Ethernet, how does CSMA/CD deal with a collision?",
+        "The station stops transmitting the frame and sends a jam signal. It waits for a random time, listens again and retransmits only when the channel is idle.",
+    ),
+    (4, 2): (
+        "How does a router decide where to forward a packet?",
+        "The router reads the destination IP address, looks up the matching network in its routing table and forwards the packet through the selected interface towards its destination.",
+    ),
+    (4, 0): (
+        "Describe how a switch delivers a frame when it knows the destination port.",
+        "The sender transmits the frame to the switch. The switch looks up the destination MAC address in its table and forwards the frame through the matching port only.",
+    ),
+    (3, 1): (
+        "Why does one broken workstation cable have less impact in a star than on a shared bus?",
+        "Each workstation has a separate cable to the central switch. If one cable fails, only that workstation loses its connection. A break in the bus backbone may disrupt the whole network.",
+    ),
+    (2, 1): (
+        "A lab wants consistent access rights and regular backups. Give two advantages of client–server networking here.",
+        "An administrator can manage access rights centrally, so the same rules apply at every workstation. Files are held on the server, so one scheduled backup can cover them all.",
+    ),
+    (2, 0): (
+        "How do computers share files in a peer-to-peer network?",
+        "All computers have equal status. Each can make its own files available to other computers and request files directly from them.",
+    ),
     (5, 2): (
         "A signal takes 240 ms to reach a satellite ground station. A reply takes the same route. "
         "Ignoring processing time, what is the minimum round trip?",

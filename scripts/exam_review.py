@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 
-from scripts import build_vercel, p3_round_pack
+from scripts import build_vercel, p3_round_pack, paper_card_pack
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWS = ROOT / 'scripts/exam_reviews.json'
@@ -22,6 +22,7 @@ SOURCES = {
     'media labs': ('lab-lessons',),
     'topic review': ('recap-g11', 'recap-g12'),
     'AS hardware and processors': ('as-hardware-bank', 'as-processor-bank'),
+    'AS chapters 5–12': ('g11-theory', 'g11-algorithms', 'g11-extension'),
     'short answers': ('g12-recall-assembly', 'g12-recall-logic', 'g12-recall-oop'),
     'weekly': ('weekly-bank', 'weekly-variants', 'weekly-examples'),
     'programming': ('oop-tasks', 'p4-algorithms', 'weekly-python', 'weekly-code-bank'),
@@ -38,7 +39,8 @@ def digest(value):
 
 def fingerprints():
     data = {'daily': digest(build_vercel.bank()), 'choice': digest(build_vercel.public_topics()),
-            'Paper 3 pack': digest(p3_round_pack.manifest())}
+            'Paper 3 pack': digest(p3_round_pack.manifest()),
+            'Paper 3 flashcard revisions': digest(json.loads(paper_card_pack.EXAM.read_text('utf-8')))}
     for group, names in SOURCES.items():
         data[group] = digest({name: (ROOT / 'deploy/vercel' / (name + '.js')).read_text('utf-8')
                               for name in names})

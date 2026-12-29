@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,36 @@ HEADERS = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosn
            'X-Frame-Options': 'SAMEORIGIN', 'Cross-Origin-Resource-Policy': 'same-origin',
            'Referrer-Policy': 'no-referrer'}
 MAX_BODY = 76000
+SHEET = 'core-recall.html'
+# Pin only the reviewed, student-facing export. The folder also has a
+# separate teacher workflow and must never be exposed as a static directory.
+SHEET_HASH = '692cbc3a714148bc0032960398542f8af03e6df923057edf904136608d87a51a'
+
+
+def attach_recall(assets, source):
+    if not source.is_file():
+        return False
+    raw = source.read_bytes()
+    if sha256(raw).hexdigest() != SHEET_HASH:
+        raise ValueError('The student notes differ from the reviewed export.')
+    link = b'<a href="./notes.html">Notes</a>'
+    if assets['index.html'].count(link) != 1:
+        raise ValueError('Could not locate the student Notes link.')
+    assets['index.html'] = assets['index.html'].replace(
+        link, b'<a data-core-recall href="./core-recall.html">Notes</a>')
+    # Switch chapters without building a long history stack on a tablet.
+    sheet = raw.decode('utf-8').replace(
+        "location.hash='ch'+choose.value", "history.replaceState(null,'','#ch'+choose.value)")
+    sheet = sheet.replace('<nav>', '<nav><a href="./">← Practice</a>', 1)
+    sheet = sheet.replace('</style>', 'nav a{color:#096451;font-weight:600;white-space:nowrap}'
+                          '@media(max-width:620px){nav a{font-size:14px}nav button{font-size:14px;padding:6px}}'
+                          '#ch1[hidden]~.examples{display:none}@media print{.examples{display:none}}'
+                          '</style>', 1)
+    sheet = sheet.replace('<script>', '<div class="examples" style="text-align:center;margin:18px">'
+                          '<a style="color:#096451" href="./notes.html">Chapter 1 worked examples</a></div>'
+                          '<script>', 1)
+    assets[SHEET] = sheet.encode('utf-8')
+    return True
 
 
 def app_for(origin, assets, service, *, verify=authorize):
@@ -55,7 +86,7 @@ def app_for(origin, assets, service, *, verify=authorize):
     @app.get('/')
     @app.get('/{file}')
     async def static(request: Request, file: str = 'index.html'):
-        if request.headers.getlist('host') != [host] or file not in assets or file not in PUBLISHED:
+        if request.headers.getlist('host') != [host] or file not in assets or file not in PUBLISHED | {SHEET}:
             return error(404, 'missing')
         return Response(assets[file], media_type=MIMES.get(Path(file).suffix, 'application/octet-stream'),
                         headers=HEADERS)
@@ -139,6 +170,8 @@ def main():
         sys.exit('Keep private files outside the repository.')
     names = read_names(args.names)
     assets = school_assets(args.web_config)
+    if not args.origin:
+        attach_recall(assets, ROOT.parent / '9618-Revision' / '9618-Core-Recall.html')
     from past_assist import _materials
     import past_hint
     _materials('9618_s24_11_q7')

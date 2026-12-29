@@ -141,12 +141,12 @@ TOPICS = [
                 "A page is a fixed-size block of virtual memory. A frame is an equal-sized slot in RAM that can hold one page.",
             ),
             (
-                "How can an interpreter run source code without saving a separate executable?",
-                "It analyses and executes instructions as the program runs. It can use an internal representation without producing a standalone file.",
+                "Describe how an interpreter translates and runs source code.",
+                "It translates one statement at a time and executes it if it is free of syntax errors. A syntax error stops execution and produces an error message. No separate executable is saved.",
             ),
             (
-                "What stops one long job keeping the CPU throughout a round robin schedule?",
-                "A timer interrupt ends its time slice. A job that still needs the CPU rejoins the back of the ready queue.",
+                "How does round robin scheduling share processor time among ready processes?",
+                "Each process receives a time slice in turn. When its slice expires, a timer interrupt occurs. An unfinished process that is still ready goes to the back of the ready queue.",
             ),
         ],
     ),
@@ -425,20 +425,20 @@ TOPICS = [
         ],
         cards=[
             (
-                "In a route graph, what could a vertex, an edge and a weight represent?",
-                "A vertex could be a town, an edge a direct road between two towns and its weight the travel time along that road.",
+                "What do the vertices, edges and weights of a road graph represent?",
+                "A vertex represents an entity such as a town. An edge connects two vertices and represents a road. Its weight represents a cost such as travelling time.",
             ),
             (
                 "A model learns from past sales to predict tomorrow's revenue. Is the target a class or a regression value?",
                 "A regression value. The target is a numerical amount, whereas predicting high or low sales would use categories.",
             ),
             (
-                "Why do training examples with known answers help a neural network learn?",
-                "The network compares its predictions with the targets. Backpropagation helps calculate how to adjust weights to reduce the error.",
+                "How does a supervised neural network use a training example with a known target?",
+                "The output is compared with the target to find the error. Backpropagation calculates how the weights contributed to that error. The weights are adjusted to reduce the error.",
             ),
             (
-                "What two costs does A* combine to prioritise a vertex?",
-                "The known cost from the start to that vertex and a heuristic estimate of the remaining cost to the goal. A* adds them.",
+                "How does A* decide which node to expand next?",
+                "Choose an open node with the smallest f(n) = g(n) + h(n). Here g is the best known cost from the start to n and h estimates the remaining cost from n to the goal.",
             ),
         ],
     ),

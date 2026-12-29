@@ -1,9 +1,9 @@
 'use strict';
 
-// Only fingerprints of the public contribution go into the application.
+// Only fingerprints of the original contribution go into the application.
 // Validate the teacher's file AND every published subset against the same
 // revision. Review notes never enter a flashcard or a network request.
-window.PaperCardPack=(({commit,digests})=>{
+window.PaperCardPack=(({commit,digests,exam:edits={}})=>{
   const fields=['id','topic','front','back'];
   const ids=Object.freeze(Object.keys(digests));
   const object=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -59,7 +59,14 @@ window.PaperCardPack=(({commit,digests})=>{
     restore(text);
     return text;
   }
+  // Render a checked card without changing the four signed-off fields. The
+  // teacher's publication, withdrawal, import and progress use the original ID.
+  function exam(card){
+    if(!Object.hasOwn(edits,card.id))return card;
+    const {source,front=card.front,back=card.back,suffix}=edits[card.id];
+    return {id:card.id,topic:card.topic,front,back:suffix?back+'\n'+suffix:back,source};
+  }
   // Credit this collection in both interfaces, outside the card and review data.
   const author='Zhao Jiachen';
-  return Object.freeze({author,ids,commit,load,validate,restore,exportReview});
+  return Object.freeze({author,ids,commit,load,validate,restore,exportReview,exam});
 })(/*PAPER_CARD_MANIFEST*/null);

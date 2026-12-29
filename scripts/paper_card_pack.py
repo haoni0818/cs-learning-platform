@@ -13,6 +13,7 @@ if not __package__:
 from scripts.review_flashcard_drafts import COMMIT, ROOT, read_cards
 
 DIGESTS = ROOT / "scripts" / "paper_card_digests.json"
+EXAM = ROOT / "scripts" / "paper_card_exam.json"
 FIELDS = ("id", "topic", "front", "back")
 
 
@@ -25,9 +26,25 @@ def manifest(cards):
     return {"commit": COMMIT, "digests": {card["id"]: fingerprint(card) for card in cards}}
 
 
+def exam_edits(ids):
+    """Small editorial corrections, separate from the pinned PR and class records."""
+    edits = json.loads(EXAM.read_text("utf-8"))
+    if not isinstance(edits, dict) or not edits or set(edits) - set(ids):
+        raise ValueError("Unknown Paper 3 exam edit")
+    for name, edit in edits.items():
+        if (not isinstance(edit, dict) or "source" not in edit or len(edit) < 2
+                or set(edit) - {"source", "front", "back", "suffix"}
+                or not all(isinstance(v, str) and 0 < len(v.strip()) <= 700
+                           and "</" not in v and "\x00" not in v for v in edit.values())
+                or "suffix" in edit and ("back" in edit or edit["suffix"] not in
+                                         ("ENDTYPE", "ENDCLASS", "ENDFUNCTION"))):
+            raise ValueError(f"Invalid Paper 3 exam edit: {name}")
+    return edits
+
+
 def client():
-    # The public site gets fingerprints only. Block a build if a draft has
-    # drifted from the revision used for teacher reviews or published cards.
+    # Ship original fingerprints and editorial wording separately. Reject
+    # changes to the revision used for teacher reviews and class publications.
     data = json.loads(DIGESTS.read_text("utf-8"))
     counts = (98, 61, 80, 84, 57)
     ids = {f"p3-{ch}-{n:02d}" for ch, count in enumerate(counts, 13) for n in range(1, count + 1)}
@@ -37,6 +54,7 @@ def client():
         raise ValueError("Invalid Paper 3 review manifest")
     if data != manifest(read_cards()):
         raise ValueError("Paper 3 drafts differ from the reviewed source revision")
+    data["exam"] = exam_edits(ids)
     text = (ROOT / "deploy/vercel/paper-card-pack.js").read_text("utf-8")
     slot = "/*PAPER_CARD_MANIFEST*/null"
     if text.count(slot) != 1:

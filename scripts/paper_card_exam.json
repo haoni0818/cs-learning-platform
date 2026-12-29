@@ -1,0 +1,204 @@
+{
+  "p3-13-14": {
+    "source": "W23/31 Q3 MP4–6",
+    "front": "Define a pointer type. What does it store and what else does the type specify?",
+    "back": "A pointer is a user-defined, non-composite type. It stores a memory address and specifies the type of data held at that address."
+  },
+  "p3-13-16": {
+    "source": "9618 Pseudocode Guide 2026 p.12",
+    "front": "Declare the enumerated type Season with Spring, Summer, Autumn and Winter in that order."
+  },
+  "p3-13-17": {
+    "source": "S23/31 Q4(b) · 9618 Pseudocode Guide 2026 p.12",
+    "front": "Define TIntPointer as a pointer to an integer and declare MyPointer using that type."
+  },
+  "p3-13-18": {
+    "source": "9618 Pseudocode Guide 2026 p.14",
+    "front": "MyPointer is a pointer to an integer. Store the address of the integer ThisValue in MyPointer, then output the integer using the pointer."
+  },
+  "p3-13-25": {
+    "source": "S24/31 Q3(b) · 9618 Pseudocode Guide 2026 p.13",
+    "front": "Declare StudentRecord with a string field Name and an integer field Score.",
+    "suffix": "ENDTYPE"
+  },
+  "p3-13-26": {
+    "source": "9618 Pseudocode Guide 2026 pp.13–14",
+    "front": "StudentRecord has a string field Name. Declare ThisStudent using this type and store “Ali” in Name."
+  },
+  "p3-13-27": {
+    "source": "S24/32 Q3(b) · 9618 Pseudocode Guide 2026 p.13",
+    "front": "Declare LetterSet as a set of characters. Define Vowels to contain the five uppercase vowels."
+  },
+  "p3-13-31": {
+    "source": "W24/32 Q10(a)",
+    "back": "Attributes store data of declared types.\nMethods are procedures or functions that act on the attributes.\nGetters return attribute values and setters change them.\nThe constructor initialises a new instance."
+  },
+  "p3-13-32": {
+    "source": "W24/32 Q10(b)",
+    "back": "A class is a template. An object is one instance of it.\nA class is defined once, while many objects can be instantiated.\nDefining the class reserves no storage for an individual object’s data. Each instance is allocated its own storage when created.\nAn object’s attribute values can be changed independently of the class definition."
+  },
+  "p3-13-34": {
+    "source": "S26/32 Q11(a) · 9618 Pseudocode Guide 2026 p.28",
+    "front": "Define a class Pet with a private string Name. Its public constructor accepts GivenName and stores it in Name.",
+    "suffix": "ENDCLASS"
+  },
+  "p3-13-35": {
+    "source": "S23/32 Q4 · 9618 Pseudocode Guide 2026 p.28",
+    "front": "Inside class Pet, write a public function GetName that returns the private string attribute Name.",
+    "suffix": "ENDFUNCTION"
+  },
+  "p3-13-36": {
+    "source": "9618 Pseudocode Guide 2026 p.28",
+    "front": "ThisPet has type Pet. Instantiate it by passing “Milo” to the constructor."
+  },
+  "p3-13-58": {
+    "source": "S24/31 Q4(a)",
+    "front": "How does sequential access find a record?",
+    "back": "Start at the physical beginning of the file. Read one record after another until the target is found or the end of the file is reached."
+  },
+  "p3-13-59": {
+    "source": "S26/32 Q4(c)",
+    "front": "A sequential file is sorted by key in ascending order. How can a search stop early?",
+    "back": "Compare each key with the target, starting at the first record. Stop at a match, when the key exceeds the target, or at the end of the file."
+  },
+  "p3-13-61": {
+    "source": "S24/32 Q7(b)(i)–(ii)",
+    "back": "Sequential file: search the index of record keys for the target address.\nRandom file: apply a hashing algorithm to the target key to calculate its expected address. If another record occupies it, follow the collision resolution method."
+  },
+  "p3-13-68": {
+    "source": "W24/31 Q5(b)",
+    "front": "Describe two ways to store a record after a collision.",
+    "back": "Linear probing: search successive locations from the calculated address and store the record in the first free location.\nOverflow area: store the record in the next free location in a separate overflow area."
+  },
+  "p3-13-76": {
+    "source": "9618 Pseudocode Guide 2026 pp.26–27",
+    "front": "Open StudentFile.Dat for random access, read the record at Address into ThisStudent, then close the file."
+  },
+  "p3-13-77": {
+    "source": "9618 Pseudocode Guide 2026 pp.26–27",
+    "front": "Open StudentFile.Dat for random access, write ThisStudent to location Address, then close the file."
+  },
+  "p3-13-89": {
+    "source": "S24/32 Q1(a) · W25/33 Q2(a)",
+    "back": "More mantissa bits improve precision. At a fixed word length this leaves fewer exponent bits, reducing the range.\nMore exponent bits increase the range but leave fewer mantissa bits, reducing precision."
+  },
+  "p3-14-16": {
+    "source": "S24/31 Q2(b)",
+    "front": "Give three functions of the Transport layer when using TCP.",
+    "back": "It establishes end-to-end communication between hosts.\nIt divides the data into segments and adds sequence numbers.\nIt retransmits missing segments so that the data can be delivered in order."
+  },
+  "p3-14-18": {
+    "source": "W23/31 Q2(b)",
+    "back": "Provide the Internet layer with access to the physical medium.\nFormat packets into frames.\nMap IP addresses to physical MAC addresses.\nTransfer frames across the local network segment."
+  },
+  "p3-14-29": {
+    "source": "W25/33 Q4",
+    "back": "HTTP transfers web pages between a web server and a client.\nFTP transfers files between devices over a network.\nSMTP sends email from a client to a mail server or between mail servers."
+  },
+  "p3-14-32": {
+    "source": "W25/32 Q3(b) · W25/33 Q4",
+    "front": "Describe three features of peer-to-peer file sharing using BitTorrent.",
+    "back": "Peers obtain file pieces directly from other peers.\nEach peer can supply the pieces it has already received.\nA tracker can help locate peers without serving the file itself."
+  },
+  "p3-14-40": {
+    "source": "S23/31 Q5(b) · S22/31 Q3",
+    "front": "State two benefits and two drawbacks of circuit switching.",
+    "back": "Reserving the bandwidth gives a steady transmission rate.\nUsing one route keeps the data in order.\nEstablishing the circuit takes time.\nWhen the circuit is idle, other users cannot use its reserved capacity."
+  },
+  "p3-14-49": {
+    "source": "S22/31 Q3 · W25/32 Q4(b)",
+    "back": "Circuit switching reserves a single route. Packets can take different routes.\nA circuit reserves bandwidth for the connection. Packet-switched traffic shares bandwidth.\nCircuit-switched data arrives in order. Packets may need to be reordered at the destination."
+  },
+  "p3-14-57": {
+    "source": "W21/31 Q6(b)",
+    "back": "The router reads the destination IP address from the packet header. It consults its routing table, selects the next hop and forwards the packet to that hop."
+  },
+  "p3-15-04": {
+    "source": "S22/31 Q4(b)",
+    "back": "RISC has a smaller instruction set than CISC.\nRISC typically has more general-purpose registers than CISC."
+  },
+  "p3-15-18": {
+    "source": "S24/31 Q11(b)",
+    "back": "The processor checks for an interrupt at the end of the Fetch–Execute cycle. On accepting it, the processor suspends the program and saves the register contents on the stack. It runs the interrupt service routine, restores the registers from the stack and resumes the program."
+  },
+  "p3-15-20": {
+    "source": "S24/31 Q11(c)",
+    "front": "What happens to pipelined instructions when an interrupt is accepted?",
+    "back": "The instruction at write-back is allowed to finish. The other instructions in the pipeline are discarded. After the interrupt service routine, processing restarts with the next instruction in sequence."
+  },
+  "p3-15-25": {
+    "source": "S26/33 Q4(b) · W23/32 Q10",
+    "back": "SIMD processors perform the same instruction simultaneously on different data streams. MISD processors perform different instructions independently on the same data stream."
+  },
+  "p3-15-30": {
+    "source": "S26/33 Q4(a)",
+    "back": "Many processors are linked to form one powerful computer.\nThey work simultaneously on the same problem, each handling a separate part.\nThey communicate through an interconnection network or shared memory."
+  },
+  "p3-15-40": {
+    "source": "S24/32 Q9(a)",
+    "front": "Explain two benefits and two limitations of using virtual machines.",
+    "back": "Compatibility: a suitable guest OS can run older software incompatible with the host OS.\nCost: several virtual machines share the same physical hardware, reducing purchases.\nPerformance: the guest competes for host processor time and memory, so it may run more slowly.\nComplexity: configuring and maintaining the virtual environment requires additional expertise."
+  },
+  "p3-15-76": {
+    "source": "W22/32 Q8(a) · EMK 15.2 p.4",
+    "front": "Why is S = R = 1 forbidden in an active-high SR latch made from two cross-coupled NOR gates?"
+  },
+  "p3-15-79": {
+    "source": "EMK 15.2 pp.6–7",
+    "front": "In a three-variable K-map the four cells with A = 1 are grouped. Why is the term A?",
+    "back": "A is 1 in every cell. B and C each take both values within the group, so both are eliminated."
+  },
+  "p3-16-07": {
+    "source": "S25/32 Q5(a) · EMK 16.1 p.5",
+    "back": "No. A blocked process must wait for its event, such as an I/O operation completing. It then enters the ready state and waits for the scheduler to select it."
+  },
+  "p3-16-15": {
+    "source": "S25/32 Q5(b)",
+    "front": "A process is running under non-pre-emptive SJF. Does a shorter new arrival interrupt it?",
+    "back": "No. The process keeps the CPU until its burst finishes or it blocks. The scheduler then selects the shortest available burst."
+  },
+  "p3-16-20": {
+    "source": "EMK 16.1 p.7 · Teacher notes 16.1 §5",
+    "front": "A starts at t = 0 with an 8-unit CPU burst. B arrives at t = 2 with a 3-unit burst. Under shortest remaining time, which process runs next and why?",
+    "back": "A has 8 − 2 = 6 units left. B needs 3 units. Since 3 < 6, B pre-empts A and runs next."
+  },
+  "p3-16-21": {
+    "source": "S25/33 Q6(b)",
+    "front": "What happens when the time slice of an unfinished, runnable round-robin process expires?",
+    "back": "The operating system saves the process state and returns the process to the ready queue. The next process runs for its time slice. The saved state is restored when the original process resumes."
+  },
+  "p3-16-25": {
+    "source": "W24/32 Q9(a) · W23/31 Q7(c)",
+    "back": "A timer interrupt signals the end of a time slice. The kernel saves the current process state. The scheduler selects a ready process and its saved state is restored so it can run."
+  },
+  "p3-16-29": {
+    "source": "EMK 16.1 p.8",
+    "front": "When does a page fault occur, and how is it handled?",
+    "back": "A required page is absent from RAM. The operating system loads it from secondary storage into a frame, replacing a page if necessary. It updates the page table and retries the interrupted instruction."
+  },
+  "p3-16-47": {
+    "source": "W25/31 Q8(a) · Teacher notes 16.2 §11",
+    "back": "A lexeme is a sequence of source characters, such as Price in Price ← 10. Its token category describes what it represents, in this case an identifier."
+  },
+  "p3-16-74": {
+    "source": "S21/31 Q4(a)(ii) · W25/31 Q8(c)",
+    "front": "An RPN stack holds 20 at the bottom and 3 on top. The next token is −. What is pushed?",
+    "back": "Pop 3 as the right operand and 20 as the left operand. Calculate 20 − 3 and push 17."
+  },
+  "p3-17-15": {
+    "source": "W22/31 Q6(b)–(c) · W25/31 Q5(b)",
+    "back": "For confidentiality, use the recipient’s public key to encrypt and the recipient’s private key to decrypt.\nFor a signature, the sender signs with the sender’s private key. The receiver verifies using the sender’s public key."
+  },
+  "p3-17-23": {
+    "source": "W22/31 Q6(c)",
+    "back": "Compare the digest authenticated by the sender’s signature with a digest calculated from the received message using the same hash algorithm. A match indicates that the message has not been altered."
+  },
+  "p3-17-34": {
+    "source": "W25/31 Q5(b)",
+    "back": "A validated certificate binds the signer’s identity to a public key. The receiver uses this key to verify the signature made with the matching private key. Successful verification supports authentication and integrity."
+  },
+  "p3-17-38": {
+    "source": "S25/33 Q7",
+    "back": "The client verifies the server’s certificate and obtains the server’s public key. The parties agree on encryption algorithms and establish symmetric session keys for the secure connection."
+  }
+}
