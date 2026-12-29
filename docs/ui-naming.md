@@ -55,6 +55,9 @@ Rules:
 | Class park | Class park | — | school link, public | public `#class-park` |
 | Revision sheet | Notes | — | public | `/notes.html` |
 | Home (school) | My learning | — | school top nav | — (opens Today) |
+| Weekly homework list | Weekly assignments | — | public | `#weekly`, `#weekly/<grade>/<week>` |
+| Topic review | Topic review | Class board (old title only) | public | `#review`, `#topic` |
+| Warm-up practice | Quick practice | — | public | `#skill/<n>`, `#warmup…` |
 
 ## Teacher entries (school)
 

@@ -275,7 +275,7 @@ window.PaperDrill=(()=>{
     }else{
       icon(card,g.blocked?'clock':'file-search');
       add(card,'h3','',g.blocked?'Practice on hold':'No questions in this set');
-      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. A timed paper, assignment or pending mark can pause a drill.':'Choose another topic for now.');
+      add(card,'p','',g.blocked?'Questions on hold · '+g.blocked+'. A timed practice session, assignment or pending mark can pause a drill.':'Choose another topic for now.');
       button(card,'pd-action','Back to topics',()=>load(s,0),'arrow-left');
     }
     focus(s);

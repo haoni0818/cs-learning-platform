@@ -876,7 +876,7 @@ window.StudyPlan=(()=>{
     }
     if(path?.timed){
       const resume=button(queue,'','sp-resume-timed',()=>window.TimedPaper.open());
-      icon(resume,'clock');add(resume,'strong','','Resume timed paper');
+      icon(resume,'clock');add(resume,'strong','','Resume timed practice');
       add(resume,'span','',path.timed.title);icon(resume,'chevron-right');
     }
     const candidates=choices();
