@@ -18,6 +18,7 @@ from redis.exceptions import RedisError
 
 from production_store import SCHEMA_VERSION, db_url
 from production_bank import make_bank_router, published_image_available
+import paper_chapters
 from bank_grading import release_text
 from reading_layout import question_pages
 from attempt_updates import AttemptUpdates
@@ -362,10 +363,10 @@ async def sign_out(request:Request,response:Response,identity=Depends(authentica
 async def questions(request:Request, after:str=Query('',max_length=120),limit:int=Query(25,ge=1,le=100),
                     paper:int|None=Query(None,ge=1,le=4),task_type:str|None=Query(None,max_length=100),
                     identity=Depends(principal)):
-    rows=await request.app.state.pool.fetch("""SELECT id,topic,task_type,paper,max_marks FROM school_questions
+    rows=await request.app.state.pool.fetch("""SELECT id,topic,task_type,paper,max_marks,fingerprint FROM school_questions
         WHERE id>$1 AND ($2::smallint IS NULL OR paper=$2) AND ($3::text IS NULL OR task_type=$3)
         ORDER BY id LIMIT $4""",after,paper,task_type,limit+1)
-    return {'items':[dict(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
+    return {'items':[paper_chapters.public_row(r) for r in rows[:limit]],'next':rows[limit-1]['id'] if len(rows)>limit else None}
 
 @app.get('/v1/questions/{question_id}')
 async def question(question_id:str,request:Request,identity=Depends(principal),reading:bool=False):
@@ -375,7 +376,7 @@ async def question(question_id:str,request:Request,identity=Depends(principal),r
         FROM school_questions WHERE id=$1""",question_id)
     if not row:
         raise HTTPException(404,'Unknown question')
-    result = dict(row)
+    result = paper_chapters.public_row(row)
     # Preserve the established prompt API. Reading mode sends one representation
     # only, and never includes the teacher rubric or any other question.
     pages = (await asyncio.to_thread(question_pages,question_id,row["fingerprint"],row["max_marks"])
@@ -387,7 +388,7 @@ async def question(question_id:str,request:Request,identity=Depends(principal),r
         fixed=await asyncio.to_thread(release_text,question_id,row["fingerprint"],row["max_marks"])
         if fixed:
             result["prompt"]=fixed["prompt"]
-    result['has_image'] = await published_image_available(question_id, result.pop('fingerprint'), result['has_image'], result['full_bank'])
+    result['has_image'] = await published_image_available(question_id, row['fingerprint'], result['has_image'], result['full_bank'])
     return result
 
 class StrictBody(BaseModel):

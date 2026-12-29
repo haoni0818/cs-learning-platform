@@ -17,6 +17,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import daily_quick
+import exam_points
 from scripts import build_study_preview as preview
 from scripts.guest_coaching import coaching
 from scripts.guest_advanced import public_topics
@@ -176,12 +177,19 @@ def build(out, student_origin=None):
     if network.count(slot) != 1:
         raise ValueError("Expected one network topic slot")
     content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    points = _file("deploy/vercel/exam-points.js")
+    point_slot = b"/*EXAM_BANK*/null"
+    if points.count(point_slot) != 1:
+        raise ValueError("Expected one exam bank slot")
+    exam_points.links()  # Validate the same rows used for school feedback checks.
+    point_data = json.loads(exam_points.SOURCE.read_text("utf8"))
+    payload_points = json.dumps(point_data, ensure_ascii=False, separators=(",", ":")).encode()
     files["recall.js"] = b"\n;\n".join([_file("deploy/vercel/as-hardware-bank.js"),
                                         _file("deploy/vercel/as-processor-bank.js"),
                                         _file("deploy/vercel/g11-theory.js"),
                                         _file("deploy/vercel/g11-algorithms.js"),
                                         _file("deploy/vercel/g11-extension.js"),
-                                        _file("deploy/vercel/exam-points.js"),
+                                        points.replace(point_slot, payload_points),
                                         network.replace(slot, content), files["recall.js"], *map(_file, modules),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),

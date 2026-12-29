@@ -11,6 +11,7 @@ from daily_items import Item
 import feedback_checks
 import feedback_items
 import learning_links
+from production_store import import_questions
 import study_growth
 
 if __package__:
@@ -164,3 +165,98 @@ class FeedbackChecks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.request(aid), HIDDEN)
         self.assertEqual(await self.request(aid, data=sent), HIDDEN)
         self.assertEqual(await self.db.fetchval("SELECT count(*) FROM school_feedback_checks"), 1)
+
+
+class PublishedExamChecks(unittest.IsolatedAsyncioTestCase):
+    """Exercise the actual selection and presentation with synthetic release records."""
+
+    def test_invalid_parts_never_fall_back_to_a_related_check(self):
+        q = "9618_s25_22_q3"
+        with patch.object(bank_grading, "grading_context", return_value={"parts": {}}):
+            self.assertEqual(feedback_checks._losses(q, "fixture", 8, 3, None), {None:(3, 8)})
+            self.assertIsNone(feedback_checks._losses(q, "fixture", 8, 3, '{"(a)":3}'))
+        caps = {"(a)": 1, "(b)": 2, "(c)": 6}
+        q = "9618_s23_22_q2"
+        with patch.object(bank_grading, "grading_context", return_value={"parts": caps}):
+            self.assertEqual(feedback_checks._losses(q, "fixture", 9, 3, None), {})
+            for bad in ('{"(a)":1,"(b)":2}', '{"(a)":1,"(b)":2,"(c)":6}', 'null', 'not json'):
+                self.assertIsNone(feedback_checks._losses(q, "fixture", 9, 3, bad))
+
+    async def test_real_leaf_check_stays_private_and_stable_until_passed(self):
+        db, aid = AsyncMock(), uuid4()
+        q = "9618_s23_22_q2"
+        row = dict(question_id=q, fingerprint="fixture", practice_only=False, max_marks=9)
+        review = dict(revision=1, score=7, part_scores='{"(a)":1,"(b)":0,"(c)":6}')
+        caps = {"(a)": 1, "(b)": 2, "(c)": 6}
+        self.enterContext(patch.object(bank_grading, "grading_context", return_value={"parts":caps}))
+        history = []
+
+        async def run(mark, page=None, answer=None, *, timed=False):
+            db.fetchrow.side_effect = [row, mark, None]
+            db.fetchval.side_effect = [timed, True]
+            db.fetch.side_effect = [[], history]
+            body = feedback_checks.Answer(**form(aid, page, answer)) if page else None
+            return await feedback_checks._check(db, CLASS, A, aid, 1, body)
+
+        self.assertEqual(await run(None), HIDDEN)
+        self.assertEqual(await run(dict(review, part_scores=None)), HIDDEN)
+        self.assertEqual(await run(dict(review, score=9)), HIDDEN)
+        self.assertEqual(await run(review, timed=True), HIDDEN)
+        row["practice_only"] = True
+        self.assertEqual(await run(review), HIDDEN)
+        row["practice_only"] = False
+        first = await run(review)
+        self.assertEqual(first["skill"]["part"], "(b)")
+        self.assertFalse(first["skill"]["related"])
+        self.assertIsNone(first["hint"])
+        self.assertNotIn("correct_answer", first)
+        self.assertNotIn("explanation", first)
+        seed = feedback_checks._hash("feedback-v1", CLASS, A, str(aid), 1, q, "fixture")
+        key = feedback_items.choose(q, {"(b)": (0, 2)}, seed)
+        item = feedback_items.make(key, seed, 1)
+        wrong = "1" if item.answer != "1" else "2"
+        retry = await run(review, first, wrong)
+        self.assertEqual((retry["status"], retry["hint"]), ("retry", item.hint))
+        self.assertNotIn("correct_answer", retry)
+        self.assertEqual(db.fetchval.await_args.args[6], key)
+        history.append(dict(try_no=1, correct=False, check_key=key))
+        self.assertEqual(await run(review), retry)
+        self.assertEqual(retry["options"], first["options"])
+        self.assertEqual(await run(review, timed=True), HIDDEN)
+        done = await run(review, retry, item.answer)
+        self.assertEqual((done["status"], done["explanation"]), ("passed", item.explanation))
+        self.assertEqual(done["correct_answer"], item.options[int(item.answer)-1])
+
+
+class ExamFeedbackDatabase(unittest.IsolatedAsyncioTestCase):
+    asyncSetUp = fixture.Followups.asyncSetUp
+    mark = fixture.Followups.mark
+    review = fixture.Followups.review
+
+    async def test_teacher_parts_retries_and_republication(self):
+        qid = "9618_s23_22_q2"
+        await import_questions(self.db, [dict(id=qid, topic="Functions", prompt="fixture",
+                                               rubric="synthetic", max_marks=9)])
+        self.enterContext(patch.object(bank_grading, "grading_context",
+                                       return_value={"parts":{"(a)":1, "(b)":2, "(c)":6}}))
+        aid = await self.mark(7, question=qid)
+
+        async def request(body=None, revision=1):
+            async with self.db.transaction():
+                return await feedback_checks._check(self.db, CLASS, A, aid, revision, body)
+
+        self.assertEqual(await request(), HIDDEN)
+        await self.db.execute("""UPDATE school_reviews SET part_scores='{"(a)":1,"(b)":0,"(c)":6}'
+                                 WHERE attempt_id=$1""", aid)
+        first = await request()
+        self.assertEqual(first["skill"]["part"], "(b)")
+        submitted = feedback_checks.Answer(**form(aid, first, "1"))
+        result = await request(submitted)
+        self.assertEqual(result, await request(submitted))
+        self.assertEqual(result, await request())
+        self.assertEqual(await self.db.fetchval("SELECT count(*) FROM school_feedback_checks"), 1)
+        await self.review(aid, 9)
+        with self.assertRaises(HTTPException) as stale:
+            await request(submitted)
+        self.assertEqual(stale.exception.status_code, 409)
+        self.assertEqual(await request(revision=2), HIDDEN)

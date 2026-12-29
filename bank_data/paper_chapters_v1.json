@@ -1,0 +1,484 @@
+{
+  "9618_s22_32_q1": {
+    "topic": "Chapter 13 · Data Representation",
+    "chapters": [
+      13,
+      20
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 9,
+    "fromChapters": [
+      20,
+      13
+    ],
+    "fingerprint": "00787b37f79a35928dbea3a3ab0d6dfc40c3f73a209c1e5b00137e94db36b810"
+  },
+  "9618_s22_41_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Ordered insertion"
+    ],
+    "marks": 29,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "2b049baad68a7e68f6290a12985742f3ed029242090cdcc1ee3fc83a8c71bf75"
+  },
+  "9618_s22_43_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Ordered insertion"
+    ],
+    "marks": 29,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "7992bf6a9dc6b26935e9872d65dc2ca426236fb617914186feee0b02dd16d060"
+  },
+  "9618_s23_41_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Linear search"
+    ],
+    "marks": 18,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "82be0c6f829d90981106f1b9e356670f81a3424ce1e2725e72c2578ffae23496"
+  },
+  "9618_s23_42_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Bubble sort"
+    ],
+    "marks": 14,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "b4d9cd916fbe3199643578e43d137e413799413f68f3988ff7e5e08b778a9e3b"
+  },
+  "9618_s23_43_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Linear search"
+    ],
+    "marks": 18,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "45b036fb943cb7679134923571bac2c5f5b47e83e275e421c1c0e48ed2572219"
+  },
+  "9618_s24_21_q6": {
+    "topic": "Chapter 11 · Programming",
+    "chapters": [
+      11,
+      12
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 8,
+    "fromChapters": [
+      12,
+      11
+    ],
+    "fingerprint": "1c6b0df4655e357ee4c19812dfd6197c05a3dcf464063816f10eca71dd8e0e5e"
+  },
+  "9618_s24_23_q1": {
+    "topic": "Chapter 11 · Programming",
+    "chapters": [
+      11,
+      9
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 9,
+    "fromChapters": [
+      9,
+      11
+    ],
+    "fingerprint": "2a9a134eef5a33ef625711e645c0223b4725b6393e7a01a37731631163ebd65b"
+  },
+  "9618_s24_23_q3": {
+    "topic": "Chapter 11 · Programming",
+    "chapters": [
+      11,
+      10,
+      9
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 9,
+    "fromChapters": [
+      11,
+      10
+    ],
+    "fingerprint": "448885561ad5b012e5013f47bfa7f001c6ad77698e30c920b50be7e3b9b5f4d4"
+  },
+  "9618_s24_23_q7": {
+    "topic": "Chapter 12 · Software Development",
+    "chapters": [
+      12,
+      11
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 9,
+    "fromChapters": [
+      11,
+      12
+    ],
+    "fingerprint": "a74e11be77b088af3c7908aa18c42e37f44ff48933102c3dcb20a6bd09be12d4"
+  },
+  "9618_s24_42_q1": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Linear search"
+    ],
+    "marks": 22,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "f94d6ba58d0554367a57136db6a1412b2842875ffb0be823fe944c2c08ae31e3"
+  },
+  "9618_s25_11_q7": {
+    "topic": "Chapter 6 · Security, privacy and data integrity",
+    "chapters": [
+      6
+    ],
+    "removeTags": [
+      "Networks including the internet"
+    ],
+    "addTags": [
+      "Data security",
+      "Digital signatures",
+      "Checksums"
+    ],
+    "marks": 11,
+    "fromChapters": [
+      2,
+      6
+    ],
+    "fingerprint": "692c4ae27fd4b99b6decae86dcb21c571df7aa0f8f7cf6cea4e745542b1f099e"
+  },
+  "9618_s25_42_q2": {
+    "topic": "Chapter 19 · Computational thinking and Problem-solving",
+    "chapters": [
+      19,
+      20
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Hash tables",
+      "Collision handling"
+    ],
+    "marks": 22,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "6ceaa14ce3cbc8f06461731fc6582a4c726eeffeb77c949418a64157eca20b78"
+  },
+  "9618_s26_11_q5": {
+    "topic": "Chapter 1 · Information representation",
+    "chapters": [
+      1
+    ],
+    "removeTags": [
+      "Central Processing Unit (CPU) Architecture"
+    ],
+    "addTags": [],
+    "marks": 9,
+    "fromChapters": [
+      1,
+      4
+    ],
+    "fingerprint": "26a8d1c1d60341c5793a7e369afb7174a1968c31d2153d4e8cf742e406586cfb"
+  },
+  "9618_s26_12_q1": {
+    "topic": "Chapter 1 · Information representation",
+    "chapters": [
+      1
+    ],
+    "removeTags": [
+      "Central Processing Unit (CPU) Architecture"
+    ],
+    "addTags": [],
+    "marks": 8,
+    "fromChapters": [
+      1,
+      4
+    ],
+    "fingerprint": "d96f29f4318a98fcde1adbd9e9228114f2cc4140ac325bf98c2abdac1bc6c418"
+  },
+  "9618_s26_12_q4": {
+    "topic": "Chapter 1 · Information representation",
+    "chapters": [
+      1
+    ],
+    "removeTags": [
+      "Central Processing Unit (CPU) Architecture"
+    ],
+    "addTags": [],
+    "marks": 4,
+    "fromChapters": [
+      1,
+      4
+    ],
+    "fingerprint": "b876057e6efe7268d93ffda8bb9beb2c285046624889ac41eed1395b5af05bb0"
+  },
+  "9618_s26_32_q2": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack"
+    ],
+    "addTags": [],
+    "marks": 4,
+    "fromChapters": [
+      14,
+      19
+    ],
+    "fingerprint": "872590323526cc38e48cf3e6c04ab01a2348181534d345edc89b6d9687ed3e13"
+  },
+  "9618_s26_33_q2": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack"
+    ],
+    "addTags": [],
+    "marks": 4,
+    "fromChapters": [
+      19,
+      14
+    ],
+    "fingerprint": "1eb4216931d057d736135aeec987f0bf4eab903bdc221092e1a2b0d32acf6f3f"
+  },
+  "9618_s26_41_q2": {
+    "topic": "Chapter 20 · Further Programming",
+    "chapters": [
+      20,
+      19
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Linear search"
+    ],
+    "marks": 28,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "1abace21e77cb45e1185b5a0febcf69969555c1d1567b96dd092b4bc025c1d53"
+  },
+  "9618_w22_31_q10": {
+    "topic": "Chapter 15 · Hardware and Virtual Machines",
+    "chapters": [
+      15
+    ],
+    "removeTags": [
+      "Programming Paradigms"
+    ],
+    "addTags": [
+      "RISC and CISC",
+      "Instruction pipelining"
+    ],
+    "marks": 6,
+    "fromChapters": [
+      15,
+      20
+    ],
+    "fingerprint": "7b7bbae42aa272efe1542626ee51efe87a6f07851d46d7c3f9760948f0617039"
+  },
+  "9618_w22_32_q3": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack"
+    ],
+    "addTags": [],
+    "marks": 6,
+    "fromChapters": [
+      14,
+      19
+    ],
+    "fingerprint": "de6b1d28733854b394d676cc7227196e959a4bd340ab08dfdf8abedf177105ea"
+  },
+  "9618_w22_33_q10": {
+    "topic": "Chapter 15 · Hardware and Virtual Machines",
+    "chapters": [
+      15
+    ],
+    "removeTags": [
+      "Programming Paradigms"
+    ],
+    "addTags": [
+      "RISC and CISC",
+      "Instruction pipelining"
+    ],
+    "marks": 6,
+    "fromChapters": [
+      15,
+      20
+    ],
+    "fingerprint": "a84c87f25319fd2169adee2a0811fb435e93e719c85a34325724e0e8c88331d2"
+  },
+  "9618_w23_32_q4": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack",
+      "Queue"
+    ],
+    "addTags": [],
+    "marks": 3,
+    "fromChapters": [
+      14,
+      19
+    ],
+    "fingerprint": "ceab528f5e66ad8df5aeca6299586b578ca39046454b45491553189de761b62d"
+  },
+  "9618_w24_31_q4": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack"
+    ],
+    "addTags": [],
+    "marks": 4,
+    "fromChapters": [
+      14,
+      19
+    ],
+    "fingerprint": "a25eaa7c7dc877d9500b013088978160cdcfdbbec99fb6b7a9b3b5085ebca37b"
+  },
+  "9618_w24_33_q4": {
+    "topic": "Chapter 14 · Communication and internet technologies",
+    "chapters": [
+      14
+    ],
+    "removeTags": [
+      "Algorithms",
+      "Stack"
+    ],
+    "addTags": [],
+    "marks": 4,
+    "fromChapters": [
+      14,
+      19
+    ],
+    "fingerprint": "281e4637b2a5f67b33aff83e0303e9d3ab1c706fd8b950f4bed12da449a30949"
+  },
+  "9618_w25_11_q4": {
+    "topic": "Chapter 4 · Processor Fundamentals",
+    "chapters": [
+      4,
+      1
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Register masks"
+    ],
+    "marks": 4,
+    "fromChapters": [
+      1,
+      4
+    ],
+    "fingerprint": "9640707c71e28f43773529feab7976a1b1584db890286037b573629258dd0c3d"
+  },
+  "9618_w25_11_q5": {
+    "topic": "Chapter 5 · System Software",
+    "chapters": [
+      5
+    ],
+    "removeTags": [
+      "Computers and their components"
+    ],
+    "addTags": [
+      "Library routines",
+      "IDE features"
+    ],
+    "marks": 10,
+    "fromChapters": [
+      3,
+      5
+    ],
+    "fingerprint": "81ac26de65c0bc0c7ec8fb528941c95636309acdad0929cfc2c58c2135025971"
+  },
+  "9618_w25_11_q6": {
+    "topic": "Chapter 4 · Processor Fundamentals",
+    "chapters": [
+      4,
+      3
+    ],
+    "removeTags": [],
+    "addTags": [],
+    "marks": 7,
+    "fromChapters": [
+      3,
+      4
+    ],
+    "fingerprint": "339a6e557f6a21c8fd26908ec8633ea33e4ce6df424d3f065af78cde9182c4b3"
+  },
+  "9618_w25_41_q3": {
+    "topic": "Chapter 19 · Computational thinking and Problem-solving",
+    "chapters": [
+      19,
+      20
+    ],
+    "removeTags": [],
+    "addTags": [
+      "Hash tables",
+      "Collision handling"
+    ],
+    "marks": 25,
+    "fromChapters": [
+      20
+    ],
+    "fingerprint": "41b0f09b864bab2f8ea5423d487657fecc400da2643cab1a13649e853b319262"
+  }
+}

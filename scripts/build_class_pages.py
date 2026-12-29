@@ -43,6 +43,7 @@ def build(out, config, *, school_marking=False):
                'homework-parts', 'paper-parts', 'paper-scheme', 'past-papers', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
                'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'p3-practice', 'p3-pairs', 'p3-round', 'class-profile', 'class-garden', 'contributors']
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
+        build_cloud_teacher.past_papers() if name == 'past-papers' else
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
                        for name in ('g11-revision', 'student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',

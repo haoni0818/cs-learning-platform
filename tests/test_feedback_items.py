@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import unittest
 
 import feedback_items as checks
+import exam_points
 import learning_links
 import network_papers
 import paper_drills
@@ -107,9 +108,13 @@ class FeedbackItems(unittest.TestCase):
                     scope[drill.question_id, ch].add(part_marks.normalize(drill.part, drill.question_id))
         self.assertEqual(Counter(ch for q, ch in scope), {1: 34, 2: 22})
         self.assertEqual(sum(len(parts - {None}) for parts in scope.values()), 143)
-        for q in (*excluded, "9618_s24_11_q99", "s24_13_q5", None):
+        for q in ("9618_w24_11_q4", "9618_s24_11_q99", "s24_13_q5", None):
             self.assertFalse(checks.available(q))
             self.assertIsNone(checks.choose(q, {}, "seed"))
+        # The old Chapter 1 drill for (b) stays excluded. A separately
+        # checked Chapter 6 parity link only covers (c)(ii).
+        self.assertIsNone(checks.choose("9618_w25_12_q6", {"(b)": (0, 1)}, "seed"))
+        self.assertIsNone(checks.choose("9618_w25_12_q6", {}, "seed"))
 
         for (q, chapter), parts in scope.items():
             self.assertTrue(checks.available(q))
@@ -133,7 +138,7 @@ class FeedbackItems(unittest.TestCase):
         # Validate the selected option against the original type-aware grader,
         # including spaced hex pixels, RLE and four-choice source questions.
         for d in paper_drills.DRILLS:
-            if not checks.available(d.question_id):
+            if d.question_id == "9618_w25_12_q6" or not checks.available(d.question_id):
                 continue
             for seed in ("alpha", "beta"):
                 key = checks.choose(d.question_id, {d.part: (0, 1)}, seed)
@@ -146,3 +151,78 @@ class FeedbackItems(unittest.TestCase):
                     self.assertTrue(paper_variants.check(source, value))
         with self.assertRaises(ValueError):
             checks.make("retired", "seed", 1)
+
+
+class ExamFeedback(unittest.TestCase):
+    def test_exact_leaf_and_cap_only(self):
+        q = "9618_s23_22_q2"
+        for invalid in ({}, {None:(2, 9)}, {"(b)":(1, 1)}, {"(b)":(0, 3)},
+                        {"(b)(i)":(0, 2)}, {"(a)":(0, True)}, {"(d)":(0, 6)}):
+            self.assertIsNone(checks.choose(q, invalid, "day"))
+        key = checks.choose(q, {"(a)":(0, 1), "(b)":(0, 2), "(c)":(6, 6)}, "day")
+        self.assertEqual(checks.describe(key), dict(chapter=11, label="Date functions",
+                                                   part="(b)", related=False))
+        self.assertIn("MONTH", checks.make(key, "day", 1).stem)
+        # The longer algorithm has several marking points. Its subtotal
+        # alone cannot establish which of those skills needs review.
+        self.assertIsNone(checks.choose(q, {"(c)":(3, 6)}, "day"))
+        parity = "9618_w25_12_q6"
+        self.assertIsNone(checks.choose(parity, {"(c)":(0, 2)}, "day"))
+        self.assertIsNone(checks.choose(parity, {"(c)(i)":(0, 1)}, "day"))
+        key = checks.choose(parity, {"(c)(ii)":(0, 1)}, "day")
+        self.assertEqual((checks.describe(key)["chapter"], checks.describe(key)["part"]), (6, "(c)(ii)"))
+
+    def test_overall_requires_confirmed_unsplit_marks(self):
+        q = "9618_s25_32_q10"
+        for invalid in ({}, {None:(1, 3)}, {None:(4, 4)}, {"(a)":(3, 4)},
+                        {None:(3, 4), "(a)":(3, 4)}):
+            self.assertIsNone(checks.choose(q, invalid, "day"))
+        key = checks.choose(q, {None:(2, 4)}, "day")
+        self.assertEqual(checks.describe(key), dict(chapter=17, label="TLS protocols",
+                                                   part=None, related=True))
+
+    def test_legacy_keys_and_priority_survive_expansion(self):
+        exact = checks.choose("9618_s22_12_q9", {"(a)":(1, 4)}, "review")
+        self.assertEqual(exact, "f1-part-net1-4-s22_12_q9-a")
+        shared = checks.choose("9618_s25_12_q6", {"(b)":(1, 4)}, "review")
+        self.assertEqual(shared, "f1-part-s25_12_q6-b-mobile")
+        overall = "9618_w22_11_q8"
+        self.assertEqual(checks.choose(overall, {None:(0, 4)}, "review"),
+                         checks.choose(overall, {}, "review"))
+        q = "9618_w24_13_q8"
+        tie = checks.choose(q, {"(b)":(1, 3), "(c)":(0, 2)}, "review")
+        self.assertEqual(tie, "f1-part-w24_13_q8-b-signed")
+        higher = checks.choose(q, {"(b)":(2, 3), "(c)":(0, 2)}, "review")
+        self.assertEqual(checks.describe(higher)["part"], "(c)")
+
+    def test_all_new_checks_are_reproducible_and_vary_across_publications(self):
+        reviewed = set()
+        for qid, part, sid, cap in exam_points.links():
+            with self.subTest(question=qid, part=part):
+                key = checks.choose(qid, {part:(0, cap)}, "first")
+                self.assertIsNotNone(key)
+                self.assertLessEqual(len(key), 140)
+                if key.startswith("f1-"):
+                    self.assertEqual(checks.describe(key)["part"], part)
+                    continue
+                point = exam_points.get(sid)
+                self.assertEqual(checks.describe(key), dict(chapter=point.chapter, label=point.label,
+                                                           part=part, related=part is None))
+                expected = {v[0]: v[1:] for v in exam_points.variants(qid, part)}
+                self.assertTrue(expected)
+                item = checks.make(key, "first", 1)
+                self.assertEqual(item, checks.make(key, "first", 3))
+                seen = set()
+                for i in range(64):
+                    item = checks.make(key, str(i), 1)
+                    answer, b, c, hint, why = expected[item.stem]
+                    self.assertEqual(item.options[int(item.answer)-1], answer)
+                    self.assertCountEqual(item.options, (answer, b, c))
+                    self.assertEqual((item.hint, item.explanation), (hint, why))
+                    seen.add(item.stem)
+                    if len(seen) == len(expected):
+                        break
+                self.assertEqual(seen, set(expected))
+                reviewed.add((qid, part))
+        self.assertTrue(reviewed)
+        self.assertEqual({(q, p) for q, p, *_ in exam_points.links()} - reviewed, {("9618_s25_12_q6", "(b)")})

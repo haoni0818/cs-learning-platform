@@ -27,7 +27,7 @@ class HomeworkSkills(unittest.TestCase):
             ("s22_11_q1", "(b)", 2, 1, "two's complement"),
             ("s23_13_q3", "(c)(ii)", 5, 0, "amplitude levels"),
             ("w22_11_q1", "(d)(i)", 5, 1, "samples"),
-            ("w21_11_q7", "(a)(ii)", 5, 2, "raw audio"),
+            ("w21_11_q7", "(a)(ii)", 5, 2, "uncompressed audio"),
         ]
         for q, part, unit, skill, cue in cases:
             with self.subTest(question=q, part=part):

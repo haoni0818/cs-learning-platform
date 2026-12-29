@@ -30,6 +30,8 @@ venv/
 *.webm
 *.jsonl
 *.json
+!/bank_data/exam_points_v1.json
+!/bank_data/paper_chapters_v1.json
 # Local-only Firestore test configuration with no account or project credentials.
 !/deploy/firebase/weekly.emulator.json
 # Fixed QR bitmaps for the 32 public warm-up URLs only.

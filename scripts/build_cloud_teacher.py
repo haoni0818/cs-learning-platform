@@ -2,7 +2,7 @@
 
 import json
 
-from scripts import build_vercel, build_week_reader as reader, paper_card_pack, p3_round_pack
+from scripts import build_pages, build_vercel, build_week_reader as reader, paper_card_pack, p3_round_pack
 
 
 CSS = """
@@ -198,6 +198,16 @@ PAGE = """<!doctype html>
 """
 
 
+def past_papers():
+    """Share only display metadata between student and teacher catalogues."""
+    reviews = json.loads((reader.ROOT / "bank_data/paper_chapters_v1.json").read_text("utf-8"))
+    fields = ("marks", "fromChapters", "chapters", "topic", "removeTags", "addTags")
+    public = {qid: {key: row[key] for key in fields} for qid, row in reviews.items()}
+    source = (reader.ROOT / "deploy/vercel/past-papers.js").read_text("utf-8")
+    return build_pages._replace(source, "/*PAPER_CHAPTERS*/{}",
+                                json.dumps(public, ensure_ascii=False, separators=(",", ":")))
+
+
 def render():
     assets = reader.ROOT / "deploy/vercel"
     topics = [{"name": t["name"], "skills": t["skills"]} for t in build_vercel.bank()["topics"]]
@@ -214,7 +224,7 @@ def render():
         (assets / "teacher-insights.js").read_text("utf-8"),
         (assets / "teacher-assist.js").read_text("utf-8"),
         (assets / "paper-scheme.js").read_text("utf-8"),
-        (assets / "past-papers.js").read_text("utf-8"),
+        past_papers(),
         (assets / "g11-teacher-checks.js").read_text("utf-8"),
         (assets / "g11-plan.js").read_text("utf-8"),
         (assets / "g11-revision.js").read_text("utf-8"),

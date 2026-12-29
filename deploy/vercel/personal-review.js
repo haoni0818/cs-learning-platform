@@ -161,7 +161,8 @@ window.PersonalReview=(()=>{
     for(const [id,row] of Object.entries(value)){
       if(!ref(id)||!Array.isArray(row)||row.length<4||row.length>5)continue;
       const [date,score,max,...ids]=row;
-      if(!day(date)||!mark(score,max)||score===max||!ids.every(i=>skills.has(i))||new Set(ids).size!==ids.length)continue;
+      if(!day(date)||!mark(score,max)||score===max||new Set(ids).size!==ids.length||
+          !ids.every(i=>skills.has(i)||window.ExamPractice?.permits(id,max,i)))continue;
       rows.push([id,[date,score,max,...ids]]);
     }
     if(rows.length)return Object.fromEntries(rows.sort((a,b)=>b[1][0]-a[1][0]).slice(0,24));
@@ -174,11 +175,18 @@ window.PersonalReview=(()=>{
     const recent=clean(state.pastFocus)||{};
     for(const key in recent)if(key===id||today-recent[key][0]>=horizon||recent[key][0]>today)delete recent[key];
     const targets=new Set();
-    if(score<max&&result?.score===score&&result.max===max&&Array.isArray(result.parts)&&Array.isArray(meta?.chapters)){
+    if(score<max&&result?.score===score&&result.max===max&&Array.isArray(result.parts)&&
+        Array.isArray(meta?.chapters)&&!meta.locked&&(!meta.id||meta.id===id)){
       const rules=meta.chapters.filter(Number.isInteger).flatMap(n=>operations[n]||[]);
       const gaps=result.parts.filter(p=>mark(p?.score,p?.max)&&p.score<p.max)
         .sort((a,b)=>(b.max-b.score)-(a.max-a.score));
       for(const gap of gaps){
+        const point=window.ExamPractice?.match(id,max,gap);
+        if(point!==undefined){
+          if(point!==null)targets.add(point);
+          if(targets.size>=2)break;
+          continue;
+        }
         const text=words([gap.loss,gap.fix].filter(s=>typeof s==='string').map(s=>s.slice(0,1200)).join(' '));
         const namesSkill=id=>{
           if(id>=144)return false;

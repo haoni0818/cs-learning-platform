@@ -1,6 +1,7 @@
 """Aggregate changes around voluntary peer endorsements. No reader-level API."""
 from fastapi import APIRouter, Depends, Request
 from learning_progress import SCORED_ATTEMPTS_SQL
+import paper_chapters
 
 # Observation unit: one learner and one question. Current published posts
 # only. A vote is a time anchor, never proof of exposure or causality.
@@ -62,9 +63,9 @@ def routes(teacher, budget):
         # The shared student publication table is authoritative. Never suggest
         # an unpublished item just because it exists in the teacher archive.
         rows = await request.app.state.pool.fetch("""
-            SELECT id,topic,max_marks,task_type,paper FROM school_questions
+            SELECT id,topic,max_marks,task_type,paper,fingerprint FROM school_questions
             WHERE id ~ '^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$'
             ORDER BY substr(id,7,2) DESC,id
         """)
-        return {"items": [dict(row) for row in rows]}
+        return {"items": [paper_chapters.public_row(row) for row in rows]}
     return router

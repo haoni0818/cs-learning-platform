@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 from scripts import build_vercel, p3_round_pack, paper_card_pack
+import exam_points
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWS = ROOT / 'scripts/exam_reviews.json'
@@ -45,6 +46,8 @@ def fingerprints():
     for group, names in SOURCES.items():
         data[group] = digest({name: (ROOT / 'deploy/vercel' / (name + '.js')).read_text('utf-8')
                               for name in names})
+    data["Chapter 2–20 exam points"] = digest([data["Chapter 2–20 exam points"],
+                                              json.loads(exam_points.SOURCE.read_text("utf-8"))])
     return data
 
 

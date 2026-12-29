@@ -10,18 +10,80 @@ function topic(i){
     skills:Array.from({length:i<6?4:3},()=>({items:Array(4).fill({})}))};
 }
 const early=JSON.stringify(Array.from({length:18},(_,i)=>topic(i+6)));
+const pointData=fs.readFileSync(path.join(__dirname,'../bank_data/exam_points_v1.json'),'utf8');
 const window={ClassCloud:{g12:false}};
 for(const file of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
   'exam-points','networks','recall','card-plan','week-one','transfer','follow-up','paper-focus',
   'personal-review','weekly-goal','g11-plan','g11-daily']){
   const text=fs.readFileSync(path.join(__dirname,'../deploy/vercel',file+'.js'),'utf8');
-  vm.runInNewContext(text.replace('/*NETWORK_TOPICS*/[]',early),{window},{filename:file+'.js'});
+  vm.runInNewContext(text.replace('/*NETWORK_TOPICS*/[]',early).replace('/*EXAM_BANK*/null',()=>pointData),
+    {window},{filename:file+'.js'});
 }
 const {GuestNetworks:net,GuestRecall:recall,GoalCard:cards,GuestCards:deck,G11Daily:daily}=window;
 const topics=Array.from({length:6},(_,i)=>topic(i)).concat(net.topics);
 const fresh=()=>({days:[],goalCards:{},logs:{},tries:{},sessions:{},cards:{},passed:{}});
 const examSkills=net.skills.filter(id=>id>=272);
 const byId=(a,b)=>a-b;
+
+test('reviewed marks require the correct paper, part, total and cap',()=>{
+  const {match,permits}=window.ExamPractice;
+  const {links,conditional}=JSON.parse(pointData);
+  let checked=0;
+  for(const [id,[total,parts]] of Object.entries(links)){
+    for(const [part,[skill,max]] of Object.entries(parts)){
+      const gap={part:id.split('_').at(-1).toUpperCase()+part,max,score:max-1};
+      assert.equal(match(id,total,gap),skill);
+      assert.equal(match(id,total+1,gap),null);
+      assert.equal(match(id,total,{...gap,max:max+1}),null);
+      assert.equal(match(id,total,{...gap,score:max}),null);
+      assert.equal(match(id,total,{...gap,part:'Q99'+part}),null);
+      assert(permits(id,total,skill));
+      assert(!permits(id,total+1,skill));
+      assert(!permits(id,total,String(skill)));
+      checked++;
+    }
+  }
+  assert.equal(checked,52);
+  for(const [id,[total,parts]] of Object.entries(conditional)){
+    for(const [part,rows] of Object.entries(parts)){
+      const gap={part:id.split('_').at(-1)+part,max:rows[0][1],score:0,loss:'More detail needed.'};
+      assert.equal(match(id,total,gap),null);
+    }
+  }
+});
+
+test('a mixed part uses the stated loss only and skips ambiguous evidence',()=>{
+  const {match}=window.ExamPractice;
+  const choose=loss=>match('9618_s26_12_q2',13,{score:1,max:3,part:'Q2(b)',loss,
+    credit:'Range check',fix:'A format check may also be useful.'});
+  assert.equal(choose('No upper limit check.'),290);
+  assert.equal(choose('Missing date format.'),289);
+  assert.equal(choose('Range check and format check both omitted.'),null);
+  assert.equal(choose('This is incomplete.'),null);
+});
+
+test('only a matching unlocked paper can personalise a future round, with no answer or comment stored',()=>{
+  const review=window.PersonalReview,id='9618_s22_32_q1',s={...fresh(),chapter:3};
+  const meta={id,chapters:[13]};
+  const mark={max:9,score:8,parts:[{part:'Q1(a)',max:7,score:7},
+    {part:'Q1(b)(ii)',score:0,max:1,loss:'private text',fix:'feedback'},
+    {part:'Q1(b)(iii)',score:1,max:1}]};
+  for(const bad of [{...meta,id:'9618_s22_32_q2'},{...meta,locked:true}]){
+    review.note(s,id,50,8,9,bad,mark);
+    assert.equal(s.pastFocus,undefined);
+  }
+  review.note(s,id,50,8,9,meta,mark);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.pastFocus)),{[id]:[50,8,9,316]});
+  assert.equal(review.focus(s,51,[316])?.id,316);
+  assert.equal(review.focus({...s,chapter:2},51,[316]),null);
+  assert.equal(review.focus(s,57,[316]),null);
+  assert.equal(review.clean({[id]:[50,8,9,318]}),undefined);
+  const ids=[60,61,84];
+  review.personalise({state:s,today:51,ids,due:[60],pool:[316]});
+  assert.deepEqual(ids,[60,316,84]);
+  review.note(s,id,52,9,9);
+  assert.equal(s.pastFocus,undefined);
+});
 
 test('the 63 exam cards transfer to distinct skills with 189 complete choice items',()=>{
   assert.equal(topics.length,88);

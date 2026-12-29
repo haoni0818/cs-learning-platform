@@ -21,7 +21,21 @@ window.PastPapers=(()=>{
     b.onclick=fn;
     return b;
   }
+  const chapterReviews=/*PAPER_CHAPTERS*/{};
+  function reviewedPaper(row){
+    // Ignore revised source records and all homework, even in the teacher view.
+    if(!Object.hasOwn(chapterReviews,row.id)||row.locked!==false||
+        Object.hasOwn(window.ClassCloud.paperMaxima||{},row.id))return row;
+    const {marks,fromChapters,chapters,topic,removeTags,addTags}=chapterReviews[row.id];
+    if(row.marks!==marks||!row.topic.startsWith('Chapter '+fromChapters[0]+' · ')||
+        row.chapters.length!==fromChapters.length||!fromChapters.every((c,i)=>row.chapters[i]===c)||
+        !removeTags.every(tag=>row.tags.includes(tag)))return row;
+    const tags=row.tags.filter(tag=>!removeTags.includes(tag));
+    for(const tag of addTags)if(!tags.includes(tag))tags.push(tag);
+    return {...row,topic,chapters:[...chapters],tags};
+  }
   function item(row,teacher,course){
+    row=reviewedPaper(row);
     const {id,marks,topic,chapters,tags}=row;
     if(!/^9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?$/.test(id)||!Number.isInteger(marks)||marks<1||marks>100||
         typeof topic!=='string'||!Array.isArray(chapters)||!Array.isArray(tags))throw Error();
