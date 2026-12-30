@@ -17,9 +17,11 @@ window.TeacherHomeworkSeries=(()=>{
       const current=(junior?window.PaperTeacher:window.G12Teacher).trend();
       if(!current)return {...header,unavailable:true};
       const members=new Map(current.map(r=>[r.code,r]));
+      if(members.size!==current.length)return {...header,unavailable:true};
       const maxima=junior?window.ClassCloud.paperMaxima:
         Object.fromEntries(window.G12Week.items.map(q=>[q.id,q.marks]));
       const entries=Object.entries(maxima);
+      const below=entries.map(()=>0);
       const received=[];
       for(const code of codes){
         const row=members.get(code);
@@ -31,11 +33,12 @@ window.TeacherHomeworkSeries=(()=>{
           if(Object.keys(row.marks).length!==entries.length||!entries.every(([id,max])=>
             Number.isInteger(row.marks[id])&&row.marks[id]>=0&&row.marks[id]<=max))
             return {...header,unavailable:true};
+          entries.forEach(([id,max],i)=>{if(row.marks[id]<max)below[i]++;});
           mark=sum(Object.values(row.marks));
         }
         received.push({code,version:row.version,mark});
       }
-      return {...header,total:sum(Object.values(maxima)),received};
+      return {...header,total:sum(Object.values(maxima)),received,sharedBelow:below.map(n=>n>=2?n:null)};
     }catch{return {...header,unavailable:true};}
   }
 
@@ -73,7 +76,15 @@ window.TeacherHomeworkSeries=(()=>{
         const demonstrated=!unavailable&&!checksUnavailable&&typeof v?.demonstrated==='boolean'?v.demonstrated:null;
         return [code,{submitted,graded,mark:v?.mark??null,max:total,demonstrated}];
       }));
-      return totals({course,key,year,week,title,open,due,startsAt,total,unavailable,checksUnavailable},byCode);
+      const row=totals({course,key,year,week,title,open,due,startsAt,total,unavailable,checksUnavailable},byCode);
+      // Teacher overview only. Keep at most two question numbers and their
+      // shared counts. Never store a student's per-question result here.
+      if(row.graded>=2&&Array.isArray(s.sharedBelow)){
+        row.gaps=s.sharedBelow.map((below,i)=>({question:i+1,below}))
+          .filter(g=>Number.isInteger(g.below)&&g.below>=2&&g.below<=row.graded)
+          .sort((a,b)=>b.below-a.below||a.question-b.question).slice(0,2);
+      }
+      return row;
     }).sort((a,b)=>(a.year??Infinity)-(b.year??Infinity)||a.week-b.week);
   }
 
@@ -82,7 +93,7 @@ window.TeacherHomeworkSeries=(()=>{
     const selected=rows.filter(r=>course==='all'||r.course===course);
     if(!code)return selected;
     return selected.filter(r=>Object.hasOwn(r.byCode,code))
-      .map(r=>totals(r,{[code]:r.byCode[code]}));
+      .map(({gaps,...r})=>totals(r,{[code]:r.byCode[code]}));
   }
   return Object.freeze({load,filter});
 })();

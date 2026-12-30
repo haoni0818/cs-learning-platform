@@ -46,6 +46,37 @@ function dashboard(hash='#revision'){
   return {window,calls,location,find,tab,week,grade,events,picker};
 }
 
+test('class review shows the graded denominator and opens only the chosen class and week',async()=>{
+  const {window,find,calls}=dashboard('');
+  const rows=[2,3].map(week=>({course:'g11',week,year:2026,key:'2026-w'+week,title:'private title',
+    byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:week,below:week}]}));
+  window.TeacherHomeworkSeries.load=async()=>rows;
+  await window.TeacherDashboard.refresh();
+  const card=find('.td-reteach'),select=card.querySelector('select');
+  const text=()=>card.all().map(n=>n.textContent).join(' ');
+  assert.equal(select.value,'2026-w3');
+  assert.match(text(),/Q3 3 of 4 students lost marks/);
+  assert.match(text(),/4 of 5 latest submissions graded/);
+  assert.doesNotMatch(text(),/private|CS-/);
+  select.value='2026-w2';select.onchange();
+  assert.match(text(),/Q2 2 of 4/);
+  assert.equal(calls.length,0);
+  await window.TeacherDashboard.refresh();
+  assert.equal(find('.td-reteach').querySelector('select').value,'2026-w2');
+  const open=find('.td-reteach').querySelector('button');
+  window.WeeklyTeacher.dirty=true;open.onclick();assert.equal(calls.length,0);
+  window.WeeklyTeacher.dirty=false;open.onclick();
+  assert.deepEqual(calls,[['weekly','g11','2026-w2',undefined]]);
+  assert.equal(find('.td-reteach'),undefined);
+
+  const other=dashboard('');
+  other.window.TeacherHomeworkSeries.load=async()=>rows;
+  await other.window.TeacherDashboard.refresh();
+  other.grade('g12');
+  await other.window.TeacherDashboard.refresh();
+  assert.equal(other.find('.td-reteach'),undefined);
+});
+
 test('signed-in #revision opens Homework, previews the exact paper and returns to the selected week',()=>{
   const {window,find,tab,week,calls,location}=dashboard();
   assert.equal(tab('revision').attributes['aria-pressed'],'true');

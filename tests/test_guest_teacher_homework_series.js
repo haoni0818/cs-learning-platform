@@ -3,8 +3,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const fixture=require('./weekly_fixture');
 
-function setup(){
-  const db=fixture([{uid:'test',code:'CS-EEEEEEEE',course:'g11',role:'student'}]);
+function setup(extra=[]){
+  const db=fixture([{uid:'test',code:'CS-EEEEEEEE',course:'g11',role:'student'},...extra]);
   db.docs.get('members/test').fields.preview={booleanValue:true};
   const a=db.members[0].code,b=db.members[1].code,c=db.members[2].code,preview=db.members[4].code;
   const root='classWeeks/g11/sheets',base=n=>root+'/2026-w'+n;
@@ -61,8 +61,60 @@ function setup(){
     {code:preview,version:1,marks:{one:52}}]};
   w.G12Week={items:[{id:'oop',marks:5}]};
   w.G12Teacher={trend:()=>[{code:c,version:2,marks:{oop:3}}]};
-  return {db,a,b,c,preview,base,context,w,check,requested,...w.TeacherHomeworkSeries};
+  return {db,a,b,c,preview,base,context,w,check,requested,submit,...w.TeacherHomeworkSeries};
 }
+
+test('shared gaps count only the latest graded versions, excluding test accounts and pending revisions',async()=>{
+  const {db,a,b,c,preview,w,load,filter,submit}=setup();
+  submit(4,1,[0,0]); // A preview account cannot turn a single miss into a shared gap.
+  submit(2,1,[0,0]); // Another course must never affect this class.
+  const read=async()=>load({course:'g11'});
+  const initial=await read();
+  assert.equal(initial.at(-1).gaps,undefined);
+  const reads=db.log.length;
+  submit(0,2,[2,1]);
+  const complete=await read(),latest=complete.at(-1);
+  assert.equal(db.log.length,2*reads);
+  assert.equal(latest.graded,2);
+  assert.deepEqual(JSON.parse(JSON.stringify(latest.gaps)),[{question:2,below:2}]);
+  assert.doesNotMatch(JSON.stringify(latest.gaps),/CS-|private|marks|version|answers/);
+  assert.ok(!JSON.stringify(latest).includes(c)&&!JSON.stringify(latest).includes(preview));
+  for(const code of [a,b])assert.equal(filter(complete,code).at(-1).gaps,undefined);
+  assert.equal((await load({course:'g12'}))[0].gaps,undefined);
+  submit(1,2);
+  const pending=(await read()).at(-1);
+  assert.equal(pending.gaps,undefined);
+  assert.equal(pending.graded,1);
+  submit(1,2,[2,4]);
+  assert.equal((await read()).at(-1).gaps.length,0);
+  submit(1,3,[1,8]);
+  const invalid=(await read()).at(-1);
+  assert.equal(invalid.unavailable,true);
+  assert.equal(invalid.gaps,undefined);
+});
+
+test('Week 1 follows question order, caps ties at two and uses the same non-preview roster',async()=>{
+  const {a,b,preview,w,load}=setup();
+  w.ClassCloud.paperMaxima={first:2,second:3,third:5,fourth:1};
+  const marks={third:2,fourth:0,second:1,first:2};
+  w.PaperTeacher.trend=()=>[{code:a,version:2,marks},
+    {code:b,version:1,marks:{...marks,first:0}},
+    {code:preview,version:1,marks:{...marks,first:0}}];
+  const first=(await load({course:'g11'}))[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(first.gaps)),[{question:2,below:2},{question:3,below:2}]);
+  assert.equal(first.graded,2);
+});
+
+test('shared gaps are ordered by distinct learners below full marks, with no blank mark treated as zero',async()=>{
+  const {submit,load}=setup([{uid:'third',code:'CS-FFFFFFFF',course:'g11',role:'student'}]);
+  submit(0,2,[0,3]);submit(5,1,[2,3]);
+  const latest=async()=>(await load({course:'g11'})).at(-1);
+  assert.deepEqual(JSON.parse(JSON.stringify((await latest()).gaps)),[{question:2,below:3},{question:1,below:2}]);
+  submit(5,2,['',2]);
+  const malformed=await latest();
+  assert.equal(malformed.unavailable,true);
+  assert.equal(malformed.gaps,undefined);
+});
 
 test('summary reads only the last eight weeks, excludes test accounts and counts the latest receipt once',async()=>{
   const {load,filter,db,a,b,c,preview,base}=setup();

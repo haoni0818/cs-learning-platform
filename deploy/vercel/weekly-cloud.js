@@ -424,18 +424,26 @@ function weekly(course){
           many(base+'/returns',['uid','version','marks']),initialChecks(base,latest,maxima.length)
         ]):[[],new Map()];
         const published=new Map(rows.map(d=>[id(d),d]));
+        // Count a question at most once per roster member. Keep individual
+        // item marks inside this read, including when a newer return is due.
+        const below=maxima.map(()=>0);
         const received=Array.from(latest,([uid,version])=>{
           const f=published.get(docKey(uid,version))?.fields;
           let mark=null;
           if(f){
             need(f.uid.stringValue===uid&&Number(f.version.integerValue)===version);
-            const marks=read(f.marks,'integerValue').map(Number);
+            const marks=read(f.marks,'integerValue').map(value=>{
+              need(typeof value==='string'&&/^\d+$/.test(value));
+              return Number(value);
+            });
             need(marks.length===maxima.length&&marks.every((m,i)=>Number.isInteger(m)&&m>=0&&m<=maxima[i]));
+            marks.forEach((m,i)=>{if(m<maxima[i])below[i]++;});
             mark=marks.reduce((a,b)=>a+b,0);
           }
           return {code:roster.get(uid),version,mark,demonstrated:checks?.get(uid)??null};
         });
-        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null};
+        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null,
+          sharedBelow:below.map(n=>n>=2?n:null)};
       }catch{
         // A single unavailable week is a gap in the chart, never a zero.
         teacher();return {...s,unavailable:true};
