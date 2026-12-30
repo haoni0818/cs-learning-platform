@@ -27,7 +27,7 @@ window.Daily=(()=>{
     return b;
   }
   function artwork(p){
-    const img=node(p,'img','dy-pic');img.src='/ui/trail.svg';img.alt='';
+    const img=node(p,'img','dy-pic');img.src='/ui/trail.svg';img.alt='';img.width=190;img.height=142;
   }
   function mount(p){
     home=node(p,'section','dy dy-home');home.id='today';home.hidden=true;

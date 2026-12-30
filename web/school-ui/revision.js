@@ -62,7 +62,7 @@ window.Revision=(()=>{
     const field=section(dialog,'quick-field');
     icon(field,'search');
     const input=node(field,'input','');
-    input.type='search'; input.placeholder='Search by chapter, year, question or keyword';input.autocomplete='off';
+    input.type='search'; input.placeholder='Search by chapter, year, question or keyword';input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.setAttribute('aria-label','Search the question bank');
     button(field,'Close',()=>dialog.close(),'quick-close');
     const summary=node(dialog,'p','','quick-info');
@@ -250,7 +250,7 @@ window.Revision=(()=>{
     input.id='rv-answer';
     input.required=true;
     input.maxLength=48;
-    input.autocomplete='off';
+    input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';input.enterKeyHint='done';
     input.setAttribute('aria-label','Your answer · '+q.unit);
     input.placeholder='Enter your answer';
     node(form,'span',q.unit,'rv-unit');
