@@ -579,7 +579,7 @@ window.StudyPlan=(()=>{
   }
   const lessonKey=()=>path?.lesson_chapter===2?'chapter2':'chapter1';
   const currentJourney=()=>path?.lesson_chapter===2?path.networks:path?.journey;
-  function goals(host,primary){
+  function goals(host,primary,cardEl,secondary=[]){
     // Use the school's local date. The daily round and the week refresh
     // independently, so never carry yesterday's self-ratings past midnight.
     const latest=week?.days?.at(-1);
@@ -594,28 +594,50 @@ window.StudyPlan=(()=>{
     // Opening a card, a check-in or an assignment cannot complete this goal.
     const rated=day?.cards>0;
     const n=Number(solved)+Number(rated);
-    const panel=add(host,'section','sp-box sp-goals');
-    panel.dataset.done=String(n);
-    panel.setAttribute('aria-label','Daily goals');
-    const head=heading(panel,n===2?'Both goals complete!':n===1?'One goal left':'Daily goals');
-    const tally=add(head,'span','sp-goal-count',day?n+' / 2':'– / 2');
-    tally.setAttribute('role','status');
-    tally.setAttribute('aria-label',day?n+' of 2 daily goals complete':'Daily progress unavailable');
-    icon(tally,n===2?'confetti':'flag');
-    const track=div(panel,'sp-goal-track');
-    track.setAttribute('aria-hidden','true');
-    for(let i=0;i<2;i++)add(track,'span',i<n?'earned':'');
-    // The Today main card above is the one action entry; goals are
-    // compact progress status. Completed goals keep a small Review /
-    // Another link; without the main card rows stay actionable.
+    // Merged into the Today main card (Aaron 2026-12-30): no separate
+    // Daily goals panel repeating the primary task. Progress becomes
+    // one small status line inside the card (the check-in strip above
+    // carries week/28-day consistency); only the non-primary goal
+    // keeps a secondary row, completed goals a small Review / Another
+    // link. Without the main card the panel stays as fallback.
+    const merged=!!cardEl;
+    let panel;
+    if(merged){
+      panel=div(cardEl,'tt-goals sp-goals-merged');
+      panel.dataset.done=String(n);
+      const status=add(panel,'p','tt-goals-status',
+        'Daily goals '+(day?n+' / 2':'– / 2')+
+        (n===2?' · Both complete':n===1?' · One goal left':''));
+      status.setAttribute('role','status');
+      status.setAttribute('aria-label',day?n+' of 2 daily goals complete':
+        'Daily progress unavailable');
+    }else{
+      panel=add(host,'section','sp-box sp-goals');
+      panel.dataset.done=String(n);
+      panel.setAttribute('aria-label','Daily goals');
+      const head=heading(panel,n===2?'Both goals complete!':n===1?'One goal left':'Daily goals');
+      const tally=add(head,'span','sp-goal-count',day?n+' / 2':'– / 2');
+      tally.setAttribute('role','status');
+      tally.setAttribute('aria-label',day?n+' of 2 daily goals complete':'Daily progress unavailable');
+      icon(tally,n===2?'confetti':'flag');
+      const track=div(panel,'sp-goal-track');
+      track.setAttribute('aria-hidden','true');
+      for(let i=0;i<2;i++)add(track,'span',i<n?'earned':'');
+    }
+    // Due-flashcard candidates (kind cards, id cards) are a different
+    // action from the One flashcard goal, so they never suppress it.
+    const inCard=id=>merged&&(id==='daily'?
+      primary?.kind==='daily'||secondary.some(i=>i.kind==='daily'):
+      primary?.id==='goal-card'||secondary.some(i=>i.id==='goal-card'));
     const mission=(id,art,name,hint,action,done,run)=>{
-      const row=div(panel,'sp-mission');
+      if(inCard(id)&&!done)return;
+      const row=div(panel,'sp-mission'+(merged&&done?' is-compact':''));
       row.dataset.goal=id;
       row.dataset.done=String(done);
       const img=add(row,'img','sp-goal-art');img.src='/ui/'+art+'.svg';img.alt='';
       const copy=add(row,'span','sp-goal-copy');
-      add(copy,'strong','',name);
-      add(copy,'small','',hint);
+      if(merged&&done)add(copy,'small','',name+' · '+hint);
+      else{add(copy,'strong','',name);add(copy,'small','',hint);}
       if(done||!window.TodayTask||primary?.kind!==id){
         const b=button(row,action,'sp-goal-action sp-goal-link',async()=>{
           if(b.hasAttribute('aria-busy')||!visible())return;
@@ -898,7 +920,7 @@ window.StudyPlan=(()=>{
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
     // P0-5: one main task first (docs/TODAY-TASK.md). Goals/homework cards
     // below stay as detail; Self-study remains the folded "other choices".
-    let todayPrimary=null;
+    let todayPrimary=null,todayCardEl=null;
     if(window.TodayTask){
       const host=div(queue,'sp-main-task');primary.before(host);
       const list=[];
@@ -924,9 +946,9 @@ window.StudyPlan=(()=>{
       todayPrimary=window.TodayTask.plan({candidates:list,
         context:{allDone:done,isNew:!path&&!today,
           nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}});
-      window.TodayTask.render(host,todayPrimary,item=>item.open?.());
+      todayCardEl=window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
-    goals(primary,todayPrimary?.primary);
+    goals(primary,todayPrimary?.primary,todayCardEl,todayPrimary?.secondary||[]);
     homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.
@@ -1015,6 +1037,14 @@ window.StudyPlan=(()=>{
       view.querySelector('.tf-select')?.focus({preventScroll:true});
     }else if(focused?.matches('.sp-self>summary,.sp-connections>summary')){
       view.querySelector(focused.closest('.sp-self')?'.sp-self>summary':'.sp-connections>summary')?.focus({preventScroll:true});
+    }else if(focused?.matches('.tt-next-item,.tt-cta,.sp-goal-link')){
+      // The same task may move between After that, the goal row and the
+      // primary CTA across redraws; follow it by task/goal id.
+      const task=focused.dataset.task||focused.closest('[data-goal]')?.dataset.goal;
+      const target=task&&(view.querySelector('.tt-cta[data-task="'+task+'"]')||
+        view.querySelector('.tt-next-item[data-task="'+task+'"]')||
+        view.querySelector('[data-goal="'+task+'"] .sp-goal-link'));
+      (target||view.querySelector('.tt-cta'))?.focus({preventScroll:true});
     }else if(focused){
       const same=[...view.querySelectorAll('button')].find(b=>b.className===focused.className&&
         b.dataset.question===focused.dataset.question&&

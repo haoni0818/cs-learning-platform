@@ -20,3 +20,10 @@
 .tt-card .tt-next-item small{color:var(--tt-muted,var(--muted,#4b5a53));white-space:nowrap}
 .tt-deferred{margin:12px 0 0;font-size:.9rem;color:var(--tt-muted,var(--muted,#4b5a53))}
 @media (max-width:480px){.tt-card{padding:16px}.tt-card .tt-cta{width:100%}}
+/* Goals merged into the main card: one small status line plus at most
+   one secondary row, never a second banner repeating the primary. */
+.tt-goals{margin-top:16px;padding-top:12px;border-top:1px solid var(--tt-border,var(--border,#d8e2dc))}
+.tt-goals-status{margin:0;font-size:.85rem;font-weight:600;color:var(--tt-muted,var(--muted,#4b5a53));
+  font-variant-numeric:tabular-nums}
+.tt-goals .goal-row,.tt-goals .sp-mission{border:1px solid var(--tt-border,var(--border,#d8e2dc))}
+.tt-goals .goal-row.is-compact,.tt-goals .sp-mission.is-compact{padding:6px 12px;background:transparent}

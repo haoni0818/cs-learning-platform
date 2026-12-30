@@ -1417,7 +1417,7 @@
     refresh();
     return refresh;
   }
-  function goals(today,done,plan,primary){
+  function goals(today,done,plan,primary,cardEl,secondary=[]){
     const card=todayCard(today);
     const scope=plannedDay(today)?.scope||state;
     const paused=state.sessions.daily;
@@ -1425,30 +1425,52 @@
     const size=paused?.ids.length||(done?rows?.length??3:plan.ids.length);
     const count=Number(done)+Number(card.done);
     const available=size?2:1;
-    const banner=add(app,'section','banner day-goals');
-    banner.setAttribute('aria-label','Today’s goals');
-    banner.dataset.scene=sceneProgress().choice;
-    art(banner,banner.dataset.scene);
-    const copy=add(banner,'div','goal-copy');
-    const top=add(copy,'div','goal-head');
-    add(top,'h2','',count===available?'Day complete!':'Today’s goals');
-    const total=add(top,'strong','goal-count',count+' / '+available);
-    total.setAttribute('aria-label',count+' of '+available+' goals complete');
-    // The Today main card above is the one action entry; goals below are
-    // compact progress status, not a second copy of the same buttons.
-    // Completed goals keep a small link (View answers / Retry / View
-    // card); without the main card the rows stay actionable as fallback.
+    // Merged into the Today main card (Aaron 2026-12-30): no separate
+    // Today's goals banner repeating the primary task. Progress and
+    // consistency become one small status line inside the card; only the
+    // non-primary goal keeps a secondary row, completed goals keep a
+    // small link. Without the main card the banner stays as fallback.
+    const merged=!!cardEl;
+    let copy;
+    if(merged){
+      copy=add(cardEl,'div','tt-goals');
+      const rhythm=window.GoalWeek?.consistency(today,state.days,cardDays());
+      const status=add(copy,'p','tt-goals-status',
+        'Today’s goals '+count+' / '+available+(rhythm?.totalDays?
+          (rhythm.weekGoal===0?' · Holiday week — no goal':
+            ' · This week '+rhythm.weekDone+'/'+rhythm.weekGoal)+
+          ' · '+rhythm.last28+' of last 28 days':''));
+      status.setAttribute('aria-label',count+' of '+available+' goals complete');
+    }else{
+      const banner=add(app,'section','banner day-goals');
+      banner.setAttribute('aria-label','Today’s goals');
+      banner.dataset.scene=sceneProgress().choice;
+      art(banner,banner.dataset.scene);
+      copy=add(banner,'div','goal-copy');
+      const top=add(copy,'div','goal-head');
+      add(top,'h2','',count===available?'Day complete!':'Today’s goals');
+      const total=add(top,'strong','goal-count',count+' / '+available);
+      total.setAttribute('aria-label',count+' of '+available+' goals complete');
+    }
+    // A goal already named by the main card (primary or After that) is
+    // never listed again below it.
+    const inCard=key=>merged&&(key==='daily'?
+      primary?.kind==='daily'||secondary.some(i=>i.kind==='daily'):
+      primary?.id==='goal-card'||secondary.some(i=>i.id==='goal-card'));
     const task=(key,name,detail,complete,next,go,link)=>{
+      if(inCard(key)&&!complete)return null;
+      if(inCard(key)&&(primary?.id==='retry'||secondary.some(i=>i.id==='retry')))return null;
       const actionable=complete||link||!window.TodayTask;
-      const row=add(copy,'div','goal-row'+(complete?' is-done':next?' is-next':''));
+      const row=add(copy,'div','goal-row'+(complete?' is-done':next?' is-next':'')+
+        (merged&&complete?' is-compact':''));
       row.dataset.goal=key;
       const mark=add(row,'span','goal-icon');
       mark.setAttribute('aria-hidden','true');
       if(complete)lineIcon(mark,'check');
       else art(mark,key==='daily'?'bit-stack':'cards');
       const words=add(row,'span','goal-words');
-      add(words,'strong','',name);
-      add(words,'small','',detail);
+      if(merged&&complete)add(words,'small','',name+' · '+detail);
+      else{add(words,'strong','',name);add(words,'small','',detail);}
       if(actionable){
         const b=button(row,'goal-link',link||detail.split(' · ').at(-1),()=>
           today===day()?go():home());
@@ -1499,18 +1521,19 @@
     }
     if(count===2){
       dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
-        note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,go:()=>today===day()?dailyGo():home()}):optionalReview(copy,today,daily.querySelector('.goal-link')||daily);
+        note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,go:()=>today===day()?dailyGo():home()}):optionalReview(copy,today,daily?.querySelector('.goal-link')||daily||copy);
     }
     // A homework return can reserve a question and change which flashcard
     // is safe to show. Update the two existing labels without moving focus.
-    if(!paused&&!done&&size)return ()=>{
-      if(!daily.isConnected||today!==day()||state.sessions.daily)return;
+    if(!paused&&!done&&size&&(daily||memory))return ()=>{
+      if(today!==day()||state.sessions.daily)return;
+      if(daily&&!daily.isConnected)return;
       const describe=(row,name,text)=>{
         row.querySelector('.goal-words small').textContent=text;
         row.setAttribute('aria-label',name+'. '+text);
       };
-      describe(daily,title,detail(skillPlan(today,false)));
-      if(!card.done)describe(memory,'One flashcard',cardText(todayCard(today)));
+      if(daily)describe(daily,title,detail(skillPlan(today,false)));
+      if(memory&&!card.done)describe(memory,'One flashcard',cardText(todayCard(today)));
     };
   }
   function guideStep(){
@@ -1631,7 +1654,7 @@
     }
     // P0-5: one main task first, same engine/rule table as the school
     // surface (docs/TODAY-TASK.md). Goals and tabs below stay as detail.
-    let todayPrimary=null;
+    let todayPrimary=null,todayCardEl=null;
     if(window.TodayTask){
       const list=[];
       // Pass every due verification: TodayTask.plan applies the cap and
@@ -1667,9 +1690,10 @@
         allDone:daily.allDone&&!list.length,
         isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
         returning:lastDay!==null&&lastDay<today-1&&!done}});
-      window.TodayTask.render(app,todayPrimary,item=>item.open?.());
+      todayCardEl=window.TodayTask.render(app,todayPrimary,item=>item.open?.());
     }
-    const refreshPlan=goals(today,done,planToday,todayPrimary?.primary);
+    const refreshPlan=goals(today,done,planToday,todayPrimary?.primary,
+      todayCardEl,todayPrimary?.secondary||[]);
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
