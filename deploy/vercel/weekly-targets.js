@@ -45,6 +45,12 @@ window.WeeklyTargets=(()=>{
     if(!row)return [];
     const bank=window.GuestNetworks;
     return row.slice(1).map(([id,...indices])=>{
+      // A programming skill can include several distinct operations. Only
+      // expand each approved example to its partner in the installed bank.
+      if(course==='g12'){
+        const pairs=indices.map(i=>bank?.programmingPair?.(id,i));
+        for(const i of pairs)if(Number.isInteger(i)&&i>=0&&!indices.includes(i))indices.push(i);
+      }
       // Chapter 1 comes from bank.json, other chapters from the installed bank.
       if(id>=24&&bank?.variantCount){
         const count=bank.variantCount(id);
