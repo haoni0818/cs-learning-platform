@@ -95,6 +95,13 @@ test('an independent BCD encoding does not retire a decoding gap, and vice versa
   const status={version:2,returnedDay:100,gaps:[
     {id:encode,skill:3,mark:6,max:7},{id:decode,skill:3,mark:5,max:6}]};
   assert.equal(plan.target(status,saved,104,mix).paper,decode);
+  const round={day:104,ids:mix,variants:{3:17}};
+  assert.equal(plan.resume(status,round,104).paper,decode);
+  assert.equal(plan.resume(status,{...round,variants:{3:20}},104).paper,encode);
+  assert.equal(plan.resume({...status,gaps:status.gaps.slice(0,1)},round,104),null);
+  assert.equal(plan.resume(status,{...round,weeklySkill:3},104),null);
+  assert.equal(plan.resume(status,{...round,variants:{3:0}},104),null);
+  assert.equal(plan.resume(status,round,105),null);
   assert.equal(plan.walkthrough(decode,3),2);
   assert.equal(plan.walkthrough(encode,3),undefined);
   assert.equal(plan.walkthrough(decode,5),undefined);

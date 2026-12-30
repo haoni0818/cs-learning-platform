@@ -232,6 +232,7 @@ window.ExamLayout=(()=>{
     el.classList.add('exam-input');
     el.inputMode='numeric';
     if(width>8)el.parentElement.classList.add('exam-long');
+    if(width===12)el.parentElement.classList.add('exam-twelve');
   }
   function answer(el,item){
     if(item.format==='binary'||/^\d+ bits$/.test(item.format))
