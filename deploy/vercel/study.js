@@ -3211,15 +3211,15 @@
           (missed.length?'Try this card again tomorrow.':'You recalled the idea.');
         if(!done&&size)button(actions,'primary',(state.sessions.daily?'Resume':'Start')+
           (size<3?' daily practice':' daily three'),()=>start('daily'));
-        if(!done||!offerDailyFix(actions))button(actions,done?'primary':'exit','Back to today',home);
+        if(!done||!offerDailyFix(actions))button(actions,done?'primary':'exit','Back to today',backToToday);
       });
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
     add(end,'h2',unlock?'unlocked':'',unlock?'Weekly review unlocked!':
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
-    // The week and completion badges stay on Today. Here, keep the first
-    // result visible beside the actions that can correct specific misses.
+    // Corrections preserve the original score. Show the weekly receipt
+    // only after the second goal, including a goal from another device.
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'||slot.startsWith('skills-')&&!session.optional?' on the first try':session.optional?' · Schedule unchanged':''));
     const pick=teacherPicks.get(session);
@@ -3272,13 +3272,19 @@
   // typed. Leave the score, rating form and its submit handler mounted.
   const goalResults=new WeakMap();
   function goalActions(end,render){
-    if(!profiles.onOtherGoal)return render(end);
+    function draw(host){
+      if(profiles.cloud&&state.days.includes(session.day)&&Number.isInteger(state.goalCards?.[session.day])){
+        window.WeeklyGoal?.completion?.(host,session.day,add);
+      }
+      render(host);
+    }
+    if(!profiles.onOtherGoal)return draw(end);
     const actions=add(end,'div','goal-actions');
-    render(actions);
+    draw(actions);
     goalResults.set(end,()=>{
       const focused=actions.contains(document.activeElement)?document.activeElement.textContent:null;
       actions.replaceChildren();
-      render(actions);
+      draw(actions);
       if(focused!==null){
         const buttons=[...actions.querySelectorAll('button:not([hidden])')];
         (buttons.find(b=>b.textContent===focused)||buttons[0])?.focus({preventScroll:true});
@@ -3324,12 +3330,12 @@
     const message=add(box,'div','end-fix-note');
     message.setAttribute('role','status');
     const retry=button(box,'primary','',()=>{
-      if(day()!==d||!left())return home();
+      if(day()!==d||!left())return backToToday();
       openDay(d,'fix',{fromResults:true,onReturn(){
         if(box.isConnected)refresh();
       }});
     });
-    const back=button(box,'exit','Back to today',home);
+    const back=button(box,'exit','Back to today',backToToday);
     function refresh(){
       const n=left();
       const count=missed.length-n;
@@ -3425,7 +3431,7 @@
     }
     if(slot==='daily'&&!todayCard(day()).done){
       button(end,'primary','Next · One flashcard',startGoalCard);
-      button(end,'exit','Back to today',home);
+      button(end,'exit','Back to today',backToToday);
       return;
     }
     if(slot==='daily'&&missed.length&&offerDailyFix(end))return;
@@ -3446,7 +3452,8 @@
         .map(id=>[id,session.variants[id]]));
       rebuildSession(k,missed,'Review',[],false,true,frozen);
     });
-    button(end,missed.length?'exit':'primary',fromGoalReview?'Back to today':'Back to practice',home);
+    const goHome=slot==='daily'||fromGoalReview;
+    button(end,missed.length?'exit':'primary',goHome?'Back to today':'Back to practice',goHome?backToToday:home);
   }
   function matches(q,answer){
     return ['binary','hex','letter','choice'].includes(q.format)?answer===q.answer:Number(answer)===Number(q.answer);

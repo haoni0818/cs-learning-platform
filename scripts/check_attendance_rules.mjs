@@ -81,9 +81,11 @@ const pack=(week,target,days,rounds=[])=>({fields:{
 const path=week=>db+'/attendanceWeeks/'+week+'/records';
 const signed=async(a,day)=>{
   await a.writeGoals(day,true,false);
+  assert.equal(a.confirmedDays(),undefined);
   assert.equal((await a.attendance()).days.length,0);
   requests=[];
   await a.writeGoals(day,false,true);
+  assert.equal(a.confirmedDays(),1);
   assert.deepEqual(commits().map(batch=>batch.length),[2]);
   assert.deepEqual(commits()[0][0].updateMask.fieldPaths,['card']);
 };
@@ -144,15 +146,18 @@ try{
   const [copy1,copy2]=await Promise.all([s.checkIn(monday+1,proof('b')),second.checkIn(monday+1,proof('b'))]);
   assert.deepEqual(plain(copy1.days),plain(copy2.days));
   assert.deepEqual(plain(copy1.days.map(v=>v.kind)),['makeup','makeup','normal']);
+  assert.equal(s.confirmedDays(),3);
   assert.equal((await s.checkIn(monday+1,proof('b'))).days.length,3);
   requests=[];
   dropReceipt=true;
   await assert.rejects(d.writeGoals(wednesday,true,true));
+  assert.equal(d.confirmedDays(),undefined);
   assert.equal(dropReceipt,false);
   assert.deepEqual(commits().map(batch=>batch.length),[2]);
   const stored=await api(path(monday)+'/'+demo.uid,'GET',demo.bearer);
   assert.equal(stored.fields.days.mapValue.fields['d'+wednesday].integerValue,String(wednesday));
   await d.writeGoals(wednesday,true,true);
+  assert.equal(d.confirmedDays(),1);
   assert.equal(commits().length,1);
   await api(db+'/dailyStatus/'+peer.uid,'PATCH',peer.bearer,{fields:{card:num(wednesday),daily:num(wednesday)}});
   requests=[];
@@ -172,6 +177,7 @@ try{
 
   const saturday=monday+5;
   await clock(saturday*day-offset+60000);
+  assert.equal(s.confirmedDays(),undefined);
   const other=await signIn(student);
   await other.writeGoals(saturday,true,true);
   await assert.rejects(other.checkIn(saturday-1,proof('c')));
