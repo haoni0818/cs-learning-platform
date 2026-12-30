@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), content=$('content');
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const add=(parent,...children)=>{parent.append(...children);return parent;};
 const notice=s=>{$('notice').textContent=s;};
-async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const v=await r.json();if(!r.ok)throw Error(v.error||'Request failed');return v;}
+async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const v=await r.json().catch(()=>null);if(!r.ok)throw Error(v?.error||'Request failed (HTTP '+r.status+')');if(v===null)throw Error('Request failed (HTTP '+r.status+')');return v;}
 function action(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){notice(e.message);}finally{b.disabled=false;}};return b;}
 function field(name,type,value){const l=el('label',name), i=el(type);i.value=value??'';l.append(i);return [l,i];}
 function heading(text){content.append(el('h2',text));}
@@ -49,20 +49,20 @@ function classOverview(data){
 let activityTimer;
 const draftControllers=new Map();
 function bindDraft(q,ed,help,saved,activity,status){
- let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false;
+ let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
- last=JSON.stringify(snapshot());status.textContent=saved?'Saved on server':'No unsaved changes';
- function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last)return;status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;status.textContent='Saved on server';}catch(e){status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
+ last=JSON.stringify(snapshot());status.textContent=clean;
+ function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';}catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
  function changed(){if(disposed)return;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
- const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;last=JSON.stringify(snapshot());status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
+ const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
 }
 async function flushDrafts(){await Promise.all([...draftControllers.values()].map(c=>c.flush()));}
 function clearDrafts(){for(const d of draftControllers.values())d.dispose();draftControllers.clear();}
 window.addEventListener('beforeunload',e=>{if([...draftControllers.values()].some(c=>c.dirty())){e.preventDefault();e.returnValue='';}});
 
-async function render(){await flushDrafts();clearDrafts();clearInterval(activityTimer);const data=await api('/api/view');resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
+async function render(){await flushDrafts();const data=await api('/api/view');clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
  if(data.role==='teacher'){
   $('heading').textContent='Teacher review';$('subtitle').textContent='Review submissions and publish marks. Agent suggestions are not grades.';
   const pending=data.attempts.filter(a=>a.score===null).length;
@@ -134,17 +134,17 @@ async function refreshHistory(){const data=await api('/api/view');drawHistory(da
 
 function tutorPanel(a){
  const details=el('details',undefined,'tutor');const summary=el('summary','Discuss this answer · Tutor demo');const body=el('div');const messages=el('div');const [label,input]=field('Ask a question about your submitted answer','textarea','');input.maxLength=2000;
- add(body,el('p','Scripted local demo: hints are not AI feedback or marks. Do not enter personal information.','muted'),messages,label,action('Send',async()=>{if(!input.value.trim())throw Error('Write a question first.');await api('/api/tutor',{attempt_id:a.id,message:input.value});input.value='';await load();}));
+ add(body,el('p','Scripted local demo: hints are not AI feedback or marks. Do not enter personal information.','muted'),messages,label,action('Send',async()=>{const message=input.value;if(!message.trim())throw Error('Write a question first.');await api('/api/tutor',{attempt_id:a.id,message});if(input.value===message)input.value='';await load();}));
  async function load(){const data=await api('/api/tutor?attempt_id='+encodeURIComponent(a.id));messages.replaceChildren();for(const t of data.turns){messages.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));}}
  details.ontoggle=()=>{if(details.open)load().catch(e=>notice(e.message));};add(details,summary,body);return details;
 }
 
 // One floating voice control, one active question context, one persistent thread per student/question.
 const tutorInstances=new Map();
-let currentQuestion=null, voiceController=null, speechOwner=null;
+let currentQuestion=null, voiceController=null, speechOwner=null, voiceMount=null;
 const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 function stopSpeech(){if(speechOwner&&synth)synth.cancel();speechOwner=null;}
-function resetVoice(){voiceController?.destroy();voiceController=null;stopSpeech();currentQuestion=null;}
+function resetVoice(){voiceController?.destroy();voiceController=null;voiceMount=null;stopSpeech();currentQuestion=null;}
 function selectQuestion(id){if(!tutorInstances.has(id)||voiceController?.running)return;currentQuestion=id;voiceController?.setQuestion(id);updateVoiceContext();}
 function renderTurns(node,turns){node.replaceChildren();for(const t of turns){if(t.source==='voice_unverified'){node.append(el('p',t.question,'chat-user'));}else{node.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));}}node.scrollTop=node.scrollHeight;}
 function speak(text,lang,owner,done){if(!synth){done();return;}stopSpeech();speechOwner=owner;const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.onend=u.onerror=()=>{if(speechOwner!==owner)return;speechOwner=null;done();};synth.speak(u);}
@@ -171,12 +171,13 @@ function questionTutorPanel(q,ed,external=false){
  let busy=false,version=0;
  async function load(){const token=++version;const result=await api('/api/question-tutor?question_id='+encodeURIComponent(q.id));if(token===version)renderTurns(messages,result.turns);return result.turns;}
  async function send(message){if(external&&!consent.checked)throw Error('Confirm synthetic demo consent first.');if(busy)throw Error('Tutor is already replying.');if(!message.trim())throw Error('Write or say a question first.');busy=true;const sent=snapshot(),data=JSON.parse(sent);clearAnnotations();transfer.hidden=true;transfer.replaceChildren();try{const result=await api('/api/question-tutor',{question_id:q.id,message,...data,synthetic_demo_consent:external&&consent.checked});await load();showAnnotations(result.observations,sent,result.worked_example);if(result.transfer_practice&&tutorInstances.has(result.transfer_practice.question_id)){transfer.hidden=false;add(transfer,el('p','Ready to check your understanding? Try a different question of this type without tutor help.'),action('Try a new independent question',()=>{if(voiceController?.running)throw Error('End the voice session first.');openPracticeQuestion(result.transfer_practice.question_id);},'secondary'));}refreshPlan().catch(()=>{});return result;}finally{busy=false;}}
- const sendButton=action('Send text',async()=>{if(voiceController?.running)throw Error('Stop voice before sending text.');const result=await send(input.value);input.value='';if(read.checked)speak(result.reply,lang.value,`text:${q.id}`,()=>{});});
+ const sendButton=action('Send text',async()=>{if(voiceController?.running)throw Error('Stop voice before sending text.');const message=input.value;const result=await send(message);if(input.value===message)input.value='';if(read.checked)speak(result.reply,lang.value,`text:${q.id}`,()=>{});});
  details.addEventListener('toggle',()=>{if(details.open){selectQuestion(q.id);load().catch(e=>notice(e.message));}});
  add(details,summary,el('p',(external?'External AI synthetic demo. ':'Local scripted demo. ')+'The tutor sees the current draft, reviewed learning evidence and latest submitted answer, not the hidden rubric. Do not enter personal information. Selected tutor replies may be reviewed by the teacher for teaching-quality evaluation.','muted'),messages,annotations,transfer,label,...(external?[consentLabel]:[]),add(el('div',undefined,'row'),sendButton,readLabel,lang,action('Stop audio',stopSpeech,'secondary')));panel.append(details);
  tutorInstances.set(q.id,{q,panel,details,load,send,draft,ed});return panel;
 }
 function mountVoice(questions,liveAvailable){
+ voiceMount=[questions,liveAvailable];
  if(liveAvailable)return mountLiveVoice(questions);
  const button=el('button','🎙 Voice tutor','global-voice');button.type='button';button.setAttribute('aria-haspopup','dialog');
  const dialog=el('dialog',undefined,'voice-dialog');dialog.setAttribute('aria-label','Voice tutor');const title=el('h2','Voice tutor');const description=el('p','Choose a question. Speech is transcribed, sent to the same question tutor, and read back aloud. This is a turn-based local demo, not a live AI model.','muted');
@@ -212,12 +213,13 @@ function mountLiveVoice(questions){
  function setQuestion(id){if(!running&&tutorInstances.has(id)){select.value=id;showPreview();controls();}}
  select.onchange=()=>{chooseVoiceQuestion(select.value);showPreview();controls();};check.onchange=controls;
  button.onclick=()=>{if(currentQuestion)setQuestion(currentQuestion);if(!dialog.open)dialog.showModal();controls();};
- start.onclick=()=>{if(start.disabled)return;showPreview();running=true;stopSpeech();controls();text.textContent='';state.textContent='Connecting…';const id=select.value;transport=new LiveTutorTransport({request:api,onState:s=>state.textContent=s,onCaption:s=>{text.textContent=s;text.scrollTop=text.scrollHeight;},onFinish:s=>{running=false;state.textContent=s;controls();tutorInstances.get(id)?.load().catch(()=>{});refreshPlan().catch(()=>{});}});const t=tutorInstances.get(id);transport.connect(id,t.draft.value,audio,JSON.parse(JSON.stringify(t.ed.payload())));};
+ start.onclick=()=>{if(start.disabled)return;showPreview();running=true;stopSpeech();controls();text.textContent='';state.textContent='Connecting…';const id=select.value;const session=new LiveTutorTransport({request:api,onState:s=>{if(transport===session)state.textContent=s;},onCaption:s=>{if(transport!==session)return;text.textContent=s;text.scrollTop=text.scrollHeight;},onFinish:s=>{if(transport!==session)return;running=false;state.textContent=s;controls();tutorInstances.get(id)?.load().catch(()=>{});refreshPlan().catch(()=>{});}});transport=session;const t=tutorInstances.get(id);transport.connect(id,t.draft.value,audio,JSON.parse(JSON.stringify(t.ed.payload())));};
  stop.onclick=()=>transport?.stop();close.onclick=()=>dialog.close();dialog.addEventListener('cancel',e=>{if(running){e.preventDefault();transport?.stop();}});
  add(dialog,el('h2','Live AI tutor'),el('p','AI voice, not your human teacher. This is a synthetic-data prototype. The tutor sees a snapshot of the answer when you start; end the call before changing your draft.','muted'),select,preview,consent,state,audio,text,add(el('div',undefined,'row'),start,stop,close));decorateVoiceButton(button);document.body.append(button,dialog);controls();updateVoiceContext();
  voiceController={get running(){return running;},setQuestion,destroy(){transport?.stop();dialog.remove();button.remove();}};
 }
-window.addEventListener('pagehide',resetVoice);
+window.addEventListener('pagehide',()=>{const mount=voiceMount,question=currentQuestion;resetVoice();voiceMount=mount;currentQuestion=question;});
+window.addEventListener('pageshow',e=>{if(e.persisted&&voiceMount&&!voiceController){mountVoice(...voiceMount);if(currentQuestion)selectQuestion(currentQuestion);}});
 render().catch(e=>notice(e.message));
 
 /* Teacher-only observational strategy review; no learner emotion inference. */

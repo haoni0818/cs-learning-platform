@@ -137,6 +137,7 @@ window.TopicNotes=(()=>{
         add(item,'p','',question);
         if(example)add(item,'p','tn-example',example);
         const input=add(item,'textarea','tn-attempt');
+        input.maxLength=4000;input.autocomplete='off';
         input.placeholder='Write your answer first…';
         input.setAttribute('aria-label','Your answer to: '+question);
         const reveal=button(item,'Show answer','tn-reveal',async()=>{
