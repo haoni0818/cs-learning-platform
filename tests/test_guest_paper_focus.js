@@ -278,6 +278,31 @@ test('a returned mark only uses completed later days inside the rolling week',()
   assert.deepEqual(result(state),none);
 });
 
+test('paper feedback recognises only the latest matching Daily retry and reopens on another miss',()=>{
+  const js=source('deploy/vercel/study.js'),paper='9618_w23_12_q3';
+  const miss=index=>[{id:3,index,total:1,correct:false,hintUsed:false}];
+  const state={days:[101],logs:{101:miss(16)}};
+  const render=vm.runInNewContext(js.slice(js.indexOf('  function paperCheck('),js.indexOf('  function paperMistakes('))+
+    '\npaperCheck',{window,profiles:{cloud:true},day:()=>103,state,add:(out,tag,cls,text)=>{
+      assert(!cls.includes('checked'));if(text)out.push(text);return out;
+    }});
+  const label=(place='book')=>{const out=[];render(out,3,100,place,paper);return out.join(' ');};
+  const remember=(index,ok,via)=>window.GuestRecall.remember(state,3,index,ok,via);
+  remember(16,false,4);remember(16,true,4);
+  assert.match(label(),/Try again/); // Practice alone is not evidence of a Daily correction.
+  remember(16,false,1);remember(16,true,4);
+  assert.match(label(),/Daily question corrected on retry/);
+  assert.match(label('paper'),/Daily question corrected on retry/);
+  assert.equal(plan.recall(state,3,100,103,paper).status,'miss');
+  assert.equal(state.logs[101][0].correct,false);
+  state.days.push(102);state.logs[102]=miss(17);remember(17,false,1);
+  assert.match(label(),/Try again/);
+  remember(17,true,4);
+  assert.match(label(),/corrected on retry/);
+  remember(17,false,4);
+  assert.match(label(),/Try again/);
+});
+
 test('independent days count once and retained needs different examples',()=>{
   const state=history([101,0],[102,0],[103,8],[104,0]);
   assert.deepEqual(result(state,0,100,102),{status:'independent',day:102,count:2,fresh:false});
