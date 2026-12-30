@@ -37,6 +37,9 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Syntax and grammar | 9618/31/M/J/25 Q7, pp. 8–9 | Specify the permitted characters, their order and which groups may repeat. Keep case and punctuation visible. |
 | Message security | 9618/31/M/J/26 Q8(a–b), p. 9 | Identify the sender, recipient and purpose before asking which key is used. |
 | Graphs and neural networks | 9618/31/M/J/25 Q10(a–b), p. 11 | Identify the meaning of each edge or layer. A weighted sum is a teaching exercise. Supply its rule and bias explicitly. |
+| Network topology | 9618/13/M/J/23 Q2(b), p. 3 and 9618/11/M/J/24 Q8(a), p. 16 | Ask about a single property or failure. For counting exercises specify a full mesh, one two-way link per pair, and whether the count is per device or for the whole network. |
+| Switch, bridge, access point and router | 9618/11/O/N/23 Q2(a–b), p. 4 and 9618/12/M/J/22 Q9(a), p. 13 | Give the LAN boundary, active ports and forwarding table entries needed for a single decision. Distinguish the device interface from the access point and the frame destination from the packet destination. |
+| IP addressing | 9618/11/M/J/24 Q8(b), p. 16, 9618/12/O/N/23 Q7(d), p. 12 and 9618/13/M/J/23 Q2(e), p. 4 | Preserve all address groups and distinguish scope from allocation. A subnet exercise checks one decision, such as identifying a host ID or excluding the network and broadcast addresses from usable hosts. |
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.
 
