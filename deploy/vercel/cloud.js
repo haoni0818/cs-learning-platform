@@ -595,18 +595,23 @@ window.ClassCloud=(()=>{
     if(card)fields.card=num(day);
     const name=documents+'/dailyStatus/'+a.uid;
     const row={update:{name,fields},updateMask:{fieldPaths:Object.keys(fields)}};
+    // Once this sign-in has confirmed the other goal, commit the final
+    // field and the weekly day together. The Rules check getAfter() and
+    // the week's revision. A lost response can be retried by date.
+    const prior=reportedGoal.get(a);
+    const pair=prior?.day===day&&(prior.daily&&card||prior.card&&daily);
+    if(day>=attendanceStart&&(daily&&card||pair)){
+      await attendanceEntry(a,day,day,undefined,row);
+      reportedGoal.set(a,{day,daily:true,card:true});
+      return;
+    }
     const result=await classRequest(a,':commit','POST',{writes:[row]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Check-in unavailable.');
-    // Record a normal day as soon as the two goals meet, even if signed in
-    // on two different devices. GoalSync can retry an interrupted second step.
+    // Different devices can finish concurrently. Read after the masked
+    // write so the last device sees both, even when both started empty.
     if(day>=attendanceStart&&day===shanghaiDay()){
-      // Two confirmed writes from this session already cover both goals.
-      // Other devices still use the online status read. In either case the
-      // attendance commit itself is checked against both goals by Rules.
-      const prior=reportedGoal.get(a);
       reportedGoal.set(a,{day,daily,card});
-      const pair=prior?.day===day&&(prior.daily&&card||prior.card&&daily);
-      if(daily&&card||pair||await goalsOn(a,day))await attendanceEntry(a,day,day);
+      if(await goalsOn(a,day))await attendanceEntry(a,day,day);
     }
   }
   const goalRequests=new WeakMap();
@@ -693,7 +698,7 @@ window.ClassCloud=(()=>{
     return days;
   }
   const creditedDay=new WeakMap();
-  async function attendanceEntry(a,today,day,proof){
+  async function attendanceEntry(a,today,day,proof,goalWrite){
     const monday=mondayOf(today),path=attendancePath(monday);
     const reading=day===undefined,makeup=!reading&&day!==today;
     const response=days=>{
@@ -734,8 +739,9 @@ window.ClassCloud=(()=>{
       const write={update:{name:documents+'/'+path+'/'+a.uid,fields},
         currentDocument:doc?{updateTime:doc.updateTime}:{exists:false}};
       try{
-        const result=await classRequest(a,':commit','POST',{writes:[write]});
-        if(!result.writeResults?.[0]?.updateTime)throw Error('No weekly receipt.');
+        const writes=goalWrite?[goalWrite,write]:[write];
+        const result=await classRequest(a,':commit','POST',{writes});
+        if(!writes.every((_,i)=>result.writeResults?.[i]?.updateTime))throw Error('No weekly receipt.');
         return response(attendanceDays({fields},monday,today));
       }catch(e){
         // Rules can reject an already-credited date before checking the
