@@ -1128,7 +1128,9 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
-      workspace?.paper({panel:page,area,add,button,expandImage,item,place:book.places?.forQuestion(index)});
+      const returnedRow=revision===true&&previous&&answers[item.id]===previous.answers[item.id]
+        ?feedback.get(previous.version)?.items[item.id]:null;
+      workspace?.paper({panel:page,area,add,button,expandImage,item,place:book.places?.forQuestion(index,item,returnedRow)});
       function move(next){if(save(next))question(next);}
     }
     function review(){
