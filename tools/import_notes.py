@@ -45,19 +45,39 @@ def docx_blocks(path):
         elif child.tag == W + 'tbl':
             rows = []
             for tr in child.findall(W + 'tr'):
-                rows.append(['Model answer' if ''.join(t.text or '' for t in tc.iter(W + 't')).strip().startswith('Teacher answer') else ''.join(t.text or '' for t in tc.iter(W + 't')).strip()
+                rows.append([''.join(t.text or '' for t in tc.iter(W + 't')).strip()
                              for tc in tr.findall(W + 'tc')])
             if rows:
                 yield ('table', rows)
 
 
-SECTION = re.compile(r'^(\d+)\.\s+(.+?)\s*\|\s*(\d+\.\d+)\s*$')
+SECTION = re.compile(
+    r'^(\d+)\.\s+(.+?)\s*\|\s*(\d+\.\d+(?:\s*[–—+\-]\s*\d+\.\d+)*'
+    r'(?:;\s*bridge\s+\d+(?:\.\d+)?)?)\s*$', re.I)
+ANSWER_MARKER = re.compile(r'(?<!\S)(?:model |teacher )?answer\s*[:：]\s*', re.I)
+STAFF_LINE = re.compile(
+    r'^(?:AUDIT EVIDENCE\b|(?:SOURCE CHECK|MS TEACHING NOTE|SOURCE AND TEACHING NOTE|'
+    r'Teacher note|教学核查)\s*[:：])', re.I)
 MARKERS = ('SYLLABUS FOCUS', 'CORE ANSWER FRAME', 'EXAM LOCK',
            '60-SECOND RETRIEVAL CHECK', 'WORKED EXAMPLE', 'RETRIEVAL CHECK')
 
 
+def retrieval_table(rows, mode, chapter, number):
+    """Return self-checks for a labelled answer table in either source format."""
+    header = [cell.casefold() for cell in rows[0]]
+    paired = (len(header) == 2 and header[0] == 'question'
+              and header[1].split(' / ', 1)[0] in ('model answer', 'teacher answer', 'answer'))
+    in_check = mode in ('check', 'check-answer') and any('answer' in cell for cell in header)
+    if mode == 'example' or not (paired or in_check):
+        return None
+    if not paired or len(rows) < 2 or any(len(row) != 2 or not row[0] for row in rows[1:]):
+        raise ValueError(f'chapter {chapter}, section {number} has an ambiguous retrieval table')
+    return [{'question': q, 'answer': a} for q, a in rows[1:]]
+
+
 def parse_chapter(docx_path, chapter, revisions):
     sections, current, mode = [], None, 'body'
+    table_checks = []
     for block in docx_blocks(docx_path):
         if block[0] == 'heading' and block[1] == 1:
             m = SECTION.match(block[2])
@@ -67,6 +87,7 @@ def parse_chapter(docx_path, chapter, revisions):
                            'exam_lock': '', 'body': [], 'examples': [],
                            'checks': [], 'cards': []}
                 sections.append(current)
+                table_checks.append([])
                 mode = 'body'
             else:
                 current = None
@@ -75,21 +96,31 @@ def parse_chapter(docx_path, chapter, revisions):
             continue
         if block[0] == 'heading':
             title = block[2]
-            if 'WORKED EXAMPLE' in title:
+            if 'WORKED EXAMPLE' in title.upper():
                 mode = 'example'
-            elif 'RETRIEVAL CHECK' in title:
+            elif 'RETRIEVAL CHECK' in title.upper():
                 mode = 'check'
-            elif 'CORE ANSWER FRAME' in title:
+            elif 'CORE ANSWER FRAME' in title.upper():
                 mode = 'must'
             else:
                 mode = 'body'
                 current['body'].append({'type': 'heading', 'text': title})
             continue
         if block[0] == 'table':
-            current['body'].append({'type': 'table', 'rows': block[1]})
+            rows = block[1]
+            questions = retrieval_table(rows, mode, chapter, current['number'])
+            if questions:
+                table_checks[-1].extend(questions)
+                mode = 'check'
+            else:
+                if len(rows[0]) > 1 and rows[0][1].casefold().startswith('teacher answer'):
+                    rows[0][1] = 'Model answer'
+                current['body'].append({'type': 'table', 'rows': rows})
             continue
         text = block[1]
-        marker = next((k for k in MARKERS if text.startswith(k)), None)
+        if STAFF_LINE.match(text):
+            continue
+        marker = next((k for k in MARKERS if text.upper().startswith(k)), None)
         if marker == 'SYLLABUS FOCUS':
             current['focus'] = text[len(marker):].strip()
         elif marker == 'CORE ANSWER FRAME':
@@ -105,25 +136,83 @@ def parse_chapter(docx_path, chapter, revisions):
         elif mode == 'example':
             current['examples'].append(text)
         elif mode in ('check', 'check-answer'):
-            if re.match(r'Q\d+[.):]', text):
-                current['checks'].append({'question': text, 'answer': ''})
+            if re.match(r'Q\d+[.):：]', text):
+                current['checks'].append({'question': '', 'answer': ''})
                 mode = 'check'
-            elif current['checks']:
-                # A model answer may start on the line after the label.
-                # Keep all its paragraphs private, skipping writing lines.
-                if text.startswith('Answer:'):
-                    mode = 'check-answer'
-                    text = text[len('Answer:'):].strip()
-                key = 'answer' if mode == 'check-answer' else 'question'
-                if key == 'answer' and re.fullmatch(r'[_\s.\-]*', text):
+            if not current['checks']:
+                continue
+            check = current['checks'][-1]
+            # The label can follow the question or start a new paragraph.
+            if mode == 'check':
+                parts = ANSWER_MARKER.split(text, maxsplit=1)
+                check['question'] = (check['question'] + ' ' + parts[0]).strip()
+                if len(parts) == 1:
                     continue
-                check = current['checks'][-1]
-                check[key] = (check[key] + ' ' + text).strip()
+                mode = 'check-answer'
+                text = parts[1]
+            answer = text.strip()
+            if not re.fullmatch(r'[_\s.\-]*', answer):
+                check['answer'] = (check['answer'] + ' ' + answer).strip()
         else:
             current['body'].append({'type': 'para', 'text': text})
+    # Existing paragraph checks use positional IDs. Append table rows
+    # afterwards even when the table appears first in the source.
+    for section, extra in zip(sections, table_checks):
+        section['checks'].extend(extra)
     attach_cards(sections, chapter, revisions)
     return {'chapter': chapter, 'sections': sections,
             'review_status': 'teacher-confirmed revisions; audit in progress'}
+
+
+def remove_printed_cards(sections, cards):
+    """The print pack repeats each structured card as ordinary paragraphs.
+    Strip a duplicate only after matching its title, prompt and contents.
+    An outdated print copy needs review before publishing either answer.
+    """
+    def normalized(value):
+        return ' '.join(clean_md(value).split())
+
+    titles = {normalized(card['title']): card for card in cards}
+    for section in sections:
+        blocks = [b for b in section['body'] if not STAFF_LINE.match(b.get('text', ''))]
+        keep = []
+        i = 0
+        while i < len(blocks):
+            block = blocks[i]
+            i += 1
+            card = titles.get(normalized(block['text'])) if block['type'] == 'heading' else None
+            if card is None:
+                keep.append(block)
+                continue
+            # Stop at the print footer. A following paragraph may be
+            # independent teaching content under the same heading.
+            j, lesson, fields = i, [], {}
+            while j < len(blocks) and blocks[j]['type'] == 'para':
+                text = blocks[j]['text']
+                j += 1
+                marker = re.match(r'^(Example|Check|(?:(?:Model|Teacher) )?answer|MS references)\s*[:：]\s*(.*)$',
+                                  text, re.I)
+                if not marker:
+                    lesson.append(text)
+                    continue
+                label = marker[1].lower()
+                key = {'example': 'example', 'check': 'question', 'ms references': 'refs'}.get(
+                    label, 'answer')
+                if key in fields:
+                    raise ValueError("Repeated field in a printed revision card")
+                fields[key] = marker[2]
+                if key == 'refs':
+                    break
+            if 'question' not in fields and 'answer' not in fields:
+                keep.append(block)
+                continue
+            if 'question' not in fields or 'answer' not in fields:
+                raise ValueError("Incomplete printed revision card")
+            fields['teach'] = ' '.join(lesson)
+            if any(normalized(card[key]) != normalized(value) for key, value in fields.items()):
+                raise ValueError("Printed revision card differs from the revision master")
+            i = j
+        section['body'] = keep
 
 
 def attach_cards(sections, chapter, revisions, by_syllabus=False):
@@ -131,9 +220,9 @@ def attach_cards(sections, chapter, revisions, by_syllabus=False):
     has no matching notes section (e.g. Ch11 section 12) land in an
     appendix section so the gap is visible instead of silent."""
     orphans = []
-    for rev in revisions:
-        if rev['chapter'] != chapter:
-            continue
+    cards = [r for r in revisions if r['chapter'] == chapter]
+    remove_printed_cards(sections, cards)
+    for rev in cards:
         if by_syllabus:
             target = next((s for s in sections
                            if s['syllabus'] == f"{chapter}.{rev['section']}"), None)
@@ -152,6 +241,10 @@ def attach_cards(sections, chapter, revisions, by_syllabus=False):
         for rev in orphans:
             appendix['cards'].append(card_of(chapter, rev, len(appendix['cards']) + 1))
         sections.append(appendix)
+    if chapter == 1:
+        for section in sections:
+            if section['syllabus'] == '1.1':
+                pair_shift_notes(section)
     return len(orphans)
 
 
@@ -202,6 +295,39 @@ def clean_md(text):
 
 
 SYLLABUS_HEADING = re.compile(r'^(\d+)\.(\d+)\s+(.+)$')
+
+
+def pair_shift_notes(section):
+    """Keep the approved arithmetic comparison beside the logical shift
+    definition, even in older packs where it exists only on a mixed card.
+    Only reuse student-facing teaching text, never a solution or rationale.
+    Leave newer source explanations intact.
+    """
+    logical = re.compile(r'\blogical (?:right |left )?shifts?\b', re.I)
+    arithmetic = re.compile(r'\b(?:(?:an|the) )?arithmetic (?:right |left )?shifts?\b', re.I)
+    lines = [sentence for card in section['cards']
+             for sentence in re.split(r'(?<=[.!?])\s+', card['teach'].strip())
+             if arithmetic.match(sentence)]
+    if not lines:
+        return
+    explanation = ' '.join(dict.fromkeys(lines))
+    body = section['body']
+    start = next((i for i, b in enumerate(body) if b['type'] == 'heading'
+                  and logical.search(b['text'])), None)
+    if start is None:
+        return
+    end = next((i for i in range(start + 1, len(body))
+                if body[i]['type'] == 'heading'), len(body))
+    if not any(arithmetic.search(str(block)) for block in body[start:end]):
+        definition = next((i for i in range(start + 1, end)
+                           if body[i]['type'] == 'para' and logical.search(body[i]['text'])), start)
+        body[start]['text'] = logical.sub('Logical and arithmetic shifts', body[start]['text'], count=1)
+        body.insert(definition + 1, {'type': 'para', 'text': explanation})
+    must = section['must_know']
+    if not any(arithmetic.search(line) for line in must):
+        index = next((i for i, line in enumerate(must) if logical.search(line)), None)
+        if index is not None:
+            must.insert(index + 1, explanation)
 
 
 def parse_md_chapter(concept_path, revised_path, chapter, revisions):
@@ -269,9 +395,55 @@ def parse_md_chapter(concept_path, revised_path, chapter, revisions):
                 must_target['body'].append({'type': 'table', 'rows': block[1]})
             elif block[1]:
                 must_target['body'].append({'type': 'para', 'text': block[1]})
+    for section in sections:
+        body = []
+        mode = 'body'
+        for block in section['body']:
+            if block['type'] == 'heading':
+                title = block['text'].upper()
+                mode = ('example' if 'WORKED EXAMPLE' in title else
+                        'check' if 'RETRIEVAL CHECK' in title else 'body')
+            if block['type'] == 'table':
+                questions = retrieval_table(block['rows'], mode, chapter, section['number'])
+                if questions:
+                    section['checks'].extend(questions)
+                    continue
+            body.append(block)
+        section['body'] = body
     attach_cards(sections, chapter, revisions, by_syllabus=True)
     return {'chapter': chapter, 'sections': sections,
             'review_status': 'teacher-confirmed revisions; audit in progress'}
+
+
+def has_teaching_content(data):
+    """Headings, an empty 'Must know' section and revision cards alone
+    do not establish that we recognised the source document."""
+    return any(s['must_know'] or s['examples'] or s['checks']
+               or any(b['type'] != 'heading' for b in s['body'])
+               for s in data['sections'])
+
+
+def select_source(src, chapter, revisions):
+    """Prefer a structured Word chapter. A print export of the revision
+    pack can share its filename without having any teaching sections.
+    Only fall back after a successful parse, never on a failed read."""
+    stem = f'Chapter{chapter:02d}_Teacher_'
+    docx = src / (stem + 'Revised_20261026.docx')
+    concept = src / (stem + 'ConceptNotes_Revised_20261026.md')
+    revised = src / (stem + 'Revised_20261026.md')
+    if docx.is_file():
+        data = parse_chapter(docx, chapter, revisions)
+        if has_teaching_content(data):
+            return data, 'docx'
+    elif not concept.is_file() and not revised.is_file():
+        return None, 'missing'
+    if concept.is_file() and revised.is_file():
+        data = parse_md_chapter(concept, revised, chapter, revisions)
+        if has_teaching_content(data):
+            return data, 'md'
+    raise ValueError(f'chapter {chapter} has no usable teaching sections. '
+                     'Check the Word template or supply both Markdown files. '
+                     'Refusing to overwrite the existing import.')
 
 
 def import_all(src, revisions, out):
@@ -286,21 +458,12 @@ def import_all(src, revisions, out):
         raise ValueError(f'notes source folder not found: {src}')
     rows, writes, deletes = [], {}, []
     for chapter in range(1, 21):
-        docx = src / f'Chapter{chapter:02d}_Teacher_Revised_20261026.docx'
-        concept = src / f'Chapter{chapter:02d}_Teacher_ConceptNotes_Revised_20261026.md'
-        revised = src / f'Chapter{chapter:02d}_Teacher_Revised_20261026.md'
-        if docx.is_file():
-            data, kind = parse_chapter(docx, chapter, revisions), 'docx'
-        elif concept.is_file() and revised.is_file():
-            data, kind = parse_md_chapter(concept, revised, chapter, revisions), 'md'
-        else:
+        data, kind = select_source(src, chapter, revisions)
+        if data is None:
             deletes.append(out / f'chapter{chapter}.json')
             rows.append({'chapter': chapter, 'kind': 'missing', 'sections': 0,
                          'cards': 0, 'orphan_cards': 0})
             continue
-        if not data['sections']:
-            raise ValueError(f'chapter {chapter} parsed to zero sections; '
-                             'refusing to overwrite the existing import')
         writes[out / f'chapter{chapter}.json'] = json.dumps(
             data, ensure_ascii=False, indent=1)
         cards = sum(len(s['cards']) for s in data['sections'])
@@ -344,9 +507,10 @@ def main():
                   f"{row['cards']} cards ({row['orphan_cards']} orphan)")
         return
     data = parse_chapter(args.docx, args.chapter, revisions)
-    if not data['sections']:
-        ap.error(f'chapter {args.chapter} parsed to zero sections; '
-                 'refusing to overwrite the existing import')
+    if not has_teaching_content(data):
+        ap.error(f'chapter {args.chapter} has no usable teaching sections. '
+                 'Use --all with the source folder for Markdown chapters. '
+                 'Refusing to overwrite the existing import.')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f'chapter{args.chapter}.json'

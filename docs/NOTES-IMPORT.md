@@ -13,13 +13,24 @@ python3 tools/import_notes.py --all --src <notes folder> \
     --revisions <notes folder>/revision_master.json --out notes_data
 ```
 
-- Ch9–17 (docx): teacher version sliced by numbered section heading
-  (`N. Title | x.y`), CORE ANSWER FRAME → must-know, worked example /
-  retrieval check split out.
-- Ch1–8, 18–20 (md): ConceptNotes give the teaching body (syllabus
-  `## x.y` sections where present, else numbered `##` sections); the
+- Ch9–17 use Word chapters with numbered section headings
+  (`N. Title | x.y`). Ranges, bridge topics and combined references
+  remain on their original sections. CORE ANSWER FRAME feeds must-know.
+- Ch1–8 and 18–20 use paired Markdown files. ConceptNotes give the teaching
+  body using syllabus `## x.y` sections or numbered `##` sections. The
   Revised pack's must-know bullets fill must-know, and its written
   questions / past papers / mark-losers parts become trailing sections.
+- A structured Word chapter takes priority. If a print export produces
+  only headings or revision cards, the importer tries the Markdown pair.
+  A damaged document, incomplete pair without usable Word content or
+  conflicting printed card stops the batch before existing files change.
+  Single-file Word imports require a readable teaching section.
+- Repeated print copies of revision cards and staff-only annotations
+  are removed from the student reading text. Explicit retrieval tables
+  become attempt-first checks after the existing numbered questions,
+  keeping earlier check IDs stable. Worked examples stay readable.
+- Chapter 1 places the approved comparison of shifts beside the logical
+  shift definition and its must-know line when the pack lacks that comparison.
 - The 78 revision cards attach by section (docx: section number;
   md: syllabus `chapter.section`). Cards with no matching section are
   never dropped: they land in a trailing "Watch-out cards" appendix
@@ -27,17 +38,17 @@ python3 tools/import_notes.py --all --src <notes folder> \
 
 ## Coverage (2026-12-30 import)
 
-All 20 chapters imported, 78/78 cards placed, 23 orphan cards in
-appendix sections (Ch6–8, 18–20 md chapters have no syllabus headings
-to match against; Ch11 cards reference a section 12 the notes do not
-have). Every mastery-map topic (88) resolves to a chapter with notes;
-topic-level section matching is exact only where the node name carries
-a syllabus code (A2 sections), otherwise the chapter opens at its
-first section and chips switch sections. Per-chapter section/card
-counts are in the generated `notes_data/mapping.json`.
+Local source verification found 20 chapters, 78 revision cards and 424
+retrieval checks, including 342 table rows. The 20 unmatched cards in
+Ch6–8 and Ch18–20 remain accessible in appendices. The three
+multi-topic sections in Ch11 and Ch13 retain their section numbers.
+Coverage varies by source revision. Verify the generated
+`notes_data/mapping.json` before deployment.
 
 ## Deployment
 
+Rebuild the private JSON in a fresh directory. Existing JSON still
+contains the old body text and will not be repaired by a code update.
 Copy the generated `notes_data/chapter1.json` … `chapter20.json`
 (plus `mapping.json` for reference) to the server, or point
 `NOTES_DATA_DIR` at the folder. Without the files the API returns 404
