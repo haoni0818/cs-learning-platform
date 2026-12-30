@@ -146,6 +146,17 @@ window.PaperFilter = (() => {
     return card;
   }
 
+  // Keyword folding shared by query and haystack: double spaces,
+  // "ch13", "chapter 013", "13.01" and "q01" mean the same as their
+  // plain forms, like the other search surfaces.
+  const normKw = s => String(s ?? '').normalize('NFKC').toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\bch(?:apter)?\.?\s*0*(\d+)/g, 'chapter $1')
+    .replace(/第\s*0*(\d+)\s*章/g, 'chapter $1')
+    .replace(/(\d+)\.0+(\d+)/g, (_, a, b) => Number(a) + '.' + Number(b))
+    .replace(/\bq0+(\d+)\b/g, 'q$1')
+    .trim();
+
   function matches(g, f) {
     if (f.chapter && g.chapter !== Number(f.chapter)) return false;
     if (f.section && g.section !== f.section) return false;
@@ -154,8 +165,8 @@ window.PaperFilter = (() => {
     if (f.kw) {
       const hay = [g.gid, g.section, g.secondary, (DATA.section_names[g.section] || ''),
         g.fine_codes.join(' '), g.sources.map(s => s.label).join(' '),
-        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ').normalize('NFKC').toLowerCase();
-      if (!hay.includes(f.kw.normalize('NFKC').toLowerCase())) return false;
+        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ');
+      if (!normKw(hay).includes(normKw(f.kw))) return false;
     }
     return true;
   }

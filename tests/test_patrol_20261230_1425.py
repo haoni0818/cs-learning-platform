@@ -125,7 +125,9 @@ class FrontendGuardTests(unittest.TestCase):
 
     def test_draft_restore_tolerates_shape_change(self):
         js = read("web", "editors.js")
-        self.assertIn("typeof d.structured?.working==='string'", js)
+        # 17:55 patrol strengthened this to a typeof guard.
+        self.assertIn("w.value=typeof d.structured?.working==='string'"
+                      "?d.structured.working:''", js)
         self.assertIn("typeof d.structured?.result==='string'", js)
         self.assertIn("d.structured?.outputs?.[i]?.[j]??''", js)
         self.assertIn("Array.isArray(d.structured?.nodes)", js)
