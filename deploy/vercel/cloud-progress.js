@@ -7,6 +7,7 @@ window.CloudProgress=(()=>{
   const clean=value=>window.CleanProfile.copy(value);
   let head=null,current=null,busy=null,timer,blocked=false;
   let sending=null,checking=false,refresh,expired=false,goals,ended=false;
+  let otherGoal,owner;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
   // Do not accept the revision stamp for a snapshot this bundle would
@@ -42,19 +43,80 @@ window.CloudProgress=(()=>{
     window.G12Homework?.stop?.();
     location.reload();
   });
-  function pending(payload){
+  function basis(prior,payload){
+    if(!prior||!payload||!window.GoalSync?.basis)return;
+    const before=JSON.parse(prior.payload),after=JSON.parse(payload);
+    if(!before?.sessions||!after?.sessions||before.homework?.versions?.length!==after.homework?.versions?.length)return;
+    return window.GoalSync.basis(before,after);
+  }
+  function pending(payload,prior=head,flight=sending){
     // A second answer may arrive before the first write is acknowledged.
     // Remember the exact in-flight snapshot only while it differs from the
     // newest one. Both are already filtered, tab-local account data.
-    const sent=sending!==null&&sending!==payload?sending:undefined;
-    sessionStorage.setItem(pendingKey(),JSON.stringify({revision:head?.revision||0,payload,sent}));
+    const sent=flight!==null&&flight!==payload?flight:undefined;
+    const record={revision:prior?.revision||0,payload,sent};
+    const pair=basis(prior,payload);
+    try{sessionStorage.setItem(pendingKey(),JSON.stringify({...record,pair}));}
+    catch(error){
+      if(!pair)throw error;
+      // On a tight storage budget prefer a recoverable draft over auto-merge.
+      sessionStorage.setItem(pendingKey(),JSON.stringify(record));
+    }
     current=payload;
+  }
+  // A stale revision can advance without losing a local goal only when we
+  // can identify both independent edits. The new write still uses the
+  // server stamp. Never replay the earlier, incomplete in-flight payload.
+  function adopt(next,proof,{opening=false,visible=false}={}){
+    if(ended||expired||!owner||owner!==api.code||!current||!next?.stamp||
+        !window.GoalSync?.companion||(!opening&&!otherGoal)||(!visible&&!proof))return false;
+    let applied=false;
+    try{
+      const remote=JSON.parse(next.payload),local=JSON.parse(current);
+      checkBank(remote);
+      if(encode(remote)!==next.payload||next.version!==(local.homework?.versions?.length||0))return false;
+      const sync=window.GoalSync;
+      const incoming=visible?sync.basis(local,remote)?.slot:sync.companion(local,remote,proof);
+      if(!incoming)return false;
+      sync.applyOther(local,remote,incoming,proof);
+      if(visible&&!sync.sameView(clean(local),remote))return false;
+      const combined=visible?next.payload:encode(local);
+      function accept(live,slot){
+        if(applied||slot===incoming||(!opening&&(!live||!sync.sameView(clean(live),JSON.parse(current)))))return false;
+        if(!visible)pending(combined,next,null);
+        else current=combined;
+        head=next;sending=null;
+        if(live)sync.applyOther(live,remote,incoming,proof);
+        applied=true;
+        return true;
+      }
+      if(opening)accept();
+      else otherGoal(accept);
+    }catch{} // Keep the ordinary conflict path on any uncertainty.
+    return applied;
+  }
+  function reconcile(next,revision,proof,flight,opening=false){
+    if(!proof||!revision||!next||next.revision<=revision)return false;
+    try{
+      // A lost acknowledgement may be followed by a successful save of
+      // the other goal. Require the exact local goal in that newer copy.
+      if(flight&&next.revision>revision+1){
+        const extra=basis({payload:flight},next.payload);
+        if(extra&&extra.day===proof.day&&extra.slot!==proof.slot){
+          if(current===flight)return adopt(next,null,{opening,visible:true});
+          const later=basis({payload:flight},current);
+          if(later?.slot===proof.slot)return adopt(next,later,{opening});
+        }
+      }
+      return adopt(next,proof,{opening});
+    }catch{return false;}
   }
   async function drain(){
     if(blocked||expired)throw Error('Cannot sync this tab');
     clearTimeout(timer);
     if(busy)return busy;
     busy=(async()=>{
+      let retries=0;
       while(dirty()){
         const source=sending??current;
         const data=JSON.parse(source),versions=data.homework?.versions||[];
@@ -81,6 +143,9 @@ window.CloudProgress=(()=>{
           const actual=await api.snapshot();
           if(actual?.payload===sent&&actual.revision===(prior?.revision||0)+1){
             head=actual;
+          }else if(prior&&!receipt&&actual?.stamp!==prior.stamp&&actual?.version===prior.version&&
+              retries<2&&reconcile(actual,prior.revision,basis(prior,current),sent)){
+            if(dirty()){retries++;continue;}
           }else{
             if(actual?.stamp!==prior?.stamp)blocked=true;
             throw e;
@@ -231,6 +296,7 @@ window.CloudProgress=(()=>{
         display('Your saved questions need a newer version. Select Retry to reload this page.',true);
         return;
       }
+      if(head&&next.version===head.version&&adopt(next,null,{visible:true}))return;
       try{next={...next,payload:encode(raw)};}catch{return;}
       const previous=current;
       head=next;current=next.payload;
@@ -303,6 +369,7 @@ window.CloudProgress=(()=>{
       });
       return local;
     }
+    owner=code;
     if(head)checkBank(JSON.parse(head.payload));
     // Every snapshot written by pending() has a days array, even before
     // the first check-in. An unrelated JSON object would otherwise clean
@@ -337,6 +404,10 @@ window.CloudProgress=(()=>{
       if(head?.payload===current)head.payload=safe;
       current=safe;
       if(acknowledged)pending(current);
+      if(blocked&&copy.payload===safe&&reconcile(head,copy.revision,copy.pair,replay??safe,true)){
+        blocked=false;
+        if(!dirty())sessionStorage.removeItem(pendingKey());
+      }
     }
     mount(code);
     goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null,progressStatus);
@@ -357,7 +428,7 @@ window.CloudProgress=(()=>{
       else if(!document.hidden)refreshVisible();
     });
     return {id:code,cloud:true,save,read:()=>current,peek:()=>current,stale:()=>false,
-      alert:local.alert,received:latest,flush:drain,onRefresh:fn=>{refresh=fn;}};
+      alert:local.alert,received:latest,flush:drain,onRefresh:fn=>{refresh=fn;},onOtherGoal:fn=>{otherGoal=fn;}};
   }
   return {open};
 })();
