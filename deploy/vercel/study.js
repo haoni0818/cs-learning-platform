@@ -2530,11 +2530,14 @@
       submit.disabled=true;
       form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');msg.textContent='';};
     }
-    const keepDraft=!session.catchUp&&!peer&&!follow&&
-      (slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled');
+    const makeup=session.catchUp;
+    const keepDraft=!peer&&!follow&&(makeup?
+      window.WeeklyGoal?.pause&&makeup.target<session.day&&makeup.account===window.ClassCloud?.code:
+      slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled');
     const clearDraft=keepDraft?window.PromptDraft?.bind(form,{
       profile:profileKey(),day:day(),slot,id,index,item,pos,submit,
-      run:JSON.stringify([session.day,session.ids,session.results,session.title])
+      run:JSON.stringify([session.day,session.ids,session.results,session.title,
+        ...(makeup?[makeup.target,makeup.card,session.ids.map(k=>makeup.variants[k])]:[])])
     }):null;
     form.onsubmit=e=>{
       e.preventDefault();
