@@ -11,7 +11,7 @@ window.TeacherGoals = (() => {
     return node;
   };
   const stamp = add(panel, 'p', '', 'goals-date');
-  add(panel, 'p', 'Daily progress shows how many questions each student answered while signed in. Reports may arrive late. See Check-ins for weekly goals and make-ups.');
+  add(panel, 'p', 'Signed-in progress may arrive late. See Check-ins for weekly goals and make-ups.');
   const note = add(panel, 'p');
   note.setAttribute('role', 'status');
   const grid = add(panel, 'div', '', 'goals-grid');
@@ -44,7 +44,7 @@ window.TeacherGoals = (() => {
       for (const [key] of tasks) {
         const partial = key === 'daily' && row.progress;
         add(add(tr, 'td'), 'span', row[key] ? 'Done' : partial ? partial + ' · In progress' : 'No report',
-          row[key] ? 'goal-synced' : '');
+          row[key] ? 'goal-synced' : partial ? 'goal-started' : '');
       }
     }
     return table;

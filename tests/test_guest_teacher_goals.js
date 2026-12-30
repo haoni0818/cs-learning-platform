@@ -60,7 +60,7 @@ test('only an open signed-in panel reads the report and keeps grade totals separ
   await api.refresh();
   assert.equal(calls.length, 1);
   assert.match(panel.textContent, /27 Dec 2026 .*00:01 Shanghai/);
-  assert.match(panel.textContent, /how many questions each student answered while signed in/);
+  assert.match(panel.textContent, /Signed-in progress may arrive late/);
   assert.deepEqual(calls,[true]);
   assert.equal(tables().length,1);
   const [g11] = tables();
