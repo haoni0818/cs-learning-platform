@@ -1,18 +1,37 @@
 """Display reviewed chapter labels without changing publication or teacher scope."""
 import json
-from functools import lru_cache
 from pathlib import Path
 
+_CACHE = None
 
-@lru_cache(maxsize=1)
+
 def _reviews():
+    global _CACHE
+    if _CACHE is None:
+        loaded = _load()
+        if loaded is not None:
+            _CACHE = loaded
+            return loaded
+        return {}
+    return _CACHE
+
+
+def _clear_cache():
+    global _CACHE
+    _CACHE = None
+
+
+_reviews.cache_clear = _clear_cache
+
+
+def _load():
     source = Path(__file__).parent / "bank_data" / "paper_chapters_v1.json"
     try:
         edits = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
-        return {}
+        return None
     if not isinstance(edits, dict):
-        return {}
+        return None
     def usable(edit):
         return (isinstance(edit, dict)
                 and isinstance(edit.get("chapters"), list) and edit["chapters"]

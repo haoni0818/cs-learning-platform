@@ -5,7 +5,6 @@ the fingerprint and the complete score sheet before passing any missed parts.
 Keep v1 keys, templates and seed convention stable for saved receipts.
 """
 from dataclasses import dataclass
-from functools import cache
 from hashlib import sha256
 import json
 from random import Random
@@ -326,8 +325,20 @@ def _label(skill):
     return _CONCEPTS[skill][0]
 
 
-@cache
+_INDEX = None
+
+
 def _index():
+    global _INDEX
+    if _INDEX is None:
+        built, complete = _build_index()
+        if complete:
+            _INDEX = built
+        return built
+    return _INDEX
+
+
+def _build_index():
     checks, by_question = {}, {}
 
     def add(qid, suffix, entry):
@@ -357,8 +368,14 @@ def _index():
                     add(qid, suffix, _Check(chapter, part, _label(skill), skill=skill))
 
     # A new link has one scope only. A mark on the whole question must
-    # never silently turn into a claim about one of its children.
-    for qid, part, point_id, cap in exam_points.links():
+    # never silently turn into a claim about one of its children. A corrupt
+    # exam-points file degrades to no f2 checks instead of 500ing every
+    # feedback check, and the degraded index is not cached.
+    try:
+        links = exam_points.links()
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return (checks, by_question), False
+    for qid, part, point_id, cap in links:
         point = exam_points.get(point_id)
         variants = exam_points.variants(qid, part)
         if not variants:
@@ -369,7 +386,7 @@ def _index():
         key = f"f2-{qid}{suffix}-{point_id}-{cap}-{version}"
         checks[key] = _Check(point.chapter, part, point.label, point_id=point_id, cap=cap, variants=variants)
         by_question.setdefault(qid, []).append(key)
-    return checks, by_question
+    return (checks, by_question), True
 
 
 def available(question_id: str) -> bool:
