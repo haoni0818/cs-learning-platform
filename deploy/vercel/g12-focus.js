@@ -28,8 +28,33 @@ window.G12Focus=(()=>{
     const base=operation(id,index);
     return !!row&&base!==undefined&&(row.length===1||row.includes(base,1));
   }
-  const evidence=(state,record,today,number,id)=>window.PaperFocus.recall(
-    state,id,record.returnedDay,today,undefined,index=>accept(number,id,index));
+  // A homework total only indicates a topic. A dated miss or hint on a
+  // Daily example can identify a specific operation within that topic.
+  function evidence(state,id,returnedDay,today,number){
+    const read=op=>window.PaperFocus.recall(state,id,returnedDay,today,undefined,
+      i=>accept(number,id,i)&&(op===undefined||operation(id,i)===op));
+    const all=read();
+    if(!all?.day||!window.GuestNetworks?.programmingOperation)return all;
+    const gaps=new Set();
+    for(let d=Math.max(today-6,returnedDay+1);d<=today;d++){
+      const rows=state.logs[d];
+      if(!state.days.includes(d)||!window.PaperFocus.complete(rows))continue;
+      const row=rows.find(r=>r.id===id&&accept(number,id,r.index));
+      if(!row||row.correct&&row.hintUsed!==true)continue;
+      const op=operation(id,row.index);
+      // A bank with only one example cannot support a parallel check.
+      for(let i=4;i<count(id);i++)if(operation(id,i)===op){gaps.add(op);break;}
+    }
+    const open=[];
+    for(const op of gaps){
+      const report=read(op);
+      if(!report)return null;
+      if(report.status!=='retained')open.push({...report,operation:op});
+    }
+    // A new miss comes before the delayed second independent check.
+    return open.sort((a,b)=>Number(a.status==='independent')-Number(b.status==='independent')||
+      b.day-a.day)[0]??all;
+  }
   const topic=id=>Math.floor(id/4);
   const legacy=id=>id>=60&&id<96;
   // The Week 1 targets are stable, but a G12 round also contains appended
@@ -59,15 +84,16 @@ window.G12Focus=(()=>{
         // Three passes across a mixed skill can still leave one of the
         // operations in this question untested.
         const recall=window.GuestRecall;
+        const prior=evidence(state,id,record.returnedDay,today,i+1);
+        if(!prior||prior.status==='retained')continue;
         let missing;
-        if(recall.mastered?.(state,id)){
+        if(prior.operation!==undefined)missing=[prior.operation];
+        else if(recall.mastered?.(state,id)){
           if(!indices.length)continue;
           const won=new Set(recall.wins(state,id).map(index=>operation(id,index)));
           missing=indices.filter(index=>!won.has(index));
           if(!missing.length)continue;
         }
-        const prior=evidence(state,record,today,i+1,id);
-        if(!prior||prior.status==='retained')continue;
         // A same-day study log has no time. It may predate the teacher's
         // return, but still counts when avoiding back-to-back repetition.
         if(state.logs?.[today-1]?.some(r=>r?.id===id))continue;
@@ -123,10 +149,10 @@ window.G12Focus=(()=>{
   function recent(record,q,state,today){
     if(!eligible(record,today)||record.marks[q.id]>=q.marks)return null;
     const number=window.G12Week.items.findIndex(item=>item.id===q.id)+1;
-    return related(q.id).map(id=>({id,report:evidence(state,record,today,number,id)}))
+    return related(q.id).map(id=>({id,report:evidence(state,id,record.returnedDay,today,number)}))
       .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
   }
   // Both the public example link and private practice use these stable IDs.
   // The teacher bundle needs only the mapping, never a learner profile.
-  return Object.freeze({pick,resume,recent,related,accept});
+  return Object.freeze({pick,resume,recent,related,accept,evidence});
 })();

@@ -1138,8 +1138,9 @@
     const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
     const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
     if(!profiles.cloud||!name)return;
-    const accept=programming&&number?index=>window.G12Focus.accept(number,skill,index):undefined;
-    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper,accept);
+    const today=day(),report=programming&&number?
+      window.G12Focus.evidence(state,skill,returnedDay,today,number):
+      window.PaperFocus.recall(state,skill,returnedDay,today,paper);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
     const date=report.day===today?'Today':report.day===today-1?'Yesterday':
