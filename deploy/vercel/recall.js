@@ -45,19 +45,23 @@
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
-  // New number exercises are appended. The first 16 indices retain their
-  // original meaning in saved questions, drafts and dated attempts.
+  // Original positions remain stable for saved questions, drafts and
+  // dated attempts. The prefix comparison bank has only nine originals.
   const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) :
-    id===0 || id===16 ? 9 : id===3||id===6 ? 24 : [1,2,5].includes(id) ? 20 : 16;
+    id===0 ? 13 : id===16 ? 9 : [3,6,14].includes(id) ? 24 : [1,2,5].includes(id) ? 20 : 16;
+  const originalSize=id=>id===0||id===16?9:16;
+  function operationGroup(id,index){
+    const n=originalSize(id);
+    return index<n?0:1+Math.floor((index-n)/4);
+  }
   function sameOperation(id,source,index){
     if(id>=24){
       const kind=root.GuestNetworks?.traceKind?.(id,source);
       return !kind||kind===root.GuestNetworks.traceKind(id,index);
     }
-    if(size(id)<=16)return true;
-    return source<16?index<16:Math.floor(source/4)===Math.floor(index/4);
+    return operationGroup(id,source)===operationGroup(id,index);
   }
-  const poolSize=(id,source)=>id>=24||size(id)<=16?size(id):source<16?16:4;
+  const poolSize=(id,source)=>id>=24?size(id):source<originalSize(id)?originalSize(id):4;
   const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
@@ -241,7 +245,7 @@
     }
     // Rotation tracks the full skill bank. Try all eligible variants once
     // before reusing the oldest, including after a hint or a failed review.
-    if (row && (count===size(id) || (count===16&&row.sourceItem<16))) {
+    if (row && (count===size(id) || (count===originalSize(id)&&row.sourceItem<count))) {
       const used = rotation(id, row);
       const fresh = choices.filter(i=>!used.includes(i));
       if (!fresh.length) return used.find(i=>choices.includes(i));
@@ -331,7 +335,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,sameOperation,inHoliday,recalledLater,resolvedCheck,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),

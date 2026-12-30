@@ -112,6 +112,36 @@ test('an independent BCD encoding does not retire a decoding gap, and vice versa
   assert.equal(window.GuestRecall.record(wrong,3,20,wrong.reviews[3].due,true,true,false),false);
   assert.equal(wrong.reviews[3].stage,0);
 });
+test('prefix comparisons, KiB, bitmap headers, raw bits and raw bytes keep independent review records',()=>{
+  const recall=window.GuestRecall;
+  for(const [id,first,last,other,label] of [[0,0,8,9,'Compare KiB and kB'],[0,9,12,8,'Bytes to KiB'],
+    [14,0,15,16,'Bitmap with header'],[14,16,19,20,'Pixel data in bits'],[14,20,23,16,'Pixel data in bytes']]){
+    assert.equal(plan.variantLabel(id,last),label);
+    for(let index=0;index<recall.size(id);index++)
+      assert.equal(recall.sameOperation(id,first,index),index>=first&&index<=last);
+    const s={};
+    assert.equal(recall.record(s,id,last,101,false),true);
+    const checked=new Set([last]);
+    for(let i=0;i<3;i++){
+      const day=s.reviews[id].due;
+      assert.equal(recall.record(s,id,other,day,true,true,false),false);
+      const index=recall.pick(s,id,day,recall.size(id));
+      assert(index>=first&&index<=last&&!checked.has(index));
+      assert.equal(recall.record(s,id,index,day,true,true,false),true);
+      checked.add(index);
+    }
+    assert.equal(s.reviews[id].due,null);
+    const fresh=plan.practice(clean.copy(s),id,first,135);
+    assert(fresh>first&&fresh<=last);
+  }
+  for(const id of ['9618_s24_13_q1','9618_w23_12_q3','9618_s22_11_q1']){
+    assert(plan.matches(id,0,8));
+    assert(!plan.matches(id,0,9));
+    const s={days:[102],logs:{102:[{id:0,index:12,total:1,correct:true,hintUsed:false}]}};
+    assert.equal(plan.recall(s,0,100,103,id).status,'none');
+    assert(plan.example(s,0,103,13,id)<9);
+  }
+});
 test('three earlier wins can retire only the matching conversion in a returned assignment',()=>{
   const r=window.GuestRecall,ids=[0,1,2];
   const gap=(id,skill=3)=>({version:1,returnedDay:100,gaps:[{id,mark:1,max:3,skill}]});
@@ -324,7 +354,7 @@ test('a miss, a hint or absent hint history breaks the independent sequence',()=
 test('a damaged or missing check-in cannot prove retention or retire a recommendation',()=>{
   for(const damage of [
     rows=>rows.pop(),rows=>{rows[2]=rows[1];},rows=>{delete rows[1];},
-    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=9;},
+    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=13;},
     rows=>{rows[0].hintUsed='false';},rows=>{rows[0].scheduled=1;}
   ]){
     const state=history([102,1]);

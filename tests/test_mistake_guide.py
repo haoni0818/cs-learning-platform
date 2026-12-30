@@ -5,6 +5,7 @@ import unittest
 import daily_items as items
 import daily_quick
 import mistake_guide as guide
+from scripts.guest_number_variants import EXTRA
 
 
 class Misconceptions(unittest.TestCase):
@@ -33,9 +34,10 @@ class Misconceptions(unittest.TestCase):
     def test_every_rule_and_every_question_is_reachable(self):
         remaining=set(guide._RULES)
         groups=set()
-        for topic in items.TOPICS:
-            for seed in range(2048):
-                item=items.make(topic,str(seed))
+        server=(items.make(topic,str(seed)) for topic in items.TOPICS for seed in range(2048))
+        guest=(item for extra in EXTRA.values() for item in extra)
+        for bank in (server,guest):
+            for item in bank:
                 self.assertIsNone(guide.identify(item,item.answer))
                 for code,value in item._mistakes:
                     if code in remaining and guide.identify(item,value)==code:
@@ -47,6 +49,9 @@ class Misconceptions(unittest.TestCase):
                         self.assertEqual(set(detail),{"title","tip","code","prompt","options","key","why"})
                         self.assertTrue(detail["tip"] and detail["why"] and detail["prompt"])
                         self.assertNotIn(code,repr(item))
+            if bank is server:
+                self.assertLessEqual(remaining,{"kib_unchanged","kib_divide_eight","raw_pixel_count",
+                                                "raw_bitmap_bytes","raw_bitmap_bits"})
         self.assertFalse(remaining)
         self.assertEqual(groups,set(guide._CHECKS))
         for value in ("stale",None,""):

@@ -42,7 +42,15 @@ window.RepairCoach=((data)=>{
     if(!row(id,index))return;
     const next=index>=16&&window.RepairRegisters?.[id+'/'+(index-index%4)];
     if(next)return valid(id,index,code)?{...next,tip:data.guides[code].tip}:next;
-    return valid(id,index,code)?data.guides[code]:checks[id];
+    if(valid(id,index,code)){
+      const guide=data.guides[code];
+      if(id===14&&index>=20&&code==='raw_pixel_count')
+        return {...window.RepairSizes[2],title:guide.title,tip:guide.tip};
+      return guide;
+    }
+    if(id===0&&index>=9)return window.RepairSizes[0];
+    if(id===14&&index>=16)return window.RepairSizes[index<20?1:2];
+    return checks[id];
   }
   function display(item,value){
     if(item.format==='binary'&&/\bBCD\b/.test(item.prompt)&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');

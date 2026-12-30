@@ -908,10 +908,13 @@ window.ClassCloud=(()=>{
   const statuses=['pending','approved','declined','withdrawn'];
   function validProposal(recipe,wording=''){
     if(typeof recipe!=='string'||recipe.length>20||typeof wording!=='string')return false;
-    const remix=/^2\/([0-9]|1[0-9]|2[0-3])\/([0-9]|1[0-5])\/[01]$/.test(recipe);
+    const remix=/^2\/([0-9]|1[0-9]|2[0-3])\/([0-9]|1[0-9]|2[0-3])\/[01]$/.exec(recipe);
     if(!remix)return wording===''&&
       /^1\/[0-5]\/([0-9]|[12][0-9]|3[01])\/([0-9]|[12][0-9]|3[01])\/(0|[1-9][0-9]{0,7})$/.test(recipe)&&
       Number(recipe.split('/')[4])<=67108863;
+    const skill=Number(remix[1]);
+    const limit=window.GuestRecall?.size?.(skill)??({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+    if(Number(remix[2])>=limit)return false;
     if(wording==='')return true;
     const length=Array.from(wording).length;
     return length>=12&&length<=360&&wording.trim()===wording&&/[A-Za-z]/.test(wording)&&

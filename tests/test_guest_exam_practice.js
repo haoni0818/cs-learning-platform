@@ -69,7 +69,7 @@ test('existing verified review evidence counts, summary counters and assisted ro
 });
 
 test('only small known sets of public variant numbers cross profile sync',()=>{
-  const bad={skillWins:{0:[0,1,9],1:[0,1,1],2:[0,1,2,3],3:[0,'note'],4:[0,1,2],
+  const bad={skillWins:{0:[0,1,13],1:[0,1,1],2:[0,1,2,3],3:[0,'note'],4:[0,1,2],
     5:[-1],6:[],7:{answer:'text'},24:[0,1,4],27:[1,2,3],94:[1,2,3],95:[0]}};
   const clean=profiles.copy(bad);
   assert.deepEqual(plain(clean.skillWins),{4:[0,1,2],6:[],94:[1,2,3]});

@@ -19,6 +19,9 @@ window.PaperFocus=(()=>{
   // stable variant index and an optional separate step-by-step example.
   // Use the question ID, not its position in the assigned paper.
   const operations=new Map([
+    ['9618_s24_13_q1/0',[0,'Binary and decimal prefixes']],
+    ['9618_w23_12_q3/0',[0,'Binary and decimal prefixes']],
+    ['9618_s22_11_q1/0',[0,'Binary and decimal prefixes']],
     ['9618_w22_13_q9/2',[0,'8-bit binary to hex',1]],
     ['9618_w23_12_q3/5',[16,'Write 12-bit two’s complement']],
     ['9618_w23_12_q3/3',[16,'BCD to denary',2]],
@@ -34,18 +37,20 @@ window.PaperFocus=(()=>{
   const label=(paper,id)=>operation(paper,id)?.[1]??name(id);
   // Mistakes and chapter checks have a variant reference but no paper ID.
   const labels={
+    0:['Compare KiB and kB','Bytes to KiB'],
     1:['Write 8-bit binary','Write 12-bit binary'],
     2:['8-bit binary to hex','12-bit binary to hex'],
     3:['Denary to 8-bit BCD','BCD to denary','Denary to 12-bit BCD'],
     5:['Write 8-bit two’s complement','Write 12-bit two’s complement'],
-    6:['Read signed 8-bit values','Read positive 12-bit values','Read negative 12-bit values']
+    6:['Read signed 8-bit values','Read positive 12-bit values','Read negative 12-bit values'],
+    14:['Bitmap with header','Pixel data in bits','Pixel data in bytes']
   };
   function variantLabel(id,index){
     const kind=window.GuestNetworks?.traceKind?.(id,index);
     if(kind==='stack')return 'Stack operations';
     if(kind==='queue')return 'Queue operations';
     if(skill(id)&&labels[id]&&Number.isInteger(index)&&index>=0&&index<window.GuestRecall.size(id))
-      return labels[id][index<16?0:1+Math.floor((index-16)/4)];
+      return labels[id][window.GuestRecall.operationGroup(id,index)];
   }
   // An optional practice button can outlive the schedule. Honour the
   // operation named on the button even after the last scheduled review.

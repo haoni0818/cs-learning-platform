@@ -1,5 +1,31 @@
-"""Append-only 12-bit practice for the public Chapter 1 bank."""
+"""Append-only number and image practice for the public Chapter 1 bank."""
 from daily_items import Item
+
+
+def _kib(size):
+    answer = size // 1024
+    return Item(
+        f"A file contains {size} bytes. Calculate its size in KiB.", "KiB",
+        "One KiB contains 1024 bytes. How many groups of 1024 bytes are there?",
+        f"Divide the number of bytes by 1024. {size} ÷ 1024 = {answer} KiB.",
+        str(answer), _mistakes=(("kib_unchanged", str(size)), ("kib_divide_eight", str(size // 8))))
+
+
+def _bitmap(height, depth, unit):
+    pixels = 8 * height
+    bits = pixels * depth
+    working = f"8 × {height} = {pixels} pixels. {pixels} × {depth} = {bits} bits."
+    if unit == "bits":
+        hint = "Multiply the number of pixels by the bits per pixel. The result is already in bits."
+        answer, other = bits, ("raw_bitmap_bytes", str(bits // 8))
+    else:
+        hint = "Find the total number of bits, then divide by 8. One row contains exactly eight pixels."
+        answer, other = bits // 8, ("raw_bitmap_bits", str(bits))
+        working += f" Divide by 8 to convert bits to bytes. {bits} ÷ 8 = {answer} bytes."
+    return Item(
+        f"A bitmap is 8 × {height} pixels at {depth} bits per pixel. Calculate the size of the pixel data in {unit}. "
+        "Ignore metadata, padding and compression.", unit, hint, working, str(answer),
+        _mistakes=(("raw_pixel_count", str(pixels)), other))
 
 
 def _places(n):
@@ -84,9 +110,12 @@ def _read_signed(n):
 
 # These positions are part of the browser's saved skill and variant IDs.
 EXTRA = {
+    ("数制与单位", 0): tuple(map(_kib, (8192, 5120, 6144, 9216))),
     ("数制与单位", 1): tuple(map(_unsigned, (273, 516, 1056, 2060))),
     ("数制与单位", 2): tuple(map(_hexadecimal, (0xC25, 0x09D, 0x4E0, 0xA6F))),
     ("数制与单位", 3): tuple(map(_read_bcd, (307, 452, 806, 920))) + tuple(map(_write_bcd, (207, 460, 809, 700))),
     ("补码运算", 1): tuple(map(_encode_negative, (72, 136, 144, 260))),
     ("补码运算", 2): tuple(map(_read_signed, (36, 288, 520, 1025, -11, -15, -42, -132))),
+    ("图像表示", 2): tuple(_bitmap(h, d, "bits") for h, d in ((4, 2), (3, 4), (6, 4), (5, 6)))
+        + tuple(_bitmap(h, d, "bytes") for h, d in ((6, 2), (4, 4), (9, 2), (7, 4))),
 }

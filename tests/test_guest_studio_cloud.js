@@ -118,6 +118,10 @@ test('the two bounded recipe versions allow a rewritten question only for a remi
   const {cloud,login,calls}=fixture();
   await login('student');
   for(const id of ['1/0/0/0/0','1/5/31/31/67108863','2/0/0/0','2/23/15/1'])assert(cloud.validProposal(id));
+  for(let skill=0;skill<24;skill++){
+    const size=({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+    for(let i=0;i<=24;i++)assert.equal(cloud.validProposal('2/'+skill+'/'+i+'/1'),i<size);
+  }
   for(const id of ['1/6/0/0/0','1/0/32/0/0','1/0/0/32/0','1/0/0/0/67108864','2/0/0/2','2/24/15/1',
     '2/12/16/0','2/0/00/0',recipe+'/0',recipe+'\n',null,{}])await assert.rejects(cloud.propose(id));
   await assert.rejects(cloud.propose('1/0/0/0/1',wording));

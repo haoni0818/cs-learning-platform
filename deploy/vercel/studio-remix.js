@@ -140,7 +140,25 @@ window.StudioRemix=(()=>{
     'Convert the denary number $1 into 12-bit 8421 Binary Coded Decimal (BCD).',
     'A display uses 8421 Binary Coded Decimal (BCD).\nGive the 12-bit representation of the denary number $1.',
     'Encode the hundreds, tens and units separately in four bits each.\nKeep the group of four zeros for any zero digit.'];
-  const size=skill=>window.GuestRecall?.size?.(skill)??({0:9,1:20,2:20,3:24,5:20,6:24,16:9}[skill]??16);
+  const toKiB=[/^A file contains (\d+) bytes\. Calculate its size in KiB\.$/,
+    'Convert $1 bytes to KiB.',
+    'A file occupies $1 bytes.\nGive its size in KiB.',
+    'One KiB contains 1024 bytes.\nDivide the number of bytes by 1024.'];
+  const rawBitmap=[/^A bitmap is 8 × (\d+) pixels at (\d+) bits per pixel\. Calculate the size of the pixel data in (bits|bytes)\. Ignore metadata, padding and compression\.$/,
+    'Find the size in $3 of an 8 × $1 bitmap at $2 bits per pixel. Ignore metadata, padding and compression.',
+    'A bitmap is 8 pixels wide and $1 pixels high. Each pixel uses $2 bits.\nCalculate the pixel data size in $3. Ignore metadata, padding and compression.'];
+  const size=skill=>window.GuestRecall?.size?.(skill)??({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+  function wording(skill,index,source){
+    if(skill===0&&index>=9)return source.unit==='KiB'?toKiB:null;
+    if(index<16)return versions[skill];
+    if(skill===14){
+      const unit=index<20?'bits':'bytes';
+      if(source.unit!==unit||rawBitmap[0].exec(source.prompt)?.[3]!==unit)return null;
+      const guide='Multiply width by height to count the pixels.\nMultiply by the bits per pixel.';
+      return [...rawBitmap,guide+(unit==='bytes'?' Divide by 8 to convert bits to bytes.':' The result is already in bits.')];
+    }
+    return skill===3&&index>=20?encodeBCD:twelveBit[skill];
+  }
   function make(topics,skill,index,style){
     if(!Array.isArray(topics)||!Number.isInteger(skill)||skill<0||skill>=versions.length||
        !Number.isInteger(index)||index<0||index>=size(skill)||
@@ -149,7 +167,7 @@ window.StudioRemix=(()=>{
     const source=Array.isArray(items)&&items[index];
     if(!source||![source.prompt,source.hint,source.answer,source.explanation,source.unit].every(
       text=>typeof text==='string'&&text.trim()))return null;
-    const template=index<16?versions[skill]:skill===3&&index>=20?encodeBCD:twelveBit[skill];
+    const template=wording(skill,index,source);
     if(!template)return null;
     const [pattern,short,steps,guide]=template;
     if(!pattern.test(source.prompt))return null;

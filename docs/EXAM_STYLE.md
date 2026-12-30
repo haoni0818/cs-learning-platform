@@ -21,6 +21,7 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Binary arithmetic | 9618/01/SP/21 Q1(c–d), p. 2 and 9618/11/M/J/23 Q3(d)(v), p. 9 | Align each bit vertically with the bit of equal weight and leave room for working. |
 | Floating point | 9618/32/M/J/25 Q2, p. 3 and 9618/03/SP/21 pp. 2–3 | Two labelled fields with individual cells. Use the actual mantissa and exponent widths. State the point convention and keep it out of the bit count. |
 | Bitmap size | 9618/13/M/J/24 Q2(a), p. 3 | Give the dimensions and depth, then ask for a calculation with a specified unit. |
+| Pixel data and KiB | 9618/13/O/N/23 Q2(b), p. 3 | The full task asks for the working and the size in KiB. Daily checks one step at a time with small values. Specify the required unit and show the working in feedback. Pixel data excludes headers and padding. |
 | Tick boxes | 9618/12/M/J/26 Q1(a), p. 2 and 9618/13/M/J/26 Q6(d), p. 12 | Align the options with their tick boxes. State how many to select. Keep keyboard support and the single-choice constraint where applicable. |
 | Reverse Polish notation | 9618/32/M/J/24 Q5(b), p. 6 | Place a stack column below each token. Fill from the bottom up and keep future steps empty. On narrow screens continue with the next token on a new row. |
 | AS stack and queue traces | 9618/22/M/J/26 Q4(a) and 9618/21/M/J/26 Q7(b)(ii) | The short drills ask for one returned item or one position after a sequence. Give the initial contents. Distinguish the removed item from the one now at the top or front. |
