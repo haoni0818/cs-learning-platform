@@ -33,6 +33,8 @@ window.ReminderAudience=(()=>{
           attendance.today!==today||attendance.week!==A.monday(today)||!dayOK(attendance.startsAt)||
           (attendance.course!=null&&attendance.course!==course))return 'unavailable';
       if(today<attendance.startsAt)return 'not-started';
+      if(window.GoalWeek.optional(today))return 'closed';
+      const target=window.GoalWeek.targetFor(today);
       // Reuse the register's validation for raw readAttendance records,
       // including make-up limits and the matching normal-day receipt.
       let register;
@@ -49,13 +51,14 @@ window.ReminderAudience=(()=>{
         const row=register.byCode.get(code),goal=latest.get(code);
         if(!row||row.code!==code||!goal||typeof row.doneToday!=='boolean'||
             !Number.isInteger(row.count)||row.count<0||row.count>today-attendance.week+1||
-            row.remaining!==Math.max(0,A.settings.target-row.count))return null;
+            row.remaining!==Math.max(0,target-row.count))return null;
         for(const key of ['daily','card']){
           const day=goal[key+'Day'];
           if(typeof goal[key]!=='boolean'||(day!=null&&(!dayOK(day)||day>today))||
               (Object.hasOwn(goal,key+'Day')&&goal[key]!== (day===today)))return null;
         }
-        return row.doneToday||row.remaining===0||(goal.daily&&goal.card);
+        // The register can have seen both goals after the Daily view loaded.
+        return row.doneToday||row.pending===true||row.remaining===0||(goal.daily&&goal.card);
       };
     });
   }

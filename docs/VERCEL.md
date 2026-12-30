@@ -232,7 +232,9 @@ For multiple choice and Chapter 1 exercises, **Practise now** selects a differen
 
 ## Daily goals for teachers
 
-Open **Check-ins** for the selected class. The week runs from Monday to Sunday in Shanghai. Each student needs five days with daily practice and one rated card. After both goals, a separate set of three questions and one card can make up a missed date within the previous two days of this week. The weekly limit is two. A make-up does not alter the original streak, answers or grades.
+Open **Check-ins** for the selected class. The week runs from Monday to Sunday in Shanghai. A normal week requires five days with daily practice and one rated card. The target drops by one for each school holiday, down to zero. A week with no goal still shows recorded days and excludes everyone from the goal totals. After both goals, a separate set of three questions and one card can make up a missed date within the previous two days of this week. The weekly limit is two. A make-up does not alter the original streak, answers or grades.
+
+The student week, teacher register and daily reminder list use the school calendar in `deploy/vercel/goal-week.js`. Daily notices and new calendar downloads skip holidays and weeks without a target. Homework reminders keep their own schedule. An existing calendar import keeps the dates it had when downloaded.
 
 Starting 28 December 2026, each confirmed date in `attendanceWeeks/{monday}/records/{uid}` maps to its actual completion date. A make-up also stores a unique round ID and task counts. The server checks dates and append-only limits. Task completion is self-reported. Students can get their own report and teachers can list reports. Test accounts are excluded from the class view. Older activity is never imported to fill gaps. Use the [emulator rehearsal](../scripts/check_attendance_rules.mjs) to check rollover, access, retries and concurrent updates.
 

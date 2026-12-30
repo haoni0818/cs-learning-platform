@@ -3,8 +3,9 @@
 // Only confirmed dates enter the register. The legacy last-report fields
 // cannot reconstruct a history of check-ins or make-ups.
 window.TeacherAttendance=(()=>{
-  const settings=Object.freeze({target:5,pilot:false});
+  const settings=Object.freeze({get target(){return window.GoalWeek.targetFor(window.TeacherMetrics.today());},pilot:false});
   const cap=2,days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const pendingLabel='Both goals done · Check-in pending';
   const monday=day=>day-(day+3)%7;
   const valid=n=>Number.isSafeInteger(n)&&n>0&&n<3000000;
   const weekday=day=>days[day-monday(day)];
@@ -15,7 +16,7 @@ window.TeacherAttendance=(()=>{
     const {today,startsAt}=report;
     requireValid(['g11','g12'].includes(course)&&valid(today)&&valid(week)&&valid(startsAt)&&
       report.week===week&&monday(week)===week&&week<=today&&Array.isArray(report.rows));
-    const byCode=new Map();
+    const target=window.GoalWeek.targetFor(week),byCode=new Map();
     for(const r of report.rows){
       if(r.course!==course||r.preview===true)continue;
       requireValid(typeof r.code==='string'&&/^CS-[A-Z0-9]{8}$/.test(r.code)&&!byCode.has(r.code)&&Array.isArray(r.days));
@@ -31,17 +32,20 @@ window.TeacherAttendance=(()=>{
         receipts.set(day,{day,kind,completedDay});
       }
       for(const r of receipts.values())if(r.kind==='makeup')requireValid(receipts.get(r.completedDay)?.kind==='normal');
+      const pending=r.pendingDay===today&&today>=startsAt&&monday(today)===week&&!receipts.has(today);
+      const current=pending?'pending':'today';
       const dates=days.map((_,i)=>{
         const day=week+i;
-        return receipts.get(day)||{day,kind:day<startsAt?'inactive':day>today?'future':day===today?'today':'empty'};
+        return receipts.get(day)||{day,kind:day<startsAt?'inactive':day>today?'future':day===today?current:'empty'};
       });
       const onTime=receipts.size-madeUp;
       const eligible=dates.filter(d=>d.kind==='empty'&&today<week+7&&today-d.day<=2&&madeUp<cap).map(d=>d.day);
-      byCode.set(r.code,{code:r.code,dates,onTime,madeUp,eligible,doneToday:receipts.has(today),
-        count:receipts.size,remaining:Math.max(0,settings.target-receipts.size)});
+      byCode.set(r.code,{code:r.code,dates,onTime,madeUp,eligible,pending,doneToday:receipts.has(today),
+        count:receipts.size,target,remaining:target===0?null:Math.max(0,target-receipts.size)});
     }
     const rows=[...byCode.values()].sort((a,b)=>a.code.localeCompare(b.code));
-    return {week,today,startsAt,rows,byCode,met:rows.filter(r=>!r.remaining).length,
+    return {week,today,startsAt,rows,byCode,target,goalsUnavailable:report.goalsUnavailable===true,
+      met:target===0?null:rows.filter(r=>r.remaining===0).length,
       makes:rows.reduce((sum,r)=>sum+r.madeUp,0)};
   }
   async function read(course,week=monday(window.TeacherMetrics.today())){
@@ -61,8 +65,10 @@ window.TeacherAttendance=(()=>{
   }
   function compact(cell,row){
     if(!row){add(cell,'span','td-quiet','—');return;}
-    add(cell,'span',row.remaining?'td-num':'td-done',row.count+' / '+settings.target);
+    add(cell,'span',row.remaining===0?'td-done':'td-num',
+      row.target===0?row.count+' recorded · No goal':row.count+' / '+row.target);
     if(row.madeUp)add(cell,'small','ta-compact',row.madeUp+' made up');
+    if(row.pending)add(cell,'small','ta-compact','Check-in pending');
   }
   function mark(host,kind,text){
     const n=add(host,'span','ta-mark ta-'+kind,text);
@@ -78,11 +84,11 @@ window.TeacherAttendance=(()=>{
     const cell=add(row,'td','ta-day'+(d.day===today?' ta-current':''));
     const made=d.kind==='makeup',actual=made?weekday(d.completedDay):'';
     const key={normal:'On time',makeup:'Made up on '+actual+(made?' '+date(d.completedDay):''),
-      future:'Upcoming',today:'No report yet',empty:'No report',inactive:'Before tracking began'};
+      future:'Upcoming',pending:pendingLabel,today:'No weekly receipt yet',empty:'No report',inactive:'Before tracking began'};
     const desc=weekday(d.day)+' '+date(d.day)+' · '+key[d.kind];
     cell.title=desc;cell.setAttribute('aria-label',desc);
     cell.dataset.day=weekday(d.day);
-    const text=made?actual:d.kind==='empty'||d.kind==='today'?'—':d.kind==='inactive'?'·':'';
+    const text=made?actual:d.kind==='pending'?'2/2':d.kind==='empty'||d.kind==='today'?'—':d.kind==='inactive'?'·':'';
     mark(cell,d.kind,text);
   }
   function grid(card,record,code,choose){
@@ -93,9 +99,11 @@ window.TeacherAttendance=(()=>{
       return;
     }
     const done=today>week+6;
+    if(record.goalsUnavailable)add(card,'p','td-hint','Daily goals unavailable. Showing confirmed check-ins only.');
     if(!code){
       const line=add(card,'div','ta-totals');
-      add(line,'strong','',record.met+' / '+rows.length+' reached '+settings.target+' days');
+      add(line,'strong','',record.target===0?'Holiday week · No goal':
+        record.met+' / '+rows.length+' reached '+record.target+' days');
       add(line,'span','',record.makes+' make-up'+(record.makes===1?'':'s')+' recorded');
     }
     const table=add(card,'table','ta-calendar');
@@ -120,25 +128,27 @@ window.TeacherAttendance=(()=>{
       add(name,'small','',r.onTime+' on time');
       for(const d of r.dates)calendarCell(tr,d,today);
       const goal=add(tr,'td','ta-goal');
-      add(goal,'strong',!r.remaining?'td-done':'',r.count+' / '+settings.target);
-      add(goal,'small','',!r.remaining?'Goal met':done?'Recorded':r.remaining+' to go');
+      add(goal,'strong',r.remaining===0?'td-done':'',r.target===0?r.count+' recorded':r.count+' / '+r.target);
+      add(goal,'small','',r.pending?'Check-in pending':r.target===0?'No goal':r.remaining===0?'Goal met':
+        done||window.GoalWeek.optional(today)?'Recorded':r.remaining+' to go');
       const makes=add(tr,'td','ta-makes');
       const used=add(makes,'strong',r.madeUp?'ta-used':'',r.madeUp+' / '+cap);
       add(used,'span','ta-inline',' make-ups');
       used.append(' used');
       if(r.eligible.length){
-        const condition=r.doneToday?'Open':'After today’s goals';
+        const condition=r.doneToday?'Open':r.pending?'After confirmation':'After today’s goals';
         add(makes,'small','',condition+' · '+r.eligible.map(weekday).join(', '));
       }
     }
     const key=add(card,'div','ta-key');
     const labels=[['normal','','On time'],['makeup','Wed','Made up on the day shown'],['empty','—','No report']];
+    if(rows.some(r=>r.pending))labels.push(['pending','2/2',pendingLabel]);
     if(week+6>today)labels.push(['future','','Upcoming']);
     if(week<startsAt)labels.push(['inactive','·','Before tracking']);
     for(const [kind,text,title] of labels){
       const item=add(key,'span');mark(item,kind,text);add(item,'span','',title);
     }
-    add(card,'p','td-hint','Each day requires one flashcard and daily practice. After both, students can make up the previous two days within this week, up to two in total. Unsynced work may be missing.');
+    add(card,'p','td-hint','A check-in records one flashcard and daily practice. After both, students can make up the previous two days within this week, up to two in total. Unsynced work may be missing.');
   }
   function mount(host,{report,course,code,choose,view}){
     const card=add(host,'section','td-box ta-report');

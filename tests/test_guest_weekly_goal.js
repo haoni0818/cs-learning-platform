@@ -14,16 +14,58 @@ const code='test',normal=day=>({day,kind:'normal',completedDay:day});
 function fixture(){
   const storage=new Map(),api={code};
   const window={ClassCloud:api};
-  class Clock extends Date{static now(){return today*86400000;}}
+  class Clock extends Date{static now(){return (api.today??today)*86400000;}}
   const context=vm.createContext({window,Date:Clock,crypto,location:{pathname:'/class/'},sessionStorage:{
     getItem:key=>storage.get(key)??null,setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key),
   }});
-  for(const name of ['networks','recall','card-plan','weekly-goal']){
+  for(const name of ['networks','recall','card-plan','goal-week','weekly-goal']){
     const text=readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
     vm.runInContext(text.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics.slice(6))),context);
   }
-  return {api,storage,...window.WeeklyGoal};
+  return {api,storage,window,...window.WeeklyGoal};
 }
+
+test('finishing a pair waits for the server then reuses the receipt without another read',async()=>{
+  const {window,api,completion,refresh}=fixture();
+  const status={dataset:{},isConnected:true,setAttribute(k,v){this[k]=v;}};
+  let pending=true,reads=0;
+  window.GoalSync={pending:()=>pending};
+  api.attendance=async()=>{reads++;throw Error('Offline');};
+  await completion({},today,()=>status);
+  assert.equal(status.role,'status');
+  assert.match(status.textContent,/pending/);
+  pending=false;
+  api.confirmedDays=()=>4;
+  await refresh();
+  assert.equal(status.textContent,'Checked in · 4 of 5 days this week');
+  assert.equal(reads,0);
+  api.today=today+1;
+  await refresh();
+  assert.ok(status.hidden);
+});
+
+test('an unconfirmed completion cannot show a weekly credit or replace a newer receipt',async()=>{
+  const {api,completion,refresh}=fixture();
+  const status={dataset:{},isConnected:true,setAttribute(){}};
+  api.attendance=async()=>({today,days:[normal(today-1)]});
+  await completion({},today,()=>status);
+  assert.match(status.textContent,/unconfirmed/);
+  let finish;
+  api.attendance=()=>new Promise(resolve=>{finish=resolve;});
+  const slow=refresh();
+  api.confirmedDays=()=>5;
+  await refresh();
+  finish({today,days:[]});
+  await slow;
+  assert.equal(status.textContent,'Weekly goal reached · 5 days');
+  const other={...status,dataset:{}};
+  delete api.confirmedDays;
+  const waiting=completion({},today,()=>other);
+  api.code='other';
+  finish({today,days:[normal(today)]});
+  await waiting;
+  assert.equal(other.dataset.confirmed,undefined);
+});
 
 test('one completed card cannot show an extra check-in beside the account receipts',async()=>{
   const {api,mount,refresh}=fixture();
@@ -59,6 +101,38 @@ test('only after a normal day, within this week and the two-day window, with two
   assert.deepEqual(options(monday),[]);
   days.splice(0,1,normal(monday+1));
   assert.deepEqual(options(monday+1),[monday]);
+});
+
+test('signed-in weekly totals and save receipts respect partial and zero goals without changing catch-up',async()=>{
+  const {api,mount,refresh,result,settings}=fixture();
+  for(const [d,goal] of [[20853,2],[20854,2],[20860,0],[20863,0],[20866,5]]){
+    api.today=d;
+    const blocks={},actions=[],element=()=>({
+      classList:{add(){},toggle(name,on){this[name]=on;}},setAttribute(){},replaceChildren(){}
+    });
+    const week={...element(),isConnected:true,querySelector:s=>s==='.goal-dates'?element():null};
+    const days=[normal(d-1)],state={days:[d-1,d],goalCards:{}};
+    api.attendance=async()=>({today:d,monday:d-(d+3)%7,startsAt:20850,days});
+    const ui={add(parent,tag,cls,text){return blocks[cls]={...element(),textContent:text};},
+      button(parent,cls,label){actions.push(label);return element();},home(){},lineIcon(){}};
+    mount(week,{today:d,state,available:true,...ui});
+    await refresh();
+    assert.equal(settings.target,goal);
+    assert.equal(blocks['weekly-total'].textContent,goal?'This week · 1/'+goal+' days':'No weekly goal · 1 recorded');
+    assert.equal(blocks['weekly-total'].classList['weekly-done'],false);
+    if(d>=20854&&d<=20863)assert.match(blocks['weekly-message'].textContent,/No check-in required/);
+    days.push(normal(d));
+    await refresh();
+    assert.equal(blocks['weekly-total'].classList['weekly-done'],goal===2);
+    assert.ok(actions.some(label=>label.startsWith('Make up ')));
+    await result(week,{today:d,target:d,account:code,save:Promise.resolve({days})},ui);
+    assert.ok(blocks['week-saving'].textContent.includes(goal?'2 / '+goal+' days this week':'No weekly goal · 2 recorded'));
+    if(d===20853){
+      days[1]=normal(d-3);
+      await refresh();
+      assert.equal(blocks['weekly-message'].textContent,'Weekly goal reached.');
+    }
+  }
 });
 
 test('each track draws two disjoint rounds, excluding today’s real card and questions',()=>{
