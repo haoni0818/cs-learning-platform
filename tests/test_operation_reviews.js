@@ -123,3 +123,15 @@ test('profile cleaning keeps one numeric row per operation without copying arbit
   assert.equal(progress(s, 1, 21004), undefined);
   assert.deepEqual(copy(s), s);
 });
+
+test('an older book offers a new question without inferring a review from an undated miss',()=>{
+  const s=answer({},3,21000);
+  r.remember(s,id,2,false,2);
+  s.sessions={daily:{ids:[id],pos:0,item:6,variants:{72:6}}};
+  s.recent[id]=10;
+  const before=JSON.stringify(s);
+  assert.equal(r.another(s,id,2,21001),14);
+  assert.equal(r.another(s,id,3,21001),undefined);
+  assert.equal(progress(s,2,21001),undefined);
+  assert.equal(JSON.stringify(s),before);
+});

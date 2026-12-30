@@ -358,7 +358,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 }
 
 .original-miss{display:flow-root;padding:8px 0 16px;border-top:1px solid var(--line)}
-.original-miss .book-line{float:right;margin:0 0 4px 8px}
+.original-miss .book-line{float:right;margin:0 0 4px 8px;max-width:100%;flex-wrap:wrap;gap:6px}
 .original-miss .small-btn{font-size:13px;padding:8px 12px}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
 @media(max-width:420px){.original-miss .book-line{float:none;margin:0 0 4px}}

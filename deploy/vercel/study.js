@@ -2146,7 +2146,8 @@
         row.dataset.skill=r.id;
         const line=add(row,'div','book-line');
         const copy=add(line,'div');
-        const label=operationTitle(r.id,r.retry??source??misses[0]?.index);
+        const reference=r.retry??source??misses[0]?.index;
+        const label=operationTitle(r.id,reference);
         add(copy,'strong','',label);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
         const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>origin&(1<<i));
@@ -2157,26 +2158,34 @@
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
-          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
+          const next=scheduled?undefined:recall.another(state,r.id,reference,day());
+          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled,
+            Number.isInteger(next)?{[r.id]:next}:undefined);
         });
         b.setAttribute('aria-label',b.textContent+' · '+label);
-        if(misses.length)missedExamples(row,r.id,misses);
+        if(misses.length)missedExamples(row,r.id,misses,undefined,reference);
       }
     }
   }
-  function missedExamples(row,id,misses,label){
+  function missedExamples(row,id,misses,label,reference){
     const reveal=add(row,'details');
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
     const mixed=new Set(misses.map(m=>operationTitle(id,m.index))).size>1;
+    const primary=i=>Number.isInteger(reference)&&recall.sameOperation(id,reference,i);
+    if(mixed)misses.sort((a,b)=>Number(primary(b.index))-Number(primary(a.index)));
     const shown=new Set();
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
+      let alternative;
       if(mixed){
         const title=operationTitle(id,m.index);
         add(example,'strong','',title);
         const track=reviewFor(id,m.index);
-        if(track&&!shown.has(title))window.ReviewProgress.steps(example,track,when);
+        if(!shown.has(title)){
+          if(track)window.ReviewProgress.steps(example,track,when);
+          if(!primary(m.index))alternative=recall.another(state,id,m.index,day());
+        }
         shown.add(title);
       }
       terms(add(example,'p'),old.prompt);
@@ -2184,6 +2193,13 @@
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
         rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
       });
+      if(Number.isInteger(alternative)){
+        const tryNew=button(actions,'small-btn','New example',()=>{
+          if(!row.isConnected)return;
+          rebuildSession('single',[id],'Review',[],false,true,{[id]:alternative});
+        });
+        tryNew.setAttribute('aria-label','New example · '+operationTitle(id,m.index));
+      }
       const solution=add(example,'details');
       add(solution,'summary','','Show solution');
       window.ExamLayout.answer(add(solution,'strong','',coach.display(old,old.answer)),old);
@@ -2359,8 +2375,8 @@
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id,index);
-      if(assessed&&right&&session.hintUsed===false){
-        const n=recall.wins(state,id).length;
+      if(assessed&&right&&session.hintUsed===false&&!session.reviewed){
+        const n=recall.wins(state,id).filter(i=>recall.sameOperation(id,index,i)).length;
         if(n&&(n<recall.target||mastered(id)))add(block,'small','review-note mastery-note',n===recall.target?
           'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
           'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
