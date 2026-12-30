@@ -192,6 +192,7 @@ window.CleanProfile = (() => {
     const rounds=window.ReviewSets?.clean(state);
     if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
     set(clean,'pythonProgress',pythonProgress(own(state,'pythonProgress')));
+    set(clean,'chapterChecks',window.ChapterRound?.clean?.(own(state,'chapterChecks')));
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');

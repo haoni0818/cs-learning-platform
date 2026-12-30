@@ -1585,7 +1585,7 @@
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
       !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds&&
-      !Object.keys(state.pythonProgress||{}).length;
+      !state.chapterChecks&&!Object.keys(state.pythonProgress||{}).length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     window.StudyReminders?.mount(heading,{profile:profileKey,day,complete:()=>{
@@ -2696,6 +2696,11 @@
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
   function openMap(){
+    // clear() releases the home view, including its teacher focus. Reserve
+    // the same Daily questions before leaving that view.
+    const opened=day();
+    const reserved=state.sessions.daily?.day===opened?state.sessions.daily:
+      state.days.includes(opened)?null:skillPlan(opened,false);
     clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
     document.title='Mastery map · CS Learning';
     const bar=add(app,'div','head');
@@ -2703,6 +2708,11 @@
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
     window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
       add,button,
+      onChapterCheck:(host,chapter)=>window.ChapterRound?.mount(host,{
+        chapter,topics,state,add,button,save,day,terms,networks,coach,check,
+        daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
+          state.days.includes(today)?null:skillPlan(today,false)
+      }),
       // Chapter headings are in-map anchors; picking one returns to the
       // existing chapter practice view (old #chapter-N/#g12 links and
       // the heading dialog keep working during the migration).
