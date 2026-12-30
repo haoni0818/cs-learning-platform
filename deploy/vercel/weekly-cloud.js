@@ -233,9 +233,12 @@ function weekly(course){
         last=row;
       }
     }
-    const feedback=last?await header('returns',last.version):null;
+    // Today shows an active revision instead of feedback on an older
+    // version. The week view still reads the full receipt independently.
+    let feedback=false;
+    if(last)feedback=draft&&heads?.size?null:!!(await header('returns',last.version));
     student();
-    return {version:last?.version||0,received:last?.received,draft:draft?.version||0,feedback:!!feedback};
+    return {version:last?.version||0,received:last?.received,draft:draft?.version||0,feedback};
   }
   // An existing first submission and no draft means a learner can skip this
   // week. Version chains are contiguous. Check up to three weeks per request
@@ -276,11 +279,14 @@ function weekly(course){
         student();
         return batch.map(s=>({...s,status:null}));
       }
-      const first=batch.find(s=>{
+      // Reuse the same receipt batch for one more Up next action. Do not
+      // scan another batch just to fill a queue. A revision still needs its
+      // own previous receipt verified by summary().
+      const unfinished=batch.filter(s=>{
         const [draft,submitted]=paths(s);
         return heads.get(draft)||!heads.get(submitted);
       });
-      if(first)return [await describe(first)];
+      if(unfinished.length)return Promise.all(unfinished.slice(0,2).map(describe));
     }
     // Every open week has a receipt. Retain the recent feedback shortcuts.
     return Promise.all(open.slice(0,3).map(describe));

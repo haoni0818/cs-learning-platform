@@ -534,7 +534,7 @@ test('Today finds the nearest unfinished week, including a resubmission draft ou
   const {pupil,weeks,send,batches}=await manyWeeks();
   await send(2);
   const first=await pupil.api.agenda();
-  assert.equal(first.sheets[0].week,3);
+  assert.deepEqual(Array.from(first.sheets,s=>s.week),[3,4]);
   assert.equal(first.sheets[0].status.version,0);
   assert.equal(batches.length,1);
   assert.ok(batches[0].every(name=>!/2026-w[5-8]/.test(name)));
@@ -554,6 +554,18 @@ test('Today finds the nearest unfinished week, including a resubmission draft ou
   const done=await pupil.api.agenda();
   assert.ok(done.sheets.every(s=>s.status.version&&!s.status.draft));
   assert.equal(done.sheets[0].week,8);
+});
+test('a second V2 edit joins Today from the same batch without extra reads or a third action',async()=>{
+  const {pupil,weeks,send,batches}=await manyWeeks();
+  await send(3);
+  await pupil.api.save(weeks[3],2,answers,null);
+  const seen=[],fetch=pupil.ctx.fetch;
+  pupil.ctx.fetch=(url,options)=>{seen.push(new URL(url).pathname.split('/').at(-1));return fetch(url,options);};
+  const data=await pupil.api.agenda();
+  assert.deepEqual(Array.from(data.sheets,s=>[s.week,s.status.version,s.status.draft]),[[2,0,0],[3,1,2]]);
+  assert.equal(batches.length,1);
+  assert.deepEqual(seen.sort(),['documents:batchGet','g11:runQuery','sheets']);
+  assert.ok(!JSON.stringify(data).includes(answers[0]));
 });
 test('an incomplete or foreign receipt batch cannot turn into a false missing submission or a cached result',async()=>{
   const {pupil,batches}=await manyWeeks();
