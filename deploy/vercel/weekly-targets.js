@@ -4,6 +4,13 @@
 // Values are the question maximum and an allowlist of Daily skill / variant IDs.
 window.WeeklyTargets=(()=>{
   const setter=[86,0,1,2,3];
+  // Published separately from the original prefix comparisons and
+  // bitmaps with a file header. Older installations keep guided practice.
+  const storage={
+    kib1:[2,[0,9,10,11,12]],
+    pixels1:[2,[14,16,17,18,19]],
+    bits1:[3,[14,20,21,22,23]]
+  };
   const presets={
     g11:{
       // Avoid the inputs used by the signed-number checks and worked examples.
@@ -26,6 +33,11 @@ window.WeeklyTargets=(()=>{
   function preset(course,key){
     if((course!=='g11'&&course!=='g12')||typeof key!=='string')return null;
     key=canonical(key);
+    if(course==='g11'&&Object.hasOwn(storage,key)){
+      const row=storage[key],[id,...indices]=row[1];
+      const count=window.GuestRecall?.size?.(id);
+      return Number.isInteger(count)&&indices.every(i=>i<count)?row:null;
+    }
     return Object.hasOwn(presets[course],key)?presets[course][key]:null;
   }
   function targets(course,key){
