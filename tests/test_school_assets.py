@@ -9,6 +9,13 @@ import school_assets
 
 
 class SchoolAssets(unittest.TestCase):
+    def test_bundled_css_preserves_notices_and_literal_comment_text(self):
+        visible = (b"/*! attribution */\n/* MIT License */\n"
+                   b'a::before{content:"line\\\n/* literal */\n"}\n'
+                   b"b/**/c{color:red}\n")
+        self.assertEqual(school_assets._compact_css(b"/* Notes for maintainers */\n" + visible),
+                         b"\n" + visible)
+
     def test_collect_preserves_page_order(self):
         # Counts are derived from the page, not hard-coded: later work
         # legitimately adds assets (P0-4..P0-9 took this from 45/45 to
