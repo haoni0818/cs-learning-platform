@@ -67,7 +67,7 @@ def teacher(site):
     dashboard=base[base.index('<section id="dashboard"'):base.index('  <details id="teacher-goals"')]
     dashboard=dashboard.replace('id="dashboard" hidden','id="dashboard"').replace('id="weekly-teacher"','id="weekly-teacher" open')
     dashboard=dashboard.replace('<p id="class-status"></p>','<p id="class-status">Teacher preview · Weekly assignments only. Changes stay in this browser.</p>')
-    modules='oop-tasks answer-editors weekly weekly-python weekly-process weekly-bank weekly-code-bank weekly-variants weekly-examples weekly-review weekly-report weekly-brief weekly-teacher'
+    modules='oop-tasks answer-editors weekly weekly-python weekly-process weekly-bank weekly-code-bank weekly-variants weekly-examples verification-priority weekly-review weekly-report weekly-brief weekly-teacher'
     js='\n;\n'.join((assets/(name+'.js')).read_text() for name in modules.split())
     js=js.replace("if(entry?.python&&course==='g12')","if(entry?.compose)return compose(all);\n      if(entry?.python&&course==='g12')")
     start=js.index("    if(grade==='g11')return {title:'Storage units and bitmap images'")

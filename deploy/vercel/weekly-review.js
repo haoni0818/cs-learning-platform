@@ -42,7 +42,7 @@ window.WeeklyReview=(()=>{
     }
     return out;
   }
-  function analyse(course,students,clock=Date.now()){
+  function analyse(course,students,clock=Date.now(),sheet){
     const groups=new Map(),versions=[],queue=[],missing=[];
     let checked=0,practice=0;
     students.forEach((row,index)=>{
@@ -50,7 +50,12 @@ window.WeeklyReview=(()=>{
       if(!v){missing.push(index);return;}
       versions.push(v);
       const next=nextAction(v,clock);
-      if(next)queue.push({index,...next});
+      if(next){
+        // Refine existing actions only. No extra prompts, changes to due
+        // dates or propagation to class totals and projection materials.
+        const signal=sheet&&next.type!=='waiting'?window.VerificationPriority?.assess(course,sheet,v,next):null;
+        queue.push({index,...next,...signal});
+      }
       const stage=stages.find(k=>observed(v.checks[k]));
       if(!stage)return;
       checked++;
@@ -67,7 +72,8 @@ window.WeeklyReview=(()=>{
       groups.get(key).members.push({index,stage,question:last.question});
     });
     const order=Object.keys(reasons);
-    queue.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||a.index-b.index);
+    queue.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||
+      (a.priority??Infinity)-(b.priority??Infinity)||a.index-b.index);
     const ranked=[...groups.values()].sort((a,b)=>b.members.length-a.members.length||a.key.localeCompare(b.key));
     return {submitted:versions.length,checked,practice,missing,queue,groups:ranked,
       day2:interval(versions,'day2',clock),day7:interval(versions,'day7',clock)};
@@ -177,9 +183,9 @@ window.WeeklyReview=(()=>{
     }
   }
 
-  function render(host,course,students,state,inspect){
+  function render(host,course,students,state,inspect,sheet){
     host.replaceChildren();
-    const summary=analyse(course,students),groups=summary.groups;
+    const summary=analyse(course,students,Date.now(),sheet),groups=summary.groups;
     const meta=add(host,'div','wk-totals');
     for(const [name,value] of [['Submitted',summary.submitted+' / '+students.length],
       ['Checked',summary.checked+' / '+summary.submitted],['Need practice',summary.practice]]){
@@ -211,7 +217,7 @@ window.WeeklyReview=(()=>{
         const list=add(pupils,'div','wk-buttons');
         for(const item of group.members){
           const row=students[item.index];
-          action(list,row.code+' · Q'+(item.question+1)+' · '+labels[item.stage],()=>inspect(item.index,item.stage));
+          action(list,row.code+' · Q'+(item.question+1)+' · '+labels[item.stage],()=>inspect(item.index,item.stage,item.question));
         }
       }
       for(const group of groups){
@@ -228,8 +234,13 @@ window.WeeklyReview=(()=>{
     const waiting=summary.queue.filter(item=>item.type==='waiting');
     add(todo,'p','wk-sub',ready.length+' ready · '+waiting.length+' waiting for a reply · '+summary.missing.length+' not submitted');
     function link(container,item){
-      const title=reasons[item.type]+' · '+students[item.index].code+' · '+labels[item.stage];
-      action(container,title,()=>inspect(item.index,item.stage));
+      const title=reasons[item.type]+' · '+students[item.index].code+' · '+labels[item.stage]+
+        (Number.isInteger(item.question)?' · Q'+(item.question+1):'');
+      const button=action(container,title,()=>inspect(item.index,item.stage,item.question));
+      if(item.reason&&item.type!=='help'){
+        add(button,'br');
+        add(button,'small','wk-sub',item.reason);
+      }
     }
     const live=add(todo,'div','wk-buttons');
     for(const item of ready)link(live,item);

@@ -192,6 +192,7 @@ async function ui(db,who,DateType=Date){
   for(const module of ['oop-tasks','weekly-python',...(who===3?['weekly-bank','weekly-code-bank']:['code-coach','weekly-editor'])])
     vm.runInContext(read(module),user.ctx);
   vm.runInContext(read(who===3?'weekly-variants':'weekly-practice'),user.ctx);
+  if(who===3)vm.runInContext(read('verification-priority'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-review'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-report'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-brief'),user.ctx);
@@ -1292,6 +1293,17 @@ test('written answers have a review checkpoint, an optional help request and a t
   p.nodes('button').filter(b=>b.textContent==='Reading the question')[1].click();
   p.change('select',0,'none');p.change('select',1,'none');
   await p.click('Share summary with teacher');await p.click('Submit V1');
+  await t.click('Submissions & checks');
+  await t.click('Class review');
+  const title='First check · '+db.members[0].code+' · In class · Q2';
+  assert.equal(t.nodes('button').filter(b=>b.textContent===title).length,1);
+  assert.ok(t.contains('Help requested on the submission.'));
+  assert.equal(p.window.VerificationPriority,undefined);
+  await t.click(title);
+  assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
+  assert.ok(t.nodes('details').some(d=>d.open&&d.className==='wk-check'&&
+    d.querySelectorAll('p').some(n=>n.textContent.startsWith('Q2 · '))));
+  await t.click('Back to class review');
   await t.click('Submissions & checks');await t.click('Asked for help · CS-AAAAAAAA · Q2');
   assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
   assert.ok(t.contains('Edited after opening review')&&t.contains('Reading the question'));
