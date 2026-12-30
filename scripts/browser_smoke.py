@@ -1,7 +1,7 @@
 """Optional real browser regression. pip install playwright; use installed Chromium.
 Usage: python scripts/browser_smoke.py (synthetic data only).
 """
-import json,os,shutil,socket,subprocess,sys,tempfile,time,urllib.request
+import os,shutil,socket,subprocess,sys,tempfile,time,urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]

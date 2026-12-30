@@ -44,7 +44,7 @@
 .cc-retry{color:#325ba1}
 .cc-pending{color:#9d4116}
 .cc-unseen{color:#586b6a}
-.cc-zero{color:#687e7c}
+.cc-zero{color:#637876}
 .cc-chapter-one{font-size:14px;color:var(--cc-brand);margin:0 0 8px}
 .cc-net,.cc-net-list{border:1px solid var(--cc-line);background:#fff;border-radius:14px;padding:0 16px;margin-bottom:16px}
 .cc-net>summary{display:flex;gap:8px;align-items:center;font-size:15px;min-height:54px;padding:10px 0}

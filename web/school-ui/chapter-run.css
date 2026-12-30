@@ -23,7 +23,7 @@
 .cr-top,.cr-strip,.cr-road-title,.cr-kicker,.cr-answer-label,.cr-input,.cr-work-title{display:flex;align-items:center;gap:10px}
 .cr-top,.cr-road-title,.cr-answer-label,.cr-strip{justify-content:space-between}
 .cr-shell .cr-back{color:#126f61;padding-inline:4px;font-size:14px}
-.cr-top span{letter-spacing:1.7px;color:#65807b;font-size:11px;font-weight:750}
+.cr-top span{letter-spacing:1.7px;color:#5f7974;font-size:11px;font-weight:750}
 .cr-kicker{font-size:14px;font-weight:700;gap:6px;color:#126d55}
 .cr-meter{background:#cfdfdf;border-radius:12px;flex:1;height:11px;overflow:hidden}
 .cr-meter i{display:block;height:100%;border-radius:12px;background:linear-gradient(#48c699 35%,#20aa83 35%);transition:width .24s}

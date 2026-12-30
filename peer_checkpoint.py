@@ -5,7 +5,7 @@ Only the first submission of that family can supply a score. No result cache.
 """
 import asyncio
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import timedelta
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request
