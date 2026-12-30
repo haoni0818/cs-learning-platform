@@ -247,7 +247,7 @@
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
       backLabel:fromResults?'Back to results':undefined,draft:retryDraft(d),
-      quickCheck:(host,row)=>quickCheck(host,row.id,row.index),
+      quickCheck:recapCheck,
       marks:marks(),closed:()=>{
         if(fromResults)return onReturn?.();
         if((!retried&&before===state.marks)||!app.querySelector('.tabs'))return;
@@ -289,8 +289,8 @@
     const today=day();
     if(renderedDay!==today)home();
     const upcoming=followRows().concat(reviewRows())
-      .filter(row=>currentSkill(row.id)&&row.status!=='kept')
-      .map(row=>({name:skillFor(row.id).name,due:row.due}))
+      .filter(row=>sameReviewYear(row.id)&&row.status!=='kept')
+      .map(row=>({name:reviewName(row.id),due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
       resume:continuation(today),
@@ -1421,8 +1421,9 @@
   }
   function reviewChoice(today){
     const {due:skills}=dueSet(personalDue(today),3);
-    return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today),course:reviewCourse(),
-      skillName:id=>skillFor(id).name,cardName:id=>cardTopic(id).name});
+    return window.NextReview.pick({state,today,current:currentSkill,scheduled:sameReviewYear,
+      skills,deck:cardPlan(today),course:reviewCourse(),
+      skillName:reviewName,cardName:id=>cardTopic(id).name});
   }
   // Both launchers use the same validated item, even when the weekly
   // summary was opened from a different tab. Never open a stale suggestion.
@@ -1691,8 +1692,9 @@
       // separately only once Daily is done, so the queue never
       // repeats the main card's action.
       if(done)for(const row of personalDue(today)){
-        const skill=skillFor(row.id);
-        if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,lagDays:Number.isInteger(row.day)?today-row.day:undefined,
+        const title=reviewName(row.id);
+        if(title)list.push({kind:'verification',id:row.id,title,lagDays:Number.isInteger(row.day)?today-row.day:undefined,
+          reason:currentSkill(row.id)?undefined:'Optional review from another chapter. Try a fresh question without hints.',
           open:()=>startDueCheck(row.id,today)});
       }
       // Daily lifecycle via the shared helper so the main card matches
@@ -1969,11 +1971,33 @@
     show();
   }
   const dueNow=()=>followRows().concat(reviewRows()).filter(r=>r.status==='due');
-  function personalDue(today,ready=dueNow(),scope=state){
+  // The Practice selector chooses one AS chapter, or the entire A Level
+  // course. Due work from another AS chapter stays in the same year.
+  function sameReviewYear(id){
+    // A signed learner can browse the other course. In that view keep
+    // its original chapter filter instead of importing a second backlog.
+    if(profiles.cloud&&!!window.ClassCloud?.g12!==(state.chapter===3))return currentSkill(id);
+    if(!Number.isInteger(id))return state.chapter!==3&&followSkills.has(id);
+    const topic=Math.floor(id/4);
+    return !!topics[topic]?.skills?.[id%4]&&networks.inChapter({chapter:3},topic)===(state.chapter===3);
+  }
+  function reviewName(id){
+    const skill=skillFor(id);
+    if(!skill?.name)return;
+    const ref=state.reviews?.[id]?.sourceItem;
+    const name=Number.isInteger(ref)&&window.PaperFocus?.variantLabel?.(id,ref)||skill.name;
+    if(currentSkill(id))return name;
+    const chapter=Number.isInteger(id)?networks.notesChapter(null,Math.floor(id/4)):1;
+    return 'Ch '+chapter+' · '+name;
+  }
+  function personalDue(today,ready=dueNow(),scope){
     // Three immediate wins retire ordinary rotation, but cannot prove
     // delayed recall. Keep each check until the scheduler closes it.
-    const rows=ready.filter(r=>inCourse(scope,r.id));
-    return window.PersonalReview?.order(scope,today,rows)??rows;
+    // Daily always passes an explicit lesson scope. Only widen optional
+    // review once both goals are done. Do not replace this week's lesson.
+    const expand=!scope&&state.days.includes(today)&&Number.isInteger(state.goalCards?.[today]);
+    const rows=ready.filter(r=>expand?sameReviewYear(r.id):inCourse(scope||state,r.id));
+    return window.PersonalReview?.order(scope||state,today,rows)??rows;
   }
   function pendingReview(run,id,today){
     return run?.day===today&&!run.cards&&!run.optional&&run.scheduled?.includes(id)&&
@@ -2331,6 +2355,14 @@
     const check=skillFor(id).items[index].check;
     if(check)coach.step(host,check,{add,button,terms});
     else if(Number.isInteger(id))coach.revisit(host,id,index,repair,{add,button});
+  }
+  function recapCheck(host,{id,index}){
+    // Use the latest saved miss for this exact question, including after
+    // correction. A code from another variant cannot diagnose this one.
+    const saved=Number.isInteger(id)&&state.skillMisses?.[id]?.find(m=>m.index===index)?.repair;
+    const code=saved&&coach.valid(id,index,saved)?saved:undefined;
+    quickCheck(host,id,index,code);
+    return code;
   }
   function returnToBook(id,variant){
     openTab('mistakes');home();
@@ -2855,7 +2887,7 @@
           window.GoalRecap.open({
             date:'Practice · Q'+row.number,practice:true,focus:'fix',rows:[row],
             terms,check,corrected,marks:marks(),draft:retryDraft(round.day),
-            backLabel:'Back to results',closed:refresh,
+            backLabel:'Back to results',closed:refresh,quickCheck:recapCheck,
             record:(r,right,code)=>valid()&&saveCorrection(r,right,code,round.optional?4:2)
           });
         });
