@@ -676,16 +676,22 @@ window.ClassCloud=(()=>{
     }
   }
   const goalRequests=new WeakMap();
-  async function goalDocs(a,classOnly){
+  async function goalDocs(a,classOnly,{weekly=false}={}){
     // A dashboard refresh can request both summaries together. Share the
     // in-flight reads for this sign-in, never a later roster snapshot.
-    if(classOnly&&goalRequests.has(a))return goalRequests.get(a);
-    const pending=Promise.all([list(a,'members',['role','course','code'],classOnly),
-      list(a,'dailyStatus',['daily','card'])]);
-    if(!classOnly)return pending;
-    goalRequests.set(a,pending);
-    try{return await pending;}
-    finally{goalRequests.delete(a);}
+    const pending=(classOnly&&goalRequests.get(a))||Promise.allSettled([
+      list(a,'members',['role','course','code'],classOnly),list(a,'dailyStatus',['daily','card'])]);
+    if(classOnly)goalRequests.set(a,pending);
+    try{
+      const [members,status]=await pending;
+      if(members.status==='rejected')throw members.reason;
+      if(status.status==='fulfilled')return [members.value,status.value];
+      // A missing secondary feed cannot invalidate confirmed weekly dates.
+      // Keep the Daily view, roster and session checks strict.
+      const error=status.reason;
+      if(!weekly||error?.expired||[400,401,403].includes(error?.status)||a!==account)throw error;
+      return [members.value,null];
+    }finally{if(goalRequests.get(a)===pending)goalRequests.delete(a);}
   }
   async function readGoals({dates=false,classOnly=false,steps=false}={}){
     const a=classMember('teacher');
@@ -817,11 +823,11 @@ window.ClassCloud=(()=>{
         week<attendanceStart||week>today)throw Error('Choose a valid class and week.');
     const current=week===mondayOf(today);
     const [[members,reports],records]=await Promise.all([
-      current?goalDocs(a,true):Promise.all([list(a,'members',['role','course','code'],true),[]]),
+      current?goalDocs(a,true,{weekly:true}):Promise.all([list(a,'members',['role','course','code'],true),[]]),
       list(a,attendancePath(week),['days'])
     ]);
     if(a!==account)throw Error('Signed out');
-    const complete=new Set(reports.filter(r=>bothGoals(r.fields,today)).map(id));
+    const complete=new Set((reports||[]).filter(r=>bothGoals(r.fields,today)).map(id));
     const byUid=new Map(records.map(d=>[id(d),d])),seen=new Set(),rows=[];
     for(const m of members){
       const f=m.fields;
@@ -830,13 +836,14 @@ window.ClassCloud=(()=>{
       if(!/^CS-[A-F0-9]{8}$/.test(code)||seen.has(code))throw Error('Invalid class roster.');
       seen.add(code);
       const days=attendanceDays(byUid.get(uid),week,today);
-      // Older clients reported today's two goals. Show that day, never
-      // reconstruct a previous week from the current status or a profile.
-      if(current&&complete.has(uid)&&!days.some(r=>r.day===today))
-        days.push({day:today,kind:'normal',completedDay:today});
-      rows.push({code,course,days});
+      // The two goals can arrive before the weekly write, especially across
+      // devices. A transient status must never turn into a credited date.
+      const row={code,course,days};
+      if(current&&complete.has(uid)&&!days.some(r=>r.day===today))row.pendingDay=today;
+      rows.push(row);
     }
-    return {today,week,startsAt:attendanceStart,rows:rows.sort((x,y)=>x.code.localeCompare(y.code))};
+    return {today,week,startsAt:attendanceStart,rows:rows.sort((x,y)=>x.code.localeCompare(y.code)),
+      goalsUnavailable:reports===null};
   }
   // Only a manual share sends public topic IDs, latest outcomes and the
   // Shanghai day. Never read a student's progress to populate a class view.

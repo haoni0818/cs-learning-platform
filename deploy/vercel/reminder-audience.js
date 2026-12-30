@@ -57,7 +57,8 @@ window.ReminderAudience=(()=>{
           if(typeof goal[key]!=='boolean'||(day!=null&&(!dayOK(day)||day>today))||
               (Object.hasOwn(goal,key+'Day')&&goal[key]!== (day===today)))return null;
         }
-        return row.doneToday||row.remaining===0||(goal.daily&&goal.card);
+        // The register can have seen both goals after the Daily view loaded.
+        return row.doneToday||row.pending===true||row.remaining===0||(goal.daily&&goal.card);
       };
     });
   }
