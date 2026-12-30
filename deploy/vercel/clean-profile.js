@@ -122,6 +122,8 @@ window.CleanProfile = (() => {
     const scheduled = saved ? [] : ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
     if (!saved && raw.title === 'Review') title = 'Review';
     else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
+    else if (key === 'single' && raw.title === 'Chapter check' && raw.optional === true &&
+             ids.length===1 && skill(ids[0]) && !scheduled.length) title = raw.title;
     const optional = saved || raw.optional === true || key === 'extra' || (!cards && title === 'Review');
     if (key === 'focus') {
       const topic = Math.floor(ids[0]/4);

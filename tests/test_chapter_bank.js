@@ -416,7 +416,7 @@ test('a due Mistakes review can confirm the final fresh chapter question without
         const q=item(id,index);
         let confirmed=false;
         submit.runInNewContext({window,state:saved,recall,topics,slot,session,id,ids,results,form,index,item:q,pos:0,
-          scheduled,assessed:true,follow:false,peer:false,topicRun:false,choice:true,hint:{},day:()=>today,
+          scheduled,assessed:true,follow:false,peer:false,topicRun:false,bookRun:false,choice:true,hint:{},day:()=>today,
           networks:{read:()=>q.options.find(value=>(value===q.answer)===correct)},matches:(q,a)=>q.answer===a,
           reviewFor:()=>recall.queue(saved,today).find(r=>r.id===id),coach:{match(){}},clearDraft:null,
           home(){},button(){},backToMistakes(){},msg:{},progress:{},trimReviewBatch(){},dueNow(){},

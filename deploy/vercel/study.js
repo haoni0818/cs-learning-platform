@@ -2289,6 +2289,24 @@
     const variants=first===undefined?undefined:{[first]:recall.pick(state,first,today,skillFor(first).items.length)};
     rebuildSession(key,plan.ids,topics[i].name,plan.due,false,false,variants);
   }
+  // A corrected Quick check can earn delayed evidence without starting
+  // an entire practice set or changing today's goals. Leave any question
+  // already assigned by another lesson in that lesson.
+  function bookCheck(id){
+    if(!Number.isInteger(id)||!currentSkill(id)||!recall.pendingCheck(state,id))return;
+    const today=day(),owner=state,single=state.sessions.single;
+    if(single?.day===today&&!single.results.length&&single.ids[0]===id&&single.title==='Chapter check'){
+      return {label:'Continue check',go:()=>state===owner&&day()===today&&state.sessions.single===single?
+        start('single'):home()};
+    }
+    const task=window.ChapterReview.dailyPick(state,id,today,topics);
+    if(!task)return;
+    return {label:'Check now',go:()=>{
+      if(owner!==state||!currentSkill(id)||day()!==today||window.ChapterReview.dailyPick(state,id,today,topics)?.index!==task.index)
+        return returnToBook(id);
+      rebuildSession('single',[id],'Chapter check',[],false,true,{[id]:task.index});
+    }};
+  }
   function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n,pacing){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
@@ -2371,7 +2389,9 @@
         }
         if(status==='fixed')add(copy,'span','book-date','Original corrected');
         else if(status!=='extra')window.ReviewProgress.steps(copy,r,when);
-        const b=button(line,'small-btn',r.status==='due'?'Review':r.retry!==undefined?'Retry':'Practise',()=>{
+        const check=status==='fixed'&&bookCheck(r.id);
+        const b=button(line,'small-btn',check?check.label:r.status==='due'?'Review':r.retry!==undefined?'Retry':'Practise',()=>{
+          if(check)return check.go();
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=r.status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
@@ -2552,6 +2572,9 @@
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
     const origin=slot==='daily'&&teacherPicks.get(session);
     const topicRun=slot.startsWith('skills-')&&!session.optional&&session.title!=='Review';
+    const bookRun=slot==='single'&&session.title==='Chapter check'&&session.optional&&
+      !scheduled&&currentSkill(id)&&session.day===day()&&Number.isInteger(session.variants?.[id])&&
+      (session.item===undefined||session.item===session.variants[id]);
     // Only today's pinned, still eligible chapter check can count. Early
     // practice, retries and a question left open overnight stay ordinary.
     const topicCheck=topicRun&&!scheduled&&pos===0&&session.day===day()&&
@@ -2559,7 +2582,7 @@
       window.ChapterReview.pick(state,id,day(),topics)?.index===session.variants[id];
     const fromCheck=slot==='daily'&&!session.catchUp&&!scheduled&&session.quick?.id===id&&
       session.variants?.[id]===undefined&&(session.item===undefined||session.item===session.quick.index);
-    const focus=fromCheck||topicCheck?{id,reason:'From a chapter check'}:slot==='daily'&&personalPicks.get(session);
+    const focus=fromCheck||topicCheck||bookRun?{id,reason:'From a chapter check'}:slot==='daily'&&personalPicks.get(session);
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
     if(Number.isInteger(id)&&networks.isProgramming(Math.floor(id/4)))question.classList.add('program-question');
@@ -2568,12 +2591,17 @@
     const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
     const mixedPractice=assessed&&(slot==='daily'||slot==='extra')&&!fromCheck&&
       session.variants?.[id]===undefined&&!session.scheduled?.includes(id);
+    const bookPractice=slot==='single'&&session.title==='Extra practice'&&assessed;
     if(session.item===undefined&&(scheduled||slot==='daily'||assessed))session.hintUsed=false;
     if(session.item===undefined&&fromCheck&&skill.items[session.quick.index]){
       session.item=session.quick.index;
       save();
     }
-    if(session.item===undefined&&session.variants?.[id]!==undefined)session.item=session.variants[id];
+    if(session.item===undefined&&session.variants?.[id]!==undefined){
+      const variant=session.variants[id];
+      session.item=bookPractice?window.ChapterReview.practiceIndex(state,id,day(),topics,variant):variant;
+      if(session.item!==variant)session.variants[id]=session.item;
+    }
     if(follow&&session.item===undefined){
       session.item=current.index;
       session.variants??={};
@@ -2586,7 +2614,7 @@
       if(slot==='daily'&&!scheduled&&!session.catchUp&&!follow&&!fromCheck){
         session.item=window.PersonalReview?.afterHint?.(state,id,day(),skill.items,session.item)??session.item;
       }
-      if(!scheduled&&(topicRun||mixedPractice)){
+      if(!scheduled&&(topicRun||mixedPractice||bookPractice)){
         session.item=window.ChapterReview.practiceIndex(state,id,day(),topics,session.item,{daily:slot==='daily'});
       }
       save();
@@ -2721,7 +2749,7 @@
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
-      if((slot==='scheduled'||slot==='single'&&scheduled&&!follow)&&session.day!==today){
+      if((slot==='scheduled'||slot==='single'&&(scheduled||bookRun)&&!follow)&&session.day!==today){
         msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
         button(msg,'exit','Back to mistakes',backToMistakes);return;
       }
@@ -2751,7 +2779,7 @@
         // a Daily prompt. Check before recording the example as seen.
         const mistakeReview=scheduled&&assessed&&!session.optional&&(slot==='single'||slot==='scheduled');
         if((slot==='daily'&&!session.catchUp)||
-            session.day===today&&(mistakeReview||topicRun&&(topicCheck||scheduled))){
+            session.day===today&&(bookRun||mistakeReview||topicRun&&(topicCheck||scheduled))){
           confirmed=window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
         // A new miss can reopen a previously resolved chapter check. Save
