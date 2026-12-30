@@ -18,7 +18,7 @@ window.TopicReview=(()=>{
     }
     function launch(selection){
       if(!alive()||!selection.length)return;
-      const rows=engine.clean(state),items=engine.questions(selection,rows);
+      const rows=engine.clean(state),items=engine.questions(selection,rows,day());
       clear();
       const round=current;
       const extra=items.some(q=>q.id.endsWith('-extra'));
@@ -82,7 +82,7 @@ window.TopicReview=(()=>{
       }
       if(selection.length)button(card,'primary topic-start','Start review',()=>launch(selection));
       else add(card,'p','','No new or due topics. Choose one below to practise again.');
-      add(view,'p','topic-note','Get three different questions right on the first try to retire a topic from suggestions.');
+      add(view,'p','topic-note','To finish a topic, correct any mistakes and get three different questions right on the first try.');
       const picker=add(view,'details','topic-switch');
       add(picker,'summary','','Choose topics');
       const form=add(picker,'form','topic-picker');
