@@ -67,7 +67,7 @@ test('only exact, same-course presets qualify, with the published maximum and ca
 test('each variant exists in the built Daily bank and tests the selected operation',()=>{
   const [first,advanced]=JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',
     ['-B','-c','from scripts.build_vercel import bank, public_topics; import json; print(json.dumps([bank()["topics"],public_topics()]))'],
-    {cwd:root,encoding:'utf8'}));
+    {cwd:root,encoding:'utf8',maxBuffer:12*1024*1024}));
   const window=load(['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension','weekly-targets']);
   vm.runInNewContext(source('networks').replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(advanced)),{window});
   const topics=first.concat(window.GuestNetworks.topics);
