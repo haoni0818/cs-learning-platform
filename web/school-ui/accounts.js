@@ -129,7 +129,8 @@ window.Accounts = (() => {
         }
       }
       clear();
-      await enterWorkspace(who);
+      try { await enterWorkspace(who); }
+      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
     });
     mode();
     if (invited) {
@@ -151,7 +152,11 @@ window.Accounts = (() => {
     catch (err) {
       if (![401,403].includes(err.status)) error.textContent=authError(err,false,false);
     }
-    if (who) { clear(); await enterWorkspace(who); }
+    if (who) {
+      clear();
+      try { await enterWorkspace(who); }
+      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
+    }
     else lock(false);
   }
 

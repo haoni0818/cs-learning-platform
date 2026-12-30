@@ -222,12 +222,13 @@ window.SchoolNavigation = (() => {
     }
     const term = normalize(el('search-questions').value);
     const paper = el('paper').value, year=el('year').value, chapter=el('chapter').value;
-    const words = term.replace(/\bch(?:apter|\.)?\s*(\d+)\b/g,'chapter$1').replace(/第\s*(\d+)\s*章/g,'chapter$1')
+    const words = term.replace(/\bch(?:apter|\.)?\s*(\d+)\b/g,(_,n)=>'chapter'+Number(n))
+      .replace(/第\s*(\d+)\s*章/g,(_,n)=>'chapter'+Number(n))
       .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
     const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
     function matches(q,word) {
       if (/^chapter\d+$/.test(word)) return String(q.chapter)===word.slice(7);
-      if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_'+word);
+      if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_q'+Number(word.slice(1)));
       if (/^paper[1-4]$/.test(word)) return String(q.paper)===word.at(-1);
       return q.terms.includes(word);
     }
