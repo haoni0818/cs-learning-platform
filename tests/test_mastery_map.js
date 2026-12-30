@@ -44,6 +44,42 @@ test('corrected, independent and delayed need their own evidence',()=>{
   assert.ok(model.nodes[0].evidence.length>=3);
 });
 
+test('one pending quick check keeps a strong topic on the path until every operation passes',()=>{
+  const map=load(),window={};
+  vm.runInNewContext(fs.readFileSync('deploy/vercel/recall.js','utf8'),{window});
+  const recall=window.GuestRecall;
+  const list=[{name:'Number systems',skills:['Units','Binary','Hex','BCD'].map(name=>({name}))}];
+  for(const previous of ['independent','delayed']){
+    const state={reviews:{}};
+    for(let id=0;id<4;id++){
+      for(let i=0;i<3;i++)recall.assess(state,id,i,true,false);
+      if(previous==='delayed')state.reviews[id]={day:95,lastItem:2,sourceItem:3,stage:3,due:null,independent:3};
+    }
+    function check(pending){
+      const model=map.buildGuest(state,list,()=>1,recall);
+      const summary=map.chapterSummary(model.chapters[0]);
+      assert.equal(model.nodes[0].state,pending?'completed':previous);
+      assert.equal(summary.proven,pending?0:1);
+      assert.equal(summary.display.learning,pending?1:0);
+      assert.equal(model.current,pending?model.nodes[0]:null);
+      if(map.nextOnPath)assert.equal(map.nextOnPath(model)?.node,pending?model.nodes[0]:undefined);
+    }
+    check(false);
+    const miss=index=>({index,quickCheck:true,via:4,corrected:false,quickDay:100});
+    const extended=recall.variant(3,20);
+    const a=miss(extended?16:3),b=miss(extended?20:4);
+    state.skillMisses={3:[a,b]};
+    check(true);
+    a.quickPassed=102;
+    b.corrected=true;
+    check(true);
+    b.quickPassed=103;
+    check(false);
+    recall.remember(state,3,b.index,false,4,undefined,104);
+    check(true);
+  }
+});
+
 test('flashcard recall is evidence but does not light the node alone',()=>{
   const map=load();
   const model=build(map,{cards:{0:true}});

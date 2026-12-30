@@ -51,7 +51,7 @@ window.MasteryMap=(()=>{
       if(recall?.mastered?recall.mastered(state,id):wins.length>=3)result='independent';
       if(review?.independent>0)result='delayed';
     }
-    return {id,state:result,evidence};
+    return {id,state:result,evidence,...(pending?{pendingCheck:true}:{})};
   }
   // Guest registry: every topic in GuestNetworks, chapter resolved with
   // the existing notesChapter mapping (exam topics carry examChapter).
@@ -68,8 +68,11 @@ window.MasteryMap=(()=>{
       const node={id:'guest-'+i,topicIndex:i,name:topic.name,chapter,
         state:medianState(skills.map(s=>s.state)),skills,
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
-      // The median still gates mastery. An answered question is enough
-      // to show learning even when most skills are untouched.
+      // A median can hide a single outstanding check. Keep the underlying
+      // topic on the learning path until all its pending operations pass.
+      if(RANK[node.state]>=RANK.independent&&skills.some(s=>s.pendingCheck))node.state='completed';
+      // An answered question is enough to show learning even when most
+      // skills are untouched.
       node.attempted=skills.filter(s=>s.state!=='unseen').length;
       if(node.attempted&&node.state==='unseen')node.displayState='completed';
       if(!node.attempted&&cards.length)node.cardsOnly=true;
