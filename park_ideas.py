@@ -192,6 +192,62 @@ def _integer(value, lo, hi):
     return value
 
 
+
+# An accessor can claim far more elements than its bufferView holds and
+# would only fail on student devices, so reject that at publish time.
+# (Texture dimension caps are a product-rule call; see patrol report.)
+_COMPONENT_BYTES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+_TYPE_COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4,
+                    "MAT2": 4, "MAT3": 9, "MAT4": 16}
+
+
+def _check_image_size(content, mime):
+    if mime == "image/png":
+        if len(content) < 24:
+            raise ValueError
+        width, height = struct.unpack_from(">II", bytes(content[16:24]))
+    else:  # JPEG: walk segments to the start-of-frame marker.
+        width = height = 0
+        i = 2
+        while i + 9 <= len(content):
+            if content[i] != 0xFF:
+                raise ValueError
+            while i + 1 < len(content) and content[i + 1] == 0xFF:
+                i += 1  # marker fill bytes
+            marker = content[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2):
+                height, width = struct.unpack_from(">HH", bytes(content[i + 5:i + 9]))
+                break
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            i += 2 + struct.unpack_from(">H", bytes(content[i + 2:i + 4]))[0]
+        if not width:
+            raise ValueError
+    if width < 1 or height < 1:
+        raise ValueError
+
+
+def _check_accessors(doc, views):
+    accessors = doc.get("accessors", [])
+    if not isinstance(accessors, list):
+        raise ValueError
+    for accessor in accessors:
+        if not isinstance(accessor, dict):
+            raise ValueError
+        count = _integer(accessor["count"], 0, 2**31 - 1)
+        element = (_COMPONENT_BYTES[accessor["componentType"]]
+                   * _TYPE_COMPONENTS[accessor["type"]])
+        if "bufferView" not in accessor:
+            continue  # sparse/zero-filled accessor holds no buffer data
+        view = views[_integer(accessor["bufferView"], 0, len(views) - 1)]
+        offset = _integer(accessor.get("byteOffset", 0), 0, view["byteLength"])
+        stride = view.get("byteStride", element)
+        _integer(stride, 1, 252)
+        needed = 0 if count == 0 else offset + (count - 1) * stride + element
+        if needed > view["byteLength"]:
+            raise ValueError
+
 def check_glb(data):
     """Check one GLB 2.0 JSON chunk and its single, local binary buffer."""
     if not data or len(data) > MAX_GLB:
@@ -231,5 +287,7 @@ def check_glb(data):
                     raise ValueError
             else:
                 raise ValueError
+            _check_image_size(content, image["mimeType"])
+        _check_accessors(doc, views)
     except (ValueError, KeyError, AttributeError, TypeError, struct.error, RecursionError):
         raise HTTPException(422, "Use a self-contained GLB 2.0 file with PNG or JPEG textures") from None

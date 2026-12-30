@@ -94,8 +94,12 @@ window.PracticeSets=(()=>{
     set=model;render();
   }
   function quickCheck(item){
-    if(checks.has(item.question_id))return checks.get(item.question_id);
     const data=item.check;
+    // Key by check content too: a new set can reuse the question with a
+    // different self-check, and the old prompt/answers must not linger.
+    // Same question + same check keeps the student's typed input.
+    const key=item.question_id+'\n'+JSON.stringify(data);
+    if(checks.has(key))return checks.get(key);
     const wrap=document.createElement('details');
     wrap.className='set-check';
     node(wrap,'summary','Try new values · Not marked');
@@ -125,7 +129,7 @@ window.PracticeSets=(()=>{
     const why=node(wrap,'details','','set-why');
     node(why,'summary','See working');
     node(why,'p',data.feedback);
-    checks.set(item.question_id,wrap);
+    checks.set(key,wrap);
     return wrap;
   }
   function guide(active,id){

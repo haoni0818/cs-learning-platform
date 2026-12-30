@@ -1,8 +1,9 @@
 """Three worked examples before the first peer card. No copies of student work."""
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 from as_cards import BY_ID, TOPICS
 import class_relay
@@ -33,6 +34,12 @@ class Selection(BaseModel):
     revision: int = Field(strict=True, ge=0, le=2147483646)
     request_id: UUID
     card_ids: list[StrictStr] = Field(max_length=3)
+
+    @field_validator("start")
+    @classmethod
+    def calendar_date(cls, value):
+        date.fromisoformat(value)
+        return value
 
 
 def eligible(chapter, ids):

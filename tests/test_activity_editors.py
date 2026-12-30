@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from platform_core import init,submit,db,teacher_view,process_one,student_view
-import activity,answer_formats
+import activity
 from server import handler
 ROOT=Path(__file__).resolve().parents[1]
 class ActivitiesEditorsTests(unittest.TestCase):

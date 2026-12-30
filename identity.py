@@ -18,6 +18,10 @@ def slug(x):
 def digest(password,salt):
     return hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=2**14,r=8,p=1,dklen=32).hex()
 def token_hash(token):return hashlib.sha256(token.encode()).hexdigest()
+def _encodable(x):
+    try:x.encode('utf-8')
+    except UnicodeEncodeError:return False
+    return True
 class Identity:
     def __init__(self,root):
         self.root=Path(root).resolve();self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -40,7 +44,7 @@ class Identity:
                 path.unlink(missing_ok=True);raise
     def add_account(self,username,class_id,kind,password):
         username=slug(username);class_id=slug(class_id)
-        if username=='teacher' or kind not in ('student','teacher') or not isinstance(password,str) or not 12<=len(password)<=256:raise ValueError('Invalid account; password must be 12–256 characters')
+        if username=='teacher' or kind not in ('student','teacher') or not isinstance(password,str) or not 12<=len(password)<=256 or not _encodable(password):raise ValueError('Invalid account; password must be 12–256 characters')
         salt=secrets.token_hex(16);hashed=digest(password,salt)
         with db(self.path) as c:
             c.execute('BEGIN IMMEDIATE')
@@ -53,7 +57,7 @@ class Identity:
         with db(self.path) as c:return tuple(r[0] for r in c.execute("SELECT username FROM accounts WHERE class_id=? AND kind='student' AND enabled=1 ORDER BY username",(class_id,)))
     def login(self,username,password,now=None):
         now=time.time() if now is None else now
-        if not isinstance(username,str) or not isinstance(password,str) or len(username)>48 or len(password)>256:return None
+        if not isinstance(username,str) or not isinstance(password,str) or len(username)>48 or len(password)>256 or not _encodable(password):return None
         # Local prototype only; bounded scrypt and global failed-login throttle.
         with self.guard:
             self.failures=[t for t in self.failures if t>now-60]
@@ -68,13 +72,13 @@ class Identity:
                 c.execute('INSERT INTO sessions VALUES(?,?,?)',(token_hash(token),username,now+8*3600))
                 return token
     def session(self,token,now=None):
-        if not isinstance(token,str) or len(token)>128:return None
+        if not isinstance(token,str) or len(token)>128 or not _encodable(token):return None
         now=time.time() if now is None else now
         with db(self.path) as c:
             row=c.execute('SELECT a.username,a.class_id,a.kind FROM sessions s JOIN accounts a ON a.username=s.username WHERE s.token_hash=? AND s.expires>? AND a.enabled=1',(token_hash(token),now)).fetchone()
         return dict(row) if row else None
     def logout(self,token):
-        if isinstance(token,str) and len(token)<=128:
+        if isinstance(token,str) and len(token)<=128 and _encodable(token):
             with db(self.path) as c:c.execute('DELETE FROM sessions WHERE token_hash=?',(token_hash(token),))
     def disable(self,username):
         with db(self.path) as c:

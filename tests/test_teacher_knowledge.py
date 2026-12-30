@@ -1,4 +1,4 @@
-import copy,json,tempfile,unittest,threading
+import copy,json,tempfile,unittest
 from pathlib import Path
 from platform_core import init,db,submit,review,student_view
 from tutor import live_context,question_ask

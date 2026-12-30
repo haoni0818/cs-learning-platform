@@ -4,7 +4,7 @@ from pathlib import Path
 from platform_core import db,init,submit,review,student_view
 from tutor import question_ask,live_context,register_live
 from learning_memory import DEFAULT,set_preferences
-from adaptive_teaching import recommendation,dashboard,decide,evidence,transfer_candidate,DAY
+from adaptive_teaching import recommendation,dashboard,decide,transfer_candidate,DAY
 from model_gateway import OpenAIGateway
 import activity
 ROOT=Path(__file__).resolve().parents[1]
