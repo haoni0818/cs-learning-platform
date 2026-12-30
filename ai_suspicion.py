@@ -30,7 +30,7 @@ import os
 import re
 import statistics
 import threading
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from datetime import datetime
