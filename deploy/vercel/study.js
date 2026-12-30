@@ -645,6 +645,9 @@
   }
   function decks(plan){
     cardToolbar(plan);
+    // Confusable pairs sit with the flashcards they complement, not after
+    // the home main card. Practice only: no schedule or evidence change.
+    window.Confusable?.entry(app,{onOpen:()=>{location.hash='#confusable';}});
     // Calibration is shown as counts, never a percentage, and only once
     // there are enough "Sure" picks for the comparison to mean anything.
     const sure=window.GuestCards.calibration(state)?.sure;
@@ -2791,6 +2794,13 @@
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#map'&&window.MasteryMap){openMap();return;}
+    if(location.hash==='#confusable'&&window.Confusable){
+      clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
+      document.title='Easily confused pairs · CS Learning';
+      window.Confusable.render(app,{exitLabel:'‹ Flashcards',
+        onExit:()=>{location.hash='#flashcards';}});
+      return;
+    }
     const bank=/^#past-papers(?:\/(9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
     // The guest bundle ships no PastPapers module; signed-out visitors still
     // get openBank's sign-in panel instead of silently landing on Today.

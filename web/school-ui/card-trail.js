@@ -57,6 +57,8 @@ window.CardTrail=(()=>{
     const chapters=[...new Set(g.topics.map(t=>t.chapter))].sort((a,b)=>a-b);
     add(intro,'h2','',chapters.some(n=>n>12)?'AS and A2 flashcards':'AS flashcards');
     add(intro,'span','co-sub',g.topics.length+' topics · '+s.total+' cards · '+s.known+' recalled · '+s.retained+' retained');
+    // Confusable pairs entry, beside the flashcards it complements.
+    window.Confusable?.entry(p,{onOpen:()=>{location.hash='#confusable';}});
     const search=add(bar,'label','cp-search');icon(search,'search');
     const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;
     input.placeholder='Search topics, e.g. FIFO or SQL';input.setAttribute('aria-label','Search cards in all chapters');
