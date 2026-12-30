@@ -536,7 +536,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,forItem,another,cleanReview,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,needsBank,size,forItem,another,cleanReview,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
@@ -551,6 +551,39 @@
   const decks = new Map([...banks.values()].map(bank=>[bank,new Set([...cardIds,...bank.cards])]));
   const deck = () => decks.get(networks()) ?? cardIds;
   const cardIntervals = [1, 1, 3, 7, 14]; // Again, then four levels of Got it.
+
+  // An older tab can receive newer saved work before its own bundle
+  // updates. Do this check before filtering IDs or rebuilding the calendar.
+  // Only inspect numbered learning records. Homework IDs are strings.
+  function needsBank(state) {
+    if (!map(state) || !Array.isArray(state.days)) return false;
+    const validId = id => natural(id) && id<4096;
+    const variantId = index => natural(index) && index<256;
+    const numbered = (rows,test) => map(rows) && Object.entries(rows).some(([key,value]) =>
+      String(Number(key))===key && validId(Number(key)) && test(Number(key),value));
+    const missing = (id,index) => validId(id) &&
+      (!skill(id) || (variantId(index) && index>=size(id)));
+    const missingCard = id => validId(id) && !deck().has(id);
+    const history = rows => Array.isArray(rows) && rows.some(r=>
+      typeof r?.correct==='boolean' && missing(r.id,r.index));
+    if (numbered(state.cards,(id,v)=>typeof v==='boolean'&&missingCard(id)) ||
+        numbered(state.passed,(id,v)=>v===true&&!skill(id)) ||
+        numbered(state.tries,(id,v)=>natural(v)&&v>0&&!skill(id)) ||
+        numbered(state.recent,(id,v)=>variantId(v)&&missing(id,v)) ||
+        numbered(state.skillWins,(id,rows)=>Array.isArray(rows)&&rows.some(v=>variantId(v)&&missing(id,v))) ||
+        numbered(state.skillMisses,(id,rows)=>Array.isArray(rows)&&
+          rows.some(r=>typeof r?.corrected==='boolean'&&variantId(r.index)&&missing(id,r.index)))) return true;
+    if (map(state.sessions) && Object.values(state.sessions).some(r=>
+        natural(r?.day) && Array.isArray(r.results) && Array.isArray(r.ids) &&
+        r.ids.length<=5 && natural(r.pos) && r.pos<=r.ids.length &&
+        (history(r.history) || r.ids.some((id,i)=>r.cards===true ? missingCard(id) :
+          missing(id,r.variants?.[id]) || (i===r.pos && missing(id,r.item)))))) return true;
+    if (Array.isArray(state.marks) && state.marks.some(r=>
+        r?.kind==='card' ? missingCard(r.id) : r?.kind==='practice' && missing(r.id,r.index))) return true;
+    if (numbered(state.chapterChecks,(_,row)=>[row?.first,row?.retry].some(run=>
+        Array.isArray(run?.items)&&run.items.some(q=>variantId(q?.variant)&&missing(q.skill,q.variant))))) return true;
+    return state.days.slice(-7).some(d=>history(state.logs?.[d]));
+  }
 
   function cardEntry(state, id) {
     const rows = state?.cardReviews, ratings = state?.cards;
