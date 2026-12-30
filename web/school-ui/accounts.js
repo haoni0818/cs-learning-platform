@@ -117,11 +117,12 @@ window.Accounts = (() => {
       event.preventDefault();
       if (busy) return;
       const register=registration.checked;
-      const access=register||accountOnly ? '' : token.value.trim();
-      const username=name.value.trim(), secret=password.value;
+      const access=register||accountOnly ? '' : token.value.normalize('NFKC').trim();
+      const username=name.value.normalize('NFKC').trim(), secret=password.value;
+      const inviteCode=invite.value.normalize('NFKC').trim();
       if (access && (username || secret)) return warn(token,'Clear your username and password to use a token.');
       if (!access) {
-        if (register && !inviteRule.test(invite.value.trim())) return warn(invite,'Enter the 24-character code from your teacher.');
+        if (register && !inviteRule.test(inviteCode)) return warn(invite,'Enter the 24-character code from your teacher.');
         if (!usernameRule.test(username)) return warn(name,'Use 3–32 characters, starting with a letter or digit. Dots, underscores and hyphens are allowed.');
         if (!secret) return warn(password,'Enter your password.');
         if (register && (!secret.trim() || Array.from(secret).length<10 || Array.from(secret).length>128 ||
@@ -134,7 +135,7 @@ window.Accounts = (() => {
       let who;
       try {
         who=access ? await authenticateToken(access) : await api('/v1/auth/'+(register?'register':'login'),'POST',
-          register ? {username,password:secret,invite:invite.value.trim()} : {username,password:secret});
+          register ? {username,password:secret,invite:inviteCode} : {username,password:secret});
       } catch (err) {
         lock(false);
         password.value='';

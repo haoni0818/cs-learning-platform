@@ -141,6 +141,7 @@ form.addEventListener('submit', async event => {
       try {
         if (typeof data === 'string') {
           const control = JSON.parse(data);
+          if (!control || typeof control !== 'object' || Array.isArray(control)) return;
           if (control.type === 'audio_start') {
             call.turn = control.turn;
             call.timeline = [];
@@ -165,7 +166,8 @@ form.addEventListener('submit', async event => {
           return;
         }
         if (call.stopping) return;
-        const pcm = new Int16Array(data);
+        if (!(data instanceof ArrayBuffer)) return;
+        const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
         const buffer = context.createBuffer(1, pcm.length, 24000);
         const output = buffer.getChannelData(0);
         for (let i = 0; i < pcm.length; i++) output[i] = pcm[i] / 32768;
