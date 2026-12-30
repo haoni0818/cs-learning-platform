@@ -20,7 +20,10 @@ window.LessonPath=(()=>{
     art.src=correction?'/ui/trek.svg':'/ui/cards.svg';
     const text=add(front,'div','lp-content');
     const tag=add(text,'div','lp-tag');
-    const round=!correction&&item.warmup;
+    const round=!correction&&item.warmup&&typeof item.warmup==='object'?{
+      goal:Math.min(10,Math.max(1,Math.trunc(item.warmup.goal)||1)),
+      done:0}:null;
+    if(round)round.done=Math.min(round.goal,Math.max(0,Math.trunc(item.warmup.done)||0));
     if(round){
       el.dataset.bounded='true';
       const remaining=round.goal-round.done;
@@ -64,7 +67,11 @@ window.LessonPath=(()=>{
     const network=chapter===2,last=network?10:7,limit=network?36:30;
     const el=add(p,'article','lp-hero');
     el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=j.unit;el.dataset.chapter=chapter;
-    const total=j.progress.reduce((a,b)=>a+b,0);
+    const progress=Array.isArray(j.progress)?j.progress:[];
+    const total=progress.reduce((a,b,i)=>{
+      const cap=network?(i===9?9:3):(i===6?6:4);
+      return a+(Number.isFinite(b)?Math.min(cap,Math.max(0,b)):0);
+    },0);
     if(review)reviewCard(el,review,open);
     else{
       const front=add(el,'div','lp-front');
@@ -96,8 +103,10 @@ window.LessonPath=(()=>{
     const caption=add(heading,'span','',total+' / '+limit);icon(caption,'chevron-right');
     const track=add(route,'span','lp-track');
     track.setAttribute('aria-hidden','true');
-    j.progress.forEach((n,i)=>{
-      const max=network?(i===9?9:3):(i===6?6:4), state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
+    progress.forEach((raw,i)=>{
+      const max=network?(i===9?9:3):(i===6?6:4);
+      const n=Math.min(max,Math.max(0,Number.isFinite(raw)?raw:0));
+      const state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
       const tray=add(track,'span','lp-station');
       tray.dataset.state=state;
       const point=add(tray,'span','lp-point');

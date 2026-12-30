@@ -117,6 +117,10 @@ def build_report(label,provider=None,assessor=None,*,require_frozen_cases=False)
     return report,replies
 
 def compare(base,candidate):
+    if not isinstance(base,dict) or not isinstance(candidate,dict):raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
+    for report in (base,candidate):
+        if not isinstance(report.get('memory'),dict) or not isinstance(report.get('tutor_cases'),list) or not isinstance(report.get('grading'),dict) or not isinstance(report['grading'].get('cases'),list) or not isinstance(report['grading'].get('overall'),dict) or 'fixture_fingerprint' not in report:raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
+        if any(not isinstance(r,dict) or 'id' not in r for r in report['tutor_cases']+report['grading']['cases']):raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
     if base.get('schema')!=1 or candidate.get('schema')!=1 or base['fixture_fingerprint']!=candidate['fixture_fingerprint']:raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
     if set(base['memory'])!=set(candidate['memory']):raise ValueError('Memory checks changed')
     b={r['id']:r for r in base['tutor_cases']};c={r['id']:r for r in candidate['tutor_cases']}
@@ -149,10 +153,10 @@ def blind_packet(cases,a,b,labels=('A','B'),seed=819):
     return {'scale':'0 = fails, 1 = partial, 2 = meets; judge every dimension independently','dimensions':RUBRIC,'cases':packet},key
 
 def score_blind(key,ratings):
-    if not key or set(key)!=set(ratings):raise ValueError('Complete ratings required; no silent exclusion')
+    if not isinstance(key,dict) or not isinstance(ratings,dict) or not key or set(key)!=set(ratings):raise ValueError('Complete ratings required; no silent exclusion')
     totals={};failures={}
     for cid,pair in key.items():
-        if set(pair)!={'left','right'} or pair['left']==pair['right'] or set(ratings[cid])!=set(pair):raise ValueError('Invalid pair')
+        if not isinstance(pair,dict) or not isinstance(ratings[cid],dict) or set(pair)!={'left','right'} or pair['left']==pair['right'] or set(ratings[cid])!=set(pair):raise ValueError('Invalid pair')
         for side,label in pair.items():
             r=ratings[cid][side]
             if set(r)!=set(RUBRIC) or any(type(v) is not int or not 0<=v<=2 for v in r.values()):raise ValueError('Every dimension must be integer 0–2')
