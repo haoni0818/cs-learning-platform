@@ -459,7 +459,7 @@ function weekly(course){
     // codes or retest replies. Mask those fields at the Firestore request.
     const [users,prompts,docs,returns,checks,assigned]=await Promise.all([
       // Test submissions can be opened for marking, never in period reports.
-      many('members',summaryOnly?['role','course']:['role','course','code'],summaryOnly),
+      many('members',summaryOnly?['role','course']:['role','course','code','preview'],summaryOnly),
       summaryOnly?null:one(base+'/private/prompts'),
       many(base+'/versions',summaryOnly?['uid','version','received','help','process']:[]),
       many(base+'/returns',summaryOnly?['uid','version','marks']:[]),many(base+'/checks'),
@@ -474,7 +474,7 @@ function weekly(course){
       if(summaryOnly){students.set(id(m),{versions:[]});continue;}
       const code=f.code.stringValue;
       need(/^CS-[A-F0-9]{8}$/.test(code)&&!lookup.has(code));
-      students.set(id(m),{code,versions:[]});lookup.set(code,id(m));
+      students.set(id(m),{code,preview:f.preview?.booleanValue===true,versions:[]});lookup.set(code,id(m));
     }
     const deliveries=new Map(assigned.map(d=>[id(d),d]));
     const results=new Map(returns.map(d=>[id(d),d])),notes=new Map(checks.map(d=>[id(d),d]));
