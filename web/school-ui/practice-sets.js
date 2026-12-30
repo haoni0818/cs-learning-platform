@@ -43,7 +43,7 @@ window.PracticeSets=(()=>{
     const banner=node(home,'div','','set-banner');
     const top=node(banner,'div','','set-line');
     const tag=node(top,'span','Personal set','set-tag');
-    tag.prepend(node(tag,'i','','ti ti-pencil-check'));
+    const tagIcon=node(tag,'i','','ti ti-pencil-check');tagIcon.setAttribute('aria-hidden','true');tag.prepend(tagIcon);
     node(top,'small',required.length+' required · '+sum(required)+' marks'+(bonus.length?' · '+bonus.length+' optional':''));
     node(banner,'h2',set.title);
     node(banner,'p',set.intro);

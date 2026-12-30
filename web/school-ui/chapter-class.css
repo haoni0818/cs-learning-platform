@@ -160,7 +160,6 @@
 }
 @media(max-width:360px){
  .cc-grid{grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr)) 13px}
- .cc-tail{display:block}
  .cc-grid>span:first-child{font-size:13px}
  .cc-count small{font-size:11px}
 }

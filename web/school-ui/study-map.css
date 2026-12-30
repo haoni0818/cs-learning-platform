@@ -171,3 +171,5 @@
  .sm-mode button{font-size:12px;padding:6px 8px}
  .sm-date small,.sm-date span{font-size:11px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.sm .sm-search input{font-size:16px}}

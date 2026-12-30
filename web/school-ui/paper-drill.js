@@ -313,7 +313,7 @@ window.PaperDrill=(()=>{
     marker.style.top=(100*q.start)+'%';marker.style.height=(100*(q.end-q.start))+'%';
     const tools=box(dialog,'pd-tools');
     const minus=tool(tools,'minus','Zoom out',()=>resize(-1));
-    const number=add(tools,'output','pd-scale');
+    const number=add(tools,'output','pd-scale');number.setAttribute('aria-label','Zoom level');
     const plus=tool(tools,'plus','Zoom in',()=>resize(1));
     button(tools,'pd-locate','Find part',()=>resize(0,true),'file-search');
     const scales=[1,1.25,1.5,1.75,2,2.5,3,4];

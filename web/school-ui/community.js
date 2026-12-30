@@ -409,7 +409,7 @@ window.Community=(()=>{
   }
   function meter(p,value,max){
     const m=node(p,'progress','co-meter');m.max=max||1;m.value=value;
-    m.setAttribute('aria-label',value+' / '+max);
+    m.setAttribute('aria-label','XP today · '+value+' / '+max);
   }
   function titleLine(p,label,sub){
     const line=box(p,'co-line');node(line,'h2','',label);
