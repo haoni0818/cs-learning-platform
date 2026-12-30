@@ -20,7 +20,7 @@ function editor(homework=false){
   },scrollIntoView(){}};
   const task={tests:['Normal','Minimum','Maximum','Negative','Unchanged'].map(name=>({name,hint:'Hint for '+name}))};
   const coach=window.CodeCoach.create({report,task,input,add,button,homework,onPassed:n=>scores.push(n)});
-  const all=node=>[node,...node.children.flatMap(all)];
+  const all=node=>node.hidden?[]:[node,...node.children.flatMap(all)];
   const find=cls=>all(report).find(n=>n.cls===cls);
   const contains=text=>all(report).some(n=>n.textContent===text);
   const run=flags=>coach.display({rows:Array.from(flags,(v,i)=>({ok:v==='1',line:i+1,
@@ -35,16 +35,21 @@ test('same total, different failing test focuses the new issue and keeps the oth
   assert.equal(find('coach-regression'),undefined);
   run('01011');
   assert.ok(contains('3 / 5 checks passed')&&contains('1 fixed · Minimum'));
-  assert.ok(contains('1 new issue')&&contains('Passed last time'));
+  assert.ok(contains('New since last check'));
+  assert.equal(find('coach-meter').children[2].className,'selected');
   assert.ok(contains('input 2')&&contains('expected 2')&&contains('result 2')&&contains('Hint for Maximum'));
   assert.ok(!contains('input 0'));
   find('coach-line').click();assert.equal(input.selected,'three');
   const next=find('coach-next');
+  find('coach-explain').open=true;
   next.click();
-  assert.ok(contains('Issue 2 of 2')&&contains('input 0')&&!contains('Passed last time'));
+  assert.ok(contains('Issue 2 of 2')&&contains('input 0')&&!contains('New since last check'));
+  assert.equal(find('coach-meter').children[0].className,'selected');
+  assert.equal(find('coach-meter').children[2].className,'');
   assert.ok(!contains('result 2')&&contains('Hint for Normal'));
   find('coach-line').click();assert.equal(input.selected,'one');
   next.click();assert.ok(contains('Issue 1 of 2')&&contains('result 2'));
+  assert.ok(find('coach-explain').open);
   assert.deepEqual(scores,[3,3]);
   run('11111');
   assert.equal(find('coach-next'),undefined);

@@ -81,10 +81,11 @@ main:has(.oop-space){width:min(95%,1170px)}
 .coach-regression{font-size:13px;font-weight:650;color:#93451c}
 .coach-navigation{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;color:var(--muted);font-size:14px}
 .code-coach button.coach-next{color:var(--leaf);font:inherit;font-weight:680;min-height:44px;background:var(--pale,#edf7f2);border:0;border-radius:12px;padding:7px 13px;box-shadow:none}
-.coach-focus>.coach-regression{display:block;margin-bottom:2px}
+.coach-case>.coach-regression{display:block;margin-bottom:2px}
 .coach-meter{display:flex;gap:4px;margin:10px 0 14px}
 .coach-meter span{height:6px;border-radius:6px;background:#f8cc91;flex:1}
 .coach-meter .passed{background:#178568}
+.coach-meter .selected{background:#c66424;outline:1px solid #93451c;outline-offset:1px}
 .coach-line{display:inline-flex;align-items:center;min-height:36px;color:var(--leaf);text-decoration:underline;text-underline-offset:3px;font-size:14px}
 .coach-title{margin-bottom:8px}
 .coach-evidence{background:#f5f8f6;border:1px solid var(--line);border-radius:12px}
