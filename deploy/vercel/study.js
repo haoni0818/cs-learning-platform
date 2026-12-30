@@ -1879,13 +1879,13 @@
       // pushed back in; no map data falls back to Choose a topic.
       // The map spans both year groups. Follow the lesson or selected
       // course so an optional task cannot switch a G12 learner back to AS.
-      const from=window.MasteryMap&&networks.notesChapter(scope.chapter);
+      const from=window.MasteryMap&&networks.notesChapter(state.chapter===3?3:scope.chapter);
       // With a saved continuation under the map, a second optional topic
       // competes with the exact question the learner can already resume.
       const resuming=window.StudyResume?.find(state,topics,today);
       const pathCandidate=!resuming&&window.MasteryMap?.pathCandidate(
         window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
-        openPathTopic,{from,to:from>=13?20:12});
+        openPathTopic,{guestFrom:from});
       if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
         (list.length||!daily.allDone))list.push(pathCandidate);
       else if(!resuming&&!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',

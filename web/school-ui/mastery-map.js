@@ -277,9 +277,10 @@ window.MasteryMap=(()=>{
   // have no nodes and are skipped. Returns null when there is no
   // model, no topics, or everything is Mastered, so callers fall
   // back to their existing recommendation.
-  function nextOnPath(model,{from=1,to=20}={}){
+  function nextOnPath(model,{from=1,to=20,guestFrom}={}){
     if(!model||!Array.isArray(model.nodes))return null;
-    const node=model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
+    const node=guestFrom!==undefined?guestCourse(model,guestFrom).current:
+      model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
     // An unavailable Paper 3 overview is not evidence of an untouched topic.
     if(!node||node.historyUnavailable)return null;
     const entry=(model.chapters||[]).find(c=>c.chapter===node.chapter);
