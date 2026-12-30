@@ -166,13 +166,13 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-goal-track{display:flex;gap:5px;margin:0 2px 16px}
 .sp-goal-track span{flex:1;height:7px;border-radius:8px;background:#bfded3}
 .sp-goal-track .earned{background:#159e74}
-.sp-today button.sp-mission{display:flex;align-items:center;width:100%;gap:12px;padding:10px 14px;text-align:left;background:white;min-height:66px;border-radius:16px;box-shadow:0 3px 0 #baded1}
-.sp-mission+.sp-mission{margin-top:12px}
-.sp-today button.sp-mission:not(:disabled):hover{background:#f8fffc;box-shadow:0 3px 0 #90cab5}
-.sp-today button.sp-mission:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #90cab5}
-.sp-mission:focus-visible{outline:3px solid #156c9a;outline-offset:2px}
-.sp-mission[aria-busy=true]{cursor:wait}
-.sp-goal-art{flex:none;width:53px;height:44px;object-fit:contain}
+.sp-today .sp-mission{display:flex;align-items:center;width:100%;gap:12px;padding:8px 12px;text-align:left;background:#ffffffd9;border-radius:14px;box-sizing:border-box}
+.sp-mission+.sp-mission{margin-top:8px}
+.sp-today button.sp-goal-link{white-space:nowrap;padding:6px 4px;margin-left:auto;color:#08674f;font-size:14px;font-weight:680;display:flex;align-items:center;gap:4px}
+.sp-goal-link:hover{text-decoration:underline}
+.sp-goal-link:focus-visible{outline:3px solid #156c9a;outline-offset:2px}
+.sp-goal-link[aria-busy=true]{cursor:wait}
+.sp-goal-art{flex:none;width:40px;height:34px;object-fit:contain}
 .sp-goal-copy{display:grid;gap:3px;min-width:0;line-height:1.3;overflow-wrap:anywhere}
 .sp-goal-copy strong{font-size:16px;font-weight:730;color:#193c36}
 .sp-goal-copy small{font-size:13px;color:#536e65}
@@ -185,14 +185,14 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
  .sp-goals .sp-head h2{font-size:20px}
  .sp-goal-count{font-size:15px}
  .sp-goal-track{margin-bottom:12px}
- .sp-today button.sp-mission{gap:10px;padding:10px;min-height:60px}
+ .sp-today .sp-mission{gap:10px;padding:8px 10px}
  .sp-goal-copy strong{font-size:15px}
  .sp-goal-art{width:43px;height:38px}
  .sp-goal-action{gap:3px;font-size:13px}
 }
 @media(max-width:395px){
  .sp-goals.sp-box{padding-inline:12px}
- .sp-today button.sp-mission{gap:7px;padding-inline:9px}
+ .sp-today .sp-mission{gap:7px;padding-inline:9px}
  .sp-goal-art{width:34px}
  .sp-goal-copy small{font-size:12px}
  .sp-goals .sp-head h2{font-size:18px}

@@ -579,7 +579,7 @@ window.StudyPlan=(()=>{
   }
   const lessonKey=()=>path?.lesson_chapter===2?'chapter2':'chapter1';
   const currentJourney=()=>path?.lesson_chapter===2?path.networks:path?.journey;
-  function goals(host){
+  function goals(host,primary){
     // Use the school's local date. The daily round and the week refresh
     // independently, so never carry yesterday's self-ratings past midnight.
     const latest=week?.days?.at(-1);
@@ -605,29 +605,34 @@ window.StudyPlan=(()=>{
     const track=div(panel,'sp-goal-track');
     track.setAttribute('aria-hidden','true');
     for(let i=0;i<2;i++)add(track,'span',i<n?'earned':'');
+    // The Today main card above is the one action entry; goals are
+    // compact progress status. Completed goals keep a small Review /
+    // Another link; without the main card rows stay actionable.
     const mission=(id,art,name,hint,action,done,run)=>{
-      const b=button(panel,'','sp-mission',async()=>{
-        if(b.hasAttribute('aria-busy')||!visible())return;
-        // Keep the trigger focusable so closing the dialog returns here.
-        b.setAttribute('aria-busy','true');
-        try{await run();}
-        catch{inform('Could not open this activity. Please try again.');}
-        finally{b.removeAttribute('aria-busy');}
-      });
-      b.dataset.goal=id;
-      b.dataset.done=String(done);
-      b.setAttribute('aria-haspopup','dialog');
-      const img=add(b,'img','sp-goal-art');img.src='/ui/'+art+'.svg';img.alt='';
-      const copy=add(b,'span','sp-goal-copy');
+      const row=div(panel,'sp-mission');
+      row.dataset.goal=id;
+      row.dataset.done=String(done);
+      const img=add(row,'img','sp-goal-art');img.src='/ui/'+art+'.svg';img.alt='';
+      const copy=add(row,'span','sp-goal-copy');
       add(copy,'strong','',name);
       add(copy,'small','',hint);
-      const cta=add(b,'span','sp-goal-action',action);
-      icon(cta,done?'circle-check':'chevron-right');
+      if(done||!window.TodayTask||primary?.kind!==id){
+        const b=button(row,action,'sp-goal-action sp-goal-link',async()=>{
+          if(b.hasAttribute('aria-busy')||!visible())return;
+          b.setAttribute('aria-busy','true');
+          try{await run();}
+          catch{inform('Could not open this activity. Please try again.');}
+          finally{b.removeAttribute('aria-busy');}
+        });
+        b.setAttribute('aria-haspopup','dialog');
+        b.setAttribute('aria-label',name+' · '+hint+' · '+action);
+        icon(b,done?'circle-check':'chevron-right');
+      }
     };
-    mission('challenge','bit-stack','Daily three',
+    mission('daily','bit-stack','Daily three',
       solved?'3 of 3 solved':round||day?passed+' of 3 solved':'Three short questions',
       solved?'Review':started?'Continue':'Start',solved,()=>window.Daily.open());
-    mission('card','cards','One flashcard',
+    mission('cards','cards','One flashcard',
       rated?'Self-rating saved':'Flip and rate yourself',
       rated?'Another':'Start',rated,()=>window.Community.dailyCard(chapter));
   }
@@ -893,6 +898,7 @@ window.StudyPlan=(()=>{
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
     // P0-5: one main task first (docs/TODAY-TASK.md). Goals/homework cards
     // below stay as detail; Self-study remains the folded "other choices".
+    let todayPrimary=null;
     if(window.TodayTask){
       const host=div(queue,'sp-main-task');primary.before(host);
       const list=[];
@@ -915,12 +921,12 @@ window.StudyPlan=(()=>{
       if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
       const done=!list.length&&!!today?.finished;
-      window.TodayTask.render(host,window.TodayTask.plan({candidates:list,
+      todayPrimary=window.TodayTask.plan({candidates:list,
         context:{allDone:done,isNew:!path&&!today,
-          nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}}),
-        item=>item.open?.());
+          nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}});
+      window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
-    goals(primary);
+    goals(primary,todayPrimary?.primary);
     homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.

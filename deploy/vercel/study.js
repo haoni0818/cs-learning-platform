@@ -249,7 +249,7 @@
         const y=window.scrollY;
         home();window.scrollTo(0,y);
         const opener=focus==='week'?app.querySelectorAll('.goal-day')[origin]:
-          app.querySelector(focus==='card'?'.goal-row[data-goal=card]':'.goal-row[data-goal=daily]');
+          app.querySelector(focus==='card'?'.goal-row[data-goal=card] .goal-link':'.goal-row[data-goal=daily] .goal-link')||app.querySelector('.tt-cta');
         opener?.focus({preventScroll:true});
       }});
   }
@@ -490,7 +490,7 @@
     const exit=()=>{
       if(fromToday){
         backToToday();
-        const next=app.querySelector('.goal-extra:not([hidden])')||app.querySelector('.goal-row');
+        const next=app.querySelector('.goal-extra:not([hidden])')||app.querySelector('.goal-link')||app.querySelector('.tt-cta');
         next?.focus({preventScroll:true});return;
       }
       try{history.replaceState(null,'',fromBook?'#mistakes':'#practice');}catch{}
@@ -1417,7 +1417,7 @@
     refresh();
     return refresh;
   }
-  function goals(today,done,plan){
+  function goals(today,done,plan,primary){
     const card=todayCard(today);
     const scope=plannedDay(today)?.scope||state;
     const paused=state.sessions.daily;
@@ -1434,9 +1434,13 @@
     add(top,'h2','',count===available?'Day complete!':'Today’s goals');
     const total=add(top,'strong','goal-count',count+' / '+available);
     total.setAttribute('aria-label',count+' of '+available+' goals complete');
-    const task=(key,name,detail,complete,next,go)=>{
-      const row=button(copy,'goal-row'+(complete?' is-done':next?' is-next':''),'',()=>
-        today===day()?go():home());
+    // The Today main card above is the one action entry; goals below are
+    // compact progress status, not a second copy of the same buttons.
+    // Completed goals keep a small link (View answers / Retry / View
+    // card); without the main card the rows stay actionable as fallback.
+    const task=(key,name,detail,complete,next,go,link)=>{
+      const actionable=complete||link||!window.TodayTask;
+      const row=add(copy,'div','goal-row'+(complete?' is-done':next?' is-next':''));
       row.dataset.goal=key;
       const mark=add(row,'span','goal-icon');
       mark.setAttribute('aria-hidden','true');
@@ -1445,8 +1449,11 @@
       const words=add(row,'span','goal-words');
       add(words,'strong','',name);
       add(words,'small','',detail);
-      lineIcon(add(row,'span','goal-arrow'),'next');
-      row.setAttribute('aria-label',name+(complete?', complete. ':'. ')+detail);
+      if(actionable){
+        const b=button(row,'goal-link',link||detail.split(' · ').at(-1),()=>
+          today===day()?go():home());
+        b.setAttribute('aria-label',name+(complete?', complete. ':'. ')+detail);
+      }
       return row;
     };
     const missed=rows?rows.filter(row=>!row.correct):[];
@@ -1466,7 +1473,7 @@
       return name?(size<3?count+' · ':'')+name:'Answer '+count;
     }
     const dailyText=detail(plan),title=!size?'Caught up for now':size<3?'Daily practice':'Daily three';
-    const daily=task('daily',title,dailyText,done,!done&&!!size,()=>{
+    const dailyGo=()=>{
       if(!size)return choosePractice();
       if(done){
         if(state.sessions.daily?.results.length===size){
@@ -1476,11 +1483,14 @@
         return openDay(today,left?'fix':'daily');
       }
       start('daily');
-    });
+    };
+    const daily=task('daily',title,dailyText,done,!done&&!!size,dailyGo,
+      !size?'Choose a topic':!done&&primary?.kind!=='daily'?'Start':null);
     const cardText=c=>c.done?(networks.inChapter(scope,Math.floor(c.id/10))?'Complete':trackName(Math.floor(c.id/10)*4))+' · View card':
       (c.reason==='From a missed question'?'Review':c.reason)+' · '+cardTopic(c.id).name;
     const memory=task('card','One flashcard',cardText(card),
-      card.done,(done||!size)&&!card.done,()=>card.done?openDay(today,'card'):startGoalCard());
+      card.done,(done||!size)&&!card.done,()=>card.done?openDay(today,'card'):startGoalCard(),
+      !card.done&&primary?.id!=='goal-card'?'Start':null);
     if(done&&window.EvidenceSignal){
       // P0-6: finishing is Completed, not mastery; say which is which.
       window.EvidenceSignal.dailySummary(copy,{
@@ -1489,7 +1499,7 @@
     }
     if(count===2){
       dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
-        note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,go:()=>daily.click()}):optionalReview(copy,today,daily);
+        note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,go:()=>today===day()?dailyGo():home()}):optionalReview(copy,today,daily.querySelector('.goal-link')||daily);
     }
     // A homework return can reserve a question and change which flashcard
     // is safe to show. Update the two existing labels without moving focus.
@@ -1621,6 +1631,7 @@
     }
     // P0-5: one main task first, same engine/rule table as the school
     // surface (docs/TODAY-TASK.md). Goals and tabs below stay as detail.
+    let todayPrimary=null;
     if(window.TodayTask){
       const list=[];
       // Pass every due verification: TodayTask.plan applies the cap and
@@ -1652,12 +1663,13 @@
       if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>reviewCards()});
       const lastDay=state.days.length?Math.max(...state.days):null;
-      window.TodayTask.render(app,window.TodayTask.plan({candidates:list,context:{
+      todayPrimary=window.TodayTask.plan({candidates:list,context:{
         allDone:daily.allDone&&!list.length,
         isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
-        returning:lastDay!==null&&lastDay<today-1&&!done}}),item=>item.open?.());
+        returning:lastDay!==null&&lastDay<today-1&&!done}});
+      window.TodayTask.render(app,todayPrimary,item=>item.open?.());
     }
-    const refreshPlan=goals(today,done,planToday);
+    const refreshPlan=goals(today,done,planToday,todayPrimary?.primary);
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
