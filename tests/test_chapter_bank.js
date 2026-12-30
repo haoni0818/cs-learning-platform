@@ -27,8 +27,8 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
 const theory=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82];
 const theoryCount=net.variantCount(60);
-const networks=[32,33,34,36,37,38,48,49,50];
-const networkCount=net.variantCount(50);
+const networkGroups=[[32,33,34,36,37,38,48,49,50],[40,41,42,44,45,46,56,57,58]];
+const networks=networkGroups.flat();
 const programming=[84,85,86,88,89,90,92,93,94];
 const codeCount=net.variantCount(84);
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
@@ -262,8 +262,11 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   assert.ok([4,8].includes(traceCount));
   assert.ok([4,16,20].includes(codeCount));
   assert.ok([4,16,20].includes(theoryCount));
-  assert.ok([4,20].includes(networkCount));
-  for(const id of networks)assert.equal(net.variantCount(id),networkCount);
+  for(const group of networkGroups){
+    const count=net.variantCount(group[0]);
+    assert.ok([4,20].includes(count));
+    for(const id of group)assert.equal(net.variantCount(id),count);
+  }
   for(const id of theory)assert.equal(net.variantCount(id),theoryCount);
   for(const id of programming)assert.equal(net.variantCount(id),codeCount);
   for(const id of traces){
@@ -276,7 +279,7 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   if(unitCount===17)assert.equal(bcdCount,32);
   if(unitCount===13)assert.equal(bcdCount,24);
   const paper3=[21,21,21,21,21,27].map(n=>n+3*(theoryCount-4));
-  const communication=120+networks.length*(networkCount-4);
+  const communication=120+networks.reduce((extra,id)=>extra+net.variantCount(id)-4,0);
   const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,communication,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,45+9*(codeCount-4)];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
@@ -303,7 +306,7 @@ test('chapter retries, collisions and delayed checks preserve the original opera
     const code=programming.includes(id),paper3=theory.includes(id),network=networks.includes(id);
     const chapter=paper3?Math.floor(id/4)-2:code?20:network?2:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=paper3?theoryCount>=16:code?codeCount>=16:network?networkCount===20:id===3?bcdCount>=24:traceCount===8;
+    const expanded=paper3?theoryCount>=16:code?codeCount>=16:network?net.variantCount(id)===20:id===3?bcdCount>=24:traceCount===8;
     assert.equal(rows.length,net.variantCount(id)??bcdCount);
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of
