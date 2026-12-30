@@ -105,6 +105,17 @@ test('A different example must not give away the answer in its question or reaso
   assert.equal(pickExample([task,fresh],42),null);
 });
 
+test('a pinned teacher question stays independent and normal examples follow the same operation',()=>{
+  const {reserved,pickExample}=load('web/school-ui/worked-example.js').WorkedExample;
+  const sessions={daily:{ids:[2,3,5],variants:{3:0}}};
+  assert.equal(reserved(sessions,'daily',3),true);
+  assert.equal(reserved(sessions,'daily',5),false);
+  const items=['Encode a value','Decode a value','Read another value'].map((prompt,i)=>
+    ({prompt,answer:String(731+i),explanation:'Use one group per digit.'}));
+  assert.equal(pickExample(items,1,i=>i>0).index,2);
+  assert.equal(pickExample(items,1,i=>i===1),null);
+});
+
 test('A paused practice or Daily session protects only unanswered skill slots and never card IDs',()=>{
   const {reserved}=load('web/school-ui/worked-example.js').WorkedExample;
   const sessions={daily:{ids:[0,64,85],results:[false],pos:1,item:0},
