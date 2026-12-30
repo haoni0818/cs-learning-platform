@@ -346,6 +346,44 @@ test('a private copy is manual, survives an interrupted hand-in and follows the 
   assert.ok(store.size>0);
 });
 
+for(const base of [0,1])test(base?'reverting a revision stays on the submitted text':'clearing the last answer stays blank after reopening',async()=>{
+  const {api,pack,store}=client();
+  const options={...context,cloud:{}};
+  const a=ids[0],b=ids[1];
+  const reset={[a]:base?'first submitted answer':'',[b]:''};
+  const versions=base?[{version:1,submitted:'2026-12-20T12:01:00.000Z',answers:reset}]:[];
+  const remote={base,current:a,answers:{...reset,[a]:'old private copy'},stamp:'2026-12-21T12:01:00.000001Z'};
+  const original=JSON.stringify({versions,remote});
+  const first=api.archive(pack,options,versions,remote);
+  assert.equal(first.answers[a],remote.answers[a]);
+  assert.equal(store.size,0);
+  first.draft(a,reset);
+  const open=()=>api.archive(pack,options,versions,remote);
+  const reopened=open();
+  assert.equal(reopened.comparison,null);
+  assert.equal(reopened.answers[a],reset[a]);
+  assert.equal(reopened.editing,!base);
+  assert.equal(reopened.copy.saved,true);
+  assert.equal(reopened.copy.matches,false);
+  assert.equal(reopened.copy.changed,false);
+  assert.doesNotMatch([...store.values()].join(''),/private copy|submitted answer/);
+  const other=api.archive(pack,{...options,profile:'CS-'+'B'.repeat(8)},versions,remote);
+  assert.equal(other.answers[a],remote.answers[a]);
+  const changed={...remote,stamp:'2026-12-21T12:01:00.000002Z',answers:{...remote.answers,[b]:'new on tablet'}};
+  const next=api.archive(pack,options,versions,changed);
+  assert.equal(next.comparison.local.answers[a],reset[a]);
+  assert.equal(next.comparison.remote.answers[b],'new on tablet');
+  assert.equal(next.comparison.reset,true);
+  await assert.rejects(next.submit(),/Compare/);
+  next.applyCopy(next.comparison.local);
+  assert.equal(api.archive(pack,options,versions,changed).answers[a],reset[a]);
+  const newer=[...versions,{version:base+1,submitted:'2026-12-22T13:01:00.000Z',answers:{...reset,[a]:'new submission'}}];
+  const fresh=api.archive(pack,options,newer,{...changed,base:base+1});
+  assert.equal(fresh.answers[b],'new on tablet');
+  assert.equal(fresh.comparison,null);
+  assert.equal(JSON.stringify({versions,remote}),original);
+});
+
 test('a different server revision needs comparison before editing, submitting or replacing a copy',async()=>{
   const {api,pack}=client();
   let calls=0;
