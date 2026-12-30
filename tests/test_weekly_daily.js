@@ -28,6 +28,64 @@ function record(x,ago,id,index,correct=true,hintUsed=false){
   x.state.logs[date]=[{id,index,correct,hintUsed,total:1}];
 }
 const evidence=x=>window.WeeklyDaily.evidence(x.course,x.rows[0].key,x.state,x.rows[0].returnedDay,today);
+function laterLoss(){
+  const x=example(),r=window.GuestRecall;
+  let day=20781;
+  for(const i of [15,6,10,11]){
+    const pass=i!==15;
+    if(pass)day=x.state.reviews[6].due;
+    r.assess(x.state,6,i,pass,false);
+    assert.ok(r.record(x.state,6,i,day,pass,pass,false));
+    x.state.recent[6]=i;
+  }
+  assert.equal(r.mastered(x.state,6),true);
+  x.rows[0].submittedDay=today-4;
+  assert.ok(day<x.rows[0].submittedDay);
+  return x;
+}
+test('a later submission can confirm an earlier mastery once with the last unused matching example',()=>{
+  const x=laterLoss(),snapshot=JSON.stringify(x);
+  const next=choose(x);
+  assert.equal(next?.id,6);
+  assert.equal(next.index,12);
+  assert.equal(JSON.stringify(x),snapshot);
+  x.rows[0].returnedDay=today-4;
+  record(x,3,6,12);
+  assert.equal(choose(x),null);
+  x.state.logs[today-3][0].hintUsed=true;
+  assert.equal(choose(x),null);
+});
+test('old work, uncertain evidence, another operation and reserved rounds cannot reopen mastery',()=>{
+  for(const change of [
+    (x,r)=>x.rows[0].submittedDay=r.day,
+    (x,r)=>x.rows[0].submittedDay=r.day-1,
+    x=>delete x.rows[0].submittedDay,
+    x=>x.rows[0].submittedDay=today-1,
+    (x,r)=>delete r.independent,
+    (x,r)=>r.independent=2,
+    (x,r)=>r.sourceItem=3,
+    (x,r)=>r.sourceItem=6,
+    (x,r)=>{r.used=[0,10,11];r.passes=[0,10,11];},
+    x=>x.state.sessions.daily={day:today},
+    x=>x.state.sessions.extra={ids:[6],item:12,pos:0},
+    x=>x.state.sessions['skills-1']={ids:[5,6],item:0,pos:0,results:[]},
+    x=>x.plan.pick=5,
+    x=>record(x,3,6,11),
+    x=>x.state.days.push(today-2)
+  ]){
+    const x=laterLoss();
+    change(x,x.state.reviews[6]);
+    assert.equal(choose(x),null,String(change));
+  }
+});
+test('a new gap gets the slot before a post-mastery confirmation',()=>{
+  const x=laterLoss();
+  const client={...window,WeeklyTargets:{...window.WeeklyTargets,
+    supports:()=>true,targets:(course,key)=>key==='fresh'?[{id:7,indices:[1,2]}]:window.WeeklyTargets.targets(course,key)}};
+  vm.runInNewContext(src('weekly-daily'),{window:client});
+  x.rows.push({...x.rows[0],key:'fresh',number:3});
+  assert.equal(client.WeeklyDaily.choose(x)?.id,7);
+});
 test('a later miss reopens a weekly skill even after two independent passes',()=>{
   const x=example();
   x.rows[0].returnedDay=today-7;

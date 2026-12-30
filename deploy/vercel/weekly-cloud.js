@@ -373,6 +373,7 @@ function weekly(course){
       if(found.has(draft)||found.has(next)||!found.has(base)||!found.has(result))continue;
       const doc=found.get(result),stamp=Date.parse(received(doc));
       const returnedDay=Math.floor((stamp+28800000)/86400000);
+      const submittedDay=Math.floor((submitted+28800000)/86400000);
       if(stamp<submitted||today<=returnedDay||today-returnedDay>7)continue;
       const f=found.get(base).fields,questions=read(f.questions);
       const integers=field=>read(field,'integerValue').map(value=>{
@@ -384,14 +385,14 @@ function weekly(course){
         questions.length>0&&questions.length<=8&&questions.every(q=>typeof q==='string'&&q.trim()&&q.length<=1800)&&
         maxima.length===questions.length&&maxima.every(n=>n>0)&&W.feedback({questions,maxima},{marks,comment:''}));
       questions.forEach((text,i)=>{
-        if(marks[i]<maxima[i])gaps.push({text,max:maxima[i],week:s.week,number:i+1,returnedDay,stamp});
+        if(marks[i]<maxima[i])gaps.push({text,max:maxima[i],week:s.week,number:i+1,submittedDay,returnedDay,stamp});
       });
     }
     const engine=window.WeeklyDaily;
-    const links=await Promise.all(gaps.sort((x,y)=>y.stamp-x.stamp).map(async({text,max,week,number,returnedDay})=>{
+    const links=await Promise.all(gaps.sort((x,y)=>y.stamp-x.stamp).map(async({text,max,week,number,submittedDay,returnedDay})=>{
       const key=await engine.identify(course,text);
       if(typeof key==='string'&&engine.supports(course,key)&&engine.expectedMarks(course,key)===max)
-        return {key,week,number,returnedDay};
+        return {key,week,number,submittedDay,returnedDay};
     }));
     return links.filter(Boolean);
   }
