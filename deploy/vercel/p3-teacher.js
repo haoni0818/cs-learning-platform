@@ -14,8 +14,8 @@ window.P3Teacher=(()=>{
     return 'P3R1-'+btoa(String.fromCharCode(...bytes));
   }
   function selectionKeys(code) {
-    if(!code.startsWith('P3R1-'))throw Error('Check the round selection code.');
-    const raw=atob(code.slice(5));
+    if(typeof code!=='string'||!code.startsWith('P3R1-'))throw Error('Check the round selection code.');
+    let raw; try{raw=atob(code.slice(5));}catch{throw Error('Check the round selection code.');}
     const keys=new Set(pins.filter((_,i)=>raw.charCodeAt(i>>3)&(1<<(i%8))));
     if(selectionCode(keys)!==code)throw Error('Check the round selection code.');
     return keys;

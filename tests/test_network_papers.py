@@ -1,7 +1,6 @@
 """Chapter 2 paper checks, their follow-ups and isolation from Chapter 1."""
 from collections import Counter
 from dataclasses import replace
-from datetime import timedelta
 import unittest
 from unittest.mock import patch
 from uuid import uuid4

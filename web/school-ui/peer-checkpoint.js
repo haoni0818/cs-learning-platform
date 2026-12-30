@@ -160,7 +160,7 @@ window.PeerCheck=(()=>{
     }
     const bar=add(block,'progress','pc-bar');bar.max=d.assessed;bar.value=d.passed;
     bar.setAttribute('aria-label','First attempt pass rate');
-    add(block,'p','',d.passed+' / '+d.assessed+' passed · '+(d.passed*100/d.assessed).toFixed(1)+'%');
+    add(block,'p','',d.passed+' / '+d.assessed+' passed · '+(d.assessed?d.passed*100/d.assessed:0).toFixed(1)+'%');
   }
   function student(p,d){
     if(!d.topics.length){

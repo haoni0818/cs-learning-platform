@@ -33,6 +33,7 @@
 .cc-body{overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-width:thin;padding:20px 28px max(24px,env(safe-area-inset-bottom));background:#f7faf9;min-height:0}
 .cc-body:empty{padding:0}
 .cc-body:focus{outline:none}
+.cc-body:focus-visible{outline:3px solid #078268;outline-offset:-3px}
 .cc-card{padding:22px 24px;border:1px solid #c7e8dd;border-radius:19px;background:linear-gradient(112deg,#fff 40%,#e7f8f1)}
 .cc-card h3{font-size:23px;margin:4px 0 6px;line-height:1.4;color:var(--cc-ink)}
 .cc-copy,.cc-help,.cc-foot,.cc-mixed p{font-size:14px;color:var(--cc-note);line-height:1.6}
@@ -44,7 +45,7 @@
 .cc-retry{color:#325ba1}
 .cc-pending{color:#9d4116}
 .cc-unseen{color:#586b6a}
-.cc-zero{color:#687e7c}
+.cc-zero{color:#637876}
 .cc-chapter-one{font-size:14px;color:var(--cc-brand);margin:0 0 8px}
 .cc-net,.cc-net-list{border:1px solid var(--cc-line);background:#fff;border-radius:14px;padding:0 16px;margin-bottom:16px}
 .cc-net>summary{display:flex;gap:8px;align-items:center;font-size:15px;min-height:54px;padding:10px 0}
@@ -160,7 +161,6 @@
 }
 @media(max-width:360px){
  .cc-grid{grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr)) 13px}
- .cc-tail{display:block}
  .cc-grid>span:first-child{font-size:13px}
  .cc-count small{font-size:11px}
 }

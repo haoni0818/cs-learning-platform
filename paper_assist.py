@@ -157,7 +157,9 @@ def _comment(text, tip, names):
 
 def _tokens(usage, key):
     count = usage.get(key) if isinstance(usage, dict) else None
-    return count if type(count) is int and count >= 0 else 0
+    # Bound provider-reported usage: an absurd count would overflow the
+    # spending ledger and discard an already-paid result.
+    return count if type(count) is int and 0 <= count <= 2_000_000 else 0
 
 
 def _part_comment(qid, points, corrections, material, names, summary, answer=""):

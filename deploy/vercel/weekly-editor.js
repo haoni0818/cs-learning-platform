@@ -32,7 +32,7 @@ window.WeeklyEditor=(()=>{
     const bar=add(area,'div','wk-buttons');
     const check=action(bar,'Check prediction',()=>{
       if(!input.value.trim()){message('Enter a prediction first.',true);return;}
-      const match=input.value.trim().toLowerCase()===String(expected).toLowerCase();
+      const match=input.value.trim().replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replaceAll('−','-').toLowerCase()===String(expected).toLowerCase();
       signal('trace',match?'correct':'wrong');
       if(match){message('Correct. '+why);finish();}
       else{

@@ -1,7 +1,6 @@
 .sp-dashboard .rv-top{margin-bottom:14px}
 body:has(#revision.sp-dashboard:not([hidden])) .warnings:has(#notice:empty):has(#connection:empty){padding:0}
 body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
-.sp-origin{font-size:12px;margin-top:7px;color:#405f52}
 .sp-invite{margin-top:6px;display:grid;gap:6px;background:#f4f7f2;padding:12px 14px;border-radius:12px;font-size:13px}
 .sp-today .sp-invite .co-inline{color:#06674e;display:flex;align-items:center;gap:6px;min-height:32px;font-weight:600}
 .sp-today .sp-invite .co-inline:hover{text-decoration:underline}
@@ -81,9 +80,6 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-card-dialog .sp-card-download:hover{background:#07674e}
 .sp-card-dialog :is(a,button):focus-visible,.sp-card-create:focus-visible{outline:3px solid #6c5fc9;outline-offset:3px}
 @media(max-width:490px){.sp-card-dialog{padding:10px 14px 18px}}
-.sp-today button.sp-passed{background:#e1f5e9;display:flex;align-items:center;color:#185c41;border-radius:16px;gap:8px;padding:17px 16px;font-size:14px}
-.sp-passed span{margin-left:auto;font-size:13px}
-.sp-today button.sp-passed>.ti-chevron-right{margin-left:0}
 .sp-today button.sp-proof{font-size:13px;gap:6px}
 .sp-proof strong{margin-left:auto;white-space:nowrap;color:#08684b}
 .sp-today button.sp-proof>.ti-chevron-right{margin-left:0}
@@ -115,9 +111,7 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
   .sp-tab{font-size:13px}
   .sp-day strong{width:25px;height:25px}
 }
-@media(prefers-reduced-motion:reduce){.sp-today button{transition:none}}
-.sp-today .sp-mission{display:flex;align-items:center;width:100%;gap:12px;padding:8px 12px;text-align:left;background:#ffffffd9;border-radius:14px;box-sizing:border-box}
-.sp-mission+.sp-mission{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.sp-today button,.sp-tab,.sp-empty button{transition:none}}
 .sp-done-links{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:0 2px 12px}
 .sp-done-links button.sp-goal-link{margin-left:0}
 .sp-today button.sp-goal-link{white-space:nowrap;padding:6px 4px;margin-left:auto;color:#08674f;font-size:14px;font-weight:680;display:flex;align-items:center;gap:4px}
@@ -126,15 +120,9 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-goal-link[aria-busy=true]{cursor:wait}
 .sp-goal-action{display:flex;align-items:center;gap:4px;margin-left:auto;color:#08674f;font-size:14px;font-weight:680}
 .sp-goal-action .ti{font-size:19px}
-.sp-mission[data-done=true] .sp-goal-action .ti{font-size:21px;color:#098658}
 @media(max-width:650px){
- .sp-today .sp-mission{gap:10px;padding:8px 10px}
  .sp-goal-action{gap:3px;font-size:13px}
 }
-@media(max-width:395px){
- .sp-today .sp-mission{gap:7px;padding-inline:9px}
-}
-
 .sp-today button.sp-resume-timed{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:15px;padding:13px 16px;text-align:left;font-size:14px;color:#674423;background:#fff1d5}
 .sp-resume-timed .ti-chevron-right{margin-left:auto}
 .sp-resume-timed span{font-size:13px}

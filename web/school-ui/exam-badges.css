@@ -122,3 +122,5 @@
  #community .co-head .co-kicker{letter-spacing:.02em;font-size:9px}
  #community .co-head>.co-main{padding-inline:10px;gap:4px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.eb-search input,.eb-select{font-size:16px}}

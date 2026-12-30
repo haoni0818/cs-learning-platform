@@ -409,7 +409,7 @@ window.Community=(()=>{
   }
   function meter(p,value,max){
     const m=node(p,'progress','co-meter');m.max=max||1;m.value=value;
-    m.setAttribute('aria-label',value+' / '+max);
+    m.setAttribute('aria-label','XP today · '+value+' / '+max);
   }
   function titleLine(p,label,sub){
     const line=box(p,'co-line');node(line,'h2','',label);
@@ -1300,7 +1300,9 @@ window.Community=(()=>{
     dialog.onkeydown=e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
-      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();submit(e.key==='ArrowRight');}
+      // Arrow rating only from the card face or rating buttons: on
+      // Save/Helpful/Close an arrow key must not write a review.
+      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.closest('.co-flip,.co-again,.co-know')){e.preventDefault();submit(e.key==='ArrowRight');}
     };
     draw('');
   }

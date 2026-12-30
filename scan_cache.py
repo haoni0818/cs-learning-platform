@@ -23,8 +23,20 @@ def accepts_webp(accept: str) -> bool:
         if media.strip() != "image/webp":
             continue
         if sep:
-            quality = re.fullmatch(r"\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*", options)
-            if not quality or float(quality[1]) == 0:
+            # Accept-params other than q (e.g. level=1) are legal and
+            # must not veto an otherwise positive WebP preference, but
+            # parameters without any q stay malformed (never opt in).
+            saw_quality = False
+            for param in options.split(";"):
+                name, eq, value = param.partition("=")
+                if name.strip() != "q":
+                    continue
+                saw_quality = True
+                quality = eq and re.fullmatch(
+                    r"\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*", value)
+                if not quality or float(quality[1]) == 0:
+                    return False
+            if not saw_quality:
                 return False
         preferred = True
     return preferred

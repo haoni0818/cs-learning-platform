@@ -4,10 +4,11 @@ class LiveTutorTransport {
   Object.assign(this,{request,onState,onCaption,onFinish});this.closed=false;this.events=[];this.seen=new Set();this.started=performance.now();this.firstCaption=null;this.confirmed=false;this.delegated=new Set();this.stages={};this.maxSessionMs=15*60*1000;
  }
  async connect(questionId,draft,audio,structured=null){
-  this.audio=audio;
   try{
    this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
    if(this.closed){this.cleanup();return;}
+   // A cancelled microphone request may resolve after another call has taken the player.
+   this.audio=audio;
    this.stages.microphone=Math.round(performance.now()-this.started);this.onState('Microphone ready · connecting network…');this.pc=new RTCPeerConnection();for(const track of this.stream.getTracks())this.pc.addTrack(track,this.stream);
    this.pc.ontrack=e=>{if(this.closed)return;audio.srcObject=e.streams[0]||new MediaStream([e.track]);audio.play().catch(()=>this.onState('Press Play on the audio player to hear the tutor.'));};
    this.pc.onconnectionstatechange=()=>{if(!this.closed&&['failed','closed'].includes(this.pc.connectionState))this.finish('Connection lost');};
@@ -17,7 +18,7 @@ class LiveTutorTransport {
    if(this.closed)return;
    this.stages.ice=Math.round(performance.now()-this.started);this.onState('Network ready · establishing Live session…');
    const r=await this.request('/api/live/start',{question_id:questionId,draft,structured,sdp:this.pc.localDescription.sdp,synthetic_demo_consent:true});this.id=r.session.id;this.stages.answer=Math.round(performance.now()-this.started);
-   if(this.closed){await this.save();return;}
+   if(this.closed){try{await this.save();}catch{this.onState('Voice session ended · transcript save failed');}return;}
    await this.pc.setRemoteDescription({type:'answer',sdp:r.transport.sdp});
    if(!this.ready)this.timer=setTimeout(()=>this.finish('Voice session did not become ready'),25000);
   }catch(e){if(!this.closed)await this.finish(e.message);}
@@ -40,6 +41,6 @@ class LiveTutorTransport {
  transcript(){const events=this.events.map((e,i)=>({...e,i})).sort((a,b)=>a.start-b.start||a.i-b.i);let result='',prev=null;for(const e of events){if(e.speaker!==prev)result+=(result?'\n':'')+e.speaker+': ';result+=e.delta;prev=e.speaker;}return result.slice(-8000);}
  stop(){if(this.closed||this.stopping)return;this.stopping=true;this.onState('Ending voice session…');if(this.stream)for(const track of this.stream.getTracks())track.enabled=false;if(this.channel?.readyState==='open'){try{this.channel.send(JSON.stringify({type:'session.close'}));this.closeTimer=setTimeout(()=>this.finish('Closed locally; provider finalization unconfirmed'),5000);return;}catch{}}this.finish('Closed locally; provider finalization unconfirmed');}
  cleanup(){clearTimeout(this.timer);clearTimeout(this.closeTimer);clearTimeout(this.sessionTimer);if(this.stream)for(const track of this.stream.getTracks())track.stop();if(this.channel)this.channel.close();if(this.pc)this.pc.close();if(this.audio){this.audio.pause();this.audio.srcObject=null;}}
- async save(){if(!this.id||this.saved)return;this.saved=true;const duration=Math.min(3600000,Math.round(performance.now()-this.started));await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});}
+ async save(){if(!this.id||this.saved)return;const duration=Math.min(3600000,Math.round(performance.now()-this.started));await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});this.saved=true;}
  async finish(message){if(this.closed)return;this.closed=true;this.cleanup();let saved=true;try{await this.save();}catch{saved=false;}const metrics=this.stages.ready===undefined?'':` · local connection ${(this.stages.ready/1000).toFixed(1)}s · first caption ${this.firstCaption===null?'not observed':(this.firstCaption/1000).toFixed(1)+'s from Start'}`;this.onFinish(message+metrics+(saved?'':' · transcript save failed'));}
 }

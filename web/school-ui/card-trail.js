@@ -18,21 +18,21 @@ window.CardTrail=(()=>{
     const wrap=box(p,'co-hero cp-hero');
     redraw=()=>{
     wrap.replaceChildren();
-    const n=g.tracks?.[params.chapter]||g.next;
+    const n=g.tracks?.[params.chapter]||g.next||{kind:'done',count:0,reason:''};
     const copy=box(wrap,'co-copy');
     const topic=g.topics.find(r=>r.topic===n.topic);
     const tags={learn:'Next set',review:n.count+' due',resume:'Continue',shared:'Class cards',done:'Done for today'};
     const verbs={learn:'Start',resume:'Continue',review:'Review',shared:'Study class cards'};
-    add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+tags[n.kind]+' · Ch. '+params.chapter);
+    add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+(tags[n.kind]||'Next set')+' · Ch. '+params.chapter);
     add(copy,'h2','',n.topic?label(n.topic):n.count?'Mixed review':'All done for today!');
     add(copy,'p','',window.CSEnglish?.text(n.reason)??n.reason);
     if(g.deferred&&window.DueQueue)add(copy,'p','co-sub',window.DueQueue.deferralCopy(
       g.deferred,g.deferred_from?Date.parse(g.deferred_from)/86400000:null));
     if(n.count){
       const b=button(copy,'co-dark',()=>start('next',null,null,null,params.chapter));
-      icon(b,'bolt');b.append(verbs[n.kind]+' · '+n.count+(n.count===1?' card':' cards'));
+      icon(b,'bolt');b.append((verbs[n.kind]||'Start')+' · '+n.count+(n.count===1?' card':' cards'));
     }
-    const img=add(wrap,'img');img.src='/ui/trek.svg';img.alt='';
+    const img=add(wrap,'img');img.src='/ui/trek.svg';img.alt='';img.width=354;img.height=263;
     };redraw();
   }
   function shared(p,g,start){
@@ -58,7 +58,7 @@ window.CardTrail=(()=>{
     add(intro,'h2','',chapters.some(n=>n>12)?'AS and A2 flashcards':'AS flashcards');
     add(intro,'span','co-sub',g.topics.length+' topics · '+s.total+' cards · '+s.known+' recalled · '+s.retained+' retained');
     const search=add(bar,'label','cp-search');icon(search,'search');
-    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;
+    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.placeholder='Search topics, e.g. FIFO or SQL';input.setAttribute('aria-label','Search cards in all chapters');
     const layout=box(p,'cp-layout');
     const nav=add(layout,'nav','cp-nav');nav.setAttribute('aria-label','Flashcard chapters');
@@ -111,7 +111,7 @@ window.CardTrail=(()=>{
       rows.forEach((r,i)=>{
         const row=box(list,'cp-row');
         const preferred=g.tracks?.[params.chapter]||g.next;
-        const next=r.topic===preferred.topic&&preferred.kind==='learn';
+        const next=!!preferred&&r.topic===preferred.topic&&preferred.kind==='learn';
         const b=button(row,'co-topic cp-node',()=>start('topic',r.topic,null,null,r.chapter));
         b.dataset.topic=r.topic;
         b.dataset.state=r.due?'due':r.retained===r.total?'gold':r.known===r.total?'ok':next?'next':r.seen?'partial':'new';
