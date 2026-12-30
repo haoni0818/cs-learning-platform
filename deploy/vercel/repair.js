@@ -40,6 +40,8 @@ window.RepairCoach=((data)=>{
   }
   function exercise(id,index,code){
     if(!row(id,index))return;
+    const next=index>=16&&window.RepairRegisters?.[id+'/'+(index-index%4)];
+    if(next)return valid(id,index,code)?{...next,tip:data.guides[code].tip}:next;
     return valid(id,index,code)?data.guides[code]:checks[id];
   }
   function display(item,value){

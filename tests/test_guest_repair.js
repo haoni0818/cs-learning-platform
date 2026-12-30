@@ -43,6 +43,16 @@ test('feedback keys track the exact exercise and keep a transfer question for an
   assert.equal(coach.exercise('18',12),undefined);
 });
 
+test('quick checks preserve the direction and width of each appended group',()=>{
+  for(const [id,index,expected] of [[1,16,'0001 0000 0001'],[2,16,'0B5'],[3,16,'205'],
+    [3,20,'0011 0000 0010'],[5,16,'1111 1111 0000'],[6,16,'258'],[6,20,'−6']]){
+    for(let n=index;n<index+4;n++){
+      const check=coach.exercise(id,n);
+      assert.equal(check.options[check.key],expected);
+      assert.ok(check.why&&check.prompt);
+    }
+  }
+});
 test('the channel and bit mistakes get different checks and the BCD collision gets neither diagnosis',()=>{
   const clip=skill(18).items[12];
   assert.equal(clip.answer,'48');

@@ -1,13 +1,72 @@
 """The static guest bundle contains only authored practice and fixed assets."""
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 
+import daily_items
 from scripts import build_vercel as site
 
 
 class PublicStudy(unittest.TestCase):
+    def test_twelve_bit_variants_have_the_right_direction_width_and_sign(self):
+        # Read the printed operands independently of the generators.
+        for skill, values in (
+            (1, [273, 516, 1056, 2060]),
+            (2, [0xC25, 0x09D, 0x4E0, 0xA6F]),
+            (3, [307, 452, 806, 920, 207, 460, 809, 700]),
+            (5, [-72, -136, -144, -260]),
+            (6, [36, 288, 520, 1025, -11, -15, -42, -132]),
+        ):
+            rows = site._examples(site.TOPICS[skill // 4][0], skill % 4)[16:]
+            for index, (q, n) in enumerate(zip(rows, values, strict=True), start=16):
+                with self.subTest(prompt=q.prompt):
+                    self.assertNotIn("\n", q.hint)
+                    self.assertTrue(daily_items.check(q, q.answer))
+                    if skill == 2:
+                        groups = re.findall(r"\b[01]{4}\b", q.prompt)
+                        self.assertEqual(len(groups), 3)
+                        self.assertEqual(int("".join(groups), 2), n)
+                        self.assertEqual((q._notation, q.unit), ("hex", "3 hex digits"))
+                        self.assertRegex(q.answer, r"^[A-F0-9]{3}$")
+                        self.assertTrue(daily_items.check(q, f"{n:03x}"))
+                        with self.assertRaises(ValueError):
+                            daily_items.check(q, q.answer[-2:])
+                        continue
+                    if skill == 3 and index >= 20:
+                        self.assertIn("8421 binary coded decimal (BCD)", q.prompt)
+                        self.assertIn(f"denary {n} in 12 bits", q.prompt)
+                        self.assertIn("0", str(n))
+                        self.assertEqual((q._notation, q.unit), ("binary", "12 bits"))
+                        self.assertRegex(q.answer, r"^[01]{12}$")
+                        self.assertEqual([int(g, 2) for g in re.findall(r".{4}", q.answer)], list(map(int, str(n))))
+                        self.assertFalse(daily_items.check(q, f"{n:012b}"))
+                        continue
+                    if skill in (1, 5):
+                        self.assertIn(f"denary {n} in ", q.prompt)
+                        self.assertIn("unsigned 12-bit" if skill == 1 else "12-bit two's complement", q.prompt)
+                        self.assertEqual((q._notation, q.unit), ("binary", "12 bits"))
+                        self.assertRegex(q.answer, r"^[01]{12}$")
+                        self.assertTrue(daily_items.check(q, " ".join(re.findall(r".{4}", q.answer))))
+                        with self.assertRaises(ValueError):
+                            daily_items.check(q, q.answer[-8:])
+                        word = q.answer
+                    else:
+                        self.assertEqual((q._notation, q.unit), ("denary", "denary"))
+                        self.assertEqual(q.answer, str(n))
+                        groups = re.findall(r"\b[01]{4}\b", q.prompt)
+                        self.assertEqual(len(groups), 3)
+                        if skill == 3:
+                            self.assertIn("8421 BCD", q.prompt)
+                            self.assertEqual([int(g, 2) for g in groups], list(map(int, str(n))))
+                            continue
+                        self.assertIn("12-bit two’s complement", q.prompt)
+                        word = "".join(groups)
+                    # 12-bit place weights, including the sign position.
+                    top = (2048 if skill == 1 else -2048) * int(word[0])
+                    self.assertEqual(top + int(word[1:], 2), n)
+
     def test_park_link_works_from_source_and_is_omitted_from_notes_only_build(self):
         notes = site.preview.ROOT / "docs" / "study-sample.html"
         self.assertIn('href="class-park.html?example=1"', notes.read_text("utf-8"))
@@ -52,6 +111,8 @@ class PublicStudy(unittest.TestCase):
             data = json.loads((out / "bank.json").read_text("utf-8"))
             self.assertEqual(set(data), {"topics"})
             self.assertEqual([len(t["cards"]) for t in data["topics"]], [4, 4, 3, 5, 4, 4])
+            counts = [len(s["items"]) for t in data["topics"] for s in t["skills"]]
+            self.assertEqual(counts, [9, 20, 20, 24, 16, 20, 24, 16] + [16] * 8 + [9] + [16] * 7)
             for topic in data["topics"]:
                 self.assertEqual(set(topic), {"name", "skills", "cards"})
                 self.assertEqual(len(topic["skills"]), 4)
@@ -60,7 +121,6 @@ class PublicStudy(unittest.TestCase):
                 for skill in topic["skills"]:
                     self.assertEqual(set(skill), {"name", "items"})
                     items = skill["items"]
-                    self.assertTrue(1 <= len(items) <= 16)
                     self.assertEqual(len({q["prompt"] for q in items}), len(items))
                     for q in items:
                         self.assertEqual(set(q), {"prompt", "answer", "unit", "format", "hint", "explanation"})

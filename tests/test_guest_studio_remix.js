@@ -26,6 +26,14 @@ test('both versions keep the givens and grading of every public practice item',(
         const {prompt,hint,unit,answer,explanation}=remixed;
         assert.deepEqual([unit,answer,explanation],[q.unit,q.answer,q.explanation]);
         assert.deepEqual(numbers(prompt),numbers(q.prompt),prompt);
+        if(index>=16){
+          const bits=q.prompt.match(/[01]{4} [01]{4} [01]{4}/)?.[0];
+          if(bits)assert.ok(prompt.includes(bits),prompt);
+          if(skill===2)assert.match(prompt,/three (?:hexadecimal )?digits/);
+          if(skill===3)assert.match(prompt,index<20?/into denary|denary reading/:/12-bit/);
+          else assert.match(prompt,/12[ -]bits?/);
+          assert.doesNotMatch(hint,/\b(?:byte|eight bits|8-bit|256)\b/i);
+        }
         for(const text of [q.prompt,prompt]){
           if(skill>=16&&skill<=19)assert.doesNotMatch(text,/\b(?:mono|stereo|PCM)\b/i);
           if(skill===17||skill===18)assert.match(text,/\btwo channels\b/i);
@@ -48,12 +56,13 @@ test('both versions keep the givens and grading of every public practice item',(
       assert.equal(prompts.size,3);
     }
   }
-  assert.equal(total,740);
+  assert.equal(total,796);
   assert.deepEqual(topics,originals);
 });
 
 test('reject invalid coordinates, missing items and changes to the original conditions',()=>{
-  for(const args of [[24,0,0],[0,9,0],[1,16,1],[0,1.5,0],['0',0,1],[0,0,'1'],[0,0,2]]){
+  for(const args of [[24,0,0],[0,9,0],[1,20,1],[2,20,0],[3,24,1],[5,20,0],[6,24,1],
+    [4,16,1],[0,1.5,0],['0',0,1],[0,0,'1'],[0,0,2]]){
     assert.equal(make(topics,...args),null);
   }
   assert.equal(make(null,0,0,0),null);
@@ -61,4 +70,8 @@ test('reject invalid coordinates, missing items and changes to the original cond
   const q=changed[0].skills[0].items[0];
   q.prompt=q.prompt.replace('KiB','MiB');
   assert.equal(make(changed,0,0,1),null);
+  const bcd=changed[0].skills[3].items;
+  [bcd[16],bcd[20]]=[bcd[20],bcd[16]];
+  assert.equal(make(changed,3,16,1),null);
+  assert.equal(make(changed,3,20,0),null);
 });

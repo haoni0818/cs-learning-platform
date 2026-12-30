@@ -255,9 +255,22 @@ window.PeerQuestion = (() => {
     ],
   };
 
+  function numberHint(skill,index) {
+    if(index<16)return approach[skill];
+    if(skill===1)return 'Divide by two repeatedly. Read the remainders backwards and pad on the left to 12 bits.';
+    if(skill===2)return 'Split the 12 bits into three groups of four. Use the weights 8, 4, 2, 1 for each hexadecimal digit.';
+    if(skill===3)return index<20?
+      'Read the 12 bits in groups of four. Each group gives one denary digit, including zero.':
+      'Draw three groups of four boxes for the 12 bits. Fill one group per decimal digit, including zero.';
+    if(skill===5)return 'Start with the positive value in 12 bits. From the right, copy through the first 1 and flip every bit to its left.';
+    if(skill===6)return index<20?
+      'The leading 0 in this 12-bit integer contributes nothing. Add the positive weights of the set bits.':
+      'Read the 12 bits as unsigned first. The leading 1 means you then subtract 4096.';
+  }
   const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
   const text = value => typeof value==='string' && value.trim().length>0;
-  const size = skill => skill>=24 ? (window.GuestNetworks?.variantCount?.(skill)??4) : skill===0 || skill===16 ? 9 : 16;
+  const size = skill => window.GuestRecall?.size?.(skill) ??
+    (skill>=24 ? (window.GuestNetworks?.variantCount?.(skill)??4) : ({0:9,1:20,2:20,3:24,5:20,6:24,16:9}[skill]??16));
   const allowed = (skill,index,style) =>
     valid(skill,window.G11Extension?4*(6+window.GuestNetworks.topics.length):144) && valid(index,size(skill)) && valid(style,skill>=96?1:2) &&
     (skill<24 || window.GuestNetworks?.skills?.includes(skill));
@@ -274,7 +287,7 @@ window.PeerQuestion = (() => {
     const item = unit?.items?.[index];
     if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
     if (skill>=24 ? !choice(item) : item.format==='choice') return null;
-    const alternative = skill<24 ? approach[skill] : skill<60 ?
+    const alternative = skill<24 ? numberHint(skill,index) : skill<60 ?
       choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill]?.[index];
     if(style===1&&!text(alternative))return null;
     return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};

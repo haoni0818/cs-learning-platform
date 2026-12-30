@@ -29,6 +29,8 @@ window.ExamLayout=(()=>{
       .replace(/^Join ([ABC]+) and ([ABC]+) into one row with no gap\. (Run-length encoding uses .+)\n(.+)$/,
         'The following two sequences are joined with no gap.\n$1   $2\n$3\n$4')
       .replace(/^(?:Write|Convert) the (?:(?:binary|unsigned) )?byte ([01]{4} ?[01]{4}) (?:as|to)(?: exactly)? two hexadecimal digits\.$/,(_,n)=>hex(n))
+      .replace(/^Convert the unsigned 12-bit binary number ([01]{4} [01]{4} [01]{4}) to exactly three hexadecimal digits\.$/,
+        (_,n)=>'Convert the unsigned 12-bit binary integer into hexadecimal. Give three digits.\n'+compact(n))
       .replace(/^A (?:counter|display) stores (?:a number as )?([01]{4}(?: [01]{4}){1,2}) in (?:8421 )?BCD\. What denary number does it show\?$/,(_,n)=>bcd(n))
       .replace(/^A 12-bit register holds ([01]{4} [01]{4} [01]{4}) in two’s complement\. Give its denary value\.$/,(_,n)=>n[0]==='0'?
         'Convert the 12-bit two’s complement integer '+compact(n)+' into denary.':signed(n))
@@ -37,12 +39,14 @@ window.ExamLayout=(()=>{
         'A register contains the following 8-bit two’s complement integer.\n$1\nConvert this integer into denary.')
       .replace(/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d\d) in 8 bits\.$/,
         'Convert the denary number $1 into 8-bit Binary Coded Decimal (BCD).')
+      .replace(/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d{3}) in 12 bits\.$/,
+        'Convert the denary number $1 into 12-bit Binary Coded Decimal (BCD).')
       .replace(/^Write denary (\d+) as an unsigned 8-bit binary number\. Include any leading zeros\.$/,
         'Convert the denary integer $1 into 8-bit unsigned binary.')
       .replace(/^(?:Store|Write) denary (\d+) in (?:a 12-bit unsigned register|unsigned 12-bit binary)\. (?:Write all twelve bits|Keep the leading zeros|Include any leading zeros)\.$/,
         'Convert the denary integer $1 into 12-bit unsigned binary.')
-      .replace(/^(?:Represent denary|Write) [−-](\d+) in 8-bit (one|two)['’]s complement\.$/,
-        'Give the 8-bit $2’s complement representation of the denary integer −$1.')
+      .replace(/^(?:Represent denary|Write) [−-](\d+) in (8|12)-bit (one|two)['’]s complement\.$/,
+        'Give the $2-bit $3’s complement representation of the denary integer −$1.')
       .replace(/^What eight bits represent denary −(\d+) in (one|two)’s complement\?$/,
         'Give the 8-bit $2’s complement representation of the denary integer −$1.');
     // Preserve the bank's operands and units. The app marks

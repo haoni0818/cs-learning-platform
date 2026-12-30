@@ -21,7 +21,7 @@ import exam_points
 from scripts import build_study_preview as preview
 from scripts.guest_coaching import coaching
 from scripts.guest_advanced import public_topics
-from scripts import guest_python
+from scripts import guest_number_variants, guest_python
 from starter_cards import CONCEPT_CARDS
 
 
@@ -57,7 +57,8 @@ def _examples(topic, step):
             break
     if not unique:
         raise ValueError("A public skill is missing questions")
-    return list(unique.values())
+    # Existing learner records refer to the original positions in each list.
+    return [*unique.values(), *guest_number_variants.EXTRA.get((topic, step), ())]
 
 
 def _items(topic, step):
