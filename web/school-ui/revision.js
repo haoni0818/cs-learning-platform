@@ -71,12 +71,20 @@ window.Revision=(()=>{
       const norm=s=>s.normalize('NFKC').toLowerCase()
         .replace(/第\s*0*(\d+)\s*章/g,'第$1章')
         .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter$1')
-        .replace(/\bq0+(\d+)\b/g,'q$1');
+        .replace(/(\b|_)q0+(\d+)\b/g,'$1q$2');
       const words=norm(input.value).trim().split(/\s+/).filter(Boolean);
       const found=bank.filter(q=>{
-        const n=/Chapter (\d+)/.exec(q.topic)?.[1];
+        const n=chapterOf(q);
         const line=norm([q.id,q.topic,en(q.topic),navigation.describe(q).label,'第'+n+'章',navigation.chapterTitle(n),'Paper '+q.paper].join(' '));
-        return words.every(word=>line.includes(word));
+        // Ctrl-K opens the first match. A numbered query must not open Q10 for Q1.
+        return words.every(word=>{
+          if(/^chapter\d+$/.test(word))return Number(n)===Number(word.slice(7));
+          if(/^(?:(?:9618_)?[msw]\d\d_\d\d_)?q\d+$/.test(word)){
+            const id=norm(q.id);
+            return id===word||id.endsWith('_'+word);
+          }
+          return line.includes(word);
+        });
       });
       summary.textContent=found.length?'Matches · '+found.length+' · Press Enter to open the first':'No matches. Try a chapter or year.';
       list.replaceChildren();

@@ -79,14 +79,8 @@ test('attempt stamps use Shanghai time and hide invalid dates', () => {
   assert.match(drafts, /Number\.isNaN\(Date\.parse\(d\.updated_at\)\)\?'—':fmt\.format/);
 });
 
-test('weekly default week never exceeds 53 and follows the year', () => {
-  const weekly = guest('weekly-teacher.js');
-  assert.match(weekly, /const nextWeek=y=>String\(Math\.min\(53,1\+Math\.max\(1,/);
-  assert.match(weekly, /year\.onchange=\(\)=>\{week\.value=nextWeek\(Number\(year\.value\)\);\};/);
-  const nextWeek = (all, y) => String(Math.min(53, 1 + Math.max(1, ...all.filter(s => s.year === y).map(s => s.week))));
-  assert.equal(nextWeek([{year: 2026, week: 53}], 2026), '53');
-  assert.equal(nextWeek([{year: 2026, week: 53}], 2027), '2');
-});
+// The real week selector, including occupied weeks, is exercised in
+// test_weekly_teacher_default.js. A duplicate week 53 cannot be published.
 
 test('today focus select keeps the current topic even off-catalogue', () => {
   assert.match(school('today-focus.js'),

@@ -455,7 +455,9 @@ window.PastPapers=(()=>{
         if(!live(ticket))return;
         frequency();
         const codes=[];
-        const tokens=words(filters.search.replace(/\b(?:1[3-9]|20)\.\d+\b/g,code=>{codes.push(code.split('.').map(Number).join('.'));return ' ';})).split(' ');
+        // Recognise fullwidth section numbers before words() strips punctuation.
+        const searchText=filters.search.normalize('NFKC');
+        const tokens=words(searchText.replace(/\b(?:1[3-9]|20)\.\d+\b/g,code=>{codes.push(code.split('.').map(Number).join('.'));return ' ';})).split(' ');
         if(filters.section)codes.push(filters.section);
         filtered=all.filter(q=>{
           if(!q.paper.startsWith(filters.paper)||!q.series.startsWith(filters.series)||
