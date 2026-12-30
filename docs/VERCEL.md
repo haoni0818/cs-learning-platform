@@ -148,7 +148,7 @@ Practice keeps the latest outcome and study day for each example. The answer its
 
 Zhao Jiachen contributed 380 drafts covering 67 topics in Chapters 13–17 in [PR #1](https://github.com/haoni0818/cs-learning-platform/pull/1). The merged source is in `cards_paper3.py`. The teacher pack keeps revision `abf8e9c` for compatibility with saved reviews. Neither the merge nor a Pages deployment publishes cards to the class. The AS deck stays at 388 cards across 97 topics.
 
-From a checkout or source archive, choose a new destination outside the repository. The packer reads the original literals without running the contributed Python. The packer and Pages build verify all 380 fingerprints. Only fingerprints are included in the static site.
+From a checkout or source archive, choose a new destination outside the repository. The packer reads the original literals without running the contributed Python. The packer and Pages build verify all 380 fingerprints. The class and teacher bundles contain fingerprints and editorial corrections. For selected worked examples, the display moves the givens to the front and keeps the calculation on the back after a verified card loads. The original pack, teacher decisions and class publication stay separate.
 
 ~~~sh
 python -B scripts/paper_card_pack.py --out ../Paper-3-PR-1.json
