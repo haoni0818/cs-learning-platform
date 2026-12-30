@@ -4,7 +4,9 @@
 window.DailyBrief=(()=>{
   const states={unresolved:'Unresolved',corrected:'Corrected',first:'First try'};
   const en=s=>window.CSEnglish.text(s);
-  const day=s=>new Date(s+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+  const day=s=>{const d=typeof s==='string'?new Date(s+'T00:00:00Z'):new Date(NaN);
+    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
+  const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
   const key=s=>JSON.stringify([s.topic,s.skill]);
   const topic=s=>window.StudyPlan.topicName(s.topic);
   const label=s=>s.label===s.topic?topic(s):en(s.label);
@@ -62,15 +64,15 @@ window.DailyBrief=(()=>{
     return terms.every(t=>search.includes(t));
   }
   function breakdown(host,s){
-    const count=s.unresolved+s.corrected+s.first;
+    const total=count(s.unresolved)+count(s.corrected)+count(s.first);
     const section=box(host,'dbf-results');
-    add(section,'strong','',count+(count===1?' student':' students')+' tried this skill');
+    add(section,'strong','',total+(total===1?' student':' students')+' tried this skill');
     const band=box(section,'dbf-band');band.setAttribute('aria-hidden','true');
     const totals=box(section,'dbf-counts');
     for(const [state,name] of Object.entries(states)){
-      if(s[state])add(band,'span','dbf-'+state).style.flex=String(s[state]);
+      if(count(s[state]))add(band,'span','dbf-'+state).style.flex=String(count(s[state]));
       const item=box(totals,'dbf-'+state);
-      add(item,'b','',s[state]);add(item,'span','',name);
+      add(item,'b','',count(s[state]));add(item,'span','',name);
     }
   }
   function fold(card,key,caption,symbol){
@@ -141,7 +143,7 @@ window.DailyBrief=(()=>{
       const caption=box(panel,'dbf-line dbf-caption');
       for(const text of ['Student','Latest day','Result'])add(caption,'span','',text);
       for(const [state,title] of Object.entries(states)){
-        for(const row of s.rows){
+        for(const row of (Array.isArray(s.rows)?s.rows:[]).filter(r=>r&&typeof r==='object')){
           if(row.state!==state)continue;
           const line=box(panel,'dbf-line');
           add(line,'strong','',names.get(row.view)||'Student');
@@ -262,6 +264,8 @@ window.DailyBrief=(()=>{
     sync();
   }
   function render(host,data,members,present,loadLibrary){
+    data=data&&typeof data==='object'?{...data,skills:Array.isArray(data.skills)?
+      data.skills.filter(s=>s&&typeof s==='object'):[]}:{skills:[]};
     const oldFocus=root?.contains(document.activeElement)?document.activeElement.dataset.focus:
       document.activeElement===document.body&&!root?.isConnected?focusKey:'';
     const caret=oldFocus==='search'?document.activeElement.selectionStart:null;
@@ -277,8 +281,8 @@ window.DailyBrief=(()=>{
     if(data.libraryOnly)add(period,'strong','',data.libraryOnly);
     else add(period,'strong','',day(data.from_day)+' – '+day(data.today));
     if(data.skills.length){
-      add(period,'span','',data.started+' of '+data.total+' started');
-      add(period,'span','',data.completed+' finished a set');
+      add(period,'span','',count(data.started)+' of '+count(data.total)+' started');
+      add(period,'span','',count(data.completed)+' finished a set');
     }
     const redraw=()=>render(host,data,members,present,loadLibrary);
     const chosen=data.skills.find(s=>key(s)===choice)||library?.find(s=>key(s)===choice);
@@ -327,9 +331,9 @@ window.DailyBrief=(()=>{
     if(lesson?.prompt){
       const preview=box(hero,'dbf-preview');
       add(preview,'p','dbf-prompt',en(lesson.prompt));
-      if(lesson.options?.length){
+      if(Array.isArray(lesson.options)&&lesson.options.length){
         const options=add(preview,'ol','dbf-options');
-        for(const option of lesson.options)add(options,'li','',en(option));
+        for(const option of lesson.options)add(options,'li','',en(String(option??'')));
       }
     }else{
       add(hero,'p','dbf-preview',s.example?.prompt?en(s.example.prompt):
@@ -337,7 +341,7 @@ window.DailyBrief=(()=>{
     }
     notes(card,s,observed);
     const conceal=observed?students(card,s,members,oldScroll):null;
-    if(lesson?.prompt){
+    if(lesson?.prompt&&lesson.solution){
       const go=button(hero,'ix-main dbf-present','Present question',()=>{
         if(view!==root||!view.isConnected)return;
         conceal?.();
