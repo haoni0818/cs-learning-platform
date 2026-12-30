@@ -35,6 +35,9 @@ window.OOPPractice=(()=>{
     const valid=(t,n)=>Number.isInteger(n)&&n>=0&&n<=t.tests.length;
     const text=s=>typeof s==='string'&&s.length<=24000&&!s.includes('\0');
     const changed=(t,s)=>text(s)&&s.trim()&&s.trim()!==t.starter.trim();
+    // Running the untouched starter offline stores check history, not a
+    // deliberate reset. Keep older saves and explicit edits authoritative.
+    const starterCheck=(t,x)=>x?.starterCheck===true&&x.source===t.starter&&!x.anchor&&!x.separated?.length;
     const known=t=>live()&&tasks.includes(t);
     const stat=t=>Object.hasOwn(state.pythonProgress||{},t.id)?state.pythonProgress[t.id]?.best:undefined;
     function read(t){
@@ -47,7 +50,7 @@ window.OOPPractice=(()=>{
       const best=Math.max(valid(t,x.best)?x.best:0,valid(t,stat(t))?stat(t):0);
       const source=x.source??t.starter;
       const history=Array.isArray(x.history)?x.history.filter(n=>valid(t,n)).slice(-10):[];
-      return {source,best,history,hasSource:x.source!==undefined,
+      return {source,best,history,hasSource:x.source!==undefined&&!starterCheck(t,x),
         checked:valid(t,x.checked)?x.checked:undefined,
         edited:Number.isSafeInteger(x.edited)&&x.edited>0?x.edited:0,
         attempted:!!(valid(t,stat(t))||best||x.attempted===true||(x.attempted==null&&changed(t,source))),
@@ -82,6 +85,7 @@ window.OOPPractice=(()=>{
       const x=read(t);
       x.best=Math.max(n,x.best);x.attempted=true;
       x.history=[...x.history,n].slice(-10);
+      if(!x.hasSource)x.starterCheck=true;
       if(x.source===source)x.checked=n;
       store(t,x);
       if(score(t,x.best))saveProgress();
@@ -148,11 +152,12 @@ window.OOPPractice=(()=>{
         (!x.anchor.pending&&x.anchor.key===sheet&&x.anchor.source===source));
       try{
         // Fail closed if storage is unavailable or a newer/unreadable copy exists.
-        if(localStorage.getItem(key(t))!=null)return false;
+        const saved=localStorage.getItem(key(t));
+        if(saved!=null&&!starterCheck(t,JSON.parse(saved)))return false;
       }catch{return false;}
-      return !open||store(t,{source,edited:Date.now(),attempted:false});
+      return !open||store(t,{source,edited:Date.now(),attempted:x.attempted,best:x.best,history:x.history});
     }
-    async function restore(t){
+    async function restore(t,active=()=>true){
       const q=window.G12Week?.items?.find(q=>q.task===t.id);
       if(!q||!known(t)||!window.ClassCloud?.g12)return;
       const local=read(t);
@@ -161,7 +166,7 @@ window.OOPPractice=(()=>{
       const pending=window.G12Pending?.read(window.ClassCloud.code);
       if(pending)return;
       const answers=await window.ClassCloud.g12Work().pythonDrafts?.();
-      if(!known(t)||!answers||window.G12Pending?.read(window.ClassCloud.code))return;
+      if(!active()||!known(t)||!answers||window.G12Pending?.read(window.ClassCloud.code))return;
       const current=read(t);
       if(current.source!==local.source||current.hasSource!==local.hasSource||
          JSON.stringify(current.anchor)!==JSON.stringify(local.anchor))return;
@@ -209,7 +214,10 @@ window.OOPPractice=(()=>{
     function reset(){
       for(const t of tasks){
         const x=read(t);
-        if(!x.hasSource)continue;
+        if(!x.hasSource){
+          if(x.history.length)store(t,{source:t.starter,starterCheck:true,attempted:false});
+          continue;
+        }
         // Clearing progress never erases an answer.
         store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,separated:x.separated,best:0,attempted:false,history:[]});
       }
@@ -306,6 +314,7 @@ window.OOPPractice=(()=>{
     const bar=add(editor,'div','oop-title');
     add(bar,'strong','',task.id+'.py');
     const saveState=add(bar,'small','','This device only');
+    saveState.setAttribute('role','status');
     const box=add(editor,'div','oop-source');
     const numbers=add(box,'div','oop-lines');
     numbers.setAttribute('aria-hidden','true');
@@ -336,7 +345,13 @@ window.OOPPractice=(()=>{
     report.setAttribute('role','status');report.tabIndex=-1;
     const note=add(desk,'p','oop-note','Practice only · Python runs on this device. ');
     const legal=add(note,'a','','Runtime notices');legal.href='./python-notices.txt';legal.target='_blank';legal.rel='noopener';
-    let previous=current.source;
+    let previous=current.source,restoring=false,restoreTimer;
+    function finishRestore(label){
+      if(!restoring)return;
+      restoring=false;clearTimeout(restoreTimer);
+      runButton.disabled=checkButton.disabled=false;
+      saveState.textContent=label;
+    }
     const update=()=>{
       const saved=edit(task,current.source,{cursor:input.selectionStart,expected:previous});
       if(saved)previous=current.source;
@@ -348,6 +363,7 @@ window.OOPPractice=(()=>{
       highlight(mirror,input.value);align();
     };
     function changed(){
+      finishRestore('This device only');
       current.source=input.value;
       lines();update();report.replaceChildren();
     }
@@ -360,11 +376,21 @@ window.OOPPractice=(()=>{
     const observer=new ResizeObserver(()=>{if(!input.isConnected)observer.disconnect();else align();});
     observer.observe(input);
     window.CodeCoach.bindEditor(input,()=>checkButton.click());
-    // Never replace a live edit if the account read took a while.
-    if(pythonProgress&&window.ClassCloud?.g12){
+    // Keep typing available. A quick check of the starter must not race a
+    // homework restore. On a slow connection allow the device copy to run.
+    if(pythonProgress&&window.ClassCloud?.g12&&window.G12Week?.items?.some(q=>q.task===task.id)){
       const before=input.value;
-      pythonProgress.restore(task).then(()=>{
-        if(!input.isConnected||input.value!==before||running)return;
+      const active=()=>restoring&&input.isConnected&&input.value===before;
+      restoring=true;runButton.disabled=checkButton.disabled=true;
+      saveState.textContent='Checking homework…';
+      restoreTimer=setTimeout(()=>{
+        if(!active())return;
+        runButton.disabled=checkButton.disabled=false;
+        saveState.textContent='Device copy · Still checking homework';
+      },3000);
+      pythonProgress.restore(task,active).then(()=>{
+        if(!active())return;
+        finishRestore('This device only');
         const saved=read(task);
         if(!saved.hasSource||saved.source===before)return;
         input.value=current.source=saved.source;
@@ -372,7 +398,7 @@ window.OOPPractice=(()=>{
         input.dispatchEvent(new Event('input',{bubbles:true}));
         showBest();
       }).catch(()=>{
-        if(input.isConnected&&input.value===before)saveState.textContent='Device copy · Could not check homework';
+        finishRestore('Device copy · Could not check homework');
       });
     }
     const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
@@ -388,6 +414,8 @@ window.OOPPractice=(()=>{
       }
     }});
     async function run(mark){
+      if(runButton.disabled)return;
+      finishRestore('Device copy · Reopen to check homework');
       if(running){stop();return;}
       const control=new AbortController();running=control;
       input.readOnly=true;reset.disabled=true;checkButton.disabled=true;runButton.textContent='Stop';
