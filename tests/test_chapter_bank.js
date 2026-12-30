@@ -27,7 +27,8 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
 const theory=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82];
 const theoryCount=net.variantCount(60);
-const networkGroups=[[32,33,34,36,37,38,48,49,50],[40,41,42,44,45,46,56,57,58]];
+const networkGroups=[[32,33,34,36,37,38,48,49,50],[40,41,42,44,45,46,56,57,58],
+  [24,25,26,28,29,30,52,53,54]];
 const networks=networkGroups.flat();
 const programming=[84,85,86,88,89,90,92,93,94];
 const codeCount=net.variantCount(84);
@@ -139,19 +140,21 @@ test('manual practice pins a fresh missed skill across reload without early dela
 test('a hint survives an unfinished Daily, rotating wins and another missed question',()=>{
   const {ChapterReview:r,CleanProfile:profile}=window;
   const id=24,topic=6,today=recall.dueFor(day,0,false);
-  const state={days:[],sessions:{},recent:{24:2},skillWins:{24:[1,2]},tries:{24:2}};
+  const alternatives=net.variantCount(id)===20?[4,8,12,16]:[1,2,3];
+  const earlier=alternatives.slice(0,-1),hinted=alternatives.at(-1),last=earlier.at(-1);
+  const state={days:[],sessions:{},recent:{24:last},skillWins:{24:earlier},tries:{24:earlier.length}};
   window.ChapterRound.record(state,{skill:id,variant:0},false,undefined,day);
-  assert.equal(r.pick(state,id,today,topics).index,3);
-  r.note(state,id,3);
-  assert.equal(r.confirm(state,id,3,today,true,true,topics),false);
-  state.recent[id]=3;
-  recall.assess(state,id,1,false,false);
-  state.recent[id]=1;
+  assert.equal(r.pick(state,id,today,topics).index,hinted);
+  r.note(state,id,hinted);
+  assert.equal(r.confirm(state,id,hinted,today,true,true,topics),false);
+  state.recent[id]=hinted;
+  recall.assess(state,id,earlier[0],false,false);
+  state.recent[id]=earlier[0];
   const saved=profile.copy(state);
-  assert.deepEqual(plain(saved.checkSeen[id]).sort(),[0,1,2,3]);
+  assert.deepEqual(plain(saved.checkSeen[id]).sort((a,b)=>a-b),[0,...alternatives]);
   assert.equal(r.pick(saved,id,today,topics),null);
   assert.equal(r.exhausted(saved,id,0,today,topics),true);
-  for(const i of [2,3,1]){
+  for(const i of [...alternatives.slice(1),alternatives[0]]){
     const plan=window.TopicPlan.practice(saved,topics,topic,today);
     assert.equal(plan.quick,undefined);
     assert.equal(plan.repeat.index,i);
