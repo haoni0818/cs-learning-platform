@@ -1930,7 +1930,7 @@
     return Object.keys(state.sessions).find(key=>{
       const round=state.sessions[key];
       if(!round||round.cards||round.results?.length!==round.pos||round.ids?.[round.pos]!==ref.id)return false;
-      if(key==='daily'&&round.day!==day())return false;
+      if((key==='daily'||key==='single'||key==='scheduled')&&round.day!==day())return false;
       return (round.item??round.variants?.[ref.id])===ref.index;
     });
   }
@@ -1954,12 +1954,31 @@
     const rows=ready.filter(r=>inCourse(scope,r.id)&&!mastered(r.id));
     return window.PersonalReview?.order(scope,today,rows)??rows;
   }
+  function pendingReview(run,id,today){
+    return run?.day===today&&!run.cards&&!run.optional&&run.scheduled?.includes(id)&&
+      run.ids[run.pos]===id&&run.results.length===run.pos;
+  }
+  // A review opened from a row can also be in the next batch. Only take
+  // it when the batch actually reaches it, before choosing a new variant.
+  function takeSingleReview(run,id,current,skill){
+    const single=state.sessions.single;
+    if(!pendingReview(run,id,day())||!pendingReview(single,id,run.day)||current?.status!=='due'||
+       run.item!==undefined||run.variants?.[id]!==undefined||!Number.isInteger(single.item)||
+       !skill.items[single.item]||single.ids.length!==1)return false;
+    if(followSkills.has(id)?single.item!==current.index:
+        recall.sameOperation?.(id,state.reviews?.[id]?.sourceItem,single.item)===false)return false;
+    run.item=single.item;
+    run.hintUsed=single.hintUsed;
+    (run.variants??={})[id]=single.item;
+    delete state.sessions.single;
+    return true;
+  }
   function startDueCheck(id,today){
     if(day()!==today||!personalDue(today).some(r=>r.id===id))return home();
     // Reuse a scheduled prompt already on screen, including its hint history.
     for(const key of ['single','scheduled']){
       const run=state.sessions[key];
-      if(run?.day===today&&run.scheduled?.includes(id)&&run.ids[run.pos]===id&&run.results.length===run.pos){
+      if(pendingReview(run,id,today)){
         if(key==='single')fromGoalReview=true;
         return start(key);
       }
@@ -2054,9 +2073,11 @@
   }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
-    const paused=state.sessions[key];
-    if(key==='single'&&scheduled.length&&paused?.day===day()&&!paused.results.length&&
-        paused.scheduled?.includes(ids[0])&&paused.ids[0]===ids[0])return start(key);
+    if(key==='single'&&scheduled.length){
+      for(const name of ['scheduled','single']){
+        if(pendingReview(state.sessions[name],ids[0],day()))return start(name);
+      }
+    }
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
     if(key==='daily'&&ids.length<3){
@@ -2386,6 +2407,7 @@
     if(cards)return flashcard(panel,id);
     const skill=skillFor(id),follow=followSkills.has(id);
     const current=reviewFor(id);
+    if(slot==='scheduled'&&takeSingleReview(session,id,current,skill))save();
     const scheduled=session.scheduled?.includes(id)&&current?.status==='due'&&
       (!follow||session.item===undefined||session.item===current.index);
     if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
@@ -2534,9 +2556,12 @@
     const keepDraft=!peer&&!follow&&(makeup?
       window.WeeklyGoal?.pause&&makeup.target<session.day&&makeup.account===window.ClassCloud?.code:
       slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled');
+    // Only a carried-over row has a pinned, unanswered practice variant
+    // in a scheduled batch. Keep its existing tab-local draft identity.
+    const carried=slot==='scheduled'&&scheduled&&session.variants?.[id]===index;
     const clearDraft=keepDraft?window.PromptDraft?.bind(form,{
-      profile:profileKey(),day:day(),slot,id,index,item,pos,submit,
-      run:JSON.stringify([session.day,session.ids,session.results,session.title,
+      profile:profileKey(),day:day(),slot:carried?'single':slot,id,index,item,pos:carried?0:pos,submit,
+      run:JSON.stringify([session.day,carried?[id]:session.ids,carried?[]:session.results,session.title,
         ...(makeup?[makeup.target,makeup.card,session.ids.map(k=>makeup.variants[k])]:[])])
     }):null;
     form.onsubmit=e=>{

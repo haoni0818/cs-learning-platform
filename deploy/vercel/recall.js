@@ -171,6 +171,29 @@
     return ids;
   }
 
+  // An unanswered chapter question is still reserved. Its explanation is
+  // also fresh in memory on the day the learner checks the answer. Keep
+  // the normal pick for unrelated skills, older results and due reviews.
+  function avoidChapterRepeat(state,id,day,preferred,choices,passed,seed) {
+    if(!map(state?.chapterChecks))return preferred;
+    const chapter=root.GuestNetworks?.notesChapter?.(null,Math.floor(id/4))??(id<24?1:null);
+    const check=state.chapterChecks[chapter];
+    if(!check)return preferred;
+    const held=new Set();
+    for(const run of [check.first,check.retry]){
+      if(!Array.isArray(run?.items)||!Array.isArray(run.results))continue;
+      run.items.slice(0,5).forEach((q,pos)=>{
+        if(q?.skill===id&&(check.day===day||typeof run.results[pos]!=='boolean'))held.add(q.variant);
+      });
+    }
+    if(!held.has(preferred))return preferred;
+    const alternatives=choices.filter(i=>!held.has(i)&&root.GuestRecall?.sameOperation?.(id,preferred,i)!==false);
+    if(!alternatives.length)return preferred;
+    const fresh=alternatives.filter(i=>!passed.includes(i));
+    const pool=fresh.length?fresh:alternatives;
+    return pool[seed%pool.length];
+  }
+
   function pick(state, id, day, count) {
     if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
     const row = entry(state, id);
@@ -197,8 +220,11 @@
     }
     const passed = wins(state,id);
     const untested = choices.filter(i=>!passed.includes(i));
-    if (untested.length) choices = untested;
-    return choices[(day + id + (natural(tries) ? tries : 0)) % choices.length];
+    const pool=untested.length?untested:choices;
+    const seed=day + id + (natural(tries) ? tries : 0);
+    const preferred=pool[seed%pool.length];
+    if(row?.due!=null)return preferred;
+    return avoidChapterRepeat(state,id,day,preferred,choices,passed,seed);
   }
 
   // Keep one reference per missed question, independent of the schedule.
