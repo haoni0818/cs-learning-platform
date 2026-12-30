@@ -20,7 +20,7 @@ window.Community=(()=>{
   const sampleClass=!!document.querySelector('meta[name="class-examples"][content="1"]');
   let staff,root,link,pane,tabs,quest,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset,thanked;
   let topicDeck=null,reading=0,noticeTimer,liveDeck,deckTimer;
-  let thread=null,threadSerial=0;
+  let thread=null,threadSerial=0,postReview=null;
   let credits=4,refilled=0;
   function node(parent,tag,cls='',value){
     const n=document.createElement(tag);
@@ -139,9 +139,11 @@ window.Community=(()=>{
     pane=box(shell,'co-content');
     dialog=node(document.body,'dialog','co co-modal');dialog.setAttribute('aria-labelledby','co-modal-title');
     dialog.addEventListener('close',()=>{if(!dialog.open){
+      const refreshHandled=postReview?.refreshHandled;
+      postReview=null;
       dialog.replaceChildren();dialog.onkeydown=null;clearDeck();
       if(thread)return;
-      if(!root.hidden)load(true);
+      if(!root.hidden&&!refreshHandled)load(true);
       if(!staff&&!el('revision').hidden)window.StudyPlan?.refresh();
     }});
     toast=box(document.body,'co-toast');toast.hidden=true;toast.setAttribute('role','status');
@@ -156,12 +158,13 @@ window.Community=(()=>{
     document.addEventListener('visibilitychange',watch);
   }
   function watch(){
+    if(leaving||document.hidden||postReview?.saving)return;
     if(thread){
-      if(!leaving&&!document.hidden&&!dialog.open)readThread(thread);
+      if(!dialog.open||postReview)readThread(thread);
       return;
     }
     if(dialog.open&&liveDeck)return checkDeck();
-    if(root.hidden||document.hidden||leaving||reading||dialog.open&&!topicDeck)return;
+    if(root.hidden||reading||dialog.open&&!topicDeck&&!postReview)return;
     load(true);
   }
   const topicURL=topic=>'/v1/community/by-topic?'+new URLSearchParams({topic});
@@ -275,13 +278,22 @@ window.Community=(()=>{
   }
   async function load(silent=false){
     if(root.hidden||leaving||thread)return;
+    const check=dialog.open?postReview:null;
+    if(check&&(check.saving||reading))return;
     const version=++epoch;
+    const currentPage=()=>version===epoch&&!root.hidden&&!leaving&&check===(dialog.open?postReview:null);
     reading=version;
     const deck=view==='cards'||view==='badges';
     const query=new URLSearchParams({view:deck?'feed':view,offset,limit:deck?1:size});
     if(kind)query.set('kind',kind);
     const endpoint=view==='topic'?topicURL(scope.topic):'/v1/'+(staff?'teacher/':'')+'community?'+query;
     try{
+      // A modal needs just the visible page, never contributions or catalog data.
+      if(check){
+        const data=await api(endpoint);
+        if(currentPage())checkReview(check,data.items);
+        return;
+      }
       if(view==='checkpoint'){
         const [data]=await Promise.all([api('/v1/'+(staff?'teacher/':'')+'community/checkpoint'),staff?null:window.CardStudio.catalog()]);
         if(version!==epoch||root.hidden||leaving||dialog.open||pane.querySelector('.pc-start[aria-busy=true]'))return;
@@ -361,7 +373,7 @@ window.Community=(()=>{
         view==='badges'?api('/v1/community/creator').catch(()=>null):null,
         view==='badges'?api('/v1/exam-badges').catch(()=>null):null,
         window.CardStudio.catalog().catch(()=>null)]);
-      if(version!==epoch||root.hidden||leaving)return;
+      if(!currentPage())return;
       if(contributions)contributions.retained=retention?.earned??null;
       if(contributions)contributions.chapters=studio?.chapters??null;
       if(dialog.open){
@@ -426,11 +438,11 @@ window.Community=(()=>{
         }
       }
     }catch(e){
-      if(version!==epoch||root.hidden||leaving)return;
+      if(!currentPage())return;
       // Only a transient failure can keep an unchanged page visible.
       if(unavailable(e)){
         last='';
-        if(dialog.open&&(dialog.classList.contains('co-confirm')||dialog.classList.contains('co-reference')))dialog.close();
+        if(dialog.open&&postReview)endReview(postReview,true);
       }
       if(silent&&last&&!(dialog.open&&topicDeck)){message(errorText(e));return;}
       if(dialog.open&&topicDeck)dialog.close();
@@ -707,6 +719,7 @@ window.Community=(()=>{
       'Class average '+average.toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet';
   }
   function lockThread(t){
+    if(dialog.open&&postReview)endReview(postReview,true);
     // The feed behind a discussion can contain the same restricted posts.
     if(pane.querySelector('.co-post')){last='';pane.replaceChildren();}
     t.tools.hidden=true;
@@ -734,14 +747,18 @@ window.Community=(()=>{
   }
   async function readThread(t,start=t.offset,force=false){
     if(t!==thread||!t.host.open||leaving||t.saving||t.reading&&!force)return;
+    const check=dialog.open?postReview:null;
+    if(dialog.open&&(!check||check.saving))return;
     const version=++t.version;
     t.reading=version;
-    const current=()=>thread===t&&t.host.open&&version===t.version&&!dialog.open&&!leaving;
+    const current=()=>thread===t&&t.host.open&&version===t.version&&!leaving&&
+      (check?dialog.open&&postReview===check:!dialog.open);
     const params=new URLSearchParams({question_id:t.question_id,view:'feed',limit:size,offset:start});
     try{
       const d=await api('/v1/community?'+params);
       if(!current())return;
       if(!d.rating)return lockThread(t);
+      if(check&&checkReview(check,d.items))return;
       t.tools.hidden=false;
       showRating(t,d.rating);
       if(!d.items.length&&start)return readThread(t,Math.max(0,start-size),true);
@@ -868,7 +885,7 @@ window.Community=(()=>{
     if(item.reported||item.status==='published')button(a,'Remove',()=>confirmAction(item,'remove'),'co-muted');
   }
   async function reference(item){
-    modal(describe(item.question_id),'co-reference');
+    modal(describe(item.question_id),'co-reference',item.id);
     const excerpt=box(dialog,'co-note');node(excerpt,'strong','',item.starter?en(item.title):item.title);
     if(item.body)node(excerpt,'p','co-body',item.starter?en(item.body):item.body);
     const content=box(dialog,'co-source');
@@ -886,8 +903,7 @@ window.Community=(()=>{
     }catch(e){content.textContent=errorText(e);}
   }
   function invalidatePost(id){
-    // A dialog close and a mutation can both request a refresh. Invalidate
-    // both snapshots before either read and remove replies quoting the post.
+    // Invalidate both snapshots before a refresh and remove replies quoting the post.
     last='';
     if(thread)thread.signature=null;
     if(!id)return;
@@ -899,12 +915,15 @@ window.Community=(()=>{
   }
   async function mutate(btn,request,done,item,hide=false){
     const origin=thread;
+    const review=dialog.open&&dialog.contains(btn)?postReview:null;
+    if(review)review.saving=true;
     btn.disabled=true;epoch++;
     if(origin)origin.version++;
     try{
       await request();
       invalidatePost(hide?item.id:null);
       if(origin!==thread||leaving)return;
+      if(review)review.refreshHandled=true;
       if(dialog.open&&dialog.contains(btn))dialog.close();
       message(done);
       if(origin)await readThread(origin,origin.offset,true);
@@ -913,10 +932,11 @@ window.Community=(()=>{
       // A write may have reached the server before its response was lost.
       if(hide||unavailable(e))invalidatePost(item.id);
       if(origin!==thread||leaving)return;
+      if(review&&unavailable(e))review.refreshHandled=true;
       if(unavailable(e)&&dialog.open&&dialog.contains(btn))dialog.close();
       if(dialog.contains(btn)&&dialog.open)dialog.querySelector('.co-warn').textContent=errorText(e);
       else{message(errorText(e));if(origin)readThread(origin,origin.offset,true);else await load(true);}
-    }finally{btn.disabled=false;}
+    }finally{if(review)review.saving=false;btn.disabled=false;}
   }
   const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
   function react(e,item,type,active=true){
@@ -929,8 +949,27 @@ window.Community=(()=>{
     return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
       {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type],item,['approve','remove','reject'].includes(type));
   }
-  function modal(title,cls=''){
+  // Only confirmations and references tied to a visible post participate.
+  // Editors and unrelated teacher catalog previews keep their own lifecycle.
+  function checkReview(check,items){
+    if(!Array.isArray(items)||items.some(item=>item.id===check.id))return true;
+    invalidatePost(check.id);
+    endReview(check,false);
+    return false;
+  }
+  function endReview(check,denied){
+    check.refreshHandled=denied;
+    // A post can also move off a paginated list. Keep unsent teacher text
+    // available to copy, but never allow a stale moderation action.
+    if(check.reason?.value){
+      dialog.querySelector('.co-excerpt').textContent='This post is no longer available. Copy your feedback before closing.';
+      check.confirm.remove();
+      postReview=null;
+    }else dialog.close();
+  }
+  function modal(title,cls='',postId=null){
     clearDeck();
+    postReview=postId?{id:postId}:null;
     dialog.replaceChildren();dialog.className='co co-modal '+cls;
     dialog.onkeydown=null;dialog.oncancel=null;
     const h=box(dialog,'co-line');
@@ -944,7 +983,7 @@ window.Community=(()=>{
   }
   function confirmAction(item,type){
     const label={withdraw:'Withdraw',report:'Report',reject:'Return',remove:'Remove'}[type];
-    modal(label+' this post?','co-confirm');
+    modal(label+' this post?','co-confirm',item.id);
     node(dialog,'strong','co-excerpt',item.starter?en(item.title):item.title);
     let reason,prepare;
     if(staff){
@@ -956,6 +995,7 @@ window.Community=(()=>{
     const row=box(dialog,'co-buttons');
     button(row,'Cancel',()=>dialog.close());
     const confirm=button(row,'Confirm · '+label,e=>staff?review(e,item,type,reason.value):react(e,item,type),'co-main');
+    if(reason)Object.assign(postReview,{reason,confirm});
     if(prepare)prepare(confirm);
   }
   function select(p,id,labels,value){
