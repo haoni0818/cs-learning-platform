@@ -76,12 +76,12 @@ test('weekly practice stays optional, outside the original target, and opens on 
   const ui=screen(undefined,[],{counter:{best:5}},true);
   assert.ok(ui.byText('0 / 12 passed at least once'));
   ui.list();
-  assert.equal(ui.byText('Weekly practice · 1 / 7 passed at least once').parent.open,false);
+  assert.equal(ui.byText('Weekly practice · 1 / 7 passed').parent.open,false);
   const recent=screen('queue',[2],{},true);
   recent.byText('Continue').click();
   assert.deepEqual(recent.opened,['queue']);
   recent.list();
-  assert.equal(recent.byText('Weekly practice · 0 / 7 passed at least once').parent.open,true);
+  assert.equal(recent.byText('Weekly practice · 0 / 7 passed').parent.open,true);
   assert.equal(recent.seen.filter(n=>n.attrs['aria-current']==='step').length,1);
 });
 
