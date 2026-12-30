@@ -120,11 +120,12 @@ test('Today opens the current AS lesson or G12 path and leaves required work fir
   const homeworkBySource=new Map([['weekly',{kind:'homework',title:'Weekly homework',id:'week'}]]);
   for(const [key,planned,chapter,expectedKey] of [[3,null,13,3],[2,null,2,2],[1,4,3,4]]){
     const state={chapter:key,sessions:{},days:[]};
-    let started;
+    let started,slot,paused;
     const get=vm.runInNewContext(open+'\n'+build+'\nbuildTodayList',{
       window,networks,topics,state,recall:null,homeworkBySource,openHomework:()=>[...homeworkBySource.values()],
       today:21000,done:false,planToday:{ids:[1,2,3]},plannedDay:()=>planned?{scope:{chapter:planned}}:null,
-      todayCard:()=>({done:true}),cardPlan:()=>({ready:[]}),start:(k,i)=>{started=i;}
+      pendingTopic:()=>paused,day:()=>21000,
+      todayCard:()=>({done:true}),cardPlan:()=>({ready:[]}),start:(k,i)=>{started=i;slot=k;}
     });
     const {list}=get();
     const {primary,secondary}=window.TodayTask.plan({candidates:list});
@@ -136,6 +137,13 @@ test('Today opens the current AS lesson or G12 path and leaves required work fir
     assert.equal(state.chapter,expectedKey);
     assert.equal(networks.notesChapter(null,started),chapter);
     assert.equal(networks.inChapter(state,started),true);
+    assert.equal(slot,'skills-'+started);
+    paused={topic:started};
+    secondary[1].open();
+    assert.equal(slot,'focus');
+    window.StudyResume={find:()=>paused,topicKey:()=> 'focus'};
+    assert.deepEqual(Array.from(get().list,r=>r.kind),['homework','daily']);
+    delete window.StudyResume;
   }
 });
 
