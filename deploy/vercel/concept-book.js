@@ -109,14 +109,128 @@ window.ConceptBook=(()=>{
     if(!dialog.open)dialog.showModal();
     return body;
   }
-  function list(){
+  // Personal self-ratings stay on the concept itself. This never updates a
+  // course profile, a check-in, a flashcard or an assessed skill.
+  const intervals=[0,1,3,7,14,30];
+  const today=()=>Math.floor((Date.now()+8*3600000)/86400000);
+  function schedule(row,day){
+    const {seen,level}=row.recall||{};
+    if(!Number.isInteger(seen)||seen<0||seen>day||
+        !Number.isInteger(level)||level<0||level>=intervals.length)return;
+    return {seen,level,due:seen+intervals[level]};
+  }
+  function plan(day){
+    const ready=[],later=[];
+    for(const row of rows){
+      if(!clean(row.note)&&!(row.quote&&(row.before||row.after||row.term!==row.quote)))continue;
+      const last=schedule(row,day);
+      if(last?.due>day)later.push({row,due:last.due});
+      // Unseen entries and overdue concepts come before same-day retries.
+      else ready.push({row,due:last?.due??day-0.5});
+    }
+    const pool=ready.length?ready:later;
+    pool.sort((a,b)=>a.due-b.due);
+    return {items:pool.slice(0,3).map(x=>x.row),ready:ready.length,next:pool[0]?.due};
+  }
+  function review(items,day){
+    const id=owner,missed=[];
+    let pos=0;
+    function back(){list();}
+    function stop(message){
+      const body=panel('Concept review');
+      el(body,'p','cb-note',message).setAttribute('role','status');
+      action(body,'Back to book',back,'cb-save').focus();
+    }
+    // Recheck the exact item before showing context or committing a rating.
+    // A second tab may have changed this note or written a newer rating.
+    function current(row){
+      if(!id||id!==key()||id!==owner){refresh();return;}
+      if(day!==today())return stop('A new day has started. Open your book for today’s concepts.');
+      try{
+        const data=read(id),saved=data.find(x=>x.id===row.id);
+        if(saved&&JSON.stringify(saved)===JSON.stringify(row))return {data,saved};
+        stop('This concept changed. Open your book to see the latest version.');
+      }catch{stop('Could not read this device. Check browser storage and try again.');}
+    }
+    function finish(){
+      const body=panel('Concept review');
+      const done=items.length-missed.length;
+      const summary=el(body,'h3','cb-summary',missed.length?done+' of '+items.length+' remembered':'All remembered');
+      summary.tabIndex=-1;summary.focus();
+      el(body,'p','cb-note',missed.length?'Revisit the ones you marked Again.':'Your next review is saved on this device.');
+      const controls=el(body,'div','cb-actions');
+      action(controls,'Back to book',back,missed.length?'':'cb-save');
+      if(missed.length)action(controls,'Review again',()=>review(missed,day),'cb-save');
+    }
+    function show(){
+      if(pos===items.length)return finish();
+      const row=items[pos];
+      if(!current(row))return;
+      const body=panel('Concept review');
+      const track=el(body,'div','cb-track');
+      action(track,'Back to book',back);
+      el(track,'span','',String(pos+1)+' of '+items.length);
+      const face=el(body,'div','cb-face');
+      const term=el(face,'h3','cb-term',row.term);
+      term.tabIndex=-1;term.focus({preventScroll:true});
+      const prompt=el(face,'p','',clean(row.note)?'Explain it in your own words.':'How was this used in the question?');
+      const flip=action(body,'Show context',()=>{
+        if(!flip.isConnected||!current(row))return;
+        prompt.remove();flip.remove();
+        face.classList.add('cb-revealed');
+        const context=el(body,'div','cb-evidence');
+        if(clean(row.note)){
+          el(context,'strong','','Your note');
+          el(context,'p','cb-personal',row.note);
+        }
+        if(row.quote){
+          el(context,'strong','',row.paper?sourceName(row):'In context');
+          quotation(context,row);
+        }
+        if(row.paper){
+          const image=action(context,'View original',()=>{
+            if(!image.isConnected||!current(row))return;
+            image.remove();original(context,row);
+          },'cb-source');
+        }
+        context.tabIndex=-1;context.focus({preventScroll:true});
+        const controls=el(body,'div','cb-ratings');
+        for(const [known,label] of [[false,'Again'],[true,'Got it']])action(controls,label,()=>{
+          if(!controls.isConnected)return;
+          const fresh=current(row);
+          if(!fresh)return;
+          const {data,saved}=fresh,prior=schedule(saved,day);
+          // An early repeat can flag a lapse but cannot advance the interval.
+          if(!known||!prior||prior.due<=day){
+            saved.recall={seen:day,level:known?Math.min(intervals.length-1,(prior?.level||0)+1):0};
+            try{localStorage.setItem(id,JSON.stringify(data));}
+            catch{return stop('Could not save this review. Check browser storage and try again.');}
+          }
+          if(!known)missed.push(saved);
+          pos++;show();
+        },known?'cb-save':'cb-again');
+      },'cb-save cb-flip');
+    }
+    show();
+  }
+  function list({browse=false}={}){
     refresh();
     const body=panel('Concept book');
-    el(body,'p','cb-note','Select words in a question to save them here. Saved only on this device.');
-    const search=el(body,'input','cb-search');
+    const day=today(),{items,ready,next}=plan(day);
+    let shelf=body;
+    if(items.length){
+      const label=items.length===1?'1 concept':items.length+' concepts';
+      const when=next-day===1?'tomorrow':'in '+(next-day)+' days';
+      el(body,'p','cb-note',ready?'Recall your saved terms before you see your notes.':'Next review '+when+'. You can still practise now.');
+      action(body,ready?'Review '+label:'Practise now',()=>review(items,day),'cb-save cb-review-start');
+      shelf=el(body,'details','cb-shelf');
+      el(shelf,'summary','','All concepts · '+rows.length);
+      shelf.open=browse;
+    }else if(!warning)el(body,'p','cb-note',rows.length?'Add a note to a concept to review it.':'Select words in a question to save them here.');
+    const search=el(shelf,'input','cb-search');
     search.type='search';search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
     search.hidden=rows.length<5;
-    const holder=el(body,'div','cb-rows');
+    const holder=el(shelf,'div','cb-rows');
     function draw(){
       holder.replaceChildren();
       const filter=clean(search.value).toLowerCase();
@@ -134,7 +248,9 @@ window.ConceptBook=(()=>{
     }
     search.oninput=draw;
     draw();
-    action(body,'Add a concept',()=>edit({},true),'cb-save');
+    const tools=el(body,'div','cb-tools');
+    action(tools,'Add a concept',()=>edit({},true),'cb-add');
+    el(tools,'small','','This device only');
   }
   function edit(row,fromList=false){
     const id=owner;
@@ -151,7 +267,7 @@ window.ConceptBook=(()=>{
     el(form,'p','cb-note','Only on this device. Leave out names and personal details.');
     const status=el(form,'p','cb-error',warning);status.setAttribute('role','alert');
     const controls=el(form,'div','cb-actions');
-    const back=()=>fromList?list():close();
+    const back=()=>fromList?list({browse:true}):close();
     function commit(remove){
       if(id!==key()||!form.isConnected)return refresh();
       try{
@@ -163,6 +279,7 @@ window.ConceptBook=(()=>{
         if(remove)data.splice(index,1);
         else{
           const next={...row,id:row.id||crypto.getRandomValues(new Uint32Array(3)).join('-'),term:clean(term.value),note:note.value.trim()};
+          if(row.term!==next.term||row.note!==next.note)delete next.recall;
           if(!valid(next)){status.textContent='Use a short concept without personal details, links or passwords.';return;}
           if(data.some(x=>x.id!==next.id&&!x.paper&&!next.paper&&x.term.toLowerCase()===next.term.toLowerCase())){
             status.textContent='Already saved. Edit the existing concept in your book.';return;
@@ -174,7 +291,7 @@ window.ConceptBook=(()=>{
         status.textContent='Could not update this device. Check browser storage and try again.';return;
       }
       close();refresh();
-      if(fromList)list();
+      if(fromList)list({browse:true});
       else if(!remove)notice();
     }
     if(row.id){
@@ -195,7 +312,7 @@ window.ConceptBook=(()=>{
     const box=popup=el(host,'div','cb-ui cb-notice');
     box.setAttribute('role','status');
     el(box,'span','','Saved');
-    action(box,'Open concept book',list);
+    action(box,'Open concept book',()=>list({browse:true}));
     setTimeout(()=>{if(popup===box)hide();},5000);
   }
   function approved(node){
