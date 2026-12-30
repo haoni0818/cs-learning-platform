@@ -583,7 +583,7 @@ window.Insights=(()=>{
     const scroller=box(panel,'ix-scroll');
     const table=node(scroller,'table','ix-table');table.setAttribute('aria-label','Results by student');
     const tr=node(node(table,'thead'),'tr');
-    node(tr,'th','',itemLabel);
+    node(tr,'th','',itemLabel).scope='col';
     for(const m of members){
       const th=node(tr,'th','',m.name);th.title=m.name;th.scope='col';
     }
@@ -703,11 +703,11 @@ window.Insights=(()=>{
       const scroller=box(nodeBox,'ix-scroll');
       const table=node(scroller,'table','ix-table ix-review');
       const header=node(node(table,'thead'),'tr');
-      for(const title of ['Student','Before','First','Latest','Change','Progress'])node(header,'th','',title);
+      for(const title of ['Student','Before','First','Latest','Change','Progress'])node(header,'th','',title).scope='col';
       const rows=node(table,'tbody');
       for(const r of group.rows){
         const tr=node(rows,'tr');
-        node(tr,'th','',name(r.view));
+        node(tr,'th','',name(r.view)).scope='row';
         for(const num of [r.previous,r.score,r.latest])node(tr,'td','',describe(num,r.max_marks));
         const delta=r.previous!=null&&r.score!=null?r.score-r.previous:null;
         node(tr,'td',delta>0?'ix-up':delta<0?'ix-down':'',delta==null?'—':(delta>0?'+':'')+delta+(Math.abs(delta)===1?' mark':' marks'));

@@ -272,7 +272,8 @@ async def index(request:Request):
     headers={'Content-Security-Policy':
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-        'Cache-Control':'no-cache'}
+        'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
+        'Referrer-Policy':'no-referrer'}
     if getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1':
         html=school_assets.render(page.read_text(encoding='utf8'))
         if getattr(request.state,'park_pilot',False):
