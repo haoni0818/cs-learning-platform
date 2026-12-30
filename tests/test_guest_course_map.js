@@ -52,6 +52,16 @@ test('G12 starts at Ch 13, advances to Ch 14 and keeps a valid continuation in t
   assert.equal(mapFor(3,{resume:{topic:0,chapter:1}}).current.chapter,13);
 });
 
+test('an imported title carries its chapter once without changing the practice bank',()=>{
+  const bank=['13 · Data representation','Chapter 19 · Data structures','19.1 · Lists','3 · Numbered case']
+    .map(name=>({name,skills:[{name:'Test'}]}));
+  const m=window.MasteryMap.buildGuest({},bank,i=>i===0?13:19,null);
+  assert.deepEqual(Array.from(m.nodes,n=>n.name),['Data representation','Data structures','19.1 · Lists','3 · Numbered case']);
+  assert.equal(bank[0].name,'13 · Data representation');
+  assert.equal(view(m,window.MasteryMap.render)('mm-summary').text,'Now: Ch 13 Data representation');
+  assert.equal(view(m,window.MasteryMap.thumbnail)('mm-thumb-note').text,'View all chapters');
+});
+
 test('a finished Ch 2 advances to Ch 3 before returning to gaps in Ch 1',()=>{
   const model=mapFor(2,{mastered:c=>c===2});
   assert.equal(model.current.chapter,3);

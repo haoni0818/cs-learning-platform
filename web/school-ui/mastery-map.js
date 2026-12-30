@@ -88,7 +88,11 @@ window.MasteryMap=(()=>{
       const cards=(topic.cards||[]).map((card,j)=>10*i+j)
         .filter(id=>state.cards?.[id]!==undefined||state.cardReviews?.[id]);
       const known=cards.filter(id=>state.cards?.[id]).length;
-      const node={id:'guest-'+i,topicIndex:i,name:topic.name,chapter,
+      // Some imported topic titles include the chapter number. The map
+      // already supplies it. Keep section numbers and the source title intact.
+      const prefix=/^(?:Chapter |Ch )?(\d+)\s*·\s*(.+)$/i.exec(topic.name);
+      const name=prefix&&Number(prefix[1])===chapter?prefix[2]:topic.name;
+      const node={id:'guest-'+i,topicIndex:i,name,chapter,
         state:medianState(skills.map(s=>s.state)),skills,
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
       // A median can hide a single outstanding check. Keep the underlying
@@ -400,7 +404,8 @@ window.MasteryMap=(()=>{
     add(wrap,'span','mm-thumb-title','Mastery map');
     if(entry)chapterBar(wrap,entry,{add,current:true});
     if(model.current)add(wrap,'span','mm-thumb-note',
-      'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
+      model.current.name===CHAPTER_NAMES[chapter]?'View all chapters':
+      'Now: '+model.current.name+' · tap for all chapters');
     else if(model.completionLabel)add(wrap,'span','mm-thumb-note',model.completionLabel);
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
       '. Chapter '+entry.chapter+', '+(entry.nodes.some(node=>node.historyUnavailable)?
