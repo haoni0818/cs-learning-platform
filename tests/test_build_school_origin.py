@@ -38,6 +38,7 @@ const options={referrerPolicy:'no-referrer',signal:controller.signal,
 
     def test_isolation(self):
         build(self.src, self.dest, self.origin)
+        self.assertTrue((self.dest / "encoding.cjs").is_file())
         self.assertEqual(json.loads((self.dest / "config.json").read_text())["webKey"], self.key)
         self.assertEqual(set(p.name for p in (self.dest / "public").iterdir()), ASSETS)
         for asset in ("index.html", "teacher.html", "cloud.js"):
@@ -52,6 +53,18 @@ const options={referrerPolicy:'no-referrer',signal:controller.signal,
         self.assertIn(self.key, (self.src / "cloud.js").read_text())
         with self.assertRaises(ValueError):
             build(self.src, self.dest, self.origin)
+
+    def test_direct_class_build_omits_only_the_empty_pages_marker(self):
+        marker = self.src / ".nojekyll"
+        marker.write_text("unexpected")
+        with self.assertRaises(ValueError):
+            build(self.src, self.dest, self.origin)
+        self.assertFalse(self.dest.exists())
+        marker.write_bytes(b"")
+        build(self.src, self.dest, self.origin)
+        self.assertEqual({p.name for p in (self.dest / "public").iterdir()}, ASSETS)
+        self.assertNotIn(marker.name, json.loads((self.dest / "config.json").read_text())["assets"])
+        self.assertTrue(marker.is_file())
 
     def test_fail_closed(self):
         for origin in ("http://cs.school.example", "https://school.example/a", "https://a@other.example"):
