@@ -41,7 +41,7 @@ def _valid_snapshot(data):
 
 async def save_snapshot(conn,tenant,learner,data):
     # Source corrections replace the old view. Local practice does not edit the source.
-    encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+    encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
     return await conn.fetchval("""INSERT INTO school_revision_profiles AS p
         (tenant_id,learner_id,evidence,source_digest) VALUES($1,$2,$3::jsonb,$4)
         ON CONFLICT (tenant_id,learner_id) DO UPDATE
@@ -151,10 +151,14 @@ def routes(student,teacher,budget):
         insights=await learning_progress(request.app.state.pool,who["tenant_id"])
         assigned=await practice_sets.roster(request.app.state.pool,who['tenant_id'])
         rows=await request.app.state.pool.fetch("""SELECT p.learner_id,a.login_name,a.last_login,a.active,
-            jsonb_array_length(p.evidence->'records') AS records,
+            CASE WHEN jsonb_typeof(p.evidence->'records')='array'
+                 THEN jsonb_array_length(p.evidence->'records') ELSE 0 END AS records,
             (SELECT count(DISTINCT exercise) FROM school_revision_checks c
               WHERE c.tenant_id=p.tenant_id AND c.learner_id=p.learner_id AND correct) AS passed,
-            (SELECT coalesce(sum(jsonb_array_length(r->'items')),0) FROM jsonb_array_elements(p.evidence->'records') r) AS items
+            (SELECT coalesce(sum(CASE WHEN jsonb_typeof(r->'items')='array'
+                                      THEN jsonb_array_length(r->'items') ELSE 0 END),0)
+             FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.evidence->'records')='array'
+                                            THEN p.evidence->'records' ELSE '[]'::jsonb END) r) AS items
             FROM school_revision_profiles p LEFT JOIN school_accounts a USING(tenant_id,learner_id)
             WHERE p.tenant_id=$1 ORDER BY p.learner_id""",who['tenant_id'])
         students=[]

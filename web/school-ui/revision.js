@@ -390,10 +390,11 @@ window.Revision=(()=>{
     el('rv-subhead').hidden=!text.length;
     if(el('count-later'))el('count-later').textContent=total-revisited.size;
   }
+  const percent=v=>Number.isFinite(v)?Math.min(100,Math.max(0,v)):0;
   function progressBar(parent,label,value){
     const bar=node(parent,'progress','','level-bar');
     bar.max=100;
-    bar.value=value;
+    bar.value=percent(value);
     bar.setAttribute('aria-label',label);
     return bar;
   }
@@ -402,10 +403,10 @@ window.Revision=(()=>{
     const title=section(box,'plan-label');
     icon(title,'sparkles');
     node(title,'strong','Paper 1 progress');
-    node(title,'b',model.percent+'%');
+    node(title,'b',percent(model.percent)+'%');
     progressBar(box,'Paper 1 progress',model.percent);
     const note=node(box,'details','','plan-description');
-    node(note,'summary',model.passed+' at 80% or above · '+model.attempted+' marked');
+    node(note,'summary',(Number.isFinite(model.passed)?model.passed:0)+' at 80% or above · '+(Number.isFinite(model.attempted)?model.attempted:0)+' marked');
     node(note,'p','Eight chapters count equally. Each chapter averages the best five percentages from the latest valid marks on distinct questions. Missing marks count as zero. Chapter 1 uses 20% warm-up and 80% exam questions. Teacher marks take priority over verified AI practice marks. Reading and saving do not affect progress.');
     return box;
   }
@@ -417,13 +418,13 @@ window.Revision=(()=>{
     if(meter)meter.replaceWith(card);
     else chapters.prepend(card);
     for(const row of chapters.querySelectorAll('.rv-chapter-row')){
-      const ref=model.chapters.find(q=>q.chapter===+row.dataset.chapter);
+      const ref=(Array.isArray(model.chapters)?model.chapters:[]).find(q=>q&&q.chapter===+row.dataset.chapter);
       if(!ref)continue;
       const group=row.querySelector('.chapter-summary');
       group.querySelector('progress')?.remove();
       progressBar(group,'Chapter '+ref.chapter+' progress',ref.percent);
-      row.querySelector('small').textContent=ref.percent+'%';
-      row.classList.toggle('chapter-done',ref.percent===100);
+      row.querySelector('small').textContent=percent(ref.percent)+'%';
+      row.classList.toggle('chapter-done',percent(ref.percent)===100);
       row.title=navigation.chapterTitle(ref.chapter)+' · '+ref.attempted+' marked · '+ref.passed+' at 80% or above · Practise';
     }
   }
