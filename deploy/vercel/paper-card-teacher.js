@@ -158,14 +158,14 @@ window.PaperCardTeacher=(()=>{
       dirty=true;
     }
     function matches(){
-      const word=search.value.trim().toLowerCase(),state=filter.value;
+      const word=search.value.trim().normalize('NFKC').toLowerCase(),state=filter.value;
       return cards().filter(c=>
         (chapter.value==='all'||chapter.value===c.id.slice(3,5))&&
         (topicFilter.value==='all'||topicFilter.value===c.topic)&&
         (length.value==='all'||(length.value==='long'?c.back.length>240:c.topic.length>64))&&
         (state==='all'||(state==='live'?live.has(c.id):state==='withdraw'?withdrawn.has(c.id):
           (decision(c.id)||'pending')===state))&&
-        (!word||[c.id,c.topic,c.front,c.back,...Object.values(exam(c))].some(v=>v.toLowerCase().includes(word))));
+        (!word||[c.id,c.topic,c.front,c.back,...Object.values(exam(c))].some(v=>v.normalize('NFKC').toLowerCase().includes(word))));
     }
     function summary(){
       const n=additions().length;

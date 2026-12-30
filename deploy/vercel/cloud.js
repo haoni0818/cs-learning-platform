@@ -1237,7 +1237,7 @@ window.ClassCloud=(()=>{
   function losslessImage(url,limit=400000){
     const invalid=()=>Error('Invalid lossless question image.');
     if(typeof url!=='string'||url.length>limit||!url.startsWith(webpPrefix))throw invalid();
-    const encoded=url.slice(webpPrefix.length),binary=atob(encoded);
+    const encoded=url.slice(webpPrefix.length);let binary;try{binary=atob(encoded);}catch{throw invalid();}
     // One VP8L chunk only. No animation, profile, metadata or trailing data.
     if(binary.length<26||btoa(binary)!==encoded||binary.slice(0,4)!=='RIFF'||
       binary.slice(8,16)!=='WEBPVP8L'||binary.charCodeAt(20)!==47)throw invalid();
@@ -1313,7 +1313,7 @@ window.ClassCloud=(()=>{
       for(const file of data.files){
         if(!fields(file,['name','base64'])||typeof file.name!=='string'||file.name.length>80||
           !/^[A-Za-z0-9_ -]+\.txt$/i.test(file.name)||seen.has(file.name.toLowerCase())||
-          typeof file.base64!=='string'||file.base64.length>12000||btoa(atob(file.base64))!==file.base64)
+          typeof file.base64!=='string'||file.base64.length>12000||!/^[A-Za-z0-9+/]*={0,2}$/.test(file.base64)||file.base64.length%4!==0||btoa(atob(file.base64))!==file.base64)
           throw invalid();
         seen.add(file.name.toLowerCase());
       }
@@ -1502,7 +1502,7 @@ window.ClassCloud=(()=>{
     if(typeof url!=='string'||url.length>800000)throw invalid();
     if(url.startsWith(webpPrefix)){losslessImage(url,800000);return true;}
     if(!url.startsWith(prefix+'iVBORw0KGgo'))throw invalid();
-    const data=url.slice(prefix.length),raw=atob(data);
+    const data=url.slice(prefix.length);let raw;try{raw=atob(data);}catch{throw invalid();}
     const uint=pos=>((raw.charCodeAt(pos)*256+raw.charCodeAt(pos+1))*256+
       raw.charCodeAt(pos+2))*256+raw.charCodeAt(pos+3);
     const w=uint(16),h=uint(20);
