@@ -561,7 +561,7 @@ window.WeeklyStudent=(()=>{
       if(latest)add(intro,'p','','V'+latest.version+(timed?' was submitted. You can resubmit your edits or wait for automatic submission at the deadline.':' is still submitted. Your edits stay private until you submit again.'));
       const source=draft?.answers||latest?.answers||s.questions.map(()=>'');
       let saved=[...source],stamp=draft?.stamp||null;
-      let timer,inFlight,blocked=false,uncertain=false,cacheValue;
+      let timer,inFlight,blocked=false,pending,cacheValue;
       let savedHelp=draft?.declarations||source.map(()=>'');
       const liveStatus=add(intro,'p','wk-sub');
       liveStatus.setAttribute('role','status');
@@ -676,13 +676,46 @@ window.WeeklyStudent=(()=>{
       const copy=()=>inputs.map(node=>node.value);
       const declaration=()=>choices.map(node=>node.value);
       const changed=()=>copy().some((x,i)=>x!==saved[i])||timed&&declaration().some((x,i)=>x!==savedHelp[i]);
+      const current=()=>active(token)&&cloud.code===owner&&course()===s.course;
+      const unsaved=()=>!!pending||blocked||changed();
+      const same=(a,b)=>Array.isArray(a)&&a.length===b?.length&&a.every((v,i)=>v===b[i]);
+      const matches=(d,answers,help)=>d?.version===n&&d.stamp&&same(d.answers,answers)&&(!timed||same(d.declarations,help));
+      async function saveDraft(answers,help,automatic=false){
+        let stored;
+        // A failed response can hide a committed write. Check this version
+        // before trusting Undo or retrying with a stale draft stamp.
+        if(pending){
+          const remote=await api.work(s);
+          if(!current()||closed(s))return;
+          const d=remote.draft;
+          if(remote.versions.length!==n-1||d&&d.version!==n)throw {code:'conflict',remote};
+          if(!same(answers,copy())||timed&&!same(help,declaration()))return;
+          // Undo to the submitted copy should not start a new revision.
+          if(automatic&&!d&&!stamp&&!changed()){pending=null;return;}
+          if(matches(d,answers,help))stored=d;
+          else if((d?.stamp??null)!==stamp){
+            // Advance the precondition only for our exact outstanding write.
+            if(!matches(d,pending.answers,pending.help))throw {code:'conflict',remote};
+            stamp=d.stamp;
+          }
+        }
+        if(!stored){
+          pending={answers,help};
+          stored=await api.save(s,n,answers,stamp,timed?help:undefined);
+          if(!current())return;
+          if(!matches(stored,answers,help))throw {code:'conflict'};
+        }
+        stamp=stored.stamp;saved=[...answers];savedHelp=help;pending=null;
+        editor?.confirm?.(saved);
+      }
       function setBusy(b){
         busy=b;b=b||closed(s);editor?.lock(b);
         for(const el of [...inputs,...choices,...controls,save,submit,...panel.querySelectorAll?.('.sd-inline,.sd-board button')||[]])el.disabled=b;
       }
       function update(){
-        dirty=changed()||!timed&&declaration().some(Boolean);
-        message(changed()?'Unsaved answer changes.':stamp?(timed?'Synced · Will submit at the deadline':'Answers saved privately. AI use choices are sent only on submission.'):
+        const waiting=unsaved();
+        dirty=waiting||!timed&&declaration().some(Boolean);
+        message(waiting?'Unsaved answer changes.':stamp?(timed?'Synced · Will submit at the deadline':'Answers saved privately. AI use choices are sent only on submission.'):
           'Choose how you used AI for each answer before submitting.');
       }
       function lock(){
@@ -702,11 +735,14 @@ window.WeeklyStudent=(()=>{
       function schedule(){
         if(!window.StudyDesk)return;
         if(timer)clearTimeout(timer);backup();
-        if(!changed()&&!inFlight){
+        if(!unsaved()&&!inFlight){
           // A keystroke and Undo before autosave leave the verified private
           // draft intact. There will be no request to clear our pending link.
-          if(stamp&&!latest&&!revise&&!local&&!blocked&&!uncertain)editor?.confirm?.(saved,true);
+          if(stamp&&!latest&&!revise&&!local)editor?.confirm?.(saved,true);
           cleaned();liveStatus.textContent='No unsaved changes';return;
+        }
+        if(pending?.receipt&&!changed()){
+          liveStatus.textContent='Submission unconfirmed. Reopen to check your receipt.';return;
         }
         if(!blocked){
           liveStatus.textContent='Saving…';
@@ -714,33 +750,30 @@ window.WeeklyStudent=(()=>{
         }
       }
       async function auto(){
-        if(busy||blocked||inFlight||!active(token)||!changed())return;
+        if(busy||blocked||inFlight||!current()||!changed()&&!pending?.answers)return;
         if(closed(s))return lock();
         const snapshot=copy(),declared=declaration();
         if(!timed&&!snapshot.some(x=>x.trim())){
-          liveStatus.textContent='Empty answers stay on this device. Your account copy has not changed.';
+          liveStatus.textContent='Empty answers stay on this device. Check your account copy before leaving.';
           return;
         }
-        inFlight=api.save(s,n,snapshot,stamp,timed?declared:undefined);
+        inFlight=saveDraft(snapshot,declared,true);
         try{
-          const stored=await inFlight;
-          if(!active(token))return;
-          stamp=stored.stamp;saved=[...stored.answers];savedHelp=declared;
-          uncertain=saved.length!==snapshot.length||saved.some((answer,i)=>answer!==snapshot[i]);
-          if(!uncertain)editor?.confirm?.(saved);
-          if(!changed())cleaned();
+          await inFlight;
+          if(!current()||closed(s))return;
+          if(!unsaved())cleaned();
           if(!busy){
             update();
-            if(changed())schedule();
-            else liveStatus.textContent='Saved automatically · Not submitted';
+            if(unsaved())schedule();
+            else liveStatus.textContent=stamp?'Saved automatically · Not submitted':'No unsaved changes';
           }
         }catch(e){
-          if(!active(token))return;
-          uncertain=true;blocked=e.code==='conflict'||e.status===403;
+          if(!current())return;
+          dirty=true;blocked=e.code==='conflict'||e.status===403;
           liveStatus.textContent='Sync unconfirmed. Keep this page open.';
           message(W.report(e),true);
-          if(blocked)await conflict();
-        }finally{inFlight=null;if(closed(s))lock();}
+          if(blocked)await conflict(e.remote);
+        }finally{inFlight=null;if(current()&&closed(s))lock();}
       }
       inputs.forEach((el,i)=>{el.oninput=()=>{
         if(closed(s))return lock();
@@ -748,10 +781,15 @@ window.WeeklyStudent=(()=>{
       };});
       if(restore)schedule();
       if(window.StudyDesk){
-        const flush=()=>{if(document.hidden&&active(token)&&!closed(s))auto();};
+        const retry=()=>{if(pending?.answers&&!closed(s))return auto();};
+        const flush=()=>document.hidden?auto():retry();
         document.addEventListener('visibilitychange',flush);
+        window.addEventListener('online',retry);
         const observer=new MutationObserver(()=>{
-          if(!active(token)){observer.disconnect();document.removeEventListener('visibilitychange',flush);}
+          if(!active(token)){
+            observer.disconnect();document.removeEventListener('visibilitychange',flush);
+            window.removeEventListener('online',retry);
+          }
         });
         observer.observe(app,{childList:true,subtree:true});
       }
@@ -760,11 +798,11 @@ window.WeeklyStudent=(()=>{
       // Restore only after every input and its normal draft-saving handler exist.
       editor?.resume?.();
       update();
-      async function conflict(){
+      async function conflict(remote){
         compare.replaceChildren();
         try{
-          const remote=await api.work(s);
-          if(!active(token))return;
+          remote??=await api.work(s);
+          if(!current())return;
           const recent=remote.versions.at(-1);
           const box=add(compare,'section','wk-box');
           add(box,'h3','','Account copy · '+(remote.draft?'Private draft V'+remote.draft.version:
@@ -777,7 +815,7 @@ window.WeeklyStudent=(()=>{
         }catch{if(active(token))message('Could not load the account copy. Keep your edits and check your connection.',true);}
       }
       async function send(final){
-        if(!active(token)||busy)return;
+        if(!current()||busy)return;
         if(closed(s))return lock();
         if(blocked)return conflict();
         const answers=copy(),help=declaration();
@@ -801,14 +839,9 @@ window.WeeklyStudent=(()=>{
         try{
           if(timer)clearTimeout(timer);
           if(inFlight)await inFlight;
-          if(!active(token)||blocked||closed(s))return;
-          if(!stamp||changed()){
-            const stored=await api.save(s,n,answers,stamp,timed?help:undefined);
-            if(!active(token))return;
-            stamp=stored.stamp;saved=stored.answers;savedHelp=help;
-            uncertain=saved.length!==answers.length||saved.some((answer,i)=>answer!==answers[i]);
-            if(!uncertain)editor?.confirm?.(saved);
-          }
+          if(!current()||blocked||closed(s))return;
+          if(!stamp||unsaved())await saveDraft(answers,help);
+          if(!current()||closed(s)||unsaved())return;
           cleaned();liveStatus.textContent='Saved to your account · Not submitted';
           if(!final){update();return;}
           if(closed(s))return lock();
@@ -817,10 +850,12 @@ window.WeeklyStudent=(()=>{
           draw(s,{versions:[...versions,result],draft:null});
           panel.scrollIntoView({block:'start'});
         }catch(e){
-          if(!active(token))return;
-          uncertain=true;
+          if(!current())return;
+          pending??={receipt:true};
+          dirty=true;blocked=e.code==='conflict'||!!pending.answers&&e.status===403;
+          liveStatus.textContent='Sync unconfirmed. Keep this page open.';
           message(summary&&e.status===403?'Submission refused. Check that collection is open, or remove the optional summary and try again.':W.report(e),true);
-          if(e.code==='conflict')await conflict();
+          if(blocked)await conflict(e.remote);
         }finally{if(active(token))setBusy(false);}
       }
       if(versions.length)add(panel,'h2','','Submitted versions');
