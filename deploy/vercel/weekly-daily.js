@@ -45,6 +45,8 @@ window.WeeklyDaily=(()=>{
        wins.length===recall.target&&wins.every(i=>indices.includes(i)))return [];
     const held=recall.chapterHolds?.(state,id,today)??[];
     const seen=new Set([state.recent?.[id],...wins,...held]);
+    const checked=state.checkSeen?.[id];
+    if(Array.isArray(checked))for(const i of checked)seen.add(i);
     for(let d=Math.max(today-6,after);d<today;d++){
       if(!state.days.includes(d))continue;
       const rows=state.logs?.[d];
@@ -104,7 +106,11 @@ window.WeeklyDaily=(()=>{
             state.reviews?.[id]?.due!=null||
             (Number.isInteger(held)&&window.GoalCard.cardsFor(id).includes(held)))continue;
         if(planned?.weekPoints?.includes(id)&&!lesson.includes(id))continue;
-        const available=recent(state,id,indices,row.returnedDay,today).filter(i=>items[i]?.prompt);
+        // This suggestion pins the item before the player rotates variants.
+        // Leave the final unseen prompt for its delayed chapter check. An
+        // already seen substitute would not be a fresh homework example.
+        const available=recent(state,id,indices,row.returnedDay,today).filter(i=>items[i]?.prompt&&
+          (window.ChapterReview?.practiceIndex?.(state,id,today,topics,i,{daily:true})??i)===i);
         if(!available.length)continue;
         const matches=other=>topic(other)===topic(id);
         // Keep the last lesson objective and both strands of a G12 round.

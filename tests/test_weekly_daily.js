@@ -160,6 +160,31 @@ test('new storage examples count for the matching weekly operation and prevent a
     assert.ok(fresh.index>next&&fresh.index<next+4&&fresh.index!==other);
   }
 });
+test('a new homework suggestion cannot spend a reserved check or relabel the earlier retry as fresh',()=>{
+  const x=example();
+  const candidates=window.WeeklyTargets.targets('g11','signed1')[0].indices;
+  const spare=candidates.at(-1),retry=candidates[1],other=candidates[2];
+  x.state.checkSeen={6:candidates.filter(i=>i!==spare)};
+  const before=JSON.stringify(x);
+  const due=today+1;
+  window.ChapterReview={practiceIndex(state,id,d,bank,i,options){
+    assert.equal(state,x.state);assert.equal(bank,x.topics);
+    assert.equal(id,6);assert.equal(options.daily,true);
+    return d<due&&i===spare?retry:i;
+  }};
+  try{
+    assert.equal(choose(x),null);
+    assert.equal(JSON.stringify(x),before);
+    x.state.checkSeen[6]=x.state.checkSeen[6].filter(i=>i!==other);
+    assert.equal(choose(x).index,other);
+    x.state.checkSeen[6].push(other);
+    x.today=due;
+    assert.equal(choose(x).index,spare);
+    x.plan.pick=5;
+    assert.equal(choose(x),null);
+  }finally{delete window.ChapterReview;}
+});
+
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();
   x.state.reviews={0:{day:today-1,stage:0,due:today,sourceItem:0,lastItem:0}};
