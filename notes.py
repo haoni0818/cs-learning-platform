@@ -122,6 +122,8 @@ def answer_for(data, card_id):
     position ('check-<section number>-<1-based index>', as built by
     notes.js; checks carry no stored id). None when unknown; a check
     with no model answer yet returns ''."""
+    if not isinstance(card_id, str):
+        return None
     sections = data.get('sections') if isinstance(data, dict) else None
     if not isinstance(sections, list):
         return None

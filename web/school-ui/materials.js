@@ -133,6 +133,9 @@ window.Materials = (() => {
       try {
         const data=await api(root+'?chapter='+chapter+'&offset='+offset);
         if (seq!==version) return;
+        if (!data || typeof data !== 'object') throw Error('Resources unavailable');
+        if (!Array.isArray(data.items)) data.items=[];
+        if (!data.counts || typeof data.counts !== 'object') data.counts={};
         const state=JSON.stringify(data);
         if (background && state===lastList) return;
         lastList=state;
@@ -147,6 +150,8 @@ window.Materials = (() => {
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
+        const focusedId=background&&list.contains(document.activeElement)
+          ?document.activeElement.dataset?.material:null;
         list.replaceChildren();
         if (!data.items.length) {
           selected=null;
@@ -164,6 +169,8 @@ window.Materials = (() => {
           add(b,'small',(staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':
               row.is_read?'Read':'Unread')+(row.pdf_bytes?' · PDF':''),'mat-meta');
         }
+        if (focusedId) list.querySelector('[data-material="'+CSS.escape(focusedId)+'"]')
+          ?.focus({preventScroll:true});
         await show(selected,background);
       } catch (err) {
         if (seq===version) {lastList='';error(err);}

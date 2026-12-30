@@ -33,7 +33,8 @@ CREATE INDEX IF NOT EXISTS teaching_episodes_scope ON teaching_episodes(learner,
 
 # Use only literal explicit requests for the deterministic demo, never emotion/tone.
 def requested(message):
-    action=DEMO_ACTIONS.get((message or '').strip().casefold().rstrip(' .!?。！？'))
+    if not isinstance(message,str):return None
+    action=DEMO_ACTIONS.get(message.strip().casefold().rstrip(' .!?。！？'))
     return {'explain':'direct_explanation','example':'worked_example','wait':'pause','stop':'pause','slow':'pace'}.get(action)
 
 def _rows(c,learner,kind):

@@ -780,13 +780,16 @@ window.Insights=(()=>{
       }
     }
     return available.map(q=>{
-      const refs=links.get(q.id)||[];
-      const chapter=Number(/^chapter\s+([1-9]|1[0-9]|20)(?:\D|$)/i.exec(q.topic)?.[1]||0);
-      const type=(q.task_type||'').replaceAll('_',' ');
-      const [,session,component,num]=q.id.split('_');
-      const month=session[0]==='s'?'June':'November';
-      const title=month.slice(0,3)+' 20'+session.slice(1)+' · 9618/'+component+' · '+num.toUpperCase();
-      const words=[title,month,label(q.id),q.id,q.id.replaceAll('_',' '),en(q.topic),type,
+      const id=typeof q?.id==='string'?q.id:'';
+      const refs=links.get(id)||[];
+      const topic=typeof q?.topic==='string'?q.topic:'';
+      const chapter=Number(/^chapter\s+([1-9]|1[0-9]|20)(?:\D|$)/i.exec(topic)?.[1]||0);
+      const type=(typeof q?.task_type==='string'?q.task_type:'').replaceAll('_',' ');
+      const parsed=/^(?:9618_)?([sw])(\d\d)_(\d\d)_q(\d+)$/i.exec(id);
+      const month=parsed?(parsed[1].toLowerCase()==='s'?'June':'November'):'';
+      const title=parsed?month.slice(0,3)+' 20'+parsed[2]+' · 9618/'+parsed[3]+' · Q'+parsed[4]
+        :(label(id)||id||'Question');
+      const words=[title,month,label(id),id,id.replaceAll('_',' '),en(topic),type,
         ...refs.flatMap(r=>[r.name,r.focus])].join(' ').normalize('NFKC').toLowerCase();
       return {q,chapter,title,refs,words,type:type.charAt(0).toUpperCase()+type.slice(1)};
     });

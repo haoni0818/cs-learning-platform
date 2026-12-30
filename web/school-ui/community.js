@@ -992,6 +992,7 @@ window.Community=(()=>{
     const drafts=new Map();
     for(const n of [title,body])n.addEventListener('input',()=>{agree.checked=false;});
     function choose(next){
+      const refocus=types.contains(document.activeElement);
       editor.pause();
       if(type!==next){
         drafts.set(type,[title.value,body.value]);
@@ -1000,6 +1001,7 @@ window.Community=(()=>{
       type=next;types.replaceChildren();target.replaceChildren();agree.checked=false;msg.textContent='';
       types.hidden=!!origin;
       if(!origin)for(const [k,v] of Object.entries(kinds))button(types,v,()=>choose(k),'co-filter').setAttribute('aria-pressed',k===type);
+      if(refocus)types.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
       const card=type==='flashcard';
       dialog.classList.toggle('cs-compose',card);
       preview.aside.hidden=!card;
