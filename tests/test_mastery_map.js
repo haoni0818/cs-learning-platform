@@ -134,6 +134,33 @@ test('school A2 sections light from attempts overview, capped at completed',()=>
   assert.equal(map.buildSchool({topics:[]},filter).nodes[0].state,'unseen');
 });
 
+test('Paper 3 distinguishes unavailable history from a successful empty overview',()=>{
+  const map=load();
+  const filter={chapters:{13:{sections:[{code:'13.1',name:'Data types'}]}}};
+  const model=attempts=>map.buildSchool({topics:[]},filter,null,attempts);
+  const empty=model({questions:[],total:0}).nodes[0];
+  assert.match(empty.note,/no attempts yet/);
+  assert.equal(empty.historyUnavailable,undefined);
+  for(const attempts of [undefined,null,{},{questions:{}},{questions:[null]},{questions:[],total:1},
+    {questions:[{question_id:'q',count:'1'}]}]){
+    const node=model(attempts).nodes[0];
+    assert.equal(node.state,'unseen');
+    assert.match(node.note,/history unavailable/);
+    assert.equal(node.historyUnavailable,true);
+  }
+  const elements=[];
+  const add=(_,tag,cls,text)=>{
+    const el={cls,text,style:{},setAttribute(key,value){this[key]=value;}};
+    elements.push(el);
+    return el;
+  };
+  map.render({},model(null),{add,openChapter:13});
+  assert.equal(elements.find(e=>e.cls==='mm-topic-state').text,'Unavailable');
+  assert.match(elements.find(e=>e.cls==='mm-topic')['aria-label'],/history unavailable/);
+  assert.match(elements.find(e=>e.cls==='mm-track'&&e['aria-label'].startsWith('Ch 13 '))['aria-label'],
+    /history unavailable/);
+});
+
 test('school Today thumbnail keeps its card against the button reset',()=>{
   // .sp-today button (0-1-1) strips border/background/padding; the
   // thumbnail rule must match that specificity and load after it, or

@@ -84,7 +84,7 @@ def routes(principal, budget):
     @router.post('/v1/notes/{chapter}/reveal')
     async def reveal(chapter: int, body: Reveal, request: Request,
                      who=Depends(principal)):
-        if len(body.attempt.strip()) < 2:
+        if not body.attempt.strip():
             raise HTTPException(422, 'Attempt the question first')
         await budget(request, who, 'notes-reveal', 120)
         data = load(chapter)
