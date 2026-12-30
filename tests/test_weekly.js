@@ -184,7 +184,7 @@ function mockDOM(){
   };
   return {root,document,panel,tools,contains,nodes,click,change};
 }
-async function ui(db,who,DateType=Date){
+async function ui(db,who,DateType=Date,options={}){
   const dom=mockDOM(),user=await client(db,who,{document:dom.document,Date:DateType});
   const {window}=user.ctx;
   Object.assign(window,{confirm:()=>true,addEventListener(){},removeEventListener(){}});
@@ -197,10 +197,208 @@ async function ui(db,who,DateType=Date){
   if(who===3)vm.runInContext(read('weekly-brief'),user.ctx);
   vm.runInContext(read(who===3?'weekly-teacher':'weekly-student'),user.ctx);
   if(who===3){dom.panel.open=true;window.WeeklyTeacher.start();}
-  else window.WeeklyStudent.mount(dom.root,()=>{});
+  else window.WeeklyStudent.mount(dom.root,()=>{},undefined,undefined,undefined,options);
   await settle();
   return {...user,...dom,window};
 }
+test('a released loss shows a later Daily first attempt without changing the mark or reading new documents',async()=>{
+  const {db,release}=await reviewClass(0);
+  const teacher=await ui(db,3);
+  const preset=teacher.window.WeeklyBank.get('g11','signed1');
+  await release(2,4,true,preset);
+  let pupil;
+  const state={days:[dailyDay],logs:{[dailyDay]:[{id:6,index:6,total:1,correct:true,hintUsed:false}]}};
+  const calls=[];
+  pupil=await ui(db,0,Date,{dailyEvidence(course,key,after){
+    calls.push([course,key,after]);
+    return pupil.window.WeeklyDaily.evidence(course,key,state,after,dailyDay);
+  }});
+  const pending=[];
+  pupil.ctx.TextEncoder=TextEncoder;
+  pupil.ctx.crypto={subtle:{digest(...args){
+    const task=require('node:crypto').webcrypto.subtle.digest(...args);
+    pending.push(task);return task;
+  }}};
+  for(const name of ['recall','paper-focus','weekly-targets','weekly-daily'])vm.runInContext(read(name),pupil.ctx);
+  async function open(){
+    await pupil.click('Open assignment →');
+    const reads=db.log.length;
+    for(let i=0;i<pending.length;i++)await pending[i];
+    await settle();
+    assert.equal(db.log.length,reads);
+    assert.ok(pupil.contains('Q1 · 0 / 2'));
+  }
+  await open();
+  assert.deepEqual(calls,[['g11','signed1',dailyDay-4]]);
+  assert.ok(pupil.contains('Daily follow-up ·'));
+  assert.ok(pupil.contains('Correct without a hint'));
+  await pupil.click('‹ All weeks');
+  state.logs[dailyDay][0].hintUsed=true;
+  await open();
+  assert.ok(pupil.contains('Correct with a hint'));
+  await pupil.click('‹ All weeks');
+  state.days=[];
+  await open();
+  assert.ok(!pupil.contains('Daily follow-up ·'));
+  assert.ok(pupil.contains('Practise this skill'));
+});
+test('a closed Python receipt offers each matching trace without recording a Daily attempt',async()=>{
+  const teacher=await ui(fixture(),3);
+  const items=teacher.window.WeeklyCodeBank.list('g12');
+  assert.equal(items.length,13);
+  for(let start=0;start<items.length;start+=7){
+    const db=fixture(),{course,code}=db.members[2],{api}=await client(db,2);
+    const t=(await client(db,3)).cloud.weekly(course),rows=items.slice(start,start+7);
+    const s={...sample(course),questions:rows.map(r=>r.prompt),maxima:rows.map(r=>r.marks)};
+    const work=rows.map(()=>'def todo(): pass');
+    await t.publish(s,rows.map(()=>cards[0]));
+    const draft=await api.save(s,1,work,null);
+    await api.submit(s,1,work,draft.stamp,rows.map(()=>'none'));
+    await t.roster(s);
+    await t.returnWork(s,code,1,{marks:rows.map(()=>1),comment:''});
+    await t.collect((await t.sheets())[0],false);
+    const calls=[],pupil=await ui(db,2,Date,{dailyEvidence:(_,key)=>{calls.push(key);}});
+    const pending=[];
+    pupil.ctx.TextEncoder=TextEncoder;
+    pupil.ctx.crypto={subtle:{digest(...args){
+      const task=require('node:crypto').webcrypto.subtle.digest(...args);
+      pending.push(task);return task;
+    }}};
+    for(const name of ['weekly-targets','weekly-code-practice'])vm.runInContext(read(name),pupil.ctx);
+    await pupil.click('View previous work');
+    for(let i=0;i<pending.length;i++)await pending[i];
+    await settle();
+    const actions=pupil.nodes('button').filter(b=>b.textContent==='Practise this skill');
+    assert.equal(actions.length,rows.length);
+    const reads=db.log.length;
+    for(const [i,{focus,prompt,marks}] of rows.entries()){
+      const title=focus?pupil.W.focuses.g12[focus]:pupil.window.WeeklyCodePractice.find(course,prompt,marks).title;
+      actions[i].click();
+      assert.ok(pupil.nodes('h1').some(h=>h.textContent===title),title);
+      await pupil.click('I need a hint');
+      await pupil.click('Show this step');
+      await pupil.click('‹ Back to Q'+(i+1));
+      assert.ok(actions[i].focused&&actions[i].isConnected);
+    }
+    const daily=['keep1','objects1','py-constructor','py-setter','py-aggregation'];
+    assert.deepEqual(calls.sort(),Array.from(rows,r=>r.legacy?r.focus:r.key).filter(k=>daily.includes(k)).sort());
+    assert.equal(db.log.length,reads);
+  }
+});
+test('only verified misses on the latest receipt offer private practice and return to the same question',async()=>{
+  for(const [who,offset] of [[0,0],[0,4],[2,0],[2,4]]){
+    const db=fixture(),teacher=await ui(db,3),{course,code}=db.members[who];
+    const t=teacher.cloud.weekly(course),{api}=await client(db,who);
+    const keys=teacher.window.WeeklyBank.topics(course).slice(offset,offset+4);
+    const items=keys.map(key=>teacher.window.WeeklyBank.get(course,key)),[first]=items;
+    // Four verified misses, then full marks, a changed maximum and an edited prompt.
+    const rows=[...items,first,{...first,marks:first.marks+1},{...first,prompt:first.prompt+' Edited.'}];
+    const s={...sample(course),questions:rows.map(r=>r.prompt),maxima:rows.map(r=>r.marks)};
+    const work=rows.map(()=>'My attempt');
+    await t.publish(s,rows.map(()=>cards[0]));
+    for(const version of [1,2]){
+      const draft=await api.save(s,version,work,null);
+      await api.submit(s,version,work,draft.stamp,rows.map(()=>'none'));
+      await t.roster(s);
+      const marks=rows.map(()=>0);
+      marks[1]=1;
+      if(version===2)marks[4]=first.marks;
+      await t.returnWork(s,code,version,{marks,comment:''});
+    }
+    const pupil=await ui(db,who),pending=[];
+    pupil.ctx.TextEncoder=TextEncoder;
+    pupil.ctx.crypto={subtle:{digest(...args){
+      const task=require('node:crypto').webcrypto.subtle.digest(...args);
+      pending.push(task);return task;
+    }}};
+    vm.runInContext(read('weekly-targets'),pupil.ctx);
+    const practice=()=>pupil.nodes('button').filter(b=>b.textContent==='Practise this skill');
+    async function open(label){await pupil.click(label);await Promise.all(pending);await settle();}
+    await open('Open assignment →');
+    const buttons=practice();assert.equal(buttons.length,keys.length);
+    const reads=db.log.length;
+    for(const [i,button] of buttons.entries()){
+      button.click();
+      assert.ok(pupil.nodes('h1').some(h=>h.textContent===pupil.W.focuses[course][keys[i]]));
+      await pupil.click('‹ Back to Q'+(i+1));
+      assert.ok(button.focused&&button.isConnected);
+    }
+    assert.equal(db.log.length,reads);
+    await open('Revise for V3');assert.equal(practice().length,0);
+    await pupil.click('‹ All weeks');
+    pupil.window.StudyDesk={notes(){},recovery:()=>({read:()=>({answers:work})})};
+    await open('Open assignment →');assert.equal(practice().length,0);
+    await pupil.click('‹ All weeks');delete pupil.window.StudyDesk;
+    await api.save(s,3,work,null);
+    await t.collect((await t.sheets())[0],false);
+    await pupil.click('Refresh weeks');await open('View previous work');
+    assert.ok(pupil.contains('Private draft'));assert.equal(practice().length,0);
+  }
+});
+test('private practice resumes the same guided step or independent attempt by receipt and question',async()=>{
+  for(const who of [0,2]){
+    const db=fixture(),teacher=await ui(db,3),{course,code}=db.members[who];
+    const t=teacher.cloud.weekly(course),{api}=await client(db,who),key=who?'keep1':'bits1';
+    const row=teacher.window.WeeklyBank.get(course,key);
+    const s={...sample(course),questions:[row.prompt,row.prompt],maxima:[row.marks,row.marks]};
+    await t.publish(s,cards);
+    async function release(version){
+      const draft=await api.save(s,version,answers,null);
+      await api.submit(s,version,answers,draft.stamp,help);
+      await t.roster(s);
+      await t.returnWork(s,code,version,{marks:[0,0],comment:''});
+    }
+    await release(1);
+    const p=await ui(db,who),pending=[];
+    p.ctx.TextEncoder=TextEncoder;
+    p.ctx.crypto={subtle:{digest(...args){
+      const task=require('node:crypto').webcrypto.subtle.digest(...args);
+      pending.push(task);return task;
+    }}};
+    vm.runInContext(read('weekly-targets')+'\nMath.random=()=>0;',p.ctx);
+    const open=async()=>{await p.click('Open assignment →');await Promise.all(pending);await settle();};
+    const stem=()=>p.nodes('p').find(n=>n.className.includes('wk-stem')).textContent;
+    const input=()=>p.nodes('input')[0];
+    const guide=p.window.WeeklyPractice.lesson(key,0,false),fresh=p.window.WeeklyPractice.lesson(key,1,true);
+    await open();
+    const reads=db.log.length;
+    await p.click('Practise this skill');
+    await p.click('I need a hint');await p.click('Show this step');await p.click('Next step');
+    p.change('input',0,'unfinished');
+    const stale=input();
+    await p.click('‹ Back to Q1');
+    stale.value='old event';stale.oninput();
+    await p.click('Practise this skill'); // Q2 has the very same preset.
+    assert.ok(p.contains('STEP 1 OF'));assert.equal(input().value,'');
+    await p.click('‹ Back to Q2');
+    assert.equal(db.log.length,reads);
+    vm.runInContext('Math.random=()=>0.73;',p.ctx);
+    await p.click('‹ All weeks');await open();
+    await p.click('Resume practice');
+    assert.equal(stem(),guide.prompt);assert.ok(p.contains('STEP 2 OF'));
+    assert.ok(p.contains(guide.steps[0].method));assert.equal(input().value,'unfinished');
+    for(let i=1;i<guide.steps.length;i++){
+      p.change('input',0,String(guide.steps[i].value));await p.click('Check step');
+      await p.click(i===guide.steps.length-1?'Try a fresh question →':'Next step');
+    }
+    p.change('input',0,'-42');await p.click('Check answer');
+    const retryReads=db.log.length;
+    await p.click('‹ Back to Q1');await p.click('Resume practice');
+    assert.equal(stem(),fresh.prompt);assert.equal(input().value,'-42');assert.ok(p.contains('Show method'));
+    p.change('input',0,String(fresh.steps.at(-1).value));await p.click('Check answer');
+    assert.ok(p.contains('You corrected your answer.'));
+    await p.click('‹ Back to Q1');await p.click('Resume practice');
+    assert.ok(input().disabled&&p.contains('You corrected your answer.'));
+    assert.ok(!p.contains('Correct on your first try.'));
+    p.window.confirm=()=>false;await p.click('Start over');assert.equal(stem(),fresh.prompt);
+    p.window.confirm=()=>true;await p.click('Start over');assert.ok(p.contains('STEP 1 OF'));
+    assert.equal(input().value,'');assert.equal(db.log.length,retryReads);
+    await p.click('‹ Back to Q1');await p.click('‹ All weeks');
+    await release(2);await open();
+    assert.ok(p.contains('Practise this skill')&&!p.contains('Resume practice'));
+    p.cloud.logout();await p.click('Practise this skill');assert.ok(!p.contains('PRIVATE PRACTICE'));
+  }
+});
 test('the two screens publish, submit, return marks, and record a delayed classroom check without changing the mark',async()=>{
   const db=fixture();
   const teacher=await ui(db,3);
@@ -957,6 +1155,11 @@ for(const [button,topic,clue] of [
     const guide=readCard(false);
     await dom.click('Hint in Chinese');
     assert.ok(dom.contains(guide.steps[0].zh));
+    dom.change('input',0,'partial');
+    await dom.click('‹ Worked answer');await dom.click('‹ All weeks');
+    await dom.click('View worked answer');await dom.click('Resume practice');
+    assert.equal(stem(),guide.prompt);assert.ok(dom.contains(guide.steps[0].zh));
+    assert.equal(dom.nodes('input')[0].value,'partial');
     for(const [i,step] of guide.steps.entries()){
       assert.ok(dom.contains(step.question));
       dom.change('input',0,'wrong');await dom.click('Check step');

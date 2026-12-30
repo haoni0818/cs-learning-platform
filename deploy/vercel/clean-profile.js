@@ -243,7 +243,7 @@ window.CleanProfile = (() => {
       }
     }
     if (Array.isArray(state.days)) {
-      clean.days = [...new Set(state.days.slice(-90).filter(day))];
+      clean.days = [...new Set(state.days.filter(day))].slice(-90);
       for (const d of clean.days.slice(-7)) {
         const rows = history(own(state.logs,d),validId);
         if (rows?.length===3 || (rows?.length && rows[0].total===rows.length)) clean.logs[d] = rows;

@@ -68,7 +68,7 @@ window.PaperCardTeacher=(()=>{
       const input=add(label,options?'select':'input');
       input.id='pct-'+id;
       if(options)for(const [value,title] of options)add(input,'option',title).value=value;
-      else{input.type='search';input.placeholder='Word or card ID';input.maxLength=100;}
+      else{input.type='search';input.placeholder='Word or card ID';input.maxLength=100;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';input.enterKeyHint='search';}
       input.oninput=()=>render();
       return input;
     }
@@ -158,14 +158,14 @@ window.PaperCardTeacher=(()=>{
       dirty=true;
     }
     function matches(){
-      const word=search.value.trim().toLowerCase(),state=filter.value;
+      const word=search.value.trim().normalize('NFKC').toLowerCase(),state=filter.value;
       return cards().filter(c=>
         (chapter.value==='all'||chapter.value===c.id.slice(3,5))&&
         (topicFilter.value==='all'||topicFilter.value===c.topic)&&
         (length.value==='all'||(length.value==='long'?c.back.length>240:c.topic.length>64))&&
         (state==='all'||(state==='live'?live.has(c.id):state==='withdraw'?withdrawn.has(c.id):
           (decision(c.id)||'pending')===state))&&
-        (!word||[c.id,c.topic,c.front,c.back,...Object.values(exam(c))].some(v=>v.toLowerCase().includes(word))));
+        (!word||[c.id,c.topic,c.front,c.back,...Object.values(exam(c))].some(v=>v.normalize('NFKC').toLowerCase().includes(word))));
     }
     function summary(){
       const n=additions().length;

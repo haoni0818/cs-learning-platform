@@ -117,6 +117,14 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(reloaded.counters.get("2027-W01", "count:today_view"), 1)
             json.loads(path.read_text())  # valid JSON, aggregates only
 
+    def test_only_exact_1_enables_collection(self):
+        # Privacy gate: anything but the exact string "1" stays off, so a
+        # truthy-looking deployment value cannot start collection.
+        for value in ("0", "true", "True", "yes", "01", " 1", "1 ", ""):
+            self.assertFalse(
+                metrics.enabled({"CS_METRICS_ENABLED": value}), value)
+        self.assertFalse(metrics.enabled({"OTHER_SETTING": "1"}))
+
 
 if __name__ == "__main__":
     unittest.main()

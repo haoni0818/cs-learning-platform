@@ -1,8 +1,8 @@
-"""Bundle the school page assets without changing their order or content.
+"""Bundle the school page assets in source order.
 
 web/school.html references dozens of stylesheets and deferred scripts; script
 order is the dependency graph (modules publish window.* globals), so bundles
-concatenate the exact files in the exact order the page lists them. The JS
+concatenate files in the exact order the page lists them. The JS
 bundle is deliberately not split by role: one page serves students and
 teachers and the role is only known after sign-in, so a role split would
 either reorder execution or still download every bundle.
@@ -31,8 +31,16 @@ def mode():
 
 def _source(url, root=ROOT):
     if url.startswith("/ui/"):
-        return root / "web" / "school-ui" / url[4:]
-    return root / "web" / url[1:]
+        base, relative = root / "web" / "school-ui", url[4:]
+    else:
+        base, relative = root / "web", url[1:]
+    candidate = base / relative
+    # A doubled slash ("//etc/x.css") makes `relative` absolute, which
+    # would discard `base` entirely; ".." segments escape the same way.
+    # Asset URLs must stay inside their base directory.
+    if not candidate.resolve().is_relative_to(base.resolve()):
+        raise ValueError(f"Asset URL escapes its directory: {url}")
+    return candidate
 
 
 def collect(html=None, root=ROOT):
@@ -47,6 +55,23 @@ def collect(html=None, root=ROOT):
     return css, js
 
 
+# Match quoted strings as units. A CSS string can contain comment delimiters
+# and backslash-continued lines. Keep legal notices and all inline comments.
+_CSS_TOKEN = re.compile(rb"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|/\*.*?\*/""", re.S)
+
+
+def _compact_css(data):
+    def keep(match):
+        value = match[0]
+        if (not value.startswith(b"/*") or value.startswith(b"/*!")
+                or (match.start() and data[match.start() - 1] != 10)
+                or data[match.end():match.end() + 1] not in (b"\n", b"\r", b"")
+                or re.search(rb"copyright|licen[cs]e|@preserve|sourceMappingURL", value, re.I)):
+            return value
+        return b""
+    return _CSS_TOKEN.sub(keep, data)
+
+
 def bundle(kind, root=ROOT):
     """Return (filename, bytes) for the css or js bundle."""
     css, js = collect(root=root)
@@ -57,7 +82,10 @@ def bundle(kind, root=ROOT):
         path = _source(url, root)
         if path.resolve(strict=True) != path or not path.is_file():
             raise ValueError(f"Expected a regular source file at {url}")
-        parts.append(b"/* " + url.encode() + b" */\n" + path.read_bytes())
+        content = path.read_bytes()
+        if kind == "css" and not path.name.endswith(".min.css"):
+            content = _compact_css(content)
+        parts.append(b"/* " + url.encode() + b" */\n" + content)
     data = separator.join(parts)
     digest = hashlib.sha256(data).hexdigest()[:12]
     return f"bundle.{digest}.{kind}", data
@@ -78,6 +106,8 @@ def render(html=None):
         html = PAGE.read_text("utf8")
     if mode() == "direct":
         return html
+    if "</head>" not in html:
+        raise ValueError("school.html asset tags not found; review the page template")
     css_name, _ = bundle_cached("css")
     js_name, _ = bundle_cached("js")
     tags = (f'<link rel="stylesheet" href="/ui/{css_name}">\n'

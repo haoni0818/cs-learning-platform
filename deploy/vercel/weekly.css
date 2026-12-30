@@ -42,6 +42,10 @@
 .wk-buttons{margin:12px 0}.wk-bar>.wk-buttons{margin:0}
 .wk .wk-text,.wk .wk-answer{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .wk .wk-answer{background:#eff4f2;border-radius:9px;padding:14px;color:#132f28;font: .93rem/1.55 monospace}
+.wk .wk-daily-result{margin:10px 0;padding:9px 13px;border-radius:10px;font-size:.94rem;
+  background:#fff4df;color:#77400d;text-align:left}
+.wk .wk-daily-result.wk-independent{background:#e5f4ec;color:#155741}
+.wk .wk-daily-result span{display:block;font-size:.83rem;line-height:1.5}
 .wk .wk-field{display:block;margin:12px 0;font-size:.92rem;font-weight:650;min-width:0}
 .wk input,.wk select,.wk textarea{display:block;max-width:100%;min-width:0;width:100%;min-height:44px;margin:5px 0 0;
   font-family:inherit;font-weight:400;font-size:16px;line-height:1.45;background:white;

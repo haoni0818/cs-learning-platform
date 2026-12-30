@@ -783,6 +783,11 @@
     button(end,action?'exit':'primary',fromBook?'Back to mistakes':fromGoalReview?'Back to today':'Back to flashcards',
       fromBook?backToMistakes:fromGoalReview?backToToday:backToDeck);
   }
+  // A saved application can be resumed from another tab. Return to the
+  // current entry point without persisting navigation in a learner profile.
+  function applyingFromMistakes(){
+    return slot==='apply'&&!fromGoalReview&&mode==='mistakes';
+  }
   function backToDeck(){
     openTab('cards');home();
     const target=app.querySelector('.deck-bar')||app.querySelector('.decks');
@@ -1003,7 +1008,8 @@
     window.WeeklyStudent.mount(app,()=>leaveHomework(false),key,check,id=>{
       if(homeworkOpen&&location.hash.startsWith('#weekly')&&location.hash!==routeFor(id))
         history.replaceState(history.state,'',routeFor(id));
-    },{pythonProgress:pythonWorkspace()});
+    },{pythonProgress:pythonWorkspace(),
+      dailyEvidence:(course,key,after)=>window.WeeklyDaily?.evidence?.(course,key,state,after,day())});
   }
   function homeworkEntry(refreshPlan){
     const signed=profiles.cloud&&window.WeeklyStudent?.today;
@@ -1062,7 +1068,7 @@
       resume=null;
       // Report open homework to the Today planner (see home()); a
       // submitted version awaiting marks/feedback is not a candidate.
-      const report=open=>refreshPlan?.('week1',open?
+      const report=open=>refreshPlan?.('week1',open&&!archive?
         {kind:'homework',id:'g11-week1',title:'G11 homework · Week 1',
           cta:open,open:()=>openPapers(false,null,resume)}:null);
       if(!summary){
@@ -1084,6 +1090,7 @@
         }
         resume='draft';
         if(local.base!==version){
+          report(null);
           labels('Check draft',(version?'V'+version+' received · ':'')+'Compare with this device','Review draft',true);
           return;
         }
@@ -1920,6 +1927,37 @@
     const regular=rows.filter(r=>Number.isInteger(r.id)&&r.id!==work?.skill).map(r=>r.id);
     return {work,regular,due:work?[work.id,...regular.slice(0,limit-1)]:regular.slice(0,limit)};
   }
+  // A check can be completed from Daily or a single row while a batch is
+  // paused. Keep checked feedback and remove only superseded prompts.
+  function trimReviewBatch(ready,today){
+    const run=state.sessions.scheduled;
+    if(!run||run.day!==today||run.results.length===run.ids.length)return false;
+    const {ids,results,pos}=run;
+    const due=new Map(ready.map(row=>[row.id,row]));
+    const pending=id=>{
+      const row=due.get(id);
+      if(!row)return false;
+      if(!followSkills.has(id))return true;
+      const index=id===ids[pos]?run.item??run.variants?.[id]:run.variants?.[id];
+      return index===undefined||index===row.index;
+    };
+    // The visible prompt's draft is keyed by the original list. Wait to
+    // shorten its tail until the learner has checked that answer.
+    if(results.length===pos&&run.item!==undefined&&pending(ids[pos]))return false;
+    const rest=ids.slice(results.length).filter(pending);
+    if(results.length+rest.length===ids.length)return false;
+    if(!results.length&&!rest.length){delete state.sessions.scheduled;return true;}
+    if(results.length===pos&&rest[0]!==ids[pos]){
+      delete run.item;delete run.hintUsed;delete run.reviewed;
+    }
+    // show() retains this array while rendering the feedback and Next button.
+    ids.splice(results.length,ids.length-results.length,...rest);
+    if(run.scheduled)run.scheduled=run.scheduled.filter(id=>ids.includes(id));
+    if(run.variants)for(const id of Object.keys(run.variants)){
+      if(!ids.some(value=>String(value)===id))delete run.variants[id];
+    }
+    return true;
+  }
   function when(d){
     if(d===null)return '3 reviews passed';
     if(d<=day())return 'Due today';
@@ -2078,13 +2116,17 @@
   function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n){
     const wrap=add(app,'section','mistakes');
     wrap.setAttribute('aria-label','Mistake reviews');
-    const batch=dueSet(dueNow(),3).due,paused=state.sessions.scheduled;
+    const ready=dueNow();
+    if(trimReviewBatch(ready,day()))save();
+    const batch=dueSet(ready,3).due,paused=state.sessions.scheduled;
     if(paused||batch.length>1){
       const top=add(wrap,'div','review-batch');
       const text=add(top,'div');
       add(text,'strong','',paused?'Continue your review':'Ready to review');
-      add(text,'small','','Fresh questions · Try from memory');
-      button(top,'small-btn',paused?'Continue':'Review '+batch.length,()=>start('scheduled'));
+      const ended=paused&&paused.pos===paused.ids.length;
+      add(text,'small','',ended?'No questions left in this round.':'Fresh questions · Try from memory');
+      const label=ended?'See results':paused?'Continue':'Review '+batch.length;
+      button(top,'small-btn',label,()=>start('scheduled'));
     }
     paperMistakes(wrap,total,n);
     if(pastMisses())bankLink(wrap,'mistakes');
@@ -2258,11 +2300,16 @@
     }
   }
   function show(){
+    if(slot==='scheduled'){
+      if(session!==state.sessions.scheduled||session.day!==day())return home();
+      if(trimReviewBatch(dueNow(),day()))save();
+      if(!state.sessions.scheduled)return home();
+    }
     clear();reset.hidden=true;
     const panel=add(app,'section','lesson');
     const top=add(panel,'div','session');
-    const fromBook=slot==='cardMistake'||slot==='single';
-    const fromDeck=!session.catchUp&&!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
+    const fromBook=slot==='cardMistake'||slot==='single'||applyingFromMistakes();
+    const fromDeck=!fromBook&&!session.catchUp&&!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
     const peer=slot==='challenge';
     const saved=slot==='saved';
     button(top,'exit',saved?'‹ Saved':fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',
@@ -2354,7 +2401,7 @@
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
-      const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
+      const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':fromBook?'Back to mistakes':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
       dailyBack(b,question,counter);
       if(!session.catchUp&&right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
       coach.focusFeedback(block);
@@ -2416,6 +2463,10 @@
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
+      if(slot==='scheduled'&&session.day!==today){
+        msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
+        button(msg,'exit','Back to mistakes',backToMistakes);return;
+      }
       if(session.catchUp&&session.day!==today){
         msg.textContent='A new day has started. Check your week on Today.';
         button(msg,'exit','Back to today',home);return;
@@ -2465,6 +2516,10 @@
       }
       if(slot!=='daily'&&!follow&&!peer&&Number.isInteger(id))(session.variants??={})[id]=index;
       results.push(correct);
+      if(slot==='scheduled'&&trimReviewBatch(dueNow(),today)){
+        progress.max=ids.length;
+        counter.textContent=(pos+1)+' / '+ids.length;
+      }
       progress.value=results.length+Number(!!session.catchUp);
       if(results.length===ids.length){
         if(daily&&!state.days.includes(today)){
@@ -2493,6 +2548,7 @@
     }
     if(slot==='apply'){
       delete state.sessions.apply;save();
+      if(applyingFromMistakes())return backToMistakes();
       return fromGoalReview?backToToday():backToDeck();
     }
     if(slot==='single'){

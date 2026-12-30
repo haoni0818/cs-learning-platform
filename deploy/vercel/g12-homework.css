@@ -112,3 +112,4 @@
 @media(max-width:380px){
   .library-nav:has(button:nth-child(3)) .primary{width:100%}
 }
+@media(pointer:coarse){.library textarea,.library-lines{font-size:16px}}

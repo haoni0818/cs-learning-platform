@@ -25,7 +25,7 @@ window.addEventListener('message', event => {
     question.readOnly = true;
     question.value = message.question;
     state.textContent = 'Ready. Start a call to enable the microphone.';
-  } else if (message?.type === 'school.voice.ticket' && awaitingTicket?.id === message.requestId) {
+  } else if (message?.type === 'school.voice.ticket' && awaitingTicket && awaitingTicket.id === message.requestId) {
     if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string') {
       awaitingTicket.resolve(message.value);
     } else {
@@ -75,6 +75,7 @@ function finish(call, message) {
   call.context.close().catch(() => {});
   start.disabled = false;
   stop.disabled = true;
+  if (document.activeElement === stop || document.activeElement === document.body) start.focus();
   question.disabled = false;
   token.disabled = false;
   consent.checked = consent.disabled = false;
@@ -121,10 +122,12 @@ form.addEventListener('submit', async event => {
   active = call;
   start.disabled = token.disabled = question.disabled = consent.disabled = true;
   stop.disabled = false;
+  stop.focus();
   state.textContent = 'Connecting to OpenAI Realtime…';
   call.timer = setTimeout(() => finish(call, 'Connection timed out.'), 20000);
   try {
     await context.resume();
+    if (active !== call) return;
     if (context.sampleRate !== 24000) throw Error('24 kHz sampling is unavailable.');
     const ticket = await getTicket(call);
     if (active !== call) return;

@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--ink:#173a36;--muted:#536e69;--leaf:#096a55;--line:#d9e6df;--pale:#e6f5ee;--paper:#f7faf8;color:var(--ink);background:var(--paper);font:16px/1.48 "Segoe UI",system-ui,sans-serif}
+:root{color-scheme:light;--ink:#173a36;--muted:#536e69;--leaf:#096a55;--line:#d9e6df;--pale:#e6f5ee;--paper:#f7faf8;color:var(--ink);background:var(--paper);font:16px/1.48 "Segoe UI",system-ui,sans-serif}
 body,h1,h2,p{margin:0}
 button,input,a{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;padding:0;min-height:44px;font-weight:680}

@@ -111,18 +111,28 @@ window.WeeklyStudent=(()=>{
     return update;
   }
 
-  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
+  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress,dailyEvidence}={}){
     stop();
-    const api=cloud.weekly(course());
+    const api=cloud.weekly(course()),owner=cloud.code;
     const panel=add(app,'section','wk wk-student');
-    let page=0,busy=false,dirty=false,editor;
+    let page=0,busy=false,dirty=false,editor,lesson;
     const active=token=>panel.isConnected&&token===page;
+    // Private practice belongs to this visit to Weekly assignments. A new
+    // submission, prompt or teacher check must never inherit an old attempt.
+    const practice=new Map();
+    function practiceFor(s,i,receipt,key){
+      const slot=JSON.stringify([s.course,W.key(s),i,receipt.stage||'assignment']);
+      const signature=JSON.stringify([receipt.version,receipt.received,s.questions[i],s.maxima[i],receipt.prompt,key]);
+      if(practice.get(slot)?.signature!==signature)practice.set(slot,{signature});
+      return practice.get(slot);
+    }
     guard=()=>!busy&&(!dirty||window.confirm('Leave without saving these changes? Saved drafts and submissions will stay in your account.'));
     function warn(event){if(dirty||busy){event.preventDefault();event.returnValue='';}}
     window.addEventListener('beforeunload',warn);
-    dispose=()=>{page++;editor?.stop();window.removeEventListener('beforeunload',warn);};
+    dispose=()=>{page++;practice.clear();lesson?.remove();editor?.stop();window.removeEventListener('beforeunload',warn);};
     const leave=()=>{if(prepareLeave()){stop();back();}};
     function show(){
+      if(lesson){lesson.remove();lesson=null;panel.hidden=false;}
       page++;editor?.stop();editor=null;panel.replaceChildren();busy=dirty=false;
       return page;
     }
@@ -270,9 +280,12 @@ window.WeeklyStudent=(()=>{
           add(model,'p','wk-sub','Compare each step. Which step would you change?');
           if(t.practice){
             add(model,'p','wk-kicker','NEXT · '+W.focuses[course()][t.practice]);
-            action(model,'Start guided practice',()=>{
-              if(!active(token))return;
-              show();window.WeeklyPractice.mount(panel,course(),t.practice,()=>openCheck(s,t));
+            const session=practiceFor(s,t.question,t,t.practice);
+            action(model,session.step?'Resume practice':'Start guided practice',()=>{
+              if(!active(token)||cloud.code!==owner||course()!==s.course)return;
+              const view=show();
+              window.WeeklyPractice.mount(panel,course(),t.practice,()=>openCheck(s,t),
+                '‹ Worked answer',null,session,()=>active(view)&&cloud.code===owner&&course()===s.course);
             },true);
           }
         }else add(panel,'p','wk-sub','Your teacher will check your method. Your homework mark stays the same.');
@@ -350,15 +363,81 @@ window.WeeklyStudent=(()=>{
         action(panel,'Retry',()=>load(s));
       }
     }
-    function history(s,versions,editing){
+    // Match only released marks to independent examples. Keep the receipt in
+    // place, including expanded versions and any original question images.
+    async function offerPractice(row,note,s,i,token,version){
+      const after=version.feedback.returnedDay;
+      const targets=window.WeeklyTargets;
+      const current=()=>active(token)&&row.isConnected&&cloud.code===owner&&course()===s.course;
+      if(!current()||!targets?.guided||!window.WeeklyPractice?.mount)return;
+      let key;
+      try{key=await targets.guided(s.course,s.questions[i],s.maxima[i]);}catch{return;}
+      if(!current())return;
+      // A related trace is not evidence of solving the assigned Python task.
+      // Match Daily against the original prompt, even when a lesson is shared.
+      if(dailyEvidence&&Number.isInteger(after)){
+        try{
+          const target=key&&!window.WeeklyPython?.match(s.course,s.questions[i])
+            ?key:await targets.identify(s.course,s.questions[i]);
+          if(!current())return;
+          if(target&&targets.expectedMarks(s.course,target)===s.maxima[i]){
+            const report=dailyEvidence(s.course,target,after);
+            const text={
+              independent:'Correct without a hint',retained:'Two different examples solved without hints on separate days',
+              miss:'Missed on the first try',helped:'Correct with a hint',unknown:'Correct · Hint use unknown'
+            }[report?.status];
+            if(text&&report.day>after){
+              const date=new Date(report.day*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+              const good=report.status==='independent'||report.status==='retained';
+              note.className='wk-daily-result'+(good?' wk-independent':'');
+              add(note,'span','','Daily follow-up · '+date);
+              add(note,'strong','',report.title?report.title+' · '+text:text);
+              note.hidden=false;
+            }
+          }
+        }catch{/* Missing Daily evidence must never block a released lesson. */}
+      }
+      if(!current())return;
+      const code=key?null:window.WeeklyCodePractice?.find(s.course,s.questions[i],s.maxima[i]);
+      if(!key&&!code)return;
+      row.className='wk-bar';
+      const number='Q'+(i+1);
+      const session=practiceFor(s,i,version,key||code.title);
+      function label(){
+        button.textContent=session.step?'Resume practice':'Practise this skill';
+        button.setAttribute('aria-label',button.textContent+' for '+number+' · '+(code?.title||W.focuses[s.course][key]));
+      }
+      const button=action(row,'Practise this skill',()=>{
+        if(!current()||lesson)return;
+        panel.hidden=true;
+        const tutor=lesson=add(app,'section','wk wk-student');
+        window.WeeklyPractice.mount(tutor,s.course,key,()=>{
+          if(!current()||lesson!==tutor)return;
+          tutor.remove();lesson=null;panel.hidden=false;
+          label();
+          button.focus({preventScroll:true});
+          button.scrollIntoView({block:'center'});
+        },'‹ Back to '+number,code,session,()=>current()&&lesson===tutor);
+      });
+      label();
+    }
+    function history(s,versions,editing,allowPractice=false){
       for(const v of versions.slice().reverse()){
         const box=add(panel,'details','wk-box');
         const f=v.feedback;
         add(box,'summary','',W.receipt(s,v)+(f?' · '+W.score(s,f):' · Awaiting feedback'));
         box.open=v===versions.at(-1)&&!editing;
         if(f?.comment)add(box,'p','wk-notice wk-text',f.comment);
+        const returned=allowPractice&&v===versions.at(-1)&&W.feedback(s,f);
         s.questions.forEach((q,i)=>{
-          add(box,'h3','','Q'+(i+1)+(f?' · '+f.marks[i]+' / '+s.maxima[i]:''));
+          const missed=returned&&f.marks[i]<s.maxima[i];
+          const row=missed?add(box,'div'):box;
+          add(row,'h3','','Q'+(i+1)+(f?' · '+f.marks[i]+' / '+s.maxima[i]:''));
+          if(missed){
+            const note=add(box,'p','wk-sub');
+            note.hidden=true;
+            offerPractice(row,note,s,i,page,v);
+          }
           add(box,'p','wk-text',q);
           window.G11Revision?.original(box,s,i);
           add(box,'pre','wk-answer',v.answers[i]);
@@ -400,7 +479,7 @@ window.WeeklyStudent=(()=>{
             if(draft)add(box,'pre','wk-answer',draft.answers[i]||'No answer');
           });
         }
-        history(s,versions,false);
+        history(s,versions,false,s.week>=2&&!draft&&!local&&!revise);
         action(panel,'Refresh weeks',list);return;
       }
       const intro=add(panel,'div','wk-notice');

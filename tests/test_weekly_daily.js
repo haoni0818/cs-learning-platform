@@ -144,6 +144,105 @@ test('a paused chapter check keeps its exact prompt, even for a single-variant h
     assert.equal(choose(x).index,3);
   }finally{window.GuestRecall=real;}
 });
+test('an independent result in bits cannot close a bytes review or substitute for a KiB conversion',t=>{
+  const real=window.GuestRecall,focus=window.PaperFocus;
+  t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
+  // On the original bank supply the two capabilities from the expanded
+  // bank. In the combined build exercise its actual log validator.
+  if(!real.size||real.size(14)<24){
+    window.GuestRecall={...real,size:id=>id===14?24:13};
+    window.PaperFocus={...focus,complete:rows=>rows?.length===1&&rows[0].id===14&&
+      rows[0].total===1&&[16,17].includes(rows[0].index)};
+  }
+  const x=example();
+  x.topics=structuredClone(topics);
+  x.topics[0].skills[0].items.length=13;
+  x.topics[3].skills[2].items=Array(24).fill({prompt:'Pixel data'});
+  x.plan.ids=[0,5,14];
+  x.rows[0].returnedDay=today-6;
+  record(x,3,14,16);
+  record(x,2,14,17);
+  x.rows[0].key='pixels1';
+  assert.equal(evidence(x).status,'retained');
+  assert.equal(choose(x),null);
+  x.rows[0].key='bits1';
+  assert.equal(evidence(x).status,'none');
+  const b=choose(x);
+  assert.equal(b.id,14);assert(b.index>=20&&b.index<=23);
+  x.rows[0].key='kib1';
+  const k=choose(x);
+  assert.equal(k.id,0);assert(k.index>=9&&k.index<=12);
+  x.topics[0].skills[0].items.length=9;
+  assert.equal(choose(x),null);
+});
+test('new storage examples count for the matching weekly operation and prevent a redundant assignment',t=>{
+  const real=window.GuestRecall,focus=window.PaperFocus;
+  // The original build predates these indices. Only simulate its missing
+  // size and index bounds here. Installed 17/32 banks use the real validator.
+  if(real.size?.(14)!==32||real.size(0)!==17){
+    t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
+    const size=id=>id===0?17:id===14?32:16;
+    window.GuestRecall={...real,size};
+    window.PaperFocus={...focus,complete:rows=>rows.every(r=>r.index<size(r.id))&&
+      focus.complete(rows.map(r=>r.id===0||r.id===14?{...r,index:0}:r))};
+  }
+  for(const [key,id,first,next,other] of [
+    ['pixels1',14,16,24,28],['bits1',14,20,28,24],['kib1',0,9,13,15]
+  ]){
+    const x=example();
+    x.plan.ids=[0,5,14];
+    x.topics=structuredClone(topics);
+    x.topics[Math.floor(id/4)].skills[id%4].items=Array(window.GuestRecall.size(id)).fill({prompt:'File size'});
+    x.rows[0]={week:3,number:2,returnedDay:today-6,key};
+    for(const [ago,index] of [[4,first],[2,next]]){
+      record(x,ago,id,index);
+      x.state.logs[today-ago].push({id:1,index:0,correct:true,hintUsed:false},{id:9,index:1,correct:true,hintUsed:false});
+    }
+    assert.equal(evidence(x).status,'retained',key);
+    assert.equal(evidence(x).day,today-2);
+    assert.equal(choose(x),null,key);
+    const latest=x.state.logs[today-2][0];
+    latest.index=other;
+    assert.equal(evidence(x).day,today-4);
+    const assigned=choose(x);
+    assert.equal(assigned.id,id);
+    assert.notEqual(assigned.index,other);
+    latest.index=next;
+    latest.correct=false;
+    assert.equal(evidence(x).status,'miss');
+    latest.correct=true;latest.hintUsed=true;
+    assert.equal(evidence(x).status,'helped');
+    x.state.skillMisses={[id]:[0,1,2,3].map(n=>({index:first+n,corrected:false}))};
+    const fresh=choose(x);
+    assert.equal(fresh.id,id);
+    assert.ok(fresh.index>next&&fresh.index<next+4&&fresh.index!==other);
+  }
+});
+test('a new homework suggestion cannot spend a reserved check or relabel the earlier retry as fresh',()=>{
+  const x=example();
+  const candidates=window.WeeklyTargets.targets('g11','signed1')[0].indices;
+  const spare=candidates.at(-1),retry=candidates[1],other=candidates[2];
+  x.state.checkSeen={6:candidates.filter(i=>i!==spare)};
+  const before=JSON.stringify(x);
+  const due=today+1;
+  window.ChapterReview={practiceIndex(state,id,d,bank,i,options){
+    assert.equal(state,x.state);assert.equal(bank,x.topics);
+    assert.equal(id,6);assert.equal(options.daily,true);
+    return d<due&&i===spare?retry:i;
+  }};
+  try{
+    assert.equal(choose(x),null);
+    assert.equal(JSON.stringify(x),before);
+    x.state.checkSeen[6]=x.state.checkSeen[6].filter(i=>i!==other);
+    assert.equal(choose(x).index,other);
+    x.state.checkSeen[6].push(other);
+    x.today=due;
+    assert.equal(choose(x).index,spare);
+    x.plan.pick=5;
+    assert.equal(choose(x),null);
+  }finally{delete window.ChapterReview;}
+});
+
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();
   x.state.reviews={0:{day:today-1,stage:0,due:today,sourceItem:0,lastItem:0}};
@@ -255,6 +354,125 @@ test('G12 preserves a Paper 3 example and avoids reusing a paused Python concept
   assert.equal(choose(x),null);
   x.state.sessions={};x.plan.due=[92];
   assert.equal(choose(x),null);
+});
+
+function setterReview(key,expanded=true){
+  // Deliberately reorder the parallel prompts. The bank, not the item
+  // number, identifies which examples cover the same operation.
+  const ops=expanded?[0,1,2,3,3,2,1,0,1,3,2,0,3,2,1,0]:[0,1,2,3];
+  const client={GuestNetworks:{...window.GuestNetworks,topics:Array(18),
+    variantCount:id=>id===86?ops.length:4,
+    choiceLabel:(id,i)=>id===86&&ops[i]===3?'Testing boundary values':undefined,
+    programmingOperation:expanded?((id,i)=>id===86?ops[i]:undefined):undefined}};
+  for(const f of ['recall','paper-focus','weekly-targets','weekly-daily'])vm.runInNewContext(src(f),{window:client});
+  const {complete}=client.PaperFocus;
+  // The older validator only knows the four original item positions.
+  if(expanded&&!complete([{id:86,index:4,total:1,correct:true}])){
+    client.PaperFocus={...client.PaperFocus,complete:rows=>complete(rows?.map(r=>({...r,index:ops[r.index]})))};
+  }
+  const x=example();
+  x.course='g12';x.state.chapter=3;x.rows[0]={week:4,number:1,key,returnedDay:today-7};
+  x.plan.ids=[60,92,337];x.topics=topics.slice();
+  x.topics[21]={skills:[{},{},{items:ops.map(()=>({prompt:'Setter'}))}]};
+  return {x,next:()=>client.WeeklyDaily.choose(x),
+    report:()=>client.WeeklyDaily.evidence('g12',key,x.state,today-7,today)};
+}
+test('a missed or assisted setter boundary check requires fresh independent boundary checks',()=>{
+  for(const key of ['py-setter','keep1','py-bookmark']){
+    for(const helped of [false,true]){
+      const {x,next,report}=setterReview(key);
+      record(x,6,86,3,helped,helped);
+      record(x,5,86,0);
+      record(x,4,86,1);
+      const before=JSON.stringify(x);
+      assert.equal(report().status,helped?'helped':'miss');
+      assert.equal(report().title,'Testing boundary values');
+      assert.equal(report().day,today-6);
+      const first=next();
+      assert.equal(first.slot,1);
+      assert.ok([4,9,12].includes(first.index));
+      assert.equal(JSON.stringify(x),before);
+      record(x,3,86,first.index);
+      record(x,2,86,2);
+      assert.equal(report().status,'independent');
+      const second=next();
+      assert.ok([4,9,12].includes(second.index));
+      assert.notEqual(second.index,first.index);
+      x.plan.due=[92];assert.equal(next(),null);x.plan.due=[];
+      record(x,1,86,second.index);
+      assert.equal(report().status,'retained');
+      assert.equal(report().title,undefined);
+      assert.equal(next(),null);
+    }
+  }
+});
+test('a second setter gap cannot mask an unresolved one or borrow its passes',()=>{
+  const {x,next,report}=setterReview('py-setter');
+  record(x,6,86,3,false);
+  record(x,5,86,0,false);
+  record(x,4,86,7);
+  record(x,3,86,11);
+  assert.equal(report().status,'miss');
+  assert.equal(report().day,today-6);
+  assert.ok([4,9,12].includes(next().index));
+  x.state.checkSeen={86:[4,9,12]};
+  assert.equal(next(),null);
+  delete x.state.logs[today-4];
+  assert.equal(report(),null);
+});
+test('unaltered setter passes and a four-item bank keep existing homework evidence',()=>{
+  for(const expanded of [true,false]){
+    const {x,next,report}=setterReview('py-setter',expanded);
+    if(!expanded)record(x,6,86,3,false);
+    record(x,5,86,0);record(x,3,86,1);
+    assert.equal(report().status,'retained');
+    assert.equal(next(),null);
+  }
+});
+
+test('the installed G12 traces replace one programming slot and retain the two later successes',()=>{
+  const w={};
+  const early=JSON.stringify(Array.from({length:18},()=>({
+    cards:Array(4).fill({}),skills:Array.from({length:3},()=>({items:Array(4).fill({prompt:'Example'})}))
+  })));
+  const data=readFileSync(__dirname+'/../bank_data/exam_points_v1.json','utf8');
+  for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
+    'exam-points','networks','recall','paper-focus','weekly-targets','weekly-daily']){
+    vm.runInNewContext(src(name).replace('/*NETWORK_TOPICS*/[]',early).replace('/*EXAM_BANK*/null',()=>data),{window:w});
+  }
+  const daily=w.WeeklyDaily,bank=topics.slice(0,6).concat(w.GuestNetworks.topics);
+  const installed=JSON.parse(data).topics.length>20;
+  for(const [key,id] of Object.entries({'py-walk':352,'py-binary':353,'py-recursive':354,'py-queue':356,
+    'py-stack':357,'py-collection':360,'py-inheritance':361,'py-polymorphism':362})){
+    const x=example();
+    x.state.chapter=3;x.course='g12';x.topics=bank;
+    const after=today-6;
+    x.rows=[{week:4,number:1,returnedDay:after,key}];
+    x.plan.ids=[60,84,336];
+    const first=daily.choose(x);
+    if(!installed){assert.equal(first,null);continue;}
+    assert.equal(first.id,id);
+    assert.equal(first.slot,1);
+    assert.equal(first.reason,'Week 4 · Q1 · Homework review');
+    assert.ok(bank[Math.floor(id/4)].skills[id%4].items[first.index].prompt);
+    x.plan.due=[84];assert.equal(daily.choose(x),null);x.plan.due=[];
+    const record=(day,index)=>{
+      x.state.days.push(day);
+      x.state.logs[day]=[60,id,336].map(n=>({id:n,index:n===id?index:0,total:3,correct:true,hintUsed:false}));
+    };
+    record(today-5,first.index);
+    const second=daily.choose(x);
+    assert.equal(second.id,id);
+    assert.notEqual(second.index,first.index);
+    record(today-2,second.index);
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'retained');
+    assert.equal(daily.choose(x),null);
+    x.state.logs[today-2][1].hintUsed=true;
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'helped');
+    const third=daily.choose(x);
+    assert.equal(third.id,id);
+    assert.equal(new Set([first.index,second.index,third.index]).size,3);
+  }
 });
 test('session cleanup keeps the pinned numeric skill only, never grades or the reason',()=>{
   const daily={day:today,ids:[0,5,6],pos:0,results:[],variants:{6:10},weeklySkill:6,
