@@ -43,6 +43,7 @@ def init(path, questions=None, taxonomy=None):
         if taxonomy:mastery.load_catalog(c,taxonomy)
 
 def submit(path, learner, question_id, answer, help_report="unknown", *, structured=None, activity_id=None, draft_revision=None):
+    if not isinstance(question_id,str) or (activity_id is not None and not isinstance(activity_id,str)):raise ValueError('Unknown question')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         if not c.execute('SELECT 1 FROM questions WHERE id=?',(question_id,)).fetchone(): raise ValueError('Unknown question')

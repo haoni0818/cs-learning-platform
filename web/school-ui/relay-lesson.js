@@ -27,7 +27,7 @@ window.RelayLesson=(()=>{
       const set=await api('/v1/community/lesson');
       if(!hint.isConnected||leaving)return;
       const n=progress(set);
-      hint.textContent=source(set)+' · '+(n===3?'Your turn to write a question':n?'Practised '+n+'/3 · Continue':'Study three, write one');
+      hint.textContent=source(set)+' · '+(n>=3?'Your turn to write a question':n?'Practised '+n+'/3 · Continue':'Study three, write one');
     }catch{/* The board itself offers retry. */}
   }
   function show(lead,d,teacher,actions){
@@ -58,7 +58,7 @@ window.RelayLesson=(()=>{
     if(teacher){
       start=button(bar,cls+'ls-config',set.source==='teacher'?'Manage cards':'Select class cards',actions.select,'adjustments-horizontal');
     }else{
-      start=button(bar,cls+'ls-play',n===3?'Practise again':n?'Continue · '+n+'/3':'Start',()=>actions.play(start),'stack-2');
+      start=button(bar,cls+'ls-play',n>=3?'Practise again':n?'Continue · '+n+'/3':'Start',()=>actions.play(start),'stack-2');
     }
     if(!next)return;
     if(primary){

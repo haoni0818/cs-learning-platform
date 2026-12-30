@@ -155,13 +155,15 @@ window.PeerCheck=(()=>{
       return;
     }
     add(block,'h3','','Last 28 days · Valid checks');
+    const whole=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    const assessed=whole(d.assessed),passed=Math.min(assessed,whole(d.passed));
     const grid=box(block,'pc-metrics');
-    for(const [n,s] of [[d.learners,'Students'],[d.assessed,'First attempts'],[d.passed,'Passed first try']]){
+    for(const [n,s] of [[whole(d.learners),'Students'],[assessed,'First attempts'],[passed,'Passed first try']]){
       const field=box(grid,'pc-field');add(field,'strong','',String(n));add(field,'span','',s);
     }
-    const bar=add(block,'progress','pc-bar');bar.max=d.assessed;bar.value=d.passed;
+    const bar=add(block,'progress','pc-bar');bar.max=Math.max(1,assessed);bar.value=passed;
     bar.setAttribute('aria-label','First attempt pass rate');
-    add(block,'p','',d.passed+' / '+d.assessed+' passed · '+(d.assessed?d.passed*100/d.assessed:0).toFixed(1)+'%');
+    add(block,'p','',passed+' / '+assessed+' passed · '+(assessed?passed*100/assessed:0).toFixed(1)+'%');
   }
   function student(p,d){
     const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'):[];
