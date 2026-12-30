@@ -57,23 +57,118 @@
   function entry(state, id) {
     const rows = state?.reviews;
     if (!map(rows) || !Object.hasOwn(rows, id)) return null;
-    const row = rows[id];
+    return validReview(id,rows[id]);
+  }
+
+  function validReview(id,row){
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
-        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
+        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day) || row.day>=3000000) return null;
     const due = row.stage === intervals.length ? null : row.assisted === true ? deferHoliday(row.day + 1) : nextWeekDue(row.day);
     const legacy = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due || legacy === row.due ? row : null; // legacy rows keep their stored date
   }
 
+  // Before a bank gained parallel examples a review could ask about a
+  // different operation. Keep its history and dates, but do not attribute
+  // those answers to the original miss. Only consider bounded public IDs.
+  // The old choice and trace banks had exactly four items. Added
+  // numerical variants have always belonged to separate operations.
+  const originalPair=(id,row,i)=>id>=24&&row.sourceItem<4&&i<4;
+  function mixedHistory(id,row){
+    if(!row||id<24)return false;
+    const other=i=>variant(id,i)&&originalPair(id,row,i)&&!sameOperation(id,row.sourceItem,i);
+    return other(row.lastItem)||(Array.isArray(row.used)&&row.used.length<size(id)&&row.used.some(other));
+  }
+
+  // Keep one entry in the Daily queue per skill. Within it, each distinct
+  // operation owns its dates and evidence. Ignore unregistered or duplicate
+  // operations. The largest published group has four operations.
+  function schedules(state,id){
+    const head=entry(state,id);
+    if(!head)return [];
+    const rows=[head];
+    if(Array.isArray(head.others)){
+      // The previous format stored only one schedule per skill. There
+      // can be at most one such mixed history, even after reordering.
+      for(const row of head.others.slice(0,3)){
+        if(validReview(id,row)&&(sameOperation(id,row.sourceItem,row.lastItem)||originalPair(id,row,row.lastItem))&&
+           !(mixedHistory(id,row)&&rows.some(r=>mixedHistory(id,r)))&&
+           !rows.some(r=>sameOperation(id,r.sourceItem,row.sourceItem)))rows.push(row);
+      }
+    }
+    return rows;
+  }
+
+  function pack(id,rows){
+    if(!rows.length)return;
+    // A tie keeps the existing queue order. Re-scheduled work goes to the
+    // back of its date so a second error cannot starve the first.
+    rows.sort((a,b)=>(a.due??Infinity)-(b.due??Infinity));
+    const [first,...rest]=rows.map(row=>{
+      const {day,stage,due,lastItem,sourceItem}=row;
+      const clean={day,stage,due,lastItem,sourceItem};
+      if(Array.isArray(row.used)){
+        const used=rotation(id,row,true);
+        if(used.length)clean.used=used;
+      }
+      if(row.assisted===true&&stage<intervals.length)clean.assisted=true;
+      if(verified(row)!==undefined&&!mixedHistory(id,row)){
+        if(row.passes===undefined)clean.independent=row.independent;
+        else {
+          // A malformed list must not become a legacy claim after cleaning.
+          const passes=operationPasses(id,row);
+          if(passes.length){
+            clean.independent=passes.length;
+            clean.passes=passes;
+          }
+        }
+      }
+      return clean;
+    });
+    if(rest.length)first.others=rest;
+    return first;
+  }
+  const cleanReview=(state,id)=>skill(id)?pack(id,schedules(state,id)):undefined;
+
   // Least recent first. Keep only public variant indices. Older rows know
   // only the last review and the original miss, which is never a new test.
-  function rotation(id, row) {
+  function rotation(id, row, history=false) {
     if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
     const list = Array.isArray(row.used) && row.used.length < size(id) ? row.used : [];
-    const used = new Set(list.filter(i=>variant(id,i) && sameOperation(id,row.sourceItem,i) &&
+    const relevant=i=>sameOperation(id,row.sourceItem,i)||(history&&originalPair(id,row,i));
+    const used = new Set(list.filter(i=>variant(id,i) && relevant(i) &&
       i!==row.sourceItem && i!==row.lastItem));
-    if (row.lastItem!==row.sourceItem&&sameOperation(id,row.sourceItem,row.lastItem)) used.add(row.lastItem);
+    if (row.lastItem!==row.sourceItem&&relevant(row.lastItem)) used.add(row.lastItem);
     return [...used];
+  }
+
+  // A registered operation can earn three distinct passes without its
+  // original question. Smaller banks retain their existing retry rules.
+  function tracksPasses(id,source){
+    // Use the same grouping as the picker. Numerical tasks and stack or
+    // queue traces may have operations without a choice-bank label.
+    let count=0,mixed=false;
+    for(let i=0;i<size(id);i++){
+      if(i===source)continue;
+      if(sameOperation(id,source,i))count++;
+      else mixed=true;
+      if(mixed&&count>=target)return true;
+    }
+    return false;
+  }
+
+  // Rotation includes hints and misses. Store only public indices that
+  // actually earned credit. Older rows can prove a complete set only
+  // when the independent count accounts for the entire rotation.
+  function operationPasses(id,row){
+    const count=verified(row);
+    if(!count||mixedHistory(id,row))return [];
+    const used=rotation(id,row);
+    if(row.passes===undefined)return used.length===count?used:[];
+    const ids=row.passes;
+    if(!Array.isArray(ids)||ids.length!==count||new Set(ids).size!==count||
+       !tracksPasses(id,row.sourceItem)||![...ids].every(i=>used.includes(i)))return [];
+    return ids.slice();
   }
 
   // An omitted hint flag is unknown on older clients. Only explicit false
@@ -82,12 +177,12 @@
     if (!map(state) || !skill(id) || !variant(id,itemIndex) || !natural(day) ||
         typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
         (assisted !== undefined && typeof assisted !== 'boolean')) return false;
-    const prior = entry(state, id);
-    if (prior && prior.day > day) return false;
+    const rows=schedules(state,id);
+    const prior=rows.find(row=>sameOperation(id,row.sourceItem,itemIndex));
+    if(day>=3000000||rows.some(row=>row.day>day))return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day || inHoliday(day) ||
-          !sameOperation(id,prior.sourceItem,itemIndex)) return false;
+      if (!prior || prior!==rows[0] || prior.due === null || prior.due > day || inHoliday(day)) return false;
     } else if (correct) {
       return false;
     }
@@ -95,7 +190,11 @@
     // A correct answer with help keeps earlier passes. Move to a fresh
     // variant tomorrow, even if the current interval is three or seven days.
     const helped = correct && assisted === true;
-    const stage = correct ? prior.stage + Number(!helped) : 0;
+    const tracked=prior?.due!=null&&tracksPasses(id,prior.sourceItem);
+    const passes=tracked&&correct?operationPasses(id,prior):[];
+    const repeat=tracked&&correct&&(itemIndex===prior.sourceItem||passes.includes(itemIndex));
+    const mixed=mixedHistory(id,prior);
+    const stage = correct ? (mixed?0:prior.stage) + Number(!helped&&!repeat) : 0;
     const due = stage === intervals.length ? null : helped ? deferHoliday(day + 1) : nextWeekDue(day);
     if (due !== null && !natural(due)) return false;
     if (!map(state.reviews)) state.reviews = {};
@@ -103,18 +202,62 @@
       day, stage, due, lastItem: itemIndex,
       sourceItem: scheduled ? prior.sourceItem : itemIndex,
     };
-    if (scheduled) {
+    if (scheduled || tracked) {
       const used = rotation(id, prior).filter(i=>i!==itemIndex);
+      // An ordinary miss restarts this pending operation. Its old source
+      // remains a seen example even when a different source takes over.
+      if(!scheduled&&prior.sourceItem!==itemIndex)used.unshift(prior.sourceItem);
       if (itemIndex!==next.sourceItem) used.push(itemIndex);
       if (used.length) next.used = used;
     }
     if (helped) next.assisted = true;
-    const passed = verified(prior);
+    const passed = mixed?undefined:verified(prior);
     if (assisted !== undefined || passed !== undefined) {
-      next.independent = correct ? (passed ?? 0) + Number(assisted === false) : 0;
+      next.independent = correct ? (passed ?? 0) + Number(assisted === false&&!repeat) : 0;
+      if(tracked&&correct&&passes.length===(passed??0)){
+        if(assisted===false&&!repeat)passes.push(itemIndex);
+        if(passes.length)next.passes=passes;
+      }
     }
-    state.reviews[id] = next;
+    state.reviews[id]=pack(id,[...rows.filter(row=>row!==prior),next]);
     return true;
+  }
+
+  function summary(id,row,day){
+    const {due,stage,lastItem}=row;
+    const status=due===null?'kept':due<=day&&!inHoliday(day)?'due':'waiting';
+    const item={id,due,stage,lastItem,status,day:row.day};
+    if(row.assisted===true&&due!==null)item.assisted=true;
+    if(verified(row)!==undefined&&!mixedHistory(id,row))item.independent=row.independent;
+    return item;
+  }
+
+  // After marking, the head may already refer to a different operation.
+  function forItem(state,id,index,day){
+    if(!skill(id)||!variant(id,index)||!natural(day))return;
+    const row=schedules(state,id).find(r=>sameOperation(id,r.sourceItem,index));
+    if(row)return summary(id,row,day);
+  }
+
+  // Older books may still contain a missed example after its schedule was
+  // overwritten. Offer practice without inventing a date or changing a mark.
+  function another(state,id,index,day){
+    if(!skill(id)||!variant(id,index)||!natural(day))return;
+    const track=forItem(state,id,index,day);
+    if(track&&track.status!=='kept')return;
+    const held=new Set([index,state.recent?.[id]]);
+    for(const s of Object.values(state.sessions||{})){
+      if(s?.cards||!Array.isArray(s?.ids)||!s.ids.includes(id))continue;
+      if(s.ids[s.pos]===id)held.add(s.item);
+      held.add(s.variants?.[id]);
+    }
+    const seen=new Set(wins(state,id));
+    for(const m of state.skillMisses?.[id]||[])seen.add(m.index);
+    const pool=Array.from({length:size(id)},(_,i)=>i)
+      .filter(i=>!held.has(i)&&sameOperation(id,index,i));
+    const fresh=pool.filter(i=>!seen.has(i));
+    const options=fresh.length?fresh:pool;
+    if(options.length)return options[(day+id)%options.length];
   }
 
   function queue(state, day) {
@@ -123,12 +266,7 @@
     for (const id of skillIds()) {
       const row = entry(state, id);
       if (!row) continue;
-      const {due, stage, lastItem} = row;
-      const status = due === null ? 'kept' : due <= day && !inHoliday(day) ? 'due' : 'waiting';
-      const item = {id, due, stage, lastItem, status, day: row.day};
-      if (row.assisted === true && due !== null) item.assisted = true;
-      if (verified(row) !== undefined) item.independent = row.independent;
-      rows.push(item);
+      rows.push(summary(id,row,day));
     }
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
@@ -147,16 +285,46 @@
     // Only take a legacy rotation when every distinct item is accounted
     // for by an independently passed stage, with no extra assisted tries.
     const review = entry(state,id);
-    const passed = verified(review);
-    const used = passed ? rotation(id,review) : [];
-    return used.length===passed ? used : [];
+    return operationPasses(id,review);
   }
-  const mastered = (state,id) => wins(state,id).length===target;
+  // A completed mixed schedule stays closed. Let ordinary practice
+  // demonstrate the missed operation without adding required check-ins.
+  function needsPractice(id,row,passed){
+    if(!row)return false;
+    const other=passed.some(i=>!sameOperation(id,row.sourceItem,i));
+    if(mixedHistory(id,row))return row.due!==null||passed.length<target||other;
+    return row.due!==null&&other&&tracksPasses(id,row.sourceItem);
+  }
+  function mastered(state,id,source){
+    const passed=wins(state,id);
+    const rows=schedules(state,id);
+    if(source!==undefined){
+      if(!variant(id,source))return false;
+      // The shared wins list may already be full of other operations.
+      const row=rows.find(r=>sameOperation(id,r.sourceItem,source));
+      if(mixedHistory(id,row))return !needsPractice(id,row,passed);
+      if(rows.length>1&&row)return row.due===null&&operationPasses(id,row).length===target;
+      return passed.length===target&&passed.every(i=>sameOperation(id,source,i));
+    }
+    return passed.length===target&&(rows.length<2||rows.every(row=>row.due===null))&&
+      !rows.some(row=>needsPractice(id,row,passed));
+  }
 
   function assess(state,id,index,correct,assisted) {
     if (!map(state) || !skill(id) || !variant(id,index) || typeof correct!=='boolean') return;
     const prior = wins(state,id);
-    if (correct && (assisted!==false || prior.includes(index) || prior.length===target)) return;
+    if (correct && (assisted!==false || prior.includes(index))) return;
+    if(correct&&prior.length===target){
+      const row=schedules(state,id).find(r=>sameOperation(id,r.sourceItem,index));
+      if(!row)return;
+      // A final scheduled pass can be recorded before or after assess.
+      const scheduled=tracksPasses(id,row.sourceItem)&&
+        (row.due!==null||operationPasses(id,row).includes(index));
+      if(!scheduled&&!mixedHistory(id,row))return;
+      const replace=prior.findIndex(i=>!sameOperation(id,index,i));
+      if(replace<0)return;
+      prior.splice(replace,1);
+    }
     if (!map(state.skillWins)) state.skillWins = {};
     state.skillWins[id] = correct ? prior.concat(index) : [];
   }
@@ -179,16 +347,27 @@
 
   function pick(state, id, day, count) {
     if (!skill(id) || !natural(day) || !natural(count) || !count || count>size(id)) return null;
-    const row = entry(state, id);
+    let row = entry(state, id);
+    const passed = wins(state,id);
+    if(row?.due===null)row=schedules(state,id).find(r=>needsPractice(id,r,passed))??row;
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
     // A trace of two independent objects cannot verify an aliasing mistake.
-    if(row&&row.due!==null&&count===size(id))
+    if(row&&(row.due!==null||needsPractice(id,row,passed))&&count===size(id)){
       choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
+      if(row.due===null){
+        const fresh=choices.filter(i=>i!==row.sourceItem&&!passed.includes(i));
+        if(fresh.length)choices=fresh;
+      }
+      if(tracksPasses(id,row.sourceItem)){
+        const passes=operationPasses(id,row);
+        const remaining=choices.filter(i=>i!==row.sourceItem&&i!==row.lastItem&&!passes.includes(i));
+        if(remaining.length)choices=remaining;
+      }
+    }
     // A three-item skill needs the original miss for the last independent
     // pass. Only revisit it once both alternative applications have passed.
     if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
-      const passed=wins(state,id);
       if(passed.length===2&&!passed.includes(row.sourceItem))return row.sourceItem;
     }
     // Last review, source and optional practice are separate exclusions.
@@ -204,7 +383,6 @@
       if (!fresh.length) return used.find(i=>choices.includes(i));
       choices = fresh;
     }
-    const passed = wins(state,id);
     const untested = choices.filter(i=>!passed.includes(i));
     if (untested.length) choices = untested;
     return choices[(day + id + (natural(tries) ? tries : 0)) % choices.length];
@@ -242,7 +420,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, sameOperation,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, sameOperation,cleanReview,forItem,another,
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
     assess, wins, mastered, mix, target, get networks(){return networks();}});

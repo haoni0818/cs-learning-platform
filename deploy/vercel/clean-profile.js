@@ -247,20 +247,11 @@ window.CleanProfile = (() => {
       const wins = own(state.skillWins,id);
       if (Array.isArray(wins) && wins.length<=3 && new Set(wins).size===wins.length &&
           wins.every(i=>int(i,size(id)))) (clean.skillWins ??= {})[id] = wins.slice();
-      const recent = own(state.recent,id), tries = own(state.tries,id), r = own(state.reviews,id);
+      const recent = own(state.recent,id), tries = own(state.tries,id);
       if (own(state.passed,id) === true) clean.passed[id] = true;
       if (int(recent,size(id))) clean.recent[id] = recent;
       if (int(tries,10000000)) clean.tries[id] = tries;
-      if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
-          (r.due === window.GuestRecall?.dueFor(r.day,r.stage,r.assisted) ||
-           r.due === window.GuestRecall?.legacyDueFor(r.day,r.stage,r.assisted))) {
-        clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
-        if (Array.isArray(own(r,'used'))) {
-          const used = window.GuestRecall.rotation(id,r);
-          if (used.length) clean.reviews[id].used = used;
-        }
-        evidence(clean.reviews[id],r);
-      }
+      set(clean.reviews,id,window.GuestRecall?.cleanReview?.(state,id));
       const previous = misses(own(state.skillMisses,id),id,true);
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;
     }

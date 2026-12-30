@@ -258,7 +258,7 @@
     if(renderedDay!==today)home();
     const upcoming=followRows().concat(reviewRows())
       .filter(row=>currentSkill(row.id)&&row.status!=='kept'&&!mastered(row.id))
-      .map(row=>({name:skillFor(row.id).name,due:row.due}))
+      .map(row=>({name:operationTitle(row.id,state.reviews?.[row.id]?.sourceItem),due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
       daily:state.sessions.daily||skillPlan(today,false).ids.length?
@@ -1861,7 +1861,11 @@
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
   const reviewRows=()=>window.GuestRecall.queue(state,day());
-  const reviewFor=id=>(followSkills.has(id)?followRows():reviewRows()).find(r=>r.id===id);
+  function reviewFor(id,index){
+    if(Number.isInteger(id)&&Number.isInteger(index)&&recall.forItem)return recall.forItem(state,id,index,day());
+    return (followSkills.has(id)?followRows():reviewRows()).find(r=>r.id===id);
+  }
+  const operationTitle=(id,index)=>networks.choiceLabel?.(id,index)||skillFor(id).name;
   function backToSaved(){
     openTab('saved');home();revealBook();
     app.querySelector('[data-tab=saved]')?.focus({preventScroll:true});
@@ -2142,7 +2146,9 @@
         row.dataset.skill=r.id;
         const line=add(row,'div','book-line');
         const copy=add(line,'div');
-        add(copy,'strong','',skill.name);
+        const reference=r.retry??source??misses[0]?.index;
+        const label=operationTitle(r.id,reference);
+        add(copy,'strong','',label);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
         const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>origin&(1<<i));
         if(labels.length)add(copy,'span','book-origin',labels.join(' · '));
@@ -2152,24 +2158,48 @@
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
-          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
+          const next=scheduled?undefined:recall.another(state,r.id,reference,day());
+          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled,
+            Number.isInteger(next)?{[r.id]:next}:undefined);
         });
-        b.setAttribute('aria-label',b.textContent+' · '+skill.name);
-        if(misses.length)missedExamples(row,r.id,misses);
+        b.setAttribute('aria-label',b.textContent+' · '+label);
+        if(misses.length)missedExamples(row,r.id,misses,undefined,reference);
       }
     }
   }
-  function missedExamples(row,id,misses,label){
+  function missedExamples(row,id,misses,label,reference){
     const reveal=add(row,'details');
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
+    const mixed=new Set(misses.map(m=>operationTitle(id,m.index))).size>1;
+    const primary=i=>Number.isInteger(reference)&&recall.sameOperation(id,reference,i);
+    if(mixed)misses.sort((a,b)=>Number(primary(b.index))-Number(primary(a.index)));
+    const shown=new Set();
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
+      let alternative;
+      if(mixed){
+        const title=operationTitle(id,m.index);
+        add(example,'strong','',title);
+        const track=reviewFor(id,m.index);
+        if(!shown.has(title)){
+          if(track)window.ReviewProgress.steps(example,track,when);
+          if(!primary(m.index))alternative=recall.another(state,id,m.index,day());
+        }
+        shown.add(title);
+      }
       terms(add(example,'p'),old.prompt);
       const actions=add(example,'div','book-line');
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
         rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
       });
+      if(Number.isInteger(alternative)){
+        const tryNew=button(actions,'small-btn','New example',()=>{
+          if(!row.isConnected)return;
+          rebuildSession('single',[id],'Review',[],false,true,{[id]:alternative});
+        });
+        tryNew.setAttribute('aria-label','New example · '+operationTitle(id,m.index));
+      }
       const solution=add(example,'details');
       add(solution,'summary','','Show solution');
       window.ExamLayout.answer(add(solution,'strong','',coach.display(old,old.answer)),old);
@@ -2317,9 +2347,17 @@
       session.variants[id]=session.item;
       save();
     }
-    if(!Number.isSafeInteger(session.item)||!skill.items[session.item]){
+    // A different session can advance this skill to its next operation.
+    // Never regrade or replace an item that already has a result.
+    const staleReview=scheduled&&!follow&&results.length===pos&&session.item!==undefined&&
+      !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,session.item);
+    if(staleReview||!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
+      if(staleReview){
+        (session.variants??={})[id]=session.item;
+        session.hintUsed=false;
+      }
       save();
     }
     const index=session.item;
@@ -2336,10 +2374,10 @@
       else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
-      const existing=reviewFor(id);
-      if(assessed&&right&&session.hintUsed===false){
-        const n=recall.wins(state,id).length;
-        if(n)add(block,'small','review-note mastery-note',n===recall.target?
+      const existing=reviewFor(id,index);
+      if(assessed&&right&&session.hintUsed===false&&!session.reviewed){
+        const n=recall.wins(state,id).filter(i=>recall.sameOperation(id,index,i)).length;
+        if(n&&(n<recall.target||mastered(id)))add(block,'small','review-note mastery-note',n===recall.target?
           'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
           'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
       }
@@ -2453,7 +2491,8 @@
         if(scheduled&&Number.isInteger(priorDay))
           window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
-        if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
+        if(scheduled&&(reviewFor(id)?.status!=='due'||
+           !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,index))){home();return;}
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
@@ -2566,8 +2605,8 @@
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));
       if(item&&typeof item.hintUsed==='boolean'){
         const box=add(end,'div','paper-check check-finish'+(item.hintUsed?'':' checked'));
-        add(box,'strong','',skillFor(item.id).name);
-        const due=item.scheduled&&reviewFor(item.id)?.due;
+        add(box,'strong','',operationTitle(item.id,item.index));
+        const due=item.scheduled&&reviewFor(item.id,item.index)?.due;
         const next=Number.isInteger(due)?' · Next review '+nextDate(due):'';
         add(box,'span','',(item.hintUsed?'Correct with a hint':'Recalled without a hint')+next);
       }
@@ -2638,10 +2677,11 @@
     if(missed.length){
       const follow=add(end,'div','end-reviews');
       for(const id of missed){
-        const item=reviewFor(id);
+        const index=session.history?.find(q=>q?.id===id)?.index??session.variants?.[id];
+        const item=reviewFor(id,index);
         if(!item)continue;
         const row=add(follow,'div');
-        add(row,'strong','',skillFor(id).name);
+        add(row,'strong','',operationTitle(id,index));
         add(row,'span','',when(item.due));
       }
     }
