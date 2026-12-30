@@ -87,6 +87,20 @@ test('guided retries require a saved correct result and an explicit action to ad
   unchanged();
 });
 
+test('History corrections identify each date without inventing a new first-try score',()=>{
+  const rows=['Fri 25 Dec','Sun 27 Dec'].map((sourceDate,id)=>({id,index:0,sourceDate,
+    correct:false,skill:{name:'Units'},item:{prompt:'Question '+id,format:'denary',answer:'2'}}));
+  const {get,active,submit,closed}=mount('fix',[],{fromWeek:true,rows,backLabel:'Back to History'});
+  assert.equal(get('.recap-caption'),undefined);
+  assert.equal(get('.recap-note').textContent,rows[0].sourceDate);
+  submit('2');active().onclick();
+  assert.equal(get('.recap-note').textContent,rows[1].sourceDate);
+  submit('2');
+  assert.equal(active().textContent,'Back to History');
+  active().onclick();
+  assert.equal(closed(),1);
+});
+
 test('end-of-round corrections keep quick checks inside the solution and return to the same results',()=>{
   const checks=[];
   const {active,get,calls,closed,submit,unchanged}=mount('fix',[0],{
