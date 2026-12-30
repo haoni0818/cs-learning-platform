@@ -33,7 +33,8 @@ CREATE INDEX IF NOT EXISTS teaching_episodes_scope ON teaching_episodes(learner,
 
 # Use only literal explicit requests for the deterministic demo, never emotion/tone.
 def requested(message):
-    action=DEMO_ACTIONS.get((message or '').strip().casefold().rstrip(' .!?。！？'))
+    if not isinstance(message,str):return None
+    action=DEMO_ACTIONS.get(message.strip().casefold().rstrip(' .!?。！？'))
     return {'explain':'direct_explanation','example':'worked_example','wait':'pause','stop':'pause','slow':'pace'}.get(action)
 
 def _rows(c,learner,kind):
@@ -135,7 +136,7 @@ def capture(c,learner,qid,seq,decision,now):
 
 def decide(path,episode_id,decision,actor):
     from platform_core import db
-    if decision not in ('confirmed','rejected') or not isinstance(actor,str) or not actor:raise ValueError('Invalid strategy review')
+    if decision not in ('confirmed','rejected') or not isinstance(actor,str) or not actor or not isinstance(episode_id,str):raise ValueError('Invalid strategy review')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         e=c.execute('SELECT learner,type_id FROM teaching_episodes WHERE id=?',(episode_id,)).fetchone()

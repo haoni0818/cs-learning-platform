@@ -5,8 +5,10 @@ window.DailyHistory=(()=>{
   const endpoint='/v1/daily-path/history';
   const english=value=>window.CSEnglish?.text?.(value)??value;
   const topic=t=>window.StudyPlan.topicName(t);
-  const date=(day,options={day:'numeric',month:'short'})=>
-    new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{...options,timeZone:'UTC'});
+  const date=(day,options={day:'numeric',month:'short'})=>{
+    const parsed=typeof day==='string'?new Date(day+'T00:00:00Z'):new Date(NaN);
+    return Number.isNaN(parsed.getTime())?'—':parsed.toLocaleDateString('en-GB',{...options,timeZone:'UTC'});
+  };
   const add=(host,tag,cls='',text)=>{
     const n=document.createElement(tag);
     if(cls)n.className=cls;
@@ -78,7 +80,7 @@ window.DailyHistory=(()=>{
     function dayStrip(data){
       const focused=dates.contains(document.activeElement);
       observer?.disconnect();dates.replaceChildren();
-      const days=data.days.filter(d=>d.attempted>0);
+      const days=(Array.isArray(data.days)?data.days:[]).filter(d=>d&&d.attempted>0);
       if(!days.length)return;
       const step=dir=>list.scrollBy({left:dir*list.clientWidth});
       const prev=button(dates,'dh-scroll','',()=>step(-1));
@@ -124,9 +126,9 @@ window.DailyHistory=(()=>{
       if(item.status==='replaced')add(label,'small','','Replaced after '+item.attempts+' tries');
       else if(item.attempts>1)add(label,'small','','Corrected on retry');
       else if(item.status==='passed'&&item.round>1)add(label,'small','','Correct');
-      const stem=item.stem||item.prompt;
+      const stem=typeof item.stem==='string'?item.stem:typeof item.prompt==='string'?item.prompt:'';
       add(article,'p','dh-prompt'+(stem.includes('\n')?' dh-code':''),stem);
-      if(item.stem&&item.options?.length){
+      if(item.stem&&Array.isArray(item.options)&&item.options.length){
         const options=add(article,'ol','dh-options');
         for(const choice of item.options)add(options,'li','',choice);
       }
