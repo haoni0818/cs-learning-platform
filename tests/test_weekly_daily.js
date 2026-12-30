@@ -90,6 +90,29 @@ test('on a mixed skill, only fresh examples of the marked operation can be used'
   x.planned={chapter:10,scope:x.state,weekPoints:[232,233,234],ids:[236,237,238]};
   assert.equal(choose(x),null);
 });
+test('after the original traces are used, Daily can only select a new trace of the assigned type',()=>{
+  const expanded={...window,GuestNetworks:{...window.GuestNetworks,variantCount:()=>8}};
+  for(const file of ['weekly-targets','weekly-daily'])vm.runInNewContext(src(file),{window:expanded});
+  for(const [key,pair] of [['stack1',[4,5]],['fifo1',[6,7]]]){
+    const x=example();
+    x.state.chapter=11;x.rows[0].key=key;x.plan.ids=[232,233,234];
+    x.topics=topics.slice();
+    x.topics[58]={skills:x.plan.ids.map(()=>({items:Array(8).fill({prompt:'Trace'})}))};
+    const seen=x.state.skillMisses={};
+    for(const id of x.plan.ids){
+      seen[id]=[0,1,2,3].map(index=>({index,corrected:false}));
+    }
+    for(const id of x.plan.ids){
+      for(let i=0;i<2;i++){
+        const next=expanded.WeeklyDaily.choose(x);
+        assert.equal(next.id,id);assert(pair.includes(next.index));
+        assert(!seen[id].some(row=>row.index===next.index));
+        seen[id].push({index:next.index,corrected:false});
+      }
+    }
+    assert.equal(expanded.WeeklyDaily.choose(x),null);
+  }
+});
 test('an independent response retires the transfer, a hint leaves a different question available',()=>{
   const x=example();
   x.rows[0].returnedDay=today-5;

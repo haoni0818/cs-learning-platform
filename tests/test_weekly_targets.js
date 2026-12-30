@@ -60,7 +60,13 @@ test('each variant exists in the built Daily bank and tests the selected operati
   for(const [course,keys] of Object.entries(supported))for(const key of keys){
     const groups=window.WeeklyTargets.targets(course,key);
     assert(groups.length,key);
-    assert.equal(JSON.stringify(groups),JSON.stringify(T.targets(course,key)));
+    const expected=T.targets(course,key);
+    for(const group of expected){
+      if(window.GuestNetworks.variantCount(group.id)!==8)continue;
+      if(key==='stack1')group.indices.push(4,5);
+      if(key==='fifo1')group.indices.push(6,7);
+    }
+    assert.equal(JSON.stringify(groups),JSON.stringify(expected));
     for(const {id,indices} of groups){
       const topic=Math.floor(id/4);
       assert.equal(window.GuestNetworks.notesChapter(null,topic),course==='g12'?20:key==='signed1'?1:10);
@@ -80,6 +86,20 @@ test('each variant exists in the built Daily bank and tests the selected operati
       }
     }
   }
+});
+
+test('the expanded bank adds only traces for the assigned operation, per installed skill',()=>{
+  const window=load(['weekly-targets']);
+  const indices=key=>Array.from(window.WeeklyTargets.targets('g11',key),t=>[t.id,...t.indices]);
+  const stack=[[232,1,3],[233,0,3],[234,0,2]],queue=[[232,0,2],[233,1,2],[234,1,3]];
+  for(const count of [4,6,8,9]){
+    window.GuestNetworks={variantCount:()=>count};
+    assert.deepEqual(indices('stack1'),count===8?stack.map(row=>[...row,4,5]):stack);
+    assert.deepEqual(indices('fifo1'),count===8?queue.map(row=>[...row,6,7]):queue);
+  }
+  window.GuestNetworks={variantCount:id=>id===232?8:4};
+  assert.deepEqual(indices('stack1'),[[232,1,3,4,5],stack[1],stack[2]]);
+  assert.deepEqual(indices('fifo1'),[[232,0,2,6,7],queue[1],queue[2]]);
 });
 
 test('no mutation of a future plan or substitution of a missing variant',()=>{
