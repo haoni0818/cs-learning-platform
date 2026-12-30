@@ -10,6 +10,7 @@ function previous(){
     append(el){el.parentNode=this;nodes.push(el);},querySelector(){return null;},
     focus(){},remove(){this.isConnected=false;},scrollIntoView(){}});
   const window={addEventListener(){},LocalProfiles:{id:'one'},WeekOne:{items:[]},GuestRecall:{recalledLater:()=>false},
+    PaperFocus:{variantLabel:()=>undefined},
     PromptDraft:{readChoice(meta,right,show){pending.push({meta,right,show});}},
     RepairCoach:{focusFeedback(){},step(){window.steps=(window.steps||0)+1;}}};
   const run={day:6,ids:[0,1,2],pos:1,results:[false],history:[{id:0,index:0,correct:false}]};
