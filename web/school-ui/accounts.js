@@ -189,7 +189,7 @@ window.Accounts = (() => {
     else lock(false);
   }
 
-  function invitation(container, result) {
+  function invitation(container, result, trigger) {
     const url=new URL('/?login=1',location.origin);
     url.hash=new URLSearchParams({invite:result.invite}).toString();
     const panel=text(container,'div','');
@@ -198,7 +198,8 @@ window.Accounts = (() => {
     meta.className='invite-meta';
     text(meta,'strong','Share only with this student');
     const expiry=new Date(result.expires_at);
-    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
+    const expiryTime=text(meta,'time',Number.isNaN(expiry.getTime())?'Expiry unavailable':
+      'Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
     if(!Number.isNaN(expiry.getTime()))expiryTime.dateTime=expiry.toISOString();
     const status=text(panel,'p','');
     status.setAttribute('role','status');
@@ -235,7 +236,7 @@ window.Accounts = (() => {
     }
     const close=text(meta,'button','Close');
     close.type='button';
-    close.addEventListener('click',()=>panel.remove());
+    close.addEventListener('click',()=>{panel.remove();trigger?.focus({preventScroll:true});});
   }
 
   function inviteControls(container,row) {
@@ -256,7 +257,7 @@ window.Accounts = (() => {
         const result=await api('/v1/teacher/invites','POST',{view:row.view,reset:registered});
         if (!inviteRule.test(result.invite)) throw Error();
         container.querySelector('.account-invite')?.remove();
-        invitation(container,result);
+        invitation(container,result,command);
         const nameBox=container.closest('.rv-person')?.querySelector('.roster-name');
         const status=nameBox?.querySelector('small');
         if (status) {
