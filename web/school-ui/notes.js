@@ -17,6 +17,16 @@ window.TopicNotes=(()=>{
     // Keep self-check attempts (and revealed answers) when the learner
     // switches section and comes back; show() rebuilds the page DOM.
     const attempts=new Map();
+    const pending=new Set(), visible=new Map();
+    let closed=false;
+    function active(){
+      if(closed)return false;
+      if(wrap.isConnected!==false&&!wrap.ownerDocument?.body?.hidden)return true;
+      // The notes page was replaced or the account was closed.
+      closed=true;
+      attempts.clear();pending.clear();visible.clear();
+      return false;
+    }
     const page=add(wrap,'div','tn-page');
     const chipButtons=data.sections.map(section=>{
       const chip=button(chips,section.number+'. '+section.title,'tn-chip',
@@ -25,8 +35,10 @@ window.TopicNotes=(()=>{
       return chip;
     });
     function show(section){
+      if(closed)return;
       chipButtons.forEach(c=>c.classList.toggle('tn-chip-on',
         Number(c.dataset.section)===section.number));
+      visible.clear();
       page.replaceChildren();
       // 1. Must-know card + direct practice.
       const head=add(page,'div','tn-head');
@@ -104,26 +116,48 @@ window.TopicNotes=(()=>{
         const input=add(item,'textarea','tn-attempt');
         input.maxLength=4000;input.autocomplete='off';
         input.value=attempts.get(id)?.attempt||'';
-        input.oninput=()=>attempts.set(id,{...attempts.get(id),attempt:input.value});
+        function remember(){
+          if(!active()||visible.get(id)!==refresh)return;
+          const answer=attempts.get(id)?.answer;
+          attempts.set(id,{attempt:input.value,answer});
+        }
+        input.oninput=remember;
         input.placeholder='Write your answer first…';
         input.setAttribute('aria-label','Your answer to: '+question);
         const reveal=button(item,'Show answer','tn-reveal',async()=>{
+          if(!active()||visible.get(id)!==refresh||pending.has(id)||attempts.get(id)?.answer)return;
           if(!input.value.trim()){input.focus();
             input.placeholder='Write something first — even a guess.';return;}
+          remember();
+          pending.add(id);
           reveal.disabled=true;
           try{
             const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
               {card_id:id,attempt:input.value.trim()});
-            const answer=result.answer||
+            if(!active())return;
+            // A reveal supplies the model answer only. Another section visit
+            // may already have changed or cleared the learner's attempt.
+            attempts.get(id).answer=result.answer||
               'No model answer for this check yet — compare your attempt '+
               'with the must-know card and explanation above.';
-            attempts.set(id,{attempt:input.value,answer});
-            add(item,'p','tn-answer',answer);
-            reveal.remove();
-          }catch{reveal.disabled=false;reveal.textContent='Try again';}
+          }catch{
+            if(!active())return;
+            attempts.get(id).failed=true;
+          }finally{
+            pending.delete(id);
+            visible.get(id)?.();
+          }
         });
-        const savedAnswer=attempts.get(id)?.answer;
-        if(savedAnswer){add(item,'p','tn-answer',savedAnswer);reveal.remove();}
+        function refresh(){
+          const savedAnswer=attempts.get(id)?.answer;
+          if(savedAnswer){add(item,'p','tn-answer',savedAnswer);reveal.remove();}
+          else{
+            reveal.disabled=pending.has(id);
+            if(attempts.get(id)?.failed)reveal.textContent='Try again';
+          }
+        }
+        visible.set(id,refresh);
+        refresh();
       };
       for(const card of section.cards)selfCheck(card.question,card.id,card.example);
       section.checks.forEach((row,i)=>
