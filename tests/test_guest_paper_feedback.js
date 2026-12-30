@@ -17,7 +17,7 @@ const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
   [ids[0]]:{mark:4,comment:''},[ids[1]]:{mark:2,comment:'<img> Check your units.'},
 }});
 
-async function mount(data,options={},store=new Map(),adapter){
+async function mount(data,options={},store=new Map(),adapter,tab){
   const events={};
   const localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],
     getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -42,6 +42,10 @@ async function mount(data,options={},store=new Map(),adapter){
   const createImageBitmap=async()=>({width:1,height:1,close(){}});
   vm.runInNewContext(focusSource,{window});
   vm.runInNewContext(receiptSource,{window});
+  if(tab){
+    Object.assign(window,tab);
+    vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window,TextEncoder});
+  }
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
     document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
@@ -248,6 +252,88 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(get('.pp-revise-question'),undefined);
   events.pagehide();
   assert.equal(get('.pp-teacher-note'),undefined);
+});
+
+function homeworkTab(){
+  const history={state:{homeworkChapter:2,fromMistakes:false},
+    replaceState(entry){this.state=structuredClone(entry);}};
+  const crypto={subtle:{digest:async(_,bytes)=>require('node:crypto').createHash('sha256').update(bytes).digest()}};
+  return {history,crypto,location:{hash:'#homework'}};
+}
+
+test('reload remembers the exact first-draft question without changing another saved answer',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[]},store=new Map();
+  const first=await mount(data,{},store,null,tab);
+  const field=first.get('.pp-answer');
+  field.value='private Q1';field.oninput();
+  const before=new Map(store);
+  const second=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  assert.match(second.get('.pp-heading').textContent,/Question 2 of 2/);
+  const reload=await mount(data,{},store,null,tab);
+  assert.match(reload.get('.pp-heading').textContent,/Question 2 of 2/);
+  assert.equal(reload.get('.pp-answer').value,'');
+  assert.deepEqual(store,before);
+  assert.equal(tab.history.state.homeworkChapter,2);
+  assert.doesNotMatch(JSON.stringify(tab.history.state),/private|9618_|CS-|Week 1/);
+  const unrelated=await mount(data,{profile:'CS-TESTUSER'},store,null,tab);
+  assert.match(unrelated.get('.pp-heading').textContent,/Question 1 of 2/);
+});
+
+test('returned revisions survive a reload but opening Versions and submitting both stop editing',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[version(1)],feedback:[returned()]},store=new Map();
+  const open=options=>mount(data,options,store,null,tab);
+  const one=await open({initialQuestion:ids[1]});
+  assert.equal(one.get('.pp-question-select').value,'1');
+  const feedback=await open();
+  assert.equal(feedback.get('.pp-submitted-answer').textContent,'second v1');
+  feedback.click('.pp-revise-question');
+  const field=feedback.get('.pp-answer');
+  field.value='private revision';field.oninput();
+  const editing=structuredClone(tab.history.state);
+  assert.doesNotMatch(JSON.stringify(editing),/private|9618_|CS-|Check your units/);
+  const reload=await open();
+  assert.equal(reload.get('.pp-answer').value,'private revision');
+  assert.equal(reload.get('.pp-previous-answer').querySelector('pre').textContent,'second v1');
+  assert.equal(data.versions.length,1);
+  reload.get('.pp-actions').querySelector('button').onclick();
+  reload.get('.pp-feedback-nav').querySelector('button').onclick();
+  const versions=await open();
+  assert.ok(versions.get('.pp-history'));
+  assert.equal(versions.get('.pp-answer'),undefined);
+  tab.history.state=editing;
+  const active=await open();
+  active.click('.primary');
+  await active.click('.primary');
+  assert.equal(data.versions[1].answers[ids[1]],'private revision');
+  tab.history.state=editing;
+  const submitted=await open();
+  assert.match(submitted.get('.pp-heading').textContent,/Submitted · Version 2/);
+  assert.equal(submitted.get('.pp-answer'),undefined);
+});
+
+test('explicit navigation, changed papers, conflicting drafts and blocked history take precedence',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[version(1)],feedback:[returned()]},store=new Map();
+  const one=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  one.click('.pp-revise-question');
+  const editing=structuredClone(tab.history.state);
+  const field=one.get('.pp-answer');
+  field.value='device edit';field.oninput();
+  const remote={base:1,current:ids[0],answers:{[ids[0]]:'elsewhere',[ids[1]]:'second v1'},stamp:'2026-12-16T00:00:00Z'};
+  const conflict=await mount({...data,accountDraft:remote},{},store,null,{...tab,PaperCompare:{render(){}}});
+  assert.equal(conflict.get('.pp-heading').textContent,'Compare drafts');
+  assert.equal(conflict.get('.pp-answer'),undefined);
+  const other=await mount(data,{initialQuestion:ids[0]},store,null,tab);
+  assert.equal(other.get('.pp-question-select').value,'0');
+  tab.history.state=editing;
+  const rearranged=await mount({...data,pack:{...pack,items:[...pack.items].reverse()}},{},store,null,tab);
+  assert.ok(rearranged.get('.pp-history'));
+  tab.history.state=editing;
+  const malformed=await mount(data,{initialQuestion:'9618_w24_13_q5'},store,null,tab);
+  assert.ok(malformed.get('.pp-history'));
+  tab.history.replaceState=()=>{throw Error('blocked');};
+  const blocked=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  blocked.click('.pp-revise-question');
+  assert.equal(blocked.get('.pp-answer').value,'device edit');
 });
 
 test('revision handoff resumes the next gap privately and finishing a draft does not send it',async()=>{
