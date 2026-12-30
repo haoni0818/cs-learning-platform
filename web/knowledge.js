@@ -11,7 +11,7 @@ function knowledgePanel(data,attempts){
  add(panel,el('h2','Teaching knowledge'),el('p',`${data.coverage.published}/${data.coverage.total} types published · ${data.coverage.draft_available} starter drafts available`),el('p','Draft cards are original teaching notes, not official mark schemes. Publish only after checking the syllabus and your own teaching materials. Cards never change marks.','muted'),label,body);
  if(!data.types.length){label.hidden=true;body.append(el('p','Import a classified question bank first.'));return panel;}
  const empty=()=>({summary:'',source:'Teacher-authored original notes',marking_notes:'',misconceptions:[{id:'',pattern:'',hint:'',explanation:'',transfer_check:''}]});
- let busy=0;
+ let busy=0,stale=false;
  // One knowledge write at a time per panel: concurrent Publish/Withdraw (or
  // switching type mid-write) used to refresh a detached panel and lose the
  // latest result or the teacher's edits in the newly opened type.
@@ -19,9 +19,9 @@ function knowledgePanel(data,attempts){
   const hadFocus=panel.contains(document.activeElement)?document.activeElement:null;
   panel.querySelectorAll('button,select,input,textarea').forEach(n=>{n.disabled=true;});
   try{return await fn(...args);}finally{busy--;
-   if(!busy&&panel.isConnected){panel.querySelectorAll('button,select,input,textarea').forEach(n=>{n.disabled=was.includes(n);});
+   if(!busy&&panel.isConnected){panel.querySelectorAll('button,select,input,textarea').forEach(n=>{n.disabled=stale&&n.tagName==='BUTTON'?true:was.includes(n);});
     if(hadFocus&&document.activeElement===document.body&&hadFocus.isConnected&&!hadFocus.disabled)hadFocus.focus({preventScroll:true});}}};
- async function refresh(tid){const updated=await api('/api/teacher-knowledge');const next=knowledgePanel(updated,attempts);
+ async function refresh(tid){let updated;try{updated=await api('/api/teacher-knowledge');}catch{stale=true;notice('Change saved, but the panel could not refresh. Reopen Teaching knowledge to see the latest version before making another change.');return;}const next=knowledgePanel(updated,attempts);
   const live=panel.isConnected?panel:document.querySelector('.knowledge-panel');
   if(!live)return;const hadFocus=live.contains(document.activeElement);live.replaceWith(next);const sel=next.querySelector('select');if([...sel.options].some(o=>o.value===tid)){sel.value=tid;sel.dispatchEvent(new Event('change'));}if(hadFocus&&document.activeElement===document.body)sel.focus({preventScroll:true});}
  function draw(){body.replaceChildren();const t=data.types.find(x=>x.type_id===select.value);if(!t)return;const rawCard=t.mined_draft?.card||t.published||t.draft;const card=rawCard&&typeof rawCard==='object'&&!Array.isArray(rawCard)?JSON.parse(JSON.stringify(rawCard)):empty();const status=t.active_version?`Published version ${t.active_version}`:t.latest_version?'Withdrawn · unpublished':'Unpublished';body.append(el('h3',status),miningPanel(t,attempts,()=>refresh(t.type_id),lock));

@@ -36,9 +36,10 @@ test('parts "more" button counts what is actually left', () => {
   assert.equal(Math.min(12, 13 - 12) + ' more', '1 more');
 });
 
-test('a successful paper image retry restores the view label', () => {
+test('a successful paper image retry shows the image with a Hide label', () => {
   const filter = school('paper-filter.js');
-  assert.match(filter, /qimg\.src = URL\.createObjectURL\(await r\.blob\(\)\);\s+viewBtn\.firstChild\.textContent = 'View question';/);
+  assert.match(filter, /qimg\.src = URL\.createObjectURL\(blob\);/);
+  assert.match(filter, /viewBtn\.firstChild\.textContent = 'Hide question';/);
 });
 
 test('chapter and question search accept leading zeros', () => {

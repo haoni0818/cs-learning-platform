@@ -17,8 +17,8 @@ const ui = name => readFileSync(path.join(__dirname, '../web/school-ui/', name),
 test('card-drafts save returns focus and shelf refresh restores draft button', () => {
   const src = ui('card-drafts.js');
   assert.match(src, /slot\.dataset\.draft=d\.id;/);
-  assert.match(src, /const origin=form\.contains\(document\.activeElement\)\?document\.activeElement:null;/);
-  assert.match(src, /const target=\[origin,copy,submit,title\]\.find\(n=>n\.isConnected&&!n\.disabled&&!n\.hidden\);/);
+  assert.match(src, /const focusOrigin=form\.contains\(document\.activeElement\)\?document\.activeElement:null;/);
+  assert.match(src, /const target=\[focusOrigin,copy,submit,title\]\.find\(n=>n\.isConnected&&!n\.disabled&&!n\.hidden\);/);
   const community = ui('community.js');
   assert.match(community, /const draftKey=draftFocus&&pane\.contains\(draftFocus\)\?/);
   assert.match(community, /pane\.querySelector\('\.df-resume,\.cs-search input'\)/);

@@ -44,6 +44,7 @@ def validate(card):
 
 def seeds():
     raw=json.loads((ROOT/'knowledge_seeds.json').read_text(encoding='utf8'))
+    if not isinstance(raw,dict):raise ValueError('Invalid knowledge seeds')
     return {k:validate(v) for k,v in raw.items()}
 
 def _db(path):

@@ -155,7 +155,7 @@ window.PaperFilter = (() => {
     viewBtn.type = 'button';
     icon(viewBtn, 'eye');
     viewBtn.addEventListener('click', async () => {
-      if (!qimg.hidden) { qimg.hidden = true; return; }
+      if (!qimg.hidden) { qimg.hidden = true; viewBtn.firstChild.textContent = 'View question'; return; }
       if (!qimg.src) {
         const hadFocus=document.activeElement===viewBtn;
         viewBtn.disabled = true;
@@ -163,8 +163,11 @@ window.PaperFilter = (() => {
           const r = await fetch('/v1/questions/' + encodeURIComponent(g.gid) + '/image',
             { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store' });
           if (!r.ok) throw new Error('unavailable');
-          qimg.src = URL.createObjectURL(await r.blob());
-          viewBtn.firstChild.textContent = 'View question';
+          const blob = await r.blob();
+          // Filter changed while loading: the card is gone, so do not pin
+          // a blob URL on a detached image that runList can never revoke.
+          if (!card.isConnected) return;
+          qimg.src = URL.createObjectURL(blob);
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;
@@ -175,6 +178,7 @@ window.PaperFilter = (() => {
         if (hadFocus&&document.activeElement===document.body)viewBtn.focus({preventScroll:true});
       }
       qimg.hidden = false;
+      viewBtn.firstChild.textContent = 'Hide question';
     });
 
     if (g.secondary) {

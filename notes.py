@@ -7,6 +7,7 @@ guest build. cn (teacher rationale) is stripped for everyone here;
 card answers are withheld until the student reveals after attempting
 the self-check question.
 """
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -184,12 +185,15 @@ def routes(principal, budget):
     async def notes(chapter: int, request: Request, who=Depends(principal)):
         await budget(request, who, 'notes', 60)
         try:
-            data = load(chapter)
+            # Reading/parsing/validating a whole chapter (and the public
+            # deep-copy strip) must not serialise the event loop for the
+            # whole class.
+            data = await asyncio.to_thread(load, chapter)
         except ValueError:
             raise HTTPException(503, 'Notes temporarily unavailable')
         if data is None:
             raise HTTPException(404, 'No notes for this chapter yet')
-        return public(data)
+        return await asyncio.to_thread(public, data)
 
     @router.post('/v1/notes/{chapter}/reveal')
     async def reveal(chapter: int, body: Reveal, request: Request,
@@ -198,7 +202,7 @@ def routes(principal, budget):
             raise HTTPException(422, 'Attempt the question first')
         await budget(request, who, 'notes-reveal', 120)
         try:
-            data = load(chapter)
+            data = await asyncio.to_thread(load, chapter)
         except ValueError:
             raise HTTPException(503, 'Notes temporarily unavailable')
         if data is None:

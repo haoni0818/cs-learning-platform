@@ -159,9 +159,11 @@ window.CardDrafts=(()=>{
         'Try the front alone. Check the details, units and answer.';
     }
     function update(){
-      if(!active)return;
+      // Track unsaved text even while the editor is inactive (topics failed
+      // to load): closing must still warn instead of silently discarding.
       if(original===null)original=key();
       dirty=key()!==original&&!!(revision||title.value.trim()||body.value.trim());
+      if(!active)return;
       const empty=!title.value.trim()&&!body.value.trim();
       save.disabled=busy||empty||conflict||!!(revision&&!dirty);
       copy.hidden=!conflict;copy.disabled=busy||empty;
@@ -170,7 +172,7 @@ window.CardDrafts=(()=>{
       assess();gate();
     }
     function input(){
-      if(!active)return;
+      if(!active&&!current())return;
       agree.checked=false;warn.textContent='';exit.hidden=true;update();
     }
     title.addEventListener('input',input);body.addEventListener('input',input);
@@ -189,7 +191,7 @@ window.CardDrafts=(()=>{
       const payload={...value(),revision:newCopy?0:revision};
       if(origin)payload.parent_id=origin.id;
       const enabled=[...form.elements].filter(n=>!n.disabled);
-      const origin=form.contains(document.activeElement)?document.activeElement:null;
+      const focusOrigin=form.contains(document.activeElement)?document.activeElement:null;
       enabled.forEach(n=>n.disabled=true);busy=true;exit.hidden=true;
       warn.textContent='';feedback('Saving…');
       let failure;
@@ -206,8 +208,8 @@ window.CardDrafts=(()=>{
           if(failure)interrupted(failure);
           // Saving disables the whole form, and a saved draft disables Save
           // itself: land back on the origin or the next usable control.
-          if(origin&&document.activeElement===document.body){
-            const target=[origin,copy,submit,title].find(n=>n.isConnected&&!n.disabled&&!n.hidden);
+          if(focusOrigin&&document.activeElement===document.body){
+            const target=[focusOrigin,copy,submit,title].find(n=>n.isConnected&&!n.disabled&&!n.hidden);
             target?.focus({preventScroll:true});
           }
         }
@@ -231,6 +233,7 @@ window.CardDrafts=(()=>{
       },
       toggle(ready){
         active=ready;
+        if(original===null)original=key();
         status.hidden=!ready;save.hidden=!ready;
         copy.hidden=!ready||!conflict;
         if(ready)update();

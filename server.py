@@ -31,6 +31,9 @@ def handler(default_db, port, gateway=None, identity=None):
     class_locks=defaultdict(RLock)
     demo_locks={role:RLock() for role in ROLES}
     class Handler(BaseHTTPRequestHandler):
+        # A stalled client must not pin a thread (and the class/role lock
+        # held while responding) forever; processing time is unaffected.
+        timeout=30
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
             b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
@@ -54,12 +57,12 @@ def handler(default_db, port, gateway=None, identity=None):
             except (KeyError,ValueError):return None
         def do_GET(self):
             try:self._get()
-            except (OSError,sqlite3.Error,RecursionError,ValueError,TypeError,KeyError):
+            except (OSError,sqlite3.Error,RecursionError,ValueError,TypeError,KeyError,AttributeError,IndexError,ZeroDivisionError):
                 try:self.respond(503,{'error':'Local service unavailable'})
                 except OSError:pass
         def do_POST(self):
             try:self._post()
-            except (OSError,sqlite3.Error,RecursionError):
+            except (OSError,sqlite3.Error,RecursionError,AttributeError,IndexError,ZeroDivisionError):
                 try:self.respond(503,{'error':'Local service unavailable'})
                 except OSError:pass
         def _get(self):
