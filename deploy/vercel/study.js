@@ -431,7 +431,12 @@
     const key=node.chapter>=13?3:node.chapter===1?1:node.chapter===2?2:node.chapter+1;
     if(key===1)delete state.chapter;else state.chapter=key;
     try{history.replaceState(null,'','#today');}catch{}
-    start('skills-'+node.topicIndex,node.topicIndex);
+    const topic=node.topicIndex,ordinary='skills-'+topic;
+    // Opening the same topic from the path must not start a parallel
+    // session that hides the learner's focus round and its hint history.
+    const slot=window.StudyResume?.topicKey(state,topics,topic,day())??
+      (pendingTopic()?.topic===topic&&!state.sessions[ordinary]?'focus':ordinary);
+    start(slot,topic);
   }
   const pastMisses=()=>Object.values(state.pastScores||{}).filter(([score,max])=>score<max).length;
   function openBank(focusId=null,from='today'){
@@ -1687,12 +1692,15 @@
       // The map spans both year groups. Follow the lesson or selected
       // course so an optional task cannot switch a G12 learner back to AS.
       const from=window.MasteryMap&&networks.notesChapter(scope.chapter);
-      const pathCandidate=window.MasteryMap?.pathCandidate(
+      // With a saved continuation under the map, a second optional topic
+      // competes with the exact question the learner can already resume.
+      const resuming=window.StudyResume?.find(state,topics,today);
+      const pathCandidate=!resuming&&window.MasteryMap?.pathCandidate(
         window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
         openPathTopic,{from,to:from>=13?20:12});
       if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
         (list.length||!daily.allDone))list.push(pathCandidate);
-      else if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
+      else if(!resuming&&!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
         title:'Choose a topic',cta:'Choose a topic',
         reason:'No Daily three is scheduled today — pick a topic to practise.',
         open:()=>choosePractice()});
