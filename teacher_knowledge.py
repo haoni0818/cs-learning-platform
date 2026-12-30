@@ -43,8 +43,13 @@ def validate(card):
     return {'summary':text(card['summary'],500),'misconceptions':out,'marking_notes':text(card['marking_notes'],1000),'source':text(card['source'],500)}
 
 def seeds():
-    raw=json.loads((ROOT/'knowledge_seeds.json').read_text(encoding='utf8'))
-    if not isinstance(raw,dict):raise ValueError('Invalid knowledge seeds')
+    # Bounded read: this runs on every dashboard load, so a replaced or
+    # oversize seed file must not be swallowed whole before validation.
+    with (ROOT/'knowledge_seeds.json').open('rb') as f:raw_bytes=f.read(1_000_001)
+    if len(raw_bytes)>1_000_000:raise ValueError('Invalid knowledge seeds')
+    try:raw=json.loads(raw_bytes.decode('utf-8'))
+    except (ValueError,UnicodeDecodeError,RecursionError):raise ValueError('Invalid knowledge seeds') from None
+    if not isinstance(raw,dict) or len(raw)>1000:raise ValueError('Invalid knowledge seeds')
     return {k:validate(v) for k,v in raw.items()}
 
 def _db(path):
@@ -63,6 +68,7 @@ def _require_type(c,tid):
 def publish(path,tid,card,expected_version,actor,*,seed_only=False):
     """Explicit publication; optimistic revision guards. Never updates questions or rubrics."""
     actor=text(actor,128);card=validate(card)
+    if not isinstance(tid,str):raise ValueError('Unknown question type')
     if seed_only and card!=seeds().get(tid):raise ValueError('External demo permits only bundled synthetic teaching cards')
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -98,7 +104,7 @@ def annotate(path,attempt_id,misconception_id,evidence,version,actor):
         try:published=validate(json.loads(card['payload']))
         except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
         if misconception_id not in {m['id'] for m in published['misconceptions']}:raise ValueError('Unknown misconception for this type')
-        if evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
+        if not isinstance(a['answer'],str) or evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
         c.execute('''INSERT INTO knowledge_annotations VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,type_id,version,misconception_id) DO UPDATE SET evidence=excluded.evidence,actor=excluded.actor,created=excluded.created,review_updated=excluded.review_updated''',(attempt_id,a['type_id'],version,misconception_id,evidence,actor,time.time(),a['updated']))
     return {'saved':True,'changes_marks':False}
 

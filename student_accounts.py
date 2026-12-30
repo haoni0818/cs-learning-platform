@@ -117,6 +117,10 @@ async def end_session(request,response):
     response.delete_cookie(COOKIE,path='/',httponly=True,secure=not local(request),samesite='strict')
 
 async def issue(db,request,response,tenant,learner):
+    # Serialize prune+insert per account (same lock as register/invite, and
+    # re-entrant within this transaction): concurrent logins must not each
+    # prune to four sessions and then all insert past the session cap.
+    await db.execute("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",tenant+"/"+learner)
     token=secrets.token_urlsafe(32)
     previous=request.cookies.get(COOKIE,'')
     if len(previous)==43 and previous.isascii():

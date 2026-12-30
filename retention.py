@@ -12,6 +12,8 @@ def schedule(events, now):
     extend it; early successes cannot push a due date back.
     All events are teacher-reviewed, so pending work never grants credit.
     """
+    if type(now) not in (int,float) or not math.isfinite(now):
+        raise ValueError('Invalid current time')
     seen=set();stage=-1;due=None
     # Corrupt events (non-finite/non-numeric created or ratio, unhashable
     # variant) are skipped, matching daily_progress, instead of crashing
@@ -27,7 +29,7 @@ def schedule(events, now):
     for e in sorted((e for e in events if valid(e)),key=order):
         if not e['ratio']>=.8:  # NaN is not a pass
             seen.clear();stage=-1;due=None;continue
-        if not e['independent'] or e['variant_id'] in seen:continue
+        if not e.get('independent') or e['variant_id'] in seen:continue
         seen.add(e['variant_id'])
         if stage<0 and len(seen)>=2:
             stage=0;due=e['created']+INTERVALS[stage]*DAY
@@ -41,13 +43,19 @@ def daily_progress(events,now,goal=2):
     # A non-positive goal would make the streak loop below spin forever.
     if type(goal) is not int or goal<1:
         raise ValueError('Daily goal must be a positive integer')
+    if type(now) not in (int,float) or not math.isfinite(now) or abs(now)>=253402300800:
+        raise ValueError('Invalid current time')
     today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
     days={}
     for e in events:
-        # A corrupt stored timestamp (inf/NaN/out of range) is skipped,
-        # not a crash for the whole progress view.
-        if e['independent'] and e['ratio']>=.8 and isinstance(e['created'],(int,float)) \
-                and math.isfinite(e['created']) and abs(e['created'])<253402300800:
+        # Corrupt events (missing keys, text/bool/inf ratio or timestamp,
+        # unhashable type/variant) are skipped, matching schedule, instead
+        # of crashing or counting as a verified success.
+        if isinstance(e,dict) and e.get('independent') \
+                and type(e.get('ratio')) in (int,float) and math.isfinite(e['ratio']) and e['ratio']>=.8 \
+                and type(e.get('created')) in (int,float) \
+                and math.isfinite(e['created']) and abs(e['created'])<253402300800 \
+                and type(e.get('type_id')) in (str,int) and type(e.get('variant_id')) in (str,int):
             date=datetime.fromtimestamp(e['created'],SCHOOL_TZ).date()
             if date<=today:days.setdefault(date,set()).add((e['type_id'],e['variant_id']))
     count=len(days.get(today,set()));streak=0
