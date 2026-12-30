@@ -7,7 +7,7 @@ function block(start,end){
   assert(a>=0&&b>a);
   return code.slice(a,b);
 }
-const routines=block('  function pendingSaved(','  function openSaved(')+
+const routines=block('  function heldPrompt(','  function openSaved(')+
   block('  function pendingReview(','  function startDueCheck(')+
   (code.includes('  function pinDailyItem(')?block('  function pinDailyItem(','  function rebuildSession('):'')+
   block('  function rebuildSession(','  async function startDaily(');
@@ -17,9 +17,9 @@ const review=(ids,props={})=>({day:today,title:'Mistake review',pos:0,ids,schedu
   results:[],cards:false,optional:false,...props});
 function fixture(sessions){
   const state={sessions,reviews:{1:{sourceItem:1,due:today}}};
-  const context={state,day:()=>today,start:name=>name,show(){},save(){},
+  const context={state,skillFor:()=>skill,day:()=>today,start:name=>name,show(){},save(){},
     followSkills:new Set(['paper']),recall:{sameOperation:(id,original,index)=>original%2===index%2}};
-  return vm.runInNewContext(routines+'\n({state,pendingSaved,takeSingleReview,rebuildSession,resumeReviewRow})',context);
+  return vm.runInNewContext(routines+'\n({state,pendingSaved:ref=>heldPrompt(state.sessions,ref,day(),skillFor,true)?.key,takeSingleReview,rebuildSession,resumeReviewRow})',context);
 }
 function identity(slot,session){
   const {pos,item:index,ids}=session,id=ids[pos];

@@ -70,6 +70,23 @@ test('practice correction targets just the selected miss without inventing a Dai
   assert.equal(updated.get('.recap-solution').open,true);
 });
 
+test('a concurrent attempt replaces only the matching solution and retry with an explicit continuation',()=>{
+  for(const focus of ['week','fix']){
+    let continued=0;
+    const link={label:'Continue review',note:'Question 1 of 1 in your review.',go:()=>{continued++;}};
+    const {get,all,closed}=mount(focus,[],{card:null,pending:row=>row.id===0?link:null});
+    assert.equal(all('.recap-solution').length,focus==='week'?2:0);
+    assert.equal(all('.recap-retry').length,focus==='week'?1:0);
+    assert.equal(continued,0);
+    const action=all('button').find(n=>n.textContent===link.label);
+    assert.ok(action);
+    get('dialog').open=true;
+    action.onclick();
+    assert.equal(continued,1);
+    assert.equal(closed(),0);
+  }
+});
+
 test('guided retries require a saved correct result and an explicit action to advance',()=>{
   const {get,all,submit,calls,offers,marks,setSave,active,trigger,closed,unchanged}=mount();
   const count=get('.recap-fix-progress').children[0],score=get('.recap-caption').children[1];
