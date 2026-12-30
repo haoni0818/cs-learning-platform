@@ -90,9 +90,11 @@ test('Spring Festival holiday shrinks the weekly goal and a break week has none'
   assert.equal(consistency(20863,[],[]).weekGoal,0);
   // The following week is back to the normal goal.
   assert.equal(consistency(20864,[],[]).weekGoal,5);
-  const root = new Node('main');
-  render(root,{today:20860,days:[20850],cardDays:[],openDay(){}});
-  const texts = [];
-  (function walk(n){ if(n.textContent)texts.push(n.textContent); n.children.forEach(walk); })(root);
-  assert.ok(texts.some(t=>/Holiday week — no goal/.test(t)),texts.join('|'));
+  for (const days of [[],[20850]]) {
+    const root = new Node('main');
+    render(root,{today:20860,days,cardDays:[],openDay(){}});
+    const texts = [];
+    (function walk(n){ if(n.textContent)texts.push(n.textContent); n.children.forEach(walk); })(root);
+    assert.ok(texts.some(t=>/Holiday week — no goal/.test(t)),texts.join('|'));
+  }
 });
