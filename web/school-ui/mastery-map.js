@@ -37,13 +37,18 @@ window.MasteryMap=(()=>{
     if(misses.some(m=>m.corrected))evidence.push({source:'correction',label:'Missed, then corrected'});
     else if(misses.length)evidence.push({source:'practice',label:'Attempted, not yet corrected'});
     if(wins.length)evidence.push({source:'daily',label:wins.length+' different question'+(wins.length===1?'':'s')+' right without hints'});
-    if(review?.independent>0)evidence.push({source:'check',label:'Passed '+review.independent+' scheduled independent check'+(review.independent===1?'':'s')});
+    const active=review?.others&&recall?.cleanReview?.(state,id);
+    const tracks=active?.others?[active,...active.others]:null;
+    if(tracks){
+      const checked=tracks.filter(row=>row.independent>0).length;
+      evidence.push({source:'check',label:checked+' of '+tracks.length+' skills recalled later without hints'});
+    }else if(review?.independent>0)evidence.push({source:'check',label:'Passed '+review.independent+' scheduled independent check'+(review.independent===1?'':'s')});
     if(review&&review.stage>=3&&review.due==null)evidence.push({source:'check',label:'Kept after scheduled checks'});
     let result='unseen';
     if(evidence.length)result='completed';
     if(misses.some(m=>m.corrected))result='corrected';
     if(recall?.mastered?recall.mastered(state,id):wins.length>=3)result='independent';
-    if(review?.independent>0)result='delayed';
+    if(tracks?tracks.every(row=>row.independent>0):review?.independent>0)result='delayed';
     return {id,state:result,evidence};
   }
   // Guest registry: every topic in GuestNetworks, chapter resolved with
