@@ -31,20 +31,21 @@ test('an older Again goes first, including undated legacy ratings, without chang
 
 test('recent mistakes link to concepts, excluding unrelated, pending and early cards', () => {
   const state = {};
-  GuestRecall.record(state, 18, 0, 20, false);
-  assert.deepEqual(pick(state, 20), {id:43, reason:'From a missed question'});
-  assert.equal(pick(state, 21).id, 43);
-  assert.notEqual(pick(state, 21, [18]).id, 43);
-  assert.equal(pick(state, 28).reason, 'New card');
-  GuestCards.record(state, 43, 20, true);
-  GuestCards.record(state, 43, 21, true);
-  assert.notEqual(pick(state, 22).id, 43);
-  GuestRecall.record(state, 18, 1, 22, true, true);
-  assert.equal(pick(state, 24).reason, 'Due for review');
+  // Sunday day 24 miss, due Monday day 25: the concept card links around it.
+  GuestRecall.record(state, 18, 0, 24, false);
+  assert.deepEqual(pick(state, 24), {id:43, reason:'From a missed question'});
+  assert.equal(pick(state, 25).id, 43);
+  assert.notEqual(pick(state, 25, [18]).id, 43);
+  assert.equal(pick(state, 32).reason, 'New card');
+  GuestCards.record(state, 43, 24, true);
+  GuestCards.record(state, 43, 25, true);
+  assert.notEqual(pick(state, 26).id, 43);
+  GuestRecall.record(state, 18, 1, 26, true, true);
+  assert.equal(pick(state, 28).reason, 'Due for review');
   const other = {};
-  GuestRecall.record(other, 11, 2, 20, false);
-  GuestRecall.record(other, 23, 2, 20, false);
-  assert.equal(pick(other, 21).reason, 'New card');
+  GuestRecall.record(other, 11, 2, 24, false);
+  GuestRecall.record(other, 23, 2, 24, false);
+  assert.equal(pick(other, 25).reason, 'New card');
 });
 
 test('a homework link waits for Shanghai midnight and respects pending transfer questions', () => {
@@ -53,22 +54,26 @@ test('a homework link waits for Shanghai midnight and respects pending transfer 
   answers[id] = GuestTransfer.items[id][0].answer;
   const homework = {id:WeekOne.id, versions:[], draft:{answers}};
   const state = {homework};
-  assert.equal(pick(state, 40).reason, 'New card');
-  const submitted = new Date(40*86400000 - 8*3600000 - 1).toISOString();
+  assert.equal(pick(state, 46).reason, 'New card');
+  // Submitted just before Shanghai midnight into Monday day 46 (Sunday day 45),
+  // so the homework check is due on day 46 itself.
+  const submitted = new Date(46*86400000 - 8*3600000 - 1).toISOString();
   homework.versions.push({version:1, submitted, answers});
   const before = JSON.stringify(state);
-  assert.equal(pick(state, 39).reason, 'New card');
-  assert.deepEqual(pick(state, 40), {id:2, reason:'From homework'});
-  assert.notEqual(pick(state, 40, [id]).id, 2);
-  assert.notEqual(pick(state, 40, [2]).id, 2);
+  assert.equal(pick(state, 45).reason, 'New card');
+  assert.deepEqual(pick(state, 46), {id:2, reason:'From homework'});
+  assert.notEqual(pick(state, 46, [id]).id, 2);
+  assert.notEqual(pick(state, 46, [2]).id, 2);
   assert.equal(JSON.stringify(state), before);
   const retry = JSON.parse(before);
-  assert.ok(browser.GuestFollowUp.record(retry, id, 0, 40, false, true));
-  retry.logs = {40:[{id, index:0, scheduled:true, correct:false},
+  // A scheduled miss on Sunday day 52 moves the check to Monday day 53 and
+  // the concept card still links on the day of that failed transfer.
+  assert.ok(browser.GuestFollowUp.record(retry, id, 0, 52, false, true));
+  retry.logs = {52:[{id, index:0, scheduled:true, correct:false},
     {id:8, index:0, scheduled:false, correct:true}, {id:16, index:0, scheduled:false, correct:true}]};
-  assert.deepEqual(pick(retry, 40), {id:2, reason:'From homework'});
+  assert.deepEqual(pick(retry, 52), {id:2, reason:'From homework'});
   homework.versions.push({version:2, submitted, answers:{...answers, [id]:WeekOne.items[1].answer}});
-  assert.equal(pick(state, 40).reason, 'New card');
+  assert.equal(pick(state, 46).reason, 'New card');
 });
 
 test('one rating per day introduces every concept and keeps older cards in rotation', () => {

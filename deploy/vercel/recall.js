@@ -3,7 +3,24 @@
 // The caller owns the Shanghai calendar day, attempt counters and persistence.
 // Only an actual miss starts a schedule. Existing progress cannot imply a miss.
 ((root) => {
-  const intervals = [1, 3, 7];
+  const intervals = [1, 3, 7]; // legacy rows only; see nextWeekDue
+
+  // Natural-week rhythm (Aaron, trial operation): an independent check
+  // appears in the next calendar week (Mon-Sun, Asia/Shanghai day numbers),
+  // not on a 1/3/7-day count. School holidays: no checks fall due, nothing
+  // is overdue during the break. Aaron: edit these dates to the school's
+  // actual holiday. [startDay, endDay] inclusive, epoch day numbers:
+  // 2027-02-05 .. 2027-02-13 (Spring Festival break).
+  const HOLIDAYS = [[20854, 20862]];
+  const mondayOf = d => d - ((d + 3) % 7);
+  const inHoliday = d => HOLIDAYS.some(([s, e]) => d >= s && d <= e);
+  const deferHoliday = d => {
+    for (const [s, e] of HOLIDAYS) if (d >= s && d <= e) {
+      d = e + 1; d += (7 - ((d + 3) % 7)) % 7; // first Monday after break
+    }
+    return d;
+  };
+  const nextWeekDue = day => deferHoliday(mondayOf(day) + 7);
   const natural = n => Number.isSafeInteger(n) && n >= 0;
   // Keep unused slots in all existing topics reserved. New topics may use
   // up to four skills, with one flashcard per exam point.
@@ -39,8 +56,9 @@
     const row = rows[id];
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
         !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
-    const due = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
-    return due === row.due ? row : null;
+    const due = row.stage === intervals.length ? null : row.assisted === true ? deferHoliday(row.day + 1) : nextWeekDue(row.day);
+    const legacy = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
+    return due === row.due || legacy === row.due ? row : null; // legacy rows keep their stored date
   }
 
   // Least recent first. Keep only public variant indices. Older rows know
@@ -63,7 +81,7 @@
     if (prior && prior.day > day) return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day) return false;
+      if (!prior || prior.due === null || prior.due > day || inHoliday(day)) return false;
     } else if (correct) {
       return false;
     }
@@ -72,7 +90,7 @@
     // variant tomorrow, even if the current interval is three or seven days.
     const helped = correct && assisted === true;
     const stage = correct ? prior.stage + Number(!helped) : 0;
-    const due = stage === intervals.length ? null : day + (helped ? 1 : intervals[stage]);
+    const due = stage === intervals.length ? null : helped ? deferHoliday(day + 1) : nextWeekDue(day);
     if (due !== null && !natural(due)) return false;
     if (!map(state.reviews)) state.reviews = {};
     const next = {
@@ -100,8 +118,8 @@
       const row = entry(state, id);
       if (!row) continue;
       const {due, stage, lastItem} = row;
-      const status = due === null ? 'kept' : due <= day ? 'due' : 'waiting';
-      const item = {id, due, stage, lastItem, status};
+      const status = due === null ? 'kept' : due <= day && !inHoliday(day) ? 'due' : 'waiting';
+      const item = {id, due, stage, lastItem, status, day: row.day};
       if (row.assisted === true && due !== null) item.assisted = true;
       if (verified(row) !== undefined) item.independent = row.independent;
       rows.push(item);
@@ -216,6 +234,8 @@
   }
 
   root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,
+    dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
+    legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
     assess, wins, mastered, mix, target, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,

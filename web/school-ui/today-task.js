@@ -31,11 +31,19 @@ window.TodayTask=(()=>{
       if(kept<DUE_CAP){kept++;return true;}
       deferred++;return false;
     });
-    const fill=c=>c&&({...c,
+    const fill=c=>{
+      if(!c)return c;
+      // Phase 1: a due verification names its lag so the student knows
+      // this is the delayed independent check, not more of the same day.
+      if(c.kind==='verification'&&Number.isFinite(c.lagDays)&&c.lagDays>=1&&!c.reason){
+        c={...c,reason:'Independent check this week — a new question, no hints, checks the correction stuck.',
+          verify:c.verify||'Passing moves this skill to a later week; missing brings it back next week.'};
+      }
+      return {...c,
       reason:c.reason||DEFAULTS[c.kind].reason,
       etaMinutes:c.etaMinutes??DEFAULTS[c.kind].eta,
       verify:c.verify||DEFAULTS[c.kind].verify,
-      cta:c.cta||DEFAULTS[c.kind].cta});
+      cta:c.cta||DEFAULTS[c.kind].cta};};
     const primary=fill(rows[0]||null);
     const secondary=rows.slice(1).map(fill);
     const state=primary?(context.returning?'returning':'active')

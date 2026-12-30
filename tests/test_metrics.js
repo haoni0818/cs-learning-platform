@@ -62,6 +62,21 @@ assert.deepStrictEqual(sent.flatMap(s => s.body.events.map(e => e.type)),
   ['today_view', 'feedback_open', 'correction_start', 'correction_complete', 'daily_complete']);
 assert.strictEqual(sent[1].body.events[0].first_try_correct, 2);
 
+// Delayed verification (natural weeks): priorDay/today are epoch day
+// numbers; day 4 is a Monday. Same-week and hinted answers are excluded.
+({ api, sent } = load(true));
+assert.strictEqual(api.delayedCheckResult(4, 11, true, false), true); // next week
+assert.strictEqual(api.delayedCheckResult(6, 12, false, false), true); // next week
+assert.strictEqual(api.delayedCheckResult(4, 25, true, false), true); // later
+assert.strictEqual(api.delayedCheckResult(4, 11, true, true), false); // hinted
+assert.strictEqual(api.delayedCheckResult(4, 10, true, false), false); // same week
+assert.strictEqual(api.delayedCheckResult(4, 11, true, undefined), false);
+assert.deepStrictEqual(sent.flatMap(x => x.body.events).map(e => [e.lag, e.outcome]),
+  [['next_week','success'],['next_week','fail'],['later','success']]);
+({ api, sent } = load(false));
+assert.strictEqual(api.delayedCheckResult(4, 11, true, false), false);
+assert.strictEqual(sent.length, 0);
+
 // Call sites exist on both surfaces, and nothing enables collection.
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -73,6 +88,8 @@ assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctio
 assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctionComplete()'));
 assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.dailyComplete('));
 assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.feedbackOpen()'));
+assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.delayedCheckResult('));
+assert.ok(read('web/school-ui/recall.js').includes('CSMetrics?.delayedCheckResult('));
 for (const p of ['web/school.html', 'web/school-ui/today-task.js', 'web/school-ui/daily.js',
   'web/school-ui/feedback-check.js', 'deploy/vercel/study.js', 'scripts/build_vercel.py']) {
   assert.ok(!/CS_METRICS_ENABLED\s*=\s*true/.test(read(p)),

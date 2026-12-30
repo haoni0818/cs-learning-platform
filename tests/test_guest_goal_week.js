@@ -77,3 +77,22 @@ test('the headline is rolling consistency and a gap return never says zero',() =
   assert.ok(texts.some(t=>/history is kept/.test(t)),texts.join('|'));
   assert.ok(!texts.some(t=>/0-day|streak/.test(t)),texts.join('|'));
 });
+
+test('Spring Festival holiday shrinks the weekly goal and a break week has none',() => {
+  const {consistency} = window.GoalWeek;
+  // Holiday 20854..20862 (Fri 2027-02-05 .. Sat 2027-02-13).
+  // Week of Monday 20850 loses Fri-Sun to the break: goal 5-3=2.
+  assert.equal(consistency(20850,[],[]).weekGoal,2);
+  assert.equal(consistency(20856,[20850,20851],[]).weekGoal,2);
+  assert.equal(consistency(20856,[20850,20851],[]).weekDone,2);
+  // Week of Monday 20857 is holiday Mon-Sat: no goal at all.
+  assert.equal(consistency(20857,[],[]).weekGoal,0);
+  assert.equal(consistency(20863,[],[]).weekGoal,0);
+  // The following week is back to the normal goal.
+  assert.equal(consistency(20864,[],[]).weekGoal,5);
+  const root = new Node('main');
+  render(root,{today:20860,days:[20850],cardDays:[],openDay(){}});
+  const texts = [];
+  (function walk(n){ if(n.textContent)texts.push(n.textContent); n.children.forEach(walk); })(root);
+  assert.ok(texts.some(t=>/Holiday week — no goal/.test(t)),texts.join('|'));
+});

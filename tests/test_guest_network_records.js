@@ -118,21 +118,21 @@ test('two synthetic tabs share due reviews, new variants, marks and hint evidenc
   const a=await tab(),id=58;
   a.GuestRecall.remember(a.state,id,2,false,1,'private');
   assert.ok(a.GuestRecall.record(a.state,id,2,9,false,false,false));
-  assert.ok(a.GuestRecall.record(a.state,id,1,10,true,true,true));
+  assert.ok(a.GuestRecall.record(a.state,id,1,11,true,true,true));
   assert.ok(a.StudyMarks.toggle(a.state,{kind:'practice',id,index:2,answer:'private'}));
   assert.ok(a.account.save(a.state));await a.account.flush();
   const b=await tab(),r=b.GuestRecall;
   assert.equal(b.state.chapter,2);
-  assert.equal(r.book(b.state,11)[0].assisted,true);
-  const next=r.pick(b.state,id,11,4);
+  assert.equal(r.book(b.state,12)[0].assisted,true);
+  const next=r.pick(b.state,id,12,4);
   assert.ok([0,3].includes(next));
-  assert.ok(r.record(b.state,id,next,11,true,true,false));
+  assert.ok(r.record(b.state,id,next,12,true,true,false));
   r.remember(b.state,id,2,true,4);
   assert.ok(b.account.save(b.state));await b.account.flush();
   const restored=(await tab()).state;
   assert.deepEqual(restored.skillMisses[id],[{index:2,via:1,corrected:true}]);
   assert.equal(restored.reviews[id].independent,1);
-  assert.equal(restored.reviews[id].due,14);
+  assert.equal(restored.reviews[id].due,18);
   assert.deepEqual(restored.marks,[{kind:'practice',id,index:2}]);
 });
 

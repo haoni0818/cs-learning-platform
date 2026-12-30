@@ -232,7 +232,8 @@ window.CleanProfile = (() => {
       if (int(recent,size(id))) clean.recent[id] = recent;
       if (int(tries,10000000)) clean.tries[id] = tries;
       if (map(r) && day(r.day) && int(r.stage,4) && int(r.lastItem,size(id)) && int(r.sourceItem,size(id)) &&
-          r.due === (r.stage === 3 ? null : r.day + (r.assisted === true ? 1 : [1,3,7][r.stage]))) {
+          (r.due === window.GuestRecall?.dueFor(r.day,r.stage,r.assisted) ||
+           r.due === window.GuestRecall?.legacyDueFor(r.day,r.stage,r.assisted))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
         if (Array.isArray(own(r,'used'))) {
           const used = window.GuestRecall.rotation(id,r);
