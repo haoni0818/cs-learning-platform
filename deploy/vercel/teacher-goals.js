@@ -1,6 +1,6 @@
 'use strict';
 
-// The teacher receives the two check-ins only. A missing report is inconclusive.
+// Partial counts are progress only. A missing report is inconclusive.
 window.TeacherGoals = (() => {
   const panel = document.getElementById('teacher-goals');
   const add = (parent, tag, text = '', cls = '') => {
@@ -11,7 +11,7 @@ window.TeacherGoals = (() => {
     return node;
   };
   const stamp = add(panel, 'p', '', 'goals-date');
-  add(panel, 'p', 'Only goals completed while signed in appear here. Reports can arrive late. See Check-ins for weekly goals and make-ups.');
+  add(panel, 'p', 'Daily progress shows how many questions each student answered while signed in. Reports may arrive late. See Check-ins for weekly goals and make-ups.');
   const note = add(panel, 'p');
   note.setAttribute('role', 'status');
   const grid = add(panel, 'div', '', 'goals-grid');
@@ -42,21 +42,16 @@ window.TeacherGoals = (() => {
       const tr = add(body, 'tr');
       add(tr, 'th', row.code).scope = 'row';
       for (const [key] of tasks) {
-        add(add(tr, 'td'), 'span', row[key] ? 'Done' : 'No report', row[key] ? 'goal-synced' : '');
+        const partial = key === 'daily' && row.progress;
+        add(add(tr, 'td'), 'span', row[key] ? 'Done' : partial ? partial + ' · In progress' : 'No report',
+          row[key] ? 'goal-synced' : '');
       }
     }
     return table;
   }
   function present(rows) {
-    const codes = new Set();
-    if (!Array.isArray(rows)) throw Error();
-    const list = rows.map(({code, course, daily, card}) => {
-      if (!['g11','g12'].includes(course) || typeof code !== 'string' ||
-          !/^CS-[A-Z0-9]{8}$/.test(code) || codes.has(code) ||
-          typeof card !== 'boolean' || typeof daily !== 'boolean') throw Error();
-      codes.add(code);
-      return {code, course, daily, card};
-    }).sort((a, b) => a.code.localeCompare(b.code));
+    // Use the dashboard's Shanghai day, roster checks and completion precedence.
+    const list = window.TeacherMetrics.summary({goals:rows}).rows;
     const signature = JSON.stringify(list);
     if (signature !== previous) {
       const tables = [];
@@ -84,7 +79,7 @@ window.TeacherGoals = (() => {
   async function read(ticket) {
     if (!previous) note.textContent = 'Checking daily goals…';
     try {
-      const rows = await window.ClassCloud.readGoals();
+      const rows = await window.ClassCloud.readGoals({classOnly:true, dates:true, steps:true});
       if (ticket === generation && visible() && shownDay === midnight()) present(rows);
     } catch (error) {
       if (ticket !== generation || !visible()) return;
