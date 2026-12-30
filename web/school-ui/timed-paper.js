@@ -147,12 +147,15 @@ window.TimedPaper=(()=>{
             waiting=false;start.disabled=select.disabled=false;
             for(const b of segment.children)b.disabled=false;
             start.textContent='Start paper';
+            if(start.isConnected&&document.activeElement===document.body)
+              start.focus({preventScroll:true});
           }
         });
         select.onchange=()=>{
           request=null;error.textContent='';summary.replaceChildren();
           const p=choices[select.selectedIndex];
-          for(const [name,fact] of [['clock',p.minutes+' min'],['file-text',p.count+' questions'],['circle-check',marks(p.marks)]]){
+          const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):null;
+          for(const [name,fact] of [['clock',num(p.minutes)?num(p.minutes)+' min':'— min'],['file-text',num(p.count)?num(p.count)+' questions':'— questions'],['circle-check',marks(p.marks)]]){
             const tag=add(summary,'span');icon(tag,name);tag.append(fact);
           }
         };
@@ -171,7 +174,9 @@ window.TimedPaper=(()=>{
       for(const r of recent){
         const b=button(wrap,'tp-history','',()=>{if(!waiting)home(r.id);});
         const row=box(b,'');add(row,'strong','',r.title);
-        add(row,'span','tp-muted',state(r.status)+' · '+r.answered+' of '+r.count+' answered');
+        const total=Number.isFinite(r.count)&&r.count>0?Math.trunc(r.count):0;
+        const answered=Number.isFinite(r.answered)?Math.min(total,Math.max(0,Math.trunc(r.answered))):0;
+        add(row,'span','tp-muted',state(r.status)+' · '+answered+' of '+total+' answered');
         icon(b,'chevron-right');
       }
     }

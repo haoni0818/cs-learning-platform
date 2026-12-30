@@ -218,8 +218,17 @@ function scaleImage(factor) {
   if (factor===1) area.scrollTo(0,0);
   else area.scrollTo(x*img.offsetWidth-area.clientWidth/2,y*img.offsetHeight-area.clientHeight/2);
 }
-el('zoom-in').addEventListener('click',()=>scaleImage(scaleFactor+.5));
-el('zoom-out').addEventListener('click',()=>scaleImage(scaleFactor-.5));
+el('zoom-in').addEventListener('click',()=>{
+  scaleImage(scaleFactor+.5);
+  // Reaching 5x disables the clicked button; hand focus to zoom-out.
+  if(el('zoom-in').disabled&&[document.body,el('zoom-in')].includes(document.activeElement))
+    el('zoom-out').focus({preventScroll:true});
+});
+el('zoom-out').addEventListener('click',()=>{
+  scaleImage(scaleFactor-.5);
+  if(el('zoom-out').disabled&&[document.body,el('zoom-out')].includes(document.activeElement))
+    el('zoom-in').focus({preventScroll:true});
+});
 el('scale').addEventListener('click',()=>scaleImage(
   el('large-image').classList.contains('original') || scaleFactor!==1 ? 1 : null
 ));
@@ -889,6 +898,9 @@ async function submitAttempt(mode, source=null) {
     pendingSubmissions.set(questionId,request);
   }
   saving=true;
+  let submitted=false;
+  const origin=source?source.forward:el({'ai':'send-answer','local':'save-answer','teacher':'send-teacher'}[mode]);
+  const hadFocus=[origin,el('answer')].includes(document.activeElement);
   const controls=['answer','item','paper',...Object.keys(submitActions)];
   controls.forEach(id=>el(id).disabled=true);
   navigation.submitting(true);
@@ -905,6 +917,7 @@ async function submitAttempt(mode, source=null) {
     }
     const saved=await api('/v1/attempts','POST',request);
     if (!saved?.attempt_id) throw Error();
+    submitted=true;
     if (source) {
       source.forwarded=true;
       source.forward.textContent='Sent';
@@ -942,5 +955,12 @@ async function submitAttempt(mode, source=null) {
     controls.forEach(id=>el(id).disabled=false);
     navigation.submitting(false);
     navigation.answerChanged();
+    // Disabling the controls dropped focus to the body: success lands on
+    // the feedback tab now shown, failure returns to the submit button.
+    if(hadFocus&&!leaving&&document.activeElement===document.body){
+      const target=submitted&&!el('history-section').hidden?el('feedback-tab'):
+        origin.isConnected&&!origin.disabled?origin:el('answer');
+      target.focus({preventScroll:true});
+    }
   }
 }

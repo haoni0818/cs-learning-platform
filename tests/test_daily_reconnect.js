@@ -13,6 +13,8 @@ async function fixture(){
       this.children=[];
     }
     focus(){document.activeElement=this;}
+    contains(node){return this.all().includes(node);}
+    querySelector(){return null;}
     setAttribute(){}
   }
   const document={createElement:()=>new Element(),addEventListener(){}};

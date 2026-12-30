@@ -21,9 +21,18 @@ window.StudyMap=(()=>{
   const title=t=>window.StudyPlan.topicName(t);
   const chapterName=n=>String(n).padStart(2,'0')+'  '+navigation.chapterTitle(n);
   const qname=id=>navigation.describe(bank.get(id)||{id}).label;
+  const realDay=d=>{
+    if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
+    const parsed=new Date(d+'T00:00:00Z');
+    return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===d;
+  };
   const time=d=>Math.round((Date.parse(d)-Date.parse(data.day))/86400000);
-  const date=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d.slice(5).replace('-','/'):'—';
-  const until=d=>time(d)<0?'Overdue':!time(d)?'Today':time(d)===1?'Tomorrow':date(d);
+  const date=d=>realDay(d)?d.slice(5).replace('-','/'):'—';
+  const until=d=>{
+    if(!realDay(d)||!realDay(data.day))return '—';
+    const diff=time(d);
+    return diff<0?'Overdue':diff===0?'Today':diff===1?'Tomorrow':date(d);
+  };
   const visible=()=>root&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';
   const rank=r=>order.indexOf(r.status);
   const chapters=()=>[...new Set(data.topics.map(x=>x.chapter))].sort((a,b)=>a-b);

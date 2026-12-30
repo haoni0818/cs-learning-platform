@@ -100,7 +100,8 @@ test('community compose type switch keeps focus on the pressed type', () => {
 test('daily background refresh skips unchanged data and guards steps', () => {
   const src = school('daily.js');
   assert.match(src, /if\(!validPath\(updated\)\)throw Error\('Daily unavailable'\)/);
-  assert.match(src, /if\(sig!==refreshSig\|\|!home\?\.children\.length\)\{refreshSig=sig;paint\(\);\}/);
+  // 02:55 patrol added focus restore inside the repaint branch.
+  assert.match(src, /if\(sig!==refreshSig\|\|!home\?\.children\.length\)\{\s*\n\s*refreshSig=sig;paint\(\);/);
   assert.match(src, /const steps=Array\.isArray\(path\.steps\)\?path\.steps:\[\];/);
 });
 

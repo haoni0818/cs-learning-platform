@@ -41,11 +41,12 @@ window.ChapterRun=(()=>{
   function updateEntry(){
     const b=document.querySelector('.cr-launch');
     if(!b||leaving)return;
-    const done=summary?.completed||0,full=done===30;
+    const clamp=(v,max)=>Number.isFinite(v)?Math.min(max,Math.max(0,Math.trunc(v))):0;
+    const done=clamp(summary?.completed,30),full=done===30;
     b.querySelector('b').textContent=full?'See solutions':summary?.started?'Continue':'Start practice';
     b.querySelector('.cr-entry-count').textContent=summary?.started?done+' / 30':'6 topics · 1 challenge';
     b.querySelectorAll('.cr-mini i').forEach((n,i)=>n.style.setProperty('--part',
-      ((summary?.units?.[i]||0)/(i===6?6:4))*100+'%'));
+      (clamp(summary?.units?.[i],i===6?6:4)/(i===6?6:4))*100+'%'));
   }
   async function refresh(force=false){
     if(refreshing||(!force&&summary&&Date.now()-last<6000))return;
@@ -103,6 +104,7 @@ window.ChapterRun=(()=>{
   async function load(unit,view,scroll=true){
     const id=++seq;
     if(!root||leaving)return;
+    const hadFocus=root.contains(document.activeElement);
     if(!root.children.length)node(root,'p','cr-wait','Loading Chapter 1…');
     root.setAttribute('aria-busy','true');
     root.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -124,7 +126,8 @@ window.ChapterRun=(()=>{
       root.replaceChildren();
       heading(root,'Back to Today',()=>window.StudyPlan.go('today'));
       const fail=box(root,'cr-paper cr-oops');node(fail,'p','',info(e));
-      button(fail,'cr-btn','Reload',()=>load(unit,view),'refresh');
+      const reload=button(fail,'cr-btn','Reload',()=>load(unit,view),'refresh');
+      if(hadFocus&&document.activeElement===document.body)reload.focus({preventScroll:true});
     }finally{if(root&&id===seq)root.removeAttribute('aria-busy');}
   }
   function world(data){
@@ -170,6 +173,8 @@ window.ChapterRun=(()=>{
       node(details,'p','',q.worked);
     }
     const form=node(sheet,'form','cr-form');
+    // IME composition Enter confirms the candidate; it must not submit.
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     const hint={binary:'Keep all leading zeros',hex:'Two hexadecimal digits',letter:'Check capitalisation',denary:'Whole number only'};
     const line=box(form,'cr-answer-label');
     const label=node(line,'label','','Your answer');label.htmlFor='cr-input';

@@ -112,6 +112,11 @@ window.StudyPlan=(()=>{
     history.replaceState({...history.state,csWorkReturn:null},'');
   }
   let attendance,stampSeq=0,openedDay=null;
+  const realDay=d=>{
+    if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
+    const t=new Date(d+'T00:00:00Z');
+    return !Number.isNaN(t.getTime())&&t.toISOString().slice(0,10)===d;
+  };
   const dateText=d=>{const t=new Date(d+'T00:00:00Z');
     return Number.isNaN(t.getTime())||t.toISOString().slice(0,10)!==d?'—':
       t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});};
@@ -770,7 +775,7 @@ window.StudyPlan=(()=>{
       icon(div(b,'sp-token'),'flag');
       const s=div(b,'sp-center');
       add(s,'strong','','Topic map');
-      add(s,'span','',info.due?info.due+' topics due':info.next_on?'Next review '+info.next_on.slice(5):'Explore '+info.topic_count+' topics');
+      add(s,'span','',info.due?info.due+' topics due':realDay(info.next_on)?'Next review '+info.next_on.slice(5):'Explore '+info.topic_count+' topics');
       icon(b,'chevron-right');
       if(info.weak_parts||info.improved_parts){
         const jump=button(side,'','sp-box sp-share pm-jump',window.StudyMap.parts);
@@ -1035,7 +1040,12 @@ window.StudyPlan=(()=>{
       const b=button(paths,'','sp-path-choice',()=>tab('chapter'+chapter));
       const img=add(b,'img','');img.alt='';img.src=chapter===1?'/ui/chapter-flag.svg':'/ui/signal-hill.svg';
       const copy=add(b,'span','');
-      add(copy,'small','','Chapter '+chapter+(j?' · '+j.progress.reduce((a,b)=>a+b,0)+' / '+(chapter===1?30:36):''));
+      const journeyTotal=j?(Array.isArray(j.progress)?j.progress:[]).slice(0,chapter===2?10:7)
+        .reduce((a,b,i)=>{
+          const cap=chapter===2?(i===9?9:3):(i===6?6:4);
+          return a+(Number.isFinite(b)?Math.min(cap,Math.max(0,b)):0);
+        },0):0;
+      add(copy,'small','','Chapter '+chapter+(j?' · '+journeyTotal+' / '+(chapter===1?30:36):''));
       add(copy,'strong','',chapter===1?'Information representation':'Communication');
       icon(b,'chevron-right');
     }

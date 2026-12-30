@@ -131,6 +131,8 @@ window.QuickCheck=(()=>{
       title(q.label);
       add(body,'p','qc-prompt',q.prompt);
       const form=add(body,'form','qc-form');
+      // IME composition Enter confirms the candidate; it must not submit.
+      form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
       const label=add(form,'label','qc-label','Your answer');
       const row=add(label,'span','qc-field');
       const input=add(row,'input');

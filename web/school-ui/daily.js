@@ -50,6 +50,7 @@ window.Daily=(()=>{
   }
   async function refresh(){
     if(leaving||role!=='student'||busy||modal?.open)return;
+    const hadFocus=!!home?.contains(document.activeElement);
     const id=++loadId;
     try{
       const updated=await api(dailyUrl);
@@ -59,7 +60,11 @@ window.Daily=(()=>{
       // (or the shortcut) and drop keyboard focus.
       const sig=JSON.stringify(updated);
       path=updated;
-      if(sig!==refreshSig||!home?.children.length){refreshSig=sig;paint();}
+      if(sig!==refreshSig||!home?.children.length){
+        refreshSig=sig;paint();
+        if(hadFocus&&document.activeElement===document.body)
+          home.querySelector('.dy-go')?.focus({preventScroll:true});
+      }
       nextRoll();
     }catch(e){
       if(id!==loadId||leaving)return;
@@ -68,7 +73,8 @@ window.Daily=(()=>{
       window.StudyPlan?.daily(null);
       if(home&&id===loadId&&!leaving){
         home.hidden=false;home.replaceChildren();
-        btn(home,'Reload challenge',refresh,'dy-ghost','refresh');
+        const reloadBtn=btn(home,'Reload challenge',refresh,'dy-ghost','refresh');
+        if(hadFocus&&document.activeElement===document.body)reloadBtn.focus({preventScroll:true});
       }
     }
   }
@@ -143,6 +149,7 @@ window.Daily=(()=>{
     await reload();
   }
   async function reload(message){
+    const hadFocus=!!content?.contains(document.activeElement);
     const id=++loadId;
     content.replaceChildren();node(content,'p','dy-explain','Preparing your daily three…');
     try{
@@ -157,7 +164,8 @@ window.Daily=(()=>{
       content.replaceChildren();
       node(content,'p','dy-error',!e.message||e.message.includes('object Object')?
         'Daily three is unavailable. Check your connection and try again.':e.message);
-      btn(content,'Reconnect',()=>reload(),'dy-go','refresh');
+      const reconnect=btn(content,'Reconnect',()=>reload(),'dy-go','refresh');
+      if(hadFocus&&document.activeElement===document.body)reconnect.focus({preventScroll:true});
     }
   }
   function stages(data){
@@ -193,6 +201,8 @@ window.Daily=(()=>{
       node(content,'p','dy-retry-note','You needed a second try last time. Try a new version today.');
     }
     const form=node(content,'form','dy-form');
+    // IME composition Enter confirms the candidate; it must not submit.
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     const choices=step.options?.length>0;
     const stem=step.stem||step.prompt||'';
     // Keep definition buttons outside the label and out of code snippets.

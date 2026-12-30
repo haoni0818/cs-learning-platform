@@ -21,6 +21,11 @@ window.Community=(()=>{
   let staff,root,link,pane,tabs,quest,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset,thanked;
   let topicDeck=null,reading=0,noticeTimer,liveDeck,deckTimer;
   let thread=null,threadSerial=0,postReview=null;
+  // One in-flight action per post: a second action on the same post (via a
+  // poll redraw or a reopened confirm dialog) races the first and can 404
+  // or hit the teacher revision lock with a stale revision.
+  const busyPosts=new Set();
+  let pagerFocus=null;
   let credits=4,refilled=0;
   function node(parent,tag,cls='',value){
     const n=document.createElement(tag);
@@ -195,7 +200,8 @@ window.Community=(()=>{
     scope=topic?{topic,from:section}:null;
     change(section==='checkpoint'?'checkpoint':section==='relay'?'relay':staff?'pending':topic?'topic':section||'feed');
   }
-  function change(next,filter='',start=0){
+  function change(next,filter='',start=0,focusPager=null){
+    pagerFocus=focusPager;
     window.WriterImpact.stop();
     if(next!==(scope?.topic?'topic':'feed'))scope=null;
     view=next;kind=filter;offset=start;last='';root.scrollTop=0;
@@ -649,9 +655,18 @@ window.Community=(()=>{
     }
     if(d.total>size||offset){
       const pager=box(pane,'co-pager');
-      button(pager,'Previous',()=>change(view,kind,offset-size)).disabled=!offset;
+      const prev=button(pager,'Previous',()=>change(view,kind,offset-size,'Previous'));
+      prev.disabled=!offset;
       node(pager,'span','co-sub',offset+1+'–'+(offset+d.items.length)+' / '+d.total);
-      button(pager,'Next',()=>change(view,kind,offset+size)).disabled=offset+size>=d.total;
+      const next=button(pager,'Next',()=>change(view,kind,offset+size,'Next'));
+      next.disabled=offset+size>=d.total;
+      // Paging redraws the pane; hand focus to the same pager direction
+      // (or the opposite one at the boundary) instead of the page body.
+      if(pagerFocus&&document.activeElement===document.body){
+        const target=pagerFocus==='Previous'?prev:next,other=pagerFocus==='Previous'?next:prev;
+        (target.disabled?other:target).focus({preventScroll:true});
+      }
+      pagerFocus=null;
     }
   }
   // Keep the underlying answer, study map or feed mounted. A history entry
@@ -725,7 +740,7 @@ window.Community=(()=>{
     t.mine=rating.mine;
     paintStars(t,t.mine);
     const {count,average}=rating;
-    t.summary.textContent=count&&Number.isFinite(average)?
+    t.summary.textContent=Number.isInteger(count)&&count>0&&Number.isFinite(average)&&average>=0&&average<=5?
       'Class average '+average.toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet';
   }
   function lockThread(t){
@@ -781,6 +796,7 @@ window.Community=(()=>{
       const anchor=posts().find(p=>p.getBoundingClientRect().bottom>t.scroll.getBoundingClientRect().top);
       const top=anchor?.getBoundingClientRect().top;
       const focused=document.activeElement;
+      const pagerLabel=focused.closest?.('.co-pager')?focused.textContent.trim():null;
       const active=focused.closest('.co-post');
       const index=active?[...active.querySelectorAll('button')].indexOf(focused):-1;
       t.feed.replaceChildren();
@@ -800,6 +816,13 @@ window.Community=(()=>{
       if(!moved&&index>=0){
         const match=posts().find(p=>p.dataset.post===active.dataset.post);
         match?.querySelectorAll('button')[index]?.focus({preventScroll:true});
+      }
+      // Paging replaces the pager itself: restore the same direction, or
+      // the opposite one when the boundary disables it.
+      if(moved&&pagerLabel&&document.activeElement===document.body){
+        const buttons=[...t.feed.querySelectorAll('.co-pager button')];
+        const target=buttons.find(b=>b.textContent.trim()===pagerLabel);
+        (target&&!target.disabled?target:buttons.find(b=>!b.disabled))?.focus({preventScroll:true});
       }
     }catch(e){
       if(!current())return;
@@ -869,6 +892,7 @@ window.Community=(()=>{
       if(item.mine&&['pending','published'].includes(item.status))button(a,'Withdraw',()=>confirmAction(item,'withdraw'),'co-muted');
       if(item.mine&&item.draft_id){
         button(a,'Resume draft',async e=>{
+          if(busyPosts.has(String(item.id)))return;
           const b=e.currentTarget;b.disabled=true;
           try{
             const d=await api('/v1/community/drafts/'+item.draft_id);
@@ -881,6 +905,10 @@ window.Community=(()=>{
       }else if(item.mine&&!item.has_revision&&['rejected','removed','withdrawn'].includes(item.status))
         button(a,'Edit and resubmit',()=>compose(item.kind,item.question_id,item),'co-link rv-edit','pencil');
     }
+    // A redraw during an in-flight action must not re-enable that post.
+    for(const post of grid.querySelectorAll('.co-post'))
+      if(busyPosts.has(post.dataset.post))
+        post.querySelectorAll('button').forEach(b=>b.disabled=true);
   }
   function moderation(a,item){
     if(item.question_id)button(a,'Question and mark scheme',()=>reference(item),'co-link','book-2');
@@ -924,10 +952,13 @@ window.Community=(()=>{
     }
   }
   async function mutate(btn,request,done,item,hide=false){
+    if(busyPosts.has(String(item.id)))return;
+    busyPosts.add(String(item.id));
     const origin=thread;
     const review=dialog.open&&dialog.contains(btn)?postReview:null;
     if(review)review.saving=true;
     btn.disabled=true;epoch++;
+    btn.closest('.co-post')?.querySelectorAll('button').forEach(b=>b.disabled=true);
     if(origin)origin.version++;
     try{
       await request();
@@ -946,7 +977,16 @@ window.Community=(()=>{
       if(unavailable(e)&&dialog.open&&dialog.contains(btn))dialog.close();
       if(dialog.contains(btn)&&dialog.open)dialog.querySelector('.co-warn').textContent=errorText(e);
       else{message(errorText(e));if(origin)readThread(origin,origin.offset,true);else await load(true);}
-    }finally{if(review)review.saving=false;btn.disabled=false;}
+    }finally{
+      busyPosts.delete(String(item.id));
+      if(review)review.saving=false;
+      btn.disabled=false;
+      // The post may have been redrawn while the action was in flight;
+      // re-enable the current copy, not just the clicked (detached) one.
+      for(const post of document.querySelectorAll('.co-post'))
+        if(post.dataset.post===String(item.id))
+          post.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }
   }
   const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
   function react(e,item,type,active=true){
@@ -992,6 +1032,7 @@ window.Community=(()=>{
     const w=node(p,'p','co-warn');w.setAttribute('role','alert');return w;
   }
   function confirmAction(item,type){
+    if(busyPosts.has(String(item.id))){message('That post is still updating. Try again in a moment.');return;}
     const label={withdraw:'Withdraw',report:'Report',reject:'Return',remove:'Remove'}[type];
     modal(label+' this post?','co-confirm',item.id);
     node(dialog,'strong','co-excerpt',item.starter?en(item.title):item.title);

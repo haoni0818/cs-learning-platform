@@ -65,8 +65,9 @@ test('empty/invalid server fields have guards', () => {
     /split\('_'\)\[2\]\?\.\[0\]/);
   assert.match(source('../web/school-ui/study-map.js'),
     /Number\.isFinite\(Date\.parse\(data\.day\)\)/);
+  // 02:55 patrol: counts now go through the tally clamp before the width.
   assert.match(source('../web/school-ui/paper-drill.js'),
-    /data\.total\?Math\.min\(100,data\.completed\/data\.total\*100\):0/);
+    /const \[completed,total\]=tally\(data\.completed,data\.total\);/);
   assert.match(source('../web/school-ui/peer-checkpoint.js'),
     /assessed\?passed\*100\/assessed:0/);
   const creator = source('../web/school-ui/creator.js');
