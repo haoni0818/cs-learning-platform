@@ -9,10 +9,8 @@ button.mm-row-label:focus-visible{outline:3px solid var(--accent,#0b6e4f);outlin
 .mm-row-current .mm-row-label{font-weight:700}
 .mm-track{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#d3dad5}
 .mm-fill{display:block;height:100%}
-.mm-fill.mm-completed,.mm-swatch.mm-completed{background:#9fb8a8}
-.mm-fill.mm-corrected,.mm-swatch.mm-corrected{background:#7fc7a5}
-.mm-fill.mm-independent,.mm-swatch.mm-independent{background:#2e9e6b}
-.mm-fill.mm-delayed,.mm-swatch.mm-delayed{background:#0b6e4f}
+.mm-fill.mm-mastered,.mm-swatch.mm-mastered{background:#0b6e4f}
+.mm-fill.mm-learning,.mm-swatch.mm-learning{background:#8fd0ae}
 .mm-fill.mm-unseen,.mm-swatch.mm-unseen{background:#d3dad5}
 .mm-row-count{color:var(--muted,#5a6b62);font-size:.85em;white-space:nowrap;min-width:64px;text-align:right}
 .mm-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted,#5a6b62);font-size:.9em;margin:16px 0 0}

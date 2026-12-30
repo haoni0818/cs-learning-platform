@@ -120,15 +120,25 @@ window.MasteryMap=(()=>{
     const current=nodes.find(n=>RANK[n.state]<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
-  const ORDER=['delayed','independent','corrected','completed','unseen'];
-  // Per-chapter summary: counts per state, proven = independent or
-  // better (the x in "x/y topics").
+  // Display collapses the five evidence states into three colours
+  // (Aaron 2026-12-30): mastered = independent/delayed, learning =
+  // completed/corrected, unseen = not started. Data keeps five states.
+  const DISPLAY=[
+    {key:'mastered',label:'Mastered',states:['independent','delayed']},
+    {key:'learning',label:'Learning',states:['completed','corrected']},
+    {key:'unseen',label:'Not started',states:['unseen']},
+  ];
+  // Per-chapter summary: counts per state plus display counts,
+  // proven = mastered (the x in "x/y topics").
   function chapterSummary(entry){
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
     entry.nodes.forEach(n=>counts[n.state]++);
+    const display={};
+    for(const group of DISPLAY)
+      display[group.key]=group.states.reduce((sum,state)=>sum+counts[state],0);
     return {chapter:entry.chapter,name:CHAPTER_NAMES[entry.chapter]||'',
-      total:entry.nodes.length,counts,
-      proven:counts.independent+counts.delayed};
+      total:entry.nodes.length,counts,display,
+      proven:display.mastered};
   }
   // One continuous bar per chapter: colour runs are proportional to
   // topic counts per state, no segment lines. Grey = not started.
@@ -145,13 +155,13 @@ window.MasteryMap=(()=>{
     const track=add(row,'span','mm-track');
     track.setAttribute('role','img');
     track.setAttribute('aria-label',labelText+': '+sum.proven+' of '+sum.total+
-      ' topics independent or better'+(sum.total?', '+ORDER.filter(s=>sum.counts[s])
-      .map(s=>sum.counts[s]+' '+META[s].label.toLowerCase()).join(', '):''));
-    for(const state of ORDER){
-      if(!sum.counts[state])continue;
-      const fill=add(track,'span','mm-fill mm-'+state);
-      fill.style.width=(100*sum.counts[state]/sum.total)+'%';
-      fill.title=META[state].label+' '+sum.counts[state];
+      ' topics mastered'+(sum.total?', '+DISPLAY.filter(g=>sum.display[g.key])
+      .map(g=>sum.display[g.key]+' '+g.label.toLowerCase()).join(', '):''));
+    for(const group of DISPLAY){
+      if(!sum.display[group.key])continue;
+      const fill=add(track,'span','mm-fill mm-'+group.key);
+      fill.style.width=(100*sum.display[group.key]/sum.total)+'%';
+      fill.title=group.label+' '+sum.display[group.key];
     }
     if(!sum.total)add(track,'span','mm-fill mm-unseen').style.width='100%';
     add(row,'span','mm-row-count',sum.proven+'/'+sum.total+' topics');
@@ -159,10 +169,10 @@ window.MasteryMap=(()=>{
   }
   function legend(host,add){
     const row=add(host,'span','mm-legend');
-    for(const state of ORDER){
+    for(const group of DISPLAY){
       const item=add(row,'span','mm-legend-item');
-      add(item,'span','mm-swatch mm-'+state);
-      add(item,'span','',META[state].label);
+      add(item,'span','mm-swatch mm-'+group.key);
+      add(item,'span','',group.label);
     }
     return row;
   }
@@ -172,7 +182,7 @@ window.MasteryMap=(()=>{
     add(head,'h2','','Mastery map');
     add(head,'p','mm-summary',model.current?
       'Now: Ch '+model.current.chapter+' '+model.current.name:
-      model.total?'All independent or better':'No topics yet');
+      model.total?'All mastered':'No topics yet');
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters)
       chapterBar(list,entry,{add,button,onPickChapter,
@@ -192,9 +202,9 @@ window.MasteryMap=(()=>{
       'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
       '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
-      entry.nodes.length+' topics independent or better':'')+
+      entry.nodes.length+' topics mastered':'')+
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }
-  return {RANK,META,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,render,thumbnail};
+  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,render,thumbnail};
 })();

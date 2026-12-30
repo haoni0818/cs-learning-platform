@@ -94,7 +94,13 @@ test('chapter summary counts states and proven for the chapter bar',()=>{
   assert.equal(sum.proven,2);
   assert.equal(JSON.stringify(sum.counts),
     JSON.stringify({unseen:2,completed:1,corrected:1,independent:1,delayed:1}));
+  // Display merges five evidence states into three colours.
+  assert.equal(JSON.stringify(sum.display),
+    JSON.stringify({mastered:2,learning:2,unseen:2}));
+  assert.equal(JSON.stringify(map.DISPLAY.map(g=>g.key)),
+    JSON.stringify(['mastered','learning','unseen']));
   const empty=map.chapterSummary({chapter:20,nodes:[]});
   assert.equal(empty.total,0);
   assert.equal(empty.proven,0);
+  assert.equal(JSON.stringify(empty.display),JSON.stringify({mastered:0,learning:0,unseen:0}));
 });
