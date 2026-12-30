@@ -62,7 +62,7 @@
 .cr-input:focus-within{background:white;border-color:#189775;box-shadow:0 0 0 3px #18977514}
 .cr-input>span{font-size:14px;color:#436059;font-weight:600;white-space:nowrap}
 .cr-shell .cr-answer{flex:1;width:100%;min-height:35px;outline:none;border:0;background:transparent;box-shadow:none;font:600 21px/1.3 Consolas,monospace;letter-spacing:1px;color:#183d37}
-.cr-answer::placeholder{font:480 16px system-ui,sans-serif;color:#69827b;letter-spacing:0}
+.cr-answer::placeholder{font:480 16px system-ui,sans-serif;color:#617a6f;letter-spacing:0}
 .cr-keys{display:flex;gap:8px;margin-top:12px}
 .cr-shell button.cr-key{background:#e9f1ef;color:#245850;border-radius:10px;flex:1;box-shadow:0 3px 0 #d6e4df;font-size:17px}
 .cr-keys button:hover{background:#d6e4df}

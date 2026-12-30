@@ -109,7 +109,7 @@ dialog.tp-root,dialog.tp-pop{
   white-space:pre-wrap;resize:none;tab-size:4;color:#17302e;outline:none;border-radius:0
 }
 .tp-root .tp-answer:focus{box-shadow:inset 0 0 0 2px #46977f}
-.tp-root textarea::placeholder{color:#71827f;opacity:1}
+.tp-root textarea::placeholder{color:#64756e;opacity:1}
 .tp-root .tp-warning{justify-content:space-between;padding:7px 13px;background:#fff1df;color:#893d0f;font-size:14px}
 .tp-root .tp-warning button{flex:none;color:#893d0f}
 .tp-root .tp-read{overflow-y:auto;overscroll-behavior:contain}

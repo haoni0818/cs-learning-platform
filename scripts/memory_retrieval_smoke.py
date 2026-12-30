@@ -6,7 +6,6 @@ import argparse,json,sqlite3,statistics,subprocess,sys,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from platform_core import init,db
-from learning_memory import DEFAULT
 
 WORKER='''import json,sqlite3,statistics,sys,time
 from tutor import live_context

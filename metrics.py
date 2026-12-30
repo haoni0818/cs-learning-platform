@@ -15,7 +15,6 @@ Design rules (see docs/METRICS.md):
 import hashlib
 import json
 import os
-import statistics
 import threading
 from datetime import date, datetime
 from pathlib import Path
