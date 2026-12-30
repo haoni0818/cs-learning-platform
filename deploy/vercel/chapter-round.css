@@ -30,6 +30,10 @@ dialog.cc-dialog::backdrop{background:#0a312f88}
   margin:0 0 18px;font-size:clamp(19px,3vw,22px);line-height:1.4;letter-spacing:-.015em;
   white-space:pre-line;text-wrap:pretty
 }
+.cc-dialog .cc-question .exam-row{
+  padding-block:6px;border-radius:8px;background:#f3f7f5;
+  font-size:clamp(15px,5vw,18px);letter-spacing:.025em;white-space:pre-wrap
+}
 .cc-dialog :is(.network-options,.choices,.field){min-width:0;margin:0}
 .cc-dialog .network-choice{min-height:48px;padding:10px 13px}
 .cc-dialog .network-text{min-width:0}
