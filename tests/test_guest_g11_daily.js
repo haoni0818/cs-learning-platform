@@ -22,6 +22,25 @@ function classroom(){
 const allSkills=Array.from({length:24},(_,i)=>i);
 const fresh=()=>({days:[],goalCards:{},logs:{},tries:{},sessions:{},cards:{}});
 
+test('the visible lesson follows actual progress and leaves a different practice chapter selected',()=>{
+  const {G11Daily:d,ClassCloud}=classroom();
+  const state={...fresh(),chapter:3,days:[day],goalCards:{[day]:0}};
+  const today=day+2,skill=id=>({name:'Skill '+id});
+  const original=JSON.stringify(state);
+  assert.equal(d.describe(state,today,{ids:[5,7,4]},skill),'Ch. 1 · Complements and overflow');
+  assert.equal(d.describe(state,today,{ids:[12,13,5]},skill),'Start with · Skill 12');
+  assert.equal(d.describe(state,today,{ids:[12]},skill),'Focus · Skill 12');
+  assert.equal(JSON.stringify(state),original);
+  state.sessions.daily={day:today,ids:[5,7,4],results:[true],pos:1};
+  assert.equal(d.describe(state,today,null,skill),'1 of 3 answered · Ch. 1 · Complements and overflow');
+  state.sessions.daily.pos=0;
+  assert.equal(d.describe(state,today,null,skill),'1 of 3 answered · Review your feedback');
+  state.days.push(today);
+  assert.equal(d.describe(state,today,null,skill),'');
+  ClassCloud.g12=true;
+  assert.equal(d.describe(fresh(),today,{ids:[0,1,2]},skill),'');
+});
+
 test('the first school week advances on completed days across New Year, including late starts',()=>{
   const {G11Daily:d,GuestCards:cards,GoalCard,topics}=classroom();
   const state={...fresh(),chapter:3};

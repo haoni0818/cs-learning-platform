@@ -158,5 +158,25 @@ window.G11Daily=(()=>{
     }
     return pick;
   }
-  return Object.freeze({current,mix,card});
+  // The practice selector can be in another chapter. Describe the questions
+  // already picked for Daily, without drawing a new set or guessing an answer.
+  function describe(state,today,round,skillFor){
+    const plan=current(state,today,true);
+    if(!plan||state.days?.includes(today))return '';
+    const paused=state.sessions?.daily?.day===today?state.sessions.daily:null;
+    const ids=paused?.ids??round?.ids;
+    if(!ids?.length)return '';
+    const n=paused?.results?.length||0;
+    if(n>=ids.length)return '';
+    const prefix=paused?n+' of '+ids.length+' answered · ':'';
+    if(paused&&n>paused.pos)return prefix+'Review your feedback';
+    const left=ids.slice(n);
+    // A teacher follow-up or a due check can occupy most of the round.
+    // Only name a lesson if it describes the majority of remaining work.
+    if(left.filter(id=>plan.ids.includes(id)).length>left.length/2&&plan.label.includes(' · '))
+      return prefix+plan.label;
+    const skill=skillFor(left[0]);
+    return skill?.name?prefix+(paused?'Next':left.length>1?'Start with':'Focus')+' · '+skill.name:'';
+  }
+  return Object.freeze({current,mix,card,describe});
 })();

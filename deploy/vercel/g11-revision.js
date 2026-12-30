@@ -22,11 +22,11 @@ window.G11Revision=(()=>{
     ['Sampling and file size','9618_w22_13_q1',7,[16,17,18,19]],
     ['Compression','9618_s24_13_q2',9,[20,21,22,23]]
   ];
-  function recommendation(state,day){
+  function recommendation(state,day,week=1){
     const recent=new Map();
     for(let d=day-6;d<=day;d++){
       for(const r of state.logs?.[d]||[]){
-        if(Number.isInteger(r.id)&&r.id>=0&&r.id<24)
+        if(Number.isInteger(r?.id)&&r.id>=(week===2?12:0)&&r.id<24&&typeof r.correct==='boolean')
           recent.set(r.id,!r.correct?2:r.hintUsed?1:0);
       }
     }
@@ -36,24 +36,49 @@ window.G11Revision=(()=>{
       return !score||score[0]<score[1];
     }).sort((a,b)=>weight(b)-weight(a)).find(p=>weight(p)>0);
   }
-  function student(host,state,day,open){
+  function lesson(body,w,state,day,{focus,recapRows,review}){
+    if(!w.chapter)return;
+    const done=state.days?.includes(day);
+    const card=Number.isInteger(state.goalCards?.[day]);
+    const next=done&&card&&day<w.end?window.G11Daily?.current(state,day+1,true):null;
+    const nextFocus=next?.ids.length&&next.label.includes(' · ')?next.label:'';
+    // A lesson is a study suggestion. It is never a mark or an attendance receipt.
+    const title=done?(card?'Next focus':'Still to do'):'Today';
+    const text=done?(card?nextFocus:'One flashcard'):focus;
+    if(text){
+      const line=add(body,'p','rev-lesson');
+      add(line,'span','',title);
+      add(line,'strong','',text);
+    }
+    if(!review||!recapRows)return;
+    for(let d=day;d>=w.start;d--){
+      if(!state.days?.includes(d))continue;
+      const rows=recapRows(d);
+      if(!rows?.length)continue;
+      const date=new Date(d*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+      const score=rows.filter(row=>row.correct).length+' / '+rows.length;
+      const link=action(body,'Review '+date+' · '+score+' →',()=>review(d));
+      link.className+=' rev-recap';
+      link.setAttribute('aria-label','Review Daily practice for '+date+'. Original score '+score);
+      link.setAttribute('aria-haspopup','dialog');
+      break;
+    }
+  }
+  function student(host,state,day,open,preview={}){
     const w=P.current(day);
     if(!w)return;
     const area=add(host,'details','rev-week');
     add(area,'summary','','This week · '+w.title);
     const body=add(area,'div','rev-inside');
-    add(body,'p','',w.aim);
-    if(w.week===1){
-      const checkpoints=add(body,'ol','rev-spread');
-      for(const t of ['Units, bases and BCD','Signed values and overflow','Image size and colour depth',
-        'Sampling and sound','Compression and character sets'])add(checkpoints,'li','',t);
-      const p=recommendation(state,day);
+    add(body,'p','',w.week===1?'Eight questions on numbers and character sets. You can revise your answers after submitting.':w.aim);
+    lesson(body,w,state,day,preview);
+    if(w.week>1&&w.chapter)add(body,'p','rev-note','Notes '+w.notes+' · Only published homework is due.');
+    if(w.chapter===1){
+      const p=recommendation(state,day,w.week);
       if(p){
-        add(body,'p','rev-note','Optional practice from your recent checks. This does not change your submission.');
+        add(body,'p','rev-note','Optional past paper practice for a recent mistake or hint.');
         action(body,p[0]+' · '+p[2]+' marks →',()=>open(p[1]));
-      }else add(body,'p','rev-note','One assignment this week. You can revise your submission.');
-    }else if(w.chapter){
-      add(body,'p','rev-note','Notes '+w.notes+' · Use the assignment shown in Homework. Only published work is due.');
+      }
     }
   }
   function original(host,s,i){

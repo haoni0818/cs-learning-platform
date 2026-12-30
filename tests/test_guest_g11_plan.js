@@ -65,6 +65,34 @@ test('the student has only the references and one optional practice matched to r
   assert.equal(R.recommendation(state,day+8),undefined);
 });
 
+test('the weekly detail opens only an actual round and previews the next focus after both tasks',()=>{
+  const window={};
+  const make=tag=>({tag,children:[],append(item){this.children.push(item);},setAttribute(){}});
+  for(const name of ['g11-plan','g11-revision']){
+    vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'),{window,document:{createElement:make}});
+  }
+  const {G11Plan:P,G11Revision:R}=window,day=P.weeks[1].start+2;
+  let opened;
+  const state={days:[day-1,day],logs:{[day-1]:[{id:1,index:0,total:2,correct:false},{id:17,index:1,correct:false}]}};
+  const mount=()=>{
+    const host=make('main');
+    R.student(host,state,day,()=>{},{recapRows:d=>state.logs[d],review:d=>{opened=d;}});
+    return host.children[0].children[1].children;
+  };
+  const rows=mount();
+  assert.equal(rows.find(n=>n.className==='rev-lesson').children[1].textContent,'One flashcard');
+  assert.ok(rows.some(n=>n.textContent?.includes('Sampling and file size')));
+  const link=rows.find(n=>n.className?.includes('rev-recap'));
+  assert.match(link.textContent,/5 Jan · 0 \/ 2/);
+  link.onclick();
+  assert.equal(opened,day-1);
+  state.goalCards={[day]:0};
+  window.G11Daily={current:(s,d)=>d===day+1?{label:'Ch. 1 · Audio file size',ids:[18]}:null};
+  assert.equal(mount().find(n=>n.className==='rev-lesson').children[1].textContent,'Ch. 1 · Audio file size');
+  state.logs={};
+  assert.ok(mount().every(n=>n.tag!=='button'));
+});
+
 test('AS 5–12 each add complete original rounds and flashcards with unambiguous answers',()=>{
   const {G11Extension:bank}=load('g11-theory','g11-algorithms','g11-extension');
   const prompts=new Set(),fronts=new Set();
