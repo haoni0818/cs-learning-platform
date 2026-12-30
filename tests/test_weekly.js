@@ -230,6 +230,7 @@ test('a released loss shows a later Daily first attempt without changing the mar
   }
   await open();
   assert.deepEqual(calls,[['g11','signed1',dailyDay-4]]);
+  assert.ok(pupil.contains('Daily follow-up ·'));
   assert.ok(pupil.contains('Correct without a hint'));
   await pupil.click('‹ All weeks');
   state.logs[dailyDay][0].hintUsed=true;
@@ -238,7 +239,7 @@ test('a released loss shows a later Daily first attempt without changing the mar
   await pupil.click('‹ All weeks');
   state.days=[];
   await open();
-  assert.ok(!pupil.contains('Daily ·'));
+  assert.ok(!pupil.contains('Daily follow-up ·'));
   assert.ok(pupil.contains('Practise this skill'));
 });
 test('only verified misses on the latest receipt offer private practice and return to the same question',async()=>{
