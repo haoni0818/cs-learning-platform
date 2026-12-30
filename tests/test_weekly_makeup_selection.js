@@ -52,7 +52,7 @@ test('an AS make-up can replace a mastered skill without borrowing from the othe
 test('G12 prefers gaps to a mastered strand and can still top up a nearly or fully mastered round',()=>{
   const state=fresh(3),programming=id=>net.isProgramming(Math.floor(id/4));
   const pick=()=>[...plan(state,topics,today,today-1).ids];
-  master(state,[85,89,93,346,350]);
+  master(state,net.skills.filter(id=>net.inChapter(state,Math.floor(id/4))&&programming(id)));
   const open=pick();
   assert.equal(open.length,3);
   assert.ok(open.every(id=>!programming(id)&&!recall.mastered(state,id)));
