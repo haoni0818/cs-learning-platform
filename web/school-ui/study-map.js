@@ -137,8 +137,14 @@ window.StudyMap=(()=>{
         .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter $1');
       results.replaceChildren();results.hidden=!term;
       if(!term)return;
+      const chapterNumbers=[];
+      const keyword=term.replace(/\bchapter (\d+)\b/g,(_,n)=>{
+        chapterNumbers.push(Number(n));
+        return ' ';
+      }).trim().replace(/\s+/g,' ');
       for(const row of data.topics){
-        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(term))continue;
+        if(chapterNumbers.some(n=>n!==Number(row.chapter)))continue;
+        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(keyword))continue;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
