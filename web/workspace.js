@@ -31,7 +31,13 @@ function buildPractice(data,panel){
  function filterType(id){type.value=options.some(([v])=>v===id)?id:'';search.value='';update();}
  type.onchange=search.oninput=()=>update();jump.onchange=()=>{selected=jump.value;update();};update({context:false});return {reveal,filterType,activate(){if(selected)selectQuestion(selected);},get selected(){return selected;}};
 }
-function openPracticeQuestion(id,{tutor=false}={}){const t=tutorInstances.get(id);if(!t)return;practiceView?.reveal(id,{context:false});activeWorkspace?.open('practice');selectQuestion(id);if(tutor){t.details.open=true;t.panel.scrollIntoView({behavior:scrollBehavior(),block:'center'});}else{t.draft.scrollIntoView({behavior:scrollBehavior(),block:'center'});t.draft.focus({preventScroll:true});}}
+function openPracticeQuestion(id,{tutor=false}={}){
+ const t=tutorInstances.get(id);
+ if(!t){
+  if(practiceView?.reveal(id,{focus:true,context:false}))activeWorkspace?.open('practice');
+  return;
+ }
+ practiceView?.reveal(id,{context:false});activeWorkspace?.open('practice');selectQuestion(id);if(tutor){t.details.open=true;t.panel.scrollIntoView({behavior:scrollBehavior(),block:'center'});}else{t.draft.scrollIntoView({behavior:scrollBehavior(),block:'center'});t.draft.focus({preventScroll:true});}}
 function openPracticeType(id){practiceView?.filterType(id);activeWorkspace?.open('practice');$('pane-practice')?.scrollIntoView({behavior:scrollBehavior(),block:'start'});}
 function openReviewedAttempt(id){activeWorkspace?.open('history');$('attempt-'+id)?.scrollIntoView({behavior:scrollBehavior(),block:'center'});}
 function teacherQueueControls(panel,records){const bar=el('section',undefined,'panel filter-bar');const [sl,s]=choiceField('Review status',[['all','All submissions'],['pending','Needs review'],['reviewed','Published']],reviewStatusFilter);const [ql,q]=field('Find student or question','input',reviewSearchFilter);q.type='search';q.placeholder='Student ID, topic or question';q.autocomplete='off';q.spellcheck=false;q.autocapitalize='none';q.enterKeyHint='search';const count=el('small','','muted');count.setAttribute('role','status');function apply(){reviewStatusFilter=s.value;reviewSearchFilter=q.value;let n=0;for(const {node,a} of records){const visible=(s.value==='all'||(s.value==='pending'?a.score===null:a.score!==null))&&`${a.learner} ${a.topic} ${a.prompt}`.toLowerCase().includes(q.value.trim().toLowerCase());node.hidden=!visible;if(visible)n++;}count.textContent=`${n} of ${records.length} submissions shown.`;}s.onchange=q.oninput=apply;add(bar,sl,ql,count);panel.prepend(bar);apply();}

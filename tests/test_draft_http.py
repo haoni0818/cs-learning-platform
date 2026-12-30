@@ -2,7 +2,7 @@
 import json,tempfile,unittest,threading,urllib.request,urllib.error
 from pathlib import Path
 from http.server import ThreadingHTTPServer
-from platform_core import init,teacher_view
+from platform_core import db,init,teacher_view
 from server import handler
 ROOT=Path(__file__).resolve().parents[1]
 class DraftHTTP(unittest.TestCase):
@@ -22,6 +22,30 @@ class DraftHTTP(unittest.TestCase):
                 self.assertEqual(call('/api/drafts/save','student-a',payload),(200,{'revision':1}))
                 self.assertEqual(call('/api/view','student-a')[1]['drafts']['demo-d1']['answer'],'10')
                 self.assertEqual(call('/api/view','student-b')[1]['drafts'],{})
+                # A saved paragraph predates the truth-table editor. Even an
+                # outdated tab with the right revision may not autosave over it.
+                q='demo-editor-2'
+                with db(path) as c:
+                    c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?)',
+                              ('student-a','',q,json.dumps(payload['payload']),7,1.0))
+                def recovered():
+                    return call('/api/view','student-a')[1]['drafts'][q]
+                empty={'kind':'truth_table','outputs':[[None] for _ in range(4)]}
+                update={'question_id':q,'activity_id':None,'revision':7,
+                        'payload':{'answer':'','help_report':'used_help','structured':empty}}
+                self.assertEqual(recovered(),{'revision':7,'recovery':'10'})
+                for flag in ({},{'replace_incompatible':1},{'replace_incompatible':'true'},
+                             {'replace_incompatible':True,'revision':6}):
+                    self.assertEqual(call('/api/drafts/save','student-a',{**update,**flag})[0],400)
+                self.assertEqual(call('/api/submit','student-a',{'question_id':q,'answer':'',
+                    'structured':{'kind':'truth_table','outputs':[[0],[1],[1],[0]]},'draft_revision':7})[0],400)
+                self.assertEqual(recovered(),{'revision':7,'recovery':'10'})
+                self.assertEqual(call('/api/view','student-b')[1]['drafts'],{})
+                self.assertEqual(call('/api/drafts/save','student-a',{**update,'replace_incompatible':True}),
+                                 (200,{'revision':8}))
+                self.assertEqual(recovered(),{'revision':8,**update['payload']})
+                self.assertEqual(call('/api/drafts/save','student-a',{**update,'revision':8,
+                    'replace_incompatible':True,'payload':{**update['payload'],'help_report':'unknown'}})[0],400)
                 s=call('/api/submit','student-a',{'question_id':'demo-d1','answer':'10','draft_revision':1});self.assertEqual(s[0],201);self.assertEqual(s[1]['draft_revision'],2)
                 aid=call('/api/activities/create','teacher',{'learner':'student-a','title':'Mock','mode':'exam','questions':['demo-d1','demo-editor-2'],'tutor_allowed':False,'duration_seconds':60})[1]['id']
                 self.assertEqual(call('/api/view','student-a')[1]['drafts'],{})

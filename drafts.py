@@ -32,7 +32,29 @@ def canonical(c,qid,payload):
     return answer_formats.normalize(cfg,structured),structured
 
 
-def save(path,learner,qid,activity_id,payload,revision):
+def read_saved(c,qid,raw):
+    """Expose an incompatible snapshot for its owner's review, never as editor input."""
+    try:
+        payload=json.loads(raw)
+    except (ValueError,RecursionError):
+        return {'recovery':raw}
+    try:
+        canonical(c,qid,payload)
+    except (ValueError,RecursionError):
+        if isinstance(payload,dict) and payload.get('structured') is None and isinstance(payload.get('answer'),str):
+            return {'recovery':payload['answer']}
+        return {'recovery':json.dumps(payload,ensure_ascii=False,indent=2)}
+    return payload
+
+
+def require_compatible(c,qid,raw):
+    saved=read_saved(c,qid,raw)
+    if 'recovery' in saved:
+        raise ValueError('Review the saved draft before replacing it or submitting.')
+    return saved
+
+
+def save(path,learner,qid,activity_id,payload,revision,*,replace_incompatible=False):
     from platform_core import db
     if not isinstance(qid,str) or type(revision) is not int or revision<0:raise ValueError('Invalid draft revision')
     with db(path) as c:
@@ -46,6 +68,11 @@ def save(path,learner,qid,activity_id,payload,revision):
         current=old['revision'] if old else 0
         if old and old['payload']==raw:return {'revision':current}
         if revision!=current:raise ValueError('Draft changed in another tab; refresh before overwriting')
+        incompatible=old is not None and 'recovery' in read_saved(c,qid,old['payload'])
+        if incompatible and replace_incompatible is not True:
+            raise ValueError('Review the saved draft before replacing it or submitting.')
+        if not incompatible and replace_incompatible is True:
+            raise ValueError('Draft format changed again. Refresh before editing.')
         c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?) ON CONFLICT(learner,scope,question_id) DO UPDATE SET payload=excluded.payload,revision=excluded.revision,updated=excluded.updated',(learner,scope,qid,raw,current+1,time.time()))
         return {'revision':current+1}
 
@@ -53,7 +80,8 @@ def save(path,learner,qid,activity_id,payload,revision):
 def get(path,learner,activity_id=None):
     from platform_core import db
     with db(path) as c:
-        return {r['question_id']:{'revision':r['revision'],**json.loads(r['payload'])} for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or ''))}
+        return {r['question_id']:{'revision':r['revision'],**read_saved(c,r['question_id'],r['payload'])}
+                for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or ''))}
 
 
 def finish(path,learner,aid):
@@ -72,7 +100,8 @@ def finish(path,learner,aid):
                 if q['attempt_id']:continue
                 d=c.execute('SELECT payload FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,aid,q['question_id'])).fetchone()
                 if not d:continue
-                p=json.loads(d['payload']);text,structured=canonical(c,q['question_id'],p)
+                p=require_compatible(c,q['question_id'],d['payload'])
+                text,structured=canonical(c,q['question_id'],p)
                 if text:insert_attempt(c,learner,q['question_id'],text,p['help_report'],structured,aid)
             c.execute('UPDATE activities SET ended=? WHERE id=?',(time.time(),aid))
             c.execute('DELETE FROM answer_drafts WHERE learner=? AND scope=?',(learner,aid))

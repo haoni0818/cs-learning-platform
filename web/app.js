@@ -103,12 +103,35 @@ function questionCard(q,data,activity=null){
  const p=el('article',undefined,'panel question-card');const ed=answerEditor(q);const a=ed.draft;const last=data.attempts.find(a=>a.question_id===q.id);const [helpLabel,help]=choiceField('Help used for this answer',[['unknown','Not specified'],['none_reported','I answered without help'],['used_help','I used help or a worked example']],'unknown');
  const prompt=el('h3',q.prompt);prompt.tabIndex=-1;add(p,el('div',`${q.topic} · ${q.max_marks} mark(s)`,'label'),prompt);
  if(activity?.questions.find(x=>x.question_id===q.id)?.attempt_id){p.append(el('p','Submitted. Feedback is available after finishing the activity.','success'));return p;}
- const saveStatus=el('small','','muted');saveStatus.setAttribute('role','status');const controller=bindDraft(q,ed,help,data.drafts?.[q.id],activity,saveStatus);
+ const saved=data.drafts?.[q.id];
+ if(typeof saved?.recovery==='string'){
+  const panel=el('section',undefined,'draft-recovery');
+  const original=el('pre',saved.recovery);
+  original.style.whiteSpace='pre-wrap';original.style.overflowWrap='anywhere';
+  const restart=action('Start a new draft',async()=>{
+   if(!window.confirm('Replace your previous draft with an empty answer? Copy anything you want to keep first.'))return;
+   const payload={answer:'',structured:ed.payload(),help_report:'unknown'};
+   const result=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,
+     payload,revision:saved.revision,replace_incompatible:true});
+   if(!p.isConnected)return;
+   panel.remove();
+   mountEditor({...payload,revision:result.revision});
+   ed.draft.focus();
+  },'secondary');
+  add(panel,el('strong','Your previous draft is safe'),
+      el('p','It does not fit this editor. Copy any work you want to keep before starting again.'),
+      original,restart);
+  p.append(panel);
+ }else mountEditor(saved);
+ return p;
+ function mountEditor(draft){
+ const saveStatus=el('small','','muted');saveStatus.setAttribute('role','status');const controller=bindDraft(q,ed,help,draft,activity,saveStatus);
  add(p,ed.node,helpLabel,saveStatus,action('Save draft now',()=>controller.flush(),'secondary'));
  if(!activity)p.append(action('Submit answer',async()=>{if(!ed.valid())throw Error('Complete the answer first.');ed.node.inert=true;help.disabled=true;try{await controller.flush();const result=await api('/api/submit',{question_id:q.id,answer:a.value,structured:ed.payload(),help_report:help.value,activity_id:null,draft_revision:controller.revision});notice('Submitted.');controller.reset(result.draft_revision);await refreshHistory();}finally{ed.node.inert=false;help.disabled=false;}}));
 
  if(last)p.append(el('small',`Most recent: ${status(last)}`));
- if(!activity||activity.tutor_allowed){p.append(questionTutorPanel(q,ed,data.live_available));p.addEventListener('focusin',()=>selectQuestion(q.id));p.addEventListener('pointerdown',()=>selectQuestion(q.id));}return p;
+ if(!activity||activity.tutor_allowed){p.append(questionTutorPanel(q,ed,data.live_available));p.addEventListener('focusin',()=>selectQuestion(q.id));p.addEventListener('pointerdown',()=>selectQuestion(q.id));}
+ }
 }
 function runtimePanel(r){const p=el('section',undefined,'panel');p.append(el('h2','Agent runtime · process-local metrics'));if(r.scope==='disabled'){p.append(el('p','External models disabled. No model usage measured.','muted'));return p;}const ms=v=>v===null?'Not measured':`${Math.round(v)} ms`;for(const [kind,m] of Object.entries(r.lanes)){const b=el('div',undefined,'panel');add(b,el('h3',kind==='live'?'Voice session establishment':'Text tutor'),el('p',`Active ${m.active}/${m.max_concurrent} · Waiting ${m.waiting}/${m.max_waiting} · Peak ${m.peak_active}`),el('p',`Completed ${m.completed_since_start} · Failed ${m.failed_since_start} · Rejected ${Object.values(m.rejected).reduce((a,b)=>a+b,0)}`),el('p',`Queue p95 ${ms(m.queue_p95_ms)} · Service p50 ${ms(m.service_p50_ms)} · p95 ${ms(m.service_p95_ms)}`),el('p',`Usage reported for ${m.usage_reported_count}/${m.trace_count} retained calls · Estimated cost ${m.estimated_cost_usd===null?'Unknown':'$'+m.estimated_cost_usd.toFixed(4)}`));p.append(b);}if(r.tool_calling_enabled){const t=r.tool_activity||{};const b=el('div',undefined,'panel');add(b,el('h3','Tutor tool calling · text only'),el('p',`Tutor turns started ${t.turns_started||0} · completed ${t.turns_completed||0} · failed ${t.turns_failed||0}`),el('p',`Tool success ${t.tool_success||0} · rejected ${t.tool_rejected||0}`),el('small','Provider request counts above include individual tool rounds, not just student turns. Tool success does not measure teaching quality.','muted'));for(const [name,n] of Object.entries(t))if(name.startsWith('tool_')&&!['tool_success','tool_rejected'].includes(name))b.append(el('p',`${name.slice(5)}: ${n}`));p.append(b);}for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
 function evalPanel(r){const p=el('section',undefined,'panel');add(p,el('h2','Agent evaluation · reference baseline'),el('p',`${r.label} · ${r.evidence_scope} · ${r.release}`,'muted'),el('p',`Memory and recommendation checks: ${r.memory.passed}/${r.memory.total}`),el('p',`Tutor cases: ${r.tutor.n}; human review still required: ${r.tutor.human_review_required}`),el('p',`Grading: ${r.grading.scored}/${r.grading.n} scored; ${r.grading.abstained} abstained; ${r.grading.errors} errors.`),el('p',`Exact on all cases: ${(100*r.grading.exact_all_cases).toFixed(1)}%; provider cost: not measured.`));const table=el('table'),header=el('tr');for(const t of ['Case group','Scored / total','Abstained']){const th=el('th',t);th.scope='col';header.append(th);}table.append(header);for(const [k,v] of Object.entries(r.grading_groups)){const row=el('tr');add(row,el('td',k),el('td',`${v.scored}/${v.n}`),el('td',String(v.abstained)));table.append(row);}p.append(table);for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
@@ -125,7 +148,15 @@ function renderActivity(data){const a=data.activity;const p=el('section',undefin
  const clock=el('p','','activity-clock');p.append(clock);const section=el('section');content.append(section);
  let expired=false,finishing=false;const start=performance.now();
  function tick(){if(a.deadline===null)return;const secs=Math.max(0,Math.ceil(a.deadline-a.server_time-(performance.now()-start)/1000));clock.textContent=`Time remaining: ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(secs<=0&&!expired){expired=true;clearInterval(activityTimer);section.inert=true;resetVoice();for(const d of draftControllers.values())d.dispose();clock.textContent='Time expired. Only drafts accepted by the server before the deadline can be submitted.';}}
- const finishButton=action('Submit whole paper',async()=>{if(finishing)return;if(!window.confirm(expired?'Submit saved drafts from before the deadline?':'Submit the whole paper? Blank questions will remain unanswered.'))return;finishing=true;section.inert=true;try{if(!expired)await flushDrafts();const result=await api('/api/activities/finish',{id:a.id});clearDrafts();notice(`Paper submitted: ${result.submitted} answered, ${result.blank} blank.`);await render();}finally{finishing=false;if(!expired)section.inert=false;}},'secondary');
+ const finishButton=action('Submit whole paper',async()=>{if(finishing)return;
+  const pending=section.querySelector('.draft-recovery');
+  if(pending){
+   notice(expired?'A previous draft needs your teacher’s help. Your paper has not been submitted.':'Review your previous draft before submitting this paper.');
+   pending.scrollIntoView({block:'center'});
+   if(!expired)pending.querySelector('button').focus({preventScroll:true});
+   return;
+  }
+  if(!window.confirm(expired?'Submit saved drafts from before the deadline?':'Submit the whole paper? Blank questions will remain unanswered.'))return;finishing=true;section.inert=true;try{if(!expired)await flushDrafts();const result=await api('/api/activities/finish',{id:a.id});clearDrafts();notice(`Paper submitted: ${result.submitted} answered, ${result.blank} blank.`);await render();}finally{finishing=false;if(!expired)section.inert=false;}},'secondary');
  p.append(finishButton);const qmap=new Map(data.questions.map(q=>[q.id,q]));for(const aq of a.questions){const q=qmap.get(aq.question_id);if(q)section.append(questionCard(q,data,a));}tick();if(a.deadline!==null&&!expired)activityTimer=setInterval(tick,250);if(a.tutor_allowed&&!expired)mountVoice(data.questions.filter(q=>tutorInstances.has(q.id)),false);
 }
 
@@ -186,6 +217,8 @@ function questionTutorPanel(q,ed,external=false){
  tutorInstances.set(q.id,{q,panel,details,load,send,draft,ed});return panel;
 }
 function mountVoice(questions,liveAvailable){
+ questions=questions.filter(q=>tutorInstances.has(q.id));
+ if(!questions.length)return;
  voiceMount=[questions,liveAvailable];
  if(liveAvailable)return mountLiveVoice(questions);
  const button=el('button','🎙 Voice tutor','global-voice');button.type='button';button.setAttribute('aria-haspopup','dialog');
