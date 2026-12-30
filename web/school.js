@@ -623,6 +623,7 @@ async function enterWorkspace(who) {
     if(location.hash==='#insights')window.Insights?.open();
     if(location.hash==='#transfer')window.Insights?.open('transfer');
     if(location.hash==='#verification')window.Insights?.open('verification');
+    if(location.hash==='#worth-a-chat')window.Insights?.open('chat');
     if(location.hash==='#daily-review')window.Insights?.open('daily');
     if(location.hash==='#community')window.Community?.open();
     if(location.hash==='#relay')window.Community?.relay();
