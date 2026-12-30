@@ -45,8 +45,9 @@ def submit(path, learner, question_id, answer, help_report="unknown", *, structu
         c.execute('BEGIN IMMEDIATE')
         if not c.execute('SELECT 1 FROM questions WHERE id=?',(question_id,)).fetchone(): raise ValueError('Unknown question')
         activity.check_submit(c,learner,question_id,activity_id)
+        saved=c.execute('SELECT revision,payload FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,activity_id or '',question_id)).fetchone()
+        if saved:drafts.require_compatible(c,question_id,saved['payload'])
         if draft_revision is not None:
-            saved=c.execute('SELECT revision FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,activity_id or '',question_id)).fetchone()
             if type(draft_revision) is not int or draft_revision!=(saved['revision'] if saved else 0):raise ValueError('Draft changed in another tab; refresh before submitting')
         cfg=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(question_id,)).fetchone()
         if cfg:answer=answer_formats.normalize(json.loads(cfg['config']),structured)

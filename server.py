@@ -152,7 +152,8 @@ def handler(default_db, port, gateway=None, identity=None):
                         return self.respond(200,drafts.finish(db_path,role,d.get('id')))
                 with locks.get(role,nullcontext()):
                     if path=='/api/drafts/save' and role in self.roster:
-                        return self.respond(200,drafts.save(db_path,role,d.get('question_id'),d.get('activity_id'),d.get('payload'),d.get('revision')))
+                        return self.respond(200,drafts.save(db_path,role,d.get('question_id'),d.get('activity_id'),d.get('payload'),d.get('revision'),
+                                                           replace_incompatible=d.get('replace_incompatible',False)))
                     if path=='/api/submit' and role in self.roster:
                         aid=submit(db_path,role,d.get('question_id'),d.get('answer'),d.get('help_report','unknown'),structured=d.get('structured'),activity_id=d.get('activity_id'),draft_revision=d.get('draft_revision'))
                         return self.respond(201,{'id':aid,'draft_revision':drafts.get(db_path,role).get(d.get('question_id'),{}).get('revision',0) if d.get('activity_id') is None else 0})
