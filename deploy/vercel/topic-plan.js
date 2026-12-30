@@ -5,9 +5,21 @@
 window.TopicPlan = (() => {
   const natural = n => Number.isSafeInteger(n) && n >= 0;
 
-  function plan(state, topics, topic) {
+  function validTopic(topics, topic) {
     const unit = topics?.[topic];
-    if (!natural(topic) || topic >= topics?.length || !Array.isArray(unit?.skills) || unit.skills.length !== (topic<6?4:3)) return null;
+    if (!natural(topic) || topic >= topics?.length || !Array.isArray(unit?.skills)) return false;
+    // Exam topics have two to four registered slots. A chapter can have
+    // several exam topics, each with its own four-ID range.
+    const chapter = window.GuestNetworks?.topics?.[topic-6]?.examChapter;
+    if (chapter === undefined) return unit.skills.length === (topic<6?4:3);
+    if (unit.examChapter !== chapter || unit.skills.length < 2 || unit.skills.length > 4) return false;
+    const ids = window.GuestNetworks.examSkills?.(chapter);
+    return ids?.filter(id=>Math.floor(id/4)===topic).length === unit.skills.length;
+  }
+
+  function plan(state, topics, topic) {
+    if (!validTopic(topics,topic)) return null;
+    const unit = topics[topic];
     const ids = Array.from({length:unit.skills.length},(_,i) => 4*topic+i);
     const passed = state?.passed;
     const remaining = ids.filter(id => (!passed || !Object.hasOwn(passed,id) || passed[id] !== true) &&
@@ -33,7 +45,7 @@ window.TopicPlan = (() => {
 
   function resumable(session, topics, topic, today, focus, state) {
     if (!session || session.cards || session.optional || session.title === 'Review' ||
-        !natural(session.day) || session.day > today) return false;
+        !natural(session.day) || session.day > today || !validTopic(topics,topic)) return false;
     if (focus && session.scheduled?.length) return false;
     const {ids,results,pos,item} = session;
     if (!Array.isArray(ids) || !ids.length || ids.length > 4 || new Set(ids).size !== ids.length ||

@@ -11,7 +11,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome and an optional closed hint code leave this form.
   // Keep the first attempt and the review calendar unchanged.
-  function retry(detail,row,status,{check,record,offer,draft},onFixed) {
+  function retry(detail,row,status,{check,record,offer,draft},onFixed,onMiss) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const choice=row.item.format==='choice';
@@ -82,6 +82,7 @@ window.GoalRecap = (() => {
         status.textContent = 'Missed';
         const tip = reason || (code && coach.exercise(row.id,row.index,code)?.tip);
         note.textContent = 'Not quite. '+(tip || row.item.hint || 'Try again or check the solution.');
+        if(!choice&&!right)onMiss(code);
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+(reason?' '+reason:'')+' Could not save this retry.';
       }
@@ -110,7 +111,7 @@ window.GoalRecap = (() => {
     const prompt=add(detail,'div','recap-question');
     terms(add(prompt,'p','recap-prompt'),item.prompt);
     options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
-    if (!correct && !fixed) retry(detail,row,status,options,onFixed);
+    if (!correct && !fixed) retry(detail,row,status,options,onFixed,refreshCheck);
     const solution = add(detail,'details','recap-solution');
     add(solution,'summary','','Solution');
     const box = add(solution,'div','worked');
@@ -118,7 +119,17 @@ window.GoalRecap = (() => {
     const value=add(box,'strong','',item.answer+unit);
     window.ExamLayout?.answer(value,item);
     terms(add(box,'p'),item.explanation);
-    if(!correct)options.quickCheck?.(box,row);
+    let repair=correct?undefined:options.quickCheck?.(box,row);
+    // Keep a completed check intact for the same mistake. A different
+    // saved miss can change the exercise or restore the general one.
+    function refreshCheck(code){
+      if(!options.quickCheck||code===repair||item.check)return;
+      const previous=box.querySelector('.repair-step');
+      previous?.remove();
+      repair=options.quickCheck(box,row);
+      const next=box.querySelector('.repair-step');
+      if(previous?.open&&next)next.open=true;
+    }
     solution.open = correct || fixed;
     if(correct||fixed)options.offer?.(detail,row.id,row.index);
     return prompt.querySelector('.recap-prompt');
