@@ -21,19 +21,66 @@ def data_dir():
     return Path(os.environ.get('NOTES_DATA_DIR', ROOT / 'notes_data'))
 
 
+def _validate(data, chapter):
+    """Check the shape consumed by TopicNotes and the shared reveal ID space."""
+    def require(condition):
+        if not condition:
+            raise ValueError('invalid notes data')
+
+    def strings(values):
+        return isinstance(values, list) and all(isinstance(v, str) for v in values)
+
+    def fields(row, required, optional=()):
+        require(isinstance(row, dict))
+        require(all(isinstance(row.get(key), str) for key in required))
+        require(all(isinstance(row.get(key, ''), str) for key in optional))
+
+    require(isinstance(data, dict) and type(data.get('chapter')) is int
+            and data['chapter'] == chapter)
+    require(isinstance(data.get('sections'), list) and data['sections'])
+    numbers, ids = set(), set()
+    for section in data['sections']:
+        fields(section, ('title', 'syllabus'), ('focus', 'exam_lock'))
+        number = section.get('number')
+        require(type(number) is int and 0 <= number < 2**53 and number not in numbers)
+        numbers.add(number)
+        require(strings(section.get('must_know')) and strings(section.get('examples')))
+        for key in ('body', 'cards', 'checks'):
+            require(isinstance(section.get(key), list))
+        for block in section['body']:
+            require(isinstance(block, dict))
+            if block.get('type') == 'table':
+                rows = block.get('rows')
+                require(isinstance(rows, list) and all(strings(row) for row in rows))
+            else:
+                require(block.get('type') in ('heading', 'para'))
+                fields(block, ('text',))
+        # An appendix card can retain the number of its original section.
+        # The UI keys attempts by ID across the entire chapter.
+        for card in section['cards']:
+            fields(card, ('id', 'title', 'teach', 'question', 'answer'), ('refs', 'example'))
+            key = card['id']
+            require(key.strip() and len(key) <= 120 and key not in ids)
+            ids.add(key)
+        for index, check in enumerate(section['checks'], 1):
+            fields(check, ('question',), ('answer',))
+            key = f'check-{number}-{index}'
+            require(key not in ids)
+            ids.add(key)
+
+
 def load(chapter):
     """Parsed notes dict, None when the chapter is not imported, or
     ValueError when the deployed file is unreadable/corrupt (callers
     turn that into 503, not a 500 traceback or a misleading 404)."""
     path = data_dir() / f'chapter{chapter}.json'
-    if not path.is_file():
-        return None
     try:
         data = json.loads(path.read_text('utf-8'))
+        _validate(data, chapter)
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError, RecursionError) as exc:
         raise ValueError('notes data unavailable') from exc
-    if not isinstance(data, dict):
-        raise ValueError('notes data unavailable')
     return data
 
 

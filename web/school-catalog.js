@@ -39,6 +39,8 @@ window.SchoolCatalog = {
     const message = value => { el('bank-message').textContent = value; };
     const path = id => base + '/' + encodeURIComponent(id);
     const questions = new Map(), scans = new Map(), topics = new Map();
+    // Outstanding writes survive a selection change, even if list() clears the read caches.
+    const publishing = new Map();
     // Share pending requests as well as their results within the current catalogue page.
     function cached(cache,id,load,limit = pageSize) {
       if (!cache.has(id)) {
@@ -94,17 +96,39 @@ window.SchoolCatalog = {
       el('bank-show').textContent = 'View original';
       el('bank-topics').value = '';
     }
+    function lockMapping() {
+      el('bank-publish').disabled = true;
+      el('bank-reload-map').disabled = true;
+      el('bank-topics').disabled = true;
+    }
+    function releaseMapping(version) {
+      if (version !== detailVersion) return;
+      el('bank-reload-map').disabled = false;
+      el('bank-topics').disabled = false;
+      el('bank-publish').disabled = revision === null;
+    }
     async function mapping(id, version) {
       revision = null;
-      el('bank-publish').disabled = true;
+      lockMapping();
       el('bank-map-state').textContent = 'Loading mapping…';
-      const saved = await cached(topics,id,()=>api(path(id) + '/topics'));
-      if (version !== detailVersion) return;
-      revision = saved.revision;
-      el('bank-topics').value = saved.topic_refs.join(', ');
-      el('bank-publish').disabled = false;
-      const state = saved.topic_refs.length ? 'Published · Revision ' + revision : 'No class topic linked';
-      el('bank-map-state').textContent = state + '. Separate codes with commas. Publish with no codes to remove the mapping.';
+      try {
+        // Returning to A while its PUT is pending must not fetch the pre-write revision.
+        // Even on a conflict, read the current server value for this new selection.
+        const pending = publishing.get(id);
+        if (pending) await pending.catch(() => {});
+        if (version !== detailVersion) return;
+        const saved = await cached(topics,id,()=>api(path(id) + '/topics'));
+        if (version !== detailVersion) return;
+        revision = saved.revision;
+        el('bank-topics').value = saved.topic_refs.join(', ');
+        const state = saved.topic_refs.length ? 'Published · Revision ' + revision : 'No class topic linked';
+        el('bank-map-state').textContent = state + '. Separate codes with commas. Publish with no codes to remove the mapping.';
+      } catch (error) {
+        if (version === detailVersion) el('bank-map-state').textContent = 'Mapping unavailable. Reload to try again.';
+        throw error;
+      } finally {
+        releaseMapping(version);
+      }
     }
     async function detail(id) {
       showSelected(id);
@@ -232,6 +256,7 @@ window.SchoolCatalog = {
     });
     el('bank-reload-map').addEventListener('click',async () => {
       if (el('bank-publish').disabled && revision !== null) return;
+      if (!selected || el('bank-reload-map').disabled) return;
       topics.delete(selected);
       const version = detailVersion;
       try { await mapping(selected,version); if (version === detailVersion) message(''); }
@@ -239,7 +264,7 @@ window.SchoolCatalog = {
     });
     el('bank-map').addEventListener('submit',async event => {
       event.preventDefault();
-      if (!selected || revision === null) return;
+      if (!selected || revision === null || el('bank-publish').disabled) return;
       const version = detailVersion, expected = revision, id = selected;
       const refs = el('bank-topics').value.trim().split(/[，,\s]+/).filter(Boolean);
       if (refs.length > 12 || new Set(refs).size !== refs.length ||
@@ -247,15 +272,12 @@ window.SchoolCatalog = {
         message('Use up to 12 distinct codes, e.g. 9618/1.2.');
         return;
       }
-      // Lock reload + input while publishing: a reload GET landing
-      // after the PUT would write the pre-publish mapping/revision
-      // back over the saved one (or re-enable Publish mid-flight).
-      el('bank-publish').disabled = true;
-      el('bank-reload-map').disabled = true;
-      el('bank-topics').disabled = true;
+      lockMapping();
       topics.delete(id);
       try {
-        const saved = await api(path(id)+'/topics','PUT',{expected_revision:expected,topic_refs:refs});
+        const pending = api(path(id)+'/topics','PUT',{expected_revision:expected,topic_refs:refs});
+        publishing.set(id,pending);
+        const saved = await pending;
         topics.delete(id);
         if (version !== detailVersion) return;
         revision = saved.revision;
@@ -269,9 +291,8 @@ window.SchoolCatalog = {
           message('This mapping has changed. Reload before editing.');
         } else report(error);
       } finally {
-        el('bank-reload-map').disabled = false;
-        el('bank-topics').disabled = false;
-        if (version === detailVersion) el('bank-publish').disabled = revision === null;
+        publishing.delete(id);
+        releaseMapping(version);
       }
     });
   }
