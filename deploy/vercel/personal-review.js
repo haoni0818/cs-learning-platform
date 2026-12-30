@@ -255,20 +255,20 @@ window.PersonalReview=(()=>{
     return null;
   }
 
-  function misses(state,id,optional=false){
+  function misses(state,id,today,optional=false){
     const rows=state.skillMisses?.[id];
     if(!Array.isArray(rows))return 0;
     const limit=id>=24?(window.GuestNetworks?.variantCount?.(id)??4):id===0||id===16?9:16;
     const datedCheck=m=>m.quickCheck===true&&Number.isSafeInteger(m.quickDay)&&m.quickDay>=0&&m.quickDay<3000000;
     const extra=m=>(m.via&8)||((m.via&4)&&!datedCheck(m));
-    return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&
+    return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&!window.GuestRecall?.resolvedCheck?.(m,today)&&
       Number.isInteger(m.index)&&m.index>=0&&m.index<limit&&
       Number.isInteger(m.via)&&m.via>0&&m.via<16&&(!optional||extra(m))).map(m=>m.index)).size;
   }
   const missed=n=>n>1?n+' open mistakes':'Missed question';
   function scheduled(state,today,row){
     const {id,due}=row;
-    const n=misses(state,id);
+    const n=misses(state,id,today);
     if(row.assisted)return {id,reason:'Used a hint',priority:2};
     if(n&&row.stage===0)return {id,reason:missed(n),priority:Math.min(n,2)};
     return {id,reason:due<today?'Review overdue':'Review due',priority:0};
@@ -323,7 +323,7 @@ window.PersonalReview=(()=>{
       }
       // Extra and shared questions can leave a miss without a dated review.
       // A subsequent independent pass on any variant retires that suggestion.
-      const n=misses(state,id,true);
+      const n=misses(state,id,today,true);
       if(n&&!recall.wins(state,id).length){
         options.push({id,reason:missed(n),priority:Math.min(n,2),day:today});
         continue;

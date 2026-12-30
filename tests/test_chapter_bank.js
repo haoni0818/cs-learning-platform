@@ -99,6 +99,36 @@ test('manual practice pins a fresh missed skill across reload without early dela
   assert.equal(window.CleanProfile.copy(stored).skillMisses[id][0].quickPassed,undefined);
 });
 
+test('later independent recall leaves the original intact and no longer prioritises that gap',()=>{
+  const state=checked([true,true,true,false,true]),id=26;
+  const later=recall.dueFor(day,0,false),review=window.ChapterReview;
+  const book=(s,t)=>plain(recall.book(s,t).find(r=>r.id===id));
+  const weak=(s,t)=>build({topics,state:s,chapter:2,day:t}).weak.includes(id);
+  const retry=review.pick(state,id,later,topics);
+  assert.ok(retry);
+  assert.equal(book(state,day).retry,0);
+  assert.equal(weak(state,day),true);
+  assert.equal(review.confirm(state,id,retry.index,later,true,true,topics),false);
+  assert.equal(book(state,later).retry,0);
+  assert.equal(review.confirm(state,id,retry.index,later,true,false,topics),true);
+  const restored=window.CleanProfile.copy(state),before=plain(restored);
+  assert.deepEqual(book(restored,later),{id,status:'recalled',delay:later-day});
+  assert.equal(weak(restored,later),false);
+  assert.equal(restored.skillMisses[id][0].corrected,false);
+  assert.equal(book(restored,day).retry,0);
+  assert.equal(mapSummary(restored,2).proven,0);
+  assert.deepEqual(plain(restored),before);
+  recall.remember(restored,id,0,true,4,undefined,later);
+  assert.equal(book(restored,later).status,'recalled');
+  assert.equal(restored.skillMisses[id][0].corrected,true);
+  recall.remember(restored,id,0,false,4,undefined,later);
+  assert.equal(book(restored,later).retry,0);
+  assert.equal(weak(restored,later),true);
+  assert.equal(review.pick(restored,id,later,topics),null);
+  assert.equal(restored.skillMisses[id][0].quickPassed,undefined);
+  assert.deepEqual(plain(restored.days),[]);
+});
+
 test('a quick check feeds Mistakes across courses, only an exact retry repairs the original',()=>{
   for(const chapter of [1,2,19]){
     const first=build({topics,chapter,day}).items[0];

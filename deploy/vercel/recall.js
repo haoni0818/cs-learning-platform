@@ -203,7 +203,7 @@
 
   // Keep one reference per missed question, independent of the schedule.
   // This also covers extra practice. No free text goes into the book.
-  function remember(state, id, index, correct, origin, repair) {
+  function remember(state, id, index, correct, origin, repair, today) {
     if (!map(state) || !skill(id) || !variant(id,index) ||
         typeof correct !== 'boolean' || ![1, 2, 4, 8].includes(origin)) return;
     const saved = state.skillMisses?.[id];
@@ -217,8 +217,11 @@
       row.quickCheck = true;
       if (Number.isSafeInteger(before.quickDay) && before.quickDay>=0 && before.quickDay<3000000) {
         row.quickDay=before.quickDay;
-        if (Number.isSafeInteger(before.quickPassed) && before.quickPassed>=nextWeekDue(row.quickDay) &&
+        if (correct && Number.isSafeInteger(before.quickPassed) && before.quickPassed>=nextWeekDue(row.quickDay) &&
             before.quickPassed<3000000 && !inHoliday(before.quickPassed)) row.quickPassed=before.quickPassed;
+        // A new miss reopens the item. An earlier pass cannot discharge
+        // it, and another question today cannot be a delayed check.
+        if(!correct&&natural(before.quickPassed)&&natural(today)&&today<3000000&&today>row.quickDay)row.quickDay=today;
       }
     }
     // Keep only a closed coaching code for the latest actual miss. An
@@ -229,19 +232,51 @@
     state.skillMisses[id] = correct ? others.concat(row) : [row, ...others];
   }
 
+  function recalledLater(m,today) {
+    return natural(today) && m?.quickCheck===true && natural(m.via) && m.via<16 && !!(m.via&4) &&
+      typeof m.corrected==='boolean' && natural(m.quickDay) && natural(m.quickPassed) &&
+      m.quickPassed>=nextWeekDue(m.quickDay) && m.quickPassed<=today && m.quickPassed<3000000 &&
+      !inHoliday(m.quickPassed);
+  }
+
+  // An independent check resolves the skill but never rewrites an original
+  // response or closes a miss shared with Daily, other practice or a peer.
+  const resolvedCheck=(m,today)=>m?.via===4&&recalledLater(m,today);
+
   function book(state, day) {
     const rows = queue(state, day);
+    const scheduled=new Map(rows.map(row=>[row.id,row]));
     for (const id of skillIds()) {
       const history = state.skillMisses?.[id];
       if (!Array.isArray(history) || !history.length) continue;
-      if (rows.some(r => r.id === id)) continue;
       const misses = history.filter(m=>variant(id,m?.index));
-      if (misses.length) rows.push({id, status:'extra', corrected:misses.every(m => m.corrected===true)});
+      if(!misses.length)continue;
+      // Only an isolated chapter miss can leave the retry list after an
+      // independent pass. Keep the original answer and other origins intact.
+      const passed=m=>resolvedCheck(m,day);
+      const open=misses.filter(m=>!m.corrected&&!passed(m));
+      const retry=open.find(m=>m.via&(4|8));
+      const row=scheduled.get(id);
+      if(row){
+        if(retry&&row.status!=='due'){
+          row.retry=retry.index;
+          if(row.status==='kept')row.status='extra';
+        }
+        continue;
+      }
+      const verified=misses.filter(passed).sort((a,b)=>b.quickPassed-a.quickPassed)[0];
+      if(!open.length&&verified){
+        rows.push({id,status:'recalled',delay:verified.quickPassed-verified.quickDay});
+      }else{
+        const extra={id,status:'extra',corrected:!open.length};
+        if(retry)extra.retry=retry.index;
+        rows.push(extra);
+      }
     }
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, inHoliday,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
