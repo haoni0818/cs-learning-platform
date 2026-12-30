@@ -2153,17 +2153,27 @@
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
     }
+    // Week 1 pins the example before the player can protect a chapter
+    // check. If it would use the last fresh prompt early, keep the plan.
+    function canPin(id){
+      if(!recall.pendingCheck(state,id))return true;
+      const count=topics[Math.floor(id/4)].skills[id%4].items.length;
+      const variant=window.PaperFocus.example(state,id,today,count);
+      return Number.isInteger(variant)&&
+        window.ChapterReview.practiceIndex(state,id,today,topics,variant,{daily:true})===variant;
+    }
     let pick=null,number;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
       for(const id of cycle)if(mastered(id))blocked.add(id);
       const planner=window.PaperFocus;
       pick=planner.choose(homePaper.summary,state,today,ids,due,blocked);
+      if(pick!==null&&!canPin(pick))pick=null;
       if(pick!==null&&!ids.includes(pick))ids[planner.slot(state,ids,due,blocked)]=pick;
     }
     if(!extra&&profiles.cloud&&state.chapter===3&&window.ClassCloud?.g12&&homePaper?.summary){
       const follow=window.G12Focus.pick(homePaper.summary,state,today,ids,due);
-      if(follow){ids[follow.slot]=pick=follow.id;number=follow.number;}
+      if(follow&&canPin(follow.id)){ids[follow.slot]=pick=follow.id;number=follow.number;}
     }
     // Both the preview and the live round reserve teacher feedback and
     // scheduled checks before selecting a weak skill from this chapter.
