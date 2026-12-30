@@ -8,7 +8,7 @@ from openai_responses import validate_payload
 _REPAIRABLE = {"invalid_points", "invalid_quote", "duplicate_criterion", "score_mismatch", "invalid_evidence"}
 
 def eligible(record, response, first):
-    if os.getenv("SCHOOL_GRADING_RECHECK") != "1" or not BANK_ID.fullmatch(record.get("question_id","")):
+    if os.getenv("SCHOOL_GRADING_RECHECK") != "1" or not isinstance(record,dict) or not isinstance(first,dict) or not isinstance(record.get("question_id"),str) or not BANK_ID.fullmatch(record["question_id"]):
         return False
     if not isinstance(response,dict) or not isinstance(response.get("output"),list):
         return False

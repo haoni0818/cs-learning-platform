@@ -272,7 +272,11 @@ async def _import(tenant_id, events):
     try:
         return await apply_batch(conn, tenant_id, events)
     finally:
-        await conn.close()
+        # A close failure must not mask a committed import or its error.
+        try:
+            await conn.close()
+        except Exception:
+            pass
 
 
 def main():

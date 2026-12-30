@@ -130,9 +130,10 @@ class Catalog:
         path = self.path.with_suffix(".pages") / (question_id + ".png")
         # Fail closed: a missing/changed supplement must raise, not
         # silently serve the original (regression fix, 04:55 patrol).
-        if path.stat().st_size > 8 * 1024 * 1024:
+        with path.open("rb") as handle:
+            png = handle.read(8 * 1024 * 1024 + 1)
+        if len(png) > 8 * 1024 * 1024:
             raise ValueError("Oversize local page supplement")
-        png = path.read_bytes()
         if hashlib.sha256(png).hexdigest() != replacement[1]:
             raise ValueError("Invalid local page supplement: " + question_id)
         return png

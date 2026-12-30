@@ -30,7 +30,12 @@ def current(c,learner):
     r=c.execute('SELECT * FROM activities WHERE learner=? AND ended IS NULL',(learner,)).fetchone()
     return dict(r) if r else None
 
-def deadline(a):return a['started']+a['duration_seconds'] if a['started'] is not None and a['duration_seconds'] is not None else None
+def deadline(a):
+    started,duration=a.get('started'),a.get('duration_seconds')
+    # A corrupt row must not crash viewing/submitting; no deadline then.
+    if type(started) in (int,float) and type(duration) in (int,float):
+        return started+duration
+    return None
 
 def view(path,learner):
     from platform_core import db

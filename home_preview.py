@@ -183,7 +183,10 @@ async def seed(catalog=None, *, class_examples=False, daily_examples=False, home
         return {role:("Bearer "+await issue_token(db,group,who,role,8)).encode("ascii")
                 for role,who in [("student",student),("teacher",teacher)]}
     finally:
-        await db.close()
+        try:
+            await db.close()
+        except Exception:
+            pass
 
 
 async def serve(catalog=None, *, class_examples=False, daily_examples=False, homework_examples=False):

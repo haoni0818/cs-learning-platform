@@ -48,6 +48,8 @@ def bounded_payload(context, history, memory, build, kind, *, budget=18000):
     Add optional material in priority order; retain only whole history exchanges.
     The supplied builder is pure; its fixed policy and message count in the budget.
     """
+    if not isinstance(context,dict) or not isinstance(history,list):
+        raise GatewayError('Malformed tutor context')
     core={k:context.get(k) for k in ('question_id','prompt','max_marks')}
     mem=memory if isinstance(memory,dict) else {}
     selected={'source':mem.get('source','No reviewed evidence supplied'),

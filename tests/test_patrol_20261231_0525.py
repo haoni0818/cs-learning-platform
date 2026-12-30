@@ -100,3 +100,61 @@ class ImportDataTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BoundedReadTests(unittest.TestCase):
+    def test_metrics_store_bounded_read(self):
+        import pathlib, tempfile
+        import metrics
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "counters.json"
+            path.write_bytes(b" " * (4 * 1024 * 1024 + 1))
+            with self.assertRaises(ValueError):
+                metrics.FileStore(path)
+
+    def test_metrics_validate_event_non_string_key(self):
+        import metrics
+        with self.assertRaises(ValueError):
+            metrics.validate_event({"type": "feedback_open", 1: "x"})
+
+
+class CorruptRowTests(unittest.TestCase):
+    def test_activity_deadline_corrupt(self):
+        import activity
+        self.assertIsNone(activity.deadline({"started": "x", "duration_seconds": 60}))
+        self.assertIsNone(activity.deadline({"started": 1, "duration_seconds": "60"}))
+        self.assertEqual(activity.deadline({"started": 1, "duration_seconds": 60}), 61)
+
+    def test_grading_recheck_malformed(self):
+        try:
+            import grading_recheck
+        except Exception:
+            self.skipTest("grading deps unavailable")
+        with mock.patch.dict(os.environ, {"SCHOOL_GRADING_RECHECK": "1"}):
+            self.assertFalse(grading_recheck.eligible(None, {}, {}))
+            self.assertFalse(grading_recheck.eligible({"question_id": None}, {}, {}))
+            self.assertFalse(grading_recheck.eligible({"question_id": "9618_s25_11_q1"}, {}, None))
+
+    def test_multimodal_none_context(self):
+        import multimodal
+        ctx = {"prompt": "Convert the binary number 110101 to denary. Show your working.",
+               "structured_context": None}
+        self.assertIsNone(multimodal.worked_example(ctx))
+        self.assertEqual(multimodal.public_observations({"structured_context": [1]}), [])
+
+    def test_bounded_payload_malformed(self):
+        import agent_runtime
+        with self.assertRaises(agent_runtime.GatewayError):
+            agent_runtime.bounded_payload([], [], {}, lambda c, m, h: {}, "text")
+        with self.assertRaises(agent_runtime.GatewayError):
+            agent_runtime.bounded_payload({}, {"a": 1}, {}, lambda c, m, h: {}, "text")
+
+    def test_response_text_non_dict(self):
+        try:
+            import openai_responses
+        except Exception:
+            self.skipTest("httpx unavailable")
+        with self.assertRaises(openai_responses.ProviderError):
+            openai_responses.response_text([])
+        with self.assertRaises(openai_responses.ProviderError):
+            openai_responses.response_text(None)
