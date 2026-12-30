@@ -1,10 +1,20 @@
 'use strict';
 
-// For the teacher's existing check queue only. Lower ordinals come first.
-// Each call considers one submission. Only fixed labels and question indexes
-// leave this module. It never selects a grade or schedules a new check.
+// Teacher review compares one submission at a time. Lower ordinals come
+// first in the queue. Neither comparison nor priority changes a grade or
+// schedules a new check.
 window.VerificationPriority=(()=>{
   const stages=['now','day2','day7'];
+  const observed=c=>c&&(c.outcome==='shown'||c.outcome==='support');
+  // Day 2 can change the target without moving the original Day 7 deadline.
+  // This comparison is for teacher review only, never the classroom cohort.
+  function matchedTarget(version,stage,source){
+    if(source==='now')return window.WeeklyVariants.comparable(version,stage);
+    const {now,day2,day7}=version.checks;
+    return source==='day2'&&stage==='day7'&&observed(now)&&day2?.outcome==='support'&&
+      observed(day7)&&day2.question===day7.question&&(day2.focus||'')===(day7.variant||'')&&
+      Date.parse(day7.first||day7.received)>=window.Weekly.dueAt(now,'day7');
+  }
   function assess(course,sheet,version,next){
     if(!version||next?.type==='waiting'||!['g11','g12'].includes(course)||
       sheet?.course!==course||!Array.isArray(sheet.questions))return null;
@@ -13,7 +23,6 @@ window.VerificationPriority=(()=>{
     // A teacher may omit the independent prompt for an individual answer.
     const valid=q=>Number.isInteger(q)&&q>=0&&q<sheet.questions.length&&
       (!sheet.checkable||sheet.checkable[q]===true);
-    const observed=c=>c&&(c.outcome==='shown'||c.outcome==='support');
     const result=(priority,reason,question)=>({priority,reason,question});
 
     // An unanswered request on a follow-up takes precedence over the
@@ -49,7 +58,7 @@ window.VerificationPriority=(()=>{
           gap.reason='The student succeeded on a different task. Recheck the original skill.';
           continue;
         }
-        if(!V.matched(version,key,gap.key)){
+        if(!matchedTarget(version,key,gap.key)){
           const elapsed=Date.parse(check.first||check.received)-Date.parse(checks.now?.received);
           gap.reason=elapsed<W.stages[key]*86400000
             ?'The student succeeded early. Check again after the full interval.'
@@ -74,5 +83,5 @@ window.VerificationPriority=(()=>{
     }
     return result(3,gap.reason||'The teacher marked this for more practice.',q);
   }
-  return Object.freeze({assess});
+  return Object.freeze({assess,matchedTarget});
 })();

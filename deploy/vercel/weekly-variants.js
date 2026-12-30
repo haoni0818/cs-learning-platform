@@ -200,14 +200,11 @@ window.WeeklyVariants=(()=>{
   }
   // Eligibility starts at submission. A matched result also needs the
   // full interval since the classroom observation, even if it happened late.
-  // A Day 2 check can set a new target for Day 7. The interval still
-  // starts in class, even when the question or the skill has changed.
-  function matched(v,stage,source='now'){
-    const {now}=v.checks,later=v.checks[stage],target=v.checks[source];
+  function matched(v,stage){
+    const {now}=v.checks,later=v.checks[stage];
     return ['day2','day7'].includes(stage)&&['shown','support'].includes(now?.outcome)&&
-      (source==='now'||(source==='day2'&&stage==='day7'&&target?.outcome==='support'))&&
-      !!later&&later.outcome!=='unchecked'&&target.question===later.question&&
-      (target.focus||'')===(later.variant||'')&&
+      !!later&&later.outcome!=='unchecked'&&now.question===later.question&&
+      (now.focus||'')===(later.variant||'')&&
       Date.parse(later.first||later.received)-Date.parse(now.received)>=W.stages[stage]*86400000;
   }
   const comparable=(v,stage)=>v.checks.now?.outcome==='support'&&matched(v,stage);
