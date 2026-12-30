@@ -1,7 +1,7 @@
 'use strict';
 
-// A later Daily question can check a quick-check mistake. The planner owns
-// the slot. Nothing here creates a review, a grade or a mastery win.
+// A later Daily or Practice question can check a quick-check mistake.
+// Nothing here creates a review, a grade or a mastery win.
 window.ChapterReview=(()=>{
   const list=a=>Array.isArray(a)?a:[];
   const index=(n,limit)=>Number.isSafeInteger(n)&&n>=0&&n<limit;
@@ -90,7 +90,59 @@ window.ChapterReview=(()=>{
     return {id,index,due};
   }
 
-  // A learner may choose practice immediately. Lead with a new variant
+  function reserved(state,id,today){
+    if(state.reviews?.[id]?.due!=null)return true;
+    for(const [slot,run] of Object.entries(state.sessions||{})){
+      if(!run||run.cards)continue;
+      if(['daily','single','scheduled'].includes(slot)&&run.day!==today)continue;
+      if(list(run.ids).slice(list(run.results).length).includes(id))return true;
+    }
+    for(const check of Object.values(state.chapterChecks||{})){
+      for(const run of [check?.first,check?.retry]){
+        if(list(run?.items).slice(list(run?.results).length).some(q=>q?.skill===id))return true;
+      }
+    }
+    return false;
+  }
+
+  // A corrected original or a newer chapter round can hide a pending check
+  // from the immediate practice list. Use the same due clock as Daily.
+  function duePractice(state,topic,topics,today){
+    if(!state||!index(topic,1024)||!day(today)||!Array.isArray(topics))return;
+    const sessions=state.sessions||{};
+    if(sessions['skills-'+topic]||Math.floor(sessions.focus?.ids?.[0]/4)===topic)return;
+    const skills=list(topics[topic]?.skills);
+    let first;
+    for(let j=0;j<Math.min(skills.length,4);j++){
+      const id=topic*4+j;
+      if(!state.skillMisses?.[id]||reserved(state,id,today))continue;
+      const candidate=pick(state,id,today,topics);
+      if(candidate&&(!first||candidate.due<first.due))first={...candidate,name:skills[j].name};
+    }
+    return first;
+  }
+
+  // Ordinary practice must leave a different question for the delayed
+  // check. Two variant numbers with the same wording count as one prompt.
+  function practiceIndex(state,id,today,topics,preferred,options){
+    if(!state?.skillMisses?.[id]||state.reviews?.[id]?.due!=null)return preferred;
+    const items=list(topics?.[Math.floor(id/4)]?.skills?.[id%4]?.items);
+    if(!index(preferred,items.length))return preferred;
+    options??=eligible(state,id,today,topics,true,preferred);
+    if(!options||!options.fresh.includes(preferred))return preferred;
+    const daily=state.sessions?.daily;
+    const held=daily?.day===today&&list(daily.ids).slice(list(daily.results).length).includes(id);
+    const pinned=held&&((daily.ids[daily.pos]===id?daily.item:undefined)??daily.variants?.[id]??
+      (daily.quick?.id===id?daily.quick.index:options.preferred));
+    const other=options.fresh.find(i=>key(items[i])!==key(items[preferred]));
+    if(other!==undefined)return held&&key(items[pinned])===key(items[preferred])?other:preferred;
+    const seen=items.map((_,i)=>i).filter(i=>key(items[i])&&same(id,preferred,i)&&!options.fresh.includes(i));
+    // Prefer a prior example over the missed original. With just two
+    // questions the original itself is the only safe practice item.
+    return seen.find(i=>!options.pending.some(m=>key(items[m.index])===key(items[i])))??seen[0]??preferred;
+  }
+
+  // A learner may choose practice immediately. Lead with another example
   // of a current gap, without awarding or bringing forward a delayed check.
   function practice(state,topic,topics,today){
     const net=window.GuestNetworks,recall=window.GuestRecall;
@@ -112,8 +164,7 @@ window.ChapterReview=(()=>{
       });
     }
     for(const {skill:id,variant} of ready){
-      if(state.reviews?.[id]?.due!=null||
-          Object.values(session).some(s=>!s?.cards&&s?.day===today&&list(s.ids).includes(id)))continue;
+      if(reserved(state,id,today))continue;
       // A fresh win can end immediate practice. A prior win on the very
       // item just missed cannot dismiss it or count as delayed recall.
       const recent=state.recent?.[id];
@@ -121,11 +172,13 @@ window.ChapterReview=(()=>{
       const options=eligible(state,id,today,topics,true,variant);
       if(!options)continue;
       const {preferred,fresh}=options;
-      return {id,index:fresh.includes(preferred)?preferred:fresh[0],name:topics[topic].skills[id%4].name};
+      const next=practiceIndex(state,id,today,topics,fresh.includes(preferred)?preferred:fresh[0],options);
+      if(key(topics[topic].skills[id%4].items[next])===key(topics[topic].skills[id%4].items[variant]))continue;
+      return {id,index:next,name:topics[topic].skills[id%4].name};
     }
   }
 
-  // Call before the ordinary Daily recorder updates recent and wins.
+  // Call before the ordinary recorder updates recent and wins.
   // A scheduled question can use its own rotation if it is also fresh.
   function confirm(state,id,index,today,right,used,topics){
     if(right!==true||used!==false)return false;
@@ -145,12 +198,13 @@ window.ChapterReview=(()=>{
       if(!Array.isArray(items)||!index(source,items.length))continue;
       const preferred=recall.pick(state,id,today,items.length);
       const usable=(q,i)=>key(q)&&!avoid.has(key(q))&&same(id,source,i);
-      const next=usable(items[preferred],preferred)?preferred:items.findIndex(usable);
-      if(!index(next,items.length))continue;
+      const candidate=usable(items[preferred],preferred)?preferred:items.findIndex(usable);
+      const next=practiceIndex(state,id,today,topics,candidate);
+      if(!index(next,items.length)||!usable(items[next],next))continue;
       variants[id]=next;
       avoid.add(key(items[next]));
     }
     return variants;
   }
-  return Object.freeze({pick,confirm,practice,similar});
+  return Object.freeze({pick,confirm,duePractice,practice,practiceIndex,similar});
 })();
