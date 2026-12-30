@@ -1649,6 +1649,9 @@
       if(mainCard)mainCard.dataset.scene=sceneProgress().choice;
     }
     completedLinks(today,done,planToday);const refreshPlan=null;
+    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,
+      window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
+      {add,button,onOpen:()=>{location.hash='#map';}});
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
@@ -2626,6 +2629,22 @@
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
+  function openMap(){
+    clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
+    document.title='Mastery map · CS Learning';
+    const bar=add(app,'div','head');
+    button(bar,'exit','‹ Home',()=>{location.hash='#today';});
+    if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
+    window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
+      add,button,
+      // Chapter headings are in-map anchors; picking one returns to the
+      // existing chapter practice view (old #chapter-N/#g12 links and
+      // the heading dialog keep working during the migration).
+      onPickChapter:(chapter,probe)=>{if(probe)return true;
+        const key=chapter>=13?3:chapter===1?1:chapter===2?2:chapter+1;
+        chooseChapter(key);
+      }});
+  }
   function route(){
     if(!topics)return;
     document.querySelector('dialog.warmup-panel[open]')?.close();
@@ -2641,6 +2660,7 @@
     if(previewOnly&&(!skillPath()||!topics.length)){location.reload();return;}
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
+    if(location.hash==='#map'&&window.MasteryMap){openMap();return;}
     const bank=/^#past-papers(?:\/(9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
     // The guest bundle ships no PastPapers module; signed-out visitors still
     // get openBank's sign-in panel instead of silently landing on Today.

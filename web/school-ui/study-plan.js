@@ -11,7 +11,7 @@ window.StudyPlan=(()=>{
   let dashboardTitle,greeting;
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
-  let attendanceDay=null,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
+  let attendanceDay=null,masteryHost,masteryModel,masteryPromise,masteryAt=0,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
   const add=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);n.className=cls;
     if(value!=null)n.textContent=window.CSEnglish.text(value);
@@ -268,6 +268,8 @@ window.StudyPlan=(()=>{
     window.Recall.mount(go);
     window.ChapterRun.mount(()=>go('chapter1'),returnToFocus);
     window.StudyMap.mount(panes.map);
+    masteryHost=div(panes.map,'sp-mastery');
+    loadMastery();
     panes.progress=div(panel,'gp');panes.progress.id='sp-progress';
     window.SkillProgress.mount(panes.progress);
     view=panes.today=div(panel,'sp-today');view.id='sp-today';
@@ -841,6 +843,23 @@ window.StudyPlan=(()=>{
       add(box,'p','',status?'Open Homework to check your tasks.':'Checking assignments…');
     }else add(box,'p','','No homework due.');
   }
+  const mapButton=(host,cls,caption,act)=>button(host,caption,cls,act);
+  function loadMastery(){
+    if(!window.MasteryMap)return null;
+    if(masteryPromise&&Date.now()-masteryAt<60000)return masteryPromise;
+    masteryAt=Date.now();
+    masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null)]).then(([data,registry])=>{
+      masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry);
+      if(masteryHost){
+        if(!masteryHost.isConnected)panes.map.append(masteryHost);
+        masteryHost.replaceChildren();
+        window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
+          onPickChapter:(chapter,probe)=>probe?chapter===1||chapter===2:go('chapter'+chapter)});
+      }
+      return masteryModel;
+    }).catch(()=>{masteryPromise=null;return null;});
+    return masteryPromise;
+  }
   function draw(){
     if(active==='records')return renderRecent();
     if(!panel||active!=='today'||leaving)return;
@@ -911,6 +930,13 @@ window.StudyPlan=(()=>{
       window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
     completedLinks(primary);
+    if(window.MasteryMap){
+      const thumbHost=div(primary,'sp-mastery-thumb');
+      loadMastery()?.then(model=>{
+        if(model&&thumbHost.isConnected&&!thumbHost.childElementCount)
+          window.MasteryMap.thumbnail(thumbHost,model,{add,button:mapButton,onOpen:()=>go('map')});
+      });
+    }
     homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.

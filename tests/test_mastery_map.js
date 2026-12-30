@@ -1,0 +1,83 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const load=()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync('web/school-ui/evidence-signal.js','utf8'),{window});
+  vm.runInNewContext(fs.readFileSync('web/school-ui/mastery-map.js','utf8'),{window});
+  return window.MasteryMap;
+};
+const topics=()=>({list:[
+    {name:'Binary',skills:[{name:'Convert'},{name:'Add'},{name:'Overflow'}],cards:[{front:'a',back:'b'}]},
+    {name:'Networks',skills:[{name:'Packets'}],cards:[]},
+    {name:'AI',skills:[{name:'ML'}],cards:[]},
+  ]});
+const chapterOf=i=>[1,2,19][i];
+const build=(map,state)=>map.buildGuest(state,topics().list,chapterOf,null);
+
+test('guest aggregation is conservative: passed alone is only completed',()=>{
+  const map=load();
+  const model=build(map,{passed:{0:true}});
+  assert.equal(model.nodes[0].skills[0].state,'completed');
+  assert.equal(model.nodes[0].state,'unseen'); // median of 3 skills
+  assert.equal(model.total,3);
+  assert.equal(JSON.stringify(model.chapters.map(c=>c.chapter)),'[1,2,19]');
+});
+
+test('corrected, independent and delayed need their own evidence',()=>{
+  const map=load();
+  const state={
+    skillMisses:{0:[{index:0,corrected:true}]},
+    skillWins:{1:[0,1,2]},
+    reviews:{2:{stage:3,due:null,independent:1}},
+  };
+  const model=build(map,state);
+  assert.equal(JSON.stringify(model.nodes[0].skills.map(s=>s.state)),JSON.stringify(['corrected','independent','delayed']));
+  assert.equal(model.nodes[0].state,'independent'); // median
+  assert.ok(model.nodes[0].evidence.length>=3);
+});
+
+test('flashcard recall is evidence but does not light the node alone',()=>{
+  const map=load();
+  const model=build(map,{cards:{0:true}});
+  assert.equal(model.nodes[0].state,'unseen');
+  assert.match(model.nodes[0].evidence[0].label,/flashcards recalled/);
+});
+
+test('school aggregation maps proof-chain stages and adds A2 sections unseen',()=>{
+  const map=load();
+  const transfer={topics:[
+    {topic:'Binary',chapter:1,stage:'retained',chain:[{question_id:'q1',passed:true,first:true,source:'teacher'}]},
+    {topic:'Logic',chapter:3,stage:'building',chain:[]},
+    {topic:'SQL',chapter:8,stage:null,chain:[]},
+  ]};
+  const filter={chapters:{'13':{sections:[{code:'13.1',name:'Data types'}]}}};
+  const model=map.buildSchool(transfer,filter);
+  assert.equal(JSON.stringify(model.nodes.map(n=>[n.chapter,n.state])),JSON.stringify([[1,'delayed'],[3,'corrected'],[8,'unseen'],[13,'unseen']]));
+  assert.equal(model.counts.delayed,1);
+  assert.equal(model.current.name,'Logic');
+});
+
+test('empty evidence yields an all-unseen path, current is first node',()=>{
+  const map=load();
+  const model=build(map,{});
+  assert.equal(model.counts.unseen,3);
+  assert.equal(model.current.name,'Binary');
+});
+
+test('legacy kept review without independent record is not delayed',()=>{
+  const map=load();
+  const model=build(map,{reviews:{0:{stage:3,due:null}}});
+  assert.notEqual(model.nodes[0].skills[0].state,'delayed');
+});
+
+test('school retry is a failed check, registry adds unseen topics',()=>{
+  const map=load();
+  const model=map.buildSchool(
+    {topics:[{topic:'Binary',chapter:1,stage:'retry',chain:[]}]},null,
+    {Binary:[{chapter:1}],Logic:[{chapter:3}]});
+  assert.equal(JSON.stringify(model.nodes.map(n=>[n.name,n.state])),
+    JSON.stringify([['Binary','completed'],['Logic','unseen']]));
+});
