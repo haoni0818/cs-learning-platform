@@ -127,13 +127,16 @@ Those need their own definitions before anyone measures them.
 - **Small-sample suppression is stricter than the student metrics:**
   below 10 submissions in a week (overall or per mode) every figure,
   including the sample count, is suppressed. A small week can be one
-  teacher's work. The threshold is a proposal for the privacy review.
+  teacher's work. If either mode has fewer than 10 samples, both mode
+  summaries stay hidden so the total cannot reveal the smaller group
+  by subtraction. The threshold is a proposal for the privacy review.
 - No teacher, student, class or question identifier is accepted (the
   validator rejects them, like every other event), so **there is no
   per-teacher figure and no ranking to produce**. There is also no
-  per-class split: `class_id` is a forbidden field and a small class
-  would identify its teacher; adding a class dimension needs an
-  explicit decision, it is not a config flip.
+  per-class split within a tenant. The authenticated tenant determines
+  which roster's counters a teacher can access. A client cannot choose
+  the roster. Keep collection off if one tenant spans classes with
+  separate access permissions.
 - Honest limit: in a one-teacher subject the weekly aggregate *is*
   that teacher's marking time, however it is labelled. This data is
   for judging whether the workflow saves time, agreed with the
@@ -193,9 +196,14 @@ not prove the AI draft caused the saving.
 
 ## Switches, retention, export, deletion
 
-- Server: `CS_METRICS_ENABLED=1` enables ingest; unset/`0` records nothing.
-  `CS_METRICS_STORE=/path/counters.json` persists counters (otherwise
-  in-memory only, lost on restart).
+- `CS_METRICS_ENABLED=1` enables recording and reports on the server.
+  When disabled the report returns no weeks and no events are recorded.
+  `CS_METRICS_STORE=/path/counters.json` places separate files under
+  `/path/counters.json.d/`. Each filename is a SHA-256 digest of the
+  authenticated tenant key. Limit access to that directory. Existing
+  unscoped files stay untouched and are never imported automatically.
+  Without a path, each tenant has in-memory counters until restart.
+  Both stores assume a single server process.
 - Client: `window.CS_METRICS_ENABLED === true` enables sending; default off
   on both the school and public surfaces.
 - Retention: keep weekly counters for at most 13 months (one school year
@@ -203,9 +211,9 @@ not prove the AI draft caused the saving.
   but the limit keeps the purpose bounded.
 - Who can see it: teachers (dashboard endpoint) and whoever holds the
   counters file on the school server. Students never see class metrics.
-- Export: copy the counters JSON or use `--json`. Deletion: delete the
-  counters file and restart (or unset `CS_METRICS_ENABLED` to stop
-  collection immediately; the dashboard is read-only).
+- Export the selected tenant's counters file or use `--json`. To delete
+  its data, stop the process, remove that file and restart. Disabling
+  collection preserves existing files.
 
 ## Before enabling for real students
 
