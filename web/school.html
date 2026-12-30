@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<link rel="icon" href="/ui/bit-stack.svg" type="image/svg+xml">
 <title>CS Learning · Cambridge 9618</title>
 <link rel="stylesheet" href="/ui/tabler.min.css">
 <link rel="stylesheet" href="/ui/icons.css">
@@ -113,19 +115,19 @@
 </head>
 <body>
 <header class="navbar topbar" id="topbar" hidden>
-  <div class="brand"><i class="ti ti-code"></i>CS Learning</div>
+  <div class="brand"><i class="ti ti-code" aria-hidden="true"></i>CS Learning</div>
   <nav id="study-nav" class="top-links" aria-label="Study area" hidden>
-    <button id="home-link" hidden><i class="ti ti-school"></i>My learning</button>
-    <button id="practice-link" aria-current="page"><i class="ti ti-book-2"></i>Past papers</button>
-    <button id="history-link"><i class="ti ti-history"></i>My answers<span id="new-feedback" aria-live="polite" hidden></span></button>
-    <button id="paper-filter-link"><i class="ti ti-adjustments-horizontal"></i>Past papers filter</button>
+    <button type="button" id="home-link" hidden><i class="ti ti-school" aria-hidden="true"></i>My learning</button>
+    <button type="button" id="practice-link" aria-current="page"><i class="ti ti-book-2" aria-hidden="true"></i>Past papers</button>
+    <button type="button" id="history-link"><i class="ti ti-history" aria-hidden="true"></i>My answers<span id="new-feedback" aria-live="polite" hidden></span></button>
+    <button type="button" id="paper-filter-link"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>Past papers filter</button>
   </nav>
   <nav id="staff-nav" class="top-links" aria-label="Teacher workspace" hidden>
-    <button id="class-link" hidden><i class="ti ti-school"></i>G11</button>
-    <button id="queue-link" aria-current="page"><i class="ti ti-clipboard-check"></i>Marking <span id="queue-count"></span></button>
-    <button id="bank-link"><i class="ti ti-books"></i>Question bank</button>
+    <button type="button" id="class-link" hidden><i class="ti ti-school" aria-hidden="true"></i>G11</button>
+    <button type="button" id="queue-link" aria-current="page"><i class="ti ti-clipboard-check" aria-hidden="true"></i>Marking <span id="queue-count"></span></button>
+    <button type="button" id="bank-link"><i class="ti ti-books" aria-hidden="true"></i>Question bank</button>
   </nav>
-  <div class="profile"><span id="role-name"></span><button id="out" class="icon-btn" hidden title="Sign out" aria-label="Sign out"><i class="ti ti-logout"></i></button></div>
+  <div class="profile"><span id="role-name"></span><button type="button" id="out" class="icon-btn" hidden title="Sign out" aria-label="Sign out"><i class="ti ti-logout" aria-hidden="true"></i></button></div>
 </header>
 <div class="warnings">
   <p id="notice" role="alert"></p>
@@ -178,7 +180,7 @@
       <p class="pf-sub">Paper 3 questions grouped by syllabus section, weighted by how often each section has appeared across the last eight exam seasons.</p>
     </header>
     <section class="pf-freq">
-      <h2><i class="ti ti-bolt"></i>Frequency weight</h2>
+      <h2><i class="ti ti-bolt" aria-hidden="true"></i>Frequency weight</h2>
       <p class="pf-freq-note">Sections that appear in every season are marked in gold. Higher coverage means higher revision priority.</p>
       <div class="pf-freq-grid" id="pf-freq-grid"></div>
     </section>
@@ -188,7 +190,7 @@
         <div class="pf-field"><label for="pf-f-section">Section</label><select id="pf-f-section"></select></div>
         <div class="pf-field"><label for="pf-f-year">Year</label><select id="pf-f-year"></select></div>
         <div class="pf-field"><label for="pf-f-season">Season</label><select id="pf-f-season"></select></div>
-        <div class="pf-field"><label for="pf-f-kw">Keyword</label><input type="search" id="pf-f-kw" placeholder="e.g. recursion, hashing, q6"></div>
+        <div class="pf-field"><label for="pf-f-kw">Keyword</label><input type="search" id="pf-f-kw" placeholder="e.g. recursion, hashing, q6" autocomplete="off" spellcheck="false" autocapitalize="none" enterkeyhint="search"></div>
       </div>
       <div class="pf-actions">
         <button type="button" class="pf-reset" id="pf-reset">Clear filters</button>
@@ -201,7 +203,7 @@
   <div id="study" hidden>
     <div id="drawer-mask" hidden></div>
     <aside id="navigator" aria-label="Question picker">
-      <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock"></i> Timed</button><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div>
+      <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock" aria-hidden="true"></i> Timed</button><button type="button" class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list" aria-controls="navigator"><i class="ti ti-layout-sidebar-left-collapse" aria-hidden="true"></i></button></div>
       <button id="flagged-only" type="button" class="flag-list" aria-pressed="false" aria-controls="question-list" hidden>
         <i class="ti ti-flag" aria-hidden="true"></i> Flagged <span class="flag-count"></span>
       </button>
@@ -210,8 +212,8 @@
         <select id="paper" class="form-select" aria-label="Paper"><option value="">All papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option><option value="3">Paper 3</option><option value="4">Paper 4</option></select>
         <select id="year" class="form-select" aria-label="Year"><option value="">All years</option></select>
       </div>
-      <label class="input-icon" for="search-questions"><span class="input-icon-addon"><i class="ti ti-search"></i></span>
-        <input id="search-questions" class="form-control" type="search" placeholder="Find a question or topic" aria-label="Find a question or topic">
+      <label class="input-icon" for="search-questions"><span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+        <input id="search-questions" class="form-control" type="search" placeholder="Find a question or topic" aria-label="Find a question or topic" autocomplete="off" spellcheck="false" autocapitalize="none" enterkeyhint="search">
       </label>
       <div class="question-stats">
         <span id="results-count" role="status" aria-live="polite"></span>
@@ -228,7 +230,7 @@
     </aside>
     <div id="desk">
       <div class="desk-heading">
-        <button class="icon-btn reveal" id="expand" title="Show questions" aria-label="Show questions"><i class="ti ti-layout-sidebar-left-expand"></i></button>
+        <button type="button" class="icon-btn reveal" id="expand" title="Show questions" aria-label="Show questions" aria-expanded="false" aria-controls="navigator"><i class="ti ti-layout-sidebar-left-expand" aria-hidden="true"></i></button>
         <div class="paper-meta">
           <span class="eyebrow" id="series"></span>
           <h1 id="title"></h1>
@@ -237,42 +239,42 @@
           <button id="flagged-shortcut" type="button" class="flag-list" aria-controls="navigator" hidden>
             <i class="ti ti-flag" aria-hidden="true"></i> Flagged <span class="flag-count"></span>
           </button>
-          <button id="first" class="btn icon-btn" title="Previous" aria-label="Previous"><i class="ti ti-chevron-left"></i></button>
+          <button type="button" id="first" class="btn icon-btn" title="Previous" aria-label="Previous"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
           <span id="position"></span>
-          <button id="more" class="btn icon-btn" title="Next" aria-label="Next"><i class="ti ti-chevron-right"></i></button>
+          <button type="button" id="more" class="btn icon-btn" title="Next" aria-label="Next"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
         </div>
       </div>
-      <button id="jump" class="btn btn-primary" hidden></button>
+      <button type="button" id="jump" class="btn btn-primary" hidden></button>
       <div id="sm-context" hidden></div>
       <div id="workspace">
         <section id="question" class="card" aria-label="Exam question" hidden>
           <div class="pane-bar">
             <div class="mode-switch" aria-label="Question format">
-              <button id="view-scan" aria-pressed="true"><i class="ti ti-photo"></i>Original</button>
-              <button id="view-text" aria-pressed="false"><i class="ti ti-file-text"></i>Paper layout</button>
+              <button type="button" id="view-scan" aria-pressed="true"><i class="ti ti-photo" aria-hidden="true"></i>Original</button>
+              <button type="button" id="view-text" aria-pressed="false"><i class="ti ti-file-text" aria-hidden="true"></i>Paper layout</button>
             </div>
             <span class="marks" id="marks"></span>
             <button id="question-flag" type="button" aria-pressed="false" aria-label="Flag for review" hidden>
               <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0"/></svg>
               <span>Flag</span>
             </button>
-            <button id="zoom" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in" hidden><i class="ti ti-zoom-in"></i><span>Zoom</span></button>
+            <button id="zoom" class="icon-btn" type="button" title="Zoom in" aria-label="Zoom in" hidden><i class="ti ti-zoom-in" aria-hidden="true"></i><span>Zoom</span></button>
           </div>
           <p id="flag-status" role="status" class="visually-hidden"></p>
           <div class="paper-body">
             <p id="image-message" role="status"></p>
-            <img id="illustration" hidden alt="Original exam question. Click to enlarge.">
+            <img id="illustration" hidden alt="Original exam question. Click to enlarge." tabindex="0" role="button" aria-label="Enlarge original question">
             <div id="transcript" hidden><div id="paper-layout" lang="en" hidden></div><pre id="prompt" lang="en"></pre></div>
           </div>
         </section>
-        <div id="split" role="separator" tabindex="0" aria-label="Adjust question and answer widths" aria-orientation="vertical" aria-valuemin="42" aria-valuemax="68" aria-valuenow="60" title="Drag to resize. Double-click to reset."><i class="ti ti-grip-vertical"></i></div>
+        <div id="split" role="separator" tabindex="0" aria-label="Adjust question and answer widths" aria-orientation="vertical" aria-valuemin="42" aria-valuemax="68" aria-valuenow="60" title="Drag to resize. Double-click to reset."><i class="ti ti-grip-vertical" aria-hidden="true"></i></div>
         <aside id="side-pane" class="card" aria-label="Answer and feedback">
           <div class="pane-bar">
             <div class="switch-tabs">
-              <button id="write-tab" aria-pressed="true" aria-controls="editor">Answer</button>
-              <button id="feedback-tab" aria-pressed="false" aria-controls="history-section">Feedback <span id="feedback-count"></span></button>
+              <button type="button" id="write-tab" aria-pressed="true" aria-controls="editor">Answer</button>
+              <button type="button" id="feedback-tab" aria-pressed="false" aria-controls="history-section">Feedback <span id="feedback-count"></span></button>
             </div>
-            <button id="open-voice" type="button" class="btn btn-sm voice"><i class="ti ti-headphones"></i>Voice tutor</button>
+            <button id="open-voice" type="button" class="btn btn-sm voice"><i class="ti ti-headphones" aria-hidden="true"></i>Voice tutor</button>
           </div>
           <p id="submit-state" role="status"></p>
           <section id="editor" hidden>
@@ -310,7 +312,7 @@
               <button type="button" class="btn btn-sm" id="answer-older">Older answers</button>
             </div>
             <div id="history"></div>
-            <div id="no-feedback" class="empty-state"><i class="ti ti-message-circle"></i><strong>No answers yet</strong><button class="btn btn-outline-primary" id="start-writing">Start answering</button></div>
+            <div id="no-feedback" class="empty-state"><i class="ti ti-message-circle" aria-hidden="true"></i><strong>No answers yet</strong><button type="button" class="btn btn-outline-primary" id="start-writing">Start answering</button></div>
           </section>
         </aside>
       </div>
@@ -332,7 +334,7 @@
       <section id="teacher-main">
         <div class="desk-heading">
           <div class="paper-meta"><p class="eyebrow">Cambridge 9618</p><h1 id="teacher-heading">Marking queue</h1></div>
-          <div class="pager"><button id="previous-review" class="btn icon-btn" aria-label="Previous" title="Previous"><i class="ti ti-chevron-left"></i></button><span id="review-position"></span><button id="next-review" class="btn icon-btn" aria-label="Next" title="Next"><i class="ti ti-chevron-right"></i></button></div>
+          <div class="pager"><button type="button" id="previous-review" class="btn icon-btn" aria-label="Previous" title="Previous"><i class="ti ti-chevron-left" aria-hidden="true"></i></button><span id="review-position"></span><button type="button" id="next-review" class="btn icon-btn" aria-label="Next" title="Next"><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div>
         </div>
         <div id="reviews"></div>
       </section>
@@ -343,8 +345,8 @@
         <div class="bank-header">
           <div><h1>Question bank</h1><p id="bank-count" class="subtitle"></p></div>
           <form id="bank-find">
-            <input id="bank-id" aria-label="Find by ID" placeholder="Enter a question ID, e.g. 9618_s22_13_q1" maxlength="32" required>
-            <button aria-label="Find" title="Find"><i class="ti ti-search" aria-hidden="true"></i></button>
+            <input id="bank-id" aria-label="Find by ID" placeholder="Enter a question ID, e.g. 9618_s22_13_q1" maxlength="32" required autocomplete="off" spellcheck="false" autocapitalize="none">
+            <button type="submit" aria-label="Find" title="Find"><i class="ti ti-search" aria-hidden="true"></i></button>
           </form>
         </div>
         <div class="bank-layout">
@@ -372,9 +374,9 @@
               <details><summary>Mark scheme</summary><pre id="bank-rubric"></pre></details>
               <form id="bank-map" hidden>
                 <label for="bank-topics">Verified syllabus codes for this class</label>
-                <input id="bank-topics" maxlength="220" placeholder="9618/1.2, 9618/2.1">
+                <input id="bank-topics" maxlength="220" placeholder="9618/1.2, 9618/2.1" autocomplete="off" spellcheck="false" autocapitalize="none">
                 <p id="bank-map-state"></p>
-                <div class="actions"><button id="bank-publish">Publish mapping</button>
+                <div class="actions"><button type="submit" id="bank-publish">Publish mapping</button>
                   <button id="bank-reload-map" type="button">Reload mapping</button></div>
               </form>
             </article>
@@ -388,12 +390,12 @@
   <div class="pane-bar">
     <strong id="viewer-title">Original question</strong>
     <div class="zoom-control">
-      <button class="icon-btn" id="zoom-out" type="button" aria-label="Zoom out"><i class="ti ti-minus"></i></button>
+      <button class="icon-btn" id="zoom-out" type="button" aria-label="Zoom out"><i class="ti ti-minus" aria-hidden="true"></i></button>
       <output id="magnification" aria-label="Zoom relative to fit">100%</output>
-      <button class="icon-btn" id="zoom-in" type="button" aria-label="Zoom in"><i class="ti ti-plus"></i></button>
+      <button class="icon-btn" id="zoom-in" type="button" aria-label="Zoom in"><i class="ti ti-plus" aria-hidden="true"></i></button>
     </div>
     <button class="btn btn-sm" id="scale" type="button">Actual size</button>
-    <button class="icon-btn" id="close-image" type="button" aria-label="Close image" title="Close image"><i class="ti ti-x"></i></button>
+    <button class="icon-btn" id="close-image" type="button" aria-label="Close image" title="Close image"><i class="ti ti-x" aria-hidden="true"></i></button>
   </div>
   <figure><img id="large-image" alt="Enlarged question"></figure>
 </dialog>

@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import class_relay
 import community
@@ -27,6 +27,12 @@ class Start(BaseModel):
     topic: str = Field(min_length=1, max_length=40)
     question_id: str = Field(pattern=community.QID)
     day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @field_validator("day")
+    @classmethod
+    def calendar_date(cls, value):
+        date.fromisoformat(value)
+        return value
 
 
 # All parameters are derived from the session or the database clock. No title,

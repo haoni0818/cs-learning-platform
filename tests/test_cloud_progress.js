@@ -231,6 +231,30 @@ test('a failed check-in can retry after a tab reload without rewriting the lesso
   assert.equal(storage.size,0);
 });
 
+test('a reloaded tab can refresh and leave after another device finished its pending Daily round',async()=>{
+  const server={},storage=new Map(),today=Math.floor((Date.now()+28800000)/86400000);
+  const attempts=[],setup={api:{async writeSteps(...args){attempts.push(args);throw Error('offline');}}};
+  const first=await open(server,storage,'student',setup);
+  first.account.save({sessions:{daily:{day:today,ids:[0,1,2],pos:1,results:[true]}}});
+  await first.account.flush();await settle();
+  assert.deepEqual(attempts,[[today,1,3]]);
+  assert.equal(first.window.GoalSync.pending(),true);
+  const other=await open(server);
+  other.account.save({days:[today]});
+  await other.account.flush();await settle();
+  const resumed=await open(server,storage,'student',setup);
+  assert.equal(resumed.window.GoalSync.pending(),false);
+  assert.equal(storage.size,0);
+  assert.deepEqual(server.reports,[[today,true,false]]);
+  assert.equal(attempts.length,1);
+  resumed.events.beforeunload({preventDefault(){assert.fail('should not warn about an obsolete count');}});
+  other.account.save({days:[today],tries:{0:2}});
+  await other.account.flush();
+  resumed.account.onRefresh(()=>true);
+  resumed.visible();await settle();
+  assert.equal(JSON.parse(resumed.account.read()).tries[0],2);
+});
+
 test('explicit sign-out confirms pending G12 answers and cleans only the active account', async () => {
   const tab=await open({},new Map(),'student-a');
   const events=[];

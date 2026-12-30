@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 ROOT = Path(__file__).resolve().parent
 
@@ -66,8 +66,9 @@ def answer_for(data, card_id):
 
 
 class Reveal(BaseModel):
-    card_id: str
-    attempt: str
+    model_config = ConfigDict(extra='forbid')
+    card_id: str = Field(min_length=1, max_length=120)
+    attempt: str = Field(min_length=1, max_length=4000)
 
 
 def routes(principal, budget):

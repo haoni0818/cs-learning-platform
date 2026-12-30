@@ -4,10 +4,11 @@ class LiveTutorTransport {
   Object.assign(this,{request,onState,onCaption,onFinish});this.closed=false;this.events=[];this.seen=new Set();this.started=performance.now();this.firstCaption=null;this.confirmed=false;this.delegated=new Set();this.stages={};this.maxSessionMs=15*60*1000;
  }
  async connect(questionId,draft,audio,structured=null){
-  this.audio=audio;
   try{
    this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
    if(this.closed){this.cleanup();return;}
+   // A cancelled microphone request may resolve after another call has taken the player.
+   this.audio=audio;
    this.stages.microphone=Math.round(performance.now()-this.started);this.onState('Microphone ready · connecting network…');this.pc=new RTCPeerConnection();for(const track of this.stream.getTracks())this.pc.addTrack(track,this.stream);
    this.pc.ontrack=e=>{if(this.closed)return;audio.srcObject=e.streams[0]||new MediaStream([e.track]);audio.play().catch(()=>this.onState('Press Play on the audio player to hear the tutor.'));};
    this.pc.onconnectionstatechange=()=>{if(!this.closed&&['failed','closed'].includes(this.pc.connectionState))this.finish('Connection lost');};
@@ -17,7 +18,7 @@ class LiveTutorTransport {
    if(this.closed)return;
    this.stages.ice=Math.round(performance.now()-this.started);this.onState('Network ready · establishing Live session…');
    const r=await this.request('/api/live/start',{question_id:questionId,draft,structured,sdp:this.pc.localDescription.sdp,synthetic_demo_consent:true});this.id=r.session.id;this.stages.answer=Math.round(performance.now()-this.started);
-   if(this.closed){await this.save();return;}
+   if(this.closed){try{await this.save();}catch{this.onState('Voice session ended · transcript save failed');}return;}
    await this.pc.setRemoteDescription({type:'answer',sdp:r.transport.sdp});
    if(!this.ready)this.timer=setTimeout(()=>this.finish('Voice session did not become ready'),25000);
   }catch(e){if(!this.closed)await this.finish(e.message);}

@@ -191,6 +191,7 @@ function openImage(url=illustration,title=el('series').textContent+' · '+el('ti
   image.parentElement.scrollTo(0,0);
 }
 el('illustration').addEventListener('click',()=>openImage());
+el('illustration').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openImage();}});
 el('zoom').addEventListener('click',()=>openImage(el('transcript').hidden?illustration:readingURL));
 el('close-image').addEventListener('click',()=>el('viewer').close());
 let scaleFactor=1;
@@ -306,7 +307,8 @@ function buildAttempt(row) {
   text(head,'h3','My answer');
   head.title=row.question_id;
   const date = new Date(row.created_at);
-  text(head,'time',date.toLocaleString('en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  const stamp=text(head,'time',date.toLocaleString('en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  if(!Number.isNaN(date.getTime()))stamp.dateTime=date.toISOString();
   const answer = text(card,'details','');
   answer.className='attempt-answer';
   const source=navigation.describe({id:row.question_id}).label;

@@ -204,7 +204,9 @@ async def serve(catalog=None, *, class_examples=False, daily_examples=False, hom
             "Content-Security-Policy":
                 "default-src 'none'; connect-src 'self' blob:; img-src 'self' data: blob:; "
                 "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
         })
 
     async def local(scope,receive,send):

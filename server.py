@@ -26,7 +26,7 @@ def handler(default_db, port, gateway=None, identity=None):
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
             b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
-            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             for k,v in extra:self.send_header(k,v)
             self.end_headers();self.wfile.write(b)
         def cookie(self,name):
@@ -50,7 +50,7 @@ def handler(default_db, port, gateway=None, identity=None):
             self.identify();db_path=self.db_path;locks=self.locks
             if not identity and path.startswith('/demo/') and path.split('/')[-1] in ROLES:
                 return self.respond(303,b'',extra=[('Location','/'),('Set-Cookie',f'demo_role={path.split("/")[-1]}; HttpOnly; SameSite=Strict; Path=/')])
-            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('school-ui/bit-stack.svg','image/svg+xml')}
             if identity and path=='/':return self.respond(200,(ROOT/'web'/'pilot.html').read_bytes(),'text/html; charset=utf-8')
             if path=='/pilot.js':return self.respond(200,(ROOT/'web'/'pilot.js').read_bytes(),'application/javascript; charset=utf-8')
             if path in assets:

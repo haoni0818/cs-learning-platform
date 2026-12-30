@@ -18,13 +18,13 @@ body:has(#community:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:emp
 .cp-nav,.cp-lane{background:white;border:1px solid #e0e8e5;border-radius:21px;padding:13px}
 .cp-nav{display:grid;gap:2px;min-width:0}
 .co .cp-chapter{padding:10px;display:flex;color:#38524a;gap:10px;min-height:44px;font-size:14px;text-align:left;background:none}
-.cp-chapter b{font-size:12px;color:#627d75;font-weight:720}
+.cp-chapter b{font-size:12px;color:#5b746d;font-weight:720}
 .cp-chapter small{font-size:12px;color:#526b63;font-variant-numeric:tabular-nums}
 .cp-chapter .cp-badge{color:#9e5910}
 .cp-chapter span{flex:1}
 .co .cp-chapter:hover{background:#f1f8f6}
 .co .cp-chapter[aria-pressed=true]{background:#d9f8ec;color:#095c49}
-.cp-chapter[aria-pressed=true] b{color:#098464}
+.cp-chapter[aria-pressed=true] b{color:#087a5c}
 .cp-select{display:none}
 .cp-lane{min-width:0;padding:23px 28px 17px}
 .cp-counter,.cp-meta,.cp-title{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
@@ -94,3 +94,5 @@ body:has(#community:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:emp
  .cp-counter span{font-size:12px}
  .cp-bar .co-sub{font-size:12px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.cp-search input{font-size:16px}}
