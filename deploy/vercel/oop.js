@@ -121,6 +121,19 @@ window.OOPPractice=(()=>{
         edit(t,source,{key:sheet,cursor:x.source===source?x.cursor:undefined,observed:true});
       }
     }
+    // Opening a submitted program is a local copy, not an edit, a check or a
+    // new link to that assignment. A blank/reset workspace is still occupied.
+    function receipt(t,source,{key:sheet,open=false}){
+      if(!known(t)||!changed(t,source))return false;
+      const x=read(t);
+      if(x.hasSource)return x.source===source&&(!x.anchor||
+        (!x.anchor.pending&&x.anchor.key===sheet&&x.anchor.source===source));
+      try{
+        // Fail closed if storage is unavailable or a newer/unreadable copy exists.
+        if(localStorage.getItem(key(t))!=null)return false;
+      }catch{return false;}
+      return !open||store(t,{source,edited:Date.now(),attempted:false});
+    }
     async function restore(t){
       const q=window.G12Week?.items?.find(q=>q.task===t.id);
       if(!q||!known(t)||!window.ClassCloud?.g12)return;
@@ -178,7 +191,7 @@ window.OOPPractice=(()=>{
         store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,best:0,attempted:false,history:[]});
       }
     }
-    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,last,freshWork};
+    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,last,freshWork,receipt};
   }
   function tile(host,{add,button,storageKey,open,pythonProgress}){
     const progress=pythonProgress||library(storageKey);

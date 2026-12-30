@@ -87,9 +87,9 @@ window.WeeklyStudent=(()=>{
     return update;
   }
 
-  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
+  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress,openPython}={}){
     stop();
-    const api=cloud.weekly(course());
+    const api=cloud.weekly(course()),owner=cloud.code;
     const panel=add(app,'section','wk wk-student');
     let page=0,busy=false,dirty=false,editor;
     const active=token=>panel.isConnected&&token===page;
@@ -328,7 +328,31 @@ window.WeeklyStudent=(()=>{
         action(panel,'Retry',()=>load(s));
       }
     }
-    function history(s,versions,editing){
+    const recoveryFor=(s,n)=>owner?window.StudyDesk?.recovery('cs-resume:'+owner+':'+course()+':'+W.key(s)+':'+n):null;
+    function continueCode(box,s,v,i,token){
+      if(!owner||s.course!=='g12'||!openPython||!pythonProgress?.receipt)return;
+      const prompt=s.questions[i],source=v.answers[i];
+      const task=window.WeeklyEditor?.originalTask(window.WeeklyPython.match(s.course,prompt));
+      const key='weekly-'+W.key(s)+'-'+(i+1);
+      if(!task||!W.answers({questions:[prompt]},[source])||window.WeeklyPython.unfinished(task,source)||
+         !pythonProgress.receipt(task,source,{key}))return;
+      const row=add(box,'div','wk-bar');
+      const button=action(row,'Continue in Paper 4',()=>{
+        if(!active(token)||cloud.code!==owner||course()!==s.course||busy||dirty)return;
+        // Recheck this tab and the shared workspace at click time. This view
+        // may have stayed open while the learner was editing elsewhere.
+        let draft;
+        try{draft=recoveryFor(s,v.version+1)?.read();}catch{draft=true;}
+        if(draft||!pythonProgress.receipt(task,source,{key,open:true})){
+          button.disabled=true;
+          add(row,'p','wk-sub','Could not open this copy safely. Your submission and existing drafts are unchanged.').setAttribute('role','status');
+          return;
+        }
+        openPython(task.id);
+      });
+      button.setAttribute('aria-label','Continue in Paper 4 · Q'+(i+1)+' · '+task.title);
+    }
+    function history(s,versions,editing,allowPractice=false){
       for(const v of versions.slice().reverse()){
         const box=add(panel,'details','wk-box');
         const f=v.feedback;
@@ -340,6 +364,7 @@ window.WeeklyStudent=(()=>{
           add(box,'p','wk-text',q);
           window.G11Revision?.original(box,s,i);
           add(box,'pre','wk-answer',v.answers[i]);
+          if(allowPractice&&v===versions.at(-1))continueCode(box,s,v,i,page);
           add(box,'p','wk-sub','You reported · '+(W.uses[v.help[i]]||'Not declared'));
           if(v.process)add(box,'p','wk-sub','Shared summary · '+P.describe(P.decode(v.process[i]),window.WeeklyPython.match(s.course,q)));
         });
@@ -348,7 +373,7 @@ window.WeeklyStudent=(()=>{
     function draw(s,data,revise=false){
       const {versions,draft}=data,latest=versions.at(-1),n=versions.length+1;
       const token=header(s),canEdit=!closed(s)&&n<=10;
-      const cache=cloud.code?window.StudyDesk?.recovery('cs-resume:'+cloud.code+':'+course()+':'+W.key(s)+':'+n):null;
+      const cache=recoveryFor(s,n);
       let local=null;
       try{if(cache)local=cache.read();}catch{}
       if(!local||!W.answers(s,local.answers,true))local=null;
@@ -378,7 +403,7 @@ window.WeeklyStudent=(()=>{
             if(draft)add(box,'pre','wk-answer',draft.answers[i]||'No answer');
           });
         }
-        history(s,versions,false);
+        history(s,versions,false,s.week>=2&&!draft&&!local&&!revise);
         action(panel,'Refresh weeks',list);return;
       }
       const intro=add(panel,'div','wk-notice');

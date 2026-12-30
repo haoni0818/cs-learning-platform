@@ -1072,6 +1072,54 @@ test('the bundled G12 rehearsal opens the queue bug, keeps drafts private and sw
   assert.equal(dom.nodes('textarea')[0].value,'');
 });
 
+test('a submitted weekly program can open on a new device without replacing work or claiming a pass',async()=>{
+  const db=fixture(),teacher=await ui(db,3),t=teacher.cloud.weekly('g12');
+  const {api}=await client(db,2),bank=teacher.window.WeeklyCodeBank;
+  const prompts=['constructor','counter','aggregation','setter'].map(id=>bank.get('g12','py-'+id).prompt);
+  prompts[2]+=' Include one more method.';
+  const s={...sample('g12'),questions:prompts,maxima:[5,4,5,5]};
+  const starter=teacher.window.OOPTasks.find(task=>task.id==='setter').starter;
+  const work=['print(2)','print(3)','print(4)',starter];
+  await t.publish(s,work.map(()=>cards[0]));
+  for(const version of [1,2]){
+    const answers=['print('+version+')',...work.slice(1)];
+    const draft=await api.save(s,version,answers,null);
+    await api.submit(s,version,answers,draft.stamp,work.map(()=>'none'));
+  }
+  const p=await ui(db,2),cache=new Map(),opened=[];
+  p.ctx.localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  for(const name of ['g12-week','oop'])vm.runInContext(read(name),p.ctx);
+  const task=p.window.OOPTasks.find(t=>t.id==='constructor');
+  const progress=p.window.OOPPractice.library('learner',{saveProgress:()=>assert.fail('Unexpected profile write')});
+  const buttons=()=>p.nodes('button').filter(b=>b.textContent==='Continue in Paper 4');
+  async function show(){
+    p.root.replaceChildren();
+    p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s),null,null,{pythonProgress:progress,openPython:id=>opened.push(id)});
+    await settle();return buttons();
+  }
+  const first=await show();
+  assert.equal(first.length,1);assert.equal(cache.size,0);
+  const reads=db.log.length;
+  first[0].click();
+  assert.deepEqual(opened,['constructor']);
+  await progress.restore(task);
+  assert.equal(progress.read(task).source,work[0]);
+  assert.equal(progress.read(task).checked,undefined);
+  assert.equal(progress.read(task).best,0);
+  assert.equal(db.log.length,reads);
+  const key='learner:python:v1:constructor',stale=(await show())[0];
+  cache.set(key,JSON.stringify({source:'print(99)'}));
+  stale.click();assert.equal(opened.length,1);
+  assert.equal(progress.read(task).source,'print(99)');
+  for(const saved of [{source:''},{source:task.starter},{source:work[0],anchor:{key:'g12-week-1',source:work[0]}}]){
+    cache.set(key,JSON.stringify(saved));assert.equal((await show()).length,0);
+  }
+  cache.clear();
+  await api.save(s,3,work,null);
+  await t.collect((await t.sheets())[0],false);
+  assert.equal((await show()).length,0);assert.ok(p.contains('Private draft'));
+});
+
 test('teacher sees Paper 4 continuity only for the exact practice tasks',async()=>{
   const t=await ui(fixture(),3);
   await t.click('G12');await t.click('Python tasks');
