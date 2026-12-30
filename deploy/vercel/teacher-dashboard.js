@@ -488,7 +488,7 @@ window.TeacherDashboard=(()=>{
   // Only visit already-rendered Week 1 controls. Do not click an answer,
   // load original images or select a student on the teacher's behalf.
   function openReview(week){
-    if(!live()||page!=='overview'||person||week.course!==course||locked())return;
+    if(!live()||!['overview','topics'].includes(page)||person||week.course!==course||locked())return;
     const reviewItem=week.gaps[0].question;
     go('homework',null,{key:week.key,week:week.week,reviewItem});
     if(week.week!==1)return;
@@ -507,7 +507,10 @@ window.TeacherDashboard=(()=>{
     const weeks=rows.filter(w=>w.course===course&&w.graded>=2&&w.gaps?.length).reverse();
     if(!weeks.length)return;
     let week=weeks.find(w=>w.key===reviewKey)||weeks[0];
-    const card=section(reports,'5-minute review · '+course.toUpperCase(),'Open homework',()=>openReview(week));
+    const title=page==='topics'?'Returned homework · 5-minute review':'5-minute review · '+course.toUpperCase();
+    const card=section(reports,title,'Open homework',()=>{
+      if(reports.contains(card))openReview(week);
+    });
     card.classList.add('td-reteach');
     const picker=weeks.length>1?add(card,'select'):null;
     if(picker){
@@ -574,7 +577,7 @@ window.TeacherDashboard=(()=>{
   }
   function performance(host,m){
     if(!m.shared||m.today!==M.today())return goals(host,m);
-    const card=section(host,'Topic performance',page==='topics'?null:'Topics',()=>go('topics'));
+    const card=section(host,'Shared topic results',page==='topics'?null:'Topics',()=>go('topics'));
     const key=add(card,'div','td-legend');
     legend(key,'green','First try');legend(key,'violet','After correction');
     plot(card,m.trend.map(r=>({
@@ -587,7 +590,7 @@ window.TeacherDashboard=(()=>{
       const row=add(card,'div','td-row td-measure td-warmup');
       const detail=add(row,'div');
       add(detail,'strong','',(focus.retry?'':'Recheck · ')+focus.name);
-      add(detail,'div','td-quiet',focus.retry?focus.retry+' of '+focus.total+' still missed':
+      add(detail,'div','td-quiet',focus.retry?focus.retry+' of '+focus.total+' missed when shared':
         focus.corrected+' of '+focus.total+' corrected');
       projectTopic(row,focus,'Project warm-up');
     }
@@ -750,17 +753,18 @@ window.TeacherDashboard=(()=>{
   function topicList(m){
     const card=section(reports,'Topics to revisit');
     if(m.today!==M.today())return hint(card,'A new day has started in Shanghai. Refresh class for the latest reports.');
-    const reload=button(card.querySelector('.td-row'),'td-link td-topic-refresh','Refresh',()=>refreshTopics(reload));
-    reload.setAttribute('aria-label','Refresh topic review');
+    const reload=button(card.querySelector('.td-row'),'td-link td-topic-refresh','Refresh shares',()=>refreshTopics(reload));
+    reload.setAttribute('aria-label','Refresh shared topic results');
     reload.disabled=loading;
     const untilMidnight=(m.today+1)*86400000-28800000-Date.now();
     topicExpiry=window.setTimeout?.(()=>{if(live()&&page==='topics')draw(false);},Math.max(0,untilMidnight));
     const range=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
       .formatRange((m.today-6)*86400000,m.today*86400000);
     hint(card,course.toUpperCase()+' · '+range+' · Shanghai');
+    hint(card,'Students choose which Topic review results to share. Daily three, flashcards and homework are separate.');
     const topics=sharedTopics(m);
     if(!topics.length)return hint(card,m.topics?.length===0?'No shared results in the last seven days.':'Topic reports unavailable.');
-    const body=table(card,['Topic','First try','Corrected','Still missed','First-try rate']);
+    const body=table(card,['Topic','First try','Corrected','Missed when shared','First-try rate']);
     for(const t of topics){
       const row=add(body,'tr');
       const name=add(row,'th');name.scope='row';
@@ -877,6 +881,8 @@ window.TeacherDashboard=(()=>{
       }
     }else if(page==='students')studentList(m,rows);
     else if(page==='topics'){
+      // Reuse the graded class snapshot even when nobody shared a topic round.
+      reteach(list);
       if(m.shared&&m.today===M.today())performance(reports,m);
       topicList(m);
     }else{
