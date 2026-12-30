@@ -106,8 +106,8 @@ window.AttemptHistory=(()=>{
       if(!row||typeof row!=='object')continue;
       if(row.question_id!==current)continue;
       const view=studentCards.get(row.id),now=released(row);
-      if(now&&prior&&now.max===prior.max&&now.id!==prior.id)compare(view,now,prior);
-      else if(view.comparison){view.comparison.panel.remove();view.comparison=null;}
+      if(now&&prior&&view&&now.max===prior.max&&now.id!==prior.id)compare(view,now,prior);
+      else if(view?.comparison){view.comparison.panel.remove();view.comparison=null;}
       if(now)prior=now;
     }
   }
@@ -119,7 +119,7 @@ window.AttemptHistory=(()=>{
     compareGrades(displayed);
     const journal=book?.rows||recent;
     navigation.render(recent,overview,journal);
-    const total=overview.total;
+    const total=Number.isFinite(overview.total)?Math.max(0,Math.trunc(overview.total)):recent.length;
     el('journal-total').textContent=total===1?'1 answer · Open to see feedback':total+' answers · Choose one to see feedback';
     el('journal-pages').hidden=!book && total<=recent.length;
     el('journal-new').disabled=el('journal-back').disabled=!book;

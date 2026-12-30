@@ -94,7 +94,9 @@ def annotate(path,attempt_id,misconception_id,evidence,version,actor):
         if not a:raise ValueError('Teacher-reviewed tagged attempt required')
         card=_active(c,a['type_id'])
         if not card or type(version) is not int or version!=card['version']:raise ValueError('Active knowledge version changed; refresh first')
-        if misconception_id not in {m['id'] for m in json.loads(card['payload'])['misconceptions']}:raise ValueError('Unknown misconception for this type')
+        try:published=validate(json.loads(card['payload']))
+        except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
+        if misconception_id not in {m['id'] for m in published['misconceptions']}:raise ValueError('Unknown misconception for this type')
         if evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
         c.execute('''INSERT INTO knowledge_annotations VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,type_id,version,misconception_id) DO UPDATE SET evidence=excluded.evidence,actor=excluded.actor,created=excluded.created,review_updated=excluded.review_updated''',(attempt_id,a['type_id'],version,misconception_id,evidence,actor,time.time(),a['updated']))
     return {'saved':True,'changes_marks':False}
