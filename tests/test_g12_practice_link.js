@@ -3,13 +3,13 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {readFileSync}=require('node:fs');
-const files=['oop-tasks','g12-week','g12-homework'].map(name=>
-  readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'));
+const files=Object.fromEntries(['oop-tasks','g12-week','g12-pending','g12-homework'].map(name=>
+  [name,readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8')]));
 const local='class Book:\n    title = "Practice"';
 const answer='class Book:\n    title = "Homework"';
 const checks=n=>({rows:Array.from({length:5},(_,i)=>({ok:i<n}))});
 
-async function page({existing,practice={},setter={},check=()=>checks(5),submitted=false,pending=null,beforeSave,workspace}={}){
+async function page({existing,practice={},setter={},check=()=>checks(5),submitted=false,pending=null,beforeSave,workspace,store}={}){
   const events={addEventListener(){},removeEventListener(){}};
   const app={children:[]},attempts=[],records=[],writes=[],edits=[],observed=[],confirmed=[];
   const add=(parent,tag,cls='',textContent='')=>{
@@ -40,7 +40,11 @@ async function page({existing,practice={},setter={},check=()=>checks(5),submitte
     CodeCoach:{create:()=>({display(){}}),bindEditor(){}},PythonPractice:{run:check}};
   const context=vm.createContext({window,document:events,Event,AbortController,
     setTimeout:fn=>{autosave=fn;return 1;},clearTimeout(){}});
-  files.forEach(source=>vm.runInContext(source,context));
+  if(store){
+    Object.assign(context,{URL,location:{href:'https://school.invalid/class/'},sessionStorage:{
+      getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
+  }
+  for(const [name,source] of Object.entries(files))if(store||name!=='g12-pending')vm.runInContext(source,context);
   const pythonProgress=workspace?.(window,api,writes)||{
     read:t=>t.id==='constructor'?practice:setter,
     attempt:t=>attempts.push(t.id),
@@ -87,6 +91,55 @@ function paper4(){
   }};
   return shared;
 }
+
+test('a delayed receipt or a reloaded backup cannot confirm a second tab’s identical code',async()=>{
+  const shared=paper4(),{workspace}=shared,first=new Map(),second=new Map();
+  let release;
+  const a=await page({existing:answer,workspace,store:first,beforeSave:()=>new Promise(ok=>release=ok)});
+  const b=await page({existing:answer,workspace,store:second});
+  const {progress,task}=shared;
+  const read=()=>progress.read(task);
+  a.open();b.open();
+  a.input().value=local;a.input().oninput();
+  const late=a.save(),oldCopy=new Map(first);
+  b.input().value=local;b.input().oninput();
+  const pending=read().anchor;
+  assert.ok(pending.pending&&pending.writer);
+  assert.equal(JSON.parse([...second.values()][0]).writer,pending.writer);
+  assert.notEqual(JSON.parse([...first.values()][0]).writer,pending.writer);
+  assert.equal(Object.hasOwn(a.writes[0],'writer'),false);
+  release();await late;
+  assert.equal(first.size,0);
+  assert.deepEqual(read().anchor,pending);
+  const stale=await page({existing:local,workspace,store:oldCopy});
+  assert.equal(oldCopy.size,0);assert.equal(stale.writes.length,0);
+  assert.deepEqual(read().anchor,pending);
+  await page({existing:'class Book:\n    title="Another device"',workspace});
+  assert.equal(read().source,local);
+  const acknowledged=await page({existing:local,workspace,store:second});
+  assert.equal(second.size,0);assert.equal(acknowledged.writes.length,0);
+  assert.equal(read().anchor.pending,false);
+  assert.equal(read().anchor.writer,undefined);
+});
+
+test('restoring a tab transfers only its own pending Paper 4 link to the new editor',async()=>{
+  const shared=paper4(),{workspace}=shared,first=new Map(),second=new Map();
+  const a=await page({existing:answer,workspace,store:first});
+  const b=await page({existing:answer,workspace,store:second});
+  const {progress,task}=shared;
+  a.open();b.open();
+  for(const f of [a,b]){f.input().value=local;f.input().oninput();}
+  const pending=progress.read(task).anchor;
+  for(const store of [first,second]){
+    const restored=await page({existing:answer,workspace,store});
+    restored.get('Restore answer').onclick();
+    await new Promise(ok=>setImmediate(ok));
+    assert.equal(restored.writes[0].book,local);
+    assert.equal(store.size,0);
+    if(store===first)assert.deepEqual(progress.read(task).anchor,pending);
+    else assert.equal(progress.read(task).anchor.pending,false);
+  }
+});
 
 test('a different weekly sheet cannot refill a reset Week 1 answer on reopen',async()=>{
   for(const reset of ['starter','clear']){
@@ -210,7 +263,7 @@ test('Undo keeps independent practice code when reopened before, during or after
 
 test('Undo survives another tab reading the copied text and a later return to an untouched-looking answer',async()=>{
   const bank={window:{}};
-  vm.runInNewContext(files[0],bank);
+  vm.runInNewContext(files['oop-tasks'],bank);
   for(const original of [answer,bank.window.OOPTasks[0].starter,'']){
     const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
     let account=original,progress,task;
