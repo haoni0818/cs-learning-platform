@@ -34,6 +34,7 @@ def snapshot(root,destination):
             copy_database(root/name,stage/name,name=='identity.db')
         manifest={'schema':1,'files':{n:checksum(stage/n) for n in names}}
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8');os.chmod(stage/'manifest.json',0o600)
+        if dest.exists():raise ValueError('Snapshot destination appeared during backup; not overwriting')
         stage.rename(dest)
         return manifest
     except Exception:shutil.rmtree(stage,ignore_errors=True);raise
@@ -41,7 +42,10 @@ def snapshot(root,destination):
 def restore(source,destination):
     src=Path(source).resolve();dest=Path(destination).resolve()
     if dest.exists() or src in dest.parents or dest in src.parents:raise ValueError('Restore requires a new directory outside the backup')
-    manifest=json.loads((src/'manifest.json').read_text(encoding='utf-8'))
+    with (src/'manifest.json').open('rb') as f:raw=f.read(1024*1024+1)
+    if len(raw)>1024*1024:raise ValueError('Invalid manifest')
+    try:manifest=json.loads(raw.decode('utf-8'))
+    except RecursionError:raise ValueError('Invalid manifest') from None
     if not isinstance(manifest,dict):raise ValueError('Invalid manifest')
     files=manifest.get('files')
     if type(manifest.get('schema')) is not int or manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
@@ -57,6 +61,7 @@ def restore(source,destination):
     dest.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix='.restore-',dir=dest.parent))
     try:
         for n in files:copy_database(src/n,stage/n,n=='identity.db')
+        if dest.exists():raise ValueError('Restore destination appeared during restore; not overwriting')
         stage.rename(dest)
     except Exception:shutil.rmtree(stage,ignore_errors=True);raise
     return {'restored_classes':len(classes),'sessions_restored':False}

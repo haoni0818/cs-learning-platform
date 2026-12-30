@@ -117,7 +117,7 @@ window.RelayLesson=(()=>{
     const footer=box(form,'ls-footer');
     const note=add(footer,'p','ls-error');note.setAttribute('role','status');
     const bar=box(footer,'ls-buttons');
-    const back=button(bar,'co-plain ls-back','Cancel',reset);
+    const back=button(bar,'co-plain ls-back','Cancel',()=>{reset();(withdraw.hidden?submit:withdraw).focus({preventScroll:true});});
     const confirm=button(bar,'ls-danger ls-confirm','Withdraw',()=>commit([]));
     const withdraw=button(bar,'co-plain ls-withdraw','Withdraw selection',()=>{
       back.hidden=confirm.hidden=false;submit.hidden=withdraw.hidden=true;

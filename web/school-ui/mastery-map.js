@@ -80,6 +80,7 @@ window.MasteryMap=(()=>{
     const chapters=new Map();
     for(const topic of Array.isArray(transfer?.topics)?transfer.topics:[]){
       if(!topic||typeof topic!=='object'||typeof topic.topic!=='string'||!topic.topic)continue;
+      if(!Number.isInteger(topic.chapter)||topic.chapter<1||topic.chapter>20)continue;
       const chain=Array.isArray(topic.chain)?topic.chain:
         Array.isArray(topic.history)?topic.history:[];
       const evidence=chain.filter(row=>row&&typeof row==='object')
@@ -98,7 +99,7 @@ window.MasteryMap=(()=>{
     const seen=new Set([...chapters.values()].flatMap(c=>c.nodes.map(n=>n.name)));
     for(const [topic,refs] of Object.entries(registry||{})){
       const chapter=Array.isArray(refs)?refs[0]?.chapter:undefined;
-      if(!Number.isInteger(chapter)||chapter<1||seen.has(topic))continue;
+      if(!Number.isInteger(chapter)||chapter<1||chapter>20||seen.has(topic))continue;
       if(!chapters.has(chapter))chapters.set(chapter,{chapter,nodes:[]});
       chapters.get(chapter).nodes.push({id:'school-'+topic,name:topic,chapter,
         state:'unseen',skills:[],evidence:[]});
@@ -130,6 +131,7 @@ window.MasteryMap=(()=>{
     }
     for(const [chapter,data] of Object.entries(paperFilter?.chapters||{})){
       const n=Number(chapter);
+      if(!Number.isInteger(n)||n<1||n>20)continue;
       if(!chapters.has(n))chapters.set(n,{chapter:n,nodes:[]});
       for(const section of Array.isArray(data?.sections)?data.sections:[]){
         if(!section||typeof section!=='object'||typeof section.code!=='string'||!section.code)continue;

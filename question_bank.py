@@ -58,6 +58,7 @@ class Catalog:
 
     def _connect(self):
         connection = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
+        connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 8 * 1024 * 1024)
         connection.row_factory = sqlite3.Row
         return connection
 

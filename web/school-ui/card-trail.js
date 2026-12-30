@@ -72,6 +72,11 @@ window.CardTrail=(()=>{
     const s=g.summary;
     const bar=box(p,'co-line cp-bar'),intro=box(bar,'');
     const chapters=[...new Set(g.topics.map(t=>t.chapter))].sort((a,b)=>a-b);
+    // A remembered chapter that no longer exists would trap the student
+    // on an empty list whose Back button returns to the same chapter.
+    if(chapters.length&&!chapters.includes(params.chapter)){
+      params.chapter=chapters[0];redraw?.();
+    }
     add(intro,'h2','',chapters.some(n=>n>12)?'AS and A2 flashcards':'AS flashcards');
     add(intro,'span','co-sub',g.topics.length+' topics · '+s.total+' cards · '+s.known+' recalled · '+s.retained+' retained');
     const search=add(bar,'label','cp-search');icon(search,'search');
