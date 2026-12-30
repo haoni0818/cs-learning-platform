@@ -2544,15 +2544,17 @@
     delete state.sessions[slot];save();
     const end=add(panel,'article','end');rewardPicture(end,missed.length?'sprout':'summit');
     if(slot==='cardGoal'){
-      const done=state.days.includes(day());
-      add(end,'h2','',done?'Both goals complete!':'Flashcard complete');
-      const size=state.sessions.daily?.ids.length||skillPlan(day(),false).ids.length;
-      add(end,'p','',(done?'2 / 2 goals':size?'1 / 2 goals':'1 / 1 goal')+' · '+
-        (missed.length?'Try this card again tomorrow.':'You recalled the idea.'));
-      if(done&&profiles.cloud)window.WeeklyGoal?.completion?.(end,session.day,add);
-      if(!done&&size)button(end,'primary',(state.sessions.daily?'Resume':'Start')+
-        (size<3?' daily practice':' daily three'),()=>start('daily'));
-      if(!done||!offerDailyFix(end))button(end,done?'primary':'exit','Back to today',backToToday);
+      const title=add(end,'h2'),summary=add(end,'p');
+      goalActions(end,actions=>{
+        const done=state.days.includes(day());
+        title.textContent=done?'Both goals complete!':'Flashcard complete';
+        const size=state.sessions.daily?.ids.length||skillPlan(day(),false).ids.length;
+        summary.textContent=(done?'2 / 2 goals':size?'1 / 2 goals':'1 / 1 goal')+' · '+
+          (missed.length?'Try this card again tomorrow.':'You recalled the idea.');
+        if(!done&&size)button(actions,'primary',(state.sessions.daily?'Resume':'Start')+
+          (size<3?' daily practice':' daily three'),()=>start('daily'));
+        if(!done||!offerDailyFix(actions))button(actions,done?'primary':'exit','Back to today',backToToday);
+      });
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
@@ -2560,7 +2562,6 @@
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' on the first try':session.optional?' · Schedule unchanged':''));
-    if(slot==='daily'&&profiles.cloud&&todayCard(day()).done)window.WeeklyGoal?.completion?.(end,session.day,add);
     const pick=teacherPicks.get(session);
     if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(slot==='daily'&&!pick){
@@ -2574,14 +2575,19 @@
         add(box,'span','',(item.hintUsed?'Correct with a hint':'Recalled without a hint')+next);
       }
     }
+    // Put the next lesson before the optional rating and authoring tools
+    // in both visual order and keyboard navigation.
     if(unlock){
       const d=session.day;
       add(end,'p','','You can now tap a date on your home page to review your answers.');
-      if(!offerDailyFix(end))button(end,'primary','Review my answers',()=>openDay(d,'daily',{fromResults:true}));
-    }
-    // Put the next lesson before the optional rating and authoring tools
-    // in both visual order and keyboard navigation.
-    if(!unlock)roundActions(end,missed);
+      goalActions(end,actions=>{
+        if(!offerDailyFix(actions))button(actions,'primary','Review my answers',()=>openDay(d,'daily',{fromResults:true}));
+      });
+    }else if(slot==='daily')goalActions(end,actions=>{
+      if(todayCard(day()).done)end.querySelector('h2').textContent='Both goals complete!';
+      roundActions(actions,missed);
+    });
+    else roundActions(end,missed);
     const activity=slot==='daily'?'daily':'practice';
     const ratingId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
     // These ratings are anonymous, so a test entry could never be separated
@@ -2601,6 +2607,56 @@
       });
       if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
     }
+  }
+  // A second device can finish the other goal while a rating is being
+  // typed. Leave the score, rating form and its submit handler mounted.
+  const goalResults=new WeakMap();
+  function goalActions(end,render){
+    // A goal from another device can arrive while either result is open.
+    // Replace the receipt with the actions, leaving the rating form intact.
+    function draw(host){
+      if(profiles.cloud&&state.days.includes(session.day)&&Number.isInteger(state.goalCards?.[session.day])){
+        window.WeeklyGoal?.completion?.(host,session.day,add);
+      }
+      render(host);
+    }
+    if(!profiles.onOtherGoal)return draw(end);
+    const actions=add(end,'div','goal-actions');
+    draw(actions);
+    goalResults.set(end,()=>{
+      const focused=actions.contains(document.activeElement)?document.activeElement.textContent:null;
+      actions.replaceChildren();
+      draw(actions);
+      if(focused!==null){
+        const buttons=[...actions.querySelectorAll('button:not([hidden])')];
+        (buttons.find(b=>b.textContent===focused)||buttons[0])?.focus({preventScroll:true});
+      }
+    });
+  }
+  function acceptOtherGoal(apply){
+    if(!topics||!persistent||!profiles.cloud||previewOnly||homeworkOpen||homePaper?.starting||
+        window.G12Homework?.active||document.querySelector('dialog[open]'))return false;
+    if(!session){
+      if(inActivity()||mode!=='skills'||!['','#today'].includes(location.hash)||
+          renderedDay!==day()||!app.querySelector('.intro'))return false;
+      const y=window.scrollY;
+      if(!apply(state,null))return false;
+      home();window.scrollTo(0,y);
+      return true;
+    }
+    // Apply to the live state only. Reopening the lesson would lose the
+    // displayed explanation, an unchecked choice or the back of a card.
+    if(!['daily','cardGoal'].includes(slot)||session.catchUp||session.optional||
+        session.day!==day()||!app.querySelector('.lesson'))return false;
+    const update=goalResults.get(app.querySelector('.lesson > .end'));
+    if(session.pos===session.ids.length){
+      // The results page still owns the finished lesson after finish()
+      // removes it from the list of resumable sessions.
+      if(!update||state.sessions[slot])return false;
+    }else if(state.sessions[slot]!==session)return false;
+    if(!apply(state,slot))return false;
+    update?.();
+    return true;
   }
   // Once both goals are done, offer an optional correction of the actual
   // misses. Keep results and any unfinished rating mounted behind the dialog.
@@ -2725,6 +2781,7 @@
       if(read()===false){topics=null;clear();return;}
       if(window.ClassCloud?.g12&&profiles.peek?.()==null)state.chapter=3;
       if(persistent)pythonWorkspace()?.migrate();
+      profiles.onOtherGoal?.(acceptOtherGoal);
       profiles.onRefresh?.(()=>{
         if(inActivity()||document.querySelector('dialog[open]'))return false;
         const y=window.scrollY;

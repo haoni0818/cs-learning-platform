@@ -44,6 +44,53 @@ test('finishing a pair waits for the server then reuses the receipt without anot
   assert.ok(status.hidden);
 });
 
+test('late companion goals update one live receipt without replacing a result or a rating',async()=>{
+  const source=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
+  const result=source.slice(source.indexOf('  function finish(panel)'),source.indexOf('  function offerDailyFix('));
+  for(const slot of ['cardGoal','daily']){
+    const {window,api,refresh}=fixture(),card=slot==='cardGoal';
+    const state={sessions:{},days:card?[]:[today],goalCards:card?{[today]:0}:{}};
+    const session={day:today,pos:1,ids:[24],results:[true],cards:card};
+    const panel={children:[]},backToToday=()=>{};
+    function add(parent,tag,cls,textContent){
+      const node={tag,cls,textContent,children:[],dataset:{},isConnected:true,setAttribute(){},contains:()=>false,
+        replaceChildren(){this.children=[];},querySelector:s=>node.children.find(n=>n.tag===s)};
+      parent.children.push(node);
+      return node;
+    }
+    let late;
+    api.attendance=()=>new Promise(done=>{late=done;});
+    window.RoundRating={mount:end=>add(end,'textarea','','unfinished')};
+    const apply=vm.runInNewContext(result+'\nfinish(panel);acceptOtherGoal',{
+      window,slot,state,session,add,backToToday,crypto,panel,topics,day:()=>api.today??today,
+      save(){},rewardPicture(){},roundActions(){},offerDailyFix:()=>false,skillPlan:()=>({ids:[]}),
+      button:(host,cls,label,fn)=>{add(host,'button',cls,label).onclick=fn;},
+      app:{querySelector:()=>panel.children[0]},document:{querySelector:()=>null},
+      teacherPicks:new WeakMap(),personalPicks:new WeakMap(),todayCard:()=>({done:state.goalCards[today]===0}),
+      profiles:{cloud:true,onOtherGoal(){}},persistent:true,previewOnly:false,homeworkOpen:false,homePaper:null
+    });
+    const end=panel.children[0],actions=end.children.find(n=>n.cls==='goal-actions'),rating=end.querySelector('textarea');
+    if(card){
+      assert.match(end.querySelector('p').textContent,/1 \/ 1 goal/);
+      assert.equal(actions.children.length,1);
+      assert.equal(actions.children[0].onclick,backToToday);
+    }else assert.equal(rating.textContent,'unfinished');
+    assert.equal(actions.children.some(n=>n.cls==='week-receipt'),false);
+    assert.equal(apply(live=>{live.days=[today];live.goalCards[today]=0;return true;}),true);
+    assert.equal(end.querySelector('h2').textContent,'Both goals complete!');
+    const receipts=actions.children.filter(n=>n.cls==='week-receipt');
+    assert.equal(receipts.length,1);
+    assert.equal(end.querySelector('textarea'),rating);
+    api.confirmedDays=()=>2;
+    await refresh();
+    late({today,days:[]});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.match(receipts[0].textContent,/Checked in · 2 of 5/);
+    api.today=today+1;
+    assert.equal(apply(()=>assert.fail('Never apply across days')),false);
+  }
+});
+
 test('returning to a Sunday result on a holiday Monday hides the old receipt in place',async()=>{
   const {window,api,completion}=fixture();
   const sunday=20856,status={dataset:{},isConnected:true,hidden:false,setAttribute(){}};
