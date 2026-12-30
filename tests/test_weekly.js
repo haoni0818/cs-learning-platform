@@ -1072,6 +1072,112 @@ test('the bundled G12 rehearsal opens the queue bug, keeps drafts private and sw
   assert.equal(dom.nodes('textarea')[0].value,'');
 });
 
+test('a submitted weekly program can open on a new device without replacing work or claiming a pass',async()=>{
+  const db=fixture(),teacher=await ui(db,3),t=teacher.cloud.weekly('g12');
+  const {api}=await client(db,2),bank=teacher.window.WeeklyCodeBank;
+  const prompts=['constructor','counter','aggregation','setter'].map(id=>bank.get('g12','py-'+id).prompt);
+  prompts[2]+=' Include one more method.';
+  const s={...sample('g12'),questions:prompts,maxima:[5,4,5,5]};
+  const starter=teacher.window.OOPTasks.find(task=>task.id==='setter').starter;
+  const work=['print(2)','print(3)','print(4)',starter];
+  await t.publish(s,work.map(()=>cards[0]));
+  for(const version of [1,2]){
+    const answers=['print('+version+')',...work.slice(1)];
+    const draft=await api.save(s,version,answers,null);
+    await api.submit(s,version,answers,draft.stamp,work.map(()=>'none'));
+  }
+  const p=await ui(db,2),cache=new Map(),opened=[];
+  p.ctx.localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  for(const name of ['g12-week','oop'])vm.runInContext(read(name),p.ctx);
+  const task=p.window.OOPTasks.find(t=>t.id==='constructor');
+  const progress=p.window.OOPPractice.library('learner',{saveProgress:()=>assert.fail('Unexpected profile write')});
+  const buttons=()=>p.nodes('button').filter(b=>b.textContent==='Continue in Paper 4');
+  async function show(){
+    p.root.replaceChildren();
+    p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s),null,null,{pythonProgress:progress,openPython:id=>opened.push(id)});
+    await settle();return buttons();
+  }
+  const first=await show();
+  assert.equal(first.length,1);assert.equal(cache.size,0);
+  const reads=db.log.length;
+  first[0].click();
+  assert.deepEqual(opened,['constructor']);
+  await progress.restore(task);
+  assert.equal(progress.read(task).source,work[0]);
+  assert.equal(progress.read(task).checked,undefined);
+  assert.equal(progress.read(task).best,0);
+  assert.equal(db.log.length,reads);
+  const key='learner:python:v1:constructor',stale=(await show())[0];
+  cache.set(key,JSON.stringify({source:'print(99)'}));
+  stale.click();assert.equal(opened.length,1);
+  assert.equal(progress.read(task).source,'print(99)');
+  for(const saved of [{source:''},{source:task.starter},{source:work[0],anchor:{key:'g12-week-1',source:work[0]}}]){
+    cache.set(key,JSON.stringify(saved));assert.equal((await show()).length,0);
+  }
+  cache.clear();
+  await api.save(s,3,work,null);
+  await t.collect((await t.sheets())[0],false);
+  assert.equal((await show()).length,0);assert.ok(p.contains('Private draft'));
+});
+
+test('teacher sees Paper 4 continuity only for the exact practice tasks',async()=>{
+  const t=await ui(fixture(),3);
+  await t.click('G12');await t.click('Python tasks');
+  const linked=new Set(t.window.OOPTasks.map(task=>task.id));
+  for(const item of t.window.WeeklyCodeBank.list('g12')){
+    t.change('select',0,item.key);
+    assert.equal(t.contains('Matches Paper 4 practice'),linked.has(item.task.id),item.key);
+  }
+  t.change('select',0,'py-constructor');
+  await t.click('Start assignment');
+  const prompt=t.nodes('textarea')[0].value;
+  assert.ok(t.contains('Students can resume their draft. Submission required.'));
+  t.change('textarea',0,prompt+' Return an extra value.');
+  assert.ok(t.contains('Custom Python'));
+  assert.ok(!t.contains('Students can resume'));
+  t.change('textarea',0,'  '+prompt+'\n');
+  assert.ok(t.contains('Students can resume'));
+  const alternate=t.window.WeeklyCodeBank.get('g12','py-bookmark').prompt;
+  t.change('textarea',0,alternate);
+  assert.ok(t.contains('local checks')&&!t.contains('Students can resume'));
+  const other=await ui(fixture(),3);
+  await other.click('New assignment');
+  other.change('textarea',0,prompt);other.change('textarea',2,prompt);
+  assert.ok(!other.contains('Students can resume')&&!other.contains('Repeated Python tasks'));
+});
+
+test('pasting the same task warns once in the existing publish confirmation without rewriting the sheet',async()=>{
+  const db=fixture(),t=await ui(db,3),messages=[];
+  await t.click('G12');await t.click('Python tasks');t.change('select',0,'py-setter');
+  await t.click('Start assignment');
+  const prompt=t.nodes('textarea')[0].value;
+  assert.ok(t.nodes('option').find(o=>o.value==='py-setter').disabled);
+  await t.click('Add question');
+  t.window.confirm=message=>{messages.push(message);return false;};
+  t.change('textarea',2,' '+prompt+' ');
+  const repeated='Repeated Python tasks (Q1 + Q2)';
+  assert.ok(t.contains(repeated));
+  assert.equal(messages.length,0);
+  await t.click('Publish to G12');
+  assert.equal(messages.length,1);
+  assert.ok(messages[0].includes(repeated)&&messages[0].includes('Publish '));
+  assert.ok(!db.log.some(x=>x.startsWith('WRITE')));
+  t.change('textarea',2,prompt+' Extra requirement.');
+  assert.ok(!t.contains(repeated));
+  await t.click('Publish to G12');
+  assert.equal(messages.length,2);
+  assert.ok(!messages[1].includes('Repeated Python tasks'));
+  // The final confirmation also checks a value set without an input event.
+  t.nodes('textarea')[2].value=prompt;
+  t.window.confirm=message=>{messages.push(message);return true;};
+  await t.click('Publish to G12');
+  assert.equal(messages.length,3);
+  assert.ok(messages[2].includes(repeated));
+  const [s]=await t.cloud.weekly('g12').sheets();
+  assert.deepEqual(copy(s.questions),[prompt,prompt]);
+  assert.deepEqual(copy(s.maxima),[5,2]);
+});
+
 async function programmingSheet(key='py-queue',edit){
   const db=fixture(),t=await ui(db,3);
   await t.click('G12');await t.click('Python tasks');
@@ -1086,6 +1192,195 @@ async function programmingSheet(key='py-queue',edit){
   const [s]=await p.api.sheets();
   return {db,t,p,s,item};
 }
+test('weekly reverting before autosave preserves Paper 4 continuity only for a verified first draft',async()=>{
+  for(const mode of ['clean','failure','conflict','revision']){
+    const {p,s}=await programmingSheet('py-constructor');
+    const base='print(1)',next='print(2)',cache=new Map();
+    let draft=await p.api.save(s,1,[base],null);
+    if(mode==='revision'){
+      await p.api.submit(s,1,[base],draft.stamp,['none']);
+      draft=await p.api.save(s,2,['print(3)'],null);
+    }
+    p.ctx.localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+    p.ctx.document.addEventListener=()=>{};
+    p.ctx.MutationObserver=class{observe(){}};
+    p.window.StudyDesk={notes(){},recovery:()=>null};
+    let auto;
+    p.ctx.setTimeout=(f,delay)=>delay===750?(auto=f):setTimeout(f,delay);
+    vm.runInContext(read('oop'),p.ctx);
+    const task=p.window.OOPTasks.find(t=>t.id==='constructor');
+    const progress=p.window.OOPPractice.library('synthetic');
+    async function open(){
+      p.root.replaceChildren();
+      p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s),null,null,{pythonProgress:progress});
+      await settle();return p.nodes('textarea')[0].value;
+    }
+    assert.equal(await open(),draft.answers[0]);
+    p.change('textarea',0,next);
+    assert.equal(progress.read(task).anchor.pending,true);
+    const fetch=p.ctx.fetch;
+    if(mode==='failure'||mode==='conflict'){
+      if(mode==='failure')p.ctx.fetch=async()=>{throw Error('offline');};
+      else await p.api.save(s,1,['print(99)'],draft.stamp);
+      await auto();
+      assert.ok(p.contains('Sync unconfirmed'));
+    }
+    p.change('textarea',0,draft.answers[0]);
+    assert.equal(progress.read(task).anchor.pending,mode!=='clean',mode);
+    if(mode==='failure'){
+      p.ctx.fetch=fetch;
+      await auto();
+      assert.equal(progress.read(task).anchor.pending,false);
+      assert.equal((await p.api.work(s)).draft.stamp,draft.stamp);
+    }
+    if(mode==='clean'){
+      progress.edit(task,next);
+      assert.equal(await open(),next);
+      await auto();
+      assert.equal((await p.api.work(s)).draft.answers[0],next);
+      assert.equal(progress.read(task).anchor.pending,false);
+    }
+  }
+});
+
+async function weeklyAutosave(p,s){
+  const cache=new Map(),events={};
+  p.ctx.localStorage={getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+  p.ctx.document.addEventListener=p.window.addEventListener=(name,f)=>{events[name]=f;};
+  p.ctx.MutationObserver=class{observe(){}};
+  vm.runInContext(read('answer-editors'),p.ctx);
+  vm.runInContext(read('desk'),p.ctx);
+  Object.assign(p.window.StudyDesk,{notes(){},weekly(){},closed:()=>false,cutoff:()=>Infinity,watch(){}});
+  p.ctx.setTimeout=(f,delay)=>[450,750].includes(delay)?(events.auto=f):setTimeout(f,delay);
+  p.ctx.confirm=()=>true;
+  async function open(){
+    p.root.replaceChildren();
+    p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s));
+    await settle();
+    return p.nodes('textarea').map(x=>x.value);
+  }
+  await open();
+  return {events,open,local:()=>cache.size?JSON.parse([...cache.values()][0]):null};
+}
+
+test('Undo after an unconfirmed weekly write keeps the local answer until Save or reconnect verifies it',async()=>{
+  for(const grade of ['g11','g12']){
+    const db=fixture(),t=await client(db,3);
+    await t.cloud.weekly(grade).publish(sample(grade),cards);
+    const p=await ui(db,grade==='g11'?0:2),[s]=await p.api.sheets();
+    await p.api.save(s,1,answers,null);
+    const {events,local,open}=await weeklyAutosave(p,s);
+    const fetch=p.ctx.fetch;
+    let offline=false,writes=0;
+    p.ctx.fetch=async(url,params)=>{
+      if(offline)throw Error('offline');
+      const reply=await fetch(url,params);
+      if(url.endsWith(':commit')&&++writes===1){offline=true;throw Error('lost reply');}
+      return reply;
+    };
+    p.change('textarea',0,'1024 KiB');
+    await events.auto();
+    assert.ok(p.contains('Sync unconfirmed'));
+    p.change('textarea',0,answers[0]);
+    assert.deepEqual(local().answers,answers);
+    assert.ok(!p.contains('No unsaved changes')&&!p.contains('Answers saved privately'));
+    p.window.confirm=()=>false;
+    assert.equal(p.window.WeeklyStudent.prepareLeave(),false);
+    await p.click('Save private draft');
+    assert.ok(!p.contains('Saved to your account'));
+    assert.deepEqual(local().answers,answers);
+    offline=false;
+    if(grade==='g11')await p.click('Save private draft');
+    else await events.online();
+    assert.ok(p.contains('Answers saved privately'));
+    assert.equal(p.window.WeeklyStudent.prepareLeave(),true);
+    assert.equal(local(),null);
+    assert.equal(writes,2);
+    assert.deepEqual(await open(),answers);
+    assert.equal((await p.api.work(s)).versions.length,0);
+  }
+});
+
+test('returning to a weekly draft confirms an exact write once and protects another tab’s draft or submission',async()=>{
+  for(const other of ['same','edit','submit']){
+    const db=fixture(),{s,pupil}=await lesson(db),p=await ui(db,0);
+    const {events,local}=await weeklyAutosave(p,s);
+    const fetch=p.ctx.fetch;
+    let offline=false;
+    p.ctx.fetch=async(url,params)=>{
+      if(offline)throw Error('offline');
+      const reply=await fetch(url,params);
+      if(url.endsWith(':commit')){offline=true;throw Error('lost reply');}
+      return reply;
+    };
+    answers.forEach((a,i)=>p.change('textarea',i,a));
+    await events.auto();
+    const d=(await pupil.api.work(s)).draft;
+    if(other==='edit')await pupil.api.save(s,1,['different',answers[1]],d.stamp);
+    if(other==='submit')await pupil.api.submit(s,1,answers,d.stamp,help);
+    const before=copy([...db.docs]);
+    p.ctx.fetch=fetch;
+    await events.visibilitychange();
+    await events.online();
+    assert.deepEqual(copy([...db.docs]),before);
+    if(other==='same'){
+      assert.ok(p.contains('Saved automatically'));
+      assert.equal(local(),null);
+    }else{
+      assert.ok(p.contains(other==='edit'?'Account copy · Private draft V1':'Account copy · Submitted V1'));
+      assert.deepEqual(local().answers,answers);
+      assert.ok(!p.contains('Saved automatically'));
+    }
+  }
+});
+
+test('Undo after an offline revision leaves the receipt alone and a deliberate later submission still works',async()=>{
+  const db=fixture(),{s,pupil}=await lesson(db);
+  const d=await pupil.api.save(s,1,answers,null);
+  const receipt=await pupil.api.submit(s,1,answers,d.stamp,help);
+  const p=await ui(db,0),{events,local}=await weeklyAutosave(p,s);
+  await p.click('Revise for V2');
+  const fetch=p.ctx.fetch;
+  p.ctx.fetch=async()=>{throw Error('offline');};
+  p.change('textarea',0,'edited');
+  await events.auto();
+  p.change('textarea',0,answers[0]);
+  p.ctx.fetch=fetch;
+  await events.online();
+  assert.equal(local(),null);
+  assert.equal((await pupil.api.work(s)).draft,null);
+  assert.ok(p.contains('No unsaved changes'));
+  p.change('textarea',0,'revision');
+  help.forEach((choice,i)=>p.change('select',i,choice));
+  await p.click('Submit V2');
+  const {versions}=await pupil.api.work(s);
+  assert.deepEqual(copy(versions.map(v=>v.answers[0])),[answers[0],'revision']);
+  assert.equal(versions[0].stamp,receipt.stamp);
+});
+
+test('the timed weekly preview reconciles declarations even when all answer text is unchanged',async()=>{
+  const db=fixture(),{s}=await lesson(db),p=await ui(db,0);
+  let draft={version:1,stamp:'a',answers,declarations:help};
+  const api={...p.api,work:async()=>({versions:[],draft}),async save(sheet,n,text,stamp,declarations){
+    assert.equal(stamp,draft.stamp);
+    draft={version:n,stamp:stamp==='a'?'b':'c',answers:text,declarations};
+    if(stamp==='a')throw Error('lost reply');
+    return draft;
+  }};
+  p.window.ClassCloud={code:p.cloud.code,weekly:()=>api,previewDeadlines:true};
+  vm.runInContext(read('weekly-student'),p.ctx);
+  const {events,local}=await weeklyAutosave(p,s);
+  p.change('select',0,'hint');await events.auto();
+  p.change('select',0,help[0]);
+  assert.deepEqual(local().declarations,help);
+  assert.ok(!p.contains('Synced · Will submit'));
+  await events.online();
+  assert.equal(draft.stamp,'c');
+  assert.deepEqual(copy(draft.declarations),help);
+  assert.ok(p.contains('Synced · Will submit'));
+  assert.equal(local(),null);
+});
+
 test('Python feedback follows the edited version, including corrected checks, and stays out of submissions',async()=>{
   const {db,p,t,s,item}=await programmingSheet();
   const original=copy([...db.docs]);

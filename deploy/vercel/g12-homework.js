@@ -173,22 +173,73 @@ window.G12Homework=(()=>{
       const task=pythonTask(q);
       if(task){attempted.add(q.id);pythonProgress.attempt?.(task);}
     }
-    function historyLabel(task){
-      if(!task||!pythonProgress||!live())return '';
+    function practiceInfo(task,text){
+      if(!task||!pythonProgress||!live())return {};
       const row=pythonProgress.read?.(task);
-      if(row?.best===task.tests.length)return 'Paper 4 practice · Passed';
-      if(row?.best>0)return 'Paper 4 practice · Best '+row.best+'/'+task.tests.length;
-      return row?.attempted?'Paper 4 practice · Attempted':'';
+      const total=task.tests.length;
+      if(row?.source===text&&Number.isInteger(row.checked)&&row.checked>=0&&row.checked<=total){
+        return {label:'Paper 4 · '+row.checked+'/'+total+' checks passed',status:row.checked===total?'pass':'review'};
+      }
+      if(row?.best>0)return {label:'Paper 4 · Previous best '+row.best+'/'+total};
+      return {label:row?.attempted?'Paper 4 practice · Attempted':''};
     }
-    function observeAnswers(){
+    function practiceDraft(q,task){
+      if(!code||!live()||!window.ClassCloud.g12||!pythonProgress?.resume)return;
+      const text=answers[q.id];
+      const eligible=!versions.length&&!touched.has(q.id)&&!recovering&&!conflict&&
+        !busy&&!writing&&!dirty&&!hasPending(code);
+      // A saved starter may be a deliberate reset. The same task on another
+      // sheet can take over the practice link, so check the account draft too.
+      const pristine=eligible&&!stamp&&text===q.starter;
+      const draft=pythonProgress.resume(task,text,{key:week.id,pristine});
+      if(draft?.mode!=='resume')return draft;
+      const linked=draft.linked===true&&!week.validate(q.id,text);
+      // Partial code can resume. Keep private comments and annotated
+      // starters out of the automatic homework save in either view.
+      if(!eligible||!(pristine||linked)||week.validate(q.id,draft.source))return {...draft,mode:'conflict'};
+      return draft;
+    }
+    function resumeOverview(){
+      if(!pythonProgress||!code||!live()||versions.length||recovering||conflict||busy||writing||dirty||hasPending(code))return;
+      // Resolve both links against one clean snapshot before marking either
+      // answer dirty. One backup and one normal save cover the whole batch.
+      const copies=[];
+      for(const q of items)if(q.task){
+        const task=pythonTask(q),draft=practiceDraft(q,task);
+        if(draft?.mode==='resume'&&draft.source!==answers[q.id])copies.push({q,task,draft});
+      }
+      if(!copies.length)return;
+      for(const {q,task,draft} of copies){
+        answers[q.id]=edits[q.id]=draft.source;
+        touched.add(q.id);lastEdit=q.id;
+        pythonProgress.edit?.(task,draft.source,{key:week.id,cursor:draft.cursor,pending:true});
+        noteAttempt(q,draft.source);
+      }
+      dirty=true;queueSave();
+      return copies.map(({q})=>questionNumber(q)).join(' and ');
+    }
+    function observeAnswers(restoring){
       if(!pythonProgress||!live())return;
       for(const q of items)if(q.task){
         const text=answers[q.id];
         noteAttempt(q,text);
         if(!attempted.has(q.id)&&latest())noteAttempt(q,latest().answers[q.id]);
-        if(week.safeDraft(q.id,text)&&text.trim()&&text!==q.starter){
-          pythonProgress.observe?.(pythonTask(q),text,{key:week.id});
-        }
+        if(!week.safeDraft(q.id,text))continue;
+        const task=pythonTask(q);
+        if(restoring?.has(q)){
+          // Restoring this tab's homework does not replace independent practice.
+          const local=pythonProgress.read?.(task);
+          if(local?.hasSource===false||typeof local?.source!=='string'||local.source===text){
+            pythonProgress.edit?.(task,text,{key:week.id,cursor:local?.cursor,pending:true});
+          }
+        }else if(text.trim()&&text!==q.starter)pythonProgress.observe?.(task,text,{key:week.id});
+      }
+    }
+    function confirmPractice(saved,changed){
+      if(!pythonProgress?.confirm||!live())return;
+      for(const q of items)if(q.task&&Object.hasOwn(changed,q.id)&&
+          saved[q.id]===changed[q.id]&&saved[q.id]===answers[q.id]){
+        pythonProgress.confirm(pythonTask(q),saved[q.id],{key:week.id});
       }
     }
     const backup=()=>{
@@ -282,6 +333,13 @@ window.G12Homework=(()=>{
         button(status,'hw-link','Retry',flush);
       }
     }
+    function queueSave(){
+      backup();clearTimeout(timer);
+      if(!conflict){
+        notify(backupOK?'Saving…':'No backup · Keep this page open.',!backupOK);
+        timer=setTimeout(flush,700);
+      }
+    }
     async function flush(){
       clearTimeout(timer);
       if(conflict||recovering)return false;
@@ -295,6 +353,7 @@ window.G12Homework=(()=>{
             stamp=await api.save(versions.length+1,copy,stamp);
             if(!live())return false;
             // A second keystroke may have arrived while this save was in flight.
+            confirmPractice(copy,edits);
             for(const {id} of items)if(copy[id]===answers[id])delete edits[id];
             dirty=Object.keys(edits).length>0;
             if(dirty){
@@ -322,7 +381,7 @@ window.G12Homework=(()=>{
         add(details,'pre','',v.answers[q.id]);
       }
     }
-    function summary(editing=false,background=false){
+    function summary(editing=false,background=false,resumed=''){
       page();
       const v=latest(),draft=editing||stamp||dirty;
       const locked=!!v&&!draft;
@@ -346,7 +405,8 @@ window.G12Homework=(()=>{
           if(locked)watchReceipt(v);
         }
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
-      }else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
+      }else if(resumed)desc('Resumed '+resumed+' from Paper 4. Your draft has not been submitted.');
+      else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
       const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
       const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
       const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
@@ -387,10 +447,11 @@ window.G12Homework=(()=>{
       }
       // New submissions can check all answered rows. On a revision, keep
       // teacher marks on unchanged answers unless explicitly checked again.
+      const practice=new Map(items.filter(q=>q.task).map(q=>[q.id,practiceInfo(pythonTask(q),answers[q.id])]));
       const visibleChecks=new Map();
       if(!locked)for(const q of items){
         if(week.validate(q.id,answers[q.id])||(v&&!changed(q)&&!checks.has(q.id)))continue;
-        visibleChecks.set(q.id,checks.get(q.id)||'unchecked');
+        visibleChecks.set(q.id,checks.get(q.id)||practice.get(q.id)?.status||'unchecked');
       }
       if(visibleChecks.size){
         const states=[...visibleChecks.values()];
@@ -399,7 +460,7 @@ window.G12Homework=(()=>{
         const box=add(panel,'div','library-check-summary');
         add(box,'strong','','Optional checks'+(review?' · '+review+' to review':'')+
           (unchecked?' · '+unchecked+' not run':''));
-        add(box,'div','','Checks cover selected parts during this visit. You can submit without them.');
+        add(box,'div','','Checks cover selected parts of your current answers. You can submit without them.');
       }
       let topic;
       for(const [i,q] of items.entries()){
@@ -408,8 +469,8 @@ window.G12Homework=(()=>{
         const gap=fixes.includes(q);
         const row=button(panel,'library-row'+(gap?' library-gap':''),'',()=>question(i,locked&&(!canRevise||!gap)));
         const name=add(row,'span','',(i+1)+'. '+q.title);
-        const practice=historyLabel(pythonTask(q));
-        if(practice){add(name,'br');add(name,'span','library-note',practice);}
+        const label=practice.get(q.id)?.label;
+        if(label){add(name,'br');add(name,'span','library-note',label);}
         const progress=!locked&&partial.includes(q)?'Partly answered':!done&&v?'Incomplete':changed(q)?'Edited':v?.feedback?v.feedback.marks[q.id]+' / '+q.marks:
           done?'Answered':q.marks+' marks';
         const check=visibleChecks.get(q.id);
@@ -515,7 +576,7 @@ window.G12Homework=(()=>{
       const historyLine=task&&pythonProgress&&add(right,'p','library-note');
       function showHistory(){
         if(!historyLine)return;
-        historyLine.textContent=historyLabel(task);
+        historyLine.textContent=practiceInfo(task,locked?v.answers[q.id]:answers[q.id]).label||'';
         historyLine.hidden=!historyLine.textContent;
       }
       showHistory();
@@ -531,7 +592,8 @@ window.G12Homework=(()=>{
         input.placeholder=q.placeholder||'';input.value=answers[q.id];
         if(numbered)input.wrap='off';
         const controls=add(right,'div','library-actions');
-        let separate=false,previewHomework;
+        let separate=false,relink=false,previewHomework;
+        let expected=task?pythonProgress?.read?.(task)?.source:undefined;
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
         function checked(status,report){
@@ -544,19 +606,18 @@ window.G12Homework=(()=>{
           checks.delete(q.id);
           answers[q.id]=input.value;dirty=true;
           refresh?.();
-          edits[q.id]=input.value;lastEdit=q.id;backup();
-          result.replaceChildren();clearTimeout(timer);
-          if(!conflict){
-            notify(backupOK?'Saving…':'No backup · Keep this page open.',!backupOK);
-            timer=setTimeout(flush,700);
-          }
+          edits[q.id]=input.value;lastEdit=q.id;queueSave();
+          result.replaceChildren();
           if(task&&pythonProgress&&live()){
             touched.add(q.id);
             if(previewHomework)previewHomework.textContent=input.value||'(Empty answer)';
             if(!separate&&!recovering&&!conflict&&week.safeDraft(q.id,input.value)){
-              pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart});
+              if(pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart,pending:true,expected,relink})===false){
+                separate=true;
+                add(right,'p','library-note','Editing homework only. Reopen this question to check your Paper 4 draft.').setAttribute('role','status');
+              }else expected=input.value;
             }
-            if(!attempted.has(q.id)){noteAttempt(q,input.value);showHistory();}
+            noteAttempt(q,input.value);showHistory();
           }
         }
         input.oninput=update;
@@ -573,12 +634,7 @@ window.G12Homework=(()=>{
           lines();
         }
         if(q.task){
-          // Restore only a pristine starter or the exact account version from
-          // which the practice editor continued. Never change an earlier hand-in.
-          const canResume=!!pythonProgress&&!v&&!touched.has(q.id)&&!recovering&&!conflict&&
-            !Object.hasOwn(edits,q.id)&&!Object.hasOwn(pending.read(code)?.edits||{},q.id);
-          const pristine=canResume&&input.value===q.starter;
-          const draft=pythonProgress?.resume?.(task,input.value,{key:week.id,pristine});
+          const draft=practiceDraft(q,task);
           const select=cursor=>{
             if(Number.isInteger(cursor)&&cursor>=0&&cursor<=input.value.length)input.setSelectionRange?.(cursor,cursor);
           };
@@ -587,20 +643,23 @@ window.G12Homework=(()=>{
             if(input.dispatchEvent)input.dispatchEvent(new Event('input',{bubbles:true}));
             else input.oninput();
           }
+          if(draft?.separate){
+            separate=true;
+            if(draft.mode!=='conflict')add(right,'p','library-note','Editing homework keeps your Paper 4 draft separate.');
+          }
           if(draft?.mode==='same')select(draft.cursor);
           if(draft?.mode==='resume'||draft?.mode==='conflict'){
             const source=draft.source;
-            const valid=week.safeDraft(q.id,source);
-            const reusable=valid&&source.trim()&&source.trim()!==q.starter.trim();
-            const linked=draft.linked===true&&input.value.trim()&&input.value!==q.starter;
-            if(draft.mode==='resume'&&canResume&&(pristine||linked)&&reusable){
+            const reusable=!week.validate(q.id,source);
+            if(draft.mode==='resume'&&source!==input.value){
               insert(source,draft.cursor);
               add(right,'p','library-note','Resumed your Paper 4 draft. Not submitted.');
             }else if(source!==input.value){
               separate=true;
-              if(!valid){
-                const note=add(right,'p','library-note',typeof source==='string'&&source.length>week.limit?
-                  'Practice code exceeds the 6,000-character homework limit. ':'This practice draft cannot be copied. ');
+              if(!reusable){
+                const note=add(right,'p','library-note',week.safeDraft(q.id,source)?
+                  'Your unfinished Paper 4 draft stays separate. ':typeof source==='string'&&source.length>week.limit?
+                    'Practice code exceeds the 6,000-character homework limit. ':'This practice draft cannot be copied. ');
                 add(note,'a','hw-link','Open Paper 4 practice').href='#paper-4/'+task.id;
               }else{
                 const compare=add(right,'details','library-copy');
@@ -611,7 +670,7 @@ window.G12Homework=(()=>{
                 add(compare,'strong','','Paper 4 practice');
                 add(compare,'pre','',source||'(Empty draft)');
                 const editable=()=>live()&&input.isConnected!==false&&!input.readOnly&&!controller&&!busy&&!conflict&&!recovering;
-                if(reusable)button(compare,'hw-link','Use practice draft',()=>{
+                button(compare,'hw-link','Use practice draft',()=>{
                   if(!editable()||!compare.open||!separate||input.value===source)return;
                   const current=pythonProgress.resume?.(task,input.value,{key:week.id,pristine:false});
                   if(current?.source!==source){
@@ -619,14 +678,31 @@ window.G12Homework=(()=>{
                     return;
                   }
                   if(!window.confirm('Replace this homework answer with the practice draft? This saves a private draft only.'))return;
+                  const prior=pythonProgress.read?.(task);
+                  if(!editable()||prior?.source!==source){
+                    notify('Practice changed. Reopen this question to compare the latest drafts.',true);
+                    return;
+                  }
                   const old=input.value,cursor=input.selectionStart;
-                  compare.hidden=true;separate=false;
-                  insert(source,draft.cursor);
+                  compare.hidden=true;separate=false;expected=source;
+                  relink=true;
+                  try{insert(source,draft.cursor);}finally{relink=false;}
                   const undo=button(right,'hw-link','Undo replacement',()=>{
                     if(!editable()||undo.hidden)return;
-                    if(input.value!==source&&!window.confirm('Discard edits since the replacement and restore your previous homework answer?'))return;
+                    const value=input.value;
+                    if(value!==source&&!window.confirm('Discard edits since the replacement and restore your previous homework answer?'))return;
+                    if(!editable()||input.value!==value||value===old)return;
+                    if(!separate&&pythonProgress.read?.(task)?.source===value&&
+                       pythonProgress.detach?.(task,value,{key:week.id,previous:value===source?prior.anchor:undefined})===false){
+                      notify('Could not keep these drafts separate. Your homework is unchanged.',true);
+                      return;
+                    }
                     separate=true;undo.hidden=true;compare.hidden=false;compare.open=false;
                     insert(old,cursor);
+                    if(pythonProgress.read?.(task)?.source!==source){
+                      compare.hidden=true;
+                      notify('Practice changed. Reopen this question to compare the latest drafts.',true);
+                    }
                   });
                 });
               }
@@ -745,7 +821,7 @@ window.G12Homework=(()=>{
           for(const {id} of selected)answers[id]=edits[id]=copy.edits[id];
           for(const q of selected){touched.add(q.id);noteAttempt(q,answers[q.id]);}
           lastEdit=Object.hasOwn(edits,copy.last)?copy.last:[...selected][0].id;
-          dirty=true;recovering=conflict=false;backup();observeAnswers();
+          dirty=true;recovering=conflict=false;backup();observeAnswers(selected);
           question(items.findIndex(q=>q.id===lastEdit));
           flush();
         });
@@ -764,13 +840,15 @@ window.G12Homework=(()=>{
       recovering=!!copy;
       try{
         api=window.ClassCloud.g12Work();
-        const data=await api.load();
+        const data=await (pythonProgress?.freshWork?
+          pythonProgress.freshWork(()=>api.load(),items.map(q=>q.task),live):api.load());
         if(!live())return;
         versions=data.versions;
         answers={...(data.draft?.answers||latest()?.answers||blank())};
         stamp=data.draft?.stamp||null;
         if(copy){
           const changes=pending.compare(copy,versions,stamp,answers);
+          if(stamp||latest())confirmPractice(answers,copy.edits);
           if(changes.changed.length)return review(copy,changes);
           synced();recovering=conflict=false;
         }
@@ -784,7 +862,8 @@ window.G12Homework=(()=>{
             return guide(q);
           }
         }
-        summary();
+        const resumed=!copy&&resumeOverview();
+        summary(false,false,resumed);
       }catch(e){
         if(!live())return;
         page();desc('Could not check your latest work. Check your connection or sign in again.');

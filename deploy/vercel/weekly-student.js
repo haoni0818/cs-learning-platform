@@ -95,9 +95,9 @@ window.WeeklyStudent=(()=>{
     return update;
   }
 
-  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
+  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress,openPython}={}){
     stop();
-    const api=cloud.weekly(course());
+    const api=cloud.weekly(course()),owner=cloud.code;
     const panel=add(app,'section','wk wk-student');
     let page=0,busy=false,dirty=false,editor;
     const active=token=>panel.isConnected&&token===page;
@@ -326,7 +326,9 @@ window.WeeklyStudent=(()=>{
       const token=header(s),note=status(panel);
       note('Checking drafts and receipts…');
       try{
-        const data=await api.work(s);
+        const ids=s.questions.map(text=>window.WeeklyPython?.match(course(),text)?.id).filter(Boolean);
+        const data=await (ids.length&&pythonProgress?.freshWork?
+          pythonProgress.freshWork(()=>api.work(s),ids,()=>active(token)):api.work(s));
         if(active(token))draw(s,data);
       }catch{
         if(!active(token))return;
@@ -334,7 +336,31 @@ window.WeeklyStudent=(()=>{
         action(panel,'Retry',()=>load(s));
       }
     }
-    function history(s,versions,editing){
+    const recoveryFor=(s,n)=>owner?window.StudyDesk?.recovery('cs-resume:'+owner+':'+course()+':'+W.key(s)+':'+n):null;
+    function continueCode(box,s,v,i,token){
+      if(!owner||s.course!=='g12'||!openPython||!pythonProgress?.receipt)return;
+      const prompt=s.questions[i],source=v.answers[i];
+      const task=window.WeeklyEditor?.originalTask(window.WeeklyPython.match(s.course,prompt));
+      const key='weekly-'+W.key(s)+'-'+(i+1);
+      if(!task||!W.answers({questions:[prompt]},[source])||window.WeeklyPython.unfinished(task,source)||
+         !pythonProgress.receipt(task,source,{key}))return;
+      const row=add(box,'div','wk-bar');
+      const button=action(row,'Continue in Paper 4',()=>{
+        if(!active(token)||cloud.code!==owner||course()!==s.course||busy||dirty)return;
+        // Recheck this tab and the shared workspace at click time. This view
+        // may have stayed open while the learner was editing elsewhere.
+        let draft;
+        try{draft=recoveryFor(s,v.version+1)?.read();}catch{draft=true;}
+        if(draft||!pythonProgress.receipt(task,source,{key,open:true})){
+          button.disabled=true;
+          add(row,'p','wk-sub','Could not open this copy safely. Your submission and existing drafts are unchanged.').setAttribute('role','status');
+          return;
+        }
+        openPython(task.id);
+      });
+      button.setAttribute('aria-label','Continue in Paper 4 · Q'+(i+1)+' · '+task.title);
+    }
+    function history(s,versions,editing,allowPractice=false){
       for(const v of versions.slice().reverse()){
         const box=add(panel,'details','wk-box');
         const f=v.feedback;
@@ -346,6 +372,7 @@ window.WeeklyStudent=(()=>{
           add(box,'p','wk-text',q);
           window.G11Revision?.original(box,s,i);
           add(box,'pre','wk-answer',v.answers[i]);
+          if(allowPractice&&v===versions.at(-1))continueCode(box,s,v,i,page);
           add(box,'p','wk-sub','You reported · '+(W.uses[v.help[i]]||'Not declared'));
           if(v.process)add(box,'p','wk-sub','Shared summary · '+P.describe(P.decode(v.process[i]),window.WeeklyPython.match(s.course,q)));
         });
@@ -354,7 +381,7 @@ window.WeeklyStudent=(()=>{
     function draw(s,data,revise=false){
       const {versions,draft}=data,latest=versions.at(-1),n=versions.length+1;
       const token=header(s),canEdit=!closed(s)&&n<=10;
-      const cache=cloud.code?window.StudyDesk?.recovery('cs-resume:'+cloud.code+':'+course()+':'+W.key(s)+':'+n):null;
+      const cache=recoveryFor(s,n);
       let local=null;
       try{if(cache)local=cache.read();}catch{}
       if(!local||!W.answers(s,local.answers,true))local=null;
@@ -384,7 +411,7 @@ window.WeeklyStudent=(()=>{
             if(draft)add(box,'pre','wk-answer',draft.answers[i]||'No answer');
           });
         }
-        history(s,versions,false);
+        history(s,versions,false,s.week>=2&&!draft&&!local&&!revise);
         action(panel,'Refresh weeks',list);return;
       }
       const intro=add(panel,'div','wk-notice');
@@ -394,7 +421,7 @@ window.WeeklyStudent=(()=>{
       if(latest)add(intro,'p','','V'+latest.version+(timed?' was submitted. You can resubmit your edits or wait for automatic submission at the deadline.':' is still submitted. Your edits stay private until you submit again.'));
       const source=draft?.answers||latest?.answers||s.questions.map(()=>'');
       let saved=[...source],stamp=draft?.stamp||null;
-      let timer,inFlight,blocked=false,cacheValue;
+      let timer,inFlight,blocked=false,pending,cacheValue;
       let savedHelp=draft?.declarations||source.map(()=>'');
       const liveStatus=add(intro,'p','wk-sub');
       liveStatus.setAttribute('role','status');
@@ -455,7 +482,7 @@ window.WeeklyStudent=(()=>{
         };
         answer.onfocus=()=>{if(!busy)stats.touch(i);};
         if(coding)onEdit[i]=editor.mount(card,answer,task,signal,{
-          key:'weekly-'+W.key(s)+'-'+(i+1),
+          index:i,key:'weekly-'+W.key(s)+'-'+(i+1),
           pristine:!latest&&!revise&&!draft&&!local&&!answer.value,
           firstDraft:!latest&&!revise&&!!draft&&!local&&!!answer.value.trim()
         });
@@ -509,13 +536,46 @@ window.WeeklyStudent=(()=>{
       const copy=()=>inputs.map(node=>node.value);
       const declaration=()=>choices.map(node=>node.value);
       const changed=()=>copy().some((x,i)=>x!==saved[i])||timed&&declaration().some((x,i)=>x!==savedHelp[i]);
+      const current=()=>active(token)&&cloud.code===owner&&course()===s.course;
+      const unsaved=()=>!!pending||blocked||changed();
+      const same=(a,b)=>Array.isArray(a)&&a.length===b?.length&&a.every((v,i)=>v===b[i]);
+      const matches=(d,answers,help)=>d?.version===n&&d.stamp&&same(d.answers,answers)&&(!timed||same(d.declarations,help));
+      async function saveDraft(answers,help,automatic=false){
+        let stored;
+        // A failed response can hide a committed write. Check this version
+        // before trusting Undo or retrying with a stale draft stamp.
+        if(pending){
+          const remote=await api.work(s);
+          if(!current()||closed(s))return;
+          const d=remote.draft;
+          if(remote.versions.length!==n-1||d&&d.version!==n)throw {code:'conflict',remote};
+          if(!same(answers,copy())||timed&&!same(help,declaration()))return;
+          // Undo to the submitted copy should not start a new revision.
+          if(automatic&&!d&&!stamp&&!changed()){pending=null;return;}
+          if(matches(d,answers,help))stored=d;
+          else if((d?.stamp??null)!==stamp){
+            // Advance the precondition only for our exact outstanding write.
+            if(!matches(d,pending.answers,pending.help))throw {code:'conflict',remote};
+            stamp=d.stamp;
+          }
+        }
+        if(!stored){
+          pending={answers,help};
+          stored=await api.save(s,n,answers,stamp,timed?help:undefined);
+          if(!current())return;
+          if(!matches(stored,answers,help))throw {code:'conflict'};
+        }
+        stamp=stored.stamp;saved=[...answers];savedHelp=help;pending=null;
+        editor?.confirm?.(saved);
+      }
       function setBusy(b){
         busy=b;b=b||closed(s);editor?.lock(b);
         for(const el of [...inputs,...choices,...controls,save,submit,...panel.querySelectorAll?.('.sd-inline,.sd-board button')||[]])el.disabled=b;
       }
       function update(){
-        dirty=changed()||!timed&&declaration().some(Boolean);
-        message(changed()?'Unsaved answer changes.':stamp?(timed?'Synced · Will submit at the deadline':'Answers saved privately. AI use choices are sent only on submission.'):
+        const waiting=unsaved();
+        dirty=waiting||!timed&&declaration().some(Boolean);
+        message(waiting?'Unsaved answer changes.':stamp?(timed?'Synced · Will submit at the deadline':'Answers saved privately. AI use choices are sent only on submission.'):
           'Choose how you used AI for each answer before submitting.');
       }
       function lock(){
@@ -535,38 +595,45 @@ window.WeeklyStudent=(()=>{
       function schedule(){
         if(!window.StudyDesk)return;
         if(timer)clearTimeout(timer);backup();
-        if(!changed()&&!inFlight){cleaned();liveStatus.textContent='No unsaved changes';return;}
+        if(!unsaved()&&!inFlight){
+          // A keystroke and Undo before autosave leave the verified private
+          // draft intact. There will be no request to clear our pending link.
+          if(stamp&&!latest&&!revise&&!local)editor?.confirm?.(saved,true);
+          cleaned();liveStatus.textContent='No unsaved changes';return;
+        }
+        if(pending?.receipt&&!changed()){
+          liveStatus.textContent='Submission unconfirmed. Reopen to check your receipt.';return;
+        }
         if(!blocked){
           liveStatus.textContent='Saving…';
           timer=setTimeout(auto,timed?Math.max(0,Math.min(450,window.StudyDesk.cutoff(s.due)-Date.now()-2500)):750);
         }
       }
       async function auto(){
-        if(busy||blocked||inFlight||!active(token)||!changed())return;
+        if(busy||blocked||inFlight||!current()||!changed()&&!pending?.answers)return;
         if(closed(s))return lock();
         const snapshot=copy(),declared=declaration();
         if(!timed&&!snapshot.some(x=>x.trim())){
-          liveStatus.textContent='Empty answers stay on this device. Your account copy has not changed.';
+          liveStatus.textContent='Empty answers stay on this device. Check your account copy before leaving.';
           return;
         }
-        inFlight=api.save(s,n,snapshot,stamp,timed?declared:undefined);
+        inFlight=saveDraft(snapshot,declared,true);
         try{
-          const stored=await inFlight;
-          if(!active(token))return;
-          stamp=stored.stamp;saved=[...stored.answers];savedHelp=declared;
-          if(!changed())cleaned();
+          await inFlight;
+          if(!current()||closed(s))return;
+          if(!unsaved())cleaned();
           if(!busy){
             update();
-            if(changed())schedule();
-            else liveStatus.textContent='Saved automatically · Not submitted';
+            if(unsaved())schedule();
+            else liveStatus.textContent=stamp?'Saved automatically · Not submitted':'No unsaved changes';
           }
         }catch(e){
-          if(!active(token))return;
-          blocked=e.code==='conflict'||e.status===403;
+          if(!current())return;
+          dirty=true;blocked=e.code==='conflict'||e.status===403;
           liveStatus.textContent='Sync unconfirmed. Keep this page open.';
           message(W.report(e),true);
-          if(blocked)await conflict();
-        }finally{inFlight=null;if(closed(s))lock();}
+          if(blocked)await conflict(e.remote);
+        }finally{inFlight=null;if(current()&&closed(s))lock();}
       }
       inputs.forEach((el,i)=>{el.oninput=()=>{
         if(closed(s))return lock();
@@ -574,10 +641,15 @@ window.WeeklyStudent=(()=>{
       };});
       if(restore)schedule();
       if(window.StudyDesk){
-        const flush=()=>{if(document.hidden&&active(token)&&!closed(s))auto();};
+        const retry=()=>{if(pending?.answers&&!closed(s))return auto();};
+        const flush=()=>document.hidden?auto():retry();
         document.addEventListener('visibilitychange',flush);
+        window.addEventListener('online',retry);
         const observer=new MutationObserver(()=>{
-          if(!active(token)){observer.disconnect();document.removeEventListener('visibilitychange',flush);}
+          if(!active(token)){
+            observer.disconnect();document.removeEventListener('visibilitychange',flush);
+            window.removeEventListener('online',retry);
+          }
         });
         observer.observe(app,{childList:true,subtree:true});
       }
@@ -586,11 +658,11 @@ window.WeeklyStudent=(()=>{
       // Restore only after every input and its normal draft-saving handler exist.
       editor?.resume?.();
       update();
-      async function conflict(){
+      async function conflict(remote){
         compare.replaceChildren();
         try{
-          const remote=await api.work(s);
-          if(!active(token))return;
+          remote??=await api.work(s);
+          if(!current())return;
           const recent=remote.versions.at(-1);
           const box=add(compare,'section','wk-box');
           add(box,'h3','','Account copy · '+(remote.draft?'Private draft V'+remote.draft.version:
@@ -603,7 +675,7 @@ window.WeeklyStudent=(()=>{
         }catch{if(active(token))message('Could not load the account copy. Keep your edits and check your connection.',true);}
       }
       async function send(final){
-        if(!active(token)||busy)return;
+        if(!current()||busy)return;
         if(closed(s))return lock();
         if(blocked)return conflict();
         const answers=copy(),help=declaration();
@@ -627,12 +699,9 @@ window.WeeklyStudent=(()=>{
         try{
           if(timer)clearTimeout(timer);
           if(inFlight)await inFlight;
-          if(!active(token)||blocked||closed(s))return;
-          if(!stamp||changed()){
-            const stored=await api.save(s,n,answers,stamp,timed?help:undefined);
-            if(!active(token))return;
-            stamp=stored.stamp;saved=stored.answers;savedHelp=help;
-          }
+          if(!current()||blocked||closed(s))return;
+          if(!stamp||unsaved())await saveDraft(answers,help);
+          if(!current()||closed(s)||unsaved())return;
           cleaned();liveStatus.textContent='Saved to your account · Not submitted';
           if(!final){update();return;}
           if(closed(s))return lock();
@@ -641,9 +710,12 @@ window.WeeklyStudent=(()=>{
           draw(s,{versions:[...versions,result],draft:null});
           panel.scrollIntoView({block:'start'});
         }catch(e){
-          if(!active(token))return;
+          if(!current())return;
+          pending??={receipt:true};
+          dirty=true;blocked=e.code==='conflict'||!!pending.answers&&e.status===403;
+          liveStatus.textContent='Sync unconfirmed. Keep this page open.';
           message(summary&&e.status===403?'Submission refused. Check that collection is open, or remove the optional summary and try again.':W.report(e),true);
-          if(e.code==='conflict')await conflict();
+          if(blocked)await conflict(e.remote);
         }finally{if(active(token))setBusy(false);}
       }
       if(versions.length)add(panel,'h2','','Submitted versions');

@@ -182,6 +182,24 @@ window.WeeklyTeacher=(()=>{
     if(item.answer)add(help,'strong','wk-text',item.answer);
     add(help,'p','wk-text',item.why);
   }
+  // Mirror WeeklyEditor.practice. A similar title or a local checker alone
+  // does not mean the student's Paper 4 draft can resume here.
+  function paper4(task){
+    return course==='g12'&&task&&window.WeeklyPython.match(course,task.prompt)===task&&
+      window.OOPTasks?.some(t=>t.id===task.id&&t.starter===task.starter&&t.tests===task.tests);
+  }
+  function repeatedPython(questions){
+    if(course!=='g12')return '';
+    const positions=new Map();
+    questions.forEach((text,i)=>{
+      const task=window.WeeklyPython.match(course,text);
+      if(!task)return;
+      if(!positions.has(task))positions.set(task,[]);
+      positions.get(task).push('Q'+(i+1));
+    });
+    const repeats=[...positions.values()].filter(ids=>ids.length>1).map(ids=>ids.join(' + '));
+    return repeats.length?'Repeated Python tasks ('+repeats.join(', ')+'). Each question counts towards the total.':'';
+  }
   function pythonTasks(all){
     const token=screen(),tasks=C.list(course);
     add(host,'h2','','G12 · Python tasks');
@@ -192,6 +210,7 @@ window.WeeklyTeacher=(()=>{
       const item=C.get(course,choice.value),task=item.task;
       preview.replaceChildren();
       add(preview,'span','wk-kicker',item.marks+' MARKS · '+task.tests.length+' LOCAL CHECKS');
+      if(paper4(task))add(preview,'p','wk-sub','Matches Paper 4 practice. Students can resume their draft and still need to submit.');
       add(preview,'p','wk-text wk-prompt',item.prompt);
       if(task.note)add(preview,'p','wk-sub',task.note);
       const code=add(preview,'details','wk-check');
@@ -305,7 +324,8 @@ window.WeeklyTeacher=(()=>{
         const text=q.value.trim(),task=course==='g12'&&window.WeeklyPython.match(course,text);
         const python=course==='g12'&&(task||text.startsWith('Python · '));
         const type={code:'CIE pseudocode',match:'Matching',fill:'Fill in the blanks',text:'Written answer'}[W.answerKind(text).kind];
-        tag.textContent=task?'Python · '+task.tests.length+' local checks. Keep the wording to retain the checks.':
+        tag.textContent=paper4(task)?'Paper 4 · '+task.tests.length+' local checks. Students can resume their draft. Submission required.':
+          task?'Python · '+task.tests.length+' local checks. Keep the wording to retain the checks.':
           python?'Custom Python · Run code only. No preset checks.':
           type+' · No preset checks. Review the follow-ups if you edited this question.';
         if(demo){
@@ -327,6 +347,8 @@ window.WeeklyTeacher=(()=>{
       item(q,example.cards[i],plan?plan.maxima[i]:course==='g12'?[5,4][i]:[2,3][i]);
       if(plan)window.G11Revision?.original(rows[i].box,plan,i);
     });
+    const warning=course==='g12'&&add(host,'p','wk-status wk-error');
+    if(warning)warning.setAttribute('role','status');
     const picker=add(host,'div','wk-bar wk-picker');
     const labels=Object.fromEntries(B.topics(course).map(k=>[k,W.focuses[course][k]]));
     for(const item of C.list(course)){
@@ -356,6 +378,10 @@ window.WeeklyTeacher=(()=>{
       }
     });
     function update(){
+      if(warning){
+        const message=repeatedPython(rows.map(r=>r.q.value.trim()));
+        if(warning.textContent!==message)warning.textContent=message;
+      }
       const present=key=>!!key&&rows.some(r=>r.q.value.trim()===C.get(course,key).prompt);
       const next=keys.find(key=>!present(key));
       for(const option of choice.querySelectorAll('option'))option.disabled=present(option.value);
@@ -382,7 +408,9 @@ window.WeeklyTeacher=(()=>{
       }))return note('Check each original question against its printed mark total.',true);
       if(!W.validPrompts(s,cards))return note('Choose at least one question. Give three follow-up lines for each chosen question.',true);
       if(all.some(a=>W.key(a)===W.key(s)))return note('This week already exists. Choose another week.',true);
-      if(!window.confirm('Publish '+W.titleOf(s)+' to '+course.toUpperCase()+' for '+s.year+'?'))return;
+      // Recheck the exact text being published, even after a paste or autofill.
+      const repeat=repeatedPython(s.questions);
+      if(!window.confirm((repeat?repeat+'\n\n':'')+'Publish '+W.titleOf(s)+' to '+course.toUpperCase()+' for '+s.year+'?'))return;
       run(token,note,()=>api.publish(s,cards),()=>list(course));
     },true);
     // A plan or teacher selection is explicit. Only move an automatic default.

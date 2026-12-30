@@ -4,6 +4,8 @@
 .python-tile .secondary,.oop-progress{margin-left:auto;color:var(--leaf);white-space:nowrap}
 .python-tile small,.oop-row small,.oop-number,.oop-note,.python-tile p{font-size:14px;color:var(--muted);font-weight:480;display:block}
 .python-tile small{font-weight:680;color:var(--leaf)}
+.oop-resume-actions{display:flex;align-items:center;gap:18px;white-space:nowrap;margin-left:auto}
+.oop-resume-actions .oop-all{color:var(--leaf);font-size:.93rem;text-decoration:underline;text-underline-offset:3px}
 .python-glyph{background:#203f44;color:#ffdc8d;border-radius:16px;display:grid;place-items:center;width:52px;height:52px;font:700 23px ui-monospace,monospace}
 .oop-space{margin:18px 0 34px}
 .oop-space .session{padding:0 4px 10px}
@@ -14,6 +16,9 @@
 .oop-paths .oop-row{padding:16px;gap:12px;min-width:0;line-height:1.35}
 .oop-paths .oop-row strong{overflow-wrap:anywhere}
 .oop-row:hover{border-color:#61aa94}
+.oop-list:has(.oop-row[aria-current=step]) h2{color:var(--leaf);border-inline-start:4px solid var(--leaf);padding-inline-start:9px}
+.oop-row[aria-current=step]{background:var(--pale);border-color:var(--leaf)}
+.oop-row[aria-current=step] .oop-progress{font-weight:700}
 .oop-row strong{display:block;font-size:18px}
 .oop-progress{font-size:14px}
 .oop-space h1{font-size:clamp(26px,3vw,32px);margin:7px 0 14px}
@@ -129,5 +134,12 @@ main:has(.oop-space){width:min(95%,1170px)}
  .oop-tools .primary{padding:8px}
  .python-tile{display:block}
  .python-tile .secondary{width:100%;margin-top:12px}
+}
+@media(max-width:600px){
+ .python-tile:has(.oop-resume-actions){display:block}
+ .oop-resume-actions{margin-top:12px;gap:16px}
+ .oop-resume-actions .primary{flex:1}
+ .oop-paths .oop-row{gap:9px;padding:14px 12px}
+ .oop-row>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 }
 @media(pointer:coarse){.oop-input,.oop-mirror,.oop-lines{font-size:16px}}
