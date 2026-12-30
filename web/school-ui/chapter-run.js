@@ -184,6 +184,15 @@ window.ChapterRun=(()=>{
     }else keys.hidden=true;
     const error=node(form,'p','cr-error');error.setAttribute('role','alert');
     let attempt=q.tries,pending,busy=false,missed='';
+    // Mirror the server's answer folding (daily_items.check) so the same
+    // wrong answer rewritten (full-width, hex case, 0x/0b prefix, spaces,
+    // leading zeros/sign) cannot burn the second try.
+    const fold=v=>{let s=v.normalize('NFKC').replace(/\u2212/g,'-').replace(/[\u3000\u2009\u202f\u00a0]/g,' ').trim();
+      if(/^0[xb]/i.test(s))s=s.slice(2);
+      s=s.replace(/[\s,]/g,'').toUpperCase();
+      const m=s.match(/^([+-]?)(\d+)(?:\.0+)?$/);
+      if(m)s=(m[1]==='-'&&/[1-9]/.test(m[2])?'-':'')+(m[2].replace(/^0+(?=\d)/,''));
+      return s;};
     const feed=box(sheet,'cr-feedback');feed.setAttribute('role','status');feed.hidden=true;
     const foot=box(sheet,'cr-foot');
     const submit=button(foot,'cr-btn cr-submit','Check answer',()=>form.requestSubmit(),'check');
@@ -196,13 +205,13 @@ window.ChapterRun=(()=>{
     }
     if(q.hint)feedback(false,false,q.hint,q.guide);
     answer.addEventListener('input',()=>{
-      error.textContent='';submit.disabled=busy||!answer.value.trim()||answer.value.trim()===missed;
+      error.textContent='';submit.disabled=busy||!answer.value.trim()||fold(answer.value)===missed;
     });
     form.onsubmit=async e=>{
       e.preventDefault();
       if(busy||!active(id)||submit.disabled)return;
       const value=answer.value.trim();
-      if(!value||value===missed)return;
+      if(!value||fold(value)===missed)return;
       if(!pending||pending.answer!==value||pending.tries!==attempt)
         pending={unit:q.unit,step:q.step,tries:attempt,...(q.quick?{quick:true}:{}),answer:value,request_id:crypto.randomUUID()};
       busy=true;error.textContent='';submit.disabled=true;answer.disabled=true;
@@ -222,7 +231,7 @@ window.ChapterRun=(()=>{
             bar.querySelector('.cr-meter').setAttribute('aria-valuenow',q.step+1);
           }
         }else{
-          missed=value;busy=false;answer.disabled=false;answer.focus({preventScroll:true});answer.select();
+          missed=fold(value);busy=false;answer.disabled=false;answer.focus({preventScroll:true});answer.select();
           for(const n of keys.children)n.disabled=false;
           submit.disabled=true;submit.textContent='Check again';
         }

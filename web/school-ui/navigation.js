@@ -147,12 +147,13 @@ window.SchoolNavigation = (() => {
       series:'9618/'+component+'  ·  20'+year+'/'+Number(month)+'',
       title:'Q'+n+'  ·  '+topic};
   }
-  function drawer(open) {
+  function drawer(open, moveFocus = true) {
     if (!narrow.matches) el('study').classList.toggle('no-rail',!open);
     el('study').classList.toggle('drawer-visible',open && narrow.matches);
     el('drawer-mask').hidden = !(open && narrow.matches);
     el('expand').setAttribute('aria-expanded',String(open));
     el('desk').inert = el('topbar').inert = open && narrow.matches;
+    if (!moveFocus) return;
     if (open) {
       el('collapse').focus();
       elements.get(current)?.button.scrollIntoView({block:'nearest'});
@@ -226,6 +227,8 @@ window.SchoolNavigation = (() => {
       .replace(/第\s*(\d+)\s*章/g,(_,n)=>'chapter'+Number(n))
       .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
     const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
+    // "9618_s22_13_q01" must find q1, like the words path below does.
+    const exactId = term.replace(/_q0+(\d+)$/, '_q$1');
     function matches(q,word) {
       if (/^chapter\d+$/.test(word)) return String(q.chapter)===word.slice(7);
       if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_q'+Number(word.slice(1)));
@@ -234,7 +237,7 @@ window.SchoolNavigation = (() => {
     }
     const source=onlyFlags?[...flags].map(id=>index.get(id)).filter(Boolean):bank;
     visible = source.filter(q=>(!paper || String(q.paper)===paper) && (!year || q.year===year) &&
-      (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===term :
+      (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===exactId :
         words.every(word=>matches(q,word))));
     positions.clear();
     visible.forEach((q,i)=>positions.set(q.id,i));
@@ -562,7 +565,9 @@ window.SchoolNavigation = (() => {
       if(!document.hidden&&(!el('study').hidden||document.querySelector('.fr-book')))readFlags();
     });
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
-    narrow.addEventListener('change',()=>drawer(!narrow.matches));
+    // Crossing the breakpoint (rotate/resize) syncs the drawer only;
+    // it must not pull focus out of the answer being typed.
+    narrow.addEventListener('change',()=>drawer(!narrow.matches,false));
     document.addEventListener('keydown',e=>{if(e.key==='Escape' && !document.querySelector('dialog[open]') && !el('drawer-mask').hidden) drawer(false);});
     el('practice-link').onclick=()=>{
       if(history.state?.csHomework&&!location.hash.startsWith('#view=')){

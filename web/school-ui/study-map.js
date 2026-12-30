@@ -137,8 +137,14 @@ window.StudyMap=(()=>{
         .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter $1');
       results.replaceChildren();results.hidden=!term;
       if(!term)return;
+      const chapterNumbers=[];
+      const keyword=term.replace(/\bchapter (\d+)\b/g,(_,n)=>{
+        chapterNumbers.push(Number(n));
+        return ' ';
+      }).trim().replace(/\s+/g,' ');
       for(const row of data.topics){
-        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(term))continue;
+        if(chapterNumbers.some(n=>n!==Number(row.chapter)))continue;
+        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(keyword))continue;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
@@ -324,7 +330,7 @@ window.StudyMap=(()=>{
     if(mode==='parts'){
       const launch=(p,feedback)=>{
         if(!visible()||!bank.has(p.question_id))return;
-        const clue=p.focus.split(' · ').slice(1).join(' · ');
+        const clue=(p.focus||'').split(' · ').slice(1).join(' · ');
         guide(p.topic||'Past paper',{...p,focus:p.part+(clue?' · '+clue:'')},true);
         if(feedback||p.pending_id)return navigation.openAttempt(p.question_id,feedback?p.attempt_id:p.pending_id);
         navigation.openPractice(null,p.question_id);

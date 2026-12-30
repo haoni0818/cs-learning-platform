@@ -33,7 +33,11 @@ window.CardStudio=(()=>{
     if(!row)return window.StudyPlan.topicName(t)||'Other cards';
     return (full?'Ch. '+row.chapter+' · ':'')+row.label;
   }
-  const normalize=q=>q.normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'');
+  // Chapter references fold to one form so "chapter 01", "ch1" and
+  // "第1章" all find Chapter 1, like the other search surfaces.
+  const normalize=q=>q.normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'')
+    .replace(/第0*(\d+)章/g,'chapter$1')
+    .replace(/\bch(?:apter)?\.?0*(\d+)/g,'chapter$1');
   function matches(row,term){
     return [row.label,row.topic,chapter(row.chapter),...row.aliases].some(k=>normalize(k).includes(term));
   }
