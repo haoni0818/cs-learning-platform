@@ -69,7 +69,7 @@ body:has(#study:not([hidden]) #desk:not([hidden]) #sm-context:not([hidden]) .hw-
 #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .outcome[data-phase=published]{
   order:-1;margin-top:0;padding:16px;background:#edf8f2;color:#15593f;border-radius:14px
 }
-#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .outcome[data-phase=published]>pre{
+#desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .outcome[data-phase=published]>.fb-stage>pre{
   white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;color:#234d41;line-height:1.55
 }
 #desk:has(#sm-context:not([hidden]) .hw-heading[data-review]) #history .attempt-answer>summary{min-height:32px}

@@ -400,7 +400,7 @@ window.PastPapers=(()=>{
     if(current?.host===host&&current.teacher===teacher&&current.course===course&&current.root.isConnected)return;
     stop();
     const root=add(host,'section','past-bank');
-    const drafts=new Map(),scores=new Map();
+    const drafts=new Map(),scores=new Map(),unrevealed=new Set();
     const view=current={host,root,teacher,course,drafts};
     let api,all=[],filtered=[],page=0,generation=0;
     const live=ticket=>current===view&&root.isConnected&&ticket===generation;
@@ -482,8 +482,9 @@ window.PastPapers=(()=>{
           add(desc,'strong','',q.source);
           add(desc,'small','',q.sections.length?q.sections.map(code=>code+' '+sections[code][0]).join(' · '):q.topic);
           const score=scores.get(q.id);
-          add(b,'span','past-score'+(score<q.marks?' past-review':''),q.locked?'Homework':
-            score!=null?score+' / '+q.marks:points(q.marks));
+          const pending=unrevealed.has(q.id);
+          add(b,'span','past-score'+(!pending&&score<q.marks?' past-review':''),q.locked?'Homework':
+            pending?'Feedback ready':score!=null?score+' / '+q.marks:points(q.marks));
           if(q.id===focus)b.focus({preventScroll:true});
         }
         if(total>1){
@@ -790,9 +791,11 @@ window.PastPapers=(()=>{
           add(scoreStage,'h3','','3 · Score');
           const reveal=button(scoreStage,'past-action fb-show-score','Show score',()=>{
             scoreBox.hidden=false;
+            retry.hidden=true;
+            if(scores.get(q.id)===mark.score)unrevealed.delete(q.id);
             reveal.hidden=true;
             reveal.setAttribute('aria-expanded','true');
-            total.focus({preventScroll:true});
+            total.focus();
           });
           reveal.setAttribute('aria-expanded','false');
           const scoreBox=add(scoreStage,'div','past-score-box');
@@ -810,6 +813,10 @@ window.PastPapers=(()=>{
               const skill=save(q.id,mark.score,q.marks,mark,q.meta);
               if(!skill)throw Error();
               scores.set(q.id,mark.score);
+              // Autosave is independent of revealing the mark. Returning
+              // to the catalogue must not reveal it before the student asks.
+              if(scoreBox.hidden)unrevealed.add(q.id);
+              else unrevealed.delete(q.id);
               commit.hidden=true;
               retry.hidden=true;
               message.textContent='Saved.';
@@ -817,7 +824,7 @@ window.PastPapers=(()=>{
             }catch{
               message.textContent='Mark not saved. Your feedback is still available here.';
               commit.textContent='Retry saving';
-              retry.hidden=false;
+              retry.hidden=!scoreBox.hidden;
             }
           });
           if(!historical)commit.onclick();
@@ -843,7 +850,7 @@ window.PastPapers=(()=>{
         if(!active()||!commit.isConnected||commit.disabled||!field.value||!Number.isInteger(score)||score<0||score>q.marks)return;
         try{
           if(!save(q.id,score,q.marks))throw Error();
-          scores.set(q.id,score);commit.disabled=true;
+          scores.set(q.id,score);unrevealed.delete(q.id);commit.disabled=true;
           message.textContent=score<q.marks?'Saved for review.':'Full marks saved.';
         }catch{message.textContent='Mark not saved. Try again.';}
       });

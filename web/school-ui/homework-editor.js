@@ -300,8 +300,11 @@ window.HomeworkFeedback=(()=>{
       if(watching.has(id)||item.question_id!==current)continue;
       const view=studentCards.get(id);
       if(!view||view.row.revision!==item.revision||view.row.phase!=='published')continue;
-      const comment=view.outcome.querySelector(':scope > pre');
-      const target=comment?.textContent.trim()?comment:view.outcome.querySelector(':scope > strong');
+      // Observe the actual publication, never a heading or an older AI result.
+      // With no comment the score stays invisible until the student reveals it.
+      const comment=view.outcome.querySelector(':scope > .fb-stage > pre');
+      const target=comment?.textContent.trim()?comment:
+        view.outcome.querySelector(':scope > .fb-stage > .fb-score-box .ai-score');
       if(!target)continue;
       observer??=new IntersectionObserver(check,{threshold:[0,.05,.25,.5,.75,1]});
       watching.set(id,{item,target});

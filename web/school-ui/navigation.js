@@ -248,9 +248,10 @@ window.SchoolNavigation = (() => {
     for (const id of ['paper','year','chapter','search-questions']) el(id).value='';
   }
   function resultLabel(row) {
-    if (row.revision) return 'Teacher · '+row.score+' / '+row.max_marks+' marks';
-    if (Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks) {
-      return 'AI · '+row.ai_score+' / '+row.max_marks+' marks';
+    // Shared by My answers, the question tooltip and its screen-reader label.
+    if (row.revision) return 'Teacher feedback ready';
+    if (row.phase==='assessed' && Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks) {
+      return 'AI feedback ready';
     }
     return row.status_message;
   }
