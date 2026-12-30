@@ -42,7 +42,7 @@ function fixture(){
       shown.push([answer,item.tips[item.options.indexOf(answer)]]);
     }
   };
-  function mount(){
+  function mount(pending){
     const ui={};
     function add(parent,tag,cls){
       const node={classList:{add(){}},setAttribute(){},focus(){},showModal(){this.open=true;},
@@ -57,7 +57,7 @@ function fixture(){
     }
     const button=(parent,cls,text,click)=>{ui[cls]=click;return add(parent,'button',cls);};
     const host={isConnected:true,children:[]};
-    window.ChapterRound.mount(host,{state,chapter:1,topics,networks,profile:()=>profile,
+    window.ChapterRound.mount(host,{state,chapter:1,topics,networks,pending,profile:()=>profile,
       add,button,daily(){},day:()=>100,terms(){},resume(){},save(){saves++;},check:(q,a)=>q.answer===a});
     ui.submit=value=>{ui.form.value=value;ui.form.onsubmit({preventDefault(){}});};
     return ui;
@@ -65,6 +65,27 @@ function fixture(){
   return {mount,state,writes,reads,shown,late,counts:()=>[attempts,saves],
     switchProfile:()=>{profile='guest-two';},defer:()=>{defer=true;}};
 }
+
+test('a paused Daily takes precedence over the same check prompt and old explanation',()=>{
+  for(const status of ['question','feedback','review']){
+    const f=fixture(),run=f.state.chapterChecks[1].first;
+    if(status!=='question')run.results=[false];
+    run.feedback=status==='feedback';
+    const before=JSON.stringify(f.state);
+    let continued=0;
+    const ui=f.mount(({skill,variant})=>skill===0&&variant===0?
+      {note:'Question 1 of 3.',label:'Continue Daily three',go:()=>continued++}:null);
+    if(status==='review')ui['cc-answer']();
+    assert.equal(ui.form?.onsubmit,undefined);
+    assert.equal(f.reads.length,0);
+    assert.equal(f.shown.length,0);
+    assert.equal(continued,0);
+    ui['cc-next']();
+    assert.equal(continued,1);
+    assert.deepEqual(f.counts(),[0,0]);
+    assert.equal(JSON.stringify(f.state),before);
+  }
+});
 
 test('quick-check and follow-up restore only their own wrong choice and tip, without recording it again',()=>{
   const f=fixture();

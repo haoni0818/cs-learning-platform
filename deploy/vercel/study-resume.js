@@ -46,8 +46,10 @@ window.StudyResume=(()=>{
     if(!ordinary||!ordinary.results?.length&&!ordinary.hintUsed)return 'focus';
     return focus.day>ordinary.day?'focus':key;
   }
-  function find(state,topics,today){
-    if(!validDay(today)||!Array.isArray(topics))return null;
+  // The current check may be different from the most recently used
+  // chapter. Resolve every eligible round before choosing one for Today.
+  function checks(state,topics,today){
+    if(!validDay(today)||!Array.isArray(topics))return [];
     const net=window.GuestNetworks;
     const chapterOf=i=>net.notesChapter(null,i);
     const sameLevel=chapter=>(state.chapter===3)===(chapter>=13);
@@ -66,9 +68,20 @@ window.StudyResume=(()=>{
       };
       // A follow-up also needs the original check to be resolvable.
       if(!saved.first.items.every(valid)||saved.retry&&!saved.retry.items.every(valid))continue;
-      list.push({chapter,day:saved.day??0,kind:'check',name:'Ch '+chapter+(saved.retry?' follow-up':' quick check'),
-        total:run.items.length,answered:run.results.length,feedback:run.feedback});
+      const source=state.chapterChecks[c];
+      list.push({chapter,day:saved.day??0,seq:saved.seq,run,
+        source:saved.retry?source.retry:source.first,name:'Ch '+chapter+(saved.retry?' follow-up':' quick check')});
     }
+    return list;
+  }
+  function find(state,topics,today){
+    if(!validDay(today)||!Array.isArray(topics))return null;
+    const net=window.GuestNetworks;
+    const chapterOf=i=>net.notesChapter(null,i);
+    const sameLevel=chapter=>(state.chapter===3)===(chapter>=13);
+    const list=checks(state,topics,today).map(({chapter,day,name,run})=>({
+      chapter,day,kind:'check',name,total:run.items.length,answered:run.results.length,feedback:!!run.feedback
+    }));
     const focus=pending(state,topics,today);
     const candidates=new Set(focus?[focus.topic]:[]);
     for(const key of Object.keys(state.sessions||{})){
@@ -97,5 +110,5 @@ window.StudyResume=(()=>{
     const position=row.feedback?'Feedback for question '+row.answered:'Question '+(row.answered+1);
     return {...row,label:'Continue '+row.name,note:position+' of '+row.total};
   }
-  return Object.freeze({find,topicKey});
+  return Object.freeze({find,topicKey,checks});
 })();
