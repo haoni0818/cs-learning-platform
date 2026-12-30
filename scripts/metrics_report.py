@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--redesign-week", help="first post-redesign ISO week, e.g. 2027-W03")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of a table")
     args = parser.parse_args()
-    counters = metrics.Counters.from_json(Path(args.counters).read_text())
+    counters = metrics.Counters.from_json(Path(args.counters).read_text(encoding='utf-8'))
     report = metrics.dashboard(counters, args.redesign_week)
     if args.json:
         print(json.dumps(report, indent=2))
