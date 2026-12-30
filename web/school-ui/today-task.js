@@ -36,10 +36,8 @@ window.TodayTask=(()=>{
       // Phase 1: a due verification names its lag so the student knows
       // this is the delayed independent check, not more of the same day.
       if(c.kind==='verification'&&Number.isFinite(c.lagDays)&&c.lagDays>=1&&!c.reason){
-        const when=c.lagDays===1?'Next-day independent check':
-          'Independent check, '+c.lagDays+' days on';
-        c={...c,reason:when+' — a new question, no hints, checks the correction stuck.',
-          verify:c.verify||'Passing moves this skill further out; missing restarts the sequence tomorrow.'};
+        c={...c,reason:'Independent check this week — a new question, no hints, checks the correction stuck.',
+          verify:c.verify||'Passing moves this skill to a later week; missing brings it back next week.'};
       }
       return {...c,
       reason:c.reason||DEFAULTS[c.kind].reason,

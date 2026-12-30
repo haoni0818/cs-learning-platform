@@ -81,14 +81,21 @@
       if (sent) flush();
       return sent;
     },
-    delayedCheckResult: function (lagDays, correct, hintUsed) {
-      /* Phase 1 delayed verification: only an unhinted answer on a later
-         day is independent evidence. Lag is days since the correction /
-         last pass, bucketed to the allowlisted enum (docs/METRICS.md):
-         <=1 next_day, 2-7 day_7 (within the week, incl. the day-3 stage),
-         >7 later. Hinted or same-day answers are not counted. */
-      if (hintUsed !== false || !Number.isFinite(lagDays) || lagDays < 1) return false;
-      var lag = lagDays <= 1 ? 'next_day' : lagDays <= 7 ? 'day_7' : 'later';
+    delayedCheckResult: function (priorDay, today, correct, hintUsed) {
+      /* Natural-week delayed verification: only an unhinted answer in a
+         later calendar week (Mon-Sun, Asia/Shanghai day numbers) than the
+         correction / last pass is independent evidence. Buckets
+         (docs/METRICS.md): next_week = the following week (a check deferred
+         over a school holiday still counts here when answered in the first
+         week back), later = two or more weeks on. Hinted or same-week
+         answers are not counted. */
+      if (hintUsed !== false || !Number.isFinite(priorDay) ||
+          !Number.isFinite(today) || today <= priorDay) return false;
+      var monday = function (d) { return d - ((d + 3) % 7); };
+      var weeks = (monday(today) - monday(priorDay)) / 7;
+      if (weeks < 1) return false;
+      var holidayBetween = priorDay < 20854 && today >= 20864; // Spring Festival deferral
+      var lag = weeks === 1 || (weeks === 2 && holidayBetween) ? 'next_week' : 'later';
       var sent = track('delayed_check_result',
         { lag: lag, outcome: correct ? 'success' : 'fail' });
       if (sent) flush();

@@ -24,6 +24,14 @@ window.GoalWeek = (() => {
   // because they are already recorded in `days`/`cardDays`. The consecutive
   // run is kept only as secondary detail. Day numbers are Shanghai calendar
   // days, so plain integer arithmetic is exact across month/year/leap edges.
+  // School holidays (Aaron: edit to actual dates): 2027-02-05..2027-02-13
+  // Spring Festival break, epoch day numbers. The weekly goal shrinks by
+  // the holiday days in the current Mon-Sun week so a break week can never
+  // fail the goal; a full holiday week has no goal at all.
+  const HOLIDAYS = [[20854, 20862]];
+  const holidayDaysInWeek = monday => HOLIDAYS.reduce((n,[s,e]) =>
+    n + Math.max(0, Math.min(e, monday + 6) - Math.max(s, monday) + 1), 0);
+
   function consistency(today,days,cardDays) {
     const active = new Set([...days,...cardDays]
       .filter(d=>Number.isSafeInteger(d) && d>=0 && d<=today));
@@ -35,7 +43,7 @@ window.GoalWeek = (() => {
       if (d>=monday) weekDone++;
       if (lastDay===null || d>lastDay) lastDay = d;
     }
-    return {last28,weekDone,weekGoal:5,totalDays:active.size,
+    return {last28,weekDone,weekGoal:Math.max(0,5-holidayDaysInWeek(monday)),totalDays:active.size,
       run:streak(today,[...active],[]),doneToday:active.has(today),
       daysSinceLast:lastDay===null ? null : today-lastDay};
   }
@@ -77,6 +85,7 @@ window.GoalWeek = (() => {
     const heading = add(summary,openWeek?'button':'strong',openWeek?'goal-run open-week':'goal-run');
     if (rhythm.weekDone) icon(heading,'flame');
     add(heading,'span','',rhythm.totalDays ?
+      rhythm.weekGoal===0 ? 'Holiday week — no goal · '+rhythm.last28+' of last 28 days' :
       'This week '+rhythm.weekDone+'/'+rhythm.weekGoal+' · '+rhythm.last28+' of last 28 days' :
       'Last 7 days');
     if (openWeek) {

@@ -2023,7 +2023,7 @@
     }
     const header=add(wrap,'div','book-intro');
     add(header,'h2','','Daily three & practice');
-    add(header,'p','','Pass fresh questions after 1, 3 and 7 days. A hint keeps your progress and brings the skill back tomorrow.');
+    add(header,'p','','Pass a fresh question in a later week to prove it stuck. A hint keeps your progress and brings the skill back tomorrow.');
     const groups={due:'Ready now',waiting:'Coming up',extra:'Extra practice',kept:'Reviewed three times'};
     for(const [status,title] of Object.entries(groups)){
       const items=rows.filter(r=>r.status===status);
@@ -2339,7 +2339,7 @@
           msg.textContent='This review has changed. Return home to see the current plan.';return;
         }
         if(scheduled&&Number.isInteger(priorDay))
-          window.CSMetrics?.delayedCheckResult(today-priorDay,correct,session.hintUsed);
+          window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
@@ -2350,7 +2350,7 @@
           const priorDay=scheduled?reviewFor(id)?.day:undefined;
           const recorded=window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
           if(scheduled&&recorded&&Number.isInteger(priorDay))
-            window.CSMetrics?.delayedCheckResult(today-priorDay,correct,session.hintUsed);
+            window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
           if(correct)state.passed[id]=true;
         }
       }

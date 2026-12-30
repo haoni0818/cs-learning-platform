@@ -223,7 +223,7 @@ window.Recall=(()=>{
       complete?'Three correct reviews in a row for every scheduled skill. Choose one for extra practice.':
       done?'Reviewed today · '+d.reviewed_today+'. '+(next?'Next review · '+next+'.':''):
       next?'Try extra practice below without changing your review date.':
-      'Missed questions from lessons and the daily three appear here. Correct a past-paper mistake to get a new question tomorrow.';
+      'Missed questions from lessons and the daily three appear here. Correct a past-paper mistake to get a new question next week.';
     node(copy,'p','',summary);
     if(first)button(copy,'rc-btn rc-start',d.reviewed_today?'Continue':'Start review',()=>play(first));
     else if(fix)button(copy,'rc-btn','Continue lesson',()=>window.StudyPlan.tab('chapter2',{unit:fix.unit,fromBook:true}));
@@ -241,10 +241,10 @@ window.Recall=(()=>{
       const empty=box(root,'rc-empty');
       node(empty,'h3','','How do I master a skill?');
       const route=box(empty,'rc-route');
-      for(const [delay,step] of [['Next day','Review 1'],['3 days later','Review 2'],['7 days later','Review 3']]){
+      for(const [delay,step] of [['Next week','Review 1'],['Week after','Review 2'],['Week after','Review 3']]){
         const stop=box(route,'rc-stop');node(stop,'strong','',delay);node(stop,'small','',step);
       }
-      node(empty,'p','','Answer correctly in three reviews in a row. If you miss one, restart the next day.');
+      node(empty,'p','','Answer correctly in three weekly reviews in a row. If you miss one, it returns the following week.');
     }else if(d.items.length){
       const nav=box(root,'rc-nav'),list=box(root,'rc-list'),controls={};
       function select(status,restore){
@@ -301,7 +301,7 @@ window.Recall=(()=>{
       const pinned=returnTo&&d.items.find(i=>i.topic===returnTo.topic&&i.skill===returnTo.skill);
       select(pinned?.status||(d.due?'due':d.waiting?'waiting':'kept'),pinned);
     }
-    node(root,'p','rc-private',d.items.length?'Private · Review the next day, then 3 and 7 days later. Miss one and restart tomorrow.':'Only you can see this book.');
+    node(root,'p','rc-private',d.items.length?'Private · A fresh question returns next week. Miss one and it comes back the week after.':'Only you can see this book.');
     if(!root.querySelector('.rc-list :focus'))focusTitle(heading);
   }
   function practiceIntro(panel,i,practice){
@@ -454,9 +454,9 @@ window.Recall=(()=>{
             // School dates arrive as ISO strings; convert to day numbers.
             const num=v=>Number.isInteger(v)?v:
               typeof v==='string'?Math.floor(Date.parse(v+'T00:00:00Z')/86400000):NaN;
-            const lag=num(r.day)-num(i.last_on||i.source_day);
-            if(Number.isFinite(lag))
-              window.CSMetrics?.delayedCheckResult(lag,r.correct,false);
+            const prior=num(i.last_on||i.source_day),today=num(r.day);
+            if(Number.isFinite(prior)&&Number.isFinite(today))
+              window.CSMetrics?.delayedCheckResult(prior,today,r.correct,false);
           }
           followup(panel,i,q,r,practice,more,warmup);
         }catch(e){

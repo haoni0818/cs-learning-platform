@@ -23,7 +23,7 @@ rejected with 422, not stripped):
 | `first_action` | `seconds` since Today view (stored only as a bucket) |
 | `daily_complete` | `first_try_correct` count |
 | `feedback_open`, `correction_start`, `correction_complete` | — |
-| `delayed_check_result` | `lag` (`next_day`/`day_7`/`later`), `outcome` |
+| `delayed_check_result` | `lag` (`next_week`/`later`), `outcome` |
 | `return_after_gap` | `gap_bucket`, `returned` |
 | `due_backlog_snapshot` | class `backlog_median`, `active_students` headcount |
 
@@ -45,14 +45,20 @@ Wired on both surfaces; every call is a no-op while collection is off.
 | `feedback_open` | expanding the teacher-feedback check (`feedback-check.js`), once per feedback item | opening the Daily recap dialog |
 | `correction_start` | first feedback-check submit per item | first retry submit per recap open |
 | `correction_complete` | feedback check passed | first successful retry per recap open |
-| `delayed_check_result` | scheduled recall check answered (`recall.js`); lag = days since last pass/correction anchor | scheduled review answered (`study.js`); lag = days since prior review day |
+| `delayed_check_result` | scheduled recall check answered (`recall.js`); weeks since last pass/correction anchor | scheduled review answered (`study.js`); weeks since prior review day |
 
-`delayed_check_result` definition (Phase 1): only an unhinted answer at
-least one calendar day after the correction/last pass counts — hinted or
-same-day answers are never sent. Lag buckets: `next_day` (1 day),
-`day_7` (2–7 days, including the day-3 stage), `later` (>7 days). The
-underlying schedule is the existing 1/3/7-day interval sequence on both
-surfaces; this event only measures it.
+`delayed_check_result` definition (natural-week rhythm, trial operation):
+independent checks fall due in the calendar week after the correction
+(Mon–Sun, Asia/Shanghai), not on a 1/3/7-day count. Only an unhinted
+answer in a later calendar week than the correction/last pass counts —
+hinted or same-week answers are never sent. Lag buckets: `next_week`
+(the following week; a check deferred over a school holiday and answered
+in the first week back still counts here), `later` (further out). School
+holidays (configurable in `recall.py` / guest recall modules; currently
+2027-02-05–2027-02-13 Spring Festival break): nothing falls due during
+the break, a due date inside it moves to the first Monday after
+(2027-02-15), nothing counts as overdue, and the weekly goal shrinks by
+the holiday days in that week.
 
 Not wired yet: `return_after_gap` and
 `due_backlog_snapshot` need a server-side/class-level source decision

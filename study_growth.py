@@ -135,7 +135,7 @@ def _summary(days, today):
     rolling = dict(
         last28=sum(today-timedelta(days=27) <= d <= today for d in active),
         week_done=sum(monday <= d <= today for d in active),
-        week_goal=5, total_days=len(set(active)))
+        week_goal=_week_goal(monday), total_days=len(set(active)))
     goals = [
         ("First mark", "Get your first exam question marked", total["practiced"] >= 1),
         ("New best", "Beat your first mark on an exam question", total["improved"] >= 1),
@@ -145,6 +145,16 @@ def _summary(days, today):
     ]
     return dict(**total, **rolling, streak=streak, today_xp=today_xp, daily_limit=DAILY_LIMIT,
                 badges=[dict(name=n, description=d, earned=ok) for n,d,ok in goals])
+
+
+# School holidays (Aaron: edit to actual dates): Spring Festival break.
+HOLIDAYS = ((date(2027, 2, 5), date(2027, 2, 13)),)
+
+
+def _week_goal(monday):
+    holiday = sum(max(0, (min(end, monday + timedelta(days=6)) - max(start, monday)).days + 1)
+                  for start, end in HOLIDAYS)
+    return max(0, 5 - holiday)
 
 
 def _iso(day):
@@ -278,7 +288,7 @@ def calendar(days,today):
     # Make-up days are ordinary activity rows here, so they count as-is.
     return dict(day=today,streak=streak,done=today in seen,
                 last28=sum(today-timedelta(days=27)<=d<=today for d in seen),
-                week_done=sum(monday<=d<=today for d in seen),week_goal=5,
+                week_done=sum(monday<=d<=today for d in seen),week_goal=_week_goal(monday),
                 total_days=len(seen),
                 days_since_last=(today-max(seen)).days if seen else None,
                 week=[dict(day=d,done=d<=today and d in seen) for d in week])

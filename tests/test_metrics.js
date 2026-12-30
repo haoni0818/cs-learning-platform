@@ -62,19 +62,19 @@ assert.deepStrictEqual(sent.flatMap(s => s.body.events.map(e => e.type)),
   ['today_view', 'feedback_open', 'correction_start', 'correction_complete', 'daily_complete']);
 assert.strictEqual(sent[1].body.events[0].first_try_correct, 2);
 
-// Delayed verification (Phase 1): lag buckets, hinted/same-day excluded.
+// Delayed verification (natural weeks): priorDay/today are epoch day
+// numbers; day 4 is a Monday. Same-week and hinted answers are excluded.
 ({ api, sent } = load(true));
-assert.strictEqual(api.delayedCheckResult(1, true, false), true);
-assert.strictEqual(api.delayedCheckResult(3, false, false), true);
-assert.strictEqual(api.delayedCheckResult(7, true, false), true);
-assert.strictEqual(api.delayedCheckResult(9, true, false), true);
-assert.strictEqual(api.delayedCheckResult(7, true, true), false);
-assert.strictEqual(api.delayedCheckResult(0, true, false), false);
-assert.strictEqual(api.delayedCheckResult(7, true, undefined), false);
+assert.strictEqual(api.delayedCheckResult(4, 11, true, false), true); // next week
+assert.strictEqual(api.delayedCheckResult(6, 12, false, false), true); // next week
+assert.strictEqual(api.delayedCheckResult(4, 25, true, false), true); // later
+assert.strictEqual(api.delayedCheckResult(4, 11, true, true), false); // hinted
+assert.strictEqual(api.delayedCheckResult(4, 10, true, false), false); // same week
+assert.strictEqual(api.delayedCheckResult(4, 11, true, undefined), false);
 assert.deepStrictEqual(sent.flatMap(x => x.body.events).map(e => [e.lag, e.outcome]),
-  [['next_day','success'],['day_7','fail'],['day_7','success'],['later','success']]);
+  [['next_week','success'],['next_week','fail'],['later','success']]);
 ({ api, sent } = load(false));
-assert.strictEqual(api.delayedCheckResult(7, true, false), false);
+assert.strictEqual(api.delayedCheckResult(4, 11, true, false), false);
 assert.strictEqual(sent.length, 0);
 
 // Call sites exist on both surfaces, and nothing enables collection.

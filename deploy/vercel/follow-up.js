@@ -4,7 +4,24 @@
 // share a practice skill. Only the scheduler and missed variants are stored.
 ((root) => {
   const skills = [0, 2, 3, 1, 5, 4, 6, 6];
-  const gaps = [1, 3, 7];
+  const gaps = [1, 3, 7]; // stage count only; due dates are natural-week
+
+  // Natural-week rhythm (Aaron, trial operation): an independent check
+  // appears in the next calendar week (Mon-Sun, Asia/Shanghai day numbers),
+  // not on a 1/3/7-day count. School holidays: no checks fall due, nothing
+  // is overdue during the break. Aaron: edit these dates to the school's
+  // actual holiday. [startDay, endDay] inclusive, epoch day numbers:
+  // 2027-02-05 .. 2027-02-13 (Spring Festival break).
+  const HOLIDAYS = [[20854, 20862]];
+  const mondayOf = d => d - ((d + 3) % 7);
+  const inHoliday = d => HOLIDAYS.some(([s, e]) => d >= s && d <= e);
+  const deferHoliday = d => {
+    for (const [s, e] of HOLIDAYS) if (d >= s && d <= e) {
+      d = e + 1; d += (7 - ((d + 3) % 7)) % 7; // first Monday after break
+    }
+    return d;
+  };
+  const nextWeekDue = day => deferHoliday(mondayOf(day) + 7);
   const natural = n => Number.isSafeInteger(n) && n >= 0;
   const map = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const shanghaiDay = stamp => Math.floor((Date.parse(stamp) + 8 * 3600000) / 86400000);
@@ -45,8 +62,8 @@
     const day = active ? prior.day : source.day;
     const stage = active ? prior.stage : 0;
     const helped = active && prior.assisted === true && stage < gaps.length;
-    const due = stage === gaps.length ? null : day + (helped ? 1 : gaps[stage]);
-    const status = due === null ? 'kept' : due <= today ? 'due' : 'waiting';
+    const due = stage === gaps.length ? null : helped ? deferHoliday(day + 1) : nextWeekDue(day);
+    const status = due === null ? 'kept' : due <= today && !inHoliday(today) ? 'due' : 'waiting';
     const valid = i => natural(i) && i < count;
     const index = valid(prior?.index) ? prior.index : 0;
     // Keep specific misses through a new cycle. Never return storage references.
@@ -91,7 +108,7 @@
       const helped = correct && assisted === true;
       if (helped) next.assisted = true;
       next.stage = correct ? row.stage + Number(!helped) : 0;
-      if (next.stage < gaps.length && !natural(today + (helped ? 1 : gaps[next.stage]))) return false;
+      if (next.stage < gaps.length && !natural(helped ? deferHoliday(today + 1) : nextWeekDue(today))) return false;
       // Old passes still count towards the schedule. Only a recorded
       // unassisted answer is evidence of an independent check.
       if (assisted !== undefined || row.independent !== undefined) {

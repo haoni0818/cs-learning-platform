@@ -22,7 +22,7 @@ class SchemaPrivacyTests(unittest.TestCase):
             "first_action": {"seconds": 42},
             "daily_complete": {"first_try_correct": 2},
             "feedback_open": {}, "correction_start": {}, "correction_complete": {},
-            "delayed_check_result": {"lag": "day_7", "outcome": "success"},
+            "delayed_check_result": {"lag": "next_week", "outcome": "success"},
             "return_after_gap": {"gap_bucket": "7_13", "returned": True},
             "due_backlog_snapshot": {"backlog_median": 3, "active_students": 9},
         }
@@ -49,7 +49,7 @@ class SchemaPrivacyTests(unittest.TestCase):
     def test_counters_contain_no_identity_or_content(self):
         counters = metrics.Counters()
         feed(counters, "today_view", 5)
-        feed(counters, "delayed_check_result", 3, lag="next_day", outcome="success")
+        feed(counters, "delayed_check_result", 3, lag="next_week", outcome="success")
         blob = counters.to_json()
         for field in metrics.FORBIDDEN_FIELDS:
             self.assertNotIn(field, blob)
@@ -68,10 +68,10 @@ class DashboardTests(unittest.TestCase):
         feed(c, "feedback_open", 8)
         feed(c, "correction_start", 6)
         feed(c, "correction_complete", 5)
-        feed(c, "delayed_check_result", 4, lag="next_day", outcome="success")
-        feed(c, "delayed_check_result", 1, lag="next_day", outcome="fail")
-        feed(c, "delayed_check_result", 3, lag="day_7", outcome="success")
-        feed(c, "delayed_check_result", 1, lag="day_7", outcome="fail")
+        feed(c, "delayed_check_result", 4, lag="next_week", outcome="success")
+        feed(c, "delayed_check_result", 1, lag="next_week", outcome="fail")
+        feed(c, "delayed_check_result", 3, lag="later", outcome="success")
+        feed(c, "delayed_check_result", 1, lag="later", outcome="fail")
         feed(c, "return_after_gap", 3, gap_bucket="7_13", returned=True)
         feed(c, "return_after_gap", 1, gap_bucket="7_13", returned=False)
         feed(c, "due_backlog_snapshot", backlog_median=4, active_students=7)
@@ -85,8 +85,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(row["time_to_first_action_median"]["bucket"], "10-30s")
         self.assertEqual(row["daily_completion_rate"], 0.8)
         self.assertEqual(row["feedback_to_correction_rate"], 0.75)
-        self.assertEqual(row["next_day_new_question_success_rate"], 0.8)
-        self.assertEqual(row["day_7_success_rate"], 0.75)
+        self.assertEqual(row["next_week_success_rate"], 0.8)
         self.assertEqual(row["return_after_gap_rate"], 0.75)
         self.assertEqual(row["backlog_median"], 4.0)
         self.assertEqual(row["primary_task_mix"], {"daily": 6, "correction": 2})

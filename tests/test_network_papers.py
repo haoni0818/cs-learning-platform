@@ -111,7 +111,7 @@ class NetworkPaperFlow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.read(1), initial)
 
         entry, = (await recall._read(self.db, TENANT, ME))["items"]
-        tomorrow = self.today + timedelta(days=1)
+        tomorrow = recall._due(self.today, 0)  # Monday of next natural week
         self.assertEqual((entry["chapter"], entry["status"], entry["due_on"]), (2, "waiting", tomorrow))
         with patch.object(recall, "TODAY_SQL", f"SELECT DATE '{tomorrow}'"):
             view = await recall._item(self.db, TENANT, ME, entry["topic"], entry["skill"])
@@ -122,5 +122,5 @@ class NetworkPaperFlow(unittest.IsolatedAsyncioTestCase):
                                  request_id=uuid4(), answer=str(view["options"].index(answer)+1))
             async with self.db.transaction():
                 result = await recall._check(self.db, TENANT, ME, check)
-            self.assertEqual((result["stage"], result["due_on"]), (1, tomorrow + timedelta(days=3)))
+            self.assertEqual((result["stage"], result["due_on"]), (1, recall._due(tomorrow, 1)))
         self.assertFalse(await self.db.fetchval("SELECT 1 FROM school_attempts"))

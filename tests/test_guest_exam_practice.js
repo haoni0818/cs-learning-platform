@@ -55,7 +55,7 @@ test('short and exhausted rounds never add a duplicate or spill into reserved ch
 test('existing verified review evidence counts, summary counters and assisted rotations do not',()=>{
   const s={};
   r.record(s,5,0,10,false,false,false);
-  for(const [day,i] of [[11,1],[14,2],[21,3]])r.record(s,5,i,day,true,true,false);
+  for(const [day,i] of [[11,1],[18,2],[25,3]])r.record(s,5,i,day,true,true,false);
   assert(r.mastered(s,5));
   const history=plain(s.reviews);
   r.assess(s,5,4,false,false);
