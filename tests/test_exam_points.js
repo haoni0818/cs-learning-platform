@@ -85,19 +85,20 @@ test('only a matching unlocked paper can personalise a future round, with no ans
   assert.equal(s.pastFocus,undefined);
 });
 
-test('the 63 exam cards transfer to distinct skills with 189 complete choice items',()=>{
-  assert.equal(topics.length,88);
-  assert.equal(examSkills.length,63);
+test('the 71 exam cards transfer to distinct skills with 213 complete choice items',()=>{
+  assert.equal(topics.length,91);
+  assert.equal(examSkills.length,71);
   assert.equal(net.links.get(60),24);
   assert.equal(net.links.get(210),84);
   assert.equal(net.links.get(673),268);
   assert.equal(net.variantCount(271),undefined);
-  assert.equal(net.variantCount(352),undefined);
+  assert.equal(net.variantCount(351),undefined);
+  assert.equal(net.variantCount(363),undefined);
   const seen=new Set();
   for(const [j,t] of window.ExamPoints.entries()){
     const i=68+j,ch=t.examChapter;
     assert.equal(topics[i],t);
-    assert.equal(ch,j<=16?j+2:j+1);
+    assert.equal(ch,j<=16?j+2:j<20?j+1:[19,19,20][j-20]);
     assert.equal(net.notesChapter(1,i),ch);
     assert.equal(net.isProgramming(i),ch>=19);
     assert(net.sketches[i-6]?.startsWith('M'));
@@ -130,7 +131,7 @@ test('the 63 exam cards transfer to distinct skills with 189 complete choice ite
       assert.equal(deck.record(fresh(),10*i+k,100,true),false);
     }
   }
-  assert.equal(seen.size,189);
+  assert.equal(seen.size,213);
 });
 
 test('regular and extra rotation include every eligible skill once and separate the G12 strands',()=>{
@@ -150,13 +151,13 @@ test('regular and extra rotation include every eligible skill once and separate 
     }
   }
   const s={...fresh(),chapter:3},seen=new Set();
-  for(let d=50;d<180&&seen.size<18;d++){
+  for(let d=50;d<180&&seen.size<21;d++){
     const {id}=cards.pick(s,d,topics);
     seen.add(Math.floor(id/10));
     assert(deck.record(s,id,d,true));
     s.goalCards[d]=id;
   }
-  assert.deepEqual([...seen].sort(byId),[15,16,17,18,19,20,21,22,23,79,80,81,82,83,84,85,86,87]);
+  assert.deepEqual([...seen].sort(byId),[15,16,17,18,19,20,21,22,23,79,80,81,82,83,84,85,86,87,88,89,90]);
 });
 
 test('lower attempt counts cannot crowd programming or theory out of later G12 rounds',()=>{
