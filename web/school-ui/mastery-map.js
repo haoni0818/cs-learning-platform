@@ -27,17 +27,20 @@ window.MasteryMap=(()=>{
   // Corrected; 3 distinct no-hint variants (skillWins/mastered) is
   // Independent; a kept review (stage 3) or independent passes on a
   // scheduled check is Delayed.
-  function guestSkill(state,id,recall){
+  function guestSkill(state,id,recall,checked=false){
     const evidence=[];
     const review=state.reviews?.[id];
     const misses=Array.isArray(state.skillMisses?.[id])?state.skillMisses[id].filter(m=>m&&typeof m==='object'):[];
     const wins=Array.isArray(state.skillWins?.[id])?state.skillWins[id]:[];
     if(state.passed?.[id])evidence.push({source:'practice',label:'Answered correctly in practice'});
+    if(checked)evidence.push({source:'chapter',label:'Attempted in a quick check'});
     if(misses.some(m=>m.corrected))evidence.push({source:'correction',label:'Missed, then corrected'});
     else if(misses.length)evidence.push({source:'practice',label:'Attempted, not yet corrected'});
     if(wins.length)evidence.push({source:'daily',label:wins.length+' different question'+(wins.length===1?'':'s')+' right without hints'});
     if(review?.independent>0)evidence.push({source:'check',label:'Passed '+review.independent+' scheduled independent check'+(review.independent===1?'':'s')});
     if(review&&review.stage>=3&&review.due==null)evidence.push({source:'check',label:'Kept after scheduled checks'});
+    if(!evidence.length&&Number.isSafeInteger(state.tries?.[id])&&state.tries[id]>0)
+      evidence.push({source:'practice',label:'Tried a practice question'});
     let result='unseen';
     if(evidence.length)result='completed';
     if(misses.some(m=>m.corrected))result='corrected';
@@ -48,17 +51,23 @@ window.MasteryMap=(()=>{
   // Guest registry: every topic in GuestNetworks, chapter resolved with
   // the existing notesChapter mapping (exam topics carry examChapter).
   function buildGuest(state,topics,chapterOf,recall){
-    const chapters=new Map();
+    const chapters=new Map(),checks=window.ChapterRound?.clean?.(state.chapterChecks);
     topics.forEach((topic,i)=>{
       const chapter=chapterOf(i);
+      const tried=checks?.[chapter]?.tried;
       const skills=topic.skills.map((skill,j)=>({
-        ...guestSkill(state,4*i+j,recall),name:skill.name}));
+        ...guestSkill(state,4*i+j,recall,tried?.includes(4*i+j)),name:skill.name}));
       const cards=(topic.cards||[]).map((card,j)=>10*i+j)
         .filter(id=>state.cards?.[id]!==undefined||state.cardReviews?.[id]);
       const known=cards.filter(id=>state.cards?.[id]).length;
       const node={id:'guest-'+i,topicIndex:i,name:topic.name,chapter,
         state:medianState(skills.map(s=>s.state)),skills,
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
+      // The median still gates mastery. An answered question is enough
+      // to show learning even when most skills are untouched.
+      node.attempted=skills.filter(s=>s.state!=='unseen').length;
+      if(node.attempted&&node.state==='unseen')node.displayState='completed';
+      if(!node.attempted&&cards.length)node.cardsOnly=true;
       if(cards.length)node.evidence.push({source:'flashcards',
         label:known+' of '+cards.length+' flashcards recalled'});
       if(!chapters.has(chapter))chapters.set(chapter,{chapter,nodes:[]});
@@ -164,9 +173,8 @@ window.MasteryMap=(()=>{
   function chapterSummary(entry){
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
     entry.nodes.forEach(n=>counts[n.state]++);
-    const display={};
-    for(const group of DISPLAY)
-      display[group.key]=group.states.reduce((sum,state)=>sum+counts[state],0);
+    const display={mastered:0,learning:0,unseen:0};
+    for(const n of entry.nodes)display[displayOf(n.displayState??n.state).key]++;
     return {chapter:entry.chapter,name:CHAPTER_NAMES[entry.chapter]||'',
       total:entry.nodes.length,counts,display,
       proven:display.mastered};
@@ -200,7 +208,7 @@ window.MasteryMap=(()=>{
       fill.title=group.label+' '+sum.display[group.key];
     }
     if(!sum.total)add(track,'span','mm-fill mm-unseen').style.width='100%';
-    add(row,'span','mm-row-count',sum.proven+'/'+sum.total+' topics');
+    add(row,'span','mm-row-count',sum.proven+'/'+sum.total+' mastered');
     return row;
   }
   function legend(host,add){
@@ -265,15 +273,19 @@ window.MasteryMap=(()=>{
       return list;
     }
     for(const node of entry.nodes){
-      const group=node.historyUnavailable?{key:'unseen',label:'Unavailable'}:displayOf(node.state);
+      const group=node.historyUnavailable?{key:'unseen',label:'Unavailable'}:displayOf(node.displayState??node.state);
       const pickable=onPickTopic&&onPickTopic(node,true)!==false;
       const row=pickable?button(list,'mm-topic','',()=>onPickTopic(node))
         :add(list,'span','mm-topic');
       add(row,'span','mm-dot mm-'+group.key).setAttribute('aria-hidden','true');
-      add(row,'span','mm-topic-name',node.name);
-      add(row,'span','mm-topic-state',group.label);
-      if(pickable)add(row,'span','mm-topic-go','Practise ›');
-      row.setAttribute('aria-label',node.name+': '+group.label+
+      const detail=node.reviewSkill?'Review · '+node.reviewSkill:node.attempted?node.attempted+' of '+node.skills.length+' skills tried':
+        node.cardsOnly?'No practice questions yet':'';
+      const status=node.cardsOnly?'Cards only':group.label;
+      const name=add(row,'span','mm-topic-name',node.name);
+      if(detail)add(name,'small','mm-skill-count',detail);
+      add(row,'span','mm-topic-state',status);
+      if(pickable)add(row,'span','mm-topic-go',node.attempted!==undefined?'›':'Practise ›');
+      row.setAttribute('aria-label',node.name+': '+status+(detail?'. '+detail:'')+
         (pickable?'. Start practising this topic':'')+(node.note?'. '+node.note:''));
       if(node.note)row.title=node.note;
     }
@@ -287,17 +299,33 @@ window.MasteryMap=(()=>{
       'Now: Ch '+model.current.chapter+' '+model.current.name:
       model.total?'All mastered':'No topics yet');
     const list=add(wrap,'div','mm-list');
-    for(const entry of model.chapters){
+    for(let entry of model.chapters){
       const block=add(list,'div','mm-chapter');
-      let topics=null;
+      let topics=null,label;
       const toggle=()=>{
+        label?.setAttribute('aria-expanded',String(!topics));
         if(topics){topics.remove();topics=null;return;}
         topics=topicList(block,entry,{add,button,onPickTopic});
-        if(entry.nodes.length)onChapterCheck?.(topics,entry.chapter);
+        if(entry.nodes.length)onChapterCheck?.(topics,entry.chapter,refresh);
       };
-      chapterBar(block,entry,{add,button,
-        onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
-        current:model.current&&entry.chapter===model.current.chapter});
+      function draw(){
+        const row=chapterBar(block,entry,{add,button,
+          onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
+          current:model.current&&entry.chapter===model.current.chapter});
+        if(onPickTopic){
+          label=row.querySelector?.('button.mm-row-label');
+          label?.setAttribute('aria-expanded','false');
+        }
+      }
+      function refresh(next){
+        if(!block.isConnected||!topics||next?.chapter!==entry.chapter)return;
+        // Keep other expanded chapters and the learner's place in the map.
+        entry=next;
+        block.replaceChildren();topics=null;
+        draw();toggle();
+        (topics.querySelector('.cc-start')||label)?.focus({preventScroll:true});
+      }
+      draw();
       if(openChapter===entry.chapter)toggle();
     }
     legend(wrap,add);

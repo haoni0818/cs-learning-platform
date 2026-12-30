@@ -277,7 +277,8 @@
       });
       if(!mounted)home();
     }
-    return {...pending,go};
+    const other=pending.kind==='practice'&&!currentTopic(pending.topic);
+    return {...pending,go,label:other?'Continue Ch '+pending.chapter+' · '+pending.name:pending.label};
   }
   function openWeek(){
     const today=day();
@@ -2169,6 +2170,11 @@
     const cards=key.startsWith('cards');
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     const remaining=cards?ids:ids.filter(id=>!mastered(id));
+    const first=!cards&&window.ChapterReview?.practice(state,i,topics,today);
+    if(first&&remaining.includes(first.id)){
+      const order=[first.id,...remaining.filter(id=>id!==first.id)];
+      return rebuildSession(key,order,topics[i].name,[],false,false,{[first.id]:first.index});
+    }
     // A completed topic has a labelled, explicit Practise again action.
     rebuildSession(key,remaining.length?remaining:ids,topics[i].name,[],cards);
   }
@@ -2887,10 +2893,15 @@
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
   function studyMap(resume){
     const model=window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall);
+    const today=day();
+    if(state.chapterChecks)for(const node of model.nodes){
+      const first=window.ChapterReview?.practice(state,node.topicIndex,topics,today);
+      if(first?.name)node.reviewSkill=first.name;
+    }
     const pending=model.nodes.filter(n=>window.MasteryMap.RANK[n.state]<3);
-    const current=pending.find(n=>n.topicIndex===resume?.topic)||
-      pending.find(n=>n.chapter===resume?.chapter)||
-      pending.find(n=>currentTopic(n.topicIndex))||
+    const selected=pending.filter(n=>currentTopic(n.topicIndex));
+    const current=selected.find(n=>n.topicIndex===resume?.topic)||
+      selected.find(n=>n.chapter===resume?.chapter)||selected[0]||
       pending.find(n=>(n.chapter>=13)===(state.chapter===3));
     // The map still lists every chapter. Its starting point should reflect
     // the active course even when an earlier AS chapter is incomplete.
@@ -2909,8 +2920,9 @@
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
     window.MasteryMap.render(app,studyMap(continuation(opened)),{
       add,button,
-      onChapterCheck:(host,chapter)=>window.ChapterRound?.mount(host,{
+      onChapterCheck:(host,chapter,refresh)=>window.ChapterRound?.mount(host,{
         chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,profile:profileKey,
+        changed:()=>refresh(studyMap().chapters.find(entry=>entry.chapter===chapter)),
         daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
           state.days.includes(today)?null:skillPlan(today,false)
       }),

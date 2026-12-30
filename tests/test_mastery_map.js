@@ -22,6 +22,10 @@ test('guest aggregation is conservative: passed alone is only completed',()=>{
   const model=build(map,{passed:{0:true}});
   assert.equal(model.nodes[0].skills[0].state,'completed');
   assert.equal(model.nodes[0].state,'unseen'); // median of 3 skills
+  assert.equal(model.nodes[0].displayState,'completed');
+  assert.equal(model.nodes[0].attempted,1);
+  assert.equal(map.chapterSummary(model.chapters[0]).display.learning,1);
+  assert.equal(map.chapterSummary(model.chapters[0]).proven,0);
   assert.equal(model.total,3);
   assert.equal(model.chapters.length,20); // Ch1-20 all present, empty ones grey
   assert.equal(JSON.stringify(model.chapters.filter(c=>c.nodes.length).map(c=>c.chapter)),'[1,2,19]');
@@ -44,7 +48,18 @@ test('flashcard recall is evidence but does not light the node alone',()=>{
   const map=load();
   const model=build(map,{cards:{0:true}});
   assert.equal(model.nodes[0].state,'unseen');
+  assert.equal(model.nodes[0].cardsOnly,true);
+  assert.equal(model.nodes[0].attempted,0);
+  assert.equal(map.chapterSummary(model.chapters[0]).display.unseen,1);
   assert.match(model.nodes[0].evidence[0].label,/flashcards recalled/);
+});
+
+test('legacy attempts count as learning but zero or invalid counters do not',()=>{
+  const map=load(),model=build(map,{tries:{0:0,1:1,2:'1',4:-1}});
+  assert.equal(model.nodes[0].attempted,1);
+  assert.equal(model.nodes[1].attempted,0);
+  assert.equal(map.chapterSummary(model.chapters[0]).display.learning,1);
+  assert.equal(map.chapterSummary(model.chapters[0]).proven,0);
 });
 
 test('school aggregation maps proof-chain stages and adds A2 sections unseen',()=>{

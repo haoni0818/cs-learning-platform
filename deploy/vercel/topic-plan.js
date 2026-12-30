@@ -26,7 +26,10 @@ window.TopicPlan = (() => {
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
     // A unit can now omit skills that were already mastered at launch.
     // Optional retries are rejected above.
-    if (!focus && ids.some((id,i) => i>0 && id<=ids[i-1])) return false;
+    // A new topic can move one missed chapter skill to the front. Its
+    // exact variant is pinned. All remaining skills keep their bank order.
+    const promoted=natural(session.variants?.[ids[0]])&&topics[topic].skills[ids[0]%4].items?.[session.variants[ids[0]]];
+    if (!focus && ids.some((id,i) => i>(promoted?1:0) && id<=ids[i-1])) return false;
     if (!focus && topics[topic].skills.some((_,i)=>{
       const id=topic*4+i;
       return !ids.includes(id)&&!window.GuestRecall.mastered?.(state,id);

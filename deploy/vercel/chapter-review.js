@@ -9,9 +9,9 @@ window.ChapterReview=(()=>{
   const key=q=>typeof q?.prompt==='string'?
     q.prompt.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():'';
 
-  function eligible(state,id,today,topics){
+  function eligible(state,id,today,topics,manual=false){
     const recall=window.GuestRecall;
-    if(!index(id,4096)||!day(today)||!Array.isArray(topics)||recall?.inHoliday?.(today)!==false||
+    if(!index(id,4096)||!day(today)||!Array.isArray(topics)||!recall||(!manual&&recall.inHoliday?.(today)!==false)||
         typeof recall.dueFor!=='function'||typeof recall.pick!=='function')return;
     const bank=skill=>index(skill,4096)?list(topics[Math.floor(skill/4)]?.skills?.[skill%4]?.items):[];
     const items=bank(id);
@@ -24,7 +24,7 @@ window.ChapterReview=(()=>{
     if(!pending.length)return;
     const latest=Math.max(...pending.map(m=>m.quickDay));
     const due=recall.dueFor(latest,0,false);
-    if(!day(due)||due<=latest||today<due)return;
+    if(!day(due)||due<=latest||today<latest||(!manual&&today<due))return;
     const preferred=recall.pick(state,id,today,items.length);
     if(!index(preferred,items.length))return;
 
@@ -74,6 +74,39 @@ window.ChapterReview=(()=>{
     return {id,index,due};
   }
 
+  // A learner may choose practice immediately. Lead with a new variant
+  // of a current gap, without awarding or bringing forward a delayed check.
+  function practice(state,topic,topics,today){
+    const net=window.GuestNetworks,recall=window.GuestRecall;
+    if(!index(topic,1024)||!topics?.[topic]||!day(today)||!net||!recall)return;
+    const chapter=net.notesChapter(null,topic);
+    const saved=state.chapterChecks?.[chapter],session=state.sessions||{};
+    if(!saved||session['skills-'+topic]||Math.floor(session.focus?.ids?.[0]/4)===topic)return;
+    const ready=new Set();
+    for(const run of [saved.first,saved.retry]){
+      if(!Array.isArray(run?.results))continue;
+      list(run.items).slice(0,5).forEach((item,pos)=>{
+        const {skill,variant}=item||{};
+        if(!index(skill,4096)||Math.floor(skill/4)!==topic||
+            !index(variant,list(topics[topic].skills?.[skill%4]?.items).length))return;
+        if(run.results[pos]===true)ready.delete(skill);
+        if(run.results[pos]===false&&list(state.skillMisses?.[skill]).some(m=>
+          m?.index===variant&&m.quickCheck===true&&m.corrected===false&&day(m.quickDay)&&
+          m.quickDay<=today&&m.quickPassed===undefined))ready.add(skill);
+      });
+    }
+    for(const id of ready){
+      if(recall.mastered(state,id)||state.reviews?.[id]?.due!=null||
+          Object.values(session).some(s=>!s?.cards&&s?.day===today&&list(s.ids).includes(id)))continue;
+      const recent=state.recent?.[id];
+      if(index(recent,256)&&recall.wins(state,id).includes(recent))continue;
+      const options=eligible(state,id,today,topics,true);
+      if(!options)continue;
+      const {preferred,fresh}=options;
+      return {id,index:fresh.includes(preferred)?preferred:fresh[0],name:topics[topic].skills[id%4].name};
+    }
+  }
+
   // Call before the ordinary Daily recorder updates recent and wins.
   // A scheduled question can use its own rotation if it is also fresh.
   function confirm(state,id,index,today,right,used,topics){
@@ -83,5 +116,5 @@ window.ChapterReview=(()=>{
     for(const miss of options.pending)miss.quickPassed=today;
     return true;
   }
-  return Object.freeze({pick,confirm});
+  return Object.freeze({pick,confirm,practice});
 })();

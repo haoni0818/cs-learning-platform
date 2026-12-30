@@ -28,6 +28,18 @@ window.ChapterRound=(()=>{
         first.items.some((q,i)=>!first.results[i]&&q.skill===row.skill&&q.variant!==row.variant))){
         saved.retry=retry;
       }
+      // Keep coverage when a new check replaces the previous one. Only
+      // registered skill IDs belong here, never answers, scores or timestamps.
+      const tried=new Set();
+      function include(id,v){
+        if(window.GuestRecall?.variant?.(id,v)&&window.GuestNetworks?.notesChapter?.(null,Math.floor(id/4))===c)
+          tried.add(id);
+      }
+      if(Array.isArray(r.tried))for(const id of r.tried.slice(0,256))include(id,0);
+      for(const run of [first,saved.retry]){
+        if(run)run.items.slice(0,run.results.length).forEach(item=>include(item.skill,item.variant));
+      }
+      if(tried.size)saved.tried=Array.from(tried);
     }
     if(Object.keys(out).length)return out;
   }
@@ -68,7 +80,7 @@ window.ChapterRound=(()=>{
     const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));
     if(!reserved&&!state.reviews?.[skill])(state.recent??={})[skill]=variant;
   }
-  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review,resume,profile}){
+  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review,resume,profile,changed}){
     const {plan,summary}=window.ChapterCheck;
     const load=()=>{
       const today=day();
@@ -105,9 +117,11 @@ window.ChapterRound=(()=>{
         'Continue check · '+answered)+'/'+total;
     }
     label();
-    let dialog,body,stored=true;
+    let dialog,body,stored=true,dirty=false;
     function persist(){
-      state.chapterChecks=clean({...state.chapterChecks,[chapter]:{seq,first,retry,day:day()}});
+      const tried=state.chapterChecks?.[chapter]?.tried??saved?.tried;
+      state.chapterChecks=clean({...state.chapterChecks,[chapter]:{seq,first,retry,tried,day:day()}});
+      dirty=true;
       stored=save()!==false;
       label();
     }
@@ -129,6 +143,7 @@ window.ChapterRound=(()=>{
         current.remove();
         if(current!==dialog)return;
         if(launch?.isConnected)launch.focus({preventScroll:true});
+        if(dirty&&launch?.isConnected&&current.returnValue!=='book')changed?.();
         if(resume&&current.returnValue!=='book')resume();
       };
       if(!first)begin(false);
