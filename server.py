@@ -46,7 +46,7 @@ def handler(default_db, port, gateway=None, identity=None):
             except (KeyError,ValueError):return None
         def do_GET(self):
             try:self._get()
-            except (OSError,sqlite3.Error,RecursionError):
+            except (OSError,sqlite3.Error,RecursionError,ValueError,TypeError,KeyError):
                 try:self.respond(503,{'error':'Local service unavailable'})
                 except OSError:pass
         def do_POST(self):

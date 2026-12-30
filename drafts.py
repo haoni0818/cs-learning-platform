@@ -17,7 +17,7 @@ def canonical(c,qid,payload):
         if structured is not None:raise ValueError('Expected plain answer')
         return text.strip(),None
     try:cfg=answer_formats.config(json.loads(row['config']))
-    except (ValueError,TypeError,KeyError):raise ValueError('Invalid stored answer format')
+    except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Invalid stored answer format')
     kind=cfg['kind']
     if not isinstance(structured,dict) or structured.get('kind')!=kind:raise ValueError('Invalid structured draft')
     if kind=='working':
@@ -58,7 +58,7 @@ def get(path,learner,activity_id=None):
         out={}
         for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
             try:payload=json.loads(r['payload'])
-            except ValueError:continue  # skip a corrupt draft instead of failing the page
+            except (ValueError,RecursionError):continue  # skip a corrupt draft instead of failing the page
             if isinstance(payload,dict):out[r['question_id']]={'revision':r['revision'],**payload}
         return out
 
@@ -80,7 +80,7 @@ def finish(path,learner,aid):
                 d=c.execute('SELECT payload FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,aid,q['question_id'])).fetchone()
                 if not d:continue
                 try:p=json.loads(d['payload'])
-                except ValueError:continue
+                except (ValueError,RecursionError):continue
                 text,structured=canonical(c,q['question_id'],p)
                 if text:insert_attempt(c,learner,q['question_id'],text,p['help_report'],structured,aid)
             c.execute('UPDATE activities SET ended=? WHERE id=?',(time.time(),aid))

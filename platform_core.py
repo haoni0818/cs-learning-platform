@@ -27,8 +27,10 @@ def init(path, questions=None, taxonomy=None):
         from tutor import SCHEMA as TUTOR_SCHEMA
         c.executescript(SCHEMA+mastery.SCHEMA+TUTOR_SCHEMA+learning_memory.SCHEMA+activity.SCHEMA+answer_formats.SCHEMA+drafts.SCHEMA+study_planner.SCHEMA+teacher_knowledge.SCHEMA+misconception_mining.SCHEMA+adaptive_teaching.SCHEMA)
         if questions:
-            for q in json.loads(Path(questions).read_text(encoding='utf-8')):
-                if not all(isinstance(q.get(k),str) and q[k].strip() for k in ('id','topic','prompt','rubric')) or type(q.get('max_marks')) is not int or q['max_marks']<1 or not isinstance(q.get('accepted_exact',[]),list) or not all(isinstance(x,str) for x in q.get('accepted_exact',[])):
+            rows=json.loads(Path(questions).read_text(encoding='utf-8'))
+            if not isinstance(rows,list):raise ValueError('Invalid question')
+            for q in rows:
+                if not isinstance(q,dict) or not all(isinstance(q.get(k),str) and q[k].strip() for k in ('id','topic','prompt','rubric')) or type(q.get('max_marks')) is not int or q['max_marks']<1 or not isinstance(q.get('accepted_exact',[]),list) or not all(isinstance(x,str) for x in q.get('accepted_exact',[])):
                     raise ValueError('Invalid question')
                 c.execute('INSERT OR IGNORE INTO questions VALUES(?,?,?,?,?,?)',(q['id'],q['topic'],q['prompt'],q['rubric'],q['max_marks'],json.dumps(q.get('accepted_exact',[]))))
                 if 'answer_format' in q:
@@ -76,12 +78,18 @@ def insert_attempt(c,learner,question_id,answer,help_report,structured,activity_
         c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?) ON CONFLICT(learner,scope,question_id) DO UPDATE SET payload=excluded.payload,revision=answer_drafts.revision+1,updated=excluded.updated',(learner,'',question_id,json.dumps(empty,sort_keys=True),1,time.time()))
     return aid
 
+def _stored_json(text):
+    # A malformed stored row must not take the whole demo view down.
+    try:value=json.loads(text)
+    except (ValueError,TypeError,RecursionError):return None
+    return value if isinstance(value,dict) else None
+
 def student_view(path, learner):
     with db(path) as c:
         questions=[dict(r) for r in c.execute('SELECT q.id,q.topic,q.prompt,q.max_marks,g.type_id,g.variant_id FROM questions q LEFT JOIN question_tags g ON q.id=g.question_id ORDER BY q.topic,q.id')]
-        formats={r['question_id']:json.loads(r['config']) for r in c.execute('SELECT * FROM answer_formats')}
+        formats={r['question_id']:_stored_json(r['config']) for r in c.execute('SELECT * FROM answer_formats')}
         for q in questions:
-            if q['id'] in formats:q['answer_format']=formats[q['id']]
+            if formats.get(q['id']) is not None:q['answer_format']=formats[q['id']]
         taxonomy_topics=[dict(r) for r in c.execute('SELECT * FROM taxonomy_topics ORDER BY position,id')]
         taxonomy_types=[dict(r) for r in c.execute('SELECT * FROM taxonomy_types ORDER BY topic_id,position,id')]
         attempts=[dict(r) for r in c.execute('''SELECT a.id,a.question_id,a.answer,a.created,j.state,r.score,r.feedback FROM attempts a JOIN jobs j ON j.attempt_id=a.id LEFT JOIN reviews r ON r.attempt_id=a.id WHERE a.learner=? ORDER BY a.created DESC,a.id DESC''',(learner,))]
@@ -100,10 +108,10 @@ def teacher_view(path):
                 old=c.execute('SELECT source_id,old_ai_score,old_ai_feedback FROM imported_history WHERE attempt_id=?',(a['id'],)).fetchone()
                 if old:a['imported_history']=dict(old)
             r=c.execute('SELECT payload FROM structured_answers WHERE attempt_id=?',(a['id'],)).fetchone()
-            if r:
-                a['structured']=json.loads(r['payload'])
+            if r and _stored_json(r['payload']) is not None:
+                a['structured']=_stored_json(r['payload'])
                 cfg=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(a['question_id'],)).fetchone()
-                if cfg:a['answer_format']=json.loads(cfg['config'])
+                if cfg and _stored_json(cfg['config']) is not None:a['answer_format']=_stored_json(cfg['config'])
             link=c.execute('SELECT ac.mode,ac.title FROM activities ac JOIN activity_questions aq ON aq.activity_id=ac.id WHERE aq.attempt_id=?',(a['id'],)).fetchone()
             if link:a['activity']=dict(link)
         return rows
@@ -123,7 +131,10 @@ def review(path, aid, score, feedback, independent=False, *, actor=None):
 class BaselineAssessor:
     """Replaceable assessor. No LLM, no network calls, no official grading."""
     def assess(self, record):
-        accepted=json.loads(record['accepted'])
+        try:accepted=json.loads(record['accepted'])
+        except (ValueError,TypeError,RecursionError):accepted=[]
+        if not isinstance(accepted,list):accepted=[]
+        accepted=[x for x in accepted if isinstance(x,str)]
         normalize=lambda x:' '.join(x.strip().casefold().split())
         if accepted and normalize(record['answer']) in {normalize(x) for x in accepted}:
             return {'suggested_score':record['max_marks'],'evidence':'Exact match with an accepted demo answer.','next_action':'teacher_review','assessor':'exact_match_v1'}
