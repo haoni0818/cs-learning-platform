@@ -15,14 +15,30 @@ window.TopicPlan = (() => {
     return {topic,name:unit.name,passed:ids.length-remaining.length,total:ids.length,remaining,resume:false,key:'focus'};
   }
 
+  // A separate attempt from Mastered skills can reset wins after this topic
+  // was opened. Only accept a displayed practice round with its original
+  // questions and dated review evidence for every newly reopened skill.
+  function reopened(session, unit, missing, state, today) {
+    const {ids, results, pos, item, variants, scheduled} = session;
+    if (session.title !== unit.name || session.cards !== false || session.optional !== false || session.catchUp ||
+        !Array.isArray(scheduled) || scheduled.some(id=>!ids.includes(id)) || pos >= ids.length) return false;
+    const valid = (id, index) => natural(index) && !!unit.skills[id%4].items?.[index];
+    const current = ids[pos];
+    if (!valid(current,item) || (variants?.[current] !== undefined && variants[current] !== item) ||
+        !results.every((_,i)=>valid(ids[i],variants?.[ids[i]]))) return false;
+    const rows = window.GuestRecall?.queue?.(state,today) ?? [];
+    return missing.every(id=>state?.passed?.[id] === true &&
+      rows.some(row=>row.id === id && row.day >= session.day && row.day <= today));
+  }
+
   function resumable(session, topics, topic, today, focus, state) {
     if (!session || session.cards || session.optional || session.title === 'Review' ||
         !natural(session.day) || session.day > today) return false;
     if (focus && session.scheduled?.length) return false;
     const {ids,results,pos,item} = session;
     if (!Array.isArray(ids) || !ids.length || ids.length > 4 || new Set(ids).size !== ids.length ||
-        !ids.every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
-        !Array.isArray(results) || !results.every(value => typeof value === 'boolean') ||
+        !Array.from(ids).every(id => natural(id) && Math.floor(id/4) === topic && id%4<topics[topic].skills.length) ||
+        !Array.isArray(results) || !Array.from(results).every(value => typeof value === 'boolean') ||
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
     // A unit can now omit skills that were already mastered at launch.
     // Optional retries are rejected above.
@@ -30,10 +46,11 @@ window.TopicPlan = (() => {
     // exact variant is pinned. All remaining skills keep their bank order.
     const promoted=natural(session.variants?.[ids[0]])&&topics[topic].skills[ids[0]%4].items?.[session.variants[ids[0]]];
     if (!focus && ids.some((id,i) => i>(promoted?1:0) && id<=ids[i-1])) return false;
-    if (!focus && topics[topic].skills.some((_,i)=>{
-      const id=topic*4+i;
-      return !ids.includes(id)&&!window.GuestRecall.mastered?.(state,id);
-    })) return false;
+    if (!focus && ids.length < topics[topic].skills.length) {
+      const missing = topics[topic].skills.map((_,i)=>topic*4+i)
+        .filter(id=>!ids.includes(id) && !window.GuestRecall?.mastered?.(state,id));
+      if (missing.length && !reopened(session,topics[topic],missing,state,today)) return false;
+    }
     // A feedback screen must retain the exact prompt it was marked against.
     if (results.length > pos) {
       const items = topics[topic].skills[ids[pos]%4]?.items;
