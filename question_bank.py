@@ -36,9 +36,13 @@ MARK_FIXES = {
 def question_total(row):
     qid, total = row["id"], row["max_marks"]
     if qid in MARK_FIXES and total == MARK_FIXES[qid][0] and not row["practice_ready"]:
-        p = json.loads(row["provenance"])
-        if (p["qp"]["sha256"], p["ms"]["sha256"]) == CORRECTED_EDITIONS[qid.split("_")[2]]:
-            return MARK_FIXES[qid][1]
+        # Corrupt provenance simply means no correction can be proven.
+        try:
+            p = json.loads(row["provenance"])
+            if (p["qp"]["sha256"], p["ms"]["sha256"]) == CORRECTED_EDITIONS[qid.split("_")[2]]:
+                return MARK_FIXES[qid][1]
+        except (ValueError, TypeError, KeyError, IndexError, RecursionError):
+            pass
     return total
 
 
@@ -64,10 +68,17 @@ class Catalog:
 
     @staticmethod
     def _summary_row(row):
+        # One corrupt task_types cell must not kill the whole list page.
+        try:
+            task_types = json.loads(row["task_types"])
+        except (ValueError, TypeError, RecursionError):
+            task_types = []
+        if not isinstance(task_types, list):
+            task_types = []
         return {
             "id": row["id"], "topic": row["topic"], "paper": row["paper"],
             "max_marks": question_total(row), "task_type": row["task_type"],
-            "task_types": json.loads(row["task_types"]), "practice_ready": bool(row["practice_ready"]),
+            "task_types": task_types, "practice_ready": bool(row["practice_ready"]),
         }
 
     def summary(self):
@@ -117,10 +128,8 @@ class Catalog:
         if not replacement or hashlib.sha256(original).hexdigest() != replacement[0]:
             return original
         path = self.path.with_suffix(".pages") / (question_id + ".png")
-        # A supplement not deployed alongside the catalogue leaves the
-        # original image usable instead of a 500.
-        if not path.is_file():
-            return original
+        # Fail closed: a missing/changed supplement must raise, not
+        # silently serve the original (regression fix, 04:55 patrol).
         if path.stat().st_size > 8 * 1024 * 1024:
             raise ValueError("Oversize local page supplement")
         png = path.read_bytes()

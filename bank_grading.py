@@ -66,7 +66,7 @@ def grading_context(record, *, with_images=True):
 
 def release_text(qid, fingerprint, maximum):
     """Optional display correction. Grading always uses the strict loader above."""
-    if not os.getenv("SCHOOL_CATALOG") or not QUESTION_ID.fullmatch(qid):
+    if not os.getenv("SCHOOL_CATALOG") or not isinstance(qid, str) or not QUESTION_ID.fullmatch(qid):
         return {}
     try:
         data=grading_context(dict(question_id=qid,fingerprint=fingerprint,max_marks=maximum),with_images=False)

@@ -69,6 +69,15 @@ import metrics
 import notes
 
 ROOT = Path(__file__).parent
+
+def _stored_json(raw):
+    """Corrupt stored JSON degrades to None instead of 500ing the queue."""
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except (ValueError, TypeError, RecursionError):
+        return None
 RATE = """local n=redis.call('INCR',KEYS[1])
 if n==1 then redis.call('EXPIRE',KEYS[1],60) end
 return n"""
@@ -644,7 +653,7 @@ async def queue(request:Request,response:Response,who=Depends(teacher),limit:int
             label=names.get((who['tenant_id'],row['learner_id'])) or row['login_name']
             if label:
                 item['display_name']=label
-            item['result']=json.loads(row['result']) if row['result'] else None
+            item['result']=_stored_json(row['result'])
             rendered.append(item)
         return rendered
     return await asyncio.to_thread(present)
@@ -691,7 +700,8 @@ async def review(attempt_id:UUID,body:Review,request:Request,who=Depends(teacher
             # A lost acknowledgement can be replayed by the same reviewer.
             if (previous and revision==body.previous_revision+1 and previous['reviewer']==who['subject_id']
                     and previous['score']==body.score and previous['feedback']==body.feedback and
-                    (json.loads(previous['part_scores']) if previous['part_scores'] else None)==body.part_scores):
+                    _stored_json(previous['part_scores'])==body.part_scores
+                    and (not previous['part_scores'] or _stored_json(previous['part_scores']) is not None)):
                 return {'revision':revision}
             raise HTTPException(409,'Review changed')
         encoded=None

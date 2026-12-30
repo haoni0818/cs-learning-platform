@@ -87,14 +87,27 @@ async def initialize(peer, context):
                        "create_response":True, "interrupt_response":True, "silence_duration_ms":500}},
                         "output":{"format":pcm, "voice":"marin"}}}
     async with asyncio.timeout(8):
-        if json.loads(await peer.recv()).get("type") != "session.created":
+        try:
+            first = json.loads(await peer.recv())
+        except (ValueError, RecursionError):
+            raise VoiceError(1011) from None
+        if not isinstance(first, dict) or first.get("type") != "session.created":
             raise VoiceError(1011)
         await send(peer, {"type":"session.update","session":session})
         while True:
-            event = json.loads(await peer.recv())
+            try:
+                event = json.loads(await peer.recv())
+            except (ValueError, RecursionError):
+                raise VoiceError(1011) from None
+            if not isinstance(event, dict):
+                raise VoiceError(1011)
             if event.get("type") == "session.updated":
-                cfg = event["session"]
-                if any(cfg["audio"][d]["format"] != pcm for d in ("input","output")):
+                try:
+                    cfg = event["session"]
+                    mismatch = any(cfg["audio"][d]["format"] != pcm for d in ("input","output"))
+                except (KeyError, TypeError):
+                    raise VoiceError(1011) from None
+                if mismatch:
                     raise VoiceError(1011)
                 break
             if event.get("type") == "error":
@@ -155,7 +168,12 @@ class Playback:
                               "content_index":self.content,"audio_end_ms":played})
 
     def acknowledge(self, text):
-        message = json.loads(text)
+        try:
+            message = json.loads(text)
+        except (ValueError, RecursionError):
+            raise VoiceError(1008) from None
+        if not isinstance(message, dict):
+            raise VoiceError(1008)
         millis = message.get("ms")
         if (self.cut is None or self.cut.done() or message.get("type") != "played"
                 or message.get("turn") != self.turn or type(millis) is not int

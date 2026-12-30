@@ -1,6 +1,5 @@
 """Authenticated loopback-only synthetic pilot; maintenance commands are offline."""
 import argparse,getpass,json,time
-from pathlib import Path
 from http.server import ThreadingHTTPServer
 from identity import Identity
 from migration import upgrade

@@ -30,7 +30,12 @@ class Lane:
 DEFAULT_LANES={'text':Lane(3,6,20,80,160_000,640_000), 'live':Lane(1,2,3,12,60_000,240_000)}
 
 def bytesize(value):
-    return len(json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8'))
+    # Deep/circular/NaN payloads are over budget, not a crash: callers
+    # compare against a limit and reject cleanly.
+    try:
+        return len(json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8'))
+    except (ValueError,TypeError,RecursionError):
+        return 1<<62
 
 def payload_units(payload,kind):
     # Exclude transport SDP; it is not model input. Output allowance counted as a

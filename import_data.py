@@ -36,7 +36,11 @@ def import_bundle(identity,class_id,bundle,*,commit=False):
             old=c.execute('SELECT * FROM questions WHERE id=?',(qid,)).fetchone()
             if old:
                 prev=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(qid,)).fetchone()
-                if tuple(old)[:5]!=fields or json.loads(old['accepted'])!=accepted or (json.loads(prev[0]) if prev else None)!=fmt:raise ValueError(f'Question conflict: {qid}; use a new ID')
+                try:
+                    same=json.loads(old['accepted'])==accepted and (json.loads(prev[0]) if prev else None)==fmt
+                except (ValueError,TypeError,RecursionError):
+                    same=False  # corrupt stored row: report as a conflict
+                if tuple(old)[:5]!=fields or not same:raise ValueError(f'Question conflict: {qid}; use a new ID')
                 result['questions_existing']+=1
             else:
                 c.execute('INSERT INTO questions VALUES(?,?,?,?,?,?)',(*fields,canonical(accepted)))
