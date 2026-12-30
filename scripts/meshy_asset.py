@@ -71,7 +71,9 @@ def _http(host, path, limit, *, key=None, body=None):
             _require(0 < len(data) <= limit and (length is None or len(data) == int(length)),
                      "Incomplete or oversized response.")
             delay = response.getheader("Retry-After", "")
-            return data, int(delay) if re.fullmatch(r"[0-9]{1,6}", delay) else 5
+            # Clamp provider Retry-After: 0 would poll every second and
+            # an astronomical value would look like a hung studio.
+            return data, min(300, max(5, int(delay))) if re.fullmatch(r"[0-9]{1,6}", delay) else 5
 
 
 def _api(key, path, body=None):

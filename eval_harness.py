@@ -5,6 +5,7 @@ Human review packets contain synthetic prompts/replies and must be kept separate
 from __future__ import annotations
 import argparse, hashlib, json, math, random, statistics, tempfile, time
 from pathlib import Path
+import agent_runtime
 from assessment_eval import load_cases, evaluate
 from platform_core import BaselineAssessor, init, submit, review, db
 from tutor import ScriptedTutor, question_ask
@@ -84,19 +85,21 @@ def memory_checks(snapshot=learner_snapshot,planner=plan):
         p=planner(path,'eval-a');checks['plan_unassisted_followup']=p['next']['question_id']=='fresh-c'
         return checks
 
-def token_cost(usage,prices):
-    """Explicit rates in USD per million tokens; missing usage/rates means unknown."""
-    if not isinstance(usage,dict) or not isinstance(prices,dict):return None
-    i,o=usage.get('input_tokens'),usage.get('output_tokens')
-    detail=usage.get('input_tokens_details')
-    if not isinstance(detail,dict) or 'cached_tokens' not in detail:return None
-    cached=detail['cached_tokens']
-    if any(type(v) is not int or v<0 for v in (i,o,cached)) or cached>i:return None
-    if any(k not in prices or type(prices[k]) not in (int,float) or (type(prices[k]) is float and not math.isfinite(prices[k])) or prices[k]<0 for k in ('input','output','cached_input')):return None
-    return ((i-cached)*prices['input']+cached*prices['cached_input']+o*prices['output'])/1e6
+# Keep the existing public evaluator entry point on the same pricing rules.
+token_cost = agent_runtime.token_cost
+
+
+def _finite(v):
+    try:return math.isfinite(v)
+    except (TypeError,OverflowError):return False
 
 def percentile(values,p):
-    return sorted(values)[max(0,math.ceil(p*len(values))-1)] if values else None
+    if type(p) not in (int,float) or not _finite(p):return None
+    try:rows=sorted(v for v in values if type(v) in (int,float) and _finite(v))
+    except TypeError:return None
+    if not rows:return None
+    p=min(1,max(0,p))
+    return rows[max(0,math.ceil(p*len(rows))-1)]
 
 def summarize_tutor(rows):
     checked=[r for r in rows if r['check_required']]
@@ -201,7 +204,14 @@ def main(argv=None):
         cases=load_tutor_cases();grades=load_cases(GRADING,QUESTIONS)
         fp=digest({'cases':cases,'grades':grades,'taxonomy':json.loads(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
         if a['fixture_fingerprint']!=fp:raise ValueError('Current fixtures differ from reply runs')
-        if Path(args.packet).resolve()==Path(args.key).resolve() or Path(args.packet).exists() or Path(args.key).exists():raise ValueError('Separate new paths required')
-        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']));write(args.packet,packet);write(args.key,key)
+        destinations=[Path(args.packet).resolve(),Path(args.key).resolve()]
+        if len(set(destinations))!=2 or any(d.exists() or not d.parent.is_dir() for d in destinations):raise ValueError('Separate new paths in existing directories required')
+        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']))
+        # Never leave a packet without its key (or vice versa): a retry
+        # with the same paths would be blocked as "already exists".
+        try:
+            write(args.packet,packet);write(args.key,key)
+        except Exception:
+            Path(args.packet).unlink(missing_ok=True);Path(args.key).unlink(missing_ok=True);raise
     else:print(json.dumps(score_blind(read(args.key),read(args.ratings)),indent=2))
 if __name__=='__main__':main()

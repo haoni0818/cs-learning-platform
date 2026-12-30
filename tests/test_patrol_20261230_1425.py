@@ -51,19 +51,18 @@ class MetricsDayWindowTests(unittest.TestCase):
             self.assertEqual(event["day"], day)
         event = metrics.validate_event({"type": "today_view"},
                                        today=self.TODAY)
-        self.assertEqual(event["day"], metrics.today_shanghai())
+        self.assertEqual(event["day"], self.TODAY)
 
     def test_pure_validation_without_today_is_unchanged(self):
         event = metrics.validate_event(
             {"type": "today_view", "day": "2027-01-04"})
         self.assertEqual(event["day"], date(2027, 1, 4))
 
-    def test_route_passes_server_day_and_checks_week_format(self):
-        src = read("metrics.py")
-        self.assertIn("validate_event(item, today=today_shanghai())", src)
-        self.assertIn(
-            r're.fullmatch(r"[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])"',
-            src)
+    def test_redesign_week_requires_a_real_week_in_that_iso_year(self):
+        for valid in ("2026-W53", "2027-W01", "2027-W52"):
+            self.assertTrue(metrics.valid_week(valid), valid)
+        for invalid in ("0000-W01", "2026-W00", "2027-W1", "2027-W53", "2026-W54"):
+            self.assertFalse(metrics.valid_week(invalid), invalid)
 
     def test_corrupt_counters_file_is_rejected_not_crashing(self):
         for text in ('[1,2]', '"x"', '42', '{"version":2,"counters":{}}'):
@@ -126,7 +125,10 @@ class FrontendGuardTests(unittest.TestCase):
 
     def test_draft_restore_tolerates_shape_change(self):
         js = read("web", "editors.js")
-        self.assertIn("w.value=d.structured?.working||''", js)
+        # 17:55 patrol strengthened this to a typeof guard.
+        self.assertIn("w.value=typeof d.structured?.working==='string'"
+                      "?d.structured.working:''", js)
+        self.assertIn("typeof d.structured?.result==='string'", js)
         self.assertIn("d.structured?.outputs?.[i]?.[j]??''", js)
         self.assertIn("Array.isArray(d.structured?.nodes)", js)
         self.assertIn("Array.isArray(d.structured?.edges)", js)

@@ -25,7 +25,7 @@ window.Materials = (() => {
         !file.size || file.size>6*1024*1024) throw Error('Choose a PDF up to 6 MiB.');
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
-      reader.onerror=()=>reject(Error('Could not read this file.'));
+      reader.onerror=reader.onabort=()=>reject(Error('Could not read this file.'));
       reader.onload=()=>resolve(reader.result);
       reader.readAsDataURL(file.slice(0,file.size,'application/pdf'));
     });
@@ -133,6 +133,9 @@ window.Materials = (() => {
       try {
         const data=await api(root+'?chapter='+chapter+'&offset='+offset);
         if (seq!==version) return;
+        if (!data || typeof data !== 'object') throw Error('Resources unavailable');
+        if (!Array.isArray(data.items)) data.items=[];
+        if (!data.counts || typeof data.counts !== 'object') data.counts={};
         const state=JSON.stringify(data);
         if (background && state===lastList) return;
         lastList=state;
@@ -147,6 +150,8 @@ window.Materials = (() => {
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
+        const focusedId=background&&list.contains(document.activeElement)
+          ?document.activeElement.dataset?.material:null;
         list.replaceChildren();
         if (!data.items.length) {
           selected=null;
@@ -164,6 +169,8 @@ window.Materials = (() => {
           add(b,'small',(staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':
               row.is_read?'Read':'Unread')+(row.pdf_bytes?' · PDF':''),'mat-meta');
         }
+        if (focusedId) list.querySelector('[data-material="'+CSS.escape(focusedId)+'"]')
+          ?.focus({preventScroll:true});
         await show(selected,background);
       } catch (err) {
         if (seq===version) {lastList='';error(err);}
@@ -185,7 +192,7 @@ window.Materials = (() => {
         add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
         add(reader,'h2',row.title);
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB'),'mat-meta');
+        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {

@@ -26,7 +26,7 @@ def _load(path, digest):
 
 def question_pages(question_id, fingerprint, marks):
     """A missing, corrupt or stale supplement must leave the original view intact."""
-    if not os.getenv("SCHOOL_CATALOG") or not QUESTION_ID.fullmatch(question_id):
+    if not os.getenv("SCHOOL_CATALOG") or not isinstance(question_id,str) or not QUESTION_ID.fullmatch(question_id):
         return None
     try:
         path = Path(os.environ["SCHOOL_CATALOG"]).resolve(strict=True).with_suffix(".reading.json")

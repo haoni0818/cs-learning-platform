@@ -614,7 +614,7 @@ window.Insights=(()=>{
   function detail(g,right,focus=null){
     right.replaceChildren();
     const src=g.raw;
-    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' marks':'Student details');
+    node(right,'span','ix-kicker',src.question_id?'PAPER '+(src.question_id.split('_')[2]?.[0]||'?')+'  /  '+src.max_marks+' marks':'Student details');
     node(right,'h3','',g.title);
     if(src.question_id){
       node(right,'p','ix-sub',en(src.topic));
@@ -780,13 +780,16 @@ window.Insights=(()=>{
       }
     }
     return available.map(q=>{
-      const refs=links.get(q.id)||[];
-      const chapter=Number(/^chapter\s+([1-9]|1[0-9]|20)(?:\D|$)/i.exec(q.topic)?.[1]||0);
-      const type=(q.task_type||'').replaceAll('_',' ');
-      const [,session,component,num]=q.id.split('_');
-      const month=session[0]==='s'?'June':'November';
-      const title=month.slice(0,3)+' 20'+session.slice(1)+' · 9618/'+component+' · '+num.toUpperCase();
-      const words=[title,month,label(q.id),q.id,q.id.replaceAll('_',' '),en(q.topic),type,
+      const id=typeof q?.id==='string'?q.id:'';
+      const refs=links.get(id)||[];
+      const topic=typeof q?.topic==='string'?q.topic:'';
+      const chapter=Number(/^chapter\s+([1-9]|1[0-9]|20)(?:\D|$)/i.exec(topic)?.[1]||0);
+      const type=(typeof q?.task_type==='string'?q.task_type:'').replaceAll('_',' ');
+      const parsed=/^(?:9618_)?([sw])(\d\d)_(\d\d)_q(\d+)$/i.exec(id);
+      const month=parsed?(parsed[1].toLowerCase()==='s'?'June':'November'):'';
+      const title=parsed?month.slice(0,3)+' 20'+parsed[2]+' · 9618/'+parsed[3]+' · Q'+parsed[4]
+        :(label(id)||id||'Question');
+      const words=[title,month,label(id),id,id.replaceAll('_',' '),en(topic),type,
         ...refs.flatMap(r=>[r.name,r.focus])].join(' ').normalize('NFKC').toLowerCase();
       return {q,chapter,title,refs,words,type:type.charAt(0).toUpperCase()+type.slice(1)};
     });
@@ -800,8 +803,9 @@ window.Insights=(()=>{
       if(named&&primary!==Number(named[1]))return false;
       if(topic&&!refs.some(r=>r.key===topic))return false;
       if(!topic&&chapter&&primary!==chapter)return false;
-      return terms.every(term=>/^(?:(?:9618_)?[sw]\d\d_\d\d_)?q\d+$/.test(term)?
-        q.id===term||q.id.endsWith('_'+term):words.includes(term));
+      return terms.every(raw=>{const term=raw.replace(/^((?:(?:9618_)?[sw]\d\d_\d\d_)?q)0+(\d+)$/,'$1$2');
+        return /^(?:(?:9618_)?[sw]\d\d_\d\d_)?q\d+$/.test(term)?
+        q.id===term||q.id.endsWith('_'+term):words.includes(term);});
     });
   }
   async function compose(options){

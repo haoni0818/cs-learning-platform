@@ -6,7 +6,7 @@ The server uses the Responses API. The default model is `gpt-6-luna`. Set `OPENA
 
 The platform uses `none` reasoning effort for text tutoring with Luna and `low` for structured marking. If the school selects `gpt-6.2-sol` for `OPENAI_GRADING_MODEL` or `OPENAI_TEXT_MODEL`, the service uses `low` for that model. The server selects one model per task. Marking falls back to the text model if no separate marking model is configured.
 
-On 14 December 2026, a direct Responses API check used an original binary question. Luna gave a correct place-value hint in 3.75 seconds. In 2.68 seconds, it identified that only one of two answers was correct and returned a suggested mark of 1/2, a quotation and a hint category for checking the calculation. This was a single example. The check sent no school question bank material or student data. See the [evaluation record](eval_data/economy_model_checks.json).
+On 14 December 2026, a direct Responses API check used an original binary question. Luna gave a correct place-value hint in 3.75 seconds. In 2.68 seconds, it identified that only one of two answers was correct and returned a suggested mark of 1/2, a quotation and a hint category for checking the calculation. This was a single example. The check sent no school question bank material or student data. See the evaluation record (local record, not in this repository).
 
 ## What the server shares
 

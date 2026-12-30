@@ -75,6 +75,7 @@ function finish(call, message) {
   call.context.close().catch(() => {});
   start.disabled = false;
   stop.disabled = true;
+  if (document.activeElement === stop || document.activeElement === document.body) start.focus();
   question.disabled = false;
   token.disabled = false;
   consent.checked = consent.disabled = false;
@@ -121,6 +122,7 @@ form.addEventListener('submit', async event => {
   active = call;
   start.disabled = token.disabled = question.disabled = consent.disabled = true;
   stop.disabled = false;
+  stop.focus();
   state.textContent = 'Connecting to OpenAI Realtime…';
   call.timer = setTimeout(() => finish(call, 'Connection timed out.'), 20000);
   try {
@@ -139,6 +141,7 @@ form.addEventListener('submit', async event => {
       try {
         if (typeof data === 'string') {
           const control = JSON.parse(data);
+          if (!control || typeof control !== 'object' || Array.isArray(control)) return;
           if (control.type === 'audio_start') {
             call.turn = control.turn;
             call.timeline = [];
@@ -163,7 +166,8 @@ form.addEventListener('submit', async event => {
           return;
         }
         if (call.stopping) return;
-        const pcm = new Int16Array(data);
+        if (!(data instanceof ArrayBuffer)) return;
+        const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
         const buffer = context.createBuffer(1, pcm.length, 24000);
         const output = buffer.getChannelData(0);
         for (let i = 0; i < pcm.length; i++) output[i] = pcm[i] / 32768;

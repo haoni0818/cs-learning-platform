@@ -53,8 +53,12 @@ class Attempt:
 
 def load(path: str | Path) -> list[Attempt]:
     rows, seen = [], set()
-    with open(path, encoding='utf-8') as f:
-        for n, line in enumerate(f, 1):
+    with open(path, 'rb') as f:
+        for n, raw in enumerate(f, 1):
+            try:
+                line = raw.decode('utf-8')
+            except UnicodeDecodeError as e:
+                raise ValueError(f'line {n}: file is not valid UTF-8') from e
             if not line.strip():
                 continue
             try:
@@ -63,7 +67,8 @@ def load(path: str | Path) -> list[Attempt]:
                     raise ValueError('duplicate attempt_id')
                 seen.add(a.attempt_id)
                 rows.append(a)
-            except (ValueError, TypeError, AttributeError) as e:
+            except (ValueError, TypeError, AttributeError,
+                    OverflowError, RecursionError) as e:
                 raise ValueError(f'line {n}: {e}') from e
     return sorted(rows, key=lambda a: (timestamp(a.submitted_at), a.attempt_id))
 

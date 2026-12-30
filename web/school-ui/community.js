@@ -433,7 +433,7 @@ window.Community=(()=>{
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
   }
-  function reviewDate(iso){return new Date(iso.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
+  function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);
@@ -992,6 +992,7 @@ window.Community=(()=>{
     const drafts=new Map();
     for(const n of [title,body])n.addEventListener('input',()=>{agree.checked=false;});
     function choose(next){
+      const refocus=types.contains(document.activeElement);
       editor.pause();
       if(type!==next){
         drafts.set(type,[title.value,body.value]);
@@ -1000,6 +1001,7 @@ window.Community=(()=>{
       type=next;types.replaceChildren();target.replaceChildren();agree.checked=false;msg.textContent='';
       types.hidden=!!origin;
       if(!origin)for(const [k,v] of Object.entries(kinds))button(types,v,()=>choose(k),'co-filter').setAttribute('aria-pressed',k===type);
+      if(refocus)types.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
       const card=type==='flashcard';
       dialog.classList.toggle('cs-compose',card);
       preview.aside.hidden=!card;
@@ -1300,7 +1302,9 @@ window.Community=(()=>{
     dialog.onkeydown=e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
-      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();submit(e.key==='ArrowRight');}
+      // Arrow rating only from the card face or rating buttons: on
+      // Save/Helpful/Close an arrow key must not write a review.
+      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.closest('.co-flip,.co-again,.co-know')){e.preventDefault();submit(e.key==='ArrowRight');}
     };
     draw('');
   }
