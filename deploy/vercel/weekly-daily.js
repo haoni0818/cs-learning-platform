@@ -37,12 +37,28 @@ window.WeeklyDaily=(()=>{
     }
     return report;
   }
-  function recent(state,id,indices,after,today){
-    const recall=window.GuestRecall,wins=recall.wins(state,id);
-    // The signed-number transfer is an 8-bit operation. In the other
-    // banks only the allowlisted variants test this particular task.
-    if(id<24?recall.mastered(state,id,indices[0]):
-       wins.length===recall.target&&wins.every(i=>indices.includes(i)))return [];
+  // A teacher can return old work after the learner has already improved.
+  // Require a newer submission and a dated, completed set of independent
+  // passes on the same task. An undated wins list alone cannot show this.
+  function newerLoss(course,row,state,id,indices,today){
+    const prior=state.reviews?.[id],target=window.GuestRecall.target;
+    if(!Number.isInteger(row.submittedDay)||row.submittedDay>row.returnedDay||
+       !Number.isInteger(prior?.day)||prior.day<0||prior.day>=row.submittedDay||
+       prior.due!==null||prior.stage!==target||prior.independent!==target||
+       !indices.includes(prior.sourceItem)||!indices.includes(prior.lastItem))return false;
+    const passes=prior.passes??prior.used;
+    if(!Array.isArray(passes)||passes.length!==target||new Set(passes).size!==target||
+       passes.includes(prior.sourceItem)||!passes.includes(prior.lastItem)||
+       !passes.every(i=>indices.includes(i)))return false;
+    if(Object.values(state.sessions||{}).some(run=>!run?.cards&&
+       run?.ids?.slice(run.results?.length??0).includes(id)))return false;
+    // One check only. Count even the submission date for this exclusion,
+    // since a Daily date alone cannot establish the order of the attempts.
+    const start=Math.max(today-6,row.submittedDay);
+    return evidence(course,row.key,state,start-1,today)?.status==='none';
+  }
+  function recent(state,id,indices,after,today,wins){
+    const recall=window.GuestRecall;
     const held=recall.chapterHolds?.(state,id,today)??[];
     const seen=new Set([state.recent?.[id],...wins,...held]);
     const checked=state.checkSeen?.[id];
@@ -62,6 +78,8 @@ window.WeeklyDaily=(()=>{
     if(prior){
       seen.add(prior.sourceItem);
       seen.add(prior.lastItem);
+      if(Array.isArray(prior.used))for(const i of prior.used)seen.add(i);
+      if(Array.isArray(prior.passes))for(const i of prior.passes)seen.add(i);
     }
     for(const m of state.skillMisses?.[id]||[])if(!m.corrected)seen.add(m.index);
     for(const run of Object.values(state.sessions||{})){
@@ -99,6 +117,7 @@ window.WeeklyDaily=(()=>{
       ready.push({row,recheck:report.status==='independent'});
     }
     ready.sort((a,b)=>Number(a.recheck)-Number(b.recheck));
+    let confirmation=null;
     for(const {row} of ready){
       for(const {id,indices} of bank.targets(course,row.key)){
         const items=topics[topic(id)]?.skills[id%4]?.items;
@@ -106,10 +125,14 @@ window.WeeklyDaily=(()=>{
             state.reviews?.[id]?.due!=null||
             (Number.isInteger(held)&&window.GoalCard.cardsFor(id).includes(held)))continue;
         if(planned?.weekPoints?.includes(id)&&!lesson.includes(id))continue;
+        const recall=window.GuestRecall,wins=recall.wins(state,id);
+        const mastered=id<24?recall.mastered(state,id,indices[0]):
+          wins.length===recall.target&&wins.every(i=>indices.includes(i));
+        if(mastered&&(confirmation||!newerLoss(course,row,state,id,indices,today)))continue;
         // This suggestion pins the item before the player rotates variants.
         // Leave the final unseen prompt for its delayed chapter check. An
         // already seen substitute would not be a fresh homework example.
-        const available=recent(state,id,indices,row.returnedDay,today).filter(i=>items[i]?.prompt&&
+        const available=recent(state,id,indices,row.returnedDay,today,wins).filter(i=>items[i]?.prompt&&
           (window.ChapterReview?.practiceIndex?.(state,id,today,topics,i,{daily:true})??i)===i);
         if(!available.length)continue;
         const matches=other=>topic(other)===topic(id);
@@ -123,10 +146,12 @@ window.WeeklyDaily=(()=>{
           ids.findLastIndex(n=>matches(n)&&ok(n)):ids.findLastIndex(ok);
         if(slot<0||!ok(ids[slot]))continue;
         const index=available[(today+id+(state.tries?.[id]||0))%available.length];
-        return {id,index,slot,reason:'Week '+row.week+' · Q'+row.number+' · Homework review'};
+        const choice={id,index,slot,reason:'Week '+row.week+' · Q'+row.number+' · Homework review'};
+        if(!mastered)return choice;
+        confirmation=choice;
       }
     }
-    return null;
+    return confirmation;
   }
   return Object.freeze({choose,eligible,evidence,identify:bank.identify,supports:bank.supports,expectedMarks:bank.expectedMarks});
 })();
