@@ -109,7 +109,7 @@ test('a class warm-up projects only a public topic ID and counts voluntary share
     assert.equal(link.rel,'noopener noreferrer');
     assert.match(link.textContent,/Project warm-up/);
   }
-  check('stack',/Stacks 2 of 3 still missed/);
+  check('stack',/Stacks 2 of 3 missed when shared/);
   el('class-sidebar').all().find(n=>n.dataset.section==='topics').onclick();
   const urls=()=>find('tbody').querySelectorAll('a').map(n=>n.href);
   assert.deepEqual(urls(),['stack','queue','trace'].map(id=>'./?v=99#topic/'+id));
@@ -139,7 +139,8 @@ test('one class-only topic refresh updates the warm-up, chart and table together
   await window.TeacherDashboard.refresh();
   go('topics');
   assert.equal(reads,1);
-  assert.match(text(),/2 of 2 still missed/);
+  assert.match(text(),/2 of 2 missed when shared/);
+  assert.match(text(),/Missed when shared/);
   assert.match(text(),/G11 · .*Shanghai/);
   assert.match(text(),/2 students shared voluntarily.*Do not use these counts as grades/);
   const numbers=()=>find('tbody').querySelectorAll('td').map(td=>td.textContent);
@@ -148,7 +149,7 @@ test('one class-only topic refresh updates the warm-up, chart and table together
   await reload();
   assert.deepEqual(numbers(),[2,0,0,'100%']);
   assert.equal(find('.td-warmup'),undefined);
-  assert.doesNotMatch(text(),/still missed/);
+  assert.doesNotMatch(text(),/2 of 2 missed when shared/);
   go('overview');
   assert.equal(find('.td-warmup'),undefined);
   go('topics');
@@ -160,11 +161,60 @@ test('one class-only topic refresh updates the warm-up, chart and table together
   window.ClassCloud.readTopicShares=async()=>{throw Error('private backend detail');};
   await reload();
   assert.match(text(),/Topic reports unavailable/);
-  assert.doesNotMatch(text(),/Topic performance|Project warm-up|No shared|private backend/);
+  assert.doesNotMatch(text(),/Shared topic results|Project warm-up|No shared|private backend/);
   window.ClassCloud.readTopicShares=async()=>[];
   await reload();
   assert.match(text(),/No shared results/);
-  assert.doesNotMatch(text(),/unavailable|Topic performance|Project warm-up/);
+  assert.doesNotMatch(text(),/unavailable|Shared topic results|Project warm-up/);
+});
+
+test('Topics keeps weekly losses separate from voluntary shares and reuses the selected class snapshot',async()=>{
+  for(const course of ['g11','g12']){
+    const {window,el,find,grade,calls}=dashboard('',true);
+    const day=window.TeacherMetrics.today(),reports=el('class-reports');
+    const go=id=>el('class-sidebar').all().find(n=>n.dataset.section===id).onclick();
+    const text=()=>reports.all().map(n=>n.textContent).join(' ');
+    let reads=0,shares=[];
+    window.ClassCloud.readTopicShares=async()=>shares;
+    window.ClassCloud.readGoals=async()=>Array.from('ABCDEFG',letter=>({
+      code:'CS-'+letter.repeat(8),course,daily:true,card:true
+    }));
+    window.TeacherHomeworkSeries.filter=()=>[];
+    window.TeacherHomeworkSeries.load=async()=>{
+      reads++;
+      return [2,3].map(week=>({course,week,year:2026,key:'2026-w'+week,title:'private title',
+        byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:week,below:week,max:5}]}));
+    };
+    if(course==='g12')grade(course);
+    await window.TeacherDashboard.refresh();
+    const loaded=reads;
+    calls.length=0;
+    assert.equal(reports.querySelectorAll('.td-reteach').length,1);
+    find('.student-link').onclick();
+    assert.equal(find('.td-reteach'),undefined);
+    go('topics');
+    assert.equal(reports.querySelectorAll('.td-reteach').length,1);
+    assert.match(text(),/Returned homework · 5-minute review.*Q3 5 marks 3 of 4 students lost marks/);
+    assert.match(text(),/4 of 5 latest submissions graded/);
+    assert.match(text(),/Students choose which Topic review results.*Daily three, flashcards and homework.*No shared results/);
+    assert.doesNotMatch(text(),/private title|CS-|Shared topic results/);
+    const old=find('.td-reteach'),picker=old.querySelector('select');
+    picker.value='2026-w2';picker.onchange();
+    shares=[{course,topics:{[course==='g11'?'stack':'gates']:{day,result:'first'}}}];
+    await find('.td-topic-refresh').onclick();
+    assert.equal(reads,loaded);
+    assert.equal(find('.td-reteach').querySelector('select').value,'2026-w2');
+    assert.match(text(),/Q2 5 marks 2 of 4 students lost marks.*Shared topic results/);
+    assert.deepEqual(find('tbody').querySelectorAll('td').map(td=>td.textContent),[1,0,0,'100%']);
+    assert.match(text(),/1 student shared voluntarily/);
+    assert.doesNotMatch(text(),/private title|CS-/);
+    old.querySelector('button').onclick();
+    assert.equal(calls.length,0);
+    find('.td-reteach').querySelector('button').onclick();
+    assert.deepEqual(calls,[['weekly',course,'2026-w2',undefined]]);
+    assert.equal(window.WeeklyTeacher.entry.reviewItem,2);
+    assert.equal(find('.td-reteach'),undefined);
+  }
 });
 
 test('late topic reads cannot replace a newer class snapshot or survive navigation, hiding or sign-out',async()=>{
@@ -271,7 +321,7 @@ test('class review shows the graded denominator and opens only the chosen class 
 });
 
 test('Week 1 shows the exact printed reference or G12 task and avoids opening an individual submission',async()=>{
-  for(const course of ['g11','g12']){
+  for(const course of ['g11','g12'])for(const page of ['overview','topics']){
     const {window,find,el,grade}=dashboard('');
     window.ClassCloud.paperMaxima={'9618_s24_13_q1':9,'9618_w22_13_q9':4};
     window.G12Week={items:[{}, {topic:'Python OOP',title:'Setter',marks:5}]};
@@ -279,6 +329,7 @@ test('Week 1 shows the exact printed reference or G12 task and avoids opening an
       byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:2,below:3,max:course==='g11'?4:5}]}];
     if(course==='g12')grade(course);
     await window.TeacherDashboard.refresh();
+    if(page==='topics')el('class-sidebar').all().find(n=>n.dataset.section==='topics').onclick();
     const card=find('.td-reteach');
     const text=card.all().map(n=>n.textContent).join(' ');
     assert.match(text,course==='g11'?/Hexadecimal, denary and BCD · 9618\/13 · W22 · Q9 · 4 marks/:/Python OOP · Setter · 5 marks/);
