@@ -11,6 +11,7 @@ function dashboard(hash='#revision',realMetrics=false){
       append(child){this.children.push(child);},
       replaceChildren(){this.children=[];},
       all(){return this.children.flatMap(child=>[child,...child.all()]);},
+      contains(child){return this.all().includes(child);},
       querySelectorAll(q){return this.all().filter(child=>q.startsWith('.')?
         child.classList.contains(q.slice(1)):child.tagName===q.toUpperCase());},
       querySelector(q){return this.querySelectorAll(q)[0];},
@@ -32,13 +33,17 @@ function dashboard(hash='#revision',realMetrics=false){
     WeeklyTeacher:{editing(){return !!this.dirty;},reset(){this.grade=null;},
       start(grade,entry){this.grade=grade;this.entry=entry;calls.push(['weekly',grade,entry?.key,entry?.revision]);}}
   };
-  const document={createElement:node,createElementNS:(_,tag)=>node(tag),getElementById:el};
+  const document={createElement:node,createElementNS:(_,tag)=>node(tag),getElementById:el,
+    querySelector:el,
+    addEventListener(key,handler){events[key]=handler;}};
   const scopes=[];
+  let offset=0;
+  class Clock extends Date {static now(){return Date.now()+offset;}}
   window.TeacherTopics={setCourse:grade=>scopes.push('topics-'+grade)};
   window.TeacherGoals={setCourse:grade=>scopes.push('goals-'+grade)};
   for(const file of ['g11-teacher-checks','g11-plan','g11-revision',...(realMetrics?['topic-catalog','teacher-metrics']:[]),'teacher-dashboard']){
     const source=readFileSync(__dirname+'/../deploy/vercel/'+file+'.js','utf8');
-    vm.runInNewContext(source,{window,document,location});
+    vm.runInNewContext(source,{window,document,location,Date:Clock});
   }
   window.TeacherDashboard.start();
   const picker=el('class-sidebar').querySelector('select');
@@ -46,7 +51,7 @@ function dashboard(hash='#revision',realMetrics=false){
   const tab=id=>el('class-reports').all().find(n=>n.dataset.tab===id);
   const week=n=>{const w=find('select');w.value=String(n);w.onchange();};
   const grade=value=>{picker.value=value;picker.onchange();};
-  return {window,calls,location,find,tab,week,grade,events,picker,el,scopes};
+  return {window,calls,location,find,tab,week,grade,events,picker,el,scopes,document,advance:ms=>{offset+=ms;}};
 }
 
 test('the class picker scopes both details and the main chart before any delayed responses',async()=>{
@@ -115,6 +120,102 @@ test('a class warm-up projects only a public topic ID and counts voluntary share
   check('floating',/Recheck · Floating-point numbers 2 of 2 corrected/);
   assert.deepEqual(urls(),['./?v=99#topic/floating']);
   assert.equal(reads,2);
+});
+
+test('one class-only topic refresh updates the warm-up, chart and table together without rereading homework',async()=>{
+  const {window,find,el}=dashboard('',true);
+  const day=window.TeacherMetrics.today();
+  const go=id=>el('class-sidebar').all().find(n=>n.dataset.section===id).onclick();
+  const text=()=>el('class-reports').all().map(n=>n.textContent).join(' ');
+  const reload=()=>find('.td-topic-refresh').onclick();
+  let goals=0,weeks=0,result='retry',reads=0;
+  window.ClassCloud.readGoals=async()=>{goals++;return [];};
+  window.TeacherHomeworkSeries.load=async()=>{weeks++;return [];};
+  window.ClassCloud.readTopicShares=async opts=>{
+    assert.equal(opts.classOnly,true);
+    reads++;
+    return [1,2].map(()=>({course:'g11',topics:{stack:{day,result}}}));
+  };
+  await window.TeacherDashboard.refresh();
+  go('topics');
+  assert.equal(reads,1);
+  assert.match(text(),/2 of 2 still missed/);
+  assert.match(text(),/G11 · .*Shanghai/);
+  assert.match(text(),/2 students shared voluntarily.*Do not use these counts as grades/);
+  const numbers=()=>find('tbody').querySelectorAll('td').map(td=>td.textContent);
+  assert.deepEqual(numbers(),[0,0,2,'0%']);
+  result='first';
+  await reload();
+  assert.deepEqual(numbers(),[2,0,0,'100%']);
+  assert.equal(find('.td-warmup'),undefined);
+  assert.doesNotMatch(text(),/still missed/);
+  go('overview');
+  assert.equal(find('.td-warmup'),undefined);
+  go('topics');
+  result='corrected';
+  await reload();
+  assert.match(text(),/Recheck · Stacks 2 of 2 corrected/);
+  assert.deepEqual(numbers(),[0,2,0,'0%']);
+  assert.deepEqual([reads,goals,weeks],[3,1,1]);
+  window.ClassCloud.readTopicShares=async()=>{throw Error('private backend detail');};
+  await reload();
+  assert.match(text(),/Topic reports unavailable/);
+  assert.doesNotMatch(text(),/Topic performance|Project warm-up|No shared|private backend/);
+  window.ClassCloud.readTopicShares=async()=>[];
+  await reload();
+  assert.match(text(),/No shared results/);
+  assert.doesNotMatch(text(),/unavailable|Topic performance|Project warm-up/);
+});
+
+test('late topic reads cannot replace a newer class snapshot or survive navigation, hiding or sign-out',async()=>{
+  for(const action of ['full','switch','hide','leave','logout']){
+    const {window,el,find,events,grade,document}=dashboard('',true);
+    const day=window.TeacherMetrics.today();
+    const stale=[1,2].map(()=>({course:'g11',topics:{stack:{day,result:'retry'}}}));
+    window.TeacherHomeworkSeries.load=async()=>[];
+    await window.TeacherDashboard.refresh();
+    const go=id=>el('class-sidebar').all().find(n=>n.dataset.section===id).onclick();
+    go('topics');
+    let finish;
+    window.ClassCloud.readTopicShares=()=>new Promise(done=>{finish=done;});
+    const past=find('.td-topic-refresh').onclick();
+    assert.ok(find('.td-topic-refresh').disabled);
+    window.ClassCloud.readTopicShares=async()=>[];
+    if(action==='full')await window.TeacherDashboard.refresh();
+    if(action==='switch'){grade('g12');await new Promise(resolve=>setImmediate(resolve));}
+    if(action==='leave'){go('overview');go('topics');}
+    if(action==='hide'){
+      document.hidden=true;events.visibilitychange();
+      document.hidden=false;events.visibilitychange();
+    }
+    if(action==='logout')window.TeacherDashboard.reset();
+    finish(stale);await past;
+    assert.equal(find('.td-warmup'),undefined);
+    if(action==='logout')assert.equal(find('.td-topic-refresh'),undefined);
+    else assert.equal(find('.td-topic-refresh').disabled,false);
+  }
+});
+
+test('a topic review expires at Shanghai midnight even with a refresh in flight',async()=>{
+  const {window,el,find,advance}=dashboard('',true);
+  const day=window.TeacherMetrics.today();
+  const shares=[1,2].map(()=>({course:'g11',topics:{stack:{day,result:'retry'}}}));
+  let finish,expire;
+  window.setTimeout=fn=>{expire=fn;};
+  window.TeacherHomeworkSeries.load=async()=>[];
+  window.ClassCloud.readTopicShares=async()=>shares;
+  await window.TeacherDashboard.refresh();
+  el('class-sidebar').all().find(n=>n.dataset.section==='topics').onclick();
+  assert.ok(find('.td-warmup'));
+  window.ClassCloud.readTopicShares=()=>new Promise(done=>{finish=done;});
+  const past=find('.td-topic-refresh').onclick();
+  advance(86400000);
+  expire();
+  finish(shares);
+  await past;
+  assert.equal(find('.td-warmup'),undefined);
+  assert.equal(find('table'),undefined);
+  assert.match(el('class-reports').all().map(n=>n.textContent).join(' '),/new day has started in Shanghai/);
 });
 
 test('no warm-up for isolated misses, mixed retry and correction, private views or failed reads',async()=>{

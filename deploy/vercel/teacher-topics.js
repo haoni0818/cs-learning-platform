@@ -144,7 +144,13 @@ window.TeacherTopics = (() => {
     } else expire();
   });
   return Object.freeze({
-    start() { active = true; return refresh(); },
+    // The class dashboard already renders the topic table and chart from
+    // one snapshot. Only standalone teacher pages need this older panel.
+    start() {
+      active = !window.TeacherDashboard;
+      if (!active) { clear(); panel.open = false; panel.hidden = true; return; }
+      return refresh();
+    },
     setCourse(course) {
       if (course === selected) return;
       clear(); panel.open = false;

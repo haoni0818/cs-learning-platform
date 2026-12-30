@@ -57,6 +57,7 @@ window.TeacherDashboard=(()=>{
   let started=false,generation=0,course='g11',page='overview',person=null,scope,nav,tab='first',data,loading=false;
   let checkedAt=0,metric='rate',selectedWeek=null,planQuestion=null,reviewKey=null;
   let register={},firstRosters=null,goalsCheckedAt=0;
+  let topicRequest=0,topicExpiry;
   const hasPlan=()=>course==='g11'&&!!window.G11Revision;
   const inPlan=()=>hasPlan()&&page==='homework'&&tab==='revision';
   function syncRoute(){
@@ -66,6 +67,7 @@ window.TeacherDashboard=(()=>{
   }
   function reset(){
     window.PastPapers?.stop();
+    topicRequest++;window.clearTimeout?.(topicExpiry);
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
     page='overview';tab='first';metric='rate';register={};firstRosters=null;planQuestion=reviewKey=null;
     if(!side)return;
@@ -163,16 +165,20 @@ window.TeacherDashboard=(()=>{
     return ['#paper-card-teacher','#p3-round-teacher'].includes(location.hash)?'g12':'g11';
   }
   const activityView=()=>['overview','daily','cards','attendance','students'].includes(page);
+  async function readTopics(grade){
+    const rows=await window.ClassCloud.readTopicShares({classOnly:true});
+    return Array.isArray(rows)?rows.filter(row=>row?.course===grade):null;
+  }
   function prepare(grade=initialGrade(),activityOnly=false){
-    const cloud=window.ClassCloud;
+    const cloud=window.ClassCloud,day=M.today();
     // No DOM writes or shared state. Failed sign-in checks can discard this
     // batch, including any late failures, without publishing a report.
     const ready=Promise.allSettled([
       async()=>cloud.readGoals({dates:true,classOnly:true,steps:true}),
-      async()=>activityOnly?data.args.shares:cloud.readTopicShares({classOnly:true}),
+      async()=>activityOnly?data.args.shares:readTopics(grade),
       async()=>A?.read(grade)
     ].map(read=>read()));
-    return {grade,ready};
+    return {grade,day,ready};
   }
   // The 90-second classroom poll must update check-ins even when the
   // heavier assignment history is still fresh. Keep the existing pause rules.
@@ -191,8 +197,9 @@ window.TeacherDashboard=(()=>{
       const [g,s,a]=await batch.ready;
       if(!current())return;
       const goals=g.value||null;
+      const shares=()=>batch.day===M.today()?s.value??null:null;
       if(!data&&goals){
-        const args={course:grade,goals,shares:s.value||null};
+        const args={course:grade,goals,shares:shares()};
         data={args,weeks:null,pending:true,goals:true,base:M.summary(args),attendance:a.value};
         draw(false);
       }
@@ -203,7 +210,7 @@ window.TeacherDashboard=(()=>{
       const weeks=Array.isArray(snapshot)&&snapshot.every(w=>w?.course===grade)?snapshot:null;
       const codes=weeks?.[0]?Object.keys(weeks[0].byCode):a.value?.rows.map(r=>r.code)||[];
       const fallback=codes.map(code=>({code,course:grade,card:false,daily:false}));
-      const args={course:grade,goals:goals||fallback,shares:s.value||null};
+      const args={course:grade,goals:goals||fallback,shares:shares()};
       data={args,weeks,goals:!!goals,base:M.summary(args),attendance:a.value};
       goalsCheckedAt=Date.now();
       if(!activityOnly)checkedAt=goalsCheckedAt;
@@ -249,7 +256,6 @@ window.TeacherDashboard=(()=>{
     }
     if(page==='daily'&&course==='g12')showTool('p3-round-teacher');
     if(page==='cards'&&course==='g12')showTool('paper-card-teacher');
-    if(page==='topics')showTool('teacher-topics');
     if(page==='community'){showTool('question-review',true);showTool('feedback');}
     if(page==='reports'){showTool('p3-insights');showTool('teacher-goals');}
     for(const n of tools.children){
@@ -567,7 +573,7 @@ window.TeacherDashboard=(()=>{
     link.setAttribute('aria-label','Project warm-up · '+t.name);
   }
   function performance(host,m){
-    if(!m.shared)return goals(host,m);
+    if(!m.shared||m.today!==M.today())return goals(host,m);
     const card=section(host,'Topic performance',page==='topics'?null:'Topics',()=>go('topics'));
     const key=add(card,'div','td-legend');
     legend(key,'green','First try');legend(key,'violet','After correction');
@@ -719,8 +725,39 @@ window.TeacherDashboard=(()=>{
       add(tr,'td','',w.checked?w.demonstrated?'Demonstrated':'Needed practice':'—');
     }
   }
+  // The chart, suggested warm-up and table use one voluntary snapshot.
+  // Refresh only that snapshot without refetching homework or check-ins.
+  async function refreshTopics(control){
+    if(!live()||page!=='topics'||loading||!data||document.hidden||control.disabled||control.isConnected===false)return;
+    const token=generation,request=++topicRequest,day=M.today();
+    control.disabled=true;
+    const shares=await readTopics(course).catch(()=>null);
+    control.disabled=false;
+    if(!live()||page!=='topics'||request!==topicRequest||token!==generation||document.hidden)return;
+    if(day===M.today()&&data.base.today===day){
+      const args={...data.args,shares};
+      data={...data,args,base:M.summary(args)};
+    }
+    const focused=document.activeElement===control;
+    draw(false);
+    if(focused)reports.querySelector('.td-topic-refresh')?.focus({preventScroll:true});
+  }
+  document.addEventListener?.('visibilitychange',()=>{
+    if(document.hidden)topicRequest++;
+    else if(live()&&page==='topics'&&data&&(data.base.today!==M.today()||
+      !loading&&reports.querySelector('.td-topic-refresh')?.disabled))draw(false);
+  });
   function topicList(m){
     const card=section(reports,'Topics to revisit');
+    if(m.today!==M.today())return hint(card,'A new day has started in Shanghai. Refresh class for the latest reports.');
+    const reload=button(card.querySelector('.td-row'),'td-link td-topic-refresh','Refresh',()=>refreshTopics(reload));
+    reload.setAttribute('aria-label','Refresh topic review');
+    reload.disabled=loading;
+    const untilMidnight=(m.today+1)*86400000-28800000-Date.now();
+    topicExpiry=window.setTimeout?.(()=>{if(live()&&page==='topics')draw(false);},Math.max(0,untilMidnight));
+    const range=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+      .formatRange((m.today-6)*86400000,m.today*86400000);
+    hint(card,course.toUpperCase()+' · '+range+' · Shanghai');
     const topics=sharedTopics(m);
     if(!topics.length)return hint(card,m.topics?.length===0?'No shared results in the last seven days.':'Topic reports unavailable.');
     const body=table(card,['Topic','First try','Corrected','Still missed','First-try rate']);
@@ -731,7 +768,7 @@ window.TeacherDashboard=(()=>{
       for(const key of ['first','corrected','retry'])add(row,'td',key==='retry'&&t.retry?'td-pending':'',t[key]);
       add(row,'td','td-num',pct(100*t.first/t.total));
     }
-    hint(card,'Latest voluntary shares from '+word(m.shared,'student')+' in the last 7 days. Individual identities are not available.');
+    hint(card,word(m.shared,'student')+' shared voluntarily. Only the latest result per student and topic counts. Do not use these counts as grades.');
   }
   function tabs(rows){
     const bar=add(reports,'div','td-tabs');
@@ -774,6 +811,7 @@ window.TeacherDashboard=(()=>{
     if(window.ClassCloud.includesTest)hint(reports,'Marking tools include test accounts. Class charts exclude them.');
   }
   function draw(changed){
+    topicRequest++;window.clearTimeout?.(topicExpiry);
     // A dashboard poll must not dismiss an open teacher review.
     if(!changed&&page==='community'&&reports.querySelector('.td-class-profiles[open]')){
       reports.dataset.loaded=loading?'no':'yes';
@@ -839,7 +877,7 @@ window.TeacherDashboard=(()=>{
       }
     }else if(page==='students')studentList(m,rows);
     else if(page==='topics'){
-      if(m.shared)performance(reports,m);
+      if(m.shared&&m.today===M.today())performance(reports,m);
       topicList(m);
     }else{
       const key=page==='cards'?'card':'daily';

@@ -48,8 +48,18 @@ function fixture() {
   const hide=hidden=>{document.hidden=hidden;document.listeners.visibilitychange();};
   const open=()=>{api.start();toggle(true);return api.refresh();};
   const clock=iso=>{now=Date.parse(iso);};
-  return {api,cloud,panel,timers,toggle,hide,open,clock};
+  return {api,cloud,panel,timers,toggle,hide,open,clock,window};
 }
+
+test('dashboard pages never fetch or show a second topic snapshot',async()=>{
+  const {api,cloud,panel,open,window}=fixture();
+  window.TeacherDashboard={};
+  await open();
+  await api.refresh();
+  assert.equal(cloud.calls,0);
+  assert.equal(panel.hidden,true);
+  assert.equal(panel.find('table').length,0);
+});
 
 test('reads on demand and projects only a catalog topic, with the most missed first in each grade', async()=>{
   const {api,cloud,panel,toggle,hide,open}=fixture();
