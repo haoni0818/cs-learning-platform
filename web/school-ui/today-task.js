@@ -23,7 +23,8 @@ window.TodayTask=(()=>{
     if(!input||typeof input!=='object')input={};
     const context=input.context||{};
     const seen=new Set();
-    let rows=(Array.isArray(input.candidates)?input.candidates:[]).filter(c=>c&&PRIORITY[c.kind]&&c.title)
+    let rows=(Array.isArray(input.candidates)?input.candidates:[])
+      .filter(c=>c&&typeof c==='object'&&Object.hasOwn(PRIORITY,c.kind)&&typeof c.title==='string'&&c.title)
       .map((c,i)=>({...c,order:i,priority:PRIORITY[c.kind]}))
       .filter(c=>{const key=c.kind+':'+(c.id??c.title);if(seen.has(key))return false;seen.add(key);return true;})
       .sort((a,b)=>a.priority-b.priority||a.order-b.order);
@@ -42,11 +43,12 @@ window.TodayTask=(()=>{
         c={...c,reason:'Independent check this week — a new question, no hints, checks the correction stuck.',
           verify:c.verify||'Passing moves this skill to a later week; missing brings it back next week.'};
       }
+      const text=(v,fallback)=>typeof v==='string'&&v?v:fallback;
       return {...c,
-      reason:c.reason||DEFAULTS[c.kind].reason,
-      etaMinutes:c.etaMinutes??DEFAULTS[c.kind].eta,
-      verify:c.verify||DEFAULTS[c.kind].verify,
-      cta:c.cta||DEFAULTS[c.kind].cta};};
+      reason:text(c.reason,DEFAULTS[c.kind].reason),
+      etaMinutes:Number.isFinite(c.etaMinutes)&&c.etaMinutes>=0?c.etaMinutes:DEFAULTS[c.kind].eta,
+      verify:text(c.verify,DEFAULTS[c.kind].verify),
+      cta:text(c.cta,DEFAULTS[c.kind].cta)};};
     const primary=fill(rows[0]||null);
     // Up-next queue: never repeat the main card. Daily/cards appear at
     // most once across card+queue; homework/verification may queue up.
@@ -105,6 +107,8 @@ window.TodayTask=(()=>{
   const METRIC_TASK={homework:'homework',followup:'correction',
     verification:'delayed_check',daily:'daily',cards:'flashcards',explore:'other'};
   function render(host,result,onOpen,options={}){
+    if(!result||typeof result!=='object')result={state:'empty'};
+    if(!options||typeof options!=='object')options={};
     // A re-plan of the same Today view (async homework arriving) is
     // not a new view for metrics.
     if(!options.skipViewMetric)window.CSMetrics?.todayView();
@@ -114,31 +118,33 @@ window.TodayTask=(()=>{
     const card=add(host,'section','tt-card');
     card.dataset.state=result.state;
     card.setAttribute('aria-label','Today’s main task');
-    const p=result.primary;
+    const p=result.primary&&typeof result.primary==='object'?result.primary:null;
     if(!p){
-      const copy=STATE_COPY[result.state]||STATE_COPY.empty;
-      add(card,'p','tt-kicker','Today'+(result.progress?' · '+result.progress:''));
+      const copy=Object.hasOwn(STATE_COPY,result.state)?STATE_COPY[result.state]:STATE_COPY.empty;
+      add(card,'p','tt-kicker','Today'+(typeof result.progress==='string'&&result.progress?' · '+result.progress:''));
       add(card,'h2','tt-title',copy.title);
-      add(card,'p','tt-reason',result.nextVerify?
-        'Tomorrow’s check: '+result.nextVerify+'.':copy.reason);
+      add(card,'p','tt-reason',typeof result.nextVerify==='string'&&result.nextVerify?
+        'Tomorrow’s check: '+result.nextVerify+'.':copy.reason||STATE_COPY.empty.reason);
       return card;
     }
-    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+' · one thing'+
-      (result.progress?' · '+result.progress:''));
+    add(card,'p','tt-kicker',((Object.hasOwn(STATE_COPY,result.state)?STATE_COPY[result.state]:null)?.prefix||'Now')+' · one thing'+
+      (typeof result.progress==='string'&&result.progress?' · '+result.progress:''));
     add(card,'h2','tt-title',p.title);
     add(card,'p','tt-reason',p.reason);
     const meta=add(card,'p','tt-meta');
-    add(meta,'span','tt-eta','About '+p.etaMinutes+' min');
+    add(meta,'span','tt-eta','About '+(Number.isFinite(p.etaMinutes)?p.etaMinutes:5)+' min');
     add(meta,'span','tt-verify',p.verify);
     const cta=add(card,'button','tt-cta',p.cta);
     cta.type='button';cta.dataset.kind=p.kind;
     if(p.id!=null)cta.dataset.task=p.id;
-    cta.onclick=()=>{window.CSMetrics?.primaryTaskClick(METRIC_TASK[p.kind]||'other');
+    cta.onclick=()=>{window.CSMetrics?.primaryTaskClick(Object.hasOwn(METRIC_TASK,p.kind)?METRIC_TASK[p.kind]:'other');
       window.CSMetrics?.firstAction();onOpen(p,cta);};
-    if(result.secondary.length){
+    const secondary=(Array.isArray(result.secondary)?result.secondary:[])
+      .filter(item=>item&&typeof item==='object');
+    if(secondary.length){
       add(card,'h3','tt-next-head','Up next');
       const list=add(card,'ul','tt-next');
-      for(const item of result.secondary){
+      for(const item of secondary){
         const li=add(list,'li','');
         const b=add(li,'button','tt-next-item');
         b.type='button';b.dataset.kind=item.kind;
@@ -146,12 +152,12 @@ window.TodayTask=(()=>{
         const words=add(b,'span','tt-next-words');
         add(words,'strong','',item.title);
         add(words,'small','',item.reason);
-        add(b,'small','tt-next-eta','About '+item.etaMinutes+' min');
+        add(b,'small','tt-next-eta','About '+(Number.isFinite(item.etaMinutes)?item.etaMinutes:5)+' min');
         b.setAttribute('aria-label',item.title+'. '+item.reason);
         b.onclick=()=>{window.CSMetrics?.firstAction();onOpen(item,b);};
       }
     }
-    if(result.deferred){
+    if(Number.isFinite(result.deferred)&&result.deferred>0){
       add(card,'p','tt-deferred',result.deferred+' more check'+(result.deferred===1?'':'s')+
         ' moved to later days so today stays doable.');
     }

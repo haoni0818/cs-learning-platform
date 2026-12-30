@@ -106,7 +106,7 @@ test('card trail hero survives missing next track and unknown kind', () => {
 
 test('paper filter section label fallback can actually trigger', () => {
   assert.match(school('paper-filter.js'),
-    /label: s\.code \+ ' · ' \+ \(DATA\.section_names\[s\.code\] \|\| s\.name\)/);
+    /label: s\.code \+ ' · ' \+ \(sectionName\(s\.code\) \|\| s\.name\)/);
 });
 
 test('mastery map chapter toggle exposes aria-expanded and aria-controls', () => {

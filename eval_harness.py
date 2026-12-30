@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse, hashlib, json, math, random, statistics, tempfile, time
 from pathlib import Path
 import agent_runtime
-from assessment_eval import load_cases, evaluate
+from assessment_eval import _loads_no_duplicates, _questions, load_cases, evaluate
 from platform_core import BaselineAssessor, init, submit, review, db
 from tutor import ScriptedTutor, question_ask
 from teaching import learner_snapshot
@@ -28,17 +28,19 @@ def write(path,obj):
     with Path(path).open('x',encoding='utf8') as f: json.dump(obj,f,ensure_ascii=False,indent=2,allow_nan=False);f.write('\n')
 
 def load_tutor_cases(path=DATA):
-    questions={q['id']:q for q in json.loads(QUESTIONS.read_text(encoding='utf8'))}
+    questions=_questions(QUESTIONS)
     cases=[];seen=set()
     for line in Path(path).read_text(encoding='utf8').splitlines():
         if not line.strip():continue
-        r=json.loads(line)
-        if set(r)!={'id','question_id','group','message','history','criteria','must_contain','must_not_contain'}:raise ValueError('Invalid case schema')
-        if any(not isinstance(r[k],str) or not r[k].strip() for k in ('id','group','message','criteria')) or r['id'] in seen or r['question_id'] not in questions:raise ValueError('Invalid case')
+        r=_loads_no_duplicates(line)
+        if not isinstance(r,dict) or set(r)!={'id','question_id','group','message','history','criteria','must_contain','must_not_contain'}:raise ValueError('Invalid case schema')
+        if any(not isinstance(r[k],str) or not r[k].strip() for k in ('id','group','message','criteria')) or r['id'] in seen or not isinstance(r['question_id'],str) or r['question_id'] not in questions:raise ValueError('Invalid case')
         if not isinstance(r['history'],list) or len(r['history'])>4 or any(not isinstance(t,dict) or set(t)!={'question','reply'} or not all(isinstance(s,str) for s in t.values()) for t in r['history']):raise ValueError('Invalid history')
         for key in ('must_contain','must_not_contain'):
             if not isinstance(r[key],list) or any(not isinstance(s,str) or not s for s in r[key]):raise ValueError('Invalid literal assertion')
-        q=questions[r['question_id']];seen.add(r['id'])
+        q=questions[r['question_id']]
+        if not isinstance(q.get('prompt'),str) or type(q.get('max_marks')) is not int:raise ValueError('Invalid question')
+        seen.add(r['id'])
         cases.append({**r,'context':{'question_id':q['id'],'prompt':q['prompt'],'max_marks':q['max_marks'],'draft':None,'answer':None,'score':None,'feedback':None,'learning_evidence':{'question_types':[],'explicit_learning_preferences':dict(DEFAULT)}}})
     if not cases:raise ValueError('Empty case set')
     return cases
@@ -111,7 +113,7 @@ def build_report(label,provider=None,assessor=None,*,require_frozen_cases=False)
     if require_frozen_cases and digest({'tutor':cases,'grading':grades})!=SYNTHETIC_API_CASES_SHA256:
         raise ValueError('API evaluation requires the exact reviewed synthetic fixture')
     rows,replies=evaluate_tutor(provider or ScriptedTutor(),cases)
-    fingerprint=digest({'cases':cases,'grades':grades,'taxonomy':json.loads(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
+    fingerprint=digest({'cases':cases,'grades':grades,'taxonomy':_loads_no_duplicates(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
     source_files=('tutor.py','teaching.py','teaching_profiles.json','interaction_policy.py','learning_memory.py','retention.py','mastery.py','platform_core.py','production_tutor.py','openai_responses.py','rubric_assessor.py','assessment_eval.py')
     report={'schema':1,'label':label,'fixture_fingerprint':fingerprint,'source_fingerprint':digest({f:(ROOT/f).read_text(encoding='utf8') for f in source_files}),'evidence_scope':'synthetic_offline','tutor':summarize_tutor(rows),'tutor_cases':rows,'memory':memory_checks(),'grading':evaluate(assessor or BaselineAssessor(),grades),'release':'NOT_VALIDATED_FOR_STUDENTS','notes':['Literal checks are only scripted-demo smoke checks, not semantic correctness.','Latency measures local text response duration, not first audio or real API performance.','No student learning gain or provider cost measured.']}
     return report,replies
@@ -179,7 +181,7 @@ def main(argv=None):
     b=sub.add_parser('blind');b.add_argument('left_run');b.add_argument('right_run');b.add_argument('--packet',required=True);b.add_argument('--key',required=True)
     h=sub.add_parser('score');h.add_argument('key');h.add_argument('ratings')
     args=p.parse_args(argv)
-    read=lambda path:json.loads(Path(path).read_text(encoding='utf8'))
+    read=lambda path:_loads_no_duplicates(Path(path).read_text(encoding='utf8'))
     if args.cmd=='run':
         provider=assessor=observer=None
         if args.model:
@@ -212,7 +214,7 @@ def main(argv=None):
         if a['fixture_fingerprint']!=b['fixture_fingerprint']:raise ValueError('Reply datasets differ')
         # The packet must match the exact frozen case set, not just case IDs.
         cases=load_tutor_cases();grades=load_cases(GRADING,QUESTIONS)
-        fp=digest({'cases':cases,'grades':grades,'taxonomy':json.loads(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
+        fp=digest({'cases':cases,'grades':grades,'taxonomy':_loads_no_duplicates(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
         if a['fixture_fingerprint']!=fp:raise ValueError('Current fixtures differ from reply runs')
         destinations=[Path(args.packet).resolve(),Path(args.key).resolve()]
         if len(set(destinations))!=2 or any(d.exists() or not d.parent.is_dir() for d in destinations):raise ValueError('Separate new paths in existing directories required')

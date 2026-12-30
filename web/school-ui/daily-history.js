@@ -9,6 +9,7 @@ window.DailyHistory=(()=>{
     const parsed=typeof day==='string'?new Date(day+'T00:00:00Z'):new Date(NaN);
     return Number.isNaN(parsed.getTime())?'—':parsed.toLocaleDateString('en-GB',{...options,timeZone:'UTC'});
   };
+  const count=v=>Number.isFinite(v)?Math.min(3,Math.max(0,Math.trunc(v))):0;
   const add=(host,tag,cls='',text)=>{
     const n=document.createElement(tag);
     if(cls)n.className=cls;
@@ -80,7 +81,7 @@ window.DailyHistory=(()=>{
     function dayStrip(data){
       const focused=dates.contains(document.activeElement);
       observer?.disconnect();dates.replaceChildren();
-      const days=(Array.isArray(data.days)?data.days:[]).filter(d=>d&&d.attempted>0);
+      const days=(Array.isArray(data.days)?data.days:[]).filter(d=>d&&typeof d==='object'&&d.attempted>0);
       if(!days.length)return;
       const step=dir=>list.scrollBy({left:dir*list.clientWidth});
       const prev=button(dates,'dh-scroll','',()=>step(-1));
@@ -93,7 +94,7 @@ window.DailyHistory=(()=>{
         b.dataset.day=d.day;
         b.tabIndex=-1;
         b.setAttribute('aria-label',date(d.day,{weekday:'long',day:'numeric',month:'long'})+
-          ', '+d.completed+' of 3 passed');
+          ', '+count(d.completed)+' of 3 passed');
         b.setAttribute('aria-pressed',String(d.day===data.selected));
         add(b,'small','',d.day===data.today?'Today':date(d.day,{weekday:'short'}));
         add(b,'strong','',date(d.day));
@@ -118,19 +119,21 @@ window.DailyHistory=(()=>{
     }
     function version(host,item,today,linked){
       const article=add(host,'article','dh-version');
-      article.dataset.round=item.round;
+      const round=Number.isFinite(item.round)&&item.round>0?Math.trunc(item.round):1;
+      const attempts=Number.isFinite(item.attempts)&&item.attempts>0?Math.trunc(item.attempts):1;
+      article.dataset.round=round;
       const label=add(article,'div','dh-skill');
       const skill=item.label===item.topic?topic(item.topic):item.label;
-      if(item.round>1||item.status==='replaced')add(label,'span','','Version '+item.round);
+      if(round>1||item.status==='replaced')add(label,'span','','Version '+round);
       if(skill!==topic(item.topic))add(label,'strong','',skill);
-      if(item.status==='replaced')add(label,'small','','Replaced after '+item.attempts+' tries');
-      else if(item.attempts>1)add(label,'small','','Corrected on retry');
-      else if(item.status==='passed'&&item.round>1)add(label,'small','','Correct');
+      if(item.status==='replaced')add(label,'small','','Replaced after '+attempts+' tries');
+      else if(attempts>1)add(label,'small','','Corrected on retry');
+      else if(item.status==='passed'&&round>1)add(label,'small','','Correct');
       const stem=typeof item.stem==='string'?item.stem:typeof item.prompt==='string'?item.prompt:'';
       add(article,'p','dh-prompt'+(stem.includes('\n')?' dh-code':''),stem);
       if(item.stem&&Array.isArray(item.options)&&item.options.length){
         const options=add(article,'ol','dh-options');
-        for(const choice of item.options)add(options,'li','',choice);
+        for(const choice of item.options)if(typeof choice==='string')add(options,'li','',choice);
       }
       // A past version can match an open teacher question. Apply the release
       // decision to the entire solution, including reminders and review links.
@@ -141,7 +144,7 @@ window.DailyHistory=(()=>{
       }
       const work=add(article,'div','dh-work');
       add(work,'strong','','Worked solution');
-      add(work,'p','',item.worked);
+      add(work,'p','',typeof item.worked==='string'?item.worked:'');
       window.MistakeGuide?.recap(article,item.reminder);
       const r=item.review;
       const key=JSON.stringify([item.topic,item.skill]);
@@ -150,7 +153,7 @@ window.DailyHistory=(()=>{
         const link=button(article,'dh-review','',()=>showBook(r));
         icon(link,'book-2');
         const copy=add(link,'span');
-        const related=item.status==='passed'&&item.attempts===1;
+        const related=item.status==='passed'&&attempts===1;
         const schedule=reviewText(r,today);
         add(copy,'strong','',related?'Related review':'Mistakes');
         add(copy,'small','',schedule);
@@ -161,7 +164,7 @@ window.DailyHistory=(()=>{
     function group(data,step,items,id){
       const last=items.at(-1);
       const passed=last.status==='passed';
-      const state=passed?(last.round===1&&last.attempts===1?'First try':'Corrected'):
+      const state=passed?((!Number.isFinite(last.round)||last.round===1)&&(!Number.isFinite(last.attempts)||last.attempts===1)?'First try':'Corrected'):
         data.selected===data.today?'In progress':'Unfinished';
       const panel=add(body,'details','dh-step');
       panel.name='daily-history-step';
@@ -178,7 +181,7 @@ window.DailyHistory=(()=>{
         more.replaceChildren();
         if(!info)return;
         const before=info.before_round;
-        const buttonText='Earlier versions · '+info.remaining;
+        const buttonText='Earlier versions · '+(Number.isFinite(info.remaining)?Math.max(0,Math.trunc(info.remaining)):0);
         const earlier=button(more,'dh-earlier',buttonText,async()=>{
           if(!live(id)||earlier.disabled)return;
           earlier.disabled=true;earlier.textContent='Loading…';
@@ -186,13 +189,13 @@ window.DailyHistory=(()=>{
             const params=new URLSearchParams({day:data.selected,step,before_round:before});
             const result=await api(endpoint+'?'+params);
             if(!live(id))return;
-            if(result.selected!==data.selected||result.today!==data.today)return load(data.selected);
-            const older=result.items.filter(i=>i.step_index===step&&i.round<before&&!seen.has(i.round));
+            if(!result||typeof result!=='object'||result.selected!==data.selected||result.today!==data.today)return load(data.selected);
+            const older=(Array.isArray(result?.items)?result.items:[]).filter(i=>i&&typeof i==='object'&&i.step_index===step&&i.round<before&&!seen.has(i.round));
             if(!older.length)return load(data.selected);
             const fragment=document.createDocumentFragment();
             for(const item of older){version(fragment,item,data.today,linked);seen.add(item.round);}
             versions.prepend(fragment);
-            page(result.earlier?.find(p=>p.step_index===step));
+            page((Array.isArray(result.earlier)?result.earlier:[]).find(p=>p&&p.step_index===step));
             const first=versions.firstElementChild;
             first.tabIndex=-1;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
           }catch(e){
@@ -202,10 +205,13 @@ window.DailyHistory=(()=>{
           }
         });
       }
-      page(data.earlier?.find(p=>p.step_index===step));
+      page((Array.isArray(data.earlier)?data.earlier:[]).find(p=>p&&p.step_index===step));
       return panel;
     }
-    function render(data,id){
+    function render(raw,id){
+      const data=raw&&typeof raw==='object'?raw:{};
+      data.days=(Array.isArray(data.days)?data.days:[]).filter(d=>d&&typeof d==='object');
+      data.items=(Array.isArray(data.items)?data.items:[]).filter(i=>i&&typeof i==='object');
       dayStrip(data);
       body.replaceChildren();
       const day=data.days.find(d=>d.day===data.selected);
@@ -218,13 +224,14 @@ window.DailyHistory=(()=>{
       const bar=add(body,'div','dh-count');
       bar.setAttribute('role','status');
       add(bar,'strong','',date(day.day,{weekday:'short',day:'numeric',month:'long'}));
-      add(bar,'span','',day.completed+' of 3 passed');
+      add(bar,'span','',count(day.completed)+' of 3 passed');
       if(!data.items.length){
         add(body,'p','dh-empty','The questions from this day are no longer available. Your progress is saved.');
         return;
       }
       const groups=new Map();
       for(const item of data.items){
+        if(!Number.isFinite(item.step_index))continue;
         if(!groups.has(item.step_index))groups.set(item.step_index,[]);
         groups.get(item.step_index).push(item);
       }

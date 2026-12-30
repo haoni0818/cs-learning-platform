@@ -46,10 +46,17 @@ def plan(items, today, caps=None, extra=False):
     if type(today) is not date:
         raise ValueError("Invalid due-queue date")
     # Validation and sorting must see the same rows, including generators.
-    ordered = list(items)
+    try:
+        ordered = list(items)
+    except TypeError:
+        raise ValueError("Due-queue items must be mappings") from None
     if any(not isinstance(item, dict) for item in ordered):
         raise ValueError("Due-queue items must be mappings")
-    if any(item.get("kind") not in caps for item in ordered):
+    try:
+        unknown = any(item.get("kind") not in caps for item in ordered)
+    except TypeError:  # unhashable kind, e.g. a list from malformed data
+        raise ValueError("Unknown due-queue item kind") from None
+    if unknown:
         raise ValueError("Unknown due-queue item kind")
     if any(item.get("due_on") is not None and type(item["due_on"]) is not date for item in ordered):
         raise ValueError("Invalid due-queue date")

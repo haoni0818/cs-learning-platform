@@ -15,12 +15,19 @@ window.CardTrail=(()=>{
     const el=add(p,'button',c);el.type='button';el.onclick=handler;return el;
   }
   function hero(p,g,start){
+    if(!g||typeof g!=='object')g={};
     const wrap=box(p,'co-hero cp-hero');
     redraw=()=>{
     wrap.replaceChildren();
-    const n=g.tracks?.[params.chapter]||g.next||{kind:'done',count:0,reason:''};
+    const raw=g.tracks?.[params.chapter]||g.next;
+    const base=(raw&&typeof raw==='object'?raw:null)||{kind:'done',count:0,reason:''};
+    const count=Number.isFinite(base.count)&&base.count>0?Math.trunc(base.count):0;
+    // Unknown/prototype kinds fall back instead of reading Object.prototype.
+    const kind=['learn','review','resume','shared','done'].includes(base.kind)?base.kind:'next';
+    const n={kind,count,
+      topic:typeof base.topic==='string'&&base.topic?base.topic:null,
+      reason:typeof base.reason==='string'?base.reason:''};
     const copy=box(wrap,'co-copy');
-    const topic=g.topics.find(r=>r.topic===n.topic);
     const tags={learn:'Next set',review:n.count+' due',resume:'Continue',shared:'Class cards',done:'Done for today'};
     const verbs={learn:'Start',resume:'Continue',review:'Review',shared:'Study class cards'};
     add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+(tags[n.kind]||'Next set')+' · Ch. '+params.chapter);
@@ -56,7 +63,7 @@ window.CardTrail=(()=>{
     const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
     const clean=t=>({...t,chapter:count(t.chapter),seen:count(t.seen),total:count(t.total),
       due:count(t.due),known:count(t.known),retained:count(t.retained)});
-    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object').map(clean):[],
+    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object').map(clean).filter(t=>t.chapter>0):[],
        shared:Array.isArray(g.shared)?g.shared.filter(t=>t&&typeof t==='object').map(clean):[],
        summary:Object.fromEntries(['total','known','retained'].map(k=>[k,
          Number.isFinite(g.summary?.[k])&&g.summary[k]>0?Math.trunc(g.summary[k]):0]))};
@@ -119,7 +126,8 @@ window.CardTrail=(()=>{
       progress.setAttribute('aria-label','Reviewed '+seen+' / '+total);
       rows.forEach((r,i)=>{
         const row=box(list,'cp-row');
-        const preferred=g.tracks?.[params.chapter]||g.next;
+        const preferredRaw=g.tracks?.[params.chapter]||g.next;
+        const preferred=preferredRaw&&typeof preferredRaw==='object'?preferredRaw:null;
         const next=!!preferred&&r.topic===preferred.topic&&preferred.kind==='learn';
         const b=button(row,'co-topic cp-node',()=>start('topic',r.topic,null,null,r.chapter));
         b.dataset.topic=r.topic;

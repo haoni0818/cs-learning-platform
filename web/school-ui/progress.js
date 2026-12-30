@@ -146,8 +146,12 @@ window.SkillProgress=(()=>{
     const details=add(panel,'details','gp-unit');
     details.dataset.unit=(network?'net-':'')+t.unit;
     const row=add(details,'summary','');
+    if(!Array.isArray(t.skills))t={...t,skills:[]};
+    t.skills=t.skills.filter(x=>x&&typeof x==='object');
+    if(!t.checked||typeof t.checked!=='object')t={...t,checked:{first:0,retry:0,pending:0,total:0}};
+    if(!t.cards||typeof t.cards!=='object')t={...t,cards:{seen:0,known:0}};
     const states=t.skills.map(x=>x.state);
-    const passed=t.checked.first+t.checked.retry;
+    const passed=(Number.isFinite(t.checked.first)?t.checked.first:0)+(Number.isFinite(t.checked.retry)?t.checked.retry:0);
     const label=add(row,'span','gp-unit-name',t.title||name(t));
     const dueHere=t.skills.some(x=>x.review?.status==='due');
     if(t.skills.some(k=>k.check?.status==='pending'))add(label,'small','gp-reminder','Teacher follow-up');
@@ -167,8 +171,8 @@ window.SkillProgress=(()=>{
         const extra=r.status==='kept'?'3 reviews passed':r.status==='due'?'Review due':r.due_on?'Next review '+date(r.due_on):'';
         add(text,'small','',(r.source==='daily'?'Daily three':'Mistakes')+' · '+extra);
       }
-      if(window.EvidenceSignal)window.EvidenceSignal.badge(line,window.EvidenceSignal.fromState(skill.state),{label:checkedName[skill.state]});
-      else add(line,'span','gp-state gp-'+skill.state,checkedName[skill.state]);
+      if(window.EvidenceSignal)window.EvidenceSignal.badge(line,window.EvidenceSignal.fromState(skill.state),{label:Object.hasOwn(checkedName,skill.state)?checkedName[skill.state]:undefined});
+      else add(line,'span','gp-state gp-'+skill.state,Object.hasOwn(checkedName,skill.state)?checkedName[skill.state]:'');
       const check=window.QuickCheck&&skill.check;
       if(check){
         const caption={pending:'Start teacher follow-up',passed:'Follow-up correct · View',missed:'Follow-up missed · Review'}[check.status];
@@ -193,7 +197,12 @@ window.SkillProgress=(()=>{
     const network=!!first.networks&&(chapterChoice===2||(!chapterChoice&&first.networks.active));
     const activity=network?first.networks:first;
     const outline=div(root,'gp-notebook');
-    const checked=activity.checked,m=activity.mixed;
+    const num=v=>Number.isFinite(v)?Math.max(0,Math.trunc(v)):0;
+    const tally=v=>v&&typeof v==='object'?v:{};
+    const checked0=tally(activity.checked),mixed0=tally(activity.mixed),cards0=tally(activity.cards);
+    const checked={first:num(checked0.first),retry:num(checked0.retry),pending:num(checked0.pending),total:num(checked0.total)};
+    const m={...mixed0,passed:num(mixed0.passed),total:num(mixed0.total)};
+    const cards={...cards0,seen:num(cards0.seen),known:num(cards0.known),missed:num(cards0.missed),due:num(cards0.due),total:num(cards0.total)};
     const chapter=add(outline,'section','gp-summary gp-chapter');
     const number=network?2:1;
     const head=heading(chapter,'Chapter '+number, (checked.first+checked.retry+m.passed)+' / '+(checked.total+m.total)+' passed');
@@ -218,7 +227,7 @@ window.SkillProgress=(()=>{
     }
     if(!key.children.length)add(key,'small','','Open a topic to see the skills in each set.');
     window.EvidenceSignal?.legend(chapter);
-    for(const t of activity.topics)topicDetails(chapter,t,expanded,network);
+    for(const t of (Array.isArray(activity.topics)?activity.topics:[]))if(t&&typeof t==='object')topicDetails(chapter,t,expanded,network);
     const mixed=div(chapter,'gp-mixed');
     icon(mixed,m.finished?'circle-check':m.unlocked?'flag':'lock');
     add(mixed,'strong','','Mixed challenge');
@@ -226,7 +235,6 @@ window.SkillProgress=(()=>{
     else add(mixed,'span','',network?'Finish all nine sets':'Finish all six sets');
     if(m.unlocked)add(mixed,'span','gp-tally',m.passed+' / '+m.total);
     const side=div(outline,'gp-side');
-    const cards=activity.cards;
     const box=add(side,'section','gp-summary');
     const title=heading(box,'Flashcards','Self-rated');
     title.lastElementChild.classList.add('gp-solo');
@@ -248,7 +256,7 @@ window.SkillProgress=(()=>{
       if(marks.ai)add(header,'span','',marks.ai+' AI practice');
       add(papers,'p','gp-caption','One result per question. '+(marks.unmarked?count(marks.unmarked,'question')+' still unmarked.':''));
       const line=div(papers,'gp-recent');
-      add(line,'span','',date(e.day)+' · '+paper(e.question_id)+' · '+examiner[e.source]);
+      add(line,'span','',date(e.day)+' · '+paper(e.question_id)+' · '+(Object.hasOwn(examiner,e.source)?examiner[e.source]:'Recorded'));
       add(line,'b','',points(e));
     }else{
       add(papers,'p','gp-caption',marks?.unmarked?count(marks.unmarked,'question')+' without a mark. See My answers for the latest status.':
@@ -273,9 +281,9 @@ window.SkillProgress=(()=>{
       const row=div(box,'gp-entry');
       add(row,'strong','',label+' · '+(e.day||'Archive'));
       score(add(row,'span','',paper(e.question_id)),e);
-      if(e.day)add(row,'small','',(examiner[e.source]||'Recorded')+' · '+(e.first?'First attempt':'Recorded')+' · '+(e.passed?'Passed':'Not yet'));
+      if(e.day)add(row,'small','',((Object.hasOwn(examiner,e.source)?examiner[e.source]:null)||'Recorded')+' · '+(e.first?'First attempt':'Recorded')+' · '+(e.passed?'Passed':'Not yet'));
     }
-    if(t.history)line(examiner[t.history.source]||'Past work',t.history);
+    if(t.history)line((Object.hasOwn(examiner,t.history.source)?examiner[t.history.source]:null)||'Past work',t.history);
     const chain=t.chain;
     const shown=e=>chain.some(x=>JSON.stringify(x)===JSON.stringify(e));
     chain.forEach((e,i)=>line(['Start','Next-day check','7-day check'][i],e));
@@ -290,17 +298,17 @@ window.SkillProgress=(()=>{
     box.dataset.topic=t.topic;box.dataset.stage=t.stage;
     const top=div(box,'gp-top');
     add(top,'small','','Chapter '+t.chapter+' ');
-    add(top,'span','gp-pill'+(due(t)?' is-due':retry(t)?' is-retry':earned(t)?' is-earned':''),due(t)?'Ready':stages[t.stage]);
+    add(top,'span','gp-pill'+(due(t)?' is-due':retry(t)?' is-retry':earned(t)?' is-earned':''),due(t)?'Ready':(Object.hasOwn(stages,t.stage)?stages[t.stage]:''));
     add(box,'h3','',name(t));
     const bar=div(box,'gp-bar');bar.setAttribute('aria-hidden','true');
     const active=t.stage==='pending'?[]:t.chain;
     for(let i=0;i<3;i++)add(bar,'span',i<active.length?'lit':'');
     if(active.length){
-      const sources=new Set(active.map(e=>examiner[e.source]||'Recorded'));
+      const sources=new Set(active.map(e=>(Object.hasOwn(examiner,e.source)?examiner[e.source]:null)||'Recorded'));
       add(box,'small','gp-sources','Checks · '+[...sources].join(' + '));
     }
     const last=t.latest||t.history;
-    if(last)score(add(box,'div','gp-score',(t.stage==='pending'?'Previous · ':'')+(examiner[last.source]||'Past work')+
+    if(last)score(add(box,'div','gp-score',(t.stage==='pending'?'Previous · ':'')+((Object.hasOwn(examiner,last.source)?examiner[last.source]:null)||'Past work')+
       (last.day?' · '+date(last.day):'')+' · '+paper(last.question_id)),last);
     add(box,'p','gp-next',step(t));
     const actions=div(box,'gp-actions');
@@ -326,6 +334,33 @@ window.SkillProgress=(()=>{
     const expanded=new Set([...root.querySelectorAll('.gp-unit[open]')].map(n=>n.dataset.unit));
     const opened=new Set([...root.querySelectorAll('.gp-proof[open]')].map(n=>n.closest('article').dataset.topic));
     const focused=document.activeElement,prev=focused?.closest('.gp-card')?.dataset.topic;
+    // A background refresh redraws the whole view; remember which control
+    // had focus (activity zone included, not just filters/cards) so it can
+    // be restored to its replacement instead of dropping to the page top.
+    const focusKey=n=>{
+      const unit=n.closest?.('.gp-unit')?.dataset.unit;
+      return [n.tagName,n.className,n.getAttribute?.('aria-label')||'',unit||'',
+        n.tagName==='SUMMARY'?'':(n.textContent||'').trim().slice(0,80)].join('|');
+    };
+    let focusMark=null;
+    if(!wanted&&focused&&root.contains(focused)&&focused!==root){
+      const key=focusKey(focused);
+      const same=[...root.querySelectorAll('button,select,summary,a,input,textarea,[tabindex]')]
+        .filter(n=>focusKey(n)===key);
+      focusMark={key,index:Math.max(0,same.indexOf(focused)),
+        cls:focused.className,tag:focused.tagName,
+        clsIndex:[...root.querySelectorAll('button,select,summary,a,input,textarea,[tabindex]')]
+          .filter(n=>n.tagName===focused.tagName&&n.className===focused.className).indexOf(focused)};
+    }
+    const restoreFocus=()=>{
+      if(!focusMark||root.contains(document.activeElement))return;
+      const controls=[...root.querySelectorAll('button,select,summary,a,input,textarea,[tabindex]')];
+      const exact=controls.filter(n=>focusKey(n)===focusMark.key);
+      const byClass=controls.filter(n=>n.tagName===focusMark.tag&&n.className===focusMark.cls);
+      const target=exact[Math.min(focusMark.index,exact.length-1)]||
+        (focusMark.cls&&focusMark.clsIndex>=0?byClass[Math.min(focusMark.clsIndex,byClass.length-1)]:null);
+      target?.focus({preventScroll:true});
+    };
     const s=data.summary,all=data.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string')
       .map(t=>({...t,chain:Array.isArray(t.chain)?t.chain.filter(e=>e&&typeof e==='object'):[],
         options:Array.isArray(t.options)?t.options:[]}));
@@ -336,10 +371,12 @@ window.SkillProgress=(()=>{
     const top=div(root,'gp-progress-top');
     add(top,'h2','','Progress');
     button(top,'gp-badges','Paper badges',()=>window.Community.achievements());
-    if(data.activity){
-      showNext(root,data.activity);
-      activityBlock(data.activity,expanded);
+    const activity=data.activity&&typeof data.activity==='object'?data.activity:null;
+    if(activity){
+      showNext(root,activity);
+      activityBlock(activity,expanded);
       if(!all.length){
+        restoreFocus();
         wanted=null;fromLesson=false;
         return;
       }
@@ -374,6 +411,7 @@ window.SkillProgress=(()=>{
       const target=['summary','.gp-map','.gp-text','.gp-cards','.gp-start'].find(s=>focused.matches(s));
       if(target)row?.querySelector(target)?.focus({preventScroll:true});
     }
+    restoreFocus();
     wanted=null;fromLesson=false;
   }
   return {mount,ready,open,refresh,show};

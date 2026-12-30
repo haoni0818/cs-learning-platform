@@ -18,7 +18,7 @@ window.MasteryMap=(()=>{
   // a whole topic, one weak skill cannot hide the rest.
   function medianState(states){
     if(!Array.isArray(states)||!states.length)return 'unseen';
-    const sorted=states.map(s=>RANK[s]??0).sort((a,b)=>a-b);
+    const sorted=states.map(s=>Object.hasOwn(RANK,s)?RANK[s]:0).sort((a,b)=>a-b);
     const mid=sorted[Math.floor((sorted.length-1)/2)];
     return Object.keys(RANK).find(k=>RANK[k]===mid)||'unseen';
   }
@@ -50,11 +50,13 @@ window.MasteryMap=(()=>{
   // the existing notesChapter mapping (exam topics carry examChapter).
   function buildGuest(state,topics,chapterOf,recall){
     const chapters=new Map();
-    topics.forEach((topic,i)=>{
+    (Array.isArray(topics)?topics:[]).forEach((topic,i)=>{
+      if(!topic||typeof topic!=='object')return;
       const chapter=chapterOf(i);
-      const skills=topic.skills.map((skill,j)=>({
+      const skills=(Array.isArray(topic.skills)?topic.skills:[])
+        .filter(skill=>skill&&typeof skill==='object').map((skill,j)=>({
         ...guestSkill(state,4*i+j,recall),name:skill.name}));
-      const cards=(topic.cards||[]).map((card,j)=>10*i+j)
+      const cards=(Array.isArray(topic.cards)?topic.cards:[]).map((card,j)=>10*i+j)
         .filter(id=>state.cards?.[id]!==undefined||state.cardReviews?.[id]);
       const known=cards.filter(id=>state.cards?.[id]).length;
       const node={id:'guest-'+i,topicIndex:i,name:topic.name,chapter,
@@ -76,9 +78,12 @@ window.MasteryMap=(()=>{
   // (Learning) and never claims independent/delayed mastery.
   function buildSchool(transfer,paperFilter,registry,attempts){
     const chapters=new Map();
-    for(const topic of transfer?.topics||[]){
-      const chain=topic.chain||topic.history||[];
-      const evidence=chain.map(row=>({source:row.source||'homework',
+    for(const topic of Array.isArray(transfer?.topics)?transfer.topics:[]){
+      if(!topic||typeof topic!=='object'||typeof topic.topic!=='string'||!topic.topic)continue;
+      const chain=Array.isArray(topic.chain)?topic.chain:
+        Array.isArray(topic.history)?topic.history:[];
+      const evidence=chain.filter(row=>row&&typeof row==='object')
+        .map(row=>({source:typeof row.source==='string'&&row.source?row.source:'homework',
         label:(row.passed?'Passed':'Attempted')+' '+(row.question_id||'question')+
           (row.first?' first try':'')}));
       const node={id:'school-'+topic.topic,name:topic.topic,chapter:topic.chapter,
@@ -92,17 +97,18 @@ window.MasteryMap=(()=>{
     // appear on the path as unseen.
     const seen=new Set([...chapters.values()].flatMap(c=>c.nodes.map(n=>n.name)));
     for(const [topic,refs] of Object.entries(registry||{})){
-      const chapter=refs?.[0]?.chapter;
-      if(!chapter||seen.has(topic))continue;
+      const chapter=Array.isArray(refs)?refs[0]?.chapter:undefined;
+      if(!Number.isInteger(chapter)||chapter<1||seen.has(topic))continue;
       if(!chapters.has(chapter))chapters.set(chapter,{chapter,nodes:[]});
       chapters.get(chapter).nodes.push({id:'school-'+topic,name:topic,chapter,
         state:'unseen',skills:[],evidence:[]});
     }
     const sectionOf=new Map();
-    for(const group of paperFilter?.groups||[]){
+    for(const group of Array.isArray(paperFilter?.groups)?paperFilter.groups:[]){
+      if(!group||typeof group!=='object')continue;
       if(group.gid)sectionOf.set(group.gid,group.section);
-      for(const source of group.sources||[])
-        if(source.id)sectionOf.set(source.id,group.section);
+      for(const source of Array.isArray(group.sources)?group.sources:[])
+        if(source&&typeof source==='object'&&source.id)sectionOf.set(source.id,group.section);
     }
     const a2Evidence=new Map();
     // A failed or incomplete overview cannot establish that a section was
@@ -125,9 +131,11 @@ window.MasteryMap=(()=>{
     for(const [chapter,data] of Object.entries(paperFilter?.chapters||{})){
       const n=Number(chapter);
       if(!chapters.has(n))chapters.set(n,{chapter:n,nodes:[]});
-      for(const section of data.sections||[]){
+      for(const section of Array.isArray(data?.sections)?data.sections:[]){
+        if(!section||typeof section!=='object'||typeof section.code!=='string'||!section.code)continue;
         const evidence=a2Evidence.get(section.code)||[];
-        chapters.get(n).nodes.push({id:'a2-'+section.code,name:section.code+' '+section.name,
+        chapters.get(n).nodes.push({id:'a2-'+section.code,
+          name:section.code+(typeof section.name==='string'&&section.name?' '+section.name:''),
           chapter:n,state:evidence.length?'completed':'unseen',skills:[],evidence,
           ...(evidence.length?{}:historyReady?{note:'Paper 3 section — no attempts yet'}:
             {historyUnavailable:true,note:'Paper 3 attempt history unavailable'})});
@@ -148,8 +156,8 @@ window.MasteryMap=(()=>{
     const list=[...chapters.values()].sort((a,b)=>a.chapter-b.chapter);
     const nodes=list.flatMap(c=>c.nodes);
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
-    nodes.forEach(n=>counts[n.state]=(counts[n.state]||0)+1);
-    const current=nodes.find(n=>RANK[n.state]<3)||null;
+    nodes.forEach(n=>{const state=Object.hasOwn(counts,n.state)?n.state:'unseen';counts[state]++;});
+    const current=nodes.find(n=>(Object.hasOwn(RANK,n.state)?RANK[n.state]:0)<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
   // Display collapses the five evidence states into three colours
@@ -164,7 +172,8 @@ window.MasteryMap=(()=>{
   // proven = mastered (the x in "x/y topics").
   function chapterSummary(entry){
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
-    (Array.isArray(entry?.nodes)?entry.nodes:[]).forEach(n=>{if(n&&typeof n==='object')counts[n.state]=(counts[n.state]||0)+1;});
+    (Array.isArray(entry?.nodes)?entry.nodes:[]).forEach(n=>{
+      if(n&&typeof n==='object')counts[Object.hasOwn(counts,n.state)?n.state:'unseen']++;});
     const display={};
     for(const group of DISPLAY)
       display[group.key]=group.states.reduce((sum,state)=>sum+counts[state],0);

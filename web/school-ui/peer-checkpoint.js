@@ -7,6 +7,11 @@ window.PeerCheck=(()=>{
     passed:'First try passed',review:'More practice',wait:'Waiting',empty:'No new question',invalid:'Expired',expired:'Ended'};
   const label=t=>window.CardStudio.label(t);
   const date=s=>typeof s==='string'?s.slice(5).replace('-','/'):'';
+  const dayText=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&
+    !Number.isNaN(Date.parse(s))?date(s):'';
+  const phaseName=phase=>Object.hasOwn(names,phase)?names[phase]:'Paused';
+  const validMark=x=>x&&typeof x==='object'&&Number.isFinite(x.score)&&
+    Number.isFinite(x.max_marks)&&x.max_marks>0&&x.score>=0&&x.score<=x.max_marks;
   const paper=q=>navigation.describe({id:q}).label;
   let selected=null;
   function add(p,tag,cls='',txt){
@@ -22,10 +27,10 @@ window.PeerCheck=(()=>{
   function explain(t){
     switch(t.phase){
       case 'ready':return 'Starting records the question and time. Your first submission within seven days counts. Authors see a badge only after three classmates pass or improve. Individual marks stay private.';
-      case 'open':return date(t.started_on)+' · Submit within seven days of starting. Reopening does not reset the timer.';
+      case 'open':return dayText(t.started_on)+' · Submit within seven days of starting. Reopening does not reset the timer.';
       case 'pending':return 'First attempt received. This will update when marked.';
       case 'missing':return 'The whole question has a mark. Complete part marks are needed for this topic.';
-      case 'wait':return t.next_on?date(t.next_on)+' · Try again from this date. Save new questions for spaced practice.':'Some questions are awaiting marks or reserved for later checks.';
+      case 'wait':return t.next_on?dayText(t.next_on)+' · Try again from this date. Save new questions for spaced practice.':'Some questions are awaiting marks or reserved for later checks.';
       case 'empty':return 'No new question available for this topic yet. You can keep practising cards.';
       case 'invalid':return 'This question or a related one appears in earlier records. This check will not count.';
       case 'expired':return 'No first submission was received within seven days.';
@@ -37,8 +42,8 @@ window.PeerCheck=(()=>{
   function paint(chip,t){
     const phase=t?.phase||'removed';
     chip.dataset.phase=phase;
-    chip.textContent='Exam check · '+(phase==='open'?'Awaiting first attempt':names[phase]||'Paused');
-    if(t?.evidence)chip.textContent+=' · '+t.evidence.score+'/'+t.evidence.max_marks;
+    chip.textContent='Exam check · '+(phase==='open'?'Awaiting first attempt':phaseName(phase));
+    if(validMark(t?.evidence))chip.textContent+=' · '+t.evidence.score+'/'+t.evidence.max_marks;
   }
   function current(){
     return !leaving&&!document.hidden&&role==='student'&&!el('study').hidden&&
@@ -76,6 +81,7 @@ window.PeerCheck=(()=>{
         const q=new URLSearchParams({topic:t.topic,question_id:t.question_id});
         const first=await api(endpoint+'/first?'+q);
         if(!b.isConnected||leaving||document.querySelector('dialog[open]'))return;
+        if(!first||typeof first!=='object'||first.id==null)throw Error('Missing feedback');
         context(t);
         await navigation.openAttempt(t.question_id,first.id);
       }catch{
@@ -91,7 +97,7 @@ window.PeerCheck=(()=>{
     try{
       const fresh=await api(endpoint,'POST',{topic:t.topic,question_id:t.question_id,day});
       if(!b.isConnected||leaving||(modal?!modal.open:document.querySelector('dialog[open]')))return;
-      if(fresh.phase!=='open'||fresh.question_id!==t.question_id||fresh.topic!==t.topic){
+      if(!fresh||typeof fresh!=='object'||fresh.phase!=='open'||fresh.question_id!==t.question_id||fresh.topic!==t.topic){
         note.textContent='Progress updated. Return to Exam check to see it.';return;
       }
       modal?.close();
@@ -117,7 +123,7 @@ window.PeerCheck=(()=>{
     try{
       const report=await api(endpoint);
       if(!block.isConnected||!modal.open)return;
-      const t=report.topics.find(t=>t.topic===topic);
+      const t=(Array.isArray(report?.topics)?report.topics:[]).find(t=>t&&typeof t==='object'&&t.topic===topic);
       if(!t){block.remove();return;}
       block.replaceChildren();
       add(block,'strong','',label(topic)+(t.question_id?' · '+paper(t.question_id):''));
@@ -166,7 +172,7 @@ window.PeerCheck=(()=>{
     add(block,'p','',passed+' / '+assessed+' passed · '+(assessed?passed*100/assessed:0).toFixed(1)+'%');
   }
   function student(p,d){
-    const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'):[];
+    const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string'&&t.topic):[];
     if(!topics.length){
       const block=box(p,'pc-empty');
       icon(block,'stack-2');add(block,'h3','','Start with a classmate’s card');
@@ -176,14 +182,16 @@ window.PeerCheck=(()=>{
     for(const t of topics){
       const row=add(p,'article','pc-row');Object.assign(row.dataset,{topic:t.topic,phase:t.phase});
       const line=box(row,'pc-line');add(line,'h3','',label(t.topic));
-      add(line,'strong','pc-state',names[t.phase]||'Paused');
-      const point=t.evidence;
-      if(t.question_id)add(row,'p','pc-q',paper(t.question_id)+(point?' · '+(point.source==='ai'?'AI marked':'Teacher'):''));
+      add(line,'strong','pc-state',phaseName(t.phase));
+      const point=t.evidence&&typeof t.evidence==='object'?t.evidence:null;
+      if(typeof t.question_id==='string'&&t.question_id)add(row,'p','pc-q',paper(t.question_id)+(point?' · '+(point.source==='ai'?'AI marked':'Teacher'):''));
       if(t.focus)add(row,'p','pc-focus',t.focus);
       if(point){
         const parts=box(row,'pc-parts');
-        for(const x of Array.isArray(point.parts)&&point.parts.length?point.parts:[point]){
-          add(parts,'span',x.score*100>=x.max_marks*d.percent?'hit':'miss',(x.part||'Whole question')+' '+x.score+'/'+x.max_marks);
+        const percent=Number.isFinite(d.percent)&&d.percent>0&&d.percent<=100?d.percent:80;
+        for(const x of (Array.isArray(point.parts)&&point.parts.length?point.parts:[point]).filter(validMark)){
+          add(parts,'span',x.score*100>=x.max_marks*percent?'hit':'miss',
+            (typeof x.part==='string'&&x.part?x.part:'Whole question')+' '+x.score+'/'+x.max_marks);
         }
       }
       add(row,'p','pc-instruction',explain(t));
@@ -195,6 +203,7 @@ window.PeerCheck=(()=>{
     }
   }
   function draw(p,d,teacher,silent){
+    if(!d||typeof d!=='object')d={};
     const host=el('community'),y=host.scrollTop,old=document.activeElement;
     const at=old?.closest('.pc-row')?.dataset.topic;
     p.replaceChildren();

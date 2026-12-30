@@ -34,7 +34,7 @@ window.EvidenceSignal=(()=>{
     verified:'independent',retained:'delayed',building:'corrected',
     kept:'delayed',due:'corrected',waiting:'corrected',
   };
-  const fromState=s=>FROM[s]||'completed';
+  const fromState=s=>Object.hasOwn(FROM,s)?FROM[s]:'completed';
   function badge(host,state,options={}){
     if(!host||!host.ownerDocument)return null;
     if(!options||typeof options!=='object')options={};
