@@ -13,7 +13,38 @@ window.ChapterReview=(()=>{
   // conversions in opposite directions within a single skill.
   const same=(id,a,b)=>window.GuestRecall.sameOperation?.(id,a,b)??true;
 
-  function eligible(state,id,today,topics,manual=false,source){
+  // Only a pending chapter check needs longer memory than recent and the
+  // three wins. Snapshot the outgoing evidence before another answer can
+  // replace it. The values are public variant numbers, never answer text.
+  function note(state,id,variant){
+    const recall=window.GuestRecall;
+    if(!recall?.pendingCheck?.(state,id)||!recall.variant(id,variant))return;
+    const prior=state.reviews?.[id];
+    const seen=new Set();
+    function add(i){if(recall.variant(id,i))seen.add(i);}
+    for(const i of list(state.checkSeen?.[id]).slice(0,256))add(i);
+    for(const i of list(state.skillWins?.[id]))add(i);
+    for(const row of [prior,...list(prior?.others)]){
+      add(row?.sourceItem);add(row?.lastItem);
+      for(const i of list(row?.used))add(i);
+    }
+    for(const log of Object.values(state.logs||{})){
+      for(const q of list(log))if(q?.id===id)add(q.index);
+    }
+    for(const review of Object.values(state.chapterChecks||{})){
+      for(const run of [review?.first,review?.retry]){
+        if(!Array.isArray(run?.results))continue;
+        for(const q of list(run.items).slice(0,run.results.length+Number(!run.feedback))){
+          if(q?.skill===id)add(q.variant);
+        }
+      }
+    }
+    add(state.reviewHints?.[id]?.index);
+    add(state.recent?.[id]);add(variant);
+    (state.checkSeen??={})[id]=[...seen];
+  }
+
+  function eligible(state,id,today,topics,manual=false,source,allowRepeat=false){
     const recall=window.GuestRecall;
     if(!index(id,4096)||!day(today)||!Array.isArray(topics)||!recall||(!manual&&recall.inHoliday?.(today)!==false)||
         typeof recall.dueFor!=='function'||typeof recall.pick!=='function')return;
@@ -54,6 +85,9 @@ window.ChapterReview=(()=>{
     for(const [skill,wins] of Object.entries(state.skillWins||{})){
       for(const variant of list(wins))avoid(Number(skill),variant);
     }
+    for(const [skill,variants] of Object.entries(state.checkSeen||{})){
+      for(const variant of list(variants))avoid(Number(skill),variant);
+    }
     for(const review of Object.values(state.chapterChecks||{})){
       for(const run of [review?.first,review?.retry]){
         // When paused on a question, its prompt is already visible. While
@@ -76,15 +110,31 @@ window.ChapterReview=(()=>{
       const prompt=key(q);
       if(prompt&&!seen.has(prompt))fresh.push(i);
     });
+    let repeat;
     for(const {pending,due} of ready.sort((a,b)=>a.due-b.due)){
       const choices=fresh.filter(i=>same(id,pending[0].index,i));
       if(choices.length)return {fresh:choices,pending,due,preferred};
+      if(allowRepeat&&!repeat){
+        const source=pending[0].index;
+        const others=items.map((_,i)=>i).filter(i=>key(items[i])&&same(id,source,i)&&key(items[i])!==key(items[source]));
+        if(others.length){
+          const last=others.indexOf(state.recent?.[id]);
+          repeat={id,index:others[(last+1)%others.length],due,repeat:true};
+        }
+      }
     }
+    return repeat;
+  }
+
+  function exhausted(state,id,variant,today,topics){
+    return !!state.skillMisses?.[id]&&eligible(state,id,today,topics,true,variant,true)?.repeat===true;
   }
 
   function pick(state,id,today,topics){
     const options=eligible(state,id,today,topics);
-    if(!options)return null;
+    return options?selection(id,today,options):null;
+  }
+  function selection(id,today,options){
     const {fresh,due,preferred}=options;
     const index=fresh.includes(preferred)?preferred:fresh[(today+id)%fresh.length];
     return {id,index,due};
@@ -107,19 +157,23 @@ window.ChapterReview=(()=>{
 
   // A corrected original or a newer chapter round can hide a pending check
   // from the immediate practice list. Use the same due clock as Daily.
-  function duePractice(state,topic,topics,today){
+  function duePractice(state,topic,topics,today,allowRepeat=false){
     if(!state||!index(topic,1024)||!day(today)||!Array.isArray(topics))return;
     const sessions=state.sessions||{};
     if(sessions['skills-'+topic]||Math.floor(sessions.focus?.ids?.[0]/4)===topic)return;
     const skills=list(topics[topic]?.skills);
-    let first;
+    let first,repeat;
     for(let j=0;j<Math.min(skills.length,4);j++){
       const id=topic*4+j;
       if(!state.skillMisses?.[id]||reserved(state,id,today))continue;
-      const candidate=pick(state,id,today,topics);
-      if(candidate&&(!first||candidate.due<first.due))first={...candidate,name:skills[j].name};
+      const options=eligible(state,id,today,topics,false,undefined,allowRepeat);
+      if(options?.repeat){
+        if(!repeat||options.due<repeat.due)repeat={...options,name:skills[j].name};
+      }else if(options&&(!first||options.due<first.due)){
+        first={...selection(id,today,options),name:skills[j].name};
+      }
     }
-    return first;
+    return first??repeat;
   }
 
   // Ordinary practice must leave a different question for the delayed
@@ -185,6 +239,7 @@ window.ChapterReview=(()=>{
     const options=eligible(state,id,today,topics,false,index);
     if(!options?.fresh.includes(index))return false;
     for(const miss of options.pending)miss.quickPassed=today;
+    if(state.checkSeen&&!window.GuestRecall.pendingCheck(state,id))delete state.checkSeen[id];
     return true;
   }
   // A new practice batch must not repeat the original wording, even if
@@ -206,5 +261,5 @@ window.ChapterReview=(()=>{
     }
     return variants;
   }
-  return Object.freeze({pick,confirm,duePractice,practice,practiceIndex,similar});
+  return Object.freeze({pick,confirm,note,exhausted,duePractice,practice,practiceIndex,similar});
 })();

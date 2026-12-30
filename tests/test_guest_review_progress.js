@@ -23,6 +23,7 @@ test('only wins for the operation just answered can produce a progress or master
 test('an unverified chapter miss takes priority over an old mastery celebration',()=>{
   const mastery=load(undefined,(_,id,index)=>id===1&&index===3);
   assert.match(mastery({skillWins:{1:[0,1,2]}},1,3),/later check/);
+  assert.match(mastery({skillWins:{1:[0,1,2]}},1,3,false,true),/practice only/);
 });
 
 test('three wins on one question type cannot retire a skill with another check pending',()=>{

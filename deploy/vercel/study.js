@@ -1889,7 +1889,7 @@
       const next=plan.next===today+1?'Review tomorrow':plan.next>today?'Review '+when(plan.next):'Needs review';
       const ready=plan.due.length||plan.quick;
       const action=state.sessions[key]?'Resume':plan.resume==='daily'?'Resume Daily':
-        plan.resume?'Resume review':ready?'Review now':plan.pending.size?next:
+        plan.resume?'Resume review':ready?'Review now':plan.repeat?'Practise again':plan.pending.size?next:
         secure===size?'Practise again':secure?secure+' mastered':score+' / '+size;
       add(row,'span',ready&&!state.sessions[key]?'review-ready':'',action);
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
@@ -2181,7 +2181,7 @@
     if(plan.resume)return start(plan.resume);
     const first=plan.due[0];
     if(first===undefined){
-      const lead=plan.quick||window.ChapterReview?.practice(state,i,topics,today);
+      const lead=plan.quick||plan.repeat||window.ChapterReview?.practice(state,i,topics,today);
       if(lead){
         const order=[lead.id,...plan.ids.filter(id=>id!==lead.id)];
         return rebuildSession(key,order,topics[i].name,[],false,false,{[lead.id]:lead.index});
@@ -2481,7 +2481,10 @@
     const choice=item.format==='choice';
     marks().mount(kicker,savedRef(id,index));
     const pendingHint=state.reviewHints?.[id];
-    if((scheduled||topicCheck)&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
+    if((scheduled||assessed)&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
+    if(topicRun&&!scheduled&&!topicCheck&&state.checkSeen?.[id]?.includes(index)&&recall.pendingCheck(state,id,index)){
+      add(question,'p','sub','Practice only · You’ve seen this question before.');
+    }
     terms(add(question,'h2'),item.prompt);
     function feedback(answer,code,confirmed=false){
       question.querySelector('.review-context')?.remove();
@@ -2492,7 +2495,8 @@
       }
       const existing=reviewFor(id);
       if(assessed&&right&&session.hintUsed===false&&!session.reviewed&&(!existing||existing.status==='kept')){
-        const progress=window.ReviewProgress.mastery(state,id,index,confirmed);
+        const exhausted=window.ChapterReview?.exhausted?.(state,id,index,day(),topics);
+        const progress=window.ReviewProgress.mastery(state,id,index,confirmed,exhausted);
         if(progress)add(block,'small','review-note mastery-note',progress);
       }
       if(peer){
@@ -2566,7 +2570,9 @@
       session.hintUsed=true;
       // The same pending review may be reopened from Daily three or the
       // book, even if another skill has since occupied the single slot.
-      if(scheduled||topicCheck)(state.reviewHints??={})[id]={day:day(),index};
+      if(!peer&&!follow)window.ChapterReview?.note?.(state,id,index);
+      if(scheduled||topicCheck||fromCheck||(assessed&&recall.pendingCheck(state,id,index)))
+        (state.reviewHints??={})[id]={day:day(),index};
       if(!peer){hintLabel.textContent='Hint used';save();}
     };
     hintLabel.addEventListener('click',()=>{if(!hint.open)markHint();});
@@ -2626,10 +2632,14 @@
         if((slot==='daily'&&!session.catchUp)||(topicRun&&session.day===today&&(topicCheck||scheduled))){
           confirmed=window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
-        if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
+        // A new miss can reopen a previously resolved chapter check. Save
+        // its outgoing evidence before assess clears wins or recent rotates.
+        window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2,code,today);
+        const repeat=!scheduled&&state.checkSeen?.[id]?.includes(index)&&recall.pendingCheck(state,id,index);
+        window.ChapterReview?.note?.(state,id,index);
+        if(assessed&&(!repeat||!correct))recall.assess(state,id,index,correct,session.hintUsed);
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
-        window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2,code,today);
         if(!session.optional){
           const priorDay=scheduled?reviewFor(id)?.day:undefined;
           const recorded=window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);

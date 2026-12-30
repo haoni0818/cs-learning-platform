@@ -94,8 +94,9 @@ window.TopicPlan = (() => {
     const due=active.filter(r=>r.status==='due').map(r=>r.id);
     const next=active.find(r=>r.status==='waiting')?.due;
     const remaining=all.filter(id=>!secure.includes(id));
-    const quick=!due.length&&chapter.length?window.ChapterReview?.duePractice(state,topic,topics,today):undefined;
-    const first=due[0]??quick?.id;
+    const lead=!due.length&&chapter.length?window.ChapterReview?.duePractice(state,topic,topics,today,true):undefined;
+    const quick=lead?.repeat?undefined:lead;
+    const first=due[0]??lead?.id;
     // A check already opened elsewhere has a draft, including hint use.
     // Resume that exact question instead of opening a second attempt.
     let resume;
@@ -110,7 +111,7 @@ window.TopicPlan = (() => {
       }
     }
     const ids=first===undefined?(remaining.length?remaining:all):[first,...remaining.filter(id=>id!==first)];
-    return {ids,due,next,secure,pending,resume,quick};
+    return {ids,due,next,secure,pending,resume,quick,...(lead?.repeat?{repeat:lead}:{})};
   }
 
   return Object.freeze({closest,pending,practice,resumable});
