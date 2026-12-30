@@ -359,42 +359,99 @@ function buildAttempt(row) {
   return view;
 }
 
-function showAIResult(outcome,row) {
-  const header=text(outcome,'div','');
+// Feedback in three stages: locate what to fix, take a next step, and only
+// then reveal the score, so the mark does not replace reading the feedback.
+function feedbackStage(outcome,title) {
+  const stage=text(outcome,'section','');
+  stage.className='fb-stage';
+  text(stage,'h4',title);
+  return stage;
+}
+function nextStepStage(outcome,tip,full) {
+  const stage=feedbackStage(outcome,'2 · Next step');
+  text(stage,'p',tip || (full
+    ? 'Try a similar question with different data to check the method still works.'
+    : 'Revise the part above, then try a similar question.')).className='fb-next';
+}
+function scoreStage(outcome,label,score,max,extra) {
+  const stage=feedbackStage(outcome,'3 · Score');
+  const reveal=text(stage,'button','Show score');
+  reveal.type='button';
+  reveal.className='btn btn-sm btn-outline-primary fb-show-score';
+  reveal.setAttribute('aria-expanded','false');
+  const box=text(stage,'div','');
+  box.className='fb-score-box';
+  box.hidden=true;
+  box.tabIndex=-1;
+  const header=text(box,'div','');
   header.className='ai-summary';
-  const score=text(header,'strong','AI mark · ');
-  score.className='ai-score';
-  text(score,'span',row.ai_score);
-  score.append(' / '+row.max_marks+' marks');
-  text(header,'small','Practice feedback');
-  const bar=text(outcome,'progress','');
-  bar.className='ai-meter';
-  bar.max=row.max_marks;
-  bar.value=row.ai_score;
-  bar.setAttribute('aria-label','AI mark');
-  if (row.ai_feedback) text(outcome,'pre',row.ai_feedback).className='ai-feedback';
+  const line=text(header,'strong',label+' · ');
+  line.className='ai-score';
+  text(line,'span',score);
+  line.append(' / '+max+' marks');
+  if (extra) extra(box);
+  reveal.addEventListener('click',()=>{
+    box.hidden=false;
+    reveal.hidden=true;
+    reveal.setAttribute('aria-expanded','true');
+    // The comparison panel above this outcome shows the same score; it
+    // stays hidden until the main score is revealed (attempt-history.js).
+    if (outcome.classList?.contains('outcome'))
+      outcome.parentNode?.querySelectorAll('.grade-compare').forEach(p=>{p.hidden=false;});
+    box.focus({preventScroll:true});
+    header.scrollIntoView?.({block:'nearest'});
+  });
+}
+function showAIResult(outcome,row) {
+  text(outcome,'p','Practice feedback · Read the feedback first, then reveal your score.').className='fb-intro';
   const points=Array.isArray(row.ai_points) ? row.ai_points.filter(p=>
     p && typeof p.part==='string' && Number.isInteger(p.awarded) && typeof p.feedback==='string') : [];
+  const full=row.ai_score>=row.max_marks;
+  const where=feedbackStage(outcome,full ? '1 · What earned credit' : '1 · Where marks were lost');
+  if (row.ai_feedback) text(where,'pre',row.ai_feedback).className='ai-feedback';
   if (points.length) {
-    text(outcome,'h4','Breakdown');
-    const list=text(outcome,'ul','');
+    const list=text(where,'ul','');
     list.className='ai-points';
     for (const point of points) {
       const line=text(list,'li','');
       line.className='ai-point';
       const section=text(line,'div','');
       text(section,'strong',point.part);
-      text(section,'span',point.awarded+' marks').className=point.awarded===0 ? 'no-credit' : 'earned';
+      text(section,'span',point.awarded===0 ? 'No credit yet' : 'Credit earned')
+        .className=point.awarded===0 ? 'no-credit' : 'earned';
       if (point.feedback) text(line,'p',point.feedback);
     }
   }
+  nextStepStage(outcome,row.study_tip && row.study_tip!==row.ai_feedback ? row.study_tip : null,full);
+  scoreStage(outcome,'AI mark',row.ai_score,row.max_marks,box=>{
+    const bar=text(box,'progress','');
+    bar.className='ai-meter';
+    bar.max=row.max_marks;
+    bar.value=row.ai_score;
+    bar.setAttribute('aria-label','AI mark');
+    if (points.length) {
+      const list=text(box,'ul','');
+      list.className='ai-points fb-breakdown';
+      for (const point of points) {
+        const line=text(list,'li','');
+        line.className='ai-point';
+        const section=text(line,'div','');
+        text(section,'strong',point.part);
+        text(section,'span',point.awarded+(point.awarded===1 ? ' mark' : ' marks'))
+          .className=point.awarded===0 ? 'no-credit' : 'earned';
+      }
+    }
+  });
 }
 function updateAttempt(view,row) {
   if((view.row.answer_revision||0)>(row.answer_revision||0))return;
   view.row=row;
   window.SubmissionEdit.show(view);
   const outcome = view.outcome;
-  const assessed=Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks;
+  const validMark=value=>Number.isInteger(row.max_marks)&&row.max_marks>0&&
+    Number.isInteger(value)&&value>=0&&value<=row.max_marks;
+  const published=!!row.revision&&row.phase==='published';
+  const assessed=(published||row.phase==='assessed')&&validMark(row.ai_score);
   view.forward.hidden=!row.practice_only || row.phase!=='review' || assessed || !!row.revision;
   const key=JSON.stringify([row.phase,row.revision,row.study_tip,row.status_message,row.self_feedback,
     row.ai_score,row.max_marks,row.ai_feedback,row.ai_points,row.score,row.feedback,row.teacher_points]);
@@ -403,27 +460,33 @@ function updateAttempt(view,row) {
   outcome.replaceChildren();
   outcome.dataset.phase=row.phase;
   outcome.classList.toggle('pending',['queued','grading','retry'].includes(row.phase));
-  outcome.classList.toggle('ai-result',assessed && !row.revision);
-  if (row.revision) {
-    text(outcome,'strong','Teacher mark · '+row.score+' / '+row.max_marks+' marks');
-    text(outcome,'pre',row.feedback);
-    if(row.teacher_points?.length){
-      const scores=text(outcome,'div','');
-      scores.className='part-awards';
-      scores.setAttribute('aria-label','Teacher breakdown');
-      for(const p of row.teacher_points){
-        text(scores,'span',p.part+'  '+p.awarded+'/'+p.max_marks).className=
-          p.awarded===p.max_marks?'part-full':'part-mark';
+  outcome.classList.toggle('ai-result',assessed && !published);
+  outcome.classList.toggle('fb-result',assessed || published);
+  if (published) {
+    const marked=validMark(row.score),full=marked&&row.score===row.max_marks;
+    const where=feedbackStage(outcome,full||!marked ? '1 · Teacher feedback' : '1 · Where marks were lost');
+    if (row.feedback?.trim()) text(where,'pre',row.feedback).className='ai-feedback';
+    else text(where,'p','No written comment was provided.');
+    nextStepStage(outcome,null,full);
+    if (!marked) text(feedbackStage(outcome,'3 · Score'),'p','No mark available.');
+    else scoreStage(outcome,'Teacher mark',row.score,row.max_marks,box=>{
+      if(row.teacher_points?.length){
+        const scores=text(box,'div','');
+        scores.className='part-awards';
+        scores.setAttribute('aria-label','Teacher breakdown');
+        for(const p of row.teacher_points){
+          text(scores,'span',p.part+'  '+p.awarded+'/'+p.max_marks).className=
+            p.awarded===p.max_marks?'part-full':'part-mark';
+        }
       }
-    }
+    });
     if (assessed) {
       const earlier=text(outcome,'details','');
-      text(earlier,'summary','See earlier AI mark');
+      text(earlier,'summary','See earlier AI feedback');
       showAIResult(earlier,row);
     }
   } else if (assessed) {
     showAIResult(outcome,row);
-    if (row.study_tip && !row.ai_feedback) text(outcome,'p',row.study_tip);
   } else if (row.self_feedback) {
     text(outcome,'strong','Practice · AI hints');
     text(outcome,'pre',row.self_feedback);
@@ -432,7 +495,7 @@ function updateAttempt(view,row) {
     if (row.ai_feedback) text(outcome,'pre',row.ai_feedback).className='ai-feedback';
     else if (row.study_tip) text(outcome,'p',row.study_tip);
   }
-  if (row.revision||assessed) window.Community?.attach(outcome,row);
+  if (published||assessed) window.Community?.attach(outcome,row);
 }
 // Retain the card and its controls when only the grading state has changed.
 function renderRows(rows,total) {

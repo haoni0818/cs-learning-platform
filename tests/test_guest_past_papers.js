@@ -194,7 +194,15 @@ test('AI marking is explicit, saves one validated result with topic metadata and
   assert.equal(ui.get('past-daily').textContent,'Added to your Daily three review pool · File size');
   assert.equal(ui.get('past-lost').open,true);
   assert.equal(ui.get('details').open,false);
-  for(const txt of ['2 / 4','Q1(b) · 0/2','2 marks lost',feedback.parts[1].loss,feedback.parts[1].fix,feedback.advice])
+  // Three stages: where marks were lost, next step, then the delayed score.
+  const headings=ui.all().filter(n=>n.tag==='h3').map(n=>n.textContent);
+  assert.deepEqual(headings,['1 · Where marks were lost','2 · Next step','3 · Score']);
+  assert.equal(ui.get('past-score-box').hidden,true);
+  for(const txt of ['Marks lost',feedback.parts[1].loss,feedback.parts[1].fix,feedback.advice])
+    assert.ok(ui.all().some(n=>n.textContent===txt),txt);
+  await ui.click('Show score');
+  assert.equal(ui.get('past-score-box').hidden,false);
+  for(const txt of ['2 / 4','Q1(b) · 0/2'])
     assert.ok(ui.all().some(n=>n.textContent===txt),txt);
   await ui.click('View mark scheme');
   assert.deepEqual(ui.calls.at(-1),['scheme',first]);
@@ -237,6 +245,8 @@ test('previous feedback cannot overwrite the current mark without an explicit ch
   await ui.click('Back to answer');
   assert.equal(ui.get('textarea').value,'New draft');
   await ui.click('Last AI feedback');
+  assert.equal(ui.get('past-score-box').hidden,true);
+  await ui.click('Show score');
   await ui.click('Replace saved 4/4 with this mark');
   assert.deepEqual(ui.calls.at(-1),['save',first,2,4,feedback,items[0]]);
 });
@@ -315,4 +325,43 @@ test('hint failures keep the draft private and submission available',async()=>{
   assert.equal(ui.get('textarea').value,'Sample answer');
   assert.equal(ui.get('past-action').disabled,false);
   assert.deepEqual(ui.calls,[['question',first]]);
+});
+
+test('a failed autosave can be retried without revealing the score',async()=>{
+  let attempts=0;
+  const ui=await mount({focusId:first,save(){attempts++;return attempts>1;}},
+    {mark:async()=>feedback});
+  type(ui,'Sample');
+  await ui.click('Submit for AI marking');
+  assert.equal(attempts,1);
+  assert.equal(ui.get('past-score-box').hidden,true);
+  const retry=ui.all().find(n=>n.tag==='button'&&n.textContent==='Retry saving'&&!n.hidden);
+  assert.ok(retry,'visible retry before score reveal');
+  await ui.click('Retry saving');
+  assert.equal(attempts,2);
+  assert.equal(retry.hidden,true);
+  assert.equal(ui.get('past-score-box').hidden,true);
+});
+
+test('an autosave does not reveal an AI mark through the question catalogue',async()=>{
+  const ui=await mount({focusId:first},{mark:async()=>feedback,lastMark:async()=>feedback});
+  type(ui,'Sample');
+  await ui.click('Submit for AI marking');
+  await ui.click('‹ All questions');
+  assert.ok(ui.all().some(n=>n.textContent==='Feedback ready'));
+  assert.ok(!ui.all().some(n=>n.textContent==='2 / 4'));
+  await ui.get('past-row').onclick();await flush();
+  await ui.click('Last AI feedback');
+  await ui.click('Show score');
+  await ui.click('‹ All questions');
+  assert.ok(ui.all().some(n=>n.textContent==='2 / 4'));
+});
+
+test('a failed autosave offers one usable retry after reveal',async()=>{
+  const ui=await mount({focusId:first,save:()=>false},{mark:async()=>feedback});
+  type(ui,'Sample');
+  await ui.click('Submit for AI marking');
+  await ui.click('Show score');
+  await ui.click('Retry saving');
+  assert.equal(ui.all().filter(n=>n.textContent==='Retry saving'&&!n.hidden).length,1);
 });

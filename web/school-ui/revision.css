@@ -165,7 +165,14 @@
   .grade-compare-head button{min-height:36px}
   #history article{scroll-margin-top:75px}
 }
-#history .outcome.ai-result{background:#f6f8ff;border:1px solid #e1e6fc;border-radius:12px;padding:16px;color:var(--ink)}
+#history .outcome.ai-result,#history .outcome.fb-result{background:#f6f8ff;border:1px solid #e1e6fc;border-radius:12px;padding:16px;color:var(--ink)}
+.fb-intro{font-size:13px;color:var(--muted);margin:0 0 4px}
+.fb-stage{margin-top:14px;overflow-wrap:anywhere}
+.fb-stage:first-child{margin-top:0}
+#history .outcome .fb-stage h4{font-size:13px;color:var(--brand-dark);margin:0 0 6px;letter-spacing:.01em}
+.fb-next{font-size:14px;line-height:1.65;margin:0}
+.fb-show-score{min-height:38px}
+.fb-score-box{margin-top:8px}
 .ai-summary,.ai-point>div,.attempt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ai-summary,.ai-point>div{justify-content:space-between}
 .ai-summary small{font-size:12px;color:var(--muted)}
