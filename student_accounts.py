@@ -82,9 +82,16 @@ async def throttle(request, key):
             raise HTTPException(429,"Too many attempts. Try again in two minutes.",headers={"Retry-After":"120"})
 
 async def hash_password(password,salt):
-    async with HASH_SLOTS:
-        return await asyncio.to_thread(hashlib.scrypt,password.encode(),salt=salt,n=32768,r=8,p=3,
-                                      dklen=32,maxmem=64*1024*1024)
+    await HASH_SLOTS.acquire()
+    task=asyncio.ensure_future(asyncio.to_thread(hashlib.scrypt,password.encode(),salt=salt,n=32768,r=8,p=3,
+                                      dklen=32,maxmem=64*1024*1024))
+    try:
+        return await asyncio.shield(task)
+    finally:
+        # A cancelled await does not stop the scrypt thread; releasing the
+        # slot early would let retries exceed the memory bound.
+        if task.done():HASH_SLOTS.release()
+        else:task.add_done_callback(lambda _:HASH_SLOTS.release())
 
 async def session_principal(request):
     raw=request.cookies.get(COOKIE,'')

@@ -235,7 +235,7 @@ class AttemptUpdatesSlotReservation(unittest.TestCase):
 class LocalServerGuard(unittest.TestCase):
     def test_get_post_wrappers_return_503_on_dependency_errors(self):
         source = (ROOT / "server.py").read_text("utf8")
-        self.assertIn("except (OSError,sqlite3.Error,RecursionError):",
+        self.assertIn("except (OSError,sqlite3.Error,RecursionError,AttributeError,IndexError,ZeroDivisionError):",
                       source)
         self.assertIn("def _get(self):", source)
         self.assertIn("def _post(self):", source)

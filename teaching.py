@@ -17,9 +17,10 @@ BASE_POLICY=("You are an AI study tutor, not the student's human teacher. Explai
 
 def profile(name='teacher'):
     data=json.loads(PROFILES.read_text(encoding='utf8'))
-    if name not in data:raise ValueError('Unknown teaching profile')
+    if not isinstance(data,dict) or name not in data:raise ValueError('Unknown teaching profile')
     p=data[name]
-    if not isinstance(p['rules'],list) or not all(isinstance(s,str) and s.strip() for s in p['rules']):raise ValueError('Invalid teaching profile')
+    if not isinstance(p,dict) or not isinstance(p.get('name'),str) or not p['name'].strip():raise ValueError('Invalid teaching profile')
+    if not isinstance(p.get('rules'),list) or not all(isinstance(s,str) and s.strip() for s in p['rules']):raise ValueError('Invalid teaching profile')
     return p
 
 def instructions(name='teacher'):

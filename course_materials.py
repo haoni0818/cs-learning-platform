@@ -162,8 +162,16 @@ def make_materials_router(student, teacher, budget):
         if material.pdf is not None:
             if not hasattr(request.app.state, "pdf_slots"):
                 request.app.state.pdf_slots = asyncio.Semaphore(2)
-            async with request.app.state.pdf_slots:
-                file = await asyncio.to_thread(_pdf, material.pdf)
+            slots = request.app.state.pdf_slots
+            await slots.acquire()
+            task = asyncio.ensure_future(asyncio.to_thread(_pdf, material.pdf))
+            try:
+                file = await asyncio.shield(task)
+            finally:
+                # Cancellation does not stop the PDF subprocess thread;
+                # hold the slot until it actually finishes.
+                if task.done(): slots.release()
+                else: task.add_done_callback(lambda _: slots.release())
         digest = hashlib.sha256(material.model_dump_json().encode()).digest()
         key = who["tenant_id"], who["subject_id"], material.request_id
         async with request.app.state.pool.acquire() as db, db.transaction():

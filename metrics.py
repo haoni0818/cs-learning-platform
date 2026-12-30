@@ -18,6 +18,7 @@ import math
 import os
 import re
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -300,15 +301,30 @@ def _file_lock(path):
     fd = os.open(path.with_name(path.name + ".lock"),
                  os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        try:
-            import fcntl
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        except ImportError:
+        # Bounded wait: a hung lock holder must degrade metrics to 503,
+        # not pin a thread-pool thread (and every other to_thread job).
+        deadline = time.monotonic() + 5
+        while True:
             try:
-                import msvcrt
-            except ImportError as exc:
-                raise OSError("File locking unavailable") from exc
-            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except ImportError:
+                try:
+                    import msvcrt
+                except ImportError as exc:
+                    raise OSError("File locking unavailable") from exc
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise OSError("Metrics file lock unavailable") from None
+                    time.sleep(0.05)
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise OSError("Metrics file lock unavailable") from None
+                time.sleep(0.05)
         yield
     finally:
         os.close(fd)
@@ -324,6 +340,8 @@ class FileStore:
 
     def _read(self):
         try:
+            if self.path.stat().st_size > 4 * 1024 * 1024:
+                raise ValueError("Metrics counters file too large")
             return Counters.from_json(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             # Deleting the file resets the weekly totals, even for old handles.

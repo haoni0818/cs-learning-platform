@@ -1,11 +1,14 @@
 """Attempt-scoped OpenAI tutoring with local evidence, explicit sharing and revocation checks."""
+import asyncio
 import hashlib
 import json
+from contextlib import suppress
 from uuid import UUID, uuid4
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
 
 from agent_runtime import GatewayError, bounded_payload, payload_units
 from ai_permissions import require_openai_access
@@ -231,5 +234,8 @@ def make_tutor_router(student,budget):
                     raise HTTPException(409,"Conversation changed; retry your request") from None
             return {"reply":reply}
         finally:
-            await cache.eval(RELEASE,2,*keys,lease)
+            # The lease expires on its own (35s); a failed release must not
+            # mask a saved reply or turn a 409/422 into a 503.
+            with suppress(RedisError, TimeoutError):
+                await asyncio.wait_for(cache.eval(RELEASE,2,*keys,lease),2)
     return router
