@@ -100,6 +100,25 @@ test('each variant exists in the built Daily bank and tests the selected operati
   }
 });
 
+test('file calculations use the returned unit and only a complete installed practice set',async()=>{
+  const window=load(['weekly','weekly-targets']);
+  const planner=window.WeeklyTargets,counts={0:9,14:16};
+  window.GuestRecall={size:id=>counts[id]};
+  for(const [key,id,first] of [['kib1',0,9],['pixels1',14,16],['bits1',14,20]]){
+    const item=B.get('g11',key);
+    assert.equal(await planner.guided('g11',item.prompt,item.marks),key);
+    assert.equal(await planner.identify('g11',item.prompt),null);
+    counts[id]=first+3;
+    assert.equal(planner.supports('g11',key),false);
+    counts[id]++;
+    assert.equal(await planner.identify('g11',item.prompt),key);
+    assert.equal(await planner.identify('g11',item.prompt+' '),null);
+    assert.equal(await planner.identify('g12',item.prompt),null);
+    assert.equal(planner.expectedMarks('g11',key),item.marks);
+    assert.deepEqual(JSON.parse(JSON.stringify(planner.targets('g11',key))),
+      [{id,indices:[first,first+1,first+2,first+3]}]);
+  }
+});
 test('the expanded bank adds only traces for the assigned operation, per installed skill',()=>{
   const window=load(['weekly-targets']);
   const indices=key=>Array.from(window.WeeklyTargets.targets('g11',key),t=>[t.id,...t.indices]);

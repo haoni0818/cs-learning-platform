@@ -86,6 +86,36 @@ test('a paused chapter check keeps its exact prompt, even for a single-variant h
     assert.equal(choose(x).index,3);
   }finally{window.GuestRecall=real;}
 });
+test('an independent result in bits cannot close a bytes review or substitute for a KiB conversion',t=>{
+  const real=window.GuestRecall,focus=window.PaperFocus;
+  t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
+  // On the original bank supply the two capabilities from the expanded
+  // bank. In the combined build exercise its actual log validator.
+  if(real.size?.(14)!==24){
+    window.GuestRecall={...real,size:id=>id===14?24:13};
+    window.PaperFocus={...focus,complete:rows=>rows?.length===1&&rows[0].id===14&&
+      rows[0].total===1&&[16,17].includes(rows[0].index)};
+  }
+  const x=example();
+  x.topics=structuredClone(topics);
+  x.topics[3].skills[2].items=Array(24).fill({prompt:'Pixel data'});
+  x.plan.ids=[0,5,14];
+  x.rows[0].returnedDay=today-6;
+  record(x,3,14,16);
+  record(x,2,14,17);
+  x.rows[0].key='pixels1';
+  assert.equal(evidence(x).status,'retained');
+  assert.equal(choose(x),null);
+  x.rows[0].key='bits1';
+  assert.equal(evidence(x).status,'none');
+  const b=choose(x);
+  assert.equal(b.id,14);assert(b.index>=20&&b.index<=23);
+  x.rows[0].key='kib1';
+  const k=choose(x);
+  assert.equal(k.id,0);assert(k.index>=9&&k.index<=12);
+  x.topics[0].skills[0].items.length=9;
+  assert.equal(choose(x),null);
+});
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();
   x.state.reviews={0:{day:today-1,stage:0,due:today,sourceItem:0,lastItem:0}};
