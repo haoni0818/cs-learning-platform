@@ -240,6 +240,9 @@ window.TimedPaper=(()=>{
       h.focus({preventScroll:true});
     }
     async function question(item,host,tools){
+      if(typeof item?.question_id!=='string'||!item.question_id){
+        host.replaceChildren();add(host,'p','tp-reading','This question is unavailable.');return;
+      }
       const run=page,id=encodeURIComponent(item.question_id);
       const sample=item.question_id.startsWith('demo-');
       add(host,'p','tp-reading','Loading question…');
@@ -283,6 +286,7 @@ window.TimedPaper=(()=>{
           expand.setAttribute('aria-pressed',String(on));
           expand.firstChild.className='ti ti-'+(on?'minimize':'maximize');
         });
+        expand.setAttribute('aria-pressed','false');
       }catch{
         if(!live()||run!==page)return;
         if(scanURL)URL.revokeObjectURL(scanURL);scanURL=null;
@@ -348,7 +352,13 @@ window.TimedPaper=(()=>{
       }
       if(!live())return;
       const draft={answer:field.value,flagged};
-      const remote=latest.items[index];
+      const remote=Array.isArray(latest?.items)?latest.items[index]:undefined;
+      if(!remote||typeof remote!=='object'){
+        // Keep verify set so the countdown cannot loop, but always offer
+        // a way back instead of leaving the paper read-only forever.
+        fail('Could not check the saved version. Your text is still here.',()=>screenCheck());
+        return;
+      }
       const conflict=dirty()&&(remote.answer!==draft.answer||remote.flagged!==draft.flagged);
       if(latest.status==='active'&&model.revision===latest.revision){
         accept(latest);verify=false;warning.replaceChildren();

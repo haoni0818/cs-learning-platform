@@ -51,7 +51,7 @@ window.SkillProgress=(()=>{
       if(!visible())return;
       const next=JSON.stringify(value);
       root.querySelector('.gp-note')?.remove();
-      if(stamp!==next||wanted){data=value;stamp=next;render();}
+      if(stamp!==next||wanted){data=value;render();stamp=next;}
     }catch{if(visible())notice('Reconnecting to your progress…');}
     finally{loading=null;if(job.again)refresh();}
   }

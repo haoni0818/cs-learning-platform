@@ -244,7 +244,7 @@ window.Community=(()=>{
           menu.addEventListener('focusout',e=>{
             if(!menu.contains(e.relatedTarget))menu.open=false;
           });
-          menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}};
+          menu.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing){menu.open=false;menu.querySelector('summary').focus();}};
         }
         holder=menu.querySelector('.co-more-list');
         if(view===key||(key==='mine'&&view==='returned'))menu.querySelector('summary').textContent=label;
@@ -335,7 +335,7 @@ window.Community=(()=>{
         const signature=JSON.stringify([data,personal]);
         if(silent&&signature===last)return;
         const focus=pane.querySelector('input:focus,select:focus');
-        const caret=focus?.selectionStart;
+        const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
         const y=root.scrollTop;
         pane.replaceChildren();
         window.CardStudio.draw(pane,data,shareCard,t=>open(null,t,'creator'));
@@ -346,7 +346,7 @@ window.Community=(()=>{
         if(focus){
           const fresh=pane.querySelector(focus.matches('input')?'.cs-search input':'.cs-select');
           fresh.focus({preventScroll:true});
-          if(caret!=null)fresh.setSelectionRange(caret,caret);
+          if(caret!=null)fresh.setSelectionRange(caret,caretEnd??caret);
         }
         if(silent)root.scrollTop=y;
         last=signature;return;
@@ -375,7 +375,17 @@ window.Community=(()=>{
       if(offset>0&&!data.items.length)return change(view,kind,Math.max(0,offset-size));
       const y=root.scrollTop;
       const focus=pane.querySelector('.cp-search input:focus,.cp-select:focus,.cp-chapter:focus,.cp-node:focus');
-      const caret=focus?.selectionStart;
+      const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
+      // Silent poll re-renders must not drop keyboard focus or the reading
+      // position: remember the focused control inside its post (or the
+      // stream filter) and the top visible post as a scroll anchor.
+      const active=document.activeElement;
+      const activePost=silent&&pane.contains(active)?active.closest('.co-post'):null;
+      const activeKey=activePost?{post:activePost.dataset.post,
+        index:[...activePost.querySelectorAll('button,summary,select,input,a[href]')].indexOf(active)}:
+        silent&&active?.classList?.contains('co-stream-filter')?{filter:true}:null;
+      const anchor=silent?[...pane.querySelectorAll('.co-post')].find(p=>p.getBoundingClientRect().bottom>root.getBoundingClientRect().top):null;
+      const anchorTop=anchor?.getBoundingClientRect().top;
       const expanded=new Set([...pane.querySelectorAll('.co-post details[open]')].map(n=>n.closest('.co-post').dataset.post));
       const preserve=view==='badges'&&window.ExamBadges.before(pane);
       const previous=view==='mine'&&window.WriterImpact.before(pane);
@@ -386,7 +396,7 @@ window.Community=(()=>{
           const target=[...pane.querySelectorAll('.cp-search input,.cp-select,.cp-chapter,.cp-node')].find(
             n=>n.tagName===focus.tagName&&n.dataset.chapter===focus.dataset.chapter&&n.dataset.topic===focus.dataset.topic);
           target?.focus({preventScroll:true});
-          if(caret!=null)target?.setSelectionRange(caret,caret);
+          if(caret!=null)target?.setSelectionRange(caret,caretEnd??caret);
         }
       }
       else if(view==='topic')topicFeed(data);
@@ -399,9 +409,24 @@ window.Community=(()=>{
         if(expanded.has(detail.closest('.co-post').dataset.post))detail.open=true;
       }
       last=signature;
-      if(silent)root.scrollTop=y;
+      if(silent){
+        root.scrollTop=y;
+        if(anchor&&y>0){
+          const match=[...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===anchor.dataset.post);
+          if(match)root.scrollTop+=match.getBoundingClientRect().top-anchorTop;
+        }
+        if(activeKey&&document.activeElement===document.body){
+          const target=activeKey.filter?pane.querySelector('.co-stream-filter'):
+            [...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===activeKey.post)
+              ?.querySelectorAll('button,summary,select,input,a[href]')[activeKey.index];
+          target?.focus({preventScroll:true});
+        }
+      }
     }catch(e){
       if(version!==epoch||root.hidden||leaving)return;
+      // A failed silent poll keeps the page being read; only a first load
+      // (or a dialog deck that must close) replaces it with the error.
+      if(silent&&last&&!(dialog.open&&topicDeck)){message(errorText(e));return;}
       if(dialog.open&&topicDeck)dialog.close();
       last='';pane.replaceChildren();node(pane,'p','co-warn',errorText(e));
       button(pane,'Reconnect',()=>load(),'co-plain','refresh');
@@ -992,6 +1017,7 @@ window.Community=(()=>{
     const drafts=new Map();
     for(const n of [title,body])n.addEventListener('input',()=>{agree.checked=false;});
     function choose(next){
+      const refocus=types.contains(document.activeElement);
       editor.pause();
       if(type!==next){
         drafts.set(type,[title.value,body.value]);
@@ -1000,6 +1026,7 @@ window.Community=(()=>{
       type=next;types.replaceChildren();target.replaceChildren();agree.checked=false;msg.textContent='';
       types.hidden=!!origin;
       if(!origin)for(const [k,v] of Object.entries(kinds))button(types,v,()=>choose(k),'co-filter').setAttribute('aria-pressed',k===type);
+      if(refocus)types.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
       const card=type==='flashcard';
       dialog.classList.toggle('cs-compose',card);
       preview.aside.hidden=!card;
@@ -1298,7 +1325,7 @@ window.Community=(()=>{
       render();
     }
     dialog.onkeydown=e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
+      if(e.isComposing||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
       // Arrow rating only from the card face or rating buttons: on
       // Save/Helpful/Close an arrow key must not write a review.

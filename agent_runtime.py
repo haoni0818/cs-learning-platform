@@ -153,9 +153,13 @@ def token_cost(usage,prices):
     """Estimate USD from Responses usage and per-million rates, or None if unknown."""
     return _cost(_usage(usage),prices)
 
+def _finite(v):
+    try:return math.isfinite(v)
+    except (TypeError,OverflowError):return False
+
 def _percentile(xs,p):
-    if type(p) not in (int,float) or not math.isfinite(p):return None
-    try:rows=sorted(v for v in xs if type(v) in (int,float) and math.isfinite(v))
+    if type(p) not in (int,float) or not _finite(p):return None
+    try:rows=sorted(v for v in xs if type(v) in (int,float) and _finite(v))
     except TypeError:return None
     if not rows:return None
     return rows[max(0,math.ceil(len(rows)*min(1,max(0,p)))-1)]

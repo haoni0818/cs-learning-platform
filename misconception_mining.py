@@ -215,19 +215,35 @@ def stage(path,tid,snapshot_id,actor,*,candidate_id=None,semantic_response=None)
 def _fresh(c,tid,r):
     active=knowledge._active(c,tid)
     if knowledge._latest(c,tid)!=r['base_version'] or (active['version'] if active else None)!=r['base_active']:return False
-    for e in json.loads(r['evidence']):
+    try:evidence=json.loads(r['evidence'])
+    except (ValueError,TypeError,RecursionError):return False
+    # A staged draft always carries evidence; an empty or field-missing
+    # evidence list is corrupt, not fresh (and must not crash the
+    # dashboard that calls this for every draft).
+    if not isinstance(evidence,list) or not evidence:return False
+    for e in evidence:
+        if not isinstance(e,dict) or not isinstance(e.get('attempt_id'),str) or not isinstance(e.get('quote'),str):return False
+        if not isinstance(e.get('review_updated'),(int,float)) or isinstance(e.get('review_updated'),bool):return False
+        if not isinstance(e.get('score'),(int,float)) or isinstance(e.get('score'),bool):return False
         a=c.execute('''SELECT a.answer,r.updated,r.score,q.max_marks,t.type_id FROM attempts a JOIN reviews r ON r.attempt_id=a.id JOIN questions q ON q.id=a.question_id JOIN question_tags t ON t.question_id=a.question_id WHERE a.id=?''',(e['attempt_id'],)).fetchone()
-        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks'] or e['quote'] not in a['answer']:return False
+        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks'] or not isinstance(a['answer'],str) or e['quote'] not in a['answer']:return False
     return True
 
 def drafts_for_dashboard(c):
     out={}
     for r in c.execute('SELECT * FROM mining_drafts'):
-        ev=json.loads(r['evidence']);out[r['type_id']]={'draft_id':r['draft_id'],'card':json.loads(r['payload']),
+        try:
+            ev=json.loads(r['evidence']);card=json.loads(r['payload'])
+        except (ValueError,TypeError,KeyError,RecursionError):continue
+        # Drafts may carry blank teacher-to-author fields, so only the
+        # shape is checked here, not full card validation.
+        if not isinstance(ev,list) or not isinstance(card,dict) or not isinstance(card.get('misconceptions'),list):continue
+        out[r['type_id']]={'draft_id':r['draft_id'],'card':card,
             'method':r['method'],'evidence':ev,'fresh':_fresh(c,r['type_id'],r),'base_version':r['base_version']}
     return out
 
 def discard(path,tid,draft_id):
+    if not isinstance(tid,str) or not isinstance(draft_id,str):raise ValueError('Draft changed or no longer available')
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE');n=c.execute('DELETE FROM mining_drafts WHERE type_id=? AND draft_id=?',(tid,draft_id)).rowcount
         if n!=1:raise ValueError('Draft changed or no longer available')
@@ -235,6 +251,7 @@ def discard(path,tid,draft_id):
 
 def publish(path,tid,draft_id,card,actor,*,confirmed=False):
     if confirmed is not True:raise ValueError('Explicit teacher confirmation required')
+    if not isinstance(tid,str) or not isinstance(draft_id,str):raise ValueError('Draft evidence or knowledge revision changed; discard and scan again')
     card=knowledge.validate(card);actor=knowledge.text(actor,128)
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE');r=c.execute('SELECT * FROM mining_drafts WHERE type_id=? AND draft_id=?',(tid,draft_id)).fetchone()

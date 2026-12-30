@@ -13,7 +13,8 @@ window.ClassRelay=(()=>{
     if(glyph)b.prepend(icon(b,glyph));
     return b;
   }
-  const short=day=>new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+  const short=day=>{const d=new Date(day+'T00:00:00Z');
+    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
   // Spread first cards across empty topics. The random offset is local to
   // this page and does not use an identifier or any personal history.
   const pick=crypto.getRandomValues(new Uint16Array(1))[0];
@@ -95,8 +96,8 @@ window.ClassRelay=(()=>{
     const art=add(top,'img','rl-art');art.alt='';art.src='/ui/relay.svg';
     const goals=add(root,'ol','rl-goals');
     goal(goals,t.writers,'Write together',t.writers?'At least two authors published':'Two authors need to publish');
-    goal(goals,t.published===3,'Topic coverage',t.published+' / 3 topics with cards');
-    goal(goals,t.practiced===3,'Peer practice',t.readers?'Practised '+t.practiced+' / 3 topics':'3 classmates across 3 topics');
+    goal(goals,t.published>=3,'Topic coverage',Math.min(3,t.published)+' / 3 topics with cards');
+    goal(goals,t.practiced>=3,'Peer practice',t.readers?'Practised '+Math.min(3,t.practiced)+' / 3 topics':'3 classmates across 3 topics');
     if(!teacher){
       const count=[t.complete,d.mine.published>0,d.mine.practiced>=2,d.mine.guide].filter(Boolean).length;
       const jump=button(root,'rl-jump','My badges · '+count+' / 4',()=>{

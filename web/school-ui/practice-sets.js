@@ -105,7 +105,8 @@ window.PracticeSets=(()=>{
     node(wrap,'summary','Try new values · Not marked');
     node(wrap,'p',data.prompt);
     const form=node(wrap,'form');
-    const fields=data.answers.map((_,index)=>{
+    const answers=Array.isArray(data.answers)?data.answers:[];
+    const fields=answers.map((_,index)=>{
       const input=node(form,'input','','form-control');
       input.type='text';input.inputMode='numeric';input.autocomplete='off';
       input.maxLength=12;input.required=true;input.placeholder=String(index+1);
@@ -118,7 +119,10 @@ window.PracticeSets=(()=>{
     form.oninput=()=>{msg.textContent='';};
     form.onsubmit=event=>{
       event.preventDefault();
-      const wrong=fields.findIndex((f,i)=>f.value.trim().normalize('NFKC')!==data.answers[i]);
+      const fold=v=>{const t=String(v??'').trim().normalize('NFKC').replace(/−/g,'-');
+        const m=/^([+-]?)(\d+)(?:\.0+)?$/.exec(t);if(!m)return t;
+        const digits=m[2].replace(/^0+(?=\d)/,'');return digits==='0'?'0':(m[1]==='-'?'-':'')+digits;};
+      const wrong=fields.findIndex((f,i)=>fold(f.value)!==fold(answers[i]));
       msg.classList.toggle('incorrect',wrong!==-1);
       if(wrong===-1)msg.textContent='Correct.'+data.feedback;
       else{

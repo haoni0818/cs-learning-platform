@@ -46,7 +46,7 @@ def handler(default_db, port, gateway=None, identity=None):
             except (KeyError,ValueError):return None
         def do_GET(self):
             try:self._get()
-            except (OSError,sqlite3.Error,RecursionError):
+            except (OSError,sqlite3.Error,RecursionError,ValueError,TypeError,KeyError):
                 try:self.respond(503,{'error':'Local service unavailable'})
                 except OSError:pass
         def do_POST(self):
@@ -194,7 +194,7 @@ def handler(default_db, port, gateway=None, identity=None):
                         review(db_path,d.get('id'),d.get('score'),d.get('feedback',''),d.get('independent',False),actor=self.principal['username'] if identity else None);return self.respond(200,{'saved':True})
                     return self.respond(403,{'error':'Not permitted'})
             except GatewayError as e:return self.respond(503,{'error':str(e)})
-            except (ValueError,TypeError,KeyError) as e:return self.respond(400,{'error':str(e)})
+            except (ValueError,TypeError,KeyError,OverflowError,RecursionError) as e:return self.respond(400,{'error':'Invalid request fields' if isinstance(e,(OverflowError,RecursionError)) else str(e)})
     return Handler
 
 def validate_synthetic_start(db_path,questions,taxonomy):
