@@ -621,10 +621,16 @@
       add(hint,'strong','',paused?'Resume '+trackName(Math.floor(paused.ids[0]/10)*4)+' review':plan.ready.length+(plan.ready.length===1?' card ready':' cards ready'));
       add(hint,'small','',paused?remaining+(remaining===1?' card left':' cards left'):'One short round · '+ids.length+(ids.length===1?' card':' cards'));
       button(strip,'small-btn',paused?'Continue':'Review cards',reviewCards);
+    }
+    if(!apply)return;
+    const skill=skillFor(apply.ids[0]).name,marked=apply.results.length>0;
+    const resume=()=>start('apply');
+    if(remaining){
+      button(strip,'deck-resume',(marked?'View feedback':'Resume question')+' · '+skill,resume);
     }else{
-      add(hint,'strong','','Finish your '+trackName(apply.ids[0])+' question');
-      add(hint,'small','',skillFor(apply.ids[0]).name);
-      button(strip,'small-btn','Resume',()=>start('apply'));
+      add(hint,'strong','',marked?'Question feedback':'Finish your '+trackName(apply.ids[0])+' question');
+      add(hint,'small','',skill);
+      button(strip,'small-btn',marked?'View feedback':'Resume',resume);
     }
   }
   // Display programming as a separate strand without changing chapter
