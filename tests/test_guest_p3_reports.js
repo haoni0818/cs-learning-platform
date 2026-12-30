@@ -10,8 +10,9 @@ const row={task:'d15-78_1',rating:'again',outcome:'fixed'};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ok={ok:true,json:async()=>({writeResults:[{updateTime:'receipt'}]})};
 function tab({account={},store=new Map(),answer=()=>ok}={}){
-  const user={uid:'learner',code:'student',course:'g12',token:'token',role:'student',
-    renew:Date.now()+30000,until:Date.now()+60000,...account};
+  const issued=Date.now();
+  const user={uid:'learner',code:'CS-AAAAAAAA',course:'g12',token:'token',role:'student',issued,
+    renew:issued+30000,until:issued+60000,...account};
   store.set(key,JSON.stringify(user));
   const sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   const requests=[],timers=new Map(),window=new EventTarget();
