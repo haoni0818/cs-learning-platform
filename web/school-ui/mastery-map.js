@@ -176,7 +176,32 @@ window.MasteryMap=(()=>{
     }
     return row;
   }
-  function render(host,model,{add,button,onPickChapter}={}){
+  const displayOf=state=>DISPLAY.find(g=>g.states.includes(state))||DISPLAY[2];
+  // Drilldown (Aaron 2026-12-30): chapter bar expands its topic list,
+  // each topic shows its three-colour state, picking a topic starts
+  // practising that topic via the surface's existing entry.
+  function topicList(host,entry,{add,button,onPickTopic}={}){
+    const list=add(host,'div','mm-topics');
+    if(!entry.nodes.length){
+      add(list,'p','mm-topics-empty','No topics in this chapter yet.');
+      return list;
+    }
+    for(const node of entry.nodes){
+      const group=displayOf(node.state);
+      const pickable=onPickTopic&&onPickTopic(node,true)!==false;
+      const row=pickable?button(list,'mm-topic','',()=>onPickTopic(node))
+        :add(list,'span','mm-topic');
+      add(row,'span','mm-dot mm-'+group.key).setAttribute('aria-hidden','true');
+      add(row,'span','mm-topic-name',node.name);
+      add(row,'span','mm-topic-state',group.label);
+      if(pickable)add(row,'span','mm-topic-go','Practise ›');
+      row.setAttribute('aria-label',node.name+': '+group.label+
+        (pickable?'. Start practising this topic':'')+(node.note?'. '+node.note:''));
+      if(node.note)row.title=node.note;
+    }
+    return list;
+  }
+  function render(host,model,{add,button,onPickChapter,onPickTopic,openChapter}={}){
     const wrap=add(host,'div','mastery-map');
     const head=add(wrap,'div','mm-head');
     add(head,'h2','','Mastery map');
@@ -184,9 +209,18 @@ window.MasteryMap=(()=>{
       'Now: Ch '+model.current.chapter+' '+model.current.name:
       model.total?'All mastered':'No topics yet');
     const list=add(wrap,'div','mm-list');
-    for(const entry of model.chapters)
-      chapterBar(list,entry,{add,button,onPickChapter,
+    for(const entry of model.chapters){
+      const block=add(list,'div','mm-chapter');
+      let topics=null;
+      const toggle=()=>{
+        if(topics){topics.remove();topics=null;return;}
+        topics=topicList(block,entry,{add,button,onPickTopic});
+      };
+      chapterBar(block,entry,{add,button,
+        onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
         current:model.current&&entry.chapter===model.current.chapter});
+      if(openChapter===entry.chapter)toggle();
+    }
     legend(wrap,add);
     return wrap;
   }
@@ -206,5 +240,5 @@ window.MasteryMap=(()=>{
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }
-  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,render,thumbnail};
+  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,topicList,render,thumbnail};
 })();

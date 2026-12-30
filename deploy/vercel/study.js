@@ -2640,10 +2640,12 @@
       // Chapter headings are in-map anchors; picking one returns to the
       // existing chapter practice view (old #chapter-N/#g12 links and
       // the heading dialog keep working during the migration).
-      onPickChapter:(chapter,probe)=>{if(probe)return true;
-        const key=chapter>=13?3:chapter===1?1:chapter===2?2:chapter+1;
-        chooseChapter(key);
-      }});
+      // Drilldown: chapter expands topics; topic starts its practice.
+      onPickTopic:(node,probe)=>{if(probe)return Number.isInteger(node.topicIndex);
+        const key=node.chapter>=13?3:node.chapter===1?1:node.chapter===2?2:node.chapter+1;
+        if(key===1)delete state.chapter;else state.chapter=key;
+        try{history.replaceState(null,'','#today');}catch{}
+        start('skills-'+node.topicIndex,node.topicIndex);}});
   }
   function route(){
     if(!topics)return;

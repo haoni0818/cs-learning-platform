@@ -104,3 +104,12 @@ test('chapter summary counts states and proven for the chapter bar',()=>{
   assert.equal(empty.proven,0);
   assert.equal(JSON.stringify(empty.display),JSON.stringify({mastered:0,learning:0,unseen:0}));
 });
+
+test('drilldown displayOf maps five states to three colours',()=>{
+  const map=load();
+  assert.equal(map.displayOf('delayed').key,'mastered');
+  assert.equal(map.displayOf('independent').key,'mastered');
+  assert.equal(map.displayOf('corrected').key,'learning');
+  assert.equal(map.displayOf('completed').key,'learning');
+  assert.equal(map.displayOf('unseen').key,'unseen');
+});

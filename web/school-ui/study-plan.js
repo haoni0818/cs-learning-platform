@@ -854,7 +854,10 @@ window.StudyPlan=(()=>{
         if(!masteryHost.isConnected)panes.map.append(masteryHost);
         masteryHost.replaceChildren();
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
-          onPickChapter:(chapter,probe)=>probe?chapter===1||chapter===2:go('chapter'+chapter)});
+          // Drilldown: AS topic focuses Today's practice on it; A2
+          // sections have no practice entry yet, so they stay labels.
+          onPickTopic:(node,probe)=>{if(probe)return node.chapter<=12;
+            returnToFocus(node.name);}});
       }
       return masteryModel;
     }).catch(()=>{masteryPromise=null;return null;});
