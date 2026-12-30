@@ -179,7 +179,7 @@ function questionTutorPanel(q,ed,external=false){
 function mountVoice(questions,liveAvailable){
  if(liveAvailable)return mountLiveVoice(questions);
  const button=el('button','🎙 Voice tutor','global-voice');button.type='button';button.setAttribute('aria-haspopup','dialog');
- const dialog=el('dialog',undefined,'voice-dialog');const title=el('h2','Voice tutor');const description=el('p','Choose a question. Speech is transcribed, sent to the same question tutor, and read back aloud. This is a turn-based local demo, not a live AI model.','muted');
+ const dialog=el('dialog',undefined,'voice-dialog');dialog.setAttribute('aria-label','Voice tutor');const title=el('h2','Voice tutor');const description=el('p','Choose a question. Speech is transcribed, sent to the same question tutor, and read back aloud. This is a turn-based local demo, not a live AI model.','muted');
  const select=el('select');select.setAttribute('aria-label','Current question');const placeholder=el('option','Choose a question');placeholder.value='';select.append(placeholder);for(const q of questions){const o=el('option',q.prompt);o.value=q.id;select.append(o);}
  const lang=el('select');lang.setAttribute('aria-label','Voice language');for(const [v,t] of [['en-GB','English']]){const o=el('option',t);o.value=v;lang.append(o);}
  const consent=el('label','I understand browser recognition may send audio to its provider. Synthetic demo data only.','speech-option');const check=el('input');check.type='checkbox';consent.prepend(check);
@@ -202,7 +202,7 @@ function mountVoice(questions,liveAvailable){
  voiceController={get running(){return running;},setQuestion,destroy(){finish();dialog.remove();button.remove();}};
 }
 function mountLiveVoice(questions){
- const button=el('button','🎙 Live AI tutor','global-voice'),dialog=el('dialog',undefined,'voice-dialog');
+ const button=el('button','🎙 Live AI tutor','global-voice'),dialog=el('dialog',undefined,'voice-dialog');dialog.setAttribute('aria-label','Live AI tutor');
  const select=el('select');select.setAttribute('aria-label','Current question');const opt=el('option','Choose a question');opt.value='';select.append(opt);for(const q of questions){const o=el('option',q.prompt);o.value=q.id;select.append(o);}
  const consent=el('label','Adult developer test only: I agree to send synthetic question context and my voice to OpenAI. Do not use real student data.','speech-option');const check=el('input');check.type='checkbox';consent.prepend(check);
  const preview=el('section',undefined,'voice-draft-preview');const state=el('p','Voice off','voice-state');state.setAttribute('role','status');const text=el('pre','','chat-messages');const audio=el('audio');audio.controls=true;audio.autoplay=true;

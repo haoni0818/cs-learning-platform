@@ -17,7 +17,7 @@ window.ChapterRun=(()=>{
     if(key)icon(b,key);if(text)b.append(display(text));b.onclick=handler;return b;
   }
   function art(p){
-    const img=node(p,'img','cr-art');img.src='/ui/chapter-flag.svg';img.alt='';
+    const img=node(p,'img','cr-art');img.src='/ui/chapter-flag.svg';img.alt='';img.width=240;img.height=176;
     img.width=240;img.height=176;
   }
   function parkLink(parent,primary=false){
@@ -162,7 +162,7 @@ window.ChapterRun=(()=>{
     node(line,'small','',hint[q.format]);
     const field=box(form,'cr-input');
     const answer=node(field,'input','cr-answer');
-    answer.id='cr-input';answer.required=true;answer.maxLength=32;answer.spellcheck=false;answer.autocomplete='off';answer.autocapitalize='off';
+    answer.id='cr-input';answer.required=true;answer.maxLength=32;answer.spellcheck=false;answer.autocomplete='off';answer.autocapitalize='off';answer.enterKeyHint='done';
     answer.placeholder=q.format==='binary'?'0 / 1':q.format==='hex'?'00 – FF':q.format==='letter'?'a – z':'Answer';
     if(q.format==='binary'||q.format==='denary'&&q.topic!=='补码运算')answer.inputMode='numeric';
     node(field,'span','',q.unit_label);

@@ -87,7 +87,7 @@ window.CardStudio=(()=>{
     const head=box(root,'cs-head');
     add(head,'h2','','Choose a topic');
     const search=box(head,'cs-search');icon(search,'search');
-    const q=add(search,'input');q.type='search';q.autocomplete='off';
+    const q=add(search,'input');q.type='search';q.autocomplete='off';q.spellcheck=false;q.autocapitalize='none';q.enterKeyHint='search';
     q.placeholder='Search all chapters, e.g. FIFO or linked list';q.setAttribute('aria-label','Search all topics');q.value=params.term;
     const area=box(root,'cs-catalog'),nav=add(area,'nav','cs-nav');nav.setAttribute('aria-label','Card chapter');
     const main=box(area,'cs-main');

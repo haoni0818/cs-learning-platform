@@ -129,7 +129,7 @@ window.StudyMap=(()=>{
     next.disabled=!chapters().includes(chapter+1);next.setAttribute('aria-label','Next chapter');
     const search=box(tools,'sm-search');
     icon(search,'search');
-    const find=add(search,'input','');find.type='search';find.placeholder='Find topics, e.g. SQL';
+    const find=add(search,'input','');find.type='search';find.placeholder='Find topics, e.g. SQL';find.autocomplete='off';find.spellcheck=false;find.autocapitalize='none';find.enterKeyHint='search';
     find.setAttribute('aria-label','Search topics');
     const results=box(search,'sm-results');results.hidden=true;
     find.oninput=()=>{

@@ -182,6 +182,7 @@ def make_bank_router(teacher_dependency, student_dependency=None):
             raise HTTPException(404, "No available image")
         headers = {
             "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
         }
         if vary:
             headers["Vary"] = "Accept"
