@@ -1208,6 +1208,9 @@ window.Insights=(()=>{
       publishWork(res);
     }catch(e){
       if(n!==studentRequest||leaving)return;
+      // A transient poll failure must not blank homework already on screen;
+      // the next poll retries. Only a first load shows the Retry card.
+      if(studentWork)return;
       studentSig='';studentWork=null;
       window.StudyPlan?.homeworkUnavailable();
       studentBox.replaceChildren();studentBox.hidden=false;

@@ -184,6 +184,9 @@ window.SchoolCatalog = {
       const autoSelectVersion = detailVersion;
       el('bank-choice').disabled = true;
       el('bank-next').disabled = el('bank-back').disabled = true;
+      // Rows stay clickable otherwise: a question picked mid-load would be
+      // cleared by the arriving page and leave the detail pane inconsistent.
+      el('bank-rows').querySelectorAll('button').forEach(b => { b.disabled = true; });
       message('Loading…');
       const query = new URLSearchParams({limit:String(pageSize+1), offset:String(at)});
       if (el('bank-paper').value) query.set('paper',el('bank-paper').value);
@@ -215,11 +218,13 @@ window.SchoolCatalog = {
         } else {
           message('No questions match these filters.');
         }
+        return true;
       } catch (error) {
         if (version !== listVersion) return;
         // Restore the previous page's controls so the teacher can retry
         // paging or pick another question instead of starting over.
         el('bank-choice').disabled = !el('bank-choice').children.length;
+        el('bank-rows').querySelectorAll('button').forEach(b => { b.disabled = false; });
         el('bank-next').disabled = !hasNext;
         el('bank-back').disabled = offset === 0;
         if (originId && document.activeElement === document.body) {
@@ -227,19 +232,24 @@ window.SchoolCatalog = {
           (target.disabled ? other : target).focus({preventScroll:true});
         }
         report(error);
+        return false;
       }
     }
+    let openVersion = 0;
     async function open() {
+      const version = ++openVersion;
       try {
         const stats = await api(base+'/summary');
+        if (version !== openVersion) return;
         el('bank-count').textContent = stats.paired_papers+' papers · '+stats.questions+' questions with AI marking';
         const filter = el('bank-type'), prior = filter.value;
         filter.replaceChildren(new Option('All types',''), ...Object.keys(names).sort().map(key =>
           new Option(names[key],key)));
         filter.value = prior;
-        initialized = true;
-        await list(0);
-      } catch (error) { report(error); }
+        // Only mark initialized once a page actually loaded, so reopening
+        // after a failed first load retries instead of showing a blank bank.
+        initialized = await list(0);
+      } catch (error) { if (version === openVersion) report(error); }
     }
     root.addEventListener('toggle', () => { if (root.open && !initialized) open(); });
     el('bank-refresh').addEventListener('click',open);

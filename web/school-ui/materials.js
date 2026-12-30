@@ -190,7 +190,12 @@ window.Materials = (() => {
       } catch (err) {
         if (seq===version) {
           lastList='';error(err);
-          if(pagerFocus&&document.activeElement===document.body)selector.focus({preventScroll:true});
+          if(!background){
+            // The foreground load already cleared list/reader and hid the
+            // pager: leave a way to retry this page instead of a blank pane.
+            const retry=button(list,'Retry loading resources',()=>load(),'btn btn-sm');
+            if(document.activeElement===document.body)retry.focus({preventScroll:true});
+          }else if(pagerFocus&&document.activeElement===document.body)selector.focus({preventScroll:true});
           pagerFocus=null;
         }
       } finally {

@@ -185,6 +185,18 @@ window.FeedbackCheck=(()=>{
           window.Insights?.refresh();
           return;
         }
+        if(e.status>=400&&e.status<500&&e.status!==408&&e.status!==429){
+          // A deterministic rejection will fail identically on retry: unlock
+          // the choices and drop the pending request so the student can
+          // change their answer instead of being pinned to Retry.
+          pending=null;busy=false;
+          list.disabled=false;check.disabled=false;
+          check.textContent='Check';
+          if(document.activeElement===document.body)check.focus({preventScroll:true});
+          note.textContent=e.message&&!e.message.includes('object Object')?
+            e.message:'That answer could not be checked. Choose again.';
+          return;
+        }
         // A lost response may already have consumed this try. Reuse the
         // same request and keep its selected answer locked until confirmed.
         busy=false;
