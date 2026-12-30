@@ -252,6 +252,7 @@ def render():
         (assets / "exam-layout.js").read_text("utf-8"),
         (assets / "weekly.js").read_text("utf-8"),
         (assets / "weekly-python.js").read_text("utf-8"),
+        (assets / "weekly-paper4.js").read_text("utf-8"),
         (assets / "weekly-process.js").read_text("utf-8"),
         (assets / "weekly-bank.js").read_text("utf-8"),
         (assets / "weekly-code-bank.js").read_text("utf-8"),

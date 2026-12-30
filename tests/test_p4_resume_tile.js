@@ -6,9 +6,9 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const vm=require('node:vm');
 
-function screen(recent,history=[],drafts={}){
+function screen(recent,history=[],drafts={},weekly=false){
   const window={},seen=[],opened=[];
-  for(const file of ['oop-tasks','p4-algorithms','oop']){
+  for(const file of ['oop-tasks','p4-algorithms','oop',...(weekly?['weekly-python','weekly-paper4']:[])]){
     vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel',file+'.js'),'utf8'),{window,AbortController});
   }
   const tasks=window.OOPTasks;
@@ -70,6 +70,19 @@ test('an earlier best never marks a later unfinished task as passed in the list 
   other.list();
   assert.ok(other.byText('Resume'));
   assert.equal(other.byText('Passed'),undefined);
+});
+
+test('weekly practice stays optional, outside the original target, and opens on resume',()=>{
+  const ui=screen(undefined,[],{counter:{best:5}},true);
+  assert.ok(ui.byText('0 / 12 passed at least once'));
+  ui.list();
+  assert.equal(ui.byText('Weekly practice · 1 / 7 passed at least once').parent.open,false);
+  const recent=screen('queue',[2],{},true);
+  recent.byText('Continue').click();
+  assert.deepEqual(recent.opened,['queue']);
+  recent.list();
+  assert.equal(recent.byText('Weekly practice · 0 / 7 passed at least once').parent.open,true);
+  assert.equal(recent.seen.filter(n=>n.attrs['aria-current']==='step').length,1);
 });
 
 test('new profiles and stale task references keep the normal task chooser',()=>{

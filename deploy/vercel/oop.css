@@ -12,6 +12,9 @@
 .oop-space .session .exit:last-child{justify-self:end}
 .oop-paths{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));align-items:start;margin-top:22px}
 .oop-list{display:grid;gap:11px;min-width:0}
+.oop-weekly{margin:16px 0;border:1px solid var(--line);border-radius:16px;background:white;padding:0 16px}
+.oop-weekly summary{color:var(--leaf);cursor:pointer;font-weight:700;line-height:1.4;padding:14px 0}
+.oop-weekly .oop-paths{margin:12px 0 16px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
 .oop-list h2{font-size:19px;line-height:1.3;margin:0 0 3px}
 .oop-paths .oop-row{padding:16px;gap:12px;min-width:0;line-height:1.35}
 .oop-paths .oop-row strong{overflow-wrap:anywhere}
