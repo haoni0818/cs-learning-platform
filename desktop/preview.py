@@ -11,6 +11,44 @@ HOST = "127.0.0.1:18086"
 ORIGIN = "http://" + HOST
 
 
+def _parse_views(raw):
+    """Validate CS_DESKTOP_VIEWS shape before trusting any of it.
+
+    Expected: {slot: [tenant, subject, label, key]}. Anything else --
+    non-object JSON, wrong arity, non-string fields, duplicate slots or
+    duplicate (tenant, subject) pairs -- is a clear startup error rather
+    than a crash or a silently overwritten view/credential.
+    """
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError("Duplicate JSON field")
+        return dict(pairs)
+    try:
+        views = json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        raise RuntimeError("Invalid local student view") from None
+    if not isinstance(views, dict):
+        raise RuntimeError("Invalid local student view")
+    names, slots, credentials = {}, {}, {}
+    for slot, value in views.items():
+        if not isinstance(value, list) or len(value) != 4:
+            raise RuntimeError("Invalid local student view")
+        tenant, subject, label, key = value
+        if (not re.fullmatch(r"student|[0-9a-f]{32}", slot)
+                or not isinstance(tenant, str) or not tenant
+                or not isinstance(subject, str) or not subject
+                or not isinstance(label, str)
+                or not isinstance(key, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{43}", key)
+                or (tenant, subject) in names):
+            raise RuntimeError("Invalid local student view")
+        names[tenant, subject] = label
+        slots[tenant, subject] = slot
+        credentials[slot] = ("Bearer " + key).encode("ascii")
+    return names, slots, credentials
+
+
 class PersonalWorkspace:
     def __init__(self, app):
         self.app = app
@@ -20,14 +58,8 @@ class PersonalWorkspace:
             if not re.fullmatch(r"[A-Za-z0-9_-]{43}", value):
                 raise RuntimeError("Invalid desktop profile")
             self.credentials[role] = ("Bearer " + value).encode("ascii")
-        views=json.loads(os.environ.pop("CS_DESKTOP_VIEWS","{}"))
-        names,slots={},{}
-        for slot,(tenant,subject,label,key) in views.items():
-            if not re.fullmatch(r"student|[0-9a-f]{32}",slot) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",key):
-                raise RuntimeError("Invalid local student view")
-            names[tenant,subject]=label
-            slots[tenant,subject]=slot
-            self.credentials[slot]=("Bearer "+key).encode("ascii")
+        names,slots,view_credentials=_parse_views(os.environ.pop("CS_DESKTOP_VIEWS","{}"))
+        self.credentials.update(view_credentials)
         # FastAPI stores the two local maps only for this workstation.
         from production_api import app as school
         school.state.local_names=names

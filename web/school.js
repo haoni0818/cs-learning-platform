@@ -225,11 +225,16 @@ el('scale').addEventListener('click',()=>scaleImage(
 ));
 async function list() {
   const all=[];
+  const seen=new Set();
   let cursor='';
   do {
     const page=await api('/v1/questions?'+new URLSearchParams({after:cursor,limit:'100'}));
+    if (!page||typeof page!=='object'||!Array.isArray(page.items)) break;
     all.push(...page.items);
-    cursor=page.next;
+    // A repeated cursor would page forever (and duplicate the bank);
+    // stop instead of looping on a malformed next value.
+    cursor=typeof page.next==='string'&&page.next&&!seen.has(page.next)?page.next:'';
+    seen.add(cursor);
   } while (cursor && !leaving);
   if (!all.length) inform('No practice available yet.');
   return all;

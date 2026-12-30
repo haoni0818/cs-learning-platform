@@ -5,7 +5,7 @@ window.TodayFocus=(()=>{
   const url=t=>'/v1/student-path?'+new URLSearchParams(t?{view:'today',topic:t}:{view:'today'});
   const label=t=>window.CardStudio.label(t);
   const exam=q=>navigation.describe({id:q}).label;
-  const when=day=>typeof day==='string'&&day.length>=10?day.slice(5,10).replace('-','/')+' onwards':'Awaiting review';
+  const when=day=>typeof day==='string'&&day.length>=10&&/^\d{4}-\d{2}-\d{2}/.test(day)&&!Number.isNaN(Date.parse(day.slice(0,10)))?day.slice(5,10).replace('-','/')+' onwards':'Awaiting review';
   const earned=['Not yet passed','First pass','Next-day check','7-day review'];
   const paperNames={begin:'Start paper',history:'Redo question',retry:'Correct answer',transfer:'Next-day check',retained:'7-day review'};
   const reasons={assigned:'Assignment',set:'Personal set',history:'Past mistakes',retry:'Last attempt',due:'New question due',cards:'Cards due',
@@ -50,19 +50,24 @@ window.TodayFocus=(()=>{
   }
   function proof(p,t){
     const line=box(p,'tf-proof');
-    const point=t.latest||t.history;
-    add(line,'span','tf-tag',t.stage==='pending'?'Awaiting marks':reasons[t.reason]||'Topic review');
+    const raw=t.latest||t.history;
+    const point=raw&&typeof raw==='object'?raw:null;
+    add(line,'span','tf-tag',t.stage==='pending'?'Awaiting marks':
+      Object.hasOwn(reasons,t.reason)?reasons[t.reason]:'Topic review');
     if(t.stage==='pending'){
       add(line,'span','','Submitted. Progress will update after marking.');return;
     }
     if(point){
-      add(line,'span','tf-paper-label',(t.latest?'Latest · ':'History · ')+exam(point.question_id));
-      const parts=Array.isArray(point.parts)&&point.parts.length?point.parts:[point];
+      if(typeof point.question_id==='string'&&point.question_id)
+        add(line,'span','tf-paper-label',(t.latest?'Latest · ':'History · ')+exam(point.question_id));
+      const valid=x=>x&&typeof x==='object'&&Number.isFinite(x.score)&&
+        Number.isFinite(x.max_marks)&&x.max_marks>0&&x.score>=0&&x.score<=x.max_marks;
+      const parts=(Array.isArray(point.parts)&&point.parts.length?point.parts:[point]).filter(valid);
       for(const x of parts){
         add(line,'span','tf-point '+(x.score*100<x.max_marks*80?'weak':'ok'),
-          (x.part||'Full question')+' '+x.score+'/'+x.max_marks);
+          (typeof x.part==='string'&&x.part?x.part:'Full question')+' '+x.score+'/'+x.max_marks);
       }
-      return;
+      if(parts.length)return;
     }
     add(line,'span','',t.missing_parts?'Part marks are missing.':
       !t.capacity?'No question available for this skill alone.':
@@ -106,22 +111,24 @@ window.TodayFocus=(()=>{
     proof(root,t);
     const note=add(root,'p','tf-note');note.setAttribute('role','status');
     const group=box(root,'tf-steps');
-    const cards=t.cards,q=destination(t);
+    const cards=t.cards,rawTarget=destination(t);
+    const q=rawTarget&&typeof rawTarget==='object'&&typeof rawTarget.question_id==='string'&&rawTarget.question_id?rawTarget:null;
     const cardInfo=cards.due?cards.due+' due':cards.checked_today?'Reviewed today: '+cards.checked_today+'':
-      cards.seen?'Recalled: '+cards.known+'/'+cards.total+'':cards.total+' cards · New';
+      cards.seen?'Recalled: '+count(cards.known)+'/'+count(cards.total)+'':count(cards.total)+' cards · New';
     const follow=q?{isTask:!!t.task,title:t.task?'Open task':'Practise this topic',
       start:(b,dialog,msg)=>launch(t,b,change,back,msg,dialog)}:null;
     const active=()=>!el('sp-today').hidden&&document.querySelector('#sp-today .tf-panel:not([aria-busy="true"])')?.dataset.topic===t.topic;
     step(group,'cards',cards.due?'Review cards':'Card warm-up',cardInfo,()=>window.Community.practiceTopic(t.topic,follow,active));
     if(q){
-      const verb=t.task?reasons[t.task.kind]:paperNames[t.action];
+      const verb=t.task?(Object.hasOwn(reasons,t.task.kind)?reasons[t.task.kind]:'Open task')
+        :(Object.hasOwn(paperNames,t.action)?paperNames[t.action]:'Practise this topic');
       const go=step(group,'paper',verb,exam(q.question_id),()=>launch(t,go,change,back,note));
       go.dataset.question=q.question_id;
       if(q.focus)go.title=window.CSEnglish.text(q.focus);
     }else{
       const pairs={wait:['New question saved',t.next_on?when(t.next_on):'Awaiting review'],complete:['Passed','Next topic'],
         pending:['Awaiting marks','Updates after marking'],empty:['No new questions','Try cards instead']};
-      const copy=pairs[t.action]||pairs.empty;
+      const copy=Object.hasOwn(pairs,t.action)?pairs[t.action]:pairs.empty;
       step(group,'paper',...copy,null);
     }
     const medalInfo=t.level?'Earned · '+earned[t.level]:t.stage==='pending'?'On hold':t.capacity?'See criteria':'View questions';

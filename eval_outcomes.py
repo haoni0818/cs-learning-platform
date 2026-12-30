@@ -7,6 +7,14 @@ import argparse,json,statistics
 from pathlib import Path
 FIELDS={'episode_id','strategy','type_id','pre_variant','pre_score','pre_max','post_variant','post_score','post_max','post_independent_confirmed','post_teacher_reviewed','days_after'}
 
+def _loads_no_duplicates(text):
+    # Duplicate keys (e.g. two post_score values) must not silently fold.
+    def unique(pairs):
+        keys=[key for key,_ in pairs]
+        if len(set(keys))!=len(keys):raise ValueError('Duplicate JSON field')
+        return dict(pairs)
+    return json.loads(text,object_pairs_hook=unique)
+
 def valid_mark(score,maximum):
     return type(score) is int and type(maximum) is int and 0<=score<=maximum and maximum>0
 
@@ -38,4 +46,4 @@ def analyze(rows):
     return {'groups':result,'design':'descriptive; same question type, different variant, teacher-reviewed and independently confirmed follow-up in 1–7 days','limitations':['No causal comparison; assignment, difficulty, repeated learners and missing follow-ups may bias results.','80% is a provisional rule, not a validated mastery threshold.','Use equivalent variants and consented, minimized data; do not use raw student information.','No automatic policy changes.']}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('episodes');a=p.parse_args();rows=[json.loads(l) for l in Path(a.episodes).read_text(encoding='utf8').splitlines() if l.strip()];print(json.dumps(analyze(rows),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('episodes');a=p.parse_args();rows=[_loads_no_duplicates(l) for l in Path(a.episodes).read_text(encoding='utf8').splitlines() if l.strip()];print(json.dumps(analyze(rows),indent=2))

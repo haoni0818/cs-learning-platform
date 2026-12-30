@@ -7,9 +7,13 @@ window.Daily=(()=>{
   const title=topic=>display(window.StudyPlan.topicName(topic));
   const dailyUrl='/v1/daily-path?guided=true&quick=true';
   function glyph(topic){
-    return glyphs[topics.indexOf(topic)]||({Arrays:'table',Records:'books',Files:'book-2',
-      Stack:'stack-2','Linked list':'link','Circular queue':'refresh','跟踪表':'table','模块结构图':'sitemap'})[topic]||'bulb';
+    const extra={Arrays:'table',Records:'books',Files:'book-2',
+      Stack:'stack-2','Linked list':'link','Circular queue':'refresh','跟踪表':'table','模块结构图':'sitemap'};
+    return glyphs[topics.indexOf(topic)]||(Object.hasOwn(extra,topic)?extra[topic]:'bulb');
   }
+  const validPath=v=>!!v&&typeof v==='object'&&Array.isArray(v.steps)&&
+    v.steps.every(step=>step&&typeof step==='object')&&
+    Number.isInteger(v.completed)&&v.completed>=0;
   let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow,refreshSig='';
   function node(p,tag,cls='',str){
     const n=document.createElement(tag);
@@ -50,7 +54,7 @@ window.Daily=(()=>{
     try{
       const updated=await api(dailyUrl);
       if(id!==loadId||leaving)return;
-      if(!updated||typeof updated!=='object'||!Array.isArray(updated.steps))throw Error('Daily unavailable');
+      if(!validPath(updated))throw Error('Daily unavailable');
       // Unchanged background refreshes must not rebuild the home card
       // (or the shortcut) and drop keyboard focus.
       const sig=JSON.stringify(updated);
@@ -144,6 +148,7 @@ window.Daily=(()=>{
     try{
       const v=await api(dailyUrl);
       if(!modal.open||id!==loadId||leaving)return;
+      if(!validPath(v))throw Error('Daily unavailable');
       path=v;paint();nextRoll();
       if(path.finished)await finish(v);
       else draw(message);
@@ -172,11 +177,15 @@ window.Daily=(()=>{
     const tag=node(header,'span','dy-label','Up to 3 XP');
     tag.title='Daily limit of 100 XP, Shanghai time';
     const origin=guide?.paper;
-    if(origin?.point){
-      const point=origin.point;
+    const point=origin?.point&&typeof origin.point==='object'?origin.point:null;
+    const sources={ai:'AI estimate',teacher:'Teacher mark',memory:'Teacher confirmed',history:'Past mark'};
+    if(point&&Number.isFinite(point.score)&&Number.isFinite(point.max_marks)&&
+       point.max_marks>0&&point.score>=0&&point.score<=point.max_marks){
       const why=div(content,'dy-origin');
-      node(why,'span','',navigation.describe({id:origin.question_id}).label+' '+point.part+' · '+
-        ({ai:'AI estimate',teacher:'Teacher mark',memory:'Teacher confirmed',history:'Past mark'})[point.source]+' '+point.score+'/'+point.max_marks);
+      node(why,'span','',navigation.describe({id:origin.question_id}).label+' '+
+        (typeof point.part==='string'&&point.part?point.part:'Full question')+' · '+
+        (Object.hasOwn(sources,point.source)?sources[point.source]:'Past mark')+
+        ' '+point.score+'/'+point.max_marks);
       node(why,'small','','Finish all three questions to revisit the original paper.');
     }else if(guide?.previous?.first_correct===false){
       node(content,'p','dy-retry-note','You needed a second try last time. Try a new version today.');
@@ -257,6 +266,8 @@ window.Daily=(()=>{
       if(choices)for(const radio of enter.querySelectorAll('[type=radio]'))radio.disabled=true;
       try{
         const reply=await api('/v1/daily-path/check','POST',pending);
+        if(!reply||typeof reply!=='object'||!validPath(reply.path))
+          throw Error('Daily unavailable');
         if(reply.correct)window.StudyPlan?.checkin();
         if(!modal.open||id!==cursor||leaving)return;
         const prior=path.guide;
@@ -294,9 +305,12 @@ window.Daily=(()=>{
   // A replacement prompt can test another skill. Only the server knows which
   // attempts entered Mistakes and when each one is due.
   function reviewPlan(host,data,active){
-    const items=data.reviews;
+    const items=(Array.isArray(data?.reviews)?data.reviews:[])
+      .filter(i=>i&&typeof i==='object');
+    if(!items.length)return;
     const dateLabel=d=>{
-      const when=new Date(d+'T00:00:00Z');
+      const when=typeof d==='string'?new Date(d+'T00:00:00Z'):new Date(NaN);
+      if(Number.isNaN(when.getTime()))return 'Review soon';
       const date=when.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
       const tomorrow=when.valueOf()-Date.parse(data.day+'T00:00:00Z')===86400000;
       return tomorrow?'Review tomorrow, '+date:'Review on '+date;
@@ -308,7 +322,7 @@ window.Daily=(()=>{
     if(sameDay)node(group,'p','dy-review-day',dateLabel(items[0].due_on));
     const choices=div(group,'dy-skill-list');
     let selected=items[0];
-    const name=i=>i.label===i.topic?title(i.topic):display(i.label);
+    const name=i=>typeof i.label==='string'&&i.label&&i.label!==i.topic?display(i.label):title(i.topic);
     for(const item of items){
       const row=node(choices,items.length>1?'label':'div','dy-skill');
       if(items.length>1){
@@ -317,7 +331,7 @@ window.Daily=(()=>{
         radio.onchange=()=>{if(radio.checked)selected=item;};
       }
       node(row,'strong','',name(item));
-      node(row,'small','','Step '+(item.step_index+1));
+      if(Number.isInteger(item.step_index)&&item.step_index>=0)node(row,'small','','Step '+(item.step_index+1));
       if(!sameDay)node(row,'small','dy-skill-date',dateLabel(item.due_on));
     }
     const visit=extra=>{
@@ -418,7 +432,8 @@ window.Daily=(()=>{
     };
     for(const s of ordered){
       const p=s.paper;
-      if(!p||StudyPlan.waiting(p.question_id))continue;
+      if(!p||typeof p!=='object'||typeof p.question_id!=='string'||!p.question_id||
+         StudyPlan.waiting(p.question_id))continue;
       const extra=extras.get(s.topic);
       // Keep the paper link in the corresponding solution when a review
       // already occupies the main action.
@@ -430,9 +445,14 @@ window.Daily=(()=>{
       if(scheduled)extra.prepend(b);
       icon(b,'book-2');
       const label=div(b,'');
-      node(label,'strong','',({part:'Original paper',fresh:'New question',again:'Retry question'})[p.kind]+'  ·  '+title(s.topic));
-      node(label,'span','',navigation.describe({id:p.question_id}).label+'  ·  Total '+p.max_marks+(p.max_marks===1?' mark':' marks'));
-      if(p.point)node(label,'span','dy-point-score',p.point.part+' · Last time '+p.point.score+'/'+p.point.max_marks);
+      const kinds={part:'Original paper',fresh:'New question',again:'Retry question'};
+      node(label,'strong','',(Object.hasOwn(kinds,p.kind)?kinds[p.kind]:'Past paper')+'  ·  '+title(s.topic));
+      node(label,'span','',navigation.describe({id:p.question_id}).label+
+        (Number.isFinite(p.max_marks)&&p.max_marks>0?'  ·  Total '+p.max_marks+(p.max_marks===1?' mark':' marks'):''));
+      if(p.point&&typeof p.point==='object'&&Number.isFinite(p.point.score)&&
+         Number.isFinite(p.point.max_marks)&&p.point.max_marks>0)
+        node(label,'span','dy-point-score',(typeof p.point.part==='string'&&p.point.part?p.point.part:'Full question')+
+          ' · Last time '+p.point.score+'/'+p.point.max_marks);
       if(p.focus)node(label,'span','',p.focus);
       icon(b,'arrow-right');
     }

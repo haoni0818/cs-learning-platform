@@ -215,6 +215,13 @@ async def memory_context(conn, tenant_id, learner_id, question_id, *, topic_refs
            FROM school_learning_evidence WHERE tenant_id=$1 AND learner_id=$2
              AND evidence->>'kind'='reviewed_marks' AND evidence->>'question_id'=$3
              AND evidence->>'quality' IN ('complete','partial')
+             -- Legacy/corrupt rows degrade to no context, not a cast error:
+             -- only digit marks within the validated range reach ::int.
+             AND CASE WHEN evidence->>'awarded_marks' ~ '^[0-9]{1,3}$'
+                           AND evidence->>'max_marks' ~ '^[0-9]{1,3}$'
+                      THEN (evidence->>'awarded_marks')::int <= (evidence->>'max_marks')::int
+                           AND (evidence->>'max_marks')::int BETWEEN 1 AND 200
+                      ELSE false END
            ORDER BY evidence->>'observed_on' DESC, record_id LIMIT $4""",
         tenant_id, learner_id, question_id, MAX_CONTEXT)
     result["reviewed_marks"] = [dict(row) for row in rows]

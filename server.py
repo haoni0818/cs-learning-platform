@@ -18,6 +18,14 @@ from contextlib import nullcontext
 ROOT=Path(__file__).parent
 ROLES={'student-a','student-b','teacher'}
 
+def _loads_no_duplicates(data):
+    # Match production: duplicate keys are ambiguous, never silently last-wins.
+    def unique(pairs):
+        keys=[key for key,_ in pairs]
+        if len(set(keys))!=len(keys):raise ValueError('Duplicate JSON field')
+        return dict(pairs)
+    return json.loads(data,object_pairs_hook=unique)
+
 def handler(default_db, port, gateway=None, identity=None):
     if identity is not None and gateway is not None:raise ValueError('External API disabled in authenticated pilot')
     class_locks=defaultdict(RLock)
@@ -120,7 +128,7 @@ def handler(default_db, port, gateway=None, identity=None):
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<=100000:raise ValueError('Invalid request length')
                 self.identify();db_path=self.db_path;locks=self.locks
-                d=json.loads(self.rfile.read(n));role=self.role();path=urlsplit(self.path).path
+                d=_loads_no_duplicates(self.rfile.read(n));role=self.role();path=urlsplit(self.path).path
                 if not isinstance(d,dict):raise ValueError('Object required')
                 if identity and path=='/api/login':
                     token=identity.login(d.get('username'),d.get('password'))

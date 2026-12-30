@@ -40,6 +40,20 @@ USER = re.compile(r'[\w-]{1,128}', re.ASCII)
 TOKEN = re.compile(r'Bearer [A-Za-z0-9._-]{20,4096}')
 
 
+def _loads_no_duplicates(text):
+    """Reject duplicate object keys instead of silently keeping the last.
+
+    A repeated field in a request body, web config or roster file is
+    ambiguous; callers already treat ValueError as invalid input.
+    """
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError('Duplicate JSON field')
+        return dict(pairs)
+    return json.loads(text, object_pairs_hook=unique)
+
+
 def check_teacher(uid, authorization):
     """Use the teacher's existing Firebase identity, never a privileged project key."""
     if not USER.fullmatch(uid) or not TOKEN.fullmatch(authorization):
@@ -163,9 +177,9 @@ class Desk:
 
 
 def assets(web_config):
-    data = json.loads(Path(web_config).read_text('utf-8-sig'))
-    if (set(data) != {'project', 'key'} or data['project'] != PROJECT or
-            not re.fullmatch(r'AIza[0-9a-zA-Z_-]{35}', data['key'])):
+    data = _loads_no_duplicates(Path(web_config).read_text('utf-8-sig'))
+    if (not isinstance(data, dict) or set(data) != {'project', 'key'} or data['project'] != PROJECT or
+            not isinstance(data['key'], str) or not re.fullmatch(r'AIza[0-9a-zA-Z_-]{35}', data['key'])):
         raise ValueError('Missing public class configuration')
     js = (ROOT/'deploy/vercel/cloud.js').read_text('utf-8')
     js = js.replace('__PUBLIC_PROJECT__', PROJECT).replace('__PUBLIC_BROWSER_KEY__', data['key'])
@@ -231,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                 or self.headers.get_content_type() != 'application/json'):
             return self.reply(400, {'code': 'invalid'})
         try:
-            body = json.loads(self.rfile.read(int(lengths[0])).decode('utf-8'))
+            body = _loads_no_duplicates(self.rfile.read(int(lengths[0])).decode('utf-8'))
             uid = self.headers.get('X-Teacher-User', '')
             check_teacher(uid, self.headers.get('Authorization', ''))
             result = self.server.desk.process(uid, self.path.split('/')[-1], body)
@@ -262,7 +276,7 @@ class Server(ThreadingHTTPServer):
 
 def name_filter(path):
     """Use an explicit class list of protected terms or the older G11 file."""
-    data = json.loads(_windows_secret(path))
+    data = _loads_no_duplicates(_windows_secret(path))
     whole_class = isinstance(data, list)
     if whole_class:
         names = data

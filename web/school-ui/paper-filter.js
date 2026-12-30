@@ -3,12 +3,48 @@
    Data: web/school-ui/paper-filter-data.js (window.PAPER_FILTER). Reads only; no writes. */
 window.PaperFilter = (() => {
   const rawData = window.PAPER_FILTER;
-  const DATA = rawData && typeof rawData === 'object' ? {
-    total_seasons: Number.isFinite(rawData.total_seasons) && rawData.total_seasons > 0 ? rawData.total_seasons : 1,
-    chapters: rawData.chapters && typeof rawData.chapters === 'object' ? rawData.chapters : {},
-    groups: (Array.isArray(rawData.groups) ? rawData.groups : []).filter(g => g && typeof g === 'object'),
-    section_names: rawData.section_names && typeof rawData.section_names === 'object' ? rawData.section_names : {},
-  } : {total_seasons: 1, chapters: {}, groups: [], section_names: {}};
+  // Static data is regenerated offline; a malformed entry (missing
+  // sources/code, non-string label, prototype-chain section code) must
+  // degrade that entry, not crash the whole page. Normalise once here.
+  const asText = v => typeof v === 'string' ? v : '';
+  const asCount = v => Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0;
+  const asObject = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const DATA = (() => {
+    const raw = asObject(rawData);
+    const chapters = {};
+    for (const [n, ch] of Object.entries(asObject(raw.chapters))) {
+      if (!ch || typeof ch !== 'object') continue;
+      chapters[n] = {
+        name: asText(ch.name),
+        sections: (Array.isArray(ch.sections) ? ch.sections : [])
+          .filter(sec => sec && typeof sec === 'object' && typeof sec.code === 'string' && sec.code)
+          .map(sec => ({code: sec.code, name: asText(sec.name),
+            seasons: asCount(sec.seasons), groups: asCount(sec.groups)})),
+      };
+    }
+    const sectionNames = {};
+    for (const [code, name] of Object.entries(asObject(raw.section_names)))
+      if (typeof name === 'string') sectionNames[code] = name;
+    return {
+      total_seasons: Number.isFinite(raw.total_seasons) && raw.total_seasons > 0 ? raw.total_seasons : 1,
+      chapters,
+      section_names: sectionNames,
+      groups: (Array.isArray(raw.groups) ? raw.groups : [])
+        .filter(g => g && typeof g === 'object' && typeof g.gid === 'string' && g.gid)
+        .map(g => ({...g,
+          chapter: Number.isFinite(g.chapter) ? g.chapter : null,
+          section: asText(g.section),
+          secondary: asText(g.secondary) || undefined,
+          fine_codes: (Array.isArray(g.fine_codes) ? g.fine_codes : []).filter(c => typeof c === 'string'),
+          sources: (Array.isArray(g.sources) ? g.sources : [])
+            .filter(src => src && typeof src === 'object')
+            .map(src => ({...src, label: asText(src.label),
+              year: typeof src.year === 'string' ? src.year : undefined,
+              season: typeof src.season === 'string' ? src.season : undefined})),
+        })),
+    };
+  })();
+  const sectionName = code => Object.hasOwn(DATA.section_names, code) ? DATA.section_names[code] : '';
   const $ = id => document.getElementById(id);
   let rendered = false;
   let bound = false;
@@ -45,13 +81,13 @@ window.PaperFilter = (() => {
       top.className = 'pf-freq-top';
       const code = el(top, 'span', s.code);
       code.className = 'pf-freq-code';
-      const name = el(item, 'div', DATA.section_names[s.code] || s.name);
+      const name = el(item, 'div', sectionName(s.code) || s.name);
       name.className = 'pf-freq-name';
       const track = el(item, 'div', '');
       track.className = 'pf-freq-track';
       const fill = el(track, 'div', '');
       fill.className = 'pf-freq-fill';
-      fill.style.width = (s.seasons / DATA.total_seasons * 100) + '%';
+      fill.style.width = Math.min(100, s.seasons / DATA.total_seasons * 100) + '%';
       const meta = el(item, 'div', '');
       meta.className = 'pf-freq-meta';
       const seasons = el(meta, 'span', s.seasons + ' / ' + DATA.total_seasons + ' seasons');
@@ -70,7 +106,7 @@ window.PaperFilter = (() => {
 
   function sectionsFor(ch) {
     if (!ch || !DATA.chapters[ch]) return [];
-    return (Array.isArray(DATA.chapters[ch].sections) ? DATA.chapters[ch].sections : []).filter(s => s && typeof s === 'object').map(s => ({ value: s.code, label: s.code + ' · ' + (DATA.section_names[s.code] || s.name) }));
+    return (Array.isArray(DATA.chapters[ch].sections) ? DATA.chapters[ch].sections : []).filter(s => s && typeof s === 'object').map(s => ({ value: s.code, label: s.code + ' · ' + (sectionName(s.code) || s.name) }));
   }
 
   function fillSelect(sel, items, allLabel) {
@@ -103,7 +139,7 @@ window.PaperFilter = (() => {
     head.className = 'pf-card-head';
     const gid = el(head, 'span', g.gid);
     gid.className = 'pf-gid';
-    const sec = el(head, 'span', g.chapter + ' · ' + g.section + ' ' + (DATA.section_names[g.section] || ''));
+    const sec = el(head, 'span', (g.chapter ?? '—') + ' · ' + g.section + ' ' + sectionName(g.section));
     sec.className = 'pf-sec';
 
     card.appendChild(badges(g));
@@ -170,7 +206,7 @@ window.PaperFilter = (() => {
     if (f.year && !(Array.isArray(g.sources) && g.sources.some(s => s?.year === f.year))) return false;
     if (f.season && !(Array.isArray(g.sources) && g.sources.some(s => s?.season === f.season))) return false;
     if (f.kw) {
-      const hay = [g.gid, g.section, g.secondary, (DATA.section_names[g.section] || ''),
+      const hay = [g.gid, g.section, g.secondary, (sectionName(g.section)),
         (Array.isArray(g.fine_codes) ? g.fine_codes : []).join(' '), (Array.isArray(g.sources) ? g.sources : []).map(s => s?.label || '').join(' '),
         'Chapter ' + g.chapter, DATA.chapters[g.chapter]?.name || ''].join(' ');
       if (!normKw(hay).includes(normKw(f.kw))) return false;

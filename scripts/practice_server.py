@@ -42,6 +42,20 @@ SHEET = 'core-recall.html'
 SHEET_HASH = '692cbc3a714148bc0032960398542f8af03e6df923057edf904136608d87a51a'
 
 
+def _loads_no_duplicates(text):
+    """Reject duplicate object keys instead of silently keeping the last.
+
+    A repeated field in a request body, name list or school config is
+    ambiguous; callers already treat ValueError as invalid input.
+    """
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError('Duplicate JSON field')
+        return dict(pairs)
+    return json.loads(text, object_pairs_hook=unique)
+
+
 def attach_recall(assets, source):
     if not source.is_file():
         return False
@@ -121,7 +135,7 @@ def app_for(origin, assets, service, *, verify=authorize):
                 or h.get('content-type', '').split(';')[0] != 'application/json' or 'transfer-encoding' in h):
             return error(400, 'invalid')
         try:
-            body = json.loads((await request.body()).decode('utf-8'))
+            body = _loads_no_duplicates((await request.body()).decode('utf-8'))
             qid = check_input(action, body)
             uid = h['x-practice-user']
             attempted = await verify(app.state.client, uid, h['authorization'], action, qid)
@@ -150,7 +164,7 @@ def read_names(path):
         if not complete:
             raise ValueError('Incomplete class screening file')
         return names
-    names = json.loads(path.read_text('utf-8-sig'))
+    names = _loads_no_duplicates(path.read_text('utf-8-sig'))
     if not isinstance(names, list) or not names or not all(isinstance(n,str) and 2 <= len(n.strip()) <= 128 for n in names):
         raise ValueError('Expected a protected list of names')
     return tuple(names)
@@ -158,7 +172,7 @@ def read_names(path):
 
 def school_assets(config):
     with TemporaryDirectory() as tmp:
-        site = build(Path(tmp)/'school', json.loads(config.read_text('utf-8-sig')), school_marking=True).parent
+        site = build(Path(tmp)/'school', _loads_no_duplicates(config.read_text('utf-8-sig')), school_marking=True).parent
         return {k:(site/k).read_bytes() for k in PUBLISHED}
 
 

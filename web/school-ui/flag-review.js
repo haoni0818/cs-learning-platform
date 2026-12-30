@@ -160,11 +160,11 @@ window.FlagReview=(()=>{
     try{
       const data=await api('/v1/questions/'+encodeURIComponent(id)+'?reading=true');
       if(!live(s,card))return;
-      if(data.id!==id)throw Error('Wrong question');
+      if(!data||typeof data!=='object'||data.id!==id)throw Error('Wrong question');
       await question(s,card,host,data);
       if(!live(s,card))return;
       host.removeAttribute('aria-busy');
-      add(ref,'span','',data.max_marks+(data.max_marks===1?' mark':' marks'));
+      if(Number.isFinite(data.max_marks)&&data.max_marks>0)add(ref,'span','',data.max_marks+(data.max_marks===1?' mark':' marks'));
       const label=add(right,'label','fr-label','Your new answer');
       label.htmlFor='fr-note';
       const help=add(right,'p','fr-muted','Type a rough answer or work on paper.');
@@ -196,16 +196,16 @@ window.FlagReview=(()=>{
     try{
       const data=await api('/v1/question-flags/review?'+new URLSearchParams({question_id:id}));
       if(!live(s,card))return;
-      if(data.question_id!==id||!['held','empty','ready'].includes(data.status))throw Error('Unexpected response');
+      if(!data||typeof data!=='object'||data.question_id!==id||!['held','empty','ready'].includes(data.status))throw Error('Unexpected response');
       results.replaceChildren();
       const prev=data.previous;
       if(data.status==='ready'&&prev){
         add(results,'h3','','Your previous answer');
-        add(results,'p','fr-answer',prev.answer);
+        add(results,'p','fr-answer',typeof prev.answer==='string'?prev.answer:'');
         if(Number.isInteger(prev.score)){
           const panel=box(results,'fr-mark');
-          add(panel,'strong','','Teacher feedback · '+prev.score+' / '+prev.max_marks);
-          if(prev.feedback)add(panel,'p','fr-answer',prev.feedback);
+          add(panel,'strong','','Teacher feedback · '+prev.score+(Number.isFinite(prev.max_marks)&&prev.max_marks>0?' / '+prev.max_marks:''));
+          if(typeof prev.feedback==='string'&&prev.feedback)add(panel,'p','fr-answer',prev.feedback);
         }
       }else{
         add(results,'h3','',data.status==='held'?'Comparison locked':'No previous answer');
