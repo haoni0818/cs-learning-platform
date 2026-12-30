@@ -23,6 +23,26 @@ button.cb-tool[aria-pressed=true],button.cb-book:hover,button.cb-tool:hover{colo
 .cb-dialog .cb-actions{display:flex;align-items:center;justify-content:end;flex-wrap:wrap;gap:6px 16px;margin-top:12px}
 .cb-dialog .cb-save{color:#fff;background:#096a55;border-radius:12px;padding:9px 16px}
 .cb-dialog .cb-delete{margin-right:auto;color:#9d4210}
+.cb-dialog :is(.cb-review-start,.cb-flip){width:100%;min-height:46px;font-weight:650}
+.cb-shelf{margin-top:18px;border-top:1px solid var(--line)}
+.cb-shelf summary{cursor:pointer;font-size:16px;font-weight:650;padding:14px 0;color:var(--ink)}
+.cb-tools,.cb-track{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.cb-tools{border-top:1px solid var(--line);padding-top:4px}
+.cb-tools small{font-size:13px}
+.cb-tools button,.cb-track button,.cb-dialog .cb-source{color:var(--leaf);padding:0;min-height:42px;font-size:14px;font-weight:650}
+.cb-track{margin-top:-10px}
+.cb-face{text-align:center;border-radius:16px;background:#f2f7f4;padding:34px 16px;margin:6px 0 18px}
+.cb-face .cb-term,.cb-summary{font-size:24px;line-height:1.28;overflow-wrap:anywhere;color:var(--ink);margin:0}
+.cb-face p{margin:10px 0 0;color:var(--muted)}
+.cb-face.cb-revealed{padding-block:16px}
+.cb-summary{margin:4px 0 10px}
+.cb-evidence{overflow-wrap:anywhere}
+.cb-evidence strong{display:block;color:var(--leaf);font-size:14px;font-weight:650;margin:0 0 5px}
+.cb-evidence .cb-personal{white-space:pre-wrap;font-size:16px;margin:0 0 14px}
+.cb-ratings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.cb-ratings button{min-height:46px;font-weight:650}
+.cb-ratings .cb-again{border-radius:12px;background:#fff1d8;color:#864608}
+.cb-dialog [tabindex="-1"]:focus{outline:none}
 .cb-rows{margin:14px 0 16px}
 .cb-row{display:grid;gap:4px;width:100%;text-align:left;font-size:16px;font-weight:400;line-height:1.4;overflow-wrap:anywhere;padding:12px 0;border-top:1px solid var(--line)}
 .cb-row strong{background:linear-gradient(transparent 48%,#fff1bd 48%);justify-self:start}
