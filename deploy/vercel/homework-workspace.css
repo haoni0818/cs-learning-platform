@@ -151,6 +151,7 @@ body:has(.hw-question-head) header nav{min-height:58px}
 .hw-jump span{color:var(--muted);font-size:13px;margin-right:4px}
 .hw-jump button{min-width:40px;min-height:36px;flex:1;padding:3px 5px;font-size:14px;max-width:86px;border-radius:8px;color:var(--leaf);background:#eaf5f2}
 .hw-jump button:hover{background:#d8efe5}
+.hw-jump button[aria-current="location"]{background:#096a55;color:#fff;box-shadow:inset 0 -3px #064b3c}
 .hw-paper-mode{justify-content:space-between;border-block:1px solid var(--line);margin-bottom:12px}
 .hw-paper-mode small{font-size:13px}
 .hw-paper-parts{border:0;margin:0;padding:0;min-width:0}
@@ -190,6 +191,7 @@ body:has(.hw-question-head) header nav{min-height:58px}
   overflow:auto;scrollbar-width:none;scroll-margin:14px;white-space:pre-wrap;overflow-wrap:anywhere
 }
 .hw-paper-grid .hw-writes textarea.hw-long{box-shadow:inset 0 -2px #b27813}
+.hw-paper-grid .hw-writes .hw-current-blank:not(:focus){outline:2px solid #09735d;outline-offset:1px}
 .hw-paper-grid .hw-writes textarea.hw-ink:focus{
   --active-width:max(var(--w),min(240px,96cqw));
   z-index:3;outline:2px solid #1876b2;outline-offset:0;background:#fafdfffa;box-shadow:0 3px 12px #104f8124;

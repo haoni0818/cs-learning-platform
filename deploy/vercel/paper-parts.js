@@ -245,7 +245,56 @@ window.PaperParts=(()=>{
     });
     return ()=>row.querySelector('input:checked')?.value||'';
   }
-  function mount({item,area,add,button,toolsRow,frame}){
+  // Each tab keeps only an opaque draft fingerprint and numeric positions.
+  // A different account, paper or draft revision cannot reuse this record.
+  function places(scope,draft){
+    const key='cs-paper-place-v1',map=new Map();
+    let latest=0,reset=false;
+    async function fingerprint(value){
+      if(!value)return;
+      try{
+        const identity=JSON.stringify([scope,value.base,value.updated]);
+        const data=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity));
+        return [...new Uint8Array(data)].map(n=>n.toString(16).padStart(2,'0')).join('');
+      }catch{return null;}
+    }
+    let marker=fingerprint(draft);
+    const loaded=marker.then(token=>{
+      if(!token||reset)return;
+      try{
+        const saved=JSON.parse(window.sessionStorage.getItem(key));
+        if(saved?.token!==token||!Array.isArray(saved.rows))return;
+        for(const row of saved.rows.slice(0,8)){
+          if(Array.isArray(row)&&row.length===3&&row.every(n=>Number.isInteger(n)&&n>=0&&n<8)&&
+              !map.has(row[0]))map.set(row[0],row.slice(1));
+        }
+      }catch{}
+    });
+    async function persist(){
+      const seq=++latest;
+      const token=await marker;
+      await loaded;
+      if(!token||seq!==latest||!map.size)return;
+      try{
+        const rows=[...map].map(([n,[i,j]])=>[n,i,j]);
+        window.sessionStorage.setItem(key,JSON.stringify({token,rows}));
+      }catch{}
+    }
+    return {
+      updated(value){
+        marker=fingerprint(value);
+        if(!value){latest++;reset=true;map.clear();return;}
+        return persist();
+      },
+      forQuestion(n){
+        return {
+          set(i,j){map.set(n,[i,j]);return persist();},
+          async get(){await loaded;return map.get(n);}
+        };
+      }
+    };
+  }
+  function mount({item,area,add,button,toolsRow,frame,place:position}){
     const parts=layout(item);
     if(!parts)return;
     const canvas=frame.querySelector('canvas');
@@ -253,9 +302,28 @@ window.PaperParts=(()=>{
     const jump=add(frame.parentNode,'div','hw-jump');
     frame.before(jump);
     add(jump,'span','',item.height>3000?'Two pages':'View part');
-    function reveal(i){
-      const y=parts[i][2];
-      frame.scrollTop=canvas.clientHeight*y/item.height;
+    const links=[];
+    let touched=false,selected,blank=0;
+    function mark(i,j=0,remember=true){
+      selected=i;blank=j;
+      links.forEach((b,k)=>{
+        if(k===i)b.setAttribute('aria-current','location');
+        else b.removeAttribute('aria-current');
+      });
+      for(const node of layer.querySelectorAll('[data-paper-part]')){
+        node.classList.toggle('hw-current-blank',+node.dataset.paperPart===i&&+node.dataset.blank===j);
+      }
+      if(remember){touched=true;position?.set(i,j);}
+    }
+    function reveal(i,j=0,remember=true){
+      mark(i,j,remember);
+      const target=layer.querySelector('.hw-current-blank');
+      let top=canvas.clientHeight*parts[i][2]/item.height;
+      if(target){
+        const bottom=target.getBoundingClientRect().bottom-canvas.getBoundingClientRect().top;
+        top=Math.max(top,bottom-frame.clientHeight+16);
+      }
+      frame.scrollTop=top;
       frame.scrollLeft=0;
     }
     for(const [i,[tag]] of parts.entries()){
@@ -265,14 +333,25 @@ window.PaperParts=(()=>{
         frame.scrollIntoView({block:'nearest'});
       });
       link.setAttribute('aria-label','View part '+tag);
+      links.push(link);
     }
     const grid=frame.closest('.hw-paper-grid');
     const layer=add(frame,'div','hw-scan-keys');
+    function track(e){
+      const field=e.target.closest('[data-paper-part]');
+      if(field)mark(+field.dataset.paperPart,+field.dataset.blank);
+      else if(e.target.closest('.hw-wire'))mark(0);
+    }
+    layer.addEventListener('focusin',track);
+    layer.addEventListener('input',track);
+    layer.addEventListener('pointerdown',track);
+    for(const type of ['wheel','pointerdown','keydown'])frame.addEventListener(type,()=>{touched=true;});
     layer.style.width=canvas.style.width;
     layer.style.aspectRatio=item.width+' / '+item.height;
     if(parts[0][4]==='match')markers(layer,add);
     const tools=add(jump,'div','hw-write-tools');
     const mode=button(tools,'hw-toggle','By part',()=>{
+      touched=true;
       if(grid.classList.contains('hw-on-paper')){
         leavePaper();
         hint.textContent='Answer each part below.';
@@ -295,6 +374,7 @@ window.PaperParts=(()=>{
     area.after(box);
     const hint=add(top,'small','pp-note');
     const toggle=button(top,'hw-toggle','',()=>{
+      touched=true;
       if(box.hidden)build(false);
       else plain();
     });
@@ -331,11 +411,11 @@ window.PaperParts=(()=>{
         add(title,'strong','',tag);
         add(title,'span','',name);
         add(title,'small','',points+(points===1?' mark':' marks'));
+        group.addEventListener('focusin',()=>reveal(i));
         if(kind==='match'){
           group.classList.add('hw-matching');
           return matrix(group,values[i],add,button,layer,area);
         }
-        group.addEventListener('focusin',()=>reveal(i));
         if(kind==='choice')return choice(group,values[i],add,button);
         const field=add(group,'textarea');
         field.rows=kind||1;field.value=values[i];
@@ -396,11 +476,13 @@ window.PaperParts=(()=>{
           const buttons=radios.map((radio,j)=>{
             const tick=button(writing,'hw-paper-tick','',()=>{
               if(locked())return;
+              mark(i,j);
               radio.checked=!radio.checked;
               radio.dispatchEvent(new Event('input',{bubbles:true}));
               refresh();
             });
             tick.setAttribute('aria-label',tag+' Box '+(j+1));
+            tick.dataset.paperPart=i;tick.dataset.blank=j;
             place(tick,228,tickY[j]-27,54,54);
             return tick;
           });
@@ -414,6 +496,7 @@ window.PaperParts=(()=>{
         const fields=rects[i];
         const inputs=fields.map(([x,y,w,h,part],j)=>{
           const input=add(writing,'textarea','hw-ink');
+          input.dataset.paperPart=i;input.dataset.blank=j;
           place(input,x,y,w,h);
           input.setAttribute('aria-label',tag+' '+(part||name));
           input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';
@@ -452,8 +535,21 @@ window.PaperParts=(()=>{
           return input;
         });
       }
+      if(selected!==undefined)mark(selected,blank,false);
     }
     build(true);
+    // The canvas can still be a 300 by 150 placeholder when the form
+    // mounts. Wait for its first paint and let any manual navigation win.
+    if(position)position.get().then(value=>{
+      if(!value||!frame.isConnected||touched||box.hidden)return;
+      const [i,j]=value;
+      if(!parts[i]||j>=(parts[i][4]==='choice'?tickY.length:spaces[item.id][i]?.length||1))return;
+      const restore=()=>{
+        if(!touched&&frame.isConnected&&!box.hidden)reveal(i,j,false);
+      };
+      if(canvas.dataset.ready)restore();
+      else canvas.addEventListener('paperpaint',restore,{once:true});
+    });
   }
-  return Object.freeze({mount,layout,encode,decode,missing});
+  return Object.freeze({mount,layout,encode,decode,missing,places});
 })();
