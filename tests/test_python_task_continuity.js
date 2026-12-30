@@ -3,16 +3,95 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const sheet='g12-week-1';
-function setup(){
+function setup(env={}){
   const cache=new Map(),window={};
   const localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
   for(const name of ['oop-tasks','p4-algorithms','g12-week','oop']){
-    vm.runInNewContext(fs.readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'),{window,localStorage});
+    vm.runInNewContext(fs.readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'),{window,localStorage,...env});
   }
   const [book,log]=window.OOPTasks;
   const store=(id,state={},opts={})=>window.OOPPractice.library(id,{state,...opts});
   return {cache,window,book,log,store};
 }
+
+test('checking an untouched starter offline retains scores without blocking homework on reconnect',async()=>{
+  const {book,store,window}=setup(),p=store('one'),source='print(2)';
+  window.ClassCloud={g12:true,g12Work:()=>({pythonDrafts:async()=>({book:source})})};
+  p.record(book,0,book.starter);
+  assert.equal(p.read(book).hasSource,false);
+  assert.equal(p.read(book).checked,0);
+  await p.restore(book);
+  assert.equal(p.read(book).source,source);
+  assert.deepEqual([...p.read(book).history],[0]);
+  assert.equal(p.read(book).checked,undefined);
+  p.edit(book,book.starter);
+  p.record(book,0,book.starter);
+  await p.restore(book);
+  assert.equal(p.read(book).source,book.starter);
+  assert.equal(p.read(book).hasSource,true);
+  const other=store('two');
+  other.record(book,0,book.starter);
+  assert.ok(other.receipt(book,source,{key:sheet,open:true}));
+  assert.equal(other.read(book).source,source);
+  assert.deepEqual([...other.read(book).history],[0]);
+});
+
+function editor(){
+  const nodes=[],runs=[];
+  let late,resolve,reject;
+  const node=()=>({isConnected:true,style:{},setAttribute(){},append(){},replaceChildren(){},
+    scrollIntoView(){},dispatchEvent(){this.oninput();}});
+  const {window,book,store}=setup({
+    document:{createElement:node,createDocumentFragment:node},
+    AbortController,Event,ResizeObserver:class{observe(){}},
+    setTimeout:fn=>{late=fn;},clearTimeout:()=>{late=null;}
+  });
+  window.ClassCloud={g12:true,g12Work:()=>({pythonDrafts:()=>new Promise((yes,no)=>{resolve=yes;reject=no;})})};
+  window.CodeCoach={bindEditor(){},create:()=>({display(){}})};
+  window.PythonPractice={run:async source=>runs.push(source)};
+  const add=(parent,tag,cls,text='')=>{
+    const el={...node(),tag,cls,textContent:text};nodes.push(el);return el;
+  };
+  const button=(parent,cls,text,click)=>Object.assign(add(parent,'button',cls,text),{click});
+  const p=store('one');
+  window.OOPPractice.render({},book.id,{add,button,pythonProgress:p});
+  const find=cls=>nodes.find(n=>n.cls===cls);
+  const finish=async failed=>{
+    if(failed)reject(Error('offline'));else resolve({book:'print(7)'});
+    await new Promise(done=>setImmediate(done));
+  };
+  return {book,p,runs,finish,timeout:()=>late(),input:find('oop-input'),run:find('oop-run'),check:find('primary')};
+}
+
+test('an immediate check waits for the linked answer and never marks the starter',async()=>{
+  const ui=editor();
+  assert.ok(ui.run.disabled&&ui.check.disabled);
+  await ui.check.click();
+  assert.deepEqual(ui.runs,[]);
+  await ui.finish();
+  assert.equal(ui.input.value,'print(7)');
+  assert.equal(ui.p.read(ui.book).source,ui.input.value);
+  assert.equal(ui.check.disabled,false);
+  await ui.check.click();
+  assert.deepEqual(ui.runs,['print(7)']);
+});
+
+test('typing, a failed read and a slow connection all release the editor without a late replacement',async()=>{
+  for(const mode of ['typing','failure','slow','wait']){
+    const ui=editor();
+    if(mode==='typing'){ui.input.value='print(3)';ui.input.oninput();}
+    else if(mode==='failure')await ui.finish(true);
+    else ui.timeout();
+    assert.equal(ui.run.disabled,false);
+    if(mode==='wait')await ui.finish();
+    const expected=mode==='typing'?'print(3)':mode==='wait'?'print(7)':ui.book.starter;
+    await ui.run.click();
+    if(mode==='typing'||mode==='slow')await ui.finish();
+    assert.deepEqual(ui.runs,[expected]);
+    assert.equal(ui.input.value,expected);
+    assert.equal(ui.p.read(ui.book).source,expected);
+  }
+});
 
 test('a saved clear or reset is never a fresh start, even if the entry point calls it pristine',()=>{
   const {store,book}=setup();
