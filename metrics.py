@@ -17,11 +17,16 @@ import math
 import os
 import re
 import threading
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from due_queue import backlog_median  # noqa: F401  (re-exported, single implementation)
+
+try:
+    SHANGHAI = ZoneInfo("Asia/Shanghai")
+except ZoneInfoNotFoundError:  # Some Windows installations lack an IANA database.
+    SHANGHAI = timezone(timedelta(hours=8))
 
 MIN_SAMPLE = 3
 TASK_TYPES = ("daily", "correction", "delayed_check", "flashcards", "homework", "other")
@@ -86,12 +91,22 @@ FORBIDDEN_FIELDS = frozenset({
 
 
 def today_shanghai():
-    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+    return datetime.now(SHANGHAI).date()
 
 
 def week_key(day):
     iso = day.isocalendar()
-    return f"{iso.year}-W{iso.week:02d}"
+    return f"{iso.year:04d}-W{iso.week:02d}"
+
+
+def valid_week(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-W[0-9]{2}", value):
+        return False
+    try:
+        date.fromisocalendar(int(value[:4]), int(value[-2:]), 1)
+    except ValueError:
+        return False
+    return True
 
 
 def validate_event(event, *, default_day=None, today=None):
@@ -114,7 +129,7 @@ def validate_event(event, *, default_day=None, today=None):
         raise ValueError(f"missing fields for {kind}: {sorted(missing)}")
     raw_day = event.get("day")
     if raw_day is None:
-        day = default_day or today_shanghai()
+        day = default_day or today or today_shanghai()
     elif isinstance(raw_day, str):
         day = date.fromisoformat(raw_day)  # calendar day only, no clock time
     else:
@@ -258,15 +273,17 @@ class FileStore:
 
     def __init__(self, path):
         self.path = Path(path)
-        self.counters = (Counters.from_json(self.path.read_text())
-                         if self.path.exists() else Counters())
+        try:
+            self.counters = Counters.from_json(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            self.counters = Counters()
 
     def record_many(self, events):
         for event in events:
             self.counters.record(event)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(self.counters.to_json())
+        tmp.write_text(self.counters.to_json(), encoding="utf-8")
         tmp.replace(self.path)
 
 
@@ -279,13 +296,19 @@ def routes(student, teacher, budget):
     from fastapi import APIRouter, Depends, HTTPException, Request
 
     router = APIRouter()
-    state = {"store": None}
+    memory = _MemoryStore()
 
-    def store():
-        if state["store"] is None:
+    def counters(events=None):
+        # Re-read before writing, even after a successful report. A damaged
+        # file must never be replaced with cached or empty counters.
+        try:
             path = store_path()
-            state["store"] = FileStore(path) if path else _MemoryStore()
-        return state["store"]
+            store = FileStore(path) if path else memory
+            if events is not None:
+                store.record_many(events)
+            return store.counters
+        except (ValueError, OSError, RecursionError):
+            raise HTTPException(503, "Metrics unavailable") from None
 
     @router.post("/v1/metrics/events", status_code=202)
     async def ingest(request: Request, who=Depends(student)):
@@ -297,19 +320,20 @@ def routes(student, teacher, budget):
             raw = payload["events"]
             if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
                 raise ValueError("events must be a list of 1..20")
-            events = [validate_event(item, today=today_shanghai()) for item in raw]
+            today = today_shanghai()
+            events = [validate_event(item, today=today) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid metrics event fields")
-        store().record_many(events)
+        counters(events)
         return {"enabled": True, "recorded": len(events)}
 
     @router.get("/v1/teacher/metrics")
     async def report(request: Request, who=Depends(teacher)):
         await budget(request, who, "metrics-report", 60)
         redesign = request.query_params.get("redesign_week")
-        if redesign and not re.fullmatch(r"[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])", redesign):
-            raise HTTPException(422, "redesign_week must look like 2027-W03")
-        return {"enabled": enabled(), **dashboard(store().counters, redesign)}
+        if redesign is not None and not valid_week(redesign):
+            raise HTTPException(422, "redesign_week must be a valid ISO week such as 2027-W03")
+        return {"enabled": enabled(), **dashboard(counters(), redesign)}
 
     return router
 
