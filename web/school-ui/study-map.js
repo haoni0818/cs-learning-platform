@@ -8,6 +8,7 @@ window.StudyMap=(()=>{
                history:'bulb',new:'book-2',unavailable:'info-circle'};
   const order=['task','retry','due','history','pending','scheduled','new','unavailable'];
   let root,bank,data,request=0,pending,chapter=1,key='',mode='map',scope='all',page=0,returnTopic;
+  let composing=false,renderPending=false;
   const add=(p,tag,cls='',s)=>{
     const e=document.createElement(tag);e.className=cls;if(s!=null)e.textContent=window.CSEnglish.text(s);p.append(e);return e;
   };
@@ -180,7 +181,9 @@ window.StudyMap=(()=>{
       if(!results.childElementCount)add(results,'p','','No matching topics');
     };
     search.onfocusout=e=>{if(!search.contains(e.relatedTarget))results.hidden=true;};
-    find.addEventListener('compositionend',()=>find.oninput());
+    find.addEventListener('compositionstart',()=>{composing=true;});
+    find.addEventListener('compositionend',()=>{composing=false;find.oninput();
+      if(renderPending){renderPending=false;render(true);}});
     find.onfocus=()=>{if(find.value)find.oninput();};
     search.onkeydown=e=>{
       if(e.isComposing)return;
@@ -360,6 +363,9 @@ window.StudyMap=(()=>{
   }
   function render(keepSearch=false){
     if(!visible()||!data)return;
+    // A background refresh must not recreate the search input mid-IME
+    // composition; replay it once composition ends.
+    if(keepSearch&&composing&&root.contains(document.activeElement)){renderPending=true;return;}
     const query=keepSearch&&root.querySelector('.sm-search:focus-within input');
     // A background refresh re-renders the whole map; remember which control
     // had focus so keyboard users are not dropped back to the document.

@@ -203,13 +203,19 @@ function tutorPanel(a){
 
 // One floating voice control, one active question context, one persistent thread per student/question.
 const tutorInstances=new Map();
-let currentQuestion=null, voiceController=null, speechOwner=null, voiceMount=null;
+let currentQuestion=null, voiceController=null, speechOwner=null, voiceMount=null, speechTimer=null;
 const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-function stopSpeech(){if(speechOwner&&synth)synth.cancel();speechOwner=null;}
+function stopSpeech(){clearTimeout(speechTimer);speechTimer=null;if(speechOwner&&synth)synth.cancel();speechOwner=null;}
 function resetVoice(){voiceController?.destroy();voiceController=null;voiceMount=null;stopSpeech();currentQuestion=null;}
 function selectQuestion(id){if(!tutorInstances.has(id)||voiceController?.running)return;currentQuestion=id;voiceController?.setQuestion(id);updateVoiceContext();}
 function renderTurns(node,turns){node.replaceChildren();for(const t of turns){if(t.source==='voice_unverified'){node.append(el('p',t.question,'chat-user'));}else{node.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));}}node.scrollTop=node.scrollHeight;}
-function speak(text,lang,owner,done){if(!synth){done();return;}stopSpeech();speechOwner=owner;const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.onend=u.onerror=()=>{if(speechOwner!==owner)return;speechOwner=null;done();};synth.speak(u);}
+function speak(text,lang,owner,done){if(!synth){done();return;}stopSpeech();speechOwner=owner;const u=new SpeechSynthesisUtterance(text);u.lang=lang;
+ // Watchdog: some browsers never fire end/error for long utterances,
+ // which would stall the voice turn on "Tutor speaking…" forever.
+ const finish=()=>{if(speechOwner!==owner)return;clearTimeout(speechTimer);speechTimer=null;speechOwner=null;done();};
+ u.onend=u.onerror=finish;
+ speechTimer=setTimeout(()=>{if(speechOwner!==owner)return;synth.cancel();finish();},Math.min(180000,10000+text.length*120));
+ synth.speak(u);}
 function questionTutorPanel(q,ed,external=false){
  const draft=ed.draft;
  const panel=el('section',undefined,'tutor question-tutor'),details=el('details'),summary=el('summary','Text tutor · hints and explanations'),messages=el('div',undefined,'chat-messages');messages.setAttribute('aria-live','polite');

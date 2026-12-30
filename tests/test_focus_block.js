@@ -6,7 +6,9 @@ const source=require('node:fs').readFileSync(require('node:path').join(__dirname
 
 // The class page mounts the account asynchronously. Drive its header and the
 // student controls with a wall clock that can advance without timer callbacks.
-function fixture(storage=new Map(),now=Date.now(),navigation='navigate'){
+// Pin the start to a fixed midweek noon: the weekly summary resets at the
+// week boundary, so a real-clock start made this suite fail near midnight.
+function fixture(storage=new Map(),now=Date.UTC(2026,11,30,4,0),navigation='navigate'){
   const events={},nodes=new Map(),listeners={};
   let tick=null,watch,otherDialog=false;
   class Clock extends Date{static now(){return now;}}

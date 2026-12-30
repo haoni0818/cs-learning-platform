@@ -41,6 +41,23 @@ class LiveTutorTransport {
  transcript(){const events=this.events.map((e,i)=>({...e,i})).sort((a,b)=>a.start-b.start||a.i-b.i);let result='',prev=null;for(const e of events){if(e.speaker!==prev)result+=(result?'\n':'')+e.speaker+': ';result+=e.delta;prev=e.speaker;}return result.slice(-8000);}
  stop(){if(this.closed||this.stopping)return;this.stopping=true;this.onState('Ending voice session…');if(this.stream)for(const track of this.stream.getTracks())track.enabled=false;if(this.channel?.readyState==='open'){try{this.channel.send(JSON.stringify({type:'session.close'}));this.closeTimer=setTimeout(()=>this.finish('Closed locally; provider finalization unconfirmed'),5000);return;}catch{}}this.finish('Closed locally; provider finalization unconfirmed');}
  cleanup(){clearTimeout(this.timer);clearTimeout(this.closeTimer);clearTimeout(this.sessionTimer);if(this.stream)for(const track of this.stream.getTracks())track.stop();if(this.channel)this.channel.close();if(this.pc)this.pc.close();if(this.audio){this.audio.pause();this.audio.srcObject=null;}}
- async save(){if(!this.id||this.saved)return;const duration=Math.min(3600000,Math.round(performance.now()-this.started));await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});this.saved=true;}
+ async save(){
+  if(!this.id||this.saved)return;
+  // One in-flight save only: concurrent finish()/connect() paths share it
+  // instead of posting the transcript twice.
+  if(this.saving)return this.saving;
+  const duration=Math.min(3600000,Math.round(performance.now()-this.started));
+  const run=(async()=>{await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});this.saved=true;})();
+  // A hung save must not lock finish()/onFinish (and the UI behind it) for
+  // the full API timeout: give up waiting after 15s and report the failure,
+  // while the underlying request may still land server-side.
+  let timer;const timed=Promise.race([run,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Transcript save timed out')),15000);})]);
+  this.saving=timed;
+  run.then(()=>clearTimeout(timer),()=>clearTimeout(timer));
+  // Keep sharing the in-flight request until it settles so a retry after
+  // the timeout cannot duplicate a save that is still on the wire.
+  run.then(()=>{if(this.saving===timed)this.saving=null;},()=>{if(this.saving===timed)this.saving=null;});
+  return timed;
+ }
  async finish(message){if(this.closed)return;this.closed=true;this.cleanup();let saved=true;try{await this.save();}catch{saved=false;}const metrics=this.stages.ready===undefined?'':` · local connection ${(this.stages.ready/1000).toFixed(1)}s · first caption ${this.firstCaption===null?'not observed':(this.firstCaption/1000).toFixed(1)+'s from Start'}`;this.onFinish(message+metrics+(saved?'':' · transcript save failed'));}
 }

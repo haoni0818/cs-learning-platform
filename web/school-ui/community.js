@@ -21,6 +21,10 @@ window.Community=(()=>{
   let staff,root,link,pane,tabs,quest,dialog,toast,alertTimer,poll,epoch=0,last='',view,kind,scope,offset,thanked;
   let topicDeck=null,reading=0,noticeTimer,liveDeck,deckTimer;
   let thread=null,threadSerial=0,postReview=null;
+  // True while an IME composition is in progress anywhere in the pane:
+  // a poll re-render recreates the focused input and destroys the
+  // half-composed text, so silent refreshes wait for compositionend.
+  let composing=false;
   // One in-flight action per post: a second action on the same post (via a
   // poll redraw or a reopened confirm dialog) races the first and can 404
   // or hit the teacher revision lock with a stale revision.
@@ -164,9 +168,12 @@ window.Community=(()=>{
     window.addEventListener('hashchange',()=>{if(location.hash==='#relay'&&!leaving)relay();});
     window.addEventListener('hashchange',()=>{if(location.hash==='#checkpoint'&&!leaving)checkpoint();});
     document.addEventListener('visibilitychange',watch);
+    document.addEventListener('compositionstart',()=>{composing=true;});
+    document.addEventListener('compositionend',()=>{composing=false;});
+    document.addEventListener('focusout',()=>{composing=false;});
   }
   function watch(){
-    if(leaving||document.hidden||postReview?.saving)return;
+    if(leaving||document.hidden||postReview?.saving||composing)return;
     if(thread){
       if(!dialog.open||postReview)readThread(thread);
       return;
@@ -305,7 +312,7 @@ window.Community=(()=>{
       }
       if(view==='checkpoint'){
         const [data]=await Promise.all([api('/v1/'+(staff?'teacher/':'')+'community/checkpoint'),staff?null:window.CardStudio.catalog()]);
-        if(version!==epoch||root.hidden||leaving||dialog.open||pane.querySelector('.pc-start[aria-busy=true]'))return;
+        if(version!==epoch||root.hidden||leaving||dialog.open||silent&&composing||pane.querySelector('.pc-start[aria-busy=true]'))return;
         const signature=JSON.stringify(data);
         if(silent&&signature===last)return;
         window.PeerCheck.draw(pane,data,staff,silent);
@@ -314,7 +321,7 @@ window.Community=(()=>{
       if(view==='relay'){
         const base='/v1/'+(staff?'teacher/':'')+'community/';
         const [data,lesson]=await Promise.all([api(base+'relay'),api(base+'lesson').catch(()=>null),window.CardStudio.catalog()]);
-        if(version!==epoch||root.hidden||leaving||dialog.open)return;
+        if(version!==epoch||root.hidden||leaving||dialog.open||silent&&composing)return;
         if(lesson?.start===data.start&&lesson.chapter===data.chapter)data.lesson=lesson;
         const signature=JSON.stringify(data);
         if(silent&&signature===last)return;
@@ -354,7 +361,7 @@ window.Community=(()=>{
       if(view==='creator'){
         const [data,personal]=await Promise.all([api('/v1/community/creator'),
           api('/v1/community/drafts').catch(()=>null)]);
-        if(version!==epoch||root.hidden||leaving||dialog.open||pane.querySelector('.df-confirm,.df-item[aria-busy=true]'))return;
+        if(version!==epoch||root.hidden||leaving||dialog.open||silent&&composing||pane.querySelector('.df-confirm,.df-item[aria-busy=true]'))return;
         const signature=JSON.stringify([data,personal]);
         if(silent&&signature===last)return;
         const focus=pane.querySelector('input:focus,select:focus');
@@ -392,7 +399,7 @@ window.Community=(()=>{
         view==='badges'?api('/v1/community/creator').catch(()=>null):null,
         view==='badges'?api('/v1/exam-badges').catch(()=>null):null,
         window.CardStudio.catalog().catch(()=>null)]);
-      if(!currentPage())return;
+      if(!currentPage()||silent&&composing)return;
       if(contributions)contributions.retained=retention?.earned??null;
       if(contributions)contributions.chapters=studio?.chapters??null;
       if(dialog.open){

@@ -72,7 +72,7 @@ test('materials pager restores focus, failure lands on chapter filter', () => {
   assert.match(src, /let pagerFocus=null;/);
   assert.match(src, /pagerFocus='prev';load\(\);/);
   assert.match(src, /pagerFocus='next';load\(\);/);
-  assert.match(src, /if\(pagerFocus&&document\.activeElement===document\.body&&!pager\.hidden\)/);
+  assert.match(src, /if\(pagerFocus&&document\.activeElement===document\.body\)\{/);
   assert.match(src, /selector\.focus\(\{preventScroll:true\}\);/);
 });
 

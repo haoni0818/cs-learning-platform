@@ -370,6 +370,11 @@ window.Insights=(()=>{
   // keyboard focus to the page top. Remember the focused control inside the
   // view and refocus its replacement; focus outside the view is untouched.
   function draw(){
+    // Preserve which folds the teacher expanded (or closed) across the
+    // poll redraw, keyed by fold class + heading text.
+    const foldKey=d=>d.className+'|'+(d.querySelector('summary h3,summary strong')?.textContent||'');
+    const openFolds=new Set([...body.querySelectorAll('details[open]')].map(foldKey));
+    const closedFolds=new Set([...body.querySelectorAll('details:not([open])')].map(foldKey));
     const active=document.activeElement;
     const held=active&&body.contains(active)?active:null;
     const key=held?JSON.stringify([held.tagName,held.className,held.dataset?.filter??'',
@@ -377,6 +382,10 @@ window.Insights=(()=>{
       held.textContent.trim().slice(0,120)]):null;
     const loose=held?[held.tagName,held.className,held.dataset?.filter??'',held.dataset?.topic??'']:null;
     drawView();
+    for(const d of body.querySelectorAll('details')){
+      if(openFolds.has(foldKey(d)))d.open=true;
+      else if(closedFolds.has(foldKey(d)))d.open=false;
+    }
     if(!held||document.activeElement!==document.body)return;
     const options=[...body.querySelectorAll('button,select,input,a[href],summary')].filter(n=>!n.disabled);
     const exact=options.find(n=>JSON.stringify([n.tagName,n.className,n.dataset?.filter??'',

@@ -56,6 +56,10 @@
     try {
       fetch(endpoint, {
         method: 'POST', credentials: 'same-origin', keepalive: true,
+        // A hung request must release its in-flight quota instead of
+        // silently dropping every later event until page reload.
+        signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+          ? AbortSignal.timeout(10000) : undefined,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ events: batch })
       }).then(function (response) {
