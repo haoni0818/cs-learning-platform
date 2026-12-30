@@ -90,8 +90,10 @@ token_cost = agent_runtime.token_cost
 
 
 def percentile(values,p):
-    rows=sorted(values)
-    if not rows or not math.isfinite(p):return None
+    if type(p) not in (int,float) or not math.isfinite(p):return None
+    try:rows=sorted(v for v in values if type(v) in (int,float) and math.isfinite(v))
+    except TypeError:return None
+    if not rows:return None
     p=min(1,max(0,p))
     return rows[max(0,math.ceil(p*len(rows))-1)]
 
