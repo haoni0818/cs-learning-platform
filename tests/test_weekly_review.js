@@ -50,6 +50,44 @@ test('a late in-class observation starts the clock and corrected or different ch
   for(const r of [out.day2,out.day7])
     assert.equal(r.base,r.shown+r.support+r.pending+r.later+r.excluded);
 });
+test('a different successful follow-up keeps the original question visible without changing any grade or action',()=>{
+  const now={...initial('bits1'),question:1};
+  const day2=check('day2','support',2,{question:1,variant:'bits1',focus:'pixels1'});
+  const v=version({now,day2});
+  const variant=ctx.window.WeeklyVariants.planned(v,1,'day7');
+  assert.equal(variant,'pixels1');
+  v.checks.day7=check('day7','shown',7,{question:1,variant});
+  v.answers=['private answer','private work'];
+  const out=analyse([pupil(),pupil(v)]);
+  assert.deepEqual(out.unconfirmed,[{index:1,question:1,title:'Bits to bytes',reason:'Day 7 checked a different skill'}]);
+  assert.equal(out.practice,0);
+  assert.deepEqual(out.groups,[]);
+  assert.deepEqual(out.queue,[]);
+  assert.equal(out.day2.support,1);
+  assert.equal(out.day7.excluded,1);
+  assert.doesNotMatch(JSON.stringify(out),/CS-|private/);
+  assert.ok(Object.values(v.checks).every(c=>ctx.window.Weekly.check({course:'g11',questions:['a','b']},c)));
+});
+test('unconfirmed skills require a real unmatched observation and disappear on comparable evidence or a new version',()=>{
+  const now=initial('kib1'),day2=check('day2','shown',2,{variant:'kib1'});
+  const mismatch=check('day7','shown',7,{variant:'pixels1'});
+  const early=check('day2','shown',5,{variant:'kib1',first:at(1)});
+  const rows=[
+    pupil(version({now})),
+    pupil(version({now,day2:{...early,outcome:'unchecked'}},{day2:{state:'sent'}})),
+    pupil(version({now,day2,day7:mismatch})),
+    pupil(version({now,day2:early,day7:{...mismatch,variant:'kib1'}})),
+    pupil(version({now,day2:early,day7:{...mismatch,variant:'kib1',outcome:'support'}})),
+    pupil(version({now,day2:early}),{...version({}),version:2}),
+    pupil(version({now:{...now,outcome:'shown',focus:undefined},day7:mismatch})),
+    pupil(version({now,day2:early})),
+    pupil(version({now:initial(),day7:check('day7','shown',7,{question:1})}))
+  ];
+  assert.deepEqual(analyse(rows).unconfirmed,[
+    {index:7,question:0,title:'Bytes to KiB',reason:'Day 2 was too early'},
+    {index:8,question:0,title:'Written prompt',reason:'Day 7 covered Q2'}
+  ]);
+});
 test('prioritise help requests and unreviewed replies without mistaking delivery or private practice for learning',()=>{
   const make=task=>pupil(version({now:initial('kib1'),day2:check('day2','unchecked',2,{variant:'kib1'})},{day2:task}));
   const list=[make({state:'sent'}),make({state:'answered',reply:{stuck:false}}),make({state:'closed'}),

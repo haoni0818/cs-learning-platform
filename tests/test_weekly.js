@@ -1364,6 +1364,27 @@ test('both classroom dashboards project only fresh examples and never change an 
   window.WeeklyTeacher.reset();
   assert.equal(dom.nodes('dialog').length,0);
 });
+test('a changed focus in either class links privately to the original in-class question',async t=>{
+  const setup=await preview(t,true);if(!setup)return;
+  const {dom,controls}=setup;
+  for(const [id,q,skill] of [['class11',2,'Pixels and colour depth'],['class12',1,'Inclusive limits']]){
+    controls[id].onclick();await settle();
+    const room=dom.nodes('div').find(n=>n.className==='wk-room');
+    const details=room.querySelectorAll('details').find(d=>d.querySelectorAll('summary')
+      .some(n=>n.textContent==='Original skill unconfirmed · 1'));
+    assert.ok(details&&!details.open);
+    details.open=true;
+    const [link]=details.querySelectorAll('button');
+    assert.ok(link.textContent.startsWith('Open Q'+q+' · '+skill+' · '));
+    assert.equal(link.querySelectorAll('small')[0].textContent,'Day 7 checked a different skill');
+    link.click();await settle();
+    const selected=dom.nodes('details').find(n=>n.className==='wk-check'&&n.open);
+    assert.ok(selected.querySelectorAll('summary')[0].textContent.startsWith('In class'));
+    assert.ok(selected.querySelectorAll('p').some(n=>n.textContent.startsWith('Q'+q+' · ')));
+    assert.ok(selected.querySelectorAll('small').some(n=>n.textContent==='Saved focus · '+skill));
+    await dom.click('Back to class review');
+  }
+});
 test('drill down to the right version and stage, review a reply, then return to updated groups',async t=>{
   const setup=await preview(t,true);if(!setup)return;
   const {dom,window}=setup;
