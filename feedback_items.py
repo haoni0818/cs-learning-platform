@@ -373,7 +373,7 @@ def _build_index():
     # feedback check, and the degraded index is not cached.
     try:
         links = exam_points.links()
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, AttributeError):
         return (checks, by_question), False
     for qid, part, point_id, cap in links:
         point = exam_points.get(point_id)

@@ -299,7 +299,7 @@ def make_voice_router(student_dependency, *, context_loader=None):
             code = 1013
             if not accepted:
                 return await deny(ws, 503, "Voice admission unavailable")
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, WebSocketException, WebSocketDisconnect):
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, WebSocketException, WebSocketDisconnect):
             code = 1011
             if not accepted:
                 # e.g. a corrupt ticket payload: answer the handshake with a

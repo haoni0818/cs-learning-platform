@@ -71,7 +71,7 @@ async def authorize(client, uid, auth, action, qid):
                         return False
         elif res.status_code in (429, 500, 502, 503, 504):
             raise AssistError('unavailable')
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RecursionError):
         raise AssistError('unavailable') from None
     raise AssistError('forbidden')
 
@@ -148,7 +148,7 @@ class Practice:
                     return None, None
                 try:
                     return None, json.loads(row[1])
-                except ValueError:
+                except (ValueError, TypeError, RecursionError):
                     pass  # Corrupt cached feedback: treat as a miss.
             if db.execute('SELECT 1 FROM ledger WHERE owner=? AND until>?', (owner,now)).fetchone():
                 raise AssistError('busy')

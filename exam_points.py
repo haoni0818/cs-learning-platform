@@ -30,7 +30,17 @@ def _unique(pairs):
 
 
 def _read(path):
-    data = json.loads(path.read_text("utf-8"), object_pairs_hook=_unique)
+    with path.open("rb") as f:
+        raw = f.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Exam practice index is oversize")
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    # Shape corruption must surface as ValueError so callers degrade
+    # instead of 500ing on AttributeError from .items() on a list.
+    if (not isinstance(data, dict) or not isinstance(data.get("topics"), list)
+            or not isinstance(data.get("links"), dict)
+            or not isinstance(data.get("conditional"), dict)):
+        raise ValueError("Invalid exam practice index")
     points, references, questions = {}, [], {}
     for i, (chapter, _, rows) in enumerate(data["topics"], FIRST_TOPIC):
         if type(chapter) is not int or not 2 <= chapter <= 20 or not 2 <= len(rows) <= 4:
@@ -42,6 +52,8 @@ def _read(path):
                 raise ValueError("Invalid exam check")
             points[i * 4 + j] = ExamPoint(chapter, label, tuple(map(tuple, cases)))
     for qid, (maximum, parts) in data["links"].items():
+        if not isinstance(parts, dict):
+            raise ValueError("Invalid source question")
         if (not re.fullmatch(r"9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?", qid)
                 or type(maximum) is not int or not 1 <= maximum <= 75 or not parts):
             raise ValueError("Invalid source question")
@@ -63,6 +75,8 @@ def _read(path):
         if total > maximum:
             raise ValueError("Linked marks exceed the question total")
     for qid, (maximum, parts) in data["conditional"].items():
+        if not isinstance(parts, dict):
+            raise ValueError("Invalid mixed question")
         expected, direct = data["links"].get(qid, (maximum, {}))
         if (not re.fullmatch(r"9618_[sw]\d\d_[1-4][1-3]_q[1-9]\d?", qid)
                 or type(maximum) is not int or not 1 <= maximum <= 75 or maximum != expected

@@ -3,7 +3,7 @@ import asyncio
 import hashlib
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -201,9 +201,10 @@ def _pool_size():
 async def lifespan(app):
     pool=await asyncpg.create_pool(db_url(),min_size=2,max_size=_pool_size(),
                                    command_timeout=8,timeout=5)
-    cache=redis.Redis.from_url(os.environ['REDIS_URL'],socket_connect_timeout=2,socket_timeout=2,
-                               max_connections=256)
+    cache=None
     try:
+        cache=redis.Redis.from_url(os.environ['REDIS_URL'],socket_connect_timeout=2,socket_timeout=2,
+                               max_connections=256)
         if await pool.fetchval('SELECT max(version) FROM school_schema')!=SCHEMA_VERSION:
             raise RuntimeError('Database migration required')
         await cache.ping()
@@ -214,8 +215,13 @@ async def lifespan(app):
             app.state.model_http=client
             yield
     finally:
-        await cache.aclose()
-        await pool.close()
+        # Close independently: a Redis close error must not leak the
+        # pool or mask the startup/shutdown error already in flight.
+        if cache is not None:
+            with suppress(Exception):
+                await cache.aclose()
+        with suppress(Exception):
+            await pool.close()
 
 app=FastAPI(title='CS Learning Platform',version='0.65',lifespan=lifespan,
             docs_url=None,redoc_url=None,openapi_url=None)

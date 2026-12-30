@@ -94,7 +94,10 @@ class AttemptUpdates:
                     for event in events:
                         event.set()
                 if conn:
-                    conn.terminate()
+                    # A terminate failure must not kill the reconnect
+                    # loop and leave live updates down until restart.
+                    with suppress(Exception):
+                        conn.terminate()
             await asyncio.sleep(2)
 
     @asynccontextmanager
@@ -104,7 +107,9 @@ class AttemptUpdates:
             yield
         finally:
             task.cancel()
-            with suppress(asyncio.CancelledError):
+            # Retrieve any stale listen() failure here so it cannot
+            # mask the lifespan error during shutdown.
+            with suppress(asyncio.CancelledError, Exception):
                 await task
 
     def subscribe(self, request, who):

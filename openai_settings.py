@@ -10,7 +10,10 @@ def _windows_secret(path):
     from ctypes import wintypes
     class Blob(ctypes.Structure):
         _fields_ = [("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
-    raw = path.read_bytes()
+    with path.open("rb") as f:
+        raw = f.read(64 * 1024 + 1)
+    if len(raw) > 64 * 1024:
+        raise ValueError("Protected OpenAI credential file is oversize")
     source_buf = ctypes.create_string_buffer(raw)
     source = Blob(len(raw), ctypes.cast(source_buf, ctypes.c_void_p))
     output = Blob()
@@ -30,7 +33,14 @@ def api_key():
         protected = os.environ.get("SCHOOL_OPENAI_DPAPI_FILE")
         try:
             if path:
-                value = Path(path).read_text(encoding="utf-8-sig").strip()
+                # Bounded read: a mispointed env var must not make every
+                # session request swallow a huge file before the length
+                # check below rejects it. Legit keys are <=1024 chars.
+                with Path(path).open("rb") as f:
+                    raw = f.read(64 * 1024 + 1)
+                if len(raw) > 64 * 1024:
+                    return None
+                value = raw.decode("utf-8-sig").strip()
             elif protected and os.name == "nt":
                 value = _windows_secret(Path(protected)).strip()
         except (OSError, ValueError):
