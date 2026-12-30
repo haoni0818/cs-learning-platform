@@ -173,7 +173,7 @@ window.WeeklyGoal=(()=>{
     // GoalWeek tracks activity on either task. Only attendance receipts
     // below count towards the signed-in student's weekly target.
     if(summary){
-      summary.textContent='Study history';
+      summary.textContent='History';
       summary.parentNode.setAttribute('aria-label','View your last 7 days');
     }
     const info=add(week,'div','weekly-info');

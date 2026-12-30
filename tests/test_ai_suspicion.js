@@ -11,7 +11,7 @@ const vm=require('node:vm');
 function loadCollector(extra={}){
   const window={...extra};
   const sent=[];
-  const fetch=(url,opts)=>{sent.push({url,headers:opts.headers,body:JSON.parse(opts.body)});return Promise.resolve();};
+  const fetch=(url,opts)=>{sent.push({url,...opts,body:JSON.parse(opts.body)});return Promise.resolve();};
   vm.runInNewContext(readFileSync(
     path.join(__dirname,'../web/school-ui/ai-suspicion.js'),'utf8'),{window,fetch});
   return {collector:window.CSAISuspicion,sent,window};
@@ -21,6 +21,8 @@ function fakeField(){
   return {listeners,addEventListener:(type,fn)=>{listeners[type]=fn;},
     removeEventListener:(type)=>{delete listeners[type];}};
 }
+const signed = () => ({CS_AI_SUSPICION_ENABLED:true,
+  SchoolSession:{headers:()=>({'X-CS-Session-Tag':'fixture-A'})}});
 
 test('off by default: no listeners, finish is a no-op, nothing sent',()=>{
   const {collector,sent}=loadCollector();
@@ -38,8 +40,98 @@ test('student page does not load the collector at all in v1',()=>{
   assert.ok(!school.includes('CS_AI_SUSPICION'));
 });
 
+test('disabled, preview or unbound attachments stay inert after login or opt-in',()=>{
+  for(const overrides of [{CS_AI_SUSPICION_ENABLED:false},{CS_AI_SUSPICION_ENABLED:'true'},
+    {SchoolSession:null},{SchoolSession:{headers:()=>({})}},
+    {SchoolSession:{headers:()=>({'X-CS-Workspace':'student'})}}]){
+    const {collector,sent,window}=loadCollector({...signed(),...overrides});
+    const field=fakeField(),session=collector.attach(field,'Homework');
+    assert.deepEqual(Object.keys(field.listeners),[]);
+    Object.assign(window,signed());
+    assert.equal(session.finish('fixture text'),null);
+    assert.equal(sent.length,0);
+  }
+});
+
+test('withdrawal drops counters, removes every listener and cannot revive an old attempt',()=>{
+  const {collector,sent,window}=loadCollector(signed());
+  const fields=[fakeField(),fakeField()];
+  const sessions=fields.map(field=>collector.attach(field,'Homework'));
+  const stalePaste=fields[0].listeners.paste;
+  stalePaste({clipboardData:{getData:()=>'fixture'}});
+  assert.equal(sessions[0]._counts().paste_chars,7);
+  window.CS_AI_SUSPICION_ENABLED=false;
+  for(const f of fields)assert.deepEqual(Object.keys(f.listeners),[]);
+  stalePaste({clipboardData:{getData:()=>assert.fail('read after withdrawal')}});
+  window.CS_AI_SUSPICION_ENABLED=true;
+  for(const s of sessions){
+    assert.equal(s._counts().paste_chars,0);
+    assert.equal(s.finish('fixture text'),null);
+  }
+  assert.equal(sent.length,0);
+  assert.ok(collector.attach(fakeField(),'Programming').finish('new attempt'));
+  assert.equal(sent.length,1);
+});
+
+test('a changed or expired account cannot collect or submit an earlier attempt',()=>{
+  for(const next of [null,{'X-CS-Session-Tag':'fixture-B'},{Authorization:'Bearer fixture-B'}]){
+    const {collector,sent,window}=loadCollector(signed());
+    const first=fakeField(),second=fakeField();
+    const a=collector.attach(first,'Homework'),b=collector.attach(second,'Loops');
+    window.SchoolSession.headers=()=>next;
+    first.listeners.paste({clipboardData:{getData:()=>assert.fail('stale clipboard read')}});
+    assert.equal(b.finish('fixture'),null);
+    assert.deepEqual(Object.keys(first.listeners),[]);
+    assert.deepEqual(Object.keys(second.listeners),[]);
+    window.SchoolSession=signed().SchoolSession;
+    assert.equal(a.finish('fixture'),null);
+    assert.equal(sent.length,0);
+  }
+});
+
+test('page exit, cancellation and detached fields abandon unfinished attempts',()=>{
+  const listeners=new Set();
+  const {collector,sent}=loadCollector({...signed(),
+    addEventListener:(type,fn)=>{if(type==='pagehide')listeners.add(fn);},
+    removeEventListener:(type,fn)=>listeners.delete(fn)});
+  for(const action of ['pagehide','cancel','detach']){
+    const field=fakeField(),session=collector.attach(field,'Loops');
+    if(action==='pagehide')listeners.forEach(fn=>fn());
+    else if(action==='cancel')session.cancel();
+    else field.isConnected=false;
+    assert.equal(session.finish('fixture'),null);
+    assert.deepEqual(Object.keys(field.listeners),[]);
+    assert.equal(listeners.size,0);
+  }
+  assert.equal(sent.length,0);
+});
+
+test('only approved labels and the fixed same-origin URL are eligible',()=>{
+  const {collector,sent}=loadCollector({...signed(),
+    CS_AI_SUSPICION_ENDPOINT:'https://fixture.invalid/override',
+    SchoolSession:{headers:()=>({Authorization:'Bearer fixture','X-Other':'not needed'})}});
+  for(const label of ['arbitrary text','Arrays ',null,undefined,{},['Homework']]){
+    const field=fakeField();
+    assert.equal(collector.attach(field,label).finish('fixture'),null);
+    assert.deepEqual(Object.keys(field.listeners),[]);
+  }
+  assert.equal(sent.length,0);
+  const labels=['Arrays · Trace','Arrays','Loops','Daily practice','Chapter practice',
+    'Homework','Paper practice','Programming'];
+  for(const label of labels)collector.attach(fakeField(),label).finish('fixture');
+  assert.deepEqual(sent.map(row=>row.body.label),labels);
+  for(const row of sent){
+    assert.equal(row.url,'/v1/ai-suspicion/features');
+    assert.equal(row.mode,'same-origin');
+    assert.equal(row.credentials,'same-origin');
+    assert.equal(row.redirect,'error');
+    assert.equal(row.referrerPolicy,'no-referrer');
+    assert.deepEqual({...row.headers},{'Content-Type':'application/json',Authorization:'Bearer fixture'});
+  }
+});
+
 test('when enabled, only feature counts are sent -- never the text',()=>{
-  const {collector,sent}=loadCollector({CS_AI_SUSPICION_ENABLED:true});
+  const {collector,sent}=loadCollector(signed());
   const field=fakeField();
   const session=collector.attach(field,'Arrays · Trace');
   assert.deepEqual(Object.keys(field.listeners).sort(),['input','paste']);
@@ -47,6 +139,7 @@ test('when enabled, only feature counts are sent -- never the text',()=>{
   field.listeners.input();field.listeners.input();
   const answer='## Answer\n**Step** one\n1. first\n2. second\n3. third\n4. fourth\nIn conclusion, furthermore it is crucial.';
   const features=session.finish(answer,{first_try_full_marks:true});
+  assert.ok(!Object.hasOwn(features,'first_try_full_marks'));
   assert.equal(features.paste_chars,320);
   assert.equal(features.answer_chars,answer.length);
   assert.equal(sent.length,1);
@@ -55,7 +148,7 @@ test('when enabled, only feature counts are sent -- never the text',()=>{
   assert.ok(!body.includes('Answer')&&!body.includes('conclusion'));
   assert.deepEqual(Object.keys(sent[0].body).sort(),[
     'ai_phrase_hits','answer_chars','duration_s','edit_events',
-    'first_try_full_marks','hint_events','idle_before_input_s','label',
+    'hint_events','idle_before_input_s','label',
     'markdown_markers','paste_chars','paste_events','run_events',
     'structured_lines']);
 });

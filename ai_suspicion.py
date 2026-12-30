@@ -30,7 +30,7 @@ import os
 import re
 import statistics
 import threading
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from datetime import datetime
@@ -61,15 +61,17 @@ LEVEL_ACTIONS = {
     "medium": {"en": "Worth a chat: ask them to talk through one step, "
                      "or set an independent check.",
                "zh": "值得聊聊：请他讲一讲其中一步，或安排一次独立验证。"},
-    "high": {"en": "Worth a chat soon: ask a variant question live, or "
-                   "schedule an independent check. Passing it clears this.",
-             "zh": "值得尽快聊聊：当面问一道变体，或安排独立验证；通过即清零。"},
+    "high": {"en": "Ask the student to explain a similar question independently.",
+             "zh": "值得和学生聊聊，请学生独立讲解一道类似的题。"},
 }
 
 ABILITY_JUMPS = ("none", "mild", "strong")
-# Topic labels only: <=40 chars, <=4 word tokens (see routes()).
-LABEL_RE = re.compile(r"(?=.{1,40}$)[\w]+(?:\s*[·&/'()-]\s*[\w]+|\s+[\w]+){0,3}",
-                      re.UNICODE)
+# Keep in sync with the local collector. Even two words of arbitrary
+# input could be a name. Never use caller-provided prose as a label.
+SURFACES = frozenset({
+    "Arrays · Trace", "Arrays", "Loops", "Daily practice", "Chapter practice",
+    "Homework", "Paper practice", "Programming",
+})
 
 # Allowlisted feature fields. Anything else (answer text, keystrokes, names,
 # question content, ...) is rejected. All values are counts / durations /
@@ -527,6 +529,10 @@ class FileStore:
             if mtime != self._mtime:
                 self.store = Store.from_json(self.path.read_text())
                 self._mtime = mtime
+        elif self._mtime is not None:
+            # A subsequent teacher read must not recreate deleted records.
+            self.store = Store()
+            self._mtime = None
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -549,16 +555,17 @@ class FileStore:
     def hints_for_tenant(self, tenant, day=None):
         self._reload()
         rows = self.store.hints_for_tenant(tenant, day)
-        self._save()  # persist retention pruning, not just memory
+        if self._mtime is not None:
+            self._save()  # persist retention pruning, not just memory
         return rows
 
 
 def enabled(env=None):
-    return (env or os.environ).get("CS_AI_SUSPICION_ENABLED") == "1"
+    return (os.environ if env is None else env).get("CS_AI_SUSPICION_ENABLED") == "1"
 
 
 def store_path(env=None):
-    return (env or os.environ).get("CS_AI_SUSPICION_STORE") or None
+    return (os.environ if env is None else env).get("CS_AI_SUSPICION_STORE") or None
 
 
 def routes(student, teacher, budget):
@@ -591,19 +598,16 @@ def routes(student, teacher, budget):
             if not isinstance(payload, dict):
                 raise ValueError("payload must be an object")
             label = payload.get("label", "")
-            # Topic label only (e.g. "Arrays · Trace"): at most four
-            # word tokens in a tight charset, so the field cannot carry
-            # a sentence, a name-plus-message, or answer text into the
-            # store. Labels come from surface code, never student input.
-            if not isinstance(label, str) or not LABEL_RE.fullmatch(label):
-                raise ValueError("label must be a short topic label")
+            if not isinstance(label, str) or label not in SURFACES:
+                raise ValueError("unknown answer surface")
             raw = {k: v for k, v in payload.items() if k != "label"}
             features = validate_features(raw)
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid feature fields")
-        # ability_jump is server-side evidence; a client claim is ignored
-        # (forced to "none") until a server caller supplies it.
+        # Only an authenticated, server-side marking record could support
+        # either claim. Both remain unavailable on this client-only route.
         features["ability_jump"] = "none"
+        features["first_try_full_marks"] = False
         tenant = who["tenant_id"]
         # Match diagnostics' roster-view rule exactly, including the
         # desktop-preview local slots, so hints land on the same view
@@ -612,7 +616,8 @@ def routes(student, teacher, budget):
         view = (slots.get((tenant, who["subject_id"]))
                 if slots is not None
                 else account_slot(tenant, who["subject_id"]))
-        if not view:
+        if not view or (slots is not None and
+                        (tenant, who["subject_id"]) not in getattr(request.app.state, "local_names", {})):
             return {"enabled": True}  # outside the preview roster: drop
         result = score(features, store().baseline_for(tenant, view))
         store().record(tenant, view, label, features, result)
@@ -624,7 +629,8 @@ def routes(student, teacher, budget):
         if not enabled():
             return {"enabled": False, "day": today_shanghai().isoformat(),
                     "rows": []}
-        rows = store().hints_for_tenant(who["tenant_id"])
+        rows = [row for row in store().hints_for_tenant(who["tenant_id"])
+                if row.get("label") in SURFACES]
         slots = getattr(request.app.state, "local_slots", None)
         if slots is not None:
             # Preview roster restriction, enforced server-side (the UI

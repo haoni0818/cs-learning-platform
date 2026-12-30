@@ -1,11 +1,14 @@
 """AI-assistance possibility hints: engine, privacy guards, store.
 
-No FastAPI import: routes() imports it lazily (CI covers the HTTP layer);
-here we test the pure engine and storage the routes wrap.
+The HTTP checks use synthetic identities and an in-process transport.
 """
 import json
+import os
 import unittest
 from datetime import date, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import ai_suspicion as susp
 
@@ -307,12 +310,17 @@ class CodexRegressionTest(unittest.TestCase):
                                      duration_s=900), own)
         self.assertEqual(result["score"], 0)
 
-    def test_label_pattern_rejects_prose(self):
-        for good in ("Arrays · Trace", "Chapter 15", "Loops", "Paper 3 Q2"):
-            self.assertTrue(susp.LABEL_RE.fullmatch(good), good)
-        for bad in ("Alice Smith my answer is 42", "x" * 41,
-                    "one two three four five", "answer: 42!", ""):
-            self.assertFalse(susp.LABEL_RE.fullmatch(bad), bad)
+    def test_deleting_store_clears_cached_records_and_baseline(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "example.json"
+            store = susp.FileStore(path)
+            f = susp.validate_features(features(paste_chars=290, duration_s=900))
+            store.record("t1", "a", "Loops", f, susp.score(f, baseline()))
+            self.assertTrue(store.hints_for_tenant("t1"))
+            path.unlink()
+            self.assertEqual(store.hints_for_tenant("t1"), [])
+            self.assertFalse(path.exists())
+            self.assertEqual(store.baseline_for("t1", "a")["samples"], 0)
 
     def test_duplicate_submission_deduped(self):
         store = susp.Store()
@@ -336,6 +344,57 @@ class CodexRegressionTest(unittest.TestCase):
         self.assertEqual(store.clear("t1", "view-a"), 1)
         rows = store.hints_for_tenant("t1", day=day)
         self.assertEqual([r["view"] for r in rows], ["view-b"])
+
+
+class RoutePrivacyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_no_free_text_or_unverified_mark_claims_enter_teacher_evidence(self):
+        import httpx
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        identity = {"tenant_id": "group", "subject_id": "test-user"}
+        key = ("group", "test-user")
+        app.state.local_slots = {key: "opaque"}
+        app.state.local_names = {}
+
+        async def who():
+            return identity
+
+        async def budget(*args):
+            pass
+
+        app.include_router(susp.routes(who, who, budget))
+        endpoint = "/v1/ai-suspicion/features"
+        report = "/v1/teacher/ai-suspicion"
+        payload = features(label="Loops", paste_chars=290, duration_s=900,
+                           ability_jump="strong", first_try_full_marks=True)
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {
+            "CS_AI_SUSPICION_ENABLED": "0",
+            "CS_AI_SUSPICION_STORE": str(Path(folder) / "example.json")
+        }):
+            path = Path(folder) / "example.json"
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://localhost", trust_env=False) as api:
+                self.assertEqual((await api.post(endpoint, json=payload)).json(), {"enabled": False})
+                os.environ["CS_AI_SUSPICION_ENABLED"] = "1"
+                await api.post(endpoint, json=payload)
+                self.assertFalse(path.exists())  # outside the preview roster
+                app.state.local_names = {key: "Synthetic student"}
+                for label in ("", "Two Words", "secret-answer", "学生姓名", ["Programming"]):
+                    res = await api.post(endpoint, json=dict(payload, label=label))
+                    self.assertEqual(res.status_code, 422)
+                self.assertFalse(path.exists())
+                self.assertEqual((await api.post(endpoint, json=payload)).json(), {"enabled": True})
+                data = json.loads(path.read_text())
+                self.assertNotIn("test-user", path.read_text())
+                self.assertNotIn("Synthetic student", path.read_text())
+                evidence = next(iter(data["baselines"].values()))["samples"][0]["features"]
+                self.assertFalse(evidence["first_try_full_marks"])
+                self.assertEqual(evidence["ability_jump"], "none")
+                rows = (await api.get(report)).json()["rows"]
+                self.assertEqual([r["label"] for r in rows], ["Loops"])
+                app.state.local_names = {}
+                self.assertEqual((await api.get(report)).json()["rows"], [])
 
 
 class FlagTest(unittest.TestCase):
