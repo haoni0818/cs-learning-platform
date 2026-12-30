@@ -71,6 +71,7 @@ function finish(call, message) {
   clearTimeout(call.timer);
   call.abort.abort();
   call.stream?.getTracks().forEach(track => track.stop());
+  try { call.encoder?.disconnect(); call.input?.disconnect(); } catch {}
   call.socket?.close();
   call.context.close().catch(() => {});
   start.disabled = false;
@@ -83,6 +84,10 @@ function finish(call, message) {
 }
 
 async function capture(call) {
+  // A repeated 'ready' must not start a second microphone stream whose
+  // tracks finish() can no longer stop (it only holds the latest stream).
+  if (call.captureStarted) return;
+  call.captureStarted = true;
   state.textContent = 'Allow microphone access to start speaking.';
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true},
@@ -94,8 +99,8 @@ async function capture(call) {
   call.stream = stream;
   await call.context.audioWorklet.addModule('./pcm.js');
   if (active !== call || call.stopping) return;
-  const input = call.context.createMediaStreamSource(stream);
-  const encoder = new AudioWorkletNode(call.context, 'school-pcm');
+  const input = call.input = call.context.createMediaStreamSource(stream);
+  const encoder = call.encoder = new AudioWorkletNode(call.context, 'school-pcm');
   input.connect(encoder).connect(call.context.destination);
   encoder.port.onmessage = ({data}) => {
     if (active !== call || call.stopping || call.socket.readyState !== WebSocket.OPEN) return;
@@ -168,6 +173,9 @@ form.addEventListener('submit', async event => {
         if (call.stopping) return;
         if (!(data instanceof ArrayBuffer)) return;
         const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
+        // Drop empty/truncated frames instead of letting a zero-length
+        // AudioBuffer throw and end the whole call.
+        if (!pcm.length) return;
         const buffer = context.createBuffer(1, pcm.length, 24000);
         const output = buffer.getChannelData(0);
         for (let i = 0; i < pcm.length; i++) output[i] = pcm[i] / 32768;

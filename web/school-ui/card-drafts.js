@@ -226,9 +226,9 @@ window.CardDrafts=(()=>{
     dialog.oncancel=close;
     return {
       select(t,target){
-        topic=t.topic;
+        topic=t?.topic||null;
         target.querySelector('.df-guide')?.remove();
-        guide(target,topic);
+        if(topic)guide(target,topic);
         input();
       },
       toggle(ready){
@@ -240,7 +240,7 @@ window.CardDrafts=(()=>{
       },
       pause(){active=false;exit.hidden=true;},
       canSubmit(){
-        if(busy||!active)return false;
+        if(busy||!active||!topic)return false;
         if(!complete()){warn.textContent='Write a question and a different answer.';return false;}
         if(conflict){warn.textContent='This draft has changed. Save a copy first.';return false;}
         return true;

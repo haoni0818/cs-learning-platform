@@ -80,7 +80,9 @@ window.ClassQuest=(()=>{
       render(view.host,data);
       view.last=signature;
     }catch{
-      if(view===current){view.host.replaceChildren();view.last=null;}
+      // A transient poll failure keeps the quest already on screen;
+      // only a first load with nothing rendered stays empty.
+      if(view===current&&view.last==null)view.host.replaceChildren();
     }finally{
       view.busy=false;
       if(view===current&&view.again){view.again=false;refresh();}

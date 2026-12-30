@@ -176,7 +176,7 @@ window.CardStudio=(()=>{
     const tip=add(parent,'p','co-sub cs-prompt');
     function change(){
       const t=get(field.value);
-      if(!t){tip.textContent='No topics in this chapter yet.';field.disabled=true;return;}
+      if(!t){tip.textContent='No topics in this chapter yet.';field.disabled=true;onChange(null);return;}
       field.disabled=false;tip.textContent='Writing tip · '+t.prompt;onChange(t);
     }
     function choose(){

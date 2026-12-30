@@ -475,14 +475,20 @@ window.Recall=(()=>{
           if(e.status===409){
             if(warmup)return resume();
             send.remove();hint?.remove();note.textContent='Your progress has changed.';
-            button(panel,'rc-btn','View progress',()=>load(false,i));return;
+            const view=button(panel,'rc-btn','View progress',()=>load(false,i));
+            if(document.activeElement===document.body)view.focus({preventScroll:true});
+            return;
           }
           busy=false;fields.forEach(n=>n.disabled=false);
           if(e.status===422){
             pending=null;note.textContent=e.message&&!e.message.includes('[object')?display(e.message):'Check the format and digit count. You can still try again.';
-            input?.focus();send.scrollIntoView({block:'nearest'});
+            if(input)input.focus();
+            else if(document.activeElement===document.body)
+              (choices.find(c=>c.getAttribute('aria-pressed')==='true')||choices[0])?.focus({preventScroll:true});
+            send.scrollIntoView({block:'nearest'});
           }
-          else{note.textContent='No result yet. Keep your answer and retry.';send.textContent='Retry';}
+          else{note.textContent='No result yet. Keep your answer and retry.';send.textContent='Retry';
+            if(document.activeElement===document.body)send.focus({preventScroll:true});}
           return;
         }
         if(!practice)window.StudyPlan?.changed?.();

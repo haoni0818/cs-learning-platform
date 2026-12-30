@@ -142,7 +142,8 @@ window.DailyBrief=(()=>{
         panel.replaceChildren();
       }
       retryFocus=false;
-      const names=new Map(rows.map(m=>[m.view,m.name]));
+      // A malformed member row must not blank the whole panel.
+      const names=new Map(rows.filter(m=>m&&typeof m==='object').map(m=>[m.view,m.name]));
       const caption=box(panel,'dbf-line dbf-caption');
       for(const text of ['Student','Latest day','Result'])add(caption,'span','',text);
       for(const [state,title] of Object.entries(states)){

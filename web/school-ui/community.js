@@ -1161,7 +1161,10 @@ window.Community=(()=>{
       }else if(submit.disabled)node(target,'div','co-note','Once you have a mark on a question, you can share a solution or a common mistake.');
       else if(card){
         field=window.CardStudio.picker(target,preferred,t=>{
-          preferred=t.topic;agree.checked=false;preview.set(t);editor.select(t,target);
+          // A chapter with no topics clears the stale topic instead of
+          // leaving Save/Submit armed with a topic no longer on screen.
+          preferred=t?.topic;agree.checked=false;preview.set(t);editor.select(t,target);
+          submit.disabled=!t;editor.toggle(!!t);
         });
       }else{
         const key='co-select';
