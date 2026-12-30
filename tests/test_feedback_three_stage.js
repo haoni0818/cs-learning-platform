@@ -99,3 +99,58 @@ test('teacher feedback delays the published mark behind Show score',()=>{
   updateAttempt(view,row);
   assert.equal(scoreBox(outcome).hidden,false);
 });
+
+test('zero is a valid published mark, missing marks never produce a blank fraction',()=>{
+  const {updateAttempt}=load();
+  const outcome=node('div'),view={outcome,row:{},forward:{}};
+  const row={phase:'published',revision:1,score:0,max_marks:3,feedback:'Explain the unit.'};
+  updateAttempt(view,row);
+  assert.equal(scoreBox(outcome).hidden,true);
+  showButton(outcome).click();
+  assert.match(scoreBox(outcome).textContent,/0 \/ 3/);
+  for(const score of [null,undefined,-1,4]){
+    updateAttempt(view,{...row,revision:2,score});
+    assert.equal(showButton(outcome),undefined);
+    assert.match(outcome.textContent,/Explain the unit/);
+    assert.match(outcome.textContent,/No mark available/);
+  }
+});
+
+test('question tooltips and My answers give status without leaking a score',()=>{
+  const source=fs.readFileSync('web/school-ui/navigation.js','utf8');
+  const label=vm.runInNewContext(source.slice(source.indexOf('function resultLabel('),
+    source.indexOf('function adjacent('))+'\nresultLabel');
+  assert.equal(label({revision:1,score:3,max_marks:5}),'Teacher feedback ready');
+  assert.equal(label({phase:'assessed',ai_score:0,max_marks:5}),'AI feedback ready');
+  assert.equal(label({phase:'review',status_message:'Pending'}),'Pending');
+});
+
+test('the homework receipt observes the published comment or score, never the earlier AI panel',()=>{
+  const source=fs.readFileSync('web/school-ui/homework-editor.js','utf8');
+  for(const feedback of ['Check the unit.','']){
+    const context=load(),outcome=node('div'),view={outcome,row:{},forward:{}};
+    context.updateAttempt(view,{id:1,revision:2,phase:'published',score:1,max_marks:3,
+      feedback,ai_feedback:'Earlier suggestion',ai_score:2});
+    // Walk the actual stage hierarchy from the renderer above.
+    outcome.querySelector=selector=>{
+      let candidates=[outcome],direct=false;
+      for(const token of selector.split(' ').slice(1)){
+        if(token==='>'){direct=true;continue;}
+        candidates=candidates.flatMap(n=>direct?n.children:all(n).slice(1)).filter(n=>
+          token.startsWith('.')?n.classList?.contains(token.slice(1)):n.tag===token);
+        direct=false;
+      }
+      return candidates[0];
+    };
+    let observed;
+    Object.assign(context,{current:'q',leaving:false,clearTimeout,studentCards:new Map([[1,view]]),
+      IntersectionObserver:class{observe(n){observed=n;}}});
+    context.document.hidden=true;
+    context.window.addEventListener=context.document.addEventListener=()=>{};
+    vm.runInContext(source.slice(source.indexOf('window.HomeworkFeedback='),
+      source.indexOf('window.SubmissionEdit=')),context);
+    context.window.HomeworkFeedback.snapshot([{attempt_id:1,question_id:'q',revision:2}]);
+    assert.equal(observed?.tag,feedback?'pre':'strong');
+    assert.equal(observed.textContent,feedback||'Teacher mark · 1 / 3 marks');
+  }
+});

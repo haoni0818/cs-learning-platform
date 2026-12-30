@@ -394,11 +394,12 @@ function scoreStage(outcome,label,score,max,extra) {
     box.hidden=false;
     reveal.hidden=true;
     reveal.setAttribute('aria-expanded','true');
-    box.focus({preventScroll:true});
     // The comparison panel above this outcome shows the same score; it
     // stays hidden until the main score is revealed (attempt-history.js).
     if (outcome.classList?.contains('outcome'))
       outcome.parentNode?.querySelectorAll('.grade-compare').forEach(p=>{p.hidden=false;});
+    box.focus({preventScroll:true});
+    header.scrollIntoView?.({block:'nearest'});
   });
 }
 function showAIResult(outcome,row) {
@@ -447,7 +448,10 @@ function updateAttempt(view,row) {
   view.row=row;
   window.SubmissionEdit.show(view);
   const outcome = view.outcome;
-  const assessed=Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks;
+  const validMark=value=>Number.isInteger(row.max_marks)&&row.max_marks>0&&
+    Number.isInteger(value)&&value>=0&&value<=row.max_marks;
+  const published=!!row.revision&&row.phase==='published';
+  const assessed=(published||row.phase==='assessed')&&validMark(row.ai_score);
   view.forward.hidden=!row.practice_only || row.phase!=='review' || assessed || !!row.revision;
   const key=JSON.stringify([row.phase,row.revision,row.study_tip,row.status_message,row.self_feedback,
     row.ai_score,row.max_marks,row.ai_feedback,row.ai_points,row.score,row.feedback,row.teacher_points]);
@@ -456,14 +460,16 @@ function updateAttempt(view,row) {
   outcome.replaceChildren();
   outcome.dataset.phase=row.phase;
   outcome.classList.toggle('pending',['queued','grading','retry'].includes(row.phase));
-  outcome.classList.toggle('ai-result',assessed && !row.revision);
-  outcome.classList.toggle('fb-result',assessed || !!row.revision);
-  if (row.revision) {
-    const full=row.score>=row.max_marks;
-    const where=feedbackStage(outcome,full ? '1 · Teacher feedback' : '1 · Where marks were lost');
-    if (row.feedback) text(where,'pre',row.feedback).className='ai-feedback';
+  outcome.classList.toggle('ai-result',assessed && !published);
+  outcome.classList.toggle('fb-result',assessed || published);
+  if (published) {
+    const marked=validMark(row.score),full=marked&&row.score===row.max_marks;
+    const where=feedbackStage(outcome,full||!marked ? '1 · Teacher feedback' : '1 · Where marks were lost');
+    if (row.feedback?.trim()) text(where,'pre',row.feedback).className='ai-feedback';
+    else text(where,'p','No written comment was provided.');
     nextStepStage(outcome,null,full);
-    scoreStage(outcome,'Teacher mark',row.score,row.max_marks,box=>{
+    if (!marked) text(feedbackStage(outcome,'3 · Score'),'p','No mark available.');
+    else scoreStage(outcome,'Teacher mark',row.score,row.max_marks,box=>{
       if(row.teacher_points?.length){
         const scores=text(box,'div','');
         scores.className='part-awards';
@@ -489,7 +495,7 @@ function updateAttempt(view,row) {
     if (row.ai_feedback) text(outcome,'pre',row.ai_feedback).className='ai-feedback';
     else if (row.study_tip) text(outcome,'p',row.study_tip);
   }
-  if (row.revision||assessed) window.Community?.attach(outcome,row);
+  if (published||assessed) window.Community?.attach(outcome,row);
 }
 // Retain the card and its controls when only the grading state has changed.
 function renderRows(rows,total) {

@@ -342,3 +342,26 @@ test('a failed autosave can be retried without revealing the score',async()=>{
   assert.equal(retry.hidden,true);
   assert.equal(ui.get('past-score-box').hidden,true);
 });
+
+test('an autosave does not reveal an AI mark through the question catalogue',async()=>{
+  const ui=await mount({focusId:first},{mark:async()=>feedback,lastMark:async()=>feedback});
+  type(ui,'Sample');
+  await ui.click('Submit for AI marking');
+  await ui.click('‹ All questions');
+  assert.ok(ui.all().some(n=>n.textContent==='Feedback ready'));
+  assert.ok(!ui.all().some(n=>n.textContent==='2 / 4'));
+  await ui.get('past-row').onclick();await flush();
+  await ui.click('Last AI feedback');
+  await ui.click('Show score');
+  await ui.click('‹ All questions');
+  assert.ok(ui.all().some(n=>n.textContent==='2 / 4'));
+});
+
+test('a failed autosave offers one usable retry after reveal',async()=>{
+  const ui=await mount({focusId:first,save:()=>false},{mark:async()=>feedback});
+  type(ui,'Sample');
+  await ui.click('Submit for AI marking');
+  await ui.click('Show score');
+  await ui.click('Retry saving');
+  assert.equal(ui.all().filter(n=>n.textContent==='Retry saving'&&!n.hidden).length,1);
+});
