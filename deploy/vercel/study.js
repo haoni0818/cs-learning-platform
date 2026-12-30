@@ -726,10 +726,38 @@
     const notes=document.querySelector('[data-core-recall]');
     if(notes)notes.hash='#ch'+networks.notesChapter(state.chapter,topic);
   }
+  // The goal may be interrupted on either side of the card. Keep its live
+  // controls in this document only. No answer or confidence goes into a
+  // session snapshot, and replacing the session releases the whole view.
+  const goalFaces=new WeakMap();
   function flashcard(panel,id){
     const card=concept(id);
     linkNotes(Math.floor(id/10));
+    const goal=slot==='cardGoal'?session:null;
+    const owner=goal&&profileKey();
+    function live(today){
+      if(!goal)return true;
+      if(session!==goal)return false;
+      if(goal===state.sessions.cardGoal&&goal.day===today&&owner===profileKey()&&
+          (!profiles.cloud||profiles.id===window.ClassCloud?.code))return true;
+      goalFaces.delete(goal);
+      home();return false;
+    }
+    if(goal&&!live(day()))return;
+    const saved=goal&&goalFaces.get(goal);
+    if(saved&&saved.id===id&&saved.owner===owner){
+      const view=saved.article;
+      panel.append(view);
+      // Saved may have changed on another screen while this card was open.
+      view.querySelector('.save-mark')?.remove();
+      marks().mount(view.querySelector('.memory-top'),{kind:'card',id},{compact:true});
+      const active=view.querySelector('.memory-back p,textarea,.confidence-row button');
+      active?.focus({preventScroll:true});
+      view.querySelector('.rate-prompt + .pair')?.scrollIntoView({block:'nearest'});
+      return;
+    }
     const article=add(panel,'article','memory');
+    if(goal)goalFaces.set(goal,{id,owner,article});
     article.dataset.colour=Math.floor(id/10)%3;
     const top=add(article,'div','memory-top');
     const subject=add(top,'div','memory-subject');
@@ -782,6 +810,7 @@
       });
     }
     function reveal(){
+      if(!turn.isConnected||!live(day()))return;
       turn.replaceChildren();article.classList.add('turned');
       const back=add(turn,'div','memory-back');
       const answer=add(back,'p');
@@ -801,8 +830,10 @@
       for(const [known,text] of [[false,'Again'],[true,'Got it']]){
         button(row,known?'primary':'secondary',text,()=>{
           if(!row.isConnected)return;
-          if(session.catchUp&&session.day!==day())return home();
-          if(!rateCard(id,known,confidence)){
+          const today=day();
+          if(!live(today))return;
+          if(session.catchUp&&session.day!==today)return home();
+          if(!rateCard(id,known,confidence,today)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
           }
@@ -818,10 +849,11 @@
     help.id='recall-first';
     (outputBox||choices.children[0]).focus({preventScroll:true});
   }
-  function rateCard(id,known,confidence){
-    const today=day(),missedBefore=state.cards[id]===false;
+  function rateCard(id,known,confidence,today=day()){
+    const missedBefore=state.cards[id]===false;
     const prior=sceneProgress();
     if(!window.GuestCards.record(state,id,today,known))return false;
+    goalFaces.delete(state.sessions.cardGoal);
     if(confidence)window.GuestCards.recordConfidence(state,confidence,known);
     state.goalCards=window.GuestCards.calendar(state,today);
     rememberScenes(prior);
@@ -1466,7 +1498,14 @@
     return {...pick,done:false};
   }
   function startGoalCard(){
-    rebuildSession('cardGoal',[todayCard(day()).id],'One flashcard',[],true);
+    const today=day();
+    if(renderedDay!==today)return home();
+    const {id,done}=todayCard(today);
+    if(done)return home();
+    const paused=state.sessions.cardGoal;
+    if(paused?.day===today&&paused.cards&&paused.ids.length===1&&paused.ids[0]===id&&
+        paused.pos===0&&!paused.results.length)return start('cardGoal');
+    rebuildSession('cardGoal',[id],'One flashcard',[],true);
   }
   function backToToday(){
     try{history.replaceState(null,'','#today');}catch{}
@@ -1489,7 +1528,9 @@
     function refresh(){
       if(!link.isConnected||today!==day())return;
       choice=reviewChoice(today);
-      link.hidden=!choice;
+      // Today's task list already opens this exact set. Keep the shortcut
+      // available to the weekly summary without showing a second button.
+      link.hidden=!choice||!!window.TodayTask&&choice.type==='cards';
       if(!choice){
         delete link.dataset.review;
         link.removeAttribute('aria-haspopup');
@@ -1754,26 +1795,33 @@
       const scope=plannedDay(today)?.scope||state;
       const missedLeft=rows&&!paused&&!rows.some(row=>!inCourse(scope,row.id))?
         rows.filter(row=>!row.correct&&!corrected(row)).length:0;
+      const goalCard=todayCard(today);
       const daily=window.TodayTask.dailyState({done,
         sessionSize:paused?.ids.length||0,sessionAnswered:paused?.results.length||0,
         planSize:planToday?.ids?.length||0,missedLeft,
-        cardDone:todayCard(today).done});
-      if(daily.candidate)list.push({...daily.candidate,open:()=>
-        daily.candidate.id==='retry'?openDay(today,'fix'):
-        daily.candidate.id==='goal-card'?startGoalCard():start('daily')});
+        cardDone:goalCard.done});
+      if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
+        daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
       // Flashcard goal queues behind the main card (or is the card when
       // Daily is settled); due-card review only when the goal is done,
       // so flashcards never appear twice.
-      const goalCard=todayCard(today);
-      if(!goalCard.done&&daily.candidate?.id!=='goal-card')
+      if(!goalCard.done){
+        const resume=goalCard.reason==='Continue';
+        const topic=cardTopic(goalCard.id).name;
         list.push({kind:'cards',id:'goal-card',title:'One flashcard',
-          cta:'Review one card',
-          reason:(goalCard.reason==='From a missed question'?'Review':goalCard.reason)+
-            ' · '+cardTopic(goalCard.id).name,
-          open:()=>startGoalCard()});
-      const dueCards=cardPlan(today).ready.length;
-      if(dueCards&&goalCard.done)list.push({kind:'cards',id:'cards',
-        title:dueCards+' flashcards due',open:()=>reviewCards()});
+          cta:resume?'Continue card':'Review one card',
+          reason:resume?'Pick up where you left off · '+topic:done?'Finish today’s goals · '+topic:
+            (goalCard.reason==='From a missed question'?'Review':goalCard.reason)+' · '+topic,
+          open:startGoalCard});
+      }else{
+        const deck=cardPlan(today),remaining=deck.paused?
+          deck.paused.ids.length-deck.paused.pos:Math.min(deck.ready.length,4);
+        if(remaining)list.push({kind:'cards',id:'cards',
+          title:remaining+' flashcard'+(remaining===1?'':'s')+' to review',
+          reason:deck.paused?'Continue your review.':'Optional review · Your daily card is complete.',
+          cta:deck.paused?'Continue review':'Review cards',
+          open:()=>{fromGoalReview=true;reviewCards();}});
+      }
       const lastDay=state.days.length?Math.max(...state.days):null;
       // Mastery-map phase 2: the system recommendation (lowest Today
       // priority, below Daily/homework/verification/cards) follows
