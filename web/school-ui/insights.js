@@ -3,14 +3,15 @@
 // Keep historical subparts, tracker judgements and exam scores separate.
 window.Insights=(()=>{
   const en=value=>window.CSEnglish?.text(value)??value;
-  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',transfer:'New questions',tasks:'Follow-ups'};
-  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',transfer:'Checks on new questions',tasks:'Follow-up practice'};
+  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',aggregate:'Aggregate',transfer:'New questions',tasks:'Follow-ups'};
+  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',aggregate:'Class aggregate',transfer:'Checks on new questions',tasks:'Follow-up practice'};
   const guides={
     tracking:'Topics from earlier assessments, ordered by students needing review. Select a row for individual results.',
     history:'Only matched question parts are shown. Orange indicates lost marks. Do not add part marks to estimate a full score.',
     questions:'Latest valid mark per student for the whole question. Marks below 80% need correction. Unmarked answers are excluded.',
     daily:'Latest day per topic. A later pass means a first-try pass after an earlier miss within 30 days. The questions may cover different skills.',
     verification:'Mistakes from daily, chapter and paper work are checked again, unassisted, in a later week. Only a failed check or one left undone past its week needs you; everything else stays folded away.',
+    aggregate:'Current verification results for this class. Figures based on fewer than five students are hidden.',
     transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
     tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
@@ -19,6 +20,7 @@ window.Insights=(()=>{
   let previous='',topicKey='',tab='tracking',filter='',learner='',limit=12,bank=null,studentBank=null,studentSig='',studentOpen=false;
   let transferData=null,transferRequest=0,transferError=false;
   let queueData=null,queueRequest=0,queueError=false,queueLoading=false;
+  let aggregateData=null,aggregateRequest=0,aggregateLoading=false;
   let showTopics=false,briefHost=null,briefSignature='';
   const briefing=()=>tab==='daily'&&!showTopics&&!!(window.DailyBrief&&window.ClassScreen);
   const dailyReviewURL='/v1/teacher/daily-review';
@@ -73,6 +75,7 @@ window.Insights=(()=>{
       if(location.hash==='#insights'&&!leaving)open();
       if(location.hash==='#transfer'&&!leaving)open('transfer');
       if(location.hash==='#verification'&&!leaving)open('verification');
+      if(location.hash==='#aggregate'&&!leaving)open('aggregate');
       if(location.hash==='#daily-review'&&!leaving)open('daily');
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!page.hidden&&!dialog.open)load(true);});
@@ -86,13 +89,15 @@ window.Insights=(()=>{
     previous='';report=null;assignments=[];impact=null;
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
+    aggregateRequest++;aggregateData=null;aggregateLoading=false;
     body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
   }
   function open(section){
     if(!teacher||!page||leaving||el('navigator').inert)return;
-    if(section==='transfer'||section==='daily'||section==='verification'){
+    if(section==='transfer'||section==='daily'||section==='verification'||section==='aggregate'){
       clearBrief();showTopics=false;transferRequest++;queueRequest++;
       queueData=null;queueError=false;queueLoading=false;
+      aggregateRequest++;aggregateData=null;aggregateLoading=false;
       tab=section;topicKey='';filter='';learner='';limit=12;page.scrollTop=0;
     }
     window.Materials?.hide();window.Community?.hide();
@@ -112,7 +117,14 @@ window.Insights=(()=>{
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
-      const sign=JSON.stringify([d,f,s]);if(soft&&sign===previous)return;
+      const sign=JSON.stringify([d,f,s]);
+      if(soft&&sign===previous){
+        if(tab==='aggregate')loadAggregate();
+        return;
+      }
+      if(tab==='aggregate'){
+        aggregateRequest++;aggregateData=null;aggregateLoading=false;
+      }
       const first=!report;
       const scroll=page.scrollTop;
       report=d;assignments=f.items;impact=s;
@@ -123,6 +135,7 @@ window.Insights=(()=>{
       draw();if(soft)page.scrollTop=scroll;
       if(tab==='transfer'&&(first||!soft))loadTransfer();
       if(tab==='verification'&&(first||!soft))loadQueue();
+      if(tab==='aggregate')loadAggregate();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
@@ -135,7 +148,7 @@ window.Insights=(()=>{
   }
   function highlight(){
     const view=briefing();
-    el('ix-stats').hidden=view;el('ix-new').hidden=view;
+    el('ix-stats').hidden=view||tab==='aggregate';el('ix-new').hidden=view;
     page.classList.toggle('ix-briefing',view);
     el('ix-mobile').value=tab;
     for(const b of tabs.children){
@@ -184,7 +197,7 @@ window.Insights=(()=>{
     }
   }
   function rememberSection(){
-    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':'#insights';
+    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':tab==='aggregate'?'#aggregate':'#insights';
     if(location.hash!==target)history.replaceState(history.state,'',target);
   }
   function change(k,topics=false){
@@ -192,6 +205,7 @@ window.Insights=(()=>{
     if(wasBrief)clearBrief();
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
+    aggregateRequest++;aggregateData=null;aggregateLoading=false;
     tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
     rememberSection();
     if(briefing())return load();
@@ -204,6 +218,7 @@ window.Insights=(()=>{
     if(wasBrief)load(true);
     else if(tab==='transfer')loadTransfer();
     else if(tab==='verification')loadQueue();
+    else if(tab==='aggregate')loadAggregate();
   }
   async function loadTransfer(){
     if(!report?.members.length)return;
@@ -314,11 +329,49 @@ window.Insights=(()=>{
       queueRows(fold,group);
     }
   }
+  // Compute the class snapshot as soon as the queue arrives. Keep only
+  // safe card values here, and discard responses for a previous roster.
+  async function loadAggregate(){
+    if(!report?.members.length||aggregateLoading||!window.AggregateStats)return;
+    aggregateLoading=true;
+    const run=++aggregateRequest;
+    try{
+      const queue=await api(queueURL).catch(()=>null);
+      if(run!==aggregateRequest||tab!=='aggregate'||!report||leaving||page.hidden||dialog.open)return;
+      const next=window.AggregateStats.compute({
+        members:report.members,day:queue?.day,queueRows:queue?.rows});
+      if(JSON.stringify(next)===JSON.stringify(aggregateData))return;
+      aggregateData=next;
+    }finally{if(run===aggregateRequest)aggregateLoading=false;}
+    draw();
+  }
+  function aggregatePanel(){
+    if(!window.AggregateStats){
+      empty(body,'Aggregate totals are unavailable in this build. Other reports are available.');return;
+    }
+    if(!aggregateData){
+      node(body,'p','ix-sub','Adding up the class totals…').setAttribute('role','status');return;
+    }
+    if(!aggregateData.available){
+      const failure=box(body,'ix-empty');
+      node(failure,'p','','The verification snapshot is unavailable. Other reports are available.');
+      btn(failure,'Retry',()=>{aggregateData=null;draw();loadAggregate();},'ix-quiet','refresh');return;
+    }
+    const grid=box(body,'ix-aggregate');
+    for(const card of aggregateData.cards){
+      const cell=box(grid,'ix-panel ix-aggregate-card');
+      node(cell,'span','ix-aggregate-label',card.label);
+      node(cell,'b','ix-aggregate-value'+(card.suppressed?' ix-aggregate-small':''),card.display);
+      node(cell,'p','ix-sub',card.detail);
+    }
+    const date=aggregateData.day?' · '+aggregateData.day+' Shanghai':'';
+    node(body,'p','ix-sub ix-aggregate-note','Verification snapshot'+date);
+  }
   function draw(){
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;
-    const metrics=[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
+    const metrics=tab==='aggregate'?[]:[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
       [report.questions.length,'clipboard-check','Questions marked',''],[pending,'clock','Open follow-ups','']];
     if(tab==='transfer'&&transferData){
       const roster=new Set(report.members.map(m=>m.view)),due=new Set(),ready=new Set();
@@ -350,13 +403,16 @@ window.Insights=(()=>{
     if(tab==='tasks'){tasks();return;}
     const top=box(body,'ix-line ix-description');
     const t=box(top,'');if(tab!=='daily')node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
-    const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
-    select.add(new Option('All students',''));
-    for(const m of report.members)select.add(new Option(m.name,m.view));
-    select.value=learner;
-    select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
+    if(tab!=='aggregate'){
+      const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
+      select.add(new Option('All students',''));
+      for(const m of report.members)select.add(new Option(m.name,m.view));
+      select.value=learner;
+      select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
+    }
     if(tab==='transfer'){transferPanel();return;}
     if(tab==='verification'){queuePanel();return;}
+    if(tab==='aggregate'){aggregatePanel();return;}
     const data=report[tab];
     if(!data.length){
       empty(body,{tracking:'No topics assessed yet.',history:'No parts matched to past paper questions yet.',questions:'No marked questions yet. Marks appear here as they are recorded.',daily:'No daily challenges yet. Topic results appear when students submit answers.'}[tab]);

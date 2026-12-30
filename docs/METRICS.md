@@ -73,6 +73,27 @@ verification source — guest/class recall state is device-local and topic
 shares are anonymous by design — so the queue is school-surface only
 until a class-level sharing decision is made.
 
+The school **Class insights → Aggregate** tab (`#aggregate`) uses the
+teacher’s verification queue filtered to the current roster. It shows
+current check states only. The tab makes no request for weekly counters,
+which lack distinct student counts for these measures. Collection remains
+off by default.
+
+- Passes per student this week counts current passes dated since Monday
+  divided by distinct students with a passed or failed result in that
+  period. Dates use the queue’s Shanghai calendar day.
+- Current pass rate divides passed checks by all passed and failed checks.
+- Open checks counts entries marked failed, overdue or due. A scheduled
+  entry is excluded until it is due. The median includes the whole roster,
+  including students with zero open checks.
+
+Each figure requires at least five distinct students in its group.
+Both open figures stay hidden when one to four students have open checks.
+For zero open checks the minimum applies to students represented in the
+queue, or to the roster if the queue is empty. A valid empty queue can
+establish zero open checks. An unavailable queue offers a retry. Neither
+case supplies a pass rate. Suppressed values and group sizes are dropped.
+
 Not wired yet: `return_after_gap` and
 `due_backlog_snapshot` need a server-side/class-level source decision
 (lag definition, gap definition, headcount source) before any client

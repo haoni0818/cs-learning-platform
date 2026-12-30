@@ -69,6 +69,7 @@ Rules:
 | Class practice | Class practice | — | `#chapter-class` |
 | Class insights | Class insights | Insights (route key only) | `#insights` |
 | Verification queue | Verification | — | `#verification` |
+| Aggregate board | Aggregate | — | `#aggregate` |
 | Transfer checks | New questions | Transfer (route key only) | `#transfer` |
 | Daily review | Daily three | Daily review (route key only) | `#daily-review` |
 | Community moderation | Moderation | — | `#community` (teacher) |
