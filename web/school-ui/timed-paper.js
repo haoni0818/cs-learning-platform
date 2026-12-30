@@ -245,13 +245,13 @@ window.TimedPaper=(()=>{
       add(host,'p','tp-reading','Loading question…');
       try{
         if(sample){
-          const data=await api('/v1/questions/'+id);
+          const data=await api('/v1/questions/'+encodeURIComponent(id));
           if(!live()||run!==page)return;
           host.replaceChildren();add(host,'p','tp-sample',data.prompt);return;
         }
         scan=new AbortController();
         const signal=AbortSignal.any?AbortSignal.any([scan.signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000);
-        const res=await fetch('/v1/questions/'+id+'/image',{
+        const res=await fetch('/v1/questions/'+encodeURIComponent(id)+'/image',{
           headers:{...authHeaders(),Accept:'image/webp, image/png'},cache:'no-store',
           mode:'same-origin',redirect:'error',signal
         });

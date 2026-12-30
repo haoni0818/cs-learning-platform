@@ -278,7 +278,7 @@ window.Materials = (() => {
           selector.value=chapter;
           pending=null; form.reset();editing=false;form.hidden=true;grid.hidden=false;
           if (!page.hidden) await load();
-        } catch (err) {error(err);}
+        } catch (err) {if (err.status===409) pending=null;error(err);}
         finally {fields.disabled=false;}
       };
       return form;
