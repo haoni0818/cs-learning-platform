@@ -143,13 +143,15 @@ window.Materials = (() => {
         if (seq!==version) return;
         if (!data || typeof data !== 'object') throw Error('Resources unavailable');
         if (!Array.isArray(data.items)) data.items=[];
+        // Drop malformed rows instead of crashing the whole list render.
+        data.items=data.items.filter(row=>row&&typeof row==='object'&&row.id!=null);
         if (!data.counts || typeof data.counts !== 'object') data.counts={};
         const state=JSON.stringify(data);
         if (background && state===lastList) return;
         lastList=state;
         notice.textContent='';
         for (const option of selector.options) {
-          option.textContent=option.value+' · '+chapters[option.value-1]+'（'+(data.counts[option.value]||0)+'）';
+          option.textContent=option.value+' · '+chapters[option.value-1]+'（'+(Number.isFinite(data.counts[option.value])?data.counts[option.value]:0)+'）';
         }
         if (!data.items.length && offset) {
           offset=Math.max(0,offset-30);

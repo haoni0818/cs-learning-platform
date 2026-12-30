@@ -246,6 +246,11 @@ window.Insights=(()=>{
     try{
       const next=await api(transferURL);
       if(!current()||JSON.stringify(next)===JSON.stringify(transferData))return;
+      // Malformed payload: keep the last good view / error state instead
+      // of storing junk that crashes every redraw.
+      if(!next||typeof next!=='object'||!Array.isArray(next.topics)||
+         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)))
+        throw Error('Malformed transfer report');
       transferData=next;transferError=false;
     }catch{
       if(!current()||transferError)return;
@@ -263,6 +268,8 @@ window.Insights=(()=>{
     try{
       const next=await api(queueURL);
       if(!current()||JSON.stringify(next)===JSON.stringify(queueData))return;
+      if(!next||typeof next!=='object'||!Array.isArray(next.rows))
+        throw Error('Malformed verification queue');
       queueData=next;queueError=false;
     }catch{
       if(!current()||queueError)return;

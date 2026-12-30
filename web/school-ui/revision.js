@@ -455,8 +455,14 @@ window.Revision=(()=>{
     window.StudyPlan.mount(head,false);
   }
   function student(info){
+    // A malformed home payload must degrade to empty sections instead of
+    // crashing the whole Today render on records/topics/exercises.
+    const list=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+    info={...info,records:list(info.records).map(r=>({...r,items:list(r.items)})),
+      topics:list(info.topics),exercises:list(info.exercises),
+      materials:Number.isFinite(info.materials)&&info.materials>0?Math.trunc(info.materials):0};
     data=info;
-    revisited=new Set(info.revisited);
+    revisited=new Set(Array.isArray(info.revisited)?info.revisited:[]);
     el('role-name').textContent=displayName(info.name);
     el('home-link').hidden=false;
     el('home-link').onclick=()=>{display('home-link');refresh();window.StudyPlan.activate();window.Insights?.refresh();};

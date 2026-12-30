@@ -59,6 +59,15 @@ window.StudyMap=(()=>{
     if(!data){root.replaceChildren();add(root,'p','sm-note','Loading practice records…').setAttribute('role','status');}
     api('/v1/study-map').then(result=>{
       if(id!==request||!visible())return;
+      // Validate before assigning: a malformed payload must take the
+      // refresh-failure path, not replace the good map data with junk
+      // that crashes every later render/navigation.
+      if(!result||typeof result!=='object'||!Array.isArray(result.topics))
+        throw Error('Malformed study map');
+      result={...result,topics:result.topics
+        .filter(t=>t&&typeof t==='object'&&typeof t.topic==='string')
+        .map(t=>({...t,questions:Array.isArray(t.questions)?t.questions:[],
+          review:t.review&&typeof t.review==='object'&&typeof t.review.due_on==='string'?t.review:null}))};
       const changed=JSON.stringify(result)!==JSON.stringify(data);
       data=result;
       if(!data.topics.length){

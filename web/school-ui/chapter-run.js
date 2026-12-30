@@ -114,6 +114,12 @@ window.ChapterRun=(()=>{
     try{
       const data=await api(path+'?quick=true'+(unit?'&unit='+unit:''));
       if(!active(id))return;
+      // A malformed payload takes the failure path below (silent refresh
+      // keeps the current screen) instead of half-rendering.
+      if(!data||typeof data!=='object'||!Array.isArray(data.units)||
+         !data.units.every(x=>x&&typeof x==='object')||
+         !Number.isInteger(data.selected)||data.selected<1||data.selected>data.units.length)
+        throw Error('Chapter unavailable');
       summary={completed:data.completed,started:data.completed>0||data.units.some(x=>x.mistakes),
         units:data.units.map(x=>x.completed)};
       last=Date.now();updateEntry();
@@ -133,7 +139,7 @@ window.ChapterRun=(()=>{
       }
     }catch(e){
       if(!active(id))return;
-      if(silent&&root.querySelector('.cr-world')){
+      if(silent&&root.children.length&&!root.querySelector('.cr-wait')){
         if(!root.querySelector('.cr-stale')){
           const m=node(root,'p','cr-stale','Unable to connect. Showing your last loaded map.');
           m.setAttribute('role','alert');

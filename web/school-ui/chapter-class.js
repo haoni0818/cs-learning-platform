@@ -560,6 +560,11 @@ window.ChapterClass=(()=>{
       try{
         const report=await api('/v1/teacher/chapter-class?checks=true&networks=true');
         if(!active()||token!==epoch||editing)return;
+        // Malformed roster: take the poll-failure path (keep the roster
+        // on screen) instead of half-rendering over it.
+        if(!report||typeof report!=='object'||!Array.isArray(report.members)||
+           !report.members.every(m=>m&&typeof m==='object')||!Array.isArray(report.skills))
+          throw Error('Malformed class report');
         const signature=JSON.stringify(report);
         if(signature===last){status.hidden=!notice;status.textContent=notice||'';return;}
         if(last)notice='';
