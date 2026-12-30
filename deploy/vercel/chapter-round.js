@@ -215,14 +215,28 @@ window.ChapterRound=(()=>{
       const {skill,variant}=run.items[pos];
       const item=topics[Math.floor(skill/4)].skills[skill%4].items[variant];
       const choice=item.format==='choice';
+      // The current result is already present when reopening feedback.
+      // Identify the same attempt by the results that preceded it.
+      const meta=choice&&{profile:profile?.(),slot:'quick',id:skill,index:variant,item,
+        run:JSON.stringify([chapter,seq,!!retry,pos,run.results.slice(0,pos)])};
       frame(run.feedback?'div':'form',(retry?'Follow-up ':'')+(pos+1)+' of '+total,answered,total);
       const title=add(body,'h2','cc-question');
       terms(title,item.prompt);
       if(run.feedback){
         const right=run.results[pos];
         const result=add(body,'section','cc-feedback '+(right?'is-right':'is-wrong'));
-        if(choice)networks.explain(result,item,answer,right,false,{add,button,terms});
-        else coach.solution(result,item,{right,answer,used:false},{add,terms});
+        if(choice){
+          networks.explain(result,item,answer,right,false,{add,button,terms});
+          if(!right&&answer===undefined&&meta.profile){
+            let shown=false;
+            window.PromptDraft?.readChoice?.(meta,right,picked=>{
+              if(shown||!result.isConnected||!dialog?.open||!run.feedback||run!==active()||
+                  profile?.()!==meta.profile||!item.options.includes(picked)||picked===item.answer)return;
+              shown=true;
+              networks.picked(result,item,picked,{add,terms});
+            });
+          }
+        }else coach.solution(result,item,{right,answer,used:false},{add,terms});
         const verdict=result.firstElementChild;
         verdict.classList.add('cc-verdict');
         if(!right)verdict.textContent='Not quite · Correct answer';
@@ -261,6 +275,7 @@ window.ChapterRound=(()=>{
         }catch(err){message.textContent=err.message;return;}
         const repair=!right&&!choice?coach.match(skill,variant,raw):undefined;
         clearDraft?.();
+        if(!right&&meta?.profile&&profile?.()===meta.profile)window.PromptDraft?.recordChoice?.(meta,raw,right);
         record(state,run.items[pos],right,repair,day());
         run.results.push(right);run.feedback=true;persist();paint(raw);
       };

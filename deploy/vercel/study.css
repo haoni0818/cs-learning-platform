@@ -372,6 +372,12 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 }
 
 .original-miss{display:flow-root;padding:8px 0 16px;border-top:1px solid var(--line)}
+.original-miss .book-choice{background:#fff5e8;border-left:3px solid #c36719;border-radius:9px;padding:10px 14px;margin:10px 0 12px;overflow-wrap:anywhere}
+.book-choice .network-picked{color:#844008;font-weight:650}
+.book-choice .network-miss{margin:3px 0;font-weight:650}
+.book-choice .network-tip{margin:6px 0 0;color:#503923}
+.original-miss .book-solution{clear:both;padding:12px 14px;background:#eef8f3;border-radius:9px;margin-top:8px}
+.book-solution .network-why{margin:0}
 .original-miss .book-line{float:right;margin:0 0 4px 8px}
 .original-miss .small-btn{font-size:13px;padding:8px 12px}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
