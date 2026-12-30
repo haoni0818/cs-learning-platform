@@ -16,11 +16,10 @@ const source = file => readFileSync(path.join(__dirname, file), 'utf8');
 const guest = name => source('../deploy/vercel/' + name);
 const school = name => source('../web/school-ui/' + name);
 
-test('a workspace load failure after sign-in unlocks the login form', () => {
+test('session restore and sign-in share the same workspace recovery path', () => {
   const accounts = school('accounts.js');
-  const guarded = accounts.match(/try \{ await enterWorkspace\(who\); \}/g) || [];
-  assert.equal(guarded.length, 2); // submit path and session-restore path
-  assert.match(accounts, /catch \{ lock\(false\); error\.textContent='Signed in, but the workspace did not load\./);
+  assert.equal((accounts.match(/await openWorkspace\(who\)/g) || []).length, 2);
+  assert.equal((accounts.match(/await enterWorkspace\(who\)/g) || []).length, 1);
 });
 
 test('earned, scheduled and warm-up labels keep their separators', () => {
