@@ -4,7 +4,7 @@
 // earlier score in the current cohort, without erasing the marking history.
 function paperClassReview(rows,maxima){
   const questions=Object.entries(maxima).map(([id,max],i)=>({id,max,n:i+1,marks:0,below:0,blank:0,revised:0,gained:0}));
-  const counts=new Map();
+  const counts=new Map(),taskCounts=new Map();
   let returned=0,pending=0,invalid=0,compared=0,improved=0;
   function complete(v){
     const doc=v.feedback;
@@ -20,7 +20,7 @@ function paperClassReview(rows,maxima){
     if(!current.feedback){pending++;continue;}
     if(!complete(current)){invalid++;continue;}
     returned++;
-    const seen=new Set();
+    const seen=new Set(),tasks=new Map();
     const previous=versions.slice(0,-1).reverse().find(complete);
     let change=0;
     for(const q of questions){
@@ -28,7 +28,13 @@ function paperClassReview(rows,maxima){
       q.marks+=mark;
       if(mark<q.max)q.below++;
       if(!current.answers[q.id].trim())q.blank++;
-      if(skill!==undefined)seen.add(skill);
+      if(skill!==undefined){
+        seen.add(skill);
+        const task=window.PaperFocus.projection(q.id,skill);
+        // A learner may need both directions of a conversion. Keep a generic
+        // skill suggestion separate from a known operation at index zero.
+        tasks.set(skill+'/'+task.source,task);
+      }
       if(previous){
         const delta=mark-previous.feedback.items[q.id].mark;
         change+=delta;
@@ -39,11 +45,18 @@ function paperClassReview(rows,maxima){
       }
     }
     for(const id of seen)counts.set(id,(counts.get(id)||0)+1);
+    for(const [key,task] of tasks){
+      const existing=taskCounts.get(key);
+      if(existing)existing.count++;
+      else taskCounts.set(key,{...task,count:1});
+    }
     if(previous){compared++;if(change>0)improved++;}
   }
   questions.sort((a,b)=>b.below-a.below || a.marks/a.max-b.marks/b.max || a.n-b.n);
   const skills=[...counts].map(([id,count])=>({id,count})).sort((a,b)=>b.count-a.count || a.id-b.id);
-  return {returned,pending,invalid,compared,improved,questions,skills};
+  const operations=[...taskCounts.values()].sort((a,b)=>b.count-a.count || a.id-b.id ||
+    (a.source??Infinity)-(b.source??Infinity));
+  return {returned,pending,invalid,compared,improved,questions,skills,operations};
 }
 
 function createPaperInsights({host,cloud,add,preview}){
@@ -62,7 +75,7 @@ function createPaperInsights({host,cloud,add,preview}){
     const key=JSON.stringify(data);
     if(key===previous)return;
     previous=key;
-    const {returned,pending,invalid,compared,improved,questions,skills}=data;
+    const {returned,pending,invalid,compared,improved,questions,skills,operations}=data;
     const first=questions[0],top=skills[0];
     host.hidden=false;
     host.replaceChildren();
@@ -79,23 +92,23 @@ function createPaperInsights({host,cloud,add,preview}){
       add(body,'p','Return marks to see which questions to revisit.');
       return;
     }
-    if(skills.length){
+    if(operations.length){
       add(body,'h3','Recommended practice');
-      add(body,'p','Each learner counts once per skill. Open an example in a new tab.');
+      add(body,'p','Each learner counts once per task. Examples open in a new tab.');
       let links=add(body,'div');links.className='paper-skills';
-      for(const [i,{id,count}] of skills.entries()){
+      for(const [i,{id,source,label,count}] of operations.entries()){
         if(i===3){
           const more=add(body,'details');
-          add(more,'summary','More skills · '+(skills.length-i));
+          add(more,'summary','More tasks · '+(operations.length-i));
           links=add(more,'div');links.className='paper-skills';
         }
-        // Links carry just the public skill number, even on a shared display.
-        const link=add(links,'a',names[id]);
+        // Only public skill and exercise indices belong on a shared display.
+        const link=add(links,'a',label);
         add(link,'span',count+' ↗');
-        link.href='./?v=99#skill/'+id;
+        link.href='./?v=99#skill/'+id+(source>0?'/'+source:'');
         link.target='_blank';
         link.rel='noopener noreferrer';
-        link.setAttribute('aria-label',names[id]+' · '+learners(count)+' · Open practice in a new tab');
+        link.setAttribute('aria-label',label+' · '+learners(count)+' · Open practice in a new tab');
       }
     }
     add(body,'h3','Questions to review');

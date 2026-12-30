@@ -35,6 +35,23 @@ window.PaperFocus=(()=>{
   ]);
   const operation=(paper,id)=>typeof paper==='string'&&skill(id)?operations.get(paper+'/'+id):undefined;
   const label=(paper,id)=>operation(paper,id)?.[1]??name(id);
+  // Projection links carry public skill and task indices only. An older
+  // link without a suffix starts at the original task (source zero).
+  function projection(paper,id){
+    return {id,source:operation(paper,id)?.[0],label:label(paper,id)};
+  }
+  function projectedSkill(id,source,bank){
+    if(!bank?.items?.length)return;
+    if(!skill(id))return source===undefined?bank:undefined;
+    const anchor=source??0;
+    const task=[...operations].find(([key,op])=>key.endsWith('/'+id)&&op[0]===anchor);
+    if(!task)return source===undefined?bank:undefined;
+    if(!bank.items[anchor])return;
+    // Filter once so Try another example stays in this direction and
+    // width. The preview never needs a learner profile or paper reference.
+    const items=bank.items.filter((_,i)=>window.GuestRecall.sameOperation(id,anchor,i));
+    return items.length?{name:task[1][1],items}:undefined;
+  }
   // Mistakes and chapter checks have a variant reference but no paper ID.
   const labels={
     0:['Compare KiB and kB','Bytes to KiB'],
@@ -285,5 +302,5 @@ window.PaperFocus=(()=>{
     }
     return operation(paper,id)?fallback??null:first;
   }
-  return Object.freeze({groups,name,label,variantLabel,practice,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
+  return Object.freeze({groups,name,label,projection,projectedSkill,variantLabel,practice,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
 })();
