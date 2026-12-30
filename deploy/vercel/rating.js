@@ -62,7 +62,7 @@ window.RoundRating = (() => {
       };
     }
     row.onpointerleave = () => paint(selected);
-    if (selected) select(selected);
+    select(selected);
     return {buttons,select,paint};
   }
 

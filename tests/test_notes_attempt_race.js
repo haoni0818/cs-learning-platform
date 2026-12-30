@@ -14,7 +14,7 @@ function fixture(){
   function add(parent,tag,cls='',text=''){
     const node={
       tag,cls,textContent:text,ownerDocument,parent,children:[],dataset:{},disabled:false,
-      classList:{toggle(){}},setAttribute(){},scrollIntoView(){},focus(){},
+      classList:{toggle(){}},setAttribute(){},scrollIntoView(){},focus(){ownerDocument.activeElement=this;},
       get isConnected(){return this.parent ? this.parent.isConnected : this.tag==='root';},
       replaceChildren(){for(const child of this.children)child.parent=null;this.children=[];},
       remove(){this.parent.children=this.parent.children.filter(child=>child!==this);this.parent=null;},
@@ -42,6 +42,7 @@ function fixture(){
     const node=find(host,'tn-question')[index],input=find(node,'tn-attempt')[0];
     return {
       set(value){input.value=value;input.oninput();},
+      focus(){input.focus();},
       get value(){return input.value;},
       get reveal(){return find(node,'tn-reveal')[0];},
       get answers(){return find(node,'tn-answer').map(x=>x.textContent);},
@@ -49,6 +50,27 @@ function fixture(){
   }
   return {calls,host,render,ownerDocument,question,go:n=>page.show(sections[n-1])};
 }
+
+test('a reveal keeps the keyboard with the learner, even if they move on while waiting',async()=>{
+  for(const moved of [true,false]){
+    const {question,calls,ownerDocument}=fixture();
+    const a=question(0),b=question(1);
+    a.set('attempt');
+    a.reveal.focus();
+    const pending=a.reveal.onclick();
+    assert.equal(a.reveal.disabled,false);
+    assert.equal(a.reveal.textContent,'Loading answer…');
+    await a.reveal.onclick();
+    assert.equal(calls.length,1);
+    if(moved)b.focus();
+    const before=ownerDocument.activeElement;
+    calls[0].resolve('Answer A');
+    await pending;
+    assert.deepEqual(a.answers,['Answer A']);
+    if(moved)assert.equal(ownerDocument.activeElement,before);
+    else assert.equal(ownerDocument.activeElement.cls,'tn-answer');
+  }
+});
 
 test('late reveal updates only the current self-check and never rolls back newer writing',async()=>{
   const {question,go,calls}=fixture();

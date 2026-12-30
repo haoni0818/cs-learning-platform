@@ -130,7 +130,7 @@ window.TopicNotes=(()=>{
             input.placeholder='Write something first — even a guess.';return;}
           remember();
           pending.add(id);
-          reveal.disabled=true;
+          refresh();
           try{
             const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
               {card_id:id,attempt:input.value.trim()});
@@ -149,11 +149,21 @@ window.TopicNotes=(()=>{
           }
         });
         function refresh(){
-          const savedAnswer=attempts.get(id)?.answer;
-          if(savedAnswer){add(item,'p','tn-answer',savedAnswer);reveal.remove();}
-          else{
-            reveal.disabled=pending.has(id);
-            if(attempts.get(id)?.failed)reveal.textContent='Try again';
+          const answer=attempts.get(id)?.answer;
+          const focused=reveal.ownerDocument?.activeElement===reveal;
+          if(answer){
+            const shown=add(item,'p','tn-answer',answer);
+            reveal.remove();
+            if(focused){
+              shown.tabIndex=-1;shown.focus({preventScroll:true});
+            }
+          }else{
+            // Disabling a focused button can move keyboard focus to the body.
+            // The pending guard already prevents a second request.
+            const waiting=pending.has(id);
+            reveal.disabled=waiting&&!focused;
+            reveal.setAttribute('aria-disabled',String(waiting));
+            reveal.textContent=waiting?'Loading answer…':attempts.get(id)?.failed?'Try again':'Show answer';
           }
         }
         visible.set(id,refresh);
