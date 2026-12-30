@@ -200,6 +200,35 @@ test('three earlier wins can retire only the matching conversion in a returned a
     assert.equal(plan.choose(encode,s,101,ids),wins[0]===20?null:3);
   }
 });
+test('a newer Week 1 loss earns one unused BCD check without rewriting mastery',()=>{
+  const paper='9618_w23_12_q3',ids=[2,4,5];
+  const time=d=>new Date(d*86400000-8*3600000).toISOString();
+  const status={version:2,received:time(99),returnedDay:100,gaps:[{id:paper,mark:4,max:6,skill:3}]};
+  const prior={sourceItem:16,lastItem:19,used:[17,18,19],independent:3,stage:3,due:null,day:98};
+  const s={...clean.copy({skillWins:{3:[17,18,19]}}),reviews:{3:prior}};
+  const before=JSON.stringify([s,ids,status]);
+  const check=(state=s,change={})=>plan.target({...status,...change},state,101,ids);
+  const choice=check();
+  assert.equal(choice?.id,3);
+  assert.equal(choice.paper,paper);
+  assert.ok([24,25,26,27].includes(choice.index));
+  assert.equal(JSON.stringify([s,ids,status]),before);
+  assert.equal(window.GuestRecall.mastered(s,3,16),true);
+  for(const received of [null,undefined,'invalid',time(98),time(101),time(99).slice(0,10)])
+    assert.equal(check(s,{received}),null);
+  for(const change of [{day:99},{used:[17,17,19]},{independent:2},{sourceItem:20},{used:[17,21,19]}])
+    assert.equal(check({...s,reviews:{3:{...prior,...change}}}),null);
+  assert.equal(check({...s,reviews:{}}),null);
+  assert.equal(check({...s,sessions:{extra:{ids:[3,1],results:[]}}}),null);
+  assert.equal(check({...s,days:[99],logs:{}}),null);
+  assert.equal(plan.target(status,s,101,ids,[4,5]),null);
+  assert.equal(plan.target(status,s,101,ids,[],new Set([3])),null);
+  for(const d of [99,100,101]){
+    const checked={...s,days:[d],logs:{[d]:[{id:3,index:24,total:1,correct:false}]}};
+    assert.equal(plan.target(status,checked,103,ids),null);
+  }
+  assert.equal(check(s,{gaps:[...status.gaps,{id:'9618_s25_12_q2',mark:2,max:7,skill:1}]}).id,1);
+});
 test('Mistakes names the actual operation and keeps it when practising after the last review',()=>{
   const r=window.GuestRecall;
   assert.equal(plan.variantLabel(3,16),'BCD to denary');

@@ -245,6 +245,44 @@ window.PaperFocus=(()=>{
     return -1;
   }
 
+  // Returning an old submission late must not undo subsequent practice.
+  // Require a newer receipt and three dated, independent examples of the
+  // same operation before spending a spare Daily slot on one confirmation.
+  function confirmationIndex(status,state,today,{paper,id}){
+    const bank=window.GuestRecall,source=operation(paper,id)?.[0];
+    if(source===undefined||typeof status.received!=='string'||!Array.isArray(state.days))return;
+    const stamp=Date.parse(status.received);
+    if(!Number.isFinite(stamp)||new Date(stamp).toISOString()!==status.received)return;
+    const submitted=Math.floor((stamp+8*3600000)/86400000);
+    if(submitted>status.returnedDay||submitted<today-6)return;
+    const count=bank.size(id),same=i=>Number.isInteger(i)&&i>=0&&i<count&&matches(paper,id,i);
+    const head=state.reviews?.[id];
+    const prior=[head,...(Array.isArray(head?.others)?head.others:[])].find(r=>same(r?.sourceItem));
+    if(!validDay(prior?.day)||prior.day>=submitted||prior.due!==null||
+        prior.stage!==bank.target||prior.independent!==bank.target)return;
+    const passes=prior.passes??prior.used;
+    if(!Array.isArray(passes)||passes.length!==bank.target||new Set(passes).size!==bank.target||
+        !passes.every(same)||passes.includes(prior.sourceItem)||!passes.includes(prior.lastItem))return;
+    if(Object.values(state.sessions||{}).some(run=>!run?.cards&&Array.isArray(run?.ids)&&
+        run.ids.slice(run.results?.length??0).includes(id)))return;
+    const seen=new Set([prior.sourceItem,...passes,state.recent?.[id],...bank.wins(state,id),
+      ...(bank.chapterHolds?.(state,id,today)??[])]);
+    for(let day=today-6;day<=today;day++){
+      if(!state.days.includes(day))continue;
+      const rows=state.logs?.[day];
+      if(!complete(rows)){if(day>=submitted)return;continue;}
+      const row=rows.find(r=>r.id===id);
+      if(!row)continue;
+      // A check on the submission date may already be newer than the paper.
+      if(day===today-1||day>=submitted&&same(row.index))return;
+      seen.add(row.index);
+    }
+    const first=bank.pick(state,id,today,count);
+    for(let step=0;step<count;step++){
+      const i=(first+step)%count;
+      if(same(i)&&!seen.has(i))return i;
+    }
+  }
   function target(status,state,today,ids,due=[],blocked=new Set()){
     const {version,returnedDay,gaps}=status||{};
     if(!Number.isInteger(version)||version<1||version>10||!Number.isSafeInteger(returnedDay)||returnedDay<0||
@@ -265,17 +303,24 @@ window.PaperFocus=(()=>{
       }
     }
     const order=[...assigned.values()],canInsert=slot(state,ids,due,blocked)>=0;
-    let next=null,oldest=today;
+    let next=null,oldest=today,confirmation=null;
     for(let i=0;i<order.length;i++){
       const candidate=order[(today-returnedDay+i)%order.length],{id,paper}=candidate;
-      if(!free(id,state,due,blocked)||window.GuestRecall.mastered(state,id,operation(paper,id)?.[0]))continue;
+      if(!free(id,state,due,blocked))continue;
+      if(window.GuestRecall.mastered(state,id,operation(paper,id)?.[0])){
+        if(!confirmation&&(canInsert||ids.includes(id))){
+          const index=confirmationIndex(status,state,today,candidate);
+          if(index!==undefined)confirmation={...candidate,index};
+        }
+        continue;
+      }
       const last=lastAttempt(state,id,today,returnedDay,paper);
       if(last===null)continue;
       // A natural match needs no substitution, even with two scheduled reviews.
       if(ids.includes(id))return candidate;
       if(canInsert&&last<oldest){next=candidate;oldest=last;}
     }
-    return next;
+    return next??confirmation;
   }
   const choose=(...args)=>target(...args)?.id??null;
   // A fresh Today summary can restore a label without storing a grade or a

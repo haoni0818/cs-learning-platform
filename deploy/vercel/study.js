@@ -1998,13 +1998,14 @@
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
     }
-    let pick=null,number,paper;
+    let pick=null,number,paper,index;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
       const planner=window.PaperFocus;
       const chosen=planner.target(homePaper.summary,scope,today,ids,due,blocked);
       if(chosen){
         pick=chosen.id;
+        index=chosen.index;
         paper=chosen.paper;
         const q=paperIndex(paper);
         if(q>=0)number=q+1;
@@ -2020,7 +2021,7 @@
     if(!extra)window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
-    return {ids,due,pick,number,focus,lesson,paper};
+    return {ids,due,pick,number,focus,lesson,paper,index};
   }
   function pinDailyItem(){
     if(slot!=='daily'||session.pos>=session.ids.length)return;
@@ -2081,7 +2082,7 @@
     }
     const plan=skillPlan(today,false);
     const {ids,due,pick}=plan;
-    const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length,plan.paper)};
+    const variants=pick===null?undefined:{[pick]:plan.index??window.PaperFocus.example(state,pick,today,skillFor(pick).items.length,plan.paper)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,plan);
   }
   function start(key,i,fromToday=false){
