@@ -13,6 +13,12 @@ window.DueQueue = (() => {
 
   function plan(items,today,options={}) {
     const caps = {...CAPS,...(options.caps||{})};
+    // An unknown kind or a non-positive cap could never be presented, so
+    // the pacing loop below would spin forever instead of failing fast.
+    if (Object.values(caps).some(cap=>!Number.isInteger(cap)||cap<1) ||
+        items.some(item=>!Object.hasOwn(caps,item.kind))) {
+      throw new Error('Unknown due-queue item kind or cap');
+    }
     const ordered = [...items].sort((a,b)=>
       Number(!(a.due<today && a.highFrequency)) - Number(!(b.due<today && b.highFrequency)) ||
       Number(!a.teacher) - Number(!b.teacher) ||
