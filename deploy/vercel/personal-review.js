@@ -285,6 +285,7 @@ window.PersonalReview=(()=>{
     return work.concat(skills.map(s=>s.row));
   }
 
+  const sameTask=(id,a,b)=>window.GuestRecall.sameOperation?.(id,a,b)??true;
   function recent(state,today){
     const last=new Map();
     if(!Array.isArray(state.days))return last;
@@ -292,24 +293,58 @@ window.PersonalReview=(()=>{
       if(!state.days.includes(day))continue;
       const rows=state.logs?.[day];
       if(!window.PaperFocus.complete(rows))break;
-      for(const r of rows)if(!last.has(r.id))last.set(r.id,{day,helped:r.correct&&r.hintUsed===true});
+      for(const r of rows){
+        if(!last.has(r.id))last.set(r.id,{day,indices:[]});
+        const activity=last.get(r.id);
+        // An unaided conversion in the other direction does not settle
+        // a hinted answer. Resolve only the most recent try per operation.
+        if(r.correct&&r.hintUsed===true&&!activity.helped&&
+            !activity.indices.some(i=>sameTask(r.id,i,r.index))){
+          activity.helped=true;
+          activity.source=r.index;
+          activity.hintDay=day;
+        }
+        activity.indices.push(r.index);
+      }
     }
     return last;
+  }
+  // Use the existing log and public question indices. Do this only when
+  // opening a new, ordinary Daily prompt. Drafts and assigned variants win.
+  function afterHint(state,id,today,items,preferred){
+    if(!Number.isInteger(id)||!Array.isArray(items)||items.length>256||
+       !items[preferred]||state.reviews?.[id]?.due!=null||
+       window.GuestRecall.pendingCheck?.(state,id))return preferred;
+    const activity=recent(state,today).get(id);
+    if(!activity?.helped||activity.day>=today||!items[activity.source])return preferred;
+    const key=i=>items[i]?.prompt?.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+    const held=new Set([key(activity.source)]);
+    for(const run of Object.values(state.sessions||{})){
+      if(run?.cards||!Array.isArray(run?.ids)||!run.ids.slice(run.results?.length??0).includes(id))continue;
+      if(run.ids[run.pos]===id)held.add(key(run.item));
+      held.add(key(run.variants?.[id]));
+    }
+    const seen=new Set([...activity.indices,...window.GuestRecall.wins(state,id),state.recent?.[id]].map(key));
+    const options=items.map((_,i)=>i).filter(i=>sameTask(id,activity.source,i)&&key(i)&&!held.has(key(i)));
+    const fresh=options.filter(i=>!seen.has(key(i)));
+    const choices=fresh.length?fresh:options;
+    if(!choices.length||choices.includes(preferred))return preferred;
+    return choices[(today+id)%choices.length];
   }
   function suggestions(state,today,pool,topics){
     const last=recent(state,today),recall=window.GuestRecall;
     const active=new Set(recall.queue(state,today).filter(r=>r.status!=='kept').map(r=>r.id));
     const options=[],gaps=paperGaps(state,today);
     for(const id of pool){
-      if(!current(state,id)||active.has(id))continue;
+      if(!current(state,id))continue;
       const cards=window.GoalCard.cardsFor(id);
       if(cards.includes(state.goalCards?.[today]))continue;
       const attempt=last.get(id);
       if(attempt?.day===today)continue;
       // A later quick-check miss can follow three wins in the very same
       // operation. Only its due, fresh variant can override that history.
-      const quick=topics&&window.ChapterReview?.pick(state,id,today,topics);
-      if(recall.mastered(state,id)){
+      const quick=topics&&state.skillMisses?.[id]&&window.ChapterReview?.dailyPick(state,id,today,topics);
+      if(active.has(id)||recall.mastered(state,id)){
         if(quick)options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
         continue;
       }
@@ -318,7 +353,7 @@ window.PersonalReview=(()=>{
         continue;
       }
       if(attempt?.helped){
-        options.push({id,reason:'Used a hint',priority:3,day:attempt.day});
+        options.push({id,reason:'Used a hint',priority:3,day:attempt.hintDay});
         continue;
       }
       // A quick check has its own calendar. A same-day correction still
@@ -377,10 +412,10 @@ window.PersonalReview=(()=>{
 
   function focus(state,today,ids){
     const review=window.GuestRecall.queue(state,today).filter(r=>r.status==='due'&&
-      ids.includes(r.id)&&current(state,r.id)&&!window.GuestRecall.mastered(state,r.id));
+      ids.includes(r.id)&&current(state,r.id));
     const first=order(state,today,review)[0];
     const choice=first?scheduled(state,today,first):suggestions(state,today,ids)[0];
     return choice?{id:choice.id,reason:choice.reason}:null;
   }
-  return Object.freeze({order,personalise,focus,clean,note,topicReview});
+  return Object.freeze({order,personalise,focus,afterHint,clean,note,topicReview});
 })();
