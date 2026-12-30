@@ -121,7 +121,7 @@ def build(out, config, *, school_marking=False, compact=False):
     public = build_pages._replace(public, '/*CLASS_WEEKS*/null',
                                   (source / 'weekly-cloud.js').read_text('utf-8').strip())
     modules = ['g11-plan', 'g11-daily', 'g11-revision', 'clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
-               'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-targets', 'weekly-daily',
+               'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-code-practice', 'weekly-targets', 'weekly-daily',
                'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
                'homework-parts', 'paper-parts', 'paper-scheme', 'past-papers', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',

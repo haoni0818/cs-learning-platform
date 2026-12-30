@@ -29,6 +29,14 @@ test('every guided lesson matches its exact returned prompt, grade and maximum i
     }
   }
 });
+test('Python traces reuse only the prescribed public focus with the correct maximum',async()=>{
+  for(const {key,prompt,marks,focus} of C.list('g12')){
+    assert.equal(await T.guided('g12',prompt,marks),focus||null,key);
+    assert.equal(await T.guided('g12',prompt+' ',marks),null,key);
+    assert.equal(await T.guided('g12',prompt,marks-1),null,key);
+    assert.equal(await T.guided('g11',prompt,marks),null,key);
+  }
+});
 test('only exact, same-course presets qualify, with the published maximum and canonical Python aliases',async()=>{
   assert.equal(client.WeeklyBank,undefined);
   assert.equal(client.WeeklyCodeBank,undefined);

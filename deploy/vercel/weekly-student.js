@@ -426,11 +426,12 @@ window.WeeklyStudent=(()=>{
       let key;
       try{key=await targets.guided(s.course,s.questions[i],s.maxima[i]);}catch{return;}
       if(!current())return;
-      // The receipt and the planner use the same supported examples. A
-      // Python task may have a Daily check but no step-by-step walkthrough.
+      // A related trace is not evidence of solving the assigned Python task.
+      // Match Daily against the original prompt, even when a lesson is shared.
       if(dailyEvidence&&Number.isInteger(after)){
         try{
-          const target=key||await targets.identify(s.course,s.questions[i]);
+          const target=key&&!window.WeeklyPython?.match(s.course,s.questions[i])
+            ?key:await targets.identify(s.course,s.questions[i]);
           if(!current())return;
           if(target&&targets.expectedMarks(s.course,target)===s.maxima[i]){
             const report=dailyEvidence(s.course,target,after);
@@ -449,7 +450,9 @@ window.WeeklyStudent=(()=>{
           }
         }catch{/* Missing Daily evidence must never block a released lesson. */}
       }
-      if(!current()||!key)return;
+      if(!current())return;
+      const code=key?null:window.WeeklyCodePractice?.find(s.course,s.questions[i],s.maxima[i]);
+      if(!key&&!code)return;
       row.className='wk-bar';
       const number='Q'+(i+1);
       const button=action(row,'Practise this skill',()=>{
@@ -461,9 +464,9 @@ window.WeeklyStudent=(()=>{
           tutor.remove();lesson=null;panel.hidden=false;
           button.focus({preventScroll:true});
           button.scrollIntoView({block:'center'});
-        },'‹ Back to '+number);
+        },'‹ Back to '+number,code);
       });
-      button.setAttribute('aria-label','Practise this skill for '+number+' · '+W.focuses[s.course][key]);
+      button.setAttribute('aria-label','Practise this skill for '+number+' · '+(code?.title||W.focuses[s.course][key]));
     }
     const recoveryFor=(s,n)=>owner?window.StudyDesk?.recovery('cs-resume:'+owner+':'+course()+':'+W.key(s)+':'+n):null;
     function continueCode(box,s,v,i,token){
