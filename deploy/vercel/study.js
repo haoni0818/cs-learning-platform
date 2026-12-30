@@ -1141,12 +1141,14 @@
   // describe this skill, never the student's performance on a whole paper.
   function paperCheck(host,skill,returnedDay,place,paper,number){
     const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
-    const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
-    if(!profiles.cloud||!name)return;
+    const topic=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
+    if(!profiles.cloud||!topic)return;
     const today=day(),report=programming&&number?
       window.G12Focus.evidence(state,skill,returnedDay,today,number):
       window.PaperFocus.recall(state,skill,returnedDay,today,paper);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
+    const name=programming&&Number.isInteger(report.operation)?
+      window.GuestNetworks?.choiceLabel?.(skill,report.operation)||topic:topic;
     const {status}=report;
     const date=report.day===today?'Today':report.day===today-1?'Yesterday':
       new Date(report.day*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
