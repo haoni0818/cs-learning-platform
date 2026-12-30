@@ -1,5 +1,5 @@
 """Loopback HTTP service. Legacy demo or authenticated synthetic pilot; no public deployment."""
-import argparse,json
+import argparse,json,sqlite3
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from http.cookies import SimpleCookie
@@ -45,6 +45,16 @@ def handler(default_db, port, gateway=None, identity=None):
                 return role if role in ROLES else None
             except (KeyError,ValueError):return None
         def do_GET(self):
+            try:self._get()
+            except (OSError,sqlite3.Error,RecursionError):
+                try:self.respond(503,{'error':'Local service unavailable'})
+                except OSError:pass
+        def do_POST(self):
+            try:self._post()
+            except (OSError,sqlite3.Error,RecursionError):
+                try:self.respond(503,{'error':'Local service unavailable'})
+                except OSError:pass
+        def _get(self):
             if not self.allowed():return self.respond(403,{'error':'Local demo only'})
             path=urlsplit(self.path).path
             self.identify();db_path=self.db_path;locks=self.locks
@@ -103,7 +113,7 @@ def handler(default_db, port, gateway=None, identity=None):
                     try:return self.respond(200,{'turns':question_history(db_path,self.role(),parse_qs(urlsplit(self.path).query).get('question_id',[''])[0]),'mode':'openai_synthetic_demo' if gateway else 'scripted_demo'})
                     except ValueError:return self.respond(404,{'error':'Question not available'})
                 self.respond(404,{'error':'Not found'})
-        def do_POST(self):
+        def _post(self):
             if not self.allowed() or self.headers.get('Origin') not in {f'http://127.0.0.1:{port}',f'http://localhost:{port}'}:return self.respond(403,{'error':'Local same-origin requests only'})
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.respond(415,{'error':'JSON required'})
             try:

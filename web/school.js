@@ -163,8 +163,14 @@ async function loadQuestion(attempt) {
   el('illustration').hidden = el('zoom').hidden = true;
   el('illustration').removeAttribute('src');
   if (illustration) { URL.revokeObjectURL(illustration); illustration = null; }
-  if (!id) return;
-  const q = await api('/v1/questions/'+encodeURIComponent(id)+'?reading=true');
+  if (!id) { el('title').textContent=''; return; }
+  let q;
+  try {
+    q = await api('/v1/questions/'+encodeURIComponent(id)+'?reading=true');
+  } catch (error) {
+    if (run === generation) el('title').textContent='Could not load this question';
+    throw error;
+  }
   if (run !== generation) return;
   current = q.id;
   replay = pendingSubmissions.get(current) || null;

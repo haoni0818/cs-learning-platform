@@ -3,10 +3,12 @@ import asyncio
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 import hashlib
+import time
 
 import asyncpg
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 import student_presence
 
@@ -39,6 +41,8 @@ class _Pulse(asyncio.Event):
         self.sync=False
         self.club=False
         self.daily=False
+        self.started=False
+        self.reserved=time.monotonic()
 
 
 class AttemptUpdates:
@@ -110,27 +114,63 @@ class AttemptUpdates:
             key = student_presence.scope_id(who['tenant_id'], who['subject_id'])
         else:
             key = class_key
+        # A reservation whose stream never started (response-start
+        # failure or cancellation can bypass cleanup) must not hold a
+        # slot forever; live streams mark themselves started.
+        now = time.monotonic()
+        for scope, signals in list(self.watchers.items()):
+            for stale in [s for s in signals
+                          if not s.started and now - s.reserved > 30]:
+                signals.discard(stale)
+            if not signals:
+                self.watchers.pop(scope, None)
         if len(self.watchers.get(key, ())) >= 16:
             raise HTTPException(429, 'Too many open live windows for this user or class.')
         authorization=request.headers.get('authorization','')
         digest = hashlib.sha256(authorization[7:].encode()).digest() if authorization else None
 
         async def valid():
-            state = request.app.state
-            if digest is None:
-                from student_accounts import session_principal
-                fresh=await session_principal(request)
-                return bool(fresh and fresh['tenant_id']==who['tenant_id'] and fresh['subject_id']==who['subject_id'])
-            return await state.pool.fetchval(
-                'SELECT 1 FROM school_tokens WHERE digest=$1 AND expires_at>now()', digest)
+            # Headers are already sent when this runs; a session/DB
+            # failure must close the stream cleanly, not abort it.
+            try:
+                state = request.app.state
+                if digest is None:
+                    from student_accounts import session_principal
+                    fresh=await session_principal(request)
+                    return bool(fresh and fresh['tenant_id']==who['tenant_id'] and fresh['subject_id']==who['subject_id'])
+                return await state.pool.fetchval(
+                    'SELECT 1 FROM school_tokens WHERE digest=$1 AND expires_at>now()', digest)
+            except (HTTPException, asyncpg.PostgresError,
+                    asyncpg.InterfaceError, OSError, TimeoutError):
+                return False
+
+        # Reserve the slot synchronously: registering inside events()
+        # let concurrent subscribers all pass the 16-stream check
+        # before any generator started iterating.
+        signal = _Pulse()
+        scopes = [key, 'c'+class_key]
+        if who['role'] == 'teacher':
+            scopes.append(('school_daily_changed', class_key))
+        for scope in scopes:
+            self.watchers[scope].add(signal)
+
+        # Starlette runs synchronous background callbacks in a worker thread.
+        # Keep registry checks and mutations on the same loop as subscribe().
+        async def release():
+            for scope in scopes:
+                signals = self.watchers.get(scope)
+                if signals is None:
+                    continue
+                signals.discard(signal)
+                if not signals:
+                    self.watchers.pop(scope, None)
 
         async def events():
-            signal = _Pulse()
-            scopes = [key, 'c'+class_key]
-            if who['role'] == 'teacher':
-                scopes.append(('school_daily_changed', class_key))
-            for scope in scopes:
-                self.watchers[scope].add(signal)
+            # Another request may have reclaimed this slot while the response
+            # headers were in flight. End the stream so the client reconnects.
+            if signal not in self.watchers.get(key, ()):
+                return
+            signal.started = True
             try:
                 # Subscribe before the snapshot. A commit during the read sets the signal again.
                 yield b'data: sync\n\n'
@@ -154,10 +194,10 @@ class AttemptUpdates:
                     else:
                         yield b': keepalive\n\n'
             finally:
-                for scope in scopes:
-                    self.watchers[scope].discard(signal)
-                    if not self.watchers[scope]:
-                        self.watchers.pop(scope)
+                await release()
 
+        # Background release covers a response that is never iterated
+        # (client gone before the first chunk); release() is idempotent.
         return StreamingResponse(events(), media_type='text/event-stream',
-                                 headers={'X-Accel-Buffering': 'no'})
+                                 headers={'X-Accel-Buffering': 'no'},
+                                 background=BackgroundTask(release))

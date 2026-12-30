@@ -16,7 +16,9 @@ def canonical(c,qid,payload):
     if not row:
         if structured is not None:raise ValueError('Expected plain answer')
         return text.strip(),None
-    cfg=json.loads(row['config']);kind=cfg['kind']
+    try:cfg=answer_formats.config(json.loads(row['config']))
+    except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Invalid stored answer format')
+    kind=cfg['kind']
     if not isinstance(structured,dict) or structured.get('kind')!=kind:raise ValueError('Invalid structured draft')
     if kind=='working':
         if set(structured)!={'kind','working','result'}:raise ValueError('Invalid working draft')

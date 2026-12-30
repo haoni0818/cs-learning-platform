@@ -249,7 +249,7 @@ window.MasteryMap=(()=>{
     if(entry.nodes.some(node=>node.historyUnavailable)){
       track.setAttribute('aria-label',labelText+': attempt history unavailable');
       add(row,'span','mm-row-count','Unavailable');
-      return row;
+      return {row,label};
     }
     track.setAttribute('aria-label',labelText+': '+sum.proven+' of '+sum.total+
       ' topics mastered'+(sum.total?', '+DISPLAY.filter(g=>sum.display[g.key])
@@ -262,7 +262,7 @@ window.MasteryMap=(()=>{
     }
     if(!sum.total)add(track,'span','mm-fill mm-unseen').style.width='100%';
     add(row,'span','mm-row-count',sum.proven+'/'+sum.total+' mastered');
-    return row;
+    return {row,label};
   }
   function legend(host,add){
     const row=add(host,'span','mm-legend');
@@ -355,20 +355,26 @@ window.MasteryMap=(()=>{
     const rows=new Map();
     for(let entry of model.chapters){
       const block=add(list,'div','mm-chapter');
-      let topics=null,label;
+      let topics=null,label=null;
       const toggle=()=>{
-        label?.setAttribute('aria-expanded',String(!topics));
-        if(topics){topics.remove();topics=null;return;}
+        if(topics){
+          topics.remove();topics=null;
+          label?.setAttribute('aria-expanded','false');label?.removeAttribute?.('aria-controls');
+          return;
+        }
         topics=topicList(block,entry,{add,button,onPickTopic});
+        topics.id='mm-topics-'+entry.chapter;
+        label?.setAttribute('aria-expanded','true');
+        label?.setAttribute('aria-controls',topics.id);
         if(entry.nodes.length)onChapterCheck?.(topics,entry.chapter,refresh);
       };
       function draw(){
-        const row=chapterBar(block,entry,{add,button,
+        const bar=chapterBar(block,entry,{add,button,
           onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
           current:model.current&&entry.chapter===model.current.chapter});
-        rows.set(entry.chapter,row);
+        rows.set(entry.chapter,bar.row);
         if(onPickTopic){
-          label=row.querySelector?.('button.mm-row-label');
+          label=bar.label;
           label?.setAttribute('aria-expanded','false');
         }
       }

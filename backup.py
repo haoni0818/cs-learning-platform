@@ -23,13 +23,15 @@ def copy_database(src,dest,identity=False):
 
 def snapshot(root,destination):
     root=Path(root).resolve();dest=Path(destination).resolve()
-    if dest.exists() or not (root/'identity.db').is_file():raise ValueError('Need a valid store and a new destination')
+    if dest.exists() or not (root/'identity.db').is_file() or (root/'identity.db').is_symlink():raise ValueError('Need a valid store and a new destination')
     if root in dest.parents or dest in root.parents:raise ValueError('Backup must be outside the source directory')
     dest.parent.mkdir(parents=True,exist_ok=True)
     stage=Path(tempfile.mkdtemp(prefix='.snapshot-',dir=dest.parent))
     try:
         classes=read_classes(root/'identity.db');names=['identity.db',*(x+'.class.db' for x in classes)]
-        for name in names:copy_database(root/name,stage/name,name=='identity.db')
+        for name in names:
+            if (root/name).is_symlink() or not (root/name).is_file():raise ValueError('Snapshot source must be a regular file inside the store')
+            copy_database(root/name,stage/name,name=='identity.db')
         manifest={'schema':1,'files':{n:checksum(stage/n) for n in names}}
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8');os.chmod(stage/'manifest.json',0o600)
         stage.rename(dest)
@@ -42,7 +44,7 @@ def restore(source,destination):
     manifest=json.loads((src/'manifest.json').read_text(encoding='utf-8'))
     if not isinstance(manifest,dict):raise ValueError('Invalid manifest')
     files=manifest.get('files')
-    if manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
+    if type(manifest.get('schema')) is not int or manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
     # Validate names before opening any database or following paths.
     from identity import slug
     for n,h in files.items():
