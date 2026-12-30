@@ -11,6 +11,17 @@ const bank=(...prompts)=>[{skills:[{items:prompts.map(item)}]}];
 const missed=(index=0,quickDay=100)=>({index,via:4,corrected:false,quickCheck:true,quickDay});
 const stateOf=(...rows)=>({skillMisses:{0:rows}});
 
+test('a pinned homework example can exclude chapter questions without changing the round',()=>{
+  const state={chapterChecks:{1:{day:100,
+    first:{items:[{skill:6,variant:6},{skill:0,variant:2}],results:[false,true]},
+    retry:{items:[{skill:6,variant:12}],results:[]}}}};
+  const held=day=>window.GuestRecall.chapterHolds(state,6,day);
+  assert.deepEqual([...held(100)],[6,12]);
+  held(100).clear();
+  assert.deepEqual([...held(101)],[12]);
+  assert.deepEqual([...held(100)],[6,12]);
+});
+
 // Emulate a bank with mixed operations. The ordinary rotation deliberately
 // prefers an unrelated task, even when a compatible one is available.
 function mixed(){

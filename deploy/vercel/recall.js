@@ -174,18 +174,23 @@
   // An unanswered chapter question is still reserved. Its explanation is
   // also fresh in memory on the day the learner checks the answer. Keep
   // the normal pick for unrelated skills, older results and due reviews.
-  function avoidChapterRepeat(state,id,day,preferred,choices,passed,seed) {
-    if(!map(state?.chapterChecks))return preferred;
+  function chapterHolds(state,id,day) {
+    const held=new Set();
+    if(!map(state?.chapterChecks))return held;
     const chapter=root.GuestNetworks?.notesChapter?.(null,Math.floor(id/4))??(id<24?1:null);
     const check=state.chapterChecks[chapter];
-    if(!check)return preferred;
-    const held=new Set();
+    if(!check)return held;
     for(const run of [check.first,check.retry]){
       if(!Array.isArray(run?.items)||!Array.isArray(run.results))continue;
       run.items.slice(0,5).forEach((q,pos)=>{
         if(q?.skill===id&&(check.day===day||typeof run.results[pos]!=='boolean'))held.add(q.variant);
       });
     }
+    return held;
+  }
+
+  function avoidChapterRepeat(state,id,day,preferred,choices,passed,seed) {
+    const held=chapterHolds(state,id,day);
     if(!held.has(preferred))return preferred;
     const alternatives=choices.filter(i=>!held.has(i)&&root.GuestRecall?.sameOperation?.(id,preferred,i)!==false);
     if(!alternatives.length)return preferred;
@@ -306,7 +311,7 @@
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
-    assess, wins, mastered, mix, target, get networks(){return networks();}});
+    assess, wins, mastered, mix, target, chapterHolds, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.
