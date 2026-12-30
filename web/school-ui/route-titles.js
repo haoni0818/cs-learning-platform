@@ -37,6 +37,7 @@ window.RouteTitles = (() => {
     materials: 'Resources',
     class: 'Class progress',
     'chapter-class': 'Class practice',
+    'worth-a-chat': 'Worth a chat',
     marking: 'Marking',
     bank: 'Question bank',
     insights: 'Class insights',
