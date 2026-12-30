@@ -260,6 +260,99 @@ window.G11Algorithms = {
           }
         ]
       },
+      // Each existing skill gains two stack traces (4–5) and two queue traces (6–7).
+      variants: [
+        [
+          {
+            prompt: 'Push 8, 3 and 5 in that order onto an empty stack. Pop twice. Which value does the second pop return?',
+            options: ['3','8','5'], answer: '3',
+            hint: 'List the values removed from the top in order.',
+            explanation: 'The first pop removes 5. The second pop returns 3, leaving 8.',
+            tips: {'8': '8 stays at the bottom through both pops.', '5': '5 is returned by the first pop.'}
+          },
+          {
+            prompt: 'Start with an empty stack. Push K, push M, pop once, then push R. Which item is now on top?',
+            options: ['M','K','R'], answer: 'R',
+            hint: 'Update the top after each operation, including the last push.',
+            explanation: 'The pop removes M. The final push places R on top of K.',
+            tips: {M: 'M was popped before R was pushed.', K: 'K is below R after the final push.'}
+          },
+          {
+            prompt: 'Enqueue F, G and H in that order into an empty queue. Which item does the first dequeue return?',
+            options: ['G','F','H'], answer: 'F',
+            hint: 'A dequeue removes the item that has waited the longest.',
+            explanation: 'F entered first and is at the front, so the first dequeue returns F.',
+            tips: {G: 'G moves to the front after F leaves.', H: 'H joined last and is at the rear.'}
+          },
+          {
+            prompt: 'An empty queue receives 4 and then 9. Dequeue once, then enqueue 2. Which value is now at the front?',
+            options: ['9','2','4'], answer: '9',
+            hint: 'Remove the front item before adding the next value at the rear.',
+            explanation: 'Removing 4 leaves 9 at the front. The new value 2 joins behind 9.',
+            tips: {'2': '2 is the new rear item.', '4': '4 left on the first dequeue.'}
+          }
+        ],
+        [
+          {
+            prompt: 'Push D, E and F in that order onto an empty stack. Pop once. Which item is now on top?',
+            options: ['F','E','D'], answer: 'E',
+            hint: 'Look at the item just below the one that is popped.',
+            explanation: 'The pop removes F, exposing E as the new top of the stack.',
+            tips: {F: 'F was on top before the pop.', D: 'D is still underneath E.'}
+          },
+          {
+            prompt: 'Start with an empty stack. Push 6, then 1. Pop once, push 4, then pop again. What does the last pop return?',
+            options: ['4','1','6'], answer: '4',
+            hint: 'Check the top again after the push between the two pops.',
+            explanation: 'The first pop removes 1. The next push puts 4 on top, so the last pop returns 4.',
+            tips: {'1': '1 was removed by the first pop.', '6': '6 remains in the stack after both pops.'}
+          },
+          {
+            prompt: 'Start with an empty queue. Enqueue 7 and then 3. Dequeue once, enqueue 5, then dequeue again. What does the last dequeue return?',
+            options: ['5','7','3'], answer: '3',
+            hint: 'Keep the waiting items in arrival order as each new item joins.',
+            explanation: 'The first dequeue removes 7. Since 5 joins behind 3, the next dequeue returns 3.',
+            tips: {'5': '5 is still waiting after the second dequeue.', '7': '7 left on the first dequeue.'}
+          },
+          {
+            prompt: 'Enqueue L, N and P in that order into an empty queue. Dequeue once. Which item is at the rear?',
+            options: ['L','P','N'], answer: 'P',
+            hint: 'A dequeue changes the front. Check which item joined last.',
+            explanation: 'Removing L leaves N at the front and P at the rear.',
+            tips: {L: 'L has already left the queue.', N: 'N is now at the front.'}
+          }
+        ],
+        [
+          {
+            prompt: 'Start with an empty stack. Push 2 and then 7. Pop once before pushing 9. Which value did the pop return?',
+            options: ['2','9','7'], answer: '7',
+            hint: 'Read the top of the stack at the moment of the pop.',
+            explanation: '7 was on top when the pop ran. The push of 9 happened later.',
+            tips: {'2': '2 was underneath 7 at the time of the pop.', '9': '9 was pushed after the pop.'}
+          },
+          {
+            prompt: 'Push H, J and K in that order onto an empty stack. Pop twice. Which item is now on top?',
+            options: ['J','H','K'], answer: 'H',
+            hint: 'Cross out the two most recent pushes to find the remaining item.',
+            explanation: 'The two pops remove K and then J. Only H remains on the stack.',
+            tips: {J: 'J was removed by the second pop.', K: 'K was removed by the first pop.'}
+          },
+          {
+            prompt: 'Enqueue 5, 2 and 8 in that order into an empty queue. Dequeue twice. Which value remains?',
+            options: ['8','5','2'], answer: '8',
+            hint: 'Remove two items from the front in arrival order.',
+            explanation: 'The first dequeue removes 5 and the second removes 2. Only 8 remains.',
+            tips: {'5': '5 left on the first dequeue.', '2': '2 left on the second dequeue.'}
+          },
+          {
+            prompt: 'An empty queue receives X, Y and Z in that order. Dequeue twice. Which item does the second dequeue return?',
+            options: ['X','Z','Y'], answer: 'Y',
+            hint: 'Track the front item immediately before the second removal.',
+            explanation: 'X leaves first. Y then reaches the front and leaves on the second dequeue.',
+            tips: {X: 'X was returned by the first dequeue.', Z: 'Z remains in the queue after two removals.'}
+          }
+        ]
+      ],
       extra: ['Why can the next free position in a circular queue have a smaller index than the front?',
         'When the rear pointer reaches the upper bound, its next increment wraps to the lower bound. This reuses free positions while preserving FIFO order.']
     },

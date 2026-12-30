@@ -81,16 +81,19 @@ test('AS 5–12 each add complete original rounds and flashcards with unambiguou
       }
     }
   }
-  assert.equal(prompts.size,384);
+  assert.equal(prompts.size,396);
   assert.equal(fronts.size,128);
 });
 
 test('Chapter 10 traces explain the actual removal and both distractors in the displayed order',()=>{
-  const {G11Extension:bank}=load('g11-theory','g11-algorithms','g11-extension');
-  const {GuestNetworks:net}=load('networks');
+  const window=load('as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension');
+  const early=Array.from({length:18},()=>({skills:[{},{},{}]}));
+  const src=readFileSync(__dirname+'/../deploy/vercel/networks.js','utf8');
+  vm.runInNewContext(src.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(early)),{window});
+  const {G11Extension:bank,GuestNetworks:net}=window;
   const topic=bank[5].topics[2];
   assert.equal(topic.name,'Stack and queue operations');
-  // Each letter inserts an item. A minus sign pops or dequeues one item.
+  // Each letter or digit inserts an item. A minus sign pops or dequeues one item.
   // The selected output, including a removal before the final insertion,
   // is determined by the trace rather than by the author's answer field.
   const traces=[
@@ -107,17 +110,45 @@ test('Chapter 10 traces explain the actual removal and both distractors in the d
     ['stack','AB-C','top',{A:/before C/,B:/popped before C/}],
     ['queue','AB-C','rear',{A:/left before C/,B:/front/}]
   ];
-  const questions=topic.skills.flatMap(s=>s.items);
-  assert.equal(questions.length,traces.length);
+  const questions=topic.skills.flatMap(s=>s.items.slice(0,4));
   assert.equal(questions.map(q=>q.options.join('')).join(' '),'CAB CAB ABC ACB ABC ACB BAC ABC ACB BAC ABC ABC');
+  const firstId=4*(36+bank.slice(0,5).reduce((n,c)=>n+c.topics.length,0)+2);
+  assert.equal(firstId,232);
+  for(const skill of topic.skills){
+    assert.equal(skill.items.length,8);
+    const added=skill.items.slice(4);
+    assert.equal(new Set(added.map(q=>q.key)).size,3);
+    assert.equal(new Set(added.map(q=>q.answer)).size,4);
+    for(const [i,q] of added.entries()){
+      assert.match(q.prompt,i<2?/empty stack/:/empty queue/);
+      assert.ok(q.options.every(value=>/^[A-Z0-9]$/.test(value)));
+      questions.push(q);
+    }
+  }
+  traces.push(
+    ['stack','835--','removed',{8:/bottom/,5:/first pop/}],
+    ['stack','KM-R','top',{M:/popped before R/,K:/below R/}],
+    ['queue','FGH-','removed',{G:/front after F/,H:/rear/}],
+    ['queue','49-2','front',{2:/rear/,4:/first dequeue/}],
+    ['stack','DEF-','top',{F:/before the pop/,D:/underneath E/}],
+    ['stack','61-4-','removed',{1:/first pop/,6:/remains/}],
+    ['queue','73-5-','removed',{5:/still waiting/,7:/first dequeue/}],
+    ['queue','LNP-','rear',{L:/already left/,N:/front/}],
+    ['stack','27-9','removed',{2:/underneath 7/,9:/after the pop/}],
+    ['stack','HJK--','top',{J:/second pop/,K:/first pop/}],
+    ['queue','528--','front',{5:/first dequeue/,2:/second dequeue/}],
+    ['queue','XYZ--','removed',{X:/first dequeue/,Z:/remains/}]
+  );
+  assert.equal(questions.length,traces.length);
   for(const [i,[kind,steps,ask,reasons]] of traces.entries()){
     const q=questions[i],data=[];
-    let removed;
+    if(i>=12)assert.equal(q.prompt.match(/\b[A-Z0-9]\b/g).join(''),steps.replaceAll('-',''));
+    const taken=[];
     for(const action of steps){
-      if(action==='-')removed=kind==='queue'?data.shift():data.pop();
+      if(action==='-')taken.push(kind==='queue'?data.shift():data.pop());
       else data.push(action);
     }
-    const expected=ask==='removed'?removed:ask==='front'?data[0]:data.at(-1);
+    const expected=ask==='removed'?taken.at(-1):ask==='front'?data[0]:data.at(-1);
     assert.equal(q.answer,expected,q.prompt);
     assert.equal(q.options[q.key],expected);
     assert.equal(q.tips[q.key],null);
@@ -125,11 +156,18 @@ test('Chapter 10 traces explain the actual removal and both distractors in the d
     const foreign=kind==='queue'?/stack|pop|push|LIFO/i:/queue|FIFO|rear|front/i;
     assert.doesNotMatch([q.hint,q.explanation,...q.tips].join(' '),foreign,q.prompt);
     for(const option of q.options){
-      const rendered={};
+      const rendered={},lines=[],highlight=[];
       net.explain({classList:{add(){}}},q,option,option===expected,false,{
-        add:(_,tag,cls,text)=>rendered[cls.split(' ')[0]]={text},
+        add:(_,tag,cls,text)=>{
+          if(cls==='adt-trace-row')lines.push([]);
+          if(cls.startsWith('adt-trace-cell'))lines.at(-1).push(text);
+          if(cls.includes('is-answer'))highlight.push(text);
+          return rendered[cls.split(' ')[0]]={text};
+        },
         terms:(el,text)=>{el.text=text;}
       });
+      assert.deepEqual(lines,[taken,kind==='stack'?[...data].reverse():data],q.prompt);
+      assert.deepEqual(highlight,[expected]);
       assert.equal(rendered['network-why'].text,q.explanation);
       if(option===expected)assert.equal(rendered['network-tip'],undefined);
       else{

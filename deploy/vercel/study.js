@@ -2268,9 +2268,17 @@
       session.variants[id]=session.item;
       save();
     }
-    if(!Number.isSafeInteger(session.item)||!skill.items[session.item]){
+    // Earlier versions could reserve a queue for a stack review. Replace
+    // only an unanswered reservation, never a completed Daily answer.
+    const staleReview=scheduled&&!follow&&results.length===pos&&session.item!==undefined&&
+      !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,session.item);
+    if(staleReview||!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
+      if(staleReview){
+        session.hintUsed=false;
+        if(session.variants)session.variants[id]=session.item;
+      }
       save();
     }
     const index=session.item;
