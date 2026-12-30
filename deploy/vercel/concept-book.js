@@ -3,6 +3,8 @@
 window.ConceptBook=(()=>{
   const sources=[
     '.question>h2','.question:not(.challenge-question) form details>p','.memory>h2','.memory-back>p',
+    'dialog.cc-dialog[open]>.cc-body>h2.cc-question','.original-miss[data-variant]>p:first-of-type',
+    '.network-feedback .network-tip','.book-choice>.network-tip',
     '.case-prompt','.case-choice-text','.case-line-text','.case-solution>p:not(.case-incorrect)',
     '.case-fault','.case-point p','.case-point strong','.case-revisit>p','.network-text',
     '.fb-why','.fb-answer:not(.daily-key)','.repair-prompt','.repair-tip',
