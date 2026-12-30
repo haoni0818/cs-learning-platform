@@ -5,7 +5,7 @@ import json
 import re
 import unittest
 
-from scripts.guest_advanced import PROGRAMMING, PAPER_3_FIRST, PAPER_3_LAST, public_topics
+from scripts.guest_advanced import PROGRAMMING, THEORY, public_topics
 from scripts.exam_review import digest
 from scripts.guest_python import runtime
 
@@ -21,7 +21,7 @@ class PublicAdvanced(unittest.TestCase):
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
                 items = skill["items"]
-                count = 16 if n >= 15 else 4
+                count = 16 if n >= 9 else 4
                 self.assertEqual(len(items), count)
                 self.assertEqual(len({q["prompt"] for q in items}), count)
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
@@ -38,7 +38,7 @@ class PublicAdvanced(unittest.TestCase):
                     self.assertTrue(check["why"].strip())
                 for start in range(0, count, 4):
                     self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items[start:start + 4]))
-                if n >= 15:
+                if n >= 9:
                     self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [5, 5, 6])
                     for i in range(4):
                         self.assertEqual({q["key"] for q in items[i::4]}, {0, 1, 2})
@@ -46,11 +46,11 @@ class PublicAdvanced(unittest.TestCase):
                         self.assertEqual(q["parallelOf"], i % 4)
                         self.assertNotEqual(q["key"], items[i - 4]["key"])
                         self.assertNotEqual(q["challengeHint"], q["hint"])
-        self.assertEqual(len(checks), 324)
+        self.assertEqual(len(checks), 540)
 
     def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
         bank = public_topics()
-        for start, entries in [(9, PAPER_3_FIRST | PAPER_3_LAST), (15, PROGRAMMING)]:
+        for start, entries in [(9, THEORY), (15, PROGRAMMING)]:
             for (chapter, skill, index), (tips, prompt, answer, other, why) in entries.items():
                 slot = chapter - 13 if start == 9 else chapter
                 item = bank[start + slot]["skills"][skill]["items"][index]
@@ -60,8 +60,12 @@ class PublicAdvanced(unittest.TestCase):
                 self.assertEqual(check["options"][check["key"]], answer)
                 self.assertEqual(check["options"][1 - check["key"]], other)
 
-    def test_programming_appends_without_moving_the_published_questions_or_answers(self):
+    def test_g12_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
+        for topic in topics[9:15]:
+            for skill in topic["skills"]:
+                del skill["items"][4:]
+        self.assertEqual(digest(topics), "2adbb7802d79f482de767ad21a685fb314a28b9c7d84fa48bfb3bed1a72105c0")
         for topic in topics[15:]:
             for skill in topic["skills"]:
                 del skill["items"][4:]

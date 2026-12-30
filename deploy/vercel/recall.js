@@ -48,8 +48,8 @@
   const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) : id===0 || id===16 ? 9 : 16;
   const variant = (id,index) => natural(index) && index<size(id);
   function sameOperation(id,source,index){
-    const operation=root.GuestNetworks?.programmingOperation?.(id,source);
-    return operation===undefined||operation===root.GuestNetworks.programmingOperation(id,index);
+    const operation=root.GuestNetworks?.choiceOperation?.(id,source);
+    return operation===undefined||operation===root.GuestNetworks.choiceOperation(id,index);
   }
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;

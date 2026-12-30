@@ -47,13 +47,14 @@ window.GuestNetworks=((topics)=>{
   const examSkills=chapter=>[...(examIds.get(chapter)||[])];
   const variantCount=id=>Number.isInteger(id)?topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items?.length:undefined;
   // Only an explicitly registered question can extend a published operation.
-  function programmingOperation(id,index){
-    if(!Number.isInteger(id)||id<84||id>=96||!Number.isInteger(index)||index<0)return;
+  function choiceOperation(id,index){
+    if(!Number.isInteger(id)||id<60||id>=96||!Number.isInteger(index)||index<0)return;
     const items=topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items;
     const original=index<4?index:items?.[index]?.parallelOf;
     if(Number.isInteger(original)&&original>=0&&original<4&&items?.[original]&&
        items[original+4]?.parallelOf===original)return original;
   }
+  const programmingOperation=(id,index)=>id>=84?choiceOperation(id,index):undefined;
   const isProgramming=i=>i>=21&&i<24||exams[i-firstExam]?.examChapter>=19;
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
@@ -257,5 +258,5 @@ window.GuestNetworks=((topics)=>{
     }
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,programmingOperation,isProgramming});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,choiceOperation,programmingOperation,isProgramming});
 })(/*NETWORK_TOPICS*/[]);
