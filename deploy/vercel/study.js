@@ -1147,11 +1147,16 @@
     const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
+    // The dated report checks the operation and allows one row per skill.
+    // A retry changes only that Daily item's label, never its original result.
+    const missed=status==='miss'&&state.logs[report.day].find(r=>r.id===skill);
+    const retry=missed&&state.skillMisses?.[skill]?.find(m=>m.index===missed.index);
+    const fixed=retry?.corrected===true&&(retry.via&1)!==0;
     const date=report.day===today?'Today':report.day===today-1?'Yesterday':
       new Date(report.day*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
     const label={
       none:'Daily checks count from tomorrow.',
-      miss:'Try again from memory',helped:'Correct with a hint',
+      miss:fixed?'Daily question corrected on retry':'Try again from memory',helped:'Correct with a hint',
       unknown:'Correct · Hint use unknown',independent:'Correct without a hint',
       retained:'You solved two examples on different days without hints.'
     }[status];
@@ -1163,7 +1168,7 @@
     }
     const title=place==='finish'?name:'Daily three · '+name;
     add(box,'strong','',title);
-    add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
+    add(box,'span','',!report.day||place==='finish'||status==='retained'||fixed?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
     // Quick examples are on the device. Only the signed-in course's
