@@ -44,14 +44,15 @@ window.WeeklyReview=(()=>{
   }
   // A new teaching focus can be demonstrated while the original one has
   // no matching success. Keep that distinction out of scores and the queue.
-  function unmatchedFocus(course,v,stage){
-    const {now}=v.checks,last=v.checks[stage];
-    if(stage==='now'||now?.outcome!=='support'||V.comparable(v,stage))return;
-    if(stage==='day7'&&v.checks.day2?.outcome==='shown'&&V.comparable(v,'day2'))return;
-    const title=W.focusOK(course,now.focus)?W.focuses[course][now.focus]:'Written prompt';
-    const reason=last.question!==now.question?'covered Q'+(last.question+1):
-      (last.variant||'')!==(now.focus||'')?'checked a different skill':'was too early';
-    return {question:now.question,title,reason:labels[stage]+' '+reason};
+  function unmatchedFocus(course,v,stage,source){
+    const {now,day2}=v.checks,target=v.checks[source],last=v.checks[stage];
+    if(stage===source||target?.outcome!=='support'||V.matched(v,stage,source))return;
+    if(source==='now'&&day2?.outcome==='shown'&&V.comparable(v,'day2'))return;
+    const title=W.focusOK(course,target.focus)?W.focuses[course][target.focus]:'Written prompt';
+    const reason=last.question!==target.question?'covered Q'+(last.question+1):
+      (last.variant||'')!==(target.focus||'')?'checked a different skill':
+      observed(now)&&Date.parse(last.first||last.received)<W.dueAt(now,stage)?'was too early':'timing is unconfirmed';
+    return {question:target.question,title,reason:labels[stage]+' '+reason};
   }
   function analyse(course,students,clock=Date.now(),sheet){
     const groups=new Map(),versions=[],queue=[],missing=[],unconfirmed=[];
@@ -70,8 +71,16 @@ window.WeeklyReview=(()=>{
       const stage=stages.find(k=>observed(v.checks[k]));
       if(!stage)return;
       checked++;
-      const original=unmatchedFocus(course,v,stage);
+      const original=unmatchedFocus(course,v,stage,'now');
       if(original)unconfirmed.push({index,...original});
+      // A Day 7 prompt can already be pinned when the Day 2 reply is
+      // reviewed. Keep distinct targets, never count the same one twice.
+      if(stage==='day7'){
+        const {now,day2}=v.checks;
+        const repeat=original&&day2?.question===now.question&&day2.focus===now.focus;
+        const follow=!repeat&&unmatchedFocus(course,v,stage,'day2');
+        if(follow)unconfirmed.push({index,stage:'day2',...follow});
+      }
       const last=v.checks[stage];
       if(last.outcome!=='support')return;
       practice++;
@@ -173,9 +182,7 @@ window.WeeklyReview=(()=>{
     links1:'Which field tells you where to go next? When do you stop?'
   };
 
-  function retention(host,summary,students,inspect){
-    const section=add(host,'section','wk-box');
-    add(section,'h3','','Can they do it again?');
+  function comparisons(section,summary){
     if(!summary.day7.base){
       add(section,'p','wk-sub','No initial Needs practice observations to compare on the latest submissions.');
       return;
@@ -194,13 +201,21 @@ window.WeeklyReview=(()=>{
       add(cell,'p','wk-sub',r.support+' still need'+(r.support===1?'s':'')+' practice · '+r.pending+' not checked · '+
         r.later+' not due · '+r.excluded+' different or early');
     }
-    if(summary.unconfirmed.length){
+  }
+
+  function retention(host,summary,students,inspect){
+    const section=add(host,'section','wk-box');
+    add(section,'h3','','Can they do it again?');
+    comparisons(section,summary);
+    for(const [stage,label] of [['now','Original skill unconfirmed'],['day2','Day 2 focus unconfirmed']]){
+      const entries=summary.unconfirmed.filter(row=>(row.stage||'now')===stage);
+      if(!entries.length)continue;
       const more=add(section,'details');
-      add(more,'summary','','Original skill unconfirmed · '+summary.unconfirmed.length);
+      add(more,'summary','',label+' · '+entries.length);
       const list=add(more,'div','wk-buttons');
-      for(const {index,question,title,reason} of summary.unconfirmed){
+      for(const {index,question,title,reason} of entries){
         const button=action(list,'Open Q'+(question+1)+' · '+title+' · '+students[index].code,
-          ()=>inspect(index,'now',question));
+          ()=>inspect(index,stage,question));
         add(button,'br');
         add(button,'small','wk-sub',reason);
       }
