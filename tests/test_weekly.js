@@ -217,6 +217,56 @@ test('the teacher overview opens the assigned prompt without selecting any learn
   assert.equal(teacher.contains('1600 bytes'),false);
 });
 
+test('only verified misses on the latest receipt offer private practice and return to the same question',async()=>{
+  for(const [who,offset] of [[0,0],[0,4],[2,0],[2,4]]){
+    const db=fixture(),teacher=await ui(db,3),{course,code}=db.members[who];
+    const t=teacher.cloud.weekly(course),{api}=await client(db,who);
+    const keys=teacher.window.WeeklyBank.topics(course).slice(offset,offset+4);
+    const items=keys.map(key=>teacher.window.WeeklyBank.get(course,key)),[first]=items;
+    // Four verified misses, then full marks, a changed maximum and an edited prompt.
+    const rows=[...items,first,{...first,marks:first.marks+1},{...first,prompt:first.prompt+' Edited.'}];
+    const s={...sample(course),questions:rows.map(r=>r.prompt),maxima:rows.map(r=>r.marks)};
+    const work=rows.map(()=>'My attempt');
+    await t.publish(s,rows.map(()=>cards[0]));
+    for(const version of [1,2]){
+      const draft=await api.save(s,version,work,null);
+      await api.submit(s,version,work,draft.stamp,rows.map(()=>'none'));
+      await t.roster(s);
+      const marks=rows.map(()=>0);
+      marks[1]=1;
+      if(version===2)marks[4]=first.marks;
+      await t.returnWork(s,code,version,{marks,comment:''});
+    }
+    const pupil=await ui(db,who),pending=[];
+    pupil.ctx.TextEncoder=TextEncoder;
+    pupil.ctx.crypto={subtle:{digest(...args){
+      const task=require('node:crypto').webcrypto.subtle.digest(...args);
+      pending.push(task);return task;
+    }}};
+    vm.runInContext(read('weekly-targets'),pupil.ctx);
+    const practice=()=>pupil.nodes('button').filter(b=>b.textContent==='Practise this skill');
+    async function open(label){await pupil.click(label);await Promise.all(pending);await settle();}
+    await open('Open assignment →');
+    const buttons=practice();assert.equal(buttons.length,keys.length);
+    const reads=db.log.length;
+    for(const [i,button] of buttons.entries()){
+      button.click();
+      assert.ok(pupil.nodes('h1').some(h=>h.textContent===pupil.W.focuses[course][keys[i]]));
+      await pupil.click('‹ Back to Q'+(i+1));
+      assert.ok(button.focused&&button.isConnected);
+    }
+    assert.equal(db.log.length,reads);
+    await open('Revise for V3');assert.equal(practice().length,0);
+    await pupil.click('‹ All weeks');
+    pupil.window.StudyDesk={notes(){},recovery:()=>({read:()=>({answers:work})})};
+    await open('Open assignment →');assert.equal(practice().length,0);
+    await pupil.click('‹ All weeks');delete pupil.window.StudyDesk;
+    await api.save(s,3,work,null);
+    await t.collect((await t.sheets())[0],false);
+    await pupil.click('Refresh weeks');await open('View previous work');
+    assert.ok(pupil.contains('Private draft'));assert.equal(practice().length,0);
+  }
+});
 test('the two screens publish, submit, return marks, and record a delayed classroom check without changing the mark',async()=>{
   const db=fixture();
   const teacher=await ui(db,3);

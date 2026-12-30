@@ -10,13 +10,25 @@ function load(files,crypto=webcrypto){
   return window;
 }
 const teacher=load(['weekly','weekly-examples','oop-tasks','weekly-python','weekly-bank','weekly-code-bank']);
-const client=load(['oop-tasks','weekly-python','weekly-targets']);
+const client=load(['weekly','oop-tasks','weekly-python','weekly-targets']);
 const T=client.WeeklyTargets,B=teacher.WeeklyBank,C=teacher.WeeklyCodeBank;
 const supported={
   g11:['signed1','fifo1','stack1'],
   g12:['keep1','limits1','objects1','py-bookmark','py-counter','py-constructor','py-setter','py-aggregation']
 };
 
+test('every guided lesson matches its exact returned prompt, grade and maximum independently of Daily',async()=>{
+  for(const course of ['g11','g12']){
+    const other=course==='g11'?'g12':'g11';
+    for(const key of B.topics(course)){
+      const {prompt,marks}=B.get(course,key);
+      assert.equal(await T.guided(course,prompt,marks),key,key);
+      assert.equal(await T.guided(course,prompt,marks+1),null,key);
+      assert.equal(await T.guided(course,prompt+' ',marks),null,key);
+      assert.equal(await T.guided(other,prompt,marks),null,key);
+    }
+  }
+});
 test('only exact, same-course presets qualify, with the published maximum and canonical Python aliases',async()=>{
   assert.equal(client.WeeklyBank,undefined);
   assert.equal(client.WeeklyCodeBank,undefined);

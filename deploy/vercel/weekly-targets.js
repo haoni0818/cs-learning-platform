@@ -47,11 +47,37 @@ window.WeeklyTargets=(()=>{
   // SHA-256 of the exact UTF-8 WeeklyBank prompts. The teacher-only source is
   // checked in tests and never imported by this module.
   const fingerprints=new Map([
-    ['81720c263c385bdc1ba11bc28415ef96f925853276ad05a74281ce8a9eea1f9f','signed1'],
-    ['2e431932f357865a20c1ea78fe217bf4a9d70740d94350da6dcaca294c84393b','stack1'],
-    ['a02e077a94c65ff4b0b19ae9f19ac3333603408a7de7ac85efc9903df93e7353','fifo1'],
-    ['a07224a15418cad325fd38a0047bec3d92d7603094c28daf73812456e410b51b','limits1']
+    ['81720c263c385bdc1ba11bc28415ef96f925853276ad05a74281ce8a9eea1f9f',['signed1',2]],
+    ['e7e79f142a9f491dc3fc751a0191102d0101046e82e503365b8f46acd5e7614d',['transfer1',2]],
+    ['77d3047c4788569281687fad49090de6602a14272b8a2bb1e4ab9be9e16f490a',['loop1',3]],
+    ['2e431932f357865a20c1ea78fe217bf4a9d70740d94350da6dcaca294c84393b',['stack1',3]],
+    ['b195151a08841836d927adaa7e53fc7672877d6b9b5349a53d01f32695d7a73c',['kib1',2]],
+    ['ec14e9129b0aded343eb5dd847a0a2bdba59822f6a4602ef2cc68f5b42f219bb',['bits1',3]],
+    ['5e4dc9143147c773cc84616a682d4c4925c75bc2c8abb25d5345f9f1da323f94',['pixels1',2]],
+    ['a02e077a94c65ff4b0b19ae9f19ac3333603408a7de7ac85efc9903df93e7353',['fifo1',3]],
+    ['3a426e8786739fcd84e470a91fb0361ceedd9c171b63cd2a796ceae841460eb6',['override1',2]],
+    ['b64788ebebd5b1b927a216a2ffa8fa2befed385d1fb5db9cf2ef801e21834c36',['recur1',3]],
+    ['cdff82428c35b4fa926b7a4001ed8d01ae2b6f68f82860ef73e2b12e8dd2c7e9',['search1',3]],
+    ['63ae0b4cb295013678b005cfcdcd8ca1bb92fe66f7519c8f6c3bc05a7d30e9dd',['links1',3]],
+    ['a5f430a38f9a0c8e82afaf6c5f3ca74664bfd86639c5efb9d360472cc34de677',['keep1',5]],
+    ['a07224a15418cad325fd38a0047bec3d92d7603094c28daf73812456e410b51b',['limits1',2]],
+    ['f02414d686ce5c752471d2fdb3eab3b181ae9416f631f6c527701b4ec60eb80c',['objects1',4]],
+    ['c4740e4c2fd47e4206d043ce0c2085489b84e1cf192771fc70ba15c2acce2d0d',['add1',3]]
   ]);
+  async function matchPrompt(text){
+    if(typeof text!=='string'||!text||text.length>1800)return null;
+    try{
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+      const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+      return fingerprints.get(hex)??null;
+    }catch{return null;}
+  }
+  // A private walkthrough exists for every verified starter. Daily needs
+  // a separately checked pool of short variants and keeps its own subset.
+  async function guided(course,text,marks){
+    const pair=await matchPrompt(text);
+    return pair&&pair[1]===marks&&window.Weekly?.focusOK(course,pair[0])?pair[0]:null;
+  }
   async function identify(course,text){
     if((course!=='g11'&&course!=='g12')||typeof text!=='string'||!text||text.length>1800)return null;
     const task=course==='g12'&&window.WeeklyPython?.match(course,text);
@@ -59,12 +85,8 @@ window.WeeklyTargets=(()=>{
       const key=canonical('py-'+task.id);
       return supports(course,key)?key:null;
     }
-    try{
-      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
-      const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
-      const key=fingerprints.get(hex);
-      return supports(course,key)?key:null;
-    }catch{return null;} // Digest unavailable. Keep the normal Daily plan.
+    const key=(await matchPrompt(text))?.[0];
+    return supports(course,key)?key:null;
   }
-  return Object.freeze({supports,targets,expectedMarks,identify});
+  return Object.freeze({supports,targets,expectedMarks,identify,guided});
 })();
