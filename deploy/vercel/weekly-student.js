@@ -99,6 +99,22 @@ window.WeeklyStudent=(()=>{
     stop();
     const api=cloud.weekly(course());
     const panel=add(app,'section','wk wk-student');
+    const drafts=cloud.checkDrafts?.();
+    // A reload can return to the current check. Only a random reference goes
+    // into history. Explicit week links and All weeks always take priority.
+    let resumeId=drafts&&!initialKey&&!initialCheck&&window.location?.hash==='#weekly'?
+      window.history?.state?.weeklyCheck:null;
+    function markCheck(id){
+      if(!drafts||window.location?.hash!=='#weekly')return;
+      try{
+        const h=window.history;
+        if((h.state?.weeklyCheck||null)===(id||null))return;
+        const state={...h.state};
+        if(id)state.weeklyCheck=id;
+        else delete state.weeklyCheck;
+        h.replaceState(state,'');
+      }catch{ /* Reopening from All weeks still restores the text. */ }
+    }
     let page=0,busy=false,dirty=false,editor;
     const active=token=>panel.isConnected&&token===page;
     guard=()=>!busy&&(!dirty||window.confirm('Leave without saving these changes? Saved drafts and submissions will stay in your account.'));
@@ -194,6 +210,14 @@ window.WeeklyStudent=(()=>{
         if(rows.some(t=>!index.has(t.sheet)))throw Error('Refresh weeks');
         const pending=rows.filter(t=>t.state==='sent'),sent=rows.filter(t=>t.state==='answered');
         slot.replaceChildren();
+        let saved=new Map();
+        if(drafts)try{saved=drafts.reconcile(rows);}catch{ /* Tab storage is optional. */ }
+        if(resumeId&&!requested){
+          const next=rows.find(t=>saved.get(t)?.id===resumeId);
+          resumeId=null;
+          if(next&&next.question<index.get(next.sheet).questions.length)return openCheck(index.get(next.sheet),next,saved.get(next));
+          markCheck(null);
+        }
         if(requested){
           const match=pending.find(t=>t.sheet===requested.sheet&&t.stage===requested.stage&&t.version===requested.version&&
             t.question<index.get(t.sheet).questions.length);
@@ -206,7 +230,7 @@ window.WeeklyStudent=(()=>{
           for(const t of pending){
             const s=index.get(t.sheet),bar=add(box,'div','wk-bar');
             add(bar,'span','',W.titleOf(s)+' · '+W.taskTitle(t));
-            action(bar,'Open check →',()=>openCheck(s,t),true);
+            action(bar,saved.has(t)?'Resume check →':'Open check →',()=>openCheck(s,t),true);
           }
         }
         if(sent.length){
@@ -217,17 +241,17 @@ window.WeeklyStudent=(()=>{
           for(const t of sent){
             const s=index.get(t.sheet),bar=add(archive,'div','wk-bar');
             add(bar,'span','',W.titleOf(s)+' · '+W.taskTitle(t));
-            action(bar,t.solution?'View worked answer':'View receipt',()=>openCheck(s,t));
+            action(bar,t.solution?'View worked answer':'View receipt',()=>openCheck(s,t,saved.get(t)));
           }
         }
       }catch{
         if(active(token))note('Checks are unavailable. Refresh weeks to try again. Your homework is below.',true);
       }
     }
-    function openCheck(s,t){
+    function openCheck(s,t,previous){
       const token=show();
       const nav=add(panel,'div','wk-bar');
-      action(nav,'‹ All weeks',()=>{if(prepareLeave())list();});
+      action(nav,'‹ All weeks',()=>{if(prepareLeave()){markCheck(null);list();}});
       add(nav,'span','wk-kicker',W.taskTitle(t));
       add(panel,'h1','','Independent check');
       add(panel,'p','wk-sub',s.year+' · '+W.titleOf(s));
@@ -241,12 +265,22 @@ window.WeeklyStudent=(()=>{
       }
       panel.scrollIntoView({block:'start'});
       if(t.reply){
+        markCheck(null);
         add(box,'p','wk-notice','Check sent to your teacher · '+W.date(t.received)+' Shanghai');
         add(box,'h3','',t.reply.stuck?'I am stuck':'Your answer');
         if(t.reply.answer)add(box,'pre','wk-answer',t.reply.answer);
         add(box,'strong','','Your working');
         add(box,'pre','wk-answer',t.reply.working);
         add(box,'p','wk-sub','You reported · '+W.uses[t.reply.help]);
+        if(previous&&(previous.answer.trim()!==t.reply.answer||previous.working.trim()!==t.reply.working||
+          previous.stuck!==t.reply.stuck)){
+          const other=add(box,'details','wk-guide');
+          add(other,'summary','','Different draft in this tab · Not submitted');
+          add(other,'p','wk-sub','The receipt above is final. Copy this draft before leaving.');
+          if(previous.answer)add(other,'pre','wk-answer',previous.answer);
+          if(previous.working)add(other,'pre','wk-answer',previous.working);
+          if(previous.stuck)add(other,'p','wk-sub','I am stuck');
+        }
         if(t.solution){
           const model=add(panel,'section','wk-notice');
           add(model,'strong','','Worked answer from your teacher');
@@ -274,15 +308,31 @@ window.WeeklyStudent=(()=>{
       const help=select(box,'AI use for this check',{'':'Select one',...W.uses},'');
       const note=status(box);
       const send=action(box,'Submit check',submit,true);
-      add(box,'p','wk-sub','One submission. Nothing is sent until you submit. Leaving discards unsent text.');
-      function changed(){
+      const reminder=add(box,'p','wk-sub');
+      const local='Text stays in this tab until you submit or sign out. You can submit once.';
+      const unsaved='Keep this tab open. Leaving discards unsaved text. You can submit once.';
+      let restored,storageOK=!!drafts;
+      try{restored=drafts?.get(t);}catch{storageOK=false;}
+      if(restored){
+        answer.value=restored.answer;working.value=restored.working;stuck.checked=restored.stuck;
+      }
+      markCheck(restored?.id);
+      function changed(save=true){
+        if(!active(token)||busy)return;
         dirty=!!(answer.value||working.value||help.value||stuck.checked);
+        if(save&&drafts)try{
+          markCheck(drafts.save(t,{answer:answer.value,working:working.value,stuck:stuck.checked}));
+          storageOK=true;
+        }catch{storageOK=false;}
+        reminder.textContent=storageOK?local:unsaved;
+        if(storageOK)dirty=false;
         tip.textContent=stuck.checked?'You can leave the answer blank. Write the last step you tried or what you do not understand. English or Chinese is fine.':
           'Give one calculation, trace a value or explain why. English or Chinese is fine.';
         note('');
       }
       stuck.onchange=help.onchange=answer.oninput=working.oninput=changed;
-      changed();
+      changed(false);
+      if(restored)note('Draft restored · Not submitted. Select AI use again before submitting.');
       async function submit(){
         if(!active(token)||busy)return;
         const reply={answer:answer.value.trim(),working:working.value.trim(),help:help.value,stuck:stuck.checked};
@@ -297,7 +347,8 @@ window.WeeklyStudent=(()=>{
         lock(true);note('Sending…');
         try{
           const saved=await api.answerTask(t,reply);
-          if(active(token))openCheck(s,saved);
+          try{drafts?.save(t,{answer:'',working:'',stuck:false});}catch{ /* The receipt is authoritative. */ }
+          if(active(token)){markCheck(null);openCheck(s,saved);}
         }catch(e){
           if(!active(token))return;
           lock(false);
