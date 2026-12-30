@@ -145,7 +145,8 @@ class AggregationTests(unittest.TestCase):
 
 
 class ScopeTests(unittest.IsolatedAsyncioTestCase):
-    async def test_tenants_never_share_counters_or_read_the_legacy_file(self):
+    @patch.object(metrics, "today_shanghai", return_value=date.fromisoformat(MON))
+    async def test_tenants_never_share_counters_or_read_the_legacy_file(self, clock):
         who = {}
 
         async def principal():
@@ -173,6 +174,11 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
                     student = {"type": "today_view", "day": MON}
                     response = await api.post("/v1/metrics/events", json={"events": [student]})
                     self.assertEqual(response.status_code, 202)
+                    clock.reset_mock()
+                    late = events(1) + events(1, day=NEXT_MON)
+                    rejected = await api.post(url+"/teacher-time", json={"events": late})
+                    self.assertEqual(rejected.status_code, 422)
+                    clock.assert_called_once_with()
                     response = await api.post(url+"/teacher-time", json={"events": events(12)})
                     self.assertEqual(response.status_code, 202)
                     who.update(tenant_id="roster-two")

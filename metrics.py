@@ -174,7 +174,7 @@ def validate_event(event, *, default_day=None, today=None):
 
 
 
-def validate_teacher_time_event(event, *, default_day=None):
+def validate_teacher_time_event(event, *, default_day=None, today=None):
     """Return a sanitised teacher-time event or raise ValueError.
 
     Same reject-don't-strip rule as validate_event. Only {type, day, mode,
@@ -192,11 +192,13 @@ def validate_teacher_time_event(event, *, default_day=None):
         raise ValueError(f"missing fields for teacher_review_time: {sorted(missing)}")
     raw_day = event.get("day")
     if raw_day is None:
-        day = default_day or today_shanghai()
+        day = default_day or today or today_shanghai()
     elif isinstance(raw_day, str):
         day = date.fromisoformat(raw_day)
     else:
         raise ValueError("day must be an ISO date string")
+    if today is not None and abs((day - today).days) > 1:
+        raise ValueError("day must be within one day of the server day")
     return {"type": "teacher_review_time", "day": day,
             "fields": {"mode": _enum(TEACHER_TIME_MODES)(event["mode"]),
                        "seconds": _teacher_time_bucket(event["seconds"])}}
@@ -477,7 +479,8 @@ def routes(student, teacher, budget):
             raw = payload["events"]
             if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
                 raise ValueError("events must be a list of 1..20")
-            events = [validate_teacher_time_event(item) for item in raw]
+            today = today_shanghai()
+            events = [validate_teacher_time_event(item, today=today) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid teacher-time event fields")
         counters(who, events)
