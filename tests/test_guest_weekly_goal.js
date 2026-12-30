@@ -11,8 +11,8 @@ const topics=Array.from({length:24},(_,i)=>({
   skills:Array.from({length:i<6?4:3},()=>({items:Array(4).fill({})})),
 }));
 const code='test',normal=day=>({day,kind:'normal',completedDay:day});
-function fixture(){
-  const storage=new Map(),api={code};
+function fixture(storage=new Map()){
+  const api={code};
   const window={ClassCloud:api};
   class Clock extends Date{static now(){return today*86400000;}}
   const context=vm.createContext({window,Date:Clock,crypto,location:{pathname:'/class/'},sessionStorage:{
@@ -22,8 +22,129 @@ function fixture(){
     const text=readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
     vm.runInContext(text.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics.slice(6))),context);
   }
-  return {api,storage,...window.WeeklyGoal};
+  return {api,storage,cards:window.GuestCards,...window.WeeklyGoal};
 }
+
+async function dashboard(client,state,days=[normal(today)]){
+  const actions=[],lessons=[];
+  const node=()=>({classList:{add(){},toggle(){}},setAttribute(){},replaceChildren(){}});
+  const week={...node(),isConnected:true,querySelector:s=>s==='.goal-dates'?node():null};
+  client.api.attendance=async()=>({today,monday,startsAt:monday,days});
+  client.mount(week,{today,state,topics,available:true,lineIcon(){},home(){},
+    add:(p,t,cls)=>cls==='weekly-actions'?{replaceChildren(){actions.length=0;}}:node(),
+    button:(p,cls,title,click)=>actions.push({title,click}),
+    begin:(round,progress)=>lessons.push({round,progress})});
+  await client.refresh();
+  return {actions,lessons};
+}
+
+async function interrupted(pos=2,chapter=1){
+  const current=fixture();
+  const state={chapter,days:[today],tries:{},recent:{},goalCards:{[today]:0},
+    logs:{[today]:[0,1,2].map(id=>({id,index:0}))}};
+  const start=await dashboard(current,state);
+  await start.actions[0].click();
+  const {round}=start.lessons[0];
+  assert.equal(current.cards.record(state,round.card,today,false),true);
+  const results=[false,true];
+  const history=results.map((correct,i)=>{
+    const id=round.ids[i],index=round.variants[id];
+    state.tries[id]=1;state.recent[id]=index;
+    return {id,index,correct,hintUsed:i===0};
+  });
+  current.pause({catchUp:round,pos,results,history,hintUsed:pos===2},state);
+  return {state,round,current};
+}
+
+test('a make-up resumes its own fixed variants, previous answers and current feedback without credit',async()=>{
+  for(const [pos,chapter] of [[1,1],[2,1],[2,3]]){
+    const {state,round,current}=await interrupted(pos,chapter);
+    const fresh=fixture(current.storage);
+    const snapshot=JSON.stringify(state);
+    const resumed=await dashboard(fresh,state);
+    assert.match(resumed.actions[0].title,/^Resume .*3\/4 done$/);
+    assert.match(resumed.actions[1].title,/^Make up /);
+    let writes=0;
+    fresh.api.checkIn=async target=>{writes++;return {days:[normal(today),{day:target,kind:'makeup'}]};};
+    await resumed.actions[0].click();
+    const {round:r,progress}=resumed.lessons[0];
+    assert.deepEqual(JSON.parse(JSON.stringify(r)),JSON.parse(JSON.stringify(round)));
+    assert.equal(progress.pos,pos);
+    assert.deepEqual([...progress.results],[false,true]);
+    assert.equal(progress.hintUsed,pos===2);
+    assert.equal(progress.history[0].hintUsed,true);
+    assert.equal(progress.history[1].index,r.variants[r.ids[1]]);
+    assert.equal(JSON.stringify(state),snapshot);
+    fresh.complete(r);
+    assert.equal(writes,0);
+    assert.equal(r.save,undefined);
+    progress.results.push(false);
+    fresh.complete(r);await r.save;
+    assert.equal(writes,1);
+    assert.equal(current.storage.size,0);
+  }
+});
+
+test('resume rechecks attendance at the click, including a late receipt and an account switch',async()=>{
+  const {current,state,round}=await interrupted();
+  const days=[normal(today)];
+  const {actions,lessons}=await dashboard(current,state,days);
+  const resume=actions[0].click;
+  days.push({day:round.target,kind:'makeup',completedDay:today});
+  await resume();
+  assert.equal(lessons.length,0);
+  assert.equal(actions.length,1);
+  assert.match(actions[0].title,/^Make up /);
+  assert.equal(current.storage.size,0);
+  const second=await interrupted();
+  const next=await dashboard(second.current,second.state);
+  let reply;
+  second.current.api.attendance=()=>new Promise(resolve=>{reply=resolve;});
+  const pending=next.actions[0].click();
+  second.current.api.code='another';
+  reply({today,monday,startsAt:monday,days:[normal(today)]});
+  await pending;
+  assert.equal(next.lessons.length,0);
+  assert.ok((await dashboard(second.current,second.state)).actions.every(a=>a.title.startsWith('Make up ')));
+  second.current.api.code=code;second.current.forget();
+  assert.equal(second.current.storage.size,0);
+});
+
+test('a rated flashcard survives navigation when storage is blocked and a failed attendance read never starts it',async()=>{
+  const ui=fixture({set(){throw Error();},get(){throw Error();},delete(){throw Error();}});
+  const state={days:[today],goalCards:{[today]:0},tries:{}};
+  const first=await dashboard(ui,state);
+  await first.actions[0].click();
+  const {round}=first.lessons[0];
+  assert.equal(ui.cards.record(state,round.card,today,true),true);
+  ui.pause({catchUp:round,pos:0,results:[]},state);
+  const next=await dashboard(ui,state);
+  assert.match(next.actions[0].title,/^Resume .*1\/4 done$/);
+  ui.api.attendance=async()=>{throw Error('Offline');};
+  await next.actions[0].click();
+  assert.equal(next.lessons.length,0);
+  const retry=await dashboard(ui,state);
+  await retry.actions[0].click();
+  assert.equal(retry.lessons[0].progress.pos,0);
+});
+
+test('a damaged, completed, stale or unverified make-up never resumes from storage',async()=>{
+  const {state,current,round}=await interrupted();
+  const [[key,value]]=current.storage;
+  const valid=JSON.parse(value);
+  assert.deepEqual(Object.keys(valid).sort(),['today','target','chapter','card','ids','indices','pos','results','hintUsed','hints','tries'].sort());
+  for(const patch of [{today:today-1},{target:today-1},{chapter:3},{pos:3},{results:[false,true,true]},
+    {tries:[3,2]},{indices:[0,1,99]},{ids:[1,1,1]},{card:0},{card:{toString:null}},{results:['yes',true]}]){
+    const client=fixture(new Map([[key,JSON.stringify({...valid,...patch})]]));
+    const panel=await dashboard(client,state);
+    assert.match(panel.actions[0].title,/^Make up /);
+    assert.equal(panel.lessons.length,0);
+  }
+  for(const patch of [{tries:{}},{cardReviews:{}},{recent:{[round.ids[0]]:88}}]){
+    const panel=await dashboard(fixture(new Map(current.storage)),{...state,...patch});
+    assert.match(panel.actions[0].title,/^Make up /);
+  }
+});
 
 test('one completed card cannot show an extra check-in beside the account receipts',async()=>{
   const {api,mount,refresh}=fixture();

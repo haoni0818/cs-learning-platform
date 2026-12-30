@@ -32,7 +32,9 @@
   }
   function save(){
     if(!persistent)return false;
-    return profiles.save(state);
+    const saved=profiles.save(state);
+    if(saved&&session?.catchUp)window.WeeklyGoal?.pause?.(session,state);
+    return saved;
   }
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
   const cases=window.CasePractice;
@@ -707,7 +709,7 @@
       for(const [known,text] of [[false,'Again'],[true,'Got it']]){
         button(row,known?'primary':'secondary',text,()=>{
           if(!row.isConnected)return;
-          if(session.catchUp&&session.day!==day())return home();
+          if(session.catchUp&&(session.day!==day()||session.catchUp.account!==window.ClassCloud?.code))return home();
           if(!rateCard(id,known,confidence)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
@@ -1569,11 +1571,13 @@
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
     if(profiles.cloud)window.WeeklyGoal?.mount(app.querySelector('.goal-week'),{
       today,state:plannedDay(today)?.scope||state,topics,add,button,openDay,home,lineIcon,available,
-      begin(catchUp){
+      begin(catchUp,progress){
         // Never replace a paused Daily three or store a catch-up under a
         // previous date. The receipt for that date is separate from practice.
         slot='catchUp';
-        session={catchUp,day:today,title:catchUp.title,cards:true,ids:[catchUp.card],pos:0,results:[],optional:true};
+        session=progress?{catchUp,day:today,title:catchUp.title,cards:false,ids:catchUp.ids,
+          variants:catchUp.variants,optional:true,...progress}:
+          {catchUp,day:today,title:catchUp.title,cards:true,ids:[catchUp.card],pos:0,results:[],optional:true};
         show();
       }
     });
@@ -2363,7 +2367,7 @@
       }
       if(existing&&session.reviewed){
         window.ReviewProgress.result(block,existing,{right,when,follow,used:session.hintUsed});
-      }else if(existing){
+      }else if(existing&&!session.catchUp){
         const note=session.optional?'Extra practice · Schedule unchanged':existing.due===null?'3 reviews passed':
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
@@ -2386,7 +2390,10 @@
     else if(origin?.id===id)add(question,'span','review-context',origin.number?
       'A new example on the same topic. Your homework mark stays the same.':'Your teacher recommended this skill after Week 1.');
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
-    else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
+    else if(session.catchUp){
+      if(pos===ids.length-1)add(question,'span','review-context',session.catchUp.target<session.day?
+        'Check this answer to finish your make-up.':'Check this answer to finish today’s check-in.');
+    }else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
     let a;
     if(choice){
@@ -2434,6 +2441,7 @@
         msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
         button(msg,'exit','Back to mistakes',backToMistakes);return;
       }
+      if(session.catchUp&&session.catchUp.account!==window.ClassCloud?.code)return home();
       if(session.catchUp&&session.day!==today){
         msg.textContent='A new day has started. Check your week on Today.';
         button(msg,'exit','Back to today',home);return;
@@ -2475,7 +2483,7 @@
         if(!dailyAnswers.has(session))dailyAnswers.set(session,[]);
         dailyAnswers.get(session)[pos]={id,index,answer,correct,hintUsed:session.hintUsed};
       }
-      if(daily){
+      if(daily||session.catchUp){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
         if(!pos&&session.target)session.history[pos].total=session.target;
