@@ -40,6 +40,7 @@ window.RouteTitles = (() => {
     bank: 'Question bank',
     insights: 'Class insights',
     verification: 'Verification',
+    aggregate: 'Aggregate',
     transfer: 'New questions',
     'daily-review': 'Daily three'
   };
