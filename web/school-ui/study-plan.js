@@ -844,6 +844,25 @@ window.StudyPlan=(()=>{
     }else add(box,'p','','No homework due.');
   }
   const mapButton=(host,cls,caption,act)=>button(host,caption,cls,act);
+  async function openNotes(node){
+    if(!window.TopicNotes||!masteryHost)return;
+    masteryHost.replaceChildren();
+    add(masteryHost,'p','mm-summary','Loading notes…');
+    try{
+      const data=await api('/v1/notes/'+node.chapter);
+      masteryHost.replaceChildren();
+      window.TopicNotes.render(masteryHost,data,{add,api,syllabus:node.name.split(' ')[0],
+        button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
+        stateLabel:window.MasteryMap.displayOf(node.state).label,
+        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
+        onPractice:()=>document.getElementById('paper-filter-link')?.click()});
+    }catch{
+      masteryHost.replaceChildren();
+      add(masteryHost,'p','mm-summary','Notes are not available for this chapter yet.');
+      button(masteryHost,'‹ Mastery map','sp-link',
+        ()=>{masteryPromise=null;masteryAt=0;loadMastery();});
+    }
+  }
   function loadMastery(){
     if(!window.MasteryMap)return null;
     if(masteryPromise&&Date.now()-masteryAt<60000)return masteryPromise;
@@ -856,7 +875,9 @@ window.StudyPlan=(()=>{
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
           // Drilldown: AS topic focuses Today's practice on it; A2
           // sections have no practice entry yet, so they stay labels.
-          onPickTopic:(node,probe)=>{if(probe)return node.chapter<=12;
+          onPickTopic:(node,probe)=>{
+            if(probe)return node.chapter<=12||node.chapter===15;
+            if(node.chapter===15)return openNotes(node);
             returnToFocus(node.name);}});
       }
       return masteryModel;
