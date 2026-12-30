@@ -689,7 +689,7 @@ test('a released mark on a registered preset reaches its real Daily selector wit
     const preset=teacher.window.WeeklyCodeBank.get(course,key);
     await release(3,1,true,preset);
     const rows=await api.dailyReview(dailyDay);
-    assert.deepEqual(copy(rows),[{key,week:3,number:1,returnedDay:dailyDay-1}]);
+    assert.deepEqual(copy(rows),[{key,week:3,number:1,submittedDay:dailyDay-12,returnedDay:dailyDay-1}]);
     const state={days:[],sessions:{},chapter:g12?3:undefined};
     const plan={ids:g12?[60,92,337]:[5,7,4],due:[],pick:null};
     const topics=Array.from({length:90},()=>({skills:Array.from({length:4},()=>({
@@ -712,7 +712,7 @@ test('Daily reuses Today receipts, projects the last three weeks including close
     pupil.cloud.weekly('g11').dailyReview(dailyDay)]);
   assert.deepEqual(copy(home.sheets.map(s=>s.week)),[4]);
   assert.deepEqual(copy(first),[[5,1],[3,2],[4,7]].map(([week,age])=>
-    ({key:'signed1',week,number:1,returnedDay:dailyDay-age})));
+    ({key:'signed1',week,number:1,submittedDay:dailyDay-12,returnedDay:dailyDay-age})));
   assert.deepEqual(other,first);
   assert.equal(matched.length,6);
   assert(matched.every(([c,text])=>c==='g11'&&['Exact prompt','Other prompt'].includes(text)));
@@ -753,7 +753,7 @@ test('Daily blocks superseded or ambiguous feedback and cannot finish after sign
   const {api,db,pupil,release,uid,batches,pathOf,engine}=await reviewClass(2);
   const s=await release(2);
   const result=await api.dailyReview(dailyDay);
-  assert.deepEqual(copy(result),[{key:'limits1',week:2,number:1,returnedDay:dailyDay-1}]);
+  assert.deepEqual(copy(result),[{key:'limits1',week:2,number:1,submittedDay:dailyDay-12,returnedDay:dailyDay-1}]);
   const base=pathOf(2);
   for(const alter of [
     rows=>rows.slice(1),
