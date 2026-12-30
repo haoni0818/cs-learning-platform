@@ -114,7 +114,7 @@ test('Today gives current weekly work priority in both response orders and keeps
   const main=guest.slice(start,end);
   for(const order of [['week1','weekly'],['weekly','week1']]){
     const window={};vm.runInNewContext(engine,{window});
-    window.TodayTask.render=()=>({dataset:{},isConnected:true,contains:()=>false,replaceWith(){}});
+    window.TodayTask.render=()=>({dataset:{},isConnected:true,querySelector:()=>null,contains:()=>false,replaceWith(){}});
     const context={window,done:true,today:10,planToday:null,state:{days:[10],sessions:{},tries:{}},
       personalDue:()=>[],nextReviewCheck:()=>null,recapRows:()=>[],plannedDay:()=>null,todayCard:()=>({done:true}),
       cardPlan:()=>({ready:[]}),sceneProgress:()=>({}),document:{createElement(){}},app:{append(){}}};

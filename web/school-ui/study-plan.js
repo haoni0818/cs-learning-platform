@@ -952,6 +952,7 @@ window.StudyPlan=(()=>{
     if(openedDay)dayDetail();
     const focused=view.contains(document.activeElement)?document.activeElement:null;
 
+    const previousTask=queue.querySelector('.tt-card');
     queue.replaceChildren();side.replaceChildren();
     view.querySelector('.sp-main > .sp-self')?.remove();
     if(status){
@@ -1132,6 +1133,9 @@ window.StudyPlan=(()=>{
     if(path?.focus)window.ClassRelay.entry(side);
     extra();
     side=previousSide;
+    const currentTask=queue.querySelector('.tt-card');
+    if(previousTask&&currentTask)window.TodayTask.restoreQueue(currentTask,previousTask,focused);
+    if(focused&&previousTask?.contains(focused))return;
     if(focused?.matches('.tf-select')){
       view.querySelector('.tf-select')?.focus({preventScroll:true});
     }else if(focused?.matches('.sp-self>summary,.sp-connections>summary')){

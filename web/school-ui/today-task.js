@@ -124,6 +124,47 @@ window.TodayTask=(()=>{
   // privacy review enables collection.
   const METRIC_TASK={homework:'homework',followup:'correction',
     verification:'delayed_check',daily:'daily',cards:'flashcards',explore:'other'};
+  // Only the planner chooses the main task. Keep the next recommendation
+  // and the outstanding daily card one tap away even with a long backlog.
+  function queueLists(card,rows,add){
+    const next=add(card,'ul','tt-next');
+    if(rows.length<=2)return ()=>next;
+    const goal=rows.find(row=>row.kind==='cards'&&row.id==='goal-card');
+    const pinned=goal&&goal!==rows[0]?goal:rows[1];
+    const folded=rows.filter(row=>row!==rows[0]&&row!==pinned);
+    const kinds={homework:'homework',followup:'feedback',verification:'checks',
+      cards:'cards',explore:'practice'};
+    const names=[...new Set(folded.map(row=>kinds[row.kind]))];
+    const more=add(card,'details','tt-more');
+    const summary=add(more,'summary','tt-more-toggle');
+    add(summary,'strong','','More ('+folded.length+')');
+    add(summary,'span','',names.join(' · '));
+    const rest=add(more,'ul','tt-next');
+    return row=>row===rows[0]||row===pinned?next:rest;
+  }
+  // An async homework response can move the focused task between the
+  // main action, preview and disclosure. Never redirect Enter to a new task.
+  function restoreQueue(card,previous,focused){
+    if(!card||!previous)return;
+    const disclosure=card.querySelector('.tt-more');
+    if(disclosure&&previous.querySelector('.tt-more')?.open)disclosure.open=true;
+    if(!focused||!previous.contains(focused))return;
+    let same;
+    if(focused.matches('.tt-more-toggle'))same=disclosure?.querySelector('summary');
+    else if(focused.dataset.kind){
+      same=[...card.querySelectorAll('button')].find(b=>b.dataset.kind===focused.dataset.kind&&
+        (focused.dataset.task!=null?b.dataset.task===focused.dataset.task:
+          b.dataset.task==null&&b.textContent===focused.textContent));
+    }
+    if(same){
+      const parent=same.closest('details.tt-more');
+      if(parent&&!same.matches('.tt-more-toggle'))parent.open=true;
+    }else{
+      same=card.querySelector('.tt-title');
+      same.tabIndex=-1;
+    }
+    same.focus({preventScroll:true});
+  }
   function render(host,result,onOpen,options={}){
     // A re-plan of the same Today view (async homework arriving) is
     // not a new view for metrics.
@@ -155,10 +196,11 @@ window.TodayTask=(()=>{
     const prefix=extra(p)?'Optional':STATE_COPY[result.state]?.prefix||'Now';
     add(card,'p','tt-kicker',prefix+
       (result.progress?' · '+result.progress:''));
-    add(card,'h2','tt-title',p.title);
+    const heading=add(card,'div','tt-heading');
+    add(heading,'h2','tt-title',p.title);
+    add(heading,'span','tt-eta','About '+p.etaMinutes+' min');
     add(card,'p','tt-reason',extra(p)&&typeof p.reason==='string'?p.reason.replace(/^Optional review · /,''):p.reason);
     const meta=add(card,'p','tt-meta');
-    add(meta,'span','tt-eta','About '+p.etaMinutes+' min');
     add(meta,'span','tt-verify',p.verify);
     const cta=add(card,'button','tt-cta',p.cta);
     cta.type='button';cta.dataset.kind=p.kind;
@@ -168,9 +210,9 @@ window.TodayTask=(()=>{
     if(result.secondary.length){
       const onlyExtras=result.secondary.every(extra);
       add(card,'h3','tt-next-head',onlyExtras?(extra(p)?'More practice':'Optional practice'):'Up next');
-      const list=add(card,'ul','tt-next');
+      const listFor=queueLists(card,result.secondary,add);
       for(const item of result.secondary){
-        const li=add(list,'li','');
+        const li=add(listFor(item),'li','');
         const b=add(li,'button','tt-next-item');
         b.type='button';b.dataset.kind=item.kind;
         if(item.id!=null)b.dataset.task=item.id;
@@ -178,16 +220,16 @@ window.TodayTask=(()=>{
         const title=!onlyExtras&&extra(item)?'Optional · '+item.title:item.title;
         add(words,'strong','',title);
         add(words,'small','',item.reason);
-        add(b,'small','tt-next-eta','About '+item.etaMinutes+' min');
-        b.setAttribute('aria-label',title+'. '+item.reason);
+        add(b,'small','tt-next-eta',item.etaMinutes+' min');
+        b.setAttribute('aria-label',title+'. '+item.reason+' · About '+item.etaMinutes+' min');
         b.onclick=()=>{window.CSMetrics?.firstAction();onOpen(item,b);};
       }
     }
     if(result.deferred){
-      add(card,'p','tt-deferred',result.deferred+' more check'+(result.deferred===1?'':'s')+
-        ' outside today’s suggested set.');
+      add(card,'p','tt-deferred',result.deferred+' check'+(result.deferred===1?'':'s')+
+        ' outside today’s plan.');
     }
     return card;
   }
-  return {plan,render,dailyState,PRIORITY,DUE_CAP};
+  return {plan,render,restoreQueue,dailyState,PRIORITY,DUE_CAP};
 })();

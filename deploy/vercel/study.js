@@ -2078,12 +2078,7 @@
           const focused=mainCard.contains(document.activeElement)?
             document.activeElement:null;
           mainCard.replaceWith(card);
-          if(focused){
-            const same=[...card.querySelectorAll('button')].find(x=>
-              x.dataset.kind===focused.dataset.kind&&
-              x.dataset.task===focused.dataset.task);
-            (same||card.querySelector('.tt-cta'))?.focus({preventScroll:true});
-          }
+          window.TodayTask.restoreQueue(card,mainCard,focused);
         }else app.append(card);
         mainCard=card;
       };
