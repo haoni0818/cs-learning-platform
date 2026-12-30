@@ -47,6 +47,10 @@ window.WeeklyEditor=(()=>{
     (window.PythonEditor?.get(input)||input).focus();
   }
 
+  function originalTask(task){
+    if(!task||P.match('g12',task.prompt)!==task)return;
+    return window.OOPTasks?.find(t=>t.id===task.id&&t.tests===task.tests&&t.starter===task.starter);
+  }
   function create(active,pythonProgress){
     let running=null,saving=false;
     const editors=[];
@@ -60,8 +64,8 @@ window.WeeklyEditor=(()=>{
     // The weekly client recognises only the full published G12 prompt.
     // Only its registered clone shares its checks with a Paper 4 task.
     function practice(host,input,task,insert,{key,pristine=false,firstDraft=false}={}){
-      if(!pythonProgress||!key||!task||P.match('g12',task.prompt)!==task)return;
-      const original=window.OOPTasks?.find(t=>t.id===task.id&&t.tests===task.tests&&t.starter===task.starter);
+      if(!pythonProgress||!key)return;
+      const original=originalTask(task);
       if(!original)return;
       const row=add(host,'div');
       input.parentElement?.before?.(row);
@@ -290,5 +294,5 @@ window.WeeklyEditor=(()=>{
       confirm(answers){for(const editor of editors)editor.confirm?.(answers[editor.index]);}
     };
   }
-  return Object.freeze({create});
+  return Object.freeze({create,originalTask});
 })();
