@@ -490,7 +490,18 @@
       m.quickPassed===undefined&&(source===undefined||
         root.GuestRecall.sameOperation?.(id,source,m.index)!==false));
   }
-  const currentMastery=(state,id,source)=>mastered(state,id,source)&&!pendingCheck(state,id,source);
+  // Practice wins still retire a skill from mixed practice. As on the map,
+  // a new miss needs its first independent review before showing mastery.
+  function currentMastery(state,id,source){
+    if(!mastered(state,id,source)||pendingCheck(state,id,source))return false;
+    const head=entry(state,id);
+    if(!head)return true;
+    const pending=row=>row.stage===0&&row.due!=null&&(source===undefined||
+      root.GuestRecall.sameOperation?.(id,source,row.sourceItem)!==false);
+    // Only the scheduler can validate and reorder other operations.
+    const clean=head.others&&root.GuestRecall.cleanReview?.(state,id);
+    return !pending(clean||head)&&!clean?.others?.some(pending);
+  }
 
   function book(state, day) {
     const rows = queue(state, day);

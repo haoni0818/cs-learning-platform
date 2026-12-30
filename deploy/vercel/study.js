@@ -297,7 +297,7 @@
     const today=day();
     if(renderedDay!==today)home();
     const upcoming=followRows().concat(reviewRows())
-      .filter(row=>currentSkill(row.id)&&row.status!=='kept'&&!mastered(row.id))
+      .filter(row=>currentSkill(row.id)&&row.status!=='kept')
       .map(row=>({name:operationTitle(row.id,state.reviews?.[row.id]?.sourceItem),due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
@@ -2132,12 +2132,23 @@
   }
   const dueNow=()=>followRows().concat(reviewRows()).filter(r=>r.status==='due');
   function personalDue(today,ready=dueNow(),scope=state){
-    const rows=ready.filter(r=>inCourse(scope,r.id)&&!mastered(r.id));
+    // Three immediate wins retire ordinary rotation, but cannot prove
+    // delayed recall. Keep each check until the scheduler closes it.
+    const rows=ready.filter(r=>inCourse(scope,r.id));
     return window.PersonalReview?.order(scope,today,rows)??rows;
   }
   function pendingReview(run,id,today){
     return run?.day===today&&!run.cards&&!run.optional&&run.scheduled?.includes(id)&&
       run.ids[run.pos]===id&&run.results.length===run.pos;
+  }
+  // Keep a question already on screen in its original session. A second
+  // attempt would have a different draft key and could count a hint twice.
+  function openPracticeSlot(id,today){
+    if(!Number.isInteger(id))return;
+    const key='skills-'+Math.floor(id/4),run=state.sessions?.[key];
+    if(run?.day!==today||run.cards||run.optional||run.ids?.[run.pos]!==id||
+       run.results?.length!==run.pos||!Number.isInteger(run.item))return;
+    return key;
   }
   // A review opened from a row can also be in the next batch. Only take
   // it when the batch actually reaches it, before choosing a new variant.
@@ -2156,6 +2167,8 @@
   }
   function startDueCheck(id,today){
     if(day()!==today||!personalDue(today).some(r=>r.id===id))return home();
+    const practice=openPracticeSlot(id,today);
+    if(practice&&pendingReview(state.sessions[practice],id,today))return start(practice);
     // Reuse a scheduled prompt already on screen, including its hint history.
     for(const key of ['single','scheduled']){
       const run=state.sessions[key];
@@ -2219,11 +2232,13 @@
     // for breadth and never schedule a waiting review early.
     const planned=extra?null:plannedDay(today),scope=planned?.scope||state;
     ready=extra?ready.filter(r=>currentSkill(r.id)&&!mastered(r.id)):personalDue(today,ready,scope);
+    ready=ready.filter(r=>!openPracticeSlot(r.id,today));
     const rows=reviewRows();
     const {work,regular,due}=dueSet(extra?ready.filter(r=>Number.isInteger(r.id)):ready,extra?0:2);
     const offset=extra?1+(state.tries.bonus||0):0;
-    const cycle=scope.chapter?networks.cycle(scope,today+offset,extra):
+    const rotation=scope.chapter?networks.cycle(scope,today+offset,extra):
       Array.from({length:24},(_,n)=>((today+offset)*3+n)*7%24);
+    const cycle=rotation.filter(id=>!openPracticeSlot(id,today));
     const active=new Set(rows.filter(r=>r.status!=='kept').map(r=>r.id));
     // Never pad a shorter round with mastered or not-yet-due skills.
     const pool=cycle.filter(id=>!active.has(id));
@@ -2252,7 +2267,9 @@
     }
     // Both the preview and the live round reserve teacher feedback and
     // scheduled checks before selecting a weak skill from this chapter.
-    const quick=extra?undefined:window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill,topics,planned});
+    // A waiting operation blocks ordinary rotation. A different operation
+    // in the same skill can still have a chapter check due this week.
+    const quick=extra?undefined:window.PersonalReview?.personalise({state:scope,today,ids,due,pool:cycle,pick,skip:work?.skill,topics,planned});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
     return {ids,due,pick,number,focus,lesson,quick,paper,index};
@@ -2268,7 +2285,9 @@
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
     if(key==='single'&&scheduled.length){
-      for(const name of ['scheduled','single']){
+      const practice=openPracticeSlot(ids[0],day());
+      for(const name of ['scheduled','single','daily',practice]){
+        if(!name)continue;
         if(pendingReview(state.sessions[name],ids[0],day()))return start(name);
       }
     }
@@ -2367,8 +2386,10 @@
       rebuildSession(key,ids,'Extra practice',due,false,true);return;
     }
     if(key==='scheduled'){
-      const {due:ids}=dueSet(fromToday?personalDue(today):dueNow(),3);
+      const rows=fromToday?personalDue(today):dueNow();
+      const {due:ids}=dueSet(rows.filter(r=>!openPracticeSlot(r.id,today)),3);
       if(ids.length)rebuildSession(key,ids,'Mistake review',ids);
+      else if(rows.length&&openPracticeSlot(rows[0].id,today))start(openPracticeSlot(rows[0].id,today));
       else home();
       return;
     }
@@ -2747,6 +2768,9 @@
     if(staleReview||!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
+      if(slot==='daily'&&!scheduled&&!session.catchUp&&!follow&&!fromCheck){
+        session.item=window.PersonalReview?.afterHint?.(state,id,day(),skill.items,session.item)??session.item;
+      }
       if(topicRun&&!scheduled)session.item=window.ChapterReview.practiceIndex(state,id,day(),topics,session.item);
       if(staleReview){
         (session.variants??={})[id]=session.item;
