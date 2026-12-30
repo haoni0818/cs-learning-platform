@@ -2418,6 +2418,8 @@
           rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled,
             Number.isInteger(next)?{[r.id]:next}:undefined);
         });
+        if(r.status!=='due'&&misses.length===1&&r.retry===misses[0].index)
+          b.classList.add('book-single-retry');
         b.setAttribute('aria-label',b.textContent+' · '+label);
         if(misses.length)missedExamples(row,r.id,misses);
       }
