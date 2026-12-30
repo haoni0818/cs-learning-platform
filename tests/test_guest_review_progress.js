@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
-function load(sameOperation,pendingCheck){
-  const window={GuestRecall:{target:3,wins:(state,id)=>state.skillWins[id],sameOperation,pendingCheck}};
+function load(sameOperation,pendingCheck,currentMastery){
+  const window={GuestRecall:{target:3,wins:(state,id)=>state.skillWins[id],sameOperation,pendingCheck,currentMastery}};
   vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/review-progress.js'),'utf8'),{window});
   return window.ReviewProgress.mastery;
 }
@@ -23,6 +23,17 @@ test('only wins for the operation just answered can produce a progress or master
 test('an unverified chapter miss takes priority over an old mastery celebration',()=>{
   const mastery=load(undefined,(_,id,index)=>id===1&&index===3);
   assert.match(mastery({skillWins:{1:[0,1,2]}},1,3),/later check/);
+});
+
+test('three wins on one question type cannot retire a skill with another check pending',()=>{
+  const state={skillWins:{3:[1,2,3]},pending:16};
+  const mastery=load((id,a,b)=>(a<16)===(b<16),
+    (s,id,index)=>s.pending===index,
+    (s,id,index)=>id===3&&(index!==undefined||s.pending===undefined));
+  assert.equal(mastery(state,3,3),undefined);
+  assert.match(mastery(state,3,16),/later check/);
+  delete state.pending;
+  assert.match(mastery(state,3,3),/^Mastered/);
 });
 
 test('a single-operation bank needs no operation classifier',()=>{

@@ -33,8 +33,12 @@ window.ReviewProgress = (() => {
     if(recall.pendingCheck?.(state,id,index))
       return 'Correct today. A later check on a different question is still due.';
     const wins=recall.wins(state,id).filter(i=>recall.sameOperation?.(id,index,i)!==false);
-    if(wins.length===recall.target)
+    if(wins.length===recall.target){
+      // The message promises that the whole skill will leave mixed practice.
+      // A different question type may still need a later check.
+      if(recall.currentMastery?.(state,id)===false)return;
       return 'Mastered · This skill leaves mixed practice. You can still choose it yourself.';
+    }
     // A capped, mixed history may not include this answer. Do not imply
     // that it advanced the count when there is no recorded win for it.
     if(wins.includes(index))
