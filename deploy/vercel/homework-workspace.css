@@ -191,7 +191,7 @@ body:has(.hw-question-head) header nav{min-height:58px}
   overflow:auto;scrollbar-width:none;scroll-margin:14px;white-space:pre-wrap;overflow-wrap:anywhere
 }
 .hw-paper-grid .hw-writes textarea.hw-long{box-shadow:inset 0 -2px #b27813}
-.hw-paper-grid .hw-writes .hw-current-blank:not(:focus){outline:2px solid #09735d;outline-offset:1px}
+.hw-paper-grid .hw-writes textarea.hw-current-blank:not(:focus){outline:2px solid #09735d;outline-offset:1px}
 .hw-paper-grid .hw-writes textarea.hw-ink:focus{
   --active-width:max(var(--w),min(240px,96cqw));
   z-index:3;outline:2px solid #1876b2;outline-offset:0;background:#fafdfffa;box-shadow:0 3px 12px #104f8124;

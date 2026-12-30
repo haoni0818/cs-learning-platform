@@ -281,9 +281,20 @@ window.PaperParts=(()=>{
       }catch{}
     }
     return {
-      updated(value){
+      updated(value,replace=false){
+        const previous=marker;
         marker=fingerprint(value);
-        if(!value){latest++;reset=true;map.clear();return;}
+        if(!value||replace){
+          const seq=++latest;
+          reset=true;map.clear();
+          return previous.then(token=>{
+            if(!token||seq!==latest)return;
+            try{
+              const store=window.sessionStorage;
+              if(JSON.parse(store.getItem(key))?.token===token)store.removeItem(key);
+            }catch{}
+          });
+        }
         return persist();
       },
       forQuestion(n){
