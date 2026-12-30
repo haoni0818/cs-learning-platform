@@ -37,7 +37,7 @@ Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit 
 
 ## Practice behaviour
 
-Paper 3 theory spans 18 skills. Each skill keeps its four original prompts at indices 0–3. The three later groups repeat those operations in order with new examples. A wrong answer can lead to a short, unscored check. A later review must still test the original operation on a different example.
+Paper 3 theory spans 18 skills. Programming adds nine more. Each skill keeps its four original prompts at indices 0–3. Four later groups repeat those operations in order with new examples. The last group at 16–19 gives students a spare attempt when they need a hint. A wrong answer can lead to a short, unscored check. A later review must still test the original operation on a different example.
 
 - The public bank uses a stable skill ID for each operation. Three different examples correct without hints retire that skill from new mixed rounds. Existing verified review evidence can count. Opening a solution, repeating a credited example or rating a card adds no credit. A miss in a newly checked practice question reopens that skill. Students can also open **Mastered skills** themselves.
 - A short daily round records its actual size. A day without suitable questions earns no automatic check-in. Already started rounds, submitted papers, assigned follow-ups and their corrections retain their original identifiers.

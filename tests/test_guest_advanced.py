@@ -21,7 +21,7 @@ class PublicAdvanced(unittest.TestCase):
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
                 items = skill["items"]
-                count = 16 if n >= 9 else 4
+                count = 20 if n >= 9 else 4
                 self.assertEqual(len(items), count)
                 self.assertEqual(len({q["prompt"] for q in items}), count)
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
@@ -39,14 +39,14 @@ class PublicAdvanced(unittest.TestCase):
                 for start in range(0, count, 4):
                     self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items[start:start + 4]))
                 if n >= 9:
-                    self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [5, 5, 6])
+                    self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [6, 7, 7])
                     for i in range(4):
                         self.assertEqual({q["key"] for q in items[i::4]}, {0, 1, 2})
                     for i, q in enumerate(items[4:], 4):
                         self.assertEqual(q["parallelOf"], i % 4)
                         self.assertNotEqual(q["key"], items[i - 4]["key"])
                         self.assertNotEqual(q["challengeHint"], q["hint"])
-        self.assertEqual(len(checks), 540)
+        self.assertEqual(len(checks), 648)
 
     def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
         bank = public_topics()
@@ -62,6 +62,10 @@ class PublicAdvanced(unittest.TestCase):
 
     def test_g12_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
+        for topic in topics[9:]:
+            for skill in topic["skills"]:
+                del skill["items"][16:]
+        self.assertEqual(digest(topics), "0d63477f08634f1772c5600cb16bbf41bccb88023770d9cd564c85eb2809b35e")
         for topic in topics[9:15]:
             for skill in topic["skills"]:
                 del skill["items"][4:]

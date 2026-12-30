@@ -9,7 +9,7 @@ const {execFileSync} = require('node:child_process');
 const root = path.join(__dirname,'..');
 const [first,choices] = JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',[
   '-B','-c','import json; from scripts.build_vercel import bank; from scripts.guest_advanced import public_topics; print(json.dumps([bank()["topics"], public_topics()]))',
-],{cwd:root,encoding:'utf8'}));
+],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024}));
 const window = {};
 for(const module of ['networks','recall','week-one','transfer','follow-up','card-plan',
   'first-steps','topic-plan','marks','week-insight','challenge']) {
@@ -102,16 +102,16 @@ test('all G12 choices share both hint styles with no sender fields and retain va
     for(let j=0;j<4;j++){
       assert.ok(StudyMarks.toggle(state,{kind:'card',id:10*i+j}));
       const skill=4*i+j;
-        const ref={kind:'practice',id:skill,index:15};
+      const ref={kind:'practice',id:skill,index:19};
       if(j===3){
         assert.equal(StudyMarks.toggle(state,ref),false);
         assert.equal(PeerQuestion.url({skill,index:0,style:0}),null);
         continue;
       }
       assert.ok(StudyMarks.toggle(state,ref));
-        for(let index=0;index<16;index++){
+      for(let index=0;index<20;index++){
         const item=topics[i].skills[j].items[index];
-          const related=[0,4,8,12].map(n=>n+index%4);
+        const related=[0,4,8,12,16].map(n=>n+index%4);
         assert.deepEqual([...PeerQuestion.options(topics,skill,index)],related.filter(n=>n!==index));
         for(const style of [0,1]){
           const hash='#challenge/2/'+skill+'/'+index+'/'+style;
@@ -128,9 +128,9 @@ test('all G12 choices share both hint styles with no sender fields and retain va
       }
     }
   }
-  assert.equal(hints.size,432);
+  assert.equal(hints.size,540);
   assert.equal(StudyMarks.list(state).length,63);
-  for(const suffix of ['1/60/0/0','3/60/0/0','2/96/0/0','2/82/16/1','2/82/0/2']){
+  for(const suffix of ['1/60/0/0','3/60/0/0','2/96/0/0','2/82/20/1','2/82/0/2']){
     assert.equal(PeerQuestion.parse(topics,'#challenge/'+suffix),null);
   }
   for(const suffix of ['1/23/15/0','2/24/0/1','2/58/3/1'])assert.ok(PeerQuestion.parse(topics,'#challenge/'+suffix));
