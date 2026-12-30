@@ -856,11 +856,13 @@ window.StudyPlan=(()=>{
       const data=await api('/v1/notes/'+node.chapter);
       masteryHost.replaceChildren();
       const asTopics=node.chapter<=12?(masteryModel?.nodes||[node]).filter(n=>n.chapter===node.chapter)
-        .map(n=>({id:n.name,label:window.CardStudio.label(n.name),state:window.MasteryMap.displayOf(n.state).label})):undefined;
+        .map(n=>({id:n.name,label:window.CardStudio.label(n.name),state:window.MasteryMap.displayOf(n.state).label,
+          evidence:n.state})):undefined;
       window.TopicNotes.render(masteryHost,data,{add,api,syllabus:node.name.split(' ')[0],
         topics:asTopics,initialTopic:node.name,
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
+        state:node.state,
         onBack:()=>{notesOpen=false;masteryPromise=null;masteryAt=0;loadMastery();},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section

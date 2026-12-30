@@ -347,6 +347,7 @@ async def ui_asset(asset: str):
         'mastery-map.js':'text/javascript','mastery-map.css':'text/css',
         'confusable.js':'text/javascript','confusable.css':'text/css',
         'notes.js':'text/javascript','notes.css':'text/css',
+        'worked-example.js':'text/javascript','worked-example.css':'text/css',
         'today-task.js':'text/javascript','today-task.css':'text/css',
         'evidence-signal.js':'text/javascript','evidence-signal.css':'text/css','metrics.js':'text/javascript',
     }

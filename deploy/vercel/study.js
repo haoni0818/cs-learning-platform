@@ -2357,8 +2357,31 @@
     marks().mount(kicker,savedRef(id,index));
     const pendingHint=state.reviewHints?.[id];
     if(scheduled&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
+    // Worked-example layers: teach a new skill before testing it, fade
+    // the scaffold as evidence grows. Never before a scheduled review
+    // (that check must stay independent), a peer/saved/follow-up item
+    // (assessed is false there) or the guided first daily round, and
+    // never while a review of this skill is due or waiting: examples
+    // come from the same variant pool, so showing one could expose
+    // the upcoming independent check. The example is a different item
+    // from the same skill and viewing it is not a hint on this question.
+    const reviewPending=current&&(current.status==='due'||
+      current.status==='waiting');
+    if(assessed&&!scheduled&&!reviewPending&&results.length===pos&&
+      !session.scheduled?.includes(id)&&focus?.id!==id&&
+      !(slot==='daily'&&state.guide==='daily')&&
+      window.WorkedExample&&window.MasteryMap&&!window.WorkedExample.reserved(state.sessions,slot,id)){
+      const level=window.WorkedExample.levelFor(
+        window.MasteryMap.guestSkill(state,id,recall).state);
+      const picked=window.WorkedExample.pickExample(skill.items,index);
+      if(picked)window.WorkedExample.render(question,{level,
+        example:picked.item,add,terms,
+        button:(host,label,cls,fn)=>button(host,cls,label,fn),
+        formatAnswer:example=>coach.display(example,example.answer)});
+    }
     terms(add(question,'h2'),item.prompt);
     function feedback(answer,code){
+      question.querySelector('.we-card')?.remove();
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
       if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,button,terms});

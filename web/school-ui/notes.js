@@ -5,7 +5,7 @@
 // only after attempting), then practice. Data comes from the
 // authenticated school API only; nothing here ships to guests.
 window.TopicNotes=(()=>{
-  function render(host,data,{add,button,api,onPractice,onBack,stateLabel,syllabus,topics,initialTopic}={}){
+  function render(host,data,{add,button,api,onPractice,onBack,stateLabel,state,syllabus,topics,initialTopic}={}){
     const normalized=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
     const exact=section=>topics?.filter(t=>t.label&&normalized(t.label)===normalized(section.title))||[];
     const wrap=add(host,'div','topic-notes');
@@ -87,9 +87,47 @@ window.TopicNotes=(()=>{
         if(card.refs)add(box,'p','tn-refs',card.refs);
       }
       // 3. Worked example, then self-check: attempt first, reveal after.
+      // Scaffold fades with the topic's evidence state (WorkedExample):
+      // unseen reads the full example, learning completes its final
+      // step, mastered finds it folded behind the self-check.
       const check=add(page,'section','tn-check');
       add(check,'h4','','Example & self-check');
-      section.examples.forEach(text=>add(check,'p','tn-example',text));
+      const layers=window.WorkedExample;
+      // Use the selected AS topic's own evidence. Only the initially
+      // requested A2 section has a known state here.
+      const level=layers?layers.levelFor(
+        topics?target?.evidence:section.syllabus===syllabus?state:undefined):'worked';
+      if(layers&&section.examples.length)
+        add(check,'p','tn-layer-note',layers.LEVELS[level].note);
+      if(level==='independent'&&section.examples.length){
+        const fold=add(check,'details','tn-fold tn-examples-folded');
+        add(fold,'summary','','Worked examples (optional)');
+        section.examples.forEach(text=>add(fold,'p','tn-example',text));
+      }else if(level==='completion'){
+        section.examples.forEach((text,i)=>{
+          const masked=i===0&&layers?layers.maskLastStep(text):null;
+          if(!masked){
+            const fold=add(check,'details','tn-fold');
+            add(fold,'summary','','Worked example');
+            add(fold,'p','tn-example',text);
+            return;
+          }
+          const box=add(check,'div','tn-example tn-completion');
+          add(box,'p','',masked.shown);
+          add(box,'p','tn-blank','Final step: ____________________');
+          const input=add(box,'textarea','tn-attempt');
+          input.placeholder='Write the final step…';
+          input.setAttribute('aria-label','Your final step for the example');
+          const reveal=button(box,'Reveal final step','tn-reveal',()=>{
+            if(!input.value.trim()){input.focus();
+              input.placeholder='Write something first — even a guess.';return;}
+            const shown=add(box,'p','tn-answer',masked.hidden);
+            shown.setAttribute('tabindex','-1');
+            input.disabled=true;reveal.remove();
+            shown.focus({preventScroll:true});
+          });
+        });
+      }else section.examples.forEach(text=>add(check,'p','tn-example',text));
       // Attempt first, then reveal: the answer is never in the page
       // payload; the server releases it only with a written attempt
       // (same rule for watch-out cards and retrieval checks).
