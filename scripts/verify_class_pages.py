@@ -15,7 +15,7 @@ from scripts.build_class_pages import SITE, PUBLISHED, asset_url
 
 
 FILES = PUBLISHED - {'.nojekyll'}
-ASSETS = {'study.css', 'recall.js', 'study.js', 'cloud.js'}
+ASSETS = {'study.css', 'course.js', 'recall.js', 'study.js', 'cloud.js'}
 LIMIT = 8 * 1024 * 1024
 
 

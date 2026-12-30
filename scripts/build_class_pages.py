@@ -1,5 +1,6 @@
 """Build the class site with an explicit public Firebase Web configuration."""
 import argparse
+from base64 import b64encode
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ if not __package__:
 
 from scripts import build_class_board, build_cloud_teacher, build_pages, exam_review, paper_card_pack, p3_round_pack
 
-PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html'}
+PUBLISHED = build_pages.PUBLISHED | {'cloud.js', 'teacher.html', 'board.html', 'course.js'}
 PROJECT = 'cs9618-feedback-7i6ef1'
 SITE = 'learn9618'
 CONNECT = ('https://identitytoolkit.googleapis.com https://firestore.googleapis.com '
@@ -22,6 +23,61 @@ def asset_url(site, name):
     # A teacher-only edit must not invalidate the student question bank.
     fingerprint = sha256((site / name).read_bytes()).hexdigest()[:12]
     return f'./{name}?v={fingerprint}'
+
+
+def separate_course(site):
+    script = site / 'recall.js'
+    bundle = script.read_bytes()
+    marker = build_pages.build_vercel.COURSE_END
+    if bundle.count(marker) != 1:
+        raise ValueError('Expected a single public lesson bundle')
+    course, app = bundle.split(marker)
+    if b'window.GuestNetworks=' not in course or b'root.GuestRecall =' not in app:
+        raise ValueError('Review lesson and profile initialisation order')
+    (site / 'course.js').write_bytes(course)
+    # Defer preserves script order. Never restore or rewrite a profile if
+    # the lesson identities are missing, even on a failed integrity check.
+    script.write_bytes(b"'use strict';\nif(window.GuestNetworks){\n" + app + b"\n}\n")
+    integrity = b64encode(sha256(course).digest()).decode('ascii')
+    return f'<script src="{asset_url(site, "course.js")}" id="lesson-bank" integrity="sha256-{integrity}" defer></script>'
+
+
+STARTUP = """'use strict';
+if(!window.GuestNetworks||!window.GuestRecall){
+  const host=document.getElementById('app');
+  document.getElementById('profile').hidden=true;
+  document.getElementById('storage').hidden=true;
+  const title=document.createElement('h1'),note=document.createElement('p'),retry=document.createElement('button');
+  title.textContent='Could not load the practice questions';
+  note.textContent='Your saved work is unchanged. Check your connection and try again.';
+  retry.textContent='Reload';
+  retry.type='button';
+  retry.className='primary';
+  retry.onclick=async()=>{
+    if(retry.disabled)return;
+    retry.disabled=true;
+    retry.textContent='Reloading…';
+    // A regular reload can reuse an invalid response from the HTTP cache.
+    // Refresh that one pinned static script. The new page will also get
+    // the current manifest if a new version was deployed while offline.
+    const bank=document.getElementById('lesson-bank');
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try{
+      if(!window.GuestNetworks&&bank?.integrity){
+        const r=await fetch(bank.src,{cache:'reload',mode:'same-origin',integrity:bank.integrity,
+          credentials:'same-origin',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
+        if(r.ok)await r.arrayBuffer();
+      }
+    }catch{}finally{
+      clearTimeout(timer);
+      location.reload();
+    }
+  };
+  host.replaceChildren(title,note,retry);
+  host.focus();
+}else{
+"""
 
 
 def build(out, config, *, school_marking=False):
@@ -62,10 +118,12 @@ def build(out, config, *, school_marking=False):
     html = build_pages._replace(html, '<script src="./study.js',
                                 '<script src="./cloud.js?v=' + original + '" defer></script>\n<script src="./study.js')
     # Fingerprint only static public files. Authenticated reads bypass this path.
+    course = separate_course(site)
     bank = asset_url(site, 'bank.json')
     html = build_pages._replace(html, '<script src="./recall.js',
                                 f'<link rel="preload" href="{bank}" as="fetch" crossorigin="anonymous">\n'
                                 '<link rel="preload" href="./meadow.svg" as="image" fetchpriority="low">\n'
+                                f'{course}\n'
                                 '<script src="./recall.js')
     client = build_pages._replace(client, "fetch('./bank.json?v=" + original + "',{cache:'no-cache'})",
                                   f"fetch('{bank}')")
@@ -75,7 +133,7 @@ def build(out, config, *, school_marking=False):
     shared = build_pages.ROOT / 'web/school-ui'
     timer = (shared / 'focus.js').read_text('utf-8')
     styles += '\n' + (shared / 'focus.css').read_text('utf-8')
-    (site / 'study.js').write_bytes((code + ';\n' + client + '\n;\n' + timer).encode())
+    (site / 'study.js').write_bytes((STARTUP + code + ';\n' + client + '\n;\n' + timer + '\n}\n').encode())
     (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
     for name in ('recall.js', 'study.css', 'study.js', 'cloud.js'):
         html = build_pages._replace(html, f'"./{name}?v={original}"', f'"{asset_url(site, name)}"')
