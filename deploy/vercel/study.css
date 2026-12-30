@@ -391,7 +391,7 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .book-choice .network-tip{margin:6px 0 0;color:#503923}
 .original-miss .book-solution{clear:both;padding:12px 14px;background:#eef8f3;border-radius:9px;margin-top:8px}
 .book-solution .network-why{margin:0}
-.original-miss .book-line{float:right;margin:0 0 4px 8px}
+.original-miss .book-line{float:right;margin:0 0 4px 8px;max-width:100%;flex-wrap:wrap;gap:6px}
 .original-miss .small-btn{font-size:13px;padding:8px 12px}
 .original-miss details strong,.original-miss .solution{display:block;clear:both}
 @media(max-width:420px){.original-miss .book-line{float:none;margin:0 0 4px}}

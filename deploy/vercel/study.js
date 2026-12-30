@@ -2446,7 +2446,7 @@
         const line=add(row,'div','book-line');
         const copy=add(line,'div');
         const reference=r.retry??source??misses[0]?.index;
-        const label=window.PaperFocus.variantLabel(r.id,reference)||skill.name;
+        const label=operationTitle(r.id,reference);
         add(copy,'strong','',label);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
         const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>
@@ -2471,11 +2471,11 @@
         if(r.status!=='due'&&misses.length===1&&r.retry===misses[0].index)
           b.classList.add('book-single-retry');
         b.setAttribute('aria-label',b.textContent+' · '+label);
-        if(misses.length)missedExamples(row,r.id,misses);
+        if(misses.length)missedExamples(row,r.id,misses,undefined,reference);
       }
     }
   }
-  function missedExamples(row,id,misses,label){
+  function missedExamples(row,id,misses,label,reference){
     const reveal=add(row,'details');
     const choices=[];
     // Fetch only the examples the learner actually opens. A corrected
@@ -2494,15 +2494,21 @@
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
     const mixed=new Set(misses.map(m=>operationTitle(id,m.index))).size>1;
+    const primary=i=>Number.isInteger(reference)&&recall.sameOperation(id,reference,i);
+    if(mixed)misses.sort((a,b)=>Number(primary(b.index))-Number(primary(a.index)));
     const shown=new Set();
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
       example.dataset.variant=m.index;
+      let alternative;
       if(mixed){
         const title=operationTitle(id,m.index);
         add(example,'strong','',title);
         const track=reviewFor(id,m.index);
-        if(track&&!shown.has(title))window.ReviewProgress.steps(example,track,when);
+        if(!shown.has(title)){
+          if(track)window.ReviewProgress.steps(example,track,when);
+          if(!primary(m.index))alternative=recall.another(state,id,m.index,day());
+        }
         shown.add(title);
       }
       terms(add(example,'p'),old.prompt);
@@ -2519,6 +2525,13 @@
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
         rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
       });
+      if(Number.isInteger(alternative)){
+        const tryNew=button(actions,'small-btn','New example',()=>{
+          if(!row.isConnected)return;
+          rebuildSession('single',[id],'Review',[],false,true,{[id]:alternative});
+        });
+        tryNew.setAttribute('aria-label','New example · '+operationTitle(id,m.index));
+      }
       const solution=add(example,'details');
       add(solution,'summary','','Show solution');
       if(old.format==='choice'){
@@ -2767,7 +2780,7 @@
           recall.sameOperation?.(id,index,m.index)!==false)){
         add(block,'small','review-note','You remembered this on a different question without a hint.');
       }
-      if(assessed&&right&&session.hintUsed===false){
+      if(assessed&&right&&session.hintUsed===false&&!session.reviewed){
         const progress=window.ReviewProgress.mastery(state,id,index);
         if(progress)add(block,'small','review-note mastery-note',progress);
       }

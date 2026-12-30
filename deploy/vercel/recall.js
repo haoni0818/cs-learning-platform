@@ -187,6 +187,27 @@
     if(row)return summary(id,row,day);
   }
 
+  // Older books may still contain a missed example after its schedule was
+  // overwritten. Offer practice without inventing a date or changing a mark.
+  function another(state,id,index,day){
+    if(!skill(id)||!variant(id,index)||!natural(day))return;
+    const track=forItem(state,id,index,day);
+    if(track&&track.status!=='kept')return;
+    const held=new Set([index,state.recent?.[id]]);
+    for(const s of Object.values(state.sessions||{})){
+      if(s?.cards||!Array.isArray(s?.ids)||!s.ids.includes(id))continue;
+      if(s.ids[s.pos]===id)held.add(s.item);
+      held.add(s.variants?.[id]);
+    }
+    const seen=new Set(wins(state,id));
+    for(const m of state.skillMisses?.[id]||[])seen.add(m.index);
+    const pool=Array.from({length:size(id)},(_,i)=>i)
+      .filter(i=>!held.has(i)&&sameOperation(id,index,i));
+    const fresh=pool.filter(i=>!seen.has(i));
+    const options=fresh.length?fresh:pool;
+    if(options.length)return options[(day+id)%options.length];
+  }
+
   function queue(state, day) {
     const rows = [];
     if (!natural(day)) return rows;
@@ -407,7 +428,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,forItem,cleanReview,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,forItem,another,cleanReview,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
