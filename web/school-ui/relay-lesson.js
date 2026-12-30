@@ -18,7 +18,8 @@ window.RelayLesson=(()=>{
   }
   const source=set=>set.source==='teacher'?'Teacher picks':'Examples';
   const label=t=>window.CardStudio.label(t);
-  const progress=set=>set.cards.filter(c=>c.checked).length;
+  const cardsOf=set=>Array.isArray(set?.cards)?set.cards.filter(c=>c&&typeof c==='object'):[];
+  const progress=set=>cardsOf(set).filter(c=>c.checked).length;
 
   async function home(hint){
     // Do not block the recommended practice or cache a child's activity.
@@ -41,17 +42,17 @@ window.RelayLesson=(()=>{
     const n=progress(set);
     const track=box(panel,'ls-track');
     add(track,'strong','ls-source',source(set));
-    for(const [i,card] of set.cards.entries()){
+    for(const [i,card] of cardsOf(set).entries()){
       const unit=add(track,'span','ls-step');
       const checked=!!card.checked;
       unit.dataset.checked=String(checked);
       const num=add(unit,'b','',checked?'✓':i+1);
-      if(checked)num.setAttribute('aria-label','Practised this week');
+      if(checked){num.setAttribute('role','img');num.setAttribute('aria-label','Practised this week');}
       unit.append(label(card.topic));
     }
     const bar=box(panel,'ls-actions');
     const primary=teacher?set.source==='system':
-      n<3&&(set.source==='teacher'||!d.topics.some(t=>t.peers&&!t.checked));
+      n<3&&(set.source==='teacher'||!(Array.isArray(d.topics)?d.topics:[]).some(t=>t&&t.peers&&!t.checked));
     const cls=primary?'co-main ':'ls-light ';
     let start;
     if(teacher){
@@ -73,11 +74,11 @@ window.RelayLesson=(()=>{
     add(info,'strong','',source(set)+' · Ch. '+set.chapter);
     add(info,'p','','Choose one card per topic. Published sets are visible to the class. The chapter changes on Monday.');
     const byTopic=new Map();
-    for(const c of set.choices){
+    for(const c of (Array.isArray(set.choices)?set.choices:[]).filter(c=>c&&typeof c==='object')){
       if(!byTopic.has(c.topic))byTopic.set(c.topic,[]);
       byTopic.get(c.topic).push(c);
     }
-    const chosen=[...set.cards], slots=[];
+    const chosen=cardsOf(set), slots=[];
     const grid=box(form,'ls-grid');
     for(const [i,card] of chosen.entries()){
       const slot=add(grid,'section','ls-slot');
@@ -90,7 +91,7 @@ window.RelayLesson=(()=>{
       function update(){
         const current=chosen[i];
         topic.value=current.topic;
-        const options=byTopic.get(current.topic);
+        const options=byTopic.get(current.topic)||[current];
         picker.replaceChildren();
         options.forEach((c,j)=>picker.add(new Option('Example '+(j+1),c.id)));
         picker.value=current.id;
@@ -102,12 +103,13 @@ window.RelayLesson=(()=>{
         const key=topic.value;
         const swap=chosen.findIndex(c=>c.topic===key);
         if(swap>=0)[chosen[swap],chosen[i]]=[chosen[i],chosen[swap]];
-        else chosen[i]=byTopic.get(key)[0];
+        else chosen[i]=(byTopic.get(key)||[chosen[i]])[0];
         slots.forEach(fn=>fn());reset();
         if(swap>=0)note.textContent='Swapped with card '+(swap+1)+'.';
       };
       picker.onchange=()=>{
-        chosen[i]=byTopic.get(topic.value).find(c=>c.id===picker.value);
+        const found=(byTopic.get(topic.value)||[]).find(c=>c.id===picker.value);
+        if(found)chosen[i]=found;
         update();reset();
       };
       update();
@@ -136,7 +138,7 @@ window.RelayLesson=(()=>{
     function reset(){
       note.textContent='';
       submit.hidden=false;
-      submit.disabled=custom&&chosen.every((c,i)=>set.cards[i].id===c.id);
+      submit.disabled=custom&&chosen.every((c,i)=>cardsOf(set)[i]?.id===c.id);
       withdraw.hidden=!custom;
       back.hidden=confirm.hidden=reload.hidden=true;
     }
@@ -168,7 +170,7 @@ window.RelayLesson=(()=>{
   }
 
   function finish(done,session,dialog,share,misses){
-    const options=session.set.cards.filter(c=>session.topics.some(t=>t.topic===c.topic&&!t.pending));
+    const options=cardsOf(session.set).filter(c=>(Array.isArray(session.topics)?session.topics:[]).some(t=>t&&t.topic===c.topic&&!t.pending));
     if(options.length){
       const panel=box(done,'ls-reflect');
       const heading=add(panel,'label','','Try a new example for your class');
@@ -177,7 +179,7 @@ window.RelayLesson=(()=>{
       const hint=add(panel,'p','ls-prompt');
       const missed=misses.find(c=>options.includes(c));
       if(missed)topic.value=missed.topic;
-      topic.onchange=()=>{hint.textContent=window.CardStudio.get(topic.value).prompt;};
+      topic.onchange=()=>{hint.textContent=window.CardStudio.get(topic.value)?.prompt||'';};
       topic.onchange();
       button(panel,'co-main ls-create','Write a question',()=>{dialog.close();share(topic.value);},'pencil');
     }else add(done,'small','co-sub','You have submissions in review for all three topics. Try another topic for now.');

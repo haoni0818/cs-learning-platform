@@ -189,10 +189,11 @@ window.Materials = (() => {
         const row=await api(root+'/'+id);
         if (seq!==version) return;
         reader.replaceChildren();
-        add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
+        add(reader,'p','CHAPTER '+row.chapter+(chapters[row.chapter-1]?'   /   '+chapters[row.chapter-1]:''),'mat-kicker');
         add(reader,'h2',row.title);
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}),'mat-meta');
+        const changed=new Date(row.changed_at);
+        add(reader,'p',info+'  ·  '+(Number.isNaN(changed.getTime())?'—':changed.toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'})),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {
