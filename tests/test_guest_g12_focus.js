@@ -101,6 +101,34 @@ test('only registered parallel prompts for the same homework operation can start
   }finally{window.GuestNetworks=original;}
 });
 
+test('setter checks repair each missed or assisted operation on two different examples',()=>{
+  const original=window.GuestNetworks;
+  try{
+    window.GuestNetworks={...original,variantCount:id=>id===86?20:4,programmingOperation:(_,i)=>i%4};
+    const g=grade({log:3});
+    for(const hint of [false,true]){
+      const s=progress();
+      const add=(day,index,correct=true,hintUsed=false)=>{
+        s.days.push(day);
+        s.logs[day]=[{id:86,index,correct,hintUsed,total:1}];
+      };
+      const report=day=>window.G12Focus.evidence(s,86,100,day,2);
+      add(101,3,hint,hint);
+      add(102,0);add(103,1);
+      assert.equal(report(104).status,hint?'helped':'miss');
+      assert.equal(pick(g,s,104,plan),null); // Yesterday's skill stays on cooldown.
+      assert.ok([7,11,15,19].includes(pick(g,s,105,plan).index));
+      add(104,2,false);
+      add(105,7);add(106,11);
+      assert.equal(report(106).operation,2);
+      add(107,6);
+      assert.equal(report(107).status,'independent');
+      s.logs[104][0].correct=true;
+      assert.equal(report(107).status,'retained');
+    }
+  }finally{window.GuestNetworks=original;}
+});
+
 test('clause identification and rule construction do not share recall credit',()=>{
   const s=progress(),g=grade({clauses:0,rules:0});
   s.reviews={88:{due:108},90:{due:108}};
