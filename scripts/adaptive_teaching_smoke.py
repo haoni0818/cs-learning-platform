@@ -5,7 +5,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from platform_core import db,init,submit,review
-from tutor import question_ask,live_context
+from tutor import question_ask
 from adaptive_teaching import dashboard,decide,recommendation,DAY
 from learning_memory import DEFAULT
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from assessment_eval import load_cases, evaluate
 from platform_core import BaselineAssessor, init, submit, review, db
 from tutor import ScriptedTutor, question_ask
-from teaching import learner_snapshot, instructions
+from teaching import learner_snapshot
 from learning_memory import DEFAULT, set_preferences, plan
 
 ROOT=Path(__file__).resolve().parent

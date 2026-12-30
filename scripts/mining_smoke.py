@@ -1,7 +1,7 @@
 """Small, explicitly hand-authored synthetic pair-screening benchmark.
 Not a representative classroom evaluation or a semantic-model benchmark.
 """
-import json,sys,tempfile,itertools
+import json,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from platform_core import init,submit,review

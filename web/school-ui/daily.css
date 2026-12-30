@@ -53,7 +53,7 @@ body:has(#revision:not([hidden]) #today:not([hidden])) #ai-status{display:none}
 .dy-input{border:2px solid #dae5de;border-radius:15px;display:flex;align-items:center;gap:6px;padding:4px 16px;background:#f9fbfa}
 .dy-input:focus-within{border-color:#2f997a;box-shadow:0 0 0 4px #defff1}
 .dy-input input{min-width:0;flex:1;border:0;padding:10px 0;font:650 19px/1.5 ui-monospace,monospace;color:#182f29;background:transparent;outline:none}
-.dy-input input::placeholder{color:#7c8986;font-size:16px;font-weight:450}
+.dy-input input::placeholder{color:#66756f;font-size:16px;font-weight:450}
 .dy-input span{color:#556d65;font-size:14px;max-width:50%}
 .dy-error:empty,.dy-feedback:empty{display:none}.dy .dy-error{color:#a43e26}
 .dy-hint,.dy-success,.dy .dy-explain{border-radius:16px;padding:16px;font-size:15px;line-height:1.65}
