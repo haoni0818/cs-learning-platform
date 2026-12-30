@@ -277,6 +277,11 @@ window.CleanProfile = (() => {
       set(clean.reviews,id,window.GuestRecall?.cleanReview?.(state,id));
       const previous = misses(own(state.skillMisses,id),id,true);
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;
+      const seen = own(state.checkSeen,id);
+      if (Array.isArray(seen) && previous.some(m=>m.quickDay!==undefined && m.quickPassed===undefined)) {
+        const indices = [...new Set(seen.slice(0,size(id)).filter(i=>int(i,size(id))))];
+        if (indices.length) (clean.checkSeen ??= {})[id] = indices;
+      }
     }
     if (int(own(state.tries,'bonus'),10000000)) clean.tries.bonus = state.tries.bonus;
     for (const id of [...firstCards,...(networks?.cards || [])]) {

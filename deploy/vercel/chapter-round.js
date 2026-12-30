@@ -76,12 +76,16 @@ window.ChapterRound=(()=>{
   function record(state,{skill,variant},right,repair,today){
     const recall=window.GuestRecall;
     recall.remember(state,skill,variant,right,4,repair);
-    if(right)return;
+    if(right){
+      window.ChapterReview?.note?.(state,skill,variant);
+      return;
+    }
     const miss=state.skillMisses?.[skill]?.find(m=>m.index===variant);
     if(!miss)return;
     miss.quickCheck=true;
     if(Number.isSafeInteger(today)&&today>=0&&today<3000000)miss.quickDay=today;
     delete miss.quickPassed;
+    window.ChapterReview?.note?.(state,skill,variant);
     // Nudge a future practice pick to a different variant without changing
     // a live session, a due question, a teacher's check or any mastery wins.
     const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));

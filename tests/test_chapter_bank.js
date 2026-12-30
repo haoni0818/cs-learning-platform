@@ -134,6 +134,59 @@ test('manual practice pins a fresh missed skill across reload without early dela
   assert.equal(window.CleanProfile.copy(stored).skillMisses[id][0].quickPassed,undefined);
 });
 
+test('a hint survives an unfinished Daily, rotating wins and another missed question',()=>{
+  const {ChapterReview:r,CleanProfile:profile}=window;
+  const id=24,topic=6,today=recall.dueFor(day,0,false);
+  const state={days:[],sessions:{},recent:{24:2},skillWins:{24:[1,2]},tries:{24:2}};
+  window.ChapterRound.record(state,{skill:id,variant:0},false,undefined,day);
+  assert.equal(r.pick(state,id,today,topics).index,3);
+  r.note(state,id,3);
+  assert.equal(r.confirm(state,id,3,today,true,true,topics),false);
+  state.recent[id]=3;
+  recall.assess(state,id,1,false,false);
+  state.recent[id]=1;
+  const saved=profile.copy(state);
+  assert.deepEqual(plain(saved.checkSeen[id]).sort(),[0,1,2,3]);
+  assert.equal(r.pick(saved,id,today,topics),null);
+  assert.equal(r.exhausted(saved,id,0,today,topics),true);
+  for(const i of [2,3,1]){
+    const plan=window.TopicPlan.practice(saved,topics,topic,today);
+    assert.equal(plan.quick,undefined);
+    assert.equal(plan.repeat.index,i);
+    assert.equal(plan.ids[0],id);
+    assert.equal(r.confirm(saved,id,i,today,true,false,topics),false);
+    saved.recent[id]=i;
+  }
+  assert.deepEqual(plain(saved.days),[]);
+  assert.equal(recall.pendingCheck(saved,id),true);
+  saved.checkSeen={24:[1,1,'private',-1,999],25:[1,2],8888:[0]};
+  assert.deepEqual(plain(profile.copy(saved).checkSeen),{24:[1]});
+  saved.skillMisses[id][0].quickPassed=today;
+  assert.equal(profile.copy(saved).checkSeen,undefined);
+});
+
+test('a previously hinted item cannot become fresh by clearing wins and rotating recent',()=>{
+  if(theoryCount<16)return;
+  const {ChapterReview:r,CleanProfile:profile}=window;
+  const id=72,today=recall.dueFor(day,0,false);
+  const state={days:[],sessions:{},recent:{72:8},skillWins:{72:[4,8]},tries:{72:2}};
+  window.ChapterRound.record(state,{skill:id,variant:0},false,undefined,day);
+  const hinted=r.pick(state,id,today,topics).index;
+  assert.ok([12,16].includes(hinted));
+  r.note(state,id,hinted);
+  state.recent[id]=hinted;
+  r.note(state,id,10);
+  recall.assess(state,id,10,false,false);
+  state.recent[id]=10;
+  const saved=profile.copy(state);
+  for(const i of [4,8,hinted,10])assert.equal(r.confirm(saved,id,i,today,true,false,topics),false);
+  const next=r.pick(saved,id,today,topics);
+  if(theoryCount===16)return assert.equal(next,null);
+  assert.equal(next.index,hinted===12?16:12);
+  assert.ok(r.confirm(saved,id,next.index,today,true,false,topics));
+  assert.equal(profile.copy(saved).checkSeen,undefined);
+});
+
 test('later independent recall leaves the original intact and no longer prioritises that gap',()=>{
   const state=checked([true,true,true,false,true]),id=26;
   const later=recall.dueFor(day,0,false),review=window.ChapterReview;
@@ -205,8 +258,8 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   // release against a known total rather than accepting any bank size.
   assert.ok([16,24,32].includes(bcdCount));
   assert.ok([4,8].includes(traceCount));
-  assert.ok([4,16].includes(codeCount));
-  assert.ok([4,16].includes(theoryCount));
+  assert.ok([4,16,20].includes(codeCount));
+  assert.ok([4,16,20].includes(theoryCount));
   for(const id of theory)assert.equal(net.variantCount(id),theoryCount);
   for(const id of programming)assert.equal(net.variantCount(id),codeCount);
   for(const id of traces){
@@ -218,8 +271,8 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   assert.equal(bitmapCount,unitCount===17?32:unitCount===13?24:16);
   if(unitCount===17)assert.equal(bcdCount,32);
   if(unitCount===13)assert.equal(bcdCount,24);
-  const paper3=[21,21,21,21,21,27].map(n=>n+(theoryCount===16?36:0));
-  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,codeCount===16?153:45];
+  const paper3=[21,21,21,21,21,27].map(n=>n+3*(theoryCount-4));
+  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,45+9*(codeCount-4)];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -245,7 +298,7 @@ test('chapter retries, collisions and delayed checks preserve the original opera
     const code=programming.includes(id),paper3=theory.includes(id);
     const chapter=paper3?Math.floor(id/4)-2:code?20:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=paper3?theoryCount===16:code?codeCount===16:id===3?bcdCount>=24:traceCount===8;
+    const expanded=paper3?theoryCount>=16:code?codeCount>=16:id===3?bcdCount>=24:traceCount===8;
     assert.equal(rows.length,net.variantCount(id)??bcdCount);
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of
