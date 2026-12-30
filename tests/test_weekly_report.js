@@ -103,9 +103,19 @@ test('period totals recompute denominators and the median. No duplicate weeks, c
   assert.throws(()=>R.combine([a,a]));assert.throws(()=>R.combine([a,{...b,course:'g11'}]));
   const file=R.csv([a,b],true);
   assert.ok(file.startsWith('\ufeff'));assert.match(file,/All selected weeks","Shared learning summaries","4","5","80%"/);
-  assert.match(file,/DEMO/);assert.match(file,/Explained by day 7","0","0",""/);
+  assert.match(file,/DEMO/);assert.match(file,/Explained after 7\+ days","0","0",""/);
   assert.doesNotMatch(JSON.stringify({a,b,file}),/HIDDEN|export me|CS-FEED|do not export|private comment|more text|PrintQueue|NaN|Infinity/);
   assert.doesNotMatch(R.csv([a,b],false),/模拟|DEMO/);
+});
+test('late follow-ups describe minimum intervals from the in-class check, not a deadline',()=>{
+  const report=R.summarise(s,[
+    row(version(null,{now:c('support'),day2:c('shown',5),day7:c('shown',20)})),
+    row(version(null,{now:c('shown'),day7:c('shown',21)}))
+  ]);
+  const file=R.csv([report],false);
+  for(const label of ['Explained after 2+ days','Explained after 7+ days','Still explained after 7+ days'])
+    assert.ok(file.includes('"'+label+'","1","1","100%"'),label);
+  assert.doesNotMatch(file,/explained (by|on) day/i);
 });
 test('review actions prioritise explicit help and only eligible unassessed questions. Neither time nor disclosure triggers one',()=>{
   const a=version({...passed,trace:3},{},{process:[signal({...passed,trace:3}),signal({ready:3})]});
@@ -122,6 +132,7 @@ test('one-page English PDF has valid byte offsets, labels simulated data and exc
   const b=R.summarise({...s,course:'g11'},[]);
   for(const [r,demo] of [[a,true],[a,false],[b,false]]){
     const pdf=ctx.window.WeeklyBrief.pdf([r],demo);
+    assert.ok(pdf.includes('(2+ days)')&&pdf.includes('(7+ days)'));
     assert.match(pdf,/^%PDF-1\.4/);assert.ok(pdf.endsWith('%%EOF\n'));
     assert.equal(Buffer.byteLength(pdf),pdf.length);
     assert.match(pdf,/\/Type \/Pages \/Count 1/);

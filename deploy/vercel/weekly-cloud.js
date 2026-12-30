@@ -29,9 +29,9 @@ function weekly(course){
     try{return await classRequest(a,'/'+target,'GET');}
     catch(e){guard();if(e.status===404)return null;throw e;}
   }
-  async function many(target,mask){
+  async function many(target,mask,classOnly=false){
     guard();
-    const rows=await list(a,target,mask);
+    const rows=await list(a,target,mask,classOnly);
     guard();return rows;
   }
   async function commitRows(writes,pair=false){
@@ -458,7 +458,8 @@ function weekly(course){
     // A period report does not need source code, comments, prompts, pupil
     // codes or retest replies. Mask those fields at the Firestore request.
     const [users,prompts,docs,returns,checks,assigned]=await Promise.all([
-      many('members',summaryOnly?['role','course']:['role','course','code']),
+      // Test submissions can be opened for marking, never in period reports.
+      many('members',summaryOnly?['role','course']:['role','course','code'],summaryOnly),
       summaryOnly?null:one(base+'/private/prompts'),
       many(base+'/versions',summaryOnly?['uid','version','received','help','process']:[]),
       many(base+'/returns',summaryOnly?['uid','version','marks']:[]),many(base+'/checks'),
