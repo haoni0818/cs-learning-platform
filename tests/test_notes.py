@@ -32,3 +32,30 @@ class NotesIsolation(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Importer(unittest.TestCase):
+    def test_md_chapter_and_orphan_cards(self):
+        import sys, tempfile
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import import_notes
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Chapter01_Teacher_ConceptNotes_Revised_20261026.md').write_text(
+                '# Ch1\n## 1.1 Data\nBody text.\n| A | B |\n|---|---|\n| 1 | 2 |\n', 'utf-8')
+            (src / 'Chapter01_Teacher_Revised_20261026.md').write_text(
+                '# Ch1\n## 1. 必背规律卡\n### 1.1 Data\n- ⭐ **Bit** — one digit\n', 'utf-8')
+            revs = [{'chapter': 1, 'section': 1, 'title': 't', 'kind': 'k',
+                     'refs': 'r', 'teach': 'x', 'example': 'e',
+                     'question': 'q', 'answer': 'a', 'cn': 'c'},
+                    {'chapter': 1, 'section': 9, 'title': 'orphan', 'kind': 'k',
+                     'refs': 'r', 'teach': 'x', 'example': 'e',
+                     'question': 'q', 'answer': 'a', 'cn': 'c'}]
+            rows = import_notes.import_all(src, revs, src / 'out')
+            row = rows[0]
+            self.assertEqual((row['kind'], row['cards'], row['orphan_cards']),
+                             ('md', 2, 1))
+            data = json.loads((src / 'out' / 'chapter1.json').read_text('utf-8'))
+            self.assertEqual(data['sections'][0]['must_know'],
+                             ['⭐ Bit — one digit'])
+            self.assertEqual(data['sections'][0]['cards'][0]['id'], 'ch1-s1-1')
