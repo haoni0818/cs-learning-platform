@@ -303,7 +303,8 @@ window.TeacherDashboard=(()=>{
         if(result.unknown.length)add(row,'span','td-hint',' · '+result.unknown.length+' unverified and excluded');
       }
       const daily=R.daily({...scope,goals:data.args.goals,attendance:data.attendance});
-      if(daily.status!=='not-started')show('Check-in still due',daily);
+      if(daily.status==='closed')hint(body,'No check-in required today.');
+      else if(daily.status!=='not-started')show('Check-in still due',daily);
       let active=0,unverified=!data.weeks;
       for(const report of data.weeks||[]){
         const result=R.homework({...scope,report});
@@ -314,7 +315,7 @@ window.TeacherDashboard=(()=>{
       }
       if(unverified)hint(body,'Assignments with missing dates or unverified receipts are excluded.');
       else if(!active)hint(body,'No homework is currently due.');
-      hint(body,'Check-ins include make-ups toward five days. Homework counts once submitted, even after later edits.');
+      hint(body,'Make-ups count toward the weekly goal. Homework counts once submitted, even after later edits.');
       const drafts=R.drafts({...scope,goals:data.args.goals,attendance:data.attendance,reports:data.weeks});
       if(!drafts.length)return;
       const stale=()=>loading||!live()||M.today()!==today||course!==scope.course||Date.now()-checkedAt>300000;

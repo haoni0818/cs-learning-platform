@@ -29,7 +29,11 @@ window.StudyReminders=(()=>{
     if(weekly)next+=(weekday-local.getUTCDay()+7)%7;
     if(next*dayMs+minutes(time)*minute<local.getTime())next+=weekly?7:1;
     const stamp=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15);
-    const start=stamp(next*dayMs+minutes(time)*minute);
+    if(!weekly)while(window.GoalWeek.optional(next))next++;
+    const at=day=>stamp(day*dayMs+minutes(time)*minute);
+    const start=at(next);
+    const skipped=weekly?[]:window.GoalWeek.optionalDays.filter(day=>day>next)
+      .map(day=>'EXDATE;TZID=Asia/Shanghai:'+at(day));
     const title='CS 9618 - '+labels[type];
     const url='https://learn9618.web.app/'+(weekly?'#homework':'#today');
     const rule=weekly?'WEEKLY;BYDAY='+days[weekday].slice(0,2).toUpperCase():'DAILY';
@@ -40,7 +44,7 @@ window.StudyReminders=(()=>{
       'BEGIN:VTIMEZONE','TZID:Asia/Shanghai','BEGIN:STANDARD','DTSTART:19700101T000000',
       'TZOFFSETFROM:+0800','TZOFFSETTO:+0800','TZNAME:CST','END:STANDARD','END:VTIMEZONE',
       'BEGIN:VEVENT','UID:'+id+'@learn9618.web.app','DTSTAMP:'+stamp(now)+'Z',
-      'DTSTART;TZID=Asia/Shanghai:'+start,'DURATION:PT10M','RRULE:FREQ='+rule,
+      'DTSTART;TZID=Asia/Shanghai:'+start,'DURATION:PT10M','RRULE:FREQ='+rule,...skipped,
       'SUMMARY:'+title,'DESCRIPTION:'+url,'URL:'+url,'TRANSP:TRANSPARENT',
       'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+title,
       'END:VALARM','END:VEVENT','END:VCALENDAR',''
@@ -116,7 +120,7 @@ window.StudyReminders=(()=>{
       for(const type of Object.keys(labels)){
         const {enabled,time,dismissed,weekday}=items[type];
         const active=enabled&&dismissed!==today&&
-          (type==='daily'?!complete():now.getUTCDay()===weekday);
+          (type==='daily'?!window.GoalWeek.optional(today)&&!complete():now.getUTCDay()===weekday);
         let row=notices.querySelector('.reminder-'+type);
         if(active&&minutes(time)>clock)next=Math.min(next,minutes(time));
         if(!active||minutes(time)>clock){row?.remove();continue;}
@@ -139,7 +143,7 @@ window.StudyReminders=(()=>{
       const head=add(dialog,'div','reminder-heading');
       add(head,'h2','','Reminders').id='reminder-title';
       closeButton(head,'Close reminders',()=>dialog.close());
-      add(dialog,'p','reminder-caption','Shown on Today in Shanghai time. Saved on this device.');
+      add(dialog,'p','reminder-caption','Shown on Today in Shanghai time. Daily reminders skip school holidays and weeks with no goal. Saved on this device.');
       const choices=add(dialog,'div','reminder-choices');
       const note=add(dialog,'p','reminder-caption',
         'For alerts outside this site, import the .ics file into your calendar. Calendar alerts repeat even after you finish. Edit or remove them in your calendar.');

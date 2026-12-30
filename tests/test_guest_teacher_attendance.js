@@ -3,17 +3,34 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
-const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../deploy/vercel/teacher-attendance.js'),'utf8');
+const source=['goal-week','teacher-attendance'].map(name=>require('node:fs').readFileSync(
+  require('node:path').join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8')).join('\n');
 const week=20815; // Mon 28 Dec 2026, Shanghai
 const learner=(days=[],extra={})=>({course:'g11',code:'CS-AAAAAAAA',days,...extra});
 const day=(target,done=target)=>({day:week+target,completedDay:week+done,kind:done===target?'normal':'makeup'});
 const report=(rows,today=4)=>({week,today:week+today,startsAt:week,rows});
 function client(overrides={}){
   const window={TeacherMetrics:{today:()=>week+6},ClassCloud:overrides};
-  vm.runInNewContext(source,{window});
+  vm.runInNewContext(source,{window,document:{createElement:()=>({})}});
   return window.TeacherAttendance;
 }
 const A=client();
+
+test('historical targets follow the selected week, including voluntary activity with no goal',()=>{
+  for(const [start,target] of [[20850,2],[20857,0],[20864,5]]){
+    const rows=[learner([{day:start,kind:'makeup',completedDay:start+1},
+      {day:start+1,kind:'normal',completedDay:start+1}]),learner([],{code:'CS-TESTBETA'})];
+    const r=A.summary({rows,week:start,today:20873,startsAt:week},'g11',start);
+    assert.deepEqual([r.target,r.met,r.makes],[target,target===0?null:target===2?1:0,1]);
+    assert.deepEqual(Array.from(r.rows,x=>x.remaining),target?[target-2,target]:[null,null]);
+    assert.deepEqual(Array.from(r.rows,x=>x.count),[2,0]);
+    const cells=[];
+    A.compact({append:el=>cells.push(el)},r.rows[0]);
+    assert.equal(cells[0].textContent,target?'2 / '+target:'2 recorded · No goal');
+    assert.equal(cells[0].className,'td-'+(target===2?'done':'num'));
+    assert.equal(cells[1].textContent,'1 made up');
+  }
+});
 
 test('check-in history keeps the original day, completion day and real-day count separate',()=>{
   const r=report([learner([day(0),day(1,3),day(2,3),day(3),day(4)]),
