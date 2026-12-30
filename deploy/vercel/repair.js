@@ -82,8 +82,37 @@ window.RepairCoach=((data)=>{
     const wrap=add(host,'details','repair-step');
     const caption=add(wrap,'summary','',label||'Try one quick check');
     const body=add(wrap,'div','repair-inner');
+    const draw=question=>drawCheck(body,caption,question,{add,button,terms});
+    if(!Number.isInteger(q.ref))return draw(q);
+    // Incorrect answers and explanations are already on screen. Only
+    // request the extra question if the learner chooses to practise.
+    let loading=false;
+    const open=async()=>{
+      if(!wrap.open||loading)return;
+      loading=true;
+      body.replaceChildren();
+      const status=add(body,'p','repair-note','Loading quick check…');
+      status.setAttribute('role','status');
+      let question;
+      try{
+        question=(await window.ChoiceChecks.load())[q.ref];
+        if(!question)throw Error('Missing quick check');
+      }catch{
+        loading=false;
+        status.textContent='Could not load this extra question. Your result is unchanged.';
+        button(body,'small-btn','Try again',open);
+        return;
+      }
+      wrap.ontoggle=null;
+      body.replaceChildren();
+      draw(question);
+    };
+    wrap.ontoggle=open;
+  }
+
+  function drawCheck(body,caption,q,{add,button,terms}){
     const prompt=add(body,'p','repair-prompt');
-    if(terms)terms(prompt,q.prompt);
+    if(terms)terms(prompt,q.prompt,q.listing===true);
     else if(window.ExamLayout)window.ExamLayout.render(prompt,q.prompt);
     else prompt.textContent=q.prompt;
     const long=q.options.some(option=>option.length>25);

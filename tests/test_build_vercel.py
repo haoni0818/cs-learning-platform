@@ -107,7 +107,7 @@ class PublicStudy(unittest.TestCase):
             index = site.build(out)
             self.assertEqual({p.name for p in out.iterdir()}, {
                 "index.html", "notes.html", "park-sample.html", "study.css", "recall.js", "study.js",
-                "vercel.json", "bank.json", "meadow.svg", "cards.svg", "sprout.svg",
+                "vercel.json", "bank.json", "choice-checks.json", "meadow.svg", "cards.svg", "sprout.svg",
                 "bit-stack.svg", "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
                 "python-editor.js", "pyright-1403.js", "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
             })

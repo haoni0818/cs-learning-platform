@@ -17,6 +17,8 @@ class OfflineGuest(unittest.TestCase):
             self.assertEqual(list(path.parent.iterdir()), [path])
             html = path.read_text("utf-8")
             self.assertIn("connect-src 'none'", html)
+            self.assertIn("window.ChoiceChecks=(rows=>", html)
+            self.assertNotIn("choice-checks.json", html)
             self.assertNotIn("unsafe-inline", html)
             for tag in ("style", "script"):
                 text, = re.findall(f"<{tag}>(.*?)</{tag}>", html, re.S)
