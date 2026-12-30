@@ -330,3 +330,17 @@ body:has(#insights:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:empt
  .ix-queue-item{padding-left:0}
  .ix-queue-item small{margin-left:0;text-align:left;width:100%}
 }
+
+/* Aggregate board: whole-class cards, same panel language as the queue. */
+.ix-aggregate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ix-aggregate-card{padding:19px 21px;display:grid;gap:6px;align-content:start}
+.ix-aggregate-label{font-size:13px;font-weight:650;color:var(--ix-brand)}
+.ix-aggregate-value{font-size:36px;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ix-aggregate-value.ix-aggregate-small{font-size:22px;color:var(--ix-sub)}
+.ix-aggregate-source{color:var(--ix-sub)}
+.ix-aggregate-note{margin-top:14px}
+@media(max-width:620px){
+  .ix-aggregate{grid-template-columns:minmax(0,1fr)}
+  .ix-aggregate-card{padding:15px 16px}
+  .ix-aggregate-value{font-size:30px}
+}

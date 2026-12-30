@@ -313,7 +313,7 @@ async def ui_asset(asset: str):
         'community.js':'text/javascript', 'community.css':'text/css', 'cards.svg':'image/svg+xml',
         'daily-history.js':'text/javascript', 'daily-history.css':'text/css',
         'daily.js':'text/javascript', 'daily.css':'text/css', 'trail.svg':'image/svg+xml',
-        'insights.js':'text/javascript', 'insights.css':'text/css',
+        'insights.js':'text/javascript', 'insights.css':'text/css', 'aggregate-stats.js':'text/javascript',
         'daily-brief.js':'text/javascript', 'daily-brief.css':'text/css',
         'class-screen.js':'text/javascript', 'class-screen.css':'text/css',
         'study-plan.js':'text/javascript', 'study-plan.css':'text/css', 'summit.svg':'image/svg+xml',
