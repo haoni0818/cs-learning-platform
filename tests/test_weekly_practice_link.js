@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
 const key='weekly-2026-w3-1';
-function fixture(id='constructor',state={},answer='',custom=false,context={}){
+function fixture(id='constructor',state={},answer='',custom=false,context={},workspace){
   const events=[],nodes=[];
   function createElement(tag){
     const el={tag,children:[],append(n){this.children.push(n);},replaceChildren(){this.children=[];},
@@ -21,7 +21,7 @@ function fixture(id='constructor',state={},answer='',custom=false,context={}){
   const W=window.Weekly,P=window.WeeklyPython,task=P.tasks.find(t=>t.id===id);
   const original=window.OOPTasks.find(t=>t.id===id);
   const prompt=task.prompt+(custom?' (modified)':'');
-  const link={
+  const link=workspace?.(window,original)||{
     read(t){assert.equal(t,original);return state;},
     resume(t,text,opts){
       assert.equal(t,original);assert.equal(opts.key,key);assert.equal(text,answer);
@@ -90,6 +90,36 @@ test('draft conflicts require confirmation and can be undone without mirroring o
   find('Undo replacement').onclick();
   assert.equal(input.value,'print(3)');
   assert.equal(events.at(-1),'input');
+});
+
+test('weekly Undo releases the link even when the original acknowledgement arrives later',()=>{
+  for(const confirmed of [false,true]){
+    let progress,task;
+    const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+    const open=answer=>fixture('setter',{},answer,false,{firstDraft:!!answer},(window,original)=>{
+      vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/oop.js'),'utf8'),{window,localStorage});
+      const p=window.OOPPractice.library('fixture');
+      if(!progress){task=original;progress=p;p.edit(task,'print(1)');}
+      return p;
+    });
+    const f=open('print(2)');
+    f.find('Use practice draft').onclick();
+    if(confirmed)f.editor.confirm(['print(1)']);
+    assert.equal(progress.read(task).anchor.pending,!confirmed);
+    f.find('Undo replacement').onclick();
+    const late=open('print(1)');
+    late.input.value='print(3)';late.input.oninput();
+    f.editor.confirm(['print(1)']);
+    assert.equal(f.input.value,'print(2)');
+    assert.equal(progress.read(task).source,'print(1)');
+    assert.equal(progress.read(task).anchor,undefined);
+    assert.equal(open('').input.value,'');
+    assert.equal(progress.resume(task,task.starter,{key,pristine:true}).mode,'conflict');
+    assert.equal(progress.resume(task,'',{key:'weekly-2026-w4-1',pristine:true}).mode,'resume');
+    f.find('Use practice draft').onclick();
+    assert.equal(f.input.value,'print(1)');
+    assert.equal(progress.read(task).anchor.key,key);
+  }
 });
 
 test('rechecks the practice draft before the dialog, on return, on undo and on later edits',()=>{

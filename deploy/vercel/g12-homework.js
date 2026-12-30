@@ -591,7 +591,7 @@ window.G12Homework=(()=>{
         input.placeholder=q.placeholder||'';input.value=answers[q.id];
         if(numbered)input.wrap='off';
         const controls=add(right,'div','library-actions');
-        let separate=false,previewHomework;
+        let separate=false,relink=false,previewHomework;
         let expected=task?pythonProgress?.read?.(task)?.source:undefined;
         const result=add(right,'div','library-result');
         result.setAttribute('role','status');
@@ -611,7 +611,7 @@ window.G12Homework=(()=>{
             touched.add(q.id);
             if(previewHomework)previewHomework.textContent=input.value||'(Empty answer)';
             if(!separate&&!recovering&&!conflict&&week.safeDraft(q.id,input.value)){
-              if(pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart,pending:true,expected})===false){
+              if(pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart,pending:true,expected,relink})===false){
                 separate=true;
                 add(right,'p','library-note','Editing homework only. Reopen this question to check your Paper 4 draft.').setAttribute('role','status');
               }else expected=input.value;
@@ -641,6 +641,10 @@ window.G12Homework=(()=>{
             input.value=source;select(cursor);
             if(input.dispatchEvent)input.dispatchEvent(new Event('input',{bubbles:true}));
             else input.oninput();
+          }
+          if(draft?.separate){
+            separate=true;
+            if(draft.mode!=='conflict')add(right,'p','library-note','Editing homework keeps your Paper 4 draft separate.');
           }
           if(draft?.mode==='same')select(draft.cursor);
           if(draft?.mode==='resume'||draft?.mode==='conflict'){
@@ -673,17 +677,25 @@ window.G12Homework=(()=>{
                     return;
                   }
                   if(!window.confirm('Replace this homework answer with the practice draft? This saves a private draft only.'))return;
-                  if(!editable()||pythonProgress.read?.(task)?.source!==source){
+                  const prior=pythonProgress.read?.(task);
+                  if(!editable()||prior?.source!==source){
                     notify('Practice changed. Reopen this question to compare the latest drafts.',true);
                     return;
                   }
                   const old=input.value,cursor=input.selectionStart;
                   compare.hidden=true;separate=false;expected=source;
-                  insert(source,draft.cursor);
+                  relink=true;
+                  try{insert(source,draft.cursor);}finally{relink=false;}
                   const undo=button(right,'hw-link','Undo replacement',()=>{
                     if(!editable()||undo.hidden)return;
-                    if(input.value!==source&&!window.confirm('Discard edits since the replacement and restore your previous homework answer?'))return;
-                    if(!editable()||input.value===old)return;
+                    const value=input.value;
+                    if(value!==source&&!window.confirm('Discard edits since the replacement and restore your previous homework answer?'))return;
+                    if(!editable()||input.value!==value||value===old)return;
+                    if(!separate&&pythonProgress.read?.(task)?.source===value&&
+                       pythonProgress.detach?.(task,value,{key:week.id,previous:value===source?prior.anchor:undefined})===false){
+                      notify('Could not keep these drafts separate. Your homework is unchanged.',true);
+                      return;
+                    }
                     separate=true;undo.hidden=true;compare.hidden=false;compare.open=false;
                     insert(old,cursor);
                     if(pythonProgress.read?.(task)?.source!==source){

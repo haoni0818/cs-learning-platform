@@ -52,6 +52,7 @@ window.OOPPractice=(()=>{
         edited:Number.isSafeInteger(x.edited)&&x.edited>0?x.edited:0,
         attempted:!!(valid(t,stat(t))||best||x.attempted===true||(x.attempted==null&&changed(t,source))),
         cursor:Number.isInteger(x.cursor)?Math.min(source.length,Math.max(0,x.cursor)):undefined,
+        separated:Array.isArray(x.separated)?x.separated.filter(k=>typeof k==='string'&&k.length<=64):[],
         anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?
           {key:x.anchor.key,source:x.anchor.source,pending:x.anchor.pending===true}:undefined};
     }
@@ -84,10 +85,16 @@ window.OOPPractice=(()=>{
       store(t,x);
       if(score(t,x.best))saveProgress();
     }
-    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected}={}){
+    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected,relink=false}={}){
       if(!known(t)||!text(source))return false;
       const x=read(t);
       if(expected!==undefined&&x.source!==expected&&x.source!==source)return false;
+      // A stale tab may still have identical text. Only a confirmed choice
+      // to use the current practice draft can reverse an Undo for this sheet.
+      if(sheet&&x.separated.includes(sheet)){
+        if(!relink||source!==x.source)return false;
+        x.separated=x.separated.filter(k=>k!==sheet);
+      }
       if(sheet)x.anchor={key:sheet,source,pending};
       if(source!==x.source)x.checked=undefined;
       if(!observed&&source!==x.source)x.edited=Date.now();
@@ -102,6 +109,16 @@ window.OOPPractice=(()=>{
         x.anchor.pending=false;store(t,x);
       }
     }
+    // Undo may race the receipt for the copied code. Only remove our link,
+    // keeping the current practice text, check history and any earlier sheet.
+    function detach(t,source,{key:sheet,previous}){
+      if(!known(t))return false;
+      const x=read(t);
+      if(x.source!==source||!x.anchor||x.anchor.key!==sheet||x.anchor.source!==source)return false;
+      if(!x.separated.includes(sheet))x.separated.push(sheet);
+      x.anchor=previous&&!x.separated.includes(previous.key)?previous:undefined;
+      return store(t,x);
+    }
     function last(){
       // No timestamps on legacy drafts. Only infer a next task from an
       // undated draft when there is exactly one unfinished candidate.
@@ -114,7 +131,7 @@ window.OOPPractice=(()=>{
     function observe(t,source,{key:sheet}){
       if(!known(t)||!changed(t,source))return;
       const x=read(t);
-      if(x.anchor?.pending)return;
+      if(x.anchor?.pending||x.separated.includes(sheet))return;
       // Advance from the account only when the local copy is unchanged.
       if(!x.hasSource||x.source===source||
           (x.anchor?.key===sheet&&x.source===x.anchor.source&&changed(t,x.source))){
@@ -145,7 +162,8 @@ window.OOPPractice=(()=>{
       const answers=await window.ClassCloud.g12Work().pythonDrafts?.();
       if(!known(t)||!answers||window.G12Pending?.read(window.ClassCloud.code))return;
       const current=read(t);
-      if(current.source!==local.source||current.hasSource!==local.hasSource)return;
+      if(current.source!==local.source||current.hasSource!==local.hasSource||
+         JSON.stringify(current.anchor)!==JSON.stringify(local.anchor))return;
       observe(t,answers[q.id],{key:window.G12Week.id});
     }
     // A different tab may type AND finish saving while this request is
@@ -155,7 +173,7 @@ window.OOPPractice=(()=>{
       function snapshot(){
         return JSON.stringify(relevant.map(t=>{
           const x=read(t);
-          return [x.hasSource,x.source,x.anchor];
+          return [x.hasSource,x.source,x.anchor,x.separated];
         }));
       }
       for(let n=0;n<2;n++){
@@ -171,6 +189,10 @@ window.OOPPractice=(()=>{
       const x=read(t);
       if(!x.hasSource)return {mode:'none'};
       const {source,cursor}=x;
+      if(x.separated.includes(sheet)){
+        const mode=source===answer?'same':changed(t,source)?'conflict':'none';
+        return {mode,source,cursor,separate:true};
+      }
       if(source===answer){
         if(changed(t,answer))observe(t,answer,{key:sheet});
         return {mode:'same',source,cursor};
@@ -188,10 +210,10 @@ window.OOPPractice=(()=>{
         const x=read(t);
         if(!x.hasSource)continue;
         // Clearing progress never erases an answer.
-        store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,best:0,attempted:false,history:[]});
+        store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,separated:x.separated,best:0,attempted:false,history:[]});
       }
     }
-    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,last,freshWork,receipt};
+    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,detach,last,freshWork,receipt};
   }
   function tile(host,{add,button,storageKey,open,pythonProgress}){
     const progress=pythonProgress||library(storageKey);

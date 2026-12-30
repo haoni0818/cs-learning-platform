@@ -73,11 +73,12 @@ window.WeeklyEditor=(()=>{
       label.setAttribute('role','status');
       const valid=value=>window.Weekly.answers({questions:[task.prompt]},[value])&&!P.unfinished(task,value);
       const writable=()=>active()&&!saving&&!running&&!input.disabled&&!input.readOnly;
-      let attempted=false,started=false,separate=false,notice='',copy,compare,undo;
+      let attempted=false,started=false,separate=false,relink=false,notice='',copy,compare,undo;
       const read=()=>pythonProgress.read?.(original);
       // A dialog, an open diff or a pending save can outlive another tab's edit.
       // Compare the actual text and ownership again, not just the last check count.
-      const snapshot=x=>({source:x?.source,hasSource:x?.hasSource,key:x?.anchor?.key,base:x?.anchor?.source});
+      const snapshot=x=>({source:x?.source,hasSource:x?.hasSource,key:x?.anchor?.key,base:x?.anchor?.source,
+        separate:x?.separated?.includes(key)});
       let seen=snapshot(read());
       function current(){
         const now=snapshot(read());
@@ -106,15 +107,21 @@ window.WeeklyEditor=(()=>{
           const before={value:input.value,cursor:input.selectionStart};
           if(!window.confirm('Replace this homework draft with the practice code? You can undo this before editing.')||
              !writable()||!separate||input.value!==before.value||!current())return;
-          previous=before;
+          previous={...before,anchor:read()?.anchor};
           separate=false;compare.hidden=true;compare.open=false;
-          insert(other.source,other.cursor);
+          relink=true;
+          try{insert(other.source,other.cursor);}finally{relink=false;}
           if(separate)return;
           notice='Practice code restored to your homework draft.';
           undo.hidden=false;refresh();
         });
         undo=action(row,'Undo replacement',()=>{
           if(!writable()||undo.hidden||!previous||input.value!==other.source||!current())return;
+          if(pythonProgress.detach?.(original,other.source,{key,previous:previous.anchor})===false){
+            notice='Could not keep these drafts separate. Your homework is unchanged.';
+            refresh();return;
+          }
+          seen=snapshot(read());
           separate=true;compare.hidden=false;
           notice='Homework restored. Your practice draft is unchanged.';
           insert(previous.value,previous.cursor);
@@ -126,6 +133,10 @@ window.WeeklyEditor=(()=>{
         started=true;
         const saved=pythonProgress.resume?.(original,input.value,{key,pristine});
         seen=snapshot(read());
+        if(saved?.separate){
+          separate=true;
+          notice='Editing homework keeps your Paper 4 draft separate.';
+        }
         if(saved?.mode==='resume'||saved?.mode==='conflict'){
           if(seen.source!==saved.source){
             separate=true;notice='Practice changed elsewhere. Reopen the assignment to see the latest draft.';
@@ -159,7 +170,7 @@ window.WeeklyEditor=(()=>{
         if(!separate&&active()&&current()){
           notice='';
           const stored=pythonProgress.edit?.(original,input.value,{
-            key,cursor:input.selectionStart,pending:true,expected:seen.source
+            key,cursor:input.selectionStart,pending:true,expected:seen.source,relink
           });
           if(stored===false){
             if(current()){
