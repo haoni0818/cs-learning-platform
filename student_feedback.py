@@ -44,7 +44,7 @@ def _released(raw, maximum):
         if sum(p['awarded'] for p in detail) != score:
             return None
         return dict(ai_score=score,ai_feedback=feedback,ai_points=detail)
-    except (TypeError, KeyError, ValueError):
+    except (TypeError, KeyError, ValueError, RecursionError):
         return None
 
 
@@ -68,7 +68,7 @@ def _teacher_points(row):
         validated = part_marks.validated(scores,caps,row["score"])
         if validated:
             return [dict(part=k,awarded=validated[k],max_marks=cap) for k,cap in caps.items()]
-    except (KeyError,TypeError,ValueError,OSError):
+    except (KeyError,TypeError,ValueError,OSError,RecursionError):
         # Preserve the released total if the pinned part scheme is unavailable.
         pass
     return []

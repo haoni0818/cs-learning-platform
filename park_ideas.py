@@ -212,9 +212,10 @@ def _check_image_size(content, mime):
         while i + 9 <= len(content):
             if content[i] != 0xFF:
                 raise ValueError
-            while i + 1 < len(content) and content[i + 1] == 0xFF:
-                i += 1  # marker fill bytes
             marker = content[i + 1]
+            if marker == 0xFF:
+                i += 1  # Recheck the remaining header length after each fill byte.
+                continue
             if marker in (0xC0, 0xC1, 0xC2):
                 height, width = struct.unpack_from(">HH", bytes(content[i + 5:i + 9]))
                 break
@@ -238,15 +239,40 @@ def _check_accessors(doc, views):
         count = _integer(accessor["count"], 0, 2**31 - 1)
         element = (_COMPONENT_BYTES[accessor["componentType"]]
                    * _TYPE_COMPONENTS[accessor["type"]])
+        if "sparse" in accessor:
+            _check_sparse(accessor, count, element, views)
         if "bufferView" not in accessor:
             continue  # sparse/zero-filled accessor holds no buffer data
         view = views[_integer(accessor["bufferView"], 0, len(views) - 1)]
         offset = _integer(accessor.get("byteOffset", 0), 0, view["byteLength"])
-        stride = view.get("byteStride", element)
-        _integer(stride, 1, 252)
+        stride = element
+        if "byteStride" in view:
+            stride = _integer(view["byteStride"], element, 252)
+            if stride % 4:
+                raise ValueError
         needed = 0 if count == 0 else offset + (count - 1) * stride + element
         if needed > view["byteLength"]:
             raise ValueError
+
+def _check_sparse(accessor, count, element, views):
+    # A sparse overlay still references real bufferViews; an unchecked one
+    # passes publish validation and only fails on the student device.
+    sparse = accessor["sparse"]
+    if not isinstance(sparse, dict):
+        raise ValueError
+    n = _integer(sparse.get("count"), 0, count)
+    indices, values = sparse.get("indices"), sparse.get("values")
+    if not isinstance(indices, dict) or not isinstance(values, dict):
+        raise ValueError
+    index_bytes = {5121: 1, 5123: 2, 5125: 4}.get(indices.get("componentType"))
+    if index_bytes is None:
+        raise ValueError
+    for part, size in ((indices, index_bytes), (values, element)):
+        view = views[_integer(part.get("bufferView"), 0, len(views) - 1)]
+        offset = _integer(part.get("byteOffset", 0), 0, view["byteLength"])
+        if offset + n * size > view["byteLength"]:
+            raise ValueError
+
 
 def check_glb(data):
     """Check one GLB 2.0 JSON chunk and its single, local binary buffer."""

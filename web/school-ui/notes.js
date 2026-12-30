@@ -7,11 +7,30 @@
 window.TopicNotes=(()=>{
   function render(host,data,{add,button,api,onPractice,onBack,stateLabel,syllabus,topics,initialTopic}={}){
     const normalized=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+    const str=v=>typeof v==='string'?v:'';
+    const arr=v=>Array.isArray(v)?v:[];
+    const strings=v=>arr(v).filter(x=>typeof x==='string');
+    topics=Array.isArray(topics)?topics.filter(t=>t&&typeof t==='object'&&
+      typeof t.id==='string'&&typeof t.label==='string'):topics;
+    const normalizeSection=s=>({
+      ...s,number:Number.isInteger(s.number)?s.number:0,title:str(s.title),
+      syllabus:str(s.syllabus),focus:str(s.focus),exam_lock:str(s.exam_lock),
+      must_know:strings(s.must_know),examples:strings(s.examples),
+      body:arr(s.body).filter(b=>b&&typeof b==='object'),
+      cards:arr(s.cards).filter(c=>c&&typeof c==='object'&&typeof c.id==='string'&&typeof c.question==='string')
+        .map(c=>({...c,title:str(c.title),teach:str(c.teach),refs:str(c.refs),example:str(c.example)})),
+      // Keep the original position: the reveal endpoint addresses a
+      // check by its one-based index in the unfiltered list.
+      checks:arr(s.checks).map((c,i)=>c&&typeof c==='object'&&typeof c.question==='string'
+        ?{...c,_index:Number.isInteger(c._index)?c._index:i+1}:null).filter(Boolean),
+    });
+    const sections=arr(data?.sections).filter(s=>s&&typeof s==='object').map(normalizeSection);
+    const chapter=Number.isInteger(data?.chapter)?data.chapter:'';
     const exact=section=>topics?.filter(t=>t.label&&normalized(t.label)===normalized(section.title))||[];
     const wrap=add(host,'div','topic-notes');
     const back=button(wrap,'‹ Mastery map','tn-back',()=>onBack&&onBack());
     back.setAttribute('aria-label','Back to mastery map');
-    add(wrap,'h2','','Chapter '+data.chapter+' notes');
+    add(wrap,'h2','','Chapter '+chapter+' notes');
     add(wrap,'p','tn-status','Review in progress — teacher-confirmed revisions');
     const chips=add(wrap,'div','tn-chips');
     // Keep self-check attempts (and revealed answers) when the learner
@@ -28,16 +47,18 @@ window.TopicNotes=(()=>{
       return false;
     }
     const page=add(wrap,'div','tn-page');
-    const chipButtons=data.sections.map(section=>{
+    const chipButtons=sections.map(section=>{
       const chip=button(chips,section.number+'. '+section.title,'tn-chip',
         ()=>show(section));
       chip.dataset.section=section.number;
+      chip.setAttribute('aria-pressed','false');
       return chip;
     });
     function show(section){
-      if(closed)return;
-      chipButtons.forEach(c=>c.classList.toggle('tn-chip-on',
-        Number(c.dataset.section)===section.number));
+      if(closed||!section||typeof section!=='object')return;
+      section=normalizeSection(section);
+      chipButtons.forEach(c=>{const on=Number(c.dataset.section)===section.number;
+        c.classList.toggle('tn-chip-on',on);c.setAttribute('aria-pressed',String(on));});
       visible.clear();
       page.replaceChildren();
       // 1. Must-know card + direct practice.
@@ -84,17 +105,18 @@ window.TopicNotes=(()=>{
       let current=newFold('Read the notes');
       current.open=true;
       for(const block of section.body){
-        if(block.type==='heading'){current=newFold(block.text);continue;}
+        if(block.type==='heading'){current=newFold(str(block.text));continue;}
         if(block.type==='table'){
-          const answers=block.rows[0]?.[1]==='Model answer';
+          const rows=arr(block.rows).filter(r=>Array.isArray(r));
+          const answers=rows[0]?.[1]==='Model answer';
           const host=answers?newFold('Model answers — try the questions first'):current;
           const table=add(host,'table','tn-table');
           const head=add(table,'thead'),body=add(table,'tbody');
-          block.rows.forEach((row,i)=>{
+          rows.forEach((row,i)=>{
             const tr=add(i?body:head,'tr','');
-            row.forEach(cell=>{const c=add(tr,i?'td':'th','',cell);if(!i)c.scope='col';});
+            row.forEach(cell=>{const c=add(tr,i?'td':'th','',str(cell));if(!i)c.scope='col';});
           });
-        }else add(current,'p','',block.text);
+        }else add(current,'p','',str(block.text));
       }
       for(const card of section.cards){
         const box=add(explain,'aside','tn-card');
@@ -132,7 +154,7 @@ window.TopicNotes=(()=>{
           pending.add(id);
           refresh();
           try{
-            const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
+            const result=await api('/v1/notes/'+chapter+'/reveal','POST',
               {card_id:id,attempt:input.value.trim()});
             if(!active())return;
             // A reveal supplies the model answer only. Another section visit
@@ -170,14 +192,14 @@ window.TopicNotes=(()=>{
         refresh();
       };
       for(const card of section.cards)selfCheck(card.question,card.id,card.example);
-      section.checks.forEach((row,i)=>
-        selfCheck(row.question,'check-'+section.number+'-'+(i+1)));
+      section.checks.forEach(row=>
+        selfCheck(row.question,'check-'+section.number+'-'+row._index));
       // 4. Practice entry at the foot, same as the head button.
       if(!topics||target)practise(page);
       page.scrollIntoView({block:'start'});
     }
-    const start=data.sections.find(s=>initialTopic&&exact(s).some(t=>t.id===initialTopic))||
-      data.sections.find(s=>syllabus&&s.syllabus===syllabus)||data.sections[0];
+    const start=sections.find(s=>initialTopic&&exact(s).some(t=>t.id===initialTopic))||
+      sections.find(s=>syllabus&&s.syllabus===syllabus)||sections[0];
     if(start)show(start);
     return {show};
   }

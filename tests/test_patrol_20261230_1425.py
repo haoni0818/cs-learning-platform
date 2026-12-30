@@ -70,10 +70,20 @@ class MetricsDayWindowTests(unittest.TestCase):
                 metrics.Counters.from_json(text)
 
     def test_non_finite_counter_values_are_dropped(self):
+        # Only the backlog median accumulator accepts floats. Exercise
+        # that path so rejecting all fractional counts cannot mask NaN.
         counters = metrics.Counters.from_json(
-            '{"version":1,"counters":{"a":NaN,"b":Infinity,'
-            '"c":-Infinity,"d":3,"e":1.5,"f":true}}')
-        self.assertEqual(counters.data, {"d": 3, "e": 1.5})
+            '{"version":1,"counters":{"2026-W01|backlog_median_sum":NaN,'
+            '"2026-W02|backlog_median_sum":Infinity,'
+            '"2026-W03|backlog_median_sum":-Infinity,'
+            '"2026-W04|backlog_median_sum":1.5,'
+            '"2026-W04|count:daily_complete":3,'
+            '"2026-W05|count:daily_complete":1.5,'
+            '"2026-W06|count:daily_complete":true}}')
+        self.assertEqual(counters.data, {
+            "2026-W04|backlog_median_sum": 1.5,
+            "2026-W04|count:daily_complete": 3,
+        })
 
 
 class PriceValidationTests(unittest.TestCase):

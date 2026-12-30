@@ -85,6 +85,9 @@ window.Materials = (() => {
     const next=button(pager,'Next',()=>{offset+=30;selected=null;load();},'btn btn-sm');
     const reader=add(grid,'article','','card mat-reader');
     reader.id='material-reader';
+    // A focus target belongs to one replacement of the reader. A poll
+    // that returns early must never leave a target for the next poll.
+    const captureReaderFocus=()=>reader.contains(document.activeElement)?document.activeElement.id||null:null;
     if (staff) {
       editor=compose();
       button(bar,'New resource',()=>{
@@ -122,9 +125,10 @@ window.Materials = (() => {
         err.status===401?'Session expired. Sign in again.':'Please try again.';
     }
 
-    async function load(background=false) {
+    async function load(background=false,readerFocus=null) {
       const seq=background ? version : ++version;
       if (!background) {
+        if (document.activeElement!==document.body) readerFocus=captureReaderFocus();
         notice.textContent='Loading resources…';
         list.replaceChildren();
         reader.replaceChildren();
@@ -133,6 +137,9 @@ window.Materials = (() => {
       try {
         const data=await api(root+'?chapter='+chapter+'&offset='+offset);
         if (seq!==version) return;
+        if (!data || typeof data !== 'object') throw Error('Resources unavailable');
+        if (!Array.isArray(data.items)) data.items=[];
+        if (!data.counts || typeof data.counts !== 'object') data.counts={};
         const state=JSON.stringify(data);
         if (background && state===lastList) return;
         lastList=state;
@@ -147,6 +154,8 @@ window.Materials = (() => {
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
+        const focusedId=background&&list.contains(document.activeElement)
+          ?document.activeElement.dataset?.material:null;
         list.replaceChildren();
         if (!data.items.length) {
           selected=null;
@@ -164,13 +173,15 @@ window.Materials = (() => {
           add(b,'small',(staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':
               row.is_read?'Read':'Unread')+(row.pdf_bytes?' · PDF':''),'mat-meta');
         }
-        await show(selected,background);
+        if (focusedId) list.querySelector('[data-material="'+CSS.escape(focusedId)+'"]')
+          ?.focus({preventScroll:true});
+        await show(selected,background,readerFocus);
       } catch (err) {
         if (seq===version) {lastList='';error(err);}
       }
     }
 
-    async function show(id,background=false) {
+    async function show(id,background=false,readerFocus=null) {
       selected=id;
       const seq=++version;
       for (const b of list.children) b.setAttribute('aria-current',b.dataset.material===id?'true':'false');
@@ -181,11 +192,14 @@ window.Materials = (() => {
       try {
         const row=await api(root+'/'+id);
         if (seq!==version) return;
+        // Leave focus where the learner moved it during either request.
+        if (background) readerFocus=captureReaderFocus();
         reader.replaceChildren();
-        add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
-        add(reader,'h2',row.title);
+        add(reader,'p','CHAPTER '+row.chapter+(chapters[row.chapter-1]?'   /   '+chapters[row.chapter-1]:''),'mat-kicker');
+        const title=add(reader,'h2',row.title);title.tabIndex=-1;title.id='material-heading';
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}),'mat-meta');
+        const changed=new Date(row.changed_at);
+        add(reader,'p',info+'  ·  '+(Number.isNaN(changed.getTime())?'—':changed.toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'})),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {
@@ -194,16 +208,23 @@ window.Materials = (() => {
         }
         const action=staff?(row.published?'Unpublish':'Publish'):(row.is_read?'Read':'Mark as read');
         const change=button(actions,action,async()=>{
+          // Disabling a focused button can move focus to the document.
+          const restore=captureReaderFocus();
           change.disabled=true;
           try {
             await api(root+'/'+id+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
-            if (seq===version) await load();
+            if (seq===version) await load(false,restore);
           } catch (err) {
             if (seq===version) { error(err); change.disabled=false; }
           }
         },staff&&row.published?'btn btn-outline-primary':'btn btn-primary');
         change.id=staff?'material-toggle':'material-read';
         change.disabled=!staff && row.is_read;
+        if (readerFocus&&document.activeElement===document.body) {
+          const target=reader.querySelector('#'+CSS.escape(readerFocus));
+          readerFocus=null;
+          (target&&!target.disabled?target:title).focus({preventScroll:true});
+        }
       } catch (err) {
         if (seq===version) {lastList='';reader.replaceChildren();error(err);}
       }

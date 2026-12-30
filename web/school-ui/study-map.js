@@ -132,7 +132,8 @@ window.StudyMap=(()=>{
     const find=add(search,'input','');find.type='search';find.placeholder='Find topics, e.g. SQL';find.autocomplete='off';find.spellcheck=false;find.autocapitalize='none';find.enterKeyHint='search';
     find.setAttribute('aria-label','Search topics');
     const results=box(search,'sm-results');results.hidden=true;
-    find.oninput=()=>{
+    find.oninput=e=>{
+      if(e?.isComposing)return;
       const term=find.value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ')
         .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter $1');
       results.replaceChildren();results.hidden=!term;
@@ -151,6 +152,7 @@ window.StudyMap=(()=>{
       if(!results.childElementCount)add(results,'p','','No matching topics');
     };
     search.onfocusout=e=>{if(!search.contains(e.relatedTarget))results.hidden=true;};
+    find.addEventListener('compositionend',()=>find.oninput());
     find.onfocus=()=>{if(find.value)find.oninput();};
     search.onkeydown=e=>{
       if(e.isComposing)return;
@@ -330,7 +332,7 @@ window.StudyMap=(()=>{
     if(mode==='parts'){
       const launch=(p,feedback)=>{
         if(!visible()||!bank.has(p.question_id))return;
-        const clue=p.focus.split(' · ').slice(1).join(' · ');
+        const clue=(p.focus||'').split(' · ').slice(1).join(' · ');
         guide(p.topic||'Past paper',{...p,focus:p.part+(clue?' · '+clue:'')},true);
         if(feedback||p.pending_id)return navigation.openAttempt(p.question_id,feedback?p.attempt_id:p.pending_id);
         navigation.openPractice(null,p.question_id);

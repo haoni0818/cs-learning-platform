@@ -23,7 +23,7 @@ test('session restore and sign-in share the same workspace recovery path', () =>
 });
 
 test('earned, scheduled and warm-up labels keep their separators', () => {
-  assert.match(school('exam-badges.js'), /return 'Earned · '\+medals\[t\.level-1\];/);
+  assert.match(school('exam-badges.js'), /return 'Earned · '\+medals\[levelOf\(t\)-1\];/);
   assert.match(school('study-map.js'), /until\(t\.review\.due_on\)\+' · Review'/);
   assert.match(school('revision.js'),
     /\(result\.correct\?'Correct\.':'Try again\.'\)\+\(result\.feedback\?' '\+result\.feedback:''\)/);

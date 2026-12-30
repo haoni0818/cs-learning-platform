@@ -675,7 +675,18 @@ async def import_questions(conn, items):
                         accepted=item.get('accepted_exact',[]), provenance=item.get('provenance',{}))
             if not isinstance(body['accepted'],list) or not all(isinstance(s,str) for s in body['accepted']):
                 raise ValueError('Invalid accepted answers')
-            fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            # Readers cast provenance flags with ::boolean and compare paper
+            # strictly; non-bool flags ("yes", 1) would read as published or
+            # crash the detail view, so reject them at the import boundary.
+            if not isinstance(body['task_type'],str) or not body['task_type'].strip() or len(body['task_type'])>64:
+                raise ValueError('Invalid task type')
+            if body['paper'] is not None and (type(body['paper']) is not int or body['paper'] not in (1,2,3,4)):
+                raise ValueError('Invalid paper')
+            if not isinstance(body['provenance'],dict) or any(
+                    k in body['provenance'] and type(body['provenance'][k]) is not bool
+                    for k in ('question_image','full_bank')):
+                raise ValueError('Invalid provenance')
+            fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()).hexdigest()
             old = await conn.fetchval("SELECT fingerprint FROM school_questions WHERE id=$1", body['id'])
             if old and old != fingerprint:
                 raise ValueError(f"Existing immutable question changed: {body['id']}")
@@ -686,7 +697,7 @@ async def import_questions(conn, items):
                 (id,topic,task_type,paper,prompt,rubric,max_marks,accepted,provenance,fingerprint)
                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)""",
                 body['id'],body['topic'],body['task_type'],body['paper'],body['prompt'],body['rubric'],
-                body['max_marks'],json.dumps(body['accepted']),json.dumps(body['provenance']),fingerprint)
+                body['max_marks'],json.dumps(body['accepted']),json.dumps(body['provenance'], allow_nan=False),fingerprint)
             inserted += 1
     return {'inserted':inserted,'unchanged':unchanged}
 

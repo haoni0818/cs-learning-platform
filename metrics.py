@@ -12,11 +12,14 @@ Design rules (see docs/METRICS.md):
 - Dashboard ratios with a denominator below MIN_SAMPLE are suppressed
   (the existing small-sample rule: groups under 3 are not shown).
 """
+import asyncio
 import json
 import math
 import os
 import re
 import threading
+import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -192,14 +195,21 @@ class Counters:
     @classmethod
     def from_json(cls, text):
         payload = json.loads(text)
-        if not isinstance(payload, dict) or payload.get("version") != 1 \
+        if not isinstance(payload, dict) or type(payload.get("version")) is not int \
+                or payload.get("version") != 1 \
                 or not isinstance(payload.get("counters"), dict):
             raise ValueError("unsupported metrics counters file")
         # Counters are non-negative tallies; a negative or astronomical
         # value means a damaged file and must not reach dashboard maths.
-        return cls({str(k): v for k, v in payload["counters"].items()
-                    if (type(v) is int or (type(v) is float and math.isfinite(v)))
-                    and 0 <= v <= 10 ** 9})
+        # record() only ever writes ints, except backlog_median_sum.
+        def valid(k, v):
+            if not isinstance(k, str) or len(k) > 200:
+                return False
+            if type(v) is int:
+                return 0 <= v <= 10 ** 9
+            return (k.endswith("|backlog_median_sum") and type(v) is float
+                    and math.isfinite(v) and 0 <= v <= 10 ** 9)
+        return cls({k: v for k, v in payload["counters"].items() if valid(k, v)})
 
 
 def _ratio(numerator, denominator):
@@ -271,23 +281,63 @@ def store_path(env=None):
     return (env or os.environ).get("CS_METRICS_STORE") or None
 
 
+_FILE_LOCK = threading.Lock()
+
+
+@contextmanager
+def _file_lock(path):
+    """Require exclusive access across workers for each read-modify-write."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path.with_name(path.name + ".lock"),
+                 os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except ImportError:
+            try:
+                import msvcrt
+            except ImportError as exc:
+                raise OSError("File locking unavailable") from exc
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        yield
+    finally:
+        os.close(fd)
+
+
 class FileStore:
     """Counters JSON on disk (school server only). Delete file = delete data."""
 
     def __init__(self, path):
         self.path = Path(path)
+        with _FILE_LOCK:
+            self.counters = self._read()
+
+    def _read(self):
         try:
-            self.counters = Counters.from_json(self.path.read_text(encoding="utf-8"))
+            return Counters.from_json(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            self.counters = Counters()
+            # Deleting the file resets the weekly totals, even for old handles.
+            return Counters()
 
     def record_many(self, events):
-        for event in events:
-            self.counters.record(event)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(self.counters.to_json(), encoding="utf-8")
-        tmp.replace(self.path)
+        # Re-read under a process-wide lock and write via a unique temp
+        # file: concurrent writers used to share one fixed ".tmp" name,
+        # so one writer could replace (or lose) another's temp file and
+        # silently drop counts. A damaged file still raises here instead
+        # of being overwritten with cached counters.
+        with _FILE_LOCK, _file_lock(self.path):
+            updated = self._read()
+            for event in events:
+                updated.record(event)
+            tmp = self.path.with_name(
+                f"{self.path.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                tmp.write_text(updated.to_json(), encoding="utf-8")
+                tmp.replace(self.path)
+                self.counters = updated
+            finally:
+                tmp.unlink(missing_ok=True)
 
 
 def routes(student, teacher, budget):
@@ -301,15 +351,20 @@ def routes(student, teacher, budget):
     router = APIRouter()
     memory = _MemoryStore()
 
-    def counters(events=None):
-        # Re-read before writing, even after a successful report. A damaged
-        # file must never be replaced with cached or empty counters.
+    def file_counters(path, events):
+        store = FileStore(path)
+        if events is not None:
+            store.record_many(events)
+        return store.counters
+
+    async def counters(events=None):
+        # Filesystem calls and cross-process lock waits must leave the event
+        # loop free. In-memory batches stay synchronous and return snapshots.
         try:
             path = store_path()
-            store = FileStore(path) if path else memory
-            if events is not None:
-                store.record_many(events)
-            return store.counters
+            if path:
+                return await asyncio.to_thread(file_counters, path, events)
+            return memory.snapshot(events)
         except (ValueError, OSError, RecursionError):
             raise HTTPException(503, "Metrics unavailable") from None
 
@@ -325,9 +380,9 @@ def routes(student, teacher, budget):
                 raise ValueError("events must be a list of 1..20")
             today = today_shanghai()
             events = [validate_event(item, today=today) for item in raw]
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, RecursionError):
             raise HTTPException(422, "Invalid metrics event fields")
-        counters(events)
+        await counters(events)
         return {"enabled": True, "recorded": len(events)}
 
     @router.get("/v1/teacher/metrics")
@@ -336,7 +391,7 @@ def routes(student, teacher, budget):
         redesign = request.query_params.get("redesign_week")
         if redesign is not None and not valid_week(redesign):
             raise HTTPException(422, "redesign_week must be a valid ISO week such as 2027-W03")
-        return {"enabled": enabled(), **dashboard(counters(), redesign)}
+        return {"enabled": enabled(), **dashboard(await counters(), redesign)}
 
     return router
 
@@ -344,7 +399,10 @@ def routes(student, teacher, budget):
 class _MemoryStore:
     def __init__(self):
         self.counters = Counters()
+        self._lock = threading.Lock()
 
-    def record_many(self, events):
-        for event in events:
-            self.counters.record(event)
+    def snapshot(self, events=None):
+        with self._lock:
+            for event in events or ():
+                self.counters.record(event)
+            return Counters(self.counters.data)

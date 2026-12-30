@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS mining_publications(
 LIMIT=120
 MAX_EVIDENCE=8
 MAX_QUOTE=500
+ANSWER_EXCERPT=1500
 MAX_CANDIDATES=12
 NOTE=('Local screening of teacher-reviewed, non-full-mark text answers only. '
       'Similar wording is not proof of the same misconception. Sample counts are not prevalence. '
@@ -60,10 +61,11 @@ def _snapshot(c,tid):
     for i,r in enumerate(rows):
         aliases.setdefault(r['learner'],f'L{len(aliases)+1}')
         items.append({'ref':f'A{i+1}','learner_ref':aliases[r['learner']],
-                      'prompt':r['prompt'][:800],'answer':r['answer'][:1500],
+                      'prompt':r['prompt'][:800],'answer':r['answer'][:ANSWER_EXCERPT],
                       'score':r['score'],'max_marks':r['max_marks']})
     title=c.execute('SELECT title FROM taxonomy_types WHERE id=?',(tid,)).fetchone()[0]
-    known=json.loads(active['payload']) if active else knowledge.seeds().get(tid)
+    try:known=knowledge.validate(json.loads(active['payload'])) if active else knowledge.seeds().get(tid)
+    except (ValueError,TypeError,KeyError,RecursionError):known=None
     fingerprint=_hash({'tid':tid,'version':version,'active':active['version'] if active else None,'rows':rows,'truncated':truncated})
     packet={'schema':1,'snapshot_id':fingerprint,'type_id':tid,'title':title,
             'known_patterns':[m['pattern'] for m in known['misconceptions']] if known else [],
@@ -98,7 +100,7 @@ def _tokens(s):
 def _segments(answer):
     # Exact original substrings, not a paraphrase or a fabricated quotation.
     chunks=[]
-    for m in re.finditer(r'[^\n.!?。！？]+(?:[.!?。！？]|$)?',answer[:1500]):
+    for m in re.finditer(r'[^\n.!?。！？]+(?:[.!?。！？]|$)?',answer[:ANSWER_EXCERPT]):
         q=m.group().strip()
         t=_tokens(q)
         if 3<=len(t)<=70 and 1<=len(q)<=MAX_QUOTE:chunks.append((q,t))
@@ -159,13 +161,17 @@ MODEL_CONTRACT={
               'misconception':{'id':'short-lowercase-id','pattern':'observable conceptual error','hint':'one useful hint','explanation':'direct accurate explanation','transfer_check':'different example to verify independently'}}},
     'abstention':{'snapshot_id':'copy exact snapshot_id','proposal':None}}
 
+def _valid_quote(quote,answer):
+    return (isinstance(quote,str) and len(quote)<=MAX_QUOTE and bool(quote.strip())
+            and isinstance(answer,str) and quote in answer[:ANSWER_EXCERPT])
+
 def _evidence(packet,rows,ev):
     if not isinstance(ev,list) or not 2<=len(ev)<=MAX_EVIDENCE:raise ValueError('Provide 2–8 original answer references')
     mapping={x['ref']:(x,r) for x,r in zip(packet['answers'],rows)};used=set();learners=set();out=[]
     for e in ev:
         if not isinstance(e,dict) or set(e)!={'ref','quote'} or not isinstance(e['ref'],str) or e['ref'] in used or e['ref'] not in mapping:raise ValueError('Invalid or repeated answer reference')
         x,r=mapping[e['ref']];q=e['quote']
-        if not isinstance(q,str) or not q.strip() or len(q)>MAX_QUOTE or q not in x['answer']:raise ValueError('Evidence must quote the provided original answer exactly')
+        if not _valid_quote(q,x['answer']):raise ValueError('Evidence must quote the provided original answer exactly')
         used.add(e['ref']);learners.add(r['learner']);out.append({'attempt_id':r['id'],'quote':q,'review_updated':r['updated'],'score':r['score']})
     if len(learners)<2:raise ValueError('Recurring pattern requires at least two distinct students')
     return out
@@ -181,7 +187,8 @@ def _semantic(packet,rows,response):
     return ev,m
 
 def _card(c,tid,packet,active,mis):
-    original=json.loads(knowledge._active(c,tid)['payload']) if active else knowledge.seeds().get(tid)
+    try:original=knowledge.validate(json.loads(knowledge._active(c,tid)['payload'])) if active else knowledge.seeds().get(tid)
+    except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
     if original:
         card=json.loads(json.dumps(original))
         if any(x['id']==mis['id'] for x in card['misconceptions']):raise ValueError('Misconception ID already exists; review and use a distinct ID')
@@ -215,19 +222,37 @@ def stage(path,tid,snapshot_id,actor,*,candidate_id=None,semantic_response=None)
 def _fresh(c,tid,r):
     active=knowledge._active(c,tid)
     if knowledge._latest(c,tid)!=r['base_version'] or (active['version'] if active else None)!=r['base_active']:return False
-    for e in json.loads(r['evidence']):
-        a=c.execute('''SELECT a.answer,r.updated,r.score,q.max_marks,t.type_id FROM attempts a JOIN reviews r ON r.attempt_id=a.id JOIN questions q ON q.id=a.question_id JOIN question_tags t ON t.question_id=a.question_id WHERE a.id=?''',(e['attempt_id'],)).fetchone()
-        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks'] or e['quote'] not in a['answer']:return False
-    return True
+    try:evidence=json.loads(r['evidence'])
+    except (ValueError,TypeError,RecursionError):return False
+    # Stored drafts must still satisfy the same evidence rules as staging.
+    # Count learners from the original attempts, never from the saved JSON.
+    if not isinstance(evidence,list) or not 2<=len(evidence)<=MAX_EVIDENCE:return False
+    attempts=set();learners=set()
+    for e in evidence:
+        if not isinstance(e,dict) or not isinstance(e.get('attempt_id'),str) or e['attempt_id'] in attempts:return False
+        if not isinstance(e.get('review_updated'),(int,float)) or isinstance(e.get('review_updated'),bool):return False
+        if not isinstance(e.get('score'),(int,float)) or isinstance(e.get('score'),bool):return False
+        a=c.execute('''SELECT a.learner,a.answer,r.updated,r.score,q.max_marks,t.type_id FROM attempts a JOIN reviews r ON r.attempt_id=a.id JOIN questions q ON q.id=a.question_id JOIN question_tags t ON t.question_id=a.question_id WHERE a.id=?''',(e['attempt_id'],)).fetchone()
+        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks']:return False
+        if not _valid_quote(e.get('quote'),a['answer']):return False
+        attempts.add(e['attempt_id']);learners.add(a['learner'])
+    return len(learners)>=2
 
 def drafts_for_dashboard(c):
     out={}
     for r in c.execute('SELECT * FROM mining_drafts'):
-        ev=json.loads(r['evidence']);out[r['type_id']]={'draft_id':r['draft_id'],'card':json.loads(r['payload']),
+        try:
+            ev=json.loads(r['evidence']);card=json.loads(r['payload'])
+        except (ValueError,TypeError,KeyError,RecursionError):continue
+        # Drafts may carry blank teacher-to-author fields, so only the
+        # shape is checked here, not full card validation.
+        if not isinstance(ev,list) or not isinstance(card,dict) or not isinstance(card.get('misconceptions'),list):continue
+        out[r['type_id']]={'draft_id':r['draft_id'],'card':card,
             'method':r['method'],'evidence':ev,'fresh':_fresh(c,r['type_id'],r),'base_version':r['base_version']}
     return out
 
 def discard(path,tid,draft_id):
+    if not isinstance(tid,str) or not isinstance(draft_id,str):raise ValueError('Draft changed or no longer available')
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE');n=c.execute('DELETE FROM mining_drafts WHERE type_id=? AND draft_id=?',(tid,draft_id)).rowcount
         if n!=1:raise ValueError('Draft changed or no longer available')
@@ -235,6 +260,7 @@ def discard(path,tid,draft_id):
 
 def publish(path,tid,draft_id,card,actor,*,confirmed=False):
     if confirmed is not True:raise ValueError('Explicit teacher confirmation required')
+    if not isinstance(tid,str) or not isinstance(draft_id,str):raise ValueError('Draft evidence or knowledge revision changed; discard and scan again')
     card=knowledge.validate(card);actor=knowledge.text(actor,128)
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE');r=c.execute('SELECT * FROM mining_drafts WHERE type_id=? AND draft_id=?',(tid,draft_id)).fetchone()

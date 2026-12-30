@@ -36,7 +36,10 @@ window.EvidenceSignal=(()=>{
   };
   const fromState=s=>FROM[s]||'completed';
   function badge(host,state,options={}){
-    const doc=host.ownerDocument,meta=STATES[state]||STATES.completed;
+    if(!host||!host.ownerDocument)return null;
+    if(!options||typeof options!=='object')options={};
+    if(!Object.hasOwn(STATES,state))state='completed';
+    const doc=host.ownerDocument,meta=STATES[state];
     const el=doc.createElement('span');
     el.className='es-badge es-'+state;
     el.dataset.signal=state;
@@ -46,6 +49,7 @@ window.EvidenceSignal=(()=>{
     const text=doc.createElement('span');
     text.textContent=options.label||meta.label;
     el.append(icon,text);
+    el.setAttribute('role','img');
     el.setAttribute('aria-label',(options.label||meta.label)+'. '+meta.explain);
     el.title=meta.explain;
     host.append(el);return el;
@@ -58,20 +62,24 @@ window.EvidenceSignal=(()=>{
   function dailyBadges(counts={}){
     if(!counts||typeof counts!=='object')counts={};
     const rows=[{state:'completed',label:'Daily three done'}];
-    if(counts.firstTry>0)rows.push({state:'independent',
-      label:counts.firstTry+' correct first try'});
-    if(counts.corrected>0)rows.push({state:'corrected',
-      label:counts.corrected+' corrected — new question later'});
+    const whole=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    if(whole(counts.firstTry))rows.push({state:'independent',
+      label:whole(counts.firstTry)+' correct first try'});
+    if(whole(counts.corrected))rows.push({state:'corrected',
+      label:whole(counts.corrected)+' corrected — new question later'});
     return rows;
   }
   function dailySummary(host,counts){
+    if(!host||!host.ownerDocument)return null;
     const wrap=host.ownerDocument.createElement('div');wrap.className='es-row';
     for(const row of dailyBadges(counts))badge(wrap,row.state,{label:row.label});
     host.append(wrap);return wrap;
   }
   function legend(host){
+    if(!host||!host.ownerDocument)return null;
     const doc=host.ownerDocument;
     const wrap=doc.createElement('div');wrap.className='es-legend';
+    wrap.setAttribute('role','group');
     wrap.setAttribute('aria-label','What the progress labels mean');
     for(const state of Object.keys(STATES))badge(wrap,state);
     const note=doc.createElement('small');

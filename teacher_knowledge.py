@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS knowledge_events(
 
 def text(value,n):
     if not isinstance(value,str) or not value.strip() or len(value)>n:raise ValueError('Required text is empty or too long')
+    try:value.encode('utf-8')
+    except UnicodeEncodeError:raise ValueError('Required text is empty or too long') from None
     return value.strip()
 
 def validate(card):
@@ -84,6 +86,7 @@ def withdraw(path,tid,expected_version,actor):
     return {'withdrawn':True}
 
 def annotate(path,attempt_id,misconception_id,evidence,version,actor):
+    if not isinstance(attempt_id,str) or not isinstance(misconception_id,str):raise ValueError('Invalid annotation reference')
     evidence=text(evidence,500);actor=text(actor,128)
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -91,12 +94,15 @@ def annotate(path,attempt_id,misconception_id,evidence,version,actor):
         if not a:raise ValueError('Teacher-reviewed tagged attempt required')
         card=_active(c,a['type_id'])
         if not card or type(version) is not int or version!=card['version']:raise ValueError('Active knowledge version changed; refresh first')
-        if misconception_id not in {m['id'] for m in json.loads(card['payload'])['misconceptions']}:raise ValueError('Unknown misconception for this type')
+        try:published=validate(json.loads(card['payload']))
+        except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
+        if misconception_id not in {m['id'] for m in published['misconceptions']}:raise ValueError('Unknown misconception for this type')
         if evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
         c.execute('''INSERT INTO knowledge_annotations VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,type_id,version,misconception_id) DO UPDATE SET evidence=excluded.evidence,actor=excluded.actor,created=excluded.created,review_updated=excluded.review_updated''',(attempt_id,a['type_id'],version,misconception_id,evidence,actor,time.time(),a['updated']))
     return {'saved':True,'changes_marks':False}
 
 def unannotate(path,attempt_id,tid,version,mid):
+    if not all(isinstance(x,str) for x in (attempt_id,tid,mid)) or type(version) is not int or not 0<version<2**63:raise ValueError('Annotation not available')
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         n=c.execute('DELETE FROM knowledge_annotations WHERE attempt_id=? AND type_id=? AND version=? AND misconception_id=?',(attempt_id,tid,version,mid)).rowcount
@@ -134,7 +140,10 @@ def dashboard(path):
         mined=drafts_for_dashboard(c)
         mining_history={}
         for entry in c.execute('SELECT * FROM mining_publications ORDER BY version DESC'):
-            mining_history.setdefault(entry['type_id'],[]).append({'version':entry['version'],'method':entry['method'],'actor':entry['actor'],'evidence':json.loads(entry['evidence'])})
+            try:evidence=json.loads(entry['evidence'])
+            except (ValueError,TypeError,RecursionError):evidence=[]
+            if not isinstance(evidence,list):evidence=[]
+            mining_history.setdefault(entry['type_id'],[]).append({'version':entry['version'],'method':entry['method'],'actor':entry['actor'],'evidence':evidence})
         rows=[]
         for t in c.execute('SELECT id,title FROM taxonomy_types ORDER BY topic_id,position,id'):
             tid=t['id'];r=_active(c,tid);v=_latest(c,tid)
@@ -143,18 +152,26 @@ def dashboard(path):
                 annotations=[dict(x) for x in c.execute('''SELECT n.attempt_id,n.misconception_id,n.evidence,n.actor,n.created, (r.updated=n.review_updated) AS current_review FROM knowledge_annotations n JOIN reviews r ON r.attempt_id=n.attempt_id WHERE n.type_id=? AND n.version=? ORDER BY n.created DESC''',(tid,r['version']))]
                 counts=[dict(x) for x in c.execute('''SELECT n.misconception_id,COUNT(*) AS reviewed_attempts,COUNT(DISTINCT a.learner) AS distinct_students FROM knowledge_annotations n JOIN attempts a ON a.id=n.attempt_id JOIN reviews r ON r.attempt_id=n.attempt_id AND r.updated=n.review_updated WHERE n.type_id=? AND n.version=? GROUP BY n.misconception_id''',(tid,r['version']))]
             else:counts=[]
-            candidates=candidate_evidence(c,tid,r['version'],json.loads(r['payload']),seed.get(tid)) if r else []
-            rows.append({'type_id':tid,'title':t['title'],'latest_version':v,'active_version':r['version'] if r else None,'published':json.loads(r['payload']) if r else None,'draft':seed.get(tid),'counts':counts,'annotations':annotations,'candidates':candidates,'mined_draft':mined.get(tid),'mining_history':mining_history.get(tid,[])})
+            published=None
+            if r:
+                try:
+                    parsed=json.loads(r['payload'])
+                    published=validate(parsed)
+                except (ValueError,TypeError,KeyError,RecursionError):published=None
+            candidates=candidate_evidence(c,tid,r['version'],published,seed.get(tid)) if r and published else []
+            rows.append({'type_id':tid,'title':t['title'],'latest_version':v,'active_version':r['version'] if r else None,'published':published,'draft':seed.get(tid),'counts':counts,'annotations':annotations,'candidates':candidates,'mined_draft':mined.get(tid),'mining_history':mining_history.get(tid,[])})
         tags={r['id']:r['type_id'] for r in c.execute('SELECT a.id,t.type_id FROM attempts a JOIN question_tags t ON t.question_id=a.question_id JOIN reviews r ON r.attempt_id=a.id')}
     return {'types':rows,'reviewed_attempt_types':tags,'coverage':{'published':sum(r['published'] is not None for r in rows),'draft_available':sum(r['draft'] is not None for r in rows),'total':len(rows)},'note':'Teacher-confirmed observations only; counts are not misconception prevalence. Unannotated does not mean absent.'}
 
 def tutor_context(c,learner,question_id):
     """Exact type match only. Exclude scoring notes, raw quotes, author and other learners."""
     if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='knowledge_active'").fetchone():return None
+    if not isinstance(question_id,str):return None
     tag=c.execute('SELECT type_id FROM question_tags WHERE question_id=?',(question_id,)).fetchone()
     if not tag:return None
     tid=tag['type_id'];r=_active(c,tid)
     if not r:return None
-    card=json.loads(r['payload'])
+    try:card=validate(json.loads(r['payload']))
+    except (ValueError,TypeError,KeyError,RecursionError):return None
     prior=[dict(x) for x in c.execute('''SELECT n.misconception_id,COUNT(*) AS observed_answers FROM knowledge_annotations n JOIN attempts a ON a.id=n.attempt_id JOIN reviews rev ON rev.attempt_id=n.attempt_id AND rev.updated=n.review_updated WHERE n.type_id=? AND n.version=? AND a.learner=? GROUP BY n.misconception_id''',(tid,r['version'],learner))]
     return {'type_id':tid,'version':r['version'],'summary':card['summary'],'misconceptions':card['misconceptions'],'prior_teacher_observations':prior,'scope':'Teacher-authored general teaching guidance, not an official mark scheme. Prior answer observations are not stable labels; check current understanding.'}

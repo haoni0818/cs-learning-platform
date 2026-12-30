@@ -10,10 +10,11 @@ only use a few dozen of its ~4,300 classes. This script
 2. adds a small hand-reviewed keep list (MANUAL_KEEP) for state classes
    that component code conventionally toggles from JS;
 3. prunes the original stylesheet at rule level: a selector survives when
-   it names no class at all (reboot/element/attribute rules), when every
-   class it names is used, or when it matches on the class attribute
-   itself. A selector naming an unused class can never match markup the
-   scan covers, so dropping it cannot change rendering. Kept selectors
+   every class it *requires* is used (classes inside :not() are negated,
+   and :is()/:where()/:has() need only one satisfiable alternative), or
+   when it names no class at all (reboot/element/attribute rules). A
+   selector requiring an unused class can never match markup the scan
+   covers, so dropping it cannot change rendering. Kept selectors
    and declaration blocks are copied verbatim, so the result is a strict
    subset of the original rules. :root/theme variable blocks keep only
    custom properties referenced (transitively) by kept rules or by the
@@ -279,15 +280,60 @@ def present_data_attributes(web=WEB):
     return present
 
 
+_FUNCTIONAL = ("not", "is", "where", "has")
+
+
+def _functional_groups(selector):
+    """Top-level :not()/:is()/:where()/:has() groups as (name, inner, span).
+
+    Balanced-parenthesis scan, so nested groups stay one group; a regex
+    strip of :not(...) cannot see through nesting.
+    """
+    groups, i, n = [], 0, len(selector)
+    while i < n:
+        match = re.match(r":(not|is|where|has)\(", selector[i:])
+        if not match:
+            i += 1
+            continue
+        depth, j, quote = 1, i + match.end(), None
+        while j < n and depth:
+            ch = selector[j]
+            if quote:
+                if ch == quote:
+                    quote = None
+            elif ch in "\"'":
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            j += 1
+        groups.append((match.group(1), selector[i + match.end():j - 1],
+                       (i, j)))
+        i = j
+    return groups
+
+
 def _keep_selector(selector, used, present_attributes):
-    # A required data-* attribute the app never sets (outside :not(...))
-    # means the selector can never match, e.g. the data-vc calendar.
-    required = selector
-    while True:
-        stripped = re.sub(r":not\([^()]*\)", "", required)
-        if stripped == required:
-            break
-        required = stripped
+    # Classes/attributes named *outside* functional pseudo-classes are
+    # required for a match. Inside them the logic differs:
+    #   :not(...)  negation -- an unused class there makes matching
+    #              easier, never impossible (.btn:not(.btn-lg) must keep
+    #              even when btn-lg is unused);
+    #   :is()/:where()/:has(...)  alternatives -- one satisfiable
+    #              alternative is enough (.btn:is(.btn-primary,.btn-lg)
+    #              matches via btn-primary alone).
+    # Requiring every named class to be used (the old rule) pruned live
+    # rules of both shapes.
+    groups = _functional_groups(selector)
+    outside, last = [], 0
+    for _name, _inner, (start, end) in groups:
+        outside.append(selector[last:start])
+        last = end
+    outside.append(selector[last:])
+    required = "".join(outside)
+    # A required data-* attribute the app never sets means the selector
+    # can never match, e.g. the data-vc calendar.
     for attribute in re.findall(r"\[(data-[a-z0-9-]+)", required):
         if (attribute not in present_attributes
                 and attribute not in THEME_ATTRIBUTES):
@@ -295,21 +341,22 @@ def _keep_selector(selector, used, present_attributes):
     # Class-attribute patterns must match some used class: [class^=bg-]
     # is dead when no bg-* class is used, however the rest reads.
     for operator, value in re.findall(
-            r"\[class([*^$|~]?)=\"?([^\]\"]*)\"?\]", selector):
+            r'\[class([*^$|~]?)=\"?([^\]\"]*)\"?\]', required):
         pattern = value.strip()
         if operator in ("^", "*") and not any(
                 name.startswith(pattern) for name in used):
             return False
         if operator == "~" and pattern not in used:
             return False
-    classes = selector_classes(selector)
-    if not classes:
-        return True  # reboot, element, attribute and :root rules
-    # Every named class must be used: one unused class means the selector
-    # can never match, however many used classes it also names (this is
-    # what stops state classes like .active from retaining every
-    # component's active variant).
-    return classes <= used
+    if not selector_classes(required) <= used:
+        return False
+    for name, inner, _span in groups:
+        if name == "not":
+            continue
+        if not any(_keep_selector(alt, used, present_attributes)
+                   for alt in split_top(inner)):
+            return False
+    return True
 
 
 def _prune_rules(css, used, present_attributes, stats):

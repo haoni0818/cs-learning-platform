@@ -38,39 +38,81 @@ function studySummary(data){const p=el('section',undefined,'panel');p.append(el(
 function status(a){return a.score!==null?'Teacher reviewed':({'pending':'Queued','running':'Processing','complete':'Awaiting teacher review','failed':'Needs teacher review'}[a.state]||'Submitted');}
 function classOverview(data){
  const p=el('section',undefined,'panel');p.append(el('h2','Class question-type map'),el('p',data.note,'muted'));
- const priorities=data.reteach_priorities.map(id=>data.types.find(t=>t.type_id===id));
- p.append(el('p',priorities.length?'Reteach first: '+priorities.map(t=>`${t.title} (${t.counts.needs_practice}/${data.roster.length} need practice)`).join('; '):'No reviewed weakness identified yet. Collect more evidence where needed.'));
+ const types=Array.isArray(data?.types)?data.types:[],roster=Array.isArray(data?.roster)?data.roster:[];
+ const priorities=(Array.isArray(data?.reteach_priorities)?data.reteach_priorities:[]).map(id=>types.find(t=>t.type_id===id)).filter(Boolean);
+ p.append(el('p',priorities.length?'Reteach first: '+priorities.map(t=>`${t.title} (${t.counts?.needs_practice??0}/${roster.length} need practice)`).join('; '):'No reviewed weakness identified yet. Collect more evidence where needed.'));
  const wrap=el('div',undefined,'matrix-scroll'),table=el('table',undefined,'class-matrix'),head=el('thead'),hr=el('tr');
- for(const name of ['Topic / question type','Reviewed',...data.roster]){const th=el('th',name);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
- const body=el('tbody');for(const t of data.types){const row=el('tr'),name=el('th');name.scope='row';add(name,el('small',t.topic),el('div',t.title));row.append(name,el('td',`${t.assessed}/${data.roster.length}`));
-  for(const cell of t.students){const td=el('td',undefined,'state-'+cell.state);add(td,el('strong',practiceStates[cell.state]),el('small',`${cell.reviewed_variants} reviewed · ${cell.independent_variants} independent`));if(cell.review_due)td.append(el('small','Spaced review due'));if(cell.inventory_gap)td.append(el('small','More new variants needed'));row.append(td);}body.append(row);}
+ for(const name of ['Topic / question type','Reviewed',...roster]){const th=el('th',name);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
+ const body=el('tbody');for(const t of types){const row=el('tr'),name=el('th');name.scope='row';add(name,el('small',t.topic),el('div',t.title));row.append(name,el('td',`${t.assessed}/${roster.length}`));
+  for(const cell of Array.isArray(t.students)?t.students:[]){const td=el('td',undefined,'state-'+cell.state);add(td,el('strong',practiceStates[cell.state]),el('small',`${cell.reviewed_variants} reviewed · ${cell.independent_variants} independent`));if(cell.review_due)td.append(el('small','Spaced review due'));if(cell.inventory_gap)td.append(el('small','More new variants needed'));row.append(td);}body.append(row);}
  table.append(body);wrap.append(table);p.append(wrap);
- const plan=data.lesson_plan;if(plan){const section=el('section',undefined,'lesson-draft');section.append(el('h3',`${plan.minutes}-minute revision lesson · draft`));const focus=plan.focus.map(f=>`${f.title} (${f.needs_practice}/${f.roster_size} need practice)`);section.append(el('p',focus.length?'Focus: '+focus.join('; '):'No reviewed weakness yet. Start with diagnostic evidence.'));if(plan.diagnostic_candidates.length)section.append(el('small','Diagnostic candidates: '+plan.diagnostic_candidates.map(f=>f.title).join('; ')));if(plan.spaced_review_candidates.length)section.append(el('small','Spaced review: '+plan.spaced_review_candidates.map(f=>f.title).join('; ')));for(const phase of plan.phases)section.append(add(el('div',undefined,'lesson-phase'),el('strong',`${phase.minutes} min · ${phase.title}`),el('p',phase.task)));section.append(el('small',plan.note));p.append(section);}return p;
+ const plan=data?.lesson_plan;if(plan){const section=el('section',undefined,'lesson-draft');section.append(el('h3',`${plan.minutes}-minute revision lesson · draft`));const focus=(Array.isArray(plan.focus)?plan.focus:[]).map(f=>`${f.title} (${f.needs_practice}/${f.roster_size} need practice)`);section.append(el('p',focus.length?'Focus: '+focus.join('; '):'No reviewed weakness yet. Start with diagnostic evidence.'));if(plan.diagnostic_candidates?.length)section.append(el('small','Diagnostic candidates: '+plan.diagnostic_candidates.map(f=>f.title).join('; ')));if(plan.spaced_review_candidates?.length)section.append(el('small','Spaced review: '+plan.spaced_review_candidates.map(f=>f.title).join('; ')));for(const phase of Array.isArray(plan.phases)?plan.phases:[])section.append(add(el('div',undefined,'lesson-phase'),el('strong',`${phase.minutes} min · ${phase.title}`),el('p',phase.task)));section.append(el('small',plan.note));p.append(section);}return p;
 }
 let activityTimer;
 const draftControllers=new Map();
+let draftEdits=0;
+const draftConflict=e=>/^Draft changed in another tab\b/.test(e?.message);
 function bindDraft(q,ed,help,saved,activity,status){
  let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
  last=JSON.stringify(snapshot());status.textContent=clean;
- function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';}catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
- function changed(){if(disposed)return;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ function flush(){
+  clearTimeout(timer);
+  const run=async()=>{
+   if(disposed)return;
+   const raw=JSON.stringify(snapshot());
+   if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}
+   status.textContent='Saving…';
+   try{
+    const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
+    revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';
+    if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
+   }catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}
+  };
+  chain=chain.catch(()=>{}).then(run);
+  return chain;
+ }
+ function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
  const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
 }
-async function flushDrafts(){const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;}
+async function flushDrafts(){
+ const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));
+ const errors=results.filter(r=>r.status==='rejected');
+ // A conflict can be resolved by reloading. A failed save on a different
+ // question must keep the editors open, regardless of question order.
+ const failed=errors.find(r=>!draftConflict(r.reason))||errors[0];
+ if(failed)throw failed.reason;
+}
 function clearDrafts(){for(const d of draftControllers.values())d.dispose();draftControllers.clear();}
 window.addEventListener('beforeunload',e=>{if([...draftControllers.values()].some(c=>c.dirty())){e.preventDefault();e.returnValue='';}});
 
 let renderGen=0;
-async function render(){const gen=++renderGen;planGen++;planAuto=false;try{await flushDrafts();}catch(e){if(!/changed in another tab/.test(e.message))throw e;notice('A draft changed in another tab, so the latest saved version is shown. Edits made only in this tab were not kept.');}if(gen!==renderGen)return;const data=await api('/api/view');if(gen!==renderGen)return;clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
+async function render(){const gen=++renderGen;planGen++;planAuto=false;
+ const before=draftEdits;
+ let conflict=false;
+ try{await flushDrafts();}catch(e){
+  if(gen!==renderGen)return;
+  if(!draftConflict(e))throw e;
+  conflict=true;
+ }
+ if(gen!==renderGen)return;
+ const data=await api('/api/view');if(gen!==renderGen)return;
+ // A pending request must never remove a newer edit from a visible editor.
+ if(before!==draftEdits)return notice('You edited an answer during refresh. Your work is still here. Refresh again when ready.');
+ if(conflict){
+  if(!window.confirm('Another tab saved a different version. Load the saved answers and discard conflicting edits in this tab? Choose Cancel to keep your edits here.'))
+   return notice('Your edits are still here. Copy any unsaved answers before refreshing again.');
+  notice('The latest saved version is shown.');
+ }
+ clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
  if(data.role==='teacher'){
   $('heading').textContent='Teacher review';$('subtitle').textContent='Review submissions and publish marks. Agent suggestions are not grades.';
   const pending=data.attempts.filter(a=>a.score===null).length;
   const summary=el('div',undefined,'panel row');add(summary,el('strong',`${data.attempts.length} submissions · ${pending} not reviewed`),action('Refresh',render,'secondary'));content.append(summary);
   const ws=mountWorkspace(data.role,[['queue','Review queue'],['class','Class progress'],['activities','Assignments'],['agent','Agent metrics'],['knowledge','Teaching knowledge']]);const queue=ws.pane('queue'),classPane=ws.pane('class'),activitiesPane=ws.pane('activities'),agentPane=ws.pane('agent');
-  classPane.append(classOverview(await api('/api/class-overview')));
+  try{classPane.append(classOverview(await api('/api/class-overview')));}catch(e){classPane.append(el('p','Class progress unavailable.','muted'));}
   if(data.authenticated_pilot){try{agentPane.append(evalPanel(await api('/api/eval-summary')));}catch(e){agentPane.append(el('p','Evaluation summary unavailable.','muted'));}}
   try{agentPane.append(runtimePanel(await api('/api/runtime-summary')));}catch(e){agentPane.append(el('p','Runtime summary unavailable.','muted'));}
   try{agentPane.append(strategyPanel(await api('/api/teaching-strategies')));}catch(e){agentPane.append(el('p','Strategy review unavailable.','muted'));}
@@ -112,8 +154,8 @@ function questionCard(q,data,activity=null){
  if(last)p.append(el('small',`Most recent: ${status(last)}`));
  if(!activity||activity.tutor_allowed){p.append(questionTutorPanel(q,ed,data.live_available));p.addEventListener('focusin',()=>selectQuestion(q.id));p.addEventListener('pointerdown',()=>selectQuestion(q.id));}return p;
 }
-function runtimePanel(r){const p=el('section',undefined,'panel');p.append(el('h2','Agent runtime · process-local metrics'));if(r.scope==='disabled'){p.append(el('p','External models disabled. No model usage measured.','muted'));return p;}const ms=v=>v===null?'Not measured':`${Math.round(v)} ms`;for(const [kind,m] of Object.entries(r.lanes)){const b=el('div',undefined,'panel');add(b,el('h3',kind==='live'?'Voice session establishment':'Text tutor'),el('p',`Active ${m.active}/${m.max_concurrent} · Waiting ${m.waiting}/${m.max_waiting} · Peak ${m.peak_active}`),el('p',`Completed ${m.completed_since_start} · Failed ${m.failed_since_start} · Rejected ${Object.values(m.rejected).reduce((a,b)=>a+b,0)}`),el('p',`Queue p95 ${ms(m.queue_p95_ms)} · Service p50 ${ms(m.service_p50_ms)} · p95 ${ms(m.service_p95_ms)}`),el('p',`Usage reported for ${m.usage_reported_count}/${m.trace_count} retained calls · Estimated cost ${m.estimated_cost_usd===null?'Unknown':'$'+m.estimated_cost_usd.toFixed(4)}`));p.append(b);}if(r.tool_calling_enabled){const t=r.tool_activity||{};const b=el('div',undefined,'panel');add(b,el('h3','Tutor tool calling · text only'),el('p',`Tutor turns started ${t.turns_started||0} · completed ${t.turns_completed||0} · failed ${t.turns_failed||0}`),el('p',`Tool success ${t.tool_success||0} · rejected ${t.tool_rejected||0}`),el('small','Provider request counts above include individual tool rounds, not just student turns. Tool success does not measure teaching quality.','muted'));for(const [name,n] of Object.entries(t))if(name.startsWith('tool_')&&!['tool_success','tool_rejected'].includes(name))b.append(el('p',`${name.slice(5)}: ${n}`));p.append(b);}for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
-function evalPanel(r){const p=el('section',undefined,'panel');add(p,el('h2','Agent evaluation · reference baseline'),el('p',`${r.label} · ${r.evidence_scope} · ${r.release}`,'muted'),el('p',`Memory and recommendation checks: ${r.memory.passed}/${r.memory.total}`),el('p',`Tutor cases: ${r.tutor.n}; human review still required: ${r.tutor.human_review_required}`),el('p',`Grading: ${r.grading.scored}/${r.grading.n} scored; ${r.grading.abstained} abstained; ${r.grading.errors} errors.`),el('p',`Exact on all cases: ${(100*r.grading.exact_all_cases).toFixed(1)}%; provider cost: not measured.`));const table=el('table'),header=el('tr');for(const t of ['Case group','Scored / total','Abstained']){const th=el('th',t);th.scope='col';header.append(th);}table.append(header);for(const [k,v] of Object.entries(r.grading_groups)){const row=el('tr');add(row,el('td',k),el('td',`${v.scored}/${v.n}`),el('td',String(v.abstained)));table.append(row);}p.append(table);for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
+function runtimePanel(r){const p=el('section',undefined,'panel');p.append(el('h2','Agent runtime · process-local metrics'));if(r.scope==='disabled'){p.append(el('p','External models disabled. No model usage measured.','muted'));return p;}const ms=v=>Number.isFinite(v)?`${Math.round(v)} ms`:'Not measured';for(const [kind,m] of Object.entries(r.lanes)){const b=el('div',undefined,'panel');add(b,el('h3',kind==='live'?'Voice session establishment':'Text tutor'),el('p',`Active ${m.active}/${m.max_concurrent} · Waiting ${m.waiting}/${m.max_waiting} · Peak ${m.peak_active}`),el('p',`Completed ${m.completed_since_start} · Failed ${m.failed_since_start} · Rejected ${Object.values(m.rejected).reduce((a,b)=>a+b,0)}`),el('p',`Queue p95 ${ms(m.queue_p95_ms)} · Service p50 ${ms(m.service_p50_ms)} · p95 ${ms(m.service_p95_ms)}`),el('p',`Usage reported for ${m.usage_reported_count}/${m.trace_count} retained calls · Estimated cost ${Number.isFinite(m.estimated_cost_usd)?'$'+m.estimated_cost_usd.toFixed(4):'Unknown'}`));p.append(b);}if(r.tool_calling_enabled){const t=r.tool_activity||{};const b=el('div',undefined,'panel');add(b,el('h3','Tutor tool calling · text only'),el('p',`Tutor turns started ${t.turns_started||0} · completed ${t.turns_completed||0} · failed ${t.turns_failed||0}`),el('p',`Tool success ${t.tool_success||0} · rejected ${t.tool_rejected||0}`),el('small','Provider request counts above include individual tool rounds, not just student turns. Tool success does not measure teaching quality.','muted'));for(const [name,n] of Object.entries(t))if(name.startsWith('tool_')&&!['tool_success','tool_rejected'].includes(name))b.append(el('p',`${name.slice(5)}: ${n}`));p.append(b);}for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
+function evalPanel(r){const p=el('section',undefined,'panel');add(p,el('h2','Agent evaluation · reference baseline'),el('p',`${r.label} · ${r.evidence_scope} · ${r.release}`,'muted'),el('p',`Memory and recommendation checks: ${r.memory.passed}/${r.memory.total}`),el('p',`Tutor cases: ${r.tutor.n}; human review still required: ${r.tutor.human_review_required}`),el('p',`Grading: ${r.grading.scored}/${r.grading.n} scored; ${r.grading.abstained} abstained; ${r.grading.errors} errors.`),el('p',`Exact on all cases: ${Number.isFinite(r.grading.exact_all_cases)?(100*r.grading.exact_all_cases).toFixed(1)+'%':'not measured'}; provider cost: not measured.`));const table=el('table'),header=el('tr');for(const t of ['Case group','Scored / total','Abstained']){const th=el('th',t);th.scope='col';header.append(th);}table.append(header);for(const [k,v] of Object.entries(r.grading_groups)){const row=el('tr');add(row,el('td',k),el('td',`${v.scored}/${v.n}`),el('td',String(v.abstained)));table.append(row);}p.append(table);for(const note of r.notes)p.append(el('small',note,'muted'));return p;}
 function teacherActivities(data){const p=el('section',undefined,'panel');p.append(el('h2','Assign homework or a mock exam'));
  for(const a of data.activities)p.append(el('p',`${a.title} · ${a.learner} · ${a.mode} · ${a.submitted}/${a.total} submitted · ${a.ended!==null?'Finished':a.started!==null?'In progress':'Not started'}`));
  if(!data.roster?.length){p.append(el('p','No enrolled learners.','muted'));return p;}
@@ -126,9 +168,9 @@ function renderActivity(data){const a=data.activity;const p=el('section',undefin
  if(a.started===null){p.append(el('p',a.mode==='exam'?`Time limit: ${a.duration_seconds/60} minutes. Your draft is saved to the server while you work. Submit the whole paper when done.`:'Drafts are saved while you work. Tutor access follows your teacher’s setting.'),action('Begin',async()=>{await api('/api/activities/start',{id:a.id});await render();}));return;}
  const clock=el('p','','activity-clock');p.append(clock);const section=el('section');content.append(section);
  let expired=false,finishing=false;const start=performance.now();
- function tick(){if(a.deadline===null)return;const secs=Math.max(0,Math.ceil(a.deadline-a.server_time-(performance.now()-start)/1000));clock.textContent=`Time remaining: ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(secs<=0&&!expired){expired=true;clearInterval(activityTimer);section.inert=true;resetVoice();for(const d of draftControllers.values())d.dispose();clock.textContent='Time expired. Only drafts accepted by the server before the deadline can be submitted.';}}
+ function tick(){if(!Number.isFinite(a.deadline)||!Number.isFinite(a.server_time))return;const secs=Math.max(0,Math.ceil(a.deadline-a.server_time-(performance.now()-start)/1000));clock.textContent=`Time remaining: ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(secs<=0&&!expired){expired=true;clearInterval(activityTimer);section.inert=true;resetVoice();for(const d of draftControllers.values())d.dispose();clock.textContent='Time expired. Only drafts accepted by the server before the deadline can be submitted.';}}
  const finishButton=action('Submit whole paper',async()=>{if(finishing)return;if(!window.confirm(expired?'Submit saved drafts from before the deadline?':'Submit the whole paper? Blank questions will remain unanswered.'))return;finishing=true;section.inert=true;try{if(!expired)await flushDrafts();const result=await api('/api/activities/finish',{id:a.id});clearDrafts();notice(`Paper submitted: ${result.submitted} answered, ${result.blank} blank.`);await render();}finally{finishing=false;if(!expired)section.inert=false;}},'secondary');
- p.append(finishButton);const qmap=new Map(data.questions.map(q=>[q.id,q]));for(const aq of a.questions){const q=qmap.get(aq.question_id);if(q)section.append(questionCard(q,data,a));}tick();if(a.deadline!==null&&!expired)activityTimer=setInterval(tick,250);if(a.tutor_allowed&&!expired)mountVoice(data.questions.filter(q=>tutorInstances.has(q.id)),false);
+ p.append(finishButton);const qmap=new Map(data.questions.map(q=>[q.id,q]));for(const aq of a.questions){const q=qmap.get(aq.question_id);if(q)section.append(questionCard(q,data,a));}tick();if(Number.isFinite(a.deadline)&&Number.isFinite(a.server_time)&&!expired)activityTimer=setInterval(tick,250);if(a.tutor_allowed&&!expired)mountVoice(data.questions.filter(q=>tutorInstances.has(q.id)),false);
 }
 
 function drawHistory(data){const history=$('history');if(!history)return;history.replaceChildren(action('Refresh history and progress',render,'secondary'));for(const a of data.attempts){const q=data.questions.find(q=>q.id===a.question_id);const p=el('div',undefined,'panel');p.id='attempt-'+a.id;add(p,el('h3',q?.prompt||a.question_id),el('p',status(a),'meta'),el('pre',a.answer));if(a.score!==null)add(p,el('strong',`${a.score}/${q.max_marks} marks`),el('p',a.feedback||'No written feedback.'));p.append(action('Discuss with question tutor',()=>{openPracticeQuestion(a.question_id,{tutor:true});},'secondary'));p.append(tutorPanel(a));history.append(p);}}

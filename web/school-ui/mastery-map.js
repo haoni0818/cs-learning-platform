@@ -164,12 +164,12 @@ window.MasteryMap=(()=>{
   // proven = mastered (the x in "x/y topics").
   function chapterSummary(entry){
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
-    (entry?.nodes||[]).forEach(n=>counts[n.state]=(counts[n.state]||0)+1);
+    (Array.isArray(entry?.nodes)?entry.nodes:[]).forEach(n=>{if(n&&typeof n==='object')counts[n.state]=(counts[n.state]||0)+1;});
     const display={};
     for(const group of DISPLAY)
       display[group.key]=group.states.reduce((sum,state)=>sum+counts[state],0);
     return {chapter:entry?.chapter,name:CHAPTER_NAMES[entry?.chapter]||'',
-      total:(entry?.nodes||[]).length,counts,display,
+      total:(Array.isArray(entry?.nodes)?entry.nodes:[]).length,counts,display,
       proven:display.mastered};
   }
   // One continuous bar per chapter: colour runs are proportional to
@@ -186,7 +186,7 @@ window.MasteryMap=(()=>{
     label.title=labelText;
     const track=add(row,'span','mm-track');
     track.setAttribute('role','img');
-    if(entry.nodes.some(node=>node.historyUnavailable)){
+    if((Array.isArray(entry?.nodes)?entry.nodes:[]).some(node=>node?.historyUnavailable)){
       track.setAttribute('aria-label',labelText+': attempt history unavailable');
       add(row,'span','mm-row-count','Unavailable');
       return row;
@@ -248,14 +248,30 @@ window.MasteryMap=(()=>{
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters){
       const block=add(list,'div','mm-chapter');
-      let topics=null;
+      let topics=null,label=null;
       const toggle=()=>{
-        if(topics){topics.remove();topics=null;return;}
+        if(topics){topics.remove();topics=null;label?.setAttribute('aria-expanded','false');return;}
         topics=topicList(block,entry,{add,button,onPickTopic});
+        topics.id='mm-topics-'+entry.chapter;
+        label?.setAttribute('aria-expanded','true');
+        label?.setAttribute('aria-controls',topics.id);
       };
-      chapterBar(block,entry,{add,button,
+      // Capture the chapter label element so the toggle can expose its
+      // expanded state without assuming a queryable DOM.
+      const trackAdd=(host,tag,cls,...rest)=>{
+        const el=add(host,tag,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      };
+      const trackButton=button&&((host,cls,...rest)=>{
+        const el=button(host,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      });
+      chapterBar(block,entry,{add:trackAdd,button:trackButton,
         onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
         current:model.current&&entry.chapter===model.current.chapter});
+      if(onPickTopic)label?.setAttribute('aria-expanded','false');
       if(openChapter===entry.chapter)toggle();
     }
     legend(wrap,add);
@@ -264,17 +280,18 @@ window.MasteryMap=(()=>{
   // Homepage thumbnail: only the current chapter's bar, so the whole
   // syllabus never looms as one long grey total. Tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
-    const chapter=model.current?model.current.chapter:20;
-    const entry=model.chapters.find(c=>c.chapter===chapter)||model.chapters[0];
+    const chapters=Array.isArray(model?.chapters)?model.chapters.filter(c=>c&&typeof c==='object'):[];
+    const chapter=model?.current?model.current.chapter:20;
+    const entry=chapters.find(c=>c.chapter===chapter)||chapters[0];
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
     add(wrap,'span','mm-thumb-title','Mastery map');
     if(entry)chapterBar(wrap,entry,{add,current:true});
-    if(model.current)add(wrap,'span','mm-thumb-note',
-      'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
+    if(model?.current)add(wrap,'span','mm-thumb-note',
+      'Now: Ch '+model.current.chapter+' '+(model.current.name||'')+' · tap for all chapters');
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
-      '. Chapter '+entry.chapter+', '+(entry.nodes.some(node=>node.historyUnavailable)?
-        'attempt history unavailable':chapterSummary(entry).proven+' of '+entry.nodes.length+' topics mastered'):'')+
-      (model.current?'. Now: '+model.current.name:''));
+      '. Chapter '+entry.chapter+', '+((Array.isArray(entry.nodes)?entry.nodes:[]).some(node=>node?.historyUnavailable)?
+        'attempt history unavailable':chapterSummary(entry).proven+' of '+chapterSummary(entry).total+' topics mastered'):'')+
+      (model?.current?'. Now: '+(model.current.name||''):''));
     return wrap;
   }
   return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,topicList,render,thumbnail};

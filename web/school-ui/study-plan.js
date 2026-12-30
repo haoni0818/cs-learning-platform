@@ -11,7 +11,7 @@ window.StudyPlan=(()=>{
   let dashboardTitle,greeting;
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
-  let attendanceDay=null,masteryHost,masteryModel,masteryPromise,masteryAt=0,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
+  let attendanceDay=null,masteryHost,masteryModel,masteryPromise,masteryAt=0,masteryEpoch=0,masteryNotes=false,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
   const add=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);n.className=cls;
     if(value!=null)n.textContent=window.CSEnglish.text(value);
@@ -138,9 +138,9 @@ window.StudyPlan=(()=>{
     recentDaily=div(log,'sp-log-days');
   }
   function renderRecent(){
-    if(!recentDaily||active!=='records'||!week?.days?.length||leaving)return;
-    const latest=week.days.filter(hasDaily).slice(-3).reverse();
-    const today=week.days.at(-1).day;
+    if(!recentDaily||active!=='records'||!Array.isArray(week?.days)||!week.days.length||leaving)return;
+    const latest=week.days.filter(d=>d&&typeof d==='object'&&typeof d.day==='string').filter(hasDaily).slice(-3).reverse();
+    const today=week.days.filter(d=>d&&typeof d==='object'&&typeof d.day==='string').at(-1)?.day;
     const sig=JSON.stringify([today,latest]);
     if(sig===logKey)return;
     const focus=recentDaily.contains(document.activeElement)?document.activeElement.dataset.day:null;
@@ -181,7 +181,7 @@ window.StudyPlan=(()=>{
     if(!current){openedDay=null;return;}
     const now=current.hasAttribute('aria-current');
     const done=current.dataset.done==='true';
-    const row=week?.days?.find(r=>r.day===openedDay);
+    const row=Array.isArray(week?.days)?week.days.find(r=>r&&r.day===openedDay):null;
     const date=now?'Today':dateText(openedDay);
     add(detail,'strong','',date+' · '+(done?'Checked in':hasDaily(row)?'Started':now?'Not yet':'No check-in'));
     const items=activityList(row);
@@ -272,7 +272,7 @@ window.StudyPlan=(()=>{
     // the mastery thumbnail (and any open notes page) on re-render.
     masteryHost=div(panes.map,'sp-mastery');
     window.StudyMap.mount(div(panes.map,'sm-host'));
-    loadMastery();
+    loadMastery(true);
     panes.progress=div(panel,'gp');panes.progress.id='sp-progress';
     window.SkillProgress.mount(panes.progress);
     view=panes.today=div(panel,'sp-today');view.id='sp-today';
@@ -589,7 +589,7 @@ window.StudyPlan=(()=>{
   // flashcard. Completed goals keep small Review / Another links.
   // Returns goal progress for the main-card kicker.
   function goalProgress(){
-    const latest=week?.days?.at(-1);
+    const latest=Array.isArray(week?.days)?week.days.at(-1):null;
     const date=[latest?.day,today?.day,attendanceDay?.day].filter(Boolean).sort().at(-1);
     const day=latest?.day===date?latest:null;
     const round=today?.day===date?today:null;
@@ -621,6 +621,13 @@ window.StudyPlan=(()=>{
       ()=>window.Community.dailyCard(chapter));
   }
   function progress(){
+    const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    const cleanDays=(Array.isArray(week?.days)?week.days:[])
+      .filter(d=>d&&typeof d==='object'&&typeof d.day==='string'&&!Number.isNaN(Date.parse(d.day)))
+      .map(d=>({...d,daily:num(d.daily),chapter:num(d.chapter),recall:num(d.recall),
+        paper:num(d.paper),cards:num(d.cards),questions:num(d.questions),xp:num(d.xp)}));
+    week={...week,days:cleanDays,week_xp:num(week?.week_xp),
+      study_days:Number.isFinite(week?.study_days)?num(week.study_days):undefined};
     const box=add(side,'section','sp-box sp-week');
     button(heading(box,'Last 7 days'),'Progress','sp-link',()=>tab('progress'),'chevron-right');
     const line=div(box,'sp-line');
@@ -633,13 +640,13 @@ window.StudyPlan=(()=>{
     stat(studyDays,'Study days');stat(short,'Exercises');stat(week.week_xp,'XP earned');
     const calendar=add(box,'details','sp-calendar');
     add(calendar,'summary','','Daily activity');
-    calendar.open=!!selected&&selected!==week.days.at(-1).day;
+    calendar.open=!!selected&&selected!==week.days.at(-1)?.day;
     const days=div(calendar,'sp-days'),buttons=[],detail=div(calendar,'sp-detail');
     detail.setAttribute('aria-live','polite');
     function show(row){
       selected=row.day;
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(week.days[i].day===selected)));
-      const date=selected===week.days.at(-1).day?'Today':dateText(selected);
+      const date=selected===week.days.at(-1)?.day?'Today':dateText(selected);
       detail.replaceChildren();
       add(detail,'strong','',date+' · '+row.xp+' XP');
       const done=activityList(row);
@@ -652,7 +659,7 @@ window.StudyPlan=(()=>{
       add(b,'span','','SMTWTFS'[new Date(d.day).getUTCDay()]);
       add(b,'strong','',Number(d.day.slice(-2)));
     }
-    show(week.days.find(d=>d.day===selected)||week.days.at(-1));
+    if(week.days.length)show(week.days.find(d=>d.day===selected)||week.days.at(-1));
     // Give the painter a numeric snapshot only. Never capture a student's screen,
     // attach identity metadata or pass the underlying records to the canvas.
     const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
@@ -664,7 +671,8 @@ window.StudyPlan=(()=>{
       const title=div(dlg,'sp-card-heading');
       add(title,'strong','','Progress card');
       button(title,'Close','sp-card-close',()=>dlg.close());
-      dlg.onclose=()=>{dlg.remove();action.focus({preventScroll:true});};
+      dlg.onclose=()=>{dlg.remove();draw();
+        (side.querySelector('.sp-card-create')||action).focus({preventScroll:true});};
       const canvas=add(dlg,'canvas','sp-card-preview');
       canvas.width=canvas.height=1080;
       canvas.setAttribute('role','img');
@@ -849,10 +857,12 @@ window.StudyPlan=(()=>{
   const mapButton=(host,cls,caption,act)=>button(host,caption,cls,act);
   async function openNotes(node){
     if(!window.TopicNotes||!masteryHost)return;
+    const epoch=++masteryEpoch;masteryNotes=true;
     masteryHost.replaceChildren();
     add(masteryHost,'p','mm-summary','Loading notes…');
     try{
       const data=await api('/v1/notes/'+node.chapter);
+      if(epoch!==masteryEpoch)return;
       masteryHost.replaceChildren();
       const asTopics=node.chapter<=12?(masteryModel?.nodes||[node]).filter(n=>n.chapter===node.chapter)
         .map(n=>({id:n.name,label:window.CardStudio.label(n.name),state:window.MasteryMap.displayOf(n.state).label})):undefined;
@@ -860,7 +870,7 @@ window.StudyPlan=(()=>{
         topics:asTopics,initialTopic:node.name,
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
-        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
+        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery(true);},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
         // currently being read (falling back to the plain link).
@@ -868,20 +878,26 @@ window.StudyPlan=(()=>{
           window.PaperFilter?window.PaperFilter.show(node.chapter,section?.syllabus):
           document.getElementById('paper-filter-link')?.click()});
     }catch{
+      if(epoch!==masteryEpoch)return;
       masteryHost.replaceChildren();
       add(masteryHost,'p','mm-summary','Notes are not available for this chapter yet.');
       button(masteryHost,'‹ Mastery map','sp-link',
-        ()=>{masteryPromise=null;masteryAt=0;loadMastery();});
+        ()=>{masteryPromise=null;masteryAt=0;loadMastery(true);});
     }
   }
-  function loadMastery(){
+  function loadMastery(claim=false){
     if(!window.MasteryMap)return null;
     if(masteryPromise&&Date.now()-masteryAt<60000)return masteryPromise;
+    // Only an explicit claim (mount / Back from notes) may take over
+    // the host; a background thumbnail refresh must not replace notes
+    // the student is reading when its fetch lands.
+    const epoch=claim?++masteryEpoch:masteryEpoch;
+    if(claim)masteryNotes=false;
     masteryAt=Date.now();
     masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null),
       api('/v1/attempts/overview').catch(()=>null)]).then(([data,registry,attempts])=>{
       masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry,attempts);
-      if(masteryHost){
+      if(masteryHost&&epoch===masteryEpoch&&!masteryNotes){
         if(!masteryHost.isConnected)panes.map.prepend(masteryHost);
         masteryHost.replaceChildren();
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
@@ -898,9 +914,16 @@ window.StudyPlan=(()=>{
   function draw(){
     if(active==='records')return renderRecent();
     if(!panel||active!=='today'||leaving)return;
+    // The progress-card dialog lives inside side; a background redraw
+    // would remove the open preview. Defer until it closes (signature
+    // is left stale so the next draw still repaints).
+    if(side?.querySelector('dialog[open]'))return;
     const sig=JSON.stringify([!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
     if(sig===signature)return;
     signature=sig;
+    try{drawBody();}catch(e){signature='';throw e;}
+  }
+  function drawBody(){
     if(openedDay)dayDetail();
     const focused=view.contains(document.activeElement)?document.activeElement:null;
 

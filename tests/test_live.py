@@ -1,7 +1,7 @@
 import tempfile, unittest, json
 from pathlib import Path
 from platform_core import init, submit, review, student_view
-from teaching import learner_snapshot, instructions
+from teaching import instructions
 from tutor import question_ask, question_history, live_context, register_live, save_live
 from model_gateway import OpenAIGateway, GatewayError
 ROOT=Path(__file__).resolve().parents[1]

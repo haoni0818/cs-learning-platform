@@ -29,9 +29,19 @@ CREATE TABLE school_revision_notes(
 """
 
 
+def _valid_snapshot(data):
+    # Shape the revision home view can render; other evidence bags stored
+    # through save_snapshot are not required to match it.
+    if not isinstance(data,dict):return False
+    records=data.get('records')
+    if not isinstance(records,list) or 'topics' not in data or 'materials' not in data:return False
+    return all(isinstance(r,dict) and isinstance(r.get('items'),list) and
+               all(isinstance(x,dict) and isinstance(x.get('id'),str) for x in r['items'])
+               for r in records)
+
 async def save_snapshot(conn,tenant,learner,data):
     # Source corrections replace the old view. Local practice does not edit the source.
-    encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+    encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
     return await conn.fetchval("""INSERT INTO school_revision_profiles AS p
         (tenant_id,learner_id,evidence,source_digest) VALUES($1,$2,$3::jsonb,$4)
         ON CONFLICT (tenant_id,learner_id) DO UPDATE
@@ -64,7 +74,10 @@ async def progress_for(pool,who):
 
 async def profile(pool,who):
     raw=await pool.fetchval("SELECT evidence FROM school_revision_profiles WHERE tenant_id=$1 AND learner_id=$2",*identity(who))
-    return json.loads(raw) if raw else None
+    if not raw:return None
+    try:data=json.loads(raw) if isinstance(raw,str) else raw
+    except (ValueError,TypeError,RecursionError):return None
+    return data if isinstance(data,dict) else None
 
 
 async def progress(pool,who):
@@ -79,7 +92,7 @@ def routes(student,teacher,budget):
     async def home(request:Request,who=Depends(student)):
         pool=request.app.state.pool
         data=await profile(pool,who)
-        if not data:
+        if not _valid_snapshot(data):
             return {'enabled':False}
         marked=await pool.fetch("SELECT item FROM school_revision_notes WHERE tenant_id=$1 AND learner_id=$2 AND revisited",*identity(who))
         valid={x['id'] for record in data['records'] for x in record['items']}
@@ -123,7 +136,7 @@ def routes(student,teacher,budget):
     async def revisit(item:str,body:Revisit,request:Request,who=Depends(student)):
         pool=request.app.state.pool
         data=await profile(pool,who)
-        if not data or not any(x['id']==item for record in data['records'] for x in record['items']):
+        if not _valid_snapshot(data) or not any(x['id']==item for record in data['records'] for x in record['items']):
             raise HTTPException(404)
         await pool.execute("""INSERT INTO school_revision_notes(tenant_id,learner_id,item,revisited)
             VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,learner_id,item) DO UPDATE
@@ -138,10 +151,14 @@ def routes(student,teacher,budget):
         insights=await learning_progress(request.app.state.pool,who["tenant_id"])
         assigned=await practice_sets.roster(request.app.state.pool,who['tenant_id'])
         rows=await request.app.state.pool.fetch("""SELECT p.learner_id,a.login_name,a.last_login,a.active,
-            jsonb_array_length(p.evidence->'records') AS records,
+            CASE WHEN jsonb_typeof(p.evidence->'records')='array'
+                 THEN jsonb_array_length(p.evidence->'records') ELSE 0 END AS records,
             (SELECT count(DISTINCT exercise) FROM school_revision_checks c
               WHERE c.tenant_id=p.tenant_id AND c.learner_id=p.learner_id AND correct) AS passed,
-            (SELECT coalesce(sum(jsonb_array_length(r->'items')),0) FROM jsonb_array_elements(p.evidence->'records') r) AS items
+            (SELECT coalesce(sum(CASE WHEN jsonb_typeof(r->'items')='array'
+                                      THEN jsonb_array_length(r->'items') ELSE 0 END),0)
+             FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.evidence->'records')='array'
+                                            THEN p.evidence->'records' ELSE '[]'::jsonb END) r) AS items
             FROM school_revision_profiles p LEFT JOIN school_accounts a USING(tenant_id,learner_id)
             WHERE p.tenant_id=$1 ORDER BY p.learner_id""",who['tenant_id'])
         students=[]

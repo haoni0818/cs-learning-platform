@@ -18,6 +18,7 @@ window.Recall=(()=>{
   function current(id){return id===seq&&root&&root.isConnected&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';}
   function dateLabel(d,day){
     const diff=(Date.parse(d)-Date.parse(day))/86400000;
+    if(Number.isNaN(diff))return '—';
     return diff===1?'Tomorrow':diff===0?'Today':diff===-1?'Yesterday':new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
   }
   function origin(host,i,day){
@@ -116,6 +117,7 @@ window.Recall=(()=>{
     }catch(e){if(current(id)){root.querySelector('.rc-loading')?.remove();fail(root,e,()=>load(next,returnTo));}}
   }
   function meter(p,stage,m=box(p,'rc-meter')){
+    stage=Number.isFinite(stage)?Math.min(3,Math.max(0,Math.trunc(stage))):0;
     m.replaceChildren();m.setAttribute('role','img');m.setAttribute('aria-label','Streak of '+stage+' out of 3 correct answers');
     for(let i=0;i<3;i++)node(m,'span',i<stage?'rc-fill':'');
     node(m,'small','','Streak '+stage+' / 3');return m;
@@ -128,6 +130,9 @@ window.Recall=(()=>{
     button(panel,'rc-btn','Back to Today',()=>go('today'));
   }
   function roundProgress(panel,w){
+    const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    w={...w,done:num(w?.done),goal:Math.min(50,Math.max(1,num(w?.goal)||1))};
+    if(w.done>=w.goal)w.done=w.goal-1;
     const head=box(panel,'rc-round');
     const line=box(head,'rc-round-line');
     node(line,'strong','','Today’s review');
@@ -138,7 +143,7 @@ window.Recall=(()=>{
     for(let k=1;k<=w.goal;k++)node(strip,'span',k<step?'rc-finished':k===step?'rc-current':'');
     return ()=>{
       label.textContent=step+' of '+w.goal+' reviewed';
-      strip.children[step-1].className='rc-finished';
+      if(strip.children[step-1])strip.children[step-1].className='rc-finished';
     };
   }
   function nextDate(i,day){
@@ -396,7 +401,7 @@ window.Recall=(()=>{
       const form=node(panel,'form','rc-form');
       let input,selected='',busy=false,pending;
       const choices=[];
-      if(q.options.length){
+      if(Array.isArray(q.options)&&q.options.length){
         for(const [n,label] of q.options.entries()){
           const b=button(form,'rc-option','',()=>{
             if(busy)return;selected=String(n+1);
