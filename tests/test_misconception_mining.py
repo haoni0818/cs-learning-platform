@@ -72,6 +72,23 @@ class MiningTests(unittest.TestCase):
     def test_stale_draft_review_rejected(self):
         a,b=self.pair();self.stage_semantic();d,card=self.fill();review(self.path,a,2,'changed review');self.assertFalse(self.row()['mined_draft']['fresh'])
         with self.assertRaises(ValueError):m.publish(self.path,T,d['draft_id'],card,'teacher',confirmed=True)
+    def test_stored_draft_requires_distinct_and_quotable_evidence(self):
+        a,b=self.pair();other=self.answer(answer=A+'x'*1500+'tail')
+        self.stage_local();d,card=self.fill();self.assertTrue(d['fresh'])
+        by_id={e['attempt_id']:e for e in d['evidence']}
+        first,second,repeat=by_id[a],by_id[b],by_id[other]
+        cases={'singleton':[first], 'duplicate':[first,second,first],
+               'one learner':[first,repeat], 'empty':[first,dict(second,quote='')],
+               'blank':[first,dict(second,quote=' ')],
+               'oversized':[second,dict(repeat,quote='x'*(m.MAX_QUOTE+1))],
+               'outside excerpt':[second,dict(repeat,quote='tail')]}
+        for label,evidence in cases.items():
+            with self.subTest(label=label):
+                with db(self.path) as c:
+                    c.execute('UPDATE mining_drafts SET evidence=? WHERE type_id=?',(json.dumps(evidence),T))
+                self.assertFalse(self.row()['mined_draft']['fresh'])
+                with self.assertRaisesRegex(ValueError,'Draft evidence'):
+                    m.publish(self.path,T,d['draft_id'],card,'teacher',confirmed=True)
     def test_withdrawal_stales_draft(self):
         k.publish(self.path,T,k.seeds()[T],0,'teacher');self.pair();self.stage_semantic();d,card=self.fill();k.withdraw(self.path,T,1,'teacher');self.assertFalse(self.row()['mined_draft']['fresh'])
         with self.assertRaises(ValueError):m.publish(self.path,T,d['draft_id'],card,'teacher',confirmed=True)
