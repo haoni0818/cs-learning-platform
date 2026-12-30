@@ -48,6 +48,7 @@ function fixture(state){
       return state.sessions[key]={day:today,ids,title,scheduled,cards,results:[],pos:0};
     }};
   const api=vm.runInNewContext(section('  const currentTopic=','  const savedItems=')+
+    section('  function sameReviewYear(','  function personalDue(')+
     section('  const reviewCourse=','  const sceneProgress=')+
     section('  const cardTopic=','  function openTab(')+
     section('  const plannedDay=','  function guideStep(')+

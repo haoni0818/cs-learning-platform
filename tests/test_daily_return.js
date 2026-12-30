@@ -20,7 +20,7 @@ function daily({size=3,right=false,attempt,old=false,closed=false,primary}={}){
   const profile={days:[today],sessions:{daily:run},logs:old?{}:{[today]:rows}};
   const window={LocalProfiles:{save:()=>true},GuestNetworks:{topics:[],links:[],
     inChapter:()=>true,isProgramming:()=>false},WeekOne:{items:[]},addEventListener(){},
-    SavedShelf:{controls:()=>({mount(){}})},GuestRecall:{queue:()=>[]},
+    SavedShelf:{controls:()=>({mount(){}})},GuestRecall:{queue:()=>[],pendingCheck:()=>false},
     PeerQuestion:{options:()=>[]},RepairCoach:{feedback:()=>false,focusFeedback(){},
       solution:(_,item,info)=>{window.feedback=info;}}};
   const sandbox={window,document,history:{},location:{hash:'#today'},profile,today,attempt,closed,primary};

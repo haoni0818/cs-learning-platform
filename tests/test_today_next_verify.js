@@ -63,7 +63,7 @@ test('missing, stale or malformed check data keeps the original state copy',()=>
     {...valid,due:'2027-02-01'},{...valid,day:'2027-02-28',due:'2027-02-29'},
     {...valid,day:'2027-02-30',due:'2027-03-12'},{...valid,day:'2027-02-01',due:'2027-2-4'},
     {...valid,day:'2026-12-30',due:'2027-01-02T00:00:00Z'}]){
-    assert.equal(completed(nextVerify),'Everything due is done. Rest counts too.');
+    assert.equal(completed(nextVerify),'Check Homework for your submission status.');
   }
   const active=plan({context:{nextVerify:valid},candidates:[{kind:'daily',title:'Daily three',reason:'Continue'}]});
   assert.equal(reason(render(document.createElement('main'),active,()=>{})),'Continue');
