@@ -84,6 +84,14 @@ _NEG={'not','no','never','without','cannot','cant','doesnt','dont','isnt','wont'
 
 def _tokens(s):
     s=unicodedata.normalize('NFKC',s).casefold().replace('’',"'")
+    # Irregular negations first: the generic n't rule would turn
+    # "can't" into "ca not" and leave "cannot" unmatched, so the same
+    # statement in two spellings scored as completely dissimilar.
+    s=re.sub(r"\b(?:can't|cannot|cant)\b",'can not',s)
+    s=re.sub(r"\b(?:won't|wont)\b",'will not',s)
+    s=re.sub(r"\bdoesnt\b",'does not',s)
+    s=re.sub(r"\bdont\b",'do not',s)
+    s=re.sub(r"\bisnt\b",'is not',s)
     s=re.sub(r"\b([a-z]+)n't\b",r'\1 not',s)
     return tuple(_EQ.get(t,t) for t in re.findall(r'[a-z0-9]+|[\u3400-\u9fff]',s) if t not in _STOP)
 

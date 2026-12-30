@@ -117,7 +117,7 @@ def validate_event(event, *, default_day=None, today=None):
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     kind = event.get("type")
-    if kind not in EVENT_FIELDS:
+    if not isinstance(kind, str) or kind not in EVENT_FIELDS:
         raise ValueError(f"unknown event type {kind!r}")
     allowed = set(EVENT_FIELDS[kind]) | {"type", "day"}
     extra = set(event) - allowed
@@ -195,8 +195,11 @@ class Counters:
         if not isinstance(payload, dict) or payload.get("version") != 1 \
                 or not isinstance(payload.get("counters"), dict):
             raise ValueError("unsupported metrics counters file")
+        # Counters are non-negative tallies; a negative or astronomical
+        # value means a damaged file and must not reach dashboard maths.
         return cls({str(k): v for k, v in payload["counters"].items()
-                    if type(v) is int or (type(v) is float and math.isfinite(v))})
+                    if (type(v) is int or (type(v) is float and math.isfinite(v)))
+                    and 0 <= v <= 10 ** 9})
 
 
 def _ratio(numerator, denominator):

@@ -1,6 +1,7 @@
 """P0-8 due-queue presentation cap: pure scheduling, synthetic items only."""
 import unittest
 from datetime import date, timedelta
+from sys import float_info
 
 import due_queue
 
@@ -13,6 +14,29 @@ def mistakes(n, due=TODAY, **kw):
 
 
 class Plan(unittest.TestCase):
+    def test_single_pass_iterables_keep_all_items_and_priority(self):
+        items = mistakes(4)
+        items[-1]["teacher"] = True
+        for extra in (True, False):
+            options = dict(caps={"mistake": 1}, extra=extra)
+            self.assertEqual(due_queue.plan(iter(items), TODAY, **options),
+                             due_queue.plan(items, TODAY, **options))
+
+    def test_invalid_dates_and_deferral_beyond_the_last_day(self):
+        with self.assertRaisesRegex(ValueError, "date"):
+            due_queue.plan([], float("inf"))
+        with self.assertRaisesRegex(ValueError, "date"):
+            due_queue.plan(mistakes(1, due="invalid"), TODAY)
+        self.assertEqual(due_queue.plan(mistakes(4), date.max - timedelta(days=1))["next_on"], date.max)
+        with self.assertRaisesRegex(ValueError, "calendar"):
+            due_queue.plan(mistakes(4), date.max)
+
+    def test_backlog_rejects_unrepresentable_counts_and_keeps_finite_midpoints(self):
+        huge = 10**320
+        self.assertIsNone(due_queue.backlog_median([huge, -huge, True, float("nan"), float("inf")]))
+        self.assertEqual(due_queue.backlog_median([huge, 10, 3]), 6.5)
+        self.assertEqual(due_queue.backlog_median([float_info.max, float_info.max]), float_info.max)
+
     def test_empty_and_within_cap(self):
         self.assertEqual(due_queue.plan([], TODAY)["today"], [])
         result = due_queue.plan(mistakes(3), TODAY)

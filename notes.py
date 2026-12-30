@@ -7,7 +7,6 @@ guest build. cn (teacher rationale) is stripped for everyone here;
 card answers are withheld until the student reveals after attempting
 the self-check question.
 """
-import copy
 import json
 import os
 from pathlib import Path
@@ -31,14 +30,15 @@ def load(chapter):
 
 def public(data):
     """Student view: no cn, no card or retrieval-check answers."""
-    out = copy.deepcopy(data)
-    for section in out['sections']:
-        for card in section['cards']:
-            card.pop('cn', None)
-            card.pop('answer', None)
-        for check in section.get('checks', []):
-            check.pop('answer', None)
-    return out
+    # Strip recursively at every level, not just the known
+    # section/card/check shape, so a future import shape cannot leak
+    # teacher rationale or answers to students.
+    if isinstance(data, dict):
+        return {key: public(value) for key, value in data.items()
+                if key not in ('cn', 'answer')}
+    if isinstance(data, list):
+        return [public(value) for value in data]
+    return data
 
 
 def answer_for(data, card_id):
@@ -46,18 +46,18 @@ def answer_for(data, card_id):
     position ('check-<section number>-<1-based index>', as built by
     notes.js; checks carry no stored id). None when unknown; a check
     with no model answer yet returns ''."""
-    for section in data['sections']:
-        for card in section['cards']:
-            if card['id'] == card_id:
-                return card['answer']
+    for section in data.get('sections', []):
+        for card in section.get('cards', []):
+            if card.get('id') == card_id:
+                return card.get('answer')
     parts = card_id.split('-')
     if len(parts) == 3 and parts[0] == 'check':
         try:
             number, index = int(parts[1]), int(parts[2])
         except ValueError:
             return None
-        for section in data['sections']:
-            if section['number'] == number:
+        for section in data.get('sections', []):
+            if section.get('number') == number:
                 checks = section.get('checks', [])
                 if 1 <= index <= len(checks):
                     return checks[index - 1].get('answer', '')
@@ -85,7 +85,7 @@ def routes(principal, budget):
     @router.post('/v1/notes/{chapter}/reveal')
     async def reveal(chapter: int, body: Reveal, request: Request,
                      who=Depends(principal)):
-        if len(body.attempt.strip()) < 2:
+        if not body.attempt.strip():
             raise HTTPException(422, 'Attempt the question first')
         await budget(request, who, 'notes-reveal', 120)
         data = load(chapter)

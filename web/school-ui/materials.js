@@ -25,7 +25,7 @@ window.Materials = (() => {
         !file.size || file.size>6*1024*1024) throw Error('Choose a PDF up to 6 MiB.');
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
-      reader.onerror=()=>reject(Error('Could not read this file.'));
+      reader.onerror=reader.onabort=()=>reject(Error('Could not read this file.'));
       reader.onload=()=>resolve(reader.result);
       reader.readAsDataURL(file.slice(0,file.size,'application/pdf'));
     });
@@ -185,7 +185,7 @@ window.Materials = (() => {
         add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
         add(reader,'h2',row.title);
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB'),'mat-meta');
+        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {

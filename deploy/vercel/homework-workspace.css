@@ -252,3 +252,4 @@ body:has(.hw-question-head) header nav{min-height:58px}
   .hw-paper-mode .hw-toggle{font-size:13px}
   .pp-row .pp-note{font-size:12px;max-width:12ch}
 }
+@media(pointer:coarse){.library .hw-parts textarea{font-size:16px}}

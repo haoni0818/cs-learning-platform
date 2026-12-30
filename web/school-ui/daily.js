@@ -145,7 +145,7 @@ window.Daily=(()=>{
   function stages(data){
     const p=div(content,'dy-progress');
     for(let i=0;i<3;i++)node(p,'span',i<data.completed?'dy-ok':i===data.completed?'dy-current':'');
-    p.setAttribute('aria-label','Completed today · '+data.completed+' / 3');
+    p.setAttribute('role','img');p.setAttribute('aria-label','Completed today · '+data.completed+' / 3');
   }
   function draw(message){
     const id=++cursor;

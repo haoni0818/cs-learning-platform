@@ -135,7 +135,7 @@ window.StudioEditor=(()=>{
       for(const value of d.picks)if(!line(item,value))option(value,'Your value',true);
       other.onsubmit=e=>{
         e.preventDefault();
-        const raw=input.value.trim().replace('−','-'),n=Number(raw);
+        const raw=input.value.normalize('NFKC').trim().replace('−','-'),n=Number(raw);
         if(!/^-?\d{1,4}$/.test(raw)||n<min||n>max)return redraw('Use a whole number from '+blank(min)+' to '+max+'.');
         if(n===item.answer)return redraw('That is the correct answer. Pick a different number.');
         if(d.picks.includes(n))return redraw('That value is already selected.');

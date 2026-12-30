@@ -13,7 +13,7 @@ def schedule(events, now):
     """
     seen=set();stage=-1;due=None
     for e in sorted(events,key=lambda x:(x['created'],x['attempt_id'])):
-        if e['ratio']<.8:
+        if not e['ratio']>=.8:  # NaN is not a pass
             seen.clear();stage=-1;due=None;continue
         if not e['independent'] or e['variant_id'] in seen:continue
         seen.add(e['variant_id'])
@@ -26,6 +26,9 @@ def schedule(events, now):
 
 def daily_progress(events,now,goal=2):
     """Private, reviewed independent successes by attempt day; no points for repetitions."""
+    # A non-positive goal would make the streak loop below spin forever.
+    if type(goal) is not int or goal<1:
+        raise ValueError('Daily goal must be a positive integer')
     today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
     days={}
     for e in events:

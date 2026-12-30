@@ -12,8 +12,7 @@ cap, so homework can never be squeezed out by a backlog. Students may opt
 into an extra set (`extra=True`), which presents everything today.
 """
 from datetime import date, timedelta
-from math import isfinite
-from statistics import median
+from sys import float_info
 
 CAPS = {"mistake": 3, "card": 10}
 
@@ -42,9 +41,15 @@ def plan(items, today, caps=None, extra=False):
     # the pacing loop below would spin forever instead of failing fast.
     if any(type(cap) is not int or cap < 1 for cap in caps.values()):
         raise ValueError("Due-queue caps must be positive integers")
-    if any(item.get("kind") not in caps for item in items):
+    if type(today) is not date:
+        raise ValueError("Invalid due-queue date")
+    # Validation and sorting must see the same rows, including generators.
+    ordered = list(items)
+    if any(item.get("kind") not in caps for item in ordered):
         raise ValueError("Unknown due-queue item kind")
-    ordered = sorted(items, key=lambda i: _priority(i, today))
+    if any(item.get("due_on") is not None and type(item["due_on"]) is not date for item in ordered):
+        raise ValueError("Invalid due-queue date")
+    ordered.sort(key=lambda i: _priority(i, today))
     if extra:
         return dict(today=ordered, deferred=[], deferred_count=0, next_on=None)
     per_day = {}  # date -> {"counts": {kind: n}, "skills": set}
@@ -57,6 +62,8 @@ def plan(items, today, caps=None, extra=False):
             capped = (not item.get("teacher")
                       and slot["counts"].get(item["kind"], 0) >= caps.get(item["kind"], 0))
             if capped or (skill is not None and skill in slot["skills"]):
+                if day == date.max:
+                    raise ValueError("Deferred date exceeds the calendar")
                 day += timedelta(days=1)
                 continue
             break
@@ -83,5 +90,13 @@ def deferral_copy(count, next_on=None):
 
 def backlog_median(counts):
     """Teacher guardrail: class median backlog, never a personal ranking."""
-    values = [c for c in counts if type(c) in (int, float) and isfinite(c) and c >= 0]
-    return median(values) if values else None
+    # Compare without converting unbounded Python integers to float. A
+    # midpoint computed from the gap also avoids overflowing the sum.
+    values = sorted(c for c in counts if type(c) in (int, float) and 0 <= c <= float_info.max)
+    if not values:
+        return None
+    mid = len(values) // 2
+    if len(values) % 2:
+        return values[mid]
+    lower, upper = values[mid - 1], values[mid]
+    return lower + (upper - lower) / 2
