@@ -58,7 +58,8 @@ test('demo workspace searches fold full-width and double spaces', () => {
 
 test('notes reveal moves focus to the answer instead of dropping it', () => {
   const notes = school('notes.js');
-  assert.match(notes, /const shown=add\(item,'p','tn-answer',answer\);\s+reveal\.remove\(\);\s+shown\.tabIndex=-1;shown\.focus\(\{preventScroll:true\}\);/);
+  assert.match(notes, /const focused=reveal\.ownerDocument\?\.activeElement===reveal;/);
+  assert.match(notes, /const shown=add\(item,'p','tn-answer',answer\);\s+reveal\.remove\(\);\s+if\(focused\)\{\s+shown\.tabIndex=-1;shown\.focus\(\{preventScroll:true\}\);/);
 });
 
 test('damaged editor drafts are sanitised on restore', () => {
