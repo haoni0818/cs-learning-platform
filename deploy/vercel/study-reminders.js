@@ -79,13 +79,24 @@ window.StudyReminders=(()=>{
     b.setAttribute('aria-label',label);b.title=label;
     icon(b,'M6 6l12 12M6 18L18 6');
   }
-  let stopCurrent;
-  function stop(){stopCurrent?.();stopCurrent=null;}
+  let stopCurrent,report;
+  function stop(){stopCurrent?.();stopCurrent=report=null;}
+  function checkIn(account,today,covered){report?.(account,today,covered);}
   function mount(host,{profile,day,complete}){
     stop();
     const key=profile()+':study-reminders-v1';
-    let items=read(key),dialog,timer;
+    const owner=window.ClassCloud?.code;
+    let items=read(key),dialog,timer,coveredDay;
+    // Give the existing weekly read a moment to answer before announcing a
+    // missed goal. A slow or failed read must not silence a local reminder.
+    let waitUntil=owner&&window.WeeklyGoal?Date.now()+2500:0;
     const live=()=>host.isConnected&&profile()+':study-reminders-v1'===key;
+    report=(account,today,covered)=>{
+      if(!live()||!owner||owner!==account||owner!==window.ClassCloud?.code||today!==day())return;
+      waitUntil=0;
+      if(covered)coveredDay=today; // Receipts only accumulate within the day.
+      update();
+    };
     const launch=button(host.querySelector('.course-line')||host,'reminder-open','',open);
     launch.title='Reminders';launch.setAttribute('aria-label','Reminders');
     launch.setAttribute('aria-haspopup','dialog');
@@ -120,10 +131,10 @@ window.StudyReminders=(()=>{
       for(const type of Object.keys(labels)){
         const {enabled,time,dismissed,weekday}=items[type];
         const active=enabled&&dismissed!==today&&
-          (type==='daily'?!window.GoalWeek.optional(today)&&!complete():now.getUTCDay()===weekday);
+          (type==='daily'?coveredDay!==today&&!window.GoalWeek.optional(today)&&!complete():now.getUTCDay()===weekday);
         let row=notices.querySelector('.reminder-'+type);
         if(active&&minutes(time)>clock)next=Math.min(next,minutes(time));
-        if(!active||minutes(time)>clock){row?.remove();continue;}
+        if(!active||minutes(time)>clock||type==='daily'&&waitUntil>Date.now()){row?.remove();continue;}
         if(row)continue;
         row=add(notices,'div','reminder-row reminder-'+type);
         if(type==='daily')add(row,'strong','','Your daily check-in is still open.');
@@ -133,7 +144,10 @@ window.StudyReminders=(()=>{
         });
       }
       if(items.daily.enabled||items.weekly.enabled){
-        timer=setTimeout(update,next*minute-now.getTime()%dayMs+100);
+        let delay=next*minute-now.getTime()%dayMs+100;
+        const wait=waitUntil-Date.now();
+        if(wait>0&&items.daily.enabled)delay=Math.min(delay,wait);
+        timer=setTimeout(update,delay);
       }
     }
     function open(){
@@ -206,5 +220,5 @@ window.StudyReminders=(()=>{
     update();
     return stopCurrent;
   }
-  return Object.freeze({mount,stop});
+  return Object.freeze({mount,stop,checkIn});
 })();

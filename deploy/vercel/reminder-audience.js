@@ -110,7 +110,7 @@ window.ReminderAudience=(()=>{
     const due=new Map(),checkIns=daily(options);
     for(const code of checkIns.eligible){
       const goal=options.goals.find(row=>row?.code===code&&row.course===options.course&&row.preview!==true);
-      due.set(code,{daily:[!goal.daily&&'Daily 3',!goal.card&&'a flashcard set'].filter(Boolean).join(' and ')});
+      due.set(code,{daily:[!goal.daily&&'Daily practice',!goal.card&&'one flashcard'].filter(Boolean).join(' and ')});
     }
     for(const report of Array.isArray(reports)?reports:[]){
       const deadline=date(report?.due);
