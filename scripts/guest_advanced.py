@@ -21,11 +21,14 @@ import theory18
 import theory_checks_13_15
 import theory_checks_16_18
 import programming_checks
+import lan_review_examples
+import client_review_examples
 import topology_review_examples
 import hardware_review_examples
 import media_review_examples
 import ethernet_review_examples
 import ip_review_examples
+import cloud_review_examples
 import web_review_examples
 from scripts.guest_networks import network_topics
 
@@ -76,13 +79,14 @@ def _append_checks(rounds, examples, first_id):
 THEORY_ROUNDS = _append_checks(THEORY_ROUNDS, theory_checks_13_15.EXAMPLES | theory_checks_16_18.EXAMPLES, 60)
 PARALLELS = _append_checks(PARALLELS, programming_checks.EXAMPLES, 84)
 
-# Only expand units with a complete set of parallels. The four published
-# items in the other units still share one review rotation.
+# Each original now has four alternatives testing the same operation.
 NETWORK_ROUNDS = {
     start: _choice_rounds(start, module.EXAMPLES, 4)
-    for start, module in ((32, topology_review_examples), (36, hardware_review_examples),
+    for start, module in ((24, lan_review_examples), (28, client_review_examples),
+                          (32, topology_review_examples), (36, hardware_review_examples),
                           (40, media_review_examples), (44, ethernet_review_examples),
-                          (48, ip_review_examples), (56, web_review_examples))
+                          (48, ip_review_examples), (52, cloud_review_examples),
+                          (56, web_review_examples))
 }
 
 

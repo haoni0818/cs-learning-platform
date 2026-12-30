@@ -82,6 +82,12 @@ window.GuestNetworks=((topics)=>{
   // Each row follows the four original prompts. Use a short title for a
   // group of examples, never the wording of a particular correct option.
   const operations={
+    24:['Local coverage','Linking distant sites','Crossing the site boundary','Using a remote service'],
+    25:['Local resources','Shared data','Printer queues','Folder permissions'],
+    26:['Staying connected on the move','Line equipment','Internet access','Sharing mobile data'],
+    28:['Requesting information','A second request','Uploading a file','Providing a service'],
+    29:['Peer roles','A missing peer','Another copy','Peer permissions'],
+    30:['Remote processing','Evidence of local processing','Working offline','Server workload'],
     32:['Receiving a bus frame','Bus termination','Signal direction','Station failure'],
     33:['Central failure','Lost link','Single desk fault','Alternate route'],
     34:['Total mesh links','Adding a node','Missing mesh link','Links after removal'],
@@ -97,6 +103,9 @@ window.GuestNetworks=((topics)=>{
     48:['IPv4 notation','IPv6 width','IPv4 storage','IPv6 notation'],
     49:['Reusing addresses','Address allocation','Provider assignment','Public reachability'],
     50:['Same subnet','Usable host addresses','Host identifier','Address conflict'],
+    52:['Exclusive use','Private data on a shared service','Public access to a resource','Managing shared files'],
+    53:['Short demand peaks','Usage and one-off fees','Storage allowance','Processing capacity'],
+    54:['Access without a connection','Restoring an earlier version','Site failure','Backup timing'],
     56:['Accessing email','Local websites','Transferring files','Internet services'],
     57:['URL components','Cached records','Resource paths','After a lookup'],
     58:['Viewing options','Playback during download','Live delay','Remaining playback time'],
