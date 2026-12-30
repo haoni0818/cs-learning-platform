@@ -1568,6 +1568,21 @@
     try{history.replaceState(null,'','#today');}catch{}
     mode='skills';home();
   }
+  function nextReviewCheck(today){
+    // Keep the same course and eligibility as the Today review. Urgency
+    // helps choose what to do now, but the next date is chronological.
+    const waiting=followRows().concat(reviewRows()).filter(r=>
+      r.status==='waiting'&&Number.isSafeInteger(r.due)&&r.due>today);
+    const rows=personalDue(today,waiting).sort((a,b)=>a.due-b.due);
+    for(const {id,due} of rows){
+      const skill=skillFor(id);
+      if(!skill?.name||!skill.items?.length)continue;
+      const ref=state.reviews?.[id]?.sourceItem;
+      const name=Number.isInteger(ref)&&window.PaperFocus?.variantLabel?.(id,ref)||skill.name;
+      return {day:today,due,name};
+    }
+    return null;
+  }
   function reviewChoice(today){
     const {due:skills}=dueSet(personalDue(today),3);
     return window.NextReview.pick({state,today,current:currentSkill,scheduled:sameReviewYear,
@@ -1922,6 +1937,7 @@
         todayPrimary=window.TodayTask.plan({candidates:list,context:{
           progress:'Today’s goals '+Math.min(goalCount,goalAvailable)+' / '+goalAvailable,
           allDone:daily.allDone&&!list.length,
+          nextVerify:daily.allDone&&!list.length?nextReviewCheck(today):null,
           isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
           returning:lastDay!==null&&lastDay<today-1&&!done}});
         const host=document.createElement('div');

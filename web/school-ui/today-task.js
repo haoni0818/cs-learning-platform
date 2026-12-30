@@ -19,6 +19,20 @@ window.TodayTask=(()=>{
     cards:{reason:'Cards are due for review.',eta:1,verify:'Ratings schedule the next review; they are not exam evidence.',cta:'Review cards'},
     explore:{reason:'Nothing is due. Optional practice only.',eta:5,verify:'No verification is scheduled from exploring.',cta:'Explore'},
   };
+  // Both clients already supply Shanghai calendar days. Compare whole
+  // days without interpreting a date in the browser's local time zone.
+  function dayNumber(value){
+    if(Number.isInteger(value)&&value>=0&&value<3000000)return value;
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return;
+    const date=new Date(value+'T00:00:00Z');
+    // Date can silently roll an impossible day into the following month.
+    if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value)return date.getTime()/86400000;
+  }
+  function futureCheck(check){
+    if(typeof check?.name!=='string'||!check.name.trim()||typeof check.day!==typeof check.due)return null;
+    const day=dayNumber(check.day),due=dayNumber(check.due);
+    return due>day?{day,due,name:check.name.trim()}:null;
+  }
   function plan(input={}){
     if(!input||typeof input!=='object')input={};
     const context=input.context||{};
@@ -59,7 +73,7 @@ window.TodayTask=(()=>{
       :context.allDone?'done':context.isNew?'new':'empty';
     return {primary,secondary,deferred,state,
       progress:context.progress||null,
-      nextVerify:context.nextVerify||null};
+      nextVerify:futureCheck(context.nextVerify)};
   }
   // Daily lifecycle -> candidate, shared so the main card can never
   // contradict the goals card below it (visual-verification fixes):
@@ -125,8 +139,14 @@ window.TodayTask=(()=>{
       const copy=STATE_COPY[result.state]||STATE_COPY.empty;
       add(card,'p','tt-kicker',result.progress||'Today');
       add(card,'h2','tt-title',copy.title);
-      add(card,'p','tt-reason',result.nextVerify?
-        'Tomorrow’s check: '+result.nextVerify+'.':copy.reason);
+      const check=futureCheck(result.nextVerify);
+      let reason=copy.reason;
+      if(check){
+        const when=check.due===check.day+1?'tomorrow':'on '+new Date(check.due*86400000)
+          .toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+        reason='Next check '+when+' · '+check.name;
+      }
+      add(card,'p','tt-reason',reason);
       return card;
     }
     add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+
