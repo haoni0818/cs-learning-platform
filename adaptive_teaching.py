@@ -136,7 +136,7 @@ def capture(c,learner,qid,seq,decision,now):
 
 def decide(path,episode_id,decision,actor):
     from platform_core import db
-    if decision not in ('confirmed','rejected') or not isinstance(actor,str) or not actor:raise ValueError('Invalid strategy review')
+    if decision not in ('confirmed','rejected') or not isinstance(actor,str) or not actor or not isinstance(episode_id,str):raise ValueError('Invalid strategy review')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         e=c.execute('SELECT learner,type_id FROM teaching_episodes WHERE id=?',(episode_id,)).fetchone()

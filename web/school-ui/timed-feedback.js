@@ -92,7 +92,10 @@ window.TimedFeedback=(()=>{
     },true);
     if(ai){send.disabled=true;consent.onchange=()=>{send.disabled=!consent.checked;};}
     button(row,'Cancel',()=>choose(v));
-    if(hadFocus)body.querySelector('button')?.focus({preventScroll:true});
+    // In AI mode the first button is the disabled Send; focusing it is a
+    // no-op and focus falls to body. Land on the first enabled control
+    // (the consent checkbox in AI mode).
+    if(hadFocus)body.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
   }
   function results(v,data){
     const signature=JSON.stringify(data);

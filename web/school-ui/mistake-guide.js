@@ -13,7 +13,11 @@ window.MistakeGuide=(()=>{
     node(p,'i','ti ti-'+key).setAttribute('aria-hidden','true');
   }
   function show(host,g,hint){
-    if(!g||g.options?.length!==2||![0,1].includes(g.key))return false;
+    // A two-character string also has length 2 but no .entries(): require a
+    // real array of two strings, plus string copy fields, before rendering.
+    if(!host||!g||!Array.isArray(g.options)||g.options.length!==2||
+       !g.options.every(o=>typeof o==='string'&&o)||![0,1].includes(g.key)||
+       ![g.title,g.tip,g.prompt,g.why].every(v=>typeof v==='string'))return false;
     const panel=node(host,'section','mg-card');
     panel.dataset.code=g.code;
     const heading=box(panel,'mg-heading');
@@ -60,7 +64,7 @@ window.MistakeGuide=(()=>{
     return true;
   }
   function recap(host,r){
-    if(!r)return;
+    if(!host||!r||typeof r.title!=='string'||typeof r.why!=='string')return;
     const panel=box(host,'mg-reminder');
     const tag=box(panel,'mg-caption');
     icon(tag,'bulb');node(tag,'b','','Remember · '+r.title);

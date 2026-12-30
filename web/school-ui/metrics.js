@@ -35,15 +35,24 @@
   }
 
   function flush() {
-    if (!enabled() || !queue.length) return;
+    if (!enabled()) { queue.length = 0; return; }
     var endpoint = window.CS_METRICS_ENDPOINT || '/v1/metrics/events';
-    var body = JSON.stringify({ events: queue.splice(0, 20) });
-    try {
-      fetch(endpoint, {
-        method: 'POST', credentials: 'same-origin', keepalive: true,
-        headers: { 'Content-Type': 'application/json' }, body: body
-      }).catch(function () { /* metrics must never break study */ });
-    } catch (e) { /* ignore */ }
+    // Send every queued batch (pagehide gets one chance), and put a failed
+    // batch back at the front instead of silently discarding its events;
+    // the next flush retries it. Aggregate counters do not care about
+    // batch order if only some batches fail.
+    while (queue.length) {
+      var batch = queue.splice(0, 20);
+      try {
+        fetch(endpoint, {
+          method: 'POST', credentials: 'same-origin', keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ events: batch })
+        }).catch(function (failed) {
+          return function () { queue.unshift.apply(queue, failed); };
+        }(batch));
+      } catch (e) { queue.unshift.apply(queue, batch); break; }
+    }
   }
 
   function track(type, fields) {

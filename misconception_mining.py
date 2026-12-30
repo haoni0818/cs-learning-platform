@@ -217,11 +217,16 @@ def _fresh(c,tid,r):
     if knowledge._latest(c,tid)!=r['base_version'] or (active['version'] if active else None)!=r['base_active']:return False
     try:evidence=json.loads(r['evidence'])
     except (ValueError,TypeError,RecursionError):return False
-    if not isinstance(evidence,list):return False
+    # A staged draft always carries evidence; an empty or field-missing
+    # evidence list is corrupt, not fresh (and must not crash the
+    # dashboard that calls this for every draft).
+    if not isinstance(evidence,list) or not evidence:return False
     for e in evidence:
         if not isinstance(e,dict) or not isinstance(e.get('attempt_id'),str) or not isinstance(e.get('quote'),str):return False
+        if not isinstance(e.get('review_updated'),(int,float)) or isinstance(e.get('review_updated'),bool):return False
+        if not isinstance(e.get('score'),(int,float)) or isinstance(e.get('score'),bool):return False
         a=c.execute('''SELECT a.answer,r.updated,r.score,q.max_marks,t.type_id FROM attempts a JOIN reviews r ON r.attempt_id=a.id JOIN questions q ON q.id=a.question_id JOIN question_tags t ON t.question_id=a.question_id WHERE a.id=?''',(e['attempt_id'],)).fetchone()
-        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks'] or e['quote'] not in a['answer']:return False
+        if not a or a['type_id']!=tid or a['updated']!=e['review_updated'] or a['score']!=e['score'] or a['score']>=a['max_marks'] or not isinstance(a['answer'],str) or e['quote'] not in a['answer']:return False
     return True
 
 def drafts_for_dashboard(c):

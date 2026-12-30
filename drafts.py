@@ -69,6 +69,7 @@ def finish(path,learner,aid):
     Expired papers use only drafts accepted before the server deadline.
     """
     from platform_core import db,insert_attempt
+    if not isinstance(aid,str):raise ValueError('Start the activity first')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         a=c.execute('SELECT * FROM activities WHERE learner=? AND id=?',(learner,aid)).fetchone()

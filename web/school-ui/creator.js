@@ -149,7 +149,10 @@ window.CardStudio=(()=>{
         if(item.shared)button(actions,'co-link cs-browse','Class posts',()=>browse(item.topic),'stack-2');
       }
     }
-    q.addEventListener('input',()=>{params.term=q.value;list();});
+    // Do not filter on half-composed IME text (pinyin intermediates flash
+    // "No matches" and spam the live region); search once composition ends.
+    q.addEventListener('input',e=>{if(e.isComposing)return;params.term=q.value;list();});
+    q.addEventListener('compositionend',()=>{params.term=q.value;list();});
     list();
   }
   function picker(parent,preferred,onChange){
