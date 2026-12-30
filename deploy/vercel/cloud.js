@@ -197,6 +197,7 @@ window.ClassCloud=(()=>{
     const a=account||restoring;
     role=role||a?.role;
     if(a&&a.role!==role)return;
+    if(role==='student')window.StudioDrafts?.endSession?.();
     const saved=persisted||restoring;
     suspend();
     if(a&&!saved)return; // An aborted sign-in cannot erase another tab's session.
@@ -229,6 +230,7 @@ window.ClassCloud=(()=>{
       if(validSaved(a,role,false))return a;
       sessionStorage.removeItem(key);
       if(role==='student'){
+        window.StudioDrafts?.endSession?.();
         sessionStorage.removeItem(tab+':review');
         if(a.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
       }
@@ -312,6 +314,7 @@ window.ClassCloud=(()=>{
     }catch(error){
       if(ticket!==epoch)return '';
       if(invalidSession(error)){
+        if(role==='student')window.StudioDrafts?.endSession?.();
         await discard(role,a?.sid||sid);
         return '';
       }
@@ -845,6 +848,18 @@ window.ClassCloud=(()=>{
   const studioId=value=>typeof value==='string'&&/^[0-9a-f]{32}$/.test(value);
   const starsOK=value=>Number.isInteger(value)&&value>=1&&value<=5;
   const statuses=['pending','approved','declined','withdrawn'];
+  const studioReasons=Object.freeze({
+    clarity:'Use shorter sentences and ask for one clear answer.',
+    conditions:'Include every value and condition needed to solve the question.',
+    unit:'State which unit or answer format to use.',
+    answer:'Check that the original answer still works for your version.',
+    privacy:'Remove names, links and contact details.'
+  });
+  const studioReason=value=>typeof value==='string'&&Object.hasOwn(studioReasons,value);
+  function returnNote(f){
+    const reason=f.reason?.stringValue;
+    return f.state?.stringValue==='declined'&&studioReason(reason)?{reason}:{};
+  }
   function validProposal(recipe,wording=''){
     if(typeof recipe!=='string'||recipe.length>20||typeof wording!=='string')return false;
     const remix=/^2\/([0-9]|1[0-9]|2[0-3])\/([0-9]|1[0-5])\/[01]$/.test(recipe);
@@ -1017,7 +1032,7 @@ window.ClassCloud=(()=>{
     // The status list needs only a custom flag. For editing, check ownership
     // again before returning any private text. Never expose the owner field.
     const fields=['recipe','wording','state','received'];
-    if(includeWording)fields.push('owner');
+    if(includeWording)fields.push('owner','reason');
     const rows=await classRequest(a,':runQuery','POST',{structuredQuery:{
       select:{fields:fields.map(fieldPath=>({fieldPath}))},
       from:[{collectionId:'studioSubmissions'}],
@@ -1028,18 +1043,24 @@ window.ClassCloud=(()=>{
       const item={id:id(doc),recipe:f.recipe.stringValue,state:f.state.stringValue,
         received:time(f.received.timestampValue),custom:Boolean(wording)};
       if(includeWording&&item.custom&&validProposal(item.recipe,wording))item.wording=wording;
+      if(includeWording)Object.assign(item,returnNote(f));
       return item;
     }).sort((x,y)=>y.received.localeCompare(x.received));
   }
   async function reviewQueue(){
     const a=classMember('teacher');
     const [queue,votes]=await Promise.all([
-      list(a,'studioSubmissions',['recipe','wording','state','received']),
-      list(a,'studioVotes',['question','stars'])
+      list(a,'studioSubmissions',['recipe','wording','state','received','reason']),
+      list(a,'studioVotes',['question','stars']).catch(error=>{
+        // Ratings are optional. Never hide membership or authentication errors.
+        if(!error.expired&&(error.status===408||error.status===429||error.status>=500||
+          (!error.status&&['TypeError','AbortError'].includes(error.name))))return null;
+        throw error;
+      })
     ]);
     if(account!==a)throw Error('Signed out');
     const scores=new Map();
-    for(const doc of votes){
+    for(const doc of votes||[]){
       const key=doc.fields.question?.stringValue,stars=Number(doc.fields.stars?.integerValue);
       if(!studioId(key)||!starsOK(stars))continue;
       if(!scores.has(key))scores.set(key,[]);
@@ -1049,17 +1070,22 @@ window.ClassCloud=(()=>{
       const f=doc.fields;
       return {id:id(doc),recipe:f.recipe.stringValue,wording:f.wording.stringValue,
         state:f.state.stringValue,received:time(f.received.timestampValue),stamp:doc.updateTime,
-        ratings:(scores.get(id(doc))||[]).sort((x,y)=>x-y)};
+        ...returnNote(f),ratings:votes===null?null:(scores.get(id(doc))||[]).sort((x,y)=>x-y)};
     }).sort((x,y)=>y.received.localeCompare(x.received));
   }
-  async function decide(row,action){
+  async function decide(row,action,reason=''){
     const a=classMember('teacher');
     const allowed=row?.state==='pending'?['approved','declined']:row?.state==='approved'?['withdrawn']:[];
     if(!studioId(row?.id)||!allowed.includes(action)||typeof row.stamp!=='string'||!Number.isFinite(Date.parse(row.stamp)))
       throw Error('Reload the review queue before making a decision.');
+    const fields={state:str(action)};
+    if(reason!==''){
+      if(action!=='declined'||!studioReason(reason))throw Error('Choose a valid revision note.');
+      fields.reason=str(reason);
+    }
     // Preserve the original Firestore updateTime at full precision for CAS.
-    const writes=[{update:{name:documents+'/studioSubmissions/'+row.id,fields:{state:str(action)}},
-      updateMask:{fieldPaths:['state']},currentDocument:{updateTime:row.stamp}}];
+    const writes=[{update:{name:documents+'/studioSubmissions/'+row.id,fields},
+      updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{updateTime:row.stamp}}];
     const name=documents+'/studioPublished/'+row.id;
     if(action==='approved'){
       if(!validProposal(row.recipe,row.wording))throw Error('Check this question before approval.');
@@ -2339,7 +2365,7 @@ window.ClassCloud=(()=>{
       /^cs9618-feedback-[a-z0-9]+$/.test(project)?dedicated+'/':'https://haoni0818.github.io/cs-learning-platform/',
     paperWork,paperStatus,readPapers,savePaperMarks,paperMaxima:Object.freeze(paperMaxima),
     paperQuestions:()=>questions(classMember('teacher')),paperScheme,schemeImage,losslessImage,pastPapers,
-    validProposal,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
+    validProposal,studioReasons,propose,proposalStatus,myProposals,reviewQueue,decide,classQuestions,vote,
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},
     resume,restore,persist,suspend,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,

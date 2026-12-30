@@ -112,6 +112,7 @@ window.LocalProfiles=(()=>{
       }
       if(!row.ids.includes(id))throw Error();
       row.current=id;set(row);
+      window.StudioDrafts?.clearWording?.();
       // A fresh document clears input, timers and previous profile state.
       body.inert=true;body.hidden=true;
       panel.close();location.reload();

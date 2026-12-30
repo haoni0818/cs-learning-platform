@@ -605,7 +605,12 @@ service cloud.firestore {
 
     function studioTransition(id, previous, next) {
       let published = /databases/$(database)/documents/studioPublished/$(id);
-      return next.diff(previous).affectedKeys().hasOnly(['state']) && (
+      // A return note is a private preset. It never travels with a publication.
+      let fields = next.diff(previous).affectedKeys();
+      return (fields.hasOnly(['state']) ||
+        (previous.state == 'pending' && next.state == 'declined'
+          && fields.hasOnly(['state','reason'])
+          && next.reason in ['clarity','conditions','unit','answer','privacy'])) && (
         (previous.state == 'pending' && !exists(published) &&
           ((next.state == 'approved' && existsAfter(published)) ||
            (next.state == 'declined' && !existsAfter(published)))) ||

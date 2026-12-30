@@ -69,6 +69,21 @@ test('only canonical versioned codes can become public links',()=>{
   }
 });
 
+test('sign-out also clears old account design keys without touching guest designs',()=>{
+  const rows=new Map([['other','keep']]);
+  const storage={get length(){return rows.size;},key:i=>[...rows.keys()][i],
+    getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+  const tab=client(storage),old=tab.drafts('account:one');
+  old.write(tab.fresh(0));old.write(tab.fresh(1));
+  tab.drafts('guest:one').write(tab.fresh(0));
+  tab.endSession();
+  assert.equal(old.write(tab.fresh(1)),false);
+  assert.equal(tab.drafts('account:one').read(0),null);
+  assert.equal(client(storage).drafts('account:one').read(1),null);
+  assert.equal(tab.drafts('guest:one').read(0).kind,0);
+  assert.deepEqual([...rows.keys()],['other','cs-studio-v1/guest:one/0']);
+});
+
 test('drafts isolate profiles and topics and validate data again after a reload',()=>{
   const rows=new Map();
   const storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};

@@ -130,26 +130,41 @@ window.QuestionStudio=(()=>{
           if(!queue.isConnected)return;
           const items=reviews.map(r=>({...r,row:codes.parse(r.recipe)}))
             .filter(r=>r.row&&Object.hasOwn(states,r.state)&&group.validId(r.id));
+          // Newest first. A revision may change style while keeping its source.
+          const seen=new Set(),returned=[],current=[],past=[];
+          for(const item of items){
+            const {row,state,recipe,reason}=item;
+            const key=row.skill===undefined?recipe:row.skill+'/'+row.index;
+            if(state==='declined'&&typeof reason==='string'&&Object.hasOwn(cloud.studioReasons||{},reason)){
+              item.note='Teacher feedback · '+cloud.studioReasons[reason];
+            }
+            if(item.note&&!seen.has(key))returned.push(item);
+            else if(state==='declined'||state==='withdrawn')past.push(item);
+            else current.push(item);
+            seen.add(key);
+          }
           const count=key=>items.filter(r=>r.state===key).length;
-          const past=count('declined')+count('withdrawn');
-          status.textContent=items.length?count('approved')+' published · '+count('pending')+' in review':
+          const needsWork=returned.length?returned.length+' to revise · ':'';
+          status.textContent=items.length?needsWork+count('approved')+' published · '+count('pending')+' in review':
             'Questions you send to your teacher will appear here.';
           if(!items.length)return;
           const active=add(queue,'div',''),history=add(queue,'details','studio-earlier');
-          if(past){
-            history.open=!count('approved')&&!count('pending');
-            add(history,'summary','','Not published · '+past);
+          if(past.length){
+            history.open=!current.length&&!returned.length;
+            add(history,'summary','','Not published · '+past.length);
           }else history.remove();
-          for(const {row,id,state:decision,wording,custom} of items){
+          for(const item of [...returned,...current,...past]){
+            const {row,id,state:decision,wording,custom,note}=item;
             const archived=['declined','withdrawn'].includes(decision);
-            const cell=add(archived?history:active,'div','studio-submission');
+            const cell=add(archived&&!returned.includes(item)?history:active,'div','studio-submission');
             const detail=add(cell,'div','');
-            add(detail,'small','',states[decision]+' · '+title(row));
+            add(detail,'small','',(note?'Returned for revision':states[decision])+' · '+title(row));
+            if(note)add(detail,'p','studio-revision-note',note);
             if(wording||custom)add(detail,'strong','',wording||'Your wording');
             else showQuestion(detail,'strong','',row.item.prompt);
             if(decision==='approved')button(cell,'small-btn','View',()=>open('#studio/class/'+id,'mine'));
             if(archived&&wording&&row.skill!==undefined){
-              button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording));
+              button(cell,'small-btn','Revise',()=>rewrite(row.skill,row.index,row.style,wording,id,note));
             }else if(archived&&!custom){
               button(cell,'small-btn','Edit a copy',()=>copyDraft(row));
             }
@@ -205,13 +220,13 @@ window.QuestionStudio=(()=>{
         else add(remove,'p','error','Could not remove this copy.');
       });
     }
-    function rewrite(skill,index,style,initialWording){
+    function rewrite(skill,index,style,initialWording,revisionId,revisionNote){
       const id='2/'+skill+'/'+index+'/'+style;
       const row=codes.parse(id);
       if(!row)return missing();
       move();
       const account=cloud?.code;
-      window.StudioRemixView.edit(panel,{...api,skill,index,style,initialWording,viewSubmissions:collection,
+      window.StudioRemixView.edit(panel,{...api,skill,index,style,initialWording,revisionId,revisionNote,viewSubmissions:collection,
         exit:initialWording?collection:api.returnRound||base,
         suggest:cloud?async(text,choice)=>{
           const recipe='2/'+skill+'/'+index+'/'+choice;
