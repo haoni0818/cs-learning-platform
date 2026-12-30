@@ -125,9 +125,19 @@ class RequestLimits:
             return await receive()
         return await self.app(scope,replay,headers)
 
+def _pool_size():
+    raw=os.getenv('PG_POOL_SIZE','12')
+    try:
+        size=int(raw)
+    except ValueError:
+        raise RuntimeError('PG_POOL_SIZE must be an integer of at least 2') from None
+    if size<2:
+        raise RuntimeError('PG_POOL_SIZE must be an integer of at least 2')
+    return size
+
 @asynccontextmanager
 async def lifespan(app):
-    pool=await asyncpg.create_pool(db_url(),min_size=2,max_size=int(os.getenv('PG_POOL_SIZE','12')),
+    pool=await asyncpg.create_pool(db_url(),min_size=2,max_size=_pool_size(),
                                    command_timeout=8,timeout=5)
     cache=redis.Redis.from_url(os.environ['REDIS_URL'],socket_connect_timeout=2,socket_timeout=2,
                                max_connections=256)

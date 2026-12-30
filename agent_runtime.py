@@ -153,7 +153,10 @@ def token_cost(usage,prices):
     """Estimate USD from Responses usage and per-million rates, or None if unknown."""
     return _cost(_usage(usage),prices)
 
-def _percentile(xs,p):return sorted(xs)[max(0,math.ceil(len(xs)*p)-1)] if xs else None
+def _percentile(xs,p):
+    rows=sorted(xs)
+    if not rows or not math.isfinite(p):return None
+    return rows[max(0,math.ceil(len(rows)*min(1,max(0,p)))-1)]
 
 class AgentRuntime:
     def __init__(self, *, lanes=None, window=600, queue_timeout=3, trace_limit=512, prices=None, retry_text=False):

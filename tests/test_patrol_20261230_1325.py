@@ -126,10 +126,13 @@ class SchoolSurfaceTests(unittest.TestCase):
         self.assertIn("catch (err) {if (err.status===409) pending=null;error(err);}", js)
 
     def test_timed_paper_encodes_question_id(self):
+        # id is encoded once at definition; encoding again double-encodes
+        # ids containing reserved characters (corrected 2026-12-30 15:55).
         js = read("web", "school-ui", "timed-paper.js")
-        self.assertIn("api('/v1/questions/'+encodeURIComponent(id))", js)
-        self.assertIn("fetch('/v1/questions/'+encodeURIComponent(id)+'/image'", js)
-        self.assertNotIn("'/v1/questions/'+id", js)
+        self.assertIn("id=encodeURIComponent(item.question_id)", js)
+        self.assertIn("api('/v1/questions/'+id)", js)
+        self.assertIn("fetch('/v1/questions/'+id+'/image'", js)
+        self.assertNotIn("'/v1/questions/'+encodeURIComponent(id)", js)
 
     def test_notes_attempt_box_is_bounded(self):
         js = read("web", "school-ui", "notes.js")

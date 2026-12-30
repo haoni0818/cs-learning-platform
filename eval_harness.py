@@ -90,7 +90,10 @@ token_cost = agent_runtime.token_cost
 
 
 def percentile(values,p):
-    return sorted(values)[max(0,math.ceil(p*len(values))-1)] if values else None
+    rows=sorted(values)
+    if not rows or not math.isfinite(p):return None
+    p=min(1,max(0,p))
+    return rows[max(0,math.ceil(p*len(rows))-1)]
 
 def summarize_tutor(rows):
     checked=[r for r in rows if r['check_required']]

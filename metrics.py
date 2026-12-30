@@ -145,7 +145,7 @@ def validate_event(event, *, default_day=None, today=None):
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     kind = event.get("type")
-    if kind not in EVENT_FIELDS:
+    if not isinstance(kind, str) or kind not in EVENT_FIELDS:
         raise ValueError(f"unknown event type {kind!r}")
     allowed = set(EVENT_FIELDS[kind]) | {"type", "day"}
     extra = set(event) - allowed
