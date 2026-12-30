@@ -40,7 +40,7 @@
 .account-field label { font-size: 14px; font-weight: 550; }
 .account-field small { display: block; margin-top: 5px; color: #536761; font-size: 12.5px; }
 #student-login .form-control { padding-inline: 13px; font-size: 16px; }
-#student-login .form-control::placeholder { color: #788883; font-size: 14px; }
+#student-login .form-control::placeholder { color: #61746c; font-size: 14px; }
 #student-login .login-help { font-size: 13px; color: #566962; margin-top: 17px; }
 #account-submit { font-size: 15px; gap: 9px; }
 #legacy-access { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px; }

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from teaching import instructions
 from tool_agent import ToolSet, ToolStats, definitions, run_loop, TOOL_POLICY
-from agent_runtime import AgentRuntime, GatewayError, RateRejected, bounded_payload, payload_units
+from agent_runtime import AgentRuntime, GatewayError, bounded_payload, payload_units
 
 class OpenAIGateway:
     def __init__(self, key, profile='teacher', text_model='gpt-5.6-terra', voice='marin', transport=None, runtime=None, tool_calling=False):

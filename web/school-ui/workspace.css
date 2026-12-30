@@ -130,7 +130,7 @@ summary{cursor:pointer;color:var(--brand);font-weight:550}
 .answer-label{justify-content:space-between;gap:5px;font-weight:600;font-size:15px;margin-bottom:12px}
 #draft-label,#answer-count{color:var(--muted);font-size:12px;font-weight:400}
 #answer{font:15px/1.75 var(--tblr-font-sans-serif);min-height:160px;height:clamp(190px,30vh,410px);resize:vertical;padding:13px 15px;background:#fdfefe}
-#answer::placeholder,.form-control::placeholder{color:#8994a7}
+#answer::placeholder,.form-control::placeholder{color:#64707f}
 .answer-foot{justify-content:flex-end;font-size:12px;color:var(--muted);margin:7px 0 18px}
 .permission{display:flex;gap:10px;cursor:pointer;line-height:1.55;align-items:flex-start;margin-bottom:20px}
 .permission strong{display:block;font-size:14px;font-weight:550}

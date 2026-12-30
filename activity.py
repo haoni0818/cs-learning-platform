@@ -2,7 +2,7 @@
 
 Not an exam security/proctoring product. One open assignment per demo learner.
 """
-import json,time,uuid
+import time,uuid
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS activities(id TEXT PRIMARY KEY, learner TEXT NOT NULL, title TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('homework','exam')), tutor_allowed INTEGER NOT NULL CHECK(tutor_allowed IN (0,1)), duration_seconds INTEGER, created REAL NOT NULL, started REAL, ended REAL);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_activity ON activities(learner) WHERE ended IS NULL;

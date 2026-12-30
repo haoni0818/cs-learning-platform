@@ -3,7 +3,6 @@ import asyncio
 import hashlib
 import hmac
 import secrets
-from urllib.parse import urlsplit
 from datetime import timedelta
 
 import asyncpg

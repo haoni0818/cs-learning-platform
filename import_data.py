@@ -2,7 +2,6 @@
 Dry-run performs the same transaction and rolls it back. Never publishes old AI marks.
 """
 import hashlib,json,time,uuid
-from pathlib import Path
 from platform_core import db
 import answer_formats, mastery
 from migration import upgrade
