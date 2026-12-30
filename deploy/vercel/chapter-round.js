@@ -22,6 +22,7 @@ window.ChapterRound=(()=>{
       const r=Object.hasOwn(raw,c)&&raw[c],first=round(r?.first);
       if(!first||!valid(r.seq,1000000))continue;
       const saved=out[c]={seq:r.seq,first};
+      if(valid(r.day,3000000))saved.day=r.day;
       const retry=round(r.retry);
       if(retry&&first.results.length===first.items.length&&retry.items.every(row=>
         first.items.some((q,i)=>!first.results[i]&&q.skill===row.skill&&q.variant!==row.variant))){
@@ -41,7 +42,8 @@ window.ChapterRound=(()=>{
     const blocked=new Set([...bank.exclude,...prior.map(q=>q.key)]);
     const used=new Set(run.items.map(q=>q.key));
     let changed=false;
-    for(let i=run.results.length;i<run.items.length;i++){
+    // A displayed question can have a draft. Replace only future prompts.
+    for(let i=run.results.length+Number(!run.feedback);i<run.items.length;i++){
       const current=run.items[i];
       if(!blocked.has(current.key))continue;
       const next=bank.items.find(q=>q.skill===current.skill&&!blocked.has(q.key)&&!used.has(q.key));
@@ -66,7 +68,7 @@ window.ChapterRound=(()=>{
     const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));
     if(!reserved&&!state.reviews?.[skill])(state.recent??={})[skill]=variant;
   }
-  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review}){
+  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review,resume,profile}){
     const {plan,summary}=window.ChapterCheck;
     const load=()=>{
       const today=day();
@@ -88,9 +90,11 @@ window.ChapterRound=(()=>{
     }
     const count=first?0:select(false).length;
     if(!first&&!count)return;
-    const launch=button(host,'cc-start','',open);
-    host.prepend(launch);
+    if(resume&&(!first||saved.retry&&!retry))return false;
+    const launch=resume?null:button(host,'cc-start','',open);
+    if(launch)host.prepend(launch);
     function label(){
+      if(!launch)return;
       const run=active();
       if(!run){
         launch.textContent='Quick check · '+count+(count===1?' question':' questions');
@@ -103,7 +107,7 @@ window.ChapterRound=(()=>{
     label();
     let dialog,body,stored=true;
     function persist(){
-      state.chapterChecks=clean({...state.chapterChecks,[chapter]:{seq,first,retry}});
+      state.chapterChecks=clean({...state.chapterChecks,[chapter]:{seq,first,retry,day:day()}});
       stored=save()!==false;
       label();
     }
@@ -123,7 +127,9 @@ window.ChapterRound=(()=>{
       const current=dialog;
       current.onclose=()=>{
         current.remove();
-        if(current===dialog&&launch.isConnected)launch.focus({preventScroll:true});
+        if(current!==dialog)return;
+        if(launch?.isConnected)launch.focus({preventScroll:true});
+        if(resume&&current.returnValue!=='book')resume();
       };
       if(!first)begin(false);
       else if(refresh(active(),bank,retry?first.items:[]))persist();
@@ -169,7 +175,7 @@ window.ChapterRound=(()=>{
       const missed=[run,...(retry?[first]:[])].flatMap(r=>r.items.filter((q,i)=>!r.results[i]));
       const original=missed.find(q=>state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected));
       if(original&&review)button(body,'cc-book','View in Mistakes',()=>{
-        dialog.close();review(original.skill,original.variant);
+        dialog.close('book');review(original.skill,original.variant);
       });
     }
     function paint(answer){
@@ -216,6 +222,10 @@ window.ChapterRound=(()=>{
       const submit=add(form,'button','cc-check','Check answer');submit.type='submit';
       if(choice)submit.disabled=true;
       form.oninput=()=>{message.textContent='';submit.disabled=false;};
+      const clearDraft=window.PromptDraft?.bind(form,{
+        profile:profile?.(),day:day(),slot:'quick',id:skill,index:variant,item,pos,submit,
+        run:JSON.stringify([chapter,seq,!!retry,run.results])
+      });
       form.onsubmit=e=>{
         e.preventDefault();
         if(!form.isConnected||run.feedback)return;
@@ -225,11 +235,13 @@ window.ChapterRound=(()=>{
           right=check(item,raw);
         }catch(err){message.textContent=err.message;return;}
         const repair=!right&&!choice?coach.match(skill,variant,raw):undefined;
+        clearDraft?.();
         record(state,run.items[pos],right,repair,day());
         run.results.push(right);run.feedback=true;persist();paint(raw);
       };
       focus(title);
     }
+    if(resume){open();return true;}
   }
   return Object.freeze({clean,mount,refresh,record});
 })();

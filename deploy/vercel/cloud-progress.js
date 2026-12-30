@@ -26,6 +26,7 @@ window.CloudProgress=(()=>{
   // immediately and retain any unacknowledged snapshot for the same code.
   window.addEventListener?.('cs-session-ended',event=>{
     if(event.detail?.role!=='student'||ended)return;
+    window.PromptDraft?.clear();
     ended=expired=true;
     clearTimeout(timer);current=null;
     document.body?.replaceChildren();
@@ -142,6 +143,7 @@ window.CloudProgress=(()=>{
   }
   async function signOut(){
     if(ended)return;
+    window.PromptDraft?.clear();
     ended=expired=true;
     try{await api.logout('student');}
     finally{location.reload();}
