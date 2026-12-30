@@ -57,9 +57,26 @@ window.EvidenceSignal=(()=>{
   // itself is always only Completed.
   function dailyBadges(counts={}){
     if(!counts||typeof counts!=='object')counts={};
-    const rows=[{state:'completed',label:'Daily three done'}];
-    if(counts.firstTry>0)rows.push({state:'independent',
-      label:counts.firstTry+' correct first try'});
+    const rows=[];
+    // A Daily log contains the first result, but does not certify that
+    // the question was new. Show the actual score, including assisted
+    // answers, without awarding an independent badge from this log.
+    if(Object.hasOwn(counts,'attempts')){
+      const log=counts.attempts;
+      if(!Array.isArray(log)||log.length<1||log.length>3||
+          !Array.from(log).every(r=>typeof r?.correct==='boolean')){
+        return [{state:'completed',label:'Daily practice done'}];
+      }
+      const correct=log.filter(r=>r.correct);
+      const hinted=correct.filter(r=>r.hintUsed===true).length;
+      const title=log.length===3?'Daily three':'Daily practice';
+      rows.push({state:'completed',label:title+' · '+correct.length+'/'+log.length+' correct'});
+      if(hinted)rows.push({state:'corrected',label:hinted+' correct with a hint'});
+    }else{
+      rows.push({state:'completed',label:'Daily three done'});
+      if(counts.firstTry>0)rows.push({state:'independent',
+        label:counts.firstTry+' correct first try'});
+    }
     if(counts.corrected>0)rows.push({state:'corrected',
       label:counts.corrected+' corrected — new question later'});
     return rows;
