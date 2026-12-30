@@ -444,7 +444,10 @@ window.WeeklyTeacher=(()=>{
     try{
       const data=await api.roster(s);
       if(!active(token))return;
-      const {students,cards}=data;
+      // Keep the marking roster intact. Class review links use the same
+      // filtered indices as the groups, report and exports.
+      const {students:roster,cards}=data;
+      const students=roster.filter(row=>!row.preview);
       const submissions=students.filter(row=>row.versions.length);
       const tabs=add(host,'div','wk-buttons');
       const showRecords=action(tabs,'Submissions & checks',()=>switchView(false));
@@ -470,10 +473,12 @@ window.WeeklyTeacher=(()=>{
       const names=new Map();
       function summary(){
         note(submissions.length+' of '+students.length+' submitted · '+
-          submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark');
-        for(const row of students){
+          submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark'+
+          (students.length<roster.length?' · Test accounts excluded from totals':''));
+        for(const row of roster){
           const v=row.versions.at(-1);
-          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting');
+          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting')+
+            (row.preview?' · Test account':'');
         }
         const latest=submissions.map(r=>r.versions.at(-1));
         overview.replaceChildren();
@@ -557,16 +562,16 @@ window.WeeklyTeacher=(()=>{
             button.setAttribute('aria-pressed',String(other===v));
           }
         }
-        followUp(viewer,s,row.code,v,cards,token,summary,stage,question);
-        marking(viewer,s,row.code,v,token,summary);
+        const refreshQuestion=followUp(viewer,s,row.code,v,cards,token,summary,stage,question);
+        marking(viewer,s,row.code,v,token,()=>{summary();refreshQuestion();});
         if(stage)viewer.scrollIntoView({block:'start'});
       }
-      for(const row of students){
+      for(const row of roster){
         const b=action(list,row.code,()=>choose(row,row.versions.at(-1)));
         b.disabled=!row.versions.length;names.set(row,b);
       }
       summary();
-      const selected=initialCode&&submissions.find(r=>r.code===initialCode);
+      const selected=initialCode&&roster.find(r=>r.code===initialCode&&r.versions.length);
       if(selected){
         choose(selected,selected.versions.at(-1));
         viewer.scrollIntoView({block:'start'});
@@ -602,7 +607,7 @@ window.WeeklyTeacher=(()=>{
     add(box,'h3','','Independent check · Teacher only');
     add(box,'p','wk-sub','Ask for one step without help. Allow about 90 seconds. Accept a diagram or a short explanation in English or Chinese.');
     const area=add(box,'div');
-    let index=question??V.choose(s,v,cards);
+    let automatic=question==null,index=question??V.choose(s,v,cards);
     const pool=cards.flatMap((card,i)=>card?[i]:[]);
     function delivery(current,stage,item,old,note){
       if(stage==='now')return false;
@@ -687,7 +692,7 @@ window.WeeklyTeacher=(()=>{
         const choose=add(area,'div','wk-buttons');
         add(choose,'strong','','Check');
         for(const i of pool){
-          const b=action(choose,'Q'+(i+1),()=>{index=i;draw();});
+          const b=action(choose,'Q'+(i+1),()=>{automatic=false;index=i;draw();});
           b.setAttribute('aria-pressed',String(index===i));
         }
       }
@@ -746,7 +751,7 @@ window.WeeklyTeacher=(()=>{
             for(const [button,key] of buttons)button.setAttribute('aria-pressed',String(focus===key));
           }
           for(const [value,name] of Object.entries(labels)){
-            buttons.push([action(options,name,()=>selectFocus(value)),value]);
+            buttons.push([action(options,name,()=>{automatic=false;selectFocus(value);}),value]);
           }
           selectFocus(focus);
           if(old?.outcome==='support')add(target,'small','wk-sub','Saved focus · '+labels[old.focus||'']);
@@ -771,6 +776,13 @@ window.WeeklyTeacher=(()=>{
       }
     }
     draw();
+    // Only a confirmed return can change the suggested question. Keep
+    // explicit requests, teacher choices and recorded observations pinned.
+    return ()=>{
+      if(!automatic||Object.keys(v.checks).length)return;
+      const next=V.choose(s,v,cards);
+      if(next!==index){index=next;draw();}
+    };
   }
 
   function marking(viewer,s,code,v,token,summary){

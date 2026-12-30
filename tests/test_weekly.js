@@ -308,6 +308,48 @@ test('only verified misses on the latest receipt offer private practice and retu
     assert.ok(pupil.contains('Private draft'));assert.equal(practice().length,0);
   }
 });
+
+test('confirmed marks refresh an automatic check only until the teacher chooses a question or focus',async()=>{
+  const db=fixture(),{pupil,s}=await lesson(db);
+  const code=db.members[0].code;
+  const draft=await pupil.api.save(s,1,answers,null);
+  await pupil.api.submit(s,1,answers,draft.stamp,help);
+  const t=await ui(db,3);
+  await t.click('Submissions & checks');
+  await t.click(code+' · V1 · To mark');
+  const selected=()=>t.nodes('button').find(b=>/^Q[12]$/.test(b.textContent)&&b['aria-pressed']==='true').textContent;
+  const prompt=()=>t.nodes('p').find(p=>p.className==='wk-text wk-prompt').textContent;
+  const markLow=q=>s.maxima.forEach((max,i)=>t.change('select',i,'Q'+(i+1)===q?'0':String(max)));
+  const first=selected(),other=first==='Q1'?'Q2':'Q1';
+  markLow(other);
+  const commit=db.commit;
+  db.commit=()=>{throw Object.assign(Error('Conflict'),{status:409});};
+  await t.click('Return feedback');
+  assert.equal(selected(),first);
+  db.commit=commit;
+  await t.click('Return feedback');
+  assert.equal(selected(),other);
+  assert.ok(prompt().startsWith(other+' · '));
+  markLow(first);
+  await t.click('Update feedback');
+  assert.equal(selected(),first);
+  await t.click(first); // affirm the current choice explicitly
+  markLow(other);
+  await t.click('Update feedback');
+  assert.equal(selected(),first);
+  await t.click(code+' · V1 · Returned');
+  assert.equal(selected(),other);
+  await t.click('Bytes to KiB');
+  markLow(first);
+  await t.click('Update feedback');
+  assert.equal(selected(),other);
+  assert.equal(t.nodes('button').find(b=>b.textContent==='Bytes to KiB')['aria-pressed'],'true');
+  await t.click('Needs practice');
+  await t.click(code+' · V1 · Returned');
+  await t.click('Update feedback');
+  assert.ok(prompt().startsWith(other+' · '));
+});
+
 test('the two screens publish, submit, return marks, and record a delayed classroom check without changing the mark',async()=>{
   const db=fixture();
   const teacher=await ui(db,3);
@@ -1915,6 +1957,9 @@ test('written answers have a review checkpoint, an optional help request and a t
   await t.click('Back to class review');
   await t.click('Submissions & checks');await t.click('Asked for help · CS-AAAAAAAA · Q2');
   assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
+  t.change('select',0,'0');t.change('select',1,'3');
+  await t.click('Return feedback');
+  assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
   assert.ok(t.contains('Edited after opening review')&&t.contains('Reading the question'));
   await t.click('Learning report');
   assert.ok(t.contains('identified “Reading the question”')&&!t.contains('Did the revised code pass?'));
@@ -1979,6 +2024,56 @@ test('period reports exclude preview receipts and checks even while the teacher 
   assert.deepEqual([out.places,out.submitted,out.marked,out.observed,out.shown],[1,1,0,0,0]);
   const testRow=(await api.roster(s)).students.find(r=>r.code===db.members[0].code);
   assert.equal(testRow.versions[0].checks.now.outcome,'shown');
+});
+
+test('single-week review and both export inputs use the enrolled roster and open the right learner',async()=>{
+  const db=fixture(),{pupil,s}=await lesson(db);
+  db.docs.get('members/example-g11').fields.preview={booleanValue:true};
+  for(const user of [pupil,await client(db,1)]){
+    const draft=await user.api.save(s,1,answers,null);
+    await user.api.submit(s,1,answers,draft.stamp,help);
+  }
+  const dom=mockDOM(),{api,ctx}=await client(db,3,{
+    document:dom.document,location:new URL('https://fixture.invalid/?includeTest=1#weekly')});
+  Object.assign(ctx.window,{confirm:()=>true,addEventListener(){}});
+  for(const name of ['oop-tasks','weekly-python','weekly-bank','weekly-code-bank','weekly-variants',
+    'weekly-report','weekly-brief','weekly-review'])
+    vm.runInContext(read(name),ctx);
+  const report=ctx.window.WeeklyReport;
+  let exported;
+  ctx.window.WeeklyReport={...report,render(host,rows){exported=rows;report.render(host,rows);}};
+  vm.runInContext(read('weekly-teacher'),ctx);
+  await api.roster(s);
+  const [preview,learner]=db.members.map(row=>row.code);
+  await api.returnWork(s,preview,1,{marks:[0,0],comment:''});
+  await api.assess(s,preview,1,{stage:'now',outcome:'support',question:0,focus:'kib1'});
+  const period=await api.report(s);
+  dom.panel.open=true;
+  ctx.window.WeeklyTeacher.start('g11',{key:'2026-w2',review:'report'});
+  await settle();
+  const reads=db.log.length;
+  assert.deepEqual(copy(exported),[copy(period)]);
+  assert.equal(report.csv(exported,false),report.csv([period],false));
+  const {pdf}=ctx.window.WeeklyBrief;
+  assert.equal(pdf(exported,false),pdf([period],false));
+  assert.ok(dom.contains('Received 1 / Expected 1'));
+  assert.ok(dom.contains('1 of 1 submitted · 1 to mark'));
+  assert.ok(!dom.contains('Revisit Q1'));
+  await dom.click('Class review');
+  assert.ok(dom.contains('No current Needs practice observations'));
+  await dom.click('First check · '+learner+' · In class');
+  assert.ok(dom.nodes('h3').some(n=>n.textContent.startsWith(learner+' · V1')));
+  assert.equal(db.log.length,reads,'switching reports or selecting a pupil reuses the loaded roster');
+  await dom.click('Needs practice');
+  await dom.click('Back to class review');
+  const group=dom.nodes('button').find(b=>b.textContent.startsWith(learner+' · Q'));
+  assert.ok(group);await group.click();
+  assert.ok(dom.nodes('h3').some(n=>n.textContent.startsWith(learner+' · V1')));
+  await dom.click(preview+' · V1 · Returned · Test account');
+  assert.ok(dom.nodes('h3').some(n=>n.textContent.startsWith(preview+' · V1')));
+  assert.ok(dom.contains('Update feedback'));
+  await dom.click('Learning report');
+  assert.deepEqual(copy(exported),[copy(await api.report(s))]);
 });
 
 test('a due date does not opt a private draft into submission or disclose AI choices',async()=>{
