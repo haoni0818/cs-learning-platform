@@ -3192,8 +3192,10 @@
     if(ids.length)button(end,'primary',ids.length===1?'Try a similar question':'Try '+ids.length+' similar questions',()=>{
       if(valid())rebuildSession(key,ids,'Review',[],false,true,variants);
     });
+    const explain=!missed.length&&!round.optional&&topic>=6&&topic<15;
+    if(explain)window.NetworkExplain.offer(end,{state,save,today:day,add,button},topic);
     const back=fromGoalReview||!currentTopic(topic);
-    button(end,ids.length?'exit':'primary',back?'Back to today':'Back to practice',back?backToToday:()=>choosePractice(topic));
+    button(end,ids.length||explain?'exit':'primary',back?'Back to today':'Back to practice',back?backToToday:()=>choosePractice(topic));
   }
   function roundActions(end,missed){
     if(slot.startsWith('skills-')&&(missed.length||session.optional))return topicResults(end,missed);
@@ -3223,11 +3225,6 @@
         rebuildSession('focus',outstanding,session.title);
       });
       button(end,outstanding.length?'exit':'primary','Back to today',home);
-      return;
-    }
-    if(!missed.length&&slot.startsWith('skills-')&&session.ids[0]>=24&&session.ids[0]<60){
-      window.NetworkExplain.offer(end,{state,save,today:day,add,button},Math.floor(session.ids[0]/4));
-      button(end,'exit','Back to practice',()=>choosePractice(Math.floor(session.ids[0]/4)));
       return;
     }
     if(slot.startsWith('skills-'))return topicResults(end,missed);
@@ -3329,14 +3326,8 @@
         window.ChapterReview?.practice(state,node.topicIndex,topics,today);
       if(first?.name)node.reviewSkill=first.name;
     }
-    const pending=model.nodes.filter(n=>window.MasteryMap.RANK[n.state]<3);
-    const selected=pending.filter(n=>currentTopic(n.topicIndex));
-    const current=selected.find(n=>n.topicIndex===resume?.topic)||
-      selected.find(n=>n.chapter===resume?.chapter)||selected[0]||
-      pending.find(n=>(n.chapter>=13)===(state.chapter===3));
-    // The map still lists every chapter. Its starting point should reflect
-    // the active course even when an earlier AS chapter is incomplete.
-    return current?{...model,current}:model;
+    const scope=state.chapter===3?state:plannedDay(today)?.scope||state;
+    return window.MasteryMap.guestCourse(model,networks.notesChapter(scope.chapter),resume);
   }
   function openMap(){
     // clear() releases the home view, including its teacher focus. Reserve
@@ -3353,7 +3344,7 @@
       add,button,
       onChapterCheck:(host,chapter,refresh)=>window.ChapterRound?.mount(host,{
         chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,profile:profileKey,
-        changed:()=>refresh(studyMap().chapters.find(entry=>entry.chapter===chapter)),
+        changed:()=>refresh(studyMap(continuation(day()))),
         daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
           state.days.includes(today)?null:skillPlan(today,false)
       }),
