@@ -91,8 +91,27 @@ assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.feedbackOpen()'));
 assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.delayedCheckResult('));
 assert.ok(read('web/school-ui/recall.js').includes('CSMetrics?.delayedCheckResult('));
 for (const p of ['web/school.html', 'web/school-ui/today-task.js', 'web/school-ui/daily.js',
-  'web/school-ui/feedback-check.js', 'deploy/vercel/study.js', 'scripts/build_vercel.py']) {
+  'web/school-ui/feedback-check.js', 'deploy/vercel/study.js', 'scripts/build_vercel.py',
+  'web/school-ui/metrics.js', 'web/school-ui/review.js']) {
   assert.ok(!/CS_METRICS_ENABLED\s*=\s*true/.test(read(p)),
     p + ' must not enable metrics collection');
 }
+// Teacher marking time: separate teacher endpoint, same default-off
+// switch, mode + duration only (docs/METRICS.md "Teacher time").
+({ api, sent } = load(false));
+assert.strictEqual(api.teacherReviewTime('ai_assisted', 90), false);
+assert.strictEqual(sent.length, 0);
+({ api, sent } = load(true));
+assert.strictEqual(api.teacherReviewTime('ai_assisted', 90), true);
+assert.strictEqual(api.teacherReviewTime('teacher_only', 1800), true);
+assert.strictEqual(api.teacherReviewTime('fast_teacher', 90), false);
+assert.strictEqual(api.teacherReviewTime('ai_assisted', 1801), false);
+assert.strictEqual(api.teacherReviewTime('ai_assisted', -1), false);
+assert.strictEqual(api.teacherReviewTime('ai_assisted', 90.5), false);
+assert.strictEqual(sent.length, 2);
+assert.ok(sent.every(x => x.url === '/v1/teacher/metrics/teacher-time'));
+assert.deepStrictEqual(sent[0].body.events,
+  [{ type: 'teacher_review_time', mode: 'ai_assisted', seconds: 90 }]);
+assert.ok(!JSON.stringify(sent).includes('teacher_id'));
+
 console.log('test_metrics.js OK');
