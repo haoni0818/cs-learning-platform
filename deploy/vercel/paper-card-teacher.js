@@ -196,7 +196,7 @@ window.PaperCardTeacher=(()=>{
       const shown=exam(c);
       topic.textContent=c.topic;front.textContent=shown.front;back.textContent=shown.back;
       original.hidden=reference.hidden=!shown.source;
-      reference.textContent=shown.source?'Exam answer · '+shown.source:'';
+      reference.textContent=shown.source?'Source · '+shown.source:'';
       original.open=false;
       originalText.textContent=shown.source?c.front+'\n\n'+c.back:'';
       visible.textContent=withdrawn.has(c.id)?'Pending withdrawal':live.has(c.id)?'Published':

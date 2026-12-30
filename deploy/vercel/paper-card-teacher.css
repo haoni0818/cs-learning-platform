@@ -26,7 +26,7 @@
 .pct-pane{grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);align-items:start;gap:18px}
 .pct-pane article{padding:16px 18px;border-radius:14px;background:#f2f7f4;min-width:0}
 .pct-pane article small{color:#096854;font-weight:600}
-.pct-front{font-size:1.15rem;letter-spacing:-.02em;margin:10px 0}
+.pct-front{font-size:1.15rem;letter-spacing:-.02em;margin:10px 0;white-space:pre-wrap}
 .pct-back{white-space:pre-wrap;border-top:1px solid #d7e5dd;padding-top:10px;margin:0;color:#264a40;line-height:1.55}
 .pct-pane aside{display:grid;min-width:0;gap:10px}
 .pct-choices button{flex:1 0 auto;padding-inline:8px}
