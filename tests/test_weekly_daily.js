@@ -62,6 +62,20 @@ test('existing checks, teacher picks, first attempts and a short round keep thei
     const x=example();x.rows[0].returnedDay=today-days;assert.equal(choose(x),null);
   }
 });
+test('mastery of unrelated operations leaves a fresh assigned example eligible',()=>{
+  // Match the G12 release with 18 appended bank topics.
+  window.GuestNetworks.topics=Array(18);
+  try{
+    const x=example();x.course='g12';x.state.chapter=3;x.rows[0].key='py-counter';
+    x.plan.ids=[60,92,337];x.state.skillWins={84:[0,1,3]};
+    assert.equal(window.GuestRecall.mastered(x.state,84),true);
+    assert.equal(choose(x).index,2);
+    x.state.skillWins[84]=[0,1,2];
+    assert.equal(choose(x),null);
+    x.rows[0].key='py-setter';x.state.skillWins={86:[0,1,2]};
+    assert.equal(choose(x),null);
+  }finally{delete window.GuestNetworks.topics;}
+});
 test('on a mixed skill, only fresh examples of the marked operation can be used',()=>{
   const x=example();
   x.state.chapter=11;x.rows[0].key='stack1';x.plan.ids=[232,233,234];
