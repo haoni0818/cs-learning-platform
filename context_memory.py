@@ -42,7 +42,8 @@ def retrieve(path,learner,question_id,*,connection=None,now=None):
         rows.append(((rank,need,-max((e['created'] for e in recent),default=0),tid),row))
         if tid==active:
             for e in recent[:MAX_EPISODES]:
-                episodes.append({'type_id':tid,'age_days':max(0,int((now-e['created'])/DAY)),
+                age=(now-e['created'])/DAY if isinstance(e['created'],(int,float)) else 0
+                episodes.append({'type_id':tid,'age_days':max(0,int(age)) if age==age and abs(age)<1e15 else 0,
                                  'score_ratio':e['ratio'],'teacher_confirmed_independent':e['independent'],
                                  'help_report':e['help_report'],'recorded_prior_tutor_contact':e['recorded_prior_contact']})
     rows.sort(key=lambda x:x[0]);chosen=[r for _,r in rows[:MAX_TYPES]]

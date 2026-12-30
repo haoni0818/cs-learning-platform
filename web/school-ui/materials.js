@@ -251,7 +251,13 @@ window.Materials = (() => {
           (target&&!target.disabled?target:title).focus({preventScroll:true});
         }
       } catch (err) {
-        if (seq===version) {lastList='';reader.replaceChildren();error(err);}
+        if (seq===version) {
+          lastList='';
+          // Background poll: keep the resource being read on a transient
+          // failure; a 404 means it was withdrawn, so clear then.
+          if(!background||err.status===404||!reader.children.length)reader.replaceChildren();
+          error(err);
+        }
       }
     }
 

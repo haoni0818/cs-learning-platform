@@ -621,6 +621,14 @@ window.Revision=(()=>{
       }
       const latest=await api('/v1/teacher/revision').catch(()=>null);
       if(load!==generation || el('revision').hidden)return;
+      // A malformed roster must not replace the good one mid-rebuild:
+      // validate the nested shape the renderer dereferences first.
+      const rosterOk=Array.isArray(latest)&&latest.every(row=>row&&typeof row==='object'&&
+        (!row.understanding||(typeof row.understanding==='object'&&
+          Array.isArray(row.understanding.chapters)&&
+          row.understanding.chapters.every(c=>c&&typeof c==='object'&&Array.isArray(c.evidence)&&
+            c.evidence.every(e=>e&&typeof e==='object')))));
+      if(latest&&!rosterOk){if(!background)inform('Could not load the class list. Try again later.');return;}
       // An invite started while this load was in flight would finish into a
       // detached container if the roster were replaced now, hiding the new
       // code. Keep the current roster; the next poll refreshes it.

@@ -32,17 +32,18 @@ async function fixture(){
   return {document,find,reports,requests,refresh:window.Daily.refresh};
 }
 
-test('Reload challenge restores the completed card and study plan after a brief outage',async()=>{
+test('a brief outage keeps the completed card and study plan',async()=>{
   const {find,reports,requests,refresh}=await fixture();
   requests.push(()=>{throw Error('offline');});
   await refresh();
-  const retry=find('dy-ghost');
-  assert.equal(retry.textContent,'Reload challenge');
-  assert.deepEqual(reports,[3,null]);
-  await retry.onclick();
-  assert.deepEqual(reports,[3,null,3]);
+  // Patrol 2026-12-31 04:55: a transient background failure no longer
+  // blanks the rendered card or reports null to the study plan.
   assert.equal(find('dy-ghost'),undefined);
+  assert.deepEqual(reports,[3]);
   assert.equal(find('dy-xp').textContent,'3 / 3');
+  assert.equal(find('dy-go').textContent,'See results');
+  await refresh();
+  assert.deepEqual(reports,[3]);
   assert.equal(find('dy-go').textContent,'See results');
 });
 

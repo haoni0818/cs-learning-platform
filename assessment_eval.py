@@ -68,5 +68,7 @@ def evaluate(assessor,cases):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();root=Path(__file__).parent;p.add_argument('--cases',default=str(root/'examples'/'grading_eval.jsonl'));p.add_argument('--questions',default=str(root/'demo_questions.json'));p.add_argument('--output');a=p.parse_args();r=evaluate(BaselineAssessor(),load_cases(a.cases,a.questions));raw=json.dumps(r,ensure_ascii=False,indent=2)
-    if a.output:Path(a.output).write_text(raw+'\n',encoding='utf8')
+    if a.output:
+        # Never silently replace a historical evaluation report.
+        with open(a.output,'x',encoding='utf8') as f:f.write(raw+'\n')
     else:print(raw)

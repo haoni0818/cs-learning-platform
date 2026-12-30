@@ -143,7 +143,11 @@ async def process_one(db, client, *, transport=None, model=None):
     except TimeoutError:
         await manual(db, aid, lease, "OpenAI response timed out. Dispatch outcome unknown.")
         return True
-    result = assessor.parse_response(clean, response)
+    try:
+        result = assessor.parse_response(clean, response)
+    except (ValueError, TypeError, KeyError, RecursionError):
+        await manual(db, aid, lease, "Assessment response could not be verified. Teacher review required.")
+        return True
     if eligible(clean,response,result):
         reason = result["validation_code"]
         try:
@@ -198,7 +202,17 @@ async def run_workers(database_url, *, concurrency, once):
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=25) as client:
             async def lane():
                 while True:
-                    if not await process_one(pool, client):
+                    try:
+                        worked = await process_one(pool, client)
+                    except Exception:
+                        # One lane's transient failure (e.g. a dropped DB
+                        # connection) must not cancel every other lane via
+                        # the TaskGroup and stop all grading.
+                        if once:
+                            raise
+                        await asyncio.sleep(1)
+                        continue
+                    if not worked:
                         if once:
                             return
                         await asyncio.sleep(.5)

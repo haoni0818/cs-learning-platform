@@ -36,7 +36,12 @@ async def main(args):
             print(await conn.execute("DELETE FROM school_tokens WHERE tenant_id=$1 AND subject_id=$2",
                                      str(UUID(args.tenant)),str(UUID(args.subject))))
     finally:
-        await conn.close()
+        # A close failure must not mask an operation that already
+        # committed (e.g. an issued token written to its file).
+        try:
+            await conn.close()
+        except Exception:
+            pass
 
 def cli():
     parser=argparse.ArgumentParser()

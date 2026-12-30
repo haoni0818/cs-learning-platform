@@ -158,7 +158,7 @@ def dashboard(path,roster,now=None):
                     t=c.execute('SELECT reply FROM question_tutor_turns WHERE learner=? AND question_id=? AND seq=?',(learner,e['question_id'],e['turn_seq'])).fetchone()
                     # Only the selected AI reply, not the student's utterance or full chat.
                     records.append({**{k:e[k] for k in ('id','learner','question_id','type_id','strategy','source','started','decision','reviewer')},
-                                    'reply':t['reply'],'outcome':_outcome(c,e,now) if e['decision']=='confirmed' else {'status':'strategy_review_required'}})
+                                    'reply':t['reply'] if t else None,'outcome':_outcome(c,e,now) if e['decision']=='confirmed' else {'status':'strategy_review_required'}})
                 stats=evidence(c,learner,kind,now)
                 if stats:summaries.append({'learner':learner,'type_id':kind,'strategies':stats})
     records.sort(key=lambda r:(r['started'],r['id']),reverse=True)

@@ -117,6 +117,10 @@ class Catalog:
         if not replacement or hashlib.sha256(original).hexdigest() != replacement[0]:
             return original
         path = self.path.with_suffix(".pages") / (question_id + ".png")
+        # A supplement not deployed alongside the catalogue leaves the
+        # original image usable instead of a 500.
+        if not path.is_file():
+            return original
         if path.stat().st_size > 8 * 1024 * 1024:
             raise ValueError("Oversize local page supplement")
         png = path.read_bytes()

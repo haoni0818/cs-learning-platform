@@ -30,8 +30,13 @@ def main():
         identity.add_account(args.username,args.class_id,args.kind,password)
     elif args.cmd=='disable-account':identity.disable(args.username)
     elif args.cmd=='import':
-        if Path(args.bundle).stat().st_size>50_000_000:p.error('Bundle too large; split into batches')
-        print(json.dumps(import_bundle(identity,args.class_id,json.loads(Path(args.bundle).read_text(encoding='utf-8')),commit=args.commit),indent=2))
+        # Bounded read: stat-then-read can be bypassed by a growing file
+        # or a FIFO whose st_size is 0.
+        with open(args.bundle,'rb') as f:raw=f.read(50_000_001)
+        if len(raw)>50_000_000:p.error('Bundle too large; split into batches')
+        try:bundle=json.loads(raw.decode('utf-8'))
+        except (ValueError,RecursionError,UnicodeDecodeError):p.error('Bundle is not valid JSON')
+        print(json.dumps(import_bundle(identity,args.class_id,bundle,commit=args.commit),indent=2))
     elif args.cmd=='serve':
         for cl in identity.classes():upgrade(identity.class_path(cl))
         print(f'Authenticated synthetic pilot on http://127.0.0.1:{args.port}; not for public deployment or real student data',flush=True)
