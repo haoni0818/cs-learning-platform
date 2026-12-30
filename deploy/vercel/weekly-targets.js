@@ -36,6 +36,12 @@ window.WeeklyTargets=(()=>{
       // Chapter 1 comes from bank.json, other chapters from the installed bank.
       if(id>=24&&bank?.variantCount){
         const count=bank.variantCount(id);
+        // The eight-item ADT bank appends two stack then two queue traces.
+        // Check each skill independently so an older bank keeps its own IDs.
+        if(count===8&&id>=232&&id<=234){
+          if(key==='stack1')indices.push(4,5);
+          if(key==='fifo1')indices.push(6,7);
+        }
         indices=indices.filter(i=>i<count);
       }
       return {id,indices};

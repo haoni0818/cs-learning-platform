@@ -22,6 +22,70 @@ function example(){
     plan:{ids:[5,7,4],due:[],pick:null}};
 }
 const choose=window.WeeklyDaily.choose;
+function record(x,ago,id,index,correct=true,hintUsed=false){
+  const date=today-ago;
+  x.state.days.push(date);
+  x.state.logs[date]=[{id,index,correct,hintUsed,total:1}];
+}
+const evidence=x=>window.WeeklyDaily.evidence(x.course,x.rows[0].key,x.state,x.rows[0].returnedDay,today);
+test('a later miss reopens a weekly skill even after two independent passes',()=>{
+  const x=example();
+  x.rows[0].returnedDay=today-7;
+  record(x,6,6,6);
+  const next=choose(x);
+  assert.equal(next.id,6);
+  assert.notEqual(next.index,6);
+  record(x,3,6,next.index);
+  assert.equal(evidence(x).status,'retained');
+  assert.equal(choose(x),null);
+  record(x,2,6,10,false);
+  assert.equal(evidence(x).status,'miss');
+  const fresh=choose(x);
+  assert.equal(fresh.id,6);
+  assert(![6,10,next.index].includes(fresh.index));
+  x.state.logs[today-2][0].correct=true;
+  x.state.logs[today-2][0].hintUsed=true;
+  assert.equal(evidence(x).status,'helped');
+  assert.equal(choose(x).id,6);
+});
+test('repeats, opposite operations, same-day answers and incomplete logs do not certify recall',t=>{
+  const real=window.GuestRecall;
+  t.after(()=>{window.GuestRecall=real;});
+  window.GuestRecall={...real,networks:window.GuestNetworks};
+  const x=example();
+  Object.assign(x.rows[0],{returnedDay:today-7,key:'stack1'});
+  record(x,7,232,3);
+  record(x,6,232,1);
+  record(x,5,232,1);
+  record(x,4,233,2);
+  assert.equal(evidence(x).status,'independent');
+  assert.equal(evidence(x).day,today-5);
+  record(x,3,234,0);
+  assert.equal(evidence(x).status,'retained');
+  record(x,2,232,1);
+  delete x.state.logs[today-2][0].hintUsed;
+  assert.equal(evidence(x).status,'unknown');
+  delete x.state.logs[today-2];
+  assert.equal(evidence(x),null);
+  assert.equal(window.WeeklyDaily.evidence('g12','stack1',x.state,today-4,today),null);
+});
+test('a paused chapter check keeps its exact prompt, even for a single-variant homework target',()=>{
+  const x=example();
+  x.course='g12';x.state.chapter=3;x.rows[0].key='limits1';x.plan.ids=[60,92,337];
+  const real=window.GuestRecall;
+  const held=new Set([3]);
+  window.GuestRecall={...real,chapterHolds:(state,id,day)=>{
+    assert.equal(state,x.state);assert.equal(id,86);assert.equal(day,today);
+    return held;
+  }};
+  try{
+    assert.equal(choose(x),null);
+    x.rows[0].key='keep1';
+    assert.notEqual(choose(x).index,3);
+    held.clear();x.rows[0].key='limits1';
+    assert.equal(choose(x).index,3);
+  }finally{window.GuestRecall=real;}
+});
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();
   x.state.reviews={0:{day:today-1,stage:0,due:today,sourceItem:0,lastItem:0}};
@@ -62,6 +126,20 @@ test('existing checks, teacher picks, first attempts and a short round keep thei
     const x=example();x.rows[0].returnedDay=today-days;assert.equal(choose(x),null);
   }
 });
+test('mastery of unrelated operations leaves a fresh assigned example eligible',()=>{
+  // Match the G12 release with 18 appended bank topics.
+  window.GuestNetworks.topics=Array(18);
+  try{
+    const x=example();x.course='g12';x.state.chapter=3;x.rows[0].key='py-counter';
+    x.plan.ids=[60,92,337];x.state.skillWins={84:[0,1,3]};
+    assert.equal(window.GuestRecall.mastered(x.state,84),true);
+    assert.equal(choose(x).index,2);
+    x.state.skillWins[84]=[0,1,2];
+    assert.equal(choose(x),null);
+    x.rows[0].key='py-setter';x.state.skillWins={86:[0,1,2]};
+    assert.equal(choose(x),null);
+  }finally{delete window.GuestNetworks.topics;}
+});
 test('on a mixed skill, only fresh examples of the marked operation can be used',()=>{
   const x=example();
   x.state.chapter=11;x.rows[0].key='stack1';x.plan.ids=[232,233,234];
@@ -76,7 +154,30 @@ test('on a mixed skill, only fresh examples of the marked operation can be used'
   x.planned={chapter:10,scope:x.state,weekPoints:[232,233,234],ids:[236,237,238]};
   assert.equal(choose(x),null);
 });
-test('an independent response retires the transfer, a hint leaves a different question available',()=>{
+test('after the original traces are used, Daily can only select a new trace of the assigned type',()=>{
+  const expanded={...window,GuestNetworks:{...window.GuestNetworks,variantCount:()=>8}};
+  for(const file of ['weekly-targets','weekly-daily'])vm.runInNewContext(src(file),{window:expanded});
+  for(const [key,pair] of [['stack1',[4,5]],['fifo1',[6,7]]]){
+    const x=example();
+    x.state.chapter=11;x.rows[0].key=key;x.plan.ids=[232,233,234];
+    x.topics=topics.slice();
+    x.topics[58]={skills:x.plan.ids.map(()=>({items:Array(8).fill({prompt:'Trace'})}))};
+    const seen=x.state.skillMisses={};
+    for(const id of x.plan.ids){
+      seen[id]=[0,1,2,3].map(index=>({index,corrected:false}));
+    }
+    for(const id of x.plan.ids){
+      for(let i=0;i<2;i++){
+        const next=expanded.WeeklyDaily.choose(x);
+        assert.equal(next.id,id);assert(pair.includes(next.index));
+        assert(!seen[id].some(row=>row.index===next.index));
+        seen[id].push({index:next.index,corrected:false});
+      }
+    }
+    assert.equal(expanded.WeeklyDaily.choose(x),null);
+  }
+});
+test('an independent response pauses the transfer, a hint leaves a different question available',()=>{
   const x=example();
   x.rows[0].returnedDay=today-5;
   const prior={id:6,index:6,total:1,correct:true,hintUsed:false};
