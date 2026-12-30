@@ -394,6 +394,7 @@ window.SubmissionEdit=(()=>{
       event.preventDefault();
       const id=view.row.id,s=edits.get(id);
       if(!s||s.busy||save.disabled||leaving)return;
+      const hadFocus=form.contains(document.activeElement);
       s.busy=true;s.error='';let updated=false;
       s.request??={attempt_id:id,revision:s.revision,answer:s.value,request_id:crypto.randomUUID()};
       show(view);
@@ -427,6 +428,13 @@ window.SubmissionEdit=(()=>{
           show(live);
           // The form that held focus is now hidden; land on Edit again.
           if(updated&&live.edit&&!live.edit.launch.hidden)live.edit.launch.focus({preventScroll:true});
+          else if(!updated&&hadFocus&&document.activeElement===document.body&&live.edit){
+            // Busy state disabled Save/Cancel: on failure return to Save, or
+            // Cancel when the edit is stale and Save stays disabled.
+            const target=[live.edit.save,live.edit.cancel,live.edit.field]
+              .find(n=>!n.disabled&&!n.hidden);
+            target?.focus({preventScroll:true});
+          }
         }
       }
     };

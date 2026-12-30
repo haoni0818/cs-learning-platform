@@ -30,6 +30,7 @@ window.TodayFocus=(()=>{
   async function launch(t,b,change,back,note,modal=null){
     const q=destination(t);
     if(!q||b.disabled||leaving)return;
+    const hadFocus=document.activeElement===b;
     b.disabled=true;
     try{
       const {focus:f}=await api(url(t.topic));
@@ -48,7 +49,12 @@ window.TodayFocus=(()=>{
       else await navigation.openPractice(null,next.question_id);
     }catch{
       if(b.isConnected)note.textContent='Could not refresh practice. Please try again.';
-    }finally{b.disabled=false;}
+    }finally{
+      b.disabled=false;
+      if(hadFocus&&document.activeElement===document.body&&b.isConnected&&
+         b.getClientRects().length&&(modal?modal.open:!document.querySelector('dialog[open]')))
+        b.focus({preventScroll:true});
+    }
   }
   function proof(p,t){
     const line=box(p,'tf-proof');

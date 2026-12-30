@@ -113,6 +113,8 @@ window.AttemptHistory=(()=>{
   }
   function draw(){
     if(leaving||role!=='student')return;
+    const pageIds=['journal-new','journal-back','journal-older','answer-new','answer-older'];
+    const stranded=pageIds.includes(document.activeElement?.id)?document.activeElement.id:null;
     const focused=detail?.id===current ? detail : null;
     const displayed=focused ? [...(Array.isArray(focused.rows)?focused.rows:[]),...recent.filter(r=>r.question_id!==current)] : recent;
     renderRows(displayed);
@@ -131,6 +133,14 @@ window.AttemptHistory=(()=>{
     el('answer-new').hidden=!focused?.before&&!focused?.anchor;
     el('answer-older').hidden=!focused?.has_more;
     for(const [id,v] of studentCards)v.card.classList.toggle('selected-answer',id===selected);
+    // Reaching a page boundary disables/hides the focused pager: hand focus
+    // to the opposite direction in the same pager instead of dropping it.
+    if(stranded&&document.activeElement===document.body){
+      const order=stranded.startsWith('journal')?
+        ['journal-older','journal-back','journal-new']:['answer-older','answer-new'];
+      const target=order.map(id=>el(id)).find(n=>!n.disabled&&!n.hidden);
+      target?.focus({preventScroll:true});
+    }
     window.FeedbackCheck.watch();
   }
   function turnJournal(direction){

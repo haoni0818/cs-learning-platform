@@ -107,7 +107,7 @@ window.DailyBrief=(()=>{
     const view=root,host=view.parentElement;
     const d=fold(card,'people','Student results · Private','lock');
     const panel=box(d,'dbf-names');
-    let request=0;
+    let request=0,retryFocus=false;
     const active=id=>id===request&&root===view&&view.parentElement===host&&view.contains(d)&&panel.isConnected&&
       d.open&&!view.closest('[hidden]');
     function clear(){
@@ -131,14 +131,17 @@ window.DailyBrief=(()=>{
           add(error,'span','','Could not load student names.').setAttribute('role','alert');
           const retry=button(error,'ix-link','Try again',()=>{
             if(!active(id))return;
+            retryFocus=true;
             d.firstElementChild.focus({preventScroll:true});draw();
           });
+          if(retryFocus){retryFocus=false;retry.focus({preventScroll:true});}
           retry.dataset.focus='people-retry';
           return;
         }
         if(!active(id))return;
         panel.replaceChildren();
       }
+      retryFocus=false;
       const names=new Map(rows.map(m=>[m.view,m.name]));
       const caption=box(panel,'dbf-line dbf-caption');
       for(const text of ['Student','Latest day','Result'])add(caption,'span','',text);
@@ -170,6 +173,7 @@ window.DailyBrief=(()=>{
     const active=()=>root===view&&view.contains(host);
     async function attempt(){
       if(!active())return;
+      const hadFocus=host.contains(document.activeElement);
       host.replaceChildren();
       add(host,'p','dbf-loading','Loading warm-ups…').setAttribute('role','status');
       try{await catalogue(load);}
@@ -178,10 +182,16 @@ window.DailyBrief=(()=>{
         host.replaceChildren();
         const error=box(host,'dbf-retry');
         add(error,'span','','Could not load the warm-ups.').setAttribute('role','alert');
-        button(error,'ix-link','Try again',attempt).dataset.focus='library-retry';
+        const retry=button(error,'ix-link','Try again',attempt);
+        retry.dataset.focus='library-retry';
+        if(hadFocus&&document.activeElement===document.body)retry.focus({preventScroll:true});
         return;
       }
-      if(active()){host.replaceChildren();ready();}
+      if(active()){
+        host.replaceChildren();ready();
+        if(hadFocus&&document.activeElement===document.body)
+          root?.querySelector('[data-focus="choose"],[data-focus="title"],button')?.focus({preventScroll:true});
+      }
     }
     attempt();
   }

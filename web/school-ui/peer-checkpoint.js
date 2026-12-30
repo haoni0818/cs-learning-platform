@@ -78,6 +78,7 @@ window.PeerCheck=(()=>{
   function feedback(parent,t){
     const b=button(parent,'co-main pc-feedback','First attempt feedback',async()=>{
       if(leaving||b.disabled)return;
+      const hadFocus=document.activeElement===b;
       b.disabled=true;note.textContent='';
       try{
         const q=new URLSearchParams({topic:t.topic,question_id:t.question_id});
@@ -89,12 +90,18 @@ window.PeerCheck=(()=>{
       }catch{
         if(b.isConnected)note.textContent='Could not load feedback. Please try again later.';
         window.Community.changed();
-      }finally{b.disabled=false;}
+      }finally{
+        b.disabled=false;
+        if(hadFocus&&document.activeElement===document.body&&b.isConnected&&
+           b.getClientRects().length&&!document.querySelector('dialog[open]'))
+          b.focus({preventScroll:true});
+      }
     },'clipboard-check');
     const note=add(parent,'small','pc-note');note.setAttribute('role','status');
   }
   async function start(b,note,t,day,modal){
     if(leaving||b.disabled||!b.isConnected)return;
+    const hadFocus=document.activeElement===b;
     b.disabled=true;b.setAttribute('aria-busy','true');note.textContent='Checking question…';
     try{
       const fresh=await api(endpoint,'POST',{topic:t.topic,question_id:t.question_id,day});
@@ -113,7 +120,13 @@ window.PeerCheck=(()=>{
         button(note,'co-link','View progress',()=>{modal?.close();window.Community.checkpoint(t.topic);});
         if(!modal)window.Community.changed();
       }else note.textContent='Could not confirm progress. Retry without starting a second check.';
-    }finally{b.disabled=false;b.removeAttribute('aria-busy');}
+    }finally{
+      b.disabled=false;b.removeAttribute('aria-busy');
+      // On 409 the note gains a View progress button; otherwise retry here.
+      if(hadFocus&&document.activeElement===document.body&&b.isConnected&&
+         b.getClientRects().length&&(modal?modal.open:!document.querySelector('dialog[open]')))
+        (note.querySelector('button')||b).focus({preventScroll:true});
+    }
   }
   function launch(p,t,day,modal){
     const b=button(p,'co-main pc-start',t.phase==='ready'?'Start exam check':'Resume exam check',()=>start(b,note,t,day,modal),'arrow-right');
