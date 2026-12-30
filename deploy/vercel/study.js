@@ -2144,6 +2144,14 @@
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
     return {ids,due,pick,number,focus,lesson,quick};
   }
+  function pinDailyItem(){
+    if(slot!=='daily'||session.pos>=session.ids.length)return;
+    const id=session.ids[session.pos],index=session.variants?.[id];
+    if(Number.isInteger(id)&&Number.isInteger(index)&&skillFor(id)?.items[index]){
+      session.item=index;
+      session.hintUsed=false;
+    }
+  }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
     const paused=state.sessions[key];
@@ -2158,28 +2166,39 @@
     // Keep the reason in this view only. Session sync keeps ordinary IDs.
     if(plan?.focus)personalPicks.set(session,plan.focus);
     if(key==='daily'&&plan?.quick)session.quick={id:plan.quick.id,index:plan.quick.index};
+    if(plan?.weeklySkill!=null)session.weeklySkill=plan.weeklySkill;
     if(plan&&plan.pick!==null)teacherPicks.set(session,{id:plan.pick,number:plan.number,returnedDay:homePaper?.summary?.returnedDay});
     if(variants)session.variants=variants;
+    pinDailyItem();
     save();show();
   }
   async function startDaily(today,paused){
     const programming=state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12;
     const page=programming?(homePaper??={}):homePaper;
     if(page?.starting)return;
+    const course=window.ClassCloud?.g12?'g12':'g11',planned=plannedDay(today);
+    const weekly=window.WeeklyDaily;
+    let gaps=[];
+    const requests=[];
+    if(page&&!paused&&profiles.cloud&&!guideStep()&&weekly?.eligible(course,state,planned)){
+      requests.push(Promise.resolve().then(()=>window.ClassCloud.weekly?.(course)?.dailyReview?.(today))
+        .then(rows=>{if(Array.isArray(rows))gaps=rows;}));
+    }
     if(programming){
       page.summary=null;
       page.pending=window.ClassCloud.g12Work().overview().then(summary=>{page.summary=summary;});
     }
     // Reuse the masked summary already requested for Today. A slow or
     // unavailable school connection must not hold up the daily lesson.
-    const dailyChapter=plannedDay(today)?.chapter??(state.chapter||1);
-    if(page?.pending&&(programming||dailyChapter===1&&!guideStep())){
+    const dailyChapter=planned?.chapter??(state.chapter||1);
+    if(page?.pending&&(programming||dailyChapter===1&&!guideStep()))requests.push(page.pending);
+    if(requests.length){
       page.starting=true;
-      const launch=app.querySelector('[data-goal="daily"]');
+      const launch=app.querySelector('[data-task="daily"],[data-goal="daily"]');
       launch?.setAttribute('aria-busy','true');
       let timer;
       try{
-        await Promise.race([page.pending,new Promise(resolve=>{timer=setTimeout(resolve,800);})]);
+        await Promise.race([Promise.allSettled(requests),new Promise(resolve=>{timer=setTimeout(resolve,800);})]);
       }catch{/* The ordinary plan remains available. */}
       finally{
         clearTimeout(timer);page.starting=false;
@@ -2195,7 +2214,14 @@
     }
     const plan=skillPlan(today,false);
     const {ids,due,pick}=plan;
-    const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
+    const target=gaps.length&&weekly.choose({course,rows:gaps,state,today,topics,plan,planned});
+    if(target){
+      ids[target.slot]=target.id;
+      plan.weeklySkill=target.id;
+      plan.focus={id:target.id,reason:target.reason};
+    }
+    const variants=target?{[target.id]:target.index}:pick===null?undefined:
+      {[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,plan);
   }
   function start(key,i,fromToday=false){
@@ -2204,7 +2230,7 @@
     if(Number.isInteger(i)&&key==='skills-'+i)key=window.StudyResume.topicKey(state,topics,i,today);
     if(state.sessions[key]){
       const paused=state.sessions[key];
-      if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
+      if(key==='daily'&&paused.weeklySkill==null&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
           paused.ids.some(id=>id>=84&&id<96&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
       session=state.sessions[key];slot=key;
       if(key!=='daily'||session.day===today){show();return;}
@@ -2597,6 +2623,7 @@
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(focus?.id===id)add(question,'span','review-context',focus.reason+' · Try from memory');
+    else if(slot==='daily'&&session.weeklySkill===id)add(question,'span','review-context','Homework review · Try from memory');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
     else if(origin?.id===id)add(question,'span','review-context',origin.number?
       'A new example on the same topic. Your homework mark stays the same.':'Your teacher recommended this skill after Week 1.');
@@ -2739,7 +2766,9 @@
       if(fromGoalReview)return backToToday();
       return returnFromSingle();
     }
-    session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;save();show();
+    session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;
+    pinDailyItem();
+    save();show();
   }
   function finish(panel){
     const {ids,results,cards}=session;

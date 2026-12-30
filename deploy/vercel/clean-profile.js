@@ -149,6 +149,12 @@ window.CleanProfile = (() => {
           (current!==q.id || clean.item===undefined || clean.item===q.index)) {
         clean.quick={id:q.id,index:q.index};
       }
+      // A pinned weekly exercise is not a recommendation from Week 1.
+      // Keep only its existing skill ID. No grade or source text is synced.
+      if(!optional&&ids.length===3&&Number.isInteger(raw.weeklySkill)&&ids.includes(raw.weeklySkill)&&
+          !scheduled.includes(raw.weeklySkill)&&Number.isInteger(clean.variants?.[raw.weeklySkill])){
+        clean.weeklySkill=raw.weeklySkill;
+      }
       const rows = history(raw.history,validId);
       if (rows && rows.length === results.length && rows.every((r,i) => r.id===ids[i] && r.correct===results[i])) {
         clean.history = rows;
