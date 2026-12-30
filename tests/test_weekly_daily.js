@@ -272,6 +272,51 @@ test('G12 preserves a Paper 3 example and avoids reusing a paused Python concept
   x.state.sessions={};x.plan.due=[92];
   assert.equal(choose(x),null);
 });
+
+test('the installed G12 traces replace one programming slot and retain the two later successes',()=>{
+  const w={};
+  const early=JSON.stringify(Array.from({length:18},()=>({
+    cards:Array(4).fill({}),skills:Array.from({length:3},()=>({items:Array(4).fill({prompt:'Example'})}))
+  })));
+  const data=readFileSync(__dirname+'/../bank_data/exam_points_v1.json','utf8');
+  for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
+    'exam-points','networks','recall','paper-focus','weekly-targets','weekly-daily']){
+    vm.runInNewContext(src(name).replace('/*NETWORK_TOPICS*/[]',early).replace('/*EXAM_BANK*/null',()=>data),{window:w});
+  }
+  const daily=w.WeeklyDaily,bank=topics.slice(0,6).concat(w.GuestNetworks.topics);
+  const installed=JSON.parse(data).topics.length>20;
+  for(const [key,id] of Object.entries({'py-walk':352,'py-binary':353,'py-recursive':354,'py-queue':356,
+    'py-stack':357,'py-collection':360,'py-inheritance':361,'py-polymorphism':362})){
+    const x=example();
+    x.state.chapter=3;x.course='g12';x.topics=bank;
+    const after=today-6;
+    x.rows=[{week:4,number:1,returnedDay:after,key}];
+    x.plan.ids=[60,84,336];
+    const first=daily.choose(x);
+    if(!installed){assert.equal(first,null);continue;}
+    assert.equal(first.id,id);
+    assert.equal(first.slot,1);
+    assert.equal(first.reason,'Week 4 · Q1 · Homework review');
+    assert.ok(bank[Math.floor(id/4)].skills[id%4].items[first.index].prompt);
+    x.plan.due=[84];assert.equal(daily.choose(x),null);x.plan.due=[];
+    const record=(day,index)=>{
+      x.state.days.push(day);
+      x.state.logs[day]=[60,id,336].map(n=>({id:n,index:n===id?index:0,total:3,correct:true,hintUsed:false}));
+    };
+    record(today-5,first.index);
+    const second=daily.choose(x);
+    assert.equal(second.id,id);
+    assert.notEqual(second.index,first.index);
+    record(today-2,second.index);
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'retained');
+    assert.equal(daily.choose(x),null);
+    x.state.logs[today-2][1].hintUsed=true;
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'helped');
+    const third=daily.choose(x);
+    assert.equal(third.id,id);
+    assert.equal(new Set([first.index,second.index,third.index]).size,3);
+  }
+});
 test('session cleanup keeps the pinned numeric skill only, never grades or the reason',()=>{
   const daily={day:today,ids:[0,5,6],pos:0,results:[],variants:{6:10},weeklySkill:6,
     grade:1,reason:'Private feedback',comment:'Do not sync'};

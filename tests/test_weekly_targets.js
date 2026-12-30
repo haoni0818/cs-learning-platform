@@ -37,6 +37,32 @@ test('Python traces reuse only the prescribed public focus with the correct maxi
     assert.equal(await T.guided('g11',prompt,marks),null,key);
   }
 });
+test('after the programming bank is installed all Python tasks have exact Daily targets',async()=>{
+  const w=load(['weekly','oop-tasks','weekly-python','weekly-targets']);
+  const p=w.WeeklyTargets;
+  const traces={'py-walk':352,'py-binary':353,'py-recursive':354,'py-queue':356,'py-stack':357,
+    'py-collection':360,'py-inheritance':361,'py-polymorphism':362,links1:352,search1:353,recur1:354};
+  const groups={19:[352,353,354,356,357],20:[360,361,362]};
+  for(const key of Object.keys(traces))assert.equal(p.supports('g12',key),false);
+  w.GuestNetworks={examSkills:ch=>groups[ch],variantCount:id=>id>=352?3:4};
+  for(const [key,id] of Object.entries(traces)){
+    const {prompt,marks}=C.get('g12',key);
+    assert.equal(await p.identify('g12',prompt),key);
+    assert.equal(p.expectedMarks('g12',key),marks);
+    assert.equal(await p.identify('g12',prompt+' '),null);
+    assert.equal(await p.identify('g11',prompt),null);
+    assert.deepEqual(JSON.parse(JSON.stringify(p.targets('g12',key))),[{id,indices:[0,1,2]}]);
+  }
+  for(const {prompt,marks} of C.list('g12')){
+    const key=await p.identify('g12',prompt);
+    assert.ok(key&&p.supports('g12',key));
+    assert.equal(p.expectedMarks('g12',key),marks);
+  }
+  w.GuestNetworks.variantCount=()=>2;
+  assert.equal(p.supports('g12','py-queue'),false);
+  w.GuestNetworks={examSkills:ch=>groups[ch===19?20:19],variantCount:()=>3};
+  assert.equal(p.supports('g12','py-queue'),false);
+});
 test('only exact, same-course presets qualify, with the published maximum and canonical Python aliases',async()=>{
   assert.equal(client.WeeklyBank,undefined);
   assert.equal(client.WeeklyCodeBank,undefined);

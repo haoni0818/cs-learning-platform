@@ -12,6 +12,16 @@ window.WeeklyTargets=(()=>{
     pixels1:[2,[14,16,17,18,19],[32,24,25,26,27]],
     bits1:[3,[14,20,21,22,23],[32,28,29,30,31]]
   };
+  // Each of these checks has a dedicated skill, so its three examples
+  // can be used without borrowing a different operation in the chapter.
+  // These numbers are append-only in the exam bank. Retain the original
+  // maximum for written traces even when the matching Python task is /5.
+  const traces={
+    'py-walk':[5,352],'py-binary':[5,353],'py-recursive':[5,354],
+    'py-queue':[5,356],'py-stack':[5,357],
+    'py-collection':[5,360],'py-inheritance':[5,361],'py-polymorphism':[5,362],
+    links1:[3,352],search1:[3,353],recur1:[3,354]
+  };
   const presets={
     g11:{
       // Avoid the inputs used by the signed-number checks and worked examples.
@@ -34,6 +44,11 @@ window.WeeklyTargets=(()=>{
   function preset(course,key){
     if((course!=='g11'&&course!=='g12')||typeof key!=='string')return null;
     key=canonical(key);
+    if(course==='g12'&&Object.hasOwn(traces,key)){
+      const [marks,id]=traces[key],net=window.GuestNetworks;
+      if(net?.variantCount?.(id)!==3||!net.examSkills?.(id<360?19:20)?.includes(id))return null;
+      return [marks,[id,0,1,2]];
+    }
     if(course==='g11'&&Object.hasOwn(storage,key)){
       const [marks,[id,...indices],[expanded,...extra]]=storage[key];
       const recall=window.GuestRecall,count=recall?.size?.(id);
