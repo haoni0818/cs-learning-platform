@@ -216,14 +216,15 @@ window.G12Homework=(()=>{
       const text=answers[q.id];
       const eligible=!versions.length&&!touched.has(q.id)&&!recovering&&!conflict&&
         !busy&&!writing&&!dirty&&!hasPending(code);
-      // In Week 1 untouched answers contain the supplied starter. An empty
-      // string means the student cleared that answer, even after a reload.
-      const pristine=eligible&&text===q.starter;
+      // A saved starter may be a deliberate reset. The same task on another
+      // sheet can take over the practice link, so check the account draft too.
+      const pristine=eligible&&!stamp&&text===q.starter;
       const draft=pythonProgress.resume(task,text,{key:week.id,pristine});
       if(draft?.mode!=='resume')return draft;
-      const linked=draft.linked===true&&text.trim()&&text!==q.starter;
-      if(!eligible||!(pristine||linked)||!week.safeDraft(q.id,draft.source)||
-         !draft.source.trim()||draft.source.trim()===q.starter.trim())return {...draft,mode:'conflict'};
+      const linked=draft.linked===true&&!week.validate(q.id,text);
+      // Partial code can resume. Keep private comments and annotated
+      // starters out of the automatic homework save in either view.
+      if(!eligible||!(pristine||linked)||week.validate(q.id,draft.source))return {...draft,mode:'conflict'};
       return draft;
     }
     function resumeOverview(){
@@ -685,16 +686,16 @@ window.G12Homework=(()=>{
           if(draft?.mode==='same')select(draft.cursor);
           if(draft?.mode==='resume'||draft?.mode==='conflict'){
             const source=draft.source;
-            const valid=week.safeDraft(q.id,source);
-            const reusable=valid&&source.trim()&&source.trim()!==q.starter.trim();
+            const reusable=!week.validate(q.id,source);
             if(draft.mode==='resume'&&source!==input.value){
               insert(source,draft.cursor);
               add(right,'p','library-note','Resumed your Paper 4 draft. Not submitted.');
             }else if(source!==input.value){
               separate=true;
-              if(!valid){
-                const note=add(right,'p','library-note',typeof source==='string'&&source.length>week.limit?
-                  'Practice code exceeds the 6,000-character homework limit. ':'This practice draft cannot be copied. ');
+              if(!reusable){
+                const note=add(right,'p','library-note',week.safeDraft(q.id,source)?
+                  'Your unfinished Paper 4 draft stays separate. ':typeof source==='string'&&source.length>week.limit?
+                    'Practice code exceeds the 6,000-character homework limit. ':'This practice draft cannot be copied. ');
                 add(note,'a','hw-link','Open Paper 4 practice').href='#paper-4/'+task.id;
               }else{
                 const compare=add(right,'details','library-copy');
@@ -705,7 +706,7 @@ window.G12Homework=(()=>{
                 add(compare,'strong','','Paper 4 practice');
                 add(compare,'pre','',source||'(Empty draft)');
                 const editable=()=>live()&&input.isConnected!==false&&!input.readOnly&&!controller&&!busy&&!conflict&&!recovering;
-                if(reusable)button(compare,'hw-link','Use practice draft',()=>{
+                button(compare,'hw-link','Use practice draft',()=>{
                   if(!editable()||!compare.open||!separate||input.value===source)return;
                   const current=pythonProgress.resume?.(task,input.value,{key:week.id,pristine:false});
                   if(current?.source!==source){
