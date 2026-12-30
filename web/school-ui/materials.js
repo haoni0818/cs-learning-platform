@@ -25,7 +25,7 @@ window.Materials = (() => {
         !file.size || file.size>6*1024*1024) throw Error('Choose a PDF up to 6 MiB.');
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
-      reader.onerror=()=>reject(Error('Could not read this file.'));
+      reader.onerror=reader.onabort=()=>reject(Error('Could not read this file.'));
       reader.onload=()=>resolve(reader.result);
       reader.readAsDataURL(file.slice(0,file.size,'application/pdf'));
     });
