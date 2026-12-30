@@ -135,7 +135,16 @@ async function refreshHistory(){const data=await api('/api/view');drawHistory(da
 function tutorPanel(a){
  const details=el('details',undefined,'tutor');const summary=el('summary','Discuss this answer · Tutor demo');const body=el('div');const messages=el('div');const [label,input]=field('Ask a question about your submitted answer','textarea','');input.maxLength=2000;
  add(body,el('p','Scripted local demo: hints are not AI feedback or marks. Do not enter personal information.','muted'),messages,label,action('Send',async()=>{const message=input.value;if(!message.trim())throw Error('Write a question first.');await api('/api/tutor',{attempt_id:a.id,message});if(input.value===message)input.value='';await load();}));
- async function load(){const data=await api('/api/tutor?attempt_id='+encodeURIComponent(a.id));messages.replaceChildren();for(const t of data.turns){messages.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));}}
+ let version=0;
+ async function load(){
+  const token=++version;
+  let data;
+  try{data=await api('/api/tutor?attempt_id='+encodeURIComponent(a.id));}
+  catch(error){if(token===version)throw error;return;}
+  if(token!==version)return;
+  messages.replaceChildren();
+  for(const t of data.turns)messages.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));
+ }
  details.ontoggle=()=>{if(details.open)load().catch(e=>notice(e.message));};add(details,summary,body);return details;
 }
 
