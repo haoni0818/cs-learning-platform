@@ -70,6 +70,41 @@ window.Accounts = (() => {
     function clear() {
       password.value=invite.value=token.value=name.value='';
     }
+    async function openWorkspace(who) {
+      clear();
+      try { await enterWorkspace(who); }
+      catch {
+        if (!form.hidden) {
+          lock(false);
+          error.textContent='Signed in, but the workspace did not load. Please try again.';
+          return;
+        }
+        // Workspace setup already hid the form and may have registered
+        // account-specific listeners. Start fresh instead of mounting twice.
+        if (document.body.hidden) return;
+        const dialog=document.createElement('dialog');
+        dialog.id='workspace-retry';
+        dialog.setAttribute('aria-labelledby','workspace-retry-title');
+        const title=document.createElement('h2');
+        title.id='workspace-retry-title';
+        title.textContent='Your workspace didn’t open';
+        const note=document.createElement('p');
+        note.textContent='Sign-in succeeded. Check your connection and reload to try again.';
+        const dismiss=document.createElement('button');
+        dismiss.type='button';
+        dismiss.className='btn btn-light';
+        dismiss.textContent='Close';
+        dismiss.onclick=()=>dialog.close();
+        const retry=document.createElement('button');
+        retry.type='button';
+        retry.className='btn btn-primary';
+        retry.textContent='Reload';
+        retry.onclick=()=>location.reload();
+        dialog.append(title,note,retry,dismiss);
+        document.body.append(dialog);
+        dialog.showModal();
+      }
+    }
     form.querySelector('.account-tabs').addEventListener('change',()=>{
       password.value='';
       mode();
@@ -128,9 +163,7 @@ window.Accounts = (() => {
           return;
         }
       }
-      clear();
-      try { await enterWorkspace(who); }
-      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
+      await openWorkspace(who);
     });
     mode();
     if (invited) {
@@ -152,11 +185,7 @@ window.Accounts = (() => {
     catch (err) {
       if (![401,403].includes(err.status)) error.textContent=authError(err,false,false);
     }
-    if (who) {
-      clear();
-      try { await enterWorkspace(who); }
-      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
-    }
+    if (who) await openWorkspace(who);
     else lock(false);
   }
 
