@@ -207,12 +207,13 @@ function weekly(course){
   }
   // The home screen only needs the assignment title and a few receipt
   // fields. Keep prompts, code, replies, comments and scores in the editor.
-  async function summary(s){
+  async function summary(s,heads){
     student();need(s.course===course&&W.header(s));
     const base=root+'/'+W.key(s)+'/';
     async function header(collection,n){
       const key=collection==='drafts'?a.uid:docKey(a.uid,n);
-      const doc=await one(base+collection+'/'+key+'?mask.fieldPaths=version&mask.fieldPaths=received');
+      const target=base+collection+'/'+key;
+      const doc=heads?.has(target)?heads.get(target):await one(target+'?mask.fieldPaths=version&mask.fieldPaths=received');
       if(!doc)return null;
       const version=Number(doc.fields.version.integerValue);
       need(id(doc)===key&&versionOK(version)&&(!n||version===n));
@@ -232,14 +233,69 @@ function weekly(course){
         last=row;
       }
     }
-    const feedback=last?await header('returns',last.version):null;
+    // Today shows an active revision instead of feedback on an older
+    // version. The week view still reads the full receipt independently.
+    let feedback=false;
+    if(last)feedback=draft&&heads?.size?null:!!(await header('returns',last.version));
     student();
-    return {version:last?.version||0,received:last?.received,draft:draft?.version||0,feedback:!!feedback};
+    return {version:last?.version||0,received:last?.received,draft:draft?.version||0,feedback};
+  }
+  // An existing first submission and no draft means a learner can skip this
+  // week. Version chains are contiguous. Check up to three weeks per request
+  // and check later versions only for the summaries shown on Today.
+  async function agendaSheets(headers,today){
+    const open=headers.filter(s=>s.open),heads=new Map();
+    async function describe(s){
+      try{return {...s,status:await summary(s,heads)};}
+      catch{student();return {...s,status:null};}
+    }
+    if(open.length<=3)return Promise.all((open.length?open:headers.slice(0,1)).map(describe));
+    const ordered=[...open].sort((x,y)=>W.byDeadline(x,y,today));
+    const paths=s=>{
+      const base=root+'/'+W.key(s)+'/';
+      return [base+'drafts/'+a.uid,base+'versions/'+docKey(a.uid,1)];
+    };
+    for(let i=0;i<ordered.length;i+=3){
+      const batch=ordered.slice(i,i+3);
+      const expected=new Set(batch.flatMap(paths).map(path=>documents+'/'+path));
+      try{
+        const rows=await classRequest(a,':batchGet','POST',{
+          documents:[...expected],mask:{fieldPaths:['version','received']}});
+        student();need(Array.isArray(rows));
+        // Only an explicit missing row means no receipt. A partial, repeated
+        // or foreign response must never be presented as an unsubmitted task.
+        for(const r of rows){
+          const doc=r?.found,name=doc?.name??r?.missing;
+          need(!!doc!==!!r?.missing&&expected.delete(name));
+          if(doc){
+            const v=Number(doc.fields.version.integerValue);
+            need(versionOK(v)&&(!name.includes('/versions/')||v===1));
+            received(doc);
+          }
+          heads.set(name.slice(documents.length+1),doc||null);
+        }
+        need(!expected.size);
+      }catch{
+        student();
+        return batch.map(s=>({...s,status:null}));
+      }
+      // Reuse the same receipt batch for one more Up next action. Do not
+      // scan another batch just to fill a queue. A revision still needs its
+      // own previous receipt verified by summary().
+      const unfinished=batch.filter(s=>{
+        const [draft,submitted]=paths(s);
+        return heads.get(draft)||!heads.get(submitted);
+      });
+      if(unfinished.length)return Promise.all(unfinished.slice(0,2).map(describe));
+    }
+    // Every open week has a receipt. Retain the recent feedback shortcuts.
+    return Promise.all(open.slice(0,3).map(describe));
   }
   async function agenda(fresh=false){
     student();
+    const today=W.day(new Date().toISOString());
     const cached=weeklyHeads.get(a);
-    if(!fresh&&cached&&Date.now()<cached.until){
+    if(!fresh&&cached?.day===today&&Date.now()<cached.until){
       const value=await cached.value;
       student();return value;
     }
@@ -260,23 +316,13 @@ function weekly(course){
           return [{...t,title:W.titleOf(sheet)}];
         }).sort((x,y)=>Date.parse(x.received)-Date.parse(y.received));
       };
-      // Bound automatic receipt reads. Older weeks remain accessible through
-      // All weeks. An outstanding check can refer to any week.
-      const today=W.day(new Date().toISOString());
-      const open=headers.filter(s=>s.open);
-      const upcoming=open.filter(s=>s.due&&s.due>=today).sort((a,b)=>a.due.localeCompare(b.due)||W.byWeek(a,b));
-      if(upcoming.length&&open.indexOf(upcoming[0])>=3)open[2]=upcoming[0];
-      const visible=open.length?open.slice(0,3):headers.slice(0,1);
       const [sheets,checks]=await Promise.all([
-        Promise.all(visible.map(async s=>{
-          try{return {...s,status:await summary(s)};}
-          catch{student();return {...s,status:null};}
-        })),
+        agendaSheets(headers,today),
         pending().catch(()=>{student();return null;})
       ]);
       return {sheets,count:headers.length,pending:checks};
     }
-    const entry={value:latest(),until:Date.now()+60000};
+    const entry={value:latest(),day:today,until:Date.now()+60000};
     weeklyHeads.set(a,entry);
     try{
       const result=await entry.value;

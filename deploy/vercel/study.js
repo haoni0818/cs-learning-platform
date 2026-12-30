@@ -1632,7 +1632,10 @@
       const homeworkBySource=new Map();
       // The planner keeps input order for equal priorities. Current work
       // and checks come first regardless of which request completed first.
-      const openHomework=()=>['weekly','week1'].map(key=>homeworkBySource.get(key)).filter(Boolean);
+      const openHomework=()=>['weekly','week1'].flatMap(key=>{
+        const first=homeworkBySource.get(key);
+        return first?[first,...(first.upNext||[])]:[];
+      });
       let mainCard=null,homeworkSig='[]',mainRendered=false;
       const buildTodayList=()=>{
       const list=openHomework();
@@ -1716,10 +1719,15 @@
         if(candidate)homeworkBySource.set(source,candidate);
         else homeworkBySource.delete(source);
         const sig=JSON.stringify(openHomework()
-          .map(c=>[c.id,c.title,c.cta]));
-        if(sig===homeworkSig||!mainCard?.isConnected)return;
-        homeworkSig=sig;
-        renderMain();
+          .map(c=>[c.kind,c.id,c.title,c.cta,c.reason]));
+        if(!mainCard?.isConnected)return;
+        if(sig!==homeworkSig){
+          homeworkSig=sig;
+          renderMain();
+        }
+        // Let the weekly footer keep All weeks without repeating a task
+        // already reachable from the main card or its Up next queue.
+        return !!candidate;
       };
     }
     completedLinks(today,done,planToday);
