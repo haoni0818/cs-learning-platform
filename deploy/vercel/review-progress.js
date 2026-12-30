@@ -26,6 +26,30 @@ window.ReviewProgress = (() => {
     return bar;
   }
 
+  // A skill can contain different operations. A full history of stack
+  // wins, for example, says nothing about the queue question just answered.
+  function mastery(state,id,index,confirmed=false,exhausted=false) {
+    const recall=window.GuestRecall;
+    if(exhausted)return 'You’ve tried every example of this type. Repeats are for practice only.';
+    if(recall.pendingCheck?.(state,id,index))
+      return 'Correct today. A later check on a different question is still due.';
+    const wins=recall.wins(state,id).filter(i=>recall.sameOperation?.(id,index,i)!==false);
+    if(confirmed){
+      const complete=wins.length===recall.target&&recall.currentMastery?.(state,id)===true;
+      return (complete?'Mastered · ':'')+'You solved a new question without a hint.';
+    }
+    if(wins.length===recall.target){
+      // The message promises that the whole skill will leave mixed practice.
+      // A different question type may still need a later check.
+      if(recall.currentMastery?.(state,id)===false)return;
+      return 'Mastered · This skill leaves mixed practice. You can still choose it yourself.';
+    }
+    // A capped, mixed history may not include this answer. Do not imply
+    // that it advanced the count when there is no recorded win for it.
+    if(wins.includes(index))
+      return 'Skill progress: '+wins.length+' of '+recall.target+' different questions correct first try, no hints';
+  }
+
   function result(host,entry,{right,when,follow,used}) {
     const note=node(host,'div','review-evidence');
     if(right&&entry.independent===3) {
@@ -55,5 +79,5 @@ window.ReviewProgress = (() => {
     node(b,'span','',label);
     b.onclick=open;
   }
-  return Object.freeze({steps,result,challenge});
+  return Object.freeze({steps,result,challenge,mastery});
 })();

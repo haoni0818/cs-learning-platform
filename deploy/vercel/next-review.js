@@ -31,20 +31,21 @@ window.NextReview=(()=>{
     return rows.sort(byDay);
   }
 
-  function pick({state,today,current,skills,deck,skillName,cardName,course}){
+  function pick({state,today,current,scheduled=current,skills,deck,skillName,cardName,course}){
     const sessions=state.sessions||{};
     // One shared slot per activity. Never displace a scheduled set containing
     // another course. It can still be completed from the account-wide book.
+    // An optional round has its own slot, so it can wait for a due check.
+    if(!sessions.scheduled&&skills.length){
+      return {type:'scheduled',label:'Review '+count(skills.length,'question'),name:skillName(skills[0])};
+    }
     for(const type of ['scheduled','review','extra']){
       const p=sessions[type];
-      if(p?.day!==today||!p.ids?.length||!p.ids.every(current))continue;
+      if(p?.day!==today||!p.ids?.length||!p.ids.every(type==='scheduled'?scheduled:current))continue;
       const id=p.ids[p.pos];
       if(id===undefined)continue;
       const label=type==='extra'?'Resume extra practice':'Resume review';
       return {type,label,name:skillName(id)};
-    }
-    if(!sessions.scheduled&&skills.length){
-      return {type:'scheduled',label:'Review '+count(skills.length,'question'),name:skillName(skills[0])};
     }
     const {paused,ready,apply}=deck;
     if(paused){

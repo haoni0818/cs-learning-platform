@@ -50,13 +50,14 @@ window.WeekInsight = (() => {
       unknown:right.length-solo-helped,gain};
   }
 
-  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change}) {
+  function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change,resume}) {
     const first = upcoming?.find(row=>Number.isInteger(row.due));
     if (daily && !state.days.includes(today)) {
       return {label:state.sessions?.daily?.day===today?'Continue daily three':'Start daily three',go:daily};
     }
     if (card) return {label:'Review one flashcard',go:card};
     if (suggestion) return suggestion;
+    if (resume && !(first && first.due<=today && review)) return resume;
     if (first && review) {
       const when = first.due<=today?'Ready now':first.due===today+1?'Tomorrow':stamp(first.due);
       return {note:when+' · '+first.name,label:'Open Mistakes',go:review};

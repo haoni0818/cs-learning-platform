@@ -74,6 +74,14 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
+      if (practice && (m.via & 4) && own(m,'quickCheck')===true) {
+        row.quickCheck=true;
+        if (day(own(m,'quickDay'))) {
+          row.quickDay=m.quickDay;
+          if (day(own(m,'quickPassed')) && m.quickPassed>=window.GuestRecall?.dueFor?.(m.quickDay,0,false)
+              && window.GuestRecall?.inHoliday?.(m.quickPassed)===false) row.quickPassed=m.quickPassed;
+        }
+      }
       if (practice && id<24 && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }
@@ -114,6 +122,8 @@ window.CleanProfile = (() => {
     const scheduled = saved ? [] : ids.filter(id => Array.isArray(raw.scheduled) && raw.scheduled.includes(id));
     if (!saved && raw.title === 'Review') title = 'Review';
     else if (key === 'single' && ['Homework review','Retry','Extra practice'].includes(raw.title)) title = raw.title;
+    else if (key === 'single' && raw.title === 'Chapter check' && raw.optional === true &&
+             ids.length===1 && skill(ids[0]) && !scheduled.length) title = raw.title;
     const optional = saved || raw.optional === true || key === 'extra' || (!cards && title === 'Review');
     if (key === 'focus') {
       const topic = Math.floor(ids[0]/4);
@@ -134,6 +144,13 @@ window.CleanProfile = (() => {
       if (int(index,size(id))) (clean.variants ??= {})[id] = index;
     }
     if (key === 'daily') {
+      // A chapter check reserves a variant independently of homework follow-ups.
+      const q=own(raw,'quick');
+      if (!optional && map(q) && skill(q.id) && ids.includes(q.id) &&
+          int(q.index,size(q.id)) && !scheduled.includes(q.id) && clean.variants?.[q.id]===undefined &&
+          (current!==q.id || clean.item===undefined || clean.item===q.index)) {
+        clean.quick={id:q.id,index:q.index};
+      }
       const rows = history(raw.history,validId);
       if (rows && rows.length === results.length && rows.every((r,i) => r.id===ids[i] && r.correct===results[i])) {
         clean.history = rows;
@@ -192,6 +209,7 @@ window.CleanProfile = (() => {
     const rounds=window.ReviewSets?.clean(state);
     if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
     set(clean,'pythonProgress',pythonProgress(own(state,'pythonProgress')));
+    set(clean,'chapterChecks',window.ChapterRound?.clean?.(own(state,'chapterChecks')));
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
@@ -255,6 +273,11 @@ window.CleanProfile = (() => {
           (r.due === window.GuestRecall?.dueFor(r.day,r.stage,r.assisted) ||
            r.due === window.GuestRecall?.legacyDueFor(r.day,r.stage,r.assisted))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        const pin = own(r,'paused');
+        if (map(pin) && r.due!==null && day(pin.day) && pin.day>=r.due && int(pin.index,size(id))) {
+          const paused = clean.reviews[id].paused = {day:pin.day,index:pin.index};
+          if (bool(pin.hintUsed)) paused.hintUsed = pin.hintUsed;
+        }
         if (Array.isArray(own(r,'used'))) {
           const used = window.GuestRecall.rotation(id,r);
           if (used.length) clean.reviews[id].used = used;
@@ -263,6 +286,11 @@ window.CleanProfile = (() => {
       }
       const previous = misses(own(state.skillMisses,id),id,true);
       if (previous.length) (clean.skillMisses ??= {})[id] = previous;
+      const seen = own(state.checkSeen,id);
+      if (Array.isArray(seen) && previous.some(m=>m.quickDay!==undefined && m.quickPassed===undefined)) {
+        const indices = [...new Set(seen.slice(0,size(id)).filter(i=>int(i,size(id))))];
+        if (indices.length) (clean.checkSeen ??= {})[id] = indices;
+      }
     }
     if (int(own(state.tries,'bonus'),10000000)) clean.tries.bonus = state.tries.bonus;
     for (const id of [...firstCards,...(networks?.cards || [])]) {

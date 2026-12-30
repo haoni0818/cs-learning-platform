@@ -42,6 +42,32 @@ def check(base, new_page):
         if os.getenv('EXAM_SCREENSHOTS'):
             p.screenshot(path=str(Path(os.environ['EXAM_SCREENSHOTS']) / (which+'.png')))
 
+    # Return to the same due item even when it has no specific variant.
+    # A retry of an original miss should reopen its own disclosure instead.
+    data = state(2)
+    data['reviews']['2'] = dict(day=today-1, stage=0, due=today, sourceItem=0, lastItem=0)
+    data['skillMisses'] = {'2': [dict(index=0, corrected=False, via=1)]}
+    load(data)
+    p.goto(base + '/#mistakes')
+    row = p.locator('.mistake[data-skill="2"]')
+    review = row.locator(':scope > .book-line button')
+    review.click()
+    p.locator('.lesson .session .exit').click()
+    expect(review).to_be_focused()
+    p.keyboard.press('Enter')
+    index = read()['sessions']['single']['item']
+    p.get_by_label('Your answer', exact=True).fill(bank[0]['skills'][2]['items'][index]['answer'])
+    ui.click(p, 'Check answer')
+    ui.click(p, 'Back to mistakes')
+    expect(review).to_be_focused()
+    row.locator(':scope > details > summary').click()
+    retry = row.locator('.original-miss[data-variant="0"] .book-line button')
+    retry.click()
+    p.locator('.lesson .session .exit').click()
+    expect(retry).to_be_visible()
+    expect(retry).to_be_focused()
+    p.goto(base + '/#practice')
+
     # A due mistake uses a new example. The hint path stays at the current
     # stage and the results screen must match the next Shanghai review day.
     for hinted in (False, True):

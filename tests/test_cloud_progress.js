@@ -7,7 +7,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const modules = ['week-one','recall','clean-profile','goal-sync','cloud-progress'].map(name =>
+const modules = ['week-one','recall','chapter-round','clean-profile','goal-sync','cloud-progress'].map(name =>
   readFileSync(path.join(__dirname, '../deploy/vercel/'+name+'.js'), 'utf8'));
 const stalled = () => new Promise(() => {});
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -112,6 +112,25 @@ async function open(server, storage=new Map(), code='student', setup={}) {
   const account = await window.CloudProgress.open({candidates:()=>[]});
   return {account,app,api,window,storage,events,visible:events.visibilitychange};
 }
+
+test('a checked chapter answer syncs immediately without question text, responses or Daily credit',async()=>{
+  const server={},tab=await open(server);
+  const first={items:[{skill:1,variant:2,key:'private prompt'},{skill:2,variant:1}],
+    results:[false],feedback:true,answer:'private response'};
+  const state={chapterChecks:{1:{seq:1,first},2:{seq:1,first:{...first,results:['true']}},
+    21:{seq:2,first},name:'private label'}};
+  tab.account.save(state);
+  await settle(); // no manual flush and no debounce timer in this harness
+  assert.ok(server.head);
+  assert.doesNotMatch(server.head.payload,/private/);
+  const another=await open(server);
+  const restored=JSON.parse(another.account.read());
+  assert.deepEqual(restored.chapterChecks,{1:{seq:1,first:{
+    items:[{skill:1,variant:2},{skill:2,variant:1}],results:[false],feedback:true}}});
+  assert.deepEqual(restored.days,[]);
+  assert.deepEqual(restored.tries,{});
+  assert.equal(server.reports,undefined);
+});
 
 test('only explicit consent on an eligible host enables a remembered student login',async()=>{
   for(const [canRemember,remember,expected] of [[true,undefined,false],[true,true,true],[true,'true',false],[false,true,false]]){

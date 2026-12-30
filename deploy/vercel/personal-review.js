@@ -255,18 +255,20 @@ window.PersonalReview=(()=>{
     return null;
   }
 
-  function misses(state,id,optional=false){
+  function misses(state,id,today,optional=false){
     const rows=state.skillMisses?.[id];
     if(!Array.isArray(rows))return 0;
     const limit=id>=24?(window.GuestNetworks?.variantCount?.(id)??4):id===0||id===16?9:16;
-    return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&
+    const datedCheck=m=>m.quickCheck===true&&Number.isSafeInteger(m.quickDay)&&m.quickDay>=0&&m.quickDay<3000000;
+    const extra=m=>(m.via&8)||((m.via&4)&&!datedCheck(m));
+    return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&!window.GuestRecall?.resolvedCheck?.(m,today)&&
       Number.isInteger(m.index)&&m.index>=0&&m.index<limit&&
-      Number.isInteger(m.via)&&m.via>0&&m.via<16&&(!optional||(m.via&12))).map(m=>m.index)).size;
+      Number.isInteger(m.via)&&m.via>0&&m.via<16&&(!optional||extra(m))).map(m=>m.index)).size;
   }
   const missed=n=>n>1?n+' open mistakes':'Missed question';
   function scheduled(state,today,row){
     const {id,due}=row;
-    const n=misses(state,id);
+    const n=misses(state,id,today);
     if(row.assisted)return {id,reason:'Used a hint',priority:2};
     if(n&&row.stage===0)return {id,reason:missed(n),priority:Math.min(n,2)};
     return {id,reason:due<today?'Review overdue':'Review due',priority:0};
@@ -283,6 +285,7 @@ window.PersonalReview=(()=>{
     return work.concat(skills.map(s=>s.row));
   }
 
+  const sameTask=(id,a,b)=>window.GuestRecall.sameOperation?.(id,a,b)??true;
   function recent(state,today){
     const last=new Map();
     if(!Array.isArray(state.days))return last;
@@ -290,31 +293,78 @@ window.PersonalReview=(()=>{
       if(!state.days.includes(day))continue;
       const rows=state.logs?.[day];
       if(!window.PaperFocus.complete(rows))break;
-      for(const r of rows)if(!last.has(r.id))last.set(r.id,{day,helped:r.correct&&r.hintUsed===true});
+      for(const r of rows){
+        if(!last.has(r.id))last.set(r.id,{day,indices:[]});
+        const activity=last.get(r.id);
+        // An unaided conversion in the other direction does not settle
+        // a hinted answer. Resolve only the most recent try per operation.
+        if(r.correct&&r.hintUsed===true&&!activity.helped&&
+            !activity.indices.some(i=>sameTask(r.id,i,r.index))){
+          activity.helped=true;
+          activity.source=r.index;
+          activity.hintDay=day;
+        }
+        activity.indices.push(r.index);
+      }
     }
     return last;
   }
-  function suggestions(state,today,pool){
+  // Use the existing log and public question indices. Do this only when
+  // opening a new, ordinary Daily prompt. Drafts and assigned variants win.
+  function afterHint(state,id,today,items,preferred){
+    if(!Number.isInteger(id)||!Array.isArray(items)||items.length>256||
+       !items[preferred]||state.reviews?.[id]?.due!=null||
+       window.GuestRecall.pendingCheck?.(state,id))return preferred;
+    const activity=recent(state,today).get(id);
+    if(!activity?.helped||activity.day>=today||!items[activity.source])return preferred;
+    const key=i=>items[i]?.prompt?.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+    const held=new Set([key(activity.source)]);
+    for(const run of Object.values(state.sessions||{})){
+      if(run?.cards||!Array.isArray(run?.ids)||!run.ids.slice(run.results?.length??0).includes(id))continue;
+      if(run.ids[run.pos]===id)held.add(key(run.item));
+      held.add(key(run.variants?.[id]));
+    }
+    const seen=new Set([...activity.indices,...window.GuestRecall.wins(state,id),state.recent?.[id]].map(key));
+    const options=items.map((_,i)=>i).filter(i=>sameTask(id,activity.source,i)&&key(i)&&!held.has(key(i)));
+    const fresh=options.filter(i=>!seen.has(key(i)));
+    const choices=fresh.length?fresh:options;
+    if(!choices.length||choices.includes(preferred))return preferred;
+    return choices[(today+id)%choices.length];
+  }
+  function suggestions(state,today,pool,topics){
     const last=recent(state,today),recall=window.GuestRecall;
     const active=new Set(recall.queue(state,today).filter(r=>r.status!=='kept').map(r=>r.id));
     const options=[],gaps=paperGaps(state,today);
     for(const id of pool){
-      if(!current(state,id)||active.has(id)||recall.mastered(state,id))continue;
+      if(!current(state,id))continue;
       const cards=window.GoalCard.cardsFor(id);
       if(cards.includes(state.goalCards?.[today]))continue;
       const attempt=last.get(id);
       if(attempt?.day===today)continue;
+      // A later quick-check miss can follow three wins in the very same
+      // operation. Only its due, fresh variant can override that history.
+      const quick=topics&&state.skillMisses?.[id]&&window.ChapterReview?.dailyPick(state,id,today,topics);
+      if(active.has(id)||recall.mastered(state,id)){
+        if(quick)options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
+        continue;
+      }
       if(gaps.has(id)){
         options.push(gaps.get(id));
         continue;
       }
       if(attempt?.helped){
-        options.push({id,reason:'Used a hint',priority:3,day:attempt.day});
+        options.push({id,reason:'Used a hint',priority:3,day:attempt.hintDay});
+        continue;
+      }
+      // A quick check has its own calendar. A same-day correction still
+      // needs a different prompt on a later school week.
+      if(quick){
+        options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
         continue;
       }
       // Extra and shared questions can leave a miss without a dated review.
       // A subsequent independent pass on any variant retires that suggestion.
-      const n=misses(state,id,true);
+      const n=misses(state,id,today,true);
       if(n&&!recall.wins(state,id).length){
         options.push({id,reason:missed(n),priority:Math.min(n,2),day:today});
         continue;
@@ -329,32 +379,43 @@ window.PersonalReview=(()=>{
     return options.sort((a,b)=>b.priority-a.priority||a.day-b.day);
   }
 
-  function personalise({state,today,ids,due,pool,pick,skip}){
+  function personalise({state,today,ids,due,pool,pick,skip,topics,planned}){
     // ids is the temporary plan, never the stored daily session. Reserve
     // one ordinary rotation slot and every teacher choice and due review.
-    if(ids.length!==3||state.sessions?.daily?.day===today||state.days?.includes(today))return;
+    if(ids.length>3||state.sessions?.daily?.day===today||state.days?.includes(today))return;
     const free=ids.filter(id=>Number.isInteger(id)&&!due.includes(id)&&id!==pick);
-    if(free.length<2)return;
-    for(const {id} of suggestions(state,today,pool)){
-      if(id===skip||id===pick||due.includes(id))continue;
-      if(ids.includes(id))return;
+    const short=ids.length<3;
+    if(!short&&free.length<2||short&&!topics)return;
+    for(const {id,quick} of suggestions(state,today,pool,topics)){
+      if(id===skip||id===pick||id===planned?.point||due.includes(id))continue;
+      if(quick&&planned?.weekPoints?.includes(id)&&!planned.ids.includes(id))continue;
+      if(short){
+        // The rotation can be empty after three historical wins. Restore
+        // at most one due chapter check without removing any planned item.
+        if(!quick)continue;
+        if(!ids.includes(id))ids.push(id);
+        return quick;
+      }
+      if(ids.includes(id))return quick;
       // Preserve the G12 mix of programming and Paper 3. Replace the same
       // topic first to avoid presenting two closely related prompts.
       const match=ids.find(other=>topic(other)===topic(id));
       const programming=n=>window.GuestNetworks?.isProgramming?.(topic(n))??n>=84;
-      const replace=match??free.findLast(other=>programming(other)===programming(id));
-      if(!free.includes(replace))continue;
+      const replace=match??free.findLast(other=>other!==planned?.point&&programming(other)===programming(id));
+      if(!free.includes(replace)||replace===planned?.point)continue;
+      if(planned?.ids.includes(replace)&&!planned.ids.includes(id)&&
+        !ids.some(other=>other!==replace&&planned.ids.includes(other)))continue;
       ids[ids.indexOf(replace)]=id;
-      return;
+      return quick;
     }
   }
 
   function focus(state,today,ids){
     const review=window.GuestRecall.queue(state,today).filter(r=>r.status==='due'&&
-      ids.includes(r.id)&&current(state,r.id)&&!window.GuestRecall.mastered(state,r.id));
+      ids.includes(r.id)&&current(state,r.id));
     const first=order(state,today,review)[0];
     const choice=first?scheduled(state,today,first):suggestions(state,today,ids)[0];
     return choice?{id:choice.id,reason:choice.reason}:null;
   }
-  return Object.freeze({order,personalise,focus,clean,note,topicReview});
+  return Object.freeze({order,personalise,focus,afterHint,clean,note,topicReview});
 })();

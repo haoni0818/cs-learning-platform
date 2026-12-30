@@ -65,6 +65,9 @@ h2{font-size:26px;line-height:1.3}
 .line{width:90px;display:flex;gap:4px}
 .line i{height:5px;background:#e4ece8;border-radius:5px;flex:1}
 .line .ok{background:#24a780}
+.unit .line .pending{background:#dd9230}
+.unit .review-ready{color:#8b4a08;font-weight:700}
+.unit .sub{flex-wrap:wrap;row-gap:5px}
 .arrow{font:24px/1 system-ui;color:#72968a;margin-left:auto}
 footer{font-size:13px;margin:25px auto 40px;min-height:44px;gap:15px;flex-wrap:wrap}
 footer button{color:var(--leaf)}
@@ -202,10 +205,18 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .review-context{margin:-15px 0 15px;color:var(--leaf)}
 .review-note{margin-top:12px;font-weight:680}
 .end-reviews{margin:0 0 23px;text-align:left}
+.end-retry{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:10px 0;
+  border-top:1px solid var(--line);gap:12px;text-align:left;font-size:15px}
+.end-retry strong{overflow-wrap:anywhere}
+.end-retry small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
+.end-retry b{flex:none;color:var(--leaf);font-size:14px}
+.end-retry:hover b{text-decoration:underline}
 .end-fix-note{font-size:14px;color:var(--muted);margin-bottom:10px}
 .end-fix .exit[hidden]{display:none}
 .end-reviews>div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
-.end-reviews span{white-space:nowrap;color:var(--muted);font-size:14px}
+.end-reviews span{color:var(--muted);font-size:14px}
+.end-reviews>div{flex-wrap:wrap;gap:3px 12px}
+.end-reviews>div>strong{overflow-wrap:anywhere}
 .error .exit{display:block}
 @media(max-width:540px){
  .head .tabs{gap:14px}
@@ -301,6 +312,12 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 @media(max-width:700px){
  .head{flex-wrap:wrap}
  .head .total.pacing-note{display:block;flex-basis:100%;white-space:normal;margin-bottom:12px}
+}
+.head:has(.book-total){flex-wrap:wrap}
+.head .total.book-total[role],.head .total.pacing-note[role]{display:block;font-size:13px}
+.head .total.pacing-note[role]{flex-basis:100%;white-space:normal;font-weight:500}
+@media(max-width:740px){
+  .head .total.book-total[role]{flex-basis:100%;margin:8px 0}
 }
 
 /* Only a generated, browser-local folder code is shown. */

@@ -84,6 +84,25 @@ test('exact misses remain available, even outside the schedule, without changing
   assert.equal(book(state, 10)[0].due, 11);
 });
 
+test('a later check cannot dismiss another origin, an open variant or a scheduled review',()=>{
+  const {book}=browser.GuestRecall;
+  const passed={index:0,via:4,quickCheck:true,quickDay:100,quickPassed:102,corrected:false};
+  const state={skillMisses:{1:[passed]}};
+  for(const patch of [{via:5},{via:6},{via:12},{quickPassed:101},{quickPassed:104},{quickDay:103}]){
+    const row=book({skillMisses:{1:[{...passed,...patch}]}},103)[0];
+    assert.equal(row.status,'extra');
+    assert.equal(row.retry,0);
+  }
+  state.skillMisses[1].push({index:1,via:4,corrected:false});
+  assert.equal(book(state,103)[0].retry,1);
+  state.skillMisses[1].pop();
+  record(state,1,2,103,false);
+  assert.equal(book(state,103)[0].status,'waiting');
+  const due=book(state,109)[0];
+  assert.equal(due.status,'due');
+  assert.equal(due.retry,undefined);
+});
+
 test('Spring Festival break defers due dates to 20864 and nothing is due during it', () => {
   // Holiday is day 20854..20862; 20850 and 20857 and 20864 are Mondays.
   const deferred = {};

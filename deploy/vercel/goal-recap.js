@@ -11,7 +11,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome and an optional closed hint code leave this form.
   // Keep the first attempt and the review calendar unchanged.
-  function retry(detail,row,status,{check,record,offer},onFixed) {
+  function retry(detail,row,status,{check,record,offer,draft},onFixed,onMiss) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const choice=row.item.format==='choice';
@@ -22,6 +22,7 @@ window.GoalRecap = (() => {
       window.ExamLayout?.working(form,row.item);
       const field = add(form,'label','field');
       input = add(field,'input');
+      input.name = 'answer';
       input.placeholder = 'Try again';
       input.setAttribute('aria-label','Retry '+row.skill.name);
       input.maxLength = 32;
@@ -39,6 +40,11 @@ window.GoalRecap = (() => {
     }
     const note = add(detail,'p','recap-result');
     note.setAttribute('role','status');
+    // Unsubmitted work is private to this tab. Share a draft only between
+    // retries of the exact same question, never with a scored attempt.
+    const clearDraft=draft&&window.PromptDraft?.bind(form,{
+      ...draft,id:row.id,index:row.index,item:row.item,pos:0,submit
+    });
     form.onsubmit = e => {
       e.preventDefault();
       if (!form.isConnected) return;
@@ -53,6 +59,7 @@ window.GoalRecap = (() => {
         ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
       const saved = record(row,right,code);
       if (right && saved===true) {
+        clearDraft?.();
         status.className = 'was-fixed';
         status.textContent = 'Corrected';
         form.remove();
@@ -75,6 +82,7 @@ window.GoalRecap = (() => {
         status.textContent = 'Missed';
         const tip = reason || (code && coach.exercise(row.id,row.index,code)?.tip);
         note.textContent = 'Not quite. '+(tip || row.item.hint || 'Try again or check the solution.');
+        if(!choice&&!right)onMiss(code);
       } else {
         note.textContent = (right ? 'Correct.' : 'Not quite.')+(reason?' '+reason:'')+' Could not save this retry.';
       }
@@ -103,7 +111,7 @@ window.GoalRecap = (() => {
     const prompt=add(detail,'div','recap-question');
     terms(add(prompt,'p','recap-prompt'),item.prompt);
     options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
-    if (!correct && !fixed) retry(detail,row,status,options,onFixed);
+    if (!correct && !fixed) retry(detail,row,status,options,onFixed,refreshCheck);
     const solution = add(detail,'details','recap-solution');
     add(solution,'summary','','Solution');
     const box = add(solution,'div','worked');
@@ -111,7 +119,17 @@ window.GoalRecap = (() => {
     const value=add(box,'strong','',item.answer+unit);
     window.ExamLayout?.answer(value,item);
     terms(add(box,'p'),item.explanation);
-    if(!correct)options.quickCheck?.(box,row);
+    let repair=correct?undefined:options.quickCheck?.(box,row);
+    // Keep a completed check intact for the same mistake. A different
+    // saved miss can change the exercise or restore the general one.
+    function refreshCheck(code){
+      if(!options.quickCheck||code===repair||item.check)return;
+      const previous=box.querySelector('.repair-step');
+      previous?.remove();
+      repair=options.quickCheck(box,row);
+      const next=box.querySelector('.repair-step');
+      if(previous?.open&&next)next.open=true;
+    }
     solution.open = correct || fixed;
     if(correct||fixed)options.offer?.(detail,row.id,row.index);
     return prompt.querySelector('.recap-prompt');
@@ -164,6 +182,11 @@ window.GoalRecap = (() => {
 
   function questions(body,options,close) {
     const {rows,corrected,focus} = options;
+    if(options.practice){
+      const row=rows[0];
+      if(corrected(row))return question(body,row,options,{fixed:true,expanded:true});
+      return corrections(body,options,rows,new Set(),close);
+    }
     const caption = add(body,'div','recap-caption');
     add(caption,'strong','',rows?.length<3?'Daily practice':'Daily three');
     if (!rows?.length) {
@@ -193,7 +216,8 @@ window.GoalRecap = (() => {
   }
 
   function open(options) {
-    const {date,card,daily,focus} = options;
+    const {date,card,focus} = options;
+    const daily=options.daily||options.practice;
     const from = document.activeElement;
     const fixing=focus==='fix'&&daily;
     const dlg = add(document.body,'dialog',fixing?'recap recap-fix':'recap');

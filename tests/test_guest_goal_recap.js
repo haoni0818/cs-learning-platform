@@ -51,6 +51,25 @@ function mount(focus='fix',fixed=[],options={}){
     active:()=>active,trigger,closed:()=>closed,unchanged:()=>assert.equal(JSON.stringify(rows),original)};
 }
 
+test('practice correction targets just the selected miss without inventing a Daily score',()=>{
+  const row={id:1,index:3,skill:{name:'Convert'},item:{prompt:'Write in binary',format:'binary',answer:'11'},correct:false};
+  const opts={practice:true,daily:false,date:'Practice · Q2',rows:[row],backLabel:'Back to results',card:null};
+  let saved;
+  const recap=mount('fix',[],{...opts,record:(item,correct)=>{saved=[item,correct];return true;}});
+  assert.equal(recap.get('.recap-caption'),undefined);
+  assert.equal(recap.active().textContent,row.item.prompt);
+  recap.submit('11');
+  assert.equal(saved[0],row);
+  assert.equal(saved[1],true);
+  assert.equal(recap.get('.recap-next-fix').textContent,'Back to results');
+  recap.get('.recap-next-fix').onclick();
+  assert.equal(recap.active(),recap.trigger);
+  assert.equal(row.correct,false);
+  const updated=mount('fix',[1],opts);
+  assert.equal(updated.get('form'),undefined);
+  assert.equal(updated.get('.recap-solution').open,true);
+});
+
 test('guided retries require a saved correct result and an explicit action to advance',()=>{
   const {get,all,submit,calls,offers,marks,setSave,active,trigger,closed,unchanged}=mount();
   const count=get('.recap-fix-progress').children[0],score=get('.recap-caption').children[1];

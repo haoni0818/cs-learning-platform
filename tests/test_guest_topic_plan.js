@@ -101,3 +101,20 @@ test('final feedback remains resumable even after earning the final skill', () =
   delete state.sessions.focus;
   assert.equal(pending(state),null);
 });
+
+test('only one pinned skill may move ahead of a topic in normal bank order', () => {
+  const key='skills-2', state={sessions:{},passed:pass(5,6,7)};
+  const resume=(ids,variants)=>{
+    state.sessions[key]=session(ids,{variants});
+    return pick(state);
+  };
+  assert.equal(resume([10,8,9,11],{10:0}).key,key);
+  assert.equal(resume([11,8,9,10],{11:1}).key,key);
+  for(const [ids,variants] of [
+    [[10,8,9,11],undefined], [[10,8,9,11],{8:0}], [[10,8,9,11],{10:2}],
+    [[10,8,9,11],{10:'0'}], [[10,8,11,9],{10:1}], [[11,10,8,9],{11:0,10:1}],
+    [[10,8,8,11],{10:1}], [[10,8,11],{10:1}], [[10,8,9,12],{10:1}],
+  ]) {
+    assert.equal(resume(ids,variants).topic,1,JSON.stringify({ids,variants}));
+  }
+});

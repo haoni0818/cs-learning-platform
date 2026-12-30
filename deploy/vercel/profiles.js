@@ -112,6 +112,7 @@ window.LocalProfiles=(()=>{
       }
       if(!row.ids.includes(id))throw Error();
       row.current=id;set(row);
+      window.PromptDraft?.clear();
       // A fresh document clears input, timers and previous profile state.
       body.inert=true;body.hidden=true;
       panel.close();location.reload();
@@ -146,7 +147,7 @@ window.LocalProfiles=(()=>{
           const saved=JSON.parse(raw);
           if(window.GuestRecall?.needsBank?.(saved))continue;
           const state=window.CleanProfile.copy(saved);
-          if(!state.pythonProgress&&!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.topicRounds&&!state.days.length&&
+          if(!state.chapterChecks&&!state.pythonProgress&&!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.topicRounds&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});

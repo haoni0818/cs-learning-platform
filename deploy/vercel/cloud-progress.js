@@ -33,6 +33,7 @@ window.CloudProgress=(()=>{
   // immediately and retain any unacknowledged snapshot for the same code.
   window.addEventListener?.('cs-session-ended',event=>{
     if(event.detail?.role!=='student'||ended)return;
+    window.PromptDraft?.clear();
     ended=expired=true;
     clearTimeout(timer);current=null;
     document.body?.replaceChildren();
@@ -125,7 +126,7 @@ window.CloudProgress=(()=>{
   function answered(before,after){
     if(Object.entries(after.sessions).some(([id,round])=>
       round.results.length>(before?.sessions?.[id]?.results.length||0)))return true;
-    return ['tries','cardReviews','paperCards','paperRound','g12Recall','pythonProgress'].some(key=>
+    return ['tries','cardReviews','paperCards','paperRound','g12Recall','pythonProgress','chapterChecks'].some(key=>
       JSON.stringify(after[key]??{})!==JSON.stringify(before?.[key]??{}));
   }
   function save(state){
@@ -149,6 +150,7 @@ window.CloudProgress=(()=>{
   }
   async function signOut(){
     if(ended)return;
+    window.PromptDraft?.clear();
     ended=expired=true;
     try{await api.logout('student');}
     finally{location.reload();}
@@ -269,7 +271,8 @@ window.CloudProgress=(()=>{
           if(options.length&&!existing&&!sessionStorage.getItem(pendingKey())){
             const candidates=options.map(({state,id,current})=>({
               id,current,days:state.days.length,version:state.homework?.versions?.length||0,
-              attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0)+Object.keys(state.pythonProgress||{}).length,
+              attempts:Object.values(state.tries).reduce((sum,n)=>sum+n,0)+Object.keys(state.pythonProgress||{}).length+
+                Object.values(state.chapterChecks||{}).reduce((n,r)=>n+r.first.results.length+(r.retry?.results.length||0),0),
               cards:Object.keys(state.cards).length,draft:!!state.homework?.draft,marks:state.marks?.length||0,
               warmups:Object.keys(state.warmupMisses||{}).length,
               labs:Object.keys(state.labs||{}).length,
