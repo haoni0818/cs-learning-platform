@@ -1,26 +1,67 @@
 'use strict';
-// Aaron 2026-12-30: homepage repeated Daily three (main card, then goals
-// rows again). Goals are compact progress status; the main card is the
-// one action entry, completed goals keep a small secondary link.
+// Aaron 2026-12-30 (clarified): keep the main card as the one current
+// task; below it an "Up next" queue lists only different follow-up
+// recommendations. No Today's goals banner relisting Daily/flashcard.
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const test=require('node:test');
+const vm=require('node:vm');
 const guest=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
 const school=readFileSync(path.join(__dirname,'../web/school-ui/study-plan.js'),'utf8');
+const engine=readFileSync(path.join(__dirname,'../web/school-ui/today-task.js'),'utf8');
 
-test('guest goals rows are status, not duplicate action buttons',()=>{
-  assert.match(guest,/const actionable=complete\|\|link\|\|!window\.TodayTask;/);
-  assert.match(guest,/const row=add\(copy,'div','goal-row'/);
-  assert.doesNotMatch(guest,/const row=button\(copy,'goal-row'/);
-  // Completed goals keep View answers / Retry / View card reachable.
-  assert.match(guest,/button\(row,'goal-link'/);
-  assert.match(guest,/primary\?\.kind!=='daily'/);
-  assert.match(guest,/primary\?\.id!=='goal-card'/);
+test('no goals banner relisting on either surface',()=>{
+  assert.doesNotMatch(guest,/banner day-goals|goal-row/);
+  assert.doesNotMatch(school,/sp-goals|sp-mission/);
+  // Completed-work links stay reachable as small links.
+  assert.match(guest,/today-done-links/);
+  assert.match(guest,/'View card'/);
+  assert.match(school,/sp-done-links/);
+  assert.match(school,/'Review Daily three'/);
+  // Flashcard goal queues behind the card on both surfaces.
+  assert.match(guest,/id:'goal-card',title:'One flashcard'/);
+  assert.match(school,/id:'goal-card',title:'One flashcard'/);
+  // Progress x/2 rides in the main-card kicker.
+  assert.match(guest,/progress:'Today’s goals '/);
+  assert.match(school,/progress:'Today’s goals '/);
 });
-test('school goals rows are status, not duplicate action buttons',()=>{
-  assert.match(school,/if\(done\|\|!window\.TodayTask\|\|primary\?\.kind!==id\)\{/);
-  assert.match(school,/const row=div\(panel,'sp-mission'\)/);
-  assert.doesNotMatch(school,/button\(panel,'','sp-mission'/);
-  assert.match(school,/sp-goal-action sp-goal-link/);
+
+test('queue never repeats the main card',()=>{
+  const window={};vm.runInNewContext(engine,{window});
+  const {plan}=window.TodayTask;
+  const r=plan({candidates:[
+    {kind:'cards',title:'One flashcard',id:'goal-card'},
+    {kind:'verification',title:'BCD',id:'v1',lagDays:7},
+    {kind:'homework',title:'Homework Q1',id:'h1'},
+    {kind:'daily',title:'Daily three',id:'daily'},
+    {kind:'daily',title:'Daily three again',id:'daily2'},
+    {kind:'cards',title:'9 flashcards due',id:'cards'}]});
+  assert.equal(r.primary.kind,'daily'); // Daily goal first (Aaron)
+  assert.deepEqual(r.secondary.map(x=>x.kind),
+    ['homework','verification','cards']);
+  assert.equal(r.secondary.filter(x=>x.title.includes('Daily')).length,0);
+  // Daily settled: homework is the card, flashcard queues behind it.
+  const r2=plan({candidates:[
+    {kind:'cards',title:'One flashcard',id:'goal-card'},
+    {kind:'homework',title:'Homework Q1',id:'h1'}]});
+  assert.equal(r2.primary.kind,'homework');
+  assert.deepEqual(r2.secondary.map(x=>x.kind),['cards']);
+});
+
+test('render shows Up next with reasons, not After that',()=>{
+  const window={};vm.runInNewContext(engine,{window});
+  const el=()=>({children:[],dataset:{},className:'',textContent:'',
+    append(...k){this.children.push(...k);},setAttribute(){}});
+  const host=el();host.ownerDocument={createElement:()=>el()};
+  const result=window.TodayTask.plan({candidates:[
+    {kind:'daily',title:'Daily three',id:'daily'},
+    {kind:'cards',title:'One flashcard',id:'goal-card'}],
+    context:{progress:'Today’s goals 0 / 2'}});
+  const card=window.TodayTask.render(host,result,()=>{});
+  const text=n=>[n.textContent,...n.children.map(text)].join(' ');
+  assert.match(text(card),/Today’s goals 0 \/ 2/);
+  assert.match(text(card),/Up next/);
+  assert.doesNotMatch(text(card),/After that/);
+  assert.equal(text(card).match(/Daily three/g).length,2); // title + CTA only
 });

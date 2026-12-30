@@ -579,62 +579,41 @@ window.StudyPlan=(()=>{
   }
   const lessonKey=()=>path?.lesson_chapter===2?'chapter2':'chapter1';
   const currentJourney=()=>path?.lesson_chapter===2?path.networks:path?.journey;
-  function goals(host,primary){
-    // Use the school's local date. The daily round and the week refresh
-    // independently, so never carry yesterday's self-ratings past midnight.
+  // Aaron 2026-12-30: main card is the one current task, "Up next"
+  // queue below it; no Daily goals panel relisting Daily three /
+  // flashcard. Completed goals keep small Review / Another links.
+  // Returns goal progress for the main-card kicker.
+  function goalProgress(){
     const latest=week?.days?.at(-1);
     const date=[latest?.day,today?.day,attendanceDay?.day].filter(Boolean).sort().at(-1);
     const day=latest?.day===date?latest:null;
     const round=today?.day===date?today:null;
-    const chapter=path?.lesson_chapter===2?2:1;
     const passed=Math.max(round?.completed||0,day?.daily||0);
     const solved=!!round?.finished||passed===3;
-    const started=!!(passed||round?.tries||day?.daily_attempted);
-    // A recorded self-rating counts, including Again and zero-XP reviews.
-    // Opening a card, a check-in or an assignment cannot complete this goal.
     const rated=day?.cards>0;
-    const n=Number(solved)+Number(rated);
-    const panel=add(host,'section','sp-box sp-goals');
-    panel.dataset.done=String(n);
-    panel.setAttribute('aria-label','Daily goals');
-    const head=heading(panel,n===2?'Both goals complete!':n===1?'One goal left':'Daily goals');
-    const tally=add(head,'span','sp-goal-count',day?n+' / 2':'– / 2');
-    tally.setAttribute('role','status');
-    tally.setAttribute('aria-label',day?n+' of 2 daily goals complete':'Daily progress unavailable');
-    icon(tally,n===2?'confetti':'flag');
-    const track=div(panel,'sp-goal-track');
-    track.setAttribute('aria-hidden','true');
-    for(let i=0;i<2;i++)add(track,'span',i<n?'earned':'');
-    // The Today main card above is the one action entry; goals are
-    // compact progress status. Completed goals keep a small Review /
-    // Another link; without the main card rows stay actionable.
-    const mission=(id,art,name,hint,action,done,run)=>{
-      const row=div(panel,'sp-mission');
-      row.dataset.goal=id;
-      row.dataset.done=String(done);
-      const img=add(row,'img','sp-goal-art');img.src='/ui/'+art+'.svg';img.alt='';
-      const copy=add(row,'span','sp-goal-copy');
-      add(copy,'strong','',name);
-      add(copy,'small','',hint);
-      if(done||!window.TodayTask||primary?.kind!==id){
-        const b=button(row,action,'sp-goal-action sp-goal-link',async()=>{
-          if(b.hasAttribute('aria-busy')||!visible())return;
-          b.setAttribute('aria-busy','true');
-          try{await run();}
-          catch{inform('Could not open this activity. Please try again.');}
-          finally{b.removeAttribute('aria-busy');}
-        });
-        b.setAttribute('aria-haspopup','dialog');
-        b.setAttribute('aria-label',name+' · '+hint+' · '+action);
-        icon(b,done?'circle-check':'chevron-right');
-      }
+    return {solved,rated,n:Number(solved)+Number(rated),
+      chapter:path?.lesson_chapter===2?2:1};
+  }
+  function completedLinks(host){
+    const {solved,rated,chapter}=goalProgress();
+    if(!solved&&!rated)return;
+    const panel=add(host,'section','sp-done-links');
+    panel.setAttribute('aria-label','Completed today');
+    const link=(name,action,run)=>{
+      const b=button(panel,action,'sp-goal-action sp-goal-link',async()=>{
+        if(b.hasAttribute('aria-busy')||!visible())return;
+        b.setAttribute('aria-busy','true');
+        try{await run();}
+        catch{inform('Could not open this activity. Please try again.');}
+        finally{b.removeAttribute('aria-busy');}
+      });
+      b.setAttribute('aria-haspopup','dialog');
+      b.setAttribute('aria-label',name+' · '+action);
+      icon(b,'circle-check');
     };
-    mission('daily','bit-stack','Daily three',
-      solved?'3 of 3 solved':round||day?passed+' of 3 solved':'Three short questions',
-      solved?'Review':started?'Continue':'Start',solved,()=>window.Daily.open());
-    mission('cards','cards','One flashcard',
-      rated?'Self-rating saved':'Flip and rate yourself',
-      rated?'Another':'Start',rated,()=>window.Community.dailyCard(chapter));
+    if(solved)link('Daily three','Review Daily three',()=>window.Daily.open());
+    if(rated)link('One flashcard','Another flashcard',
+      ()=>window.Community.dailyCard(chapter));
   }
   function progress(){
     const box=add(side,'section','sp-box sp-week');
@@ -896,8 +875,8 @@ window.StudyPlan=(()=>{
     primary.dataset.work=String(hasWork);
     const others=candidates.filter(q=>!['quiz','assigned','set'].includes(q.kind)&&
       !workItems?.some(w=>required(w)&&w.score==null&&w.question_id===q.question_id));
-    // P0-5: one main task first (docs/TODAY-TASK.md). Goals/homework cards
-    // below stay as detail; Self-study remains the folded "other choices".
+    // Main card = one current task; "Up next" queue below it, never
+    // repeating it (docs/TODAY-TASK.md). No Daily goals panel.
     let todayPrimary=null;
     if(window.TodayTask){
       const host=div(queue,'sp-main-task');primary.before(host);
@@ -913,20 +892,25 @@ window.StudyPlan=(()=>{
       for(const q of others.filter(q=>['retry','spaced','transfer'].includes(q.kind)))
         list.push({kind:'verification',id:q.question_id,title:label(q),
           reason:q.focus||q.reason||undefined,open:()=>start(q)});
-      if(today&&!today.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
-        cta:today.completed?'Continue Daily three':undefined,
-        reason:'Today’s three short questions · '+(today.completed||0)+' of 3 done',
+      if(!today?.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
+        cta:today?.completed?'Continue Daily three':undefined,
+        reason:'Today’s three short questions · '+(today?.completed||0)+' of 3 done',
         open:()=>window.Daily.open()});
+      const gp=goalProgress();
+      if(!gp.rated)list.push({kind:'cards',id:'goal-card',title:'One flashcard',
+        cta:'Review one card',reason:'Flip and rate yourself.',
+        open:()=>window.Community.dailyCard(gp.chapter)});
       const dueCards=path?.focus?.cards?.due||0;
-      if(dueCards)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
+      if(dueCards&&gp.rated)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
       const done=!list.length&&!!today?.finished;
       todayPrimary=window.TodayTask.plan({candidates:list,
-        context:{allDone:done,isNew:!path&&!today,
+        context:{progress:'Today’s goals '+goalProgress().n+' / 2',
+          allDone:done,isNew:!path&&!today,
           nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}});
       window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
-    goals(primary,todayPrimary?.primary);
+    completedLinks(primary);
     homeworkCard(primary,assigned,pending);
     // Opening practice is always a student decision. Keep the current task
     // and both chapter paths reachable without expanding a second menu.

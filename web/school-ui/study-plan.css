@@ -168,6 +168,8 @@ body:has(#revision.sp-dashboard:not([hidden])) #ai-status{display:none}
 .sp-goal-track .earned{background:#159e74}
 .sp-today .sp-mission{display:flex;align-items:center;width:100%;gap:12px;padding:8px 12px;text-align:left;background:#ffffffd9;border-radius:14px;box-sizing:border-box}
 .sp-mission+.sp-mission{margin-top:8px}
+.sp-done-links{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:0 2px 12px}
+.sp-done-links button.sp-goal-link{margin-left:0}
 .sp-today button.sp-goal-link{white-space:nowrap;padding:6px 4px;margin-left:auto;color:#08674f;font-size:14px;font-weight:680;display:flex;align-items:center;gap:4px}
 .sp-goal-link:hover{text-decoration:underline}
 .sp-goal-link:focus-visible{outline:3px solid #156c9a;outline-offset:2px}
