@@ -52,6 +52,7 @@ window.Community=(()=>{
   }
   function errorText(e){return e.status===422&&e.message.includes('object Object')?'Check the length and content of each field, then try again.':en(e.message);}
   const unavailable=e=>[401,403,404,410].includes(e.status);
+  const streamFilterId='co-stream-filter';
   const sections={cards:'#flashcards',feed:'#community',badges:'#achievements',creator:'#creator',mine:'#impact',
     relay:'#relay',checkpoint:'#checkpoint'};
   function address(hash){
@@ -384,7 +385,7 @@ window.Community=(()=>{
       const activePost=silent&&pane.contains(active)?active.closest('.co-post'):null;
       const activeKey=activePost?{post:activePost.dataset.post,
         index:[...activePost.querySelectorAll('button,summary,select,input,a[href]')].indexOf(active)}:
-        silent&&active?.id==='co-stream-filter'&&pane.contains(active)?{filter:true}:null;
+        silent&&active?.id===streamFilterId&&pane.contains(active)?{filter:true}:null;
       const anchor=silent?[...pane.querySelectorAll('.co-post')].find(p=>p.getBoundingClientRect().bottom>root.getBoundingClientRect().top):null;
       const anchorTop=anchor?.getBoundingClientRect().top;
       const expanded=new Set([...pane.querySelectorAll('.co-post details[open]')].map(n=>n.closest('.co-post').dataset.post));
@@ -418,7 +419,7 @@ window.Community=(()=>{
           if(match)root.scrollTop+=match.getBoundingClientRect().top-anchorTop;
         }
         if(activeKey&&document.activeElement===document.body){
-          const target=activeKey.filter?pane.querySelector('#co-stream-filter'):
+          const target=activeKey.filter?pane.querySelector('#'+streamFilterId):
             [...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===activeKey.post)
               ?.querySelectorAll('button,summary,select,input,a[href]')[activeKey.index];
           target?.focus({preventScroll:true});
@@ -601,7 +602,7 @@ window.Community=(()=>{
       if(view==='saved')choices.flashcard='Saved cards';
       node(row,'p','co-sub',description||'Your posts and their review status');
       description=null;
-      const filter=select(row,'co-stream-filter',choices,kind);
+      const filter=select(row,streamFilterId,choices,kind);
       filter.setAttribute('aria-label','Filter posts');
       filter.onchange=()=>change(view,filter.value);
     }
