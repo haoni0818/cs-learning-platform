@@ -111,7 +111,7 @@ window.WeeklyStudent=(()=>{
     return update;
   }
 
-  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
+  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress,dailyEvidence}={}){
     stop();
     const api=cloud.weekly(course()),owner=cloud.code;
     const panel=add(app,'section','wk wk-student');
@@ -353,12 +353,33 @@ window.WeeklyStudent=(()=>{
     }
     // Match only released marks to independent examples. Keep the receipt in
     // place, including expanded versions and any original question images.
-    async function offerPractice(row,s,i,token){
+    async function offerPractice(row,note,s,i,token,after){
       const targets=window.WeeklyTargets;
       const current=()=>active(token)&&row.isConnected&&cloud.code===owner&&course()===s.course;
       if(!current()||!targets?.guided||!window.WeeklyPractice?.mount)return;
       let key;
       try{key=await targets.guided(s.course,s.questions[i],s.maxima[i]);}catch{return;}
+      if(!current())return;
+      // The receipt and the planner use the same supported examples. A
+      // Python task may have a Daily check but no step-by-step walkthrough.
+      if(dailyEvidence&&Number.isInteger(after)){
+        try{
+          const target=key||await targets.identify(s.course,s.questions[i]);
+          if(!current())return;
+          if(target&&targets.expectedMarks(s.course,target)===s.maxima[i]){
+            const report=dailyEvidence(s.course,target,after);
+            const text={
+              independent:'Correct without a hint',retained:'Two different examples solved without hints on separate days',
+              miss:'Missed on the first try',helped:'Correct with a hint',unknown:'Correct · Hint use unknown'
+            }[report?.status];
+            if(text&&report.day>after){
+              const date=new Date(report.day*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+              add(note,'strong','','Daily · '+date+' · '+text);
+              note.hidden=false;
+            }
+          }
+        }catch{/* Missing Daily evidence must never block a released lesson. */}
+      }
       if(!current()||!key)return;
       row.className='wk-bar';
       const number='Q'+(i+1);
@@ -387,7 +408,11 @@ window.WeeklyStudent=(()=>{
           const missed=returned&&f.marks[i]<s.maxima[i];
           const row=missed?add(box,'div'):box;
           add(row,'h3','','Q'+(i+1)+(f?' · '+f.marks[i]+' / '+s.maxima[i]:''));
-          if(missed)offerPractice(row,s,i,page);
+          if(missed){
+            const note=add(box,'p','wk-sub');
+            note.hidden=true;
+            offerPractice(row,note,s,i,page,f.returnedDay);
+          }
           add(box,'p','wk-text',q);
           window.G11Revision?.original(box,s,i);
           add(box,'pre','wk-answer',v.answers[i]);
