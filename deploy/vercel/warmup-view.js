@@ -44,7 +44,7 @@ window.WarmupView=(()=>{
   function render(host,{q,variant,state,save,marks,terms,add,button,check,close,change,back,skill,preview,revision}){
     const items=skill?.items??window.Warmup.items[q];
     const item=items[variant];
-    const choice=preview&&skill&&item.format==='choice';
+    const choice=skill&&(preview||skill.dailyExample)&&item.format==='choice';
     const networks=choice&&window.GuestNetworks;
     const originalIndex=preview?undefined:skill?.indices?.[variant];
     const mapped=Number.isSafeInteger(originalIndex)&&originalIndex>=0;
@@ -139,7 +139,8 @@ window.WarmupView=(()=>{
         }
       }else{
         if(!preview)button(question,'primary','Done',close);
-        button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
+        if(!skill?.dailyExample||items.length>1)
+          button(question,preview?'primary':'exit','Try another example',()=>change((variant+1)%items.length));
       }
       coach.focusFeedback(feedback);
     };
