@@ -380,8 +380,12 @@ window.PaperDrill=(()=>{
       // The numeric keyboards on some phones omit the minus sign.
       const sign=button(row,'pd-sign','±',()=>{
         if(answer.disabled)return;
-        if(answer.value.startsWith('-'))answer.value=answer.value.slice(1);
-        else if(answer.value.length<64)answer.value='-'+answer.value;
+        // Fold a leading space / full-width minus first, or the toggle
+        // would produce "- -5" / "-－5" instead of flipping the sign.
+        const value=answer.value.trim().replace(/^[－−]/,'-');
+        if(value.startsWith('-'))answer.value=value.slice(1);
+        else if(value.length<64)answer.value='-'+value;
+        else answer.value=value;
         answer.dispatchEvent(new Event('input'));answer.focus();
       });
       sign.setAttribute('aria-label','Change sign');

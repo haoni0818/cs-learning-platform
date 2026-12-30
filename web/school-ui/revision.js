@@ -262,7 +262,10 @@ window.Revision=(()=>{
     submit.type='submit';
     const msg=node(root,'div','','rv-out');
     msg.setAttribute('role','status');
-    const next=button(root,'Next →',()=>exercise((i+1)%data.exercises.length),'rv-link');
+    // The click listener cannot be removed via onclick=null, so the
+    // round-complete state decides the target instead.
+    let restart=false;
+    const next=button(root,'Next →',()=>exercise(restart?0:(i+1)%data.exercises.length),'rv-link');
     next.hidden=true;
     let last=null;
     form.onsubmit=async e=>{
@@ -288,9 +291,10 @@ window.Revision=(()=>{
         next.hidden=false;
         if (result.correct){
           submit.hidden=true;
-          next.textContent=counts()===data.exercises.length?'Round complete · Try again':'Continue →';
-          next.onclick=null;
+          restart=counts()===data.exercises.length;
+          next.textContent=restart?'Round complete · Try again':'Continue →';
         }else{
+          restart=false;
           submit.textContent='Check again';
           next.textContent='Skip to next →';
         }
