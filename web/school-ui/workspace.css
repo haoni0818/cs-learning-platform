@@ -119,6 +119,7 @@ summary{cursor:pointer;color:var(--brand);font-weight:550}
 .paper-body,#history-section,#editor{overflow:auto;scrollbar-width:thin;min-height:0}
 .paper-body{flex:1;padding:12px 9px;background:white;scrollbar-gutter:stable both-edges}
 #illustration{display:block;max-width:100%;width:100%;height:auto;cursor:zoom-in;margin:auto}
+#illustration:focus-visible,#bank-image:focus-visible{outline:3px solid #087bca;outline-offset:3px}
 #transcript{padding:12px 17px;font-size:16px}
 #image-message:not(:empty){padding:16px;color:var(--muted);text-align:center}
 .switch-tabs{align-self:stretch;align-items:stretch;gap:18px}

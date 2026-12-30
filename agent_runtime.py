@@ -142,7 +142,7 @@ class AgentRuntime:
         self.lanes=dict(DEFAULT_LANES if lanes is None else lanes)
         if set(self.lanes)!= {'text','live'} or not all(isinstance(x,Lane) for x in self.lanes.values()):raise ValueError('Both lanes required')
         if not 0<window<=3600 or not 0<queue_timeout<=30 or type(trace_limit) is not int or not 1<=trace_limit<=10000:raise ValueError('Invalid runtime bounds')
-        if prices is not None and (not isinstance(prices,dict) or set(prices)!= {'input','cached_input','output'} or any(type(v) not in (int,float) or not math.isfinite(v) or v<0 for v in prices.values())):raise ValueError('Invalid explicit USD rates')
+        if prices is not None and (not isinstance(prices,dict) or set(prices)!= {'input','cached_input','output'} or any(type(v) not in (int,float) or (type(v) is float and not math.isfinite(v)) or v<0 for v in prices.values())):raise ValueError('Invalid explicit USD rates')
         self.window=window;self.queue_timeout=queue_timeout;self.prices=dict(prices) if prices is not None else None;self.retry_text=retry_text
         self.cv=threading.Condition();self.waiting={k:deque() for k in self.lanes};self.active=Counter();self.active_scopes=set();self.peak=Counter()
         self.reservations={k:deque() for k in self.lanes};self.traces=deque(maxlen=trace_limit);self.rejections=Counter();self.total=Counter()
