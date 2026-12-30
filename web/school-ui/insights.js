@@ -3,8 +3,8 @@
 // Keep historical subparts, tracker judgements and exam scores separate.
 window.Insights=(()=>{
   const en=value=>window.CSEnglish?.text(value)??value;
-  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',aggregate:'Aggregate',transfer:'New questions',tasks:'Follow-ups'};
-  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',aggregate:'Class aggregate',transfer:'Checks on new questions',tasks:'Follow-up practice'};
+  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',aggregate:'Aggregate',transfer:'New questions',chat:'Worth a chat',tasks:'Follow-ups'};
+  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',aggregate:'Class aggregate',transfer:'Checks on new questions',chat:'Worth a chat',tasks:'Follow-up practice'};
   const guides={
     tracking:'Topics from earlier assessments, ordered by students needing review. Select a row for individual results.',
     history:'Only matched question parts are shown. Orange indicates lost marks. Do not add part marks to estimate a full score.',
@@ -13,6 +13,7 @@ window.Insights=(()=>{
     verification:'Mistakes from daily, chapter and paper work are checked again, unassisted, in a later week. Only a failed check or one left undone past its week needs you; everything else stays folded away.',
     aggregate:'Current verification results for this class. Figures based on fewer than five students are hidden.',
     transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
+    chat:'Possibility hints only — never proof, never shown to students, and nothing is automatic. Each hint lists its reasons; judge it against what you know of the student. A short chat or an independent check settles it.',
     tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
   const levels={'Needs Review':['risk','Needs review'],Developing:['mid','Developing'],Secure:['ok','Secure'],'Not Assessed':['none','Not assessed']};
@@ -21,11 +22,13 @@ window.Insights=(()=>{
   let transferData=null,transferRequest=0,transferError=false;
   let queueData=null,queueRequest=0,queueError=false,queueLoading=false;
   let aggregateData=null,aggregateRequest=0,aggregateLoading=false;
+  let chatData=null,chatRequest=0,chatError=false,chatLoading=false;
   let showTopics=false,briefHost=null,briefSignature='';
   const briefing=()=>tab==='daily'&&!showTopics&&!!(window.DailyBrief&&window.ClassScreen);
   const dailyReviewURL='/v1/teacher/daily-review';
   const transferURL='/v1/teacher/transfer';
   const queueURL='/v1/teacher/verification-queue';
+  const chatURL='/v1/teacher/ai-suspicion';
   const node=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;
     if(value!=null)n.textContent=value;p.append(n);return n;
@@ -46,7 +49,8 @@ window.Insights=(()=>{
   const flag=(p,state,str)=>node(p,'span','ix-tag '+state,str);
   function mount(isTeacher){
     teacher=isTeacher;
-    if(!teacher||page)return;
+    if(!teacher){hide();return;}
+    if(page)return;
     const nav=el('staff-nav');
     link=btn(nav,'Class insights',open,'','report-analytics');link.id='insights-link';
     nav.insertBefore(link,el('class-link'));
@@ -76,6 +80,7 @@ window.Insights=(()=>{
       if(location.hash==='#transfer'&&!leaving)open('transfer');
       if(location.hash==='#verification'&&!leaving)open('verification');
       if(location.hash==='#aggregate'&&!leaving)open('aggregate');
+      if(location.hash==='#worth-a-chat'&&!leaving)open('chat');
       if(location.hash==='#daily-review'&&!leaving)open('daily');
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!page.hidden&&!dialog.open)load(true);});
@@ -90,11 +95,13 @@ window.Insights=(()=>{
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
     aggregateRequest++;aggregateData=null;aggregateLoading=false;
+    resetChat();
     body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
   }
   function open(section){
     if(!teacher||!page||leaving||el('navigator').inert)return;
-    if(section==='transfer'||section==='daily'||section==='verification'||section==='aggregate'){
+    const clearSummary=section==='chat'||section==='aggregate'||tab==='chat'||tab==='aggregate';
+    if(section==='transfer'||section==='daily'||section==='verification'||section==='chat'||section==='aggregate'){
       clearBrief();showTopics=false;transferRequest++;queueRequest++;
       queueData=null;queueError=false;queueLoading=false;
       aggregateRequest++;aggregateData=null;aggregateLoading=false;
@@ -105,7 +112,10 @@ window.Insights=(()=>{
     document.querySelectorAll('.top-links button').forEach(b=>b.removeAttribute('aria-current'));
     link.setAttribute('aria-current','page');page.hidden=false;
     rememberSection();
-    if(!report&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
+    if(clearSummary){
+      resetChat();el('ix-stats').replaceChildren();el('ix-stats').hidden=true;
+    }
+    if((!report||clearSummary)&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
     load();
   }
   async function load(soft=false){
@@ -120,6 +130,7 @@ window.Insights=(()=>{
       const sign=JSON.stringify([d,f,s]);
       if(soft&&sign===previous){
         if(tab==='aggregate')loadAggregate();
+        if(tab==='chat')loadChat();
         return;
       }
       if(tab==='aggregate'){
@@ -127,6 +138,9 @@ window.Insights=(()=>{
       }
       const first=!report;
       const scroll=page.scrollTop;
+      // A view code can refer to a different student after a roster change.
+      // Never re-label hints from the previous diagnostic snapshot.
+      if(tab==='chat')resetChat();
       report=d;assignments=f.items;impact=s;
       if(learner&&!d.members.some(m=>m.view===learner))learner='';
       if(first&&!d[tab]?.length&&tab==='tracking')tab=['questions','history','daily'].find(k=>d[k].length)||'tasks';
@@ -136,8 +150,10 @@ window.Insights=(()=>{
       if(tab==='transfer'&&(first||!soft))loadTransfer();
       if(tab==='verification'&&(first||!soft))loadQueue();
       if(tab==='aggregate')loadAggregate();
+      if(tab==='chat')loadChat();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
+      if(tab==='chat')resetChat();
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
       node(body,'p','ix-error',failure(e));btn(body,'Retry',()=>load(),'ix-quiet','refresh');
     }
@@ -148,7 +164,7 @@ window.Insights=(()=>{
   }
   function highlight(){
     const view=briefing();
-    el('ix-stats').hidden=view||tab==='aggregate';el('ix-new').hidden=view;
+    el('ix-stats').hidden=view||tab==='aggregate'||chatUnavailable();el('ix-new').hidden=view;
     page.classList.toggle('ix-briefing',view);
     el('ix-mobile').value=tab;
     for(const b of tabs.children){
@@ -197,7 +213,7 @@ window.Insights=(()=>{
     }
   }
   function rememberSection(){
-    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':tab==='aggregate'?'#aggregate':'#insights';
+    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':tab==='aggregate'?'#aggregate':tab==='chat'?'#worth-a-chat':'#insights';
     if(location.hash!==target)history.replaceState(history.state,'',target);
   }
   function change(k,topics=false){
@@ -206,6 +222,7 @@ window.Insights=(()=>{
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
     aggregateRequest++;aggregateData=null;aggregateLoading=false;
+    resetChat();
     tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
     rememberSection();
     if(briefing())return load();
@@ -215,10 +232,9 @@ window.Insights=(()=>{
       return load();
     }
     draw();
-    if(wasBrief)load(true);
+    if(wasBrief||tab==='chat'||tab==='aggregate')load(true);
     else if(tab==='transfer')loadTransfer();
     else if(tab==='verification')loadQueue();
-    else if(tab==='aggregate')loadAggregate();
   }
   async function loadTransfer(){
     if(!report?.members.length)return;
@@ -367,11 +383,115 @@ window.Insights=(()=>{
     const date=aggregateData.day?' · '+aggregateData.day+' Shanghai':'';
     node(body,'p','ix-sub ix-aggregate-note','Verification snapshot'+date);
   }
+  function resetChat(){
+    chatRequest++;chatData=null;chatError=false;chatLoading=false;
+  }
+  const chatUnavailable=()=>tab==='chat'&&chatData?.enabled!==true;
+  async function loadChat(){
+    if(!teacher||tab!=='chat'||!report?.members.length||chatLoading)return;
+    chatLoading=true;
+    const run=++chatRequest,roster=report;
+    const current=()=>run===chatRequest&&teacher&&tab==='chat'&&report===roster&&!leaving&&!page.hidden&&!dialog.open;
+    try{
+      const response=await api(chatURL);
+      if(!current())return;
+      const next=chatSnapshot(response,roster.members);
+      if(JSON.stringify(next)===JSON.stringify(chatData))return;
+      chatData=next;chatError=false;
+    }catch{
+      if(!current()||chatError)return;
+      chatData=null;chatError=true;
+    }finally{if(run===chatRequest)chatLoading=false;}
+    draw();
+  }
+  // Possibility hints, grouped by student name and never ranked by score
+  // or count. Unknown levels/views and malformed rows are dropped, so a
+  // bad payload shows less, never something invented.
+  const chatLevels={low:['none','Low possibility'],medium:['mid','Medium possibility'],
+    high:['risk','High possibility']};
+  // Match the report's fixed surface list. Discard every field not used by
+  // this view, including any unsolicited scores, names or answer text.
+  const chatLabels=new Set(['Arrays · Trace','Arrays','Loops','Daily practice',
+    'Chapter practice','Homework','Paper practice','Programming']);
+  const chatDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
+    Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+  function chatSnapshot(data,members){
+    if(data?.enabled===false)return {enabled:false};
+    if(data?.enabled!==true||!Array.isArray(data.rows)||!chatDay(data.day))
+      throw Error('Unavailable hints');
+    const views=new Set(members.map(m=>m.view)),rows=[];
+    const cutoff=Date.parse(data.day)-90*86400000;
+    for(const row of data.rows){
+      if(!row||!views.has(row.view)||typeof row.level!=='string'||!Object.hasOwn(chatLevels,row.level)||
+         !chatLabels.has(row.label)||!chatDay(row.day)||row.day>data.day||Date.parse(row.day)<cutoff||
+         !Array.isArray(row.reasons_en)||!row.reasons_en.length||
+         !row.reasons_en.every(s=>typeof s==='string'&&s.trim())||typeof row.action_en!=='string')continue;
+      const {view,level,label,day,reasons_en,action_en}=row;
+      rows.push({view,level,label,day,reasons_en,action_en});
+    }
+    if(data.rows.length&&!rows.length)throw Error('Unavailable hints');
+    return {enabled:true,day:data.day,rows};
+  }
+  function chatGroups(rows,members,only=''){
+    const names=new Map((members||[]).map(m=>[m.view,m.name]));
+    const students=new Map();
+    for(const row of rows||[]){
+      if(!names.has(row?.view)||!Object.hasOwn(chatLevels,row.level))continue;
+      if(only&&row.view!==only)continue;
+      if(!students.has(row.view))
+        students.set(row.view,{view:row.view,name:names.get(row.view),items:[]});
+      students.get(row.view).items.push(row);
+    }
+    const groups=[...students.values()]
+      .sort((a,b)=>a.name.localeCompare(b.name,'en-GB'));
+    for(const student of groups)
+      student.items.sort((a,b)=>String(b.day||'').localeCompare(String(a.day||''))||
+        String(a.label||'').localeCompare(String(b.label||''),'en-GB'));
+    return groups;
+  }
+  function chatPanel(){
+    if(chatError){
+      const failure=box(body,'ix-empty');
+      node(failure,'p','','Possibility hints could not load. Other reports are available.');
+      btn(failure,'Retry',()=>{chatError=false;draw();loadChat();},'ix-quiet','refresh');return;
+    }
+    if(!chatData){
+      node(body,'p','ix-sub','Checking possibility hints…').setAttribute('role','status');return;
+    }
+    if(chatData.enabled!==true){
+      empty(body,'Not switched on. Hints stay off until the privacy review approves collection; nothing is being recorded.');
+      return;
+    }
+    const groups=chatGroups(chatData.rows,report.members,learner);
+    if(!groups.length){
+      empty(body,'Nothing to look at. Weak signals are never shown, so an empty list is the normal state.');
+      return;
+    }
+    node(body,'p','ix-sub','Shanghai date '+chatData.day+
+      ' · Hints expire after 90 days.');
+    for(const student of groups){
+      const card=box(body,'ix-panel ix-queue ix-chat');
+      const head=box(card,'ix-line');
+      node(head,'h3','',student.name);
+      node(head,'small','',student.items.length+(student.items.length===1?' hint':' hints'));
+      for(const row of student.items){
+        const block=box(card,'ix-queue-student ix-chat-item');
+        const line=box(block,'ix-line ix-queue-item');
+        node(line,'span','',row.label||'Answer');
+        const [tone,text]=chatLevels[row.level];
+        flag(line,tone,text+' of AI help');
+        node(line,'small','',row.day?'Submitted '+fmt(row.day):'');
+        const reasons=node(block,'ul','ix-chat-reasons');
+        for(const reason of row.reasons_en||[])node(reasons,'li','',reason);
+        if(row.action_en)node(block,'p','ix-sub ix-chat-action',row.action_en);
+      }
+    }
+  }
   function draw(){
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;
-    const metrics=tab==='aggregate'?[]:[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
+    const metrics=(tab==='aggregate'||chatUnavailable())?[]:[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
       [report.questions.length,'clipboard-check','Questions marked',''],[pending,'clock','Open follow-ups','']];
     if(tab==='transfer'&&transferData){
       const roster=new Set(report.members.map(m=>m.view)),due=new Set(),ready=new Set();
@@ -391,6 +511,12 @@ window.Insights=(()=>{
       metrics[2]=[count(['due']),'clipboard-check','Due this week',''];
       metrics[3]=[count(['passed']),'clock','Passed independently',''];
     }
+    if(tab==='chat'&&chatData?.enabled===true){
+      const rows=chatData.rows;
+      metrics[1]=[new Set(rows.map(r=>r.view)).size,'bulb','Students to chat with',''];
+      metrics[2]=[rows.length,'clipboard-check','Hints',''];
+      metrics[3]=[90,'clock','Hint expiry (days)',''];
+    }
     for(const [value,key,caption,unit] of metrics){
       const m=box(stats,'ix-stat');icon(m,key);const copy=box(m,'');
       node(copy,'span','',caption);node(copy,'b','',value);node(copy,'small','',unit);
@@ -403,7 +529,7 @@ window.Insights=(()=>{
     if(tab==='tasks'){tasks();return;}
     const top=box(body,'ix-line ix-description');
     const t=box(top,'');if(tab!=='daily')node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
-    if(tab!=='aggregate'){
+    if(tab!=='aggregate'&&!chatUnavailable()){
       const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
       select.add(new Option('All students',''));
       for(const m of report.members)select.add(new Option(m.name,m.view));
@@ -413,6 +539,7 @@ window.Insights=(()=>{
     if(tab==='transfer'){transferPanel();return;}
     if(tab==='verification'){queuePanel();return;}
     if(tab==='aggregate'){aggregatePanel();return;}
+    if(tab==='chat'){chatPanel();return;}
     const data=report[tab];
     if(!data.length){
       empty(body,{tracking:'No topics assessed yet.',history:'No parts matched to past paper questions yet.',questions:'No marked questions yet. Marks appear here as they are recorded.',daily:'No daily challenges yet. Topic results appear when students submit answers.'}[tab]);
@@ -1259,5 +1386,5 @@ window.Insights=(()=>{
       if(teacher)load(true);else refresh();
     },Math.max(115,(teacher?(tab==='daily'?3200:1900):1050)-(performance.now()-lastWake)));
   }
-  return {mount,hide,open,home,ready,refresh,changed,draftAction,feedbackSeen,verificationGroups};
+  return {mount,hide,open,home,ready,refresh,changed,draftAction,feedbackSeen,verificationGroups,chatGroups};
 })();

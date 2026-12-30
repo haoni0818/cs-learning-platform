@@ -234,6 +234,25 @@ test('notes examples fade with topic state on the school surface',()=>{
   assert.match(legacy.textContent,/side by side/);
 });
 
+test('changing AS notes uses the selected skill, even with a shared syllabus code',()=>{
+  const window=load('web/school-ui/worked-example.js','web/school-ui/notes.js');
+  const sections=['Images','Sound','Multimedia'].map((title,i)=>({
+    ...notesData().sections[0],number:i+1,syllabus:'1.2',title
+  }));
+  const host=new El('div');
+  const topics=[{id:'img',label:'Images',state:'Learning',evidence:'corrected'},
+    {id:'wav',label:'Sound',state:'Mastered',evidence:'delayed'}];
+  const page=window.TopicNotes.render(host,{chapter:1,sections},{
+    add,button,api:async()=>({}),state:'delayed',topics,initialTopic:'wav'
+  });
+  assert.equal(byClass(host,'tn-examples-folded').length,1);
+  page.show(sections[0]);
+  assert.equal(byClass(host,'tn-completion').length,1);
+  page.show(sections[2]);
+  assert.equal(byClass(host,'tn-completion').length,0);
+  assert.equal(byClass(host,'tn-examples-folded').length,0);
+});
+
 test('notes section switch falls back to the full example',()=>{
   const window=load('web/school-ui/worked-example.js',
     'web/school-ui/notes.js');

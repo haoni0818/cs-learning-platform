@@ -344,3 +344,13 @@ body:has(#insights:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:empt
   .ix-aggregate-card{padding:15px 16px}
   .ix-aggregate-value{font-size:30px}
 }
+
+/* Worth-a-chat hints: reasons listed plainly, no ranking, no alarm colour
+   beyond the shared tag tones. */
+.ix-chat-reasons{margin:4px 0 4px 14px;padding-left:18px;color:var(--ix-sub);font-size:13px}
+.ix-chat-reasons li{margin:2px 0;overflow-wrap:anywhere}
+.ix-chat-action{margin-left:14px}
+@media(max-width:620px){
+ .ix-chat-reasons{margin-left:0}
+ .ix-chat-action{margin-left:0}
+}

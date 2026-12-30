@@ -66,6 +66,7 @@ import skill_progress
 import exam_badges
 import school_assets
 import metrics
+import ai_suspicion
 import notes
 
 ROOT = Path(__file__).parent
@@ -237,6 +238,7 @@ app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
 app.include_router(exam_badges.routes(student,budget))
 app.include_router(metrics.routes(student,teacher,budget))
+app.include_router(ai_suspicion.routes(student,teacher,budget))
 app.include_router(notes.routes(principal,budget))
 
 
