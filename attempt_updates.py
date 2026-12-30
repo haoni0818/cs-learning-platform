@@ -154,13 +154,22 @@ class AttemptUpdates:
         for scope in scopes:
             self.watchers[scope].add(signal)
 
-        def release():
+        # Starlette runs synchronous background callbacks in a worker thread.
+        # Keep registry checks and mutations on the same loop as subscribe().
+        async def release():
             for scope in scopes:
-                self.watchers[scope].discard(signal)
-                if not self.watchers[scope]:
+                signals = self.watchers.get(scope)
+                if signals is None:
+                    continue
+                signals.discard(signal)
+                if not signals:
                     self.watchers.pop(scope, None)
 
         async def events():
+            # Another request may have reclaimed this slot while the response
+            # headers were in flight. End the stream so the client reconnects.
+            if signal not in self.watchers.get(key, ()):
+                return
             signal.started = True
             try:
                 # Subscribe before the snapshot. A commit during the read sets the signal again.
@@ -185,7 +194,7 @@ class AttemptUpdates:
                     else:
                         yield b': keepalive\n\n'
             finally:
-                release()
+                await release()
 
         # Background release covers a response that is never iterated
         # (client gone before the first chunk); release() is idempotent.
