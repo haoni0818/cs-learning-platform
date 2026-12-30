@@ -18,7 +18,7 @@ window.StudyMarks = (() => {
       return {kind,id};
     }
     if (kind === 'practice' && ((valid(id,24) && valid(index,window.GuestRecall?.size?.(id)??(id===0||id===16?9:16))) ||
-        (networks?.skills.includes(id) && valid(index,4)))) {
+        (networks?.skills.includes(id) && valid(index,window.GuestNetworks?.variantCount?.(id)??4)))) {
       return {kind,id,index};
     }
     if (kind === 'warmup' && valid(id,8) && valid(index,4)) return {kind,id,index};

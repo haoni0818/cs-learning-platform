@@ -50,7 +50,11 @@
   const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) :
     id===0 || id===16 ? 9 : id===3||id===6 ? 24 : [1,2,5].includes(id) ? 20 : 16;
   function sameOperation(id,source,index){
-    if(id>=24||size(id)<=16)return true;
+    if(id>=24){
+      const kind=root.GuestNetworks?.traceKind?.(id,source);
+      return !kind||kind===root.GuestNetworks.traceKind(id,index);
+    }
+    if(size(id)<=16)return true;
     return source<16?index<16:Math.floor(source/4)===Math.floor(index/4);
   }
   const poolSize=(id,source)=>id>=24||size(id)<=16?size(id):source<16?16:4;
@@ -76,7 +80,7 @@
     const list = Array.isArray(row.used) && row.used.length < poolSize(id,row.sourceItem) ? row.used : [];
     const used = new Set(list.filter(i=>variant(id,i) && sameOperation(id,row.sourceItem,i) &&
       i!==row.sourceItem && i!==row.lastItem));
-    if (row.lastItem!==row.sourceItem) used.add(row.lastItem);
+    if (row.lastItem!==row.sourceItem&&sameOperation(id,row.sourceItem,row.lastItem)) used.add(row.lastItem);
     return [...used];
   }
 
@@ -193,7 +197,7 @@
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
     // A missed BCD decoding task must be checked by decoding again. The
-    // same distinction applies to signed registers of different widths.
+    // same distinction applies to register widths and stack vs queue traces.
     if(row&&row.due!==null&&count===size(id))
       choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
     // A three-item skill needs the original miss for the last independent

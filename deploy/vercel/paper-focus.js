@@ -138,7 +138,7 @@ window.PaperFocus=(()=>{
         (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
     const id=row.id;
     if(skill(id))return row.index<window.GuestRecall.size(id);
-    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
+    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<(window.GuestNetworks?.variantCount?.(id)??4);
     const extra=window.GuestTransfer?.items;
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
   }
