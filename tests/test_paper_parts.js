@@ -17,8 +17,30 @@ function positionHarness(){
   };
   const tab={crypto:require('node:crypto').webcrypto,sessionStorage};
   vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window:tab,TextEncoder});
-  return {places:tab.PaperParts.places,storage,sessionStorage};
+  return {places:tab.PaperParts.places,storage,sessionStorage,tab};
 }
+test('a verified teacher gap opens the printed subpart without replacing an explicit saved blank',async()=>{
+  const {places,storage,tab}=positionHarness();
+  const item={id:'9618_s25_12_q2',width:1429,height:1738,marks:7};
+  const draft={base:1,updated:'2026-04-01T01:00:00Z'};
+  const cursor=places('paper',draft);
+  const row={mark:6,comment:'Q2(b)(ii) 2/2\nQ2(c) 1/2 — Explain how this helps the display.'};
+  const position=cursor.forQuestion(3,item,row);
+  assert.equal(await position.get(),undefined);
+  vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8'),{window:tab});
+  if(!tab.PaperFocus.feedback){
+    // Older builds have no validated submark parser. Model its contract.
+    tab.PaperFocus={feedback:(id,mark,max,comment)=>comment===row.comment?
+      {lines:[{key:'bii',score:2,max:2},{key:'c',score:1,max:2}]}:undefined};
+  }
+  assert.deepEqual([...await position.get()],[3,0]);
+  assert.equal(await cursor.forQuestion(3,item,{mark:6,comment:'Q2(c) 0/2'}).get(),undefined);
+  assert.equal(await cursor.forQuestion(3,{...item,width:100},row).get(),undefined);
+  assert.equal(storage.size,0);
+  await position.set(2,1);
+  assert.deepEqual([...await places('paper',draft).forQuestion(3,item,row).get()],[2,1]);
+  assert.doesNotMatch([...storage.values()].join(''),/display|9618_|Q2/);
+});
 test('resume a specific blank only on the matching paper, account and saved draft',async()=>{
   const {places,storage}=positionHarness();
   const first={base:0,updated:'2026-04-01T01:00:00Z',answers:{q:'private answer'}};

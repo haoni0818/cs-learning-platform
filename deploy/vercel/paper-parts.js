@@ -251,6 +251,16 @@ window.PaperParts=(()=>{
       return [...new Uint8Array(data)].map(n=>n.toString(16).padStart(2,'0')).join('');
     }catch{return null;}
   }
+  // A review can suggest a starting position. Only explicit, validated
+  // submarks qualify, and a suggestion never becomes a saved cursor.
+  function reviewStart(item,row){
+    if(!row||!item||row.mark>=item.marks)return;
+    const result=window.PaperFocus?.feedback?.(item.id,row.mark,item.marks,row.comment);
+    const gap=result?.lines.find(line=>line.score<line.max);
+    if(!gap?.key)return;
+    const index=layout(item)?.findIndex(([tag,max])=>tag.replace(/[()]/g,'')===gap.key&&max===gap.max);
+    if(index>=0)return [index,0];
+  }
   // Each tab keeps only an opaque draft fingerprint and numeric positions.
   // A different account, paper or draft revision cannot reuse this record.
   function places(scope,draft){
@@ -297,10 +307,10 @@ window.PaperParts=(()=>{
         }
         return persist();
       },
-      forQuestion(n){
+      forQuestion(n,item,review){
         return {
           set(i,j){map.set(n,[i,j]);return persist();},
-          async get(){await loaded;return map.get(n);}
+          async get(){await loaded;return map.get(n)??reviewStart(item,review);}
         };
       }
     };
