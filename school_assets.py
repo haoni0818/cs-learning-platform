@@ -98,6 +98,8 @@ def render(html=None):
         html = PAGE.read_text("utf8")
     if mode() == "direct":
         return html
+    if "</head>" not in html:
+        raise ValueError("school.html asset tags not found; review the page template")
     css_name, _ = bundle_cached("css")
     js_name, _ = bundle_cached("js")
     tags = (f'<link rel="stylesheet" href="/ui/{css_name}">\n'

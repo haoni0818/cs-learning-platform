@@ -133,11 +133,12 @@ window.StudyMap=(()=>{
     find.setAttribute('aria-label','Search topics');
     const results=box(search,'sm-results');results.hidden=true;
     find.oninput=()=>{
-      const term=find.value.normalize('NFKC').trim().toLowerCase();
+      const term=find.value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ')
+        .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter $1');
       results.replaceChildren();results.hidden=!term;
       if(!term)return;
       for(const row of data.topics){
-        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)).normalize('NFKC').toLowerCase().includes(term))continue;
+        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(term))continue;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
@@ -170,7 +171,7 @@ window.StudyMap=(()=>{
       const desc=box(b,'sm-desc');
       add(desc,'strong','',title(t.topic));
       add(desc,'span','',t.status==='new'?t.questions.length+' exam questions':
-        t.status==='scheduled'?until(t.review.due_on)+'Review':status[t.status]);
+        t.status==='scheduled'?until(t.review.due_on)+' · Review':status[t.status]);
       if(current)icon(b,'chevron-right');
     });
     rail.onkeydown=e=>{

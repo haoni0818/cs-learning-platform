@@ -32,7 +32,7 @@ window.ExamBadges=(()=>{
   function labelFor(t){
     if(t.stage==='pending')return 'Awaiting mark';
     if(t.stage==='retry')return 'Correction needed';
-    if(t.level)return 'Earned'+medals[t.level-1];
+    if(t.level)return 'Earned · '+medals[t.level-1];
     if(t.missing_parts)return 'Missing part marks';
     return 'Not yet';
   }

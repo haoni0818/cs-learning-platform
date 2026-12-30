@@ -68,10 +68,14 @@ window.Revision=(()=>{
     const summary=node(dialog,'p','','quick-info');
     const list=section(dialog,'quick-list');
     function populate(){
-      const words=input.value.toLowerCase().normalize('NFKC').trim().split(/\s+/);
+      const norm=s=>s.normalize('NFKC').toLowerCase()
+        .replace(/第\s*0*(\d+)\s*章/g,'第$1章')
+        .replace(/\bch(?:apter)?\.?\s*0*(\d+)\b/g,'chapter$1')
+        .replace(/\bq0+(\d+)\b/g,'q$1');
+      const words=norm(input.value).trim().split(/\s+/).filter(Boolean);
       const found=bank.filter(q=>{
         const n=/Chapter (\d+)/.exec(q.topic)?.[1];
-        const line=[q.id,q.topic,en(q.topic),navigation.describe(q).label,'第'+n+'章',navigation.chapterTitle(n),'Paper '+q.paper].join(' ').toLowerCase();
+        const line=norm([q.id,q.topic,en(q.topic),navigation.describe(q).label,'第'+n+'章',navigation.chapterTitle(n),'Paper '+q.paper].join(' '));
         return words.every(word=>line.includes(word));
       });
       summary.textContent=found.length?'Matches · '+found.length+' · Press Enter to open the first':'No matches. Try a chapter or year.';
@@ -275,7 +279,7 @@ window.Revision=(()=>{
         last=null;
         markProgress();
         msg.classList.toggle('correct',result.correct);
-        msg.textContent=(result.correct?'Correct.':'Try again.')+result.feedback;
+        msg.textContent=(result.correct?'Correct.':'Try again.')+(result.feedback?' '+result.feedback:'');
         const nextLevel=result.understanding?.chapters?.[0]?.percent;
         if(result.correct && nextLevel>previousLevel){
           const reward=node(msg,'span','Chapter 1 · '+previousLevel+'% → '+nextLevel+'%','progress-reward');
