@@ -45,15 +45,15 @@ window.WeeklyTargets=(()=>{
     if(!row)return [];
     const bank=window.GuestNetworks;
     return row.slice(1).map(([id,...indices])=>{
-      // A programming skill can include several distinct operations. Only
-      // expand each approved example to its partner in the installed bank.
-      if(course==='g12'){
-        const pairs=indices.map(i=>bank?.programmingPair?.(id,i));
-        for(const i of pairs)if(Number.isInteger(i)&&i>=0&&!indices.includes(i))indices.push(i);
-      }
       // Chapter 1 comes from bank.json, other chapters from the installed bank.
       if(id>=24&&bank?.variantCount){
         const count=bank.variantCount(id);
+        // One skill can contain different operations. Expand only those
+        // explicitly assessed by this particular homework question.
+        if(course==='g12'&&bank.programmingOperation){
+          const allowed=new Set(indices);
+          for(let i=4;i<count;i++)if(allowed.has(bank.programmingOperation(id,i)))indices.push(i);
+        }
         // The eight-item ADT bank appends two stack then two queue traces.
         // Check each skill independently so an older bank keeps its own IDs.
         if(count===8&&id>=232&&id<=234){

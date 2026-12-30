@@ -74,8 +74,12 @@ test('each variant exists in the built Daily bank and tests the selected operati
     assert(groups.length,key);
     const expected=T.targets(course,key);
     for(const group of expected){
-      if(window.GuestNetworks.variantCount(group.id)!==8)continue;
-      if(course==='g12'&&window.GuestNetworks.programmingPair)group.indices.push(...group.indices.map(i=>i+4));
+      const count=window.GuestNetworks.variantCount(group.id);
+      if(course==='g12'&&window.GuestNetworks.programmingOperation){
+        const first=group.indices.slice();
+        for(let i=4;i<count;i++)if(first.includes(i%4))group.indices.push(i);
+      }
+      if(count!==8)continue;
       if(key==='stack1')group.indices.push(4,5);
       if(key==='fifo1')group.indices.push(6,7);
     }
@@ -84,8 +88,13 @@ test('each variant exists in the built Daily bank and tests the selected operati
       const topic=Math.floor(id/4);
       assert.equal(window.GuestNetworks.notesChapter(null,topic),course==='g12'?20:key==='signed1'?1:10);
       for(const index of indices){
-        const {prompt}=topics[topic].skills[id%4].items[index];
+        const {prompt,parallelOf}=topics[topic].skills[id%4].items[index];
         assert.notEqual(prompt,C.get(course,key).prompt);
+        if(course==='g12'&&index>=8){
+          assert.equal(parallelOf,index%4);
+          assert(T.targets(course,key).some(t=>t.id===id&&t.indices.includes(parallelOf)));
+          continue;
+        }
         if(key==='signed1'){
           assert.match(prompt,/two.s complement/i);
           assert(!used.has(prompt.match(/\b[01]{8}\b/)[0]));
@@ -109,17 +118,17 @@ test('only a registered parallel example extends a G12 homework operation',()=>{
     objects1:[84,2],'py-counter':[84,2],'py-aggregation':[84,3],
     'py-constructor':[85,0],limits1:[86,3]
   };
-  window.GuestNetworks={variantCount:()=>8};
+  window.GuestNetworks={variantCount:()=>16};
   for(const [key,row] of Object.entries(originals))assert.deepEqual(groups(key),[row]);
-  window.GuestNetworks.programmingPair=(id,i)=>{
+  window.GuestNetworks.programmingOperation=(id,i)=>{
     assert([84,85,86].includes(id));
-    return i<4?i+4:i-4;
+    return i%4;
   };
   for(const [key,[id,...indices]] of Object.entries(originals)){
-    assert.deepEqual(groups(key),[[id,...indices,...indices.map(i=>i+4)]],key);
+    assert.deepEqual(groups(key),[[id,...[0,4,8,12].flatMap(n=>indices.map(i=>i+n))]],key);
   }
   assert.deepEqual(Array.from(window.WeeklyTargets.targets('g11','signed1')[0].indices),[6,10,11,12,15]);
-  window.GuestNetworks.programmingPair=(id,i)=>id===86&&i===1?5:undefined;
+  window.GuestNetworks.programmingOperation=(id,i)=>id===86&&i===5?1:undefined;
   assert.deepEqual(groups('py-setter'),[[86,0,1,2,3,5]]);
   assert.deepEqual(groups('limits1'),[[86,3]]);
   window.GuestNetworks.variantCount=()=>4;
