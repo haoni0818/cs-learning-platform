@@ -100,4 +100,5 @@ def render():
         pages={'student':student(site),'teacher':teacher(site),'notes':page_links((site/'notes.html').read_text(encoding='utf-8')),'park':page_links((site/'park-sample.html').read_text(encoding='utf-8'))}
         return (here/'desk-preview.html').read_text(encoding='utf-8').replace('/* PAGES */',json.dumps({k:encode(v.encode()) for k,v in pages.items()}))
 if __name__=='__main__':
+    if len(sys.argv)!=2:raise SystemExit('Usage: python scripts/preview_desk.py <output.html>')
     Path(sys.argv[1]).write_text(render(),encoding='utf8')
