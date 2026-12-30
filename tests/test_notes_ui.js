@@ -75,16 +75,40 @@ test('retrieval checks get attempt-first reveal controls like cards', async () =
   await reveals[1].onclick();
   assert.equal(calls.length, 0);
   assert.match(inputs[1].placeholder, /Write something first/);
-  // One character is below the server minimum too.
-  inputs[0].value = 'x';
+  inputs[0].value = '   ';
   await reveals[0].onclick();
   assert.equal(calls.length, 0);
 
-  inputs[1].value = 'my retrieval attempt';
+  // Both a Boolean expression and a truth-table entry can be one character.
+  inputs[0].value = ' A ';
+  await reveals[0].onclick();
+  inputs[1].value = '0';
   await reveals[1].onclick();
-  assert.equal(JSON.stringify(calls), JSON.stringify([['/v1/notes/15/reveal', 'POST',
-    { card_id: 'check-2-1', attempt: 'my retrieval attempt' }]]));
+  assert.equal(JSON.stringify(calls), JSON.stringify([
+    ['/v1/notes/15/reveal', 'POST', { card_id: 'ch15-s2-1', attempt: 'A' }],
+    ['/v1/notes/15/reveal', 'POST', { card_id: 'check-2-1', attempt: '0' }]]));
   assert.match(host.textContent, /Model answer text/);
+});
+
+test('AS practice follows the selected section without guessing a previous topic',()=>{
+  const window={},host=new El('div'),chosen=[];
+  vm.runInNewContext(fs.readFileSync('web/school-ui/notes.js','utf8'),{window});
+  const sections=['Images','Sound','Multimedia'].map((title,i)=>({
+    title,number:i+1,syllabus:'1.2',must_know:[],body:[],cards:[],examples:[],checks:[]
+  }));
+  const topics=[{id:'img',label:'Images',state:'Learning'},{id:'wav',label:'Sound',state:'Mastered'}];
+  const page=window.TopicNotes.render(host,{chapter:1,sections},{
+    add,button,topics,initialTopic:'wav',onPractice:(section,id)=>chosen.push([section.title,id])
+  });
+  assert.match(byClass(host,'tn-focus')[0].textContent,/Mastered/);
+  byClass(host,'tn-practice')[0].onclick();
+  page.show(sections[0]);
+  byClass(host,'tn-practice').at(-1).onclick();
+  page.show(sections[2]);
+  const go=byClass(host,'tn-practice')[0],select=byClass(host,'form-select')[0];
+  assert.ok(go.disabled);
+  select.value='wav';select.onchange();go.onclick();
+  assert.deepEqual(chosen,[['Sound','wav'],['Images','img'],['Multimedia','wav']]);
 });
 
 test('paper filter show(chapter, section) preselects and clears stale filters', () => {

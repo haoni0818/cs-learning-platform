@@ -59,7 +59,8 @@ def grading_context(record, *, with_images=True):
                 raise ValueError("Invalid grading evidence")
             images.append(image)
         return {key: data[key] for key in ("prompt", "rubric", "max_marks", "parts")} | {"images": images}
-    except (OSError, KeyError, TypeError, IndexError, UnicodeError) as error:
+    except (OSError, KeyError, TypeError, IndexError, UnicodeError,
+            AttributeError, RecursionError) as error:
         raise ValueError("Approved grading context unavailable") from error
 
 

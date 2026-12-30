@@ -312,7 +312,7 @@ window.ChapterClass=(()=>{
           }
         }finally{
           submitting=false;
-          for(const b of dlg.querySelectorAll('.cc-tab,.cc-actions button'))b.disabled=false;
+          for(const b of dlg.querySelectorAll('.cc-tab,.cc-actions button,.cc-pick input'))b.disabled=false;
         }
         if(!active()||(!result&&!conflict))return;
         editing=false;last='';epoch++;

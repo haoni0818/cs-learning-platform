@@ -30,9 +30,10 @@ dialog.dh-dialog{
 .dh-day strong{font-size:14px;font-weight:680;color:var(--ink);white-space:nowrap}
 .dh-dialog .dh-day[aria-pressed=true],.dh-dialog .dh-day[aria-pressed=true]:hover{background:var(--green);color:#fff}
 .dh-day[aria-pressed=true] strong{color:inherit}
-.dh-dialog .dh-day[aria-pressed=true]:focus-visible{outline-color:#ffe9a8}
+.dh-dialog .dh-day[aria-pressed=true]:focus-visible{outline-color:#0b6e4f}
 .dh-body{padding:16px var(--edge) 22px;background:#f6faf8;overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .dh-body:focus,.dh-version:focus{outline:none}
+.dh-body:focus-visible,.dh-version:focus-visible{outline:3px solid #2b7a5f;outline-offset:-3px}
 .dh-count{justify-content:space-between;gap:10px;margin-bottom:12px;font-size:14px}
 .dh-count span,.dh-skill small{color:var(--muted);font-size:13px}
 .dh-empty{padding:24px 10px;text-align:center;color:var(--muted)}
@@ -74,7 +75,7 @@ dialog.dh-dialog{
 .dh-foot{padding:13px var(--edge) max(20px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .dh-dialog .dh-main{width:100%;padding:12px 14px;min-height:46px;border-radius:14px;background:var(--green);color:white;box-shadow:0 3px #064d3d;font-size:15px;font-weight:690}
 .dh-dialog .dh-main:hover{background:#075d47}
-.dh-dialog .dh-main:focus-visible{outline-color:#ffe9a8}
+.dh-dialog .dh-main:focus-visible{outline-color:#0b6e4f}
 @media(max-width:602px){.dh-day-list{--dh-cols:6}}
 @media(max-width:480px){.dh-day-list{--dh-cols:5}}
 @media(max-width:410px){.dh-day-list{--dh-cols:4}}

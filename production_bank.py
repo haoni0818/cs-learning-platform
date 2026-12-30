@@ -70,7 +70,8 @@ async def query_bank(method, *args, **kwargs):
         return result
     try:
         return await run_in_threadpool(read)
-    except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError):
+    except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError,
+            TypeError, AttributeError, IndexError, RecursionError):
         raise HTTPException(503, "Question catalogue unavailable") from None
 
 
@@ -126,7 +127,7 @@ def make_bank_router(teacher_dependency, student_dependency=None):
     @router.get(prefix, dependencies=teacher_only)
     async def catalogue(paper: int | None = Query(None, ge=1, le=4),
                         task_type: str | None = Query(None, max_length=80),
-                        limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+                        limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0, le=2147483647)):
         return await query_bank("list_questions", paper=paper, task_type=task_type, limit=limit, offset=offset)
 
     @router.get(prefix + "/{question_id}", dependencies=teacher_only)

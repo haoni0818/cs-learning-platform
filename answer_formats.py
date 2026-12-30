@@ -35,7 +35,7 @@ def normalize(cfg,payload):
     for node in nodes:
         if not isinstance(node,dict) or set(node)!={'id','type','label','x','y'}:raise ValueError('Invalid node')
         i,t,l,x,y=(node[k] for k in ('id','type','label','x','y'))
-        if type(i) is not int or not 1<=i<=9999 or i in ids or t not in cfg['node_types'] or not isinstance(l,str) or len(l)>40 or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=1 for v in (x,y)):raise ValueError('Invalid node')
+        if type(i) is not int or not 1<=i<=9999 or i in ids or t not in cfg['node_types'] or not isinstance(l,str) or len(l)>40 or any(type(v) not in (int,float) or not 0<=v<=1 or not math.isfinite(v) for v in (x,y)):raise ValueError('Invalid node')
         ids.add(i);lines.append(f'Node {i}: {t}, {json.dumps(l,ensure_ascii=False)}, position ({x:.3f}, {y:.3f})')
     seen=set();connector=' -> ' if cfg['directed'] else ' -- '
     for edge in edges:

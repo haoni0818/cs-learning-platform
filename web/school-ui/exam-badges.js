@@ -32,7 +32,7 @@ window.ExamBadges=(()=>{
   function labelFor(t){
     if(t.stage==='pending')return 'Awaiting mark';
     if(t.stage==='retry')return 'Correction needed';
-    if(t.level)return 'Earned'+medals[t.level-1];
+    if(t.level)return 'Earned · '+medals[t.level-1];
     if(t.missing_parts)return 'Missing part marks';
     return 'Not yet';
   }
@@ -151,7 +151,7 @@ window.ExamBadges=(()=>{
       const circle=add(step,'b');
       if(earned)icon(circle,'check');else circle.textContent=empty?'–':String(i+1);
       add(step,'span','',item);
-      step.setAttribute('aria-label',item+', '+(earned?'Earned':empty?'More questions needed':'Not yet'));
+      step.setAttribute('role','img');step.setAttribute('aria-label',item+', '+(earned?'Earned':empty?'More questions needed':'Not yet'));
     });
     add(left,'p','eb-message',message(t));
     if(t.target){
