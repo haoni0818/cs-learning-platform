@@ -72,6 +72,21 @@ test('Continue finds a missing subpart before a later blank and still allows exp
   assert.equal(ready.get('Continue · Q3'),undefined);
 });
 
+test('saving a ready Python answer retains the most recent unfinished written question',async()=>{
+  const tab=await fixture();
+  tab.window.CodeCoach={create:()=>({}),bindEditor(){}};
+  for(const [i,text] of [[2,'(a) First'],[3,'(a) Last'],[0,'class Book: pass']]){
+    tab.get((i+1)+'. '+tab.window.G12Week.items[i].title).onclick();
+    tab.edit(text);
+    tab.get('All questions').onclick();
+    if(i===0)assert.ok(tab.get('Continue · Q4'));
+    await settle();
+  }
+  const reopened=await fixture(tab.store,tab.server);
+  assert.ok(reopened.get('Continue · Q4'));
+  assert.equal(tab.server.draft.answers.book,'class Book: pass');
+});
+
 test('Only the same tab, site, account, version and saved draft can resume the last unfinished edit',async()=>{
   const tab=await fixture(),{store,server,code,window}=tab;
   for(const i of [2,3]){
