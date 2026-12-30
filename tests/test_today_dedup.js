@@ -87,7 +87,10 @@ test('parity: school verification carries lag, guest homework joins planner',()=
 });
 
 test('Today gives current weekly work priority in both response orders and keeps Week 1 reachable',()=>{
-  const main=guest.slice(guest.indexOf('let todayPrimary='),guest.indexOf('completedLinks(today,done,planToday);'));
+  const start=guest.indexOf('let todayPrimary=');
+  const end=guest.indexOf('completedLinks(',start);
+  assert.ok(start>=0&&end>start,'Today planner must run before the completed-work links');
+  const main=guest.slice(start,end);
   for(const order of [['week1','weekly'],['weekly','week1']]){
     const window={};vm.runInNewContext(engine,{window});
     window.TodayTask.render=()=>({dataset:{},isConnected:true,contains:()=>false,replaceWith(){}});
