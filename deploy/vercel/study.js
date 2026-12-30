@@ -700,6 +700,7 @@
       label.htmlFor='recall-output';
       outputBox=add(turn,'textarea','output-box');
       outputBox.id='recall-output';outputBox.rows=3;outputBox.maxLength=500;
+      outputBox.autocomplete='off';
       outputBox.placeholder='Type what you remember. It is not saved or marked.';
       outputBox.setAttribute('aria-describedby','recall-front recall-first');
     }
@@ -719,7 +720,7 @@
         attempt=outputBox.value;
         const produced=window.GuestCards.checkOutput(card,attempt).produced;
         for(const choice of choices.children)choice.disabled=!produced;
-        note.textContent=produced?'Now pick how sure you are.':'Write something first, then pick how sure you are.';
+        note.textContent=produced?'Now pick how sure you are.':'Answer in your own words. A short answer is fine.';
       };
       // Honest no-recall is a decision, not a passive flip: it reveals as
       // a Guess so the confidence tally stays truthful.

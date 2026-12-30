@@ -384,14 +384,23 @@
     const terms = outputTerms(card);
     return terms.length >= 3 ? {reason, terms} : null;
   }
+  // Compare the whole prompt, not its keywords. A valid short answer can
+  // reuse words in the question or use none of the wording on the back.
+  const attemptWords = text => typeof text === 'string'
+    ? text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [] : [];
   function checkOutput(card, text) {
+    const words = attemptWords(text);
+    if (!words.length || words.join(' ') === attemptWords(card?.front).join(' ')) {
+      return {matched:[], produced:false};
+    }
+    // A number, abbreviation or single logical operator can be an answer.
+    // Vocabulary overlap is a comparison aid only, independent of this gate.
+    const produced = words.some(w => !stopwords.has(w) && w !== 'dunno' && w !== 'idk') ||
+      (words.length === 1 && ['and','or','not','yes','no','both','one','two'].includes(words[0]));
     const terms = outputTerms(card);
     const written = new Set(tokens(text).map(stem));
     const matched = terms.filter(t => written.has(stem(t)));
-    const words = new Set(contentWords(text).map(stem));
-    // Production means a real attempt: one matched key term, or at least
-    // two distinct content words. Correctness is never decided here.
-    return {matched, produced: matched.length > 0 || words.size >= 2};
+    return {matched, produced};
   }
 
   root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar,

@@ -198,6 +198,21 @@ test('checking an attempt reports matched terms but never judges it wrong', () =
   }
 });
 
+test('a short paraphrase unlocks confidence, but copying the front does not', () => {
+  const {checkOutput, forcedOutput} = browser.GuestCards;
+  const card = {front:'When does AND return TRUE?',
+    back:'AND returns TRUE only if both conditions are TRUE. It returns FALSE in every other case.'};
+  assert.ok(forcedOutput({cards:{2:false}}, 2, 10, card));
+  for (const text of ['when both are true', 'both high', '11', 'AND', 'A and B']) {
+    assert.deepEqual(copy(checkOutput(card, text)), {matched:[], produced:true}, text);
+  }
+  for (const text of [card.front, ' WHEN does  and\nreturn true ', '“When does AND return TRUE?”', '...']) {
+    assert.deepEqual(copy(checkOutput(card, text)), {matched:[], produced:false}, text);
+  }
+  // A different answer is still an attempt. The student compares it on the back.
+  assert.deepEqual(copy(checkOutput(card, 'both false')), {matched:['false'], produced:true});
+});
+
 test('forced output reads state only: no schedule, tally or text is stored', () => {
   const {record, forcedOutput, checkOutput} = browser.GuestCards;
   const card = {front:'What does a bitmap header store?',
