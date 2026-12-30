@@ -94,3 +94,5 @@ body:has(#community:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:emp
  .cp-counter span{font-size:12px}
  .cp-bar .co-sub{font-size:12px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.cp-search input{font-size:16px}}

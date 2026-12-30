@@ -64,9 +64,6 @@
   box-shadow:0 3px 0 var(--pf-deep);cursor:pointer;transition:transform .1s,box-shadow .1s}
 .pf-answer-btn:hover{transform:translateY(-1px)}
 .pf-answer-btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--pf-deep)}
-.pf-answer-box{display:none;margin-top:14px}
-.pf-answer-box.open{display:block}
-.pf-ans-label{font-size:12px;font-weight:700;color:var(--pf-muted);display:block;margin-bottom:6px}
 
 .pf-empty{padding:36px 20px;text-align:center;color:var(--pf-muted);background:var(--pf-soft);
   border:1px dashed var(--pf-line);border-radius:16px}

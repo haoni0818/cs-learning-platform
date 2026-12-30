@@ -197,6 +197,7 @@ window.SchoolNavigation = (() => {
       text(button,'strong',activeSet ? q.practiceTitle : q.label);
       text(button,'small',activeSet ? q.label+' · '+q.max_marks+' marks' : window.CSEnglish.text(q.topic));
       const icon = text(button,'i','');
+      icon.setAttribute('aria-hidden','true');
       button.addEventListener('click',()=>go(q.id));
       elements.set(q.id,{button,icon});
     }
@@ -496,7 +497,7 @@ window.SchoolNavigation = (() => {
       text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB'));
       if (unread.has(row.id)||newMarks.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
-      text(button,'i','').className='ti ti-chevron-right';
+      const chevron=text(button,'i','');chevron.className='ti ti-chevron-right';chevron.setAttribute('aria-hidden','true');
       button.addEventListener('click',()=>{
         if(busy)return;
         if(location.hash==='#answers')history.pushState({...history.state,csAnswers:true},'','#papers/'+id);
@@ -527,6 +528,7 @@ window.SchoolNavigation = (() => {
       width=Math.max(42,Math.min(value,max));
       grab.setAttribute('aria-valuemax',max);
       grab.setAttribute('aria-valuenow',Math.round(width));
+      grab.setAttribute('aria-valuetext',Math.round(width)+'% question width');
       area.style.setProperty('--scan-width',width+'%');
     }
     grab.addEventListener('pointerdown',e=>grab.setPointerCapture(e.pointerId));

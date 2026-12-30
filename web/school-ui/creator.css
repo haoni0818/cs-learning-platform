@@ -130,3 +130,5 @@
  .cs-compose .co-form .co-consent{font-size:13px}
  .cs-compose .co-form .co-field{padding:10px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.cs-search input{font-size:16px}}

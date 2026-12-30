@@ -208,7 +208,7 @@
   <div id="study" hidden>
     <div id="drawer-mask" hidden></div>
     <aside id="navigator" aria-label="Question picker">
-      <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock" aria-hidden="true"></i> Timed</button><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list"><i class="ti ti-layout-sidebar-left-collapse" aria-hidden="true"></i></button></div>
+      <div class="nav-heading"><h2>Questions</h2><button type="button" id="timed-entry" aria-haspopup="dialog"><i class="ti ti-clock" aria-hidden="true"></i> Timed</button><button class="icon-btn" id="collapse" aria-label="Hide question list" title="Hide question list" aria-controls="navigator"><i class="ti ti-layout-sidebar-left-collapse" aria-hidden="true"></i></button></div>
       <button id="flagged-only" type="button" class="flag-list" aria-pressed="false" aria-controls="question-list" hidden>
         <i class="ti ti-flag" aria-hidden="true"></i> Flagged <span class="flag-count"></span>
       </button>
@@ -235,7 +235,7 @@
     </aside>
     <div id="desk">
       <div class="desk-heading">
-        <button class="icon-btn reveal" id="expand" title="Show questions" aria-label="Show questions"><i class="ti ti-layout-sidebar-left-expand" aria-hidden="true"></i></button>
+        <button class="icon-btn reveal" id="expand" title="Show questions" aria-label="Show questions" aria-expanded="false" aria-controls="navigator"><i class="ti ti-layout-sidebar-left-expand" aria-hidden="true"></i></button>
         <div class="paper-meta">
           <span class="eyebrow" id="series"></span>
           <h1 id="title"></h1>

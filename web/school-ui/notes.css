@@ -23,7 +23,6 @@
 .tn-attempt{width:100%;box-sizing:border-box;min-height:56px;font:inherit;border:1px solid var(--border,#d8e2dc);border-radius:8px;padding:8px;margin:6px 0}
 .tn-reveal{font:inherit;font-weight:600;background:none;border:1px solid #0b6e4f;color:#0b6e4f;border-radius:8px;padding:7px 14px;cursor:pointer}
 .tn-answer{background:#eef7f2;border-radius:8px;padding:10px 12px}
-.tn-retrieval{color:var(--muted,#5a6b62)}
 button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid var(--accent,#0b6e4f);outline-offset:2px}
 .tn-layer-note{color:var(--muted,#5a6b62);font-size:.9em;margin:0 0 10px}
 .tn-blank{color:var(--muted,#5a6b62);letter-spacing:.02em}
