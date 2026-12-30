@@ -189,7 +189,7 @@ async function ui(db,who,DateType=Date,options={}){
   const {window}=user.ctx;
   Object.assign(window,{confirm:()=>true,addEventListener(){},removeEventListener(){}});
   vm.runInContext(read('weekly-examples'),user.ctx);
-  for(const module of ['oop-tasks','weekly-python',...(who===3?['weekly-bank','weekly-code-bank']:['code-coach','weekly-editor'])])
+  for(const module of ['oop-tasks','weekly-python','weekly-paper4',...(who===3?['weekly-bank','weekly-code-bank']:['code-coach','weekly-editor'])])
     vm.runInContext(read(module),user.ctx);
   vm.runInContext(read(who===3?'weekly-variants':'weekly-practice'),user.ctx);
   if(who===3)vm.runInContext(read('verification-priority'),user.ctx);
@@ -1664,7 +1664,7 @@ test('a submitted weekly program can open on a new device without replacing work
     await settle();return buttons();
   }
   const first=await show();
-  assert.equal(first.length,1);assert.equal(cache.size,0);
+  assert.equal(first.length,2);assert.equal(cache.size,0);
   const reads=db.log.length;
   first[0].click();
   assert.deepEqual(opened,['constructor']);
@@ -1673,9 +1673,21 @@ test('a submitted weekly program can open on a new device without replacing work
   assert.equal(progress.read(task).checked,undefined);
   assert.equal(progress.read(task).best,0);
   assert.equal(db.log.length,reads);
+  const counter=p.window.OOPTasks.find(t=>t.id==='counter');
+  assert.ok(counter.weeklyOnly);
+  const again=await show(),beforeOpen=db.log.length;
+  again[1].click();
+  assert.equal(db.log.length,beforeOpen);
+  assert.deepEqual(opened,['constructor','counter']);
+  assert.equal(progress.read(counter).source,work[1]);
+  assert.equal(progress.read(counter).checked,undefined);
+  assert.equal(progress.read(task).source,work[0]);
+  // A different local copy takes precedence over a previously viewed answer.
+  cache.set('learner:python:v1:counter',JSON.stringify({source:'print(45)'}));
   const key='learner:python:v1:constructor',stale=(await show())[0];
   cache.set(key,JSON.stringify({source:'print(99)'}));
-  stale.click();assert.equal(opened.length,1);
+  stale.click();assert.equal(opened.length,2);
+  assert.equal(progress.read(counter).source,'print(45)');
   assert.equal(progress.read(task).source,'print(99)');
   for(const saved of [{source:''},{source:task.starter},{source:work[0],anchor:{key:'g12-week-1',source:work[0]}}]){
     cache.set(key,JSON.stringify(saved));assert.equal((await show()).length,0);
@@ -1690,6 +1702,7 @@ test('teacher sees Paper 4 continuity only for the exact practice tasks',async()
   const t=await ui(fixture(),3);
   await t.click('G12');await t.click('Python tasks');
   const linked=new Set(t.window.OOPTasks.map(task=>task.id));
+  assert.equal(linked.size,13);
   for(const item of t.window.WeeklyCodeBank.list('g12')){
     t.change('select',0,item.key);
     assert.equal(t.contains('Matches Paper 4 practice'),linked.has(item.task.id),item.key);
@@ -1705,7 +1718,9 @@ test('teacher sees Paper 4 continuity only for the exact practice tasks',async()
   assert.ok(t.contains('Students can resume'));
   const alternate=t.window.WeeklyCodeBank.get('g12','py-bookmark').prompt;
   t.change('textarea',0,alternate);
-  assert.ok(t.contains('local checks')&&!t.contains('Students can resume'));
+  assert.ok(t.contains('local checks')&&t.contains('Students can resume'));
+  t.change('textarea',0,alternate+' Include a new rule.');
+  assert.ok(!t.contains('Students can resume'));
   const other=await ui(fixture(),3);
   await other.click('New assignment');
   other.change('textarea',0,prompt);other.change('textarea',2,prompt);
