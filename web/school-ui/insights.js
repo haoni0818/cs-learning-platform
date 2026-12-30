@@ -3,8 +3,8 @@
 // Keep historical subparts, tracker judgements and exam scores separate.
 window.Insights=(()=>{
   const en=value=>window.CSEnglish?.text(value)??value;
-  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',transfer:'New questions',tasks:'Follow-ups'};
-  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',transfer:'Checks on new questions',tasks:'Follow-up practice'};
+  const titles={tracking:'Topics',history:'Past work',questions:'Exam marks',daily:'Daily',verification:'Verification',transfer:'New questions',chat:'Worth a chat',tasks:'Follow-ups'};
+  const heading={tracking:'Topic mastery',history:'Past work to revisit',questions:'Marks and corrections',daily:'AS daily challenge',verification:'Independent checks',transfer:'Checks on new questions',chat:'Worth a chat',tasks:'Follow-up practice'};
   const guides={
     tracking:'Topics from earlier assessments, ordered by students needing review. Select a row for individual results.',
     history:'Only matched question parts are shown. Orange indicates lost marks. Do not add part marks to estimate a full score.',
@@ -12,6 +12,7 @@ window.Insights=(()=>{
     daily:'Latest day per topic. A later pass means a first-try pass after an earlier miss within 30 days. The questions may cover different skills.',
     verification:'Mistakes from daily, chapter and paper work are checked again, unassisted, in a later week. Only a failed check or one left undone past its week needs you; everything else stays folded away.',
     transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
+    chat:'Possibility hints only — never proof, never shown to students, and nothing is automatic. Each hint lists its reasons; judge it against what you know of the student. A short chat or an independent check settles it.',
     tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
   const levels={'Needs Review':['risk','Needs review'],Developing:['mid','Developing'],Secure:['ok','Secure'],'Not Assessed':['none','Not assessed']};
@@ -19,11 +20,13 @@ window.Insights=(()=>{
   let previous='',topicKey='',tab='tracking',filter='',learner='',limit=12,bank=null,studentBank=null,studentSig='',studentOpen=false;
   let transferData=null,transferRequest=0,transferError=false;
   let queueData=null,queueRequest=0,queueError=false,queueLoading=false;
+  let chatData=null,chatRequest=0,chatError=false,chatLoading=false;
   let showTopics=false,briefHost=null,briefSignature='';
   const briefing=()=>tab==='daily'&&!showTopics&&!!(window.DailyBrief&&window.ClassScreen);
   const dailyReviewURL='/v1/teacher/daily-review';
   const transferURL='/v1/teacher/transfer';
   const queueURL='/v1/teacher/verification-queue';
+  const chatURL='/v1/teacher/ai-suspicion';
   const node=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;
     if(value!=null)n.textContent=value;p.append(n);return n;
@@ -73,6 +76,7 @@ window.Insights=(()=>{
       if(location.hash==='#insights'&&!leaving)open();
       if(location.hash==='#transfer'&&!leaving)open('transfer');
       if(location.hash==='#verification'&&!leaving)open('verification');
+      if(location.hash==='#worth-a-chat'&&!leaving)open('chat');
       if(location.hash==='#daily-review'&&!leaving)open('daily');
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!page.hidden&&!dialog.open)load(true);});
@@ -86,13 +90,15 @@ window.Insights=(()=>{
     previous='';report=null;assignments=[];impact=null;
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
+    chatRequest++;chatData=null;chatError=false;chatLoading=false;
     body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
   }
   function open(section){
     if(!teacher||!page||leaving||el('navigator').inert)return;
-    if(section==='transfer'||section==='daily'||section==='verification'){
+    if(section==='transfer'||section==='daily'||section==='verification'||section==='chat'){
       clearBrief();showTopics=false;transferRequest++;queueRequest++;
       queueData=null;queueError=false;queueLoading=false;
+      chatRequest++;chatData=null;chatError=false;chatLoading=false;
       tab=section;topicKey='';filter='';learner='';limit=12;page.scrollTop=0;
     }
     window.Materials?.hide();window.Community?.hide();
@@ -109,6 +115,7 @@ window.Insights=(()=>{
     if(briefing())return loadBrief(run);
     if(soft&&tab==='transfer'&&report)loadTransfer();
     if(soft&&tab==='verification'&&report)loadQueue();
+    if(soft&&tab==='chat'&&report)loadChat();
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
@@ -123,6 +130,7 @@ window.Insights=(()=>{
       draw();if(soft)page.scrollTop=scroll;
       if(tab==='transfer'&&(first||!soft))loadTransfer();
       if(tab==='verification'&&(first||!soft))loadQueue();
+      if(tab==='chat'&&(first||!soft))loadChat();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
@@ -184,7 +192,7 @@ window.Insights=(()=>{
     }
   }
   function rememberSection(){
-    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':'#insights';
+    const target=tab==='daily'?'#daily-review':tab==='transfer'?'#transfer':tab==='verification'?'#verification':tab==='chat'?'#worth-a-chat':'#insights';
     if(location.hash!==target)history.replaceState(history.state,'',target);
   }
   function change(k,topics=false){
@@ -192,6 +200,7 @@ window.Insights=(()=>{
     if(wasBrief)clearBrief();
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
+    chatRequest++;chatData=null;chatError=false;chatLoading=false;
     tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
     rememberSection();
     if(briefing())return load();
@@ -204,6 +213,7 @@ window.Insights=(()=>{
     if(wasBrief)load(true);
     else if(tab==='transfer')loadTransfer();
     else if(tab==='verification')loadQueue();
+    else if(tab==='chat')loadChat();
   }
   async function loadTransfer(){
     if(!report?.members.length)return;
@@ -314,6 +324,81 @@ window.Insights=(()=>{
       queueRows(fold,group);
     }
   }
+  async function loadChat(){
+    if(!report?.members.length||chatLoading)return;
+    chatLoading=true;
+    const run=++chatRequest;
+    const current=()=>run===chatRequest&&tab==='chat'&&report&&!leaving&&!page.hidden&&!dialog.open;
+    try{
+      const next=await api(chatURL);
+      if(!current()||JSON.stringify(next)===JSON.stringify(chatData))return;
+      chatData=next;chatError=false;
+    }catch{
+      if(!current()||chatError)return;
+      chatData=null;chatError=true;
+    }finally{if(run===chatRequest)chatLoading=false;}
+    draw();
+  }
+  // Possibility hints, grouped by student name and never ranked by score
+  // or count. Unknown levels/views and malformed rows are dropped, so a
+  // bad payload shows less, never something invented.
+  const chatLevels={low:['none','Low possibility'],medium:['mid','Medium possibility'],
+    high:['risk','High possibility']};
+  function chatGroups(rows,members,only=''){
+    const names=new Map((members||[]).map(m=>[m.view,m.name]));
+    const students=new Map();
+    for(const row of rows||[]){
+      if(!names.has(row?.view)||!Object.hasOwn(chatLevels,row.level))continue;
+      if(only&&row.view!==only)continue;
+      if(!students.has(row.view))
+        students.set(row.view,{view:row.view,name:names.get(row.view),items:[]});
+      students.get(row.view).items.push(row);
+    }
+    const groups=[...students.values()]
+      .sort((a,b)=>a.name.localeCompare(b.name,'en-GB'));
+    for(const student of groups)
+      student.items.sort((a,b)=>String(b.day||'').localeCompare(String(a.day||''))||
+        String(a.label||'').localeCompare(String(b.label||''),'en-GB'));
+    return groups;
+  }
+  function chatPanel(){
+    if(chatError){
+      const failure=box(body,'ix-empty');
+      node(failure,'p','','Possibility hints could not load. Other reports are available.');
+      btn(failure,'Retry',()=>{chatError=false;draw();loadChat();},'ix-quiet','refresh');return;
+    }
+    if(!chatData){
+      node(body,'p','ix-sub','Checking possibility hints…').setAttribute('role','status');return;
+    }
+    if(!chatData.enabled){
+      empty(body,'Not switched on. Hints stay off until the privacy review approves collection; nothing is being recorded.');
+      return;
+    }
+    const groups=chatGroups(chatData.rows,report.members,learner);
+    if(!groups.length){
+      empty(body,'Nothing to look at. Weak signals are never shown, so an empty list is the normal state.');
+      return;
+    }
+    node(body,'p','ix-sub','Shanghai date '+chatData.day+
+      ' · Hints expire after 90 days.');
+    for(const student of groups){
+      const card=box(body,'ix-panel ix-queue ix-chat');
+      const head=box(card,'ix-line');
+      node(head,'h3','',student.name);
+      node(head,'small','',student.items.length+(student.items.length===1?' hint':' hints'));
+      for(const row of student.items){
+        const block=box(card,'ix-queue-student ix-chat-item');
+        const line=box(block,'ix-line ix-queue-item');
+        node(line,'span','',row.label||'Answer');
+        const [tone,text]=chatLevels[row.level];
+        flag(line,tone,text+' of AI help');
+        node(line,'small','',row.day?'Submitted '+fmt(row.day):'');
+        const reasons=node(block,'ul','ix-chat-reasons');
+        for(const reason of row.reasons_en||[])node(reasons,'li','',reason);
+        if(row.action_en)node(block,'p','ix-sub ix-chat-action',row.action_en);
+      }
+    }
+  }
   function draw(){
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
@@ -338,6 +423,13 @@ window.Insights=(()=>{
       metrics[2]=[count(['due']),'clipboard-check','Due this week',''];
       metrics[3]=[count(['passed']),'clock','Passed independently',''];
     }
+    if(tab==='chat'&&chatData){
+      const roster=new Set(report.members.map(m=>m.view));
+      const rows=(chatData.rows||[]).filter(r=>r&&roster.has(r.view)&&Object.hasOwn(chatLevels,r.level));
+      metrics[1]=[new Set(rows.map(r=>r.view)).size,'bulb','Students to chat with',''];
+      metrics[2]=[rows.length,'clipboard-check','Hints',''];
+      metrics[3]=[chatData.enabled?90:'—','clock','Hint expiry (days)',''];
+    }
     for(const [value,key,caption,unit] of metrics){
       const m=box(stats,'ix-stat');icon(m,key);const copy=box(m,'');
       node(copy,'span','',caption);node(copy,'b','',value);node(copy,'small','',unit);
@@ -357,6 +449,7 @@ window.Insights=(()=>{
     select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
     if(tab==='transfer'){transferPanel();return;}
     if(tab==='verification'){queuePanel();return;}
+    if(tab==='chat'){chatPanel();return;}
     const data=report[tab];
     if(!data.length){
       empty(body,{tracking:'No topics assessed yet.',history:'No parts matched to past paper questions yet.',questions:'No marked questions yet. Marks appear here as they are recorded.',daily:'No daily challenges yet. Topic results appear when students submit answers.'}[tab]);
@@ -1203,5 +1296,5 @@ window.Insights=(()=>{
       if(teacher)load(true);else refresh();
     },Math.max(115,(teacher?(tab==='daily'?3200:1900):1050)-(performance.now()-lastWake)));
   }
-  return {mount,hide,open,home,ready,refresh,changed,draftAction,feedbackSeen,verificationGroups};
+  return {mount,hide,open,home,ready,refresh,changed,draftAction,feedbackSeen,verificationGroups,chatGroups};
 })();
