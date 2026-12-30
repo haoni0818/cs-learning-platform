@@ -12,6 +12,7 @@ for(const name of ['topic-plan','chapter-round','study-resume','week-insight']){
 const {StudyResume:resume,ChapterRound:check}=window;
 const find=state=>resume.find(state,topics,today);
 const session=()=>({day:today,ids:[0,1,2,3],item:1,pos:1,results:[true],hintUsed:true});
+const review=()=>({day:today,ids:[3,1],item:0,pos:0,results:[],title:'Review',scheduled:[],cards:false,optional:true});
 const round=(base=0)=>({day:today,seq:2,first:{items:[{skill:base,variant:0},{skill:base+1,variant:0}],
   results:[true],feedback:false}});
 
@@ -29,6 +30,59 @@ test('the same paused topic wins across entry points, including an empty duplica
   assert.equal(find(state).note,'Feedback for question 2 of 4');
   state.chapter=3;
   assert.equal(find(state),null);
+});
+
+test('similar questions resume the exact topic slot from a displayed draft through final feedback',()=>{
+  const s=review(),state={sessions:{'skills-0':s}};
+  const before=JSON.stringify(state);
+  const row=find(state);
+  assert.equal(row.kind,'practice');
+  assert.equal(row.key,'skills-0');
+  assert.equal(row.topic,0);
+  assert.equal(row.label,'Continue Topic 0 review');
+  assert.equal(row.note,'Question 1 of 2');
+  assert.equal(JSON.stringify(state),before);
+  assert.equal(window.TopicPlan.resumable(s,topics,0,today,false,state),false);
+  s.variants={3:0,1:1};delete s.item;
+  assert.equal(find(state).note,'Question 1 of 2');
+  assert.equal(s.item,undefined);
+  s.item=0;
+  s.results.push(false);assert.equal(find(state).note,'Feedback for question 1 of 2');
+  s.pos=1;s.item=1;assert.equal(find(state).note,'Question 2 of 2');
+  s.results.push(true);assert.equal(find(state).note,'Feedback for question 2 of 2');
+  s.pos=2;assert.equal(find(state),null);
+});
+
+test('only an unscheduled, visible and valid review in the matching topic and level is eligible',()=>{
+  for(const key of ['focus','daily','review','extra','cards-0','single','skills-1','skills-00'])
+    assert.equal(find({sessions:{[key]:review()}}),null,key);
+  for(const invalid of [{cards:true},{catchUp:{}},{optional:false},{title:'Retry'},{scheduled:[1]},
+    {scheduled:'bad'},{day:-1},{day:today+1},{day:1.1},{ids:[]},{ids:[0,4]},{ids:[0,0]},
+    {ids:[0,'1']},{ids:[-1]},{pos:-1},{pos:1},{pos:0.5},{item:-1},{item:undefined},{item:2},
+    {item:'1'},{results:[0]},{results:[true,false]},{results:null},{variants:{1:5}},{variants:{3:1}},
+    {item:undefined,results:[true],variants:{3:0}}])
+    assert.equal(find({sessions:{'skills-0':{...review(),...invalid}}}),null,JSON.stringify(invalid));
+  const state={sessions:{'skills-6':{...review(),day:today-1,ids:[24,26]}}};
+  assert.equal(find(state),null);
+  state.chapter=3;assert.equal(find(state).name,'Topic 6 review');
+  state.sessions['skills-6'].ids=[24,27];assert.equal(find(state),null);
+});
+
+test('a competing focus stays intact and a real review wins over placeholders or a finished check',()=>{
+  const check=round();check.first.results.push(true);check.first.feedback=true;
+  const s=review(),state={sessions:{'skills-0':s},chapterChecks:{1:check}};
+  assert.equal(find(state).key,'skills-0');
+  s.day=today-1;
+  state.sessions['skills-1']={...session(),ids:[4,5,6,7],results:[],pos:0,item:undefined,hintUsed:false};
+  assert.equal(find(state).key,'skills-0');
+  const focus=state.sessions.focus=session();
+  assert.equal(find(state).key,'focus');
+  s.day=today;assert.equal(find(state).key,'focus');
+  s.results=[false];s.item=999;assert.equal(find(state).key,'focus');
+  focus.pos=0;focus.results=[];focus.hintUsed=false;s.item=0;
+  const before=JSON.stringify(state);
+  assert.equal(find(state).key,'skills-0');
+  assert.equal(JSON.stringify(state),before);
 });
 
 test('offer only a real paused check at this level, never a completed score or broken link',()=>{
