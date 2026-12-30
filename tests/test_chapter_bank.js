@@ -9,13 +9,14 @@ const [first,advanced]=JSON.parse(execFileSync(process.env.PYTHON||
   (process.platform==='win32'?'python':'python3'),['-B','-X','utf8','-c',
   'import json;from scripts.build_vercel import bank,public_topics;print(json.dumps([bank()["topics"],public_topics()]))'
 ],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}));
+const examBank=read('bank_data/exam_points_v1.json');
 const window={};
 for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
   'exam-points','networks','recall','paper-focus','chapter-bank','chapter-round','chapter-review',
   'topic-plan','study-resume','week-one','clean-profile']){
   const source=read('deploy/vercel/'+name+'.js')
     .replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(advanced))
-    .replace('/*EXAM_BANK*/null',()=>read('bank_data/exam_points_v1.json'));
+    .replace('/*EXAM_BANK*/null',()=>examBank);
   vm.runInNewContext(source,{window},{filename:name+'.js'});
 }
 vm.runInNewContext(read('web/school-ui/chapter-check.js'),{window});
@@ -31,6 +32,9 @@ const networkGroups=[[32,33,34,36,37,38,48,49,50],[40,41,42,44,45,46,56,57,58],
   [24,25,26,28,29,30,52,53,54]];
 const networks=networkGroups.flat();
 const programming=[84,85,86,88,89,90,92,93,94];
+const transfer19=[352,353,354,356,357],transfer20=[360,361,362];
+const expandedExam=JSON.parse(examBank).topics.length>20;
+const transfers=expandedExam?[...transfer19,...transfer20]:[];
 const codeCount=net.variantCount(84);
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
 const unitCount=topics[0].skills[0].items.length,bitmapCount=topics[3].skills[2].items.length;
@@ -259,7 +263,7 @@ test('a chapter miss keeps an in-flight daily variant and the existing error sou
 });
 
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
-  // Chapters 1, 10 and 20 can expand independently. Check each whole
+  // Course banks and appended exam points can expand independently. Check each whole
   // release against a known total rather than accepting any bank size.
   assert.ok([16,24,32].includes(bcdCount));
   assert.ok([4,8].includes(traceCount));
@@ -272,6 +276,13 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   }
   for(const id of theory)assert.equal(net.variantCount(id),theoryCount);
   for(const id of programming)assert.equal(net.variantCount(id),codeCount);
+  assert.deepEqual(plain(net.examSkills(19)),[344,345,346,...(expandedExam?transfer19:[])]);
+  assert.deepEqual(plain(net.examSkills(20)),[348,349,350,...(expandedExam?transfer20:[])]);
+  for(const id of transfers){
+    assert.equal(net.variantCount(id),3);
+    assert.equal(recall.variant(id,2),true);
+    assert.equal(recall.variant(id,3),false);
+  }
   for(const id of traces){
     assert.equal(net.variantCount(id),traceCount);
     assert.equal(recall.variant(id,traceCount-1),true);
@@ -283,7 +294,8 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   if(unitCount===13)assert.equal(bcdCount,24);
   const paper3=[21,21,21,21,21,27].map(n=>n+3*(theoryCount-4));
   const communication=120+networks.reduce((extra,id)=>extra+net.variantCount(id)-4,0);
-  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,communication,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,45+9*(codeCount-4)];
+  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,communication,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,
+    expandedExam?24:9,(expandedExam?54:45)+9*(codeCount-4)];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -295,21 +307,51 @@ test('all real chapter prompts map back to the same skill and variant, with no s
       keys.add(ref.key);
     }
     const picked=plan({...bank,chapter});
-    assert.equal(picked.length,chapter===19?3:5);
+    assert.equal(picked.length,chapter===19&&!expandedExam?3:5);
     assert.equal(new Set(picked.map(row=>row.skill)).size,picked.length);
   }
   assert.equal(keys.size,totals.reduce((sum,n)=>sum+n,0));
   assert.equal(build({topics:topics.slice(0,6),chapter:20,day}).items.length,0);
 });
 
+test('an earlier three-question Chapter 19 check resumes in place after new skills are appended',()=>{
+  const chapter=19;
+  // The first 88 topics predate the two Chapter 19 additions and the Chapter 20 addition.
+  const old=build({topics:topics.slice(0,88),chapter,day});
+  const original=plan({...old,chapter,seed:day+'-19-0-false'});
+  assert.equal(original.length,3);
+  const items=original.map(({skill,variant})=>({skill,variant}));
+  const state=window.CleanProfile.copy({chapter:3,days:[],sessions:{},tries:{},passed:{},cards:{},recent:{},
+    chapterChecks:{19:{seq:1,day,first:{items,results:[true]}}}});
+  const resume=window.StudyResume.find(state,topics,day+1);
+  assert.equal(resume.kind,'check');
+  assert.equal(resume.chapter,chapter);
+  assert.equal(resume.note,'Question 2 of 3');
+  assert.deepEqual(plain(state.chapterChecks[19].first.items),plain(items));
+  const before=plain(state),{skill,variant}=items[1];
+  let prompt,heading;
+  const add=(_,tag,cls,text)=>{
+    if(cls==='cc-label')heading=text;
+    return {setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}};
+  };
+  // Even a new Daily reservation cannot replace the question already on screen.
+  const daily=()=>({day:day+1,ids:[skill],item:variant,pos:0,results:[]});
+  const opened=window.ChapterRound.mount({},{chapter,state,day:()=>day+1,topics,networks:net,add,button:add,
+    daily,resume(){},terms:(_,text)=>{prompt=text;},save(){assert.fail('saved check was rewritten');}});
+  assert.equal(opened,true);
+  assert.match(heading,/2 of 3/);
+  assert.equal(prompt,item(skill,variant).prompt);
+  assert.deepEqual(plain(state),before);
+});
+
 test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
   const {ChapterRound:round,ChapterReview:review}=window;
   const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
-  for(const id of [3,...traces,...networks,...theory,...programming]){
+  for(const id of [3,...traces,...networks,...theory,...programming,...transfers]){
     const code=programming.includes(id),paper3=theory.includes(id),network=networks.includes(id);
-    const chapter=paper3?Math.floor(id/4)-2:code?20:network?2:id===3?1:10;
+    const chapter=transfer19.includes(id)?19:transfer20.includes(id)?20:paper3?Math.floor(id/4)-2:code?20:network?2:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=paper3?theoryCount>=16:code?codeCount>=16:network?net.variantCount(id)===20:id===3?bcdCount>=24:traceCount===8;
+    const expanded=paper3?theoryCount>=16:code?codeCount>=16:network?net.variantCount(id)===20:id===3?bcdCount>=24:traces.includes(id)&&traceCount===8;
     assert.equal(rows.length,net.variantCount(id)??bcdCount);
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of

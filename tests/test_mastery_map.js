@@ -45,8 +45,59 @@ test('corrected, independent and delayed need their own evidence',()=>{
   };
   const model=build(map,state);
   assert.equal(JSON.stringify(model.nodes[0].skills.map(s=>s.state)),JSON.stringify(['corrected','independent','delayed']));
-  assert.equal(model.nodes[0].state,'independent'); // median
+  assert.equal(map.medianState(model.nodes[0].skills.map(s=>s.state)),'independent');
+  assert.equal(model.nodes[0].state,'completed'); // the corrected skill still needs independent evidence
+  assert.equal(model.nodes[0].skillHint,'Practise without hints · Convert');
   assert.ok(model.nodes[0].evidence.length>=3);
+});
+
+test('every skill needs independent evidence before the map advances or declares completion',()=>{
+  const window={GuestNetworks:{notesChapter:()=>1}};
+  for(const file of ['deploy/vercel/recall','deploy/vercel/topic-plan','deploy/vercel/chapter-round','web/school-ui/mastery-map'])
+    vm.runInNewContext(fs.readFileSync(file+'.js','utf8'),{window});
+  const {GuestRecall:recall,MasteryMap:map,TopicPlan:plan}=window;
+  for(const count of [2,3,4]){
+    const skills=['Units','Binary','Hex','BCD'].slice(0,count).map(name=>({name}));
+    const list=[{name:'Number systems',skills}],last=count-1;
+    const state={sessions:{},passed:{},skillWins:{}};
+    for(let id=0;id<last;id++)for(const i of [0,1,2])recall.assess(state,id,i,true,false);
+    const path=()=>map.guestCourse(map.buildGuest(state,list,()=>1,recall),1);
+    function outstanding(){
+      const before=JSON.stringify(state),model=path(),node=model.nodes[0];
+      assert.equal(model.current,node);
+      assert.equal(model.completionLabel,undefined);
+      assert.equal(map.chapterSummary(model.chapters[0]).proven,0);
+      assert.equal(map.chapterSummary(model.chapters[0]).display.learning,1);
+      assert.deepEqual(Array.from(plan.practice(state,list,0,100).ids),[last]);
+      if(map.nextOnPath)assert.equal(map.nextOnPath(model,{guestFrom:1}).node,node);
+      const fields={};
+      map.topicList({},model.chapters[0],{add:(_,tag,cls,text)=>fields[cls]={
+        text,setAttribute(k,v){this[k]=v;}}});
+      const hint='Practise without hints · '+skills[last].name;
+      assert.equal(fields['mm-topic-state'].text,'Learning');
+      assert.equal(fields['mm-skill-count'].text,hint);
+      assert.ok(fields['mm-topic']['aria-label'].includes(hint));
+      assert.equal(JSON.stringify(state),before);
+    }
+    outstanding();
+    state.chapterChecks={1:{seq:1,first:{items:[{skill:last,variant:0}],results:[true]}}};
+    assert.equal(path().nodes[0].skills[last].state,'completed');
+    outstanding();
+    state.passed[last]=true;
+    recall.assess(state,last,0,true,true);
+    outstanding();
+    for(const i of [1,2])recall.assess(state,last,i,true,false);
+    outstanding();
+    recall.assess(state,last,3,true,false);
+    const complete=path();
+    assert.equal(complete.current,null);
+    assert.equal(complete.nodes[0].skillHint,undefined);
+    assert.equal(map.chapterSummary(complete.chapters[0]).proven,1);
+    assert.match(complete.completionLabel,/All practice topics mastered/);
+    if(map.nextOnPath)assert.equal(map.nextOnPath(complete,{guestFrom:1}),null);
+    const next=map.buildGuest(state,[...list,{name:'Next unit',skills}],()=>1,recall);
+    assert.equal(next.current.name,'Next unit');
+  }
 });
 
 test('a new miss pauses the topic until the first unassisted scheduled pass',()=>{
@@ -63,6 +114,7 @@ test('a new miss pauses the topic until the first unassisted scheduled pass',()=
   assert.equal(result.current,topic);
   assert.equal(map.chapterSummary(result.chapters[0]).proven,0);
   assert.equal(topic.state,'completed');
+  assert.equal(topic.skillHint,'Review pending · Overflow');
   assert.deepEqual(Array.from(topic.skills,s=>s.state),['independent','independent','completed']);
   assert.ok(skill.evidence.some(e=>e.source==='practice'&&e.label.includes('correctly')));
   assert.ok(skill.evidence.some(e=>e.source==='check'&&e.label.includes('pending')));
@@ -79,6 +131,7 @@ test('a new miss pauses the topic until the first unassisted scheduled pass',()=
   const recovered=model();
   assert.equal(recovered.nodes[0].skills[2].state,'delayed');
   assert.equal(recovered.nodes[0].state,'independent');
+  assert.equal(recovered.nodes[0].skillHint,undefined);
   assert.equal(map.chapterSummary(recovered.chapters[0]).proven,1);
 });
 
@@ -87,14 +140,17 @@ test('the map scans validated schedules once and ignores malformed or missing re
   let calls=0;
   const tracked={...recall,queue(...args){calls++;return recall.queue(...args);}};
   const topic=()=>map.buildGuest(state,topics().list,chapterOf,tracked).nodes[0];
-  assert.equal(topic().state,'independent');
+  assert.equal(topic().state,'completed');
   assert.ok(recall.record(state,2,3,100,false));
   calls=0;
   assert.equal(topic().state,'completed'); // schedule alone, no pass or miss history
   assert.equal(calls,1);
   state.reviews[2].due=42;
-  assert.equal(topic().state,'independent');
+  assert.equal(topic().state,'completed');
   assert.equal(topic().skills[2].state,'unseen');
+  assert.equal(topic().skills[2].pendingReview,undefined);
+  state.skillWins[2]=[0,1,2];
+  assert.equal(topic().state,'independent');
 });
 
 test('a later review of a second question type can still be awaiting its first pass',()=>{
