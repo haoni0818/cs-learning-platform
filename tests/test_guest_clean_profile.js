@@ -133,3 +133,11 @@ test('unsafe draft or session cannot replace valid submissions or other progress
   assert.equal(safe.cards[34],false);
   assert.equal(copy({days:[],comments:['unrelated text']}).comments,undefined);
 });
+
+test('confidence tallies sync as bounded counts and corrupted tallies stay behind', () => {
+  const state = {...original(), cardConfidence:{guess:[4,1], unsure:[6,3], sure:[12,9], other:[1,1]}};
+  assert.deepEqual(copy(state).cardConfidence, {guess:[4,1], unsure:[6,3], sure:[12,9]});
+  assert.deepEqual(copy(copy(state)).cardConfidence, {guess:[4,1], unsure:[6,3], sure:[12,9]});
+  const corrupt = {...original(), cardConfidence:{sure:[2,3]}};
+  assert.equal(copy(corrupt).cardConfidence, undefined);
+});

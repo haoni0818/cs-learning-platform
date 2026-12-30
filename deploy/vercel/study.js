@@ -635,6 +635,11 @@
   }
   function decks(plan){
     cardToolbar(plan);
+    // Calibration is shown as counts, never a percentage, and only once
+    // there are enough "Sure" picks for the comparison to mean anything.
+    const sure=window.GuestCards.calibration(state)?.sure;
+    if(sure&&sure[0]>=10)add(app,'p','calibration-note',
+      'When you said “Sure” before flipping, you recalled '+sure[1]+' of '+sure[0]+' cards.');
     if(state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12){
       window.P3Round?.mount(app,{state,save,today:day});
       window.PaperCardShelf?.mount(app,{add,button,state,save,today:day});
@@ -673,7 +678,15 @@
     terms(prompt,card.front);
     const turn=add(article,'div','memory-turn');
     const help=add(turn,'p','',session.catchUp?'Review this card, then answer three questions.':'Think of your answer first.');
-    const flip=button(turn,'primary','Show answer',()=>{
+    const ask=add(turn,'p','confidence-prompt','How sure are you? Pick one to see the answer.');
+    ask.id='recall-confidence';
+    const choices=add(turn,'div','pair confidence-row');
+    let confidence=null;
+    for(const [level,text] of [['guess','Guess'],['unsure','Unsure'],['sure','Sure']]){
+      const choice=button(choices,'secondary',text,()=>{confidence=level;reveal();});
+      choice.setAttribute('aria-describedby','recall-front recall-first recall-confidence');
+    }
+    function reveal(){
       turn.replaceChildren();article.classList.add('turned');
       const back=add(turn,'div','memory-back');
       const answer=add(back,'p');
@@ -685,7 +698,7 @@
         button(row,known?'primary':'secondary',text,()=>{
           if(!row.isConnected)return;
           if(session.catchUp&&session.day!==day())return home();
-          if(!rateCard(id,known)){
+          if(!rateCard(id,known,confidence)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
           }
@@ -696,16 +709,16 @@
       }
       answer.focus({preventScroll:true});
       row.scrollIntoView({block:'nearest'});
-    });
+    }
     prompt.id='recall-front';
     help.id='recall-first';
-    flip.setAttribute('aria-describedby','recall-front recall-first');
-    flip.focus({preventScroll:true});
+    choices.children[0].focus({preventScroll:true});
   }
-  function rateCard(id,known){
+  function rateCard(id,known,confidence){
     const today=day(),missedBefore=state.cards[id]===false;
     const prior=sceneProgress();
     if(!window.GuestCards.record(state,id,today,known))return false;
+    if(confidence)window.GuestCards.recordConfidence(state,confidence,known);
     state.goalCards=window.GuestCards.calendar(state,today);
     rememberScenes(prior);
     if(!known||missedBefore){
@@ -1493,8 +1506,8 @@
   function showGuide(step,focus){
     const title=window.FirstSteps.render(app,{
       add,button,art,terms,step,card:concept(2),known:state.cards[2],paused:state.sessions.daily,
-      rate(id,known){
-        if(!rateCard(id,known))return profiles.alert('Check the date on this device before rating.');
+      rate(id,known,confidence){
+        if(!rateCard(id,known,confidence))return profiles.alert('Check the date on this device before rating.');
         state.guide='daily';
         save();home(true);
       },

@@ -263,6 +263,10 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .memory-back{border-top:1px dashed var(--edge);padding:24px 0;margin:0 auto}
 .memory-back p{line-height:1.55;font-size:clamp(17px,2vw,20px);font-weight:550;letter-spacing:-.012em;outline:none}
 .memory-turn p.rate-prompt{font-size:14px;margin-bottom:11px}
+.memory-turn p.confidence-prompt{font-size:14px;margin-bottom:11px}
+.confidence-row{justify-content:center}
+.confidence-row .secondary{flex:1;max-width:150px}
+.calibration-note{font-size:14px;line-height:1.5;color:#45645d;margin:0 0 16px}
 .try-hint{margin:28px 0 10px;font-size:15px;font-weight:610;color:#275e53}
 @media(prefers-reduced-motion:no-preference){
  .memory-back{animation:show-memory .18s ease-out both}

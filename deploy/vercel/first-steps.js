@@ -42,24 +42,27 @@ window.FirstSteps = (() => {
     } else {
       terms(title,card.front);
       const turn = add(content,'div','first-turn');
-      add(turn,'p','first-guide','Think of your answer, then flip the card.');
-      button(turn,'primary','Show answer',() => {
-        turn.replaceChildren();
-        const answer = add(turn,'p','first-answer');
-        terms(answer,card.back);
-        answer.tabIndex = -1;
-        const line = add(turn,'p','first-guide','Did you remember it?');
-        const choices = add(turn,'div','pair');
-        choices.setAttribute('role','group');
-        choices.setAttribute('aria-label',line.textContent);
-        for (const [rating,caption] of [[false,'Again'],[true,'Got it']]) {
-          button(choices,rating?'primary':'secondary',caption,() => {
-            if (turn.isConnected) rate(cardId,rating);
-          });
-        }
-        add(turn,'span','first-next','Either choice unlocks Daily three.');
-        answer.focus({preventScroll:true});
-      });
+      add(turn,'p','first-guide','Think of your answer. How sure are you? Pick one to see the answer.');
+      const picks = add(turn,'div','pair confidence-row');
+      for (const [level,caption] of [['guess','Guess'],['unsure','Unsure'],['sure','Sure']]) {
+        button(picks,'secondary',caption,() => {
+          turn.replaceChildren();
+          const answer = add(turn,'p','first-answer');
+          terms(answer,card.back);
+          answer.tabIndex = -1;
+          const line = add(turn,'p','first-guide','Did you remember it?');
+          const choices = add(turn,'div','pair');
+          choices.setAttribute('role','group');
+          choices.setAttribute('aria-label',line.textContent);
+          for (const [rating,text] of [[false,'Again'],[true,'Got it']]) {
+            button(choices,rating?'primary':'secondary',text,() => {
+              if (turn.isConnected) rate(cardId,rating,level);
+            });
+          }
+          add(turn,'span','first-next','Either choice unlocks Daily three.');
+          answer.focus({preventScroll:true});
+        });
+      }
       add(turn,'span','first-next','Next up · Daily three');
     }
     button(content,'first-skip','Skip guide',skip);

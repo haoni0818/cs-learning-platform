@@ -261,6 +261,10 @@ window.CleanProfile = (() => {
       const saved = window.GuestCards.calendar({...clean,goalCards:state.goalCards},last);
       if (Object.keys(saved).length) clean.goalCards = saved;
     }
+    // Confidence tallies are bounded counts only. Which cards were rated,
+    // and when, stays out of the profile.
+    const confidence = window.GuestCards?.calibration(state);
+    if (confidence) clean.cardConfidence = confidence;
     // Optional class decks use stable PR IDs, separate from numbered goals.
     // Retain a withdrawn card's dates for a possible later republication.
     if (map(state.paperCards) && window.ClassCloud?.g12) {
