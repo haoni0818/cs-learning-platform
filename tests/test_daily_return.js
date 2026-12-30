@@ -5,7 +5,7 @@ const source=readFileSync(__dirname+'/../deploy/vercel/study.js','utf8');
 
 // Exercise the live Today link, start, question and feedback handlers.
 // Use synthetic profiles and stop at the entry to the results screen.
-function daily({size=3,right=false,attempt,old=false}={}){
+function daily({size=3,right=false,attempt,old=false,closed=false,primary}={}){
   const nodes=[];
   const node=()=>({dataset:{},append(child){child.parentNode=this;},setAttribute(k,v){this[k]=v;},
     querySelector:()=>null,classList:{toggle(){}}});
@@ -23,7 +23,7 @@ function daily({size=3,right=false,attempt,old=false}={}){
     SavedShelf:{controls:()=>({mount(){}})},GuestRecall:{queue:()=>[]},
     PeerQuestion:{options:()=>[]},RepairCoach:{feedback:()=>false,focusFeedback(){},
       solution:(_,item,info)=>{window.feedback=info;}}};
-  const sandbox={window,document,history:{},location:{hash:'#today'},profile,today,attempt};
+  const sandbox={window,document,history:{},location:{hash:'#today'},profile,today,attempt,closed,primary};
   vm.runInNewContext(source.replace('  init();',`
     clear=terms=()=>{};
     todayCard=()=>({done:true});
@@ -32,7 +32,11 @@ function daily({size=3,right=false,attempt,old=false}={}){
     const run=state.sessions.daily;
     topics=[{skills:run.ids.map(id=>({name:'Skill '+id,items:[{prompt:'Example'}]}))}];
     if(attempt)dailyAnswers.set(run,{[run.pos]:attempt});
-    completedLinks(today,true);
+    if(closed){
+      delete state.sessions.daily;
+      openDay=(day,focus)=>{window.opened={day,focus};};
+    }
+    completedLinks(today,true,undefined,primary);
     window.suggestion=dailyReview();
   `),sandbox);
   return {profile,window,link:nodes.find(n=>n.dataset.goal==='daily'),nodes};
@@ -64,6 +68,23 @@ test('only the same in-memory question, variant and result can show the checked 
     window.suggestion.go();
     assert.equal(window.feedback.answer,Object.keys(diff).length?undefined:'FF');
     assert.ok(!JSON.stringify(profile).includes('FF'));
+  }
+});
+
+test('a main Retry action keeps the full recap accessible without a duplicate retry link',()=>{
+  for(const size of [1,2,3]){
+    const {link,window,profile}=daily({closed:true,size,primary:{kind:'daily',id:'retry'}});
+    const before=JSON.stringify(profile);
+    assert.equal(link.textContent,'View answers');
+    link.onclick();
+    assert.equal(window.opened.focus,'daily');
+    window.suggestion.go();
+    assert.equal(window.opened.focus,'fix');
+    assert.equal(JSON.stringify(profile),before);
+    const fallback=daily({closed:true,size});
+    assert.equal(fallback.link.textContent,'Retry 1 missed question');
+    fallback.link.onclick();
+    assert.equal(fallback.window.opened.focus,'fix');
   }
 });
 

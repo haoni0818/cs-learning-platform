@@ -306,12 +306,11 @@ window.PersonalReview=(()=>{
       if(cards.includes(state.goalCards?.[today]))continue;
       const attempt=last.get(id);
       if(attempt?.day===today)continue;
-      // A passed skill may still have a chapter miss in another direction.
-      // Keep the specific variant pinned instead of offering a generic recap.
+      // A later quick-check miss can follow three wins in the very same
+      // operation. Only its due, fresh variant can override that history.
       const quick=topics&&window.ChapterReview?.pick(state,id,today,topics);
       if(recall.mastered(state,id)){
-        if(quick&&!recall.mastered(state,id,quick.index))
-          options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
+        if(quick)options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
         continue;
       }
       if(gaps.has(id)){
@@ -348,12 +347,20 @@ window.PersonalReview=(()=>{
   function personalise({state,today,ids,due,pool,pick,skip,topics,planned}){
     // ids is the temporary plan, never the stored daily session. Reserve
     // one ordinary rotation slot and every teacher choice and due review.
-    if(ids.length!==3||state.sessions?.daily?.day===today||state.days?.includes(today))return;
+    if(ids.length>3||state.sessions?.daily?.day===today||state.days?.includes(today))return;
     const free=ids.filter(id=>Number.isInteger(id)&&!due.includes(id)&&id!==pick);
-    if(free.length<2)return;
+    const short=ids.length<3;
+    if(!short&&free.length<2||short&&!topics)return;
     for(const {id,quick} of suggestions(state,today,pool,topics)){
       if(id===skip||id===pick||id===planned?.point||due.includes(id))continue;
       if(quick&&planned?.weekPoints?.includes(id)&&!planned.ids.includes(id))continue;
+      if(short){
+        // The rotation can be empty after three historical wins. Restore
+        // at most one due chapter check without removing any planned item.
+        if(!quick)continue;
+        if(!ids.includes(id))ids.push(id);
+        return quick;
+      }
       if(ids.includes(id))return quick;
       // Preserve the G12 mix of programming and Paper 3. Replace the same
       // topic first to avoid presenting two closely related prompts.

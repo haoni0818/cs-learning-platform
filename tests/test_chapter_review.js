@@ -52,7 +52,7 @@ test('mixed skills have independent delayed checks, even when two operations bec
   assert.equal(pick(both,0,102,topics).index,3);
 });
 
-test('retry, wins and mastery on a different operation leave the original practice available',()=>{
+test('old wins do not override a newer miss, but a matching successful retry ends the immediate practice',()=>{
   const {topics,practice,similar}=mixed(),state=stateOf(missed(0));
   const run=(variant,result)=>({items:[{skill:0,variant}],results:[result]});
   state.chapterChecks={1:{first:run(0,false),retry:run(1,true)}};
@@ -61,11 +61,32 @@ test('retry, wins and mastery on a different operation leave the original practi
   assert.equal(practice(state,0,topics,100).index,3);
   assert.deepEqual({...similar(state,topics,rows,100)},{0:3});
   state.mastery=3;
-  assert.equal(practice(state,0,topics,100),undefined);
+  assert.equal(practice(state,0,topics,100).index,3);
   delete state.mastery;
   state.chapterChecks[1].retry=run(3,true);
   assert.equal(practice(state,0,topics,100),undefined);
   assert.equal(state.skillMisses[0][0].quickPassed,undefined);
+});
+
+test('a wrong original retry starts another week even before the first delayed check',()=>{
+  const {remember,book,pendingCheck}=window.GuestRecall;
+  const topics=bank('original','alternative','another');
+  for(const firstPass of [undefined,102]){
+    const state=stateOf({...missed(),quickPassed:firstPass});
+    remember(state,0,0,false,4,undefined,103);
+    assert.equal(state.skillMisses[0][0].quickDay,103);
+    assert.equal(pendingCheck(state,0),true);
+    assert.equal(pick(state,0,103,topics),null);
+    assert.equal(confirm(state,0,1,103,true,false,topics),false);
+    assert.equal(book(state,103)[0].status,'extra');
+    remember(state,0,0,true,4,undefined,104);
+    assert.equal(pendingCheck(state,0),true);
+    assert.equal(pick(state,0,108,topics),null);
+    assert.equal(pick(state,0,109,topics).due,109);
+    assert.equal(confirm(state,0,2,109,true,false,topics),true);
+    assert.equal(pendingCheck(state,0),false);
+    assert.equal(book(state,109)[0].delay,6);
+  }
 });
 
 test('an exhausted operation never falls back to a different one or hides an eligible miss',()=>{

@@ -33,8 +33,10 @@ window.MasteryMap=(()=>{
     const review=state.reviews?.[id];
     const misses=Array.isArray(state.skillMisses?.[id])?state.skillMisses[id].filter(m=>m&&typeof m==='object'):[];
     const wins=Array.isArray(state.skillWins?.[id])?state.skillWins[id]:[];
+    const pending=recall?.pendingCheck?.(state,id);
     if(state.passed?.[id])evidence.push({source:'practice',label:'Answered correctly in practice'});
-    if(checked)evidence.push({source:'chapter',label:'Attempted in a quick check'});
+    if(pending)evidence.push({source:'chapter',label:'Quick check missed · Independent review pending'});
+    else if(checked)evidence.push({source:'chapter',label:'Attempted in a quick check'});
     if(misses.some(m=>m.corrected))evidence.push({source:'correction',label:'Missed, then corrected'});
     else if(misses.length)evidence.push({source:'practice',label:'Attempted, not yet corrected'});
     if(wins.length)evidence.push({source:'daily',label:wins.length+' different question'+(wins.length===1?'':'s')+' right without hints'});
@@ -45,8 +47,10 @@ window.MasteryMap=(()=>{
     let result='unseen';
     if(evidence.length)result='completed';
     if(misses.some(m=>m.corrected))result='corrected';
-    if(recall?.mastered?recall.mastered(state,id):wins.length>=3)result='independent';
-    if(review?.independent>0)result='delayed';
+    if(!pending){
+      if(recall?.mastered?recall.mastered(state,id):wins.length>=3)result='independent';
+      if(review?.independent>0)result='delayed';
+    }
     return {id,state:result,evidence};
   }
   // Guest registry: every topic in GuestNetworks, chapter resolved with

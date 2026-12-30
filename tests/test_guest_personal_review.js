@@ -59,6 +59,61 @@ test('a dated check waits for a free slot and preserves the lesson, assigned wor
   assert.deepEqual(run(109).ids,[0,4,8]);
 });
 
+test('a later chapter error pauses mastery without changing historic wins or adding an early Daily slot',()=>{
+  const scope={...window};
+  for(const file of ['deploy/vercel/chapter-round','web/school-ui/mastery-map']){
+    vm.runInNewContext(readFileSync(__dirname+'/../'+file+'.js','utf8'),{window:scope});
+  }
+  const bank=[{skills:[{}, {name:'Binary',items:Array.from({length:16},(_,i)=>({prompt:'Convert '+i}))}]}];
+  const state={},item={skill:1,variant:1};
+  const {ChapterRound:round,ChapterReview:review,MasteryMap:map}=scope;
+  const display=()=>map.guestSkill(state,1,questions).state;
+  for(const index of [0,1,2])questions.assess(state,1,index,true,false);
+  round.record(state,item,true,undefined,99);
+  assert.equal(display(),'independent');
+  assert.equal(questions.currentMastery(state,1),true);
+  state.reviews={1:{stage:3,due:null,day:98,sourceItem:5,lastItem:2,independent:3}};
+  assert.equal(display(),'delayed');
+  const history=JSON.stringify([state.skillWins,state.reviews]);
+  round.record(state,item,false,undefined,100);
+  state.chapterChecks={1:{day:100,seq:1,first:{items:[item],results:[false]}}};
+  state.recent={1:1};
+  assert.equal(questions.currentMastery(state,1),false);
+  assert.equal(display(),'completed');
+  const manual=review.practice(state,0,bank,100);
+  assert.ok(manual.index>2);
+  state.recent[1]=2;
+  assert.equal(review.practice(state,0,bank,100),undefined);
+  const daily=day=>{
+    const pool=[1,4,8,12],ids=[...questions.mix(state,pool,day)];
+    assert.ok(!ids.includes(1));
+    const quick=plan.personalise({state,today:day,ids,due:[],pool,topics:bank});
+    return {ids,quick};
+  };
+  assert.equal(daily(100).ids.includes(1),false);
+  questions.remember(state,1,1,true,4,undefined,100);
+  assert.equal(display(),'corrected');
+  assert.equal(daily(101).ids.includes(1),false);
+  for(const head of [[],[4],[4,8]]){
+    const short=head.slice();
+    const prompt=plan.personalise({state,today:102,ids:short,due:head,pool:[1],topics:bank});
+    assert.deepEqual(short,[...head,1]);
+    const session={ids:short,target:short.length,results:[],pos:0,day:102,scheduled:head,quick:prompt};
+    const cleaned=window.CleanProfile.copy({sessions:{daily:session}}).sessions.daily;
+    assert.deepEqual({...cleaned.quick},{id:1,index:prompt.index});
+    assert.deepEqual([...cleaned.scheduled],head);
+  }
+  const {ids,quick}=daily(102);
+  assert.ok(ids.includes(1)&&quick.id===1&&quick.index>2&&quick.due===102);
+  assert.equal(review.confirm(state,1,quick.index,102,true,true,bank),false);
+  assert.equal(questions.currentMastery(state,1),false);
+  assert.equal(review.confirm(state,1,quick.index,102,true,false,bank),true);
+  assert.equal(display(),'delayed');
+  assert.equal(questions.currentMastery(state,1),true);
+  assert.equal(daily(109).ids.includes(1),false);
+  assert.equal(JSON.stringify([state.skillWins,state.reviews]),history);
+});
+
 test('due work uses actual distinct errors and hints, with a bounded boost and no edits to schedules',()=>{
   const state={};
   const today=102; // a Monday, when the natural-week checks fall due
