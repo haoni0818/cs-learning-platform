@@ -63,7 +63,8 @@ test('chapter-run tab-return refresh is silent and keeps the map on failure', ()
   const src = ui('chapter-run.js');
   assert.match(src, /load\(null,'map',false,true\)/);
   assert.match(src, /if\(!silent\)root\.querySelectorAll\('button'\)\.forEach\(b=>b\.disabled=true\);/);
-  assert.match(src, /if\(silent&&root\.querySelector\('\.cr-world'\)\)/);
+  // 05:25 patrol widened this from map-only to any rendered screen.
+  assert.match(src, /if\(silent&&root\.children\.length&&!root\.querySelector\('\.cr-wait'\)\)/);
 });
 
 test('catalogue detail opened during paging survives the arriving list', () => {
