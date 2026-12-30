@@ -138,6 +138,26 @@ test('rechecks the practice draft before the dialog, on return, on undo and on l
   }
 });
 
+test('reverting or receiving a delayed save cannot clear another weekly editor’s identical pending source',()=>{
+  const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  const text='print(1)',next='print(2)';
+  let progress,task;
+  const a=fixture('constructor',{},text,false,{firstDraft:true},(window,original)=>{
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/oop.js'),'utf8'),{window,localStorage});
+    task=original;return progress=window.OOPPractice.library('fixture');
+  });
+  a.input.value=next;a.input.oninput();
+  a.input.value=text;a.input.oninput();
+  assert.ok(progress.read(task).anchor.writer);
+  progress.edit(task,text,{key,pending:true,writer:'elsewhere'});
+  a.editor.confirm([text],true);
+  a.editor.confirm([text]);
+  assert.equal(progress.read(task).anchor.pending,true);
+  a.input.value='print(3)';a.input.oninput();
+  assert.equal(progress.read(task).source,text);
+  assert.equal(progress.read(task).anchor.writer,'elsewhere');
+});
+
 test('only matching private draft receipts clear pending for the correct key, text and index',()=>{
   const state={source:'print(1)',mode:'resume'};
   const {editor,input,events}=fixture('constructor',state,'',false,{index:1});

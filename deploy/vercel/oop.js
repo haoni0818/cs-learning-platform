@@ -54,7 +54,8 @@ window.OOPPractice=(()=>{
         cursor:Number.isInteger(x.cursor)?Math.min(source.length,Math.max(0,x.cursor)):undefined,
         separated:Array.isArray(x.separated)?x.separated.filter(k=>typeof k==='string'&&k.length<=64):[],
         anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?
-          {key:x.anchor.key,source:x.anchor.source,pending:x.anchor.pending===true}:undefined};
+          {key:x.anchor.key,source:x.anchor.source,pending:x.anchor.pending===true,
+            ...(x.anchor.pending===true&&typeof x.anchor.writer==='string'&&x.anchor.writer.length<=32?{writer:x.anchor.writer}:{})}:undefined};
     }
     function score(t,n){
       if(!known(t)||!valid(t,n)||stat(t)>=n)return false;
@@ -85,7 +86,7 @@ window.OOPPractice=(()=>{
       store(t,x);
       if(score(t,x.best))saveProgress();
     }
-    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected,relink=false}={}){
+    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected,relink=false,writer}={}){
       if(!known(t)||!text(source))return false;
       const x=read(t);
       if(expected!==undefined&&x.source!==expected&&x.source!==source)return false;
@@ -95,18 +96,18 @@ window.OOPPractice=(()=>{
         if(!relink||source!==x.source)return false;
         x.separated=x.separated.filter(k=>k!==sheet);
       }
-      if(sheet)x.anchor={key:sheet,source,pending};
+      if(sheet)x.anchor={key:sheet,source,pending,...(pending&&writer?{writer}:{})};
       if(source!==x.source)x.checked=undefined;
       if(!observed&&source!==x.source)x.edited=Date.now();
       x.source=source;x.cursor=cursor;
       if(changed(t,source)){x.attempted=true;attempt(t);}
       return store(t,x);
     }
-    function confirm(t,source,{key:sheet}){
+    function confirm(t,source,{key:sheet,writer}){
       if(!known(t))return;
       const x=read(t);
-      if(x.anchor?.pending&&x.anchor.key===sheet&&x.anchor.source===source){
-        x.anchor.pending=false;store(t,x);
+      if(x.anchor?.pending&&x.anchor.key===sheet&&x.anchor.source===source&&x.anchor.writer===writer){
+        x.anchor.pending=false;delete x.anchor.writer;store(t,x);
       }
     }
     // Undo may race the receipt for the copied code. Only remove our link,
