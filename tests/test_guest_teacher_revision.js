@@ -30,7 +30,7 @@ function dashboard(hash='#revision'){
     TeacherMetrics:{summary:()=>({size:0,today:1}),today:()=>1},
     PastPapers:{stop(){},mount(host,opts){calls.push(['paper',opts.course,opts.focusId]);}},
     WeeklyTeacher:{editing(){return !!this.dirty;},reset(){this.grade=null;},
-      start(grade,entry){this.grade=grade;calls.push(['weekly',grade,entry?.key,entry?.revision]);}}
+      start(grade,entry){this.grade=grade;this.entry=entry;calls.push(['weekly',grade,entry?.key,entry?.revision]);}}
   };
   const document={createElement:node,createElementNS:(_,tag)=>node(tag),getElementById:el};
   for(const file of ['g11-teacher-checks','g11-plan','g11-revision','teacher-dashboard']){
@@ -43,23 +43,23 @@ function dashboard(hash='#revision'){
   const tab=id=>el('class-reports').all().find(n=>n.dataset.tab===id);
   const week=n=>{const w=find('select');w.value=String(n);w.onchange();};
   const grade=value=>{picker.value=value;picker.onchange();};
-  return {window,calls,location,find,tab,week,grade,events,picker};
+  return {window,calls,location,find,tab,week,grade,events,picker,el};
 }
 
 test('class review shows the graded denominator and opens only the chosen class and week',async()=>{
   const {window,find,calls}=dashboard('');
   const rows=[2,3].map(week=>({course:'g11',week,year:2026,key:'2026-w'+week,title:'private title',
-    byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:week,below:week}]}));
+    byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:week,below:week,max:6}]}));
   window.TeacherHomeworkSeries.load=async()=>rows;
   await window.TeacherDashboard.refresh();
   const card=find('.td-reteach'),select=card.querySelector('select');
   const text=()=>card.all().map(n=>n.textContent).join(' ');
   assert.equal(select.value,'2026-w3');
-  assert.match(text(),/Q3 3 of 4 students lost marks/);
+  assert.match(text(),/Q3 6 marks 3 of 4 students lost marks/);
   assert.match(text(),/4 of 5 latest submissions graded/);
   assert.doesNotMatch(text(),/private|CS-/);
   select.value='2026-w2';select.onchange();
-  assert.match(text(),/Q2 2 of 4/);
+  assert.match(text(),/Q2 6 marks 2 of 4/);
   assert.equal(calls.length,0);
   await window.TeacherDashboard.refresh();
   assert.equal(find('.td-reteach').querySelector('select').value,'2026-w2');
@@ -67,6 +67,7 @@ test('class review shows the graded denominator and opens only the chosen class 
   window.WeeklyTeacher.dirty=true;open.onclick();assert.equal(calls.length,0);
   window.WeeklyTeacher.dirty=false;open.onclick();
   assert.deepEqual(calls,[['weekly','g11','2026-w2',undefined]]);
+  assert.equal(window.WeeklyTeacher.entry.reviewItem,2);
   assert.equal(find('.td-reteach'),undefined);
 
   const other=dashboard('');
@@ -75,6 +76,31 @@ test('class review shows the graded denominator and opens only the chosen class 
   other.grade('g12');
   await other.window.TeacherDashboard.refresh();
   assert.equal(other.find('.td-reteach'),undefined);
+});
+
+test('Week 1 shows the exact printed reference or G12 task and avoids opening an individual submission',async()=>{
+  for(const course of ['g11','g12']){
+    const {window,find,el,grade}=dashboard('');
+    window.ClassCloud.paperMaxima={'9618_s24_13_q1':9,'9618_w22_13_q9':4};
+    window.G12Week={items:[{}, {topic:'Python OOP',title:'Setter',marks:5}]};
+    window.TeacherHomeworkSeries.load=async()=>[{course,year:2026,week:1,key:'2026-w1',
+      byCode:{},graded:4,submitted:5,expected:7,rate:60,gaps:[{question:2,below:3,max:course==='g11'?4:5}]}];
+    if(course==='g12')grade(course);
+    await window.TeacherDashboard.refresh();
+    const card=find('.td-reteach');
+    const text=card.all().map(n=>n.textContent).join(' ');
+    assert.match(text,course==='g11'?/Hexadecimal, denary and BCD · 9618\/13 · W22 · Q9 · 4 marks/:/Python OOP · Setter · 5 marks/);
+    let focused=false;
+    const target={focus(){focused=true;},scrollIntoView(){},querySelector(){return target;},
+      click(){assert.fail('Should not trigger a question download');}};
+    const panel=el('paper-insights');
+    panel.querySelector=q=>q==='[data-assignment-item="2"]'?target:null;
+    panel.querySelectorAll=()=>[{},target];
+    el('g12-teacher').querySelector=()=>panel;
+    card.querySelector('button').onclick();
+    assert.ok(panel.open&&focused);
+    if(course==='g12')assert.ok(target.open);
+  }
 });
 
 test('signed-in #revision opens Homework, previews the exact paper and returns to the selected week',()=>{

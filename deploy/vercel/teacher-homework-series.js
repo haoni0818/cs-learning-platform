@@ -38,7 +38,8 @@ window.TeacherHomeworkSeries=(()=>{
         }
         received.push({code,version:row.version,mark});
       }
-      return {...header,total:sum(Object.values(maxima)),received,sharedBelow:below.map(n=>n>=2?n:null)};
+      return {...header,total:sum(Object.values(maxima)),maxima:Object.values(maxima),received,
+        sharedBelow:below.map(n=>n>=2?n:null)};
     }catch{return {...header,unavailable:true};}
   }
 
@@ -80,7 +81,7 @@ window.TeacherHomeworkSeries=(()=>{
       // Teacher overview only. Keep at most two question numbers and their
       // shared counts. Never store a student's per-question result here.
       if(row.graded>=2&&Array.isArray(s.sharedBelow)){
-        row.gaps=s.sharedBelow.map((below,i)=>({question:i+1,below}))
+        row.gaps=s.sharedBelow.map((below,i)=>({question:i+1,below,max:s.maxima?.[i]}))
           .filter(g=>Number.isInteger(g.below)&&g.below>=2&&g.below<=row.graded)
           .sort((a,b)=>b.below-a.below||a.question-b.question).slice(0,2);
       }

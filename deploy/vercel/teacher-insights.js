@@ -104,6 +104,7 @@ function createPaperInsights({host,cloud,add,preview}){
       const row=add(body,'button');
       row.type='button';
       row.className='paper-result';
+      row.setAttribute('data-assignment-item',String(q.n));
       row.setAttribute('aria-controls','paper-review');
       const [,series,paper,no]=q.id.split('_');
       const ref=add(row,'span');
