@@ -23,7 +23,7 @@ window.WeeklyGoal=(()=>{
   // Reserve distinct pools for today and each of the two possible catch-ups.
   // A midweek reload, another tab or a changed attempt count cannot move the
   // same card or a skill into a second catch-up on that day.
-  function plan(state,topics,today,target){
+  function poolFor(state,topics,today,target){
     const group=today-target;
     if(!Number.isInteger(group)||group<0||group>2)return;
     const cards=[],pool=[];
@@ -44,6 +44,13 @@ window.WeeklyGoal=(()=>{
     const skills=compact?
       rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b))).slice(first,first+3):
       rotate(slice(pool)).filter(id=>!used.has(id));
+    const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);
+    return {skills,choices,compact,log};
+  }
+  function plan(state,topics,today,target){
+    const pool=poolFor(state,topics,today,target);
+    if(!pool)return;
+    const {skills,choices,compact,log}=pool;
     const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected&&!window.GuestRecall?.resolvedCheck?.(m,today))?1:0;
     skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
     const ids=[];
@@ -57,7 +64,6 @@ window.WeeklyGoal=(()=>{
     }
     while(ids.length<3&&ids.length<skills.length)take(()=>true);
     const avoid=new Set(ids.flatMap(id=>window.GoalCard.cardsFor(id)));
-    const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);
     choices.sort((a,b)=>Number(avoid.has(a))-Number(avoid.has(b))||
       Number(state.cardReviews?.[a]?.day===today)-Number(state.cardReviews?.[b]?.day===today)||
       Number(state.cards?.[b]===false)-Number(state.cards?.[a]===false));
@@ -72,6 +78,54 @@ window.WeeklyGoal=(()=>{
       variants[id]=index;
     }
     return {card,ids,variants};
+  }
+
+  // Keep the two unfinished make-ups in this tab only. No response text,
+  // account writes or attendance proof. The last answer must be checked live.
+  const paused=new Map(),resumed=new WeakMap();
+  const pauseKey=(account,gap)=>'cs-makeup-v1:'+location.pathname+':'+account+':'+gap;
+  function discard(key){
+    paused.delete(key);
+    try{sessionStorage.removeItem(key);}catch{}
+  }
+  function pause(run,state){
+    const round=run?.catchUp;
+    if(!round||run.cards||round.today!==day()||!round.account||round.account!==window.ClassCloud?.code||
+       ![1,2].includes(round.today-round.target)||round.save||run.results.length>=3)return;
+    const {today,target,chapter,card,ids,variants}=round;
+    const key=pauseKey(round.account,today-target);
+    const copy={today,target,chapter,card,ids:ids.slice(),indices:ids.map(id=>variants[id]),
+      pos:run.pos,results:run.results.slice(),hintUsed:!!run.hintUsed,
+      hints:run.results.map((_,i)=>!!run.history?.[i]?.hintUsed),
+      tries:run.results.map((_,i)=>state.tries[ids[i]])};
+    paused.set(key,copy);
+    try{sessionStorage.setItem(key,JSON.stringify(copy));}
+    catch{try{sessionStorage.removeItem(key);}catch{}}
+  }
+  function resume(state,topics,today,target,account){
+    const key=pauseKey(account,today-target);
+    let saved=paused.get(key);
+    if(!saved)try{saved=JSON.parse(sessionStorage.getItem(key));}catch{}
+    if(!saved)return;
+    const {card,ids,indices,pos,results,hints,hintUsed,tries}=saved;
+    if(saved.chapter!==(state.chapter||1))return;
+    if(saved.today!==today||saved.target!==target||!Number.isSafeInteger(card)||card<0||
+       !Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||!Array.isArray(indices)||indices.length!==3||
+       !Array.isArray(results)||results.length>=3||!Number.isInteger(pos)||pos<0||
+       !(pos===results.length||pos+1===results.length)||typeof hintUsed!=='boolean'||
+       !Array.isArray(hints)||hints.length!==results.length||!Array.isArray(tries)||tries.length!==results.length||
+       window.GuestCards.entry(state,card)?.day!==today)return discard(key);
+    // The student's own attempts can change the picker order. Validate the
+    // original selection against its eligible pool, never pick it again.
+    const pool=poolFor(state,topics,today,target);
+    if(!pool?.choices.includes(card)||!ids.every((id,i)=>pool.skills.includes(id)&&
+       Number.isInteger(indices[i])&&!!topics[Math.floor(id/4)].skills[id%4].items[indices[i]])||
+       !results.every((right,i)=>typeof right==='boolean'&&typeof hints[i]==='boolean'&&
+         Number.isSafeInteger(tries[i])&&tries[i]>0&&state.tries?.[ids[i]]>=tries[i]&&
+         (state.tries[ids[i]]>tries[i]||state.recent?.[ids[i]]===indices[i])))return discard(key);
+    const variants=Object.fromEntries(ids.map((id,i)=>[id,indices[i]]));
+    const history=results.map((correct,i)=>({id:ids[i],index:indices[i],correct,hintUsed:hints[i]}));
+    return {content:{card,ids,variants},progress:{pos,results:results.slice(),history,hintUsed}};
   }
 
   // Retain only a finished round's receipt key in this tab so a lost reply
@@ -119,10 +173,13 @@ window.WeeklyGoal=(()=>{
   function complete(round){
     const api=window.ClassCloud;
     if(!api?.code||round.account!==api.code||round.today!==day())return;
-    if(round.save)return;
+    // A restore alone never creates a receipt. The live question player
+    // must first append the last checked answer to this exact round.
+    if(round.save||resumed.has(round)&&resumed.get(round).length!==3)return;
     const {today,target}=round;
     const receipt=pending={key:storageKey(api),today,target,round:nonce()};
     try{sessionStorage.setItem(receipt.key,JSON.stringify({today,target,round:receipt.round}));}catch{}
+    if(target<today)discard(pauseKey(api.code,today-target));
     // The third answer has already been checked. Start saving immediately,
     // even if the student leaves the explanation without opening results.
     round.save=send(api,receipt).catch(()=>null);
@@ -158,7 +215,10 @@ window.WeeklyGoal=(()=>{
   function stop(){view=null;}
   function forget(){
     stop();
-    if(window.ClassCloud?.code)drop(pendingFor(window.ClassCloud));
+    if(window.ClassCloud?.code){
+      drop(pendingFor(window.ClassCloud));
+      for(const gap of [1,2])discard(pauseKey(window.ClassCloud.code,gap));
+    }
   }
   function mount(week,{today,state,topics,add,button,openDay,home,lineIcon,begin,available}){
     const api=window.ClassCloud;
@@ -186,6 +246,7 @@ window.WeeklyGoal=(()=>{
     function show(data){
       if(!isLive())return;
       const {normal,used,completed,missing,options}=eligibility(data);
+      for(const gap of [1,2])if(completed.has(today-gap))discard(pauseKey(account,gap));
       week.querySelector('.weekly-help')?.remove();
       const n=completed.size;
       title.textContent=(settings.pilot?'Weekly pilot':'This week')+' · '+n+'/'+settings.target+' days';
@@ -225,14 +286,38 @@ window.WeeklyGoal=(()=>{
       const local=state.days.includes(today)&&Number.isInteger(state.goalCards?.[today]);
       note.textContent=!normal?'Complete both daily goals to check in.':
         n>=settings.target?'Weekly goal reached.':used?'Made up '+used+' / 2 · Streak unchanged.':'Checked in today.';
-      const launch=d=>{
-        if(!isLive()||day()!==today)return home();
-        const content=plan(state,topics,today,d);
+      const launch=async(d,saved)=>{
+        if(!isLive())return;
+        if(day()!==today)return home();
+        if(saved){
+          // It may have been credited on another device since Today opened.
+          const token=++generation;
+          let latest;
+          try{
+            latest=await api.attendance();
+            if(latest?.today!==today||!Array.isArray(latest.days))throw Error('Invalid attendance');
+          }
+          catch{
+            if(isLive()&&generation===token)note.textContent='Could not check your week. Your place is saved. Try again.';
+            return;
+          }
+          if(!isLive()||generation!==token)return;
+          if(today!==day())return home();
+          if(!eligibility(latest).options.includes(d)||pendingFor(api))return show(latest);
+        }
+        const content=saved?.content||plan(state,topics,today,d);
         if(!content){note.textContent='Change chapter to find another practice set.';return;}
-        begin({...content,target:d,today,account,title:d===today?'Check in today':'Make up '+label(d)});
+        const round={...content,target:d,today,account,chapter:state.chapter||1,
+          title:d===today?'Check in today':'Make up '+label(d)};
+        if(saved)resumed.set(round,saved.progress.results);
+        begin(round,saved?.progress);
       };
       if(normal&&options.length){
-        for(const d of options)button(actions,'weekly-make','Make up '+label(d),()=>launch(d));
+        for(const d of options){
+          const saved=resume(state,topics,today,d,account);
+          const title=saved?'Resume '+label(d)+' · '+(1+saved.progress.results.length)+'/4':'Make up '+label(d);
+          button(actions,'weekly-make',title,()=>launch(d,saved));
+        }
       }else if(!normal&&local&&window.GoalSync?.pending()){
         note.textContent='Waiting for today’s check-in to sync…';
       }else if(!normal&&(local||!available)){
@@ -265,5 +350,5 @@ window.WeeklyGoal=(()=>{
     }
     update();
   }
-  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result});
+  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,pause,complete,result});
 })();

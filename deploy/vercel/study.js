@@ -32,7 +32,9 @@
   }
   function save(){
     if(!persistent)return false;
-    return profiles.save(state);
+    const saved=profiles.save(state);
+    if(saved&&session?.catchUp)window.WeeklyGoal?.pause?.(session,state);
+    return saved;
   }
   const marks=()=>window.SavedShelf.controls(state,save,message=>profiles.alert(message));
   const cases=window.CasePractice;
@@ -838,7 +840,7 @@
           if(!row.isConnected)return;
           const today=day();
           if(!live(today))return;
-          if(session.catchUp&&session.day!==today)return home();
+          if(session.catchUp&&(session.day!==today||session.catchUp.account!==window.ClassCloud?.code))return home();
           if(!rateCard(id,known,confidence,today)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
@@ -1729,11 +1731,13 @@
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
     if(profiles.cloud)window.WeeklyGoal?.mount(app.querySelector('.goal-week'),{
       today,state:plannedDay(today)?.scope||state,topics,add,button,openDay,home,lineIcon,available,
-      begin(catchUp){
+      begin(catchUp,progress){
         // Never replace a paused Daily three or store a catch-up under a
         // previous date. The receipt for that date is separate from practice.
         slot='catchUp';
-        session={catchUp,day:today,title:catchUp.title,cards:true,ids:[catchUp.card],pos:0,results:[],optional:true};
+        session=progress?{catchUp,day:today,title:catchUp.title,cards:false,ids:catchUp.ids,
+          variants:catchUp.variants,optional:true,...progress}:
+          {catchUp,day:today,title:catchUp.title,cards:true,ids:[catchUp.card],pos:0,results:[],optional:true};
         show();
       }
     });
@@ -2815,6 +2819,7 @@
         msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
         button(msg,'exit','Back to mistakes',backToMistakes);return;
       }
+      if(session.catchUp&&session.catchUp.account!==window.ClassCloud?.code)return home();
       if(session.catchUp&&session.day!==today){
         msg.textContent='A new day has started. Check your week on Today.';
         button(msg,'exit','Back to today',home);return;
@@ -2862,7 +2867,7 @@
         if(!dailyAnswers.has(session))dailyAnswers.set(session,[]);
         dailyAnswers.get(session)[pos]={id,index,answer,correct,hintUsed:session.hintUsed};
       }
-      if(daily){
+      if(daily||session.catchUp){
         session.history??=[];
         session.history[pos]={id,index,correct,scheduled:!!scheduled};
         if(!pos&&session.target)session.history[pos].total=session.target;
