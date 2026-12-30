@@ -165,6 +165,28 @@ test('finishing a pair waits for the server then reuses the receipt without anot
   assert.ok(status.hidden);
 });
 
+test('returning to a Sunday result on a holiday Monday hides the old receipt in place',async()=>{
+  const {window,api,completion}=fixture();
+  const sunday=20856,status={dataset:{},isConnected:true,hidden:false,setAttribute(){}};
+  let reads=0,visible;
+  api.today=sunday;
+  api.attendance=async()=>{reads++;return {today:sunday,days:[normal(sunday)]};};
+  await completion({},sunday,()=>status);
+  assert.match(status.textContent,/1 of 2 days/);
+  const source=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
+  const handler=source.slice(source.lastIndexOf("  document.addEventListener('visibilitychange'"),source.lastIndexOf('  init();'));
+  vm.runInNewContext(handler,{window,topics,previewOnly:false,session:{day:sunday},inActivity:()=>true,
+    day:()=>api.today,app:{querySelector:selector=>selector.includes('.week-receipt')?status:null},
+    document:{hidden:false,addEventListener:(_,fn)=>{visible=fn;}},home(){assert.fail('Do not replace the result');}});
+  await visible();
+  assert.equal(status.hidden,false);
+  api.today=sunday+1;
+  assert.equal(window.GoalWeek.targetFor(api.today),0);
+  await visible();
+  assert.equal(status.hidden,true);
+  assert.equal(reads,1);
+});
+
 test('an unconfirmed completion cannot show a weekly credit or replace a newer receipt',async()=>{
   const {api,completion,refresh}=fixture();
   const status={dataset:{},isConnected:true,setAttribute(){}};
