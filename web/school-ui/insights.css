@@ -330,3 +330,4 @@ body:has(#insights:not([hidden])) .warnings:not(:has(p:not(#ai-status):not(:empt
  .ix-queue-item{padding-left:0}
  .ix-queue-item small{margin-left:0;text-align:left;width:100%}
 }
+@media(pointer:coarse){.ix-select{font-size:16px}}

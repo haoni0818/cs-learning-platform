@@ -143,7 +143,7 @@
  .cr-shell .cr-input>span{font-size:12px}
  .cr-work-title strong{font-size:13px}
 }
-@media(prefers-reduced-motion:reduce){.cr-shell *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.cr-shell *,.sp-today button.cr-launch{transition:none!important}}
 
 .cr-gains{display:grid;gap:12px;margin-top:20px;font-size:14px;line-height:1.55;color:#36594f}
 .cr-gains :is(.cr-first,.cr-corrected){display:grid;grid-template-columns:116px 1fr;gap:8px}

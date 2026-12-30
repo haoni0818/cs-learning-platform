@@ -284,12 +284,26 @@ window.CloudProgress=(()=>{
         }catch(e){
           if(api.code)await api.logout();
           if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
-          throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
+          throw Error(e.message.startsWith('Check your code')||e.message.startsWith('Browser storage')?e.message:'Unable to open your account. Check your connection and try again.');
         }
       });
       return local;
     }
-    const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+    // A damaged tab-local pending copy must not stop the account opening:
+    // discard it and fall back to the server head, like other local reads.
+    let copy=null;
+    try{
+      copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+      if(copy!==null&&(typeof copy!=='object'||Array.isArray(copy)||
+          !Number.isInteger(copy.revision)||copy.revision<0||
+          (copy.payload!==undefined&&typeof copy.payload!=='string')||
+          (copy.sent!==undefined&&typeof copy.sent!=='string')))throw Error();
+      if(copy?.payload!==undefined)JSON.parse(copy.payload);
+      if(copy?.sent!==undefined)JSON.parse(copy.sent);
+    }catch{
+      copy=null;
+      try{sessionStorage.removeItem(pendingKey());}catch{}
+    }
     const same=copy?.revision===(head?.revision||0);
     if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){
       current=copy.payload;
