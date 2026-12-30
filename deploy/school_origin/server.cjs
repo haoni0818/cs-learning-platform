@@ -200,8 +200,10 @@ function handler(config,send=upstream,files=publicFiles()) {
       if (r.asset) {
         const {version,formats} = await files(r.asset);
         const pinned = r.query === 'v='+version;
+        // Teacher topic and skill links use v=99 to open the uncached home page.
+        const teacherLink = r.asset === 'index.html' && r.query === 'v=99';
         // An old page must not silently use a different release's answer keys.
-        if (r.query?.startsWith('v=')) check(pinned,409);
+        if (r.query?.startsWith('v=')) check(pinned || teacherLink,409);
         res.setHeader('Vary','Accept-Encoding');
         const encoding = selectEncoding(req.headers['accept-encoding'],formats.keys());
         check(encoding,406);

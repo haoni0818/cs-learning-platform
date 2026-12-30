@@ -12,6 +12,8 @@ const course = Buffer.from('/* Practice questions · level 1 */\n'.repeat(200));
 const assets = {
   'course.js': course,
   'index.html': Buffer.from('<h1>Classroom</h1>'.repeat(100)),
+  'teacher.html': Buffer.from('<h1>Teacher</h1>'),
+  'python-runner.html': Buffer.from('<h1>Python</h1>'),
   'bank.json': Buffer.from('[]'),
 };
 const config = {origin, webKey:'synthetic', assets:Object.keys(assets)};
@@ -115,6 +117,28 @@ test('unversioned files and HTML always require fresh responses even when compre
     assert.deepEqual(gunzipSync(res.body),path === '/course.js' ? course : assets['index.html']);
   }
   assert.deepEqual(reads,['course.js','index.html']);
+});
+
+test('teacher projection links open the uncached home page without relaxing other version pins', async () => {
+  const {request,calls} = classroom();
+  const teacher = new URL('/teacher.html',origin);
+  const entry = await request(teacher.pathname,'br');
+  assert.deepEqual(entry.body,assets['teacher.html']);
+  assert.equal(entry.headers['cache-control'],'private, no-store');
+  for (const link of ['./?v=99#topic','./?v=99#topic/queue','./?v=99#skill/1','./?v=99#skill/86']) {
+    const target = new URL(link,teacher);
+    // The browser keeps the fragment for the app and sends just the path and query.
+    const res = await request(target.pathname + target.search,'br');
+    assert.equal(res.statusCode,200,link);
+    assert.equal(res.headers['cache-control'],'private, no-store');
+    assert.deepEqual(brotliDecompressSync(res.body),assets['index.html']);
+  }
+  for (const name of ['course.js','bank.json','teacher.html','python-runner.html']) {
+    rejection(await request('/'+name+'?v=99','br'),409);
+  }
+  rejection(await request('/?v=000000000000','br'),409);
+  rejection(await request('/?v=99&v=000000000000','br'),409);
+  assert.deepEqual(calls,[]);
 });
 
 test('account responses stay separate from public files and blocked requests reach neither source', async () => {
