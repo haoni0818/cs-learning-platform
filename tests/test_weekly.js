@@ -1218,6 +1218,7 @@ test('weekly reverting before autosave preserves Paper 4 continuity only for a v
     assert.equal(await open(),draft.answers[0]);
     p.change('textarea',0,next);
     assert.equal(progress.read(task).anchor.pending,true);
+    const fetch=p.ctx.fetch;
     if(mode==='failure'||mode==='conflict'){
       if(mode==='failure')p.ctx.fetch=async()=>{throw Error('offline');};
       else await p.api.save(s,1,['print(99)'],draft.stamp);
@@ -1226,6 +1227,12 @@ test('weekly reverting before autosave preserves Paper 4 continuity only for a v
     }
     p.change('textarea',0,draft.answers[0]);
     assert.equal(progress.read(task).anchor.pending,mode!=='clean',mode);
+    if(mode==='failure'){
+      p.ctx.fetch=fetch;
+      await auto();
+      assert.equal(progress.read(task).anchor.pending,false);
+      assert.equal((await p.api.work(s)).draft.stamp,draft.stamp);
+    }
     if(mode==='clean'){
       progress.edit(task,next);
       assert.equal(await open(),next);
@@ -1234,6 +1241,144 @@ test('weekly reverting before autosave preserves Paper 4 continuity only for a v
       assert.equal(progress.read(task).anchor.pending,false);
     }
   }
+});
+
+async function weeklyAutosave(p,s){
+  const cache=new Map(),events={};
+  p.ctx.localStorage={getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+  p.ctx.document.addEventListener=p.window.addEventListener=(name,f)=>{events[name]=f;};
+  p.ctx.MutationObserver=class{observe(){}};
+  vm.runInContext(read('answer-editors'),p.ctx);
+  vm.runInContext(read('desk'),p.ctx);
+  Object.assign(p.window.StudyDesk,{notes(){},weekly(){},closed:()=>false,cutoff:()=>Infinity,watch(){}});
+  p.ctx.setTimeout=(f,delay)=>[450,750].includes(delay)?(events.auto=f):setTimeout(f,delay);
+  p.ctx.confirm=()=>true;
+  async function open(){
+    p.root.replaceChildren();
+    p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s));
+    await settle();
+    return p.nodes('textarea').map(x=>x.value);
+  }
+  await open();
+  return {events,open,local:()=>cache.size?JSON.parse([...cache.values()][0]):null};
+}
+
+test('Undo after an unconfirmed weekly write keeps the local answer until Save or reconnect verifies it',async()=>{
+  for(const grade of ['g11','g12']){
+    const db=fixture(),t=await client(db,3);
+    await t.cloud.weekly(grade).publish(sample(grade),cards);
+    const p=await ui(db,grade==='g11'?0:2),[s]=await p.api.sheets();
+    await p.api.save(s,1,answers,null);
+    const {events,local,open}=await weeklyAutosave(p,s);
+    const fetch=p.ctx.fetch;
+    let offline=false,writes=0;
+    p.ctx.fetch=async(url,params)=>{
+      if(offline)throw Error('offline');
+      const reply=await fetch(url,params);
+      if(url.endsWith(':commit')&&++writes===1){offline=true;throw Error('lost reply');}
+      return reply;
+    };
+    p.change('textarea',0,'1024 KiB');
+    await events.auto();
+    assert.ok(p.contains('Sync unconfirmed'));
+    p.change('textarea',0,answers[0]);
+    assert.deepEqual(local().answers,answers);
+    assert.ok(!p.contains('No unsaved changes')&&!p.contains('Answers saved privately'));
+    p.window.confirm=()=>false;
+    assert.equal(p.window.WeeklyStudent.prepareLeave(),false);
+    await p.click('Save private draft');
+    assert.ok(!p.contains('Saved to your account'));
+    assert.deepEqual(local().answers,answers);
+    offline=false;
+    if(grade==='g11')await p.click('Save private draft');
+    else await events.online();
+    assert.ok(p.contains('Answers saved privately'));
+    assert.equal(p.window.WeeklyStudent.prepareLeave(),true);
+    assert.equal(local(),null);
+    assert.equal(writes,2);
+    assert.deepEqual(await open(),answers);
+    assert.equal((await p.api.work(s)).versions.length,0);
+  }
+});
+
+test('returning to a weekly draft confirms an exact write once and protects another tab’s draft or submission',async()=>{
+  for(const other of ['same','edit','submit']){
+    const db=fixture(),{s,pupil}=await lesson(db),p=await ui(db,0);
+    const {events,local}=await weeklyAutosave(p,s);
+    const fetch=p.ctx.fetch;
+    let offline=false;
+    p.ctx.fetch=async(url,params)=>{
+      if(offline)throw Error('offline');
+      const reply=await fetch(url,params);
+      if(url.endsWith(':commit')){offline=true;throw Error('lost reply');}
+      return reply;
+    };
+    answers.forEach((a,i)=>p.change('textarea',i,a));
+    await events.auto();
+    const d=(await pupil.api.work(s)).draft;
+    if(other==='edit')await pupil.api.save(s,1,['different',answers[1]],d.stamp);
+    if(other==='submit')await pupil.api.submit(s,1,answers,d.stamp,help);
+    const before=copy([...db.docs]);
+    p.ctx.fetch=fetch;
+    await events.visibilitychange();
+    await events.online();
+    assert.deepEqual(copy([...db.docs]),before);
+    if(other==='same'){
+      assert.ok(p.contains('Saved automatically'));
+      assert.equal(local(),null);
+    }else{
+      assert.ok(p.contains(other==='edit'?'Account copy · Private draft V1':'Account copy · Submitted V1'));
+      assert.deepEqual(local().answers,answers);
+      assert.ok(!p.contains('Saved automatically'));
+    }
+  }
+});
+
+test('Undo after an offline revision leaves the receipt alone and a deliberate later submission still works',async()=>{
+  const db=fixture(),{s,pupil}=await lesson(db);
+  const d=await pupil.api.save(s,1,answers,null);
+  const receipt=await pupil.api.submit(s,1,answers,d.stamp,help);
+  const p=await ui(db,0),{events,local}=await weeklyAutosave(p,s);
+  await p.click('Revise for V2');
+  const fetch=p.ctx.fetch;
+  p.ctx.fetch=async()=>{throw Error('offline');};
+  p.change('textarea',0,'edited');
+  await events.auto();
+  p.change('textarea',0,answers[0]);
+  p.ctx.fetch=fetch;
+  await events.online();
+  assert.equal(local(),null);
+  assert.equal((await pupil.api.work(s)).draft,null);
+  assert.ok(p.contains('No unsaved changes'));
+  p.change('textarea',0,'revision');
+  help.forEach((choice,i)=>p.change('select',i,choice));
+  await p.click('Submit V2');
+  const {versions}=await pupil.api.work(s);
+  assert.deepEqual(copy(versions.map(v=>v.answers[0])),[answers[0],'revision']);
+  assert.equal(versions[0].stamp,receipt.stamp);
+});
+
+test('the timed weekly preview reconciles declarations even when all answer text is unchanged',async()=>{
+  const db=fixture(),{s}=await lesson(db),p=await ui(db,0);
+  let draft={version:1,stamp:'a',answers,declarations:help};
+  const api={...p.api,work:async()=>({versions:[],draft}),async save(sheet,n,text,stamp,declarations){
+    assert.equal(stamp,draft.stamp);
+    draft={version:n,stamp:stamp==='a'?'b':'c',answers:text,declarations};
+    if(stamp==='a')throw Error('lost reply');
+    return draft;
+  }};
+  p.window.ClassCloud={code:p.cloud.code,weekly:()=>api,previewDeadlines:true};
+  vm.runInContext(read('weekly-student'),p.ctx);
+  const {events,local}=await weeklyAutosave(p,s);
+  p.change('select',0,'hint');await events.auto();
+  p.change('select',0,help[0]);
+  assert.deepEqual(local().declarations,help);
+  assert.ok(!p.contains('Synced · Will submit'));
+  await events.online();
+  assert.equal(draft.stamp,'c');
+  assert.deepEqual(copy(draft.declarations),help);
+  assert.ok(p.contains('Synced · Will submit'));
+  assert.equal(local(),null);
 });
 
 test('Python feedback follows the edited version, including corrected checks, and stays out of submissions',async()=>{
