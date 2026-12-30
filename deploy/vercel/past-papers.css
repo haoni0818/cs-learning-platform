@@ -123,6 +123,11 @@
 .past-result b{font-size:1.45rem;letter-spacing:-.04em;white-space:nowrap;color:var(--past-leaf)}
 .past-result+.past-sub:not(:empty){margin-top:-9px}
 .past-daily{display:block;margin-top:3px}
+.past-stage{margin-top:14px;overflow-wrap:anywhere}
+.past-stage>h3{font-size:.95rem;color:var(--past-leaf);margin:0 0 8px}
+.past-stage .fb-show-score{min-height:42px}
+.past-score-box{margin-top:8px}
+.past-part-score{margin:4px 0 0;font-size:.92rem;color:var(--past-ink);font-variant-numeric:tabular-nums}
 .past-advice{background:#eaf7f1;padding:11px 13px;border-radius:11px}
 .past-advice strong,.past-breakdown strong{display:block;font-size:.84rem;color:var(--past-leaf);font-weight:680}
 .past-advice p,.past-breakdown p{margin:3px 0 0;font-size:.94rem;line-height:1.5;color:var(--past-ink);

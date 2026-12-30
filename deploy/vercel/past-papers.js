@@ -349,11 +349,12 @@ window.PastPapers=(()=>{
     return mark;
   }
 
+  // Feedback in three stages: locate what to fix, take a next step, and
+  // only then reveal the score (stage 3 is built by review()).
   function breakdown(host,mark){
-    const tips=add(host,'div','past-advice');
-    add(tips,'strong','','Next step');
-    add(tips,'p','',mark.advice);
-    const parts=add(host,'div','past-breakdown');
+    const where=add(host,'section','past-stage past-stage-where');
+    add(where,'h3','',mark.score<mark.max?'1 · Where marks were lost':'1 · What earned credit');
+    const parts=add(where,'div','past-breakdown');
     let firstLoss=true;
     for(const p of mark.parts){
       const lost=p.max-p.score;
@@ -361,14 +362,14 @@ window.PastPapers=(()=>{
       detail.open=!!lost&&firstLoss;
       if(lost)firstLoss=false;
       const line=add(detail,'summary');
-      add(line,'span','',p.part+' · '+p.score+'/'+p.max);
-      add(line,'small','',lost?points(lost)+' lost':'Full marks');
+      add(line,'span','',p.part);
+      add(line,'small','',lost?'Marks lost':'Full marks');
       if(p.score){
         add(detail,'strong','','Credit');
         add(detail,'p','',p.credit);
       }
       if(lost){
-        add(detail,'strong','','Why you lost '+points(lost));
+        add(detail,'strong','','Why marks were lost');
         add(detail,'p','',p.loss);
         add(detail,'strong','','How to write it');
         const code=/^(?:[ \t]*(?:def |class |with open\(|for .+ in |while .+:|from \w+ import |if .+:|DECLARE |PROCEDURE |FUNCTION |\w+\s*(?:=|←)\s*[^=]))/m.exec(p.fix);
@@ -379,6 +380,10 @@ window.PastPapers=(()=>{
         }else add(detail,'p','past-fix',p.fix);
       }
     }
+    const next=add(host,'section','past-stage past-stage-next');
+    add(next,'h3','','2 · Next step');
+    const tips=add(next,'div','past-advice');
+    add(tips,'p','',mark.advice);
   }
 
   let current;
@@ -759,29 +764,12 @@ window.PastPapers=(()=>{
           grading.replaceChildren();
           const top=add(grading,'div','past-result');
           top.tabIndex=-1;
-          add(top,'strong','',historical?'Last AI feedback':'AI practice mark');
-          add(top,'b','',mark.score+' / '+mark.max);
+          add(top,'strong','',historical?'Last AI feedback':'AI feedback');
+          add(grading,'p','past-sub','Read the feedback first — your score is at the end.');
           if(q.paper[0]==='4')add(grading,'p','past-sub','Text and code reviewed only. Programs are not run. Check any screenshot marks against the scheme.');
           const message=add(grading,'p','past-sub');
           message.setAttribute('role','status');
-          const prior=scores.get(q.id);
-          const commit=button(grading,'past-action',prior!=null?'Replace saved '+prior+'/'+q.marks+' with this mark':'Save this mark',()=>{
-            if(!active()||!commit.isConnected||commit.hidden)return;
-            try{
-              const skill=save(q.id,mark.score,q.marks,mark,q.meta);
-              if(!skill)throw Error();
-              scores.set(q.id,mark.score);
-              commit.hidden=true;
-              message.textContent=mark.score<q.marks?'Saved to Mistakes.':'Full marks saved.';
-              if(typeof skill==='string')add(message,'span','past-daily','Added to your Daily three review pool · '+skill);
-            }catch{
-              message.textContent='Mark not saved. Your feedback is still available here.';
-              commit.textContent='Retry saving';
-            }
-          });
-          if(!historical)commit.onclick();
-          else if(prior===mark.score)commit.hidden=true;
-          else message.textContent='Reviewing earlier feedback. Your current mark is unchanged.';
+          breakdown(grading,mark);
           const links=add(grading,'div','past-options');
           const viewScheme=button(links,'past-link','View mark scheme',async()=>{
             if(!active()||viewScheme.disabled)return;
@@ -794,7 +782,47 @@ window.PastPapers=(()=>{
             grading.replaceChildren();compose.hidden=false;
             show(false);answer.focus();
           });
-          breakdown(grading,mark);
+          // Saving must stay recoverable without revealing the score first.
+          let commit;
+          const retry=button(links,'past-link','Retry saving',()=>commit?.onclick());
+          retry.hidden=true;
+          const scoreStage=add(grading,'section','past-stage past-stage-score');
+          add(scoreStage,'h3','','3 · Score');
+          const reveal=button(scoreStage,'past-action fb-show-score','Show score',()=>{
+            scoreBox.hidden=false;
+            reveal.hidden=true;
+            reveal.setAttribute('aria-expanded','true');
+            total.focus({preventScroll:true});
+          });
+          reveal.setAttribute('aria-expanded','false');
+          const scoreBox=add(scoreStage,'div','past-score-box');
+          scoreBox.hidden=true;
+          const total=add(scoreBox,'div','past-result');
+          total.tabIndex=-1;
+          add(total,'strong','','AI practice mark');
+          add(total,'b','',mark.score+' / '+mark.max);
+          for(const p of mark.parts)
+            add(scoreBox,'p','past-part-score',p.part+' · '+p.score+'/'+p.max);
+          const prior=scores.get(q.id);
+          commit=button(scoreBox,'past-action',prior!=null?'Replace saved '+prior+'/'+q.marks+' with this mark':'Save this mark',()=>{
+            if(!active()||!commit.isConnected||commit.hidden)return;
+            try{
+              const skill=save(q.id,mark.score,q.marks,mark,q.meta);
+              if(!skill)throw Error();
+              scores.set(q.id,mark.score);
+              commit.hidden=true;
+              retry.hidden=true;
+              message.textContent='Saved.';
+              if(typeof skill==='string')add(message,'span','past-daily','Added to your Daily three review pool · '+skill);
+            }catch{
+              message.textContent='Mark not saved. Your feedback is still available here.';
+              commit.textContent='Retry saving';
+              retry.hidden=false;
+            }
+          });
+          if(!historical)commit.onclick();
+          else if(prior===mark.score)commit.hidden=true;
+          else message.textContent='Reviewing earlier feedback. Your current mark is unchanged.';
           addNext();
           top.focus({preventScroll:true});
           top.scrollIntoView({block:'nearest'});
