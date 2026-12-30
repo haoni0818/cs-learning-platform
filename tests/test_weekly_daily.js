@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs'),vm=require('node:vm');
 const window={};
 const src=name=>readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8');
 for(const name of ['week-one','transfer','recall','follow-up','clean-profile','paper-focus',
-  'card-plan','weekly-targets','weekly-daily'])vm.runInNewContext(src(name),{window});
+  'card-plan','personal-review','weekly-targets','weekly-daily'])vm.runInNewContext(src(name),{window});
 const today=20816;
 const topics=Array.from({length:90},(_,i)=>({
   skills:Array.from({length:4},()=>({items:Array.from({length:i<6?16:4},()=>({prompt:'Synthetic variant'}))})),
@@ -22,6 +22,18 @@ function example(){
     plan:{ids:[5,7,4],due:[],pick:null}};
 }
 const choose=window.WeeklyDaily.choose;
+test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
+  const x=example();
+  x.state.reviews={0:{day:today-1,stage:0,due:today,sourceItem:0,lastItem:0}};
+  x.state.skillMisses={7:[{index:1,via:8,corrected:false}]};
+  const ids=[0,5,7];
+  x.plan={ids,due:[0],focus:window.PersonalReview.focus(x.state,today,ids)};
+  assert.equal(x.plan.focus.id,0);
+  assert.equal(window.PersonalReview.focus(x.state,today,[5,7]).id,7);
+  assert.equal(choose(x),null);
+  x.state.skillMisses={};
+  assert.equal(choose(x).slot,2);
+});
 test('one eligible return fills a normal slot while preserving the lesson and scheduled reviews',()=>{
   const x=example();
   x.plan={ids:[0,5,7],due:[0],focus:{id:0}};

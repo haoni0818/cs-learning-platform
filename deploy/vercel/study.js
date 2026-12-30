@@ -54,6 +54,12 @@
   const nextExamples=new Map();
   const teacherPicks=new WeakMap();
   const personalPicks=new WeakMap();
+  function dailyFocus(){
+    // The precise week and question stay in memory. A resumed check still
+    // needs the same no-example rule and the same end-of-round feedback.
+    return personalPicks.get(session)??(Number.isInteger(session.weeklySkill)
+      ?{id:session.weeklySkill,reason:'Homework review'}:null);
+  }
   // Typed answers stay in this tab. Saved profiles contain only question
   // references and outcomes, which are enough to review after a reload.
   const dailyAnswers=new WeakMap();
@@ -2282,7 +2288,7 @@
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
     const origin=slot==='daily'&&teacherPicks.get(session);
-    const focus=slot==='daily'&&personalPicks.get(session);
+    const focus=slot==='daily'&&dailyFocus();
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
     if(Number.isInteger(id)&&networks.isProgramming(Math.floor(id/4)))question.classList.add('program-question');
@@ -2362,7 +2368,6 @@
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
     else if(focus?.id===id)add(question,'span','review-context',focus.reason+' · Try from memory');
-    else if(slot==='daily'&&session.weeklySkill===id)add(question,'span','review-context','Homework review · Try from memory');
     else if(scheduled)add(question,'span','review-context','Scheduled review · Try from memory');
     else if(origin?.id===id)add(question,'span','review-context',origin.number?
       'A new example on the same topic. Your homework mark stays the same.':'Your teacher recommended this skill after Week 1.');
@@ -2536,7 +2541,7 @@
     const pick=teacherPicks.get(session);
     if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(slot==='daily'&&!pick){
-      const focus=personalPicks.get(session);
+      const focus=dailyFocus();
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));
       if(item&&typeof item.hintUsed==='boolean'){
         const box=add(end,'div','paper-check check-finish'+(item.hintUsed?'':' checked'));
