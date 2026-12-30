@@ -86,8 +86,11 @@ def model_for(qid, material, answer):
 
 def estimate(model, usage, fallback):
     # Standard short-context rates in microdollars, conservatively ignoring cached discounts.
+    if not isinstance(usage, dict):
+        return fallback
     inputs, outputs = usage.get('input'), usage.get('output')
-    if type(inputs) is not int or type(outputs) is not int or min(inputs, outputs) <= 0:
+    if (type(inputs) is not int or type(outputs) is not int
+            or min(inputs, outputs) <= 0 or max(inputs, outputs) > 2_000_000):
         return fallback
     a, b = MICRO_USD[model]
     return inputs*a + outputs*b

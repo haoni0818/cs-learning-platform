@@ -27,6 +27,8 @@ def pack(path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python scripts/pack_python.py <pyodide-0.29.5.tgz>")
     runtime = pack(Path(sys.argv[1]))
     target = Path(__file__).resolve().parents[1] / "deploy/vercel/python-0295.bin"
     target.write_bytes(runtime)

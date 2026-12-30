@@ -121,11 +121,19 @@ window.MasteryMap=(()=>{
         if(source.id)sectionOf.set(source.id,group.section);
     }
     const a2Evidence=new Map();
-    for(const row of attempts?.questions||[]){
+    // A failed or incomplete overview cannot establish that a section was
+    // never attempted. Keep any valid evidence from a partial response.
+    const questions=attempts?.questions;
+    const valid=row=>typeof row?.question_id==='string'&&row.question_id.trim()&&
+      Number.isSafeInteger(row.count)&&row.count>=0;
+    const historyReady=Array.isArray(questions)&&questions.every(valid)&&
+      (attempts.total===undefined||questions.reduce((sum,row)=>sum+row.count,0)===attempts.total);
+    for(const row of Array.isArray(questions)?questions:[]){
+      if(!valid(row))continue;
       const section=sectionOf.get(row.question_id);
       if(!section||!(row.count>0))continue;
       if(!a2Evidence.has(section))a2Evidence.set(section,[]);
-      const graded=row.graded;
+      const graded=Number.isFinite(row.graded?.score)&&Number.isFinite(row.graded?.max_marks)&&row.graded;
       a2Evidence.get(section).push({source:'practice',
         label:'Attempted Paper 3 question'+(graded?
           ' · latest mark '+graded.score+'/'+graded.max_marks:'')});
@@ -137,8 +145,8 @@ window.MasteryMap=(()=>{
         const evidence=a2Evidence.get(section.code)||[];
         chapters.get(n).nodes.push({id:'a2-'+section.code,name:section.code+' '+section.name,
           chapter:n,state:evidence.length?'completed':'unseen',skills:[],evidence,
-          ...(evidence.length?{}:
-            {note:'Paper 3 section — no attempts yet'})});
+          ...(evidence.length?{}:historyReady?{note:'Paper 3 section — no attempts yet'}:
+            {historyUnavailable:true,note:'Paper 3 attempt history unavailable'})});
       }
     }
     return finish(chapters);
@@ -197,6 +205,11 @@ window.MasteryMap=(()=>{
     label.title=labelText;
     const track=add(row,'span','mm-track');
     track.setAttribute('role','img');
+    if(entry.nodes.some(node=>node.historyUnavailable)){
+      track.setAttribute('aria-label',labelText+': attempt history unavailable');
+      add(row,'span','mm-row-count','Unavailable');
+      return row;
+    }
     track.setAttribute('aria-label',labelText+': '+sum.proven+' of '+sum.total+
       ' topics mastered'+(sum.total?', '+DISPLAY.filter(g=>sum.display[g.key])
       .map(g=>sum.display[g.key]+' '+g.label.toLowerCase()).join(', '):''));
@@ -230,7 +243,7 @@ window.MasteryMap=(()=>{
       return list;
     }
     for(const node of entry.nodes){
-      const group=displayOf(node.displayState??node.state);
+      const group=node.historyUnavailable?{key:'unseen',label:'Unavailable'}:displayOf(node.displayState??node.state);
       const pickable=onPickTopic&&onPickTopic(node,true)!==false;
       const row=pickable?button(list,'mm-topic','',()=>onPickTopic(node))
         :add(list,'span','mm-topic');
@@ -299,8 +312,8 @@ window.MasteryMap=(()=>{
     if(model.current)add(wrap,'span','mm-thumb-note',
       'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
-      '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
-      entry.nodes.length+' topics mastered':'')+
+      '. Chapter '+entry.chapter+', '+(entry.nodes.some(node=>node.historyUnavailable)?
+        'attempt history unavailable':chapterSummary(entry).proven+' of '+entry.nodes.length+' topics mastered'):'')+
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }

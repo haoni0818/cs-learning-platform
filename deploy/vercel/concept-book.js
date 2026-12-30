@@ -112,14 +112,14 @@ window.ConceptBook=(()=>{
     const body=panel('Concept book');
     el(body,'p','cb-note','Select words in a question to save them here. Saved only on this device.');
     const search=el(body,'input','cb-search');
-    search.type='search';search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
+    search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='off';search.enterKeyHint='search';search.maxLength=100;search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
     search.hidden=rows.length<5;
     const holder=el(body,'div','cb-rows');
     function draw(){
       holder.replaceChildren();
-      const filter=clean(search.value).toLowerCase();
+      const filter=clean(search.value).normalize('NFKC').toLowerCase();
       for(const row of rows){
-        if(![row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').toLowerCase().includes(filter))continue;
+        if(![row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').normalize('NFKC').toLowerCase().includes(filter))continue;
         const b=action(holder,'',()=>edit(row,true),'cb-row');
         el(b,'strong','',row.term);
         if(row.paper)el(b,'small','',sourceName(row));

@@ -62,7 +62,7 @@ window.CodeCoach=(()=>{
       input.setRangeText(text,start,end,select?'select':'end');
       input.focus({preventScroll:true});
       input.dispatchEvent(new Event('input',{bubbles:true}));
-      const step=parseFloat(getComputedStyle(input).lineHeight);
+      const step=parseFloat(getComputedStyle(input).lineHeight)||parseFloat(getComputedStyle(input).fontSize)*1.5||24;
       const y=(input.value.slice(0,input.selectionStart).split('\n').length+1)*step;
       if(y>input.scrollTop+input.clientHeight)input.scrollTop=y-input.clientHeight+12;
     }
@@ -118,7 +118,7 @@ window.CodeCoach=(()=>{
       input.focus({preventScroll:true});
       input.setSelectionRange(start,start+text[n-1].length);
       if(input.wrap==='off'){
-        const step=parseFloat(getComputedStyle(input).lineHeight);
+        const step=parseFloat(getComputedStyle(input).lineHeight)||parseFloat(getComputedStyle(input).fontSize)*1.5||24;
         input.scrollTop=Math.max(0,(n-4)*step);
         input.scrollLeft=0;
         input.dispatchEvent(new Event('scroll'));

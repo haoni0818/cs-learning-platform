@@ -6,7 +6,7 @@
 window.PastPapers=(()=>{
   const size=10;
   const natural=(a,b)=>a.localeCompare(b,'en',{numeric:true});
-  const words=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\bch(?:apter)? +(\d+)/g,'ch$1').trim();
+  const words=value=>value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\bch(?:apter)? +(\d+)/g,'ch$1').trim();
   const points=n=>n+(n===1?' mark':' marks');
   const add=(host,tag,cls,text)=>{
     const n=document.createElement(tag);
@@ -127,7 +127,7 @@ window.PastPapers=(()=>{
     for(const {name,base64} of files){
       if(typeof name!=='string'||name.length>80||!/^[-A-Za-z0-9_ ]+\.txt$/i.test(name)||
           typeof base64!=='string'||base64.length>12000)throw Error();
-      const raw=atob(base64);
+      let raw;try{raw=atob(base64);}catch{throw Error();}
       if(btoa(raw)!==base64||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw))throw Error();
       button(row,'past-link',name,()=>{
         const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
@@ -270,7 +270,7 @@ window.PastPapers=(()=>{
       const head=add(el,'div','past-pin-tools');
       head.onpointerdown=e=>{if(e.target.tagName==='BUTTON')e.preventDefault();};
       const part=add(head,'input');
-      part.placeholder='(a)';part.maxLength=20;part.value=m.part;
+      part.placeholder='(a)';part.maxLength=20;part.autocomplete='off';part.spellcheck=false;part.autocapitalize='off';part.setAttribute('autocorrect','off');part.value=m.part;
       part.setAttribute('aria-label','Part label (optional)');
       const move=button(head,'past-link','Move',()=>{
         if(locked())return;
@@ -282,7 +282,7 @@ window.PastPapers=(()=>{
         if(write(m,'','')){remove(m);refresh();}
       });
       const body=add(el,'textarea');
-      body.rows=1;body.value=m.body;body.placeholder='Type here';
+      body.rows=1;body.autocomplete='off';body.spellcheck=false;body.autocapitalize='off';body.setAttribute('autocorrect','off');body.value=m.body;body.placeholder='Type here';
       body.setAttribute('aria-label','Answer on paper');
       body.oninput=part.oninput=()=>{
         if(!write(m,part.value,body.value)){part.value=m.part;body.value=m.body;}
@@ -414,7 +414,7 @@ window.PastPapers=(()=>{
       title.tabIndex=-1;
       const form=add(root,'div','past-filters');
       const search=add(form,'input','past-search');
-      search.type='search';search.autocomplete='off';search.maxLength=100;
+      search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='off';search.enterKeyHint='search';search.maxLength=100;
       search.placeholder='Search topics or 9618/12';
       search.setAttribute('aria-label','Search by topic, paper or question number');
       search.value=filters.search;
@@ -567,7 +567,7 @@ window.PastPapers=(()=>{
             hint.setAttribute('aria-controls','past-hint');
           }
           answer=add(label,'textarea');
-          answer.rows=8;answer.autocomplete='off';answer.spellcheck=false;
+          answer.rows=8;answer.autocomplete='off';answer.spellcheck=false;answer.autocapitalize='off';answer.setAttribute('autocorrect','off');
           answer.maxLength=12000;answer.value=draft.answer;
           writing(question,tools,q,answer,draft,active);
           answer.placeholder=q.paper[0]==='4'?'Label each part and paste your code with indentation.':

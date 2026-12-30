@@ -195,8 +195,11 @@ class Counters:
         if not isinstance(payload, dict) or payload.get("version") != 1 \
                 or not isinstance(payload.get("counters"), dict):
             raise ValueError("unsupported metrics counters file")
+        # Counters are non-negative tallies; a negative or astronomical
+        # value means a damaged file and must not reach dashboard maths.
         return cls({str(k): v for k, v in payload["counters"].items()
-                    if type(v) is int or (type(v) is float and math.isfinite(v))})
+                    if (type(v) is int or (type(v) is float and math.isfinite(v)))
+                    and 0 <= v <= 10 ** 9})
 
 
 def _ratio(numerator, denominator):

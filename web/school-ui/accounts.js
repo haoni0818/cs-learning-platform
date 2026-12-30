@@ -164,7 +164,7 @@ window.Accounts = (() => {
     meta.className='invite-meta';
     text(meta,'strong','Share only with this student');
     const expiry=new Date(result.expires_at);
-    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}));
+    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
     if(!Number.isNaN(expiry.getTime()))expiryTime.dateTime=expiry.toISOString();
     const status=text(panel,'p','');
     status.setAttribute('role','status');
