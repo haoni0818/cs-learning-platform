@@ -74,3 +74,4 @@
   .pf-freq-grid{grid-template-columns:1fr 1fr}
 }
 @media print{#paper-filter-page{display:none!important}}
+@media(prefers-reduced-motion:reduce){.pf-freq-item,.pf-answer-btn{transition:none}.pf-answer-btn:hover,.pf-answer-btn:active{transform:none}}

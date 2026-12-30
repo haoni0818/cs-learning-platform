@@ -39,7 +39,9 @@ def snapshot(root,destination):
 def restore(source,destination):
     src=Path(source).resolve();dest=Path(destination).resolve()
     if dest.exists() or src in dest.parents or dest in src.parents:raise ValueError('Restore requires a new directory outside the backup')
-    manifest=json.loads((src/'manifest.json').read_text(encoding='utf-8'));files=manifest.get('files')
+    manifest=json.loads((src/'manifest.json').read_text(encoding='utf-8'))
+    if not isinstance(manifest,dict):raise ValueError('Invalid manifest')
+    files=manifest.get('files')
     if manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
     # Validate names before opening any database or following paths.
     from identity import slug

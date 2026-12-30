@@ -18,7 +18,7 @@ window.CardStudio=(()=>{
   }
   function remember(rows){
     const en=text=>window.CSEnglish?.text(text)??text;
-    items=rows.map(({topic,label,chapter,prompt,aliases})=>({topic,label:en(label),chapter,prompt:en(prompt),aliases}));
+    items=(rows||[]).map(({topic,label,chapter,prompt,aliases})=>({topic,label:en(label),chapter,prompt:en(prompt),aliases:aliases||[]}));
     index=new Map(items.map(t=>[t.topic,t]));
     return items;
   }
@@ -59,7 +59,8 @@ window.CardStudio=(()=>{
       add(copy,'h2','',idea?label(idea.topic):'Teach a classmate');
       add(copy,'p','',idea?idea.reason:'Pick a topic. Write one question and explain the answer.');
       const actions=box(copy,'cs-actions');
-      button(actions,'co-dark cs-new','Create card',()=>write(idea?.topic||data.topics[0].topic),'pencil');
+      const create=button(actions,'co-dark cs-new','Create card',()=>write(idea?.topic||data.topics[0]?.topic),'pencil');
+      if(!idea&&!data.topics.length)create.disabled=true;
       if(ideas.length>1)button(actions,'co-link cs-cycle','Another topic',()=>{
         params.idea=(params.idea+1)%ideas.length;cycle();copy.querySelector('.cs-cycle').focus({preventScroll:true});
       },'refresh');
@@ -150,6 +151,8 @@ window.CardStudio=(()=>{
   function picker(parent,preferred,onChange){
     const row=box(parent,'cs-pick');
     const start=get(preferred)||items[0];
+    if(!start){add(row,'p','co-sub','No topics available yet.');
+      const empty=add(row,'select','co-field');empty.disabled=true;return empty;}
     const left=box(row,''),right=box(row,'');
     add(left,'label','','Chapter').htmlFor='cs-chapter';
     const group=chapters(left,'co-field',start.chapter);group.id='cs-chapter';
