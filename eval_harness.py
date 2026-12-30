@@ -5,6 +5,7 @@ Human review packets contain synthetic prompts/replies and must be kept separate
 from __future__ import annotations
 import argparse, hashlib, json, math, random, statistics, tempfile, time
 from pathlib import Path
+from agent_runtime import token_cost as token_cost
 from assessment_eval import load_cases, evaluate
 from platform_core import BaselineAssessor, init, submit, review, db
 from tutor import ScriptedTutor, question_ask
@@ -83,17 +84,6 @@ def memory_checks(snapshot=learner_snapshot,planner=plan):
         checks['plan_assisted_not_independent']=s['independent_variants']==1 and s['state']!='independent_target_met'
         p=planner(path,'eval-a');checks['plan_unassisted_followup']=p['next']['question_id']=='fresh-c'
         return checks
-
-def token_cost(usage,prices):
-    """Explicit rates in USD per million tokens; missing usage/rates means unknown."""
-    if not isinstance(usage,dict) or not isinstance(prices,dict):return None
-    i,o=usage.get('input_tokens'),usage.get('output_tokens')
-    detail=usage.get('input_tokens_details')
-    if not isinstance(detail,dict) or 'cached_tokens' not in detail:return None
-    cached=detail['cached_tokens']
-    if any(type(v) is not int or v<0 for v in (i,o,cached)) or cached>i:return None
-    if any(k not in prices or type(prices[k]) not in (int,float) or (type(prices[k]) is float and not math.isfinite(prices[k])) or prices[k]<0 for k in ('input','output','cached_input')):return None
-    return ((i-cached)*prices['input']+cached*prices['cached_input']+o*prices['output'])/1e6
 
 def percentile(values,p):
     return sorted(values)[max(0,math.ceil(p*len(values))-1)] if values else None
