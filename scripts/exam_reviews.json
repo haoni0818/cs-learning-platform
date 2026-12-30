@@ -205,9 +205,13 @@
       "9618/21/M/J/21 Q6(a)",
       "9618/22/M/J/23 Q8(b)",
       "9618/22/M/J/26 Q5(c)(ii)",
+      "9618/21/M/J/26 Q7(b)(ii)",
+      "9618/22/M/J/26 Q4(a)",
+      "9618/21/O/N/22 Q3",
+      "9618/22/O/N/24 Q1(b)",
       "9618/21/O/N/24 Q5(b)(i)"
     ],
-    "sha256": "cde582fe8bbf66365e96983c1af7b85319dde5cbe9badd97433a6e40afe8f1d2"
+    "sha256": "c4929e10e7201cd0c2dce2d8ee8c7882fc3442f2cf34be0d9252e2723b5a115b"
   },
   "Chapter 2–20 exam points": {
     "layout_references": [

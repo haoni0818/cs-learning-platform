@@ -22,6 +22,8 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Bitmap size | 9618/13/M/J/24 Q2(a), p. 3 | Give the dimensions and depth, then ask for a calculation with a specified unit. |
 | Tick boxes | 9618/12/M/J/26 Q1(a), p. 2 and 9618/13/M/J/26 Q6(d), p. 12 | Align the options with their tick boxes. State how many to select. Keep keyboard support and the single-choice constraint where applicable. |
 | Reverse Polish notation | 9618/32/M/J/24 Q5(b), p. 6 | Place a stack column below each token. Fill from the bottom up and keep future steps empty. On narrow screens continue with the next token on a new row. |
+| AS stack and queue traces | 9618/22/M/J/26 Q4(a) and 9618/21/M/J/26 Q7(b)(ii) | The short drills ask for one returned item or one position after a sequence. Give the initial contents. Distinguish the removed item from the one now at the top or front. |
+| AS algorithm decisions | 9618/21/O/N/22 Q3, 9618/22/M/J/23 Q8(b) and 9618/22/O/N/24 Q1(b) | Isolate one decision about the initial maximum, a pending insertion at EOF or the point to pause a loop. The drills only check that step of the longer response. |
 | Karnaugh map | 9618/32/M/J/24 Q6(c)(i), p. 8 | Show the Boolean expression, axis names and Gray code headings. Use the variable order of the problem. Keep the solution separate. |
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.

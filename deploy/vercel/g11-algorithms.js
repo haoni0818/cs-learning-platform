@@ -1,6 +1,7 @@
 'use strict';
 
-// The first three fields in each row give the option, the feedback and a hint.
+// Each row starts with the option, the card back and a default hint.
+// A topic can supply separate practice feedback for its four variants per option.
 // A custom card front follows the four questions when the option is code.
 window.G11Algorithms = {
   9: [
@@ -90,7 +91,7 @@ window.G11Algorithms = {
           'Check when the stored value is replaced.',
           'X holds the first valid score. Each later valid score replaces X only if it is greater. Which name fits X?',
           'M starts with the first paid order price. Higher paid prices replace M. What does M represent?',
-          'A program keeps the greater of its stored length and each new valid length. Which name best describes the stored length?',
+          'Set L to the first valid length. Replace L only when the next valid length is greater. Which name best describes L?',
           'A qualifying height replaces H only when it exceeds H. H started with the first qualifying height. Which name fits H?',
           'How can you track a maximum if all valid inputs might be negative?']
       ],
@@ -178,7 +179,7 @@ window.G11Algorithms = {
           'B is at the front. A queue is first in, first out (FIFO), so removing A advances the front pointer to B.',
           'Cross out each item as it is removed.',
           'Push A, B, C onto an empty stack in that order. Pop once. Which item is now on top?',
-          'Enqueue A, B, C in that order. One item leaves the queue. Which item is now at the front?',
+          'Enqueue A, B, C in that order into an empty queue. Which item is at the front after one dequeue?',
           'An empty queue receives A and B, then loses its front item. C joins. Which item leaves next?',
           'Push A, then B. Pop once before pushing C. Which item did the pop return?',
           'Enqueue A, then B, then C into an empty queue. Which item is at the front after one dequeue, and why?'],
@@ -186,11 +187,79 @@ window.G11Algorithms = {
           'C is at the rear. Enqueue adds an item at the rear, while dequeue removes the item at the front.',
           'Identify whether the structure removes the newest or oldest item.',
           'Push A, B, C in that order onto an empty stack. Which item does POP return?',
-          'Enqueue A, B, C in that order. After two removals, which item remains in the queue?',
+          'An empty queue receives A, B and C in order. Which item remains after two dequeues?',
           'Push A and B onto a stack. Pop once, then push C. Which item is on top now?',
           'A queue receives A, then B. A leaves, then C joins. Which item is at the rear?',
           'Enqueue A, then B, then C into an empty queue. Which item is at the rear, and where is an item removed?']
       ],
+      feedback: {
+        A: [
+          {
+            hint: 'A queue removes the item that has waited the longest.',
+            explanation: 'A joined first. A queue is first in, first out (FIFO), so the first dequeue removes A.',
+            tips: {B: 'B joins second and leaves on the second dequeue.', C: 'C joins last and waits at the rear.'}
+          },
+          {
+            hint: 'Cross out the top item twice, then look at what remains.',
+            explanation: 'A stack is last in, first out (LIFO). The two pops remove C and then B, leaving A on top.',
+            tips: {B: 'B reaches the top after one pop and leaves on the second.', C: 'C is the first item popped.'}
+          },
+          {
+            hint: 'Find the front of the queue just before the removal.',
+            explanation: 'A is at the front when the dequeue happens. B stays in the queue and C joins later.',
+            tips: {B: 'B is behind A when the item leaves.', C: 'C has not joined the queue yet.'}
+          },
+          {
+            hint: 'Trace two pops from the top of the stack.',
+            explanation: 'The first pop removes B. A is now on top, so the next pop returns A.',
+            tips: {B: 'B was already removed by the first pop.', C: 'C was never pushed onto this stack.'}
+          }
+        ],
+        B: [
+          {
+            hint: 'Remove the most recent push and look at the item underneath.',
+            explanation: 'The pop removes C, exposing B as the new top of the stack.',
+            tips: {A: 'A is still below B after one pop.', C: 'C is the item removed by the pop.'}
+          },
+          {
+            hint: 'Move the front of the queue forward by one place.',
+            explanation: 'The dequeue removes A from the front. B is next in line, ahead of C.',
+            tips: {A: 'A has already left the queue.', C: 'C is at the rear behind B.'}
+          },
+          {
+            hint: 'After the dequeue, add the new item at the rear of the queue.',
+            explanation: 'Removing A leaves B at the front. C joins behind B, so B leaves next.',
+            tips: {A: 'A left before C joined.', C: 'C joined after B and must wait for B to leave.'}
+          },
+          {
+            hint: 'Stop at the pop, before the final push.',
+            explanation: 'B is on top when the pop runs, so it returns B. The push of C happens later.',
+            tips: {A: 'A is below B when the pop runs.', C: 'C is pushed only after the pop.'}
+          }
+        ],
+        C: [
+          {
+            hint: 'A pop returns the most recent item still on the stack.',
+            explanation: 'C was pushed last, so it is on top. POP removes and returns C.',
+            tips: {A: 'A was pushed first and is at the bottom.', B: 'B is underneath C when POP runs.'}
+          },
+          {
+            hint: 'Cross out two items from the front of the queue.',
+            explanation: 'The queue removes A first and B second. Only C remains.',
+            tips: {A: 'A leaves on the first dequeue.', B: 'B leaves on the second dequeue.'}
+          },
+          {
+            hint: 'Trace the final push as well as the pop.',
+            explanation: 'The pop removes B. Pushing C then places it on top of A.',
+            tips: {A: 'A is briefly on top before C is pushed.', B: 'B was popped before C was pushed.'}
+          },
+          {
+            hint: 'The rear of a queue is the end where new items join.',
+            explanation: 'After A leaves, B is at the front. C joins behind B at the rear.',
+            tips: {A: 'A left before C joined.', B: 'B is at the front once C joins.'}
+          }
+        ]
+      },
       extra: ['Why can the next free position in a circular queue have a smaller index than the front?',
         'When the rear pointer reaches the upper bound, its next increment wraps to the lower bound. This reuses free positions while preserving FIFO order.']
     },
@@ -231,7 +300,7 @@ window.G11Algorithms = {
       groupSkills: true,
       concepts: [
         ['Copy the old item first',
-          'Write the old record to the output file. Leave the new record pending and compare its key with the next old key.',
+          'Copy the old record first. Keep the new record pending and compare it with the next old key if one exists. At EOF, write the pending record once.',
           'Compare the two keys before deciding which one comes earlier.',
           'Insert 8 into an ascending file. The current old key is 5. What should the merge do next?',
           'A new ticket has key 6. The next unread ticket has key 4. To keep ascending order, what happens first?',
@@ -252,7 +321,7 @@ window.G11Algorithms = {
           'The old file is empty. Which case must handle the waiting new item?',
           'All old keys were smaller than the new key and have been copied. Which insertion case still needs handling?',
           'The input contained only 2 and 4. Both have been copied and 7 is still waiting. Which action completes the output?',
-          'The final old line has been copied. No earlier insertion occurred. How should the program handle the pending item?',
+          'The new key is greater than every old key. The last old record has just been copied. Which action completes the insertion?',
           'How do you avoid losing a new record whose key is larger than every old key?']
       ],
       extra: ['Why keep an Inserted flag when copying a sorted file?',
@@ -458,9 +527,9 @@ window.G11Algorithms = {
           'A counter starts at 1. Where should you pause to confirm its starting value before the first loop condition is checked?',
           'Where can you inspect initial values even when a WHILE loop never runs?'],
         ['Inside the loop',
-          'Set a breakpoint on a statement executed on every iteration. Inspect the variable in a watch window, then single-step through the update.',
+          'Set a breakpoint on the update inside the loop. Single-step through that statement, then inspect the new value in the watch window. Repeat for each update.',
           'Check whether the same line must be reached on each pass.',
-          'You need to inspect Total immediately after every addition. Where should the breakpoint go?',
+          'Each pass through a loop adds one price to Total. Where should the breakpoint go to check each update?',
           'A search skips an item. Where should you pause to see Index each time an item is compared?',
           'A running count first goes wrong on an unknown pass. Where should you pause to check every update?',
           'A file loop reads a new line on each pass. Where should you pause to inspect each line immediately after it is read?',
