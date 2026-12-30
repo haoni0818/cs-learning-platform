@@ -92,7 +92,7 @@ def token_cost(usage,prices):
     if not isinstance(detail,dict) or 'cached_tokens' not in detail:return None
     cached=detail['cached_tokens']
     if any(type(v) is not int or v<0 for v in (i,o,cached)) or cached>i:return None
-    if any(k not in prices or type(prices[k]) not in (int,float) or not math.isfinite(prices[k]) or prices[k]<0 for k in ('input','output','cached_input')):return None
+    if any(k not in prices or type(prices[k]) not in (int,float) or (type(prices[k]) is float and not math.isfinite(prices[k])) or prices[k]<0 for k in ('input','output','cached_input')):return None
     return ((i-cached)*prices['input']+cached*prices['cached_input']+o*prices['output'])/1e6
 
 def percentile(values,p):

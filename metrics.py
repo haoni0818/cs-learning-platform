@@ -13,7 +13,9 @@ Design rules (see docs/METRICS.md):
   (the existing small-sample rule: groups under 3 are not shown).
 """
 import json
+import math
 import os
+import re
 import threading
 from datetime import date, datetime
 from pathlib import Path
@@ -92,7 +94,7 @@ def week_key(day):
     return f"{iso.year}-W{iso.week:02d}"
 
 
-def validate_event(event, *, default_day=None):
+def validate_event(event, *, default_day=None, today=None):
     """Return a sanitised {type, day, fields} or raise ValueError.
 
     Rejects (never silently strips) unknown or forbidden fields.
@@ -117,6 +119,11 @@ def validate_event(event, *, default_day=None):
         day = date.fromisoformat(raw_day)  # calendar day only, no clock time
     else:
         raise ValueError("day must be an ISO date string")
+    # Ingest passes today: a client-supplied day far from the server day
+    # would backdate or future-date the weekly aggregates. The real client
+    # sends no day at all; +-1 day only absorbs clock/timezone skew.
+    if today is not None and abs((day - today).days) > 1:
+        raise ValueError("day must be within one day of the server day")
     fields = {name: check(event[name]) for name, check in EVENT_FIELDS[kind].items()
               if name in event}
     return {"type": kind, "day": day, "fields": fields}
@@ -170,10 +177,11 @@ class Counters:
     @classmethod
     def from_json(cls, text):
         payload = json.loads(text)
-        if payload.get("version") != 1 or not isinstance(payload.get("counters"), dict):
+        if not isinstance(payload, dict) or payload.get("version") != 1 \
+                or not isinstance(payload.get("counters"), dict):
             raise ValueError("unsupported metrics counters file")
         return cls({str(k): v for k, v in payload["counters"].items()
-                    if isinstance(v, (int, float)) and not isinstance(v, bool)})
+                    if type(v) is int or (type(v) is float and math.isfinite(v))})
 
 
 def _ratio(numerator, denominator):
@@ -289,7 +297,7 @@ def routes(student, teacher, budget):
             raw = payload["events"]
             if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
                 raise ValueError("events must be a list of 1..20")
-            events = [validate_event(item) for item in raw]
+            events = [validate_event(item, today=today_shanghai()) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid metrics event fields")
         store().record_many(events)
@@ -299,7 +307,7 @@ def routes(student, teacher, budget):
     async def report(request: Request, who=Depends(teacher)):
         await budget(request, who, "metrics-report", 60)
         redesign = request.query_params.get("redesign_week")
-        if redesign and (len(redesign) != 8 or redesign[4:6] != "-W"):
+        if redesign and not re.fullmatch(r"[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])", redesign):
             raise HTTPException(422, "redesign_week must look like 2027-W03")
         return {"enabled": enabled(), **dashboard(store().counters, redesign)}
 

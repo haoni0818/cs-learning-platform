@@ -191,6 +191,7 @@ function openImage(url=illustration,title=el('series').textContent+' · '+el('ti
   image.parentElement.scrollTo(0,0);
 }
 el('illustration').addEventListener('click',()=>openImage());
+el('illustration').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openImage();}});
 el('zoom').addEventListener('click',()=>openImage(el('transcript').hidden?illustration:readingURL));
 el('close-image').addEventListener('click',()=>el('viewer').close());
 let scaleFactor=1;
