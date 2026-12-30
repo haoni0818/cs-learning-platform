@@ -242,6 +242,49 @@ test('a released loss shows a later Daily first attempt without changing the mar
   assert.ok(!pupil.contains('Daily follow-up ·'));
   assert.ok(pupil.contains('Practise this skill'));
 });
+test('a closed Python receipt offers each matching trace without recording a Daily attempt',async()=>{
+  const teacher=await ui(fixture(),3);
+  const items=teacher.window.WeeklyCodeBank.list('g12');
+  assert.equal(items.length,13);
+  for(let start=0;start<items.length;start+=7){
+    const db=fixture(),{course,code}=db.members[2],{api}=await client(db,2);
+    const t=(await client(db,3)).cloud.weekly(course),rows=items.slice(start,start+7);
+    const s={...sample(course),questions:rows.map(r=>r.prompt),maxima:rows.map(r=>r.marks)};
+    const work=rows.map(()=>'def todo(): pass');
+    await t.publish(s,rows.map(()=>cards[0]));
+    const draft=await api.save(s,1,work,null);
+    await api.submit(s,1,work,draft.stamp,rows.map(()=>'none'));
+    await t.roster(s);
+    await t.returnWork(s,code,1,{marks:rows.map(()=>1),comment:''});
+    await t.collect((await t.sheets())[0],false);
+    const calls=[],pupil=await ui(db,2,Date,{dailyEvidence:(_,key)=>{calls.push(key);}});
+    const pending=[];
+    pupil.ctx.TextEncoder=TextEncoder;
+    pupil.ctx.crypto={subtle:{digest(...args){
+      const task=require('node:crypto').webcrypto.subtle.digest(...args);
+      pending.push(task);return task;
+    }}};
+    for(const name of ['weekly-targets','weekly-code-practice'])vm.runInContext(read(name),pupil.ctx);
+    await pupil.click('View previous work');
+    for(let i=0;i<pending.length;i++)await pending[i];
+    await settle();
+    const actions=pupil.nodes('button').filter(b=>b.textContent==='Practise this skill');
+    assert.equal(actions.length,rows.length);
+    const reads=db.log.length;
+    for(const [i,{focus,prompt,marks}] of rows.entries()){
+      const title=focus?pupil.W.focuses.g12[focus]:pupil.window.WeeklyCodePractice.find(course,prompt,marks).title;
+      actions[i].click();
+      assert.ok(pupil.nodes('h1').some(h=>h.textContent===title),title);
+      await pupil.click('I need a hint');
+      await pupil.click('Show this step');
+      await pupil.click('‹ Back to Q'+(i+1));
+      assert.ok(actions[i].focused&&actions[i].isConnected);
+    }
+    const daily=['keep1','objects1','py-constructor','py-setter','py-aggregation'];
+    assert.deepEqual(calls.sort(),Array.from(rows,r=>r.legacy?r.focus:r.key).filter(k=>daily.includes(k)).sort());
+    assert.equal(db.log.length,reads);
+  }
+});
 test('only verified misses on the latest receipt offer private practice and return to the same question',async()=>{
   for(const [who,offset] of [[0,0],[0,4],[2,0],[2,4]]){
     const db=fixture(),teacher=await ui(db,3),{course,code}=db.members[who];

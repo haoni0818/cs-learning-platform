@@ -71,7 +71,7 @@ test('read and solve every step of 3,840 guided and independent practice cases',
 });
 test('practice checks units, trace order and whole responses without running code',()=>{
   const bytes={...P.lesson('bits1',0).steps.at(-1),value:1024};
-  for(const input of ['1,024 bytes','1024','1024.0 BYTES','1，024'])assert.ok(P.check(bytes,input).ok);
+  for(const input of ['1,024 bytes','1024','1024.0 BYTES','1，024','１，０２４．０ ＢＹＴＥＳ'])assert.ok(P.check(bytes,input).ok);
   for(const input of ['1,024 bits','1024 BITS','1024 KiB','1024 bytes padding','+1024','1,02,4','8 * 128','1e3','1024.000001','NaN'])
     assert.ok(!P.check(bytes,input).ok,input);
   const pair=P.lesson('objects1',0).steps.at(-1);

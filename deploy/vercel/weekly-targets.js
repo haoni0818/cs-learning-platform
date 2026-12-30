@@ -98,7 +98,16 @@ window.WeeklyTargets=(()=>{
   }
   // A private walkthrough exists for every verified starter. Daily needs
   // a separately checked pool of short variants and keeps its own subset.
+  const codeFocus=new Map([
+    ['walk','links1'],['binary','search1'],['recursive','recur1'],
+    ['polymorphism','override1'],['setter','keep1']
+  ]);
   async function guided(course,text,marks){
+    if(course==='g12'&&marks===5){
+      const task=window.WeeklyPython?.match(course,text);
+      const key=codeFocus.get(task?.id);
+      if(key&&window.Weekly?.focusOK(course,key))return key;
+    }
     const pair=await matchPrompt(text);
     return pair&&pair[1]===marks&&window.Weekly?.focusOK(course,pair[0])?pair[0]:null;
   }

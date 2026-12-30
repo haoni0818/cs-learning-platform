@@ -10,7 +10,7 @@ window.WeeklyPractice=(()=>{
   // Only a number with the expected unit or a short ordered trace is
   // accepted. Never evaluate expressions or execute submitted code.
   function check(part,raw){
-    const text=raw.trim().replaceAll('，',',').replace(/^−/,'-');
+    const text=raw.trim().replace(/[０-９Ａ-Ｚａ-ｚ，．（）－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/^−/,'-');
     let value;
     if(typeof part.value==='number'){
       const parsed=text.match(/^(-?(?:\d+|\d{1,3}(?:,\d{3})+))(?:\.(\d{1,6}))?\s*([a-zA-Z]+)?$/);
@@ -30,18 +30,20 @@ window.WeeklyPractice=(()=>{
     return {message:traps.length===1?traps[0][1]:part.hint};
   }
 
-  function mount(panel,course,key,back,returnLabel='‹ Worked answer'){
-    if(!W.focusOK(course,key))return;
+  function mount(panel,course,key,back,returnLabel='‹ Worked answer',code=null){
+    if(code){
+      if(course!=='g12'||key||typeof code.lesson!=='function')return;
+    }else if(!W.focusOK(course,key))return;
     const tutor=add(panel,'section','wk-tutor');
     const top=add(tutor,'div','wk-bar');
     action(top,returnLabel,back);
     add(top,'span','wk-kicker',course.toUpperCase()+' · PRIVATE PRACTICE');
-    add(tutor,'h1','',W.focuses[course][key]);
+    add(tutor,'h1','',code?code.title:W.focuses[course][key]);
     add(tutor,'p','wk-sub','These answers stay on this page. They do not change your homework mark.');
     const area=add(tutor,'div','wk-box');
     let n=Math.floor(Math.random()*120);
     function begin(solo){
-      const task=lesson(key,n++,solo),steps=task.steps;
+      const task=code?code.lesson(n++,solo):lesson(key,n++,solo),steps=task.steps;
       const history=[];
       function display(i){
         area.replaceChildren();
@@ -59,7 +61,7 @@ window.WeeklyPractice=(()=>{
         }
         const input=field(area,part.question,'input','',80);
         input.autocomplete='off';input.spellcheck=false;
-        if(typeof part.value==='number'&&part.value>=0)input.inputMode='numeric';
+        if(typeof part.value==='number'&&part.value>=0)input.inputMode=Number.isInteger(part.value)?'numeric':'decimal';
         if(part.unit)input.placeholder='Answer in '+part.unit;
         const message=status(area),tips=add(area,'div'),bar=add(area,'div','wk-buttons');
         let finished=false,helped=false,tries=0;
