@@ -4,10 +4,11 @@ class LiveTutorTransport {
   Object.assign(this,{request,onState,onCaption,onFinish});this.closed=false;this.events=[];this.seen=new Set();this.started=performance.now();this.firstCaption=null;this.confirmed=false;this.delegated=new Set();this.stages={};this.maxSessionMs=15*60*1000;
  }
  async connect(questionId,draft,audio,structured=null){
-  this.audio=audio;
   try{
    this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
    if(this.closed){this.cleanup();return;}
+   // A cancelled microphone request may resolve after another call has taken the player.
+   this.audio=audio;
    this.stages.microphone=Math.round(performance.now()-this.started);this.onState('Microphone ready · connecting network…');this.pc=new RTCPeerConnection();for(const track of this.stream.getTracks())this.pc.addTrack(track,this.stream);
    this.pc.ontrack=e=>{if(this.closed)return;audio.srcObject=e.streams[0]||new MediaStream([e.track]);audio.play().catch(()=>this.onState('Press Play on the audio player to hear the tutor.'));};
    this.pc.onconnectionstatechange=()=>{if(!this.closed&&['failed','closed'].includes(this.pc.connectionState))this.finish('Connection lost');};
