@@ -327,6 +327,8 @@ window.PaperDrill=(()=>{
       level=reset?Math.max(0,scales.findIndex(k=>k*w>=570)):Math.min(scales.length-1,Math.max(0,level+direction));
       sheet.style.width=(100*scales[level])+'%';
       minus.disabled=level===0;plus.disabled=level===scales.length-1;
+      if(document.activeElement===document.body&&(minus.disabled||plus.disabled))
+        (minus.disabled?plus:minus).focus({preventScroll:true});
       number.textContent=Math.round(100*scales[level])+'%';
       pane.scrollLeft=reset?0:x*sheet.clientWidth-w/2;
       pane.scrollTop=reset?Math.min(q.start*sheet.clientHeight-18,(q.start+q.end)*sheet.clientHeight/2-h/2):y*sheet.clientHeight-h/2;

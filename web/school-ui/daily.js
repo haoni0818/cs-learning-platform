@@ -13,7 +13,7 @@ window.Daily=(()=>{
   }
   const validPath=v=>!!v&&typeof v==='object'&&Array.isArray(v.steps)&&
     v.steps.every(step=>step&&typeof step==='object')&&
-    Number.isInteger(v.completed)&&v.completed>=0;
+    Number.isInteger(v.completed)&&v.completed>=0&&v.completed<=v.steps.length;
   let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow,refreshSig='';
   function node(p,tag,cls='',str){
     const n=document.createElement(tag);
@@ -154,7 +154,9 @@ window.Daily=(()=>{
       else draw(message);
     }catch(e){
       if(!modal.open||id!==loadId)return;
-      content.replaceChildren();node(content,'p','dy-error',e.message);
+      content.replaceChildren();
+      node(content,'p','dy-error',!e.message||e.message.includes('object Object')?
+        'Daily three is unavailable. Check your connection and try again.':e.message);
       btn(content,'Reconnect',()=>reload(),'dy-go','refresh');
     }
   }
@@ -310,7 +312,7 @@ window.Daily=(()=>{
     if(!items.length)return;
     const dateLabel=d=>{
       const when=typeof d==='string'?new Date(d+'T00:00:00Z'):new Date(NaN);
-      if(Number.isNaN(when.getTime()))return 'Review soon';
+      if(Number.isNaN(when.getTime())||when.toISOString().slice(0,10)!==d)return 'Review soon';
       const date=when.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
       const tomorrow=when.valueOf()-Date.parse(data.day+'T00:00:00Z')===86400000;
       return tomorrow?'Review tomorrow, '+date:'Review on '+date;

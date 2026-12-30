@@ -759,6 +759,7 @@ window.Insights=(()=>{
   }
   async function send(url,method,payload,err,check=null){
     const fields=[...dialog.querySelectorAll('button,input,select')].filter(n=>!n.disabled);
+    const wasFocused=dialog.contains(document.activeElement)?document.activeElement:null;
     fields.forEach(n=>n.disabled=true);dialog.oncancel=e=>e.preventDefault();err.textContent='';
     try{
       if(check){
@@ -778,6 +779,8 @@ window.Insights=(()=>{
       err.textContent=failure(e);err.scrollIntoView({block:'nearest'});
     }finally{
       fields.forEach(n=>n.disabled=false);dialog.oncancel=null;
+      if(dialog.open&&wasFocused&&document.activeElement===document.body&&
+        wasFocused.isConnected&&!wasFocused.disabled)wasFocused.focus({preventScroll:true});
     }
   }
   function cancel(group){
@@ -1009,8 +1012,12 @@ window.Insights=(()=>{
         shown=end;
         if(shown<matches.length){
           const next=btn(results,'Show more · '+(matches.length-shown)+' remaining',()=>{
-            const y=results.scrollTop;
+            const y=results.scrollTop,hadFocus=document.activeElement===next;
             next.remove();more(24);results.scrollTop=y;
+            if(hadFocus&&document.activeElement===document.body)
+              (results.querySelector('.ix-more')||
+                results.querySelector('input[type=radio]:not([disabled])'))
+                ?.focus({preventScroll:true});
           },'ix-more');
         }
       }

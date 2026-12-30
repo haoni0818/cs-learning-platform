@@ -70,9 +70,10 @@ window.ChapterClass=(()=>{
       page=key;
       filter=key==='students'?i:null;
       selected=key==='plan'?i:null;
+      const hadFocus=body.contains(document.activeElement);
       paint();
       body.scrollTop=0;
-      if(i!==null||key==='networks')body.focus({preventScroll:true});
+      if(hadFocus||i!==null||key==='networks')body.focus({preventScroll:true});
     }
     function measure(host,skill){
       const row=line(host,'cc-measure');
@@ -454,7 +455,7 @@ window.ChapterClass=(()=>{
       add(who,'small',member.checked_in?'cc-first':'cc-unseen',member.checked_in?'Checked in today':'No check-in yet');
       const counts=add(row,'span','cc-row-text');
       if(paperUnit){
-        const items=member.papers.filter(p=>p.unit===paperUnit);
+        const items=(Array.isArray(member.papers)?member.papers:[]).filter(p=>p.unit===paperUnit);
         const blocked=items.some(p=>p.state==='pending');
         add(counts,'strong',blocked?'cc-pending':'cc-first',blocked?'Follow up':'All attempts passed');
         add(counts,'small','','Passed '+items.filter(p=>p.state!=='pending').length+' / '+items.length);
@@ -516,7 +517,7 @@ window.ChapterClass=(()=>{
         button(lead,'cc-link','Back to plan',()=>show('plan'));
         add(body,'p','cc-help','Only students who tried this topic appear here. Expand a name for question numbers, results and timing.');
         const group=line(body,'cc-group');
-        data.members.forEach((m,n)=>{if(m.papers.some(p=>p.unit===paperUnit))person(group,m,n);});
+        data.members.forEach((m,n)=>{if(m.papers?.some(p=>p.unit===paperUnit))person(group,m,n);});
         return;
       }
       add(lead,'h3','cc-sub',filter===null?'Chapter 1 progress':data.skills[filter].label);

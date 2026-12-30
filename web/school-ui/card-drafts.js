@@ -43,7 +43,8 @@ window.CardDrafts=(()=>{
         try{await fn();}
         catch(e){
           if(!slot.isConnected||!actions.active())return;
-          actions.message(e.message);normal();
+          actions.message(!e.message||e.message.includes('object Object')?
+            'Check your connection and try again.':e.message);normal();
         }finally{
           slot.removeAttribute('aria-busy');
           if(slot.isConnected&&actions.active())actions.refresh();
@@ -177,7 +178,8 @@ window.CardDrafts=(()=>{
       if((e.status===409&&e.message.includes('Save copy'))||e.status===404){
         conflict=true;copy.hidden=false;copy.disabled=false;save.disabled=true;gate();
       }
-      feedback(e.message||'Save not confirmed. Please retry.',true);
+      feedback(!e.message||e.message.includes('object Object')?
+        'Save not confirmed. Please retry.':e.message,true);
     }
     async function persist(newCopy){
       if(!active||busy||!current())return;

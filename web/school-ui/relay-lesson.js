@@ -132,7 +132,8 @@ window.RelayLesson=(()=>{
         if(!form.isConnected||!dialog.open||leaving)return;
         form.remove();edit(dialog,updated,message);
         dialog.scrollTop=0;dialog.querySelector('.ls-topic').focus({preventScroll:true});
-      }catch(e){note.textContent=e.message;reload.disabled=false;}
+      }catch(e){note.textContent=e.message;reload.disabled=false;
+        if(document.activeElement===document.body&&reload.isConnected)reload.focus({preventScroll:true});}
     },'refresh');
     let pending,busy=false;
     function reset(){
@@ -149,6 +150,7 @@ window.RelayLesson=(()=>{
         pending={start:set.start,revision:set.revision,card_ids:ids,request_id:crypto.randomUUID()};
       }
       busy=true;
+      const wasFocused=form.contains(document.activeElement)?document.activeElement:null;
       const active=[...form.querySelectorAll('button:enabled,select:enabled')];
       active.forEach(n=>n.disabled=true);
       note.textContent='Saving…';
@@ -165,6 +167,8 @@ window.RelayLesson=(()=>{
           reload.disabled=false;reload.focus();return;
         }
         active.forEach(n=>n.disabled=false);busy=false;
+        if(wasFocused&&document.activeElement===document.body&&wasFocused.isConnected&&
+          !wasFocused.disabled&&!wasFocused.hidden)wasFocused.focus({preventScroll:true});
       }
     }
   }

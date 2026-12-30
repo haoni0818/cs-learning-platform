@@ -143,6 +143,7 @@ window.TimedFeedback=(()=>{
     if(!live(v)||v.posting)return;
     const sequence=++v.sequence;
     v.loading=true;v.posting=!!mode;
+    const hadFocus=!!mode&&v.body.contains(document.activeElement);
     if(mode){
       for(const n of v.body.querySelectorAll('button,input'))n.disabled=true;
       v.status.textContent='Requesting marks…';
@@ -159,6 +160,8 @@ window.TimedFeedback=(()=>{
       if(mode){
         if(mode==='ai'&&(e.status===403||e.status===422)){
           v.ai=false;choose(v);
+          if(hadFocus&&document.activeElement===document.body)
+            v.body.querySelector('button:not([disabled])')?.focus({preventScroll:true});
           v.status.textContent=e.status===422?'The privacy check stopped this request. You can ask your teacher instead.':
             'AI marking is unavailable. You can ask your teacher instead.';
           return;
@@ -166,7 +169,8 @@ window.TimedFeedback=(()=>{
         v.body.replaceChildren();
       }
       v.status.textContent=mode?'Could not confirm the request. ':'Marks are unavailable. ';
-      button(v.status,'Check status',refresh);
+      const check=button(v.status,'Check status',refresh);
+      if(hadFocus&&document.activeElement===document.body)check.focus({preventScroll:true});
     }finally{
       if(sequence===v.sequence){
         v.loading=false;

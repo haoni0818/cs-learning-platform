@@ -157,6 +157,7 @@ window.PaperFilter = (() => {
     viewBtn.addEventListener('click', async () => {
       if (!qimg.hidden) { qimg.hidden = true; return; }
       if (!qimg.src) {
+        const hadFocus=document.activeElement===viewBtn;
         viewBtn.disabled = true;
         try {
           const r = await fetch('/v1/questions/' + encodeURIComponent(g.gid) + '/image',
@@ -167,9 +168,11 @@ window.PaperFilter = (() => {
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;
+          if (hadFocus&&document.activeElement===document.body)viewBtn.focus({preventScroll:true});
           return;
         }
         viewBtn.disabled = false;
+        if (hadFocus&&document.activeElement===document.body)viewBtn.focus({preventScroll:true});
       }
       qimg.hidden = false;
     });

@@ -33,6 +33,9 @@ window.WriterImpact=(()=>{
     if(!data){
       icon(host,'alert-circle');
       node(host,'span','','Could not load your results. Retrying soon.');
+      if(keep?.focus&&document.activeElement===document.body){
+        host.tabIndex=-1;host.focus({preventScroll:true});
+      }
       return;
     }
     const {reached,passed,improved,published,minimum,window_days,percent}=data;

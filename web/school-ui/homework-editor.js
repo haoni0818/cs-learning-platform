@@ -40,9 +40,13 @@ window.HomeworkEditor=(()=>{
       conflict?'The saved draft has changed. Compare both versions before deciding which to keep.':
       s.error?(navigator.onLine?'Could not sync your draft. Keep this tab open and try again.':
         'You’re offline. Keep this tab open. Saving will resume when you reconnect.'):'';
+    const stranded=['hw-retry','hw-load','hw-keep'].includes(document.activeElement?.id)?
+      document.activeElement:null;
     el('hw-retry').hidden=!s.error;
     el('hw-retry').textContent=s.version?'Retry save':'Retry';
     details.hidden=el('hw-load').hidden=el('hw-keep').hidden=!conflict;
+    if(stranded?.hidden&&document.activeElement===document.body)
+      el('answer').focus({preventScroll:true});
     return true;
   }
   function remove(s){

@@ -246,11 +246,13 @@ window.ChapterRun=(()=>{
         error.textContent=info(e);
         if(e.status===409){
           foot.replaceChildren();
-          button(foot,'cr-btn cr-sync','View progress',()=>load(q.unit,'play'),'refresh');
+          button(foot,'cr-btn cr-sync','View progress',()=>load(q.unit,'play'),'refresh')
+            .focus({preventScroll:true});
         }else{
           busy=false;submit.disabled=false;answer.disabled=false;
           for(const n of keys.children)n.disabled=false;
-          if(e.status===422){pending=null;answer.focus();}
+          if(e.status===422)pending=null;
+          if(document.activeElement===document.body){answer.focus({preventScroll:true});answer.select();}
         }
       }
     };

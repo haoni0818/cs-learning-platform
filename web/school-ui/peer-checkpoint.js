@@ -7,8 +7,10 @@ window.PeerCheck=(()=>{
     passed:'First try passed',review:'More practice',wait:'Waiting',empty:'No new question',invalid:'Expired',expired:'Ended'};
   const label=t=>window.CardStudio.label(t);
   const date=s=>typeof s==='string'?s.slice(5).replace('-','/'):'';
+  const realDay=s=>{const d=new Date(s+'T00:00:00Z');
+    return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;};
   const dayText=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&
-    !Number.isNaN(Date.parse(s))?date(s):'';
+    realDay(s)?date(s):'';
   const phaseName=phase=>Object.hasOwn(names,phase)?names[phase]:'Paused';
   const validMark=x=>x&&typeof x==='object'&&Number.isFinite(x.score)&&
     Number.isFinite(x.max_marks)&&x.max_marks>0&&x.score>=0&&x.score<=x.max_marks;
