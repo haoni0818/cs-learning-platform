@@ -87,7 +87,8 @@ window.ChapterBank=(()=>{
       const pos=index(run.pos)?run.pos:0;
       list(run.ids).forEach((id,i)=>{
         if(!index(id))return; // Homework transfer IDs live in a separate bank.
-        const v=(i===pos?run.item:undefined)??run.variants?.[id]??(id===run.quick?.id?run.quick.index:undefined);
+        const v=(i===pos?run.item:undefined)??run.variants?.[id]??
+          (id===run.pick?run.index:undefined)??(id===run.quick?.id?run.quick.index:undefined);
         if(i<pos)mark(exclude,id,v);
         else reserve(id,v,id===run.pick,run.paper);
       });
