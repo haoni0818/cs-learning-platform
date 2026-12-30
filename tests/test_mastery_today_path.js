@@ -42,7 +42,7 @@ test('a Quick check shows Learning on Today without claiming mastery or crossing
   assert.equal(next.proven,0);
   const candidate=MasteryMap.pathCandidate(path,null,{from:1,to:12});
   assert.equal(candidate.cta,'Continue this topic');
-  assert.match(candidate.reason,/0 of 2 topics mastered/);
+  assert.equal(candidate.reason,'Continue · Ch 1 · 0/2 mastered');
   assert.equal(started.state,'unseen');
   const other=MasteryMap.nextOnPath(path,{from:13});
   assert.equal(other.node.name,'Graphs');
@@ -89,11 +89,11 @@ test('candidate carries path context and opens the topic',()=>{
     n=>{opened=n;});
   assert.equal(candidate.kind,'explore');
   assert.equal(candidate.title,'Logic');
-  assert.match(candidate.reason,/Next on your mastery path · Ch 1 Information representation · 1 of 2 topics mastered in Ch 1/);
+  assert.equal(candidate.reason,'Next · Ch 1 · 1/2 mastered');
   candidate.open();
   assert.equal(opened.name,'Logic');
   const learning=MasteryMap.pathCandidate(model([node(8,'SQL','completed')]));
-  assert.match(learning.reason,/Continue on your mastery path · Ch 8 Databases/);
+  assert.equal(learning.reason,'Continue · Ch 8 · 0/1 mastered');
   assert.equal(learning.cta,'Continue this topic');
 });
 
@@ -174,6 +174,7 @@ test('the optional task follows the map forward, then revisits earlier gaps with
   assert.equal(pick().pathNode.chapter,3);
   path.nodes[2].state='independent';
   assert.equal(pick().pathNode.chapter,1);
+  assert.equal(pick().reason,'Revisit · Ch 1 · 0/1 mastered');
   assert.equal(pick().pathNode,MasteryMap.guestCourse(path,2).current);
   path.nodes[0].state='delayed';
   assert.equal(pick(),null);

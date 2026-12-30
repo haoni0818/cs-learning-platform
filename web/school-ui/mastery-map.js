@@ -305,15 +305,12 @@ window.MasteryMap=(()=>{
     const next=nextOnPath(model,range);
     if(!next)return null;
     const {node}=next;
-    const progress=next.total?next.proven+' of '+next.total+
-      ' topics mastered in Ch '+next.chapter:'';
+    const progress=next.total?next.proven+'/'+next.total+' mastered':'';
+    const action=next.state==='learning'?'Continue':range?.guestFrom>next.chapter?'Revisit':'Next';
     return {kind:'explore',id:'path-'+node.id,title:node.name,
       cta:next.state==='learning'?'Continue this topic':'Practise this topic',
-      reason:(next.state==='learning'?'Continue':'Next')+
-        ' on your mastery path · Ch '+next.chapter+
-        (next.chapterName?' '+next.chapterName:'')+
-        (progress?' · '+progress:''),
-      verify:'Independent correct answers light this topic on the map; a later check keeps it lit.',
+      reason:action+' · Ch '+next.chapter+(progress?' · '+progress:''),
+      verify:'Answer without hints to build mastery. A later check confirms it.',
       etaMinutes:5,pathNode:node,
       open:open?()=>open(node):undefined};
   }
