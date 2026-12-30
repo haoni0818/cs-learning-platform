@@ -9,6 +9,7 @@ function block(start,end){
 }
 const routines=block('  function pendingSaved(','  function openSaved(')+
   block('  function pendingReview(','  function startDueCheck(')+
+  (code.includes('  function pinDailyItem(')?block('  function pinDailyItem(','  function rebuildSession('):'')+
   block('  function rebuildSession(','  async function startDaily(');
 const draft=block('    const carried=slot===','    form.onsubmit=e=>');
 const today=20815,skill={items:[{}, {}, {}, {}]},due={status:'due'};
