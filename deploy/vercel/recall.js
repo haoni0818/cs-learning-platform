@@ -338,6 +338,62 @@
     return true;
   }
 
+  // Forced output (Phase 2): a high-value card asks for a written attempt
+  // before the confidence pick, so "looks familiar" cannot pass as recall.
+  // High value is deliberately narrow until Aaron confirms a wider rule:
+  // the card is due for review, or its last rating was Again. A first
+  // encounter is never forced (nothing has been taught yet), and neither
+  // is a known card that is not due. Cards carry only front/back text --
+  // no keyword or option fields -- so checkable terms are derived from
+  // the back, excluding stopwords and anything already visible on the
+  // front (copying the prompt proves nothing). A card with too few such
+  // terms is not forced at all rather than judged unreliably.
+  // The attempt text is never stored, and the check is feedback only:
+  // matched terms are reported, but no match is NOT a wrong verdict
+  // (synonyms are valid recall), and nothing here touches scheduling,
+  // marks, mastery evidence or the confidence tally.
+  const stopwords = new Set(('the a an and or of to in is are was were be been being it its this that these those ' +
+    'with without for from by on at as into than then so such each every any all both one two first second ' +
+    'can could will would may might must should do does did done has have had having not no yes if when while ' +
+    'which who whom what where why how more most other some same only also over under between through during ' +
+    'before after above below up down out off again further once here there their they them he she we you i ' +
+    'your yours our ours his her hers him us me my mine').split(' '));
+  const stem = word => word.replace(/(ing|edly|ed|es|s)$/, '');
+  const tokens = text => typeof text === 'string'
+    ? (text.toLowerCase().match(/[a-z][a-z-]*[a-z]|[a-z]|\d[\d,]*/g) ?? [])
+        .map(w => w.replace(/,/g, '')) : [];
+  const contentWords = text => tokens(text).filter(w =>
+    !stopwords.has(w) && (w.length >= 4 || /^\d+$/.test(w)));
+  function outputTerms(card) {
+    if (!map(card) || typeof card.front !== 'string' || typeof card.back !== 'string') return [];
+    const visible = new Set(tokens(card.front).map(stem));
+    const terms = [];
+    for (const word of contentWords(card.back)) {
+      if (visible.has(stem(word)) || terms.some(t => stem(t) === stem(word))) continue;
+      terms.push(word);
+      if (terms.length >= 12) break;
+    }
+    return terms;
+  }
+  function forcedOutput(state, id, day, card) {
+    if (!map(state) || !deck().has(id) || !natural(day)) return null;
+    const row = cardEntry(state, id);
+    const reason = row && row.due <= day ? 'due'
+      : state.cards?.[id] === false ? 'again' : null;
+    if (!reason) return null;
+    const terms = outputTerms(card);
+    return terms.length >= 3 ? {reason, terms} : null;
+  }
+  function checkOutput(card, text) {
+    const terms = outputTerms(card);
+    const written = new Set(tokens(text).map(stem));
+    const matched = terms.filter(t => written.has(stem(t)));
+    const words = new Set(contentWords(text).map(stem));
+    // Production means a real attempt: one matched key term, or at least
+    // two distinct content words. Correctness is never decided here.
+    return {matched, produced: matched.length > 0 || words.size >= 2};
+  }
+
   root.GuestCards = Object.freeze({record: rateCard, queue: cardQueue, entry: cardEntry, calendar,
-    confidenceLevels, calibration, recordConfidence});
+    confidenceLevels, calibration, recordConfidence, outputTerms, forcedOutput, checkOutput});
 })(typeof window === 'undefined' ? globalThis : window);
