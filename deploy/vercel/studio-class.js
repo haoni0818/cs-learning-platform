@@ -18,31 +18,66 @@ window.StudioClass=(()=>{
     row.published=Date.parse(post.published)||0;
     return row;
   }
-  function priority(state,posts,mine,skills=[]){
+  function priority(state,posts,mine,completed){
+    // The library omits the round and keeps every approval available for
+    // practice and rating. Suggestions pass [] even outside a round.
+    const round=completed?.map(r=>Number.isInteger(r)?{skill:r}:r);
     const seen=new Set(log.list(state).plays.map(p=>p.id));
     const own=new Set(mine.map(p=>p.id));
-    const choices=posts.map(resolve).filter(row=>row&&!own.has(row.post)&&!seen.has(row.id));
-    // Give new rewrites a first reading. Relevant topics take precedence
-    // within a group. There is no incentive to submit an easier question.
-    const weight=row=>Number(row.skill!==undefined)*4+
-      (skills.includes(row.skill)?2:Number(skills.some(s=>Math.floor(s/4)===row.kind)));
-    return choices.sort((a,b)=>weight(b)-weight(a)||b.published-a.published||a.id.localeCompare(b.id));
+    const source=r=>r.skill===undefined?'build/'+r.kind+'/'+r.a+'/'+r.b:r.skill+'/'+r.index;
+    const wording=r=>source(r)+'/'+r.item.prompt.normalize('NFC').trim().replace(/\s+/g,' ');
+    const recent=new Set(round?.map(source)),read=new Set();
+    const choices=[];
+    for(const post of posts){
+      const row=resolve(post);
+      if(!row)continue;
+      if(own.has(row.post)||seen.has(row.id)){
+        if(round)read.add(wording(row));
+        if(seen.has(row.id))recent.add(source(row));
+      }else choices.push(row);
+    }
+    function weight(row){
+      if(!round)return Number(row.skill!==undefined);
+      // A skill can include both encoding and decoding. Give a missed
+      // operation first place, with different givens whenever available.
+      let rank=0;
+      for(const r of round){
+        if(Math.floor(r.skill/4)!==row.kind)continue;
+        const exact=r.skill===row.skill&&(!Number.isInteger(r.index)||
+          window.GuestRecall?.sameOperation?.(r.skill,r.index,row.index)!==false);
+        rank=Math.max(rank,exact?(r.correct===false?3:2):1);
+      }
+      return (recent.has(source(row))?0:8)+2*rank+Number(row.skill!==undefined);
+    }
+    choices.sort((a,b)=>weight(b)-weight(a)||b.published-a.published||a.id.localeCompare(b.id));
+    if(!round)return choices;
+    return choices.filter(row=>{
+      const key=wording(row);
+      if(read.has(key))return false;
+      read.add(key);return true;
+    });
   }
-  async function suggest(host,state,open,skills=[]){
-    const cloud=window.ClassCloud;
-    if(!cloud?.code||cloud.g12)return;
+  async function suggest(host,state,open,completed=[]){
+    const cloud=window.ClassCloud,code=cloud?.code;
+    const current=()=>cloud===window.ClassCloud&&cloud.code===code&&!cloud.g12;
+    if(!code||!current())return;
     const slot=document.createElement('div');slot.className='studio-recommend';host.append(slot);
     try{
       const [posts,mine]=await Promise.all([cloud.classQuestions(),cloud.myProposals()]);
-      if(!slot.isConnected)return;
-      const row=priority(state,posts,mine,skills)[0];
+      if(!slot.isConnected||!current()){slot.remove();return;}
+      const row=priority(state,posts,mine,completed)[0];
       if(!row){slot.remove();return;}
       const link=document.createElement('button');link.type='button';link.dataset.recommend=row.post;
       const copy=document.createElement('span');
       copy.textContent=row.skill===undefined?'New from your class':'Rewritten by a classmate';
       const title=document.createElement('strong');
       title.textContent=(row.skill===undefined?codes.tools[row.kind].name:'Try the new wording')+' →';
-      link.append(copy,title);link.onclick=()=>open(play(row.id));slot.append(link);
+      link.append(copy,title);
+      link.onclick=()=>{
+        if(!slot.isConnected||!current()){slot.remove();return;}
+        open(play(row.id));
+      };
+      slot.append(link);
     }catch{slot.remove();}
   }
   async function request(host,row,{add,button,cloud,open}){

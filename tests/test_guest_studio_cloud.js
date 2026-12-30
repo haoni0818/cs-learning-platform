@@ -195,7 +195,7 @@ test('only an explicit author request returns verified custom text and never the
     {...base,id:wrongKind.name.split('/').at(-1),state:'pending',recipe:'1/1/0/0/1'}
   ]);
   const query=calls.at(-1).body.structuredQuery;
-  assert.deepEqual(query.select.fields.map(f=>f.fieldPath),['recipe','wording','state','received','owner']);
+  assert.deepEqual(query.select.fields.map(f=>f.fieldPath),['recipe','wording','state','received','owner','reason']);
   assert.deepEqual(query.where,{fieldFilter:{field:{fieldPath:'owner'},op:'EQUAL',value:str(uid)}});
   let complete;
   enqueue(new Promise(resolve=>{complete=resolve;}));
@@ -232,6 +232,50 @@ test('the teacher sees no identities, votes are aggregated and state transitions
   enqueue({});
   await cloud.decide({...draft,state:'approved'},'withdrawn');
   assert.deepEqual(calls[5].body.writes,[status('withdrawn'),{delete:name,currentDocument:{exists:true}}]);
+});
+
+test('a private return note is a preset on a single decline and remains scoped to the author',async()=>{
+  const {cloud,login,enqueue,calls,uid}=fixture();
+  await login('teacher');
+  for(const reason of ['anything else','__proto__','constructor',null,{},['conditions']])
+    await assert.rejects(cloud.decide(draft,'declined',reason),/revision note/);
+  await assert.rejects(cloud.decide(draft,'approved','conditions'),/revision note/);
+  await assert.rejects(cloud.decide({...draft,state:'approved'},'withdrawn','unit'),/revision note/);
+  assert.equal(calls.length,0);
+  assert(Object.isFrozen(cloud.studioReasons));
+  enqueue({});
+  await cloud.decide(draft,'declined','conditions');
+  assert.deepEqual(calls[0].body.writes,[{update:{name:root+'/studioSubmissions/'+first,
+    fields:{state:str('declined'),reason:str('conditions')}},
+    updateMask:{fieldPaths:['state','reason']},currentDocument:{updateTime:stamp}}]);
+  const doc=submitted();
+  Object.assign(doc.fields,{state:str('declined'),reason:str('conditions'),owner:str(uid)});
+  enqueue({documents:[doc]});enqueue({});
+  assert.equal((await cloud.reviewQueue())[0].reason,'conditions');
+  await login('student');
+  const mine=async options=>{enqueue([{document:doc}]);return (await cloud.myProposals(options))[0];};
+  const options={includeWording:true};
+  assert.equal((await mine()).reason,undefined);
+  assert.equal((await mine(options)).reason,'conditions');
+  doc.fields.reason=str('untrusted');
+  assert.equal((await mine(options)).reason,undefined);
+  doc.fields.reason=str('answer');doc.fields.state=str('approved');
+  assert.equal((await mine(options)).reason,undefined);
+  doc.fields.state=str('declined');doc.fields.owner=str('other');
+  assert.equal(await mine(options),undefined);
+});
+
+test('a ratings outage does not block review or masquerade as zero votes',async()=>{
+  const {cloud,login,enqueue}=fixture();
+  await login('teacher');
+  for(const status of [408,429,503]){
+    enqueue({documents:[submitted()]});enqueue({},status);
+    assert.deepEqual(plain(await cloud.reviewQueue()),[{...draft,ratings:null}]);
+  }
+  enqueue({documents:[submitted()]});enqueue({},403);
+  await assert.rejects(cloud.reviewQueue(),e=>e.status===403);
+  enqueue({},503);enqueue({});
+  await assert.rejects(cloud.reviewQueue(),e=>e.status===503);
 });
 
 test('class copies contain no private metadata and a score change writes the same document',async()=>{

@@ -54,13 +54,14 @@ window.StudioRemixView=(()=>{
 
   // Keep private wording in this editor. The regular remix preview can save
   // a design, so the author checks custom wording in place instead.
-  function suggestion(panel,api,original,getStyle,automatic){
+  function suggestion(panel,api,original,getStyle,automatic,setStyle){
     const {add,button,terms,suggest,skill,index,initialWording,viewSubmissions}=api;
     const section=add(panel,'details','remix-suggestion');
     add(section,'summary','','Suggest my own wording');
     const form=add(section,'form','');
     form.autocomplete='off';
     const editor=add(form,'div','remix-editor');
+    if(initialWording&&api.revisionNote)add(editor,'p','studio-revision-note',api.revisionNote);
     const label=add(editor,'label','remix-label');
     add(label,'span','',api.cloud?.previewStudent?'Rewrite the question for practice':'Rewrite the question for your teacher');
     const input=add(label,'textarea','');
@@ -70,7 +71,9 @@ window.StudioRemixView=(()=>{
     input.spellcheck=false;
     const base=original.prompt.replace(/\s+/g,' ').trim();
     const prior=typeof initialWording==='string'?initialWording.trim():'';
-    input.value=prior||base;
+    const initial=prior||base;
+    input.value=initial;
+    const cache=api.drafts?.wording?.({skill,index,original:base,prior,revisionId:api.revisionId});
     const range=add(editor,'small','remix-range');
     add(editor,'p','remix-note','Keep all numbers, units and conditions in the question. Leave out names, account codes, links and contact details.');
     const preview=add(form,'section','remix-proof');
@@ -90,11 +93,36 @@ window.StudioRemixView=(()=>{
       if(!section.open&&reviewed&&!sending)showEditor();
     };
     if(prior)section.open=automatic.hidden=true;
+    let ticket=null,edited=false,discard;
+    function count(restored=false){
+      const note=!ticket?'':!cache.saved?'Memory only · Reload loses edits':
+        restored?'Draft restored':'Saved in this tab';
+      range.textContent=(note?note+' · ':'')+input.value.length+' / 360';
+      if(discard)discard.hidden=!ticket;
+    }
     input.oninput=()=>{
-      range.textContent=input.value.length+' / 360';
-      if(!sending)showEditor();
+      if(sending||!form.isConnected)return;
+      edited=true;
+      showEditor();
+      if(cache){
+        if(input.value===initial){
+          cache.drop(cache.value);ticket=null;
+        }else ticket=cache.write(input.value,getStyle());
+      }
+      count();
     };
-    input.oninput();
+    count();
+    cache?.ready.then(()=>{
+      if(!form.isConnected||sending||reviewed)return;
+      if(edited){count();return;}
+      ticket=cache.value;
+      if(!ticket)return;
+      input.value=ticket.text;
+      setStyle(ticket.style);
+      section.open=automatic.hidden=true;
+      showEditor();
+      count(true);
+    });
     const comparable=s=>s.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,'');
     function issue(text,style){
       if(text.length<12||text.length>360)return 'Use 12 to 360 characters.';
@@ -147,6 +175,15 @@ window.StudioRemixView=(()=>{
       reviewed={text,style,submit,revise,box};
       title.focus();
     });
+    if(cache){
+      discard=button(editor,'lab-link','Discard draft',()=>{
+        if(!ticket||sending||!form.isConnected||!window.confirm('Discard your changes to this wording?'))return;
+        input.value=initial;
+        input.oninput();
+        input.focus();
+      });
+      discard.hidden=true;
+    }
     form.onsubmit=async event=>{
       event.preventDefault();
       if(sending||!reviewed||!section.open||!form.isConnected)return;
@@ -159,8 +196,10 @@ window.StudioRemixView=(()=>{
       status.textContent='Sending…';
       let sent=false;
       try{sent=await suggest(text,style);}catch{}
+      const delivered=sent===true||sent==='pending'||sent==='approved';
+      if(delivered&&ticket?.text===text&&ticket.style===style)cache.drop(ticket);
       if(!form.isConnected)return;
-      if(sent===true||sent==='pending'||sent==='approved'){
+      if(delivered){
         reviewed=null;
         editor.remove();preview.remove();
         status.classList.add('sent');
@@ -173,6 +212,7 @@ window.StudioRemixView=(()=>{
         status.textContent='Could not confirm delivery. Your wording is still here. Try again.';
       }
     };
+    return ()=>{if(ticket&&!sending)input.oninput();};
   }
 
   function edit(panel,api){
@@ -186,9 +226,9 @@ window.StudioRemixView=(()=>{
     const picker=add(automatic,'div','remix-picker');
     picker.setAttribute('role','group');
     picker.setAttribute('aria-label','Question style');
-    let style=api.style===1?1:0;
+    let style=api.style===1?1:0,styleChanged;
     const choices=['Concise','Step by step'].map((title,i)=>button(picker,'',title,()=>{
-      style=i;render();
+      style=i;render();styleChanged?.();
     }));
     const revised=add(automatic,'section','remix-revised');
     add(revised,'strong','','Your version');
@@ -203,7 +243,7 @@ window.StudioRemixView=(()=>{
     }
     render();
     add(automatic,'p','remix-note','The answer stays the same. The original question stays in the bank.');
-    if(typeof suggest==='function')suggestion(panel,api,original,()=>style,automatic);
+    if(typeof suggest==='function')styleChanged=suggestion(panel,api,original,()=>style,automatic,i=>{style=i;render();});
   }
 
   function play(panel,api){

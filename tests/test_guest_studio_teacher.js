@@ -69,6 +69,82 @@ const section=(ui,key)=>ui.list().find(n=>n.className==='qr-archive qr-'+key);
 const entries=(ui,key)=>section(ui,key).children.filter(n=>n.className==='qr-item');
 const textOf=n=>n.all().map(e=>e.textContent).join(' ');
 
+test('unavailable ratings are neither low scores nor unrated questions',async()=>{
+  const rows=[proposal(10,'approved',null)];
+  const ui=setup(rows);
+  await ui.api.refresh();
+  const published=()=>textOf(section(ui,'published'));
+  assert.match(published(),/Ratings unavailable/);
+  assert.doesNotMatch(published(),/unrated|No ratings yet|star ratings/);
+  assert.equal(ui.el('review-total').textContent,'0 pending');
+  rows.push(proposal(11,'approved',[]),proposal(12,'approved',[1]));
+  await ui.api.refresh();
+  assert.match(published(),/1 with 1–2 star ratings · 1 unrated · Some ratings unavailable/);
+  assert.equal(ui.el('review-total').textContent,'0 pending · 1 to revisit');
+  assert.match(textOf(entries(ui,'published')[2]),/Question 10.*Ratings unavailable/);
+  await ui.click('Withdraw from class');
+  assert.equal(rows[2].state,'withdrawn');
+});
+
+test('only decline can send optional feedback, with a trusted explanation in past decisions',async()=>{
+  const rows=[proposal(10,'pending'),proposal(11,'pending'),proposal(12,'pending'),
+    {...proposal(13,'declined'),reason:'untrusted comment'}];
+  const {api,cloud,click,list}=setup(rows);
+  const calls=[];
+  cloud.studioReasons=Object.freeze({unit:'Check the units.',conditions:'Include the conditions.'});
+  cloud.decide=async(row,...args)=>{calls.push(args);[row.state,row.reason]=args;};
+  const select=()=>list().find(n=>n.tag==='select');
+  await api.refresh();
+  assert.deepEqual(select().children.map(n=>n.value),['','unit','conditions']);
+  select().value='unit';
+  await api.refresh();
+  assert.equal(select().value,'unit');
+  await click('Approve for class');
+  await click('Withdraw from class');
+  await click('Decline');
+  select().value='conditions';
+  await click('Decline');
+  assert.deepEqual(calls,[['approved'],['withdrawn'],['declined'],['declined','conditions']]);
+  assert.equal(select(),undefined);
+  assert.equal(list().filter(n=>n.className==='qr-feedback').length,1);
+  assert.match(list().find(n=>n.className==='qr-feedback').textContent,/Include the conditions/);
+  assert.ok(!list().some(n=>n.textContent.includes('untrusted comment')));
+});
+
+test('declined status without the selected feedback stays unconfirmed',async()=>{
+  const {api,cloud,click,el,list}=setup([proposal(10,'pending')]);
+  cloud.studioReasons={unit:'Check the units.'};
+  await api.refresh();
+  const select=list().find(n=>n.tag==='select');
+  select.value='unit';
+  await click('Decline');
+  assert.match(el('review-status').textContent,/unconfirmed/);
+  assert.ok(select.disabled);
+});
+
+test('changing to G12 clears moderation and ignores late results until returning to G11',async()=>{
+  const rows=[proposal(10,'pending')];
+  const {api,cloud,list,el}=setup(rows);
+  await api.refresh();
+  const approve=list().find(n=>n.className==='qr-approved');
+  let reads=0,finish;
+  cloud.reviewQueue=()=>new Promise(done=>{reads++;finish=done;});
+  const pending=api.refresh();
+  api.setCourse('g12');
+  finish(rows);
+  await pending;
+  await api.refresh();
+  assert.equal(reads,1);
+  assert.equal(el('review-total').textContent,'');
+  assert.equal(el('review-items').children.length,0);
+  cloud.reviewQueue=async()=>rows;
+  await api.setCourse('g11');
+  assert.equal(el('review-total').textContent,'1 pending');
+  approve.disabled=false;
+  approve.onclick();
+  assert.equal(rows[0].state,'pending');
+});
+
 test('only published questions contribute to the revisit cue, using valid individual votes',async()=>{
   const rows=[
     proposal(10,'approved',[2,1]),proposal(11,'approved',[5,5,5,5,2]),

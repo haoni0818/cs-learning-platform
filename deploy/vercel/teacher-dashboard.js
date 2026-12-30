@@ -96,6 +96,7 @@ window.TeacherDashboard=(()=>{
       if(locked()){scope.value=course;return;}
       course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
       scopeReports();
+      window.StudioTeacher?.setCourse?.(course);
       if(tab==='legacy'||tab==='revision')tab='first';
       planQuestion=reviewKey=null;syncRoute();
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
@@ -118,6 +119,7 @@ window.TeacherDashboard=(()=>{
     if(location.hash==='#p3-insights')page='reports';
     scope.value=course=initialGrade();
     scopeReports();
+    window.StudioTeacher?.setCourse?.(course);
     if(location.hash==='#paper-card-teacher')page='cards';
     if(location.hash==='#p3-round-teacher')page='daily';
     if(location.hash==='#past-papers'&&window.PastPapers)page='papers';
@@ -250,7 +252,10 @@ window.TeacherDashboard=(()=>{
     if(page==='daily'&&course==='g12')showTool('p3-round-teacher');
     if(page==='cards'&&course==='g12')showTool('paper-card-teacher');
     if(page==='topics')showTool('teacher-topics');
-    if(page==='community'){showTool('question-review',true);showTool('feedback');}
+    if(page==='community'){
+      if(course==='g11')showTool('question-review',true);
+      showTool('feedback');
+    }
     if(page==='reports'){showTool('p3-insights');showTool('teacher-goals');}
     for(const n of tools.children){
       if(n.tagName==='DETAILS'&&!n.classList.contains('active-tool')&&n.open)n.open=false;
@@ -805,7 +810,7 @@ window.TeacherDashboard=(()=>{
     if(page==='homework'){tabs(data?.weeks||[]);return;}
     if(page==='community'||page==='reports'){
       if(page==='community'&&window.ClassCloud.garden)classProfiles();
-      hint(reports,page==='community'?'Review class contributions and anonymous ratings across both grades.':
+      hint(reports,page==='community'?(course==='g11'?'Approved questions are shared with G11 only.':'Switch to G11 to review questions.')+' Anonymous feedback covers both grades.':
         'Daily goals follow the selected class. Learning analytics covers both grades for Week 1 and G12 for Paper 3.');
       return;
     }
