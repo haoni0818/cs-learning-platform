@@ -112,10 +112,12 @@ window.ChapterReview=(()=>{
       });
     }
     for(const {skill:id,variant} of ready){
-      if(recall.mastered(state,id,variant)||state.reviews?.[id]?.due!=null||
+      if(state.reviews?.[id]?.due!=null||
           Object.values(session).some(s=>!s?.cards&&s?.day===today&&list(s.ids).includes(id)))continue;
+      // A fresh win can end immediate practice. A prior win on the very
+      // item just missed cannot dismiss it or count as delayed recall.
       const recent=state.recent?.[id];
-      if(index(recent,256)&&same(id,variant,recent)&&recall.wins(state,id).includes(recent))continue;
+      if(recent!==variant&&index(recent,256)&&same(id,variant,recent)&&recall.wins(state,id).includes(recent))continue;
       const options=eligible(state,id,today,topics,true,variant);
       if(!options)continue;
       const {preferred,fresh}=options;

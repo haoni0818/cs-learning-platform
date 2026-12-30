@@ -11,7 +11,7 @@ const routines=block('  function pendingSaved(','  function openSaved(')+
   block('  function pendingReview(','  function startDueCheck(')+
   (code.includes('  function pinDailyItem(')?block('  function pinDailyItem(','  function rebuildSession('):'')+
   block('  function rebuildSession(','  async function startDaily(');
-const draft=block('    const carried=slot===','    form.onsubmit=e=>');
+const draft=block('    const keepDraft=','    form.onsubmit=e=>');
 const today=20815,skill={items:[{}, {}, {}, {}]},due={status:'due'};
 const review=(ids,props={})=>({day:today,title:'Mistake review',pos:0,ids,scheduled:ids,
   results:[],cards:false,optional:false,...props});
@@ -24,10 +24,19 @@ function fixture(sessions){
 function identity(slot,session){
   const {pos,item:index,ids}=session,id=ids[pos];
   const meta=vm.runInNewContext(draft+'\nclearDraft',{slot,session,pos,id,index,scheduled:session.scheduled.includes(id),
-    window:{PromptDraft:{bind:(_,ref)=>ref}},keepDraft:true,makeup:null,form:{},submit:{},item:skill.items[index],
+    window:{PromptDraft:{bind:(_,ref)=>ref}},peer:false,follow:false,makeup:null,form:{},submit:{},item:skill.items[index],
     day:()=>today,profileKey:()=>'synthetic'});
   return JSON.parse(JSON.stringify(meta));
 }
+test('Resume after a flashcard uses the same tab draft only for this application question and round',()=>{
+  const round=review([1],{title:'Apply it',scheduled:[],item:2});
+  const ref=identity('apply',round);
+  assert.equal(ref?.slot,'apply');
+  assert.deepEqual(identity('apply',structuredClone(round)),ref);
+  assert.notDeepEqual(identity('apply',{...round,item:1}),ref);
+  assert.notDeepEqual(identity('apply',{...round,day:today-1}),ref);
+  assert.notDeepEqual(identity('daily',round),ref);
+});
 test('Review from a row resumes the current batch item and preserves a different retry and Daily',()=>{
   const scheduled=review([2,1,3],{pos:1,results:[true],item:3,hintUsed:true});
   const sessions={scheduled,daily:review([1,2,3],{item:1}),single:review([2],{optional:true,scheduled:[],title:'Retry',item:3})};

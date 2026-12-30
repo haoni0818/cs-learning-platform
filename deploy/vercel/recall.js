@@ -278,9 +278,9 @@
         row.quickDay=before.quickDay;
         if (correct && Number.isSafeInteger(before.quickPassed) && before.quickPassed>=nextWeekDue(row.quickDay) &&
             before.quickPassed<3000000 && !inHoliday(before.quickPassed)) row.quickPassed=before.quickPassed;
-        // A new miss reopens the item. An earlier pass cannot discharge
-        // it, and another question today cannot be a delayed check.
-        if(!correct&&natural(before.quickPassed)&&natural(today)&&today<3000000&&today>row.quickDay)row.quickDay=today;
+        // Even an unfinished check restarts from the latest miss. A second
+        // question on the day of a failed retry is not a delayed check.
+        if(!correct&&natural(today)&&today<3000000&&today>row.quickDay)row.quickDay=today;
       }
     }
     // Keep only a closed coaching code for the latest actual miss. An
@@ -301,6 +301,19 @@
   // An independent check resolves the skill but never rewrites an original
   // response or closes a miss shared with Daily, other practice or a peer.
   const resolvedCheck=(m,today)=>m?.via===4&&recalledLater(m,today);
+
+  // Historical wins still keep a skill out of ordinary Daily rotation.
+  // A newer quick-check miss needs its own delayed, unaided confirmation
+  // before the learner sees mastery again, even after an exact correction.
+  function pendingCheck(state,id,source){
+    const misses=state?.skillMisses?.[id];
+    if(!skill(id)||!Array.isArray(misses)||source!==undefined&&!variant(id,source))return false;
+    return misses.some(m=>m?.quickCheck===true&&variant(id,m.index)&&natural(m.via)&&m.via<16&&
+      (m.via&4)&&typeof m.corrected==='boolean'&&natural(m.quickDay)&&m.quickDay<3000000&&
+      m.quickPassed===undefined&&(source===undefined||
+        root.GuestRecall.sameOperation?.(id,source,m.index)!==false));
+  }
+  const currentMastery=(state,id,source)=>mastered(state,id,source)&&!pendingCheck(state,id,source);
 
   function book(state, day) {
     const rows = queue(state, day);
@@ -339,7 +352,7 @@
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
-    assess, wins, mastered, mix, target, chapterHolds, get networks(){return networks();}});
+    assess, wins, mastered, currentMastery, pendingCheck, mix, target, chapterHolds, get networks(){return networks();}});
 
   // Guest cards have stable topic * 10 + position IDs. Skill IDs overlap,
   // so a self-rating must never update the exercise queue or daily check-in.

@@ -14,6 +14,7 @@
   const day=()=>Math.floor((Date.now()+8*3600000)/86400000);
   const recall=window.GuestRecall;
   const mastered=id=>recall.mastered(state,id);
+  const currentMastery=id=>recall.currentMastery?.(state,id)??mastered(id);
   const add=(parent,tag,cls='',value)=>{
     const e=document.createElement(tag);
     if(cls)e.className=cls;
@@ -1566,9 +1567,10 @@
     function refresh(){
       if(!link.isConnected||today!==day())return;
       choice=reviewChoice(today);
-      // Today's task list already opens this exact set. Keep the shortcut
-      // available to the weekly summary without showing a second button.
-      link.hidden=!choice||!!window.TodayTask&&choice.type==='cards';
+      // Today lists cards and due checks. Keep the shortcuts in the weekly
+      // summary and leave unfinished question batches reachable.
+      link.hidden=!choice||!!window.TodayTask&&(choice.type==='cards'||
+        choice.type==='scheduled'&&!state.sessions.scheduled);
       if(!choice){
         delete link.dataset.review;
         link.removeAttribute('aria-haspopup');
@@ -1616,7 +1618,7 @@
   // relisting Daily three / flashcard below it. Only completed-work
   // links (View answers / Retry / View card) and the optional review
   // stay here as small text links.
-  function completedLinks(today,done,plan){
+  function completedLinks(today,done,plan,primary){
     const card=todayCard(today);
     const scope=plannedDay(today)?.scope||state;
     const paused=state.sessions.daily;
@@ -1634,14 +1636,14 @@
     const missed=rows?rows.filter(row=>!row.correct):[];
     const other=rows&&rows.find(row=>!inCourse(scope,row.id));
     const left=other||paused?0:missed.filter(row=>!corrected(row)).length;
-    const dailyGo=()=>{
+    const dailyGo=(retry=true)=>{
       if(!size)return choosePractice();
       if(done){
         if(state.sessions.daily===paused&&paused?.results.length===size){
           if(!reviewLast)paused.pos=size;
           return start('daily');
         }
-        return openDay(today,left?'fix':'daily');
+        return openDay(today,retry&&left?'fix':'daily');
       }
       start('daily');
     };
@@ -1649,9 +1651,11 @@
     const box=add(app,'section','today-done-links');
     box.setAttribute('aria-label','Completed today');
     if(done){
-      const label=paused?pausedLabel:other?'View answers':
-        left?'Retry '+left+' missed question'+(left===1?'':'s'):'View answers';
-      const b=button(box,'goal-link',label,()=>today===day()?dailyGo():home());
+      // The main task already opens correction mode. Keep the complete
+      // original round available here, including answers that were right.
+      const retry=left>0&&!(primary?.kind==='daily'&&primary.id==='retry');
+      const label=paused?pausedLabel:retry?'Retry '+left+' missed question'+(left===1?'':'s'):'View answers';
+      const b=button(box,'goal-link',label,()=>today===day()?dailyGo(retry):home());
       b.dataset.goal='daily';
       b.setAttribute('aria-label',(size<3?'Daily practice':'Daily three')+', complete. '+label);
       if(window.EvidenceSignal){
@@ -1838,7 +1842,7 @@
       const goalCard=todayCard(today);
       const daily=window.TodayTask.dailyState({done,
         sessionSize:paused?.ids.length||0,sessionAnswered:paused?.results.length||0,
-        planSize:planToday?.ids?.length||0,missedLeft,
+        planSize:planToday?.ids?.length||0,completedSize:rows?.length,missedLeft,
         cardDone:goalCard.done});
       if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
         daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
@@ -1925,7 +1929,7 @@
         renderMain();
       };
     }
-    completedLinks(today,done,planToday);
+    completedLinks(today,done,planToday,todayPrimary?.primary);
     if(window.MasteryMap&&!step){
       const resume=continuation(today);
       const host=resume?add(app,'section','cc-next-up'):app;
@@ -2024,20 +2028,21 @@
       b.dataset.topic=i;
       const score=count('passed',i);
       const size=topic.skills.length;
-      if(score===size)lineIcon(add(b,'span','number done'),'check');
+      const pending=topic.skills.map((_,j)=>!!recall.pendingCheck?.(state,i*4+j));
+      if(score===size&&!pending.some(Boolean))lineIcon(add(b,'span','number done'),'check');
       else if(i>=21)sketch(b,i);
       else add(b,'span','number',String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
       const detail=add(b,'span','detail');
       add(detail,'strong','',i>=15?topic.name.split(' · ').at(-1):topic.name);
       const row=add(detail,'span','sub');
       const line=add(row,'span','line');
-      for(let j=0;j<size;j++)add(line,'i',state.passed[4*i+j]?'ok':'');
-      const secure=topic.skills.filter((_,j)=>mastered(i*4+j)).length;
-      add(row,'span','',state.sessions[key]?'Resume':secure===size?'Practise again':
+      for(let j=0;j<size;j++)add(line,'i',state.passed[4*i+j]&&!pending[j]?'ok':'');
+      const secure=topic.skills.filter((_,j)=>currentMastery(i*4+j)).length;
+      add(row,'span','',state.sessions[key]?'Resume':pending.some(Boolean)?'Needs review':secure===size?'Practise again':
         secure?secure+' mastered':score+' / '+size);
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
-    const retired=topics.flatMap((topic,i)=>currentTopic(i)?topic.skills.map((_,j)=>4*i+j):[]).filter(mastered);
+    const retired=topics.flatMap((topic,i)=>currentTopic(i)?topic.skills.map((_,j)=>4*i+j):[]).filter(currentMastery);
     if(retired.length){
       const section=add(app,'details','mastered-skills');
       add(section,'summary','','Mastered skills · '+retired.length);
@@ -2356,7 +2361,7 @@
     }
     const cards=key.startsWith('cards');
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
-    const remaining=cards?ids:ids.filter(id=>!mastered(id));
+    const remaining=cards?ids:ids.filter(id=>!currentMastery(id));
     const first=!cards&&window.ChapterReview?.practice(state,i,topics,today);
     if(first){
       const order=[first.id,...(remaining.length?remaining:ids).filter(id=>id!==first.id)];
@@ -2841,7 +2846,7 @@
     const makeup=session.catchUp;
     const keepDraft=!peer&&!follow&&(makeup?
       window.WeeklyGoal?.pause&&makeup.target<session.day&&makeup.account===window.ClassCloud?.code:
-      slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled');
+      slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled'||slot==='apply');
     // Only a carried-over row has a pinned, unanswered practice variant
     // in a scheduled batch. Keep its existing tab-local draft identity.
     const carried=slot==='scheduled'&&scheduled&&session.variants?.[id]===index;

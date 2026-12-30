@@ -145,7 +145,7 @@ window.CleanProfile = (() => {
     if (key === 'daily') {
       // A chapter check reserves a variant independently of homework follow-ups.
       const q=own(raw,'quick');
-      if (!optional && ids.length===3 && map(q) && skill(q.id) && ids.includes(q.id) &&
+      if (!optional && map(q) && skill(q.id) && ids.includes(q.id) &&
           int(q.index,size(q.id)) && !scheduled.includes(q.id) && clean.variants?.[q.id]===undefined &&
           (current!==q.id || clean.item===undefined || clean.item===q.index)) {
         clean.quick={id:q.id,index:q.index};

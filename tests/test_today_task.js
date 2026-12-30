@@ -79,6 +79,14 @@ test('paused Daily mid-round keeps answered count; small round named practice',(
   assert.match(r.candidate.reason,/1 of 2 answered/);
 });
 test('fresh Daily plan still starts normally; nothing available is not done',()=>{
+  for(const size of [1,2]){
+    const {candidate}=dailyState({done:false,planSize:size});
+    const {primary}=plan({candidates:[candidate]});
+    assert.equal(primary.title,'Daily practice');
+    assert.equal(primary.cta,'Start practice');
+    assert.equal(primary.reason,size===1?'One short question today.':'Two short questions today.');
+    assert.match(dailyState({done:true,completedSize:size,missedLeft:1}).candidate.reason,/Daily practice/);
+  }
   assert.equal(dailyState({done:false,planSize:3}).candidate.title,'Daily three');
   const none=dailyState({done:false});assert.equal(none.allDone,false);assert.equal(none.candidate,null);
 });
