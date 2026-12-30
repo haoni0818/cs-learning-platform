@@ -61,8 +61,10 @@ window.ChapterRound=(()=>{
     // A displayed question can have a draft. Replace only future prompts.
     for(let i=run.results.length+Number(!run.feedback);i<run.items.length;i++){
       const current=run.items[i];
-      if(!blocked.has(current.key))continue;
       const source=prior.find(q=>q.skill===current.skill)??current;
+      // Older checks could pair different operations under a shared ID.
+      // Preserve the displayed draft and repair only unshown follow-ups.
+      if(!blocked.has(current.key)&&related(source,current))continue;
       const next=bank.items.find(q=>related(source,q)&&!blocked.has(q.key)&&!used.has(q.key));
       if(!next)continue;
       run.items[i]=next;used.add(next.key);changed=true;

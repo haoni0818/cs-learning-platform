@@ -24,6 +24,8 @@ const {GuestNetworks:net,GuestRecall:recall,ChapterBank:{build},ChapterCheck:{pl
 const topics=first.concat(net.topics),day=21000;
 const item=(id,i)=>topics[Math.floor(id/4)].skills[id%4].items[i];
 const plain=value=>JSON.parse(JSON.stringify(value));
+const traces=[232,233,234];
+const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
 
 // The five distinct Ch 2 topics in the mobile regression. Only the
 // prefix with a recorded response is evidence that a skill was tried.
@@ -166,9 +168,16 @@ test('a chapter miss keeps an in-flight daily variant and the existing error sou
 });
 
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
-  // Original and expanded Chapter 1 releases share all earlier IDs.
-  const expanded=typeof window.PaperFocus.variantLabel==='function';
-  const totals=[expanded?398:370,120,84,84,60,60,45,84,42,69,45,54,21,21,21,21,21,27,9,45];
+  // Chapters 1 and 10 can be expanded independently. Check each whole
+  // release against a known total rather than accepting any bank size.
+  assert.ok([16,24].includes(bcdCount));
+  assert.ok([4,8].includes(traceCount));
+  for(const id of traces){
+    assert.equal(net.variantCount(id),traceCount);
+    assert.equal(recall.variant(id,traceCount-1),true);
+    assert.equal(recall.variant(id,traceCount),false);
+  }
+  const totals=[bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,21,21,21,21,21,27,9,45];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -185,6 +194,70 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   }
   assert.equal(keys.size,totals.reduce((sum,n)=>sum+n,0));
   assert.equal(build({topics:topics.slice(0,6),chapter:20,day}).items.length,0);
+});
+
+test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
+  const {ChapterRound:round,ChapterReview:review}=window;
+  const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
+  for(const id of [3,...traces]){
+    const chapter=id===3?1:10;
+    const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
+    const expanded=id===3?bcdCount===24:traceCount===8;
+    if(expanded)assert.equal(typeof recall.sameOperation,'function');
+    // Derive the operation from the displayed question independently of
+    // the bank's index mapping. Earlier banks have a single rotation.
+    function operation(i){
+      const q=item(id,i);
+      if(id!==3)return /queue/i.test(q.prompt)?'queue':'stack';
+      return q.format==='denary'?'decode':/12 bits/i.test(q.prompt)?'encode12':'encode8';
+    }
+    for(const source of rows){
+      const v=source.variant;
+      const same=i=>recall.sameOperation?.(id,v,i)??true;
+      if(expanded&&id!==3)assert.equal(net.traceKind(id,v),operation(v));
+      if(expanded)for(const q of rows){
+        assert.equal(same(q.variant),operation(v)===operation(q.variant),'skill '+id+' variants '+v+' and '+q.variant);
+      }
+      const state={days:[],sessions:{},recent:{},tries:{},cards:{},passed:{},
+        chapterChecks:{[chapter]:{seq:1,first:{items:[source],results:[false]}}}};
+      round.record(state,source,false,undefined,day);
+      const fresh=i=>{
+        assert.ok(rows.some(q=>q.variant===i&&q.key!==source.key),'new prompt for '+id+'/'+v);
+        assert.ok(same(i),'same operation for '+id+'/'+v+' and '+i);
+      };
+      fresh(review.practice(state,Math.floor(id/4),topics,day).index);
+      fresh(review.similar(state,topics,[{id,index:v,item:item(id,v)}],day)[id]);
+      const controls={};
+      const button=(_,cls,text,click)=>{controls[cls]=click;return add();};
+      round.mount({},{chapter,state,day:()=>day,topics,networks:net,add,button,daily(){},resume(){},terms(){},save(){}});
+      controls['cc-retry']();
+      const stored=window.CleanProfile.copy(state);
+      const retry=stored.chapterChecks[chapter].retry.items[0];
+      assert.equal(retry.skill,id);
+      fresh(retry.variant);
+      // A future retry colliding with tomorrow's Daily needs a replacement
+      // of the same kind. Keep the first question's feedback intact.
+      const collision=rows.find(q=>q.variant===retry.variant);
+      const first={key:'already shown'},run={items:[first,collision],results:[true],feedback:true};
+      assert.equal(round.refresh(run,{items:rows,exclude:[collision.key]},[source]),true);
+      assert.equal(run.items[0],first);
+      assert.notEqual(run.items[1].variant,retry.variant);
+      fresh(run.items[1].variant);
+      if(expanded){
+        const old=rows.find(q=>!same(q.variant));
+        const paused={items:[first,old],results:[],feedback:false};
+        assert.equal(round.refresh(paused,{items:rows,exclude:[]},[source]),true);
+        assert.equal(paused.items[0],first);
+        fresh(paused.items[1].variant);
+        const displayed={items:[old],results:[],feedback:false};
+        assert.equal(round.refresh(displayed,{items:rows,exclude:[]},[source]),false);
+        assert.equal(displayed.items[0],old);
+      }
+      const next=review.pick(stored,id,recall.dueFor(day,0,false),topics);
+      fresh(next.index);
+      assert.notEqual(next.index,retry.variant);
+    }
+  }
 });
 
 test('a teacher-selected operation excludes the exact same question the Daily player will show',()=>{
