@@ -207,6 +207,25 @@ window.PaperFocus=(()=>{
     return next;
   }
   const choose=(...args)=>target(...args)?.id??null;
+  // A fresh Today summary can restore a label without storing a grade or a
+  // paper reference in the profile. Do not infer one from a skill alone.
+  function resume(status,round,today){
+    const {version,gaps,returnedDay}=status||{};
+    if(!Number.isInteger(version)||version<1||version>10||!Array.isArray(gaps)||gaps.length>8||
+       !validDay(today)||!validDay(returnedDay)||today<returnedDay||today-returnedDay>6||
+       round?.day!==today||round.weeklySkill!=null||round.catchUp||round.optional||
+       !Array.isArray(round.ids)||round.ids.length!==3||Object.keys(round.variants||{}).length!==1)return null;
+    const found=[];
+    for(const gap of gaps){
+      if(!Number.isInteger(gap?.mark)||!Number.isInteger(gap.max)||gap.mark<0||gap.mark>=gap.max)continue;
+      const paper=gap.id,id=Object.hasOwn(gap,'skill')?gap.skill:recommend(paper,gap.mark,gap.max);
+      if(!operation(paper,id)||!round.ids.includes(id)||round.scheduled?.includes(id))continue;
+      const index=round.variants[id];
+      if(Number.isInteger(index)&&index>=0&&index<window.GuestRecall.size(id)&&matches(paper,id,index))
+        found.push({id,paper,returnedDay});
+    }
+    return found.length===1?found[0]:null;
+  }
   function example(state,id,today,count,paper){
     const first=window.GuestRecall.pick(state,id,today,count);
     if(!reviewable(id)||!Number.isInteger(first))return first;
@@ -224,5 +243,5 @@ window.PaperFocus=(()=>{
     }
     return operation(paper,id)?fallback??null:first;
   }
-  return Object.freeze({groups,name,label,walkthrough,matches,recommend,choose,target,slot,recall,example,complete});
+  return Object.freeze({groups,name,label,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
 })();

@@ -806,9 +806,18 @@
     window.ExamLayout.render(owner,txt,window.TermHelp.render);
     // A glossary button must stay with its value, even on a narrow screen.
     for(const unit of owner.querySelectorAll('.term-help-word')){
-      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
       const before=unit.previousSibling;
       if(before?.nodeType!==Node.TEXT_NODE)continue;
+      const after=unit.nextSibling;
+      if(before.data.endsWith('(')&&after?.nodeType===Node.TEXT_NODE&&after.data.startsWith(')')){
+        const start=before.splitText(before.length-1);
+        after.splitText(/^[)][.,!?]?/.exec(after.data)[0].length);
+        const group=document.createElement('span');
+        group.className='question-quantity';
+        start.replaceWith(group);group.append(start,unit,after);
+        continue;
+      }
+      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
       const value=before.data.match(/\b\d{1,6}(?:\.\d+)?[ \t]*$/);
       if(!value)continue;
       const text=before.splitText(value.index);
@@ -2029,6 +2038,11 @@
     const today=day();
     if(state.sessions[key]){
       const paused=state.sessions[key];
+      if(key==='daily'&&profiles.cloud&&!window.ClassCloud?.g12&&homePaper?.summary){
+        const match=window.PaperFocus.resume(homePaper.summary,paused,today);
+        if(match)teacherPicks.set(paused,{...match,number:paperIndex(match.paper)+1});
+        else teacherPicks.delete(paused);
+      }
       if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
           paused.ids.some(id=>id>=84&&id<96&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
       session=state.sessions[key];slot=key;
