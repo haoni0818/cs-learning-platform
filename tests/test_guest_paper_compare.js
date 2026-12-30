@@ -4,7 +4,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../deploy/vercel/paper-compare.js'),'utf8');
-function compare(left,right,baseline={}){
+function compare(left,right,baseline={},reset=false){
   const nodes=[];
   const document={createElement(tag){
     const node={tag,isConnected:true,append(){},setAttribute(){}};
@@ -18,7 +18,7 @@ function compare(left,right,baseline={}){
   const remote={current:'a',answers:Object.freeze(right),stamp:'2026-12-23T15:05:06.333333Z'};
   const results=[];
   window.PaperCompare.render(document.createElement('div'),{
-    pack,local,remote,baseline,onApply:row=>results.push(structuredClone(row)),
+    pack,local,remote,baseline,reset,onApply:row=>results.push(structuredClone(row)),
   });
   const all=tag=>nodes.filter(n=>n.tag===tag);
   const pick=(q,source)=>{
@@ -27,6 +27,18 @@ function compare(left,right,baseline={}){
   };
   return {results,all,pick,apply:all('button')[0]};
 }
+
+test('a reset on this device cannot silently accept a changed account copy',()=>{
+  const baseline={a:'submitted',b:''};
+  const {results,all,pick,apply}=compare(baseline,{a:'new answer',b:'new work'},baseline,true);
+  assert.equal(all('input').some(n=>n.checked),false);
+  assert.equal(apply.disabled,true);
+  pick(1,'local');
+  assert.equal(apply.disabled,true);
+  pick(2,'remote');
+  apply.onclick();
+  assert.deepEqual(results,[{current:'b',answers:{a:'submitted',b:'new work'}}]);
+});
 
 test('combines first-draft edits on different questions, skips matches and allows an override',()=>{
   const left={a:'device',b:'',c:'same'},right={a:'',b:'account',c:'same'};

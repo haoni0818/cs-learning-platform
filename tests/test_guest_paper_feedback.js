@@ -32,7 +32,7 @@ async function mount(data,options={},store=new Map(),adapter,tab){
     append(child){this.children.push(child);}
     focus(){} setAttribute(){} scrollIntoView(){} getBoundingClientRect(){return {top:0};}
     click(){if(this.tag==='a')downloads.push({name:this.download,file:this.href});}
-    remove(){}
+    remove(){} before(){}
     replaceChildren(){this.children=[];}
     querySelectorAll(s){
       return this.children.flatMap(n=>[...(s===n.tag||n.classes.includes(s.slice(1))&&s.startsWith('.')?[n]:[]),...n.querySelectorAll(s)]);
@@ -51,13 +51,67 @@ async function mount(data,options={},store=new Map(),adapter,tab){
     vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window,TextEncoder});
   }
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
-    document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},
+    document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},clearTimeout(){},
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
   window.PaperPack.render(host,{add,button,cloud,profile:'CS-AAAAAAAA',storageKey:'test',...options});
   await tick();
   return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage,downloads};
 }
+
+for(const base of [0,1])test('Week 1 can compare a reset with the loaded private copy without syncing, version '+base,async()=>{
+  const answers={[ids[0]]:'earlier private answer',[ids[1]]:base?'second v1':''};
+  const data={pack,versions:base?[version(1)]:[],accountDraft:{base,current:ids[0],answers,stamp:'2026-12-21T12:01:00Z'}};
+  const store=new Map(),calls=[];
+  const cloud={load:async()=>{calls.push('read');return structuredClone(data);},
+    saveDraft(){calls.push('save');},removeDraft(){calls.push('remove');},submit(){calls.push('submit');}};
+  let comparison;
+  const tab={PaperCompare:{render:(_,params)=>{comparison=params;}}};
+  const ui=await mount(data,{cloud},store,null,tab);
+  assert.equal(ui.get('.pp-compare-account').hidden,true);
+  const area=ui.get('.pp-answer'),baseline=base?'first':'';
+  assert.equal(area.value,answers[ids[0]]);
+  area.value=baseline;area.oninput();
+  const saved=new Map(store);
+  assert.equal(ui.get('.pp-transfer').hidden,false);
+  assert.equal(ui.get('.pp-compare-account').hidden,false);
+  ui.click('.pp-compare-account');
+  assert.equal(comparison.reset,true);
+  assert.equal(comparison.local.answers[ids[0]],baseline);
+  assert.equal(comparison.remote.answers[ids[0]],answers[ids[0]]);
+  ui.click('.pp-cancel-compare');
+  assert.equal(ui.get('.pp-answer').value,baseline);
+  assert.deepEqual(store,saved);
+  const reopened=await mount(data,{cloud},store,null,tab);
+  if(base)assert.equal(reopened.get('.pp-heading').textContent,'Submitted · Version 1');
+  reopened.click('.pp-compare-account');
+  assert.deepEqual(store,saved);
+  comparison.onApply(comparison.remote);
+  assert.equal(reopened.get('.pp-answer').value,answers[ids[0]]);
+  assert.equal(reopened.get('.pp-compare-account').hidden,true);
+  assert.deepEqual(calls,['read','read']);
+  assert.deepEqual(data.versions,base?[version(1)]:[]);
+});
+
+test('a timed paper still removes the reset draft from deadline submission',async()=>{
+  const stamp='2026-12-21T12:01:00Z',answers={[ids[0]]:'earlier private answer',[ids[1]]:''};
+  const calls=[],data={pack,versions:[],accountDraft:{base:0,current:ids[0],answers,stamp}};
+  const cloud={load:async()=>structuredClone(data),saveDraft(){calls.push('save');},
+    removeDraft:s=>calls.push(s),submit(){calls.push('submit');}};
+  const tab={PaperCompare:{render(){}},StudyDesk:{closed:()=>false,notes(){},watch(){},paper(){},cutoff:()=>Date.now()+60000}};
+  const ui=await mount(data,{cloud,due:'2099-01-01'},new Map(),null,tab);
+  const area=ui.get('.pp-answer');
+  area.value='';area.oninput();
+  assert.equal(ui.get('.pp-compare-account'),undefined);
+  const beforeSync=new Map(ui.store);
+  assert.equal(ui.window.PaperPack.prepareLeave(),false);
+  await tick();
+  assert.deepEqual(calls,[stamp]);
+  assert.equal(ui.get('.pp-transfer').hidden,true);
+  // If removal never reached the server, reopening must show the queued draft.
+  const interrupted=await mount(data,{cloud,due:'2099-01-01'},beforeSync,null,tab);
+  assert.equal(interrupted.get('.pp-answer').value,answers[ids[0]]);
+});
 
 async function interrupted(checkReceipt,error='timeout'){
   const sent=[],data={pack,versions:[]};

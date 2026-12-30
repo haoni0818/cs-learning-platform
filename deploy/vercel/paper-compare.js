@@ -13,7 +13,7 @@ window.PaperCompare=(()=>{
     parent.append(node);
     return node;
   }
-  function render(host,{pack,local,remote,baseline={},onApply}){
+  function render(host,{pack,local,remote,baseline={},reset=false,onApply}){
     const group='pp-compare-'+(++serial)+'-';
     const box=add(host,'div','pp-compare');
     const choices=new Map();
@@ -24,7 +24,7 @@ window.PaperCompare=(()=>{
       const before=baseline[id]??'';
       const change={id,number:index+1,before};
       // Erasing a previously submitted answer is also an edit.
-      if(left!==before&&right!==before)required.push(change);
+      if(reset||left!==before&&right!==before)required.push(change);
       else{
         choices.set(id,left===before?'remote':'local');
         suggested.push(change);
