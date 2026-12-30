@@ -213,8 +213,21 @@ window.PaperFilter = (() => {
   }
 
   /* ---- show / hide within the existing single-page shell ---- */
-  function show() {
+  // Optional preset (e.g. from a notes section): preselect that chapter
+  // and, when it is a known Paper 3 section, that section too. Other
+  // filters are cleared so a stale keyword cannot hide the preset.
+  function show(chapter, section) {
     if (!rendered) { render(); rendered = true; }
+    if (chapter != null && DATA.chapters[chapter]) {
+      $('pf-f-chapter').value = String(chapter);
+      fillSelect($('pf-f-section'), sectionsFor(String(chapter)), 'All sections');
+      $('pf-f-section').value =
+        sectionsFor(String(chapter)).some(s => s.value === section) ? section : '';
+      $('pf-f-year').value = '';
+      $('pf-f-season').value = '';
+      $('pf-f-kw').value = '';
+      runList();
+    }
     window.Community?.hide?.();
     window.Materials?.hide?.();
     window.Insights?.hide?.();
