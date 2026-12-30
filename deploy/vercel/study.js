@@ -688,6 +688,23 @@
     terms(prompt,card.front);
     const turn=add(article,'div','memory-turn');
     const help=add(turn,'p','',session.catchUp?'Review this card, then answer three questions.':'Think of your answer first.');
+    // High-value cards (due, or marked Again last time) require a written
+    // attempt before the confidence pick. The attempt stays in this tab:
+    // it is never saved, sent or marked, and it never changes scheduling.
+    const forced=window.GuestCards.forcedOutput?.(state,id,day(),card);
+    let attempt='',cantRecall=false,outputBox=null;
+    if(forced){
+      help.textContent=forced.reason==='due'
+        ?'This card is due for review. Write your answer before you flip it.'
+        :'You marked this Again last time. Write your answer before you flip it.';
+      const label=add(turn,'label','output-label','Your answer — key words are enough');
+      label.htmlFor='recall-output';
+      outputBox=add(turn,'textarea','output-box');
+      outputBox.id='recall-output';outputBox.rows=3;outputBox.maxLength=500;
+      outputBox.autocomplete='off';
+      outputBox.placeholder='Type what you remember. It is not saved or marked.';
+      outputBox.setAttribute('aria-describedby','recall-front recall-first');
+    }
     const ask=add(turn,'p','confidence-prompt','How sure are you? Pick one to see the answer.');
     ask.id='recall-confidence';
     const choices=add(turn,'div','pair confidence-row');
@@ -695,6 +712,22 @@
     for(const [level,text] of [['guess','Guess'],['unsure','Unsure'],['sure','Sure']]){
       const choice=button(choices,'secondary',text,()=>{confidence=level;reveal();});
       choice.setAttribute('aria-describedby','recall-front recall-first recall-confidence');
+      if(forced)choice.disabled=true;
+    }
+    if(forced){
+      const note=add(turn,'p','output-note','Write something first, then pick how sure you are.');
+      note.setAttribute('role','status');
+      outputBox.oninput=()=>{
+        attempt=outputBox.value;
+        const produced=window.GuestCards.checkOutput(card,attempt).produced;
+        for(const choice of choices.children)choice.disabled=!produced;
+        note.textContent=produced?'Now pick how sure you are.':'Answer in your own words. A short answer is fine.';
+      };
+      // Honest no-recall is a decision, not a passive flip: it reveals as
+      // a Guess so the confidence tally stays truthful.
+      button(turn,'output-escape','I can’t recall it yet',()=>{
+        cantRecall=true;confidence='guess';reveal();
+      });
     }
     function reveal(){
       turn.replaceChildren();article.classList.add('turned');
@@ -702,6 +735,15 @@
       const answer=add(back,'p');
       terms(answer,card.back);
       answer.tabIndex=-1;
+      if(forced&&cantRecall){
+        add(turn,'p','output-feedback','No attempt this time — read the answer, then rate honestly.');
+      }else if(forced&&attempt.trim()){
+        const matched=window.GuestCards.checkOutput(card,attempt).matched;
+        add(turn,'p','output-feedback',matched.length
+          ?'Your attempt included: '+matched.join(', ')+'.'
+          :'No key terms matched your attempt — that does not make it wrong. Compare it with the answer.');
+        add(turn,'p','output-attempt','You wrote: “'+attempt.trim().slice(0,200)+'”');
+      }
       add(turn,'p','rate-prompt','Did you remember it?');
       const row=add(turn,'div','pair');
       for(const [known,text] of [[false,'Again'],[true,'Got it']]){
@@ -722,7 +764,7 @@
     }
     prompt.id='recall-front';
     help.id='recall-first';
-    choices.children[0].focus({preventScroll:true});
+    (outputBox||choices.children[0]).focus({preventScroll:true});
   }
   function rateCard(id,known,confidence){
     const today=day(),missedBefore=state.cards[id]===false;

@@ -133,3 +133,103 @@ test('corrupted confidence tallies are rejected as a unit and never trusted', ()
   assert.equal(recordConfidence(full, 'sure', true), false);
   assert.deepEqual(copy(calibration(full)), {sure:[1000000,999999]});
 });
+
+test('forced output only for due or Again cards, never first-seen or waiting', () => {
+  const {record, forcedOutput} = browser.GuestCards;
+  const card = {front:'Why use Unicode for multilingual text?',
+    back:'Unicode can use more bits, so it can represent characters from more languages.'};
+  assert.equal(forcedOutput({}, 2, 10, card), null); // first encounter: not taught yet
+  const known = {};
+  record(known, 2, 10, true);
+  assert.equal(forcedOutput(known, 2, 10, card), null); // known, not due yet
+  assert.equal(forcedOutput(known, 2, 11, card).reason, 'due');
+  const missed = {};
+  record(missed, 2, 10, false);
+  assert.equal(forcedOutput(missed, 2, 10, card).reason, 'again'); // same day, before due
+  assert.equal(forcedOutput(missed, 2, 11, card).reason, 'due'); // due takes the label
+  // A legacy Again rating with no schedule still counts as high value.
+  assert.equal(forcedOutput({cards:{2:false}}, 2, 10, card).reason, 'again');
+  for (const [state, id, day] of [[null,2,10],[{},99,10],[{},2,-1],[{},2,1.5],[{},'2',10]]) {
+    assert.equal(forcedOutput(state, id, day, card), null);
+  }
+});
+
+test('a card without enough checkable terms is never forced', () => {
+  const {forcedOutput, outputTerms} = browser.GuestCards;
+  const state = {cards:{2:false}};
+  // Everything on the back is already visible on the front or a stopword:
+  // there is nothing reliable to check, so the card flips as before.
+  const thin = {front:'What is a bitmap header?', back:'It is the header of the bitmap.'};
+  assert.deepEqual(copy(outputTerms(thin)), []);
+  assert.equal(forcedOutput(state, 2, 10, thin), null);
+  for (const card of [null, {}, {front:'x'}, {front:'x', back:42}, 'card']) {
+    assert.deepEqual(copy(outputTerms(card)), []);
+    assert.equal(forcedOutput(state, 2, 10, card), null);
+  }
+});
+
+test('output terms come from the back only, minus stopwords and prompt words', () => {
+  const {outputTerms} = browser.GuestCards;
+  const card = {front:'Why can a bitmap file be larger than its pixel data?',
+    back:'The file also has a header that stores metadata such as image dimensions and colour depth.'};
+  const terms = copy(outputTerms(card));
+  for (const expected of ['header', 'metadata', 'dimensions', 'colour', 'depth']) {
+    assert.ok(terms.includes(expected), expected);
+  }
+  for (const leaked of ['bitmap', 'file', 'pixel', 'data', 'the', 'also', 'such']) {
+    assert.ok(!terms.includes(leaked), leaked);
+  }
+});
+
+test('checking an attempt reports matched terms but never judges it wrong', () => {
+  const {checkOutput} = browser.GuestCards;
+  const card = {front:'Why use Unicode for multilingual text?',
+    back:'Unicode can use more bits, so it can represent characters from more languages.'};
+  assert.deepEqual(copy(checkOutput(card, 'more bits for characters in many languages')),
+    {matched:['bits', 'characters', 'languages'], produced:true});
+  // A correct paraphrase with no shared terms is still production, and the
+  // empty match list is feedback to compare -- not a wrong verdict.
+  assert.deepEqual(copy(checkOutput(card, 'it supports scripts from every country')),
+    {matched:[], produced:true});
+  // One matched key term alone is a real attempt; filler is not.
+  assert.equal(checkOutput(card, 'languages').produced, true);
+  for (const text of ['', '   ', 'the and of', 'dunno', null, undefined, 42]) {
+    assert.equal(checkOutput(card, text).produced, false, JSON.stringify(text));
+  }
+});
+
+test('a short paraphrase unlocks confidence, but copying the front does not', () => {
+  const {checkOutput, forcedOutput} = browser.GuestCards;
+  const card = {front:'When does AND return TRUE?',
+    back:'AND returns TRUE only if both conditions are TRUE. It returns FALSE in every other case.'};
+  assert.ok(forcedOutput({cards:{2:false}}, 2, 10, card));
+  for (const text of ['when both are true', 'both high', '11', 'AND', 'A and B']) {
+    assert.deepEqual(copy(checkOutput(card, text)), {matched:[], produced:true}, text);
+  }
+  for (const text of [card.front, ' WHEN does  and\nreturn true ', '“When does AND return TRUE?”', '...']) {
+    assert.deepEqual(copy(checkOutput(card, text)), {matched:[], produced:false}, text);
+  }
+  // A different answer is still an attempt. The student compares it on the back.
+  assert.deepEqual(copy(checkOutput(card, 'both false')), {matched:['false'], produced:true});
+});
+
+test('forced output reads state only: no schedule, tally or text is stored', () => {
+  const {record, forcedOutput, checkOutput} = browser.GuestCards;
+  const card = {front:'What does a bitmap header store?',
+    back:'A header stores metadata such as image dimensions and colour depth.'};
+  const state = {};
+  record(state, 2, 10, false);
+  const before = copy(state);
+  assert.ok(forcedOutput(state, 2, 10, card));
+  checkOutput(card, 'metadata dimensions colour depth');
+  assert.deepEqual(copy(state), before);
+});
+
+test('the flashcard view gates confidence on production for forced cards only', () => {
+  const study = readFileSync(path.join(__dirname, '../deploy/vercel/study.js'), 'utf8');
+  assert.match(study, /GuestCards\.forcedOutput\?\.\(state,id,day\(\),card\)/);
+  assert.match(study, /if\(forced\)choice\.disabled=true/);
+  assert.match(study, /checkOutput\(card,attempt\)\.produced/);
+  // The attempt is shown back for comparison but never written into state.
+  assert.doesNotMatch(study, /state\.[a-zA-Z]+(\[[^\]]+\])?\s*=\s*attempt/);
+});
