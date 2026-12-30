@@ -65,6 +65,13 @@ test('existing verified review evidence counts, summary counters and assisted ro
   assert(!r.mastered({reviews:history},5));
   history[5].independent=3;
   history[5].used=[1,2,4,3];
+  // A mixed-operation bank can retain the exact three passes after a
+  // fourth, assisted attempt. The legacy record has only the rotation.
+  if(history[5].passes){
+    assert.deepEqual(history[5].passes,[1,2,3]);
+    assert(r.mastered({reviews:history},5));
+    delete history[5].passes;
+  }
   assert(!r.mastered({reviews:history},5));
 });
 
