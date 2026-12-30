@@ -245,20 +245,19 @@ window.PaperParts=(()=>{
     });
     return ()=>row.querySelector('input:checked')?.value||'';
   }
+  async function fingerprint(parts){
+    try{
+      const data=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parts)));
+      return [...new Uint8Array(data)].map(n=>n.toString(16).padStart(2,'0')).join('');
+    }catch{return null;}
+  }
   // Each tab keeps only an opaque draft fingerprint and numeric positions.
   // A different account, paper or draft revision cannot reuse this record.
   function places(scope,draft){
     const key='cs-paper-place-v1',map=new Map();
     let latest=0,reset=false;
-    async function fingerprint(value){
-      if(!value)return;
-      try{
-        const identity=JSON.stringify([scope,value.base,value.updated]);
-        const data=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity));
-        return [...new Uint8Array(data)].map(n=>n.toString(16).padStart(2,'0')).join('');
-      }catch{return null;}
-    }
-    let marker=fingerprint(draft);
+    const draftToken=value=>value?fingerprint([scope,value.base,value.updated]):Promise.resolve();
+    let marker=draftToken(draft);
     const loaded=marker.then(token=>{
       if(!token||reset)return;
       try{
@@ -281,9 +280,10 @@ window.PaperParts=(()=>{
       }catch{}
     }
     return {
+      paperToken:()=>fingerprint([scope]),
       updated(value,replace=false){
         const previous=marker;
-        marker=fingerprint(value);
+        marker=draftToken(value);
         if(!value||replace){
           const seq=++latest;
           reset=true;map.clear();

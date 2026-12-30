@@ -507,6 +507,7 @@ window.PaperPack=(()=>{
     }
     function release(){
       if(timer)clearTimeout(timer);again=false;clear();feedback.clear();received.clear();feedbackUnavailable=false;pack=book=answers=null;
+      paperToken=null;
       dirty=loading=rebased=draftUnavailable=false;
     }
     function close(){
@@ -523,6 +524,41 @@ window.PaperPack=(()=>{
       const path=plan(pack,book,feedback.get(v));
       progress(path?.edited.length?{version:v,resume:path.resume,
         ids:path.indices.map(i=>pack.items[i].id),edited:path.edited.map(i=>pack.items[i].id)}:null);
+    }
+    // The position belongs to this history entry only. A new visit from
+    // Today, a different profile or a newer submission gets its own view.
+    let paperToken;
+    function rememberView(view,index){
+      if(!paperToken||!book||!available()||window.location?.hash!=='#homework')return;
+      try{
+        const entry={...window.history.state};
+        if(view)entry.paperView={token:paperToken,version:book.latest()?.version??0,view,index};
+        else delete entry.paperView;
+        window.history.replaceState(entry,'');
+      }catch{/* A blocked history API must not interrupt editing. */}
+    }
+    function restoreView(){
+      if(!paperToken||focus||resume!=null||book.stale||book.comparison)return false;
+      const version=book.latest()?.version??0;
+      let saved;
+      try{saved=window.history.state?.paperView;}catch{return false;}
+      if(initialQuestion==null&&saved?.token===paperToken&&saved.version===version){
+        const {view,index}=saved;
+        if(view==='receipt'&&version){receipt();return true;}
+        if(Number.isInteger(index)&&pack.items[index]){
+          if(view==='view'&&version)initialQuestion=pack.items[index].id;
+          if(version<maxVersions&&['edit','revise','review'].includes(view)){
+            const revision=view==='review'&&version?'review':view==='revise'&&feedback.has(version);
+            edit(index,revision);return true;
+          }
+        }
+      }
+      const index=pack.items.findIndex(q=>q.id===initialQuestion);
+      if(index>=0&&version){
+        if(feedback.has(version)){initialQuestion=null;markedQuestion(version,index);return true;}
+        rememberView('view',index);
+      }
+      return false;
     }
     async function open(data,versions,anchor,returns,unavailable,times,copy){
       // Decode one at a time, releasing the full-size surface immediately.
@@ -545,6 +581,12 @@ window.PaperPack=(()=>{
         for(const {version} of versions)if(timestamp(times?.[version]))received.set(version,times[version]);
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+      }
+      if(cloud&&!due&&window.location?.hash==='#homework'&&local.places?.paperToken){
+        const token=await local.places.paperToken();
+        if(!anchor.isConnected||book!==local||window.location.hash!=='#homework')return;
+        paperToken=token;
+        if(restoreView()){reportProgress();return;}
       }
       if(desk&&due){
         const lock=()=>{
@@ -999,6 +1041,7 @@ window.PaperPack=(()=>{
     const missingParts=q=>window.PaperParts?.missing(q,answers[q.id])||[];
     function question(index,revision=false){
       current=index;
+      rememberView(revision==='review'?'review':revision?'revise':'edit',index);
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
       const workspace=window.HomeworkWorkspace;
@@ -1093,6 +1136,7 @@ window.PaperPack=(()=>{
       showReview();
     }
     function showReview(message){
+      rememberView();
       heading('Review answers');
       if(message)add(page,'p','pp-intro',message).setAttribute('role','status');
       const answered=pack.items.filter(q=>attempted(answers[q.id])).length;
@@ -1292,10 +1336,12 @@ window.PaperPack=(()=>{
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
+      current=index;
       const item=pack.items[index],{mark,skill}=result.items[item.id];
       const history=book.exportFile().versions;
       const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
+      rememberView(version===latest?'view':'receipt',index);
       const partial=mark<item.marks;
       const path=plan(pack,book,result);
       const revised=path?.edited.includes(index);
@@ -1442,6 +1488,7 @@ window.PaperPack=(()=>{
     }
     function receipt(){
       const last=book.latest();
+      rememberView('receipt');
       const marked=feedback.get(last.version);
       reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
