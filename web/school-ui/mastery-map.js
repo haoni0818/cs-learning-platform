@@ -90,9 +90,16 @@ window.MasteryMap=(()=>{
       const node={id:'guest-'+i,topicIndex:i,name,chapter,
         state:medianState(skills.map(s=>s.state)),skills,
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
-      // A median can hide a single outstanding check. Keep the underlying
-      // topic on the learning path until all its pending operations pass.
-      if(RANK[node.state]>=RANK.independent&&skills.some(s=>s.pendingCheck||s.pendingReview))node.state='completed';
+      // The median summarises progress, but it can hide an untried skill,
+      // a hinted answer or an outstanding check. Each registered skill
+      // needs its own independent evidence before the path can move on.
+      const remaining=skills.filter(s=>RANK[s.state]<RANK.independent);
+      if(remaining.length&&RANK[node.state]>=RANK.independent)node.state='completed';
+      if(skills.length>1&&remaining.length===1){
+        const skill=remaining[0];
+        if(skill.name)node.skillHint=(skill.pendingCheck||skill.pendingReview?
+          'Review pending · ':'Practise without hints · ')+skill.name;
+      }
       // An answered question is enough to show learning even when most
       // skills are untouched.
       node.attempted=skills.filter(s=>s.state!=='unseen').length;
@@ -284,7 +291,8 @@ window.MasteryMap=(()=>{
       const row=pickable?button(list,'mm-topic','',()=>onPickTopic(node))
         :add(list,'span','mm-topic');
       add(row,'span','mm-dot mm-'+group.key).setAttribute('aria-hidden','true');
-      const detail=node.reviewSkill?'Review · '+node.reviewSkill:node.attempted?node.attempted+' of '+node.skills.length+' skills tried':
+      const detail=node.reviewSkill?'Review · '+node.reviewSkill:node.skillHint?node.skillHint:
+        node.attempted?node.attempted+' of '+node.skills.length+' skills tried':
         node.cardsOnly?'No practice questions yet':'';
       const status=node.cardsOnly?'Cards only':group.label;
       const name=add(row,'span','mm-topic-name',node.name);
