@@ -36,13 +36,14 @@ window.WeeklyGoal=(()=>{
     const log=state.logs?.[today]||[];
     const used=new Set(log.map(r=>r.id));
     const rotate=list=>list.length?list.slice(today%list.length).concat(list.slice(0,today%list.length)):[];
-    // A short AS chapter may have only six skills. Partition its two
-    // make-ups into different triples, using fresh skills first. If a skill
-    // from today's lesson is unavoidable, select a different example below.
+    // Keep each short AS chapter's original triple eligible for resume.
+    // Split spare skills between the two make-ups before considering wins
+    // or attempts. Only the original six can need a skill from today's log.
     const compact=state.chapter>=6&&pool.length>=6&&pool.length<18;
-    const first=group===2?3:0;
+    const side=group===2?1:0;
     const skills=compact?
-      rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b))).slice(first,first+3):
+      rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b)))
+        .filter((id,i)=>i<6?Math.floor(i/3)===side:i%2===side&&!used.has(id)):
       rotate(slice(pool)).filter(id=>!used.has(id));
     const choices=rotate(slice(cards)).filter(id=>id!==state.goalCards?.[today]);
     return {skills,choices,compact,log};
@@ -53,16 +54,21 @@ window.WeeklyGoal=(()=>{
     const {skills,choices,compact,log}=pool;
     const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected)?1:0;
     skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
-    const ids=[];
+    // A catch-up never awards mastery. Prefer every remaining gap over a
+    // repeat, even when one G12 strand has already been mastered.
+    const gaps=skills.filter(id=>!window.GuestRecall.mastered(state,id));
+    const candidates=gaps.length>=3?gaps:skills;
+    const ids=gaps.length<3?gaps.slice():[];
     const take=fn=>{
-      const id=skills.find(id=>!ids.includes(id)&&fn(id));
+      const id=candidates.find(id=>!ids.includes(id)&&fn(id));
       if(id!==undefined)ids.push(id);
     };
     if(state.chapter===3){
       const programming=id=>window.GuestNetworks?.isProgramming?.(Math.floor(id/4))??id>=84;
-      take(id=>!programming(id));take(programming);
+      if(ids.every(programming))take(id=>!programming(id));
+      if(!ids.some(programming))take(programming);
     }
-    while(ids.length<3&&ids.length<skills.length)take(()=>true);
+    while(ids.length<3&&ids.length<candidates.length)take(()=>true);
     const avoid=new Set(ids.flatMap(id=>window.GoalCard.cardsFor(id)));
     choices.sort((a,b)=>Number(avoid.has(a))-Number(avoid.has(b))||
       Number(state.cardReviews?.[a]?.day===today)-Number(state.cardReviews?.[b]?.day===today)||
