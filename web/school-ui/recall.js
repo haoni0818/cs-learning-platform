@@ -18,6 +18,7 @@ window.Recall=(()=>{
   function current(id){return id===seq&&root&&root.isConnected&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';}
   function dateLabel(d,day){
     const diff=(Date.parse(d)-Date.parse(day))/86400000;
+    if(Number.isNaN(diff))return '—';
     return diff===1?'Tomorrow':diff===0?'Today':diff===-1?'Yesterday':new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
   }
   function origin(host,i,day){

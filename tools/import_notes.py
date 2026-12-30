@@ -105,25 +105,20 @@ def parse_chapter(docx_path, chapter, revisions):
         elif mode == 'example':
             current['examples'].append(text)
         elif mode in ('check', 'check-answer'):
-            if re.match(r'Q\d+\.', text):
+            if re.match(r'Q\d+[.):]', text):
                 current['checks'].append({'question': text, 'answer': ''})
                 mode = 'check'
-            elif text.startswith('Answer:'):
-                # Teacher version may carry the model answer here; a
-                # blank/underscore line stays ''. Either way the API
-                # strips it and reveals only after a written attempt.
-                mode = 'check-answer'
-                answer = text[len('Answer:'):].strip()
-                if re.fullmatch(r'[_\s.\-]*', answer):
-                    answer = ''
-                if answer and current['checks']:
-                    current['checks'][-1]['answer'] = answer
             elif current['checks']:
+                # A model answer may start on the line after the label.
+                # Keep all its paragraphs private, skipping writing lines.
+                if text.startswith('Answer:'):
+                    mode = 'check-answer'
+                    text = text[len('Answer:'):].strip()
                 key = 'answer' if mode == 'check-answer' else 'question'
-                if key == 'answer' and not current['checks'][-1]['answer']:
-                    pass  # blank answer line, nothing to append to
-                else:
-                    current['checks'][-1][key] += ' ' + text
+                if key == 'answer' and re.fullmatch(r'[_\s.\-]*', text):
+                    continue
+                check = current['checks'][-1]
+                check[key] = (check[key] + ' ' + text).strip()
         else:
             current['body'].append({'type': 'para', 'text': text})
     attach_cards(sections, chapter, revisions)
@@ -280,10 +275,16 @@ def parse_md_chapter(concept_path, revised_path, chapter, revisions):
 
 
 def import_all(src, revisions, out):
-    """Import Ch1-20 from Aaron's notes folder; return coverage rows."""
+    """Import Ch1-20 from Aaron's notes folder; return coverage rows.
+
+    A wrong --src must never delete the existing import: validate the
+    source folder and parse everything before touching `out`, so a bad
+    path or a broken chapter leaves the previous JSON untouched.
+    """
     src, out = Path(src), Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    rows = []
+    if not src.is_dir():
+        raise ValueError(f'notes source folder not found: {src}')
+    rows, writes, deletes = [], {}, []
     for chapter in range(1, 21):
         docx = src / f'Chapter{chapter:02d}_Teacher_Revised_20261026.docx'
         concept = src / f'Chapter{chapter:02d}_Teacher_ConceptNotes_Revised_20261026.md'
@@ -293,12 +294,15 @@ def import_all(src, revisions, out):
         elif concept.is_file() and revised.is_file():
             data, kind = parse_md_chapter(concept, revised, chapter, revisions), 'md'
         else:
-            (out / f'chapter{chapter}.json').unlink(missing_ok=True)
+            deletes.append(out / f'chapter{chapter}.json')
             rows.append({'chapter': chapter, 'kind': 'missing', 'sections': 0,
                          'cards': 0, 'orphan_cards': 0})
             continue
-        (out / f'chapter{chapter}.json').write_text(
-            json.dumps(data, ensure_ascii=False, indent=1), 'utf-8')
+        if not data['sections']:
+            raise ValueError(f'chapter {chapter} parsed to zero sections; '
+                             'refusing to overwrite the existing import')
+        writes[out / f'chapter{chapter}.json'] = json.dumps(
+            data, ensure_ascii=False, indent=1)
         cards = sum(len(s['cards']) for s in data['sections'])
         orphans = sum(len(s['cards']) for s in data['sections']
                       if 'no matching' in s['title'])
@@ -307,6 +311,14 @@ def import_all(src, revisions, out):
                      'orphan_cards': orphans,
                      'syllabus': sorted({s['syllabus'] for s in data['sections']
                                          if s['syllabus']})})
+    if not writes:
+        raise ValueError(f'no chapter sources found in {src}; '
+                         'refusing to delete the existing import')
+    out.mkdir(parents=True, exist_ok=True)
+    for path, text in writes.items():
+        path.write_text(text, 'utf-8')
+    for path in deletes:
+        path.unlink(missing_ok=True)
     (out / 'mapping.json').write_text(
         json.dumps(rows, ensure_ascii=False, indent=1), 'utf-8')
     return rows
@@ -314,13 +326,17 @@ def import_all(src, revisions, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--chapter', type=int)
+    ap.add_argument('--chapter', type=int, choices=range(1,21), metavar='1-20')
     ap.add_argument('--docx')
     ap.add_argument('--all', action='store_true', help='import Ch1-20')
     ap.add_argument('--src', help='notes folder for --all')
     ap.add_argument('--revisions', required=True)
     ap.add_argument('--out', default='notes_data')
     args = ap.parse_args()
+    if args.all and not args.src:
+        ap.error('--src is required with --all')
+    if not args.all and (args.chapter is None or not args.docx):
+        ap.error('--chapter and --docx are required unless --all is given')
     revisions = json.loads(Path(args.revisions).read_text('utf-8'))
     if args.all:
         for row in import_all(args.src, revisions, args.out):
@@ -328,6 +344,9 @@ def main():
                   f"{row['cards']} cards ({row['orphan_cards']} orphan)")
         return
     data = parse_chapter(args.docx, args.chapter, revisions)
+    if not data['sections']:
+        ap.error(f'chapter {args.chapter} parsed to zero sections; '
+                 'refusing to overwrite the existing import')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f'chapter{args.chapter}.json'

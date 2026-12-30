@@ -16,6 +16,34 @@ test('caps are the ticket defaults and today-task can share them',() => {
   assert.deepEqual({...CAPS},{mistake:3,card:10});
 });
 
+test('iterators and sets use the same priority, cap and teacher exemption as arrays',()=>{
+  const items=mistakes(4);
+  items.at(-1).teacher=true;
+  for(const extra of [false,true]){
+    const options={caps:{mistake:1},extra};
+    for(const input of [new Set(items),items.values()])
+      assert.deepEqual(plan(input,today,options),plan(items,today,options));
+  }
+});
+
+test('custom queue kinds have independent counters even for object property names',()=>{
+  for(const kind of ['constructor','__proto__','toString']){
+    const result=plan(mistakes(3,today,{kind}),today,{caps:{[kind]:1}});
+    assert.equal(result.today.length,1);
+    assert.deepEqual([...result.deferred.map(row=>row.presentOn)],[today+1,today+2]);
+  }
+});
+
+test('invalid days cannot stall the deferral loop or overflow the calendar',()=>{
+  // Run in a time-limited VM so a regression cannot hang the test process.
+  const bounded=day=>vm.runInNewContext('plan(items,day)',{plan,items:mistakes(4),day},{timeout:250});
+  for(const day of [NaN,Infinity,2**53,Number.MAX_SAFE_INTEGER,20000.5,'20000',undefined])
+    assert.throws(()=>bounded(day),/Invalid due-queue day/);
+  assert.throws(()=>plan(mistakes(1,NaN),today),/Invalid due-queue day/);
+  assert.equal(bounded(99999999).nextOn,100000000);
+  assert.throws(()=>bounded(100000000),/calendar/);
+});
+
 test('a 40-item backlog presents 3 today and paces the rest, dropping none',() => {
   const result = plan(mistakes(40,today-7),today);
   assert.equal(result.today.length,3);

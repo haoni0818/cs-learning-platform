@@ -31,6 +31,7 @@ _DENIED_CREDIT = re.compile(
     r"未满足(?:该|此)?(?:得分点|评分要求)|(?:该项|此项|本项)(?:未得分|不给分|不得分)", re.I)
 
 def denies_credit(criterion):
+    if not isinstance(criterion,str):return False
     # An "invalid input" may be an excellent test case. Match only direct
     # assessment contradictions, not every occurrence of a negative word.
     return bool(_DENIED_CREDIT.search(criterion))
@@ -98,7 +99,7 @@ def sections(answer, limits):
 
 def evidence_excerpt(text, quote, citation, layout):
     """Reject placeholders and evidence invented by cutting through words or numbers."""
-    if not isinstance(quote, str) or len(quote) > 1000:
+    if not isinstance(text, str) or not isinstance(quote, str) or len(quote) > 1000:
         return None
     key = quote.strip()
     if not key or _PLACEHOLDER.fullmatch(key):

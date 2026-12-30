@@ -189,6 +189,8 @@ async def _read(db, tenant, learner, selected=None, step=None, before_round=None
     first = {}
     for row in rows:
         first.setdefault(row["step_index"], row["round_no"])
+        if row["topic"] not in daily_items.SUPPORTED_TOPICS:
+            continue  # topic retired/renamed since that day; cannot rebuild it
         result["items"].append(_describe(tenant, learner, selected, today, row, locked))
     for index, number in first.items():
         if number>1:
