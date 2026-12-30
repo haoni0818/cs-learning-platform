@@ -105,25 +105,20 @@ def parse_chapter(docx_path, chapter, revisions):
         elif mode == 'example':
             current['examples'].append(text)
         elif mode in ('check', 'check-answer'):
-            if re.match(r'Q\d+\.', text):
+            if re.match(r'Q\d+[.):]', text):
                 current['checks'].append({'question': text, 'answer': ''})
                 mode = 'check'
-            elif text.startswith('Answer:'):
-                # Teacher version may carry the model answer here; a
-                # blank/underscore line stays ''. Either way the API
-                # strips it and reveals only after a written attempt.
-                mode = 'check-answer'
-                answer = text[len('Answer:'):].strip()
-                if re.fullmatch(r'[_\s.\-]*', answer):
-                    answer = ''
-                if answer and current['checks']:
-                    current['checks'][-1]['answer'] = answer
             elif current['checks']:
+                # A model answer may start on the line after the label.
+                # Keep all its paragraphs private, skipping writing lines.
+                if text.startswith('Answer:'):
+                    mode = 'check-answer'
+                    text = text[len('Answer:'):].strip()
                 key = 'answer' if mode == 'check-answer' else 'question'
-                if key == 'answer' and not current['checks'][-1]['answer']:
-                    pass  # blank answer line, nothing to append to
-                else:
-                    current['checks'][-1][key] += ' ' + text
+                if key == 'answer' and re.fullmatch(r'[_\s.\-]*', text):
+                    continue
+                check = current['checks'][-1]
+                check[key] = (check[key] + ' ' + text).strip()
         else:
             current['body'].append({'type': 'para', 'text': text})
     attach_cards(sections, chapter, revisions)
