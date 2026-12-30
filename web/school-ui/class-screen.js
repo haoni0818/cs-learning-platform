@@ -30,9 +30,9 @@ window.ClassScreen=(()=>{
     const label=add(content,'div','cscreen-label','Class warm-up');
     const prompt=add(content,'h1','cscreen-question',lesson.prompt);
     prompt.id='cscreen-title';
-    if(lesson.options?.length){
+    if(Array.isArray(lesson.options)&&lesson.options.length){
       const choices=add(content,'ol','cscreen-options');
-      for(const opt of lesson.options)add(choices,'li','',opt);
+      for(const opt of lesson.options)add(choices,'li','',String(opt??''));
     }else if(lesson.unit){
       add(content,'p','cscreen-unit','Expected format · '+lesson.unit);
     }

@@ -253,7 +253,7 @@ window.MasteryMap=(()=>{
     label.title=labelText;
     const track=add(row,'span','mm-track');
     track.setAttribute('role','img');
-    if(entry.nodes.some(node=>node.historyUnavailable)){
+    if((Array.isArray(entry?.nodes)?entry.nodes:[]).some(node=>node?.historyUnavailable)){
       track.setAttribute('aria-label',labelText+': attempt history unavailable');
       add(row,'span','mm-row-count','Unavailable');
       return {row,label};
@@ -409,19 +409,22 @@ window.MasteryMap=(()=>{
   // Homepage thumbnail: only the current chapter's bar, so the whole
   // syllabus never looms as one long grey total. Tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
-    const chapter=model.current?.chapter??model.completionChapter??20;
-    const entry=model.chapters.find(c=>c.chapter===chapter)||model.chapters[0];
+    const chapters=Array.isArray(model?.chapters)?model.chapters.filter(c=>c&&typeof c==='object'):[];
+    const chapter=model?.current?.chapter??model?.completionChapter??20;
+    const entry=chapters.find(c=>c.chapter===chapter)||chapters[0];
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
     add(wrap,'span','mm-thumb-title','Mastery map');
     if(entry)chapterBar(wrap,entry,{add,current:true});
-    if(model.current)add(wrap,'span','mm-thumb-note',
-      model.current.name===CHAPTER_NAMES[chapter]?'View all chapters':
-      'Now: '+model.current.name+' · tap for all chapters');
-    else if(model.completionLabel)add(wrap,'span','mm-thumb-note',model.completionLabel);
+    const name=model?.current?.name;
+    if(model?.current)add(wrap,'span','mm-thumb-note',
+      !name||name===CHAPTER_NAMES[chapter]?'View all chapters':
+      'Now: '+name+' · tap for all chapters');
+    else if(model?.completionLabel)add(wrap,'span','mm-thumb-note',model.completionLabel);
+    const summary=chapterSummary(entry);
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
-      '. Chapter '+entry.chapter+', '+(entry.nodes.some(node=>node.historyUnavailable)?
-        'attempt history unavailable':chapterSummary(entry).proven+' of '+entry.nodes.length+' topics mastered'):'')+
-      (model.current?'. Now: '+model.current.name:model.completionLabel?'. '+model.completionLabel:''));
+      '. Chapter '+entry.chapter+', '+((Array.isArray(entry.nodes)?entry.nodes:[]).some(node=>node?.historyUnavailable)?
+        'attempt history unavailable':summary.proven+' of '+summary.total+' topics mastered'):'')+
+      (name?'. Now: '+name:model?.completionLabel?'. '+model.completionLabel:''));
     return wrap;
   }
   return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,guestCourse,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};

@@ -462,6 +462,11 @@ window.Community=(()=>{
     const c=box(p,'co-stat');icon(c,key);node(c,'strong','',value);node(c,'span','',name);
   }
   function growth(p,d,g){
+    g=g&&typeof g==='object'?g:{};
+    const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    g={...g,xp:num(g.xp),today_xp:num(g.today_xp),daily_limit:num(g.daily_limit),
+       last28:g.last28==null?g.last28:num(g.last28),streak:num(g.streak)};
+    d=d&&typeof d==='object'?d:{};
     const card=box(p,'co-growth');
     const h=titleLine(card,'Learning progress');
     button(h,'My badges',()=>change('badges'),'co-link','confetti');
@@ -473,8 +478,8 @@ window.Community=(()=>{
     const stats=box(card,'co-stats');
     chip(stats,'Last 28 days',(g.last28??g.streak)+' study days','calendar-event');
     const link=button(stats,'',()=>change('mine'),'co-stat co-recap-link','sparkles');
-    node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
-    link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
+    node(link,'strong','',Number.isFinite(d.reputation)?d.reputation:0);node(link,'span','','Contribution points');icon(link,'chevron-right');
+    link.setAttribute('aria-label','View my posts and contributions, '+(Number.isFinite(d.reputation)?d.reputation:0)+' points');
   }
   function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
@@ -491,7 +496,7 @@ window.Community=(()=>{
     node(s,'p','','Published posts earn 10 contribution points. A teacher pick adds 20, and each helpful vote adds 2 for up to five classmates per post. Only published posts count.');
     node(s,'small','','Points do not affect exam marks. Saves, practice and later recall each need three different classmates to count towards a badge. They earn no points. Recall is self-assessed.');
     growth(row,d,g);
-    const goals=g.badges.concat([
+    const goals=(Array.isArray(g.badges)?g.badges:[]).concat([
       {name:'First post',description:'Publish one post.',earned:d.published>0},
       {name:'Revised and published',description:'Revise a post after feedback and keep the new version published.',earned:!!c.revised_published},
       {name:'Helpful',description:'Receive a helpful vote.',earned:d.helpful_received>0},
