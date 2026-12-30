@@ -197,7 +197,7 @@ window.PaperDrill=(()=>{
     add(summary,'strong','',data.completed+' / '+data.total);
     const line=add(host,'span','pd-meter');
     line.setAttribute('aria-hidden','true');
-    add(line,'span').style.width=(data.completed/data.total*100)+'%';
+    add(line,'span').style.width=(data.total?Math.min(100,data.completed/data.total*100):0)+'%';
   }
   function topics(s,data){
     if(!data.total){

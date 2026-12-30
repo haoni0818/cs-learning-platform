@@ -14,6 +14,7 @@ window.LocalProfiles=(()=>{
   function index(){
     const result=JSON.parse(localStorage.getItem(base+':directory'));
     if(result===null)return null;
+    if(typeof result!=='object'||Array.isArray(result))throw Error('Invalid directory');
     if(!Array.isArray(result.ids)||!result.ids.length||!result.ids.every(valid)||
       !result.ids.includes(result.current)||new Set(result.ids).size!==result.ids.length)throw Error('Invalid directory');
     return result;
@@ -69,8 +70,10 @@ window.LocalProfiles=(()=>{
     // Class pages also have a local guest mode. Keep the unmodified bytes
     // for the stale-tab check, but restore only recognised task scores.
     if(expected && window.CleanProfile?.pythonProgress){
-      const state=JSON.parse(expected);
-      if(state?.pythonProgress!==undefined)return JSON.stringify(withScores(state));
+      try{
+        const state=JSON.parse(expected);
+        if(state?.pythonProgress!==undefined)return JSON.stringify(withScores(state));
+      }catch{/* Corrupt bytes go back untouched; the caller alerts. */}
     }
     return expected;
   }

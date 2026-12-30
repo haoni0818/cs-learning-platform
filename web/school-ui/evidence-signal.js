@@ -20,6 +20,7 @@ window.EvidenceSignal=(()=>{
   // attempt: {correct, firstAttempt, hintUsed(true/false/null=unknown),
   //           newQuestion(true/false/null), gapDays(number|null)}
   function classify(a={}){
+    if(!a||typeof a!=='object')a={};
     if(!a.correct)return 'completed';
     const independent=a.firstAttempt===true&&a.hintUsed===false&&a.newQuestion===true;
     if(independent&&Number.isFinite(a.gapDays)&&a.gapDays>=1)return 'delayed';
@@ -55,6 +56,7 @@ window.EvidenceSignal=(()=>{
   // missed then put right. Zero counts omit their badge; finishing
   // itself is always only Completed.
   function dailyBadges(counts={}){
+    if(!counts||typeof counts!=='object')counts={};
     const rows=[{state:'completed',label:'Daily three done'}];
     if(counts.firstTry>0)rows.push({state:'independent',
       label:counts.firstTry+' correct first try'});
