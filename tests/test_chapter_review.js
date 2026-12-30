@@ -11,6 +11,65 @@ const bank=(...prompts)=>[{skills:[{items:prompts.map(item)}]}];
 const missed=(index=0,quickDay=100)=>({index,via:4,corrected:false,quickCheck:true,quickDay});
 const stateOf=(...rows)=>({skillMisses:{0:rows}});
 
+// Emulate a bank with mixed operations. The ordinary rotation deliberately
+// prefers an unrelated task, even when a compatible one is available.
+function mixed(){
+  const prompts=['Read A','Write A','Other A','Read B','Write B','Other B'];
+  const topics=bank(...prompts);
+  const sameOperation=(id,a,b)=>id===0&&prompts[a].split(' ')[0]===prompts[b].split(' ')[0];
+  const scope={GuestNetworks:{notesChapter:()=>1},GuestRecall:{...window.GuestRecall,
+    sameOperation,pick:()=>2,
+    mastered:(state,id,source)=>state.mastery!=null&&sameOperation(id,source,state.mastery)}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/chapter-review.js'),'utf8'),{window:scope});
+  return {topics,...scope.ChapterReview};
+}
+
+test('mixed skills have independent delayed checks, even when two operations become due together',()=>{
+  const {topics,pick,confirm}=mixed();
+  const read=missed(0),write=missed(1,102),state=stateOf(write,read);
+  assert.deepEqual({...pick(state,0,102,topics)},{id:0,index:3,due:102});
+  assert.equal(confirm(state,0,4,102,true,false,topics),false);
+  assert.equal(confirm(state,0,2,102,true,false,topics),false);
+  assert.equal(confirm(state,0,3,102,true,false,topics),true);
+  assert.equal(read.quickPassed,102);
+  assert.equal(write.quickPassed,undefined);
+  assert.equal(pick(state,0,108,topics),null);
+  assert.deepEqual({...pick(state,0,109,topics)},{id:0,index:4,due:109});
+  const both=stateOf(missed(0),missed(1));
+  assert.equal(confirm(both,0,4,102,true,false,topics),true);
+  assert.deepEqual(both,stateOf(missed(0),{...missed(1),quickPassed:102}));
+  assert.equal(pick(both,0,102,topics).index,3);
+});
+
+test('retry, wins and mastery on a different operation leave the original practice available',()=>{
+  const {topics,practice,similar}=mixed(),state=stateOf(missed(0));
+  const run=(variant,result)=>({items:[{skill:0,variant}],results:[result]});
+  state.chapterChecks={1:{first:run(0,false),retry:run(1,true)}};
+  state.recent={0:1};state.skillWins={0:[1]};state.mastery=1;
+  const rows=[{id:0,index:0,item:topics[0].skills[0].items[0]}];
+  assert.equal(practice(state,0,topics,100).index,3);
+  assert.deepEqual({...similar(state,topics,rows,100)},{0:3});
+  state.mastery=3;
+  assert.equal(practice(state,0,topics,100),undefined);
+  delete state.mastery;
+  state.chapterChecks[1].retry=run(3,true);
+  assert.equal(practice(state,0,topics,100),undefined);
+  assert.equal(state.skillMisses[0][0].quickPassed,undefined);
+});
+
+test('an exhausted operation never falls back to a different one or hides an eligible miss',()=>{
+  const {topics,pick,confirm,practice,similar}=mixed(),state=stateOf(missed(0));
+  topics[0].skills[0].items[3]=item(' READ  A ');
+  state.chapterChecks={1:{first:{items:[{skill:0,variant:0}],results:[false]}}};
+  const rows=[{id:0,index:0,item:topics[0].skills[0].items[0]}];
+  assert.equal(pick(state,0,102,topics),null);
+  assert.equal(confirm(state,0,2,102,true,false,topics),false);
+  assert.equal(practice(state,0,topics,102),undefined);
+  assert.deepEqual({...similar(state,topics,rows,102)},{});
+  state.skillMisses[0].push(missed(1,102));
+  assert.equal(pick(state,0,109,topics).index,4);
+});
+
 test('similar practice excludes equivalent wording and duplicate prompts without altering the schedule',()=>{
   const topics=bank('Convert A','  CONVERT   Ａ ','Second','First alternative');
   const questions=(...prompts)=>({items:prompts.map(item)});

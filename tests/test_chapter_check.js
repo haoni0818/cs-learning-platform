@@ -19,6 +19,33 @@ test('resuming a follow-up preserves feedback and replaces newly reserved prompt
   assert.equal(window.ChapterRound.refresh(run,bank,[original]),false);
 });
 
+test('a chapter follow-up and its replacement after a clash test the same conversion',()=>{
+  const first=item(3,'BCD','read',16),wrong=item(3,'BCD','write',20),next=item(3,'BCD','read again',17);
+  const mixed={ChapterCheck:window.ChapterCheck,GuestRecall:{sameOperation:(_,a,b)=>a>>2===b>>2}};
+  vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/chapter-round.js'),'utf8'),{window:mixed});
+  const bank={items:[first,wrong,next],seen:[],weak:[],exclude:[]};
+  mixed.ChapterBank={build:()=>bank};
+  const state={chapterChecks:{1:{seq:1,first:{items:[first],results:[false]}}}};
+  const controls={};
+  const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
+  const button=(_,cls,text,click)=>{controls[cls]=click;return add();};
+  const topics=[{skills:[{},{},{},{name:'BCD',items:Array.from({length:24},()=>({prompt:'Test'}))}]}];
+  const settings={chapter:1,state,day:()=>102,topics,daily(){},add,button,resume(){},terms(){},save(){}};
+  mixed.ChapterRound.mount({},settings);
+  controls['cc-retry']();
+  assert.deepEqual(plain(state.chapterChecks[1].retry.items),[{skill:3,variant:17}]);
+  const extra=item(3,'BCD','third',18);
+  const run={items:[item(2),next],results:[true],feedback:true};
+  bank.exclude=[next.key];bank.items.push(extra);
+  assert.equal(mixed.ChapterRound.refresh(run,bank,[first]),true);
+  assert.equal(run.items[1],extra);
+  delete controls['cc-retry'];
+  delete state.chapterChecks[1].retry;
+  bank.exclude.push(extra.key);
+  mixed.ChapterRound.mount({},settings);
+  assert.equal(controls['cc-retry'],undefined);
+});
+
 test('strict chapter boundaries, reserved prompts, malformed rows and empty pools',()=>{
   const one=item(0);
   const items=[one,item(2),item(3,'B','p2'),{...item(4),chapter:2},{...item(5),chapter:'1'},

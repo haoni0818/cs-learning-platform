@@ -48,6 +48,10 @@ window.ChapterRound=(()=>{
     if(!items||items.some(q=>!q)||new Set(items.map(q=>q.key)).size!==items.length)return;
     return {...run,items};
   }
+  // A single skill can contain several conversions. Keep the direction,
+  // sign and register width of the original even when a slot is reserved.
+  const related=(source,row)=>source.skill===row.skill&&
+    window.GuestRecall?.sameOperation?.(source.skill,source.variant,row.variant)!==false;
   // A paused round can meet a new day's Daily selection. Keep every
   // checked item, and move only collisions to another prompt of that skill.
   function refresh(run,bank,prior=[]){
@@ -58,7 +62,8 @@ window.ChapterRound=(()=>{
     for(let i=run.results.length+Number(!run.feedback);i<run.items.length;i++){
       const current=run.items[i];
       if(!blocked.has(current.key))continue;
-      const next=bank.items.find(q=>q.skill===current.skill&&!blocked.has(q.key)&&!used.has(q.key));
+      const source=prior.find(q=>q.skill===current.skill)??current;
+      const next=bank.items.find(q=>related(source,q)&&!blocked.has(q.key)&&!used.has(q.key));
       if(!next)continue;
       run.items[i]=next;used.add(next.key);changed=true;
     }
@@ -94,11 +99,11 @@ window.ChapterRound=(()=>{
     const recalled=q=>state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&window.GuestRecall?.resolvedCheck?.(m,day()));
     function select(follow){
       const previous=[...(first?.items||[]),...(retry?.items||[])];
-      const missed=first?first.items.filter((q,i)=>first.results[i]===false&&!recalled(q)).map(q=>q.skill):[];
+      const missed=first?first.items.filter((q,i)=>first.results[i]===false&&!recalled(q)):[];
       const keys=previous.map(q=>q.key);
       return plan({...bank,chapter,seed:[day(),chapter,seq,follow].join('-'),
-        items:follow?bank.items.filter(row=>missed.includes(row.skill)):bank.items,
-        seen:bank.seen.concat(keys),weak:bank.weak.concat(missed),
+        items:follow?bank.items.filter(row=>missed.some(q=>related(q,row))):bank.items,
+        seen:bank.seen.concat(keys),weak:bank.weak.concat(missed.map(q=>q.skill)),
         exclude:follow?bank.exclude.concat(keys):bank.exclude});
     }
     const count=first?0:select(false).length;
@@ -181,7 +186,8 @@ window.ChapterRound=(()=>{
         const ul=add(body,'ul','cc-missed');
         for(const skill of missedSkills){
           const pos=run.items.findIndex(row=>row.skill===skill);
-          const name=topics[Math.floor(skill/4)].skills[skill%4].name||run.items[pos].topic;
+          const name=window.PaperFocus?.variantLabel?.(skill,run.items[pos].variant)||
+            topics[Math.floor(skill/4)].skills[skill%4].name||run.items[pos].topic;
           add(ul,'li','','Q'+(pos+1)+' · '+name+(recalled(run.items[pos])?' · Recalled later':''));
         }
       }else add(body,'p','cc-description',retry?'You got every follow-up right.':'You got every question right.');

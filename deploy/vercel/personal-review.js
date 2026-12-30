@@ -301,11 +301,19 @@ window.PersonalReview=(()=>{
     const active=new Set(recall.queue(state,today).filter(r=>r.status!=='kept').map(r=>r.id));
     const options=[],gaps=paperGaps(state,today);
     for(const id of pool){
-      if(!current(state,id)||active.has(id)||recall.mastered(state,id))continue;
+      if(!current(state,id)||active.has(id))continue;
       const cards=window.GoalCard.cardsFor(id);
       if(cards.includes(state.goalCards?.[today]))continue;
       const attempt=last.get(id);
       if(attempt?.day===today)continue;
+      // A passed skill may still have a chapter miss in another direction.
+      // Keep the specific variant pinned instead of offering a generic recap.
+      const quick=topics&&window.ChapterReview?.pick(state,id,today,topics);
+      if(recall.mastered(state,id)){
+        if(quick&&!recall.mastered(state,id,quick.index))
+          options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
+        continue;
+      }
       if(gaps.has(id)){
         options.push(gaps.get(id));
         continue;
@@ -316,7 +324,6 @@ window.PersonalReview=(()=>{
       }
       // A quick check has its own calendar. A same-day correction still
       // needs a different prompt on a later school week.
-      const quick=topics&&window.ChapterReview?.pick(state,id,today,topics);
       if(quick){
         options.push({id,reason:'From a chapter check',priority:2,day:quick.due,quick});
         continue;

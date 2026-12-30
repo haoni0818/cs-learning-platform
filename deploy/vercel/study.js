@@ -2102,8 +2102,8 @@
     const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
     const remaining=cards?ids:ids.filter(id=>!mastered(id));
     const first=!cards&&window.ChapterReview?.practice(state,i,topics,today);
-    if(first&&remaining.includes(first.id)){
-      const order=[first.id,...remaining.filter(id=>id!==first.id)];
+    if(first){
+      const order=[first.id,...(remaining.length?remaining:ids).filter(id=>id!==first.id)];
       return rebuildSession(key,order,topics[i].name,[],false,false,{[first.id]:first.index});
     }
     // A completed topic has a labelled, explicit Practise again action.
