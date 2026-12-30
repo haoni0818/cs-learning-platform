@@ -57,15 +57,19 @@ class Identity:
         with db(self.path) as c:return tuple(r[0] for r in c.execute("SELECT username FROM accounts WHERE class_id=? AND kind='student' AND enabled=1 ORDER BY username",(class_id,)))
     def login(self,username,password,now=None):
         now=time.time() if now is None else now
-        if not isinstance(username,str) or not isinstance(password,str) or len(username)>48 or len(password)>256 or not _encodable(password):return None
+        if not isinstance(username,str) or not isinstance(password,str) or len(username)>48 or len(password)>256 or not _encodable(username) or not _encodable(password):return None
         # Local prototype only; bounded scrypt and global failed-login throttle.
         with self.guard:
             self.failures=[t for t in self.failures if t>now-60]
             if len(self.failures)>=10:return None
             with db(self.path) as c:
                 row=c.execute('SELECT * FROM accounts WHERE username=?',(username,)).fetchone()
-                salt=row['salt'] if row else '0'*32;actual=digest(password,salt)
-                if not row or not hmac.compare_digest(actual,row['digest']) or not row['enabled']:
+                # Corrupt stored salt/digest must fail exactly like a wrong
+                # password (dummy work, counted failure), never throw or
+                # reveal that the account exists with damaged data.
+                valid=row and isinstance(row['salt'],str) and re.fullmatch(r'[0-9a-f]{32}',row['salt']) and isinstance(row['digest'],str) and re.fullmatch(r'[0-9a-f]{64}',row['digest'])
+                actual=digest(password,row['salt'] if valid else '0'*32)
+                if not valid or not hmac.compare_digest(actual,row['digest']) or row['enabled']!=1:
                     self.failures.append(now);return None
                 token=secrets.token_urlsafe(32)
                 c.execute('DELETE FROM sessions WHERE expires<=?',(now,))

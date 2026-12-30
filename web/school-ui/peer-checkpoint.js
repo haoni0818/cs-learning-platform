@@ -6,7 +6,7 @@ window.PeerCheck=(()=>{
   const names={ready:'Ready',open:'Continue',pending:'Awaiting mark',missing:'Missing part marks',
     passed:'First try passed',review:'More practice',wait:'Waiting',empty:'No new question',invalid:'Expired',expired:'Ended'};
   const label=t=>window.CardStudio.label(t);
-  const date=s=>s?.slice(5).replace('-','/')||'';
+  const date=s=>typeof s==='string'?s.slice(5).replace('-','/'):'';
   const paper=q=>navigation.describe({id:q}).label;
   let selected=null;
   function add(p,tag,cls='',txt){
@@ -31,6 +31,7 @@ window.PeerCheck=(()=>{
       case 'expired':return 'No first submission was received within seven days.';
       case 'passed':return 'You passed at the first attempt. See your badges for the next check.';
       case 'review':return 'Read the feedback and correct your mistakes. Your first result stays on record.';
+      default:return 'This check is paused. Your other practice is unaffected.';
     }
   }
   function paint(chip,t){
@@ -50,7 +51,7 @@ window.PeerCheck=(()=>{
     chip.busy=true;
     try{
       const data=await api(endpoint);
-      if(current()===chip)paint(chip,data.topics.find(t=>t.topic===chip.dataset.topic&&t.question_id===chip.dataset.question));
+      if(current()===chip)paint(chip,(Array.isArray(data.topics)?data.topics:[]).find(t=>t&&t.topic===chip.dataset.topic&&t.question_id===chip.dataset.question));
     }catch{
       if(current()===chip){chip.dataset.phase='offline';chip.textContent='Exam check · Updating';}
     }finally{
@@ -163,22 +164,23 @@ window.PeerCheck=(()=>{
     add(block,'p','',d.passed+' / '+d.assessed+' passed · '+(d.assessed?d.passed*100/d.assessed:0).toFixed(1)+'%');
   }
   function student(p,d){
-    if(!d.topics.length){
+    const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'):[];
+    if(!topics.length){
       const block=box(p,'pc-empty');
       icon(block,'stack-2');add(block,'h3','','Start with a classmate’s card');
       add(block,'p','','Recall the answer before you flip. If no cards have been published yet, submit your own for review.');
       button(block,'co-main','Class relay',()=>window.Community.relay(),'arrow-right');return;
     }
-    for(const t of d.topics){
+    for(const t of topics){
       const row=add(p,'article','pc-row');Object.assign(row.dataset,{topic:t.topic,phase:t.phase});
       const line=box(row,'pc-line');add(line,'h3','',label(t.topic));
-      add(line,'strong','pc-state',names[t.phase]);
+      add(line,'strong','pc-state',names[t.phase]||'Paused');
       const point=t.evidence;
       if(t.question_id)add(row,'p','pc-q',paper(t.question_id)+(point?' · '+(point.source==='ai'?'AI marked':'Teacher'):''));
       if(t.focus)add(row,'p','pc-focus',t.focus);
       if(point){
         const parts=box(row,'pc-parts');
-        for(const x of point.parts.length?point.parts:[point]){
+        for(const x of Array.isArray(point.parts)&&point.parts.length?point.parts:[point]){
           add(parts,'span',x.score*100>=x.max_marks*d.percent?'hit':'miss',(x.part||'Whole question')+' '+x.score+'/'+x.max_marks);
         }
       }

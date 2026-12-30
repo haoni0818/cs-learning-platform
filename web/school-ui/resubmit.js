@@ -8,8 +8,9 @@ window.Resubmit=(()=>{
     p.append(n);return n;
   }
   function glyph(p,name){el(p,'i','ti ti-'+name).setAttribute('aria-hidden','true');}
-  const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');
-  const tokenize=s=>s.match(/[A-Za-z0-9_]+|\s+|./gu)||[];
+  const str=s=>typeof s==='string'?s:'';
+  const norm=s=>str(s).normalize('NFKC').toLowerCase().replace(/\s/g,'');
+  const tokenize=s=>str(s).match(/[A-Za-z0-9_]+|\s+|./gu)||[];
   // Word boundaries for English, individual characters for CJK. For unusually
   // long comparisons retain just the matching ends to bound memory on phones.
   function changes(before,after){
@@ -56,7 +57,7 @@ window.Resubmit=(()=>{
     const s=el(d,'summary','');
     glyph(s,'arrows-exchange');
     el(s,'strong','','Compare versions');
-    el(s,'span','','Changed '+fields.map(([,label])=>label).join(', '));
+    el(s,'span','',fields.length?'Changed '+fields.map(([,label])=>label).join(', '):'No text changes');
     glyph(s,'chevron-down');
     // Rendering expensive diffs is deferred until opened in the current view.
     d.ontoggle=()=>{
@@ -64,7 +65,7 @@ window.Resubmit=(()=>{
       if(prev.reason)el(d,'p','rv-note','Previous suggestion · '+prev.reason);
       for(const [key,label] of fields){
         const pair=el(d,'div','rv-pair');
-        const value=post=>key==='topic'?window.CSEnglish.text(post[key]):post[key];
+        const value=post=>key==='topic'?window.CSEnglish.text(str(post[key])):str(post[key]);
         const [a,b]=changes(value(prev),value(item));
         line(pair,label+' · Before',a,true);
         line(pair,label+' · After',b,false);
@@ -96,7 +97,7 @@ window.Resubmit=(()=>{
         if(!reason.value.includes(text)){
           const next=(reason.value.trim()?reason.value.trim()+'\n':'')+text;
           if(next.length>reason.maxLength){
-            dialog.querySelector('.co-warn').textContent='This would exceed 200 characters. Shorten the comment first.';return;
+            const warn=dialog.querySelector('.co-warn');if(warn)warn.textContent='This would exceed 200 characters. Shorten the comment first.';return;
           }
           reason.value=next;
         }
@@ -109,13 +110,13 @@ window.Resubmit=(()=>{
       const update=()=>{
         count.textContent=reason.value.length+' / 200';
         confirm.disabled=required&&!reason.value.trim();
-        dialog.querySelector('.co-warn').textContent='';
+        const warn=dialog.querySelector('.co-warn');if(warn)warn.textContent='';
       };
       reason.addEventListener('input',update);update();
     };
   }
   function coach(form,origin,card,title,body,agree){
-    if(!origin)return null;
+    if(!origin||!origin.previous||typeof origin.previous!=='object')return null;
     const root=el(form,'section','rv-coach');
     form.prepend(root);
     const head=el(root,'div','rv-head');
@@ -126,8 +127,8 @@ window.Resubmit=(()=>{
     const help=el(root,'p','rv-hint');
     const original=el(root,'details','rv-original');
     el(original,'summary','','Original');
-    el(original,'strong','',origin.previous.title);
-    el(original,'p','',origin.previous.body);
+    el(original,'strong','',str(origin.previous.title));
+    el(original,'p','',str(origin.previous.body));
     function changed(){
       return !origin.closed&&(norm(title.value)!==norm(origin.previous.title)||norm(body.value)!==norm(origin.previous.body));
     }
