@@ -70,7 +70,8 @@ async def query_bank(method, *args, **kwargs):
         return result
     try:
         return await run_in_threadpool(read)
-    except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError):
+    except (BankUnavailable, OSError, sqlite3.Error, ValueError, KeyError,
+            TypeError, AttributeError, IndexError, RecursionError):
         raise HTTPException(503, "Question catalogue unavailable") from None
 
 

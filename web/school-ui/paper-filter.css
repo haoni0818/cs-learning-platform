@@ -75,3 +75,4 @@
 }
 @media print{#paper-filter-page{display:none!important}}
 @media(prefers-reduced-motion:reduce){.pf-freq-item,.pf-answer-btn{transition:none}.pf-answer-btn:hover,.pf-answer-btn:active{transform:none}}
+@media(pointer:coarse){.pf-field select,.pf-field input{font-size:16px}}
