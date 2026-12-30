@@ -30,7 +30,7 @@ window.ReviewProgress = (() => {
   // wins, for example, says nothing about the queue question just answered.
   function mastery(state,id,index,confirmed=false,exhausted=false) {
     const recall=window.GuestRecall;
-    if(exhausted)return 'Correct · You’ve tried every example of this type. Repeats are for practice only.';
+    if(exhausted)return 'You’ve tried every example of this type. Repeats are for practice only.';
     if(recall.pendingCheck?.(state,id,index))
       return 'Correct today. A later check on a different question is still due.';
     const wins=recall.wins(state,id).filter(i=>recall.sameOperation?.(id,index,i)!==false);

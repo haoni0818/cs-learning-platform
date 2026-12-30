@@ -230,6 +230,19 @@ window.ChapterReview=(()=>{
       if(key(topics[topic].skills[id%4].items[next])===key(topics[topic].skills[id%4].items[variant]))continue;
       return {id,index:next,name:topics[topic].skills[id%4].name};
     }
+    // A correction can close the original mistake before the independent
+    // check is due. Keep early practice on that operation and reserve the
+    // last unused example, even if the normal rotation prefers another task.
+    const skills=list(topics[topic].skills);
+    for(let j=0;j<skills.length;j++){
+      const id=topic*4+j;
+      if(!state.skillMisses?.[id]||reserved(state,id,today))continue;
+      const options=eligible(state,id,today,topics,true);
+      if(!options||options.due<=today||!options.pending.some(m=>m.corrected))continue;
+      const next=practiceIndex(state,id,today,topics,options.fresh[0],options);
+      if(options.pending.some(m=>key(skills[j].items[next])===key(skills[j].items[m.index])))continue;
+      return {id,index:next,name:skills[j].name};
+    }
   }
 
   // Call before the ordinary recorder updates recent and wins.
