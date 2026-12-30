@@ -155,7 +155,13 @@
     const used = passed ? rotation(id,review) : [];
     return used.length===passed ? used : [];
   }
-  const mastered = (state,id) => wins(state,id).length===target;
+  // Topic progress keeps its existing three wins. For a specific follow-up
+  // those wins must all demonstrate the requested operation.
+  function mastered(state,id,source){
+    const passed=wins(state,id);
+    return passed.length===target&&(source===undefined||
+      variant(id,source)&&passed.every(index=>sameOperation(id,source,index)));
+  }
 
   function assess(state,id,index,correct,assisted) {
     if (!map(state) || !skill(id) || !variant(id,index) || typeof correct!=='boolean') return;

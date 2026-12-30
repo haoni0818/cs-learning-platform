@@ -112,6 +112,49 @@ test('an independent BCD encoding does not retire a decoding gap, and vice versa
   assert.equal(window.GuestRecall.record(wrong,3,20,wrong.reviews[3].due,true,true,false),false);
   assert.equal(wrong.reviews[3].stage,0);
 });
+test('three earlier wins can retire only the matching conversion in a returned assignment',()=>{
+  const r=window.GuestRecall,ids=[0,1,2];
+  const gap=(id,skill=3)=>({version:1,returnedDay:100,gaps:[{id,mark:1,max:3,skill}]});
+  const decode=gap('9618_w23_12_q3'),encode=gap('9618_w25_11_q1');
+  const state=clean.copy({skillWins:{3:[0,1,2],6:[16,17,18],0:[1,2,3]}});
+  const before=JSON.stringify(state);
+  assert.equal(r.mastered(state,3),true);
+  assert.equal(r.mastered(state,3,16),false);
+  assert.equal(r.mastered(state,3,0),true);
+  assert.equal(plan.choose(decode,state,101,ids),3);
+  assert.equal(plan.choose(encode,state,101,ids),3);
+  assert.equal(plan.choose(decode,state,101,ids,[],new Set([3])),null);
+  assert.equal(plan.choose(decode,state,101,ids,[1,2]),null);
+  assert.equal(plan.choose(gap('9618_s26_13_q6',6),state,101,ids),null);
+  assert.equal(plan.choose(gap('9618_w25_11_q1',6),state,101,ids),6);
+  assert.equal(plan.choose(gap('9618_s24_13_q1',0),state,101,ids),null);
+  assert.equal(JSON.stringify(state),before);
+  for(const wins of [[16,17,19],[20,21,22],[0,16,20]]){
+    const s=clean.copy({skillWins:{3:wins}});
+    assert.equal(plan.choose(decode,s,101,ids),wins[0]===16?null:3);
+    assert.equal(plan.choose(encode,s,101,ids),wins[0]===20?null:3);
+  }
+});
+test('Mistakes names the actual operation and keeps it when practising after the last review',()=>{
+  const r=window.GuestRecall;
+  assert.equal(plan.variantLabel(3,16),'BCD to denary');
+  assert.equal(plan.variantLabel(3,23),'Denary to 12-bit BCD');
+  assert.equal(plan.variantLabel(3,0),'Denary to 8-bit BCD');
+  assert.equal(plan.variantLabel(3,24),undefined);
+  assert.equal(plan.variantLabel(12,0),undefined);
+  assert.equal(plan.practice({},12,0,102),undefined);
+  for(const id of [1,2,3,5,6])for(let i=0;i<r.size(id);i++){
+    const group=Array.from({length:r.size(id)},(_,v)=>v).filter(v=>v!==i&&r.sameOperation(id,i,v));
+    const state={recent:{[id]:group[0]},skillMisses:{[id]:[{index:i}]}};
+    assert.ok(plan.variantLabel(id,i));
+    for(const all of [false,true]){
+      if(all)state.skillWins={[id]:group.slice(0,3)};
+      const j=plan.practice(state,id,i,102);
+      assert.ok(group.includes(j)&&j!==group[0]);
+      assert.equal(plan.variantLabel(id,j),plan.variantLabel(id,i));
+    }
+  }
+});
 test('older returns without a skill use only provable losses, without modifying past records',()=>{
   const gap={id:'9618_s24_13_q1',mark:3,max:9};
   const status={version:1,returnedDay:100,gaps:[gap]};

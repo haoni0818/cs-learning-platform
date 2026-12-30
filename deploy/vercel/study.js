@@ -2181,7 +2181,6 @@
     let pick=null,number,paper;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
-      for(const id of cycle)if(mastered(id))blocked.add(id);
       const planner=window.PaperFocus;
       const chosen=planner.target(homePaper.summary,scope,today,ids,due,blocked);
       if(chosen){
@@ -2396,7 +2395,9 @@
         row.dataset.skill=r.id;
         const line=add(row,'div','book-line');
         const copy=add(line,'div');
-        add(copy,'strong','',skill.name);
+        const reference=r.retry??source??misses[0]?.index;
+        const label=window.PaperFocus.variantLabel(r.id,reference)||skill.name;
+        add(copy,'strong','',label);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
         const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>
           i===2?misses.some(m=>(m.via&4)&&!m.quickCheck):origin&(1<<i));
@@ -2413,9 +2414,11 @@
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=r.status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
-          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
+          const next=scheduled?undefined:window.PaperFocus.practice(state,r.id,reference,day());
+          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled,
+            Number.isInteger(next)?{[r.id]:next}:undefined);
         });
-        b.setAttribute('aria-label',b.textContent+' · '+skill.name);
+        b.setAttribute('aria-label',b.textContent+' · '+label);
         if(misses.length)missedExamples(row,r.id,misses);
       }
     }
@@ -2424,9 +2427,11 @@
     const reveal=add(row,'details');
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
+    const mixed=new Set(misses.map(m=>window.PaperFocus.variantLabel(id,m.index))).size>1;
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
       example.dataset.variant=m.index;
+      if(mixed)add(example,'strong','',window.PaperFocus.variantLabel(id,m.index));
       terms(add(example,'p'),old.prompt);
       if(recall.recalledLater(m,day())){
         const days=m.quickPassed-m.quickDay;
