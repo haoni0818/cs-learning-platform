@@ -32,12 +32,13 @@ window.TopicNotes=(()=>{
       const chip=button(chips,section.number+'. '+section.title,'tn-chip',
         ()=>show(section));
       chip.dataset.section=section.number;
+      chip.setAttribute('aria-pressed','false');
       return chip;
     });
     function show(section){
       if(closed)return;
-      chipButtons.forEach(c=>c.classList.toggle('tn-chip-on',
-        Number(c.dataset.section)===section.number));
+      chipButtons.forEach(c=>{const on=Number(c.dataset.section)===section.number;
+        c.classList.toggle('tn-chip-on',on);c.setAttribute('aria-pressed',String(on));});
       visible.clear();
       page.replaceChildren();
       // 1. Must-know card + direct practice.

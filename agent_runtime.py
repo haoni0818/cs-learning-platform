@@ -154,8 +154,10 @@ def token_cost(usage,prices):
     return _cost(_usage(usage),prices)
 
 def _percentile(xs,p):
-    rows=sorted(xs)
-    if not rows or not math.isfinite(p):return None
+    if type(p) not in (int,float) or not math.isfinite(p):return None
+    try:rows=sorted(v for v in xs if type(v) in (int,float) and math.isfinite(v))
+    except TypeError:return None
+    if not rows:return None
     return rows[max(0,math.ceil(len(rows)*min(1,max(0,p)))-1)]
 
 class AgentRuntime:
