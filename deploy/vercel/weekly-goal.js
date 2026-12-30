@@ -170,8 +170,10 @@ window.WeeklyGoal=(()=>{
     week.classList.add('weekly-goal');
     week.setAttribute('aria-label','This week · Monday to Sunday in Shanghai');
     const summary=week.querySelector('.goal-run span');
-    if(summary?.textContent==='Last 7 days'){
-      summary.textContent='Progress';
+    // GoalWeek tracks activity on either task. Only attendance receipts
+    // below count towards the signed-in student's weekly target.
+    if(summary){
+      summary.textContent='Study history';
       summary.parentNode.setAttribute('aria-label','View your last 7 days');
     }
     const info=add(week,'div','weekly-info');

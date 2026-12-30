@@ -25,6 +25,25 @@ function fixture(){
   return {api,storage,...window.WeeklyGoal};
 }
 
+test('one completed card cannot show an extra check-in beside the account receipts',async()=>{
+  const {api,mount,refresh}=fixture();
+  const element=()=>({
+    classList:{add(){},toggle(){}},setAttribute(k,v){this[k]=v;},replaceChildren(){},
+  });
+  const heading=element(),summary={parentNode:heading,textContent:'This week 1/5 · 1 of last 28 days'};
+  const strip=element(),blocks={};
+  const week={...element(),isConnected:true,querySelector:s=>
+    ({'.goal-run span':summary,'.goal-dates':strip})[s]};
+  api.attendance=async()=>({today,monday,startsAt:monday,days:[]});
+  mount(week,{today,state:{days:[],goalCards:{[today]:1}},available:true,
+    add(parent,tag,cls,text){return blocks[cls]={...element(),textContent:text};},
+    button:element,home(){},lineIcon(){}});
+  await refresh();
+  assert.equal(summary.textContent,'Study history');
+  assert.doesNotMatch(heading['aria-label'],/1\/5/);
+  assert.equal(blocks['weekly-total'].textContent,'This week · 0/5 days');
+});
+
 test('only after a normal day, within this week and the two-day window, with two credits per week',()=>{
   const {eligibility}=fixture();
   const days=[],options=(day,startsAt=monday)=>Array.from(eligibility({today:day,monday,startsAt,days}).options);

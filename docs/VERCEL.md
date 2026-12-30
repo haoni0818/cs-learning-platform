@@ -10,6 +10,14 @@ The default session lasts up to 12 hours in the current tab. Students and teache
 
 For G11 original papers, **Item** identifies the homework position and **Q** the printed paper number. Use one line per deduction, for example `Q2(b) 1/2 — The unit is missing. Give the value in bytes.` The teacher view previews how the student will see it. Expand **Mark scheme** for the answer and marking criteria by part. Expand **Original mark scheme** for the source pages. The browser requests a specific paper item and version from Firestore. The frozen audience, membership, role and the student's own returned version are checked by rules. A draft does not grant access. Keep all marking material outside both static bundles. Returning a result is an explicit teacher action.
 
+## Focus timer and Paper 3 practice
+
+Choose **Focus** in the student header for a 15, 25 or 45 minute session and an optional five-minute break. Closing the timer panel leaves it running. The timer uses local browser audio and does not send study times to the teacher. Keep the same tab and profile open to retain the session history.
+
+In **Past papers**, open **Paper 3 topic frequency**. Select a topic to filter the list or type a section number such as `19.2` in the search field. The chart counts a topic once per exam series, even when several variants cover it. It uses the signed-in catalogue and excludes locked homework. Selecting a year or topic filters the results while the chart continues to show the full history.
+
+The timer and topic filters build on [student contribution #24](https://github.com/haoni0818/cs-learning-platform/pull/24). Paper 3 flashcards still come from the teacher's reviewed selection under **G12 → Flashcards → Class flashcards**. A site update preserves the published card IDs and review history.
+
 ## Past papers
 
 Signed-in G11 and G12 students can open [Practice → Past papers](https://learn9618.web.app/#past-papers) across both years. [Teachers](https://learn9618.web.app/teacher.html#past-papers) can open the mark schemes directly. The collection covers 130 papers from June 2021 through June 2026, with 270 Paper 1, 251 Paper 2, 353 Paper 3 and 96 Paper 4 questions. Filter by chapter, paper or year, or search by reference. Chapter labels are mostly automatic. Download the supplied Paper 4 files from the question where available.

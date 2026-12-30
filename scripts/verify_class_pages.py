@@ -19,9 +19,14 @@ ASSETS = {'study.css', 'recall.js', 'study.js', 'cloud.js'}
 LIMIT = 8 * 1024 * 1024
 
 
+def asset_limit(name):
+    # The lazy-loaded browser language service is ~17 MiB after unpacking.
+    return 20 * 1024 * 1024 if name == 'pyright-1403.js' else LIMIT
+
+
 def compare(build, name, query='', *, hosting=False):
     path = build / name
-    if name not in FILES or not path.is_file() or path.is_symlink() or path.stat().st_size > LIMIT:
+    if name not in FILES or not path.is_file() or path.is_symlink() or path.stat().st_size > asset_limit(name):
         raise ValueError(f'{name}: missing or invalid build file')
     expected = path.read_bytes()
     target = ('/' if hosting else '/cs-learning-platform/') + ('' if name == 'index.html' else name) + query

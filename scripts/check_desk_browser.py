@@ -82,6 +82,8 @@ def exercise(base, new_page):
     expect(p.locator("dialog[open]")).to_contain_text("380 Paper 3 flashcard drafts")
     expect(p.locator("dialog[open]").get_by_role("link", name="View pull request #1 ↗")).to_have_attribute(
         "href", "https://github.com/haoni0818/cs-learning-platform/pull/1")
+    expect(p.locator("dialog[open]").get_by_role("link", name="View pull request #24 ↗")).to_have_attribute(
+        "href", "https://github.com/haoni0818/cs-learning-platform/pull/24")
     ui.click(p, "Close contributors")
     ui.sign_in(p, base, j, route="homework")
     p.wait_for_selector(".pp-view canvas[data-ready]")

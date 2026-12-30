@@ -70,7 +70,12 @@ def build(out, config, *, school_marking=False):
     client = build_pages._replace(client, "fetch('./bank.json?v=" + original + "',{cache:'no-cache'})",
                                   f"fetch('{bank}')")
     (site / 'cloud.js').write_bytes(public.encode())
-    (site / 'study.js').write_bytes((code + ';\n' + client).encode())
+    # The class site has no /school-ui route. Reuse the student timer in
+    # the existing versioned bundle, after the class profile is available.
+    shared = build_pages.ROOT / 'web/school-ui'
+    timer = (shared / 'focus.js').read_text('utf-8')
+    styles += '\n' + (shared / 'focus.css').read_text('utf-8')
+    (site / 'study.js').write_bytes((code + ';\n' + client + '\n;\n' + timer).encode())
     (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
     for name in ('recall.js', 'study.css', 'study.js', 'cloud.js'):
         html = build_pages._replace(html, f'"./{name}?v={original}"', f'"{asset_url(site, name)}"')

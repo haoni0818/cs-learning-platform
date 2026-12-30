@@ -22,6 +22,74 @@ window.PastPapers=(()=>{
     return b;
   }
   const chapterReviews=/*PAPER_CHAPTERS*/{};
+  // The 15 sections from the student Paper 3 filter (PR #24). Its old snapshot
+  // covers only eight series. Read the current reviewed catalogue after sign-in
+  // instead, matching exact tags and chapters, never question text or answers.
+  const sections={
+    '13.1':['User-defined data types','User-defined data types'],
+    '13.2':['File organisation and access','File organisation and access'],
+    '13.3':['Floating-point numbers','Floating-point numbers, representation and manipulation'],
+    '14.1':['Network protocols','Protocols'],
+    '14.2':['Circuit and packet switching','Circuit switching, packet switching'],
+    '15.1':['Processors, parallelism and virtual machines','Processors, Parallel Processing and Virtual Machines'],
+    '15.2':['Boolean algebra and logic circuits','Boolean Algebra and Logic Circuits'],
+    '16.1':['Operating systems','Purposes of an Operating System (OS)'],
+    '16.2':['Translation software','Translation Software'],
+    '17.1':['Encryption and digital certificates','Encryption, Encryption Protocols and Digital certificates'],
+    '18.1':['Artificial intelligence','Artificial Intelligence'],
+    '19.1':['Algorithms','Algorithms'],
+    '19.2':['Recursion','Recursion'],
+    '20.1':['Programming paradigms','Programming Paradigms'],
+    '20.2':['File processing and exception handling','File Processing and Exception Handling']
+  };
+  function topicFrequency(host,all,filters,change){
+    const papers=all.filter(q=>q.sections.length);
+    if(!papers.length)return ()=>{};
+    const series=new Set(),groups=new Map();
+    for(const q of papers){
+      series.add(q.series);
+      for(const code of q.sections){
+        if(!groups.has(code))groups.set(code,new Set());
+        groups.get(code).add(q.series);
+      }
+    }
+    const panel=add(host,'details','past-frequency');
+    const summary=add(panel,'summary');
+    const label=add(summary,'span');
+    const years=[...new Set(papers.map(q=>q.season.slice(-4)))].sort();
+    add(summary,'small','',series.size+' exam series · '+(years.length===1?years[0]:years[0]+'–'+years.at(-1)));
+    add(panel,'p','past-sub','Based on '+papers.length+' Paper 3 questions. Each topic counts once per series across all variants. '+
+      'Select a topic to filter the list. The chart keeps the full history.');
+    const options=add(panel,'div','past-topics');
+    const buttons=[];
+    for(const [code,seen] of [...groups].sort(([a,x],[b,y])=>y.size-x.size||natural(a,b))){
+      const name=code+' · '+sections[code][0];
+      const b=button(options,'past-topic','',()=>{
+        filters.section=filters.section===code?'':code;
+        panel.open=false;
+        change();
+        summary.focus({preventScroll:true});
+        summary.scrollIntoView({block:'nearest'});
+      });
+      b.setAttribute('aria-label',name+' in '+seen.size+' of '+series.size+' exam series');
+      add(b,'span','',name);
+      const bar=add(b,'progress');
+      bar.max=series.size;bar.value=seen.size;
+      bar.setAttribute('aria-hidden','true');
+      add(b,'small','',seen.size+' / '+series.size);
+      buttons.push([code,b]);
+    }
+    return ()=>{
+      const matches=code=>!filters.chapter||code.startsWith(filters.chapter+'.');
+      panel.hidden=!!(filters.paper&&!filters.paper.startsWith('3'))||!buttons.some(([code])=>matches(code));
+      if(panel.hidden||filters.section&&!matches(filters.section))filters.section='';
+      label.textContent=filters.section?'Paper 3 · '+filters.section+' · '+sections[filters.section][0]:'Paper 3 topic frequency';
+      for(const [code,b] of buttons){
+        b.hidden=!matches(code);
+        b.setAttribute('aria-pressed',String(filters.section===code));
+      }
+    };
+  }
   function reviewedPaper(row){
     // Ignore revised source records and all homework, even in the teacher view.
     if(!Object.hasOwn(chapterReviews,row.id)||row.locked!==false||
@@ -44,9 +112,11 @@ window.PastPapers=(()=>{
     const source='9618/'+paper+' · '+season+' · '+q.toUpperCase();
     const locked=!teacher&&(row.locked===true||Object.hasOwn(window.ClassCloud.paperMaxima||{},id));
     const local=(Number(paper)<30)===(course!=='g12');
-    const index=words([source,id,topic,...tags,...chapters.map(c=>'Chapter '+c),'P'+paper[0],
+    const codes=paper.startsWith('3')&&row.locked===false&&!Object.hasOwn(window.ClassCloud.paperMaxima||{},id)?
+      Object.keys(sections).filter(code=>chapters.includes(Number(code.split('.')[0]))&&tags.includes(sections[code][1])):[];
+    const index=words([source,id,topic,...tags,...codes.map(code=>sections[code][0]),...chapters.map(c=>'Chapter '+c),'P'+paper[0],
       'Paper '+paper[0],summer?'Jun':'October November'].join(' '));
-    return {id,topic,marks,series,paper,source,season,index,chapters,locked,meta:row,
+    return {id,topic,marks,series,paper,source,season,index,chapters,locked,sections:codes,meta:row,
       order:(local?'0':'1')+(9999-Number(year))+(summer?'1':'0')+paper+q.slice(1).padStart(2,'0')};
   }
   function download(host,files){
@@ -329,7 +399,7 @@ window.PastPapers=(()=>{
     const view=current={host,root,teacher,course,drafts};
     let api,all=[],filtered=[],page=0,generation=0;
     const live=ticket=>current===view&&root.isConnected&&ticket===generation;
-    const filters={search:'',paper:'',chapter:'',series:'',status:!teacher&&retryOnly?'retry':''};
+    const filters={search:'',paper:'',chapter:'',section:'',series:'',status:!teacher&&retryOnly?'retry':''};
     function fail(host,text,retry){
       host.replaceChildren();
       add(host,'p','past-error',text).setAttribute('role','alert');
@@ -365,10 +435,13 @@ window.PastPapers=(()=>{
       }
       select('paper','All papers',choices);
       const series=new Map(all.map(q=>[q.series,q.season]));
-      select('series','All series',[...series].sort(([a],[b])=>natural(b.slice(1)+b[0],a.slice(1)+a[0])));
+      const seasons=[['s','May/June · All years'],['w','Oct/Nov · All years']]
+        .filter(([s])=>[...series.keys()].filter(k=>k.startsWith(s)).length>1);
+      select('series','All series',[...seasons,...[...series].sort(([a],[b])=>natural(b.slice(1)+b[0],a.slice(1)+a[0]))]);
       const chapters=[...new Set(all.flatMap(q=>q.chapters))].sort((a,b)=>a-b);
       select('chapter','All chapters',chapters.map(c=>[String(c),'Chapter '+c]));
       if(!teacher)select('status','All progress',[['retry','To review'],['new','Unmarked'],['full','Full marks']]);
+      const frequency=topicFrequency(root,all,filters,()=>{page=0;draw();});
       const line=add(root,'div','past-toolbar');
       const count=add(line,'span','past-count');
       count.setAttribute('role','status');
@@ -379,10 +452,13 @@ window.PastPapers=(()=>{
       const rows=add(root,'div','past-list'),nav=add(root,'div','past-pager');
       function draw(){
         if(!live(ticket))return;
-        const tokens=words(filters.search).split(' ');
+        frequency();
+        const codes=[];
+        const tokens=words(filters.search.replace(/\b(?:1[3-9]|20)\.\d+\b/g,code=>{codes.push(code);return ' ';})).split(' ');
+        if(filters.section)codes.push(filters.section);
         filtered=all.filter(q=>{
-          if(!q.paper.startsWith(filters.paper)||filters.series&&q.series!==filters.series||
-              filters.chapter&&!q.chapters.includes(Number(filters.chapter)))return false;
+          if(!q.paper.startsWith(filters.paper)||!q.series.startsWith(filters.series)||
+              filters.chapter&&!q.chapters.includes(Number(filters.chapter))||codes.some(code=>!q.sections.includes(code)))return false;
           const score=scores.get(q.id);
           if(filters.status&&(q.locked||(filters.status==='new'?score!=null:
               filters.status==='retry'?!(score<q.marks):score!==q.marks)))return false;
@@ -393,13 +469,13 @@ window.PastPapers=(()=>{
         clear.hidden=!Object.values(filters).some(Boolean);
         count.textContent=filtered.length+' question'+(filtered.length===1?'':'s');
         rows.replaceChildren();nav.replaceChildren();
-        if(!filtered.length)add(rows,'p','past-empty',filters.status==='retry'&&!filters.search&&!filters.paper&&!filters.chapter&&!filters.series?
+        if(!filtered.length)add(rows,'p','past-empty',filters.status==='retry'&&!filters.search&&!filters.paper&&!filters.chapter&&!filters.series&&!filters.section?
           'No questions to review.':'No questions match. Try another filter.');
         for(const q of filtered.slice(page*size,(page+1)*size)){
           const b=button(rows,'past-row','',()=>open(q));
           const desc=add(b,'span','past-info');
           add(desc,'strong','',q.source);
-          add(desc,'small','',q.topic);
+          add(desc,'small','',q.sections.length?q.sections.map(code=>code+' '+sections[code][0]).join(' · '):q.topic);
           const score=scores.get(q.id);
           add(b,'span','past-score'+(score<q.marks?' past-review':''),q.locked?'Homework':
             score!=null?score+' / '+q.marks:points(q.marks));

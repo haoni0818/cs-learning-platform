@@ -2,6 +2,7 @@
    Palette follows the dashboard: ink green, mint tile, warm gold. */
 #fb-dock,#fb-dock *{box-sizing:border-box}
 #fb-dock{
+  --tblr-font-sans-serif:"Segoe UI",system-ui,sans-serif;
   --fb-ink:#18382d;--fb-green:#087855;--fb-deep:#04563d;--fb-mint:#dff5e9;
   --fb-line:#dde6e1;--fb-muted:#5a6d67;--fb-gold:#f0b43c;--fb-warm:#fff7e6;
   position:fixed;z-index:6;right:22px;bottom:20px;display:flex;flex-direction:column;
@@ -10,7 +11,12 @@
 /* #jump shares this corner; lift the dock instead of moving that button. */
 body:has(#jump:not([hidden])) #fb-dock{bottom:78px}
 #fb-dock[hidden]{display:none!important}
-#fb-dock .ti{font-size:19px;line-height:1}
+#fb-dock .fb-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+/* The class site has a persistent header. Keep the clock in its normal
+   layout so that no floating button competes with the answer controls. */
+#fb-dock.fb-inline{position:static;flex:none}
+.fb-inline .fb-toggle{min-height:40px;padding:4px 9px 4px 5px;gap:5px;font-size:13px;box-shadow:none}
+.fb-inline .fb-disc{width:26px;height:26px}
 
 /* Collapsed pill -------------------------------------------------------- */
 .fb-toggle{
@@ -32,15 +38,18 @@ body:has(#jump:not([hidden])) #fb-dock{bottom:78px}
 
 /* Panel ---------------------------------------------------------------- */
 .fb-panel{
+  margin:auto;color:var(--fb-ink);font:400 15px/1.5 var(--tblr-font-sans-serif);text-align:left;
   width:296px;padding:18px 18px 15px;border-radius:20px;background:white;
   border:1px solid var(--fb-line);box-shadow:0 18px 44px #14372a24;
-  display:grid;gap:14px;max-height:calc(100vh - 140px);overflow:auto;overscroll-behavior:contain
+  gap:14px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain
 }
-.fb-panel[hidden]{display:none!important}
+.fb-panel[open]{display:grid}
+.fb-panel:not([open]),.fb-panel [hidden]{display:none!important}
+.fb-panel::backdrop{background:#0a312f66}
 .fb-head{display:flex;align-items:start;justify-content:space-between;gap:10px}
 .fb-head h2{margin:0;font:750 17px/1.3 var(--tblr-font-sans-serif);letter-spacing:-.015em}
 .fb-head p{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--fb-muted)}
-.fb-close{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;color:#6b8078}
+.fb-close{display:grid;place-items:center;flex:none;width:36px;height:36px;min-height:36px;border-radius:10px;color:#416558}
 .fb-close:hover{background:#f1f6f3;color:var(--fb-ink)}
 
 /* Ring ----------------------------------------------------------------- */
@@ -97,22 +106,23 @@ body:has(#jump:not([hidden])) #fb-dock{bottom:78px}
 .fb-dots span[data-blocks="2"]{background:#79cfa6}
 .fb-dots span[data-blocks="3"]{background:#2f9e78}
 .fb-dots span[data-blocks="4"]{background:var(--fb-green)}
-.fb-note{margin:0;font-size:11.5px;line-height:1.5;color:#7b8f88}
-
-/* A completed block gets a quiet flag, not a fireworks show. */
-.fb-panel[data-celebrate=true] .fb-head h2::after{
-  content:"";display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;
-  background:var(--fb-gold);vertical-align:2px
-}
-@media(prefers-reduced-motion:no-preference){
-  .fb-panel[data-celebrate=true] .fb-ring{animation:fb-flag 700ms ease}
-  @keyframes fb-flag{0%{transform:scale(.94)}55%{transform:scale(1.03)}100%{transform:scale(1)}}
-}
 @media(prefers-reduced-motion:reduce){.fb-arc{transition:none}}
 
 @media(max-width:760px){
   #fb-dock{right:12px;bottom:calc(var(--mn-height, 56px) + 14px)}
   body:has(#jump:not([hidden])) #fb-dock{bottom:calc(var(--mn-height, 56px) + 72px)}
   .fb-panel{width:min(296px, calc(100vw - 24px))}
+}
+@media(max-width:800px){
+  header nav:has(>.fb-inline){column-gap:clamp(7px,2vw,15px);flex-wrap:wrap}
+  .fb-inline .fb-toggle{padding:4px 8px;min-width:55px;justify-content:center;background:var(--fb-mint);border:none;font-size:12px}
+  .fb-inline .fb-toggle .fb-disc{display:none}
+}
+@media(max-width:580px){
+  header nav:has(>.fb-inline) .brand{font-size:0;gap:0}
+}
+@media(max-width:360px){
+  header nav:has(>.fb-inline){width:calc(100% - 16px);column-gap:5px}
+  .fb-inline .fb-toggle{padding-inline:4px;min-width:49px}
 }
 @media print{#fb-dock{display:none!important}}

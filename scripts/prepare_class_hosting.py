@@ -8,7 +8,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.build_class_pages import PROJECT, PUBLISHED, SITE
-from scripts.verify_class_pages import FILES, LIMIT, verify
+from scripts.verify_class_pages import FILES, asset_limit, verify
 
 
 def prepare(build, out):
@@ -21,7 +21,7 @@ def prepare(build, out):
     public.mkdir(parents=True)
     for name in FILES:
         src = build / name
-        if src.is_symlink() or not src.is_file() or src.stat().st_size > LIMIT:
+        if src.is_symlink() or not src.is_file() or src.stat().st_size > asset_limit(name):
             raise ValueError('Expected a regular public asset')
         (public / name).write_bytes(src.read_bytes())
     # Publish only bytes already checked against the public, unauthenticated site.

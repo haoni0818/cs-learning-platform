@@ -20,7 +20,8 @@ async function mount(options={},adapter={}){
       remove(){this.isConnected=false;this.replaceChildren();this.parent.children=this.parent.children.filter(c=>c!==this);},
       replaceChildren(){for(const child of [...this.children])child.remove();},
       focus(){focused=this;},scrollIntoView(){},getBoundingClientRect(){return {top:0};},
-      classList:{contains:()=>false},querySelector:q=>q===':focus'&&focused?.isConnected?focused:null};
+      classList:{contains:()=>false},querySelector:q=>q==='.past-search'?get('past-search'):
+        q===':focus'&&focused?.isConnected?focused:null};
   }
   const host=node('main');
   const api={
@@ -43,6 +44,54 @@ async function mount(options={},adapter={}){
   };
   return {calls,route,events,all,get,click,api};
 }
+
+test('Paper 3 topic frequency counts exam series, preserves mixed topics and respects practice locks',async()=>{
+  const q=(id,chapters,tags,locked=false)=>({id,marks:4,topic:'Chapter '+chapters[0]+' · Example',chapters,tags,locked});
+  const data=[
+    q('9618_s25_31_q1',[19],['Algorithms','Recursion']),
+    q('9618_s25_32_q1',[19],['Algorithms']),
+    q('9618_w25_31_q1',[19,20],['Algorithms','File Processing and Exception Handling']),
+    q('9618_w25_31_q2',[20],['Recursion']), // Inconsistent metadata stays in the ordinary catalogue.
+    q('9618_w24_31_q3',[19],['Recursion'],true),
+    q('9618_w24_41_q1',[19],['Recursion'])
+  ];
+  for(const teacher of [false,true]){
+    const ui=await mount({course:'g12',teacher},{list:async()=>data});
+    const count=()=>ui.get('past-count').textContent;
+    const choose=(key,value)=>{
+      const n=ui.get('past-'+key);
+      n.value=value;
+      (key==='search'?n.oninput:n.onchange)();
+    };
+    const topics=ui.all().filter(n=>n.className==='past-topic');
+    assert.equal(topics.length,3);
+    assert.equal(count(),'6 questions');
+    assert.match(topics[0].attributes['aria-label'],/^19.1 · Algorithms in 2 of 2 exam series$/);
+    assert.match(topics[1].attributes['aria-label'],/^19.2 · Recursion in 1 of 2 exam series$/);
+    topics[0].onclick();
+    assert.equal(count(),'3 questions');
+    choose('series','w');
+    assert.equal(count(),'1 question');
+    choose('series','s25');
+    assert.equal(count(),'2 questions');
+    choose('search','recursion');
+    assert.equal(count(),'1 question');
+    choose('search','19.2');
+    assert.equal(count(),'1 question');
+    await ui.click('Clear filters');
+    assert.equal(count(),'6 questions');
+    choose('search','20.2');
+    assert.equal(count(),'1 question');
+    choose('search','');
+    ui.get('past-topic').onclick();
+    choose('paper','4');
+    assert.equal(ui.get('past-frequency').hidden,true);
+    assert.equal(count(),'1 question');
+    choose('paper','3');
+    assert.equal(count(),'5 questions');
+    assert.deepEqual(ui.calls,[]);
+  }
+});
 
 test('cross-course search, chapter and source filters retain the answer and the return position',async()=>{
   const ui=await mount();
