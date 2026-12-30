@@ -490,6 +490,165 @@ test('Today requests only headers, rechecks after a draft or a submission and ke
   pupil.cloud.logout();
   await assert.rejects(pupil.api.agenda());
 });
+const dailyDay=Math.floor((Date.now()+28800000)/86400000);
+const dailyRoot=root.slice(root.indexOf('projects/'));
+const dailyStamp=(ago,hour=1)=>new Date((dailyDay-ago)*86400000+(hour-8)*3600000).toISOString();
+async function reviewClass(who=0){
+  const db=fixture(),pupil=await client(db,who),teacher=await client(db,3);
+  const {course,uid,code}=db.members[who],t=teacher.cloud.weekly(course),api=pupil.api;
+  const key=course==='g11'?'signed1':'limits1';
+  const rootPath='classWeeks/'+course+'/sheets/';
+  const pathOf=week=>rootPath+'2026-w'+week;
+  const engine=pupil.ctx.window.WeeklyDaily={
+    async identify(grade,text){return grade===course&&text==='Exact prompt'?key:null;},
+    supports:(grade,k)=>grade===course&&k===key,
+    expectedMarks:(grade,k)=>grade===course&&k===key?2:null
+  };
+  async function release(week,ago=1,open=true,preset){
+    const s={...sample(course,week),questions:['Exact prompt','Other prompt']};
+    if(preset){s.questions[0]=preset.prompt;s.maxima[0]=preset.marks;}
+    await t.publish(s,cards);
+    const d=await api.save(s,1,answers,null);
+    await api.submit(s,1,answers,d.stamp,help);
+    await t.roster(s);
+    await t.returnWork(s,code,1,{marks:[0,1],comment:'Do not fetch this comment'});
+    const base=pathOf(week);
+    db.docs.get(base+'/versions/'+uid+'_1').fields.received.timestampValue=dailyStamp(12);
+    db.docs.get(base+'/returns/'+uid+'_1').fields.received.timestampValue=dailyStamp(ago);
+    if(!open)await t.collect({...s,stamp:db.docs.get(base).updateTime},false);
+    return s;
+  }
+  const requests=[],batches=[],fetch=pupil.ctx.fetch;
+  pupil.ctx.fetch=async(url,params)=>{
+    const path=url.slice(root.length+1).split('?')[0];
+    if(url!==root+':batchGet'){
+      if(params.method==='GET')requests.push({path,mask:new URL(url).searchParams.getAll('mask.fieldPaths')});
+      return fetch(url,params);
+    }
+    const body=JSON.parse(params.body);batches.push(body);
+    const rows=body.documents.map(name=>{
+      const doc=db.docs.get(name.slice(dailyRoot.length+1));
+      if(!doc)return {missing:name};
+      const fields=Object.fromEntries(Object.entries(doc.fields).filter(([k])=>body.mask.fieldPaths.includes(k)));
+      return {found:{name,fields:copy(fields)}};
+    }).reverse();
+    return {ok:true,status:200,json:async()=>batches.change?batches.change(rows):rows};
+  };
+  return {pupil,t,api,db,engine,requests,batches,release,course,uid,pathOf};
+}
+test('a released mark on a registered preset reaches its real Daily selector without importing a teacher bundle',async()=>{
+  const teacher={window:{}};
+  for(const name of ['weekly','weekly-examples','oop-tasks','weekly-python','weekly-bank','weekly-code-bank']){
+    vm.runInNewContext(read(name),teacher);
+  }
+  for(const [user,key,skill] of [[0,'signed1',6],[2,'keep1',86]]){
+    const {pupil,api,release,course}=await reviewClass(user);
+    const {ctx}=pupil;
+    ctx.crypto=require('node:crypto').webcrypto;
+    ctx.TextEncoder=TextEncoder;
+    for(const name of ['oop-tasks','weekly-python','weekly-targets','weekly-daily','recall','paper-focus','card-plan']){
+      vm.runInContext(read(name),ctx);
+    }
+    const g12=course==='g12';
+    ctx.window.GuestNetworks={skills:[84,85,86],variantCount:()=>4,
+      inChapter:(_,i)=>g12?i===21:i===1,isProgramming:i=>i>=21&&i<24};
+    const preset=teacher.window.WeeklyCodeBank.get(course,key);
+    await release(3,1,true,preset);
+    const rows=await api.dailyReview(dailyDay);
+    assert.deepEqual(copy(rows),[{key,week:3,number:1,returnedDay:dailyDay-1}]);
+    const state={days:[],sessions:{},chapter:g12?3:undefined};
+    const plan={ids:g12?[60,92,337]:[5,7,4],due:[],pick:null};
+    const topics=Array.from({length:90},()=>({skills:Array.from({length:4},()=>({
+      items:Array(16).fill({prompt:'A different question'})
+    }))}));
+    const chosen=ctx.window.WeeklyDaily.choose({course,rows,state,today:dailyDay,plan,topics});
+    assert.equal(chosen.id,skill);
+    assert.equal(ctx.window.WeeklyBank,undefined);
+    assert.equal(ctx.window.WeeklyCodeBank,undefined);
+    assert.doesNotMatch(JSON.stringify(chosen),/answers|comment|marks|uid|code|received/);
+  }
+});
+test('Daily reuses Today receipts, projects the last three weeks including closed work, and returns only registered links',async()=>{
+  const {pupil,api,t,release,requests,batches,uid,pathOf,engine}=await reviewClass();
+  for(const [week,ago] of [[2,1],[3,2],[4,7],[5,1]])await release(week,ago,week===4);
+  requests.length=0;
+  const matched=[],identify=engine.identify;
+  engine.identify=async(...args)=>{matched.push(args);return identify(...args);};
+  const [home,first,other]=await Promise.all([api.agenda(),api.dailyReview(dailyDay),
+    pupil.cloud.weekly('g11').dailyReview(dailyDay)]);
+  assert.deepEqual(copy(home.sheets.map(s=>s.week)),[4]);
+  assert.deepEqual(copy(first),[[5,1],[3,2],[4,7]].map(([week,age])=>
+    ({key:'signed1',week,number:1,returnedDay:dailyDay-age})));
+  assert.deepEqual(other,first);
+  assert.equal(matched.length,6);
+  assert(matched.every(([c,text])=>c==='g11'&&['Exact prompt','Other prompt'].includes(text)));
+  assert.equal(batches.length,1);
+  assert.deepEqual(batches[0].mask.fieldPaths,['questions','maxima','uid','version','marks','received']);
+  assert.deepEqual(batches[0].documents,[5,4,3].flatMap(n=>{
+    const base=dailyRoot+'/'+pathOf(n);
+    return [base,base+'/returns/'+uid+'_1',base+'/drafts/'+uid,base+'/versions/'+uid+'_2'];
+  }));
+  assert.equal(requests.filter(r=>r.path.endsWith('/sheets')).length,1);
+  assert.equal(requests.filter(r=>r.path===pathOf(4)+'/versions/'+uid+'_1').length,1);
+  assert(!requests.some(r=>r.path.includes('2026-w2')));
+  for(const {path,mask} of requests)assert.deepEqual(mask,path.endsWith('/sheets')?
+    ['title','week','year','open','due']:['version','received']);
+  assert(!JSON.stringify(home).includes('Exact prompt'));
+  first[0].key='tampered';
+  assert.equal((await api.dailyReview(dailyDay))[0].key,'signed1');
+  await assert.rejects(t.dailyReview(dailyDay));
+});
+test('Daily ignores drafts, a newer unmarked version and a return invalidated by a same-account write',async()=>{
+  const {db,api,release,batches}=await reviewClass(),s=await release(2);
+  const other=(await client(db)).api;
+  await api.agenda();
+  const draft=await other.save(s,2,answers,null);
+  assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  await api.agenda(true);
+  assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  assert.equal(batches.length,1,'An active draft must not trigger a mark read');
+  await api.submit(s,2,answers,draft.stamp,help);
+  assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  assert.equal(batches.length,1,'No grade for V2, no projection');
+  const second=await release(3);
+  assert.equal((await api.dailyReview(dailyDay))[0].week,3);
+  await api.save(second,2,answers,null);
+  assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+});
+test('Daily blocks superseded or ambiguous feedback and cannot finish after sign-out',async()=>{
+  const {api,db,pupil,release,uid,batches,pathOf,engine}=await reviewClass(2);
+  const s=await release(2);
+  const result=await api.dailyReview(dailyDay);
+  assert.deepEqual(copy(result),[{key:'limits1',week:2,number:1,returnedDay:dailyDay-1}]);
+  const base=pathOf(2);
+  for(const alter of [
+    rows=>rows.slice(1),
+    rows=>[...rows,rows[0]],
+    rows=>[{missing:'foreign'},...rows.slice(1)],
+    rows=>{rows.find(r=>r.found?.fields.marks).found.fields.uid.stringValue='example-peer';return rows;},
+    rows=>{rows.find(r=>r.found?.fields.maxima).found.fields.maxima.arrayValue.values[0].integerValue='3';return rows;},
+    rows=>{rows.find(r=>r.found?.fields.marks).found.fields.marks.arrayValue.values[0].integerValue='';return rows;}
+  ]){
+    batches.change=alter;await api.agenda(true);
+    assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  }
+  delete batches.change;
+  const feedback=db.docs.get(base+'/returns/'+uid+'_1').fields;
+  for(const age of [0,8,-1]){
+    feedback.received.timestampValue=dailyStamp(age);
+    await api.agenda(true);
+    assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  }
+  feedback.received.timestampValue=dailyStamp(1);
+  await api.agenda(true);
+  const other=(await client(db,2)).api;
+  const draft=await other.save(s,2,answers,null);
+  await other.submit(s,2,answers,draft.stamp,help);
+  assert.deepEqual(copy(await api.dailyReview(dailyDay)),[]);
+  await release(3);
+  engine.identify=async()=>{pupil.cloud.logout();return 'limits1';};
+  await assert.rejects(api.dailyReview(dailyDay),/Signed out/);
+});
 // Mimic unordered, explicitly missing rows from Firestore batchGet. Test
 // against the production adapter without exposing assignment bodies to it.
 function receiptBatches(db,pupil){
