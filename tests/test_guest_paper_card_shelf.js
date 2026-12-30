@@ -5,13 +5,14 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const vm=require('node:vm');
+const {createHash}=require('node:crypto');
 const source=readFileSync(join(__dirname,'../deploy/vercel/paper-card-shelf.js'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const cards=[13,14,15,16,17].map(n=>({id:'p3-'+n+'-01',topic:'Topic '+n,front:'Prompt '+n,
   back:'Plain <strong>text</strong> '+n+'\n\nExam note: Compare the examples.'}));
 
 // Use the host's small DOM contract, with synthetic accounts and no network.
-function fixture(){
+function fixture(tab){
   const listeners=new Map();
   const document={hidden:false,addEventListener:(k,v)=>listeners.set(k,v),
     removeEventListener:k=>listeners.delete(k),querySelector:()=>null};
@@ -37,8 +38,12 @@ function fixture(){
     if(!settings.cards)throw Error('offline');
     return {cards:settings.cards};
   }};
-  const window={ClassCloud:cloud,PaperCardPack:{author:'Zhao Jiachen'}};
-  vm.runInNewContext(source,{window,document,Date:{now:()=>settings.clock},
+  const window={ClassCloud:cloud,PaperCardPack:{author:'Zhao Jiachen'},
+    addEventListener:(k,v)=>listeners.set(k,v)};
+  const crypto={subtle:{digest:async(_,bytes)=>createHash('sha256').update(bytes).digest()}};
+  const sessionStorage=tab&&{getItem:k=>tab.get(k),setItem:(k,v)=>tab.set(k,v),removeItem:k=>tab.delete(k)};
+  vm.runInNewContext(source,{window,document,Date:{now:()=>settings.clock},URL,TextEncoder,crypto,
+    location:{href:'https://example.invalid/class/'},sessionStorage,
     MutationObserver:class{observe(){} disconnect(){}}});
   function mount(mistakes=false){
     window.PaperCardShelf.mount(host,{add,button,state,today:()=>settings.day,
@@ -51,7 +56,8 @@ function fixture(){
     listeners.get('visibilitychange')?.();
   }
   const recall=n=>all(host).filter(node=>node.text==='Recall')[n].onclick();
-  return {mount,find,click,recall,visible,cloud,state,settings,stop:window.PaperCardShelf.stop};
+  const emit=(name,detail)=>listeners.get(name)?.({detail});
+  return {mount,find,click,recall,visible,cloud,state,settings,emit,stop:window.PaperCardShelf.stop};
 }
 
 test('only a current G12 learner can open a non-empty publication',async()=>{
@@ -222,4 +228,95 @@ test('topic choices follow only published cards, preserve a paused round and res
   assert.ok(f.find('Prompt 13'));
   assert.deepEqual({...f.state.paperCards[extra[0].id]},{day:30,stage:0,due:31});
   assert.equal(f.settings.saves,1);
+});
+
+test('Mistakes and remounting keep the focused round and skip corrected Again retries without storage',async()=>{
+  const f=fixture();
+  const extra=[2,3,4,5].map(n=>({...cards[2],id:'p3-15-0'+n,topic:'15.2 Logic',front:'Logic '+n}));
+  f.settings.cards=[...cards,...extra];
+  f.mount();await tick();f.click('paper-shelf-open');
+  const chapter=f.find('paper-shelf-filter'),topic=f.find('paper-shelf-topics');
+  chapter.value='15';chapter.onchange();topic.value='15.2 Logic';topic.onchange();
+  f.click('Show answer');f.click('Again');f.find('paper-shelf-dialog').close();
+  f.stop();f.mount(true);await tick();await f.recall(0);
+  f.click('Show answer');f.click('Got it');f.click('Back to mistakes');
+  f.stop();f.mount();await tick();
+  assert.ok(f.find('Paper 3 · 9 cards · Resume · 3 cards left'));
+  f.click('paper-shelf-open');
+  assert.equal(f.find('paper-shelf-filter').value,'15');
+  assert.equal(f.find('paper-shelf-topics').value,'15.2 Logic');
+  for(let i=3;i<=5;i++){
+    assert.ok(f.find('Logic '+i));
+    f.click('Show answer');f.click('Got it');
+  }
+  assert.ok(f.find('Round complete'));
+  assert.equal(f.find('Retry 1 card'),undefined);
+  assert.equal(f.state.paperCards[extra[0].id].stage,1);
+  assert.equal(f.settings.saves,5);
+});
+
+test('same-tab reload resolves the next card by published ID and never saves study text or changes the profile',async()=>{
+  const tab=new Map(),f=fixture(tab);
+  f.mount();await tick();f.click('paper-shelf-open');
+  f.click('Show answer');f.click('Again');f.click('Show answer');f.emit('pagehide');
+  assert.equal(tab.size,1);
+  assert.doesNotMatch(JSON.stringify([...tab]),/fixture|Prompt|Topic|Plain|Jiachen|stage|Again/);
+  const next=fixture(tab);
+  Object.assign(next.state,JSON.parse(JSON.stringify(f.state)));
+  next.settings.cards=cards.slice().reverse();
+  next.mount();await tick();next.click('paper-shelf-open');
+  assert.ok(next.find('Prompt 14')&&next.find('2 / 4'));
+  assert.ok(next.find('Show answer'));
+  assert.equal(next.settings.saves,0);
+  for(let n=14;n<=16;n++){
+    assert.ok(next.find('Prompt '+n));
+    next.click('Show answer');next.click('Got it');
+  }
+  assert.ok(next.find('Retry 1 card'));
+  assert.equal(tab.size,0);
+  assert.equal(next.state.paperCards[cards[0].id].stage,0);
+});
+
+test('another account, a new day, withdrawn cards and unconfirmed progress never revive a cursor',async()=>{
+  const tab=new Map(),f=fixture(tab);
+  f.mount();await tick();f.click('paper-shelf-open');f.click('Show answer');f.click('Again');
+  for(const kind of ['other','tomorrow','withdrawn','missing','malformed']){
+    const copy=new Map(tab),fresh=fixture(copy);
+    if(kind!=='missing')Object.assign(fresh.state,JSON.parse(JSON.stringify(f.state)));
+    if(kind==='other')fresh.cloud.code='someone-else';
+    if(kind==='tomorrow')fresh.settings.day++;
+    if(kind==='withdrawn')fresh.settings.cards=cards.slice(2);
+    if(kind==='malformed')copy.set([...copy.keys()][0],'{');
+    fresh.mount();await tick();
+    assert.equal(copy.size,0,kind);
+    fresh.click('paper-shelf-open');
+    assert.equal(fresh.find('2 / 4'),undefined,kind);
+    if(kind==='withdrawn')assert.ok(fresh.find('Prompt 15'));
+    assert.equal(fresh.settings.saves,0);
+  }
+});
+
+test('a late publication cannot change another mount, and sign-out or lost access clears the cursor',async()=>{
+  for(const event of ['cs-session-ended','pagehide','lost-role']){
+    const tab=new Map(),f=fixture(tab);
+    let finish;
+    const original=f.cloud.paperCards;
+    f.cloud.paperCards=()=>new Promise(resolve=>{finish=resolve;});
+    f.mount();f.cloud.code='replacement';f.cloud.paperCards=original;f.mount();
+    await tick();f.click('paper-shelf-open');
+    f.click('Show answer');f.click('Again');
+    const snapshot=[...tab];
+    finish({cards:[]});await tick();
+    assert.deepEqual([...tab],snapshot);
+    assert.ok(f.find('2 / 4'));
+    if(event==='lost-role'){
+      f.cloud.g12=false;f.click('Show answer');
+    }else{
+      f.cloud.code=null;
+      f.emit(event,{role:'student'});
+    }
+    assert.equal(tab.size,0);
+    assert.equal(f.find('paper-shelf-dialog'),undefined);
+    assert.equal(f.settings.saves,1);
+  }
 });
