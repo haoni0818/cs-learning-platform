@@ -26,7 +26,7 @@ window.TopicPlan = (() => {
         !natural(pos) || results.length > ids.length || ![pos,pos+1].includes(results.length)) return false;
     // A unit can now omit skills that were already mastered at launch.
     // Optional retries are rejected above.
-    // A new topic can move one missed chapter skill to the front. Its
+    // A new topic can move one due review or missed chapter skill to the front. Its
     // exact variant is pinned. All remaining skills keep their bank order.
     const promoted=natural(session.variants?.[ids[0]])&&topics[topic].skills[ids[0]%4].items?.[session.variants[ids[0]]];
     if (!focus && ids.some((id,i) => i>(promoted?1:0) && id<=ids[i-1])) return false;
@@ -81,5 +81,37 @@ window.TopicPlan = (() => {
     return candidates[0] || null;
   }
 
-  return Object.freeze({closest,pending,resumable});
+  // Historical passes earn rewards. Today's practice also needs to know
+  // which skills have a later check, even after three ordinary successes.
+  function practice(state,topics,topic,today,rows=window.GuestRecall.queue(state,today)){
+    const recall=window.GuestRecall,unit=topics[topic];
+    const all=unit.skills.map((_,j)=>topic*4+j);
+    const active=rows.filter(r=>all.includes(r.id)&&(r.status==='due'||r.status==='waiting'));
+    const pending=new Set(active.map(r=>r.id));
+    const chapter=all.filter(id=>recall.pendingCheck?.(state,id));
+    for(const id of chapter)pending.add(id);
+    const secure=all.filter(id=>!pending.has(id)&&recall.mastered(state,id));
+    const due=active.filter(r=>r.status==='due').map(r=>r.id);
+    const next=active.find(r=>r.status==='waiting')?.due;
+    const remaining=all.filter(id=>!secure.includes(id));
+    const quick=!due.length&&chapter.length?window.ChapterReview?.duePractice(state,topic,topics,today):undefined;
+    const first=due[0]??quick?.id;
+    // A check already opened elsewhere has a draft, including hint use.
+    // Resume that exact question instead of opening a second attempt.
+    let resume;
+    if(due.length){
+      for(const key of ['daily','single','scheduled']){
+        const s=state.sessions?.[key];
+        if(s?.day===today&&!s.cards&&!s.optional&&s.scheduled?.includes(first)&&
+           s.ids?.[s.pos]===first&&s.results?.length===s.pos&&natural(s.item)&&
+           unit.skills[first%4].items?.[s.item]){
+          resume=key;break;
+        }
+      }
+    }
+    const ids=first===undefined?(remaining.length?remaining:all):[first,...remaining.filter(id=>id!==first)];
+    return {ids,due,next,secure,pending,resume,quick};
+  }
+
+  return Object.freeze({closest,pending,practice,resumable});
 })();

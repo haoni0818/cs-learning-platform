@@ -14,7 +14,6 @@
   const day=()=>Math.floor((Date.now()+8*3600000)/86400000);
   const recall=window.GuestRecall;
   const mastered=id=>recall.mastered(state,id);
-  const currentMastery=id=>recall.currentMastery?.(state,id)??mastered(id);
   const add=(parent,tag,cls='',value)=>{
     const e=document.createElement(tag);
     if(cls)e.className=cls;
@@ -1866,27 +1865,35 @@
     if(state.chapter===2)reviewList=window.NetworkExplain.picker(app,{state,save,today:day,add,button,total:counter,quick:grid,
       changed:()=>dailyReview?.()});
     app.append(grid);
+    const checks=reviewRows(),retired=[];
     topicList(grid,(topic,i)=>{
       const key=window.StudyResume.topicKey(state,topics,i,today);
       const b=button(grid,'unit','',()=>start(key,i));
       b.dataset.topic=i;
       const score=count('passed',i);
       const size=topic.skills.length;
-      const pending=topic.skills.map((_,j)=>!!recall.pendingCheck?.(state,i*4+j));
-      if(score===size&&!pending.some(Boolean))lineIcon(add(b,'span','number done'),'check');
+      const plan=window.TopicPlan.practice(state,topics,i,today,checks);
+      retired.push(...plan.secure);
+      if(score===size&&!plan.pending.size)lineIcon(add(b,'span','number done'),'check');
       else if(i>=21)sketch(b,i);
       else add(b,'span','number',String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
       const detail=add(b,'span','detail');
       add(detail,'strong','',i>=15?topic.name.split(' · ').at(-1):topic.name);
       const row=add(detail,'span','sub');
       const line=add(row,'span','line');
-      for(let j=0;j<size;j++)add(line,'i',state.passed[4*i+j]&&!pending[j]?'ok':'');
-      const secure=topic.skills.filter((_,j)=>currentMastery(i*4+j)).length;
-      add(row,'span','',state.sessions[key]?'Resume':pending.some(Boolean)?'Needs review':secure===size?'Practise again':
-        secure?secure+' mastered':score+' / '+size);
+      for(let j=0;j<size;j++){
+        const id=4*i+j;
+        add(line,'i',plan.pending.has(id)?'pending':state.passed[id]?'ok':'');
+      }
+      const secure=plan.secure.length;
+      const next=plan.next===today+1?'Review tomorrow':plan.next>today?'Review '+when(plan.next):'Needs review';
+      const ready=plan.due.length||plan.quick;
+      const action=state.sessions[key]?'Resume':plan.resume==='daily'?'Resume Daily':
+        plan.resume?'Resume review':ready?'Review now':plan.pending.size?next:
+        secure===size?'Practise again':secure?secure+' mastered':score+' / '+size;
+      add(row,'span',ready&&!state.sessions[key]?'review-ready':'',action);
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
-    const retired=topics.flatMap((topic,i)=>currentTopic(i)?topic.skills.map((_,j)=>4*i+j):[]).filter(currentMastery);
     if(retired.length){
       const section=add(app,'details','mastered-skills');
       add(section,'summary','','Mastered skills · '+retired.length);
@@ -2167,16 +2174,21 @@
       else home();
       return;
     }
-    const cards=key.startsWith('cards');
-    const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
-    const remaining=cards?ids:ids.filter(id=>!currentMastery(id));
-    const first=!cards&&window.ChapterReview?.practice(state,i,topics,today);
-    if(first){
-      const order=[first.id,...(remaining.length?remaining:ids).filter(id=>id!==first.id)];
-      return rebuildSession(key,order,topics[i].name,[],false,false,{[first.id]:first.index});
+    if(key.startsWith('cards')){
+      return rebuildSession(key,topics[i].cards.map((_,n)=>10*i+n),topics[i].name,[],true);
     }
-    // A completed topic has a labelled, explicit Practise again action.
-    rebuildSession(key,remaining.length?remaining:ids,topics[i].name,[],cards);
+    const plan=window.TopicPlan.practice(state,topics,i,today);
+    if(plan.resume)return start(plan.resume);
+    const first=plan.due[0];
+    if(first===undefined){
+      const lead=plan.quick||window.ChapterReview?.practice(state,i,topics,today);
+      if(lead){
+        const order=[lead.id,...plan.ids.filter(id=>id!==lead.id)];
+        return rebuildSession(key,order,topics[i].name,[],false,false,{[lead.id]:lead.index});
+      }
+    }
+    const variants=first===undefined?undefined:{[first]:recall.pick(state,first,today,skillFor(first).items.length)};
+    rebuildSession(key,plan.ids,topics[i].name,plan.due,false,false,variants);
   }
   function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n,pacing){
     const wrap=add(app,'section','mistakes');
@@ -2431,9 +2443,15 @@
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
     const origin=slot==='daily'&&teacherPicks.get(session);
+    const topicRun=slot.startsWith('skills-')&&!session.optional&&session.title!=='Review';
+    // Only today's pinned, still eligible chapter check can count. Early
+    // practice, retries and a question left open overnight stay ordinary.
+    const topicCheck=topicRun&&!scheduled&&pos===0&&session.day===day()&&
+      Number.isInteger(session.variants?.[id])&&recall.pendingCheck(state,id)&&
+      window.ChapterReview.pick(state,id,day(),topics)?.index===session.variants[id];
     const fromCheck=slot==='daily'&&!session.catchUp&&!scheduled&&session.quick?.id===id&&
       session.variants?.[id]===undefined&&(session.item===undefined||session.item===session.quick.index);
-    const focus=fromCheck?{id,reason:'From a chapter check'}:slot==='daily'&&personalPicks.get(session);
+    const focus=fromCheck||topicCheck?{id,reason:'From a chapter check'}:slot==='daily'&&personalPicks.get(session);
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
     if(Number.isInteger(id)&&networks.isProgramming(Math.floor(id/4)))question.classList.add('program-question');
@@ -2455,6 +2473,7 @@
     if(!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
+      if(topicRun&&!scheduled)session.item=window.ChapterReview.practiceIndex(state,id,day(),topics,session.item);
       save();
     }
     const index=session.item;
@@ -2462,7 +2481,7 @@
     const choice=item.format==='choice';
     marks().mount(kicker,savedRef(id,index));
     const pendingHint=state.reviewHints?.[id];
-    if(scheduled&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
+    if((scheduled||topicCheck)&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
     terms(add(question,'h2'),item.prompt);
     function feedback(answer,code){
       question.querySelector('.review-context')?.remove();
@@ -2472,12 +2491,12 @@
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id);
-      if(slot==='daily'&&right&&session.hintUsed===false&&
+      if((slot==='daily'||topicRun)&&right&&session.hintUsed===false&&
         state.skillMisses?.[id]?.some(m=>m.quickPassed===session.day&&m.index!==index&&
           recall.sameOperation?.(id,index,m.index)!==false)){
         add(block,'small','review-note','You remembered this on a different question without a hint.');
       }
-      if(assessed&&right&&session.hintUsed===false){
+      if(assessed&&right&&session.hintUsed===false&&!session.reviewed&&(!existing||existing.status==='kept')){
         const progress=window.ReviewProgress.mastery(state,id,index);
         if(progress)add(block,'small','review-note mastery-note',progress);
       }
@@ -2552,7 +2571,7 @@
       session.hintUsed=true;
       // The same pending review may be reopened from Daily three or the
       // book, even if another skill has since occupied the single slot.
-      if(scheduled)(state.reviewHints??={})[id]={day:day(),index};
+      if(scheduled||topicCheck)(state.reviewHints??={})[id]={day:day(),index};
       if(!peer){hintLabel.textContent='Hint used';save();}
     };
     hintLabel.addEventListener('click',()=>{if(!hint.open)markHint();});
@@ -2608,7 +2627,7 @@
           window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
-        if(slot==='daily'&&!session.catchUp){
+        if((slot==='daily'&&!session.catchUp)||(topicRun&&session.day===today&&(topicCheck||scheduled))){
           window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
@@ -2963,7 +2982,8 @@
     const model=window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall);
     const today=day();
     if(state.chapterChecks)for(const node of model.nodes){
-      const first=window.ChapterReview?.practice(state,node.topicIndex,topics,today);
+      const first=window.ChapterReview?.duePractice(state,node.topicIndex,topics,today)||
+        window.ChapterReview?.practice(state,node.topicIndex,topics,today);
       if(first?.name)node.reviewSkill=first.name;
     }
     const pending=model.nodes.filter(n=>window.MasteryMap.RANK[n.state]<3);
