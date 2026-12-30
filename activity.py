@@ -2,7 +2,7 @@
 
 Not an exam security/proctoring product. One open assignment per demo learner.
 """
-import time,uuid
+import math,time,uuid
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS activities(id TEXT PRIMARY KEY, learner TEXT NOT NULL, title TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('homework','exam')), tutor_allowed INTEGER NOT NULL CHECK(tutor_allowed IN (0,1)), duration_seconds INTEGER, created REAL NOT NULL, started REAL, ended REAL);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_activity ON activities(learner) WHERE ended IS NULL;
@@ -33,8 +33,11 @@ def current(c,learner):
 def deadline(a):
     started,duration=a.get('started'),a.get('duration_seconds')
     # A corrupt row must not crash viewing/submitting; no deadline then.
-    if type(started) in (int,float) and type(duration) in (int,float):
-        return started+duration
+    if type(started) in (int,float) and type(duration) in (int,float) \
+            and math.isfinite(started) and math.isfinite(duration):
+        result=started+duration
+        # inf/NaN would make the exam never expire and leak illegal JSON.
+        return result if math.isfinite(result) else None
     return None
 
 def view(path,learner):

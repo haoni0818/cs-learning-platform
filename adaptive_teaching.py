@@ -6,7 +6,7 @@ variant is evaluated, never selected for its score. Further tutoring/practice be
 that outcome makes the attribution ambiguous. Observational evidence is not causal.
 """
 from __future__ import annotations
-import time, uuid, statistics
+import math, time, uuid, statistics
 from retention import DAY
 from learning_memory import eligible
 from interaction_policy import DEMO_ACTIONS
@@ -45,9 +45,14 @@ def _rows(c,learner,kind):
           LEFT JOIN attempt_provenance p ON p.attempt_id=a.id
           WHERE e.learner=? AND e.type_id=? ORDER BY e.started,e.id''',(learner,kind)).fetchall()
 
+def _finite(v):return type(v) in (int,float) and math.isfinite(v)
+
 def _outcome(c,e,now):
-    base_ok=(e['current_updated']==e['baseline_updated'] and e['current_updated']<=now and e['teacher_confirmed']==1 and eligible(e)
-             and e['pre_score'] is not None and e['pre_score']/e['pre_max']<.8)
+    # Corrupt numeric cells (NULL decided, text/zero max_marks, NaN score)
+    # degrade to baseline_changed instead of crashing the dashboard.
+    if not _finite(e['started']):return {'status':'baseline_changed'}
+    base_ok=(_finite(e['current_updated']) and e['current_updated']==e['baseline_updated'] and e['current_updated']<=now and e['teacher_confirmed']==1 and eligible(e)
+             and _finite(e['pre_score']) and _finite(e['pre_max']) and e['pre_max']>0 and e['pre_score']/e['pre_max']<.8)
     if not base_ok:return {'status':'baseline_changed'}
     # No later successful attempt can replace an earlier unsuccessful one.
     upper=min(now,e['started']+WINDOW)
@@ -59,7 +64,7 @@ def _outcome(c,e,now):
         ORDER BY a.created,a.id LIMIT 1''',(e['learner'],e['type_id'],e['variant_id'],e['started'],upper)).fetchone()
     if not follow:return {'status':'missing' if now>=e['started']+WINDOW else 'open'}
     result={'followup_id':follow['id'],'days_after':round((follow['created']-e['started'])/DAY,3)}
-    if e['decision']=='confirmed' and e['decided']>=follow['created']:return {**result,'status':'late_strategy_review'}
+    if e['decision']=='confirmed' and _finite(e['decided']) and e['decided']>=follow['created']:return {**result,'status':'late_strategy_review'}
     if follow['created']-e['started']<DAY:return {**result,'status':'too_soon'}
     # Conservatively exclude any additional same-type practice or tutoring before
     # the first follow-up. Multi-turn strategy attribution is not yet supported.
@@ -71,7 +76,8 @@ def _outcome(c,e,now):
         '''SELECT 1 FROM attempts a JOIN question_tags g ON g.question_id=a.question_id WHERE a.learner=? AND g.type_id=? AND a.created>? AND a.created<? LIMIT 1'''))
     if mixed:return {**result,'status':'mixed_interventions'}
     if not eligible(follow):return {**result,'status':'not_independent'}
-    if follow['score'] is None or follow['followup_updated']>now:return {**result,'status':'awaiting_review'}
+    if follow['score'] is None or not _finite(follow['followup_updated']) or follow['followup_updated']>now:return {**result,'status':'awaiting_review'}
+    if not _finite(follow['score']) or not _finite(follow['max_marks']) or follow['max_marks']<=0:return {**result,'status':'awaiting_review'}
     if follow['teacher_confirmed']!=1:return {**result,'status':'not_independent'}
     pre=e['pre_score']/e['pre_max'];post=follow['score']/follow['max_marks']
     return {**result,'status':'eligible','pre_ratio':pre,'post_ratio':post,'gain':post-pre,'passed':post>=.8}
@@ -81,7 +87,7 @@ def evidence(c,learner,kind,now=None):
     now=time.time() if now is None else now
     groups={}
     for e in _rows(c,learner,kind):
-        if e['decision']!='confirmed' or e['decided']>now or e['started']>now:continue
+        if e['decision']!='confirmed' or not _finite(e['decided']) or e['decided']>now or not _finite(e['started']) or e['started']>now:continue
         outcome=_outcome(c,e,now)
         # Mature cohorts only, to avoid favoring a strategy with quick successes.
         if now<e['started']+WINDOW:continue
@@ -154,7 +160,7 @@ def dashboard(path,roster,now=None):
             kinds=[r[0] for r in c.execute('SELECT DISTINCT type_id FROM teaching_episodes WHERE learner=? ORDER BY type_id',(learner,))]
             for kind in kinds:
                 for e in _rows(c,learner,kind):
-                    if e['started']>now:continue
+                    if not _finite(e['started']) or e['started']>now:continue
                     t=c.execute('SELECT reply FROM question_tutor_turns WHERE learner=? AND question_id=? AND seq=?',(learner,e['question_id'],e['turn_seq'])).fetchone()
                     # Only the selected AI reply, not the student's utterance or full chat.
                     records.append({**{k:e[k] for k in ('id','learner','question_id','type_id','strategy','source','started','decision','reviewer')},

@@ -40,8 +40,13 @@ def bytesize(value):
 def payload_units(payload,kind):
     # Exclude transport SDP; it is not model input. Output allowance counted as a
     # conservative *policy weight*, not a claim of token equivalence.
+    if not isinstance(payload,dict):return 1<<62
+    allowance=payload.get('max_output_tokens',0) if kind=='text' else 0
+    # A malformed allowance is over budget, matching bytesize's contract,
+    # not a TypeError/NaN leaking into admission comparisons.
+    if type(allowance) is not int or allowance<0:return 1<<62
     body=payload if kind=='text' else {k:v for k,v in payload.items() if k!='transport'}
-    return bytesize(body)+(payload.get('max_output_tokens',0) if kind=='text' else 0)
+    return bytesize(body)+allowance
 
 def bounded_payload(context, history, memory, build, kind, *, budget=18000):
     """Preserve current question, explicit preferences and latest message.

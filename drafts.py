@@ -58,7 +58,7 @@ def get(path,learner,activity_id=None):
         out={}
         for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
             try:payload=json.loads(r['payload'])
-            except (ValueError,RecursionError):continue  # skip a corrupt draft instead of failing the page
+            except (ValueError,TypeError,RecursionError):continue  # skip a corrupt draft instead of failing the page
             if isinstance(payload,dict):out[r['question_id']]={'revision':r['revision'],**payload}
         return out
 
@@ -81,7 +81,7 @@ def finish(path,learner,aid):
                 d=c.execute('SELECT payload FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,aid,q['question_id'])).fetchone()
                 if not d:continue
                 try:p=json.loads(d['payload'])
-                except (ValueError,RecursionError):continue
+                except (ValueError,TypeError,RecursionError):continue
                 text,structured=canonical(c,q['question_id'],p)
                 if text:insert_attempt(c,learner,q['question_id'],text,p['help_report'],structured,aid)
             c.execute('UPDATE activities SET ended=? WHERE id=?',(time.time(),aid))

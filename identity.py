@@ -41,7 +41,9 @@ class Identity:
                 from migration import upgrade
                 upgrade(path);os.chmod(path,0o600);c.execute('INSERT INTO classes VALUES(?)',(class_id,))
             except Exception:
-                path.unlink(missing_ok=True);raise
+                try:path.unlink(missing_ok=True)
+                except OSError:pass
+                raise
     def add_account(self,username,class_id,kind,password):
         username=slug(username);class_id=slug(class_id)
         if username=='teacher' or kind not in ('student','teacher') or not isinstance(password,str) or not 12<=len(password)<=256 or not _encodable(password):raise ValueError('Invalid account; password must be 12–256 characters')

@@ -5,7 +5,7 @@ not mastery. Only the existing teacher-reviewed evidence policy changes mastery.
 All writes are scoped to the authenticated learner and are transactional.
 """
 from __future__ import annotations
-import time, uuid
+import math, time, uuid
 from collections import Counter
 import activity
 from learning_memory import plan, exposure, eligible
@@ -146,7 +146,10 @@ def _observed(c,s,step):
 
 def _outcome(row):
     if row['score'] is None:return 'submitted_awaiting_review'
-    if row['score']/row['max_marks']<.8:return 'reviewed_below_target'
+    # Corrupt score/max_marks cannot prove a pass; treat as below target.
+    if type(row['score']) not in (int,float) or type(row['max_marks']) not in (int,float) \
+            or not math.isfinite(row['score']) or not math.isfinite(row['max_marks']) \
+            or row['max_marks']<=0 or row['score']/row['max_marks']<.8:return 'reviewed_below_target'
     if row['teacher_confirmed']==1 and eligible(row):return 'reviewed_independent_pass'
     return 'reviewed_pass_not_independent'
 
@@ -163,7 +166,10 @@ def _view(c,learner,now):
              JOIN questions q ON q.id=a.question_id LEFT JOIN reviews r ON r.attempt_id=a.id
              LEFT JOIN attempt_provenance p ON p.attempt_id=a.id WHERE a.id=? AND a.learner=?''',(v['observed_attempt'],learner)).fetchone()
             v['current_evidence_status']=_outcome(row) if row else 'unavailable'
-    state='finished' if s['ended'] is not None else 'expired' if now>=s['deadline'] else 'active'
+    # A corrupt deadline (inf/NaN/text) reads as expired with 0 remaining
+    # instead of crashing int()/comparison in the view.
+    deadline_ok=type(s['deadline']) in (int,float) and math.isfinite(s['deadline'])
+    state='finished' if s['ended'] is not None else 'expired' if not deadline_ok or now>=s['deadline'] else 'active'
     observed=_observed(c,s,current) if current and current['kind']=='practice' else None
     return {'session':{k:s[k] for k in ('id','goal','focus_type','minutes','created','deadline','ended','reason','policy')},
             'state':state,'steps':steps,'current':current if state=='active' else None,
@@ -192,7 +198,7 @@ def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
         if focus_type is not None and not c.execute('SELECT 1 FROM taxonomy_types WHERE id=?',(focus_type,)).fetchone():raise ValueError('Unknown question type')
         old=_session(c,learner)
         if old:
-            if now<old['deadline']:return _view(c,learner,now) # retry/resume; do not overwrite
+            if type(old['deadline']) in (int,float) and math.isfinite(old['deadline']) and now<old['deadline']:return _view(c,learner,now) # retry/resume; do not overwrite
             _finish(c,old['id'],now,'time_budget_reached')
         sid=uuid.uuid4().hex
         c.execute('INSERT INTO study_sessions(id,learner,goal,focus_type,minutes,created,deadline,policy) VALUES(?,?,?,?,?,?,?,?)',

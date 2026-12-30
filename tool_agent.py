@@ -37,6 +37,14 @@ class ToolStats:
 class ToolSet:
     def __init__(self,context):
         # Caller supplies the same server-scoped evidence already used by the tutor.
+        # A malformed/deeply-nested snapshot degrades to empty evidence
+        # instead of crashing the tool round (deepcopy RecursionError).
+        if not isinstance(context,dict):context={}
+        try:
+            self._load(context)
+        except (RecursionError,TypeError,AttributeError,ValueError):
+            self.rows=[];self.current_type=None;self.episodes=[];self.preferences={};self.next=None
+    def _load(self,context):
         m=context.get('learning_evidence')
         m=m if isinstance(m,dict) else {}
         rows=m.get('question_types',[])

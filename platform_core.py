@@ -2,7 +2,6 @@
 from __future__ import annotations
 import json, sqlite3, time, uuid
 from contextlib import contextmanager
-from pathlib import Path
 import mastery, learning_memory, activity, answer_formats, drafts, study_planner, teacher_knowledge, misconception_mining, adaptive_teaching
 
 @contextmanager
@@ -12,7 +11,11 @@ def db(path):
     conn.execute('PRAGMA foreign_keys=ON')
     try:
         with conn: yield conn
-    finally: conn.close()
+    finally:
+        # A close failure must not mask the committed result or the
+        # in-flight exception from the block above.
+        try:conn.close()
+        except Exception:pass
 
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, topic TEXT NOT NULL, prompt TEXT NOT NULL, rubric TEXT NOT NULL, max_marks INTEGER NOT NULL CHECK(max_marks>0), accepted TEXT NOT NULL);
@@ -27,7 +30,11 @@ def init(path, questions=None, taxonomy=None):
         from tutor import SCHEMA as TUTOR_SCHEMA
         c.executescript(SCHEMA+mastery.SCHEMA+TUTOR_SCHEMA+learning_memory.SCHEMA+activity.SCHEMA+answer_formats.SCHEMA+drafts.SCHEMA+study_planner.SCHEMA+teacher_knowledge.SCHEMA+misconception_mining.SCHEMA+adaptive_teaching.SCHEMA)
         if questions:
-            rows=json.loads(Path(questions).read_text(encoding='utf-8'))
+            # Bounded read (same 50MB cap as the pilot bundle): a FIFO or
+            # oversize operator file must not hang/OOM class creation.
+            with open(questions,'rb') as f:raw=f.read(50_000_001)
+            if len(raw)>50_000_000:raise ValueError('Questions file too large')
+            rows=json.loads(raw.decode('utf-8'))
             if not isinstance(rows,list):raise ValueError('Invalid question')
             for q in rows:
                 if not isinstance(q,dict) or not all(isinstance(q.get(k),str) and q[k].strip() for k in ('id','topic','prompt','rubric')) or type(q.get('max_marks')) is not int or q['max_marks']<1 or not isinstance(q.get('accepted_exact',[]),list) or not all(isinstance(x,str) for x in q.get('accepted_exact',[])):
