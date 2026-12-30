@@ -53,7 +53,7 @@ test('recall prompts stand alone even when the teacher selects only one card',as
     '16-43':/statement-by-statement interpreter.*compiled/,
     '16-62':/BNF.*<letter>.*<digit>.*<code>/,
     '16-66':/syntax diagram.*letter.*digit section/,
-    '16-82':/A \+ B \* C to postfix/,
+    '16-82':/A \+ B \* C in Reverse Polish Notation/,
     '17-11':/report.*public key.*read the report/,
     '17-23':/digests.*digitally signed message/,
     '17-24':/Alice signs.*Bob’s public key.*decryption.*verification/
@@ -67,6 +67,9 @@ test('recall prompts stand alone even when the teacher selects only one card',as
     assert.equal(shown.topic,raw.topic);
     assert.equal(single.front,raw.front);
   }
+  assert.equal((await get('16-62')).back,'<code> ::= <letter><letter><digit>');
+  assert.equal((await get('16-82')).back.split('\n')[0],'A B C * +');
+  assert.match((await get('15-32')).back,/many processors.*same time/);
 });
 
 test('the textbook calculation gives every parameter on the selected recall card',async()=>{
