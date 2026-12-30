@@ -51,6 +51,7 @@ window.Community=(()=>{
     alertTimer=setTimeout(()=>{toast.hidden=true;document.body.append(toast);},3600);
   }
   function errorText(e){return e.status===422&&e.message.includes('object Object')?'Check the length and content of each field, then try again.':en(e.message);}
+  const unavailable=e=>[401,403,404,410].includes(e.status);
   const sections={cards:'#flashcards',feed:'#community',badges:'#achievements',creator:'#creator',mine:'#impact',
     relay:'#relay',checkpoint:'#checkpoint'};
   function address(hash){
@@ -383,12 +384,13 @@ window.Community=(()=>{
       const activePost=silent&&pane.contains(active)?active.closest('.co-post'):null;
       const activeKey=activePost?{post:activePost.dataset.post,
         index:[...activePost.querySelectorAll('button,summary,select,input,a[href]')].indexOf(active)}:
-        silent&&active?.classList?.contains('co-stream-filter')?{filter:true}:null;
+        silent&&active?.id==='co-stream-filter'&&pane.contains(active)?{filter:true}:null;
       const anchor=silent?[...pane.querySelectorAll('.co-post')].find(p=>p.getBoundingClientRect().bottom>root.getBoundingClientRect().top):null;
       const anchorTop=anchor?.getBoundingClientRect().top;
       const expanded=new Set([...pane.querySelectorAll('.co-post details[open]')].map(n=>n.closest('.co-post').dataset.post));
       const preserve=view==='badges'&&window.ExamBadges.before(pane);
       const previous=view==='mine'&&window.WriterImpact.before(pane);
+      last='';
       pane.replaceChildren();
       if(view==='cards'){
         library(data,g);
@@ -416,7 +418,7 @@ window.Community=(()=>{
           if(match)root.scrollTop+=match.getBoundingClientRect().top-anchorTop;
         }
         if(activeKey&&document.activeElement===document.body){
-          const target=activeKey.filter?pane.querySelector('.co-stream-filter'):
+          const target=activeKey.filter?pane.querySelector('#co-stream-filter'):
             [...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===activeKey.post)
               ?.querySelectorAll('button,summary,select,input,a[href]')[activeKey.index];
           target?.focus({preventScroll:true});
@@ -424,8 +426,11 @@ window.Community=(()=>{
       }
     }catch(e){
       if(version!==epoch||root.hidden||leaving)return;
-      // A failed silent poll keeps the page being read; only a first load
-      // (or a dialog deck that must close) replaces it with the error.
+      // Only a transient failure can keep an unchanged page visible.
+      if(unavailable(e)){
+        last='';
+        if(dialog.open&&(dialog.classList.contains('co-confirm')||dialog.classList.contains('co-reference')))dialog.close();
+      }
       if(silent&&last&&!(dialog.open&&topicDeck)){message(errorText(e));return;}
       if(dialog.open&&topicDeck)dialog.close();
       last='';pane.replaceChildren();node(pane,'p','co-warn',errorText(e));
@@ -696,6 +701,8 @@ window.Community=(()=>{
       'Class average '+average.toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet';
   }
   function lockThread(t){
+    // The feed behind a discussion can contain the same restricted posts.
+    if(pane.querySelector('.co-post')){last='';pane.replaceChildren();}
     t.tools.hidden=true;
     t.feed.replaceChildren();
     node(t.feed,'p','co-sub','A mark on this question unlocks ratings and discussion.');
@@ -713,7 +720,7 @@ window.Community=(()=>{
       message('Rating saved · '+data.mine+' / 5');
     }catch(e){
       if(t!==thread||leaving)return;
-      if(e.status===403)lockThread(t);
+      if(unavailable(e))lockThread(t);
       else{paintStars(t,t.mine);message(errorText(e));}
     }finally{
       t.saving=false;t.stars.removeAttribute('aria-busy');
@@ -763,7 +770,7 @@ window.Community=(()=>{
       }
     }catch(e){
       if(!current())return;
-      if(e.status===403)return lockThread(t);
+      if(unavailable(e))return lockThread(t);
       if(t.signature)return message(errorText(e));
       t.feed.replaceChildren();
       node(t.feed,'p','co-warn',errorText(e));
@@ -789,6 +796,7 @@ window.Community=(()=>{
       if(item.previous)node(meta,'span','rv-tag','Revised');
       if(!discussion)node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
       if(item.reply_to){
+        p.dataset.replyTo=item.reply_to;
         p.classList.add('co-response');
         const context=node(p,'small','co-reply-context',item.reply_title?'Reply to “'+item.reply_title+'”':'Reply · Original comment unavailable');
         context.prepend(icon(context,'corner-down-left'));
@@ -871,19 +879,35 @@ window.Community=(()=>{
       node(scheme,'pre','',q.rubric);
     }catch(e){content.textContent=errorText(e);}
   }
-  async function mutate(btn,request,done){
+  function invalidatePost(id){
+    // A dialog close and a mutation can both request a refresh. Invalidate
+    // both snapshots before either read and remove replies quoting the post.
+    last='';
+    if(thread)thread.signature=null;
+    if(!id)return;
+    for(const host of [pane,thread?.feed]){
+      for(const post of host?.querySelectorAll('.co-post')||[]){
+        if(post.dataset.post===id||post.dataset.replyTo===id)post.remove();
+      }
+    }
+  }
+  async function mutate(btn,request,done,item,hide=false){
     const origin=thread;
     btn.disabled=true;epoch++;
     if(origin)origin.version++;
     try{
       await request();
+      invalidatePost(hide?item.id:null);
       if(origin!==thread||leaving)return;
       if(dialog.open&&dialog.contains(btn))dialog.close();
       message(done);
       if(origin)await readThread(origin,origin.offset,true);
       else await load(true);
     }catch(e){
+      // A write may have reached the server before its response was lost.
+      if(hide||unavailable(e))invalidatePost(item.id);
       if(origin!==thread||leaving)return;
+      if(unavailable(e)&&dialog.open&&dialog.contains(btn))dialog.close();
       if(dialog.contains(btn)&&dialog.open)dialog.querySelector('.co-warn').textContent=errorText(e);
       else{message(errorText(e));if(origin)readThread(origin,origin.offset,true);else await load(true);}
     }finally{btn.disabled=false;}
@@ -893,11 +917,11 @@ window.Community=(()=>{
     return mutate(e.currentTarget,async()=>{
       await action(item,type,active);
       if(type==='helpful')thanked=active?item.id:null;
-    },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type]);
+    },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type],item,type==='report'||type==='withdraw');
   }
   function review(e,item,type,reason){
     return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
-      {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type]);
+      {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type],item,['approve','remove','reject'].includes(type));
   }
   function modal(title,cls=''){
     clearDeck();
