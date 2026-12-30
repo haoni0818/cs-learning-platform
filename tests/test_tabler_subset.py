@@ -115,6 +115,16 @@ class TablerSubset(unittest.TestCase):
         self.assertLess(len(data), 1_164_622 - 500_000)
         self.assertLess(len(gzip.compress(data, 9)), int(184_832 * 0.6))
 
+    def test_bundle_has_no_dead_today_classes(self):
+        # The goals banner / guided hero / ritual card were removed from
+        # the Today renderers; their CSS must not creep back into the
+        # bundle (it pushed the gzip size over the budget above).
+        _name, data = school_assets.bundle("css")
+        for dead in (b".sp-goals", b".sp-goal-count", b".sp-goal-track",
+                     b".sp-route", b".sp-copy", b".sp-actions", b".sp-hero",
+                     b".sp-ritual", b".sp-daily-body", b".cr-banner", b".cr-node", b".cr-preview"):
+            self.assertNotIn(dead, data)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -368,11 +368,6 @@ body:has(#community:not([hidden])) #ai-status{display:none}
  .sp-stamps{max-width:none;margin:0}
  .sp-stamp{gap:4px;font-size:11px}
  .sp-stamp b{width:26px;height:26px;font-size:12px}
- .sp-today .sp-hero .sp-copy{padding-block:17px}
- .sp-today .sp-hero .sp-copy h2{margin-block:8px}
- .sp-today .sp-hero .sp-actions{margin-top:12px}
- .sp-today .sp-hero .sp-copy p{font-size:13px}
- .sp-today .sp-hero .sp-route{padding-block:13px}
 }
 
 .co-tabs .co-short{display:none}

@@ -160,3 +160,14 @@ test('Paper 3 distinguishes unavailable history from a successful empty overview
   assert.match(elements.find(e=>e.cls==='mm-track'&&e['aria-label'].startsWith('Ch 13 '))['aria-label'],
     /history unavailable/);
 });
+
+test('school Today thumbnail keeps its card against the button reset',()=>{
+  // .sp-today button (0-1-1) strips border/background/padding; the
+  // thumbnail rule must match that specificity and load after it, or
+  // the school Today card renders as bare clipped text (guest is fine).
+  const css=fs.readFileSync('web/school-ui/mastery-map.css','utf8');
+  assert.match(css,/button\.mm-thumb\{[^}]*border:1px solid/);
+  const html=fs.readFileSync('web/school.html','utf8');
+  assert.ok(html.includes('study-plan.css')&&html.includes('mastery-map.css'));
+  assert.ok(html.indexOf('study-plan.css')<html.indexOf('mastery-map.css'));
+});
