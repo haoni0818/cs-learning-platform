@@ -15,8 +15,8 @@
   microphone emoji into their accessible name.
 - Smooth scrolling ignored prefers-reduced-motion, and 14px search
   fields made iOS zoom the page on focus (other fields are 16px).
-- The production index response lacked the nosniff / no-referrer
-  headers the voice page and demo server already send.
+- The production index must send exactly one copy of each policy
+  header, including those applied globally by RequestLimits.
 - Dead CSS for removed UI (cc-tail, pf-answer-box/pf-ans-label,
   tn-retrieval, practice-group) and a code-like voice question input
   without autocapitalize="none".
@@ -121,11 +121,71 @@ class MotionAndZoomTests(unittest.TestCase):
             self.assertIn("font-size:16px", css, name)
 
 
+class ResponseHeaderTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        import httpx
+        from production_api import app
+
+        self.client = await self.enterAsyncContext(httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test", trust_env=False))
+
+    def check_headers(self, response, cache="no-store"):
+        for name, value in [
+            ("cache-control", cache), ("x-content-type-options", "nosniff"),
+            ("referrer-policy", "no-referrer"), ("x-frame-options", "DENY"),
+        ]:
+            self.assertEqual(response.headers.get_list(name), [value], name)
+
+    async def test_index_sends_nosniff_and_no_referrer(self):
+        response = await self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.check_headers(response)
+        self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+
+    async def test_only_successful_versioned_bundles_allow_public_caching(self):
+        import school_assets
+
+        for kind in ("css", "js"):
+            name, data = school_assets.bundle_cached(kind)
+            response = await self.client.get("/ui/" + name)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, data)
+            self.check_headers(response, school_assets.IMMUTABLE)
+            stale = name.replace(name.split(".")[1], "000000000000")
+            error = await self.client.get("/ui/" + stale)
+            self.assertEqual(error.status_code, 404)
+            self.check_headers(error)
+        for path in ("/ui/icons.css", "/school.js", "/health/live"):
+            response = await self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.check_headers(response)
+
+    async def test_early_rejection_keeps_the_default_policy(self):
+        result = await self.client.post("/health/live", content=b"x" * 65537)
+        self.assertEqual(result.status_code, 413)
+        self.check_headers(result)
+
+    async def test_a_filename_or_cache_header_alone_cannot_make_a_response_public(self):
+        import httpx
+        import school_assets
+        from production_api import RequestLimits, ui_asset
+        from starlette.responses import Response
+
+        async def dispatch(scope, receive, send):
+            response = Response(headers={"Cache-Control": school_assets.IMMUTABLE})
+            if scope["query_string"] == b"cookie":
+                scope["endpoint"] = ui_asset
+                response.headers["set-cookie"] = "example=1"
+            await response(scope, receive, send)
+
+        transport = httpx.ASGITransport(app=RequestLimits(dispatch))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test", trust_env=False) as client:
+            path = "/ui/" + school_assets.bundle_cached("js")[0]
+            self.check_headers(await client.get(path))
+            self.check_headers(await client.get(path + "?cookie"))
+
+
 class HeaderAndInputTests(unittest.TestCase):
-    def test_index_sends_nosniff_and_no_referrer(self):
-        api = read("production_api.py")
-        self.assertIn("'X-Content-Type-Options':'nosniff'", api)
-        self.assertIn("'Referrer-Policy':'no-referrer'", api)
 
     def test_voice_question_input_skips_autocapitalise(self):
         html = read("web", "school-voice.html")

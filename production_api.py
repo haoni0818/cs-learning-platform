@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from redis.exceptions import RedisError
+from starlette.datastructures import MutableHeaders
 
 from production_store import SCHEMA_VERSION, db_url
 from production_bank import make_bank_router, published_image_available
@@ -81,6 +82,20 @@ class RequestLimits:
     async def __call__(self,scope,receive,send):
         if scope['type']!='http':
             return await self.app(scope,receive,send)
+        async def headers(event):
+            if event['type']=='http.response.start':
+                values=MutableHeaders(scope=event)
+                # Only ui_asset can opt in, after school_assets.lookup
+                # verifies the content hash. All other responses stay private.
+                bundle=(scope.get('endpoint') is ui_asset and scope['method']=='GET'
+                        and event['status']==200 and 'set-cookie' not in values
+                        and values.getlist('cache-control')==[school_assets.IMMUTABLE])
+                if not bundle:
+                    values['cache-control']='no-store'
+                values['x-content-type-options']='nosniff'
+                values['referrer-policy']='no-referrer'
+                values['x-frame-options']='DENY'
+            await send(event)
         size=0
         max_body=8454144 if scope["method"]=="POST" and scope["path"]=="/v1/teacher/materials" else 65536
         # Trusted ASGI state set only by the disposable home preview, never a request header.
@@ -95,27 +110,18 @@ class RequestLimits:
                         return
                     size+=len(event['body'])
                     if size>max_body:
-                        return await JSONResponse({'detail':'Request too large'},413)(scope,receive,send)
+                        return await JSONResponse({'detail':'Request too large'},413)(scope,receive,headers)
                     parts.append(event['body'])
                     if not event.get('more_body'):
                         break
         except TimeoutError:
-            return await JSONResponse({'detail':'Request body timed out'},408)(scope,receive,send)
+            return await JSONResponse({'detail':'Request body timed out'},408)(scope,receive,headers)
         async def replay():
             if parts:
                 data=b''.join(parts)
                 parts.clear()
                 return {'type':'http.request','body':data,'more_body':False}
             return await receive()
-        async def headers(event):
-            if event['type']=='http.response.start':
-                # A second Cache-Control would cancel the immutable bundle
-                # policy set by the asset route; only default to no-store.
-                if not any(name.lower()==b'cache-control' for name,_ in event.get('headers',[])):
-                    event['headers'] = [(b'cache-control', b'no-store')] + list(event.get('headers',[]))
-                event['headers'] += [(b'x-content-type-options', b'nosniff'),
-                                     (b'referrer-policy',b'no-referrer'),(b'x-frame-options',b'DENY')]
-            await send(event)
         return await self.app(scope,replay,headers)
 
 def _pool_size():
@@ -285,9 +291,7 @@ async def index(request:Request):
     page=ROOT/'web'/'school.html'
     headers={'Content-Security-Policy':
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
-        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-        'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
-        'Referrer-Policy':'no-referrer'}
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}
     if getattr(request.state,'personal_workspace',False) and request.query_params.get('login')!='1':
         html=school_assets.render(page.read_text(encoding='utf8'))
         if getattr(request.state,'park_pilot',False):

@@ -1,5 +1,4 @@
 """Patrol 2026-12-30 17:25 regressions (pure guards, no student data)."""
-import ast
 import asyncio
 import os
 import sqlite3
@@ -14,21 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import migration
 import school_assets
 
-ROOT = Path(__file__).resolve().parent.parent
-
-
 class CacheControlTests(unittest.TestCase):
     """The middleware must not cancel the immutable bundle policy."""
 
-    def _middleware(self, response_headers):
-        tree = ast.parse((ROOT / "production_api.py").read_text(encoding="utf8"))
-        node = next(n for n in tree.body
-                    if isinstance(n, ast.ClassDef) and n.name == "RequestLimits")
-        namespace = {"asyncio": asyncio, "JSONResponse": object}
-        exec(compile(ast.Module(body=[node], type_ignores=[]),
-                     "production_api.py", "exec"), namespace)
+    def _middleware(self, response_headers, *, bundle=False):
+        from production_api import RequestLimits, ui_asset
 
         async def app(scope, receive, send):
+            if bundle:
+                scope["endpoint"] = ui_asset
             await send({"type": "http.response.start", "status": 200,
                         "headers": list(response_headers)})
             await send({"type": "http.response.body", "body": b""})
@@ -41,13 +34,13 @@ class CacheControlTests(unittest.TestCase):
         async def receive():
             return {"type": "http.request", "body": b"", "more_body": False}
 
-        scope = {"type": "http", "method": "GET", "path": "/ui/bundle.x.js"}
-        asyncio.run(namespace["RequestLimits"](app)(scope, receive, send))
+        scope = {"type": "http", "method": "GET", "path": "/ui/" + school_assets.bundle_cached("js")[0]}
+        asyncio.run(RequestLimits(app)(scope, receive, send))
         return sent[0]["headers"]
 
     def test_immutable_policy_is_kept(self):
         headers = self._middleware(
-            [(b"cache-control", b"public, max-age=31536000, immutable")])
+            [(b"cache-control", b"public, max-age=31536000, immutable")], bundle=True)
         cache = [v for k, v in headers if k.lower() == b"cache-control"]
         self.assertEqual(cache, [b"public, max-age=31536000, immutable"])
         self.assertIn((b"x-content-type-options", b"nosniff"), headers)
@@ -56,6 +49,11 @@ class CacheControlTests(unittest.TestCase):
         headers = self._middleware([(b"content-type", b"text/html")])
         cache = [v for k, v in headers if k.lower() == b"cache-control"]
         self.assertEqual(cache, [b"no-store"])
+
+    def test_ambiguous_policy_stays_private(self):
+        public = (b"cache-control", school_assets.IMMUTABLE.encode("ascii"))
+        headers = self._middleware([public, (b"cache-control", b"private")], bundle=True)
+        self.assertEqual([v for k, v in headers if k == b"cache-control"], [b"no-store"])
 
 
 class MigrationGuardTests(unittest.TestCase):
