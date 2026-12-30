@@ -153,6 +153,10 @@ test('Daily progress updates in place without adding credit to either goal until
   assert.ok(g11().endsWith(partial.code+' Done 1 / 3 · In progress'));
   assert.ok(!g11().includes(other.code));
   assert.doesNotMatch(g11(), /1 \/ 2/);
+  cloud.next = () => [{...partial, steps:undefined, progressUnavailable:true}];
+  await tick(90000);
+  assert.ok(g11().endsWith(partial.code+' Done Progress unavailable'));
+  cloud.next = () => [partial, other];
   partial.steps.answered = 2;
   await tick(90000);
   assert.ok(g11().includes('Daily three 0 of 1 '+partial.code+' Done 2 / 3 · In progress'));

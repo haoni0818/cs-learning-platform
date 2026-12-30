@@ -42,9 +42,9 @@ window.TeacherGoals = (() => {
       const tr = add(body, 'tr');
       add(tr, 'th', row.code).scope = 'row';
       for (const [key] of tasks) {
-        const partial = key === 'daily' && row.progress;
-        add(add(tr, 'td'), 'span', row[key] ? 'Done' : partial ? partial + ' · In progress' : 'No report',
-          row[key] ? 'goal-synced' : partial ? 'goal-started' : '');
+        const progress = key === 'daily' && window.TeacherMetrics.progressText(row);
+        add(add(tr, 'td'), 'span', row[key] ? 'Done' : progress || 'No report',
+          row[key] ? 'goal-synced' : progress && row.progress ? 'goal-started' : '');
       }
     }
     return table;

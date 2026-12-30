@@ -441,8 +441,8 @@ window.TeacherDashboard=(()=>{
       for(const [name,key] of [['Daily three','dailyDay'],['Flashcards','cardDay']]){
         const day=m.rows[0]?.[key],line=add(card,'div','td-dated');
         add(line,'strong','',name);
-        const progress=key==='dailyDay'&&m.rows[0]?.progress;
-        add(line,'span',day===m.today?'td-done':'',day===m.today?'Done today':progress?progress+' · In progress':day?'Last report · '+asDate(day):'No report');
+        const progress=key==='dailyDay'&&M.progressText(m.rows[0]);
+        add(line,'span',day===m.today?'td-done':'',day===m.today?'Done today':progress||(day?'Last report · '+asDate(day):'No report'));
       }
       return hint(card,'Student-shared completion dates. Private work stays private.');
     }
@@ -547,7 +547,7 @@ window.TeacherDashboard=(()=>{
   function dayCell(tr,value,m,progress){
     const cell=add(tr,'td');
     if(!data.goals)add(cell,'span','','Unavailable');
-    else if(progress)add(cell,'span','',progress+' · In progress');
+    else if(progress)add(cell,'span','',progress);
     else add(cell,'span',value===m.today?'td-done':value?'td-other':'td-quiet',
       value===m.today?'Done today':value?asDate(value):'No report');
   }
@@ -568,14 +568,14 @@ window.TeacherDashboard=(()=>{
         const date=r[selected+'Day'];
         add(tr,'td','',date?asDate(date):'—');
         add(tr,'td',r[selected]?'td-done':'td-quiet',!data.goals?'Unavailable':r[selected]?'Done today':
-          daily&&r.progress?r.progress+' · In progress':'No report');
+          (daily&&M.progressText(r))||'No report');
       }else{
         const latest=last?.byCode[r.code];
         const marks=list.map(w=>w.byCode[r.code]).filter(x=>x?.graded);
         add(tr,'td',latest?.graded?'td-done':latest?.submitted?'td-pending':'td-quiet',
           !latest?'—':latest.graded?latest.mark+' / '+latest.max:latest.submitted?'To mark':'Waiting');
         add(tr,'td','td-num',marks.length?pct(100*marks.reduce((a,v)=>a+v.mark/v.max,0)/marks.length):'—');
-        dayCell(tr,r.dailyDay,m,r.progress);dayCell(tr,r.cardDay,m);
+        dayCell(tr,r.dailyDay,m,M.progressText(r));dayCell(tr,r.cardDay,m);
         if(A)A.compact(add(tr,'td','ta-week-cell'),data.attendance?.byCode.get(r.code));
       }
     }
