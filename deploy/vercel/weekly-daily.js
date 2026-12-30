@@ -12,7 +12,12 @@ window.WeeklyDaily=(()=>{
     return planned?[1,10].includes(planned.chapter):[1,11].includes(state.chapter||1);
   }
   function recent(state,id,indices,after,today){
-    const seen=new Set([state.recent?.[id],...window.GuestRecall.wins(state,id)]);
+    const recall=window.GuestRecall,wins=recall.wins(state,id);
+    // The signed-number transfer is an 8-bit operation. In the other
+    // banks only the allowlisted variants test this particular task.
+    if(id<24?recall.mastered(state,id,indices[0]):
+       wins.length===recall.target&&wins.every(i=>indices.includes(i)))return [];
+    const seen=new Set([state.recent?.[id],...wins]);
     for(let d=Math.max(today-6,after);d<today;d++){
       if(!state.days.includes(d))continue;
       const rows=state.logs?.[d];
@@ -59,7 +64,7 @@ window.WeeklyDaily=(()=>{
     for(const row of fresh){
       for(const {id,indices} of bank.targets(course,row.key)){
         const items=topics[topic(id)]?.skills[id%4]?.items;
-        if(!items||!free(id)||!net.inChapter(scope,topic(id))||window.GuestRecall.mastered(state,id)||
+        if(!items||!free(id)||!net.inChapter(scope,topic(id))||
             state.reviews?.[id]?.due!=null||
             (Number.isInteger(held)&&window.GoalCard.cardsFor(id).includes(held)))continue;
         if(planned?.weekPoints?.includes(id)&&!lesson.includes(id))continue;
