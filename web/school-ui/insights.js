@@ -135,8 +135,21 @@ window.Insights=(()=>{
       if(tab==='verification'&&(first||!soft))loadQueue();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
+      if(soft&&report){
+        // A transient poll failure must not blank a report the teacher is
+        // reading; keep it and flag it stale until the next good refresh.
+        if(!body.querySelector('.ix-stale')){
+          const stale=document.createElement('p');stale.className='ix-error ix-stale';
+          stale.textContent='Refresh failed — showing the last loaded records.';
+          body.prepend(stale);
+        }
+        return;
+      }
+      const hadFocus=body.contains(document.activeElement);
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
-      node(body,'p','ix-error',failure(e));btn(body,'Retry',()=>load(),'ix-quiet','refresh');
+      node(body,'p','ix-error',failure(e));
+      const retry=btn(body,'Retry',()=>load(),'ix-quiet','refresh');
+      if(hadFocus&&document.activeElement===document.body)retry.focus({preventScroll:true});
     }
   }
   function clearBrief(){
@@ -188,9 +201,19 @@ window.Insights=(()=>{
       briefSignature=signature;
     }catch(e){
       if(!active())return;
-      briefSignature='';window.DailyBrief.reset();briefHost.replaceChildren();
+      if(briefSignature){
+        if(!briefHost.querySelector('.ix-stale')){
+          const stale=document.createElement('p');stale.className='ix-error ix-stale';
+          stale.textContent='Refresh failed — showing the last loaded practice.';
+          briefHost.prepend(stale);
+        }
+        return;
+      }
+      const hadFocus=briefHost.contains(document.activeElement);
+      window.DailyBrief.reset();briefHost.replaceChildren();
       node(briefHost,'p','ix-error',failure(e));
-      btn(briefHost,'Try again',()=>load(),'ix-quiet','refresh');
+      const retry=btn(briefHost,'Try again',()=>load(),'ix-quiet','refresh');
+      if(hadFocus&&document.activeElement===document.body)retry.focus({preventScroll:true});
     }
   }
   function rememberSection(){

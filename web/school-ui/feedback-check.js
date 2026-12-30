@@ -62,8 +62,10 @@ window.FeedbackCheck=(()=>{
         if(e.status===409)syncRows();
         return;
       }
+      const hadFocus=s.box.contains(document.activeElement);
       s.box.replaceChildren();
       const retry=add(s.box,'summary','fc-title','Could not load practice. Try again');
+      if(hadFocus&&document.activeElement===document.body)retry.focus({preventScroll:true});
       retry.onclick=event=>{
         event.preventDefault();
         if(s.reading)return;

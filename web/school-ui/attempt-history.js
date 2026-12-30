@@ -241,6 +241,7 @@ window.AttemptHistory=(()=>{
       el('answer-new').textContent='Retry';
       el('answer-new').hidden=false;
       el('answer-new').onclick=()=>openQuestion(id,attempt,mode);
+      if(document.activeElement===document.body||document.activeElement.hidden)el('answer-new').focus({preventScroll:true});
     }
   }
   function latest(){openQuestion(current,null,'new');}

@@ -144,7 +144,12 @@ class Practice:
             row = db.execute('SELECT stamp,result,day FROM feedback WHERE owner=? AND q=? AND action=?',
                              (owner, qid, kind)).fetchone()
             if action == 'last' or row and (row[0] == stamp or kind == 'hint' and row[2] == day):
-                return None, json.loads(row[1]) if row else None
+                if not row:
+                    return None, None
+                try:
+                    return None, json.loads(row[1])
+                except ValueError:
+                    pass  # Corrupt cached feedback: treat as a miss.
             if db.execute('SELECT 1 FROM ledger WHERE owner=? AND until>?', (owner,now)).fetchone():
                 raise AssistError('busy')
             if db.execute('SELECT COUNT(*) FROM ledger WHERE until>?', (now,)).fetchone()[0] >= 5:
@@ -186,9 +191,17 @@ class Practice:
             published = json.dumps(result, ensure_ascii=False, allow_nan=False)
             return result
         finally:
-            with self.locked() as db:
-                changed = db.execute('UPDATE ledger SET until=0,cost=? WHERE id=? AND until>?',
-                                     (cost, ticket, self.now())).rowcount
-                if changed and published:
-                    db.execute('INSERT OR REPLACE INTO feedback VALUES(?,?,?,?,?,?)',
-                               (owner, qid, action, day, stamp, published))
+            try:
+                self._settle(cost, ticket, published, owner, qid, action, day, stamp)
+            except sqlite3.Error:
+                # Cleanup must not mask the grading result or the original
+                # error; the ledger row expires on its own (until=now+150).
+                pass
+
+    def _settle(self, cost, ticket, published, owner, qid, action, day, stamp):
+        with self.locked() as db:
+            changed = db.execute('UPDATE ledger SET until=0,cost=? WHERE id=? AND until>?',
+                                 (cost, ticket, self.now())).rowcount
+            if changed and published:
+                db.execute('INSERT OR REPLACE INTO feedback VALUES(?,?,?,?,?,?)',
+                           (owner, qid, action, day, stamp, published))

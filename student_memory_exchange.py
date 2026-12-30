@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -94,7 +94,8 @@ def validate(event):
         raise EvidenceError("Invalid observation date") from None
     _require(event["observed_on"] == observed.isoformat() and observed >= date(2000, 1, 1),
              "Invalid observation date")
-    _require((observed - date.today()).days <= 1, "Observation date is in the future")
+    today = datetime.now(timezone(timedelta(hours=8))).date()
+    _require((observed - today).days <= 1, "Observation date is in the future")
 
 
 def project_examiner(result, *, record_id, learner_id, revision, observed_on, quality,

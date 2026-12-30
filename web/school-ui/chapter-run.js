@@ -91,8 +91,10 @@ window.ChapterRun=(()=>{
   function meter(p,num,total){
     const m=box(p,'cr-meter');m.setAttribute('role','progressbar');
     m.setAttribute('aria-label','Questions passed');m.setAttribute('aria-valuemin','0');
-    m.setAttribute('aria-valuemax',total);m.setAttribute('aria-valuenow',num);
-    const fill=node(m,'i');fill.style.width=(num/total*100)+'%';
+    const max=Number.isFinite(total)&&total>0?total:1;
+    const now=Number.isFinite(num)?Math.min(max,Math.max(0,num)):0;
+    m.setAttribute('aria-valuemax',max);m.setAttribute('aria-valuenow',now);
+    const fill=node(m,'i');fill.style.width=(now/max*100)+'%';
   }
   function flag(p,symbol,caption){
     const l=box(p,'cr-kicker');icon(l,symbol);l.append(caption);return l;
@@ -237,7 +239,7 @@ window.ChapterRun=(()=>{
           icon(go,'arrow-right');go.focus({preventScroll:true});
           if(r.correct){
             window.StudyPlan.checkin();
-            bar.querySelector('.cr-meter i').style.width=((q.step+1)/g.count*100)+'%';
+            bar.querySelector('.cr-meter i').style.width=(Math.min(1,Math.max(0,(q.step+1)/Math.max(1,g.count||1)))*100)+'%';
             bar.querySelector('.cr-meter').setAttribute('aria-valuenow',q.step+1);
           }
         }else{

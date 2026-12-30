@@ -313,8 +313,10 @@ window.Reviews = (() => {
     confirm.onclick=()=>{
       if(score.disabled||view.submitted)return;
       view.changed=false;
+      const hadFocus=notice.contains(document.activeElement);
       notice.hidden=true;
       button.disabled=false;
+      if(hadFocus&&(document.activeElement===document.body||notice.contains(document.activeElement)))button.focus({preventScroll:true});
       status.textContent='';
       view.parts?.lock(false);
       updateLabel(view);

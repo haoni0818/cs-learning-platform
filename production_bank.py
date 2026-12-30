@@ -3,7 +3,6 @@ import json
 import os
 import re
 import sqlite3
-from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -80,15 +79,36 @@ def require_question_id(question_id):
         raise HTTPException(404, "Unknown question")
 
 
-@lru_cache(maxsize=1)
+_SCREENSHOT_CACHE = None
+
+
 def screenshot_reviews():
+    global _SCREENSHOT_CACHE
+    if _SCREENSHOT_CACHE is None:
+        loaded = _load_screenshot_reviews()
+        if loaded is not None:
+            _SCREENSHOT_CACHE = loaded
+            return loaded
+        return {}
+    return _SCREENSHOT_CACHE
+
+
+def _clear_screenshot_cache():
+    global _SCREENSHOT_CACHE
+    _SCREENSHOT_CACHE = None
+
+
+screenshot_reviews.cache_clear = _clear_screenshot_cache
+
+
+def _load_screenshot_reviews():
     path = Path(__file__).parent / "bank_data" / "practice_screenshots_v1.json"
     try:
         data = json.loads(path.read_text(encoding="utf8"))
     except (OSError, ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
-        return {}
+        return None
     # A malformed entry stays present with empty fields so callers fail
     # closed (fingerprint mismatch) instead of crashing or falling through
     # to an unreviewed image.

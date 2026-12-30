@@ -100,8 +100,13 @@ window.DailyHistory=(()=>{
         add(b,'strong','',date(d.day));
       }
       function bounds(){
+        const stranded=[prev,next].includes(document.activeElement)?document.activeElement:null;
         prev.disabled=list.scrollLeft<=1;
         next.disabled=list.scrollWidth-list.clientWidth-list.scrollLeft<=1;
+        if(stranded&&stranded.disabled&&(document.activeElement===document.body||document.activeElement===stranded)){
+          const landing=[stranded===prev?next:prev,list.querySelector('[aria-pressed=true]')].find(n=>n&&!n.disabled);
+          landing?.focus({preventScroll:true});
+        }
       }
       list.onscroll=bounds;
       observer=new ResizeObserver(bounds);observer.observe(list);
