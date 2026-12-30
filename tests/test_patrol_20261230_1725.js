@@ -58,7 +58,7 @@ test('notes self-check attempts survive switching section', () => {
   assert.match(notes, /const attempts=new Map\(\);/);
   assert.match(notes, /input\.value=attempts\.get\(id\)\?\.attempt\|\|'';/);
   assert.match(notes, /attempts\.set\(id,\{attempt:input\.value,answer\}\);/);
-  assert.match(notes, /const savedAnswer=attempts\.get\(id\)\?\.answer;/);
+  assert.match(notes, /function refresh\(\)\{\s+const answer=attempts\.get\(id\)\?\.answer;/);
 });
 
 test('one damaged desk note does not lock away every note', () => {
