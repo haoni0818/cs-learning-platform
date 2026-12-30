@@ -13,6 +13,20 @@ SAMPLE = {'chapter': 15, 'sections': [{'number': 1, 'cards': [
 
 
 class NotesIsolation(unittest.TestCase):
+    def test_reveal_allows_one_character_but_not_whitespace(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        router = notes.routes(lambda: None, AsyncMock())
+        reveal = next(route.endpoint for route in router.routes if route.name == 'reveal')
+        with patch.object(notes, 'load', return_value=SAMPLE):
+            for card_id, attempt in [('ch15-s1-1', ' A '), ('check-1-1', '0')]:
+                body = notes.Reveal(card_id=card_id, attempt=attempt)
+                result = asyncio.run(reveal(15, body, None, None))
+                self.assertEqual(result['answer'], notes.answer_for(SAMPLE, card_id))
+            with self.assertRaises(notes.HTTPException) as error:
+                asyncio.run(reveal(15, notes.Reveal(card_id='check-1-1', attempt=' \t'), None, None))
+            self.assertEqual(error.exception.status_code, 422)
+
     def test_public_strips_cn_and_answers(self):
         out = notes.public(SAMPLE)
         card = out['sections'][0]['cards'][0]
@@ -90,6 +104,18 @@ class Importer(unittest.TestCase):
             para('because A covers A.B.'),
             para('Q2. State De Morgan'),
             para('Answer: ________________'),
+            para('__________'),
+            para('Q3. Simplify A + A'),
+            para('Answer:'),
+            para(''),
+            para('__________'),
+            para('A'),
+            para('by idempotence.'),
+            para('Q4) Output when A is false?'),
+            para('Answer:'),
+            para('0'),
+            para('WORKED EXAMPLE'),
+            para('Another example.'),
         ])
         with tempfile.TemporaryDirectory() as tmp:
             docx = Path(tmp) / 'ch15.docx'
@@ -104,3 +130,7 @@ class Importer(unittest.TestCase):
         self.assertEqual(checks[0]['answer'],
                          'A, by absorption because A covers A.B.')
         self.assertEqual(checks[1]['answer'], '')
+        self.assertEqual(notes.answer_for(data, 'check-1-3'), 'A by idempotence.')
+        self.assertEqual(notes.answer_for(data, 'check-1-4'), '0')
+        self.assertEqual(data['sections'][0]['examples'], ['Another example.'])
+        self.assertNotIn('idempotence', json.dumps(notes.public(data)))

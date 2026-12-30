@@ -614,7 +614,7 @@ window.Insights=(()=>{
   function detail(g,right,focus=null){
     right.replaceChildren();
     const src=g.raw;
-    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' marks':'Student details');
+    node(right,'span','ix-kicker',src.question_id?'PAPER '+(src.question_id.split('_')[2]?.[0]||'?')+'  /  '+src.max_marks+' marks':'Student details');
     node(right,'h3','',g.title);
     if(src.question_id){
       node(right,'p','ix-sub',en(src.topic));
@@ -859,7 +859,7 @@ window.Insights=(()=>{
     const focusFilter=dropdown('ix-focus-filter','Revision topic');
     const series=dropdown('ix-series','Select paper');
     for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'All papers',String(i)));
-    const search=node(filters,'input','ix-select');search.type='search';
+    const search=node(filters,'input','ix-select');search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='none';search.enterKeyHint='search';
     search.placeholder='Year, topic or ID';search.setAttribute('aria-label','Filter questions');
     function availableTopics(){
       focusFilter.replaceChildren(new Option('All topics',''));

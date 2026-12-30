@@ -62,7 +62,7 @@ window.Revision=(()=>{
     const field=section(dialog,'quick-field');
     icon(field,'search');
     const input=node(field,'input','');
-    input.type='search'; input.placeholder='Search by chapter, year, question or keyword';input.autocomplete='off';
+    input.type='search'; input.placeholder='Search by chapter, year, question or keyword';input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.setAttribute('aria-label','Search the question bank');
     button(field,'Close',()=>dialog.close(),'quick-close');
     const summary=node(dialog,'p','','quick-info');
@@ -84,7 +84,7 @@ window.Revision=(()=>{
     }
     input.oninput=populate;
     dialog.onkeydown=ev=>{
-      if (ev.key==='Enter' && ev.target===input){ev.preventDefault();list.firstElementChild?.click();}
+      if (ev.key==='Enter' && !ev.isComposing && ev.target===input){ev.preventDefault();list.firstElementChild?.click();}
       if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
       ev.preventDefault();
       const all=[input,...list.children],at=all.indexOf(ev.target);
@@ -250,7 +250,7 @@ window.Revision=(()=>{
     input.id='rv-answer';
     input.required=true;
     input.maxLength=48;
-    input.autocomplete='off';
+    input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';input.enterKeyHint='done';
     input.setAttribute('aria-label','Your answer · '+q.unit);
     input.placeholder='Enter your answer';
     node(form,'span',q.unit,'rv-unit');
@@ -275,7 +275,7 @@ window.Revision=(()=>{
         last=null;
         markProgress();
         msg.classList.toggle('correct',result.correct);
-        msg.textContent=(result.correct?'Correct.':'Try again.')+result.feedback;
+        msg.textContent=(result.correct?'Correct.':'Try again.')+(result.feedback?' '+result.feedback:'');
         const nextLevel=result.understanding?.chapters?.[0]?.percent;
         if(result.correct && nextLevel>previousLevel){
           const reward=node(msg,'span','Chapter 1 · '+previousLevel+'% → '+nextLevel+'%','progress-reward');
@@ -617,7 +617,7 @@ window.Revision=(()=>{
         const identity=section(r,'roster-name');
         node(identity,'strong',displayName(row.name));
         node(identity,'small',row.registered?'Registered · '+row.username:'Not registered');
-        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB'));
+        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
         const study=section(r,'roster-score');
         const u=row.understanding;
         const label=node(study,'strong','Paper 1');

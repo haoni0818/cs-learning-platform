@@ -5,13 +5,18 @@
 // only after attempting), then practice. Data comes from the
 // authenticated school API only; nothing here ships to guests.
 window.TopicNotes=(()=>{
-  function render(host,data,{add,button,api,onPractice,onBack,stateLabel,syllabus}={}){
+  function render(host,data,{add,button,api,onPractice,onBack,stateLabel,syllabus,topics,initialTopic}={}){
+    const normalized=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+    const exact=section=>topics?.filter(t=>t.label&&normalized(t.label)===normalized(section.title))||[];
     const wrap=add(host,'div','topic-notes');
     const back=button(wrap,'‹ Mastery map','tn-back',()=>onBack&&onBack());
     back.setAttribute('aria-label','Back to mastery map');
     add(wrap,'h2','','Chapter '+data.chapter+' notes');
     add(wrap,'p','tn-status','Review in progress — teacher-confirmed revisions');
     const chips=add(wrap,'div','tn-chips');
+    // Keep self-check attempts (and revealed answers) when the learner
+    // switches section and comes back; show() rebuilds the page DOM.
+    const attempts=new Map();
     const page=add(wrap,'div','tn-page');
     const chipButtons=data.sections.map(section=>{
       const chip=button(chips,section.number+'. '+section.title,'tn-chip',
@@ -26,10 +31,29 @@ window.TopicNotes=(()=>{
       // 1. Must-know card + direct practice.
       const head=add(page,'div','tn-head');
       add(head,'h3','',section.number+'. '+section.title);
+      const matches=exact(section);
+      const target=matches.length===1?matches[0]:undefined;
+      const status=topics?target?.state:(section.syllabus===syllabus?stateLabel:'');
       add(head,'p','tn-focus',section.syllabus+(section.focus?' · '+section.focus:'')+
-        (stateLabel?' · '+stateLabel:''));
-      const practice=button(head,'Practise this topic ›','tn-practice',
-        ()=>onPractice&&onPractice(section));
+        (status?' · '+status:''));
+      function practise(parent){
+        if(!topics||target){
+          button(parent,'Practise this topic ›','tn-practice',()=>onPractice?.(section,target?.id));
+          return;
+        }
+        // One notes section can cover several revision topics. Never
+        // silently send a learner back to the chip they originally opened.
+        const select=add(parent,'select','form-select');
+        select.setAttribute('aria-label','Practice topic for '+section.title);
+        add(select,'option','','Choose a practice topic').value='';
+        for(const topic of topics)add(select,'option','',topic.label).value=topic.id;
+        const go=button(parent,'Start practice ›','tn-practice',()=>{
+          if(topics.some(t=>t.id===select.value))onPractice?.(section,select.value);
+        });
+        go.disabled=true;
+        select.onchange=()=>{go.disabled=!select.value;};
+      }
+      practise(head);
       const must=add(page,'section','tn-must');
       add(must,'h4','','⭐ Must know');
       const list=add(must,'ol','tn-must-list');
@@ -53,9 +77,10 @@ window.TopicNotes=(()=>{
           const answers=block.rows[0]?.[1]==='Model answer';
           const host=answers?newFold('Model answers — try the questions first'):current;
           const table=add(host,'table','tn-table');
+          const head=add(table,'thead'),body=add(table,'tbody');
           block.rows.forEach((row,i)=>{
-            const tr=add(table,'tr','');
-            row.forEach(cell=>add(tr,i?'td':'th','',cell));
+            const tr=add(i?body:head,'tr','');
+            row.forEach(cell=>{const c=add(tr,i?'td':'th','',cell);if(!i)c.scope='col';});
           });
         }else add(current,'p','',block.text);
       }
@@ -77,31 +102,38 @@ window.TopicNotes=(()=>{
         add(item,'p','',question);
         if(example)add(item,'p','tn-example',example);
         const input=add(item,'textarea','tn-attempt');
+        input.maxLength=4000;input.autocomplete='off';
+        input.value=attempts.get(id)?.attempt||'';
+        input.oninput=()=>attempts.set(id,{...attempts.get(id),attempt:input.value});
         input.placeholder='Write your answer first…';
         input.setAttribute('aria-label','Your answer to: '+question);
         const reveal=button(item,'Show answer','tn-reveal',async()=>{
-          if(input.value.trim().length<2){input.focus();
+          if(!input.value.trim()){input.focus();
             input.placeholder='Write something first — even a guess.';return;}
           reveal.disabled=true;
           try{
             const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
               {card_id:id,attempt:input.value.trim()});
-            add(item,'p','tn-answer',result.answer||
+            const answer=result.answer||
               'No model answer for this check yet — compare your attempt '+
-              'with the must-know card and explanation above.');
+              'with the must-know card and explanation above.';
+            attempts.set(id,{attempt:input.value,answer});
+            add(item,'p','tn-answer',answer);
             reveal.remove();
           }catch{reveal.disabled=false;reveal.textContent='Try again';}
         });
+        const savedAnswer=attempts.get(id)?.answer;
+        if(savedAnswer){add(item,'p','tn-answer',savedAnswer);reveal.remove();}
       };
       for(const card of section.cards)selfCheck(card.question,card.id,card.example);
       section.checks.forEach((row,i)=>
         selfCheck(row.question,'check-'+section.number+'-'+(i+1)));
       // 4. Practice entry at the foot, same as the head button.
-      button(page,'Practise this topic ›','tn-practice',
-        ()=>onPractice&&onPractice(section));
+      if(!topics||target)practise(page);
       page.scrollIntoView({block:'start'});
     }
-    const start=data.sections.find(s=>s.syllabus===syllabus)||data.sections[0];
+    const start=data.sections.find(s=>initialTopic&&exact(s).some(t=>t.id===initialTopic))||
+      data.sections.find(s=>syllabus&&s.syllabus===syllabus)||data.sections[0];
     if(start)show(start);
     return {show};
   }

@@ -129,7 +129,7 @@ window.StudyMap=(()=>{
     next.disabled=!chapters().includes(chapter+1);next.setAttribute('aria-label','Next chapter');
     const search=box(tools,'sm-search');
     icon(search,'search');
-    const find=add(search,'input','');find.type='search';find.placeholder='Find topics, e.g. SQL';
+    const find=add(search,'input','');find.type='search';find.placeholder='Find topics, e.g. SQL';find.autocomplete='off';find.spellcheck=false;find.autocapitalize='none';find.enterKeyHint='search';
     find.setAttribute('aria-label','Search topics');
     const results=box(search,'sm-results');results.hidden=true;
     find.oninput=()=>{
@@ -137,7 +137,7 @@ window.StudyMap=(()=>{
       results.replaceChildren();results.hidden=!term;
       if(!term)return;
       for(const row of data.topics){
-        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)).toLowerCase().includes(term))continue;
+        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)).normalize('NFKC').toLowerCase().includes(term))continue;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
@@ -170,7 +170,7 @@ window.StudyMap=(()=>{
       const desc=box(b,'sm-desc');
       add(desc,'strong','',title(t.topic));
       add(desc,'span','',t.status==='new'?t.questions.length+' exam questions':
-        t.status==='scheduled'?until(t.review.due_on)+'Review':status[t.status]);
+        t.status==='scheduled'?until(t.review.due_on)+' · Review':status[t.status]);
       if(current)icon(b,'chevron-right');
     });
     rail.onkeydown=e=>{
@@ -281,7 +281,8 @@ window.StudyMap=(()=>{
     const reset=button(h,'All '+all.length,()=>choose('all'),'sm-link');reset.setAttribute('aria-pressed',String(scope==='all'));
     const days=box(wrap,'sm-week');
     for(let i=0;i<7;i++){
-      const d=new Date(Date.parse(data.day)+i*86400000);
+      const base=Number.isFinite(Date.parse(data.day))?Date.parse(data.day):Math.floor(Date.now()/86400000)*86400000;
+      const d=new Date(base+i*86400000);
       const amount=all.filter(t=>i===0?time(t.review.due_on)<=0:time(t.review.due_on)===i).length;
       const b=button(days,'',()=>choose(i),'sm-date');
       add(b,'span','',i?''+'SMTWTFS'[d.getUTCDay()]:'Today');

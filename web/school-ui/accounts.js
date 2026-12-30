@@ -129,7 +129,8 @@ window.Accounts = (() => {
         }
       }
       clear();
-      await enterWorkspace(who);
+      try { await enterWorkspace(who); }
+      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
     });
     mode();
     if (invited) {
@@ -151,7 +152,11 @@ window.Accounts = (() => {
     catch (err) {
       if (![401,403].includes(err.status)) error.textContent=authError(err,false,false);
     }
-    if (who) { clear(); await enterWorkspace(who); }
+    if (who) {
+      clear();
+      try { await enterWorkspace(who); }
+      catch { lock(false); error.textContent='Signed in, but the workspace did not load. Please try again.'; }
+    }
     else lock(false);
   }
 
@@ -164,7 +169,7 @@ window.Accounts = (() => {
     meta.className='invite-meta';
     text(meta,'strong','Share only with this student');
     const expiry=new Date(result.expires_at);
-    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}));
+    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
     if(!Number.isNaN(expiry.getTime()))expiryTime.dateTime=expiry.toISOString();
     const status=text(panel,'p','');
     status.setAttribute('role','status');

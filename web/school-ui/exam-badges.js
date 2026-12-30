@@ -32,7 +32,7 @@ window.ExamBadges=(()=>{
   function labelFor(t){
     if(t.stage==='pending')return 'Awaiting mark';
     if(t.stage==='retry')return 'Correction needed';
-    if(t.level)return 'Earned'+medals[t.level-1];
+    if(t.level)return 'Earned · '+medals[t.level-1];
     if(t.missing_parts)return 'Missing part marks';
     return 'Not yet';
   }
@@ -197,7 +197,7 @@ window.ExamBadges=(()=>{
     const panel=box(root,'eb-panel');
     const bar=box(panel,'eb-bar');
     const search=add(bar,'label','eb-search');icon(search,'search');
-    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=term;
+    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=term;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.placeholder='Search topics, e.g. FIFO or SQL';input.setAttribute('aria-label','Search exam badges by topic');
     const select=add(bar,'select','eb-select');select.setAttribute('aria-label','Choose a topic');
     const reset=button(bar,'co-link eb-reset','Suggested',()=>{choose();input.value='';update();});

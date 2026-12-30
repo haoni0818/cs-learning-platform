@@ -32,7 +32,7 @@ window.CardTrail=(()=>{
       const b=button(copy,'co-dark',()=>start('next',null,null,null,params.chapter));
       icon(b,'bolt');b.append(verbs[n.kind]+' · '+n.count+(n.count===1?' card':' cards'));
     }
-    const img=add(wrap,'img');img.src='/ui/trek.svg';img.alt='';
+    const img=add(wrap,'img');img.src='/ui/trek.svg';img.alt='';img.width=354;img.height=263;
     };redraw();
   }
   function shared(p,g,start){
@@ -58,7 +58,7 @@ window.CardTrail=(()=>{
     add(intro,'h2','',chapters.some(n=>n>12)?'AS and A2 flashcards':'AS flashcards');
     add(intro,'span','co-sub',g.topics.length+' topics · '+s.total+' cards · '+s.known+' recalled · '+s.retained+' retained');
     const search=add(bar,'label','cp-search');icon(search,'search');
-    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;
+    const input=add(search,'input');input.type='search';input.maxLength=60;input.value=params.term;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.placeholder='Search topics, e.g. FIFO or SQL';input.setAttribute('aria-label','Search cards in all chapters');
     const layout=box(p,'cp-layout');
     const nav=add(layout,'nav','cp-nav');nav.setAttribute('aria-label','Flashcard chapters');

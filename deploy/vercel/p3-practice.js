@@ -219,7 +219,7 @@ window.P3Practice = (() => {
     };
     if(row.op){
      input=put(info,'input');input.type='text';input.inputMode='decimal';input.value=w.rpn||'';input.placeholder='Value';input.setAttribute('aria-label','Value to push');
-     input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter')advance()};
+     input.oninput=()=>{w.rpn=input.value;};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)advance()};
     }
     let controls=div(info,'flex wrap');btn(controls,row.op?'Check & push':'Push  →',()=>advance(),'primary');
     if(row.op)btn(controls,'Show step',()=>advance(true),'link');
@@ -229,7 +229,7 @@ window.P3Practice = (() => {
    paint();
   }
   function normalized(s,k){
-   s=s.trim().replaceAll('−','-').replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
+   s=s.trim().replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replaceAll('−','-').replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
    if(['srt','rr','qkd'].includes(k))s=s.replace(/[→,，;、>\-]/g,'');
    if(k==='kmap'||k==='krow')s=s.replace(/^f=/,'').replaceAll('*','.').replace(/\(([bc]\.?[bc])\)/g,'$1');
    return s;
@@ -305,7 +305,7 @@ window.P3Practice = (() => {
      inp.spellcheck=false;inp.maxLength=220;inp.placeholder='…';
      if(v==='bits'&&['Mantissa','Exponent'].includes(label))window.ExamLayout.input(inp,expected.length);
      inp.oninput=()=>{w.values[j]=inp.value;save()};
-     inp.onkeydown=ev=>{if(ev.key==='Enter')check()};
+     inp.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.isComposing)check()};
      markList.push(inp);
     });
    }else if(!['truth','rpn'].includes(v)){

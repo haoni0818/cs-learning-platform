@@ -86,6 +86,8 @@ LEFT JOIN published p ON t.topic=p.topic CROSS JOIN gates g ORDER BY t.pos
 async def _snapshot(db, tenant, subject, allowed, day):
     start, end, chapter = week(day)
     rows = await db.fetch(PROGRESS, tenant, allowed, subject, CHAPTER_TOPICS[chapter], start, day)
+    if not rows:
+        raise HTTPException(403, "Class relay unavailable for this account.")
     signals = rows[0]
     if not signals["permitted"]:
         raise HTTPException(403, "Class relay unavailable for this account.")
