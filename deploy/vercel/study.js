@@ -1831,7 +1831,7 @@
         if(candidate)homeworkBySource.set(source,candidate);
         else homeworkBySource.delete(source);
         const sig=JSON.stringify(openHomework()
-          .map(c=>[c.id,c.title,c.cta]));
+          .map(c=>[c.kind,c.id,c.title,c.cta,c.reason]));
         if(sig===homeworkSig||!mainCard?.isConnected)return;
         homeworkSig=sig;
         renderMain();
