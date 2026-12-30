@@ -34,7 +34,7 @@ window.TimedPaper=(()=>{
     el.setAttribute('aria-label','Timed practice');
     const viewport=window.visualViewport;
     let model,index=0,field,flagged=false,flagButton,saveLabel,warning,timer,pop,scan,scanURL;
-    let delay,clock,writing,locked=false,verify=false,deadline=0,changedAt=0;
+    let delay,clock,writing,locked=false,verify=false,checking=null,deadline=0,changedAt=0;
     let page=0,waiting=false,retry=null;
     const live=()=>current===reset&&el.open&&!leaving;
     const active=()=>model?.status==='active';
@@ -359,7 +359,15 @@ window.TimedPaper=(()=>{
       button(warning,'tp-quiet tp-control','Retry',repeat||(()=>navigate(()=>{})),'refresh');
       saved();
     }
-    async function screenCheck(){
+    function screenCheck(){
+      // Join an in-flight expiry check instead of running a second one:
+      // two concurrent checks could close the conflict comparison and
+      // discard the student's unsaved text.
+      if(checking)return checking;
+      checking=screenCheckRun();
+      return checking.finally(()=>{checking=null;});
+    }
+    async function screenCheckRun(){
       // The server decides when time is up. A local countdown never submits a paper.
       verify=true;clearTimeout(delay);controls();saved();
       let latest;

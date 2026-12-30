@@ -227,15 +227,18 @@ async function list() {
   const all=[];
   const seen=new Set();
   let cursor='';
-  do {
+  // Bound the walk: unique-but-endless cursors (or empty pages that still
+  // carry a next cursor) must not page forever and block navigation.
+  for (let pages=0; pages<100; pages++) {
     const page=await api('/v1/questions?'+new URLSearchParams({after:cursor,limit:'100'}));
-    if (!page||typeof page!=='object'||!Array.isArray(page.items)) break;
+    if (!page||typeof page!=='object'||!Array.isArray(page.items)||!page.items.length) break;
     all.push(...page.items);
     // A repeated cursor would page forever (and duplicate the bank);
     // stop instead of looping on a malformed next value.
     cursor=typeof page.next==='string'&&page.next&&!seen.has(page.next)?page.next:'';
     seen.add(cursor);
-  } while (cursor && !leaving);
+    if (!cursor || leaving) break;
+  }
   if (!all.length) inform('No practice available yet.');
   return all;
 }
@@ -628,7 +631,7 @@ async function enterWorkspace(who) {
   if (personal && role==='student') el('role-name').textContent='Student';
   if (role==='teacher') {
     el('staff').hidden=false;
-    window.SchoolCatalog.mount(api,path=>fetch(path,{headers:authHeaders(),cache:'no-store'}));
+    window.SchoolCatalog.mount(api,path=>fetch(path,{headers:authHeaders(),cache:'no-store',signal:AbortSignal.timeout(35000)}));
     window.addEventListener('hashchange',()=>{
       if (leaving || role!=='teacher') return;
       if (location.hash==='#materials') el('materials-link')?.click();

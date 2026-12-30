@@ -19,7 +19,8 @@ window.ClassRelay=(()=>{
   // this page and does not use an identifier or any personal history.
   const pick=crypto.getRandomValues(new Uint16Array(1))[0];
   function pickTopic(pool,lesson){
-    const similar=pool.filter(t=>lesson?.cards?.some(c=>c.topic===t.topic));
+    const cards=Array.isArray(lesson?.cards)?lesson.cards:[];
+    const similar=pool.filter(t=>cards.some(c=>c&&c.topic===t.topic));
     const options=similar.length?similar:pool;
     return options[pick%options.length].topic;
   }
@@ -59,7 +60,19 @@ window.ClassRelay=(()=>{
     add(line,'strong','',title);add(line,'small','',done?'Earned':'Locked');
     add(copy,'span','',desc);
   }
+  const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
   function draw(p,d,teacher,actions){
+    // A malformed relay payload must degrade to an empty board, not crash
+    // the whole Community page.
+    d=d&&typeof d==='object'?d:{};
+    d={...d,chapter:Number.isInteger(d.chapter)&&d.chapter>=1&&d.chapter<=12?d.chapter:1,
+      team:d.team&&typeof d.team==='object'?d.team:{},
+      topics:(Array.isArray(d.topics)?d.topics:[]).filter(x=>x&&typeof x==='object'&&typeof x.topic==='string'),
+      mine:d.mine&&typeof d.mine==='object'?d.mine:{},
+      previous:d.previous&&typeof d.previous==='object'?d.previous:{}};
+    const t0=d.team;
+    d.team={...t0,published:num(t0.published),practiced:num(t0.practiced),readers:num(t0.readers)};
+    d.mine={...d.mine,published:num(d.mine.published),practiced:num(d.mine.practiced)};
     const old=p.contains(document.activeElement)?document.activeElement:null;
     const keep=old?.className;
     const oldTopic=old?.closest('.rl-topic')?.dataset.topic;
@@ -118,10 +131,11 @@ window.ClassRelay=(()=>{
       const tile=add(grid,'article','rl-topic');tile.dataset.topic=x.topic;
       const line=box(tile,'rl-line');
       const mark=box(line,'rl-symbol');
-      icon(mark,d.chapter===1?glyphs[i]:'stack-2');
+      icon(mark,d.chapter===1?glyphs[i%glyphs.length]:'stack-2');
       const name=item?.label||window.CardStudio.label(x.topic);
       add(line,'strong','',name);
-      const state=add(tile,'span','rl-state',x.shared?x.shared+(x.shared===1?' card':' cards'):teacher?'No published cards yet':'Waiting for a card');
+      const shared=num(x.shared);
+      const state=add(tile,'span','rl-state',shared?shared+(shared===1?' card':' cards'):teacher?'No published cards yet':'Waiting for a card');
       if(!teacher){
         if(x.own)state.append(' · Published by me');
         if(x.pending)state.append(' · In review');

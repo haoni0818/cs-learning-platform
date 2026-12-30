@@ -20,6 +20,9 @@ window.ExamBadges=(()=>{
     const b=add(p,'button',cls,label);b.type='button';b.onclick=fn;return b;
   }
   const levelOf=t=>Math.min(3,Math.max(0,Math.trunc(t?.level)||0));
+  const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+  const percentOf=d=>Number.isFinite(d?.percent)&&d.percent>0&&d.percent<=100?d.percent:80;
+  const mark=v=>Number.isFinite(v)&&v>=0?v:null;
   const name=t=>window.CardStudio.label(t);
   const paper=id=>navigation.describe({id}).label;
   const date=day=>typeof day==='string'?day.replaceAll('-','.'):'—';
@@ -85,10 +88,11 @@ window.ExamBadges=(()=>{
     }
     if(t.action==='wait')return date(t.next_on)+' · '+medals[Math.min(2,levelOf(t))]+' opens. Save the new question and practise flashcards today.';
     if(t.action==='complete')return 'You passed both checks. Make a card explaining your method.';
-    return ({history:t.history?.weak?'Revisit a part where you lost marks. Reach the target on your next attempt for your first badge.':'Retry this question to set a starting point.',
+    const messages={history:t.history?.weak?'Revisit a part where you lost marks. Reach the target on your next attempt for your first badge.':'Retry this question to set a starting point.',
       begin:'Complete the entire question. Your topic result appears after marking.',retry:'Your last mark was below target. Correct your answer to earn the first badge again.',
       transfer:'Your next check is due. Reach the target on your first attempt at a different question.',
-      retained:'Seven days have passed. Meet the target on your first attempt at another new question.'})[t.action];
+      retained:'Seven days have passed. Meet the target on your first attempt at another new question.'};
+    return Object.hasOwn(messages,t.action)?messages[t.action]:'Practise this topic to earn your next badge.';
   }
   function proof(p,t,d){
     const list=box(p,'eb-proofs');
@@ -101,8 +105,10 @@ window.ExamBadges=(()=>{
       add(row,'div','eb-paper',paper(entry.question_id)+(history?'':entry.first?' · First attempt':' · Previous work'));
       const points=box(row,'eb-points');
       for(const part of Array.isArray(entry.parts)&&entry.parts.length?entry.parts.filter(x=>x&&typeof x==='object'):[entry]){
-        const ok=part.score*100>=part.max_marks*d.percent;
-        const line=(part.part||'Whole question')+' '+part.score+'/'+part.max_marks;
+        const score=mark(part.score),max=mark(part.max_marks);
+        if(score===null||!max)continue;
+        const ok=score*100>=max*percentOf(d);
+        const line=(typeof part.part==='string'&&part.part?part.part:'Whole question')+' '+score+'/'+max;
         add(points,'span',ok?'pass':'miss',line+(ok?' · Passed':' · Below target'));
       }
     }
@@ -115,7 +121,7 @@ window.ExamBadges=(()=>{
       add(list,'strong','',t.stage==='pending'?'Awaiting mark':t.capacity?'How to earn a badge':'Practise this topic');
       add(list,'p','',t.stage==='pending'?'Whole-question or part marks will appear once the latest answer is marked.':
         !t.capacity?'Try the flashcards, then turn them over to check your answer and method.':
-        'Reach '+d.percent+'% on the whole question or on each relevant part separately.');
+        'Reach '+percentOf(d)+'% on the whole question or on each relevant part separately.');
       if(t.capacity&&t.stage!=='pending')add(list,'small','','Self-reviews, check-ins, XP and earlier homework do not count towards exam badges.');
     }
     if(t.missing_parts&&t.stage!=='pending')add(list,'small','eb-warning','Some mixed questions lack complete part marks and do not count towards these badges.');
@@ -142,7 +148,7 @@ window.ExamBadges=(()=>{
     Object.assign(wrap.dataset,{topic:t.topic,stage:t.stage,level:levelOf(t)});
     const left=box(wrap,'eb-left');
     const caption=box(left,'eb-caption');
-    add(caption,'span','',t.topic===d.recommended?'Suggested':'Chapter '+t.chapter);
+    add(caption,'span','',t.topic===d.recommended?'Suggested':'Chapter '+(Number.isInteger(t.chapter)?t.chapter:'—'));
     add(caption,'small','',navigation.chapterTitle(t.chapter));
     add(left,'h3','',name(t.topic));
     const path=box(left,'eb-path');
@@ -158,12 +164,12 @@ window.ExamBadges=(()=>{
     if(t.target){
       const goal=box(left,'eb-target');
       add(goal,'strong','',paper(t.target.question_id));
-      if(t.target.focus)add(goal,'div','',t.target.focus);
+      if(typeof t.target.focus==='string'&&t.target.focus)add(goal,'div','',t.target.focus);
     }
     const actions=box(left,'eb-actions');
     const note=add(left,'p','eb-note');note.setAttribute('role','status');
     if(t.target){
-      const b=button(actions,'co-main eb-start',labels[t.action],()=>start(t,b,note,reload));
+      const b=button(actions,'co-main eb-start',Object.hasOwn(labels,t.action)?labels[t.action]:'Start question',()=>start(t,b,note,reload));
       icon(b,'arrow-right');
     }
     if(t.stage!=='new')button(actions,'co-plain eb-grow','Progress',()=>window.SkillProgress.show(t.topic));
@@ -179,10 +185,10 @@ window.ExamBadges=(()=>{
       add(root,'p','co-sub','Could not load your marks.');
       button(root,'co-plain','Retry',reload);return;
     }
-    add(title,'span','co-sub','Passed · '+d.summary.foundation+' topics in '+d.summary.chapters+' chapters');
+    add(title,'span','co-sub','Passed · '+count(d.summary.foundation)+' topics in '+count(d.summary.chapters)+' chapters');
     const shelf=box(root,'eb-shelf');
-    const stages=[d.summary.foundation,d.summary.transfer,d.summary.retained];
-    const rules=['Target '+d.percent+'%','New question next day','Recheck after 7 days'];
+    const stages=[d.summary.foundation,d.summary.transfer,d.summary.retained].map(count);
+    const rules=['Target '+percentOf(d)+'%','New question next day','Recheck after 7 days'];
     medals.forEach((label,i)=>{
       const count=stages[i],n=i+1;
       const b=button(shelf,'eb-medal','',()=>{
@@ -215,7 +221,7 @@ window.ExamBadges=(()=>{
       for(const n of shelf.children)n.setAttribute('aria-pressed',String(Number(n.dataset.level)===filter));
       select.replaceChildren();area.replaceChildren();
       const current=rows.find(t=>t.topic===selected)||rows.find(t=>t.topic===d.recommended)||rows[0];
-      for(const t of rows)select.add(new Option('Ch. '+t.chapter+' · '+name(t.topic),t.topic));
+      for(const t of rows)select.add(new Option('Ch. '+(Number.isInteger(t.chapter)?t.chapter:'—')+' · '+name(t.topic),t.topic));
       select.disabled=!current;
       reset.disabled=!term&&!filter&&(!selected||selected===d.recommended);
       if(!current){

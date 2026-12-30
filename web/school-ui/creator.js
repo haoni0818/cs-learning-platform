@@ -68,7 +68,7 @@ window.CardStudio=(()=>{
       const intro=box(copy,'cs-intro');icon(intro,'sparkles');
       add(intro,'span','',idea?'Suggested topic':'Card studio');
       add(copy,'h2','',idea?label(idea.topic):'Teach a classmate');
-      add(copy,'p','',idea?idea.reason:'Pick a topic. Write one question and explain the answer.');
+      add(copy,'p','',idea&&typeof idea.reason==='string'&&idea.reason?idea.reason:'Pick a topic. Write one question and explain the answer.');
       const actions=box(copy,'cs-actions');
       const create=button(actions,'co-dark cs-new','Create card',()=>write(idea?.topic||topics[0]?.topic),'pencil');
       if(!idea&&!topics.length)create.disabled=true;
@@ -146,7 +146,7 @@ window.CardStudio=(()=>{
         tile.dataset.topic=item.topic;tile.dataset.state=item.state;
         const line=box(tile,'cs-line'),tag=box(line,'cs-chip');
         icon(tag,icons[item.chapter-1]);add(tag,'span','','Ch. '+item.chapter);
-        add(line,'span','cs-state',titles[item.state]);
+        add(line,'span','cs-state',Object.hasOwn(titles,item.state)?titles[item.state]:'Unpublished');
         add(tile,'h3','',item.label);
         add(tile,'p','',item.prompt);
         const actions=box(tile,'cs-actions');
@@ -154,7 +154,7 @@ window.CardStudio=(()=>{
         b.setAttribute('aria-label',b.textContent+' · '+item.label);
         const drill=button(actions,'co-link cs-practice','Practise',()=>window.Community.practiceTopic(item.topic));
         drill.setAttribute('aria-label','Practise · '+item.label);
-        if(item.shared)button(actions,'co-link cs-browse','Class posts',()=>browse(item.topic),'stack-2');
+        if(Number.isFinite(item.shared)&&item.shared>0)button(actions,'co-link cs-browse','Class posts',()=>browse(item.topic),'stack-2');
       }
     }
     // Do not filter on half-composed IME text (pinyin intermediates flash
@@ -175,12 +175,15 @@ window.CardStudio=(()=>{
     const field=add(right,'select','co-field');field.id='co-select';
     const tip=add(parent,'p','co-sub cs-prompt');
     function change(){
-      const t=get(field.value);tip.textContent='Writing tip · '+t.prompt;onChange(t);
+      const t=get(field.value);
+      if(!t){tip.textContent='No topics in this chapter yet.';field.disabled=true;return;}
+      field.disabled=false;tip.textContent='Writing tip · '+t.prompt;onChange(t);
     }
     function choose(){
       field.replaceChildren();
       for(const t of items)if(t.chapter===Number(group.value))field.add(new Option(t.label,t.topic));
-      if(Number(group.value)===start.chapter)field.value=start.topic;
+      if(!field.children.length)field.value='';
+      else if(Number(group.value)===start.chapter)field.value=start.topic;
       change();
     }
     group.onchange=choose;field.onchange=change;choose();
