@@ -6,6 +6,8 @@
   --es-delayed-bg:#0b5c36;--es-delayed-fg:#fff}
 .es-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;
   font-size:.82rem;font-weight:700;line-height:1.5;white-space:nowrap}
+.es-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.es-row .es-badge{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
 .es-icon{font-size:.9em}
 .es-completed{background:var(--es-completed-bg);color:var(--es-completed-fg)}
 .es-corrected{background:var(--es-corrected-bg);color:var(--es-corrected-fg);
